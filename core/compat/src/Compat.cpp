@@ -12,6 +12,7 @@
 
 #include "BrawlOnline/Compat.h"
 #include "BrawlOnline/Host.h"
+#include "BrawlOnline/Online/GameBuild.h"
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
 #include "Common/HookableEvent.h"
@@ -116,6 +117,13 @@ void InitCompat(const std::string& user_dir)
   File::CreateFullPath(File::GetUserPath(D_LOGS_IDX));
   Config::Init();
   Config::AddLayer(std::make_unique<IniLayerLoader>());
+  // The game boots with the program, and no launcher file is booted: the build's key names the
+  // file Dolphin boots for the same game (P+'s Netplay Launcher, or a mod's own), which the
+  // launcher passes in BRAWL_ONLINE_BOOT_FILE, as the codes the program installs are the ones
+  // that file loads (docs/design/pplus-mods.md section 2). Without it the key's boot is "-",
+  // which no listed mod has: P+ plays as before, a mod is refused by mm.
+  const char* boot_file = std::getenv("BRAWL_ONLINE_BOOT_FILE");
+  Online::GameBuild::OnBoot(boot_file ? boot_file : "");
 }
 
 void ShutdownCompat()

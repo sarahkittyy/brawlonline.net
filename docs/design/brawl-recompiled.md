@@ -22,7 +22,7 @@ Scope: the launcher's UX, install/update and the launcher <-> game contract. The
 | Download, size, delete, auto-update | As Project Punch, plus a "Keep up to date" toggle and staged updates that apply only while the game is closed (§5). |
 | Central repository, CI? | `kalomaze/EmissaryRecomp`: its GitHub releases are what the launcher downloads (the latest release's `-Windows.zip` / `-Linux.tar.gz`, checked against GitHub's sha256). No fork of ours, nothing compiled on players' PCs (§7). |
 | No Brawl ISO? | The recomp is not an alternative to the ISO: it plays the disc's files and needs the player's own copy, like Dolphin. With no valid ISO, its card says so and offers the same ISO picker; the files are extracted from whatever image the launcher already accepts (§6). |
-| All Brawl mods in Other Games? | Not at first. Other Games rooms play whole-machine rollback (`MachineSession`), which a recomp can never match. **Brawl Recompiled plays Project+ only (Play's queues, rooms, Direct); Other Games always opens Dolphin**, automatically (§8.4). Mods on the recomp (P+Ex, REX, Minus) would be recomp-only rooms later, and they run mostly interpreted. |
+| All Brawl mods in Other Games? | Not at first. Other Games rooms play whole-machine rollback (`MachineSession`), which a recomp can never match. **Brawl Recompiled plays Project+ only (Play's queues, rooms, Direct); Other Games always opens Dolphin**, automatically (§8.4). Mods on the recomp (P+Ex, REX, Minus) would be recomp-only rooms later, and they run mostly interpreted. The mods that play in P+'s own online flow (Cobalt, Project+ Ex: `docs/design/pplus-mods.md`) play in the recomp too, against Dolphin players of the same build (§29). |
 | All our flows | The recomp speaks the **same launcher contract** as the netplay Dolphin: the same `User/Online` files (`user.json`, `join-room.json`, `game-status.json`, `input-delay.json`, `quit-if-idle*.json`, `mods-*.json`), the same SD card with our plugin, the same netplay save. The launcher picks the engine once, at launch; every flow after that is unchanged (§8). Each recomp release declares which modes it can play, so it ships before parity, with Dolphin taking the rest (§8.3). |
 
 ## 3. Principles
@@ -886,3 +886,33 @@ or Direct3D 12, which the graphics card or its driver doesn't have. Play with Do
 
 Checked: main.cpp compiled with the build's flags, plus tsc and eslint on the launcher files. Not checked: a built exe
 on a GPU without either API, since none is here.
+
+## 33. Mods of Project+ in P+'s online flow (2026-11-30)
+
+Cobalt 1.34 and Project+ Ex 1.8 play Unranked, Direct and rooms through P+'s online menus
+(`docs/design/pplus-mods.md`), each only against players of the same build, which the online core
+names to mm by a key of the build's folder, its codesets and the file Dolphin boots for it
+(`core/include/BrawlOnline/Online/GameBuild.h`). The recomp runs the same core, so it is one more
+engine for them:
+
+- **The build's key.** The recomp boots no launcher file, so the launcher passes the one the
+  netplay Dolphin would boot in `BRAWL_ONLINE_BOOT_FILE` (P+'s Netplay Launcher for both mods), and
+  the core hashes that (`BrawlOnline::InitCompat`). A recomp and a Dolphin on one build then send one
+  key, and mm pairs them. Without the variable the key's boot is `-`, which mm lists for no mod.
+- **Its codes.** As for P+, the card's netplay codeset as `UserData/Codes/RSBE01.gct` and `gc.txt`,
+  from the mod's folder (`/Cobalt/NETPLAY.GCT`, `emissary/launch.ts`), on the same card copy with the
+  BrawlEx plugin that Dolphin boots (`<netplay>/pponline-sd-<id>`).
+- **Which releases.** A release whose core is from before this sends no `game`, which mm takes as
+  Project+, so the launcher starts a mod only in a release whose program reads
+  `BRAWL_ONLINE_BOOT_FILE` (`EmissaryFeatures.plusFamily`); otherwise Dolphin plays the mod
+  (fallback `noMods`). REX stays on Dolphin (pplus-mods.md §7).
+- **The core's checks.** `mbedtls_sha256` for mbed TLS 3 (the recomp's), `_ret` for Dolphin's 2.x,
+  as in Spectate.cpp. The plugin keeps at most 32 sections, GameBridge's limit for the module it
+  finds the PPOM block in.
+- **Checked** (a recomp built from EmissaryRecomp's test-all source with this core and P+'s code
+  variants): the recomp on Cobalt resolves `Cobalt:fe22b89a…` (Netplay
+  Launcher) or `Cobalt:ee8a6422…` (Offline), the keys games.json lists, and the harness's
+  `test_unranked_crossplay` on Cobalt pairs a recomp with a Dolphin and plays the set's game to its
+  end with 0 desyncs, against a Dolphin and against another recomp. Build note: a recomp translated from a Rev 2
+  disc's `main.dol` never gets past the boot (`DVDCompareDiskID mismatch ... 01 vs 02`: the runtime
+  presents the disc as Rev 1); releases are built from Rev 1.

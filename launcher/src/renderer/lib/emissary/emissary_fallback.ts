@@ -13,6 +13,8 @@ export function emissaryFallbackText(fallback: EmissaryFallback): string {
   switch (fallback.reason) {
     case "noOnline":
       return Messages.noOnline();
+    case "noMods":
+      return Messages.noMods();
     case "status":
       return Messages.usingDolphin(Messages.statusText(fallback.status));
     case "updateFailed":

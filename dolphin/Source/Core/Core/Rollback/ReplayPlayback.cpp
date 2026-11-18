@@ -23,6 +23,7 @@
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/ConfigManager.h"
 #include "BrawlOnline/Online/GameBridge.h"
+#include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/RoomWatch.h"
 #include "BrawlOnline/Online/SpectatorChat.h"
 #include "Core/Rollback/ClipRecorder.h"
@@ -216,6 +217,15 @@ constexpr size_t MAX_SAVED_CLIPS = 500;
 bool GameBooted()
 {
   return Online::GameBridge::SessionAddress() != 0;
+}
+
+// The folder part of a GameBuild key ("Cobalt:fe22..." -> "Cobalt"); absent or empty is Project+.
+std::string_view BuildFolder(std::string_view key)
+{
+  if (key.empty())
+    return "Project+";
+  const size_t colon = key.find(':');
+  return colon == std::string_view::npos ? key : key.substr(0, colon);
 }
 
 // A path from the comm file: an existing regular file, no larger than a replay can be.
@@ -492,16 +502,27 @@ void ArmCurrent()
     const auto& io = info.get<picojson::object>();
     const auto build = io.find("build");
     std::string game;
+    std::string game_build;
     if (build != io.end() && build->second.is<picojson::object>())
     {
       const auto& bo = build->second.get<picojson::object>();
       if (const auto g = bo.find("game"); g != bo.end() && g->second.is<std::string>())
         game = g->second.get<std::string>();
+      if (const auto gb = bo.find("gameBuild"); gb != bo.end() && gb->second.is<std::string>())
+        game_build = gb->second.get<std::string>();
     }
     const std::string here = SConfig::GetInstance().GetGameID();
+    const std::string here_build = Online::GameBuild::Key();
     if (!game.empty() && GameBooted() && game != here && !s_request.play_anyway)
     {
       error = fmt::format("the replay was recorded with another game ({}, this is {})", game, here);
+      s_needs_play_anyway = true;
+    }
+    else if (GameBooted() && !here_build.empty() && !s_request.play_anyway &&
+             BuildFolder(game_build) != BuildFolder(here_build))
+    {
+      error = fmt::format("the replay was recorded with {} (this is {})", BuildFolder(game_build),
+                          BuildFolder(here_build));
       s_needs_play_anyway = true;
     }
     else

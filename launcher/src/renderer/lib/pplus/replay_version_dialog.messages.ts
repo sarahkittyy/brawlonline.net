@@ -27,7 +27,12 @@ export const ReplayVersionDialogMessages = {
   unplayable: (version: string) =>
     "This version of Brawl Online can't play Project+ {0} replays. You can still try to play them on this version.",
   unplayableRender: (version: string) => "This version of Brawl Online can't render Project+ {0} replays.",
+  unplayableModTitle: (name: string) => "This replay is from {0}",
+  unplayableMod: (name: string) => "Install or add {0} in Other Games to watch its replays.",
+  unplayableModRender: (name: string) => "Install or add {0} in Other Games to render its replays.",
   ok: () => "OK",
   skipped: (played: string) =>
     "Some of the ones you selected were from a different Project+ version. Playing only the Project+ {0} replays. Select the other ones on their own to watch them.",
+  skippedMod: () =>
+    "Some of the ones you selected were from a different game or version. Select the other ones on their own to watch them.",
 };

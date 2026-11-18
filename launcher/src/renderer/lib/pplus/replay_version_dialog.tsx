@@ -33,7 +33,7 @@ type View =
   | { kind: "ask"; release: string; current: string; downloadBytes: number; purpose: VersionPurpose }
   | { kind: "working"; release: string; current: string; purpose: VersionPurpose; importing: boolean }
   | { kind: "error"; release: string; current: string; purpose: VersionPurpose; code: string; message: string }
-  | { kind: "unplayable"; release: string; current: string; purpose: VersionPurpose };
+  | { kind: "unplayable"; release: string; current: string; purpose: VersionPurpose; mod?: boolean };
 
 type Store = {
   view: View | null;
@@ -232,6 +232,22 @@ export const ReplayVersionDialog = () => {
           <Button variant="contained" color="primary" onClick={() => answer("retry")}>
             {Messages.retry()}
           </Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
+
+  if (view.mod) {
+    return (
+      <Dialog open={true} onClose={cancel} maxWidth="sm" fullWidth={true}>
+        <DialogTitle>{Messages.unplayableModTitle(view.release)}</DialogTitle>
+        <DialogContent>
+          <p style={{ marginTop: 0 }}>
+            {render ? Messages.unplayableModRender(view.release) : Messages.unplayableMod(view.release)}
+          </p>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={cancel}>{Messages.ok()}</Button>
         </DialogActions>
       </Dialog>
     );
