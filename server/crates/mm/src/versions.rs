@@ -34,11 +34,12 @@ pub const FEEDS: [(&str, &str); 4] = [
 /// EmissaryRecomp's feeds, per platform (as [`FEEDS`]'s): `version:` is the Brawl Online release
 /// of the core in the newest published recomp build (not the recomp's own version). None is
 /// published yet; until a platform's is, its recomp is held to that platform's Dolphin feed.
-pub const EMISSARY_FEEDS: [(&str, &str); 4] = [
+pub const EMISSARY_FEEDS: [(&str, &str); 5] = [
     ("win", "latest-emissary.yml"),
     ("mac", "latest-emissary-mac.yml"),
     ("linux", "latest-emissary-linux.yml"),
     ("linux-arm64", "latest-emissary-linux-arm64.yml"),
+    ("android", "latest-emissary-android.yml"),
 ];
 
 /// EmissaryRecomp's latest release as GitHub's API describes it: the one launchers install
@@ -47,8 +48,15 @@ pub const EMISSARY_RELEASE_URL: &str = "https://api.github.com/repos/kalomaze/Em
 
 /// A recomp release's downloads per platform, as the launcher picks them (`assetPattern`). None
 /// for `linux-arm64`: its launcher would take the x86_64 download, which its core cannot be.
-const EMISSARY_ASSETS: [(&str, &str); 3] =
-    [("win", "-Windows.zip"), ("linux", "-Linux.tar.gz"), ("mac", "-macOS.tar.gz")];
+/// `android` is the recomp's Android app (an APK, no launcher: the app is the whole client), which
+/// reports that platform (core/include/BrawlOnline/Online/User.h); no Dolphin of ours runs there,
+/// so until a release has an APK it is held as any platform without a feed.
+const EMISSARY_ASSETS: [(&str, &str); 4] = [
+    ("win", "-Windows.zip"),
+    ("linux", "-Linux.tar.gz"),
+    ("mac", "-macOS.tar.gz"),
+    ("android", "-Android.apk"),
+];
 
 /// From GitHub's description of a release (`/releases/latest`): its `manifest.json`'s download
 /// address, and the platforms it has a download for. None without a manifest (EmissaryRecomp
@@ -326,6 +334,32 @@ mod tests {
         assert_eq!(v.required("emissary", "linux", "0.2.9"), Some("0.2.10"), "the file's");
         assert_eq!(v.required("emissary", "mac", "0.2.9"), Some("0.2.12"), "no macOS download: the Dolphin feed");
         assert_eq!(v.required("dolphin", "win", "0.2.9"), Some("0.2.12"));
+    }
+
+    #[test]
+    fn android_is_held_to_the_recomp_release_with_an_apk() {
+        let feeds = || FeedVersions::from_pairs(&[("win", "0.2.13"), ("mac", "0.2.13"), ("linux", "0.2.13")]);
+        // Before a release has an APK: as a platform without a feed (the oldest feed it can be from).
+        assert_eq!(feeds().required("emissary", "android", "0.2.13"), Some("0.2.13"));
+        assert_eq!(feeds().required("emissary", "android", "0.2.11"), Some("0.2.13"));
+        // A release with an APK holds it to that release's core, whatever the launcher's feeds say.
+        let release = serde_json::json!({
+            "assets": [
+                {"name": "EmissaryRecomp-v0.7.5-Windows.zip", "browser_download_url": "https://x/w.zip"},
+                {"name": "EmissaryRecomp-v0.7.5-Android.apk", "browser_download_url": "https://x/a.apk"},
+                {"name": "manifest.json", "browser_download_url": "https://x/manifest.json"},
+            ],
+        });
+        let (_, platforms) = emissary_release_platforms(&release).unwrap();
+        assert_eq!(platforms, ["win", "android"]);
+        let pairs: Vec<(&'static str, String)> = platforms.into_iter().map(|p| (p, "0.2.13".to_string())).collect();
+        let v = FeedVersions::from_pairs(&[("win", "0.2.14"), ("mac", "0.2.14"), ("linux", "0.2.14")])
+            .with_emissary_release(&pairs);
+        assert_eq!(v.required("emissary", "android", "0.2.13"), Some("0.2.13"));
+        assert_eq!(v.required("emissary", "android", "0.2.12"), Some("0.2.13"));
+        // Its own feed file, when published, comes first.
+        let v = v.with_emissary(&[("android", "0.2.14")]);
+        assert_eq!(v.required("emissary", "android", "0.2.13"), Some("0.2.14"));
     }
 
     #[test]

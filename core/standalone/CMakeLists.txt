@@ -131,6 +131,8 @@ if(APPLE)
 endif()
 if(WIN32)
   list(APPEND BO_COMMON_SOURCES Logging/ConsoleListenerWin.cpp)
+elseif(ANDROID)
+  list(APPEND BO_COMMON_SOURCES Logging/ConsoleListenerDroid.cpp)  # logcat (ConsoleListener.h has no colour there)
 else()
   list(APPEND BO_COMMON_SOURCES Logging/ConsoleListenerNix.cpp)
 endif()
@@ -204,6 +206,9 @@ target_link_libraries(brawl_online_common PUBLIC fmt::fmt enet::enet
 if(WIN32)
   # qwave: Online/MatchQoS.cpp marks a match's traffic as voice (qWAVE).
   target_link_libraries(brawl_online_common PUBLIC ws2_32 iphlpapi winmm shlwapi bcrypt qwave)
+elseif(ANDROID)
+  # Bionic has pthreads in libc (no libpthread); log: Common's ConsoleListenerDroid.cpp.
+  target_link_libraries(brawl_online_common PUBLIC log ${CMAKE_DL_LIBS})
 else()
   target_link_libraries(brawl_online_common PUBLIC pthread ${CMAKE_DL_LIBS})
 endif()
