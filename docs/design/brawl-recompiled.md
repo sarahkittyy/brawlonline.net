@@ -562,6 +562,16 @@ in the last 5.5-8 ms before a frame's boundary (they roll back in the next frame
 late); that tail is what the hold waits for, in Dolphin's Brawl too. And a late frame could be covered by one more
 predicted picture of the frame before, instead of every frame waiting for it.
 
+**2026-11-28, the hold at the 99th percentile** (recomp 7affa20 on `brawlonline/windows-build`, local; Sarah's card: her
+v0.7.6 Unranked match "felt really good, but not perfect ... very small, but perceivable stutter from time to time").
+That match (ping ~65 ms, Aggressive delay 1, 52% of frames rolled back) showed 232 pictures a second, 1.9% uneven, but
+~275 rollbacks (~2 a second) started at the frame's boundary: at ~65 ms ping the other player's inputs land in the
+pacing wait's last ms. Those frames were ~2-6 ms late, fewer than the 95th percentile's 6 of 120, so the hold skipped
+them and each was shown out of step. With the 99th, paired v0.7.6 matches through netsim at 65 ms had less uneven
+motion in 8 of 8 pairs (1.2-1.4% vs 1.6-1.8%) for 0.35-0.8 ms more hold. Dolphin's hold stays at the 95th.
+`AURORA_PRESENT_HOLD_PERCENTILE=95` is the old rule. The match's two mid-game stalls (frames 49 and 38 ms apart) had no
+cause in its logs. The recomp's docs/frame-pacing.md has the details.
+
 ## 24. Dolphin HD texture packs (bug report #374, 2026-11-27)
 
 "Hd portraits dont load on emissary" (LUIG#1, v0.7.4). The recomp reads Dolphin-named textures (`tex1_<w>x<h>[_m]_<texture
