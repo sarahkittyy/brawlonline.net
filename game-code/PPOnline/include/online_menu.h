@@ -22,7 +22,7 @@ namespace OnlineMenu {
     void codeEntered(const char* code);  // from CodeEntry: set the code and start the search
     int currentMode();                  // PPOM::Mode of the online CSS, -1 outside it
     bool modesLocked();                 // logged out or update required: no online mode
-    void restoreCss();                  // before the CSS starts again: the remembered coin
+    void restoreCss();                  // prepare the room panels, tag and All-Star roster on return
     void allStarTablesWritten();        // All-Star: a match setup wrote the roster tables
     // P+'s four slot colour lines (0-12; -1: the port's own), the match's from SESSION
     void setSlotColours(const s8* colour);
@@ -149,6 +149,8 @@ namespace OnlineMatch {
     u8 pickedAsl();
     // P+'s four alt costume words (one per slot, PPOM::COSTUME_ALT_Z / _R / 0 in alt[i])
     void setAltCostumes(const u8* alt);
+    u8 altCostume(int slot);
+    void setAltCostume(int slot, u8 alt);
     // A player's costume in a team battle in the teams' costumes: their own if it has the team's
     // colour, else the character's first costume of it (as P+'s CSS gives it); `costume` if the
     // character has none.
