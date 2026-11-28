@@ -324,3 +324,6 @@ export const BrowserWindow = {
 };
 
 export default { ipcRenderer, contextBridge, shell, webUtils, ipcMain, BrowserWindow, app, safeStorage };
+
+// For tests (EmissaryRecomp's tools/android/launcher_eval.mjs): the page's requests to the app and its IPC.
+(window as any).__androidLauncher = { callApp, ipcRenderer };

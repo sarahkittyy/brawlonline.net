@@ -15,7 +15,7 @@ On Android:
 
 - **Renderer**: the same React UI, bundled for the web (a webpack config of its own, `.erb/configs/
   webpack.config.android.ts`) together with the preload modules, and served to an Android `WebView` from the APK's
-  assets (WebViewAssetLoader, an https origin).
+  assets (an https origin the app serves itself).
 - **Electron shim** (`src/android/electron_shim.ts`, aliased as `electron` in that bundle): `ipcRenderer.invoke` /
   `on` / `send` / `sendSync`, `contextBridge.exposeInMainWorld`, `shell` and `webUtils`, forwarding to the app's
   `AndroidLauncherBridge` (a `@JavascriptInterface`): `invoke(callId, name, payloadJson)`, answered by
@@ -30,6 +30,32 @@ On Android:
   The game's process ends when the game quits, and the launcher activity, in the main process, is shown again.
 - **Not on a phone** (hidden or answered as unavailable): Dolphin installs and updates, the launcher's own updater,
   mods folders, Discord presence, file drag and drop, opening folders.
+
+## Where it stands (2026-11-28, Galaxy S24 Ultra)
+
+Working, through the desktop's own code where it needs only files and HTTP (`src/android/main.ts` runs it in the
+page; `utils/ipc.ts` lets its handlers register there), the app answering the rest (EmissaryRecomp's
+`LauncherBridge` and friends):
+
+- **Sign-in and accounts** (accounts/setup.ts in the page; HTTP to `*.brawlonline.net` through the app, streamed),
+  the quick start, the play key in the game's `Online/user.json`.
+- **Play**: Launch Project+, queues and rooms (`join-room.json`, dolphin/room_handoff.ts), the game in its own
+  process; quitting it shows the launcher again (the netplay CLOSED event).
+- **Social** (social/setup.ts: friends, chat, invites; the stream read as it comes), **spectating**
+  (spectate/setup.ts; the live game file played by the app's game through `BRAWL_ONLINE_REPLAY_COMM`),
+  **replays** (`src/android/replays.ts`: the folder's `.brep` headers in memory instead of SQLite; stats, play,
+  delete, the match history's replays), **bug reports** and Download logs (the phone's logs zipped by the app),
+  **settings** (kept by the app; the game's Dolphin.ini `[Online]` written as the desktop's `setOnlineSettings`).
+- The page is laid out at the desktop's size (720 CSS pixels tall, `src/android/viewport.ts`), scaled by
+  Interface zoom.
+
+Not yet: Highlights and clips (the desktop's are in its SQLite cache and its render Dolphin), Other Games (Dolphin's
+mods rooms), Project Punch, Discord, the launcher's updater (the APK is updated as a whole), choosing a disc from the
+launcher (the app's setup screen does it: Settings > Game shows the imported one). Endpoints without a handler are
+logged by the app (`files/launcher-unhandled.txt`).
+
+Testing: a debuggable build's page can be driven over the DevTools protocol (EmissaryRecomp's
+`tools/android/launcher_eval.mjs`); `window.__androidLauncher` has `callApp` and `ipcRenderer`.
 
 ## Order
 

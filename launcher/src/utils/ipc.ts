@@ -259,7 +259,8 @@ export const makeEndpoint: EndpointMaker = {
               },
             }
           : {}),
-      };
+        // (Both sides in one page on Android: the type has one or the other.)
+      } as unknown as MainEndpoint<I, O>;
     }
     throw new Error("Unsupported process type");
   },
@@ -281,7 +282,7 @@ export const makeEndpoint: EndpointMaker = {
           ? { main: { trigger: async (payload: I) => (ipcRenderer as any).emitLocal(name, payload) } }
           : {}),
         renderer: {
-          handle: (handler) => {
+          handle: (handler: RendererHandler<I>) => {
             async function _handler(_: IpcRendererEvent, payload: I): Promise<void> {
               await handler(payload);
             }
@@ -295,7 +296,7 @@ export const makeEndpoint: EndpointMaker = {
             };
           },
         },
-      };
+      } as unknown as RendererEndpoint<I>;
     }
     if (process.type === "browser") {
       return {

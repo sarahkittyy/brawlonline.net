@@ -82,6 +82,8 @@ export function statSync(path: string) {
     size: s.size,
     mtimeMs: s.mtimeMs,
     mtime: new Date(s.mtimeMs),
+    birthtime: new Date(s.mtimeMs),
+    birthtimeMs: s.mtimeMs,
     isFile: () => s.file,
     isDirectory: () => s.dir,
   };
@@ -99,6 +101,19 @@ export class FileHandle {
   }
   async writeFile(data: unknown) {
     await this.write(data);
+  }
+  /** Reads `length` bytes at `position` (or where the last read ended) into `buffer` at `offset`. */
+  async read(buffer: Uint8Array, offset = 0, length = buffer.byteLength - offset, position: number | null = null) {
+    const data = Buffer.from(
+      fsCall("hread", { path: "", handle: this.fd, length, position: position ?? -1 }).data as string,
+      "base64",
+    );
+    buffer.set(data, offset);
+    return { bytesRead: data.byteLength, buffer };
+  }
+  async stat() {
+    const s = fsCall("hstat", { path: "", handle: this.fd }).data as { size: number; mtimeMs: number };
+    return { size: s.size, mtimeMs: s.mtimeMs, mtime: new Date(s.mtimeMs), birthtime: new Date(s.mtimeMs), isFile: () => true, isDirectory: () => false };
   }
   async sync() {}
   async datasync() {}

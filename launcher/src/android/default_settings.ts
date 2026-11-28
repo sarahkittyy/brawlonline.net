@@ -1,6 +1,5 @@
 // default_settings.ts - src/settings/default_settings.ts for the Android app (ANDROID.md): the same defaults, with the
 // phone's folders. The app keeps only what was changed (LauncherSettings.java); the shim merges it over these.
-import { INPUT_DELAY_NORMAL } from "@common/input_delay";
 import { DEFAULT_INPUT_DISPLAY } from "@common/input_display";
 import { DEFAULT_QUICK_CHAT } from "@common/quick_chat";
 
@@ -22,7 +21,8 @@ export function androidDefaultSettings(paths: { replays: string; disc?: string }
       launchGameOnPlay: true,
       playProjectPlusWith: "emissary",
       emissaryAutoUpdate: false,
-      inputDelay: INPUT_DELAY_NORMAL,
+      // 3 frames, fixed: a phone's re-run frames cost more, so fewer rollbacks (EmissaryRecomp docs/android.md).
+      inputDelay: 3,
       enableMusic: true,
       disableChat: false,
       quickChat: [...DEFAULT_QUICK_CHAT],
