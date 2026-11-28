@@ -44,6 +44,11 @@ without Twitch (the typed handle, or the name, becomes the account).
   button "should be there, somewhere"). That Connect account is in Twitch's purple (a tint and a purple border, as
   the stream panels), 28 px, no taller than the heading, not the theme's outlined button (bug report #375).
   The logo after live players' names in the list and the featured game. The featured game is a little smaller.
+  2026-11-28 (Sarah's board, "so little room for the live games"): while the row's cards show, the featured game
+  is a card beside them (200 px, a little bigger than a stream's; the stage cropped past its frame, clock and
+  watchers in a pill, Watch in the corner, players and game under it); collapsed or without streams it is the wide
+  box under the row. The search and sort sit on the title's line, which stays at the top while the whole page
+  scrolls, so the list gets the page; the search filters the list only, never the featured game or the streams.
   A card's picture and title open the stream; the player's name under the picture is a name as anywhere else
   (hover card, profile on a click, player menu on a right click), so the card itself is no button.
 - **Sidebar:** Twitch's logo before Spectate's live count while there are streams (not when folded).

@@ -189,16 +189,35 @@ export const SpectateView = ({
   const status = watchingStatus(watching);
   const streamOf = useMemo(() => new Map(streams.map((s) => [s.uid, s])), [streams]);
   const [search, setSearch] = useState("");
-  const featured =
-    showFeatured && state.kind === "ready" && search.trim() === "" ? pickFeatured(state.games, uid) : null;
+  // The search filters the list only: the featured game and the Twitch row stay as they are (Sarah's board).
+  const featured = showFeatured && state.kind === "ready" ? pickFeatured(state.games, uid) : null;
   const watchedId = watching && watching.status !== "idle" && watching.status !== "error" ? watching.stream : null;
+  // With the Twitch row's cards showing, the featured game is a card beside them, one band for both (Sarah's board:
+  // "there is so little room for the live games at the bottom"); else the wide box under the row's heading.
+  const twitchCards = streams.length > 0 && !twitchCollapsed;
+  const twitchRow = (streams.length > 0 || twitchAction) && renderTwitchRow();
+  const featuredGame = featured && (
+    <FeaturedGame
+      game={featured}
+      now={now}
+      watching={watchedId === featured.id}
+      starting={startingId === featured.id}
+      busy={startingId != null}
+      onWatch={onWatch}
+      card={twitchCards}
+    />
+  );
   return (
     <StreamsContext.Provider value={streamOf}>
       <div className={styles.block}>
+        {/* The title's line holds the list's search and sort too, and stays at the top while the page scrolls: the
+            Twitch row and the featured game scroll away and the list gets the page (Sarah's board: "live games fills
+            more of the screen as you scroll down"). */}
         <div className={styles.head}>
           <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
           {status && <div className={styles.watchStatus}>{status}</div>}
           <span className={styles.grow} />
+          {state.kind === "ready" && renderListControls()}
           {state.kind !== "logged-out" && (
             <Tooltip title={Messages.autoPlayTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
               <FormControlLabel
@@ -219,74 +238,72 @@ export const SpectateView = ({
             </Tooltip>
           )}
         </div>
-        {(streams.length > 0 || twitchAction) && (
-          <section className={styles.twitch} data-testid="twitch-row">
-            <div
-              className={clsx(
-                styles.twitchHead,
-                (twitchCollapsed || streams.length === 0) && styles.twitchHeadCollapsed,
-              )}
-            >
-              <Tooltip
-                title={twitchCollapsed ? ShellMessages.openSidebar() : ShellMessages.foldSidebar()}
-                enterDelay={400}
-                disableInteractive={true}
-              >
-                <IconButton
-                  size="small"
-                  // The arrow lines up with the page's left edge (in sx: MUI's own margin and colour win over a class).
-                  sx={{ ml: "-10px", mr: "-2px", color: "var(--text-secondary)" }}
-                  aria-expanded={!twitchCollapsed}
-                  aria-label={twitchCollapsed ? ShellMessages.openSidebar() : ShellMessages.foldSidebar()}
-                  onClick={() => onTwitchCollapsedChange?.(!twitchCollapsed)}
-                  data-testid="twitch-fold"
-                >
-                  <ExpandMoreIcon
-                    fontSize="small"
-                    className={clsx(styles.chevron, twitchCollapsed && styles.chevronCollapsed)}
-                  />
-                </IconButton>
-              </Tooltip>
-              <TwitchGlyph size={18} />
-              <h2 className={clsx(styles.heading, streams.length > 0 && styles.headingBeforeCount)}>
-                {TwitchMessages.twitch()}
-              </h2>
-              {/* How many are live, in a bubble after the heading, collapsed too (Sarah's board: "there should be a
-                  number here in a little bubble or something so it shows how many streams are running"). */}
-              {streams.length > 0 && (
-                <span className={styles.streamCount} data-testid="twitch-count">
-                  {streams.length}
-                </span>
-              )}
-              {!twitchCollapsed && twitchAction}
-            </div>
-            {!twitchCollapsed && streams.length > 0 && (
-              <div className={styles.twitchCards}>
-                {streams.map((s) => (
-                  <TwitchStreamCard key={s.uid} stream={s} />
-                ))}
-              </div>
-            )}
-          </section>
+        {twitchCards ? (
+          <div className={styles.strip}>
+            {featuredGame}
+            {twitchRow}
+          </div>
+        ) : (
+          <>
+            {twitchRow}
+            {featuredGame}
+          </>
         )}
-        {featured && (
-          <FeaturedGame
-            game={featured}
-            now={now}
-            watching={watchedId === featured.id}
-            starting={startingId === featured.id}
-            busy={startingId != null}
-            onWatch={onWatch}
-          />
-        )}
-        <div className={styles.bar}>
-          <h2 className={styles.heading}>{Messages.liveGames()}</h2>
-          {state.kind === "ready" && renderListControls()}
-        </div>
+        <h2 className={styles.visuallyHidden}>{Messages.liveGames()}</h2>
         <div className={styles.body}>{renderBody(featured?.id)}</div>
       </div>
     </StreamsContext.Provider>
   );
+
+  function renderTwitchRow() {
+    return (
+      <section className={styles.twitch} data-testid="twitch-row">
+        <div
+          className={clsx(styles.twitchHead, (twitchCollapsed || streams.length === 0) && styles.twitchHeadCollapsed)}
+        >
+          <Tooltip
+            title={twitchCollapsed ? ShellMessages.openSidebar() : ShellMessages.foldSidebar()}
+            enterDelay={400}
+            disableInteractive={true}
+          >
+            <IconButton
+              size="small"
+              // The arrow lines up with the page's left edge (in sx: MUI's own margin and colour win over a class).
+              sx={{ ml: "-10px", mr: "-2px", color: "var(--text-secondary)" }}
+              aria-expanded={!twitchCollapsed}
+              aria-label={twitchCollapsed ? ShellMessages.openSidebar() : ShellMessages.foldSidebar()}
+              onClick={() => onTwitchCollapsedChange?.(!twitchCollapsed)}
+              data-testid="twitch-fold"
+            >
+              <ExpandMoreIcon
+                fontSize="small"
+                className={clsx(styles.chevron, twitchCollapsed && styles.chevronCollapsed)}
+              />
+            </IconButton>
+          </Tooltip>
+          <TwitchGlyph size={18} />
+          <h2 className={clsx(styles.heading, streams.length > 0 && styles.headingBeforeCount)}>
+            {TwitchMessages.twitch()}
+          </h2>
+          {/* How many are live, in a bubble after the heading, collapsed too (Sarah's board: "there should be a
+              number here in a little bubble or something so it shows how many streams are running"). */}
+          {streams.length > 0 && (
+            <span className={styles.streamCount} data-testid="twitch-count">
+              {streams.length}
+            </span>
+          )}
+          {!twitchCollapsed && twitchAction}
+        </div>
+        {!twitchCollapsed && streams.length > 0 && (
+          <div className={styles.twitchCards}>
+            {streams.map((s) => (
+              <TwitchStreamCard key={s.uid} stream={s} />
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   function renderListControls() {
     return (
@@ -364,8 +381,10 @@ export const SpectateView = ({
             </div>
           );
         }
-        const shown = searchLiveGames(state.games, search).filter((g) => g.id !== featuredId);
-        if (shown.length === 0 && featuredId) {
+        // The featured game is out of the list, but a search lists every game it matches, the featured one too.
+        const searching = search.trim() !== "";
+        const shown = searchLiveGames(state.games, search).filter((g) => searching || g.id !== featuredId);
+        if (shown.length === 0 && !searching && featuredId) {
           return null;
         }
         if (shown.length === 0) {
@@ -623,7 +642,8 @@ export function pickFeatured(games: readonly LiveGameEntry[], uid?: string): Liv
 /**
  * The game above the list (docs/design/launcher-redesign.md §7): its stage, the clock, mode, game and score and the
  * players watching, then each side as [character] [name] vs [name] [character], and Watch. When the players wrap onto
- * more lines, every side reads [character] [name] (Sarah's board): mirrored only while all are on one line.
+ * more lines, every side reads [character] [name] (Sarah's board): mirrored only while all are on one line. Beside the
+ * Twitch row's cards it is a card too (`card`), with the same facts.
  */
 const FeaturedGame = ({
   game,
@@ -632,6 +652,7 @@ const FeaturedGame = ({
   starting,
   busy,
   onWatch,
+  card = false,
 }: {
   game: LiveGameEntry;
   now: number;
@@ -639,6 +660,8 @@ const FeaturedGame = ({
   starting: boolean;
   busy: boolean;
   onWatch: (game: LiveGameEntry) => void;
+  /** As a card beside the Twitch row's streams, instead of the wide box. */
+  card?: boolean;
 }) => {
   const stageIcon = useStageIcon()(game.game.stageId);
   const sides = sidesOf(game);
@@ -674,53 +697,86 @@ const FeaturedGame = ({
     ];
     return <span className={styles.featuredPlayer}>{mirrored ? parts.reverse() : parts}</span>;
   };
+  const clock = (
+    <span className={clsx(styles.time, playing && styles.live)}>
+      {playing && <span className={styles.liveDot} />}
+      {playing ? gameClock(game.game.startedAt, now) : Messages.betweenGames()}
+    </span>
+  );
+  const eye = (
+    <span className={styles.eye}>
+      <VisibilityOutlinedIcon style={{ fontSize: card ? 13 : 16 }} />
+      {game.spectators ?? 0}
+    </span>
+  );
+  const players = (
+    <div
+      ref={playersRef}
+      className={styles.featuredPlayers}
+      data-testid="featured-players"
+      data-wrapped={wrapped ? "" : undefined}
+    >
+      {sides.map((side, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <span className={styles.vs}>{Messages.vs()}</span>}
+          <span className={clsx(styles.featuredSide, i === 0 ? styles.sideP1 : styles.sideP2)}>
+            {side.map((p, j) => (
+              <React.Fragment key={p.uid}>
+                {j > 0 && <span className={styles.vs}>{Messages.and()}</span>}
+                {person(p, i > 0 && !wrapped)}
+              </React.Fragment>
+            ))}
+          </span>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+  const watchButton = (
+    <Button
+      variant="contained"
+      size={card ? "small" : "medium"}
+      className={styles.featuredWatch}
+      disabled={busy || watching}
+      onClick={() => onWatch(game)}
+      startIcon={starting ? <CircularProgress color="inherit" size={card ? 14 : 16} /> : undefined}
+      data-testid="featured-watch"
+    >
+      {watching ? Messages.watching() : Messages.watch()}
+    </Button>
+  );
+  if (card) {
+    // A card a little bigger than a stream's, as they are: the stage for a picture (its frame cut off), the clock
+    // and the players watching in a pill on it, Watch in its corner; the players and the game under it.
+    return (
+      <section className={styles.featuredCard} data-testid="featured-game" data-stream={game.id}>
+        <div className={styles.cardPicture}>
+          {stageIcon && <img className={styles.cardStage} src={stageIcon} alt="" draggable={false} />}
+          <span className={styles.cardPill}>
+            {clock}
+            {eye}
+          </span>
+          {watchButton}
+        </div>
+        {players}
+        <div className={styles.cardLine}>
+          {modeLabel(game.mode)} · {Messages.gameScore(game.game.number, setScore(game))}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={styles.featured} data-testid="featured-game" data-stream={game.id}>
       {stageIcon && <img className={styles.featuredStage} src={stageIcon} alt="" />}
       <div className={styles.featuredText}>
         <div className={styles.featuredLine}>
-          <span className={clsx(styles.time, playing && styles.live)}>
-            {playing && <span className={styles.liveDot} />}
-            {playing ? gameClock(game.game.startedAt, now) : Messages.betweenGames()}
-          </span>
+          {clock}
           <span className={styles.mode}>{modeLabel(game.mode)}</span>
           <span>{Messages.gameScore(game.game.number, setScore(game))}</span>
-          <span className={styles.eye}>
-            <VisibilityOutlinedIcon style={{ fontSize: 16 }} />
-            {game.spectators ?? 0}
-          </span>
+          {eye}
         </div>
-        <div
-          ref={playersRef}
-          className={styles.featuredPlayers}
-          data-testid="featured-players"
-          data-wrapped={wrapped ? "" : undefined}
-        >
-          {sides.map((side, i) => (
-            <React.Fragment key={i}>
-              {i > 0 && <span className={styles.vs}>{Messages.vs()}</span>}
-              <span className={clsx(styles.featuredSide, i === 0 ? styles.sideP1 : styles.sideP2)}>
-                {side.map((p, j) => (
-                  <React.Fragment key={p.uid}>
-                    {j > 0 && <span className={styles.vs}>{Messages.and()}</span>}
-                    {person(p, i > 0 && !wrapped)}
-                  </React.Fragment>
-                ))}
-              </span>
-            </React.Fragment>
-          ))}
-        </div>
+        {players}
       </div>
-      <Button
-        variant="contained"
-        className={styles.featuredWatch}
-        disabled={busy || watching}
-        onClick={() => onWatch(game)}
-        startIcon={starting ? <CircularProgress color="inherit" size={16} /> : undefined}
-        data-testid="featured-watch"
-      >
-        {watching ? Messages.watching() : Messages.watch()}
-      </Button>
+      {watchButton}
     </section>
   );
 };

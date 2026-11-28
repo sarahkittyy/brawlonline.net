@@ -450,6 +450,31 @@ describe("SpectateView", () => {
     expect(order()).toHaveLength(3);
   });
 
+  it("leaves the featured game and the Twitch row alone while searching, and lists the featured game if it matches", () => {
+    const v = view(
+      { kind: "ready", games },
+      {
+        showFeatured: true,
+        streams: [stream("zed", 3)],
+        twitchAction: <button type="button">connect</button>,
+      },
+    );
+    const featuredId = v.getByTestId("featured-game").getAttribute("data-stream")!;
+    const rows = () =>
+      Array.from(v.container.querySelectorAll("button[data-stream]")).map((r) => r.getAttribute("data-stream"));
+    expect(rows()).not.toContain(featuredId);
+    // Beside the streams, the featured game is a card in one band with them.
+    expect(v.getByTestId("featured-game").parentElement).toBe(v.getByTestId("twitch-row").parentElement);
+    const search = v.container.querySelector('input[data-testid="search"]')!;
+    fireEvent.change(search, { target: { value: "zzz-nobody" } });
+    expect(v.getByTestId("featured-game").getAttribute("data-stream")).toBe(featuredId);
+    expect(v.getAllByTestId("twitch-card")).toHaveLength(1);
+    expect(v.getByText(Messages.noMatch("zzz-nobody"))).toBeTruthy();
+    const name = games.find((g) => g.id === featuredId)!.players[0].displayName;
+    fireEvent.change(search, { target: { value: name } });
+    expect(rows()).toContain(featuredId);
+  });
+
   it("shows the empty, logged-out and unreachable states", () => {
     expect(view({ kind: "ready", games: [] }).getByText(Messages.noGames())).toBeTruthy();
     expect(view({ kind: "logged-out" }).getByText(Messages.logIn())).toBeTruthy();

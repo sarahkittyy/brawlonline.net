@@ -1,8 +1,10 @@
+/* The page scrolls as one (Sarah's board): the Twitch row and the featured game go up under the title's line, which
+   stays, and the list gets the page. */
 .page {
   height: 100%;
   padding: 20px;
   box-sizing: border-box;
-  overflow: hidden;
+  overflow: hidden auto;
 }
 
 /* Wider than 1200px the columns would drift apart: the list stays 1200px wide, centered. Clipped 10px out from its
@@ -16,8 +18,7 @@
   container-type: inline-size;
   max-width: 1200px;
   margin: 0 auto;
-  min-height: 0;
-  height: 100%;
+  min-height: 100%;
   overflow: clip;
   overflow-clip-margin: 10px;
   display: flex;
@@ -334,15 +335,22 @@
 
 /* ---- The redesign (docs/design/launcher-redesign.md §7) ---- */
 .page {
-  padding: 20px 28px 0;
+  padding: 0 28px 20px;
 }
 
+/* Stuck at the page's top while it scrolls, on the page's colour so the rows go under it; 10 px wider each side for
+   what reaches past the page's edges (the Twitch fold arrow, the cards' hover outline). */
 .head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   min-height: 44px;
-  margin-bottom: 16px;
+  margin: 0 -10px;
+  padding: 20px 10px 14px;
+  background-color: var(--page);
 }
 
 .title {
@@ -355,14 +363,6 @@
   flex: 1;
 }
 
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  margin: 22px 0 8px;
-}
-
 .heading {
   margin: 0 auto 0 0;
   white-space: nowrap;
@@ -372,9 +372,18 @@
 }
 
 .body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  flex: 1 0 auto;
+  margin-top: 12px;
+}
+
+/* The list's heading, for screen readers: the title's line holds the list's search and sort. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .search {
@@ -623,4 +632,105 @@
 
 .twitchMark:hover {
   background-color: rgb(145 70 255 / 18%);
+}
+
+/* With the Twitch row's cards showing, the featured game is a card beside them: one band (Sarah's board: "it should
+   be bigger than a twitch stream but not by much"). */
+.strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.strip .twitch {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.featuredCard {
+  flex: 0 0 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cardPicture {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: black;
+}
+
+/* Brawl's stage pictures (128 x 112) have an 8 px dark frame: scaled so the frame is outside the card, centered
+   (the crop is top and bottom). */
+.cardStage {
+  position: absolute;
+  left: calc(-100% * 8 / 112);
+  top: 50%;
+  width: calc(100% * 128 / 112);
+  transform: translateY(-50%);
+}
+
+/* The clock and the players watching, as the Twitch cards' viewers. */
+.cardPill {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: rgb(0 0 0 / 72%);
+  line-height: 16px;
+}
+
+.cardPill .time,
+.cardPill .eye {
+  gap: 3px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cardPill .liveDot {
+  width: 6px;
+  height: 6px;
+  box-shadow: none;
+}
+
+.cardPicture .featuredWatch {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  min-width: 72px;
+  height: 28px;
+  font-size: 13px !important;
+}
+
+.featuredCard .featuredPlayers {
+  gap: 2px 6px;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.featuredCard .featuredSide,
+.featuredCard .featuredPlayer {
+  gap: 5px;
+}
+
+.featuredCard .featuredStock {
+  width: 20px;
+  height: 20px;
+}
+
+.cardLine {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
