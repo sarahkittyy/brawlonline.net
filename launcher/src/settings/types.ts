@@ -57,6 +57,12 @@ export interface SettingsSchema {
   // else 1-4 frames. Synced to Dolphin.ini `[Online] InputDelay`.
   inputDelay: number;
 
+  // Online: "Match with mobile players" (on by default): off, Unranked, Ranked and 2v2 find only
+  // players on a computer (server/crates/common/src/client_device.rs; Direct and rooms pair anyone).
+  // Synced to Dolphin.ini `[Online] MatchMobile`; a running game takes a change from
+  // matchmaking-settings.json.
+  matchMobile: boolean;
+
   // Online: the game's music in matches and menus. Synced to Dolphin.ini `[Online] Music`.
   enableMusic: boolean;
 

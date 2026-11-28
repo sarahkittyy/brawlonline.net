@@ -37,11 +37,11 @@ Sent to every member after every change (a member joins or leaves, a member publ
    {"uid": "…", "displayName": "alice", "connectCode": "ALIC#4", "idKey": "<64 hex>",
     "kx": "<64 hex>", "kxSig": "<128 hex>"},
    {"uid": "…", "displayName": "bob", "connectCode": "BO#77", "idKey": "<64 hex>",
-    "kx": null, "kxSig": null}
+    "kx": null, "kxSig": null, "mobile": true}
  ]}
 ```
 
-`kind` is `room` or `match`. Members are in joining order, at most 4, the receiver included. `kx` and `kxSig` are null until that member has sent `chat-key` for this group.
+`kind` is `room` or `match`. Members are in joining order, at most 4, the receiver included. `kx` and `kxSig` are null until that member has sent `chat-key` for this group. `mobile` (from mm after 2026-12-01; absent for a computer) says the member plays on a phone or tablet (their `hello`'s `device`, `common::client_device`): the chat window draws a phone before their name. Display only.
 
 ### `chat-key` (client → server)
 

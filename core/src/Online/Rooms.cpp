@@ -883,6 +883,38 @@ void PollJoinRequest()
 // while this Dolphin runs. The setting is Dolphin's from now on (Dolphin.ini, which the launcher
 // writes too: Dolphin's own save of its settings keeps it), and a running game takes it from its
 // next frame, a P+ game or an Other Games room's session alike. Read and deleted.
+// matchmaking-settings.json from the launcher ("Match with mobile players" changed while the game
+// runs): {"version": 1, "matchMobile": bool}. Taken into [Online] MatchMobile (Dolphin.ini, which
+// the launcher writes too) for the next search, and deleted.
+void PollMatchmakingSettings()
+{
+  const std::string path = OnlineDir() + "matchmaking-settings.json";
+  if (!File::Exists(path))
+    return;
+  std::string text;
+  const bool read = File::GetSize(path) <= MAX_REQUEST_FILE && File::ReadFileToString(path, text);
+  File::Delete(path, File::IfAbsentBehavior::NoConsoleWarning);
+  std::unique_lock lk(s_mutex);
+  picojson::value v;
+  if (!read || !picojson::parse(v, text).empty() || !v.is<picojson::object>())
+  {
+    Log("matchmaking-settings.json unreadable or not a JSON object: ignored");
+    return;
+  }
+  const auto& o = v.get<picojson::object>();
+  const auto version = o.find("version");
+  const auto match_mobile = o.find("matchMobile");
+  if (version == o.end() || !version->second.is<double>() || version->second.get<double>() != 1 ||
+      match_mobile == o.end() || !match_mobile->second.is<bool>())
+  {
+    Log("matchmaking-settings.json: not version 1 with matchMobile: ignored");
+    return;
+  }
+  const bool on = match_mobile->second.get<bool>();
+  Log(fmt::format("launcher: match with mobile players {}", on ? "on" : "off"));
+  Config::SetBaseOrCurrent(Config::ONLINE_MATCH_MOBILE, on);
+}
+
 void PollInputDelayRequest()
 {
   const std::string path = OnlineDir() + "input-delay.json";
@@ -1617,7 +1649,7 @@ void Thread()
         {
           const BrawlOnline::EngineIdentity engine = BrawlOnline::ThisEngine();
           Send(peer, HelloJson(info.uid, info.play_key, APP_VERSION, APP_PLATFORM, chat_key,
-                               engine.name, engine.version));
+                               engine.name, engine.version, APP_DEVICE));
           s.conn = Conn::Hello;
           ++s.hellos;
           conn_started = now;
@@ -1890,6 +1922,7 @@ void Thread()
       next_file = now + FILE_POLL;
       PollJoinRequest();
       PollInputDelayRequest();
+      PollMatchmakingSettings();
       InputView::PollLauncherFile(OnlineDir());
       Chat::PollLauncherFile(OnlineDir());
       QuickChat::PollFile(OnlineDir());

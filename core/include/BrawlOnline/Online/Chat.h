@@ -68,6 +68,7 @@ struct Member
   bool is_me = false;
   bool has_key = false;  // can read what is sent (its group key checked out)
   bool hidden = false;   // ignored: their lines are covered
+  bool mobile = false;   // plays on a phone or tablet (mm's `mobile`): a phone by their name
   int color = 0;  // 0-3, by joining order
 };
 

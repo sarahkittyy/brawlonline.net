@@ -563,17 +563,45 @@ struct ClientBuild {
     /// report #406: a recomp of the old netcode was paired with a Dolphin of the new while its
     /// release was still building, and every game ended at the barrier, "match setup differs").
     netcode: u32,
+    /// [`common::client_device::class`]: `desktop` or `mobile`. Chat shows a phone by a mobile
+    /// player's name.
+    device: &'static str,
+    /// A ticket's `matchMobile` (the player's "Match with mobile players"; true when left out, and
+    /// for a `hello`): false keeps mobile players out of its queue matches ([`Self::can_queue_with`]).
+    match_mobile: bool,
 }
 
 impl ClientBuild {
-    fn new(app_version: String, platform: String, engine: &str, engine_version: &str, netcode: Option<u32>) -> Self {
+    fn new(
+        app_version: String,
+        platform: String,
+        engine: &str,
+        engine_version: &str,
+        netcode: Option<u32>,
+        device: &str,
+    ) -> Self {
         ClientBuild {
+            device: common::client_device::class(device, &platform),
             platform,
             engine: common::client_engine::name(engine),
             engine_version: common::client_engine::version(engine_version),
             netcode: common::client_engine::netcode(netcode, parse_version(&app_version)),
             app_version,
+            match_mobile: true,
         }
+    }
+
+    /// With the ticket's `matchMobile` (None, from builds before the field: true).
+    fn with_match_mobile(self, match_mobile: Option<bool>) -> Self {
+        ClientBuild { match_mobile: match_mobile.unwrap_or(true), ..self }
+    }
+
+    /// Whether the queues (Unranked, Ranked, 2v2) may put these two in one match: each player who
+    /// turned off "Match with mobile players" gets no mobile player (`common::client_device`).
+    /// Direct and rooms pair any two.
+    fn can_queue_with(&self, other: &ClientBuild) -> bool {
+        let mobile = common::client_device::MOBILE;
+        (self.match_mobile || other.device != mobile) && (other.match_mobile || self.device != mobile)
     }
 
     /// `dolphin`, `emissary 0.7.0`: for log lines.
@@ -728,6 +756,7 @@ impl Online {
             display_name: self.user.display_name.clone(),
             connect_code: self.code.clone(),
             id_key: self.chat_key?,
+            mobile: self.client.device == common::client_device::MOBILE,
         })
     }
 }
@@ -1964,7 +1993,7 @@ impl Engine {
     /// `hello`: the same checks as a ticket (version, uid, play key), then the connection stays
     /// open as an online connection.
     fn on_hello(&mut self, now: Instant, conn: ConnId, h: common::rooms::Hello, out: &mut Vec<Output>) {
-        let client = ClientBuild::new(h.app_version, h.platform, &h.engine, &h.engine_version, h.netcode);
+        let client = ClientBuild::new(h.app_version, h.platform, &h.engine, &h.engine_version, h.netcode, &h.device);
         if let Some(latest) = self.outdated(&client) {
             let text = self.update_message(&client, &latest);
             return self.refuse_hello(out, conn, &text, Some(latest.clone()));
@@ -2033,7 +2062,8 @@ impl Engine {
         if let Some(name) = unsupported {
             return self.refuse(out, conn, msg::not_available(name));
         }
-        let client = ClientBuild::new(t.app_version, t.platform, &t.engine, &t.engine_version, t.netcode);
+        let client = ClientBuild::new(t.app_version, t.platform, &t.engine, &t.engine_version, t.netcode, &t.device)
+            .with_match_mobile(t.match_mobile);
         if let Some(latest) = self.outdated(&client) {
             let text = self.update_message(&client, &latest);
             return self.refuse(out, conn, text);
@@ -2765,6 +2795,10 @@ impl Engine {
                 if wa.client.netcode != wb.client.netcode {
                     continue;
                 }
+                // A player who turned off "Match with mobile players" plays no phone or tablet.
+                if !wa.client.can_queue_with(&wb.client) {
+                    continue;
+                }
                 if ranked && self.ranked_avoid.contains_key(&pair_key(wa.user.uid, wb.user.uid)) {
                     continue;
                 }
@@ -3150,6 +3184,15 @@ impl Engine {
             return None;
         }
         if players.iter().any(|(w, _)| w.client.netcode != players[0].0.client.netcode) {
+            return None;
+        }
+        // A player who turned off "Match with mobile players" gets no phone or tablet among the
+        // others (opponents, or a teammate the queue picks); a party is its players' own choice.
+        if players
+            .iter()
+            .enumerate()
+            .any(|(a, (wa, ua))| players.iter().skip(a + 1).any(|(wb, ub)| ua != ub && !wa.client.can_queue_with(&wb.client)))
+        {
             return None;
         }
         let widened = players.iter().any(|(w, _)| waited(w) >= self.cfg.region_widen);
@@ -6500,6 +6543,185 @@ mod tests {
         // A Direct ticket waits for a friend, not a queue: no record.
         h.ticket(7, &u[4], "ZZ#9");
         assert!(searches(&h.input(Input::Disconnected { conn: 7 })).is_empty());
+    }
+
+    // ---- Mobile players (common::client_device): everyone plays everyone, unless a player turned
+    // off "Match with mobile players" (a ticket's `matchMobile`)
+
+    impl Harness {
+        /// A ticket of `mode` from a game that says it runs on `device` (and `platform`), and its
+        /// `matchMobile` (None: left out, as builds before the field).
+        fn on_device(
+            &mut self,
+            conn: ConnId,
+            u: &MmUser,
+            mode: u8,
+            target: &str,
+            platform: &str,
+            device: &str,
+            match_mobile: Option<bool>,
+        ) -> Vec<Output> {
+            let mut v = self.ticket_json(u, target, mode);
+            v["platform"] = json!(platform);
+            if !device.is_empty() {
+                v["device"] = json!(device);
+            }
+            if let Some(m) = match_mobile {
+                v["matchMobile"] = json!(m);
+            }
+            self.raw(conn, v.to_string().as_bytes())
+        }
+    }
+
+    #[test]
+    fn the_queues_pair_phones_and_computers_by_default() {
+        for mode in [1u8, 0] {
+            let mut h = Harness::new(default_rules());
+            let u = h.users(4);
+            for c in 1..=4 {
+                h.connect(c, 41000 + c as u16);
+            }
+            assert!(matches(&h.on_device(1, &u[0], mode, "", "win", "desktop", None)).is_empty());
+            let m = matches(&h.on_device(2, &u[1], mode, "", "android", "mobile", None));
+            assert_eq!(m.len(), 1, "mode {mode}");
+            assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
+            // Said in so many words, the same.
+            assert!(matches(&h.on_device(3, &u[2], mode, "", "android", "mobile", Some(true))).is_empty());
+            let m = matches(&h.on_device(4, &u[3], mode, "", "win", "desktop", Some(true)));
+            assert_eq!(m.len(), 1, "mode {mode}");
+            assert_eq!(pair_of(&m[0]), pair_key(u[2].uid, u[3].uid));
+        }
+    }
+
+    #[test]
+    fn a_player_who_turned_off_mobile_players_gets_only_computers() {
+        for mode in [1u8, 0] {
+            let mut h = Harness::new(default_rules());
+            let u = h.users(4);
+            for c in 1..=4 {
+                h.connect(c, 41000 + c as u16);
+            }
+            // A computer that turned it off and a phone wait side by side.
+            assert!(matches(&h.on_device(1, &u[0], mode, "", "win", "desktop", Some(false))).is_empty());
+            assert!(matches(&h.on_device(2, &u[1], mode, "", "android", "mobile", None)).is_empty());
+            h.now += Duration::from_secs(1);
+            // An Android build from before `device` (its platform says it): the phones play.
+            let m = matches(&h.on_device(3, &u[2], mode, "", "android", "", None));
+            assert_eq!(m.len(), 1, "mode {mode}");
+            assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[2].uid));
+            // A computer from a build before either field: it plays the one that turned it off.
+            let mut v = h.ticket_json(&u[3], "", mode);
+            v.as_object_mut().unwrap().remove("platform");
+            let m = matches(&h.raw(4, v.to_string().as_bytes()));
+            assert_eq!(m.len(), 1, "mode {mode}");
+            assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[3].uid));
+            assert_eq!(h.e.waiting_count(), 0, "mode {mode}");
+        }
+    }
+
+    #[test]
+    fn a_player_who_turned_off_mobile_players_waits_however_long_rather_than_play_a_phone() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        // Long past every widening (region, ping, rating), within a ticket's life (ticket_ttl).
+        assert!(matches(&h.on_device(1, &u[0], 1, "", "win", "desktop", Some(false))).is_empty());
+        h.now += Duration::from_secs(300);
+        assert!(matches(&h.on_device(2, &u[1], 1, "", "android", "mobile", None)).is_empty());
+        h.now += Duration::from_secs(250);
+        assert!(matches(&h.input(Input::Tick)).is_empty());
+        assert_eq!(h.e.waiting_count(), 2);
+    }
+
+    #[test]
+    fn a_phone_that_turned_off_mobile_players_plays_computers() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(3);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        assert!(matches(&h.on_device(1, &u[0], 1, "", "android", "mobile", Some(false))).is_empty());
+        assert!(matches(&h.on_device(2, &u[1], 1, "", "android", "mobile", None)).is_empty());
+        h.now += Duration::from_secs(1);
+        let m = matches(&h.on_device(3, &u[2], 1, "", "win", "desktop", None));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
+    }
+
+    #[test]
+    fn direct_pairs_a_phone_and_a_computer_whatever_they_chose() {
+        let mut h = Harness::new(EngineConfig::default());
+        let (a, b) = (user("AAAA#1", "alice"), user("BB#22", "bob"));
+        h.add(&a);
+        h.add(&b);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        assert!(matches(&h.on_device(1, &a, 2, "bb#22", "android", "mobile", None)).is_empty());
+        assert_eq!(matches(&h.on_device(2, &b, 2, "AAAA#1", "win", "desktop", Some(false))).len(), 1);
+    }
+
+    #[test]
+    fn a_2v2_player_who_turned_off_mobile_players_gets_no_phone_in_the_match() {
+        let mut h = Harness::new(EngineConfig::default());
+        let us = h.users(8);
+        let ticket = |h: &mut Harness, i: usize, device: &str, match_mobile: Option<bool>| {
+            let c = i as ConnId + 1;
+            h.connect(c, 1);
+            let mut v = h.ticket_json(&us[i], "", 5);
+            v["device"] = json!(device);
+            if let Some(m) = match_mobile {
+                v["matchMobile"] = json!(m);
+            }
+            matches(&h.raw(c, v.to_string().as_bytes()))
+        };
+        // A computer that turned it off and three phones: no group.
+        assert!(ticket(&mut h, 0, "desktop", Some(false)).is_empty());
+        for i in 1..=3 {
+            assert!(ticket(&mut h, i, "mobile", None).is_empty());
+        }
+        // A computer that didn't: it plays the phones, the other computer still waits.
+        let m = ticket(&mut h, 4, "desktop", None);
+        assert_eq!(m.len(), 1);
+        let mut players = m[0].players.clone();
+        players.sort_unstable();
+        let mut want: Vec<Uuid> = us[1..=4].iter().map(|u| u.uid).collect();
+        want.sort_unstable();
+        assert_eq!(players, want);
+        // Three more computers: it plays them.
+        assert!(ticket(&mut h, 5, "desktop", None).is_empty());
+        assert!(ticket(&mut h, 6, "desktop", None).is_empty());
+        let m = ticket(&mut h, 7, "desktop", None);
+        assert_eq!(m.len(), 1);
+        assert!(m[0].players.contains(&us[0].uid));
+    }
+
+    #[test]
+    fn chat_shows_which_members_play_on_a_phone() {
+        let mut h = Harness::new(EngineConfig::default());
+        let (a, b) = (user("AA#1", "a"), user("BB#1", "b"));
+        h.chatter(1, &a);
+        // b's game runs on a phone.
+        h.add(&b);
+        h.connect(2, 2);
+        let v = json!({
+            "type": "hello",
+            "user": {"uid": b.uid.to_string(), "playKey": h.secret.derive(b.uid, b.play_key_version)},
+            "appVersion": "3.4.0",
+            "platform": "android",
+            "device": "mobile",
+            "chatKey": hex::encode(id_key(&b)),
+        });
+        h.raw(2, v.to_string().as_bytes());
+        let out = h.room(1, json!({"type": "room-create"}));
+        let code = state_of(&out, 1)["code"].as_str().unwrap().to_string();
+        let out = h.room(2, json!({"type": "room-join", "code": code}));
+        for conn in [1, 2] {
+            let g = chat_group(&out, conn).unwrap();
+            assert_eq!(chat_members(&g), uid_list(&[&a, &b]));
+            assert!(g["members"][0].get("mobile").is_none(), "a computer says nothing");
+            assert_eq!(g["members"][1]["mobile"], true);
+        }
     }
 
     #[test]

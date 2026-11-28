@@ -82,6 +82,8 @@ pub struct Candidate {
     pub display_name: String,
     pub connect_code: String,
     pub id_key: [u8; 32],
+    /// Its game runs on a phone or tablet (`common::client_device`): chat shows a phone by its name.
+    pub mobile: bool,
 }
 
 /// A report for the database (`Output::ChatReport`), checked for shape; the signatures are checked
@@ -479,6 +481,7 @@ impl ChatBook {
                 id_key: hex::encode(m.who.id_key),
                 kx: m.kx.map(|(k, _)| hex::encode(k)),
                 kx_sig: m.kx.map(|(_, s)| hex::encode(s)),
+                mobile: m.who.mobile,
             })
             .collect();
         for m in &g.members {
@@ -652,6 +655,7 @@ mod tests {
             display_name: format!("player{n}"),
             connect_code: format!("P#{n}"),
             id_key: [n; 32],
+            mobile: false,
         }
     }
 

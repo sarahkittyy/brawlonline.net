@@ -23,6 +23,7 @@ export function androidDefaultSettings(paths: { replays: string; disc?: string }
       emissaryAutoUpdate: false,
       // 3 frames, fixed: a phone's re-run frames cost more, so fewer rollbacks (EmissaryRecomp docs/android.md).
       inputDelay: 3,
+      matchMobile: true,
       enableMusic: true,
       disableChat: false,
       quickChat: [...DEFAULT_QUICK_CHAT],

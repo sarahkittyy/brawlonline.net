@@ -278,7 +278,7 @@ std::optional<View> ParseView(const picojson::object& o, std::string* why);
 std::string HelloJson(const std::string& uid, const std::string& play_key,
                       const std::string& app_version, const std::string& platform,
                       const std::string& chat_key = {}, const std::string& engine = {},
-                      const std::string& engine_version = {});
+                      const std::string& engine_version = {}, const std::string& device = {});
 enum class Op : u8
 {
   Poll = 0,

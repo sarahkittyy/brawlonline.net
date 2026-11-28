@@ -55,6 +55,12 @@ extern const Info<std::string> ONLINE_SESSION_BACKEND;
 // in every mode (until 2026-10-23 Direct and rooms only), and -3 for 0 frames.
 extern const Info<int> ONLINE_INPUT_DELAY;
 
+// "Match with mobile players" (the launcher's setting, on by default): off, this player's Unranked,
+// Ranked and 2v2 matches have no phones or tablets in them (the ticket's `matchMobile`;
+// server/crates/common/src/client_device.rs). Direct and rooms pair anyone. The launcher changes a
+// running game's through matchmaking-settings.json (Online::Rooms' file poll).
+extern const Info<bool> ONLINE_MATCH_MOBILE;
+
 // The game's music (the launcher's setting). Off applies P+'s "[P+] Music Off" patch, which
 // zeroes the music volume every frame (docs/gameplay-rollback-status.md, Phase 20).
 extern const Info<bool> ONLINE_MUSIC;

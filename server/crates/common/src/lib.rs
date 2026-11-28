@@ -8,6 +8,7 @@
 
 pub mod badges;
 pub mod chat;
+pub mod client_device;
 pub mod client_engine;
 pub mod codes;
 pub mod cooldown;

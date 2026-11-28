@@ -32,6 +32,8 @@ export type SyncedDolphinSettings = {
   netplayNetwork?: string;
   /** The Project+ release on the card (`[Online] PPlusRelease`): replays record it. Written only. */
   pplusRelease?: string;
+  /** "Match with mobile players" (`[Online] MatchMobile`): off, the queues find only computers. Written only. */
+  matchMobile?: boolean;
   /** The input display (`[Online] InputDisplay`, `InputDisplayX/Y/Width`; common/input_display.ts). Written only. */
   inputDisplay?: InputDisplaySettings;
 };
@@ -71,6 +73,9 @@ export async function setOnlineSettings(iniFile: IniFile, options: Partial<Synce
   }
   if (options.inputDelay !== undefined) {
     section.set("InputDelay", String(normalizeInputDelay(options.inputDelay)));
+  }
+  if (options.matchMobile !== undefined) {
+    section.set("MatchMobile", convertBooleanToIniVal(options.matchMobile));
   }
   if (options.enableMusic !== undefined) {
     section.set("Music", convertBooleanToIniVal(options.enableMusic));

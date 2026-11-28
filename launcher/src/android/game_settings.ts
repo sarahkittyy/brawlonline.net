@@ -12,6 +12,7 @@ const KEYS: Record<string, string> = {
   enableNetplayReplays: "enableNetplayReplays",
   useMonthlySubfolders: "enableMonthlySubfolders",
   inputDelay: "inputDelay",
+  matchMobile: "matchMobile",
   enableMusic: "enableMusic",
   disableChat: "disableChat",
   potatoMode: "potatoMode",

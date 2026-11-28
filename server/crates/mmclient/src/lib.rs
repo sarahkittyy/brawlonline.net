@@ -411,6 +411,8 @@ fn search_once(opts: &SearchOptions) -> anyhow::Result<SearchResult> {
         engine: opts.engine.clone(),
         engine_version: opts.engine_version.clone(),
         netcode: opts.netcode,
+        device: String::new(),
+        match_mobile: None,
         ip_address_lan: lan_address,
         ipv6_token: None,
     };
@@ -526,6 +528,8 @@ pub fn search_and_linger(
         engine: opts.engine.clone(),
         engine_version: opts.engine_version.clone(),
         netcode: opts.netcode,
+        device: String::new(),
+        match_mobile: None,
         ip_address_lan: format!("127.0.0.1:{local_port}"),
         ipv6_token: None,
     };

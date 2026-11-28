@@ -24,6 +24,9 @@ export const GameSettingsMessages = {
   inputDelayNormal: () => "Normal",
   inputDelaySmooth: () => "Smooth",
   inputDelayFrames: (frames: number) => (frames === 1 ? "1 frame" : `${frames} frames`),
+  matchMobile: () => "Match with mobile players",
+  matchMobileDescription: () =>
+    "Unranked, Ranked and 2v2 can match you with players on phones and tablets. Turn off to play only players on a computer.",
   enableMusic: () => "Music",
   enableMusicDescription: () => "Play the game's music in menus and matches.",
   potatoMode: () => "Potato Mode",

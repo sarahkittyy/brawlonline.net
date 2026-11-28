@@ -751,6 +751,11 @@ TEST(RoomMessages, Requests)
   EXPECT_EQ(HelloJson("u", "k", "0.2.5", "linux", "", "dolphin", ""),
             R"({"appVersion":"0.2.5","engine":"dolphin","gameAlive":true,"pairRoom":true,)"
             R"("platform":"linux","type":"hello","user":{"playKey":"k","uid":"u"}})");
+  // The device class (User.h, APP_DEVICE): the queues match a phone only with phones.
+  EXPECT_EQ(HelloJson("u", "k", "0.2.5", "android", "", "emissary", "0.7.0", "mobile"),
+            R"({"appVersion":"0.2.5","device":"mobile","engine":"emissary","engineVersion":"0.7.0",)"
+            R"("gameAlive":true,"pairRoom":true,"platform":"android","type":"hello",)"
+            R"("user":{"playKey":"k","uid":"u"}})");
 }
 
 // The engine the servers learn (core/include/BrawlOnline/Engine.h): Dolphin says so with its own

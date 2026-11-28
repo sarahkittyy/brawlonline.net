@@ -88,6 +88,13 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
     await dolphinManager.sendInputDelayToGame(inputDelay);
   });
 
+  settingsManager.onSettingChange("matchMobile", async (matchMobile) => {
+    const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
+    await installation.updateSettings({ matchMobile });
+    // A running game's next search goes by it.
+    await dolphinManager.sendMatchmakingSettingsToGame(matchMobile);
+  });
+
   // Replays and spectated games play with the same music setting as the game.
   settingsManager.onSettingChange("enableMusic", async (enableMusic) => {
     await Promise.all(

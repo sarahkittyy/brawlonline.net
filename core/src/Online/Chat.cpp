@@ -83,6 +83,7 @@ struct MemberState
   std::string uid;
   std::string name;
   std::string code;
+  bool mobile = false;  // mm says the member plays on a phone or tablet
   CC::Key32 id_key{};
   std::optional<CC::Key32> kx;    // verified against id_key
   std::optional<CC::Key32> pair;  // the pair key with this member (others only)
@@ -605,6 +606,7 @@ void QueueRejoinLocked(Clock::time_point now)
 struct ParsedMember
 {
   std::string uid, name, code;
+  bool mobile = false;
   CC::Key32 id_key{};
   std::optional<CC::Key32> kx;
   std::optional<CC::Sig64> kx_sig;
@@ -657,6 +659,9 @@ std::optional<std::vector<ParsedMember>> ParseMembers(const picojson::value* v, 
     m.name = CleanOr(*name, ChatText::MAX_NAME_CODE_POINTS, "?");
     m.code = CleanOr(*code, ChatText::MAX_NAME_CODE_POINTS, "");
     m.id_key = *id;
+    // Only shown (a phone by the name): anything but true is a computer, as from mm before it.
+    const picojson::value* mobile = Get(mo, "mobile");
+    m.mobile = mobile && mobile->is<bool>() && mobile->get<bool>();
     const picojson::value* kx = Get(mo, "kx");
     const picojson::value* kx_sig = Get(mo, "kxSig");
     if (kx && kx->is<std::string>() && kx_sig && kx_sig->is<std::string>())
@@ -750,6 +755,7 @@ void OnGroup(const picojson::object& o, Clock::time_point now)
     m.uid = p.uid;
     m.name = p.name;
     m.code = p.code;
+    m.mobile = p.mobile;
     if (m.id_key != p.id_key)
     {
       m.kx.reset();
@@ -1126,6 +1132,7 @@ std::optional<View> GetView(u64 known_serial)
     out.is_me = m.uid == s.you;
     out.has_key = m.kx.has_value();
     out.hidden = s.hidden.contains(m.uid);
+    out.mobile = m.mobile;
     out.color = static_cast<int>(i % MAX_MEMBERS);
     v.members.push_back(std::move(out));
   }

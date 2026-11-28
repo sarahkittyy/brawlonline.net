@@ -2389,6 +2389,10 @@ Result CmdChatUi(const Args& args)
       names.emplace_back(std::move(no));
     }
     o["names"] = picojson::value(names);
+    picojson::array phones;
+    for (const auto& uid : f.phones)
+      phones.emplace_back(uid);
+    o["phones"] = picojson::value(phones);
     const auto rect = [&](const std::array<float, 4>& r) {
       return picojson::value(picojson::array{num(r[0]), num(r[1]), num(r[2]), num(r[3])});
     };

@@ -110,6 +110,15 @@ pub struct CreateTicket {
     /// the field ([`crate::client_engine::NETCODE_BEFORE_FIELD`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netcode: Option<u32>,
+    /// The device class (`desktop`, `mobile`; [`crate::client_device`]). Empty from builds older
+    /// than the field (their `platform` says it).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub device: String,
+    /// The player's "Match with mobile players" (the launcher's setting, `[Online] MatchMobile`):
+    /// false keeps phones and tablets out of their Unranked, Ranked and 2v2 matches. None (builds
+    /// older than the field) is true.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub match_mobile: Option<bool>,
     #[serde(default)]
     pub ip_address_lan: String,
     /// The token of the game's IPv6 probes (`common::probe6`): mm tells the match's players the

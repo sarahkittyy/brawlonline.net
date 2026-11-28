@@ -246,6 +246,27 @@ TEST_F(OnlineChatUITest, ClickingANameOpensItsMenu)
   }
 }
 
+// A mobile player (mm's `mobile`) has a phone before their name, in the menu bar and on their
+// lines; a computer's member, as from mm before the field, has none.
+TEST_F(OnlineChatUITest, AMobilePlayerHasAPhoneByTheirName)
+{
+  JoinWithBob();
+  for (int i = 0; i < 5; ++i)
+    Frame();
+  EXPECT_TRUE(m_frames.back().phones.empty());
+  EXPECT_EQ(m_frames.back().names.size(), 2u);
+
+  auto bob = Member(BOB, "bob", CC::ToHex(m_bob_id.PublicKey()), {}, {});
+  bob["mobile"] = picojson::value(true);
+  ASSERT_TRUE(Chat::OnServerMessage(
+      Group({picojson::value(Member(ME, "me", m_my_id, {}, {})), picojson::value(bob)})));
+  for (int i = 0; i < 5; ++i)
+    Frame();
+  EXPECT_EQ(m_frames.back().phones, (std::vector<std::string>{BOB, BOB}));
+  // The names are still there, after their phones.
+  ASSERT_EQ(m_frames.back().names.size(), 2u);
+}
+
 // Report... asks first, in the same menu, and its Report button sends Bob's messages to mm (the
 // menu item closed the menu, so the question never came and nothing was ever reported).
 TEST_F(OnlineChatUITest, ReportAsksThenSendsTheReport)
