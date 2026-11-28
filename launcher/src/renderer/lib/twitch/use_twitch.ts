@@ -15,6 +15,11 @@ import { useServices } from "@/services";
 
 /** How often the streams are read (the server asks Twitch once a minute). */
 export const TWITCH_POLL_MS = 60_000;
+/**
+ * A list older than this is not shown. Nothing is read while the launcher window is hidden, so after hours in the
+ * tray the last list (streams long over) would otherwise show until a read answers; the same if reads keep failing.
+ */
+export const TWITCH_STREAMS_MAX_AGE_MS = 3 * TWITCH_POLL_MS;
 /** While a connect waits for Twitch's sign-in in the browser, the connection is read this often. */
 const CONNECT_POLL_MS = 3_000;
 /** A connect stops waiting after this long (the player closed the browser tab). */
@@ -22,20 +27,31 @@ const CONNECT_WAIT_MS = 5 * 60_000;
 
 const NO_STREAMS: TwitchStream[] = [];
 
-/** The live streams, most viewers first (none while logged out). Shared by every place that shows them. */
+/**
+ * The live streams, most viewers first (none while logged out). Shared by every place that shows them. Read again as
+ * soon as the window shows (the interval doesn't run while it is hidden); a list too old to trust shows as none.
+ */
 export const useTwitchStreams = (): TwitchStream[] => {
   const { backendService } = useServices();
   const uid = useAccount((s) => s.user?.uid);
-  const { data } = useQuery({
+  // isFetching is read so a read starting (the window showing again) renders, and the age check below hides an old
+  // list at once rather than when the answer comes.
+  const { data, dataUpdatedAt, isFetching } = useQuery({
     queryKey: ["twitchStreams", uid],
     queryFn: () => backendService.fetchTwitchStreams(),
     enabled: uid != null,
     refetchInterval: TWITCH_POLL_MS,
     staleTime: TWITCH_POLL_MS / 2,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
     retry: false,
   });
-  return data ?? NO_STREAMS;
+  void isFetching;
+  return data && isFresh(dataUpdatedAt, Date.now()) ? data : NO_STREAMS;
 };
+
+/** Whether a streams list read at `readAt` may still be shown at `now`. */
+export const isFresh = (readAt: number, now: number): boolean => now - readAt <= TWITCH_STREAMS_MAX_AGE_MS;
 
 /** A player's live stream, or null when they aren't live. */
 export const useTwitchStream = (uid: string | undefined): TwitchStream | null => {
