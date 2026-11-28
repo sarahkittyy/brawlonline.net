@@ -518,7 +518,7 @@ describe("EmissaryRecomp", () => {
     (em as unknown as { releaseAt: number }).releaseAt = 0;
     const played = await em.prepareForPlay((job) => jobs.push(job));
     expect(played).toMatchObject({ version: "v0.7.1" });
-    expect("exe" in played && played.exe).toContain(path.join("v0.7.1", "WiiCompiled.exe"));
+    expect("exe" in played && played.exe).toBe(path.join(em.root, "program", "WiiCompiled.exe"));
     expect(jobs.some((j) => j.kind === "update" && j.phase === "download")).toBe(true);
     expect(fs.existsSync(path.join(em.root, "versions", "v0.7.0"))).toBe(false);
   });
@@ -614,7 +614,7 @@ describe("EmissaryRecomp", () => {
     const em = make();
     await em.install();
     const got = await em.prepareForPlayback();
-    const linked = path.join(em.root, "playback", "versions", "v0.7.0");
+    const linked = path.join(em.root, "playback", "program");
     expect(got).toEqual({ exe: path.join(linked, "WiiCompiled.exe"), version: "v0.7.0" });
     const play = path.join(em.root, "versions", "v0.7.0");
     for (const file of ["WiiCompiled.exe", "SDL3.dll", path.join("Sys", "files.txt")]) {
@@ -625,16 +625,58 @@ describe("EmissaryRecomp", () => {
     expect(fs.existsSync(path.join(em.root, "playback", "portable.txt"))).toBe(true);
     expect(em.playbackUserData).toBe(path.join(em.root, "playback", "UserData"));
     expect(fs.existsSync(em.playbackUserData)).toBe(true);
-    // Again: the same links (nothing linked twice), and another version's go.
+    // Again: the same links (nothing linked twice), and a version's own folder of before goes.
     await fs.promises.mkdir(path.join(em.root, "playback", "versions", "v0.6.9"), { recursive: true });
     expect(await em.prepareForPlayback()).toEqual(got);
-    expect(await fs.promises.readdir(path.join(em.root, "playback", "versions"))).toEqual(["v0.7.0"]);
+    expect(await fs.promises.readdir(path.join(em.root, "playback", "versions"))).toEqual([]);
     // Not removed while a replay plays in it.
     em.setPlaybackRunning(true);
     await expect(em.remove()).rejects.toThrow(/Close EmissaryRecomp/);
     em.setPlaybackRunning(false);
     await em.remove();
     expect(fs.existsSync(em.root)).toBe(false);
+  });
+
+  it("starts the game from the same folder whatever its version (Windows keeps its volume by the path)", async () => {
+    latest = { tag: "v0.7.0", zip: await ciZip("0.7.0") };
+    const em = make();
+    await em.install();
+    const program = path.join(em.root, "program");
+    const exe = path.join(program, "WiiCompiled.exe");
+    expect(await em.prepareForPlay()).toEqual({ exe, version: "v0.7.0" });
+    expect((await fs.promises.stat(exe)).ino).toBe(
+      (await fs.promises.stat(path.join(em.root, "versions", "v0.7.0", "WiiCompiled.exe"))).ino,
+    );
+    expect(await fs.promises.readFile(path.join(program, "Sys", "files.txt"), "utf8")).toBe(
+      await fs.promises.readFile(path.join(em.root, "versions", "v0.7.0", "Sys", "files.txt"), "utf8"),
+    );
+
+    // Updated: the same path, the new version's files, no folder left over.
+    latest = { tag: "v0.7.1", zip: await ciZip("0.7.1") };
+    (em as unknown as { releaseAt: number }).releaseAt = 0;
+    expect(await em.prepareForPlay()).toEqual({ exe, version: "v0.7.1" });
+    expect((await fs.promises.stat(exe)).ino).toBe(
+      (await fs.promises.stat(path.join(em.root, "versions", "v0.7.1", "WiiCompiled.exe"))).ino,
+    );
+    expect((await fs.promises.readdir(em.root)).filter((n) => n.startsWith("program"))).toEqual(["program"]);
+
+    // A replay of v0.7.1 plays from playback/program/ while v0.7.2 comes: the next replay plays
+    // from v0.7.2's own folder, and program/ is v0.7.2 again once no replay plays.
+    expect(await em.prepareForPlayback()).toMatchObject({ version: "v0.7.1" });
+    em.setPlaybackRunning(true);
+    latest = { tag: "v0.7.2", zip: await ciZip("0.7.2") };
+    await em.install();
+    const during = await em.prepareForPlayback();
+    expect(during).toEqual({
+      exe: path.join(em.playbackRoot, "versions", "v0.7.2", "WiiCompiled.exe"),
+      version: "v0.7.2",
+    });
+    em.setPlaybackRunning(false);
+    expect(await em.prepareForPlayback()).toEqual({
+      exe: path.join(em.playbackRoot, "program", "WiiCompiled.exe"),
+      version: "v0.7.2",
+    });
+    expect(await fs.promises.readdir(path.join(em.playbackRoot, "versions"))).toEqual([]);
   });
 
   it("leaves replays to Dolphin when it can't play them", async () => {
@@ -769,7 +811,7 @@ describe("EmissaryRecomp", () => {
       expect(engineDownloads).toBe(1);
       const played = await em.prepareForPlayback();
       expect(played).toHaveProperty("exe");
-      expect(fs.existsSync(path.join(em.playbackRoot, "versions", "v0.7.6", "engine_usa_v2.dll"))).toBe(true);
+      expect(fs.existsSync(path.join(em.playbackRoot, "program", "engine_usa_v2.dll"))).toBe(true);
     });
 
     it("installs the version again when its main engine is gone", async () => {

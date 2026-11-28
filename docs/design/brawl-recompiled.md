@@ -147,6 +147,8 @@ v0.6.0 has no rollback yet (that is PR #2), and no release has the live online c
 
 Unpacks it into `versions/<tag>/`, without the upstream launcher (`Brawl Recompiled[.exe]`: the game's own update check only works beside it, so the launcher stays the only updater) and without `engine/portable.txt` and `engine/UserData`. The runtime looks for `portable.txt` up to 4 folders above its program, so `<emissary-recomp>/portable.txt` makes `<emissary-recomp>/UserData` its settings, saves and logs, kept across versions.
 
+Play never starts the game from `versions/<tag>/`: before each start that folder is hard-linked into `<emissary-recomp>/program/` (relinked only when the version, its install or its engines changed, linked beside it and swapped in by renames), and the game starts from there; replays and spectating likewise from `playback/program/`. Windows keeps a program's volume in its mixer by the program's full path (`HKCU\Software\Microsoft\Internet Explorer\LowRegistry\Audio\PolicyConfig\PropertyStore`, one entry per `...\versions\v0.7.x\WiiCompiled.exe`), so a folder per version started every update at full volume again. A folder a game may still run from is never relinked (Windows renames a folder whose program runs, so a rename can't tell): Play then starts from `versions/<tag>/` that once, and a replay started while one of the version before plays runs from `playback/versions/<tag>/` that once.
+
 ### 7.3 What would help from the releases
 
 - A small `manifest.json` asset: the protocol version (§7.4), the modes the release can play online (§8.3), and the least launcher version. Until then the launcher can only compare tags.

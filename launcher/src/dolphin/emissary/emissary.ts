@@ -16,6 +16,9 @@
 //                               engine_usa_v2.dll (the engine for processors without AVX2) only
 //                               when this computer's loader names it (missingEngine): releases
 //                               since the split ship it in -Windows-OldCPU.zip
+//   program/                    the version that plays, as hard links of its folder: Play starts
+//                               the game from here, never from versions/<tag>/, as Windows keeps a
+//                               program's volume in its mixer by the program's path (linkProgram)
 //   current.json                the version that plays (its program, its manifest, what it can do)
 //   staged.json                 a newer version, downloaded while the game ran: played next time
 //   game/DATA/                  the disc's game partition (sys/, files/); game.json says whose
@@ -55,7 +58,12 @@ export const EMISSARY_FOLDER = "emissary-recomp";
  * above its program), so it never touches the NAND, card or settings of a game that is open.
  */
 export const EMISSARY_PLAYBACK_FOLDER = "playback";
-/** In a playback version folder once every file of the release is linked in. */
+/**
+ * `<emissary-recomp>/program/` and `playback/program/`: the folder the game starts from, the same
+ * one for every version (linkProgram).
+ */
+export const EMISSARY_PROGRAM_FOLDER = "program";
+/** In a linked program folder once every file of the release is linked in. */
 const MIRROR_DONE = ".brawl-online-linked";
 export const EMISSARY_API = `https://api.github.com/repos/${EMISSARY_REPO}/releases`;
 const DOWNLOAD_PREFIX = `https://github.com/${EMISSARY_REPO}/releases/download/`;
@@ -473,8 +481,8 @@ export class EmissaryRecomp {
   private installing: Promise<EmissaryState> | null = null;
   /** Play's progress (prepareForPlay), while it waits for a download. */
   private onJob: ((job: EmissaryJob) => void) | null = null;
-  /** A replay or spectated game plays in the playback program (prepareForPlayback). */
-  private playbackRunning = false;
+  /** How many replays or spectated games play in the playback program (prepareForPlayback). */
+  private playbackRunning = 0;
   /** Whether a version plays replays, for records from before current.json said (prepareForPlayback). */
   private readonly playbackFeature = new Map<string, boolean>();
   /**
@@ -810,7 +818,7 @@ export class EmissaryRecomp {
       if (!s.installed.playsOnline) {
         return { fallback: { reason: "noOnline" } };
       }
-      return { exe, version: s.installed.version };
+      return { exe: await this.programToStart(exe, this.file(EMISSARY_PROGRAM_FOLDER)), version: s.installed.version };
     } finally {
       this.onJob = null;
     }
@@ -826,9 +834,9 @@ export class EmissaryRecomp {
     return path.join(this.playbackRoot, "UserData");
   }
 
-  /** A replay or spectated game plays in it: not removed meanwhile (setPlaybackRunning). */
+  /** A replay or spectated game plays in it (true), or one closed (false): not removed or relinked meanwhile. */
   setPlaybackRunning(running: boolean) {
-    this.playbackRunning = running;
+    this.playbackRunning = Math.max(0, this.playbackRunning + (running ? 1 : -1));
   }
 
   /**
@@ -876,29 +884,96 @@ export class EmissaryRecomp {
       }
       return { why: `${current.version} has no ${need} for this computer yet` };
     }
-    const linked = path.join(this.playbackRoot, "versions", current.version);
     await fs.promises.mkdir(this.playbackUserData, { recursive: true });
     await fs.promises.writeFile(path.join(this.playbackRoot, "portable.txt"), PORTABLE_TEXT);
-    // (The same version installed again is new files, and an engine added since is one more: linked again.)
-    const engines = (await fs.promises.readdir(path.dirname(exe)).catch(() => [] as string[]))
-      .filter((n) => /^engine_.*\.dll$/i.test(n))
-      .sort();
-    const done = [current.version, current.installedAt, ...engines].join(" ");
-    const marker = await fs.promises.readFile(path.join(linked, MIRROR_DONE), "utf8").catch(() => null);
-    if (marker !== done) {
-      await removeTree(linked);
-      await linkTree(versionDir, linked);
-      await fs.promises.writeFile(path.join(linked, MIRROR_DONE), done);
-      this.log(`EmissaryRecomp ${current.version}: linked into ${linked} for replays and spectating`);
+    const done = await this.linkStamp(current, path.dirname(exe));
+    let linked = path.join(this.playbackRoot, EMISSARY_PROGRAM_FOLDER);
+    let fallback: string | null = null;
+    if (!(await this.linkProgram(versionDir, linked, done, this.playbackRunning > 0))) {
+      // A replay of the version before still plays from it: this version's own folder this time.
+      fallback = current.version;
+      linked = path.join(this.playbackRoot, "versions", current.version);
+      if (!(await this.linkProgram(versionDir, linked, done, true))) {
+        return { why: `${current.version} could not be linked for replays (its folder is in use)` };
+      }
     }
-    // Other versions' links (one may still run: then it goes next time).
+    // The versions' own folders of before, once no replay plays (one may play from them).
     const versions = path.join(this.playbackRoot, "versions");
     for (const name of await fs.promises.readdir(versions).catch(() => [] as string[])) {
-      if (name !== current.version) {
+      if (name !== fallback && this.playbackRunning === 0) {
         await removeTree(path.join(versions, name)).catch(() => undefined);
       }
     }
     return { exe: path.join(linked, program), version: current.version };
+  }
+
+  /** What a linked program folder was linked from: the version, its install and its engines. */
+  private async linkStamp(current: Current, programDir: string): Promise<string> {
+    // (The same version installed again is new files, and an engine added since is one more: linked again.)
+    const engines = (await fs.promises.readdir(programDir).catch(() => [] as string[]))
+      .filter((n) => /^engine_.*\.dll$/i.test(n))
+      .sort();
+    return [current.version, current.installedAt, ...engines].join(" ");
+  }
+
+  /**
+   * `dest` holds `versionDir`'s files as hard links (linkTree), linked from `done` (linkStamp);
+   * false when it can't be made so now. The game starts from the same folder whatever its version:
+   * Windows keeps a program's volume in its mixer by the program's path, so a folder of its own
+   * per version started every update at full volume again (Sarah's board: "every time we update
+   * emissary either on staging or on prod it resets window's stored per-app volume for it").
+   * Never relinked while a game may run from it (`inUse` and it exists: false, nothing touched;
+   * Windows renames a folder whose program runs, and deleting its files would pull them from under
+   * the game), and otherwise linked beside it and swapped in by renames, so it is always whole.
+   */
+  private async linkProgram(versionDir: string, dest: string, done: string, inUse: boolean): Promise<boolean> {
+    const marker = await fs.promises.readFile(path.join(dest, MIRROR_DONE), "utf8").catch(() => null);
+    if (marker === done) {
+      return true;
+    }
+    if (inUse && (await exists(dest))) {
+      return false;
+    }
+    const next = `${dest}.partial`;
+    const old = `${dest}.old`;
+    await removeTree(next);
+    await removeTree(old, { tries: 2 }).catch(() => undefined);
+    await linkTree(versionDir, next);
+    await fs.promises.writeFile(path.join(next, MIRROR_DONE), done);
+    try {
+      if (await exists(dest)) {
+        await fs.promises.rename(dest, old);
+      }
+      await fs.promises.rename(next, dest);
+    } catch (err) {
+      this.log(`EmissaryRecomp: could not link ${versionDir} into ${dest} (${(err as Error).message})`);
+      await removeTree(next).catch(() => undefined);
+      return false;
+    }
+    await removeTree(old, { tries: 2 }).catch(() => undefined);
+    this.log(`EmissaryRecomp: ${path.basename(versionDir)} linked into ${dest}`);
+    return true;
+  }
+
+  /**
+   * The program to start for Play: `exe` (in its version folder) as linked into `dest`
+   * (linkProgram), or `exe` itself when that can't be done now.
+   */
+  private async programToStart(exe: string, dest: string): Promise<string> {
+    const current = await this.readJson<Current>("current.json");
+    if (!current) {
+      return exe;
+    }
+    const versionDir = this.versionDir(current.version);
+    try {
+      const done = await this.linkStamp(current, path.dirname(exe));
+      if (await this.linkProgram(versionDir, dest, done, this.running)) {
+        return path.join(dest, path.relative(versionDir, exe));
+      }
+    } catch (err) {
+      this.log(`EmissaryRecomp: could not link ${versionDir} into ${dest} (${(err as Error).message})`);
+    }
+    return exe;
   }
 
   /** Stops the job that runs. */
@@ -1389,7 +1464,7 @@ export class EmissaryRecomp {
 
   /** Deletes the program, the disc's files, its settings and saves. */
   async remove(): Promise<void> {
-    if (this.running || this.playbackRunning) {
+    if (this.running || this.playbackRunning > 0) {
       throw new EmissaryError("Close EmissaryRecomp first.");
     }
     if (this.job) {
