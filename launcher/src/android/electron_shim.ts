@@ -79,8 +79,30 @@ window.__androidBridge = {
   },
 };
 
+// Main-process modules running in the page (src/android/main.ts; utils/ipc.ts registers their handlers here).
+const localHandlers = new Map<string, (event: unknown, payload: any) => Promise<any>>();
+
+/** A request to one of the app's own endpoints (LauncherBridge): its result. */
+export function callApp(name: string, payload: unknown): Promise<any> {
+  const callId = nextCallId++;
+  return new Promise<any>((resolve, reject) => {
+    pending.set(callId, { resolve, reject });
+    try {
+      native().invoke(callId, name, encode(payload));
+    } catch (err) {
+      pending.delete(callId);
+      reject(err);
+    }
+  }).then((response) => response?.result);
+}
+
 export const ipcRenderer = {
+  emitLocal(name: string, payload: unknown) {
+    window.__androidBridge!.emit(name, encode(payload));
+  },
   invoke(name: string, ...args: any[]): Promise<any> {
+    const local = localHandlers.get(name);
+    if (local) return local(null, args.length <= 1 ? args[0] : args);
     const callId = nextCallId++;
     return new Promise((resolve, reject) => {
       pending.set(callId, { resolve, reject });
@@ -100,7 +122,7 @@ export const ipcRenderer = {
     if (name === "getAppSettingsSync") {
       // The app keeps the changed settings; the defaults are the desktop's, with the phone's folders.
       const paths = decode(native().sendSync("android:paths", "null")) || {};
-      return mergeSettings(androidDefaultSettings({ replays: paths.replays || "" }), answer);
+      return mergeSettings(androidDefaultSettings({ replays: paths.replays || "", disc: paths.disc }), answer);
     }
     return answer;
   },
@@ -155,11 +177,150 @@ export const webUtils = {
 
 // Main-process names the shared modules import (src/utils/ipc.ts); never used in the renderer.
 export const ipcMain = {
-  handle() {},
-  removeHandler() {},
+  handle(name: string, handler: (event: unknown, payload: any) => Promise<any>) {
+    localHandlers.set(name, handler);
+  },
+  removeHandler(name: string) {
+    localHandlers.delete(name);
+  },
+  on() {},
+};
+
+// --- electron.app / safeStorage for main-process modules in the page ------------------------------------------------
+let appPaths: Record<string, string> | null = null;
+function paths(): Record<string, string> {
+  if (!appPaths) appPaths = decode(native().sendSync("android:paths", "null")) || {};
+  return appPaths!;
+}
+export const app = {
+  isPackaged: true,
+  getPath(name: string): string {
+    const p = paths();
+    // userData: the launcher's own files (sessions.json, ...); the rest under the app's data folder.
+    return name === "userData" ? p.launcher : name === "temp" ? p.cache : p.data;
+  },
+  getVersion: () => (window as any).electron?.bootstrap?.appVersion ?? "android",
+  getName: () => "Brawl Online",
+  getLocale: () => navigator.language,
+  getAppPath: () => "/",
+  on() {},
+  whenReady: () => Promise.resolve(),
+};
+export const safeStorage = {
+  isEncryptionAvailable: () => false,
+  encryptString: (s: string) => s,
+  decryptString: (s: string) => s,
+};
+
+// --- fetch: the accounts server has no CORS headers, so its requests go through the app ------------------------------
+// The app answers the status and headers, then sends the body as `__androidStream` events as it reads it (the social
+// and spectate streams are long-lived answers read as they come); events for an answer not yet here wait for it.
+type StreamEvent = { id: number; chunk?: string; end?: boolean; error?: string };
+const streamSinks = new Map<number, (e: StreamEvent) => void>();
+const streamEarly = new Map<number, StreamEvent[]>();
+ipcRenderer.on("__androidStream", (_event: unknown, e: StreamEvent) => {
+  const sink = streamSinks.get(e.id);
+  if (sink) sink(e);
+  else streamEarly.set(e.id, [...(streamEarly.get(e.id) || []), e]);
+});
+
+const pageFetch = window.fetch.bind(window);
+const APP_HOSTS = /^https:\/\/([a-z0-9-]+\.)*brawlonline\.net(\/|$)/i;
+function bytesToBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function abortError(signal?: AbortSignal | null): unknown {
+  return signal?.reason ?? new DOMException("The operation was aborted.", "AbortError");
+}
+
+window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  if (!APP_HOSTS.test(url)) return pageFetch(input, init);
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+  if (signal?.aborted) throw abortError(signal);
+  const headers: Record<string, string> = {};
+  new Headers(init?.headers || (input instanceof Request ? input.headers : undefined)).forEach((v, k) => {
+    headers[k] = v;
+  });
+  const request: Record<string, unknown> = { url, method: init?.method || "GET", headers };
+  const b = init?.body;
+  if (typeof b === "string") request.body = b;
+  else if (b instanceof URLSearchParams) request.body = b.toString();
+  else if (b instanceof Uint8Array) request.bodyBase64 = bytesToBase64(b);
+  else if (b instanceof ArrayBuffer) request.bodyBase64 = bytesToBase64(new Uint8Array(b));
+  else if (b instanceof Blob) request.bodyBase64 = bytesToBase64(new Uint8Array(await b.arrayBuffer()));
+
+  const pending = callApp("android:httpStream", request);
+  const res: { id: number; status: number; headers: Record<string, string> } = await (signal
+    ? Promise.race([
+        pending,
+        new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(abortError(signal)), { once: true })),
+      ]).catch((err) => {
+        // Aborted while waiting: the answer, when it comes, is closed.
+        pending.then((r) => r && callApp("android:httpAbort", { id: r.id })).catch(() => undefined);
+        throw err;
+      })
+    : pending);
+
+  const id = res.id;
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  let done = false;
+  const finish = () => {
+    done = true;
+    streamSinks.delete(id);
+  };
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c;
+    },
+    cancel() {
+      if (!done) {
+        finish();
+        void callApp("android:httpAbort", { id }).catch(() => undefined);
+      }
+    },
+  });
+  const sink = (e: StreamEvent) => {
+    if (done) return;
+    if (e.chunk) controller.enqueue(base64ToBytes(e.chunk));
+    if (e.error !== undefined) {
+      finish();
+      controller.error(new TypeError(`network error: ${e.error}`));
+    } else if (e.end) {
+      finish();
+      controller.close();
+    }
+  };
+  streamSinks.set(id, sink);
+  for (const e of streamEarly.get(id) || []) sink(e);
+  streamEarly.delete(id);
+  signal?.addEventListener(
+    "abort",
+    () => {
+      if (done) return;
+      finish();
+      controller.error(abortError(signal));
+      void callApp("android:httpAbort", { id }).catch(() => undefined);
+    },
+    { once: true },
+  );
+  const nullBody = res.status === 204 || res.status === 304 || init?.method === "HEAD";
+  if (nullBody) {
+    // No body to hand over; the stream's end event still comes and clears the sink.
+    return new Response(null, { status: res.status, headers: res.headers || {} });
+  }
+  return new Response(body, { status: res.status, headers: res.headers || {} });
 };
 export const BrowserWindow = {
   getAllWindows: () => [] as any[],
 };
 
-export default { ipcRenderer, contextBridge, shell, webUtils, ipcMain, BrowserWindow };
+export default { ipcRenderer, contextBridge, shell, webUtils, ipcMain, BrowserWindow, app, safeStorage };

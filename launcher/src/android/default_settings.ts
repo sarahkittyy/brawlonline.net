@@ -6,14 +6,15 @@ import { DEFAULT_QUICK_CHAT } from "@common/quick_chat";
 
 import type { AppSettings } from "../settings/types";
 
-export function androidDefaultSettings(paths: { replays: string }): AppSettings {
+export function androidDefaultSettings(paths: { replays: string; disc?: string }): AppSettings {
   return {
     accounts: {
       activeId: null,
       list: [],
     },
     settings: {
-      isoPath: null,
+      // The disc SetupActivity imported (its extracted files): the launcher's "has a disc".
+      isoPath: paths.disc || null,
       rootSlpPath: paths.replays,
       enableNetplayReplays: true,
       useMonthlySubfolders: true,

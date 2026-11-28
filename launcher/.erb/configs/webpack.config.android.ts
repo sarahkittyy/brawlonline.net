@@ -31,9 +31,18 @@ const configuration = mergeWithCustomize({
       "fs-extra$": android("modules/fs_extra.ts"),
       path$: android("modules/path.ts"),
       crypto$: android("modules/crypto.ts"),
+      fs$: android("modules/fs.ts"),
+      "fs/promises$": android("modules/fs_promises.ts"),
+      zlib$: android("modules/zlib.ts"),
+      os$: android("modules/os.ts"),
     },
   },
   plugins: [
+    // `node:fs` -> `fs`, so the aliases above apply (webpack does not resolve the node: scheme for the web).
+    new webpack.NormalModuleReplacementPlugin(/^node:/, (resource: any) => {
+      resource.request = resource.request.replace(/^node:/, "");
+    }),
+    new webpack.ProvidePlugin({ Buffer: ["buffer", "Buffer"] }),
     new webpack.DefinePlugin({
       "process.type": JSON.stringify("renderer"),
       "process.platform": JSON.stringify("android"),

@@ -59,6 +59,12 @@ export const path = { join, resolve, relative, isAbsolute, normalize, basename, 
 
 // --- crypto (src/utils/ipc.ts hashes payloads with sha1) ---------------------------------------------------------
 export const crypto = {
+  randomUUID(): string {
+    return globalThis.crypto.randomUUID();
+  },
+  randomBytes(n: number): Uint8Array {
+    return globalThis.crypto.getRandomValues(new Uint8Array(n));
+  },
   createHash(algorithm: string) {
     if (algorithm !== "sha1") throw new Error(`crypto shim: ${algorithm} is not available`);
     let data = "";
