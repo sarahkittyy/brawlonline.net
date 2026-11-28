@@ -130,8 +130,9 @@ export function matchSides(
 
 /**
  * The score column: games won for a 1v1 (`2 - 1`, mine first); a free-for-all's place (`2nd`);
- * a team battle's result (Won, Lost). A draw (every player who stayed first) is Draw; `–` before
- * the players' reports agree on the places, or when I left the game.
+ * a team battle's result (Won, Lost); a run of either (`games` set), my wins and the others'.
+ * A draw (every player who stayed first) is Draw; `–` before the players' reports agree on the
+ * places, or when I left the game.
  */
 export function formatMatchScore(
   item: Pick<MatchHistoryItem, "mode" | "room" | "players"> & Pick<Partial<MatchHistoryItem>, "games">,
@@ -146,6 +147,12 @@ export function formatMatchScore(
   }
   if (item.mode !== "room" || !item.room || item.room.mode === "1v1") {
     return formatScore(players);
+  }
+  // A room's free-for-all or team battle games in a row with the same players (Match history's room runs): my wins,
+  // then the games someone else won, as a 2v2 match.
+  if (item.games != null) {
+    const me = players[0]?.uid === myUid ? players[0] : undefined;
+    return me ? `${me.wins} - ${Math.max(item.games - me.wins, 0)}` : "–";
   }
   const place = players[0]?.uid === myUid ? players[0]?.place : null;
   if (place == null) {

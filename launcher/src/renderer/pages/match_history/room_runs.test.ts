@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+
+import { formatMatchScore } from "@/lib/ranked_format";
+import type { MatchHistoryItem, MatchHistoryPlayer, RoomMode } from "@/services/backend/types";
+
+import { condenseRoomRuns, ROOM_RUN_GAP_MS } from "./room_runs";
+
+const player = (uid: string, wins: number, extra: Partial<MatchHistoryPlayer> = {}): MatchHistoryPlayer => ({
+  uid,
+  displayName: uid,
+  connectCode: `${uid.toUpperCase()}#1`,
+  wins,
+  ratingBefore: null,
+  ratingAfter: null,
+  ratingChange: null,
+  ...extra,
+});
+
+const at = (minutes: number) => new Date(Date.UTC(2026, 10, 27, 5, 0) + minutes * 60_000).toISOString();
+
+const roomGame = (
+  id: string,
+  minutes: number,
+  players: MatchHistoryPlayer[],
+  { code = "FXDC", mode = "1v1" as RoomMode, ruleset = null as { code: string; version: number } | null } = {},
+): MatchHistoryItem => ({
+  matchId: id,
+  mode: "room",
+  createdAt: at(minutes),
+  status: "ASSIGNED",
+  ranked: false,
+  players,
+  winner: null,
+  endReason: null,
+  room: { code, mode, ruleset: ruleset && { ...ruleset, name: "Rules", link: "" } },
+});
+
+const unranked = (id: string, minutes: number, players: MatchHistoryPlayer[]): MatchHistoryItem => ({
+  matchId: id,
+  mode: "unranked",
+  createdAt: at(minutes),
+  status: "ASSIGNED",
+  ranked: false,
+  players,
+  winner: null,
+  endReason: null,
+});
+
+describe("condenseRoomRuns", () => {
+  it("makes a room's games in a row with the same players one row, like a set (bug #387)", () => {
+    // Newest first, as the server lists them: tvet won all three, one at a time.
+    const games = [3, 2, 1].map((n) => roomGame(`g${n}`, n * 3, [player("tvet", 1), player("kota", 0)]));
+    const rows = condenseRoomRuns(games);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].matchIds).toEqual(["g3", "g2", "g1"]);
+    expect(rows[0].matchId).toBe("g3");
+    expect(rows[0].createdAt).toBe(at(3));
+    expect(rows[0].players.map((p) => [p.uid, p.wins])).toEqual([
+      ["tvet", 3],
+      ["kota", 0],
+    ]);
+    expect(formatMatchScore(rows[0], "kota")).toBe("0 - 3");
+  });
+
+  it("adds each game's wins by player, whatever slot order the games list them in", () => {
+    const rows = condenseRoomRuns([
+      roomGame("g2", 5, [player("kota", 1), player("tvet", 0)]),
+      roomGame("g1", 1, [player("tvet", 1), player("kota", 0)]),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(formatMatchScore(rows[0], "kota")).toBe("1 - 1");
+  });
+
+  it("starts a new row when someone joins or leaves, the room or its ruleset changes, or another match comes between", () => {
+    const two = () => [player("a", 1), player("b", 0)];
+    const rows = condenseRoomRuns([
+      roomGame("joined", 30, [...two(), player("c", 0)], { mode: "ffa" }),
+      roomGame("r2", 27, two(), { ruleset: { code: "ABCD", version: 2 } }),
+      roomGame("r1", 24, two(), { ruleset: { code: "ABCD", version: 1 } }),
+      roomGame("other-room", 21, two(), { code: "QRST" }),
+      roomGame("g2", 18, two()),
+      unranked("between", 15, two()),
+      roomGame("g1", 12, two()),
+    ]);
+    expect(rows.map((r) => r.matchIds)).toEqual([
+      ["joined"],
+      ["r2"],
+      ["r1"],
+      ["other-room"],
+      ["g2"],
+      ["between"],
+      ["g1"],
+    ]);
+  });
+
+  it("starts a new row after a long pause between two games", () => {
+    const two = () => [player("a", 1), player("b", 0)];
+    const gap = ROOM_RUN_GAP_MS / 60_000;
+    const rows = condenseRoomRuns([
+      roomGame("later", 2 * gap + 2, two()),
+      roomGame("g2", gap + 1, two()),
+      roomGame("g1", 1, two()),
+    ]);
+    expect(rows.map((r) => r.matchIds)).toEqual([["later"], ["g2", "g1"]]);
+  });
+
+  it("keeps a team battle's teams: a team change is a new row", () => {
+    const teams = (aTeam: number) => [
+      player("a", 1, { team: aTeam }),
+      player("b", 1, { team: 0 }),
+      player("c", 0, { team: 1 }),
+    ];
+    const rows = condenseRoomRuns([
+      roomGame("swap", 9, teams(1), { mode: "teams" }),
+      roomGame("g2", 6, teams(0), { mode: "teams" }),
+      roomGame("g1", 3, teams(0), { mode: "teams" }),
+    ]);
+    expect(rows.map((r) => r.matchIds)).toEqual([["swap"], ["g2", "g1"]]);
+  });
+
+  it("scores a free-for-all run by my wins and the won games I didn't win, without one game's place", () => {
+    const ffa = (winner: string | null) =>
+      ["a", "b", "c"].map((uid, i) =>
+        player(uid, uid === winner ? 1 : 0, { place: winner ? i + 1 : null, port: i + 1 }),
+      );
+    // b, a, a draw (nobody won), then a.
+    const rows = condenseRoomRuns([
+      roomGame("g4", 12, ffa("b"), { mode: "ffa" }),
+      roomGame("g3", 9, ffa("a"), { mode: "ffa" }),
+      roomGame("g2", 6, ffa(null), { mode: "ffa" }),
+      roomGame("g1", 3, ffa("a"), { mode: "ffa" }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].games).toBe(3);
+    expect(rows[0].players.every((p) => p.place == null)).toBe(true);
+    expect(formatMatchScore(rows[0], "a")).toBe("2 - 1");
+    expect(formatMatchScore(rows[0], "c")).toBe("0 - 3");
+  });
+
+  it("leaves single games and the other modes as they are", () => {
+    const game = roomGame("g1", 3, [player("a", 0, { place: 2 }), player("b", 1, { place: 1 })], { mode: "ffa" });
+    const set = unranked("u1", 1, [player("a", 2), player("b", 1)]);
+    const rows = condenseRoomRuns([game, set]);
+    expect(rows).toEqual([
+      { ...game, matchIds: ["g1"] },
+      { ...set, matchIds: ["u1"] },
+    ]);
+    expect(formatMatchScore(rows[0], "a")).toBe("2nd");
+  });
+});

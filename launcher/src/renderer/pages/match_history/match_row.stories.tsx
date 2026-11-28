@@ -8,6 +8,7 @@ import type { MatchHistoryItem, MatchHistoryPlayer } from "@/services/backend/ty
 
 import { MatchRow } from "./match_history_page";
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
+import { condenseRoomRuns } from "./room_runs";
 
 export default {
   title: "pages/MatchHistory/MatchRow",
@@ -117,6 +118,50 @@ export const AllModes = () => (
     </TableHead>
     <TableBody>
       {rows.map((m) => (
+        <MatchRow key={m.matchId} item={m} myUid={ME} />
+      ))}
+    </TableBody>
+  </Table>
+);
+
+/** A room's games in a row with the same players, as one row each (bug report #387): a 1v1 run and a free-for-all run. */
+const runs = condenseRoomRuns(
+  [5, 4, 3, 2, 1]
+    .flatMap((n): MatchHistoryItem[] => [
+      {
+        ...base,
+        createdAt: `2026-11-27T05:${10 + n * 3}:00Z`,
+        matchId: `duel-${n}`,
+        mode: "room",
+        ranked: false,
+        room: { code: "FXDC", mode: "1v1" },
+        players: [
+          p("o", "tvet", "TVET#618", { rank: { tier: "gold", division: 2 }, wins: n === 2 ? 0 : 1, port: 1 }),
+          p(ME, "Sarah", "SARA#123", { rank: { tier: "gold", division: 2 }, wins: n === 2 ? 1 : 0, port: 2 }),
+        ],
+      },
+    ])
+    .concat(
+      [3, 2, 1].map((n) => ({
+        ...base,
+        createdAt: `2026-11-26T22:${10 + n * 4}:00Z`,
+        matchId: `ffa-${n}`,
+        mode: "room",
+        ranked: false,
+        room: { code: "TRZM", mode: "ffa" },
+        players: [
+          p("a", "Wario Fan", "WARI#7", { wins: n === 3 ? 1 : 0, port: 1, place: n === 3 ? 1 : 2 }),
+          p(ME, "Sarah", "SARA#123", { wins: n === 3 ? 0 : 1, port: 2, place: n === 3 ? 2 : 1 }),
+          p("b", "Ness", "NESS#12", { port: 3, place: 3 }),
+        ],
+      })),
+    ),
+);
+
+export const RoomRuns = () => (
+  <Table size="small">
+    <TableBody>
+      {runs.map((m) => (
         <MatchRow key={m.matchId} item={m} myUid={ME} />
       ))}
     </TableBody>

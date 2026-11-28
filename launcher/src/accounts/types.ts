@@ -319,7 +319,8 @@ export type MatchHistoryItem = {
     ruleset?: { code: string; name: string; version: number; link: string } | null;
   } | null;
   /** A 2v2 match: its games (each player's `wins` are the ones their team won; the teams change every game).
-   * Absent for the other modes. */
+   * Absent for the other modes, except a room's free-for-all or team battle games that Match history shows as one
+   * row (its room runs): the games somebody won. */
   games?: number;
 };
 

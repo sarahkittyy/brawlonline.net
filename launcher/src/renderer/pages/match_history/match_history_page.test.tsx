@@ -7,6 +7,7 @@ import { LeaderboardRow } from "@/pages/leaderboard/leaderboard_page";
 import type { MatchHistoryItem } from "@/services/backend/types";
 
 import { MatchRow } from "./match_history_page";
+import { condenseRoomRuns } from "./room_runs";
 
 // The replays cell reads the replay folders from the settings store, which loads window.electron's settings.
 vi.mock("@/lib/hooks/use_settings", () => {
@@ -244,6 +245,24 @@ describe("MatchRow", () => {
     expect(cells[0]).toBe("1v1Room KFQB");
     expect(cells[3]).toBe("0 - 1");
     expect(cells[4]).toBe("bobBOB#1");
+  });
+
+  it("shows a free-for-all run (the same players game after game) with each player's wins, not one game's place", () => {
+    const game = (id: string, winner: string) => ({
+      ...roomGame("ffa", [
+        roomPlayer("b", "bob", winner === "b" ? 1 : 2, 1),
+        roomPlayer("me", "ann", winner === "me" ? 1 : 2, 2),
+        roomPlayer("c", "cy", winner === "c" ? 1 : 3, 3),
+      ]),
+      matchId: id,
+    });
+    const [run] = condenseRoomRuns([game("g3", "c"), game("g2", "me"), game("g1", "c")]);
+    const replays = ["g3", "g2", "g1"].map((g) => ({ path: `C:/r/${g}.brep`, ending: "won" as const }));
+    const { container } = render(inTable(<MatchRow item={run} myUid="me" replays={replays} />));
+    const cells = Array.from(container.querySelectorAll("td")).map((td) => td.textContent);
+    expect(cells[3]).toBe("1 - 2");
+    expect(cells[4]).toBe("bobBOB#10 winscyCY#32 wins");
+    expect(cells[5]).toBe("Show 3 games");
   });
 
   it("links a room game's published ruleset to its page", () => {

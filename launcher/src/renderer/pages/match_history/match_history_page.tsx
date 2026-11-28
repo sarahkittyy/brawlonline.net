@@ -42,6 +42,7 @@ import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer, MatchOpp
 
 import { MatchHistoryPageMessages as Messages } from "./match_history_page.messages";
 import { PlayerFilter } from "./player_filter";
+import { type MatchHistoryRow, condenseRoomRuns } from "./room_runs";
 
 /**
  * Match history (docs/design/launcher-redesign.md §10), the sidebar's page above Replays: the logged-in player's matches
@@ -88,6 +89,20 @@ export const MatchHistory = ({
     refresh: true,
   });
   const replays = useMatchReplays(pages.items);
+  // A room's games in a row with the same players are one row (bug report #387); a run cut by a page joins up as the
+  // next page loads.
+  const rows = useMemo(() => condenseRoomRuns(pages.items), [pages.items]);
+  const rowReplays = useMemo(() => {
+    const data = replays.data;
+    const byRow = new Map<string, MatchReplay[] | null>();
+    for (const r of rows) {
+      byRow.set(
+        r.matchId,
+        !data ? null : r.matchIds.length === 1 ? data[r.matchId] ?? null : r.matchIds.flatMap((id) => data[id] ?? []),
+      );
+    }
+    return byRow;
+  }, [rows, replays.data]);
 
   return (
     <>
@@ -128,12 +143,12 @@ export const MatchHistory = ({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {pages.items.map((m) => (
+                {rows.map((m) => (
                   <MatchRow
                     key={m.matchId}
                     item={m}
                     myUid={uid}
-                    replays={replays.data?.[m.matchId] ?? null}
+                    replays={rowReplays.get(m.matchId) ?? null}
                     compact={compact}
                   />
                 ))}
@@ -240,14 +255,17 @@ export const MatchRow = React.memo(function MatchRow({
   replays = null,
   compact = false,
 }: {
-  item: MatchHistoryItem;
+  /** A match, or a room's games in a row with the same players (`matchIds`, room_runs.ts). */
+  item: MatchHistoryItem & Partial<Pick<MatchHistoryRow, "matchIds">>;
   myUid: string;
   replays?: MatchReplay[] | null;
   compact?: boolean;
 }) {
   // A room's team battle: my teammates on my side. A free-for-all: everyone else's place.
   const [mine, others] = matchSides(item, myUid);
-  const showPlaces = item.room?.mode === "ffa";
+  // A room run's free-for-all or team battle: each player's wins, as a 2v2 match's (a 1v1 run's are the score).
+  const runWins = item.mode === "room" && item.room?.mode !== "1v1" && (item.matchIds?.length ?? 1) > 1;
+  const showPlaces = item.room?.mode === "ffa" && !runWins;
   const note = matchNote(item);
   return (
     <TableRow>
@@ -276,7 +294,7 @@ export const MatchRow = React.memo(function MatchRow({
       </TableCell>
       <TableCell>
         {others.map((p) => (
-          <PlayerCell key={p.uid} player={p} showPlace={showPlaces} showWins={item.mode === "twos"} />
+          <PlayerCell key={p.uid} player={p} showPlace={showPlaces} showWins={item.mode === "twos" || runWins} />
         ))}
       </TableCell>
       <TableCell>
