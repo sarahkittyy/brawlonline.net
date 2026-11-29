@@ -317,6 +317,9 @@ export type MatchHistoryItem = {
     mode: RoomMode;
     /** The published ruleset it played (as it was then) and its page; null for P+'s default, custom rules and older games. */
     ruleset?: { code: string; name: string; version: number; link: string } | null;
+    /** The room's best-of set it was a game of: a set's games share `id` (its first game's match id). Absent for a
+     * single game, for games from before sets were recorded and from an older server. */
+    set?: { id: string; bestOf: number } | null;
   } | null;
   /** A 2v2 match: its games (each player's `wins` are the ones their team won; the teams change every game).
    * Absent for the other modes, except a room's free-for-all or team battle games that Match history shows as one

@@ -265,6 +265,25 @@ describe("MatchRow", () => {
     expect(cells[5]).toBe("Show 3 games");
   });
 
+  it("names a room set's length beside the room", () => {
+    const game = (id: string, myWins: number) => ({
+      ...roomGame("1v1", [
+        { ...roomPlayer("b", "bob", null, 1), wins: 1 - myWins },
+        { ...roomPlayer("me", "ann", null, 3), wins: myWins },
+      ]),
+      matchId: id,
+    });
+    const set = (g: MatchHistoryItem): MatchHistoryItem => ({
+      ...g,
+      room: { ...g.room!, set: { id: "g1", bestOf: 5 } },
+    });
+    const [row] = condenseRoomRuns([set(game("g3", 1)), set(game("g2", 1)), set(game("g1", 0))]);
+    const { container } = render(inTable(<MatchRow item={row} myUid="me" />));
+    const cells = Array.from(container.querySelectorAll("td")).map((td) => td.textContent);
+    expect(cells[0]).toBe("1v1Room KFQB · Bo5");
+    expect(cells[3]).toBe("2 - 1");
+  });
+
   it("links a room game's published ruleset to its page", () => {
     const duel = roomGame("1v1", [roomPlayer("b", "bob", 1, 1), roomPlayer("me", "ann", 2, 3)]);
     const link = "https://brawlonline.net/r/BCDFGH";

@@ -3390,6 +3390,7 @@ mod tests {
                 ports: vec![1, 2],
                 teams: None,
                 ruleset: None,
+                set: None,
             }),
             pairs: [0; 4],
         };

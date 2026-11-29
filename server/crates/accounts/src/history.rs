@@ -245,6 +245,18 @@ pub struct MatchRoom {
     /// The published ruleset it played (its page: `/r/<code>`); null for P+'s default, custom
     /// rules and games from before rulesets were recorded.
     pub ruleset: Option<MatchRuleset>,
+    /// The room's set it was a game of (bug report #387): the launcher shows a set's games as one
+    /// row. Absent for a single game and for games from before sets were recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub set: Option<MatchRoomSet>,
+}
+
+/// A room set: its games share `id` (the first game's match id).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchRoomSet {
+    pub id: String,
+    pub best_of: u8,
 }
 
 /// A room game's published ruleset, as it was when played.
@@ -308,6 +320,8 @@ struct Row {
     ruleset_code: Option<String>,
     ruleset_name: Option<String>,
     ruleset_version: Option<i32>,
+    room_set_id: Option<String>,
+    room_set_best_of: Option<i16>,
 }
 
 /// One page of `uid`'s matches older than `before` (newest first); with `players`, only those
@@ -328,7 +342,8 @@ pub async fn matches(
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY").execute(&mut *tx).await?;
     let sql = format!(
         "SELECT m.match_id, m.mode, m.created_at, m.status, m.players, m.winner, m.end_reason,
-                m.room_code, m.room_mode, m.ports, m.teams, m.ruleset_code, m.ruleset_name, m.ruleset_version
+                m.room_code, m.room_mode, m.ports, m.teams, m.ruleset_code, m.ruleset_name, m.ruleset_version,
+                m.room_set_id, m.room_set_best_of
            FROM mm_matches m
           WHERE m.players @> ARRAY[$1]::uuid[]{}
             AND m.players @> $5::uuid[]
@@ -508,6 +523,10 @@ pub async fn matches(
                         name: r.ruleset_name.unwrap_or_default(),
                         version: r.ruleset_version.and_then(|v| u32::try_from(v).ok()).unwrap_or(0),
                         link: String::new(),
+                    }),
+                    set: r.room_set_id.map(|id| MatchRoomSet {
+                        id,
+                        best_of: r.room_set_best_of.and_then(|n| u8::try_from(n).ok()).unwrap_or(0),
                     }),
                 }),
                 _ => None,

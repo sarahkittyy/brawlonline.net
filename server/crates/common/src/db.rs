@@ -110,6 +110,16 @@ pub struct MatchRoom {
     /// The published ruleset it played (`migrations/0009_match_rulesets.sql`); `None` for P+'s
     /// default and custom rules.
     pub ruleset: Option<MatchRuleset>,
+    /// The room's set it was a game of (`migrations/0049_room_sets.sql`); `None` for a single game.
+    pub set: Option<MatchRoomSet>,
+}
+
+/// A room set as its games record it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MatchRoomSet {
+    /// The set's first game's match id.
+    pub id: String,
+    pub best_of: i16,
 }
 
 /// A published ruleset as a room's match records it.
@@ -136,8 +146,8 @@ pub async fn insert_match(
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO mm_matches (match_id, mode, players, is_host, stages, region, room_code, room_mode, ports, teams,
-                                 ruleset_code, ruleset_name, ruleset_version, ruleset_hash)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                                 ruleset_code, ruleset_name, ruleset_version, ruleset_hash, room_set_id, room_set_best_of)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          ON CONFLICT (match_id) DO NOTHING",
     )
     .bind(match_id)
@@ -154,6 +164,8 @@ pub async fn insert_match(
     .bind(room.and_then(|r| r.ruleset.as_ref()).map(|s| s.name.as_str()))
     .bind(room.and_then(|r| r.ruleset.as_ref()).map(|s| s.version))
     .bind(room.and_then(|r| r.ruleset.as_ref()).map(|s| s.hash.as_str()))
+    .bind(room.and_then(|r| r.set.as_ref()).map(|s| s.id.as_str()))
+    .bind(room.and_then(|r| r.set.as_ref()).map(|s| s.best_of))
     .execute(pool)
     .await
     .map(|_| ())

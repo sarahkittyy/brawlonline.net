@@ -84,6 +84,10 @@ pub struct Steps {
 /// Saved with its room when mm stops ([`crate::rooms::RoomBook::save`]).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SetProgress {
+    /// The set's id in the match history: its first game's match id (`mm_matches.room_set_id`,
+    /// bug report #387). Empty in a set saved before it was kept: its next game's id is taken.
+    #[serde(default)]
+    pub id: String,
     pub best_of: u8,
     pub game: u32,
     pub wins: [u8; 2],
@@ -125,6 +129,7 @@ impl SetProgress {
     pub fn new(best_of: u8, sides: [Vec<Seat>; 2], first_striker_bits: u32) -> Self {
         let sides = ordered(sides);
         SetProgress {
+            id: String::new(),
             best_of,
             game: 1,
             wins: [0, 0],

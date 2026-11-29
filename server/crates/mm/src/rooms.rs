@@ -2210,7 +2210,9 @@ impl RoomBook {
             room.set = match room.set_sides() {
                 Some(sides) if room.ruleset.best_of > 0 => {
                     tracing::info!(%code, best_of = room.ruleset.best_of, "room set starts");
-                    Some(SetProgress::new(room.ruleset.best_of, sides, rand::random()))
+                    let mut set = SetProgress::new(room.ruleset.best_of, sides, rand::random());
+                    set.id = match_id.clone();
+                    Some(set)
                 }
                 // Not a set here: single games (a finished set's score stays until then).
                 _ if room.ruleset.best_of > 0 => None,
@@ -2354,6 +2356,14 @@ impl RoomBook {
             "room matched"
         );
         let mode = RoomMode::of(in_game.len(), room.teams);
+        // A set's game carries the set, so Match history shows its games as one row, apart from the
+        // single games before and after it (bug report #387).
+        let set = room.set.as_mut().filter(|s| s.on()).map(|s| {
+            if s.id.is_empty() {
+                s.id = match_id.clone();
+            }
+            common::db::MatchRoomSet { id: s.id.clone(), best_of: i16::from(s.best_of) }
+        });
         outcome.record = Some(RoomRecord {
             match_id: match_id.clone(),
             players: in_game.iter().map(|(_, m)| m.info.uid).collect(),
@@ -2375,6 +2385,7 @@ impl RoomBook {
                     version: i32::try_from(room.ruleset.version).unwrap_or(i32::MAX),
                     hash: room.ruleset.hash(),
                 }),
+                set,
             },
         });
         room.phase = Phase::InGame {
@@ -3039,6 +3050,55 @@ mod tests {
         assert_eq!(last_state(&out, 1)["status"], "waiting");
         let set = play(&mut t, &code, 103);
         assert_eq!((set.game, set.wins), (1, [0, 0]));
+    }
+
+    #[test]
+    fn a_sets_games_record_the_set_and_single_games_none() {
+        // Bug report #387: Match history shows a room set as one row, apart from single games.
+        // A game's match id and the set it records.
+        fn game(t: &mut T, code: &str, ticket: ConnId) -> (String, Option<common::db::MatchRoomSet>) {
+            ready_all(t, &[1, 2]);
+            t.book.ticket(ticket, addr(1), None, String::new(), info(1).uid, code).unwrap();
+            let done = t.book.ticket(ticket + 1, addr(2), None, String::new(), info(2).uid, code).unwrap();
+            let rec = done.record.expect("record");
+            let mut out = vec![];
+            t.book.announce(code, &mut out);
+            (rec.match_id, rec.room.set)
+        }
+        fn back(t: &mut T) {
+            t.req(1, RoomRequest::Back { pickers: None });
+            t.req(2, RoomRequest::Back { pickers: None });
+        }
+        fn won_by_player1(t: &mut T, game: u32) {
+            t.req(1, RoomRequest::Result { game, winner_side: 0, stage: 0x21 });
+            t.req(2, RoomRequest::Result { game, winner_side: 0, stage: 0x21 });
+            back(t);
+        }
+        let set = |id: &str| Some(common::db::MatchRoomSet { id: id.into(), best_of: 3 });
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        join(&mut t, 2, &code);
+        assert_eq!(game(&mut t, &code, 101).1, None);
+        back(&mut t);
+        // A Bo3: both games carry the set's id, its first game's match id.
+        t.req(1, RoomRequest::BestOf { best_of: 3 });
+        let (g1, s1) = game(&mut t, &code, 103);
+        assert_eq!(s1, set(&g1));
+        won_by_player1(&mut t, 1);
+        let (g2, s2) = game(&mut t, &code, 105);
+        assert_ne!(g2, g1);
+        assert_eq!(s2, set(&g1));
+        won_by_player1(&mut t, 2);
+        // The next set is another.
+        let (g3, s3) = game(&mut t, &code, 107);
+        assert_eq!(s3, set(&g3));
+        // Single games again: none.
+        t.req(1, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        t.req(2, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        t.req(1, RoomRequest::Set { resume: false });
+        back(&mut t);
+        t.req(1, RoomRequest::BestOf { best_of: 0 });
+        assert_eq!(game(&mut t, &code, 109).1, None);
     }
 
     #[test]
@@ -4122,7 +4182,8 @@ mod tests {
                 mode: "ffa".into(),
                 ports: vec![1, 2, 3],
                 teams: None,
-                ruleset: None
+                ruleset: None,
+                set: None,
             }
         );
         for (conn, resp) in &done.matched {

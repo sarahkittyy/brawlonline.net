@@ -98,6 +98,7 @@ async fn mm_queries_work_as_pp_mm() {
             version: 2,
             hash: "00".repeat(32),
         }),
+        set: Some(db::MatchRoomSet { id: id.clone(), best_of: 3 }),
     };
     db::insert_match(&pool, &id, 3, &[a, b], a, &[1, 2], "test", Some(&room)).await.unwrap();
     let row: (String, String, Vec<i16>, Option<Vec<i16>>) =
@@ -107,6 +108,13 @@ async fn mm_queries_work_as_pp_mm() {
             .await
             .unwrap();
     assert_eq!(row, ("ABCD".into(), "teams".into(), vec![1, 3], Some(vec![0, 1])));
+    let set: (Option<String>, Option<i16>) =
+        sqlx::query_as("SELECT room_set_id, room_set_best_of FROM mm_matches WHERE match_id = $1")
+            .bind(&id)
+            .fetch_one(&stack.pool)
+            .await
+            .unwrap();
+    assert_eq!(set, (Some(id.clone()), Some(3)));
     // mm reads its recent matches back when it starts (0020_mm_reads_matches.sql).
     let recent = db::recent_matches(&pool, std::time::Duration::from_secs(6 * 3600)).await.unwrap();
     let room_game = recent.iter().find(|m| m.match_id == id).expect("the room's game");

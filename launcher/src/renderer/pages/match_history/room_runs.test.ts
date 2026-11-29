@@ -22,7 +22,12 @@ const roomGame = (
   id: string,
   minutes: number,
   players: MatchHistoryPlayer[],
-  { code = "FXDC", mode = "1v1" as RoomMode, ruleset = null as { code: string; version: number } | null } = {},
+  {
+    code = "FXDC",
+    mode = "1v1" as RoomMode,
+    ruleset = null as { code: string; version: number } | null,
+    set = null as string | null,
+  } = {},
 ): MatchHistoryItem => ({
   matchId: id,
   mode: "room",
@@ -32,7 +37,12 @@ const roomGame = (
   players,
   winner: null,
   endReason: null,
-  room: { code, mode, ruleset: ruleset && { ...ruleset, name: "Rules", link: "" } },
+  room: {
+    code,
+    mode,
+    ruleset: ruleset && { ...ruleset, name: "Rules", link: "" },
+    set: set ? { id: set, bestOf: 3 } : null,
+  },
 });
 
 const unranked = (id: string, minutes: number, players: MatchHistoryPlayer[]): MatchHistoryItem => ({
@@ -91,6 +101,29 @@ describe("condenseRoomRuns", () => {
       ["between"],
       ["g1"],
     ]);
+  });
+
+  it("keeps a room's best-of sets apart: each set is one row, and the single games around them another", () => {
+    const two = (aWins: number) => [player("a", aWins), player("b", 1 - aWins)];
+    const rows = condenseRoomRuns([
+      roomGame("after2", 60, two(1)),
+      roomGame("after1", 57, two(1)),
+      // Two Bo3s back to back between the same players, the first's games far apart (a pause).
+      roomGame("s2g2", 54, two(1), { set: "s2g1" }),
+      roomGame("s2g1", 51, two(1), { set: "s2g1" }),
+      roomGame("s1g3", 48, two(1), { set: "s1g1" }),
+      roomGame("s1g2", 6, two(0), { set: "s1g1" }),
+      roomGame("s1g1", 3, two(1), { set: "s1g1" }),
+      roomGame("before", 1, two(0)),
+    ]);
+    expect(rows.map((r) => r.matchIds)).toEqual([
+      ["after2", "after1"],
+      ["s2g2", "s2g1"],
+      ["s1g3", "s1g2", "s1g1"],
+      ["before"],
+    ]);
+    expect(formatMatchScore(rows[2], "a")).toBe("2 - 1");
+    expect(rows[2].room?.set).toEqual({ id: "s1g1", bestOf: 3 });
   });
 
   it("starts a new row after a long pause between two games", () => {

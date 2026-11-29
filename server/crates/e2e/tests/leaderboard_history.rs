@@ -803,6 +803,7 @@ async fn room_match(
             version: 3,
             hash: "ab".repeat(32),
         }),
+        set: None,
     };
     common::db::insert_match(&stack.pool, &id, 3, &uids, uids[0], &[], "other", Some(&room)).await.unwrap();
     sqlx::query("UPDATE mm_matches SET created_at = $2 WHERE match_id = $1")
@@ -865,6 +866,12 @@ async fn room_games_in_the_history() {
     // 3. A room 1v1 on slots 1 and 3, reported by a only: a wins.
     let m3 = room_match(&stack, "1v1", &[a, e], &[1, 3], None, t0, 3).await;
     room_report(&stack, a, &m3, &[(a, Some(1)), (e, Some(2))]).await;
+    // ... as game 1 of a Bo3 room set (bug report #387: Match history shows a set as one row).
+    sqlx::query("UPDATE mm_matches SET room_set_id = $1, room_set_best_of = 3 WHERE match_id = $1")
+        .bind(&m3)
+        .execute(&stack.pool)
+        .await
+        .unwrap();
     // 4. A free-for-all of three whose two reports disagree: no places.
     let m4 = room_match(&stack, "ffa", &[a, b, e], &[1, 2, 3], None, t0, 4).await;
     room_report(&stack, a, &m4, &[(a, Some(1)), (b, Some(2)), (e, Some(3))]).await;
@@ -931,6 +938,7 @@ async fn room_games_in_the_history() {
         (Some("BCDFGH"), Some("Weekly"))
     );
     assert_eq!(r3["room"]["ruleset"]["version"], 3);
+    assert_eq!(r3["room"]["set"], json!({"id": m3, "bestOf": 3}));
     assert!(r3["room"]["ruleset"]["link"].as_str().unwrap().ends_with("/r/BCDFGH"));
     assert_eq!((player(r3, a)["port"].as_u64(), player(r3, e)["port"].as_u64()), (Some(1), Some(3)));
     assert_eq!((player(r3, a)["wins"].as_u64(), player(r3, e)["wins"].as_u64()), (Some(1), Some(0)));

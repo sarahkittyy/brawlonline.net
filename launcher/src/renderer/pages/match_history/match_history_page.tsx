@@ -36,6 +36,7 @@ import {
   teamName,
 } from "@/lib/ranked_format";
 import { monthDayHourFormat } from "@/lib/time";
+import { RulesetsPageMessages } from "@/pages/rulesets/rulesets_page.messages";
 import { useServices } from "@/services";
 import type { AuthUser } from "@/services/auth/types";
 import type { MatchHistoryFilter, MatchHistoryItem, MatchHistoryPlayer, MatchOpponent } from "@/services/backend/types";
@@ -271,7 +272,13 @@ export const MatchRow = React.memo(function MatchRow({
     <TableRow>
       <TableCell>
         <div>{modeLabel(item.mode, item.room?.mode)}</div>
-        {note && <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{note}</div>}
+        {note && (
+          <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+            {note}
+            {/* A room's best-of set (its games are this row), as the Rulesets page names its length. */}
+            {item.room?.set?.bestOf ? ` · ${RulesetsPageMessages.summaryBestOf(item.room.set.bestOf)}` : null}
+          </div>
+        )}
         {item.room?.ruleset && <RulesetLink ruleset={item.room.ruleset} />}
         {compact && (
           <div style={{ fontSize: 12, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
