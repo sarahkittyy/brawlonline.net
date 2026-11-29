@@ -697,3 +697,27 @@ asset parse), with the engine check disabled 8 of them fail. Against the real fi
 release.py from v0.7.5's binaries with the new loader, served as a local release feed, the real `--engine`: installed
 without v2 on this PC, then with `BRAWL_ENGINE_V2` (a new session, as on an older CPU) a replay fell back to Dolphin, the
 245,735,176-byte engine was downloaded meanwhile, Play then started v0.7.5 and the replay program had it linked.
+
+## 27. Chat typed quickly froze the game (bug report #388, 2026-11-28)
+
+BLUE#727 on v0.7.6, Windows 11 26300: "if i type too quickly in emissary after a match is over, it just crashes". It
+was a hang (launcher: `EmissaryRecomp exit code: cfffffff`, twice), and both hang-watch minidumps (§12) hold the same
+three threads:
+
+- the game's thread, which owns the window: `GXDrawDone` -> `aurora::gx::worker::sync`, waiting for the GX thread;
+- the GX thread: `wait_for_frame_worker_sealed`, waiting for the frame worker;
+- the frame worker: `seal_frame_locked` -> `imgui::render_frame_data` -> `ImGui::Render` -> `EndFrame` ->
+  `ImGui_ImplSDL3_PlatformSetImeData` -> SDL -> imm32 -> a message sent to the window, which only the game's thread
+  takes.
+
+ImGui tells the platform where a text box's caret is whenever it moves, so every keystroke in the chat box was a new
+chance. Fixed in recomp 09f96e3 (aurora `imgui.cpp`/`window.cpp`): the frame worker only notes what ImGui asked for,
+and the window's thread hands it to SDL in its event pump (`imgui::apply_platform_ime`, before SDL pumps, so keys
+already queued are read with text input on). #382 (a CSS chat hang on v0.7.5, also Windows 11 26300, before the hang
+watch) fits the same cause.
+
+It did not reproduce on Windows 11 22631 even on v0.7.6 (harness scratch test `test_scratch_bug388.py`: a Direct set
+against a Dolphin, then 30 chat lines typed into the recomp at a key every 5 ms). After the fix the same test (28
+lines, spaced under mm's 5 lines in 5 s) has every line arrive and the window always responding. Reading a hang dump
+without cdb: walk each thread's stack memory for return addresses in engine_usa.dll's `.text` and name them with
+`llvm-nm` (the release keeps its COFF symbols).
