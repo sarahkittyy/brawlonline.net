@@ -1,4 +1,4 @@
-//! The blog (docs/design/blog.md): the editor's API (admins only), the pages accounts renders and
+//! The blog (docs/design/blog.md): the editor's API (writers and admins), the pages accounts renders and
 //! the uploaded images and videos, against a real Postgres.
 
 use e2e::{Stack, StackOptions};
@@ -52,6 +52,18 @@ async fn blog_posts_pages_and_media() {
     ] {
         assert_eq!((st, body["error"]["code"].as_str()), (403, Some("not_admin")), "{body}");
     }
+
+    // A writer (migration 0051) may use the editor's API, but not the launcher's admin tools.
+    let writer = signup(&s, "writer@x.test", "writer").await;
+    sqlx::query("UPDATE users SET role = 'writer' WHERE email = 'writer@x.test'").execute(&s.pool).await.unwrap();
+    let (st, body) = s.get("/v1/blog/posts", Some(&writer)).await;
+    assert_eq!(st, 200, "{body}");
+    let (st, body) = s.post("/v1/blog/render", Some(&writer), json!({"markdown": "x"})).await;
+    assert_eq!(st, 200, "{body}");
+    let (st, body) = s.get("/v1/admin/players", Some(&writer)).await;
+    assert_eq!((st, body["error"]["code"].as_str()), (403, Some("not_admin")), "{body}");
+    let (_, me) = s.get("/v1/me", Some(&writer)).await;
+    assert_eq!(me["role"], "writer", "{me}");
 
     // Nothing yet.
     let (st, html, headers) = page(&s, "/blog").await;

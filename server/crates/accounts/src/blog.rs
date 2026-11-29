@@ -1,6 +1,6 @@
 //! The blog: `brawlonline.net/blog` (the index: the latest post up top, older ones below) and
 //! `/blog/<slug>` (a post), rendered here from `blog_posts` for people, search engines and link
-//! previews alike, plus the editor's API (`/v1/blog/...`, admins only: `users.role = 'admin'`) and
+//! previews alike, plus the editor's API (`/v1/blog/...`, `users.role` admin or writer) and
 //! the uploaded images and videos (`/blog/media/<name>`). The editor itself is a static page on
 //! the website (`website/blog/write/`), which logs in with the same accounts as the launcher
 //! (`website/auth/auth.js`). Design and the reasons: docs/design/blog.md.
@@ -120,10 +120,11 @@ pub struct PostListItem {
     pub updated_at: DateTime<Utc>,
 }
 
-/// The account, if it may write the blog: logged in (Bearer session) with `role = 'admin'`.
-async fn require_admin(state: &AppState, headers: &HeaderMap) -> ApiResult<UserRow> {
+/// The account, if it may write the blog: logged in (Bearer session) with `role = 'admin'` or
+/// `'writer'` (the blog and nothing else, migration 0051).
+async fn require_writer(state: &AppState, headers: &HeaderMap) -> ApiResult<UserRow> {
     let user = current_user(state, headers).await?;
-    if user.role != "admin" {
+    if user.role != "admin" && user.role != "writer" {
         return Err(ApiError::forbidden("not_admin", "This account can't write the blog."));
     }
     Ok(user)
@@ -191,7 +192,7 @@ fn too_long(what: &str, max: usize) -> ApiError {
 /// `GET /v1/blog/posts`: every post, drafts first (newest change first), then the published ones
 /// (newest first).
 pub async fn list_posts(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Vec<PostListItem>>> {
-    require_admin(&state, &headers).await?;
+    require_writer(&state, &headers).await?;
     let posts = sqlx::query_as::<_, PostListItem>(
         "SELECT id, slug, title, status, published_at, updated_at FROM blog_posts
           ORDER BY (status = 'draft') DESC, COALESCE(published_at, updated_at) DESC, id DESC",
@@ -214,7 +215,7 @@ pub async fn create_post(
     headers: HeaderMap,
     Json(req): Json<CreateReq>,
 ) -> ApiResult<(StatusCode, Json<Post>)> {
-    let user = require_admin(&state, &headers).await?;
+    let user = require_writer(&state, &headers).await?;
     if req.title.chars().count() > MAX_TITLE {
         return Err(too_long("title", MAX_TITLE));
     }
@@ -245,7 +246,7 @@ async fn post_by_id(state: &AppState, id: i64) -> ApiResult<PostRow> {
 
 /// `GET /v1/blog/posts/<id>`.
 pub async fn get_post(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> ApiResult<Json<Post>> {
-    require_admin(&state, &headers).await?;
+    require_writer(&state, &headers).await?;
     Ok(Json(post_by_id(&state, id).await?.into()))
 }
 
@@ -272,7 +273,7 @@ pub async fn update_post(
     Path(id): Path<i64>,
     Json(req): Json<UpdateReq>,
 ) -> ApiResult<Json<Post>> {
-    require_admin(&state, &headers).await?;
+    require_writer(&state, &headers).await?;
     let slug = req.slug.trim();
     check_slug(slug).map_err(|m| ApiError::bad_request("bad_slug", m))?;
     if req.title.chars().count() > MAX_TITLE {
@@ -334,7 +335,7 @@ pub async fn publish_post(
     headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Post>> {
-    let user = require_admin(&state, &headers).await?;
+    let user = require_writer(&state, &headers).await?;
     let post = post_by_id(&state, id).await?;
     if post.title.trim().is_empty() || post.body_md.trim().is_empty() {
         return Err(ApiError::bad_request("empty", "Give the post a title and some text first."));
@@ -356,7 +357,7 @@ pub async fn unpublish_post(
     headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Post>> {
-    let user = require_admin(&state, &headers).await?;
+    let user = require_writer(&state, &headers).await?;
     let row = sqlx::query_as::<_, PostRow>(&format!(
         "UPDATE blog_posts SET status = 'draft', updated_at = now() WHERE id = $1 RETURNING {POST_COLUMNS}"
     ))
@@ -374,7 +375,7 @@ pub async fn delete_post(
     headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> ApiResult<StatusCode> {
-    let user = require_admin(&state, &headers).await?;
+    let user = require_writer(&state, &headers).await?;
     let gone = sqlx::query("DELETE FROM blog_posts WHERE id = $1").bind(id).execute(&state.pool).await?;
     if gone.rows_affected() == 0 {
         return Err(ApiError::not_found());
@@ -403,7 +404,7 @@ pub async fn render_preview(
     headers: HeaderMap,
     Json(req): Json<RenderReq>,
 ) -> ApiResult<Json<RenderResp>> {
-    require_admin(&state, &headers).await?;
+    require_writer(&state, &headers).await?;
     let r = render(&req.markdown);
     Ok(Json(RenderResp { reading_minutes: reading_minutes(r.words), html: r.html, blocks: r.blocks }))
 }
@@ -664,7 +665,7 @@ fn media_storage(e: impl std::fmt::Display) -> ApiError {
 /// `PUT /v1/blog/media`: an image or video, the raw file as the body (`X-File-Name`: its name, URI
 /// encoded, kept for the record). Stored once per content; answers where the post links it.
 pub async fn upload_media(State(state): State<AppState>, headers: HeaderMap, body: Body) -> ApiResult<Json<MediaResp>> {
-    let user = require_admin(&state, &headers).await?;
+    let user = require_writer(&state, &headers).await?;
     let max = state.cfg.blog_media_max_bytes;
     let declared =
         headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());

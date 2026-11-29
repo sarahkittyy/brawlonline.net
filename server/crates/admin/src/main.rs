@@ -384,11 +384,12 @@ enum UserCmd {
     ClearSocials {
         ident: String,
     },
-    /// Set the account's role: `admin` may write the blog (brawlonline.net/blog/write/) and,
-    /// later, whatever else the website's admin pages offer; `user` is everyone else.
+    /// Set the account's role: `admin` may write the blog (brawlonline.net/blog/write/) and use
+    /// the launcher's admin tools (/v1/admin/...); `writer` may write the blog and nothing else
+    /// (a player everywhere else); `user` is everyone else.
     Role {
         ident: String,
-        #[arg(value_parser = ["user", "admin"])]
+        #[arg(value_parser = ["user", "writer", "admin"])]
         role: String,
     },
     /// Check every account's display name and connect code start with the name filter's rules

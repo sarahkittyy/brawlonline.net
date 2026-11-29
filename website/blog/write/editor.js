@@ -86,9 +86,9 @@
   async function start() {
     const session = await BrawlAuth.requireLogin();
     BrawlAuth.mountAccount($("account"));
-    if (!BrawlAuth.hasRole(session, "admin")) {
+    if (!BrawlAuth.hasRole(session, "admin") && !BrawlAuth.hasRole(session, "writer")) {
       $("gate-text").textContent =
-        `${session.user.displayName} can't write the blog. Log out and in with an admin account (pp-admin user role <email> admin).`;
+        `${session.user.displayName} can't write the blog. Log out and in with a writer or admin account (pp-admin user role <email> writer).`;
       return;
     }
     // Logged out in another tab: back to the login page (with this page to come back to).
