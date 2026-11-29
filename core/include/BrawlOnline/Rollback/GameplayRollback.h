@@ -336,13 +336,13 @@ u32 PadsInjectedCount();
 //   stands for an earlier state than the channel's newest one (PadMonotonicOn);
 // - behind schedule (the instant was due earlier, CoreTimingManager::ScheduledHostTime): the
 //   state the controller had then, from a timestamped history: the Wii U adapter's read thread
-//   keeps one (GCAdapter::InputAt), and the harness (Harness::PadOverrideAt). Pads mapped in
-//   Dolphin (keyboard, XInput, SDL...) are read when called and have no past, so such a read is
-//   taken now ("late live"). The polls that make a local input are not behind schedule in a
-//   session (the re-run's are latched, the others come after the throttle's sleep): only a
-//   frame that ran longer than a field makes one late. A sampler thread polling every input
-//   backend would give them a past, but ControllerInterface updates its devices under one mutex,
-//   so it would hold up the SI poll itself;
+//   keeps one (GCAdapter::InputAt), and the harness (Harness::PadOverrideAt). A pad mapped in
+//   Dolphin (keyboard, XInput, SDL...) is read when called; its past is what the input-suggestion
+//   sampler saw of it (Suggest::MappedAt, bug report #399) for a read over 1 ms behind; the
+//   sampler samples only the local player's channel, and only while a peer takes suggestions.
+//   Without that the read is taken now ("late live"). The polls that make a local input are not behind schedule in a session (the re-run's
+//   are latched, the others come after the throttle's sleep): only a frame that ran longer than a
+//   field makes one late;
 // - otherwise (on schedule or ahead of it): now, as before.
 // Each frame's sample is then one field after the last, rolled back or not, and as old as on a
 // frame without a rollback (the loop top's due time minus a field; ~17.5 ms at the loop top,

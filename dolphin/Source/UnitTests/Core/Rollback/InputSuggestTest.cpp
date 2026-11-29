@@ -530,6 +530,66 @@ TEST(InputSuggest, AnEngineLooksBetweenReadsAsTheSamplerThreadDoes)
   EXPECT_EQ(s_sent.size(), 2u);
 }
 
+// A mapped controller's past (bug report #399): a read behind schedule gets the state at its due
+// instant only where the samples around it are close enough to tell.
+TEST(InputSuggest, MappedHistoryGivesTheStateBetweenTwoSamples)
+{
+  using namespace std::chrono_literals;
+  Gprb::Suggest::MappedHistory h;
+  const auto t0 = Clock::now();
+  EXPECT_FALSE(h.At(t0).has_value());  // nothing kept
+  auto pad = [](u16 buttons) {
+    GCPadStatus st{};
+    st.button = buttons;
+    st.isConnected = true;
+    return st;
+  };
+  // A sample every ms: A for 10 ms, then B for 40 ms (a press that a hitch would have hidden).
+  for (int ms = 0; ms < 10; ++ms)
+    h.Push(t0 + 1ms * ms, pad(PAD_BUTTON_A));
+  for (int ms = 10; ms < 50; ++ms)
+    h.Push(t0 + 1ms * ms, pad(PAD_BUTTON_B));
+  EXPECT_FALSE(h.At(t0 - 1ms).has_value());  // before every sample
+  ASSERT_TRUE(h.At(t0 + 5ms).has_value());
+  EXPECT_EQ(h.At(t0 + 5ms)->button, PAD_BUTTON_A);
+  EXPECT_EQ(h.At(t0 + 9500us)->button, PAD_BUTTON_A);
+  EXPECT_EQ(h.At(t0 + 10ms)->button, PAD_BUTTON_B);
+  EXPECT_EQ(h.At(t0 + 30ms)->button, PAD_BUTTON_B);
+  // After the newest sample: the sampler has not shown that time yet (the read takes it now).
+  EXPECT_FALSE(h.At(t0 + 49ms).has_value());
+  EXPECT_FALSE(h.At(t0 + 60ms).has_value());
+  // A gap in the samples longer than MAX_GAP (the sampler stalled): unknown inside it.
+  h.Push(t0 + 80ms, pad(PAD_BUTTON_X));
+  EXPECT_FALSE(h.At(t0 + 60ms).has_value());
+  h.Push(t0 + 81ms, pad(PAD_BUTTON_X));
+  EXPECT_EQ(h.At(t0 + 80ms)->button, PAD_BUTTON_X);
+  // Older than the samples kept: unknown.
+  for (std::size_t i = 0; i < Gprb::Suggest::MappedHistory::SIZE; ++i)
+    h.Push(t0 + 100ms + 1ms * i, pad(PAD_BUTTON_Y));
+  EXPECT_FALSE(h.At(t0 + 5ms).has_value());
+  EXPECT_EQ(h.At(t0 + 200ms)->button, PAD_BUTTON_Y);
+  h.Clear();
+  EXPECT_FALSE(h.At(t0 + 200ms).has_value());
+}
+
+TEST(InputSuggest, AnEnginesLooksAreNoMappedHistory)
+{
+  if (!Gprb::Suggest::Enabled())
+    GTEST_SKIP() << "PPR_GPRB_SUGGEST=0";
+  using namespace std::chrono_literals;
+  Gprb::Suggest::Arm(ENGINE_FORMAT, Capture, 1);
+  Gprb::Suggest::SetHasPeers(true);
+  const auto t0 = Clock::now();
+  GCPadStatus st{};
+  st.button = PAD_BUTTON_A;
+  Gprb::Suggest::Sample(1, st, t0, t0 + 1ms);
+  Gprb::Suggest::Sample(1, st, t0 + 2ms, t0 + 3ms);
+  EXPECT_FALSE(Gprb::Suggest::MappedAt(1, t0 + 2ms).has_value());
+  Gprb::Suggest::Disarm();
+  EXPECT_FALSE(Gprb::Suggest::MappedAt(1, t0 + 2ms).has_value());
+  s_sent.clear();
+}
+
 // Profile (run with --gtest_also_run_disabled_tests --gtest_filter=*InputSuggestBench*): the cost
 // per frame of a remote player's buffer with and without suggestions and the judge, and of the
 // sender's filter, on random gfPadStatus-sized inputs. Prints ns per operation.

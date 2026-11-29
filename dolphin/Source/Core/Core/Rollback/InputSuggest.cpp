@@ -229,6 +229,30 @@ void OnAdapterReport(int chan, const GCPadStatus& st, Clock::time_point t)
 std::thread s_sampler;
 std::atomic<bool> s_sampler_run{false};
 
+// What the sampler saw of channel `s_history_chan` (-1: nothing), for MappedAt. Only Dolphin's
+// sampler thread fills it: an engine's own looks (Sample) are taken as it reads them.
+std::mutex s_history_mutex;
+MappedHistory s_history;
+int s_history_chan = -1;
+
+void ClearMappedHistory()
+{
+  std::lock_guard lk(s_history_mutex);
+  s_history.Clear();
+  s_history_chan = -1;
+}
+
+void PushMappedHistory(int chan, const GCPadStatus& st, Clock::time_point at)
+{
+  std::lock_guard lk(s_history_mutex);
+  if (chan != s_history_chan)
+  {
+    s_history.Clear();
+    s_history_chan = chan;
+  }
+  s_history.Push(at, st);
+}
+
 // The sampler's sleep to its next sample time. MSVC's sleep_until sleeps whole milliseconds
 // (Sleep(ceil(ms))), and Sleep(1) at Dolphin's 1 ms timer resolution lasts one to two timer ticks,
 // so on Windows it waits on a high-resolution waitable timer (Windows 10 1803 and later), which
@@ -341,6 +365,8 @@ void SamplerLoop()
     const std::optional<GCPadStatus> st = chan < 0 ? std::nullopt : Source::SampleMapped(chan);
     if (!st)
     {
+      // Not seen from now on: no sample stands for that time.
+      ClearMappedHistory();
       next = start + std::chrono::milliseconds(50);
       last = {};
       continue;
@@ -352,12 +378,52 @@ void SamplerLoop()
       NoteSampleLocked(start, now, last);
     }
     last = start;
+    PushMappedHistory(chan, *st, now);
     // Stamped after the read: a later time can only tag a later frame, which the change is in too.
     OnReport(chan, HostPadSource::Mapped, *st, now);
     earliest = now + SAMPLE_IDLE_PER_BUSY * busy;
   }
 }
 }  // namespace
+
+void MappedHistory::Push(Clock::time_point at, const GCPadStatus& st)
+{
+  m_entries[m_next] = {at, st};
+  m_next = (m_next + 1) % SIZE;
+  m_size = std::min(m_size + 1, SIZE);
+}
+
+std::optional<GCPadStatus> MappedHistory::At(Clock::time_point t) const
+{
+  // From the newest back: `later` is the sample after the one looked at.
+  const Entry* later = nullptr;
+  for (std::size_t i = 0; i < m_size; ++i)
+  {
+    const Entry& e = m_entries[(m_next + SIZE - 1 - i) % SIZE];
+    if (e.at <= t)
+    {
+      if (!later || later->at - e.at > MAX_GAP)
+        return std::nullopt;
+      return e.status;
+    }
+    later = &e;
+  }
+  return std::nullopt;
+}
+
+std::optional<GCPadStatus> MappedAt(int chan, Clock::time_point t)
+{
+  static const bool on = [] {
+    const char* e = std::getenv("PPR_GPRB_PAD_MAPPED_HISTORY");
+    return !(e && *e == '0');
+  }();
+  if (!on)
+    return std::nullopt;
+  std::lock_guard lk(s_history_mutex);
+  if (chan < 0 || chan != s_history_chan)
+    return std::nullopt;
+  return s_history.At(t);
+}
 
 Clock::duration SamplePeriod()
 {
@@ -755,6 +821,7 @@ void Disarm()
   s_sampler_run = false;
   if (s_sampler.joinable())
     s_sampler.join();
+  ClearMappedHistory();
   std::lock_guard lk(s_mutex);
   s_sender.armed = false;
   s_sender.socket = nullptr;

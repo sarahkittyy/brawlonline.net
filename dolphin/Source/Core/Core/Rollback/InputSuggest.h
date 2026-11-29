@@ -25,13 +25,13 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include <SFML/Network/IpAddress.hpp>
 
 #include "Common/CommonTypes.h"
-
-struct GCPadStatus;
+#include "InputCommon/GCPadStatus.h"
 
 namespace sf
 {
@@ -129,6 +129,40 @@ int SampleChannel();
 void Sample(int chan, const GCPadStatus& st, Clock::time_point start, Clock::time_point end);
 // How often to look (PPR_GPRB_SUGGEST_SAMPLE_HZ, 1000 by default).
 Clock::duration SamplePeriod();
+
+// The recent samples of a mapped controller, each stamped when its read ended (its state then or
+// a little earlier). At(t): the state at `t`, the newest sample at or before it, but only with a
+// later sample too, at most MAX_GAP after it (so the sampler went on past `t` and no change between
+// the two lasted a field). Not thread-safe: the owner locks.
+class MappedHistory
+{
+public:
+  // 512 samples: about half a second at the sampler's 1000 Hz, past MaxFallback (100 ms) and the
+  // reads of a frame catching up after a hitch.
+  static constexpr std::size_t SIZE = 512;
+  static constexpr auto MAX_GAP = std::chrono::milliseconds(16);
+
+  void Push(Clock::time_point at, const GCPadStatus& st);
+  void Clear() { m_size = 0; }
+  std::optional<GCPadStatus> At(Clock::time_point t) const;
+
+private:
+  struct Entry
+  {
+    Clock::time_point at{};
+    GCPadStatus status{};
+  };
+  std::array<Entry, SIZE> m_entries{};
+  std::size_t m_next = 0;
+  std::size_t m_size = 0;
+};
+
+// The local player's controller mapped in Dolphin on SI channel `chan` as Dolphin's sampler thread
+// saw it at `t` (a recent past: MappedHistory::At), for a read of it that comes behind schedule
+// (Gprb::ReadHostPad, bug report #399). Nothing when the sampler does not sample that channel (no
+// suggestions, an adapter, an engine that samples its own controllers) or saw no state for `t`;
+// PPR_GPRB_PAD_MAPPED_HISTORY=0: never.
+std::optional<GCPadStatus> MappedAt(int chan, Clock::time_point t);
 
 // Whether `next` (a gfPadStatus) can start an action that `prev` could not, or end one: a press
 // or release of A, B, X, Y, Z, L, R, Start or the D-pad (P+'s taunts), an analog trigger crossing

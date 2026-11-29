@@ -28,6 +28,7 @@
 #include "BrawlOnline/Online/QuickChat.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/InputTrace.h"
+#include "Core/Rollback/InputSuggest.h"
 #include "Core/Debugger/OSThread.h"
 #include "Core/Harness/Harness.h"
 #include "Core/HW/GCPad.h"
@@ -1140,7 +1141,16 @@ std::optional<GCPadStatus> ReadHostPadAt(int chan, HostPadSource source, Clock::
     return Harness::PadOverrideAt(chan, t);
   if (source == HostPadSource::Adapter)
     return GCAdapter::InputAt(chan, t);
-  return std::nullopt;
+  // A controller mapped in Dolphin (XInput, SDL, a keyboard...): what the input-suggestion sampler
+  // saw of it, for a read over HOST_PAD_LATE behind (one on time takes it now, as before: the
+  // sampler's newest sample can be a ms older than the read). Without it, a frame catching up
+  // after a hitch read the controller now, as did the frames after it, and a press that began and
+  // ended in the hitch was never seen (bug report #399: an Xbox controller's presses "always get
+  // ate" on a laptop with a hitch every second or so; up to 1339 such reads in a game, and
+  // "catching up 0").
+  if (Clock::now() - t <= HOST_PAD_LATE)
+    return std::nullopt;
+  return Suggest::MappedAt(chan, t);
 }
 }  // namespace
 
