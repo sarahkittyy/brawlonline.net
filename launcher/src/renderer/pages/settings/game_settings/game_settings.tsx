@@ -14,6 +14,7 @@ import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useIsoVerification, useIsoVerificationFraction } from "@/lib/hooks/use_iso_verification";
 import {
   useCloseDolphinAfterSpectating,
+  useDisableScreenShake,
   useEnableMusic,
   useEnableStreamGames,
   useIsoPath,
@@ -67,6 +68,7 @@ export const GameSettings = React.memo(() => {
   const verifyFraction = useIsoVerificationFraction(verifying ? isoPath : null);
   const [enableMusic, setEnableMusic] = useEnableMusic();
   const [potatoMode, setPotatoMode] = usePotatoMode();
+  const [disableScreenShake, setDisableScreenShake] = useDisableScreenShake();
   const [enableStreamGames, setEnableStreamGames] = useEnableStreamGames();
   const [closeAfterSpectating, setCloseAfterSpectating] = useCloseDolphinAfterSpectating();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
@@ -137,6 +139,22 @@ export const GameSettings = React.memo(() => {
               label={Messages.potatoMode()}
               description={Messages.potatoModeDescription()}
               disabled={netplayDolphinOpen}
+            />
+          </div>
+        </Tooltip>
+      </SettingItem>
+      <SettingItem>
+        <Tooltip
+          title={netplayDolphinOpen || playbackDolphinOpen ? Messages.closeDolphinToChange() : ""}
+          placement="bottom-start"
+        >
+          <div>
+            <Toggle
+              value={disableScreenShake}
+              onChange={(checked) => setDisableScreenShake(checked)}
+              label={Messages.disableScreenShake()}
+              description={Messages.disableScreenShakeDescription()}
+              disabled={netplayDolphinOpen || playbackDolphinOpen}
             />
           </div>
         </Tooltip>

@@ -548,7 +548,9 @@ namespace PPOM {
         // in for it, this player's included; 0 outside one.
         u8 readySeconds;
         u8 readyPorts;
-        u8 _potatoPad[1];
+        // Dolphin (still v13, this was padding), every frame: 1 = disable screen shake
+        // ([Online] DisableScreenShake; screen_shake.cpp). Only this machine's picture changes.
+        u8 noShake;
         // v12: Dolphin, every frame: the shape this machine shows the picture at, width / height
         // (2.333 a 21:9 window, 1.333 a 4:3 one; 0: as the game draws it). The game draws for
         // that shape (local_aspect.cpp): only what this machine draws changes, the cameras the

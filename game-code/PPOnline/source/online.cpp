@@ -19,6 +19,7 @@
 
 #include "potato.h"
 #include "local_aspect.h"
+#include "screen_shake.h"
 #include "online.h"
 #include "online_menu.h"
 #include "netmenu.h"
@@ -254,6 +255,7 @@ namespace Online {
         AnyoneMenu::install(api);
         BootMenu::install(api);
         LocalAspect::install(api);
+        ScreenShake::install(api);
         Text::installFontFallback(api);
     }
 }

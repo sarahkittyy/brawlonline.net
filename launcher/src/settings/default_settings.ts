@@ -50,6 +50,7 @@ export const defaultAppSettings: AppSettings = {
     disableChat: false,
     quickChat: [...DEFAULT_QUICK_CHAT],
     potatoMode: false,
+    disableScreenShake: false,
     enableStreamGames: true,
     netplayNetwork: "",
     closeDolphinAfterSpectating: true,

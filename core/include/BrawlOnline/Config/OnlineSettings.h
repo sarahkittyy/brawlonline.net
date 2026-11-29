@@ -64,6 +64,11 @@ extern const Info<bool> ONLINE_MUSIC;
 // drawing changes (docs/game-code.md, Potato mode).
 extern const Info<bool> ONLINE_POTATO_MODE;
 
+// Disable screen shake (the launcher's setting): the picture does not shake with the camera's
+// quakes. GameBridge passes it to the game in LOCAL; only this machine's picture changes
+// (docs/game-code.md, Disable screen shake).
+extern const Info<bool> ONLINE_DISABLE_SCREEN_SHAKE;
+
 // A Brawl build's boot runs unthrottled until its first menu (Online/LoadFastForward.h).
 extern const Info<bool> ONLINE_LOAD_FAST_FORWARD;
 

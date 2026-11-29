@@ -125,6 +125,9 @@ constexpr u32 L_POTATO = 0xF0;
 // left to ready up for the next game (0: none running) and the ports locked in for it (bits, this
 // player's included); 0 outside one (ppom.h Local.readySeconds / readyPorts).
 constexpr u32 L_READY_SECONDS = 0xF1, L_READY_PORTS = 0xF2;
+// Still v13 (it was padding): 1 = disable screen shake (ppom.h Local.noShake). A plugin without it
+// ignores the byte.
+constexpr u32 L_NO_SHAKE = 0xF3;
 // v12: the shape this machine shows the picture at, width / height (f32, big-endian): 0 = as the
 // game draws it (ppom.h Local.aspect).
 constexpr u32 L_ASPECT = 0xF4;
@@ -1728,6 +1731,18 @@ void PutPotato(std::vector<u8>& local, bool playing)
   }
 }
 
+// The launcher's "Disable Screen Shake", in every LOCAL write, playbacks included (clip renders get
+// it off on their command line). Never under a whole-machine session, which compares all of guest
+// RAM: the drawn cameras differ.
+void PutNoShake(std::vector<u8>& local)
+{
+  if (local.size() >= L_NO_SHAKE + 1)
+  {
+    local[L_NO_SHAKE] =
+        Config::Get(Config::ONLINE_DISABLE_SCREEN_SHAKE) && !Machine::IsArmed() ? 1 : 0;
+  }
+}
+
 // LOCAL's Direct invite bytes. The code is Rooms' canonical one (NormalizeConnectCode: 2-4
 // letters, '#', 1-9999); it is checked again here, and anything else leaves the bytes zero (the
 // counter still moves, so the game goes to a plain Direct CSS). The launcher's Play unranked /
@@ -2001,6 +2016,7 @@ void SyncPlayback(const Core::CPUThreadGuard& guard, const Located& loc,
     local[i] = R8(guard, loc.local + i);
   PutPotato(local, false);
   PutAspect(local);
+  PutNoShake(local);
   local[L_DESYNCED] = pv.desynced ? 1 : 0;
   local[L_QUIT_LEFT] = pv.quit_left ? 1 : 0;
   local[L_ROOM_JOIN] = 0;
@@ -2049,6 +2065,7 @@ bool SyncRoomWatch(const Core::CPUThreadGuard& guard, const Located& loc,
     local[i] = R8(guard, loc.local + i);
   PutPotato(local, true);
   PutAspect(local);
+  PutNoShake(local);
   local[L_DESYNCED] = pv.desynced ? 1 : 0;
   local[L_QUIT_LEFT] = pv.quit_left ? 1 : 0;
   local[L_ROOM_JOIN] = room.join_seq;
@@ -2322,6 +2339,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     local[i] = R8(guard, loc.local + i);
   PutPotato(local, true);
   PutAspect(local);
+  PutNoShake(local);
   if (local.size() >= L_READY_PORTS + 1)
   {
     local[L_READY_SECONDS] = lobby.twos ? lobby.ready_seconds : 0;
