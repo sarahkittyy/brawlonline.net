@@ -24,6 +24,8 @@ export const RankedFormatMessages = {
   connectionLossBy: (name: string) => `${name}'s connection dropped, their loss`,
   voidConnection: () => "Void: the connection broke, no rating change",
   voidMatchQuality: () => "Void: match quality low, no rating change",
+  /** A Ranked set cancelled at its third desync (the server's DESYNCED); Sarah's words, card 1012. */
+  gameCancelled: () => "Game cancelled",
   voidDisagreement: () => "Void: the reports disagree, no rating change",
   voidNoResult: () => "Void: no result was reported, no rating change",
   voidOther: () => "Void: no rating change",

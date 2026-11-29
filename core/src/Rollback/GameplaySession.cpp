@@ -426,6 +426,10 @@ struct State
   // The last match ended on a desync: reported to the game (LOCAL `desynced`, DESYNC DETECTED
   // and the end without "GAME!") until it has left the match scene.
   bool desynced = false;
+  // Desyncs in this session, and whether the last one was its last allowed (SetDesyncLimit): the
+  // game shows DESYNC_CANCEL_TEXT, and nothing plays it again.
+  u32 session_desyncs = 0;
+  bool desync_cancelled = false;
   // The last match ended on a desync and the next game plays it again (SetDesyncRecovery): this
   // machine's checksums, sent to the others until that game starts, and the desynced game's
   // setup, which the next one repeats.
@@ -2527,6 +2531,7 @@ std::atomic<u32> s_live_delay{0};
 // The running game's input delay for other threads (CurrentInputDelay), -1 without one.
 std::atomic<int> s_current_delay{-1};
 std::atomic<bool> s_desync_recovery{false};  // SetDesyncRecovery
+std::atomic<u32> s_desync_limit{0};  // SetDesyncLimit
 std::function<StageDecision(u32)> s_stage_decider;  // under s_result_callback_mutex
 picojson::object s_local_extra;                      // under s.mutex
 
@@ -4992,7 +4997,26 @@ void EndRunning(Core::System& system, const std::string& reason)
     // every state message until the next game starts, and the setup the next game repeats. The
     // game has no result: Online/Ranked.cpp plays its set game again.
     s.recovery.pending = false;
-    if (reason == "desync" && s_desync_recovery)
+    if (reason == "desync")
+      ++s.session_desyncs;
+    const u32 desync_limit = s_desync_limit;
+    s.desync_cancelled = reason == "desync" && desync_limit != 0 && s.session_desyncs >= desync_limit;
+    if (s.desync_cancelled)
+    {
+      // The session's last desync allowed (SetDesyncLimit; Ranked, card 1012): the game is
+      // cancelled, not played again. Online/Ranked.cpp ends the set.
+      INFO_LOG_FMT(BRAWLBACK, "gprb lobby: game {} desynced, the session's desync {} of {}: cancelled",
+                   NextGame(), s.session_desyncs, desync_limit);
+      GameResult r;
+      r.end = GameEnd::Desync;
+      r.cancelled = true;
+      r.game = NextGame();
+      r.stage = s.setup.stage;
+      r.asl = s.setup.asl;
+      r.frames = s.end_game_frame;
+      ReportGameResult(r);
+    }
+    else if (reason == "desync" && s_desync_recovery)
     {
       RecoveryList& l = s.recovery.list;
       l = {};
@@ -8833,6 +8857,8 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   s.desync_end = false;
   s.desync_frame = -1;
   s.desynced = false;
+  s.session_desyncs = 0;
+  s.desync_cancelled = false;
   s.recovery = {};
   s.quit_left = false;
   s.unheard_ports = 0;
@@ -8930,6 +8956,11 @@ void SetQuitLoses(bool loses)
 void SetDesyncRecovery(bool on)
 {
   s_desync_recovery = on;
+}
+
+void SetDesyncLimit(u32 limit)
+{
+  s_desync_limit = limit;
 }
 
 void SetQualityAbort(bool on)
@@ -9067,6 +9098,7 @@ Lobby GetLobby()
   l.in_match = InMatchPhase();
   l.disconnected = s.disconnected;
   l.desynced = s.desynced;
+  l.desync_cancelled = s.desynced && s.desync_cancelled;
   l.quit_left = s.quit_left;
   l.quality_aborted = s.quality_aborted;
   l.quality_cause = s.quality_cause;
@@ -9815,6 +9847,8 @@ picojson::value Status()
   o["error"] = picojson::value(s.error);
   o["disconnected"] = picojson::value(s.disconnected);
   o["desynced"] = picojson::value(s.desynced);
+  o["session_desyncs"] = picojson::value(static_cast<double>(s.session_desyncs));
+  o["desync_cancelled"] = picojson::value(s.desync_cancelled);
   o["peer_left"] = picojson::value(s.peer_left);
   o["quality_aborted"] = picojson::value(s.quality_aborted);
   o["quality_debt"] = picojson::value(static_cast<double>(s.quality_debt));

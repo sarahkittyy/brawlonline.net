@@ -12,6 +12,7 @@ import type {
   BugReportRequest,
   ChangelogPage,
   ChangelogPageQuery,
+  CooldownNotice,
   LatestChangelog,
   LauncherSettings,
   LeaderboardPage,
@@ -124,6 +125,15 @@ export class AccountsHttpClient {
 
   profile(id: string): Promise<PlayerProfile> {
     return this._request("GET", `/v1/profiles/${encodeURIComponent(id)}`, {});
+  }
+
+  async cooldownNotice(token: string): Promise<CooldownNotice | null> {
+    const body: { notice: CooldownNotice | null } = await this._request("GET", "/v1/me/cooldown", { token });
+    return body.notice ?? null;
+  }
+
+  async dismissCooldownNotice(token: string): Promise<void> {
+    await this._request("POST", "/v1/me/cooldown/dismiss", { token, body: {} });
   }
 
   twitchLink(token: string): Promise<TwitchLink> {

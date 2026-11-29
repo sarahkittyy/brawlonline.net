@@ -40,6 +40,16 @@ pub const BANNED: &str = "This account is banned.";
 pub fn ranked_cooldown(minutes: i64) -> String {
     format!("Ranked cooldown: {minutes} min left\nYour PC or connection ended 3 sets")
 }
+/// A Ranked search during a cooldown for desyncs (`common::ranked::DESYNC_OPPONENTS`), in Sarah's
+/// words (board card 1012), with what is left (`common::cooldown::left_in_words`). The CSS shows it
+/// in red on its status line.
+pub fn desync_cooldown(left: &str) -> String {
+    format!("Ranked cooldown: {left}.\nSubmit a bug report.")
+}
+/// A Ranked search during any other cooldown (`pp-admin cooldown add`).
+pub fn cooldown(left: &str) -> String {
+    format!("Ranked cooldown: {left}.")
+}
 /// The account has no connect code yet.
 pub const NO_CONNECT_CODE: &str = "Pick a connect code in the launcher.";
 /// A Direct search for one's own code.

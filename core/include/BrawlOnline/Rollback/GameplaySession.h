@@ -401,6 +401,14 @@ struct Restore
 // than only ending it (DESYNC DETECTED, no result: Unranked, Direct, a room's game without a set).
 // Every machine of a session sets the same.
 void SetDesyncRecovery(bool on);
+// A Ranked set is cancelled at its `limit`th desync (Sarah's board, card 1012, 2026-11-29: "for
+// ranked, after anyone desyncs 3 times, the game is cancelled"): that desync does not start the
+// game again (SetDesyncRecovery); its GameResult says `cancelled`, the game shows
+// DESYNC_CANCEL_TEXT where DESYNC DETECTED would be (Lobby.desync_cancelled), and
+// Online/Ranked.cpp ends the set. Counted per session (a Ranked set is one session). 0: no limit.
+// Every machine of a session sets the same.
+void SetDesyncLimit(u32 limit);
+constexpr const char* DESYNC_CANCEL_TEXT = "Game cancelled";
 // Whether a 1v1 match that runs too slowly or at too high a round trip for too long is aborted
 // (Ranked, the user's, 2026-10-29; Slippi's poor-performance termination): the session ends as a
 // disconnect on both machines, with Lobby.quality_aborted, and both screens show
@@ -445,6 +453,8 @@ struct Lobby
   bool in_match = false;      // barrier .. running
   bool disconnected = false;  // the session ended because the other players left or went silent
   bool desynced = false;      // the last match ended on a desync, until its scene is left
+  // ... and it was the session's last one allowed (SetDesyncLimit): the game is cancelled
+  bool desync_cancelled = false;
   // This player left a 3-4 player match with the pause screen's quit: its session ended, the
   // others play on (until the next session or match)
   bool quit_left = false;
@@ -551,6 +561,8 @@ struct GameResult
   u16 stage = NO_STAGE;
   u8 asl = 0;      // P+ alternate-stage buttons it was played with
   u32 frames = 0;  // game frames the match ran
+  // Desync: the session's last one allowed (SetDesyncLimit): not played again, the set is over.
+  bool cancelled = false;
 };
 // Called on the CPU thread for every such game; must not block. nullptr removes it.
 void SetGameResultCallback(std::function<void(const GameResult&)> callback);

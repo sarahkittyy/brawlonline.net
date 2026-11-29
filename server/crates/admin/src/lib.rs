@@ -573,6 +573,77 @@ async fn audit_tx(
         .map(|_| ())
 }
 
+/// Starts a cooldown for an account (`pp-admin cooldown add`): it may not search `scope` for
+/// `length` from now. Audit-logged. Returns its id.
+pub async fn add_cooldown(
+    pool: &PgPool,
+    actor: &str,
+    uid: uuid::Uuid,
+    length: chrono::Duration,
+    note: &str,
+) -> anyhow::Result<i64> {
+    use common::cooldown;
+    let mut tx = pool.begin().await?;
+    let now = chrono::Utc::now();
+    let id =
+        cooldown::add(&mut *tx, uid, cooldown::SCOPE_RANKED, cooldown::REASON_ADMIN, note, now, length, actor, false)
+            .await?;
+    let detail = serde_json::json!({"id": id, "scope": cooldown::SCOPE_RANKED, "length": cooldown::format_duration(length),
+                                    "ends_at": now + length, "note": note});
+    audit_tx(&mut tx, actor, "cooldown.add", &uid.to_string(), detail).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// Ends cooldowns now (`pp-admin cooldown remove`): the one with `id`, or every running one of
+/// `uid`. Their rows stay (`cooldown list --ended`), and their launcher popups are done.
+/// Audit-logged. Returns the ids it ended.
+pub async fn end_cooldowns(
+    pool: &PgPool,
+    actor: &str,
+    id: Option<i64>,
+    uid: Option<uuid::Uuid>,
+) -> anyhow::Result<Vec<i64>> {
+    let mut tx = pool.begin().await?;
+    let ended: Vec<(i64, uuid::Uuid, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "UPDATE cooldowns c SET ends_at = now(), notice_pending = false FROM cooldowns old
+          WHERE old.id = c.id AND c.ends_at > now() AND ($1::bigint IS NULL OR c.id = $1)
+            AND ($2::uuid IS NULL OR c.uid = $2) AND ($1::bigint IS NOT NULL OR $2::uuid IS NOT NULL)
+         RETURNING c.id, c.uid, old.ends_at",
+    )
+    .bind(id)
+    .bind(uid)
+    .fetch_all(&mut *tx)
+    .await?;
+    for (id, uid, was) in &ended {
+        audit_tx(&mut tx, actor, "cooldown.remove", &uid.to_string(), serde_json::json!({"id": id, "was_until": was}))
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(ended.into_iter().map(|(id, _, _)| id).collect())
+}
+
+/// Ranked cooldowns of the match quality's own rule (3 sets ended on the player's own end in a
+/// day, `mm_matches.fault`): no `cooldowns` row; `ranked unfault` ends one. Player and until when,
+/// those still running.
+pub async fn fault_cooldowns(
+    pool: &PgPool,
+) -> anyhow::Result<Vec<(uuid::Uuid, Option<String>, chrono::DateTime<chrono::Utc>)>> {
+    Ok(sqlx::query_as(
+        "SELECT f.fault, u.connect_code, f.until FROM (
+             SELECT fault, max(ended_at) + make_interval(secs => $3) AS until FROM mm_matches
+              WHERE fault IS NOT NULL AND ended_at > now() - make_interval(secs => $1)
+              GROUP BY fault HAVING count(*) >= $2) f
+           LEFT JOIN users u ON u.uid = f.fault
+          WHERE f.until > now() ORDER BY f.until DESC",
+    )
+    .bind(common::ranked::COOLDOWN_WINDOW.num_seconds() as f64)
+    .bind(common::ranked::COOLDOWN_FAULTS)
+    .bind(common::ranked::COOLDOWN.num_seconds() as f64)
+    .fetch_all(pool)
+    .await?)
+}
+
 /// A Ranked set that ended on one player's own end, their PC or connection (`mm_matches.fault`,
 /// 0027): [`common::ranked::COOLDOWN_FAULTS`] in a day are a Ranked cooldown.
 #[derive(Debug, Clone, sqlx::FromRow)]

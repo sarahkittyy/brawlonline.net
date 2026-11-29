@@ -48,6 +48,9 @@ constexpr int MODE_TWOS = 5;
 constexpr int MAX_PLAYERS = Gprb::Session::MAX_LOBBY_PLAYERS;
 // Best of three.
 constexpr int WINS_NEEDED = 2;
+// A set is cancelled at its third desync, void (the server's common::ranked::DESYNC_LIMIT; Sarah's
+// board, card 1012).
+constexpr u32 DESYNC_LIMIT = 3;
 constexpr u8 DRAW = 0xFE;
 // Reports: Slippi's game-reporter tries 5 times, backing off.
 constexpr int REPORT_ATTEMPTS = 5;
@@ -103,10 +106,12 @@ std::array<int, 2> s_wins{};
 bool s_set_over = false;
 bool s_peer_gone = false;
 bool s_left_reported = false;
-// The game was aborted for its match quality (OnQualityAbort), and whether the CSS still has to
-// say so (TakeQualityNotice).
+// The game was aborted for its match quality (OnQualityAbort).
 bool s_quality_aborted = false;
-bool s_quality_notice = false;
+// The set was cancelled at its last desync (Gprb::Session::SetDesyncLimit).
+bool s_desync_cancelled = false;
+// What the CSS still has to say about how the set ended (TakeEndNotice), or nullptr.
+const char* s_end_notice = nullptr;
 // The game has been sent to the stage select in this set (GP_FETCH_STEP answered with a stage
 // step). Leaving before that does not count (bug report #37): the "left" says so.
 bool s_stage_select = false;
@@ -407,6 +412,8 @@ void OnSessionStart(const Match& match)
   const bool room_set = match.set && match.set->format.best_of > 0 &&
                         match.players.size() == match.set->members[0].size() + match.set->members[1].size();
   Gprb::Session::SetDesyncRecovery(ranked || room_set);
+  // Ranked: its third desync cancels the set instead (card 1012).
+  Gprb::Session::SetDesyncLimit(ranked ? DESYNC_LIMIT : 0);
   int room_local_port = -1;
   for (const auto& p : match.players)
   {
@@ -479,7 +486,8 @@ void OnSessionStart(const Match& match)
   s_peer_gone = false;
   s_left_reported = false;
   s_quality_aborted = false;
-  s_quality_notice = false;
+  s_desync_cancelled = false;
+  s_end_notice = nullptr;
   s_stage_select = false;
   s_change.reset();
   s_last_status = "ASSIGNED";
@@ -504,6 +512,20 @@ void OnGameResult(const Gprb::Session::GameResult& r)
   std::lock_guard lk(s_mutex);
   if (!s_reporting || (s_active && s_set_over))
     return;
+  if (r.end == Gprb::Session::GameEnd::Desync && r.cancelled && s_active)
+  {
+    // Ranked's last desync allowed (card 1012): the set is cancelled, void on the server whatever
+    // was won before. Over here: GameBridge closes the connection once the game is back on the CSS,
+    // whose status line then says so. No "left" or "opponent left" after it.
+    s_set_over = true;
+    s_desync_cancelled = true;
+    s_end_notice = Gprb::Session::DESYNC_CANCEL_TEXT;
+    NOTICE_LOG_FMT(NETPLAY, "Ranked: set {} cancelled at game {}: its desync {}", s_match_id, r.game,
+                   DESYNC_LIMIT);
+    EnqueueLeave(s_match_id, "desync");
+    EnqueueResult();
+    return;
+  }
   if (r.end == Gprb::Session::GameEnd::Desync)
   {
     // A desync in Ranked or a room's set (SetDesyncRecovery): no result; the session plays the
@@ -630,7 +652,7 @@ void OnQualityAbort(Gprb::PeerData::QualityCause cause, bool early)
   // No "left" or "opponent left" after it: the set ends here for both players.
   s_peer_gone = true;
   s_quality_aborted = true;
-  s_quality_notice = true;
+  s_end_notice = Gprb::Session::QUALITY_ABORT_TEXT;
   const char* name = Gprb::PeerData::QualityCauseName(cause);
   NOTICE_LOG_FMT(NETPLAY, "Ranked: set {} aborted, its match quality is low (seen here: {}{})",
                  s_match_id, name, early ? ", in its first seconds" : "");
@@ -655,16 +677,16 @@ bool InSet()
   return s_active && !s_set_over && !s_peer_gone && !s_left_reported;
 }
 
-bool TakeQualityNotice()
+const char* TakeEndNotice()
 {
   std::lock_guard lk(s_mutex);
-  return std::exchange(s_quality_notice, false);
+  return std::exchange(s_end_notice, nullptr);
 }
 
 void OnSearch()
 {
   std::lock_guard lk(s_mutex);
-  s_quality_notice = false;
+  s_end_notice = nullptr;
   s_change.reset();
   if (s_result_pending)
     s_change_dropped = s_match_id;
@@ -752,6 +774,7 @@ picojson::object Status()
   o["peer_gone"] = picojson::value(s_peer_gone);
   o["left_reported"] = picojson::value(s_left_reported);
   o["quality_aborted"] = picojson::value(s_quality_aborted);
+  o["desync_cancelled"] = picojson::value(s_desync_cancelled);
   o["stage_select"] = picojson::value(s_stage_select);
   o["left_before_session"] = picojson::value(s_left_before_session);
   o["reports_sent"] = picojson::value(static_cast<double>(s_reports_sent));

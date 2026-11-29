@@ -1020,10 +1020,13 @@ namespace OnlineMatch {
         // machines' game states differ) ends the same way with DESYNC DETECTED, as Slippi's hard
         // desync does; the connection stays, so the CSS is ready for the next game.
         bool desync = !test && !lo.disconnected;
+        // 2: that desync cancelled the Ranked set (its third): "Game cancelled" instead.
+        bool cancelled = desync && lo.desynced == 2;
         s_discFrames = 0;
         playSE(3);
-        MatchHud::show(true, desync);
+        MatchHud::show(true, desync, cancelled);
         dbg.scratch[10] |= desync ? 0x100000 : 0x10000;
+        if (cancelled) dbg.scratch[10] |= 0x2000000;
     }
 
     // Every drawn frame (MatchHud's frame hook in gfApplication's loop): the 90-frame end screen,

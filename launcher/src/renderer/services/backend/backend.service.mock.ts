@@ -1,3 +1,4 @@
+import type { CooldownNotice } from "@accounts/types";
 import { Preconditions } from "@common/preconditions";
 import { defaultRuleset, normalizeRuleset, parseRulesetCode, rulesetProblem } from "@common/rulesets";
 import type { PlayKey } from "@dolphin/types";
@@ -493,6 +494,16 @@ class MockBackendClient implements BackendService {
         : others;
     }
     return { ...mockProfile(fakeUserId), ...mockOwnProfileExtras };
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async fetchCooldownNotice(): Promise<CooldownNotice | null> {
+    return null;
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async dismissCooldownNotice(): Promise<void> {
+    // Nothing kept.
   }
 
   private _twitch: TwitchLink = { available: true, linked: null, handle: "demo" };

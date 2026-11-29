@@ -12,6 +12,7 @@ import { ProfileDialog } from "@/components/profile/profile_dialog";
 import { RosettaInstallDialog } from "@/components/rosetta_install_dialog/rosetta_install_dialog";
 import { SocialRoot } from "@/components/social/social_root";
 import { ChangelogDialog } from "@/lib/changelog/changelog_dialog";
+import { CooldownNoticeDialog } from "@/lib/cooldown/cooldown_notice_dialog";
 import { EmissaryDialog } from "@/lib/emissary/emissary_dialog";
 import { installPPlusBuildDialogPreview, PPlusBuildDialog } from "@/lib/pplus/pplus_build_dialog";
 import { installReplayVersionDialogPreview, ReplayVersionDialog } from "@/lib/pplus/replay_version_dialog";
@@ -97,6 +98,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
       <EmissaryDialog />
       <RosettaInstallDialog />
       <ChangelogDialog />
+      <CooldownNoticeDialog />
     </div>
   );
 });

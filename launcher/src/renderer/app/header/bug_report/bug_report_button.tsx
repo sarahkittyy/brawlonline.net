@@ -44,7 +44,16 @@ export const BugReportButton = ({ placement }: { placement?: TooltipProps["place
   );
 };
 
-export const BugReportDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
+export const BugReportDialog = ({
+  open,
+  onClose,
+  onSent,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The report reached the server (with or without its logs). */
+  onSent?: () => void;
+}) => {
   const uid = useAccount((store) => store.user?.uid ?? null);
   const { showSuccess, showWarning, showError } = useToasts();
   const [description, setDescription] = React.useState("");
@@ -65,6 +74,7 @@ export const BugReportDialog = ({ open, onClose }: { open: boolean; onClose: () 
         }
         setDescription("");
         onClose();
+        onSent?.();
       })
       .catch((err: unknown) => {
         // The text did not get there: the popup stays open with it.

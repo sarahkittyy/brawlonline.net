@@ -524,7 +524,8 @@ namespace PPOM {
         u8 hudDisconnected;  // game: 1 once it draws DISCONNECTED in the match (Dolphin's OSD
                              // stands in only when the game does not); 0 at each match setup
         u8 desynced;      // Dolphin: the session ended the match because the two machines'
-                          // game states differ, until the match scene is left
+                          // game states differ, until the match scene is left; 2: and that
+                          // cancelled the set (Ranked's third desync: "Game cancelled")
         u8 roomCreate;    // Dolphin: bumped when it accepted a launcher create (still v5, was
                           // reserved) and sent room-create itself (after leaving any room): go to
                           // the room CSS as WITH FRIENDS > Create Room, without a ROOM_CREATE

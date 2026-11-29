@@ -226,6 +226,8 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/rename", post(api::rename))
         .route("/v1/me/accept-rules", post(api::accept_rules))
         .route("/v1/me/user-json", get(api::user_json))
+        .route("/v1/me/cooldown", get(api::get_cooldown))
+        .route("/v1/me/cooldown/dismiss", post(api::dismiss_cooldown))
         .route("/v1/me/matches", get(history::my_matches))
         .route("/v1/me/opponents", get(history::my_opponents))
         .route("/user/{uid}", get(api::public_user))

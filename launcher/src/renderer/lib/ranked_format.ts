@@ -203,7 +203,11 @@ export function matchNote(
       return Messages.abandonedBy(playerName(leaver));
     }
     case "TERMINATED":
-      // A game aborted for its match quality (the server's MATCH_QUALITY_LOW).
+      // A game aborted for its match quality (the server's MATCH_QUALITY_LOW), or a set cancelled
+      // at its third desync (DESYNCED).
+      if (item.endReason === "cancelled: desynced") {
+        return Messages.gameCancelled();
+      }
       return item.endReason === "match quality low" ? Messages.voidMatchQuality() : Messages.voidConnection();
     case "ERROR":
       return Messages.voidDisagreement();

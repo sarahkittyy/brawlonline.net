@@ -4,6 +4,7 @@ import type {
   AdminPlayer,
   AdminUser,
   AdminUserUpdate,
+  CooldownNotice,
   LeaderboardPage,
   MatchHistoryFilter,
   MatchHistoryPage,
@@ -102,6 +103,10 @@ export interface BackendService {
   /** The page the header's gold trophy opens, or null for no trophy: the server's `TOURNAMENTS_URL`
    * (docs/trophy-button.md). No login needed. */
   fetchTournamentsUrl(): Promise<string | null>;
+  /** The cooldown popup the logged-in player still has to see (card 1012), or null. */
+  fetchCooldownNotice(): Promise<CooldownNotice | null>;
+  /** The logged-in player sent the bug report or closed that popup. */
+  dismissCooldownNotice(): Promise<void>;
   /** The logged-in player's Twitch connection (docs/design/twitch-live.md). */
   fetchTwitchLink(): Promise<TwitchLink>;
   /** The Twitch sign-in address that connects the logged-in player's Twitch account. */

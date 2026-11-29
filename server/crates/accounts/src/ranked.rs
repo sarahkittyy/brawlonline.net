@@ -37,6 +37,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
+use common::cooldown;
+
 use crate::error::{ApiError, ApiResult};
 use crate::store;
 use crate::AppState;
@@ -431,9 +433,68 @@ pub async fn settle(
     .bind(fault)
     .execute(&mut *tx)
     .await?;
+    if reason.as_deref() == Some(ranked::DESYNCED) {
+        desync_cooldowns(&mut tx, match_id, players, now).await?;
+    }
     tx.commit().await?;
     tracing::info!(match_id, status = outcome.status(), wins = ?outcome.wins(), reason = ?reason, fault = ?fault, "ranked set settled");
     Ok(Some(outcome))
+}
+
+/// A set cancelled for its desyncs ([`ranked::DESYNCED`], this one included): each of its players
+/// whose sets were cancelled so against [`ranked::DESYNC_OPPONENTS`] different opponents in
+/// [`ranked::DESYNC_WINDOW`] gets a [`ranked::DESYNC_COOLDOWN`] Ranked cooldown, with the launcher's
+/// popup asking for a bug report (Sarah's board, card 1012, 2026-11-29). Not a second one while
+/// one for desyncs is still running.
+async fn desync_cooldowns(
+    tx: &mut Transaction<'_, Postgres>,
+    match_id: &str,
+    players: [Uuid; 2],
+    now: DateTime<Utc>,
+) -> sqlx::Result<()> {
+    for p in players {
+        let opponents: i64 = sqlx::query_scalar(
+            "SELECT count(DISTINCT o) FROM mm_matches m CROSS JOIN LATERAL unnest(m.players) AS o
+              WHERE m.mode = $1 AND m.status = 'TERMINATED' AND m.end_reason = $2 AND $3 = ANY(m.players)
+                AND o <> $3 AND m.ended_at > $4",
+        )
+        .bind(MODE_RANKED)
+        .bind(ranked::DESYNCED)
+        .bind(p)
+        .bind(now - ranked::DESYNC_WINDOW)
+        .fetch_one(&mut **tx)
+        .await?;
+        if opponents < ranked::DESYNC_OPPONENTS {
+            continue;
+        }
+        let running: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM cooldowns WHERE uid = $1 AND scope = $2 AND reason = $3 AND ends_at > $4)",
+        )
+        .bind(p)
+        .bind(cooldown::SCOPE_RANKED)
+        .bind(cooldown::REASON_DESYNC)
+        .bind(now)
+        .fetch_one(&mut **tx)
+        .await?;
+        if running {
+            continue;
+        }
+        let note = format!("desynced against {opponents} opponents in 24 h, the last in {match_id}");
+        let id = cooldown::add(
+            &mut **tx,
+            p,
+            cooldown::SCOPE_RANKED,
+            cooldown::REASON_DESYNC,
+            &note,
+            now,
+            ranked::DESYNC_COOLDOWN,
+            "server",
+            true,
+        )
+        .await?;
+        tracing::info!(match_id, uid = %p, opponents, cooldown = id, "ranked cooldown for desyncs");
+    }
+    Ok(())
 }
 
 /// Settles every open ranked set whose waits have run out. Returns how many it closed.
@@ -741,7 +802,18 @@ pub async fn report_leave(State(state): State<AppState>, Json(req): Json<ReportL
         %engine, "ranked leave reported"
     );
     let timing = state.cfg.ranked_timing();
-    settle(&state.pool, &req.match_id, Utc::now(), timing).await?;
+    let outcome = settle(&state.pool, &req.match_id, Utc::now(), timing).await?;
+    // A set cancelled for its desyncs may have started a player's cooldown: their launchers read
+    // its notice again (`account`, as after a rename: `/v1/me` and `/v1/me/cooldown`).
+    if let Some(Outcome::Void { reason, .. }) = &outcome {
+        if reason == ranked::DESYNCED {
+            if let Some(row) = match_row(&state.pool, &req.match_id).await? {
+                for p in row.players {
+                    state.social.notify(&p.to_string(), serde_json::json!({"type": "account"}).to_string());
+                }
+            }
+        }
+    }
     Ok(Json(set_state(&state.pool, &req.match_id, uid, timing).await?))
 }
 

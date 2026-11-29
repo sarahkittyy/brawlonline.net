@@ -11,6 +11,7 @@ import type {
   AdminUserUpdate,
   ChangelogPage,
   ChangelogPageQuery,
+  CooldownNotice,
   LatestChangelog,
   LauncherSettings,
   LeaderboardPage,
@@ -91,6 +92,18 @@ export const ipc_accountsUpdateProfile = makeEndpoint.main(
   "accounts_updateProfile",
   <{ uid: string; update: ProfileUpdate }>_,
   <R<PlayerProfile>>_,
+);
+
+export const ipc_accountsCooldownNotice = makeEndpoint.main(
+  "accounts_cooldownNotice",
+  <{ uid: string }>_,
+  <R<CooldownNotice | null>>_,
+);
+
+export const ipc_accountsDismissCooldownNotice = makeEndpoint.main(
+  "accounts_dismissCooldownNotice",
+  <{ uid: string }>_,
+  <R<void>>_,
 );
 
 export const ipc_accountsTwitchLink = makeEndpoint.main("accounts_twitchLink", <{ uid: string }>_, <R<TwitchLink>>_);

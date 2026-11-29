@@ -18,8 +18,10 @@ import {
   ipc_accountsBrowseRulesets,
   ipc_accountsChangeEmail,
   ipc_accountsChangelogs,
+  ipc_accountsCooldownNotice,
   ipc_accountsCreateRulesetDraft,
   ipc_accountsDeleteRulesetDraft,
+  ipc_accountsDismissCooldownNotice,
   ipc_accountsFriendsLeaderboard,
   ipc_accountsHasSession,
   ipc_accountsInitNetplay,
@@ -88,6 +90,8 @@ export default function setupAccountsIpc() {
   ipc_accountsProfile.main!.handle(async ({ id }) => await manager.profile(id));
   ipc_accountsUpdateProfile.main!.handle(async ({ uid, update }) => await manager.updateProfile(uid, update));
   ipc_accountsLauncherSettings.main!.handle(async () => await manager.launcherSettings());
+  ipc_accountsCooldownNotice.main!.handle(async ({ uid }) => await manager.cooldownNotice(uid));
+  ipc_accountsDismissCooldownNotice.main!.handle(async ({ uid }) => await manager.dismissCooldownNotice(uid));
   ipc_accountsTwitchLink.main!.handle(async ({ uid }) => await manager.twitchLink(uid));
   ipc_accountsTwitchConnect.main!.handle(async ({ uid }) => await manager.twitchConnect(uid));
   ipc_accountsTwitchDisconnect.main!.handle(async ({ uid }) => await manager.twitchDisconnect(uid));

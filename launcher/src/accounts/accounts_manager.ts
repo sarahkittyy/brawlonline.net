@@ -13,6 +13,7 @@ import type {
   BugReportSent,
   ChangelogPage,
   ChangelogPageQuery,
+  CooldownNotice,
   LatestChangelog,
   LauncherSettings,
   LeaderboardPage,
@@ -166,6 +167,14 @@ export class AccountsManager {
 
   profile(id: string): Promise<AccountsResult<PlayerProfile>> {
     return wrap(() => this.client.profile(id));
+  }
+
+  cooldownNotice(uid: string): Promise<AccountsResult<CooldownNotice | null>> {
+    return this._withSession(uid, (token) => this.client.cooldownNotice(token));
+  }
+
+  dismissCooldownNotice(uid: string): Promise<AccountsResult<void>> {
+    return this._withSession(uid, (token) => this.client.dismissCooldownNotice(token));
   }
 
   twitchLink(uid: string): Promise<AccountsResult<TwitchLink>> {

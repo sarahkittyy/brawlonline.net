@@ -10,8 +10,10 @@ import {
   ipc_accountsBrowseRulesets,
   ipc_accountsChangeEmail,
   ipc_accountsChangelogs,
+  ipc_accountsCooldownNotice,
   ipc_accountsCreateRulesetDraft,
   ipc_accountsDeleteRulesetDraft,
+  ipc_accountsDismissCooldownNotice,
   ipc_accountsFriendsLeaderboard,
   ipc_accountsHasSession,
   ipc_accountsInitNetplay,
@@ -99,6 +101,12 @@ const accountsApi: AccountsApi = {
   },
   async launcherSettings() {
     return unwrap(await ipc_accountsLauncherSettings.renderer!.trigger({}));
+  },
+  async cooldownNotice(uid) {
+    return unwrap(await ipc_accountsCooldownNotice.renderer!.trigger({ uid }));
+  },
+  async dismissCooldownNotice(uid) {
+    unwrap(await ipc_accountsDismissCooldownNotice.renderer!.trigger({ uid }));
   },
   async twitchLink(uid) {
     return unwrap(await ipc_accountsTwitchLink.renderer!.trigger({ uid }));

@@ -34,8 +34,12 @@ pub struct MmUser {
     pub mods_room_name: Option<String>,
     /// Until when a Ranked search is refused: [`crate::ranked::COOLDOWN_FAULTS`] sets ended on this
     /// player's own end in [`crate::ranked::COOLDOWN_WINDOW`] (`mm_matches.fault`, 0027), for
-    /// [`crate::ranked::COOLDOWN`] after the last. `None`: no cooldown.
+    /// [`crate::ranked::COOLDOWN`] after the last, or a running Ranked `cooldowns` row (0050),
+    /// whichever ends later. `None`: no cooldown.
     pub ranked_cooldown_until: Option<DateTime<Utc>>,
+    /// Which of those it is: the row's reason ([`crate::cooldown::REASON_DESYNC`],
+    /// [`crate::cooldown::REASON_ADMIN`]) or [`crate::cooldown::REASON_FAULTS`].
+    pub ranked_cooldown_reason: Option<String>,
 }
 
 impl MmUser {
@@ -57,12 +61,18 @@ const MM_USER_SELECT: &str = "SELECT u.uid, u.display_name, u.connect_code, u.pl
         COALESCE(ur.rating, r.rating, $2) AS unranked_rating,
         COALESCE(tr.rating, ur.rating, r.rating, $2) AS twos_rating,
         u.chat_muted_at IS NOT NULL AS chat_muted, u.room_name, u.mods_room_name,
-        CASE WHEN f.n >= $4 THEN f.last + make_interval(secs => $5) END AS ranked_cooldown_until
+        GREATEST(f.until, c.ends_at) AS ranked_cooldown_until,
+        CASE WHEN c.ends_at IS NOT NULL AND (f.until IS NULL OR c.ends_at >= f.until) THEN c.reason
+             WHEN f.until IS NOT NULL THEN 'faults' END AS ranked_cooldown_reason
    FROM users u LEFT JOIN ratings r ON r.uid = u.uid
    LEFT JOIN unranked_ratings ur ON ur.uid = u.uid
    LEFT JOIN twos_ratings tr ON tr.uid = u.uid
-   LEFT JOIN LATERAL (SELECT count(*) AS n, max(m.ended_at) AS last FROM mm_matches m
-                       WHERE m.fault = u.uid AND m.ended_at > now() - make_interval(secs => $3)) f ON true";
+   LEFT JOIN LATERAL (SELECT CASE WHEN count(*) >= $4 THEN max(m.ended_at) + make_interval(secs => $5) END AS until
+                        FROM mm_matches m
+                       WHERE m.fault = u.uid AND m.ended_at > now() - make_interval(secs => $3)) f ON true
+   LEFT JOIN LATERAL (SELECT cd.ends_at, cd.reason FROM cooldowns cd
+                       WHERE cd.uid = u.uid AND cd.scope = 'ranked' AND cd.ends_at > now()
+                       ORDER BY cd.ends_at DESC LIMIT 1) c ON true";
 
 type MmUserQuery<'q> = sqlx::query::QueryAs<'q, sqlx::Postgres, MmUser, sqlx::postgres::PgArguments>;
 

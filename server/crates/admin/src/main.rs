@@ -82,6 +82,11 @@ enum Cmd {
     /// Ranked: ranks and placement (docs/design/ranked-tiers.md).
     #[command(subcommand)]
     Ranked(RankedCmd),
+    /// Cooldowns: a time an account may not search Ranked. The server starts some itself (Ranked
+    /// sets cancelled for desyncs against two opponents in 24 h: 12 h). DURATION as 12h, 24h,
+    /// 5h30m, 60s or 2d.
+    #[command(subcommand)]
+    Cooldown(CooldownCmd),
     /// Unranked's hidden rating, which only matchmaking reads (common::unranked).
     #[command(subcommand)]
     Unranked(UnrankedCmd),
@@ -230,6 +235,33 @@ enum RankedCmd {
         /// Why (the audit row).
         #[arg(long)]
         reason: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum CooldownCmd {
+    /// Running cooldowns (with --ended, also those that ended in the last 30 days), the latest end
+    /// first, and the match quality's own ones (3 faults in 24 h, ended by `ranked unfault`).
+    List {
+        /// Only this player's (uid, email, name or connect code).
+        ident: Option<String>,
+        #[arg(long)]
+        ended: bool,
+    },
+    /// Keep a player out of Ranked for DURATION from now.
+    Add {
+        /// uid, email, name or connect code.
+        ident: String,
+        /// 12h, 24h, 5h30m, 60s, 2d, ...
+        duration: String,
+        /// Why (kept with it and in audit_log).
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    /// End a cooldown now: by its id (from `list`), or every running one of a player.
+    Remove {
+        /// A cooldown id, or a player (uid, email, name or connect code).
+        target: String,
     },
 }
 
@@ -656,6 +688,73 @@ async fn main() -> anyhow::Result<()> {
                 );
             }
             println!("{} set(s)", rows.len());
+        }
+        Cmd::Cooldown(CooldownCmd::List { ident, ended }) => {
+            let uid = match ident {
+                Some(i) => Some(find(&pool, &i).await?.uid),
+                None => None,
+            };
+            let now = Utc::now();
+            let rows = common::cooldown::list(&pool, uid, ended, now).await?;
+            for c in &rows {
+                let left = c.ends_at - now;
+                println!(
+                    "#{:<5} {:<10} {:<16} {:<6} {:<7} {:<10} until {}  by {}{}{}",
+                    c.id,
+                    c.connect_code.as_deref().unwrap_or("-"),
+                    c.display_name,
+                    c.scope,
+                    c.reason,
+                    if left > Duration::zero() {
+                        common::cooldown::format_duration(left) + " left"
+                    } else {
+                        "ended".into()
+                    },
+                    c.ends_at.format("%Y-%m-%d %H:%M UTC"),
+                    c.created_by,
+                    if c.notice_pending { "  [popup pending]" } else { "" },
+                    if c.note.is_empty() { String::new() } else { format!("\n       {}", c.note) },
+                );
+            }
+            let faults: Vec<_> = admin::fault_cooldowns(&pool)
+                .await?
+                .into_iter()
+                .filter(|(u, _, _)| uid.is_none_or(|x| x == *u))
+                .collect();
+            for (_, code, until) in &faults {
+                println!(
+                    "(faults) {:<10} ranked  {} left, until {}  (3 sets ended on their own end; `ranked faults`, `ranked unfault`)",
+                    code.as_deref().unwrap_or("-"),
+                    common::cooldown::format_duration(*until - now),
+                    until.format("%Y-%m-%d %H:%M UTC"),
+                );
+            }
+            println!("{} cooldown(s){}", rows.len() + faults.len(), if ended { "" } else { " running" });
+        }
+        Cmd::Cooldown(CooldownCmd::Add { ident, duration, note }) => {
+            let length = common::cooldown::parse_duration(&duration).map_err(|e| anyhow::anyhow!(e))?;
+            let u = find(&pool, &ident).await?;
+            let id = admin::add_cooldown(&pool, &actor, u.uid, length, &note).await?;
+            println!(
+                "#{id}: {} ({}) may not search Ranked for {} (until {})",
+                u.display_name,
+                u.connect_code.as_deref().unwrap_or("-"),
+                common::cooldown::format_duration(length),
+                (Utc::now() + length).format("%Y-%m-%d %H:%M UTC")
+            );
+        }
+        Cmd::Cooldown(CooldownCmd::Remove { target }) => {
+            let (id, uid) = match target.trim_start_matches('#').parse::<i64>() {
+                Ok(id) => (Some(id), None),
+                Err(_) => (None, Some(find(&pool, &target).await?.uid)),
+            };
+            let ended = admin::end_cooldowns(&pool, &actor, id, uid).await?;
+            if ended.is_empty() {
+                println!("no running cooldown matches {target}");
+            } else {
+                let ids: Vec<String> = ended.iter().map(|i| format!("#{i}")).collect();
+                println!("ended {}", ids.join(", "));
+            }
         }
         Cmd::Ranked(RankedCmd::Unfault { match_id, reason }) => {
             match admin::unfault_ranked_set(&pool, &actor, &match_id, &reason).await? {

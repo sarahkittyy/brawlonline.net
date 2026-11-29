@@ -152,7 +152,8 @@ constexpr u32 L_OWN = 0x40;
 constexpr u32 L_LOCK_PAD = 0x35;
 // Game: 1 once it draws DISCONNECTED in the match HUD.
 constexpr u32 L_HUD_DISCONNECTED = 0x7C;
-// Dolphin: 1 once the session ended the match on a desync (the game shows DESYNC DETECTED).
+// Dolphin: 1 once the session ended the match on a desync (the game shows DESYNC DETECTED), 2 when
+// that cancelled the set (Ranked's last desync allowed: the game shows "Game cancelled").
 constexpr u32 L_DESYNCED = 0x7D;
 // How long the game gets to show DISCONNECTED (it does so on the frame it sees `disconnected`).
 constexpr int HUD_WAIT_FRAMES = 30;
@@ -1349,13 +1350,16 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
         Client::Cleanup();
         ms = Client::GetMatchState();
       }
-      // A ranked game aborted for its match quality (Ranked::OnQualityAbort): the CSS shows why
-      // on its status line, in red, as an error it clears with B or Z (Slippi shows its own on
-      // the screen alone).
-      if (ms.state == Matchmaking::State::Idle && Ranked::TakeQualityNotice())
+      // A ranked game aborted for its match quality (Ranked::OnQualityAbort), or a set cancelled
+      // at its last desync: the CSS shows why on its status line, in red, as an error it clears
+      // with B or Z (Slippi shows its own on the screen alone).
+      if (ms.state == Matchmaking::State::Idle)
       {
-        ms.state = Matchmaking::State::ErrorEncountered;
-        ms.error = Gprb::Session::QUALITY_ABORT_TEXT;
+        if (const char* notice = Ranked::TakeEndNotice())
+        {
+          ms.state = Matchmaking::State::ErrorEncountered;
+          ms.error = notice;
+        }
       }
       response = MatchStateResponse(ms, false);
       break;
@@ -2327,7 +2331,9 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     local[L_READY_SECONDS] = lobby.twos ? lobby.ready_seconds : 0;
     local[L_READY_PORTS] = lobby.twos ? lobby.ready_ports : 0;
   }
-  local[L_DESYNCED] = lobby.desynced ? 1 : 0;
+  // 2: the set's last desync allowed (Gprb::Session::SetDesyncLimit): the game shows "Game
+  // cancelled" instead of DESYNC DETECTED (an older plugin shows DESYNC DETECTED).
+  local[L_DESYNCED] = lobby.desync_cancelled ? 2 : lobby.desynced ? 1 : 0;
   local[L_QUIT_LEFT] = lobby.quit_left ? 1 : 0;
   // A 2v2 party's pair room whose session is gone (the 2v2 match found, the search ended) while the
   // game may be in its match: the game ends it as a quit's, without DISCONNECTED.

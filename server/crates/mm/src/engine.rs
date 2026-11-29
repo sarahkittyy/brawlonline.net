@@ -125,6 +125,7 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Utc};
 use common::chat::ChatRequest;
 use common::codes::{decode_search_code, ConnectCode};
+use common::cooldown;
 use common::db::{MmUser, NetEventKind, QueueSearchRecord, SpeedCheckRecord, SpeedReportRecord};
 use common::net::{ip_key, sanitize_lan_addr, to_v4};
 use common::playkey::PlayKeySecret;
@@ -2158,11 +2159,18 @@ impl Engine {
         if user.is_banned(wall) {
             return self.refuse(out, conn, msg::BANNED);
         }
-        // Sets ended on this player's own end (common::ranked::COOLDOWN_FAULTS in a day).
+        // Sets ended on this player's own end (common::ranked::COOLDOWN_FAULTS in a day), or a
+        // `cooldowns` row: Ranked sets cancelled for desyncs against two opponents in a day
+        // (common::ranked::DESYNC_OPPONENTS), or `pp-admin cooldown add`.
         if let Some(left) = user.ranked_cooldown(wall).filter(|_| p.mode == Mode::Ranked && p.room.is_none()) {
-            tracing::info!(conn, uid = %user.uid, until = ?user.ranked_cooldown_until, "ranked search in a cooldown");
-            let minutes = (left.num_seconds() + 59) / 60;
-            return self.refuse(out, conn, msg::ranked_cooldown(minutes.max(1)));
+            let reason = user.ranked_cooldown_reason.as_deref();
+            tracing::info!(conn, uid = %user.uid, until = ?user.ranked_cooldown_until, ?reason, "ranked search in a cooldown");
+            let text = match reason {
+                Some(cooldown::REASON_DESYNC) => msg::desync_cooldown(&cooldown::left_in_words(left)),
+                Some(cooldown::REASON_FAULTS) | None => msg::ranked_cooldown(((left.num_seconds() + 59) / 60).max(1)),
+                Some(_) => msg::cooldown(&cooldown::left_in_words(left)),
+            };
+            return self.refuse(out, conn, text);
         }
         let Some(code) = user.connect_code.clone() else {
             return self.refuse(out, conn, msg::NO_CONNECT_CODE);
@@ -3182,6 +3190,7 @@ mod tests {
             room_name: None,
             mods_room_name: None,
             ranked_cooldown_until: None,
+            ranked_cooldown_reason: None,
         }
     }
 
@@ -6285,6 +6294,21 @@ mod tests {
         h.now += Duration::from_secs(120);
         h.connect(3, 41003);
         assert_eq!(sent(&h.ranked(3, &u[0]), 3), vec![json!({"type": "create-ticket-resp"})]);
+        // A cooldown for desyncs (card 1012) says so in Sarah's words; one from pp-admin how long.
+        u[0].ranked_cooldown_until = Some(Utc::now() + chrono::Duration::hours(11) + chrono::Duration::minutes(59));
+        u[0].ranked_cooldown_reason = Some(cooldown::REASON_DESYNC.into());
+        h.add(&u[0]);
+        h.now += Duration::from_secs(120);
+        h.connect(4, 41004);
+        let out = h.ranked(4, &u[0]);
+        assert_eq!(sent(&out, 4)[0]["error"], "Ranked cooldown: 12 hours.\nSubmit a bug report.");
+        u[0].ranked_cooldown_until = Some(Utc::now() + chrono::Duration::minutes(29) + chrono::Duration::seconds(10));
+        u[0].ranked_cooldown_reason = Some(cooldown::REASON_ADMIN.into());
+        h.add(&u[0]);
+        h.now += Duration::from_secs(120);
+        h.connect(5, 41005);
+        let out = h.ranked(5, &u[0]);
+        assert_eq!(sent(&out, 5)[0]["error"], "Ranked cooldown: 30 minutes.");
     }
 
     #[test]

@@ -643,6 +643,87 @@ def test_ranked_desync_restarts_the_game(backend: OnlineBackend, dolphin: Callab
     assert len(reports) == 2 and all(re.search(r"\bgame=1\b", l) for l in reports), reports
 
 
+@pytest.mark.slow
+def test_ranked_third_desync_cancels_the_set(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                             gpu_backend: str) -> None:
+    """A Ranked set is cancelled at its third desync (Sarah's board, card 1012, 2026-11-29: "for
+    ranked, after anyone desyncs 3 times, the game is cancelled. the first time, it's just voided.
+    'Game cancelled' text at the top in-game and the match is cancelled"). Game 1 on Smashville: A's
+    P1 damage is changed on A only, three times. The first two desyncs play the game again from the
+    agreed state (both ready up with START); the third shows "Game cancelled" in red at the top of
+    both games instead of DESYNC DETECTED, nothing plays it again, both games report the set
+    cancelled ("desync"), the server voids it (TERMINATED, "cancelled: desynced") with no rating
+    change, and back on the CSS both status lines say "Game cancelled".
+    Screenshots: run/artifacts/game-bridge/ranked-desync-cancel/."""
+    test = "ranked-desync-cancel"
+    ua, ub = backend.create_user("dcna", "DCNA"), backend.create_user("dcnb", "DCNB")
+    a = _boot(dolphin, "rdc-a", backend, ua, gpu_backend, test, "gameplay")
+    b = _boot(dolphin, "rdc-b", backend, ub, gpu_backend, test, "gameplay")
+    players = [a, b]
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("ranked"), lambda: b.to_css("ranked"))
+    for g in players:
+        B.write_rules(g.c, stocks=3, minutes=4, items_off=True)
+        ppom.allow_test_rules(g.c)
+    _search_ranked(a)
+    _search_ranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    _paired(a, b)
+    match_id = a.c.mm_status()["match"]["match_id"]
+    host = a if _ranked(a)["local_port"] == 0 else b
+    join = b if host is a else a
+    _strike_to(host, join, SMASHVILLE)
+
+    def desync(n: int) -> None:
+        online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in players), 240,
+                        f"game 1 (try {n}) running on both")
+        a.steps("wait 300")
+        # A's P1 takes 77% on A only (a few times: a rollback may load a state from before a write).
+        for _ in range(6):
+            a.c.write_mem(_p1_damage_addr(a), struct.pack(">f", 77.0 + n))
+            a.steps("wait 5")
+        online_set.wait(lambda: all(online_set.gstatus(g.c)["session_desyncs"] == n for g in players), 30,
+                        f"desync {n} on both")
+
+    for n in (1, 2):
+        desync(n)
+        _both_on(players, online_set.CSS, f"both back on the CSS after desync {n}")
+        for g in players:
+            st = online_set.gstatus(g.c)
+            assert st["phase"] == "connected" and not st["desync_cancelled"], (g.name, st)
+            _wait_view(g, lambda v: v["type"] == 5, f"the ready-up after desync {n}")
+            assert _ranked(g)["active"] and not _ranked(g)["set_over"], _ranked(g)
+        for g in players:
+            g.steps("tap START 8", "wait 20")
+
+    desync(3)
+    for g in players:
+        _wait(lambda g=g: g.debug_scratch()[10] & 0x2000000, 30, f"{g.name}: Game cancelled shown")
+        g.shot("01-game-cancelled")
+        assert online_set.gstatus(g.c)["desync_cancelled"], online_set.gstatus(g.c)
+        _wait(lambda g=g: _ranked(g)["desync_cancelled"] and _ranked(g)["set_over"], 30,
+              f"{g.name}: the set cancelled")
+        assert not _ranked(g)["left_reported"], _ranked(g)
+    assert "cancelled at game" in _log(a) and "cancelled at game" in _log(b)
+
+    for u in (ua, ub):
+        res = _wait(lambda u=u: (lambda r: r if r["status"] != "ASSIGNED" else None)(
+            backend._http("GET", f"/v1/ranked/result?matchId={match_id}&uid={u.uid}")), 60, "the set settled")
+        assert res["status"] == "TERMINATED" and res["reason"] == "cancelled: desynced", res
+        assert res["rating"] is None, res
+        pub = backend._http("GET", f"/user/{u.uid}?additionalFields=chatMessages,rank")
+        assert pub["rank"]["ratingUpdateCount"] == 0 and pub["rank"]["ratingOrdinal"] == DEFAULT_RATING, pub
+
+    # Back on the CSS, the connection closed: the status line says so, as an error.
+    for g in players:
+        online_set.wait(lambda g=g: online_set.scene(g.c) == online_set.CSS, 60, f"{g.name}: the CSS")
+        _wait(lambda g=g: g.debug_scratch()[1] >> 4 == 4, 30, f"{g.name}: the CSS's error state")
+        _wait(lambda g=g: "error='Game cancelled'" in _log(g), 10, f"{g.name}: the line")
+        g.shot("02-css-line")
+
+
 def _strike_to(host: Game, join: Game, left: int) -> None:
     """Game 1's strikes (1-2-1) that leave the starter `left`."""
     order = [k for k in STARTERS if k != left]

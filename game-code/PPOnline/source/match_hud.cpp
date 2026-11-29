@@ -1,7 +1,8 @@
 // "DISCONNECTED" in the match HUD (Slippi StartEngineLoop.asm:33-39: red FF0000FF, centred near
 // the top, until the scene ends). docs/game-code.md "Online matches", the in-match disconnect.
 // "DESYNC DETECTED" the same way when the session ended the match on a desync (Slippi
-// StartEngineLoop.asm:42-48).
+// StartEngineLoop.asm:42-48), "Game cancelled" when that desync cancelled a Ranked set (its third,
+// Sarah's board, card 1012).
 // And, in every online match, each player's account name under their damage, as Slippi shows the
 // display name under the percent (Brawl's HUD has no name there; its name tags float over the
 // fighters). The names come from SESSION, the same on both machines; drawing them changes nothing
@@ -43,6 +44,7 @@ namespace MatchHud {
     static bool s_constructed = false;
     static bool s_on = false;
     static bool s_desync = false;
+    static bool s_cancelled = false;
 
     typedef void (*CwCtorFn)(void* cw);
     typedef void (*CwSetFontFn)(void* cw, int kind);
@@ -101,7 +103,7 @@ namespace MatchHud {
     static void setF32(u32 off, float v) { *(float*)(s_cw + off) = v; }
     static float getF32(u32 off) { return *(float*)(s_cw + off); }
 
-    void show(bool on, bool desync) { s_on = on; s_desync = desync; }
+    void show(bool on, bool desync, bool cancelled) { s_on = on; s_desync = desync; s_cancelled = desync && cancelled; }
     bool shown() { return s_on; }
 
     // Width of `text` as ms::CharWriter::Print advances it (proportional mode):
@@ -599,7 +601,7 @@ namespace MatchHud {
             return;
         }
         // Red (Slippi FF0000FF), opaque, with a thin black edge so it reads on any stage.
-        const char* s = s_desync ? "DESYNC DETECTED" : "DISCONNECTED";
+        const char* s = s_cancelled ? "Game cancelled" : s_desync ? "DESYNC DETECTED" : "DISCONNECTED";
         u16 text[16];
         int n = 0;
         for (; s[n] && n < 15; n++) text[n] = (u8)s[n];

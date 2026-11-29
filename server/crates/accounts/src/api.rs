@@ -92,6 +92,42 @@ pub fn me(state: &AppState, u: &UserRow) -> Me {
     }
 }
 
+/// `GET /v1/me/cooldown`: the cooldown popup the launcher still has to show (`notice`, null when
+/// none): for a Ranked cooldown for desyncs, "You've desynced against multiple opponents in the
+/// last 24 hours..." with a bug report button, until the player sends one or closes it (card 1012).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CooldownNotice {
+    pub id: i64,
+    /// `cooldowns.reason`: `desync` (the only one with a notice so far).
+    pub reason: String,
+    pub ends_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CooldownState {
+    pub notice: Option<CooldownNotice>,
+}
+
+pub async fn get_cooldown(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<CooldownState>> {
+    let user = current_user(&state, &headers).await?;
+    let notice = common::cooldown::pending_notice(&state.pool, user.uid, chrono::Utc::now()).await?;
+    Ok(Json(CooldownState {
+        notice: notice.map(|c| CooldownNotice { id: c.id, reason: c.reason, ends_at: c.ends_at }),
+    }))
+}
+
+/// `POST /v1/me/cooldown/dismiss`: the player sent the bug report or closed the popup.
+pub async fn dismiss_cooldown(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
+    let user = current_user(&state, &headers).await?;
+    let n = common::cooldown::dismiss_notices(&state.pool, user.uid).await?;
+    if n > 0 {
+        tracing::info!(uid = %user.uid, "cooldown notice dismissed");
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 // ---------------------------------------------------------------- helpers
 
 pub fn client_ip(state: &AppState, headers: &HeaderMap, peer: SocketAddr) -> IpAddr {

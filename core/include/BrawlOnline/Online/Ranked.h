@@ -71,12 +71,14 @@ void OnQualityAbort(Gprb::PeerData::QualityCause cause, bool early);
 // left before it was decided): reported as `ping_declined`, which the server voids with nobody
 // rated or at fault. No "left" or "opponent left" after it.
 void OnPingDeclined();
+// The CSS's status line after a set ended early (GameBridge's match state after the cleanup), once:
+// Gprb::Session::QUALITY_ABORT_TEXT after OnQualityAbort, DESYNC_CANCEL_TEXT after a set cancelled
+// at its last desync (Gprb::Session::SetDesyncLimit); nullptr with none. Cleared by a search and a
+// new session.
+const char* TakeEndNotice();
 // A Ranked set is under way here (Rooms' thread: `game-alive` goes out every
 // GameAlive::RANKED_EVERY, for mm's record of whose connection went).
 bool InSet();
-// Once, after OnQualityAbort: the CSS's status line says why the set ended (GameBridge's match
-// state after the cleanup). Cleared by a search and a new session.
-bool TakeQualityNotice();
 // A search starts (any mode): the last set's change is no longer shown, also one still on its
 // way. Back on the CSS after a cancelled search it read as the cost of cancelling (bug report
 // #159).

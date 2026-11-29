@@ -10,6 +10,7 @@ pub mod badges;
 pub mod chat;
 pub mod client_engine;
 pub mod codes;
+pub mod cooldown;
 pub mod countries;
 pub mod db;
 pub mod mods;

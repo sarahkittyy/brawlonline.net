@@ -169,9 +169,10 @@ namespace OnlineMatch {
 
 namespace MatchHud {
     // "DISCONNECTED" or "DESYNC DETECTED" in the match HUD (match_hud.cpp): drawn while on and
-    // the scene is scMelee.
+    // the scene is scMelee. `cancelled` (with `desync`): Ranked's last desync allowed cancelled
+    // the set (LOCAL desynced 2): "Game cancelled" instead.
     void install(CoreApi* api);
-    void show(bool on, bool desync);
+    void show(bool on, bool desync, bool cancelled = false);
     bool shown();
 }
 

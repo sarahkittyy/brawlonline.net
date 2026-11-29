@@ -200,6 +200,18 @@ export type ProfileUpdate = {
   socials?: Partial<Record<SocialPlatform, string | null>>;
 };
 
+/**
+ * `GET /v1/me/cooldown`'s `notice`: a cooldown whose popup the launcher still has to show until the
+ * player sends a bug report or closes it (`POST /v1/me/cooldown/dismiss`). Reason `desync`: Ranked
+ * sets cancelled for desyncs against two opponents in 24 hours (Sarah's board, card 1012).
+ */
+export type CooldownNotice = {
+  id: number;
+  reason: string;
+  /** ISO time the cooldown ends. */
+  endsAt: string;
+};
+
 /** `GET /v1/me/twitch` (docs/design/twitch-live.md). */
 export type TwitchLink = {
   /** The server can connect Twitch accounts (it has Twitch's keys). */
@@ -585,6 +597,10 @@ export interface AccountsApi {
   updateProfile(uid: string, update: ProfileUpdate): Promise<PlayerProfile>;
   /** Settings from the server (public): whether the header shows the tournaments trophy. */
   launcherSettings(): Promise<LauncherSettings>;
+  /** The cooldown popup this account still has to see, or null. */
+  cooldownNotice(uid: string): Promise<CooldownNotice | null>;
+  /** The popup was answered (a bug report sent, or closed): it does not come back. */
+  dismissCooldownNotice(uid: string): Promise<void>;
   /** This account's Twitch connection and its profile's typed Twitch handle. */
   twitchLink(uid: string): Promise<TwitchLink>;
   /** The Twitch sign-in address that connects this account (opened in the browser). */

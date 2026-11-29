@@ -360,6 +360,75 @@ async fn a_set_ended_on_ones_own_end_is_their_loss_and_three_are_a_cooldown() {
     stack.shutdown().await;
 }
 
+/// Sarah's board, card 1012 (2026-11-29): a Ranked set is cancelled at its third desync, void with
+/// nobody rated; the second different opponent it happens with in 24 h is a 12 h Ranked cooldown,
+/// mm refuses Ranked with her words, and the launcher's popup notice stays until dismissed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sets_cancelled_for_desyncs_against_two_opponents_are_a_cooldown() {
+    let stack = Stack::start(StackOptions { engine: engine(), ..Default::default() }).await.unwrap();
+    let mut u = vec![];
+    let mut tokens = vec![];
+    for n in ["kyle", "xeno", "meek"] {
+        let (token, user) = stack.create_player(&format!("{n}@example.test"), n, &n[..2]).await;
+        u.push(user);
+        tokens.push(token);
+    }
+    let (ky, xeno, meek) = (&u[0], &u[1], &u[2]);
+    let notice = |i: usize| {
+        let (stack, token) = (&stack, tokens[i].clone());
+        async move {
+            let (st, body) = stack.get("/v1/me/cooldown", Some(&token)).await;
+            assert_eq!(st, 200, "{body}");
+            body["notice"].clone()
+        }
+    };
+
+    // Ky and xeno: game 1 to xeno, then three desyncs; both games say so. Void, nobody rated.
+    let before = (rank(&stack, ky).await, rank(&stack, xeno).await);
+    let id = direct_set(&stack, ky, xeno, 1).await;
+    both(&stack, ky, xeno, &id, 1, xeno).await;
+    let s = leave_with(&stack, xeno, &id, "desync", None, false).await;
+    assert_eq!((s["status"].as_str(), s["reason"].as_str()), (Some("TERMINATED"), Some(common::ranked::DESYNCED)));
+    leave_with(&stack, ky, &id, "desync", None, false).await;
+    assert_eq!((rank(&stack, ky).await, rank(&stack, xeno).await), before);
+    // The first time is only the void.
+    for i in 0..2 {
+        assert_eq!(notice(i).await, Value::Null);
+        let user = common::db::fetch_mm_user(&stack.pool, uid(&u[i])).await.unwrap().unwrap();
+        assert_eq!(user.ranked_cooldown(chrono::Utc::now()), None);
+    }
+
+    // Ky and meek, the same: ky's second opponent, meek's first. Only ky's game says so.
+    let id = direct_set(&stack, ky, meek, 2).await;
+    leave_with(&stack, meek, &id, "opponent_left", None, false).await;
+    let s = leave_with(&stack, ky, &id, "desync", None, false).await;
+    assert_eq!(s["status"], "TERMINATED", "{s}");
+    let kyle = common::db::fetch_mm_user(&stack.pool, uid(ky)).await.unwrap().unwrap();
+    let left = kyle.ranked_cooldown(chrono::Utc::now()).expect("ky's cooldown");
+    assert!((11 * 3600 + 3590..=12 * 3600).contains(&left.num_seconds()), "{left:?}");
+    assert_eq!(kyle.ranked_cooldown_reason.as_deref(), Some(common::cooldown::REASON_DESYNC));
+    for i in 1..3 {
+        let user = common::db::fetch_mm_user(&stack.pool, uid(&u[i])).await.unwrap().unwrap();
+        assert_eq!(user.ranked_cooldown(chrono::Utc::now()), None, "{}", u[i].display_name);
+        assert_eq!(notice(i).await, Value::Null);
+    }
+    let n = notice(0).await;
+    assert_eq!(n["reason"], "desync", "{n}");
+    let r = search(SearchOptions::ranked(stack.mm_addr, creds(ky))).await;
+    assert_ne!(r.status, Status::Matched, "{r:?}");
+    assert_eq!(r.error.as_deref(), Some("Ranked cooldown: 12 hours.\nSubmit a bug report."), "{r:?}");
+
+    // The popup stays until it is dismissed (a bug report sent or the X), then is gone.
+    assert_eq!(notice(0).await["id"], n["id"]);
+    let (st, _) = stack.post("/v1/me/cooldown/dismiss", Some(&tokens[0]), json!({})).await;
+    assert_eq!(st, 204);
+    assert_eq!(notice(0).await, Value::Null);
+    let (st, _) = stack.get("/v1/me/cooldown", None).await;
+    assert_eq!(st, 401);
+
+    stack.shutdown().await;
+}
+
 /// A game only one client reported counts after the grace period; the background sweep settles it
 /// without any further request.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

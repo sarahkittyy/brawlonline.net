@@ -206,6 +206,23 @@ pub const HIGH_PING_NOT_PLAYED: &str = "not played: high ping";
 /// The end reason of a set whose connection broke with nobody to blame.
 pub const CONNECTION_BROKE: &str = "the connection between the players broke";
 
+/// The end reason of a set cancelled at its [`DESYNC_LIMIT`]th desync ([`Leave::Desync`]).
+pub const DESYNCED: &str = "cancelled: desynced";
+
+/// A Ranked set is cancelled at its third desync, nobody rated (Sarah's board, card 1012,
+/// 2026-11-29: "for ranked, after anyone desyncs 3 times, the game is cancelled. the first time,
+/// it's just voided"). The games count them (Gprb::Session::SetDesyncLimit); a desync before that
+/// plays the game again from the state both machines agreed on.
+pub const DESYNC_LIMIT: u32 = 3;
+/// A player whose Ranked sets were cancelled so against [`DESYNC_OPPONENTS`] different opponents
+/// in [`DESYNC_WINDOW`] gets a [`DESYNC_COOLDOWN`] Ranked cooldown (`cooldowns`, reason
+/// [`crate::cooldown::REASON_DESYNC`]), and their launcher asks them for a bug report ("the second
+/// unique player it happens with, within maybe a 24 hour timespan, then you're given a 12 hour
+/// ranked cooldown").
+pub const DESYNC_OPPONENTS: i64 = 2;
+pub const DESYNC_WINDOW: Duration = Duration::hours(24);
+pub const DESYNC_COOLDOWN: Duration = Duration::hours(12);
+
 /// What a game says made its match quality too low ([`LeaveReport::cause`]): where most of the
 /// debt of its bad intervals came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -301,6 +318,8 @@ pub enum Leave {
     /// the players' round trip was one the match quality aborts a game for, and either player
     /// chose not to play it (or left before answering). Both games report it.
     PingDeclined,
+    /// The set was cancelled at its [`DESYNC_LIMIT`]th desync. Both games report it.
+    Desync,
 }
 
 impl Leave {
@@ -310,6 +329,7 @@ impl Leave {
             "opponent_left" => Some(Leave::OpponentLeft),
             "match_quality" => Some(Leave::MatchQuality),
             "ping_declined" => Some(Leave::PingDeclined),
+            "desync" => Some(Leave::Desync),
             _ => None,
         }
     }
@@ -320,6 +340,7 @@ impl Leave {
             Leave::OpponentLeft => "opponent_left",
             Leave::MatchQuality => "match_quality",
             Leave::PingDeclined => "ping_declined",
+            Leave::Desync => "desync",
         }
     }
 }
@@ -519,6 +540,10 @@ impl Outcome {
 /// - A [`Leave::PingDeclined`] from either player with no game played (the set ended in its ping
 ///   check: a round trip the match quality would abort a game for, and a player chose not to play
 ///   it) is void as `TERMINATED`, nobody rated or at fault, whatever else was reported.
+/// - A [`Leave::Desync`] from either player (the set was cancelled at its [`DESYNC_LIMIT`]th
+///   desync) is void as `TERMINATED` ([`DESYNCED`]), nobody rated or at fault, whatever the games
+///   before it were. Not when a player had left before it: that player abandoned the set. Who gets
+///   a cooldown for it is decided apart (`cooldowns`, [`DESYNC_OPPONENTS`]).
 /// - A set that ended on one player's own end (their PC or connection, known for a fact) is their
 ///   loss, [`Outcome::Abandoned`] with a `fault`, unless it was early in the set
 ///   ([`EARLY_SECONDS`]): then void with that `fault`. Either counts toward their cooldown (the
@@ -630,6 +655,12 @@ pub fn resolve(
             abandon(p, Some(fault))
         }
     };
+
+    // Cancelled at its last desync: void, also after a game won before it.
+    let desynced = leaves.iter().filter(|l| l.kind == Leave::Desync).map(|l| l.at).min();
+    if desynced.is_some_and(|at| first_left.is_none_or(|l| at <= l)) {
+        return Outcome::Void { status: "TERMINATED", reason: DESYNCED.into(), wins, fault: None };
+    }
 
     let quality: Vec<&LeaveReport> = leaves.iter().copied().filter(|l| l.kind == Leave::MatchQuality).collect();
     if let Some(at) = quality.iter().map(|l| l.at).min().filter(|at| first_left.is_none_or(|l| *at <= l)) {
@@ -1405,6 +1436,38 @@ mod tests {
         assert_eq!(s.at_min(11), Outcome::Complete { winner: s.p[0], loser: s.p[1], wins: [2, 0] });
         assert_eq!(Leave::parse("match_quality"), Some(Leave::MatchQuality));
         assert_eq!(Leave::MatchQuality.as_str(), "match_quality");
+    }
+
+    #[test]
+    fn a_set_cancelled_at_its_last_desync_is_void() {
+        // Card 1012: game 1 won by player 1, then game 2 desynced three times; both games say so.
+        let void = |wins| Outcome::Void { status: "TERMINATED", reason: DESYNCED.into(), wins, fault: None };
+        let mut s = Set::new();
+        s.both(1, Some(1), 5).leave(0, Leave::Desync, 7).leave(1, Leave::Desync, 7);
+        let o = s.at_min(7);
+        assert_eq!(o, void([0, 1]));
+        assert_eq!(scores(s.p, &o), [None, None]);
+        // One game's word is enough, also beside the other's "opponent left" (it went on to play
+        // the game again, alone) or a "left" after it.
+        let mut s = Set::new();
+        s.leave(1, Leave::Desync, 2);
+        assert_eq!(s.at_min(2), void([0, 0]));
+        let mut s = Set::new();
+        s.leave(0, Leave::OpponentLeft, 2).leave(1, Leave::Desync, 2);
+        assert_eq!(s.at_min(2), void([0, 0]));
+        let mut s = Set::new();
+        s.leave(1, Leave::Desync, 2).leave(0, Leave::Left, 3);
+        assert_eq!(s.at_min(3), void([0, 0]));
+        // A player who left before it abandoned the set.
+        let mut s = Set::new();
+        s.leave(0, Leave::Left, 2).leave(1, Leave::Desync, 3);
+        assert_eq!(s.at_min(3), Outcome::Abandoned { leaver: s.p[0], other: s.p[1], wins: [0, 0], fault: None });
+        // A set decided before it stays decided.
+        let mut s = Set::new();
+        s.both(1, Some(0), 5).both(2, Some(0), 10).leave(1, Leave::Desync, 11);
+        assert_eq!(s.at_min(11), Outcome::Complete { winner: s.p[0], loser: s.p[1], wins: [2, 0] });
+        assert_eq!(Leave::parse("desync"), Some(Leave::Desync));
+        assert_eq!(Leave::Desync.as_str(), "desync");
     }
 
     #[test]

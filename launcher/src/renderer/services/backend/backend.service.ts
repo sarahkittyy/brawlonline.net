@@ -5,6 +5,7 @@ import type {
   AdminPlayer,
   AdminUser,
   AdminUserUpdate,
+  CooldownNotice,
   LeaderboardPage,
   MatchHistoryFilter,
   MatchHistoryPage,
@@ -138,6 +139,14 @@ class AccountsBackendClient implements BackendService {
 
   async updateProfile(update: ProfileUpdate): Promise<PlayerProfile> {
     return await this._api.updateProfile(this._activeUid(), update);
+  }
+
+  async fetchCooldownNotice(): Promise<CooldownNotice | null> {
+    return await this._api.cooldownNotice(this._activeUid());
+  }
+
+  async dismissCooldownNotice(): Promise<void> {
+    await this._api.dismissCooldownNotice(this._activeUid());
   }
 
   async fetchTwitchLink(): Promise<TwitchLink> {
