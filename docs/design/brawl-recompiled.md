@@ -721,3 +721,28 @@ against a Dolphin, then 30 chat lines typed into the recomp at a key every 5 ms)
 lines, spaced under mm's 5 lines in 5 s) has every line arrive and the window always responding. Reading a hang dump
 without cdb: walk each thread's stack memory for return addresses in engine_usa.dll's `.text` and name them with
 `llvm-nm` (the release keeps its COFF symbols).
+
+## 28. A draw without a position, and a pipeline cache that kept it (bug report #392, 2026-11-28)
+
+EVIL#996 on v0.7.6, AMD RX 6900 XT on Vulkan: "joined a lobby and now game wont launch but only with the dolphin
+version". The recomp died in a room's third game (pp-mm: room MNDS, three games started within 22 s, then the
+connection closed), and from then on every start (nine in a row, launcher `EmissaryRecomp exit code: 1, signal: null`)
+quit about 0.3 s after the core logged `Rooms: online`, before the game's own boot; Dolphin played on. Each run's
+console.log ended in the same line, `[aurora] [4] [aurora::gfx::gx] unmapped vtx attr 9`, while the boot prewarm was
+still building cached pipelines.
+
+Level 4 is `LOG_FATAL`: aurora's vertex shader generator (`vtx_attr`) had a default for every missing vertex attribute
+but the position (attribute 9, `GX_VA_POS`), and the fatal error aborts (the abort handler exits with 1; its own
+`[runtime] FATAL` line goes into the transcript's pipe and is lost when the process ends at once). The pipeline cache
+wrote a configuration's record when it was queued, before its build, so the configuration whose build killed the game
+in the room was rebuilt by every later boot's prewarm. Dolphin goes on through such a draw (its vertex loader reads
+the position from whatever bytes come next). Why the game drew without a position in that room is not known.
+
+Fixed in recomp 1cae0d0 (aurora `gx/shader.cpp`, `gfx/pipeline_cache.cpp`): a missing position is every vertex at the
+origin (the draw covers nothing), and a queued pipeline's record goes to the cache file only once the pipeline has been
+built, so a configuration that ends the program in its build (this, or a driver crash) is not replayed at each boot.
+The reporter's install heals with the next release: the bad record then builds.
+
+Reproduced from a copy of a real v0.7.6 `pipeline_cache.bin` with one GX record's position `attrType` (config byte 88)
+set to `GX_NONE` and its xxh3 content hash (seed = shader type) recomputed: v0.7.6 logs the same line and exits 1, the
+fixed build prewarms all 2339 pipelines and runs.
