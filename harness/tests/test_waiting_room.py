@@ -571,6 +571,51 @@ def test_waiting_room_tag_controls(backend: OnlineBackend, dolphin: Callable[...
     a.shot("02-room-no-tag")
 
 
+TAG_COSTUME_TAG = 0x804E0774     # P+'s Tag Based Costumes: the save tag index per match slot
+TAG_COSTUME_PATH = 0x804E0648    # the path its fighter loader built for the last tagged fighter
+
+
+@pytest.mark.slow
+def test_waiting_room_tag_costume(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                  gpu_backend: str) -> None:
+    """Bug report #397 (2026-11-29): with the tag put on the panel for the player (here the boot's
+    first CSS, from last-tag.json), P+'s Tag Based Costumes did nothing until the tag was picked
+    again by hand: P+ records a tag for its fighter loader only on a pick. The room's fighter
+    (slot 0) now loads the tag's costume path (Fit<Char>$<name in hex>.pac); with the tag cleared,
+    none."""
+    test = "waiting-room-tag-costume"
+    ua = backend.create_user("tess", "TESS")
+
+    def put(user_dir: Path) -> None:
+        p = Path(user_dir) / "Online" / "last-tag.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"tag": "ＮｏＴａｐ"}), encoding="utf-8")
+
+    a = _boot(dolphin, "wr-tbc", backend, ua, gpu_backend, test, "gameplay", before_launch=put)
+    a.to_main_menu()
+    a.to_online_page()
+    a.to_css("unranked")
+    assert a.tag() == 0, a.tag()   # NoTap, not picked by hand
+    _search(a, 1)
+    assert _in_room(a)
+    a.steps("wait 60")
+    slots = a.c.read_mem(TAG_COSTUME_TAG, 4)
+    path = a.c.read_mem(TAG_COSTUME_PATH, 0x80).split(b"\0")[0].decode("latin-1")
+    assert slots[0] == 0 and all(t >= 0x78 for t in slots[1:]), slots.hex()
+    assert path.endswith("/fighter/fox/FitFox$FF2EFF4FFF34FF41FF50.pac"), path
+    a.shot("01-room-tag-costume")
+    a.steps("tap START 40")
+    _back_on_css(a, "back on the CSS after holding START")
+    _wait(lambda: a.c.mm_status()["state"] == "idle", 10, "the search cancelled")
+    a.steps("wait 40")
+
+    _clear_tag(a)
+    _search(a, 1)
+    assert _in_room(a)
+    slots = a.c.read_mem(TAG_COSTUME_TAG, 4)
+    assert all(t >= 0x78 for t in slots), slots.hex()
+
+
 @pytest.mark.slow
 def test_ranked_game_1_alt_costumes(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                     gpu_backend: str) -> None:

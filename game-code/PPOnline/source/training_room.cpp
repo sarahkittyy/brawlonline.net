@@ -452,6 +452,8 @@ namespace TrainingRoom {
         // tag the CSS was built with (OnlineMenu::restoreTag): the last lock-in's, none on the
         // boot's first CSS, so the room played a search behind (bug report #73).
         rec[0x18] = OnlineMenu::lockedTagRecord();
+        // Its tag costume too (bug report #397): the room's fighter is slot 0.
+        OnlineMatch::setTagCostumes(0, rec[0x18]);
         // The controller that searched (LOCAL lockPad: GameCube ports 0-3, Wii Remotes 4-7), as
         // the match's controller numbers are (the pad + 1: GameCube 1-4, Wii Remotes 5-8). State 5
         // copies the record's byte as it is; the Wi-Fi CSS leaves 0 there, which is no

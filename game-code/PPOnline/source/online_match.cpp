@@ -320,6 +320,31 @@ namespace OnlineMatch {
         }
     }
 
+    // P+'s Tag Based Costumes (CodeMenu.asm "[CM: Tag Based Costumes]"): the fighter loader
+    // (setTagCostume, a hook at 0x8084D0D4) takes Fit<Char><NN>$<the tag's name in hex>.pac from
+    // the SD card when the slot's byte here (ftSlot::m_slotNo +0x174, the match's player slot)
+    // holds a save tag index below 0x78. P+ writes it only when a tag is picked on a CSS panel
+    // (recordActiveTags, sel_char text+0x1DE54), at the panel's number, and sets the slot's byte
+    // in TAG_COSTUME_RELOAD so the next match loads the slot's fighter files again
+    // (reloadCostumeAfterTagSelect, 0x8094641C). The online CSS gives its panel the tag from
+    // gmSelCharData (OnlineMenu::restoreTag) without that, and it is always panel 1: a tag picked
+    // there by hand was slot 0's costume in the match, the opponent's for a joiner (bug report
+    // #397). So every fighter load from the online CSS writes all four: this player's slot gets
+    // the tag they locked in with (this machine's save, as P+'s netplay does), every other none.
+    static const u32 TAG_COSTUME_TAG = 0x804E0774;
+    static const u32 TAG_COSTUME_RELOAD = 0x804E025C;
+    static const u8 TAG_NONE = 0x78;
+    void setTagCostumes(int slot, u8 tag)
+    {
+        for (int i = 0; i < 4; i++) {
+            const u8 want = i == slot && tag < TAG_NONE ? tag : TAG_NONE;
+            volatile u8* cur = (volatile u8*)(TAG_COSTUME_TAG + i);
+            if (*cur == want || (*cur >= TAG_NONE && want >= TAG_NONE)) continue;
+            *cur = want;
+            *(volatile u8*)(TAG_COSTUME_RELOAD + i) = 1;
+        }
+    }
+
     u16 pickedStage() { return s_pickedStage; }
     u8 pickedAsl() { return s_pickedAsl; }
 
@@ -464,6 +489,13 @@ namespace OnlineMatch {
         // last offline pick's in the others, which gave this machine alone an alt costume.) Offline
         // play does not read them back: P+'s CSS writes all four again when it is left.
         setAltCostumes(alt);
+        // P+'s tag costume for this player's slot only (none in a replay or a watched game).
+        {
+            const u8 me = PPOM::g_block.local.localPort;
+            const bool tagged = !OnlineMenu::nobodyPlaysHere() && me < se.numPlayers && me < 4 &&
+                                se.players[me].present && (se.players[me].pv.flags & PPOM::PV_TAG);
+            setTagCostumes(tagged ? me : -1, OnlineMenu::lockedTagRecord());
+        }
         // P+'s team battle kind (Project+/Teams.asm, which its CSS writes here from task+0x5CB): 1
         // its plain team battle, 2 its rainbow one, where Fighter::start and ::restart give each
         // fighter its team's glow (effect 0x88 + team), the outline of the user's request
