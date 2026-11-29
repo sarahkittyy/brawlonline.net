@@ -685,7 +685,9 @@ namespace
 {
 constexpr size_t TRACE_CAPACITY = 1 << 16;
 std::mutex s_trace_mutex;
-std::vector<FrameTraceRow> s_trace(TRACE_CAPACITY);
+// TRACE_CAPACITY rows once a row is traced, none before: with tracing off (every run but a harness's or
+// PPR_FRAME_TRACE's) the ring's 10 MiB are never allocated.
+std::vector<FrameTraceRow> s_trace;
 std::atomic<bool> s_trace_forced{false};
 std::atomic<bool> s_trace_disabled{false};
 std::vector<std::pair<u32, u32>> s_trace_ranges;
@@ -763,6 +765,8 @@ void FrameTraceOnFrameEnd(Core::System& system, u32 logic_steps, bool resim)
   row.epoch = s_trace_epoch;
   s_trace_last_frame = row.game_frame;
   s_trace_last_valid = true;
+  if (s_trace.empty())
+    s_trace.resize(TRACE_CAPACITY);
   s_trace[row.game_frame % TRACE_CAPACITY] = row;
 }
 
@@ -1577,8 +1581,10 @@ struct PadsState
 {
   std::mutex mutex;
   bool recording = false;
-  std::vector<std::pair<u32, PadSlots>> recorded = std::vector<std::pair<u32, PadSlots>>(PADS_CAPACITY);
-  std::vector<std::pair<u32, PadSlots>> inject = std::vector<std::pair<u32, PadSlots>>(PADS_CAPACITY);
+  // PADS_CAPACITY entries each (16 MiB) once used, none before: `recorded` from PadsSetRecording(true), `inject`
+  // from the first PadsInjectAdd (an entry is read only where inject_valid says it was added).
+  std::vector<std::pair<u32, PadSlots>> recorded;
+  std::vector<std::pair<u32, PadSlots>> inject;
   std::vector<bool> inject_valid = std::vector<bool>(PADS_CAPACITY, false);
   u32 inject_ports = 0;
   u32 injected = 0;
@@ -2021,7 +2027,7 @@ void PadsSetRecording(bool enabled)
   std::lock_guard lk(s_pads.mutex);
   s_pads.recording = enabled;
   if (enabled)
-    std::fill(s_pads.recorded.begin(), s_pads.recorded.end(), std::pair<u32, PadSlots>{});
+    s_pads.recorded.assign(PADS_CAPACITY, std::pair<u32, PadSlots>{});
 }
 
 std::vector<std::pair<u32, PadSlots>> PadsRecorded(u32 since)
@@ -2050,6 +2056,8 @@ void PadsInjectAdd(u32 frame, const PadSlots& slots)
 {
   std::lock_guard lk(s_pads.mutex);
   const size_t idx = frame % PADS_CAPACITY;
+  if (s_pads.inject.empty())
+    s_pads.inject.resize(PADS_CAPACITY);
   s_pads.inject[idx] = {frame, slots};
   s_pads.inject_valid[idx] = true;
 }
