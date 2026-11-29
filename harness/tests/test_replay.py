@@ -1041,6 +1041,12 @@ SLOT_COLOUR_LINES = 0x804E02F4   # P+'s per-port pointers to the slot colour lin
 def _with_setup_key(src: Path, dst: Path, key: bytes) -> None:
     """A copy of the replay `src` whose SETP chunk has `key` as the setup key (its CRC, and the
     trailer's offset of ENDG, written again)."""
+    _with_setp(src, dst, lambda setp: setp.update(setup_key=key.hex()))
+
+
+def _with_setp(src: Path, dst: Path, edit: Callable[[dict[str, Any]], None]) -> None:
+    """A copy of the replay `src` whose SETP chunk `edit` changed (its CRC, and the trailer's
+    offset of ENDG, written again)."""
     data = src.read_bytes()
     _, _, header_size = struct.unpack_from("<HHI", data, 8)
     trailer = data[-16:]
@@ -1056,7 +1062,7 @@ def _with_setup_key(src: Path, dst: Path, key: bytes) -> None:
         if typ == b"SETP":
             raw = zlib.decompress(stored) if flags & R.FLAG_DEFLATE else stored
             setp = json.loads(raw)
-            setp["setup_key"] = key.hex()
+            edit(setp)
             raw = json.dumps(setp, separators=(",", ":")).encode()
             stored = zlib.compress(raw) if flags & R.FLAG_DEFLATE else raw
             out += struct.pack("<4sIIII", typ, flags, len(stored), len(raw), zlib.crc32(stored))
@@ -1160,3 +1166,63 @@ def test_replay_keeps_the_viewers_code_menu_lines_the_match_does_not_read(
     st = _wait(lambda: (lambda s: s if s["phase"] == "error" or (s["started"] and s.get("shown", -1) > 0)
                         else None)(_call(v, "replay_status")), 300, "the hitstun copy refused or played")
     assert st["phase"] == "error" and "setup differs" in st.get("error", ""), st
+
+
+TAG_COSTUME_TAG = 0x804E0774     # P+'s Tag Based Costumes: the save tag index per match slot
+TAG_COSTUME_PATH = 0x804E0648    # the path its fighter loader built for the last tagged fighter
+SAVE_TAGS = 0x90172E20           # the save's tag records (0x124 bytes each), as P+'s loader reads them
+VERA = "ＶＥＲＡ"                 # not in run/template-user's save
+
+
+@pytest.mark.slow
+def test_replay_gives_its_player_their_tag_costume(backend: OnlineBackend,
+                                                   dolphin: Callable[..., DolphinInstance],
+                                                   gpu_backend: str) -> None:
+    """Bug report #398 (2026-11-29, "Replays also do not use tag-based textures"): the launcher's
+    playback Dolphin (and the recomp's) boots a Brawl save of its own, without the player's tags,
+    and the plugin gave nobody a tag costume in a replay. Now the file's own player (the recorder,
+    LOCAL's port) gets the costume of the tag recorded for them, by its name: here one the
+    viewer's save does not have, so an empty record is given the name for the match. The other
+    player gets none, the costume path is the tag's (Fit<Char>$<name in hex>.pac), and the replay
+    still plays to its end with every frame's checksum the recorded one."""
+    fa, out = _recorded_direct_game(backend, dolphin, gpu_backend, "tag-costume", ("vera", "fear"))
+    slot = int(fa.setup["local_slot"])
+    key = bytes.fromhex(fa.setup["setup_key"])
+    # The recorder had a tag with the default controls (the key's layout of their pad), so the
+    # match the replay builds is the recorded one.
+    layout = key[0x30 + 12 * slot:0x30 + 12 * slot + 12]
+
+    def tag(setp: dict[str, Any]) -> None:
+        se = bytearray.fromhex(setp["session"])
+        pv = 0x0C + 0x80 * slot + 0x40
+        se[pv] = 1                                       # PV_TAG
+        se[pv + 2:pv + 0x0C] = VERA.encode("utf-16-be").ljust(10, b"\0")
+        se[pv + 0x0C:pv + 0x0C + 12] = layout
+        setp["session"] = se.hex()
+    tagged = out / f"tagged-{fa.path.name}"
+    _with_setp(fa.path, tagged, tag)
+    assert R.read(tagged).trailer
+    fa = R.read(tagged)
+
+    v, inst, file_status = _comm_viewer(backend, dolphin, gpu_backend, fa, out)
+
+    def started() -> dict[str, Any] | None:
+        fs = file_status()
+        assert fs.get("state") != "error", fs
+        st = _call(v, "replay_status")
+        assert st["phase"] != "error", st
+        return st if st["started"] and st.get("shown", -1) > fa.first_frame + 60 else None
+    _wait(started, 300, "the replay's match to start by itself")
+    slots = v.c.read_mem(TAG_COSTUME_TAG, 4)
+    path = v.c.read_mem(TAG_COSTUME_PATH, 0x80).split(b"\0")[0].decode("latin-1")
+    assert slots[slot] < 0x78 and all(t >= 0x78 for i, t in enumerate(slots) if i != slot), slots.hex()
+    name = v.c.read_mem(SAVE_TAGS + 0x124 * slots[slot], 12)
+    assert name == VERA.encode("utf-16-be").ljust(12, b"\0"), name.hex()
+    hexname = "".join(f"{ord(c):04X}" for c in VERA)
+    assert "/fighter/" in path and path.endswith(f"${hexname}.pac"), path
+    v.shot("tag-costume")
+    st = _wait(lambda: (lambda s: s if s["at_end"] or s["finished"] else None)(_call(v, "replay_status")), 900,
+               "the replay's last frame")
+    assert st["phase"] != "error" and not st.get("play_anyway"), st
+    assert st["desync_frame"] == -1, st
+    assert st["frames_checked"] >= fa.endg["finalFrame"] - fa.first_frame, st

@@ -760,6 +760,58 @@ namespace OnlineMenu {
         return tagRecord(s.lastTag) ? (u8)s.lastTag : 0x78;
     }
 
+    // A replay's own player's tag for P+'s Tag Based Costumes (bug report #398): P+'s fighter
+    // loader names the costume's file after the save record's name (0x90172E20 + index * 0x124),
+    // and the playback Dolphin and the recomp's playback boot a save of their own (P+'s template,
+    // none of the player's tags). So the recorded name's record in this save, else an empty record
+    // given that name until the next match or the CSS is left (only its name: the match reads no
+    // record, its names and controls are SESSION's). NULL: none, and a borrowed record is emptied.
+    static int s_borrowedTag = -1;
+
+    static u8* tagSlot(int index)
+    {
+        u32 gg = *(u32*)0x805A00E0;    // g_GameGlobal
+        if (index < 0 || index >= TAG_SLOTS || !isPtr(gg)) return NULL;
+        u32 rec = *(u32*)(gg + 0x28);
+        return isPtr(rec) ? (u8*)(rec + 0xE0 + index * TAG_SIZE) : NULL;
+    }
+
+    static void releaseBorrowedTag()
+    {
+        u8* t = tagSlot(s_borrowedTag);
+        if (t) memset(t, 0, (PPOM::TAG_CHARS + 1) * 2);
+        s_borrowedTag = -1;
+    }
+
+    u8 replayTagRecord(const u16* name, bool* renamed)
+    {
+        *renamed = false;
+        int keep = -1;
+        if (name && name[0] && s_borrowedTag >= 0) {
+            const u16* t = (const u16*)tagSlot(s_borrowedTag);
+            int k = 0;
+            while (t && k < PPOM::TAG_CHARS && t[k] == name[k] && name[k]) k++;
+            if (t && (k == PPOM::TAG_CHARS || (!t[k] && !name[k]))) keep = s_borrowedTag;
+        }
+        if (keep < 0) releaseBorrowedTag();
+        if (!name || !name[0]) return 0x78;
+        if (keep >= 0) return (u8)keep;
+        int found = findTag(name);
+        if (found >= 0) return (u8)found;
+        for (int i = TAG_SLOTS - 1; i >= 0; i--) {
+            u16* t = (u16*)tagSlot(i);
+            if (!t || t[0]) continue;
+            for (int k = 0; k < PPOM::TAG_CHARS; k++) t[k] = name[k];
+            t[PPOM::TAG_CHARS] = 0;
+            s_borrowedTag = i;
+            *renamed = true;
+            return (u8)i;
+        }
+        return 0x78;
+    }
+
+    bool playsReplay() { return s.playback; }
+
     void prepareCss()
     {
         // 2v2: the party's CSS between searches, the plain one while its four play (a session).
@@ -2111,6 +2163,7 @@ namespace OnlineMenu {
         s.codePreset = false;
         s.playback = false;
         s.playbackPending = false;
+        releaseBorrowedTag();   // a replay's tag costume name (replayTagRecord)
         s.phase = PH_IDLE;
         s.searchSeq = 0;
         s.pollPending = false;

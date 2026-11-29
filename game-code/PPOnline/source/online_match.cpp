@@ -334,12 +334,13 @@ namespace OnlineMatch {
     static const u32 TAG_COSTUME_TAG = 0x804E0774;
     static const u32 TAG_COSTUME_RELOAD = 0x804E025C;
     static const u8 TAG_NONE = 0x78;
-    void setTagCostumes(int slot, u8 tag)
+    void setTagCostumes(int slot, u8 tag, bool renamed)
     {
         for (int i = 0; i < 4; i++) {
             const u8 want = i == slot && tag < TAG_NONE ? tag : TAG_NONE;
             volatile u8* cur = (volatile u8*)(TAG_COSTUME_TAG + i);
-            if (*cur == want || (*cur >= TAG_NONE && want >= TAG_NONE)) continue;
+            const bool reload = renamed && want < TAG_NONE;   // the record was given a new name
+            if (!reload && (*cur == want || (*cur >= TAG_NONE && want >= TAG_NONE))) continue;
             *cur = want;
             *(volatile u8*)(TAG_COSTUME_RELOAD + i) = 1;
         }
@@ -489,12 +490,18 @@ namespace OnlineMatch {
         // last offline pick's in the others, which gave this machine alone an alt costume.) Offline
         // play does not read them back: P+'s CSS writes all four again when it is left.
         setAltCostumes(alt);
-        // P+'s tag costume for this player's slot only (none in a replay or a watched game).
+        // P+'s tag costume for this player's slot only (none in a watched room game). A replay's
+        // is its file's own player's (LOCAL's port there), by the recorded tag's name, as they saw
+        // it in the game (bug report #398): the playback's save has none of their tags.
         {
             const u8 me = PPOM::g_block.local.localPort;
-            const bool tagged = !OnlineMenu::nobodyPlaysHere() && me < se.numPlayers && me < 4 &&
+            const bool replay = OnlineMenu::playsReplay();
+            const bool tagged = (replay || !OnlineMenu::nobodyPlaysHere()) && me < se.numPlayers && me < 4 &&
                                 se.players[me].present && (se.players[me].pv.flags & PPOM::PV_TAG);
-            setTagCostumes(tagged ? me : -1, OnlineMenu::lockedTagRecord());
+            bool renamed = false;
+            const u8 tag = !replay ? OnlineMenu::lockedTagRecord() :
+                                     OnlineMenu::replayTagRecord(tagged ? se.players[me].pv.tag : NULL, &renamed);
+            setTagCostumes(tagged ? me : -1, tag, renamed);
         }
         // P+'s team battle kind (Project+/Teams.asm, which its CSS writes here from task+0x5CB): 1
         // its plain team battle, 2 its rainbow one, where Fighter::start and ::restart give each

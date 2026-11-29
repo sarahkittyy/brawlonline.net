@@ -72,6 +72,10 @@ namespace OnlineMenu {
     void waitingRoomEnded(int how);      // the waiting room has ended (TrainingRoom::End)
     void pairRoomEnded();                // a 2v2 party's pair room's match has ended (OnlineMatch)
     u8 lockedTagRecord();                // the last lock-in's name tag (record +0x18, 0x78 none)
+    // A replay's tag costume: the save's record with this name (NULL none), else an empty one
+    // named so for the match (`renamed`: its name was just written); 0x78 none
+    u8 replayTagRecord(const u16* name, bool* renamed);
+    bool playsReplay();                  // the online match is a replay (also a spectated game)
 }
 
 namespace RoomCss {
@@ -150,7 +154,8 @@ namespace OnlineMatch {
     // P+'s four alt costume words (one per slot, PPOM::COSTUME_ALT_Z / _R / 0 in alt[i])
     void setAltCostumes(const u8* alt);
     // P+'s Tag Based Costumes: `slot` (-1 none) with save tag `tag` (0x78 none), the others none
-    void setTagCostumes(int slot, u8 tag);
+    // (`renamed`: the tag's record has a new name, so the slot's files load again)
+    void setTagCostumes(int slot, u8 tag, bool renamed = false);
     // A player's costume in a team battle in the teams' costumes: their own if it has the team's
     // colour, else the character's first costume of it (as P+'s CSS gives it); `costume` if the
     // character has none.
