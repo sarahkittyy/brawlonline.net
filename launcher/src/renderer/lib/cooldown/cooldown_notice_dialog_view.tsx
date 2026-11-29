@@ -24,7 +24,12 @@ export type CooldownNoticeDialogViewProps = {
 };
 
 export const CooldownNoticeDialogView = ({ open, onSubmitBugReport, onClose }: CooldownNoticeDialogViewProps) => (
-  <Dialog open={open} disableEscapeKeyDown={true} fullWidth={true} PaperProps={{ style: { maxWidth: 480 } }}>
+  <Dialog
+    open={open}
+    disableEscapeKeyDown={true}
+    fullWidth={true}
+    PaperProps={{ style: { maxWidth: 480, overflow: "hidden" } }}
+  >
     <IconButton
       aria-label={Messages.close()}
       onClick={onClose}
@@ -34,36 +39,36 @@ export const CooldownNoticeDialogView = ({ open, onSubmitBugReport, onClose }: C
     >
       <CloseRoundedIcon fontSize="small" />
     </IconButton>
-    <DialogContent style={{ padding: "44px 32px 20px" }}>
+    <DialogContent style={{ padding: "44px 32px 8px", overflow: "visible" }}>
       <Typography style={{ fontSize: 17, lineHeight: 1.5, textAlign: "center" }} data-testid="cooldown-text">
         {Messages.desyncCooldown()}
       </Typography>
-      <div style={{ display: "flex", justifyContent: "center", marginTop: 28 }}>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: 24 }}>
         <Button
           variant="contained"
           size="large"
           startIcon={<BugReportOutlinedIcon />}
           onClick={onSubmitBugReport}
-          style={{ padding: "12px 28px", fontSize: 17, textTransform: "none" }}
+          style={{ padding: "10px 28px", fontSize: 17, textTransform: "none" }}
           data-testid="cooldown-bug-report"
         >
           {Messages.submitBugReport()}
         </Button>
       </div>
-      <div style={{ marginTop: 20 }}>
-        <Tooltip title={Messages.askForHelp()} placement="right">
-          <IconButton
-            component="a"
-            href={DISCORD_INVITE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={Messages.askForHelp()}
-            data-testid="cooldown-discord"
-          >
-            <DiscordIcon />
-          </IconButton>
-        </Tooltip>
-      </div>
     </DialogContent>
+    <div style={{ display: "flex", padding: "0 12px 10px" }}>
+      <Tooltip title={Messages.askForHelp()} placement="right">
+        <IconButton
+          component="a"
+          href={DISCORD_INVITE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={Messages.askForHelp()}
+          data-testid="cooldown-discord"
+        >
+          <DiscordIcon />
+        </IconButton>
+      </Tooltip>
+    </div>
   </Dialog>
 );
