@@ -625,6 +625,33 @@ longer gaps.
 Not done: Dolphin fills a gap with its last granules (crossfaded) instead of silence; the recomp still plays silence
 when the game itself is too slow.
 
+### 25.1 The pitch stays put (bug report #390, 2026-11-28)
+
+DODO#581 (v0.7.6, RTX 4070 Ti SUPER, exclusive fullscreen 1440p, 3x, MSAA 4x, Predict 120): "Opening and closing the
+window seems to change the audio pitch at random. Progressing into a match ... doesn't seem to have this issue." The 2%
+rate above was the pitch: a frame 60-100 ms late (the menus have several, scene loads, a window or display mode change)
+ran the device dry, the refill put the queue back at its 60 ms target at once, and the frames after it, which DetClock
+runs back to back until the timeline has made up the lag (up to its 100 ms kMaxLag), added the same time again. The
+queue sat 60-100 ms over the target and the rate went to +2%, a third of a semitone sharp, for 4-5 s (a simulation of
+the queue, E:\brawl-online-testing\bug390\sim.py). In a match such frames are rarer, and the ones over 100 ms re-anchor
+the timeline instead of catching up.
+
+Recomp `brawlonline/bug390` 67f0d09 (fast-forwarded `brawlonline/windows-build`, local, not pushed, not released) keeps
+the pitch as Dolphin's mixer does: the refill waits 50 ms for the game to make up the time and fills only if the queue
+is still under half its target (a re-anchored stall); a queue more than 50 ms over its target drops the blocks coming
+in until it is back at it (one skip, logged `[audio] output queue over its target ... skipped N ms of sound to it`,
+the first 50 times); the rate only takes up clock drift and a dry run's few ms, up to 0.5%. The `recomp audio:` line
+adds `trimmed N times (X ms)`. Game-thread stalls injected on the CSS (SuspendThread on the guest's main thread, 80,
+95 and 150 ms, harness/tests/test_scratch_bug390.py `test_bug390_audio`, WIICOMPILED_AUDIO_DUMP against
+WIICOMPILED_AUDIO_DUMP_OUTPUT): no skip and no silence put in after the 80-95 ms ones, except one whose catch-up
+frames were slow too (a 69 ms skip), a 50-60 ms fill after the 150 ms ones, nothing in the match after them. With the
+refill still at once, every 80 ms stall had cost a fill and a 72-84 ms skip.
+
+The same report's other half, the SSS icons' shadows that "randomly break ... twitch around" on the latest driver for
+a 4070 Ti SUPER, did not show here (RTX 4070, v0.7.6, the reporter's video settings on D3D12, windowed): 2,176 frames
+of the SSS recorded at 240 (Predict's inserted frames included) while the cursor swept the icons had no draw out of
+place.
+
 ## 26. The older CPUs' engine, a download of its own (2026-11-27)
 
 Sarah's board: "any alternative to shipping the two separate versions of the windows dlls? ... it's like 230mb more
