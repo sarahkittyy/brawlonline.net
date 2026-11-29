@@ -652,6 +652,35 @@ a 4070 Ti SUPER, did not show here (RTX 4070, v0.7.6, the reporter's video setti
 of the SSS recorded at 240 (Predict's inserted frames included) while the cursor swept the icons had no draw out of
 place.
 
+### 25.2 The gaps' edges fade (bug report #395, 2026-11-29)
+
+LORD#535 again (#376's reporter, now on v0.7.6, same settings): "Audio still choppy. Definitely smoother than before
+still has cracks and pops at random times." The zip's 22 online matches show both halves. First, v0.7.6 has #376's
+level control but not §25.1: every match's rate went the whole [0.980, 1.020], and every dry run, most only a few ms
+short (5 dry runs, 18.2 ms short in all), was followed by 60 ms of silence put in at once (refilled 298.9 ms). 67f0d09
+already takes that silence out. Second, the dry runs themselves stay. Frames came up to 50-98 ms apart in each match
+(15-19% uneven at 120 Hz, his 4.5x/MSAA 4x), so the device still found the 60 ms queue short 1-8 times a match. Each
+gap went straight from the waveform to 0 and back, and a step like that is a click however short the gap. A trim's
+skip was a step too.
+
+Recomp `brawlonline/bug395` 16e69bd (fast-forwarded `brawlonline/windows-build`, local, not pushed, not released) fades
+the edges, as Dolphin's mixer holds its last sample through a gap instead of dropping to 0. When the device's read
+finds the queue short by 8 frames or more, the read callback puts a 3 ms fade from the last frame queued down to 0 into
+the stream. A refill's silence starts with the same fade. The block after a gap, or after dropped blocks (a trim or a
+full queue), fades from where the queue's sound stands to its own over 3 ms. The edge state is read and written only
+under the SDL stream's lock, which SDL holds around the callback and the game thread takes with SDL_LockAudioStream.
+`WIICOMPILED_AUDIO_EDGE_MS` sets the fade length (default 3, 0 = off), and the `recomp audio:` line ends with `faded N
+gap edges`.
+
+Test: `test_bug390_audio` with 12 game-thread stalls (70/80/95/150 ms) and `SDL_AUDIO_DRIVER=disk` writing what the
+device played (nothing is heard; `SDL_AUDIO_DEVICE_SAMPLE_FRAMES=320`, `audio.muted=false`). With the edges off, 20 of
+23 gaps next to sound stepped by thousands (s16, up to ~10,000) at an edge. With them on, 0 of 19 did. The queue's
+output had fades only at the 12 stalls, none in the quiet CSS before them or the 30 s match after. Kit:
+C:\Users\sarah\bug395 (h.ps1, edges.py).
+
+Left as it was: the gap itself, when the game's frames are more than 60 ms late (the heavy video settings), and the
+waveform jumps at rollbacks, which Dolphin has too.
+
 ## 26. The older CPUs' engine, a download of its own (2026-11-27)
 
 Sarah's board: "any alternative to shipping the two separate versions of the windows dlls? ... it's like 230mb more
