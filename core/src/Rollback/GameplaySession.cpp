@@ -4147,11 +4147,21 @@ int GekkoDelayFor(int delay)
   return s.early_input ? std::max(delay - 1, 0) : delay;
 }
 
+// The delay this player's setting gives at a round trip: a number of frames as set, or the
+// profile's pick plus what the engine adds to profiles (Engine::ProfileDelayFrames).
+int SettingInputDelay(double rtt_ms)
+{
+  if (s.net_opts.delay)
+    return std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY);
+  return std::clamp(ProfileInputDelay(OwnDelayLevel(), GameRoundTrip(rtt_ms)) +
+                        BrawlOnline::GetEngine().ProfileDelayFrames(),
+                    0, MAX_INPUT_DELAY);
+}
+
 int PickInputDelay(double* rtt_ms)
 {
   *rtt_ms = OwnRoundTrip();
-  return s.net_opts.delay ? std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY) :
-                            ProfileInputDelay(OwnDelayLevel(), GameRoundTrip(*rtt_ms));
+  return SettingInputDelay(*rtt_ms);
 }
 
 // A change of the player's setting since this session last looked (SetInputDelay) becomes the
@@ -4183,8 +4193,7 @@ void ApplyLiveDelay()
   const int level = OwnDelayLevel();
   if (s.delay_rtt < 0)
     s.delay_rtt = OwnRoundTrip();
-  const int delay = s.net_opts.delay ? std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY) :
-                                       ProfileInputDelay(level, GameRoundTrip(s.delay_rtt));
+  const int delay = SettingInputDelay(s.delay_rtt);
   if (delay == s.input_delay)
     return;
   INFO_LOG_FMT(BRAWLBACK,
@@ -4368,10 +4377,14 @@ bool CreateGekko(bool stress, int num_players)
     }
     u32 held = 0;
     ForEachPeer([&](int, const PeerView& p) { held += p.pongs.Held(); });
+    const int engine_frames = BrawlOnline::GetEngine().ProfileDelayFrames();
+    const std::string how = s.net_opts.delay ? "set" :
+                            engine_frames    ? fmt::format("auto, {:+} for this engine", engine_frames) :
+                                               "auto";
     INFO_LOG_FMT(BRAWLBACK,
                  "gprb: input delay {} ({}, round trip {:.0f} ms, in game {:.0f} ms), controller "
                  "{}, profile {}{}",
-                 s.input_delay, s.net_opts.delay ? "set" : "auto", rtt, GameRoundTrip(rtt),
+                 s.input_delay, how, rtt, GameRoundTrip(rtt),
                  PadName(s.local_pad), DelayLevelName(OwnDelayLevel()),
                  held ? fmt::format("; {} pongs held up together left out", held) : "");
     if (s.gone_enabled)
