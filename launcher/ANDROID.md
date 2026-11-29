@@ -44,14 +44,19 @@ page; `utils/ipc.ts` lets its handlers register there), the app answering the re
 - **Social** (social/setup.ts: friends, chat, invites; the stream read as it comes), **spectating**
   (spectate/setup.ts; the live game file played by the app's game through `BRAWL_ONLINE_REPLAY_COMM`),
   **replays** (`src/android/replays.ts`: the folder's `.brep` headers in memory instead of SQLite; stats, play,
-  delete, the match history's replays), **bug reports** and Download logs (the phone's logs zipped by the app),
+  delete, the match history's replays), **highlights** (`src/android/highlights.ts`: the desktop's detector run in
+  the page one replay at a time, kept in the launcher folder's `highlights.json` instead of SQLite; played by the
+  app's game as the desktop's playHighlights), **bug reports** and Download logs (the phone's logs zipped by the app),
   **settings** (kept by the app; the game's Dolphin.ini `[Online]` written as the desktop's `setOnlineSettings`).
 - The page is laid out at the desktop's size (720 CSS pixels tall, `src/android/viewport.ts`), scaled by
   Interface zoom.
 
-Not yet: Highlights and clips (the desktop's are in its SQLite cache and its render Dolphin), Other Games (Dolphin's
-mods rooms), Project Punch, Discord, the launcher's updater (the APK is updated as a whole), choosing a disc from the
-launcher (the app's setup screen does it: Settings > Game shows the imported one). Endpoints without a handler are
+Not yet: saving highlights as videos (the desktop's render Dolphin), the seek bar's stars for a replay's highlights,
+Other Games (Dolphin's mods rooms: other discs), Project Punch (a Syriinge plugin on its own card, booted by Dolphin),
+Discord, the launcher's updater (the APK is updated as a whole), choosing a disc from the
+launcher (the app's setup screen does it: Settings > Game shows the imported one). Project+ itself the app's setup
+screen downloads from P+'s release, as the desktop's first Play does, with the game plugin the APK carries (a staged
+`release/plugins`, `npm run stage:plugin`). Endpoints without a handler are
 logged by the app (`files/launcher-unhandled.txt`).
 
 Testing: a debuggable build's page can be driven over the DevTools protocol (EmissaryRecomp's

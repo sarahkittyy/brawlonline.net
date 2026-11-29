@@ -55,6 +55,8 @@ ipc_setPlaybackOverlay.main!.handle(async ({ overlay }) => {
 
 // The Replays tab (replays.ts).
 import "./replays";
+// Replays > Highlights, and a replay's (highlights.ts).
+import "./highlights";
 
 // The settings the game reads (input delay, music, chat, replays...), in its Dolphin.ini.
 import { setupGameSettings } from "./game_settings";

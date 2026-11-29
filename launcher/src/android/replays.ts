@@ -12,7 +12,6 @@ import {
   ipc_deleteReplays,
   ipc_findReplaysForMatches,
   ipc_getAllFilePaths,
-  ipc_getAllHighlights,
   ipc_initializeFolderTree,
   ipc_searchGames,
   ipc_searchPlayers,
@@ -59,7 +58,7 @@ async function tree(folder: string, depth = 0): Promise<FolderResult> {
 }
 
 /** The replay files in `folder` and its subfolders (a view includes them, as the desktop's does). */
-async function replayFiles(folder: string, depth = 0): Promise<string[]> {
+export async function replayFiles(folder: string, depth = 0): Promise<string[]> {
   const out: string[] = [];
   const names = await readdir(folder).catch(() => [] as string[]);
   for (const name of names) {
@@ -304,9 +303,6 @@ ipc_findReplaysForMatches.main!.handle(async ({ matchIds, folders }) => {
   }
   return found;
 });
-
-// Highlights are the desktop's worker's (detect_highlights over every replay): not on Android yet.
-ipc_getAllHighlights.main!.handle(async () => ({ games: [], pending: 0, total: 0 }));
 
 // Watching replays: the app's playback, on the launcher's own Project+ release (the phone has that one card).
 ipc_viewSlpReplay.main!.handle(async ({ files, commandId, nav }) => {
