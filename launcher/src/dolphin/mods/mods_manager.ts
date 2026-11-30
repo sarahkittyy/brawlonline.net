@@ -29,7 +29,7 @@ import { discIdentity, isBrawlGameId, readDiscInfo } from "./disc_info";
 import { findModParts } from "./folder_import";
 import { gcSaveDir, importGcSave, summarizeGcSave } from "./gc_save";
 import { knownDiscName, knownModName } from "./known_builds";
-import type { ModsRoomArg } from "./mods_args";
+import type { ModsRoomArg, ModsWatchArg } from "./mods_args";
 import { readModRoomStatus, writeModRoomRequest } from "./room_files";
 import { discLabel, matchRoom } from "./room_match";
 import {
@@ -1340,7 +1340,19 @@ export class ModsManager {
     return root;
   }
 
-  private async launch(build: ModBuild, room: ModsRoomArg): Promise<void> {
+  /** Spectating an Other Games room (docs/design/machine-spectating.md): the player's copy of its
+   * game (by build hash, else by disc) plays the stream file the Spectate tab writes. */
+  async spectate(file: string, header: { gameId: string; build: string }): Promise<void> {
+    const build =
+      this.builds().find((b) => !!header.build && b.hash === header.build) ??
+      this.builds().find((b) => !!header.gameId && b.gameId === header.gameId && !b.launcherPath);
+    if (!build) {
+      throw new Error(`To watch this room, add its game (${header.gameId}) in Other Games first.`);
+    }
+    await this.launch(build, { watch: file });
+  }
+
+  private async launch(build: ModBuild, room: ModsRoomArg | ModsWatchArg): Promise<void> {
     if (this.running) {
       throw new Error("Dolphin is already open. Close it first.");
     }

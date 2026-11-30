@@ -24,6 +24,7 @@
 #include "Core/Rollback/ReplayPlayback.h"
 #include "Core/Host.h"
 #include "Core/Online/ModsRoom.h"
+#include "Core/Rollback/MachineSession.h"
 #include "BrawlOnline/Online/OnlineSession.h"
 #include "Core/Rollback/GameplayOnlineBackend.h"
 #include "Core/System.h"
@@ -223,6 +224,8 @@ int main(const int argc, char* argv[])
   // Copied while options.get's value lives: a pointer into it dangled after this statement.
   if (std::string room = static_cast<const char*>(options.get("mods_room")); !room.empty())
     Online::ModsRoom::SetCommandLine(std::move(room));
+  if (std::string watch = static_cast<const char*>(options.get("machine_watch")); !watch.empty())
+    Machine::SetWatchCommandLine(std::move(watch));
   if (options.is_set("replay_comm"))
     Gprb::Replay::Playback::SetCommFile(static_cast<const char*>(options.get("replay_comm")));
 

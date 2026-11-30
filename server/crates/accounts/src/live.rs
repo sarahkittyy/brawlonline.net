@@ -494,8 +494,20 @@ async fn entry(state: &AppState, id: &str) -> ApiResult<LiveEntry> {
     status.live.into_iter().find(|e| e.id == id).ok_or_else(ended)
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct ListQuery {
+    /// Other Games rooms' machine streams too (`docs/design/machine-spectating.md`): only a
+    /// launcher that can play them asks; the list every other launcher gets is P+'s alone.
+    #[serde(default)]
+    pub machine: Option<u8>,
+}
+
 /// `GET /v1/live`: the live games, newest first, each with its spectator count.
-pub async fn list(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<serde_json::Value>> {
+pub async fn list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<ListQuery>,
+) -> ApiResult<Json<serde_json::Value>> {
     let user = current_user(&state, &headers).await?;
     limit(&state, |l, now| l.live.check(&user.uid, now)).map_err(|wait| {
         ApiError::rate_limited(wait)
@@ -503,9 +515,11 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap) -> ApiResul
     })?;
     let status = state.mm_status.get().await.map_err(mm_unavailable)?;
     let counts = state.live.counts();
+    let machine = q.machine.unwrap_or(0) != 0;
     let mut games: Vec<LiveEntry> = status
         .live
         .into_iter()
+        .filter(|e| machine || e.mode != "mods")
         .map(|mut e| {
             e.spectators = Some(counts.get(&e.id).copied().unwrap_or(0) as u32);
             e

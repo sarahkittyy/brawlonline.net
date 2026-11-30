@@ -15,6 +15,7 @@ import {
   ipc_spectateStop,
   ipc_spectateWatch,
 } from "./ipc";
+import type { MachineStreamHeader } from "./machine_stream_file";
 import { SpectateClient } from "./spectate_client";
 import { SpectatorChat } from "./spectator_chat";
 
@@ -25,11 +26,14 @@ export default function setupSpectateIpc({
   accountsApi,
   dolphinManager,
   settingsManager,
+  playMachine,
 }: {
   accountsManager: AccountsManager;
   accountsApi: string;
   dolphinManager: DolphinManager;
   settingsManager: SettingsManager;
+  /** Other Games rooms' machine streams (docs/design/machine-spectating.md): ModsManager.spectate. */
+  playMachine?: (file: string, header: MachineStreamHeader) => Promise<void>;
 }) {
   // Spectated games are a cache, not replays: cleared at every start (docs/design/spectating.md §6.1).
   void rm(dolphinManager.spectateDir(), { recursive: true, force: true }).catch((err) =>
@@ -66,6 +70,7 @@ export default function setupSpectateIpc({
     closePlayback: async () => dolphinManager.closePlaybackDolphin(PLAYBACK),
     closeOnEnd: () => settingsManager.getCloseDolphinAfterSpectating(),
     chat,
+    playMachine,
   });
   client.onState((state) => void ipc_spectateStateChangedEvent.main!.trigger({ state }));
 

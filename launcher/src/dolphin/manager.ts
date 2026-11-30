@@ -91,6 +91,7 @@ import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } f
 import { findModTextures } from "./mods/mod_textures";
 import type { ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
+import type { ModsWatchArg } from "./mods/mods_args";
 import { clearModRoomFiles } from "./mods/room_files";
 import { clearTemplateSeededSaves } from "./mods/template_saves";
 import type { ModBuild } from "./mods/types";
@@ -1232,7 +1233,7 @@ export class DolphinManager {
    * netplay Dolphin (its User folder, the login): Play and a mod room do not run at once.
    * `onClose` runs when it exits.
    */
-  async launchModsDolphin(build: ModBuild, room: ModsRoomArg, onClose?: () => void | Promise<void>) {
+  async launchModsDolphin(build: ModBuild, room: ModsRoomArg | ModsWatchArg, onClose?: () => void | Promise<void>) {
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
     await this.launchGate();
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);

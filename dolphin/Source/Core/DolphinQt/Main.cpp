@@ -40,6 +40,7 @@
 #include "Core/DolphinAnalytics.h"
 #include "Core/Harness/Harness.h"
 #include "Core/Online/ModsRoom.h"
+#include "Core/Rollback/MachineSession.h"
 #include "Core/Rollback/ReplayPlayback.h"
 #include "Core/System.h"
 
@@ -357,6 +358,8 @@ int main(int argc, char* argv[])
     // Copied while options.get's value lives: a pointer into it dangled after this statement.
     if (std::string room = static_cast<const char*>(options.get("mods_room")); !room.empty())
       Online::ModsRoom::SetCommandLine(std::move(room));
+    if (std::string watch = static_cast<const char*>(options.get("machine_watch")); !watch.empty())
+      Machine::SetWatchCommandLine(std::move(watch));
     // Replays (the launcher's playback Dolphin): what to play, from the comm file.
     if (options.is_set("replay_comm"))
       Gprb::Replay::Playback::SetCommFile(static_cast<const char*>(options.get("replay_comm")));

@@ -60,6 +60,11 @@ pub enum ChunkKind {
     Frms,
     Evnt,
     Endg,
+    /// An Other Games room's machine stream (`MachineStream.h`): header, boot, frames, end.
+    Mhdr,
+    Mbot,
+    Mfrm,
+    Mend,
 }
 
 impl ChunkKind {
@@ -71,6 +76,10 @@ impl ChunkKind {
             b"FRMS" => ChunkKind::Frms,
             b"EVNT" => ChunkKind::Evnt,
             b"ENDG" => ChunkKind::Endg,
+            b"MHDR" => ChunkKind::Mhdr,
+            b"MBOT" => ChunkKind::Mbot,
+            b"MFRM" => ChunkKind::Mfrm,
+            b"MEND" => ChunkKind::Mend,
             _ => return None,
         })
     }
@@ -83,6 +92,10 @@ impl ChunkKind {
             ChunkKind::Frms => "FRMS",
             ChunkKind::Evnt => "EVNT",
             ChunkKind::Endg => "ENDG",
+            ChunkKind::Mhdr => "MHDR",
+            ChunkKind::Mbot => "MBOT",
+            ChunkKind::Mfrm => "MFRM",
+            ChunkKind::Mend => "MEND",
         }
     }
 
@@ -96,12 +109,20 @@ impl ChunkKind {
             ChunkKind::Frms => 1 << 20,
             ChunkKind::Evnt => 64 << 10,
             ChunkKind::Endg => 16 << 10,
+            ChunkKind::Mhdr => 256 << 10,
+            ChunkKind::Mbot => 64 << 10,
+            ChunkKind::Mfrm => 8 + FRAMES_PER_CHUNK * MACHINE_FRAME_BYTES,
+            ChunkKind::Mend => 16 << 10,
         }
     }
 
     /// The chunks a game sends before its frames, once each.
     pub fn is_header(self) -> bool {
-        matches!(self, ChunkKind::Info | ChunkKind::Setp | ChunkKind::Sync)
+        matches!(self, ChunkKind::Info | ChunkKind::Setp | ChunkKind::Sync | ChunkKind::Mhdr | ChunkKind::Mbot)
+    }
+
+    pub fn is_machine(self) -> bool {
+        matches!(self, ChunkKind::Mhdr | ChunkKind::Mbot | ChunkKind::Mfrm | ChunkKind::Mend)
     }
 }
 
@@ -194,6 +215,24 @@ pub fn encode_chunk(kind: &[u8; 4], raw: &[u8], deflate: bool) -> Vec<u8> {
     out.extend_from_slice(&crc32fast::hash(&stored).to_le_bytes());
     out.extend_from_slice(&stored);
     out
+}
+
+/// One frame of a machine stream's `MFRM`: checksum, flags, slot move, four 48-byte inputs.
+pub const MACHINE_FRAME_BYTES: usize = 4 + 1 + 1 + 4 * 48;
+
+/// A raw `MFRM`'s head (`u32 first_frame, u16 count, u8 1, u8 0`), checked against its size and
+/// its 60-frame-aligned range (every player's chunk of a range is then the same bytes).
+pub fn machine_frames_head(raw: &[u8]) -> Result<FramesHead, String> {
+    let (first_frame, count) = if raw.len() >= 8 { (u32_at(raw, 0), u16_at(raw, 4) as usize) } else { (0, 0) };
+    let last = first_frame as usize + count.max(1) - 1;
+    if count == 0
+        || raw[6] != 1
+        || raw.len() != 8 + count * MACHINE_FRAME_BYTES
+        || first_frame as usize / FRAMES_PER_CHUNK != last / FRAMES_PER_CHUNK
+    {
+        return Err("MFRM layout".into());
+    }
+    Ok(FramesHead { first_frame, count: count as u32, ports: 0 })
 }
 
 /// The start of a raw `FRMS` chunk (`EncodeFrames`): which frames it holds.
