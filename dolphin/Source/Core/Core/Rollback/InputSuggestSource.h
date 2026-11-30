@@ -25,7 +25,9 @@ void SetAdapterReportHook(ReportHook hook);
 bool HasSamplerThread();
 // On the sampler thread, once at its start.
 void SamplerThreadStarts();
-// On the sampler thread: SI channel `chan`'s mapped controller now (the devices updated, the input
-// gate as the CPU thread sets it before an SI poll), or nothing while none can be read.
+// SI channel `chan`'s mapped controller now (the devices updated, the input gate as the CPU thread
+// sets it before an SI poll), or nothing while none can be read. On the sampler thread; also on
+// the CPU thread for a session's read outside the SI's (Gprb::HostDecodeReadAt), on that thread's
+// own input channel.
 std::optional<GCPadStatus> SampleMapped(int chan);
 }  // namespace Gprb::Suggest::Source

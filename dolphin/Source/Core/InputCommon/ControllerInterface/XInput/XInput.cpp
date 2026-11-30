@@ -268,6 +268,14 @@ Core::DeviceRemoval Device::UpdateInput()
 {
   PXInputGetState(m_index, &m_state_in);
 
+  // The battery once a second, not at every update: the devices are updated under one mutex up to
+  // ~1,500 times a second in a network match (the SI's polls, the hotkey thread, the
+  // input-suggestion sampler at 1,000 Hz), and the CPU thread's read waits behind each update.
+  const auto now = std::chrono::steady_clock::now();
+  if (now - m_battery_read_at < std::chrono::seconds(1))
+    return Core::DeviceRemoval::Keep;
+  m_battery_read_at = now;
+
   XINPUT_BATTERY_INFORMATION battery_info = {};
   if (SUCCEEDED(PXInputGetBatteryInformation(m_index, BATTERY_DEVTYPE_GAMEPAD, &battery_info)))
   {

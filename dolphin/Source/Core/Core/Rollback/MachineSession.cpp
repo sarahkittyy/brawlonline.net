@@ -4247,9 +4247,16 @@ Input ReadLocalInput()
     return in;
   }
   GCPadStatus pad;
+  // The adapter's port has no controller (unplugged, a wireless one out of reach, no adapter): the
+  // adapter gives that as a connected controller with every axis 0, which went to every player as
+  // a controller held fully down and left on both sticks for as long as it was out. It is this
+  // player's port with nothing in it, as DecodePad makes of an input without a controller.
+  bool absent = false;
   if (s.local_adapter)
   {
     pad = AdapterInput(s.opts.local_pad);
+    absent = !Harness::IsPadOverridden(s.opts.local_pad) &&
+             ((pad.button & PAD_ERR_STATUS) || !GCAdapter::DeviceConnected(s.opts.local_pad));
     Harness::ApplyPadOverride(s.opts.local_pad, &pad);
   }
   else
@@ -4262,6 +4269,8 @@ Input ReadLocalInput()
   const bool test = TestInput(&pad);
   SuggestFollow(test ? -1 : s.opts.local_pad,
                 s.local_adapter ? Gprb::HostPadSource::Adapter : Gprb::HostPadSource::Mapped);
+  if (absent && !test)
+    return in;
   LogLocalInput(pad);
   EncodePad(pad, &in);
   return in;

@@ -29,6 +29,7 @@
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/InputTrace.h"
 #include "Core/Rollback/InputSuggest.h"
+#include "Core/Rollback/InputSuggestSource.h"
 #include "Core/Debugger/OSThread.h"
 #include "Core/Harness/Harness.h"
 #include "Core/HW/GCPad.h"
@@ -951,6 +952,16 @@ struct HostDecodeContext
 std::mutex s_decode_ctx_mutex;
 std::array<HostDecodeContext, 4> s_decode_ctx;
 
+// Whether `st` is a controller's state. A Wii U adapter's port with no controller reads as a
+// connected one with the SI's error bit and every axis 0 (GCAdapter::ProcessInputPayload; a
+// GCPadStatus is connected unless told otherwise), which decoded to both sticks pushed fully down
+// and left: the frame a controller dropped out (a loose cable, a wireless one), the loop top took
+// that as the local input, since the game's own pass says "no controller" only a field later.
+bool HostPadPresent(const GCPadStatus& st)
+{
+  return st.isConnected && !(st.button & PAD_ERR_STATUS);
+}
+
 void HostDecodeWith(const GCPadStatus& st, const HostDecodeContext& c, u8* pad)
 {
   HostDecodePadSlot(st, c.origin, c.light, pad);
@@ -1052,7 +1063,7 @@ void HostDecodeKeep(const Memory::MemoryManager& memory, int chan, HostPadSource
   HostDecodeEntry& e = ring[s_decode.next[chan]];
   s_decode.next[chan] = (s_decode.next[chan] + 1) % ring.size();
   e.instant = instant;
-  e.valid = st.isConnected;
+  e.valid = HostPadPresent(st);
   if (e.valid)
   {
     e.raw_buttons = st.button;
@@ -1131,6 +1142,21 @@ GCPadStatus ReadHostPadNow(int chan, HostPadSource source)
     return status;
   }
   return Pad::GetStatus(chan);
+}
+
+// The controller now for a read outside the SI's (HostDecodeReadAt). The SI updates Dolphin's input
+// devices before it reads a mapped pad (SerialInterface::UpdateDevices); Pad::GetStatus alone gives
+// the devices as their last update left them, which without the input-suggestion sampler was the
+// SI poll's own, the read this one is made to replace, or the hotkey thread's of up to 5 ms ago.
+// An engine that reads its own controllers has no such devices (its look is made now).
+GCPadStatus ReadHostPadFresh(int chan, HostPadSource source)
+{
+  if (source == HostPadSource::Mapped && !s_engine_read && !Harness::IsPadOverridden(chan))
+  {
+    if (const std::optional<GCPadStatus> st = Suggest::Source::SampleMapped(chan))
+      return *st;
+  }
+  return ReadHostPadNow(chan, source);
 }
 
 // The state at `t` (a recent past), if something kept it.
@@ -1424,7 +1450,7 @@ bool HostDecodeLatest(int chan, HostPadSource source, const GCPadStatus& st, u8*
     return false;
   std::lock_guard lk(s_decode_ctx_mutex);
   const HostDecodeContext& c = s_decode_ctx[chan];
-  if (!c.valid || c.source != source || !st.isConnected)
+  if (!c.valid || c.source != source || !HostPadPresent(st))
     return false;
   HostDecodeWith(st, c, pad);
   return true;
@@ -1497,7 +1523,7 @@ bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_S
     const bool far_behind = now - due > HostPadFarLate();
     if (!far_behind || (PadCatchUpOn() && h.far_streak[chan] <= HOST_PAD_FAR_STREAK))
       then = ReadHostPadAt(chan, source, due);
-    st = then ? *then : ReadHostPadNow(chan, source);
+    st = then ? *then : ReadHostPadFresh(chan, source);
     *instant = due;
     if (then)
       data_at = due;
@@ -1505,7 +1531,7 @@ bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_S
   }
   else
   {
-    st = ReadHostPadNow(chan, source);
+    st = ReadHostPadFresh(chan, source);
   }
   if (PadMonotonicOn() && h.newest[chan].valid && data_at < h.newest[chan].data_at)
   {
@@ -1516,7 +1542,7 @@ bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_S
   }
   h.newest[chan] = {true, st, *instant, data_at};
   NoteRead(chan, *instant, data_at, kind);
-  if (!st.isConnected)
+  if (!HostPadPresent(st))
   {
     ++h.stats.deferred_declined;
     return false;

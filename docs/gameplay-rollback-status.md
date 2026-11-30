@@ -1634,8 +1634,9 @@ design as Slippi 3.7's input suggestions and Melee Unlocked's early inputs.
   frame's read at most one every 2 ms, is what the 16 lines first measured from idle needed, and
   what Other Games' coarse lines keep).
 - **Who sends**: a GameCube adapter's reports (the adapter thread's hook), or for a controller
-  mapped in Dolphin a sampler thread at 1000 Hz that runs only while some peer takes suggestions
-  (on a 1 ms grid; on Windows it waits on a high-resolution waitable timer: `sleep_until` rounds
+  mapped in Dolphin a sampler thread at 1000 Hz (it samples whether or not a peer takes
+  suggestions: its samples are also the pad's past for a read behind schedule, `Suggest::MappedAt`;
+  on a 1 ms grid; on Windows it waits on a high-resolution waitable timer: `sleep_until` rounds
   up to whole milliseconds there, and the sampler got about 440 Hz until PR #69). Wii
   controllers send none but use the others'.
 - **Old builds**: a player says in its state message that it takes suggestions (`sg`); nobody

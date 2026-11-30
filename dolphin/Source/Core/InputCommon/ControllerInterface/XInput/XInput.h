@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <chrono>
+
 #include <windows.h>
 #include <xinput.h>
 
@@ -41,6 +43,7 @@ private:
   XINPUT_STATE m_state_in{};
   XINPUT_VIBRATION m_state_out{};
   ControlState m_battery_level{};
+  std::chrono::steady_clock::time_point m_battery_read_at{};
   const BYTE m_subtype;
   const u8 m_index;
 };

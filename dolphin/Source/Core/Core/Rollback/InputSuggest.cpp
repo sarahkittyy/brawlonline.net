@@ -325,10 +325,14 @@ void NoteSampleLocked(Clock::time_point start, Clock::time_point end, Clock::tim
 }
 
 // The channel a sample of mapped controllers would be used for now, or -1. Under s_mutex.
-int SampleChannelLocked()
+// `for_history`: by the sampler thread, whose samples are also the mapped controller's past
+// (MappedAt), whether or not a peer takes suggestions: the catch-up after a hitch (bug report #399)
+// must not depend on what the other player runs. An engine's looks (SampleChannel) go nowhere
+// without a peer.
+int SampleChannelLocked(bool for_history)
 {
   const Sender& x = s_sender;
-  if (!x.armed || !Enabled() || !HasPeers(x) || x.chan < 0 ||
+  if (!x.armed || !Enabled() || (!for_history && !HasPeers(x)) || x.chan < 0 ||
       !x.format->reads(x.chan, HostPadSource::Mapped))
     return -1;
   return x.chan;
@@ -358,10 +362,10 @@ void SamplerLoop()
     int chan;
     {
       std::lock_guard lk(s_mutex);
-      chan = SampleChannelLocked();
+      chan = SampleChannelLocked(true);
     }
-    // The game reads the adapter (its reports come on their own) or nothing yet, or no peer takes
-    // suggestions, or the controllers cannot be read yet.
+    // The game reads the adapter (its reports come on their own) or nothing yet, or the controllers
+    // cannot be read yet. (With no peer to take suggestions the samples are still the pad's past.)
     const std::optional<GCPadStatus> st = chan < 0 ? std::nullopt : Source::SampleMapped(chan);
     if (!st)
     {
@@ -433,7 +437,7 @@ Clock::duration SamplePeriod()
 int SampleChannel()
 {
   std::lock_guard lk(s_mutex);
-  const int chan = SampleChannelLocked();
+  const int chan = SampleChannelLocked(false);
   if (chan < 0)
     s_sender.engine_sample = {};
   return chan;
@@ -443,7 +447,7 @@ void Sample(int chan, const GCPadStatus& st, Clock::time_point start, Clock::tim
 {
   {
     std::lock_guard lk(s_mutex);
-    if (SampleChannelLocked() != chan || chan < 0)
+    if (SampleChannelLocked(false) != chan || chan < 0)
       return;
     NoteSampleLocked(start, end, s_sender.engine_sample);
     s_sender.engine_sample = start;

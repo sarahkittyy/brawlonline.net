@@ -339,7 +339,7 @@ u32 PadsInjectedCount();
 //   keeps one (GCAdapter::InputAt), and the harness (Harness::PadOverrideAt). A pad mapped in
 //   Dolphin (keyboard, XInput, SDL...) is read when called; its past is what the input-suggestion
 //   sampler saw of it (Suggest::MappedAt, bug report #399) for a read over 1 ms behind; the
-//   sampler samples only the local player's channel, and only while a peer takes suggestions.
+//   sampler samples only the local player's channel (with or without a peer to take suggestions).
 //   Without that the read is taken now ("late live"). The polls that make a local input are not behind schedule in a session (the re-run's
 //   are latched, the others come after the throttle's sleep): only a frame that ran longer than a
 //   field makes one late;
@@ -435,7 +435,8 @@ bool PadsHostDecoded(int chan, std::array<u8, Addr::PAD_STRIDE>* pad, Clock::tim
 // CPU thread: channel `chan`'s controller read outside the SI, on the schedule as the SI's reads
 // are (ReadHostPad), at the due time of the SI's last read of it (it waits for that when it comes
 // a little early), from the history when late. Its decode and the instant it stands for; false
-// when the decode is not in use. Not kept for the passes' check: no pass is made of it. A frame
+// when the decode is not in use. Not kept for the passes' check: no pass is made of it. A pad
+// mapped in Dolphin has its devices updated first, as the SI does before its reads. A frame
 // whose paced sleep ended early for a rollback reads its local input with it after the re-runs
 // (Session's deferred loop-top read): that SI read came early, the read is made again on time.
 bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_STRIDE>* pad,

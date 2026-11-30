@@ -390,6 +390,43 @@ TEST_F(HostPadReadTest, TheNewestScheduledReadIsDecoded)
   EXPECT_FALSE(Gprb::PadsHostDecoded(0, &pad, &at));
 }
 
+// A Wii U adapter's port whose controller dropped out reads as a connected controller with the
+// SI's error bit and every axis 0. Decoded, that was both sticks fully down and left, and the loop
+// top took it as the frame's local input (the game's own pass says "no controller" a field later).
+TEST_F(HostPadReadTest, AnAdapterPortWithNoControllerIsNotDecoded)
+{
+  auto& ct = m_system.GetCoreTiming();
+  Gprb::SetHostPadsScheduled(true);
+  Gprb::TakeHostPadReadStats();
+  Gprb::HostPadOriginReported(0, 0x80, 0x80, 0x80, 0x80, 0, 0);
+  std::array<u8, 0x40> pad{};
+  std::chrono::steady_clock::time_point at{};
+  GCPadStatus st = Pad(PAD_BUTTON_A);
+  st.stickX = st.stickY = st.substickX = st.substickY = 0x80;
+  Harness::Internal::PadSet(0, st);
+  std::this_thread::sleep_for(2ms);
+  ct.ResetThrottleToNow();
+  EXPECT_EQ(Read(), PAD_BUTTON_A);
+  ASSERT_TRUE(Gprb::PadsHostDecoded(0, &pad, &at));
+  EXPECT_EQ(static_cast<s8>(pad[0x30]), 0);
+  // The controller drops out: GCAdapter's state of a port with none.
+  GCPadStatus gone{};
+  gone.button = PAD_ERR_STATUS;
+  ASSERT_TRUE(gone.isConnected);
+  Harness::Internal::PadSet(0, gone);
+  std::this_thread::sleep_for(2ms);
+  ct.ResetThrottleToNow();
+  EXPECT_EQ(Read(), PAD_ERR_STATUS);  // the SI still gets it as the adapter gave it
+  EXPECT_FALSE(Gprb::PadsHostDecoded(0, &pad, &at));
+  EXPECT_FALSE(Gprb::HostDecodeReadAt(m_system, 0, &pad, &at));
+  // Back in: decoded again.
+  Harness::Internal::PadSet(0, st);
+  std::this_thread::sleep_for(2ms);
+  ct.ResetThrottleToNow();
+  EXPECT_EQ(Read(), PAD_BUTTON_A);
+  EXPECT_TRUE(Gprb::PadsHostDecoded(0, &pad, &at));
+}
+
 // GitHub issue #53: the read after a rollback (HostDecodeReadAt) stands for the due instant of the
 // loop top's read. Coming in under a ms after it, it took the controller as it was then, so a press
 // in that sliver went into the frame before its own.
