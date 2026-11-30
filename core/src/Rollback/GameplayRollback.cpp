@@ -9,6 +9,7 @@
 #include <atomic>
 #include <bit>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1081,6 +1082,8 @@ void HostDecodeKeep(const Memory::MemoryManager& memory, int chan, HostPadSource
 // and per pad-thread pass, times in us of the steady clock:
 //   R chan now due|- resim kind buttons instant
 //   P now resim instant0 slot0-buttons
+//   W now pass+0 pass+4 pass+8 sticks-and-triggers wii-buttons extension-buttons   (a Wii controller's
+//     pass and the controller as read at it: WiiDecodeOnPass)
 std::FILE* PadReadLog()
 {
   static std::FILE* const f = [] {
@@ -1604,6 +1607,424 @@ HostPadReadStats TakeHostPadReadStats()
 }
 
 // ---------------------------------------------------------------------------------------------
+// Host decode of Wii controllers
+
+namespace
+{
+bool WiiDecodeEnabled()
+{
+  static const bool enabled = [] {
+    const char* env = std::getenv("PPR_GPRB_WII_DECODE");
+    return !(env && env[0] == '0');
+  }();
+  return enabled;
+}
+
+// KPAD's clamp of one stick axis: nothing inside `lo`, everything from `hi`, linear between.
+float WiiClampAxis(int v, int lo, int hi)
+{
+  const int a = v < 0 ? -v : v;
+  if (a <= lo)
+    return 0.0f;
+  const float r = a >= hi ? 1.0f : static_cast<float>(a - lo) / static_cast<float>(hi - lo);
+  return v > 0 ? r : -r;
+}
+
+// A Classic Controller's stick (`vx`, `vy` in WPAD's units, +-512): each axis clamped, the pair
+// held inside the unit circle, times 100 (towards zero). (One operation a statement: no fused
+// multiply-add may change a last bit.)
+void WiiClassicStick(int vx, int vy, u8* out)
+{
+  float fx = WiiClampAxis(vx, 60, 308);
+  float fy = WiiClampAxis(vy, 60, 308);
+  const float xx = fx * fx;
+  const float yy = fy * fy;
+  const float l2 = xx + yy;
+  if (l2 > 1.0f)
+  {
+    const float l = std::sqrt(l2);
+    fx = fx / l;
+    fy = fy / l;
+  }
+  const float sx = fx * 100.0f;
+  const float sy = fy * 100.0f;
+  out[0] = static_cast<u8>(static_cast<s8>(static_cast<int>(sx)));
+  out[1] = static_cast<u8>(static_cast<s8>(static_cast<int>(sy)));
+}
+
+u8 WiiClassicTrigger(u8 raw)
+{
+  const int v = raw * 8;
+  if (v <= 30)
+    return 0;
+  if (v >= 180)
+    return 255;
+  const float f = static_cast<float>(v - 30) / 150.0f;
+  const float s = f * 255.0f;
+  return static_cast<u8>(static_cast<int>(s));
+}
+
+// A Nunchuk's stick: the pair held inside 127, each axis over 100 (at most 1) to the power 1.2,
+// times 100 (towards zero).
+void WiiNunchukStick(u8 raw_x, u8 raw_y, u8* out)
+{
+  const int vx = std::max(static_cast<int>(raw_x) - 128, -127);
+  const int vy = std::max(static_cast<int>(raw_y) - 128, -127);
+  double fx = vx, fy = vy;
+  const double length = std::sqrt(static_cast<double>(vx * vx + vy * vy));
+  if (length > 127.0)
+  {
+    fx = fx * 127.0 / length;
+    fy = fy * 127.0 / length;
+  }
+  const auto axis = [](double f) {
+    const float u = static_cast<float>(std::min(std::abs(f) / 100.0, 1.0));
+    const float p = std::pow(u, 1.2f);
+    const float s = 100.0f * p;
+    const int o = static_cast<int>(s);
+    return static_cast<u8>(static_cast<s8>(f >= 0 ? o : -o));
+  };
+  out[0] = axis(fx);
+  out[1] = axis(fy);
+}
+
+// The pad's button word of a read, by controller type (Online/InputView.h's table, each control
+// measured against the game). MINUS and HOME never reach the pad in a match.
+u32 WiiButtonWord(const WiiPadRead& r)
+{
+  u32 w = 0;
+  const auto wm = [&](u16 bit, u32 word) {
+    if (r.buttons & bit)
+      w |= word;
+  };
+  const auto ext = [&](u16 bit, u32 word) {
+    if (r.ext_buttons & bit)
+      w |= word;
+  };
+  switch (r.type)
+  {
+  case 1:  // Classic Controller: its own buttons only
+    ext(0x1000, 0x100);    // a
+    ext(0x4000, 0x200);    // b
+    ext(0x0800, 0x400);    // x
+    ext(0x2000, 0x800);    // y
+    ext(0x0020, 0x40);     // L
+    ext(0x0002, 0x20);     // R
+    ext(0x8000, 0x4010);   // ZL
+    ext(0x0400, 0x8010);   // ZR
+    ext(0x0004, 0x101000); // PLUS
+    ext(0x0200, 0x1);      // D-pad left
+    ext(0x0080, 0x2);      // right
+    ext(0x0040, 0x4);      // down
+    ext(0x0100, 0x8);      // up
+    break;
+  case 2:  // Wii Remote alone, held sideways: the D-pad turned
+    wm(0x0800, 0x200000);  // A
+    wm(0x0400, 0x400040);  // B
+    wm(0x0200, 0x10200);   // 1
+    wm(0x0100, 0x20100);   // 2
+    wm(0x0010, 0x1000);    // PLUS
+    wm(0x0008, 0x1);       // D-pad up
+    wm(0x0004, 0x2);       // down
+    wm(0x0001, 0x4);       // left
+    wm(0x0002, 0x8);       // right
+    break;
+  case 3:  // Wii Remote with a Nunchuk
+    wm(0x0800, 0x200100);  // A
+    wm(0x0400, 0x400200);  // B
+    wm(0x0200, 0x10000);   // 1
+    wm(0x0100, 0x20000);   // 2
+    wm(0x0010, 0x1000);    // PLUS
+    wm(0x0001, 0x1);       // D-pad left
+    wm(0x0002, 0x2);       // right
+    wm(0x0004, 0x4);       // down
+    wm(0x0008, 0x8);       // up
+    ext(0x02, 0x40400);    // C
+    ext(0x01, 0x10);       // Z
+    break;
+  default:
+    break;
+  }
+  return w;
+}
+
+struct WiiDecode
+{
+  int chan = -1;
+  bool off = false;
+  bool suspended = false;
+  u32 clean = 0;
+  u32 mismatches = 0;
+  // The controller as each of the last passes found it (newest last): a pass is compared with the
+  // decode only while these are all the same (a change takes a frame or two to reach the pad).
+  std::array<WiiPadRead, 4> at_pass{};
+  u32 at_pass_n = 0;
+  // The loop top's last read: its due time, and what it gave (no read goes back before it).
+  std::optional<Clock::time_point> last_due;
+  bool newest_valid = false;
+  WiiPadRead newest{};
+  Clock::time_point newest_at{};
+  u32 far_streak = 0;
+  // The button words of this frame's local input and of the frame's before (the pad's +8).
+  std::optional<u32> frame_buttons;
+  std::optional<u32> last_buttons;
+  WiiDecodeStats stats{};
+};
+WiiDecode s_wii;
+// A pass that differs from the decode suspends it (the session's local input is the pass again)
+// until this many checked passes in a row agree; after this many suspensions it stays off.
+constexpr u32 WII_DECODE_MAX_MISMATCHES = 10;
+constexpr u32 WII_DECODE_RESUME = 30;
+
+bool WiiPassUsable(const WiiPadRead& read, const u8* pass)
+{
+  return read.connected && pass[Addr::PAD_ERROR_OFF] == 0 && IsWiiPad(pass) &&
+         pass[Addr::PAD_TYPE_OFF] == read.type;
+}
+
+// The bytes a decode writes from the controller alone (+8 is the frame's before).
+bool WiiDecodedBytesEqual(const u8* a, const u8* b)
+{
+  return std::memcmp(a, b, 8) == 0 && std::memcmp(a + 0x30, b + 0x30, 6) == 0;
+}
+
+u32 WiiPadWord(const u8* pad, u32 at)
+{
+  return (u32{pad[at]} << 24) | (u32{pad[at + 1]} << 16) | (u32{pad[at + 2]} << 8) | pad[at + 3];
+}
+
+// A pass of the pad thread outside a re-run: the decode's check against it.
+void WiiDecodeOnPass(const u8* raw_pads)
+{
+  WiiDecode& w = s_wii;
+  if (w.chan < 0 || w.off)
+    return;
+  const std::optional<WiiPadRead> read = WiiSource::Read(w.chan);
+  if (!read)
+  {
+    w.at_pass_n = 0;
+    return;
+  }
+  std::rotate(w.at_pass.begin(), w.at_pass.begin() + 1, w.at_pass.end());
+  w.at_pass.back() = *read;
+  if (std::FILE* f = PadReadLog())
+  {
+    const u8* p = raw_pads + (Addr::WII_PADS + w.chan) * Addr::PAD_STRIDE;
+    std::fprintf(f, "W %lld %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x%02x%02x "
+                    "%04x %04x\n",
+                 Us(Clock::now()), p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10],
+                 p[11], p[0x30], p[0x31], p[0x32], p[0x33], p[0x34], p[0x35], read->buttons,
+                 read->ext_buttons);
+  }
+  w.at_pass_n = std::min<u32>(w.at_pass_n + 1, static_cast<u32>(w.at_pass.size()));
+  if (w.at_pass_n < w.at_pass.size() ||
+      !std::all_of(w.at_pass.begin(), w.at_pass.end(), [&](const WiiPadRead& r) { return r == *read; }))
+  {
+    return;
+  }
+  const u8* pass = raw_pads + (Addr::WII_PADS + w.chan) * Addr::PAD_STRIDE;
+  if (!WiiPassUsable(*read, pass))
+    return;
+  std::array<u8, Addr::PAD_STRIDE> decoded;
+  std::memcpy(decoded.data(), pass, decoded.size());
+  WiiDecodePadSlot(*read, WiiPadWord(pass, 8), decoded.data());
+  ++w.stats.checked;
+  if (WiiDecodedBytesEqual(decoded.data(), pass))
+  {
+    if (w.suspended && ++w.clean >= WII_DECODE_RESUME)
+    {
+      w.suspended = false;
+      w.clean = 0;
+      INFO_LOG_FMT(BRAWLBACK, "gprb: host decode of Wii Remote {} matches again: in use", w.chan + 1);
+    }
+    return;
+  }
+  ++w.stats.mismatched;
+  w.clean = 0;
+  if (w.suspended)
+    return;
+  std::string diff;
+  for (u32 i = 0; i < Addr::PAD_STRIDE; ++i)
+  {
+    if (pass[i] != decoded[i])
+      diff += fmt::format(" +{:02x}:{:02x}/{:02x}", i, pass[i], decoded[i]);
+  }
+  WARN_LOG_FMT(BRAWLBACK,
+               "gprb: host decode of Wii Remote {} (type {}) differs from the pad thread's "
+               "(game/decode):{}; buttons {:04x} extension {:04x} sticks {},{} {},{} triggers {},{}",
+               w.chan + 1, read->type, diff, read->buttons, read->ext_buttons, read->lx, read->ly,
+               read->rx, read->ry, read->lt, read->rt);
+  w.suspended = true;
+  w.clean = 0;
+  if (++w.mismatches >= WII_DECODE_MAX_MISMATCHES)
+  {
+    w.off = true;
+    w.stats.off = true;
+    WARN_LOG_FMT(BRAWLBACK, "gprb: host decode of Wii Remotes off for this session ({} mismatches)",
+                 w.mismatches);
+  }
+}
+
+// The controller for a read due at `due` (none: now), as ReadHostPad takes a GameCube
+// controller: now when the read is on time; from the controller's past (WiiSource::ReadAt) when it
+// comes over HOST_PAD_LATE behind, also far behind for the frames catching up after a hitch; never
+// older than the last read gave.
+bool WiiDecodeRead(int chan, const u8* pass, std::array<u8, Addr::PAD_STRIDE>* pad,
+                   std::optional<Clock::time_point> due, Clock::time_point* instant)
+{
+  WiiDecode& w = s_wii;
+  if (chan < 0 || chan != w.chan || w.off || w.suspended ||
+      !s_host_pads.scheduled.load(std::memory_order_relaxed))
+  {
+    ++w.stats.declined;
+    return false;
+  }
+  const Clock::time_point now = Clock::now();
+  std::optional<WiiPadRead> read;
+  Clock::time_point data_at = now;
+  *instant = now;
+  if (due && *due < now)
+  {
+    const auto behind = now - *due;
+    const bool far_behind = behind > HostPadFarLate();
+    w.far_streak = far_behind ? w.far_streak + 1 : 0;
+    if (behind > HOST_PAD_LATE)
+    {
+      if (!far_behind || (PadCatchUpOn() && w.far_streak <= HOST_PAD_FAR_STREAK))
+        read = WiiSource::ReadAt(chan, *due);
+      if (read)
+        data_at = *instant = *due;
+      else if (far_behind)
+        *instant = *due;
+      ++(read ? w.stats.late_past : w.stats.late_now);
+    }
+  }
+  else
+  {
+    w.far_streak = 0;
+  }
+  if (!read)
+    read = WiiSource::Read(chan);
+  if (!read || !WiiPassUsable(*read, pass))
+  {
+    ++w.stats.declined;
+    return false;
+  }
+  if (w.newest_valid && data_at < w.newest_at)
+    read = w.newest;
+  else
+    w.newest_at = data_at;
+  w.newest = *read;
+  w.newest_valid = true;
+  if (!WiiPassUsable(*read, pass))
+  {
+    ++w.stats.declined;
+    return false;
+  }
+  std::memcpy(pad->data(), pass, pad->size());
+  // (The first frame has none before it: the pass's.)
+  WiiDecodePadSlot(*read, w.last_buttons.value_or(WiiPadWord(pass, 8)), pad->data());
+  ++w.stats.used;
+  return true;
+}
+
+// `new_frame`: the loop top's read (the frame's first); false: the read after the re-runs, in
+// its place.
+bool WiiDecodeFrom(int chan, const u8* pass, std::array<u8, Addr::PAD_STRIDE>* pad,
+                   std::optional<Clock::time_point> due, Clock::time_point* instant, bool new_frame)
+{
+  WiiDecode& w = s_wii;
+  if (chan != w.chan)
+    return false;
+  if (new_frame)
+    w.last_buttons = std::exchange(w.frame_buttons, std::nullopt);
+  const bool decoded = WiiDecodeRead(chan, pass, pad, due, instant);
+  // (A frame whose input is the pass: its buttons are the pass's.)
+  w.frame_buttons = WiiPadWord(decoded ? pad->data() : pass, 0);
+  return decoded;
+}
+}  // namespace
+
+u32 WiiPadButtons(const WiiPadRead& read)
+{
+  return WiiButtonWord(read);
+}
+
+void WiiDecodePadSlot(const WiiPadRead& read, u32 last, u8* pad)
+{
+  const u32 word = WiiButtonWord(read);
+  for (const u32 at : {0u, 4u, 8u})
+  {
+    const u32 v = at == 8 ? last : word;
+    pad[at] = static_cast<u8>(v >> 24);
+    pad[at + 1] = static_cast<u8>(v >> 16);
+    pad[at + 2] = static_cast<u8>(v >> 8);
+    pad[at + 3] = static_cast<u8>(v);
+  }
+  std::memset(pad + 0x30, 0, 6);
+  if (read.type == 1)
+  {
+    WiiClassicStick((static_cast<int>(read.lx) - 0x20) * 16, (static_cast<int>(read.ly) - 0x20) * 16,
+                    pad + 0x30);
+    WiiClassicStick((static_cast<int>(read.rx) - 0x10) * 32, (static_cast<int>(read.ry) - 0x10) * 32,
+                    pad + 0x32);
+    pad[0x34] = WiiClassicTrigger(read.lt);
+    pad[0x35] = WiiClassicTrigger(read.rt);
+  }
+  else if (read.type == 3)
+  {
+    WiiNunchukStick(read.lx, read.ly, pad + 0x30);
+  }
+}
+
+bool SetWiiHostDecode(int chan)
+{
+  s_wii = {};
+  WiiSource::KeepPast(-1);
+  if (chan < 0 || chan >= 4 || !WiiDecodeEnabled())
+    return false;
+  const std::optional<WiiPadRead> read = WiiSource::Read(chan);
+  if (!read)
+    return false;
+  s_wii.chan = chan;
+  WiiSource::KeepPast(chan);
+  return true;
+}
+
+bool WiiHostDecodeRead(int chan, const u8* pass, std::array<u8, Addr::PAD_STRIDE>* pad,
+                       Clock::time_point* instant)
+{
+  const std::optional<Clock::time_point> due = BrawlOnline::GetEngine().ScheduledHostTime();
+  if (chan == s_wii.chan)
+    s_wii.last_due = due;
+  return WiiDecodeFrom(chan, pass, pad, due, instant, true);
+}
+
+bool WiiHostDecodeReadAt(int chan, const u8* pass, std::array<u8, Addr::PAD_STRIDE>* pad,
+                         Clock::time_point* instant)
+{
+  // The due time of the read the loop top took, which a rollback's re-runs came before.
+  const std::optional<Clock::time_point> due = s_wii.last_due;
+  const Clock::time_point now = Clock::now();
+  if (due && now < *due && *due - now <= HOST_PAD_DEFERRED_MAX_WAIT)
+    BrawlOnline::GetEngine().SleepUntil(*due);
+  return WiiDecodeFrom(chan, pass, pad, due, instant, false);
+}
+
+std::optional<Clock::time_point> WiiHostDecodeLastDue()
+{
+  return s_wii.last_due;
+}
+
+WiiDecodeStats TakeWiiDecodeStats()
+{
+  WiiDecodeStats out = s_wii.stats;
+  s_wii.stats = {};
+  s_wii.stats.off = out.off;
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Game-frame-anchored pads
 
 namespace
@@ -1851,6 +2272,12 @@ void PadsOnPadThreadUpdated(Core::System& system)
         break;
       }
     }
+  }
+  // The Wii controllers' host decode: a pass made while the controls stood still is its decode.
+  if (!BrawlOnline::GetEngine().IsRollbackResimulating() &&
+      s_host_pads.scheduled.load(std::memory_order_relaxed))
+  {
+    WiiDecodeOnPass(s_pads.latest.data());
   }
   s_pads.latest_ticks = BrawlOnline::GetEngine().GetTicks();
   ++s_pads.passes;

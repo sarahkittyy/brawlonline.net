@@ -154,6 +154,9 @@ public:
   Nunchuk();
 
   void BuildDesiredExtensionState(DesiredExtensionState* target_state) override;
+  // Brawl Online (Wiimote::ReadPadControls): the stick and the buttons held (BUTTON_C, BUTTON_Z) as
+  // BuildDesiredExtensionState would report them now, without its motion simulation step.
+  void ReadStickAndButtons(u8* stick_x, u8* stick_y, u8* held) const;
   void Update(const DesiredExtensionState& target_state) override;
   void Reset() override;
   void DoState(PointerWrap& p) override;

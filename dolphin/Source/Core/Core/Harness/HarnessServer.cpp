@@ -1700,6 +1700,11 @@ Result CmdMachineWiimote(const Args& args)
 // {"Buttons/+": 1, "Left Stick/X": -1}. Every button, D-pad direction, stick and trigger left out
 // reads 0 (nothing from the host's devices); motion and IR keep their mapping. {"clear": true}
 // gives the Wii Remote back to its mapping.
+// "counter": {"target": "wiimote" | "nunchuk" | "classic", "controls": ["Group/Control", ...],
+// "rate": Hz (59.94 by default)}: those controls of that part count periods of the host clock from
+// now (controls[i] is bit i), worked out at every read of the Wii Remote, as pad_counter does for a
+// GameCube pad: a controller with no timing jitter of its own, so the frames' inputs show when
+// each was sampled. Until the next wiimote_input.
 //
 // The override functions are set once and never assigned again: the CPU thread calls them while
 // it reads the Wii Remote, and assigning a std::function there (as every call did before) could
@@ -1713,6 +1718,11 @@ struct State
   bool active = false;  // false: everything reads its mapping ({"clear": true})
   // per target (0 Wii Remote, 1 Nunchuk, 2 Classic): "Group/Control" -> value
   std::array<std::map<std::string, double, std::less<>>, 3> values;
+  // "counter": its target's controls, by bit.
+  int counter_target = -1;
+  std::vector<std::string> counter_controls;
+  Clock::time_point counter_t0{};
+  double counter_rate = 0;
 };
 std::mutex s_mutex;
 std::array<State, 4> s_state;
@@ -1726,6 +1736,19 @@ ControllerEmu::InputOverrideFunction Override(int index, int target)
       return std::nullopt;
     const auto& values = s_state[index].values[target];
     const std::string key = fmt::format("{}/{}", group, control);
+    if (s_state[index].counter_target == target)
+    {
+      const State& st = s_state[index];
+      for (size_t bit = 0; bit < st.counter_controls.size(); ++bit)
+      {
+        if (st.counter_controls[bit] != key)
+          continue;
+        const double periods =
+            std::chrono::duration<double>(Clock::now() - st.counter_t0).count() * st.counter_rate;
+        const u64 n = periods > 0 ? static_cast<u64>(periods) : 0;
+        return ((n >> bit) & 1) ? 1.0 : 0.0;
+      }
+    }
     if (const auto it = values.find(key); it != values.end())
       return it->second;
     if (group == "Buttons" || group == "D-Pad" || group == "Triggers" || group == "Stick" ||
@@ -1768,6 +1791,40 @@ Result CmdWiimoteInput(const Args& args)
         Fail(fmt::format("'{}' of '{}' must be a number", key, TARGETS[t]));
       next.values[t][key] = value.get<double>();
     }
+  }
+  if (const picojson::value* counter = Find(args, "counter"))
+  {
+    if (!counter->is<picojson::object>())
+      Fail("'counter' must be an object");
+    const auto& co = counter->get<picojson::object>();
+    const auto target = co.find("target");
+    const auto controls = co.find("controls");
+    if (target == co.end() || !target->second.is<std::string>() || controls == co.end() ||
+        !controls->second.is<picojson::array>())
+    {
+      Fail("'counter' needs \"target\" and \"controls\"");
+    }
+    for (int t = 0; t < 3; ++t)
+    {
+      if (target->second.get<std::string>() == TARGETS[t])
+        next.counter_target = t;
+    }
+    if (next.counter_target < 0)
+      Fail("'counter' target must be \"wiimote\", \"nunchuk\" or \"classic\"");
+    for (const auto& c : controls->second.get<picojson::array>())
+    {
+      if (!c.is<std::string>())
+        Fail("'counter' controls must be strings");
+      next.counter_controls.push_back(c.get<std::string>());
+    }
+    if (next.counter_controls.empty() || next.counter_controls.size() > 16)
+      Fail("'counter' takes 1-16 controls");
+    const auto rate = co.find("rate");
+    next.counter_rate =
+        rate != co.end() && rate->second.is<double>() ? rate->second.get<double>() : 60000.0 / 1001.0;
+    if (!(next.counter_rate > 0))
+      Fail("'counter' rate must be positive");
+    next.counter_t0 = Clock::now();
   }
   {
     std::lock_guard lk(WiiInput::s_mutex);

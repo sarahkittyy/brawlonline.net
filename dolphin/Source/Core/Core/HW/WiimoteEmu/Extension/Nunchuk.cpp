@@ -100,6 +100,19 @@ void Nunchuk::BuildDesiredExtensionState(DesiredExtensionState* target_state)
   target_state->data = nc_data;
 }
 
+void Nunchuk::ReadStickAndButtons(u8* stick_x, u8* stick_y, u8* held) const
+{
+  using ControllerEmu::MapFloat;
+
+  const ControllerEmu::AnalogStick::StateData stick_state =
+      m_stick->GetState(m_input_override_function);
+  *stick_x = MapFloat<u8>(stick_state.x, STICK_CENTER, 0, STICK_RANGE);
+  *stick_y = MapFloat<u8>(stick_state.y, STICK_CENTER, 0, STICK_RANGE);
+  u8 buttons = 0;
+  m_buttons->GetState(&buttons, nunchuk_button_bitmasks.data(), m_input_override_function);
+  *held = buttons;
+}
+
 void Nunchuk::Update(const DesiredExtensionState& target_state)
 {
   DefaultExtensionUpdate<DataFormat>(&m_reg, target_state);

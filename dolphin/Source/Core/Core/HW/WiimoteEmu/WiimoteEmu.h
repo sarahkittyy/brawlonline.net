@@ -167,6 +167,19 @@ public:
   void InterruptDataOutput(const u8* data, u32 size) override;
   WiimoteCommon::ButtonData GetCurrentlyPressedButtons() override;
 
+  // Brawl Online (Core/Rollback/WiiPadSource): the buttons, sticks and triggers of this Wii Remote
+  // and its extension as its next report would carry them, read now. Nothing is stepped (no motion
+  // simulation: BuildDesiredWiimoteState steps it once a report), so it can be asked at any time.
+  // False for an extension other than a Nunchuk or a Classic Controller.
+  struct PadControls
+  {
+    ExtensionNumber extension = ExtensionNumber::NONE;
+    u16 buttons = 0;      // WiimoteCommon::ButtonData's bits
+    u16 ext_buttons = 0;  // held: Classic's BUTTON_ / PAD_ / TRIGGER_ bits; Nunchuk's BUTTON_C, BUTTON_Z
+    u8 lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;  // Classic: both sticks, triggers; Nunchuk: lx, ly
+  };
+  bool ReadPadControls(PadControls* out);
+
   void Reset();
 
   void DoState(PointerWrap& p);

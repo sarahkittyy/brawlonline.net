@@ -616,6 +616,7 @@ add_library(core
   Rollback/InputSuggest.h
   Rollback/InputSuggestSource.cpp
   Rollback/InputSuggestSource.h
+  Rollback/WiiPadSource.cpp
   Rollback/GameplayOnlineBackend.cpp
   Rollback/GameplayOnlineBackend.h
   Rollback/UdpSocket6.cpp

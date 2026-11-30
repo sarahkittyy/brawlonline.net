@@ -253,58 +253,53 @@ void PushMappedHistory(int chan, const GCPadStatus& st, Clock::time_point at)
   s_history.Push(at, st);
 }
 
-// The sampler's sleep to its next sample time. MSVC's sleep_until sleeps whole milliseconds
+}  // namespace
+
+// The sampler's sleep to its next sample time (in the header: the Wii controllers' sampler,
+// WiiPadSource.cpp, sleeps the same way). MSVC's sleep_until sleeps whole milliseconds
 // (Sleep(ceil(ms))), and Sleep(1) at Dolphin's 1 ms timer resolution lasts one to two timer ticks,
 // so on Windows it waits on a high-resolution waitable timer (Windows 10 1803 and later), which
 // takes the time in 100 ns units and doesn't wait for the tick. No spinning: the sampler sleeps
 // most of every millisecond.
-class SamplerSleep
+SamplerSleep::SamplerSleep()
 {
-public:
-  SamplerSleep()
-  {
 #ifdef _WIN32
-    m_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                     TIMER_ALL_ACCESS);
+  m_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                   TIMER_ALL_ACCESS);
 #endif
-  }
-  ~SamplerSleep()
-  {
-#ifdef _WIN32
-    if (m_timer)
-      CloseHandle(m_timer);
-#endif
-  }
-  SamplerSleep(const SamplerSleep&) = delete;
-  SamplerSleep& operator=(const SamplerSleep&) = delete;
+}
 
-  void Until(Clock::time_point t)
-  {
+SamplerSleep::~SamplerSleep()
+{
 #ifdef _WIN32
-    if (m_timer)
+  if (m_timer)
+    CloseHandle(m_timer);
+#endif
+}
+
+void SamplerSleep::Until(Clock::time_point t)
+{
+#ifdef _WIN32
+  if (m_timer)
+  {
+    using Ticks = std::chrono::duration<LONGLONG, std::ratio<1, 10'000'000>>;
+    const LONGLONG left = std::chrono::duration_cast<Ticks>(t - Clock::now()).count();
+    if (left <= 0)
+      return;
+    LARGE_INTEGER due;
+    due.QuadPart = -left;  // relative
+    if (SetWaitableTimerEx(m_timer, &due, 0, nullptr, nullptr, nullptr, 0))
     {
-      using Ticks = std::chrono::duration<LONGLONG, std::ratio<1, 10'000'000>>;
-      const LONGLONG left = std::chrono::duration_cast<Ticks>(t - Clock::now()).count();
-      if (left <= 0)
-        return;
-      LARGE_INTEGER due;
-      due.QuadPart = -left;  // relative
-      if (SetWaitableTimerEx(m_timer, &due, 0, nullptr, nullptr, nullptr, 0))
-      {
-        WaitForSingleObject(m_timer, INFINITE);
-        return;
-      }
+      WaitForSingleObject(m_timer, INFINITE);
+      return;
     }
-#endif
-    std::this_thread::sleep_until(t);
   }
-
-private:
-#ifdef _WIN32
-  HANDLE m_timer = nullptr;
 #endif
-};
+  std::this_thread::sleep_until(t);
+}
 
+namespace
+{
 // A sample that took from `start` to `end`; `last`: the previous one's start while sampling (none:
 // {}), for the gaps between them. Under s_mutex.
 void NoteSampleLocked(Clock::time_point start, Clock::time_point end, Clock::time_point last)

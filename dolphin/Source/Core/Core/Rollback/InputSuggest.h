@@ -140,6 +140,20 @@ int ThreadSampleChannel();
 // as the state the controller had at `end`.
 void ThreadSample(int chan, const GCPadStatus& st, Clock::time_point start, Clock::time_point end);
 
+// A sampler thread's sleep to its next sample time (how: InputSuggest.cpp, at its constructor).
+class SamplerSleep
+{
+public:
+  SamplerSleep();
+  ~SamplerSleep();
+  SamplerSleep(const SamplerSleep&) = delete;
+  SamplerSleep& operator=(const SamplerSleep&) = delete;
+  void Until(Clock::time_point t);
+
+private:
+  [[maybe_unused]] void* m_timer = nullptr;  // Windows: a high-resolution waitable timer
+};
+
 // The recent samples of a mapped controller, each stamped when its read ended (its state then or
 // a little earlier). At(t): the state at `t`, the newest sample at or before it, but only with a
 // later sample too, at most MAX_GAP after it (so the sampler went on past `t` and no change between

@@ -82,6 +82,8 @@ add_dolphin_test(MachineSDCardTest MachineSDCardTest.cpp)
 add_dolphin_test(GCMemcardDirectoryTest GCMemcardDirectoryTest.cpp)
 # A network session's reads of the local controllers (Gprb::ReadHostPad, bug report #70).
 add_dolphin_test(HostPadReadTest Rollback/HostPadReadTest.cpp)
+# A Wii controller's buttons, sticks and triggers as the game makes them (Gprb::WiiDecodePadSlot).
+add_dolphin_test(WiiPadDecodeTest Rollback/WiiPadDecodeTest.cpp)
 # A GameCube's ARAM in whole-machine rollback snapshots, outside the savestate (bug report #135).
 add_dolphin_test(ARAMSnapshotTest Rollback/ARAMSnapshotTest.cpp)
 # The change CRC's batched feed (whole-machine snapshot saves, GitHub issue #14): the serial CRC.

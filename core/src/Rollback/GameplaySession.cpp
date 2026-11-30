@@ -564,6 +564,9 @@ struct State
   // the fallback and the check, gives the same frame. The loop top's GekkoBatch is held open until
   // that send, so a frame stays one datagram. PPR_GPRB_EARLY_INPUT=0: never.
   bool early_input = false;
+  // The local player's Wii controller is decoded on the host at the loop top (WiiHostDecodeRead),
+  // as a GameCube controller is: no early input then, and the read after a rollback is its own.
+  bool wii_decode = false;
   bool ei_batch_held = false;
   std::optional<Clock::time_point> ei_loop_due;  // the last loop top's due time
   int ei_loop_frame = -1;                        // the GekkoNet frame that loop top advanced
@@ -4217,6 +4220,8 @@ GekkoSuggestionStats SuggestGekkoStats()
 void DestroyGekko()
 {
   Suggest::Disarm();
+  SetWiiHostDecode(-1);
+  s.wii_decode = false;
   if (s.gekko && s.mode == Mode::Network)
     gekko_suggestion_stats(s.gekko, &s_last_sugg_stats);
   if (s.gekko)
@@ -4355,7 +4360,10 @@ bool CreateGekko(bool stress, int num_players)
       // A Wii controller's pad goes to GekkoNet early (a GameCube one's read is decoded at the loop
       // top instead: PadsHostDecoded).
       const char* env = std::getenv("PPR_GPRB_EARLY_INPUT");
-      s.early_input = s.local_pad >= 4 && !(env && env[0] == '0');
+      // A Wii controller the engine can read itself (Dolphin's emulated ones) is decoded at the
+      // loop top, as a GameCube controller: its input goes to GekkoNet there, with the whole delay.
+      s.wii_decode = SetWiiHostDecode(s.mode == Mode::Network && s.local_pad >= 4 ? s.local_pad - 4 : -1);
+      s.early_input = s.local_pad >= 4 && !s.wii_decode && !(env && env[0] == '0');
       s.ei_batch_held = false;
       s.local_deferred = false;
       s.ei_loop_due.reset();
@@ -4369,7 +4377,8 @@ bool CreateGekko(bool stress, int num_players)
                             static_cast<unsigned char>(GekkoDelayFor(s.input_delay)));
       // The frame advantage counts the delay as without early input (its lead is the same).
       gekko_set_advantage_delay_bias(s.gekko, s.early_input ? 1 : 0);
-      INFO_LOG_FMT(BRAWLBACK, "gprb: early local input {}", s.early_input ? "on" : "off");
+      INFO_LOG_FMT(BRAWLBACK, "gprb: early local input {}{}", s.early_input ? "on" : "off",
+                   s.wii_decode ? " (the Wii controller is decoded on the host)" : "");
     }
     u32 held = 0;
     ForEachPeer([&](int, const PeerView& p) { held += p.pongs.Held(); });
@@ -6228,6 +6237,16 @@ void LogEarlyInputWindow()
                s.early_input ? "on" : "off", s.ei_window.early, s.ei_window.fallback,
                s.ei_window.mismatch, s.ei_window.dup, s.ei_window.skipped, Median(s.ei_lat),
                Median(s.ei_lead), s.ei_lat.size());
+  if (s.wii_decode)
+  {
+    const WiiDecodeStats w = TakeWiiDecodeStats();
+    INFO_LOG_FMT(BRAWLBACK,
+                 "gprb input: Wii controller decoded on the host: {} reads, {} from the pass "
+                 "instead; behind schedule {} from its past, {} as it was then; {} passes checked, "
+                 "{} differed{}",
+                 w.used, w.declined, w.late_past, w.late_now, w.checked, w.mismatched,
+                 w.off ? " (off)" : "");
+  }
   s.ei_window = {};
   s.ei_lat.clear();
   s.ei_lead.clear();
@@ -6998,6 +7017,15 @@ void CaptureLocalInputs()
       s.local_sampled_at = decoded_at;
       s.local_decoded = true;
     }
+    // A Wii controller: its buttons, sticks and triggers read now, over that pass's pad.
+    if (s.local_pad >= 4 && s.wii_decode &&
+        WiiHostDecodeRead(s.local_pad - 4, latest.data() + s.local_pad * INPUT_SIZE, &decoded,
+                          &decoded_at))
+    {
+      std::memcpy(latest.data() + s.local_pad * INPUT_SIZE, decoded.data(), INPUT_SIZE);
+      s.local_sampled_at = decoded_at;
+      s.local_decoded = true;
+    }
   }
   else
   {
@@ -7103,7 +7131,8 @@ void ArmDeferredLocalInput()
 {
   s.local_deferred = false;
   if (s.mode != Mode::Network || !DeferredLocalReadOn() || !s.gekko || !s.gekko_started ||
-      s.local_handles.size() != 1 || s.early_input || s.local_pad >= 4 || s.paced_lead_ms <= 0 ||
+      s.local_handles.size() != 1 || s.early_input || (s.local_pad >= 4 && !s.wii_decode) ||
+      s.paced_lead_ms <= 0 ||
       !s.ei_loop_due)
   {
     return;
@@ -7169,7 +7198,8 @@ void TakeDeferredLocalInput(Core::System& system)
   // read, 12.6-15.8 ms with it).
   const auto read_t0 = Clock::now();
   s.mutex.unlock();
-  const bool decoded = HostDecodeReadAt(system, s.local_pad, &pad, &at);
+  const bool decoded = s.local_pad < 4 ? HostDecodeReadAt(system, s.local_pad, &pad, &at) :
+                                         WiiHostDecodeReadAt(s.local_pad - 4, in.data(), &pad, &at);
   s.mutex.lock();
   if (s.burst_open)
     s.burst_t0 += Clock::now() - read_t0;
@@ -7197,7 +7227,8 @@ bool DeferredReadDueInRerun()
 {
   if (!s.local_deferred || !DeferredReadDueOn())
     return false;
-  const std::optional<Clock::time_point> due = HostPadLastDue(s.local_pad);
+  const std::optional<Clock::time_point> due =
+      s.local_pad < 4 ? HostPadLastDue(s.local_pad) : WiiHostDecodeLastDue();
   return due && Clock::now() >= *due;
 }
 

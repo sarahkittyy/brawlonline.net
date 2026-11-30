@@ -686,6 +686,47 @@ ButtonData Wiimote::GetCurrentlyPressedButtons()
   return buttons;
 }
 
+bool Wiimote::ReadPadControls(PadControls* out)
+{
+  const auto lock = GetStateLock();
+
+  *out = {};
+  ButtonData buttons{};
+  m_buttons->GetState(&buttons.hex, button_bitmasks, m_input_override_function);
+  m_dpad->GetState(&buttons.hex, IsSideways() ? dpad_sideways_bitmasks : dpad_bitmasks,
+                   m_input_override_function);
+  out->buttons = buttons.hex;
+  out->extension = GetActiveExtensionNumber();
+  auto& attachments = m_attachments->GetAttachmentList();
+  if (out->extension == ExtensionNumber::CLASSIC)
+  {
+    // (A Classic Controller has no motion: its whole state is its controls.)
+    DesiredExtensionState state;
+    static_cast<Classic*>(attachments[ExtensionNumber::CLASSIC].get())
+        ->BuildDesiredExtensionState(&state);
+    if (!std::holds_alternative<Classic::DataFormat>(state.data))
+      return false;
+    const auto& data = std::get<Classic::DataFormat>(state.data);
+    out->ext_buttons = data.GetButtons();
+    out->lx = data.GetLeftStick().value.x;
+    out->ly = data.GetLeftStick().value.y;
+    out->rx = data.GetRightStick().value.x;
+    out->ry = data.GetRightStick().value.y;
+    out->lt = data.GetLeftTrigger().value;
+    out->rt = data.GetRightTrigger().value;
+    return true;
+  }
+  if (out->extension == ExtensionNumber::NUNCHUK)
+  {
+    u8 held = 0;
+    static_cast<Nunchuk*>(attachments[ExtensionNumber::NUNCHUK].get())
+        ->ReadStickAndButtons(&out->lx, &out->ly, &held);
+    out->ext_buttons = held;
+    return true;
+  }
+  return out->extension == ExtensionNumber::NONE;
+}
+
 void Wiimote::LoadDefaults(const ControllerInterface& ciface)
 {
   EmulatedController::LoadDefaults(ciface);

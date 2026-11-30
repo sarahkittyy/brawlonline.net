@@ -452,6 +452,103 @@ bool HostDecodeLatest(int chan, HostPadSource source, const GCPadStatus& st, u8*
 // The decode itself (tests).
 constexpr u8 HOST_DECODE_LIGHT_PRESS = 45;
 void HostDecodePadSlot(const GCPadStatus& st, const std::array<u8, 6>& origin, u16 light, u8* pad);
+// ---------------------------------------------------------------------------------------------
+// Host decode of Wii controllers (a Wii Remote alone, with a Nunchuk, with a Classic Controller).
+//
+// A Wii Remote is not read by the game at a point the host can time: the engine streams its
+// reports and the game's own library (KPAD) and gfPadSystem make the pad of them in the pad
+// thread's pass. A session's local input was that pass: on a frame without a rollback its report
+// was built before the throttle's sleep (about a field old), on a frame with one during the
+// re-runs (a few ms old), so the instant a frame's sample stood for jumped by most of a field
+// (harness/tests/test_diag_wii_counter.py, an emulated Classic Controller whose buttons count
+// fields of the host clock, 57 ms each way: 45-65% of the frames took the next sample, the rest
+// the same one again or the one after; without a rollback 70%, as the reports' 200 Hz drifts
+// against the frames; a GameCube controller 99.8%).
+//
+// So the loop top takes the controller's buttons, sticks and triggers itself, as it takes a
+// GameCube controller's (above): read now, on the schedule, and written over the newest pass's
+// pad at the bytes the game makes of them (the buttons at +0 and +4, the sticks at +0x30 to
+// +0x33, the triggers at +0x34 and +0x35). Everything else in the pad stays the pass's (the
+// accelerometers' values: a shake is as old as before), but the word at +8: the game keeps the
+// buttons its pad had before the pass there, which in a session are whatever the session wrote
+// into that pad last (the frame's input, the input delay old, when the player's port is the Wii
+// Remote's number; "no controller" otherwise), so the decode writes the buttons of its own read
+// for the frame before, as the game does offline. Which bytes, and the sticks' and triggers'
+// arithmetic, were measured against the game for every value (harness/tests/
+// test_diag_wii_sweep.py): a Classic Controller's sticks go through KPAD's cross clamp (inside 60
+// of 512 nothing, from 308 everything) and the unit circle, times 100; its triggers 30 to 180 of
+// 255; a Nunchuk's stick is held inside 127, each axis over 100 to the power 1.2. Every pass made
+// while the controls stood still is compared with the decode. One that differs (a build of the
+// game with other arithmetic, a stick held while the extension was plugged in) makes the pass the
+// input again until the passes agree for a while, and for the rest of the session after ten such
+// times. PPR_GPRB_WII_DECODE=0: never decoded.
+struct WiiPadRead
+{
+  bool connected = false;
+  u8 type = 0;  // gfPadType: 1 Classic Controller, 2 Wii Remote alone, 3 with a Nunchuk
+  // The Wii Remote's buttons as its reports carry them: D-pad left 0x1, right 0x2, down 0x4, up
+  // 0x8, PLUS 0x10, 2 0x100, 1 0x200, B 0x400, A 0x800 (MINUS 0x1000, HOME 0x8000).
+  u16 buttons = 0;
+  // The extension's, held: a Classic Controller's (D-pad right 0x80, down 0x40, L 0x20, MINUS
+  // 0x10, HOME 0x08, PLUS 0x04, R 0x02, ZL 0x8000, b 0x4000, y 0x2000, a 0x1000, x 0x0800, ZR
+  // 0x0400, D-pad left 0x0200, up 0x0100); a Nunchuk's (C 0x02, Z 0x01).
+  u16 ext_buttons = 0;
+  // A Classic Controller's left stick (6 bits an axis, rest 0x20), right stick (5 bits, rest
+  // 0x10) and triggers (5 bits); a Nunchuk's stick in lx, ly (8 bits, rest 0x80).
+  u8 lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
+  bool operator==(const WiiPadRead&) const = default;
+};
+// `read` written over `pad`, a pass's gfPadStatus of the same controller type; `last`: the
+// buttons (WiiPadButtons) of the frame before.
+void WiiDecodePadSlot(const WiiPadRead& read, u32 last, u8* pad);
+// The game's button word of a read (the pad's +0 and +4).
+u32 WiiPadButtons(const WiiPadRead& read);
+// Where the decode gets a Wii Remote's buttons, sticks and triggers outside the reports the engine
+// streams to the game: the engine's controller code, which defines this.
+// - Dolphin (Core/Rollback/WiiPadSource.cpp): its emulated Wii Remotes (a controller mapped in
+//   Dolphin's Controllers window, or the harness's wiimote_input), with no extension, a Nunchuk or
+//   a Classic Controller. A real Wii Remote passed through to the game has no such state on the
+//   host: none.
+// - core/standalone (core/compat/src/WiiPadSource.cpp): none yet.
+namespace WiiSource
+{
+// CPU thread: Wii Remote `index` (0-3) as it is now (the input devices updated first, the input
+// gate as before a report), or nothing when the engine cannot read it this way.
+std::optional<WiiPadRead> Read(int index);
+// The engine keeps the past of Wii Remote `index` from now on, if it can (Dolphin: a thread that
+// reads it 1000 times a second, as the input suggestions' sampler reads a mapped GameCube
+// controller); -1: of none.
+void KeepPast(int index);
+// Wii Remote `index` as it was at `t` (the newest sample at or before it, with a later one within
+// a field), or nothing: no past kept, or none for that time. Any thread.
+std::optional<WiiPadRead> ReadAt(int index, Clock::time_point t);
+}  // namespace WiiSource
+// The session's local player plays Wii Remote `chan` (0-3) from now on (-1: no Wii controller, or
+// the session ended). True when its decode can be used (the engine can read it: Dolphin's
+// emulated Wii Remotes). CPU thread.
+bool SetWiiHostDecode(int chan);
+// CPU thread, the loop top: Wii Remote `chan` read for the loop top's due time (now when it is on
+// time; from the controller's past, WiiSource::ReadAt, when it comes over a millisecond behind, as
+// ReadHostPad reads a GameCube controller) and written over `pass` (its newest pass's pad) into
+// `*pad`; the instant it stands for. False when the decode is not in use (none, turned off, the
+// pass has another controller or none).
+bool WiiHostDecodeRead(int chan, const u8* pass, std::array<u8, Addr::PAD_STRIDE>* pad,
+                       Clock::time_point* instant);
+// The same for the read after a rollback's re-runs (HostDecodeReadAt): at the due time of the
+// loop top's read, which it waits for when it comes a little early.
+bool WiiHostDecodeReadAt(int chan, const u8* pass, std::array<u8, Addr::PAD_STRIDE>* pad,
+                         Clock::time_point* instant);
+// The due time of the loop top's last WiiHostDecodeRead (none: no schedule, or no read yet).
+std::optional<Clock::time_point> WiiHostDecodeLastDue();
+// (late_past, late_now: reads over a millisecond behind schedule that took the controller of
+// their due time from its past, and those that had no past to take.)
+struct WiiDecodeStats
+{
+  u64 used = 0, declined = 0, checked = 0, mismatched = 0, late_past = 0, late_now = 0;
+  bool off = false;
+};
+WiiDecodeStats TakeWiiDecodeStats();
+
 // The local GameCube pad `chan` (0-3) plays in-game port `port` (bug report #283). The match puts
 // each port's controls at g_PadConfig + port * 0xC, and P+'s light trigger presses (above) read
 // those of the pad's own port: a P2 on controller port 1 got P1's. The pad thread's passes of
