@@ -461,6 +461,7 @@ struct State
     double max_gap_ms = 0;
     int peak = 0;
     u32 motor_starts = 0;  // this player's controller's motor turned on
+    u32 past_reads = 0;    // reads at a boundary behind schedule that took the controller's past
   } input_log;
   // The motor of this player's controller as last set (CPU thread; -1: not set this session), and
   // which controller that was (LocalRumblePad).
@@ -775,6 +776,14 @@ struct State
   // The scheduled host time of the boundary the last wait for frames came to (BoundarySleep's
   // `due`): a rollback's presented frame starts no earlier (BeginPass).
   Clock::time_point boundary_due{};
+  // A boundary that came behind its schedule (the frame before it ran long; the frames catching up
+  // after a hitch): when it was due, for the local controller's first read of it (ReadLocalInput
+  // takes the controller as it was then), and how many boundaries in a row came more than a field
+  // behind. `local_data_at`: the instant the newest local read stands for (no read goes back
+  // before it).
+  std::optional<Clock::time_point> late_read_due;
+  u32 far_late_boundaries = 0;
+  Clock::time_point local_data_at{};
   // During the update after a boundary sleep that ended within a rollback's time of the boundary:
   // GekkoNet takes no packets (GekkoReceive) and no suggestions, so a remote input that came in
   // that time rolls back in the next frame's sleep instead of making this frame late.
@@ -4185,15 +4194,16 @@ void LogLocalInput(const GCPadStatus& pad)
   l.peak = std::max(l.peak, push);
   if (l.frames < INPUT_LOG_EVERY)
     return;
-  if (l.raw_pushes > 0 || l.sampled_pushes > 0 || l.motor_starts > 0)
+  if (l.raw_pushes > 0 || l.sampled_pushes > 0 || l.motor_starts > 0 || l.past_reads > 0)
   {
     AddLog(fmt::format("input: {} frames, C-stick pushed {} times ({} in the frames' samples, "
                        "furthest {}), at most {:.1f} ms between samples, adapter at {:.0f} Hz, "
-                       "rumble started {} times",
+                       "rumble started {} times, {} reads behind schedule took the controller's "
+                       "past",
                        l.frames, l.raw_pushes, l.sampled_pushes, l.peak, l.max_gap_ms,
-                       GCAdapter::GetCurrentPollRate(), l.motor_starts));
+                       GCAdapter::GetCurrentPollRate(), l.motor_starts, l.past_reads));
   }
-  l.frames = l.raw_pushes = l.sampled_pushes = l.motor_starts = 0;
+  l.frames = l.raw_pushes = l.sampled_pushes = l.motor_starts = l.past_reads = 0;
   l.max_gap_ms = 0;
   l.peak = 0;
 }
@@ -4235,8 +4245,26 @@ bool TestInput(GCPadStatus* pad)
   return true;
 }
 
-// The local controller as the session's input (no requests).
-Input ReadLocalInput()
+// PPR_MACHINE_LATE_READ_PAST=0: a boundary behind schedule reads the controller now, as before.
+bool LateReadPastOn()
+{
+  static const bool on = [] {
+    const char* e = std::getenv("PPR_MACHINE_LATE_READ_PAST");
+    return !(e && *e == '0');
+  }();
+  return on;
+}
+
+// The local controller as the session's input (no requests). `at`: the instant the read stands
+// for when its boundary came behind schedule (WaitForFrames): the controller as it was then, from
+// the adapter's history (GCAdapter::InputAt), the input-suggestion sampler's for a controller
+// mapped in Dolphin (Suggest::MappedAt) or the harness's, when one of them has it; else, and for
+// every other read, the controller now. As P+'s sessions read theirs (Gprb::ReadHostPad): a frame
+// a few ms late after a rollback samples the controller a field after the frame before it, not
+// those ms later (a button held a frame more or less, bug report #70), and the frames catching up
+// after a hitch read the instants they stand for instead of the same state each, which lost a
+// press made and released in the hitch (GitHub #53, bug report #399).
+Input ReadLocalInput(std::optional<Clock::time_point> at = std::nullopt)
 {
   UpdateLocalController();
   Input in{};
@@ -4252,18 +4280,49 @@ Input ReadLocalInput()
   // a controller held fully down and left on both sticks for as long as it was out. It is this
   // player's port with nothing in it, as DecodePad makes of an input without a controller.
   bool absent = false;
+  const int chan = s.opts.local_pad;
+  const bool overridden = Harness::IsPadOverridden(chan);
+  if (at && (!LateReadPastOn() || *at < s.local_data_at))
+    at.reset();
+  std::optional<GCPadStatus> then;
+  if (at && overridden)
+    then = Harness::PadOverrideAt(chan, *at);
   if (s.local_adapter)
   {
-    pad = AdapterInput(s.opts.local_pad);
-    absent = !Harness::IsPadOverridden(s.opts.local_pad) &&
-             ((pad.button & PAD_ERR_STATUS) || !GCAdapter::DeviceConnected(s.opts.local_pad));
-    Harness::ApplyPadOverride(s.opts.local_pad, &pad);
+    if (at && !overridden)
+    {
+      if (const std::optional<GCPadStatus> raw = GCAdapter::InputAt(chan, *at))
+        then = ShiftAdapterOrigin(chan, *raw);
+    }
+    pad = then ? *then : AdapterInput(chan);
+    absent = !overridden && ((pad.button & PAD_ERR_STATUS) || !GCAdapter::DeviceConnected(chan));
+    if (!then)
+      Harness::ApplyPadOverride(chan, &pad);
   }
   else
   {
-    g_controller_interface.SetCurrentInputChannel(ciface::InputChannel::SerialInterface);
-    g_controller_interface.UpdateInput();
-    pad = Pad::GetStatus(s.opts.local_pad);
+    if (at && !overridden)
+      then = Gprb::Suggest::MappedAt(chan, *at);
+    if (then)
+    {
+      pad = *then;
+    }
+    else
+    {
+      g_controller_interface.SetCurrentInputChannel(ciface::InputChannel::SerialInterface);
+      g_controller_interface.UpdateInput();
+      pad = Pad::GetStatus(chan);
+    }
+  }
+  if (then)
+  {
+    s.local_read_at = *at;
+    s.local_data_at = *at;
+    ++s.input_log.past_reads;
+  }
+  else
+  {
+    s.local_data_at = Clock::now();
   }
   // A test input replaces the controller at the reads only: nothing to suggest then.
   const bool test = TestInput(&pad);
@@ -4279,7 +4338,9 @@ Input ReadLocalInput()
 void CaptureLocalInput()
 {
   s.local_read_at = Clock::now();
-  Input in = ReadLocalInput();
+  // (Only the boundary's first read: the ones after it, while the frame waits for the other
+  // players' inputs, are not the ones GekkoNet takes.)
+  Input in = ReadLocalInput(std::exchange(s.late_read_due, std::nullopt));
   AddLocalRequest(&in);
   s.local_input = in;
 }
@@ -7688,13 +7749,33 @@ Wait WaitForFrames(Core::System& system)
   // own and still sent at the frame's start (docs/design/brawl-mods.md 6.2).
   bool hold_rx = false;
   s.boundary_due = {};
+  s.late_read_due.reset();
   if (BoundarySleepOn() && s.phase == Phase::Running)
   {
     auto& ct = system.GetCoreTiming();
-    if (const auto due = ct.ScheduledHostTime(); due && *due > Clock::now())
+    if (const auto due = ct.ScheduledHostTime())
     {
-      s.boundary_due = *due;
-      hold_rx = BoundarySleep(system, ct, *due);
+      const Clock::time_point now = Clock::now();
+      if (*due > now)
+      {
+        s.boundary_due = *due;
+        hold_rx = BoundarySleep(system, ct, *due);
+        s.far_late_boundaries = 0;
+      }
+      else
+      {
+        // Behind schedule: the local controller's read stands for the boundary's due time
+        // (ReadLocalInput). A PC that cannot keep full speed is more than a field behind at every
+        // boundary: after 12 in a row (a hitch's frames catching up are fewer) it reads the
+        // controller now, as Gprb::ReadHostPad.
+        constexpr auto LATE = std::chrono::milliseconds(1);
+        constexpr auto FIELD = std::chrono::microseconds(16683);
+        constexpr u32 FAR_STREAK = 12;
+        const auto behind = now - *due;
+        s.far_late_boundaries = behind > FIELD ? s.far_late_boundaries + 1 : 0;
+        if (behind > LATE && s.far_late_boundaries <= FAR_STREAK)
+          s.late_read_due = *due;
+      }
     }
   }
   Phase timed_phase = s.phase;
