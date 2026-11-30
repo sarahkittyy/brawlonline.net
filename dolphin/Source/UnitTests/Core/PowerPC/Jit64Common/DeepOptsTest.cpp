@@ -791,13 +791,21 @@ TEST(Jit64, BranchlessDiamondAndStoreOverwriteExactness)
       for (const u32 body_cycles : {1u, 2u, 3u})
       {
         const auto fn = reinterpret_cast<DiamondFn>(jit.AlignCode16());
+#ifdef _WIN32
+        // Win64 passes only four arguments in registers: the fifth (out) is on the caller's stack.
+        jit.MOV(64, R(R11), MDisp(RSP, 40));
+#endif
         jit.ABI_PushRegistersAndAdjustStack(ABI_ALL_CALLEE_SAVED, 8, 16);
         // Save ABI args: param1=init_rd, param2=init_val0, param3=cand, param4=init_dc, param5=out
         jit.MOV(32, R(R12), R(ABI_PARAM1));  // Rd
         jit.MOV(32, R(R13), R(ABI_PARAM2));  // val0
         jit.MOV(32, R(RSCRATCH), R(ABI_PARAM3));  // cand
         jit.MOV(32, R(R14), R(ABI_PARAM4));  // downcount
+#ifdef _WIN32
+        jit.MOV(64, R(R15), R(R11));  // out
+#else
         jit.MOV(64, R(R15), R(ABI_PARAM5));  // out
+#endif
 
         jit.MOV(32, R(RSCRATCH2), R(R13));  // RSCRATCH2 = val0
         (jit.TEST)(32, R(R12), R(R12));
