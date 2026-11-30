@@ -455,6 +455,34 @@ void Sample(int chan, const GCPadStatus& st, Clock::time_point start, Clock::tim
   OnReport(chan, HostPadSource::Mapped, st, end);
 }
 
+int ThreadSampleChannel()
+{
+  int chan;
+  {
+    std::lock_guard lk(s_mutex);
+    chan = SampleChannelLocked(true);
+    if (chan < 0)
+      s_sender.engine_sample = {};
+  }
+  // Not seen from now on: no sample stands for that time.
+  if (chan < 0)
+    ClearMappedHistory();
+  return chan;
+}
+
+void ThreadSample(int chan, const GCPadStatus& st, Clock::time_point start, Clock::time_point end)
+{
+  {
+    std::lock_guard lk(s_mutex);
+    if (SampleChannelLocked(true) != chan || chan < 0)
+      return;
+    NoteSampleLocked(start, end, s_sender.engine_sample);
+    s_sender.engine_sample = start;
+  }
+  PushMappedHistory(chan, st, end);
+  OnReport(chan, HostPadSource::Mapped, st, end);
+}
+
 namespace
 {
 // P+ 3.2's input map, read off the game's code (ipPadConfig, soController, the common Fighter.pac's

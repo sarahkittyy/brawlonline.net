@@ -590,6 +590,46 @@ TEST(InputSuggest, AnEnginesLooksAreNoMappedHistory)
   s_sent.clear();
 }
 
+// An engine's own sampling thread (EmissaryRecomp's) is the controller's past as Dolphin's sampler
+// thread is, with or without a peer to take suggestions.
+TEST(InputSuggest, AnEnginesSamplingThreadIsTheMappedHistory)
+{
+  if (!Gprb::Suggest::Enabled())
+    GTEST_SKIP() << "PPR_GPRB_SUGGEST=0";
+  using namespace std::chrono_literals;
+  Gprb::Suggest::Arm(ENGINE_FORMAT, Capture, 1);
+  // No peer: a game thread's look would not be asked for, the thread's is.
+  EXPECT_EQ(Gprb::Suggest::SampleChannel(), -1);
+  EXPECT_EQ(Gprb::Suggest::ThreadSampleChannel(), 1);
+  const auto t0 = Clock::now();
+  GCPadStatus a{}, b{};
+  a.button = PAD_BUTTON_A;
+  b.button = PAD_BUTTON_B;
+  // (Dolphin's own sampler thread runs here too, finds no controller to read and forgets the past
+  // every 50 ms: the samples are given again when it came in between.)
+  std::optional<GCPadStatus> at2, at4, other;
+  for (int attempt = 0; attempt < 20 && !(at2 && at4); ++attempt)
+  {
+    Gprb::Suggest::ThreadSample(1, a, t0, t0 + 1ms);
+    Gprb::Suggest::ThreadSample(1, b, t0 + 2ms, t0 + 3ms);
+    Gprb::Suggest::ThreadSample(1, b, t0 + 4ms, t0 + 5ms);
+    // A sample for a channel that is not the player's is nothing.
+    Gprb::Suggest::ThreadSample(0, a, t0 + 6ms, t0 + 7ms);
+    at2 = Gprb::Suggest::MappedAt(1, t0 + 2ms);
+    at4 = Gprb::Suggest::MappedAt(1, t0 + 4ms);
+    other = Gprb::Suggest::MappedAt(0, t0 + 2ms);
+  }
+  ASSERT_TRUE(at2.has_value());
+  ASSERT_TRUE(at4.has_value());
+  EXPECT_EQ(at2->button, PAD_BUTTON_A);
+  EXPECT_EQ(at4->button, PAD_BUTTON_B);
+  EXPECT_FALSE(other.has_value());
+  Gprb::Suggest::Disarm();
+  EXPECT_EQ(Gprb::Suggest::ThreadSampleChannel(), -1);
+  EXPECT_FALSE(Gprb::Suggest::MappedAt(1, t0 + 2ms).has_value());
+  s_sent.clear();
+}
+
 // Profile (run with --gtest_also_run_disabled_tests --gtest_filter=*InputSuggestBench*): the cost
 // per frame of a remote player's buffer with and without suggestions and the judge, and of the
 // sender's filter, on random gfPadStatus-sized inputs. Prints ns per operation.

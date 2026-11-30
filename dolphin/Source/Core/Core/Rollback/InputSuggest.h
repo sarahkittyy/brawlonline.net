@@ -129,6 +129,16 @@ int SampleChannel();
 void Sample(int chan, const GCPadStatus& st, Clock::time_point start, Clock::time_point end);
 // How often to look (PPR_GPRB_SUGGEST_SAMPLE_HZ, 1000 by default).
 Clock::duration SamplePeriod();
+// An engine with a thread of its own that looks at its controllers all the time, as Dolphin's
+// sampler thread does (EmissaryRecomp's input sampler): the channel to look at now, or -1. Unlike
+// SampleChannel it needs no peer: the thread's looks are also the controller's past (MappedAt) for
+// a read of the game's that comes behind schedule, which an engine's looks from its game thread
+// cannot be (that thread looks only while it waits, and a read is late because it did not).
+#define GPRB_SUGGEST_ENGINE_THREAD 1
+int ThreadSampleChannel();
+// That thread's look at channel `chan`, read from `start` to `end`: a sample as Sample's, and kept
+// as the state the controller had at `end`.
+void ThreadSample(int chan, const GCPadStatus& st, Clock::time_point start, Clock::time_point end);
 
 // The recent samples of a mapped controller, each stamped when its read ended (its state then or
 // a little earlier). At(t): the state at `t`, the newest sample at or before it, but only with a
@@ -160,7 +170,8 @@ private:
 // The local player's controller mapped in Dolphin on SI channel `chan` as Dolphin's sampler thread
 // saw it at `t` (a recent past: MappedHistory::At), for a read of it that comes behind schedule
 // (Gprb::ReadHostPad, bug report #399). Nothing when the sampler does not sample that channel (no
-// suggestions, an adapter, an engine that samples its own controllers) or saw no state for `t`;
+// suggestions, an adapter, an engine that looks from its game thread only) or saw no state for
+// `t`; an engine's own sampling thread counts as Dolphin's (ThreadSample).
 // PPR_GPRB_PAD_MAPPED_HISTORY=0: never.
 std::optional<GCPadStatus> MappedAt(int chan, Clock::time_point t);
 
