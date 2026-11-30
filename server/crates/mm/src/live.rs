@@ -100,6 +100,9 @@ pub struct LiveConfig {
     /// replaced.
     pub stall: Duration,
     pub max_games_per_match: usize,
+    /// The most an Other Games room's machine stream may upload: one game for as long as its
+    /// session runs (0.3-0.6 KB a second of GameCube play).
+    pub machine_budget: usize,
 }
 
 /// A game's uploader sends nothing during the game's first 10 s of running (Dolphin's
@@ -131,6 +134,7 @@ impl Default for LiveConfig {
             keep: Duration::from_secs(600),
             stall: Duration::from_secs(5),
             max_games_per_match: 64,
+            machine_budget: 64 << 20,
         }
     }
 }
@@ -451,7 +455,8 @@ impl Game {
     }
 
     fn headers_done(&self) -> bool {
-        self.have.contains(&ChunkKind::Info) && self.have.contains(&ChunkKind::Setp)
+        (self.have.contains(&ChunkKind::Info) && self.have.contains(&ChunkKind::Setp))
+            || self.have.contains(&ChunkKind::Mhdr)
     }
 }
 
@@ -501,6 +506,28 @@ impl StreamBook {
 /// Ranked the first to `WINS_NEEDED` wins the set. A quit never ends a set (in Ranked it loses
 /// that game, docs/game-code.md "The quit per mode"; in a room's set the game didn't happen), a
 /// desync restarts the game, and runbacks play on, as does a room's next game after its set.
+/// An Other Games room's stream lists the room's members (no characters: nothing in its stream
+/// knows the game).
+fn mods_players(m: &MatchInfo) -> Vec<LivePlayer> {
+    m.players
+        .iter()
+        .map(|uid| {
+            let (name, code) = m.names.get(uid).cloned().unwrap_or_default();
+            LivePlayer {
+                uid: uid.to_string(),
+                display_name: name,
+                connect_code: code,
+                character_id: 0,
+                costume: 0,
+                team_id: None,
+                wins: 0,
+                rating: None,
+                rank: None,
+            }
+        })
+        .collect()
+}
+
 fn ends_stream(mode: &str, method: &str, best_wins: u32) -> bool {
     matches!(method, "disconnect" | "stopped" | "error")
         || (mode == "ranked" && best_wins >= common::ranked::WINS_NEEDED)
@@ -752,6 +779,53 @@ impl LiveBook {
         );
     }
 
+    /// An Other Games room's spectator stream (`docs/design/machine-spectating.md`): a match whose
+    /// players are the room's members as they come and go (a member who left stays one, so an
+    /// upload it handed on is still taken), and whose one game is the room's machine session.
+    /// Called whenever the room's members change; every call keeps the match fresh.
+    pub fn sync_mods_match(
+        &mut self,
+        now: Instant,
+        match_id: &str,
+        code: &str,
+        members: Vec<(Uuid, String, String)>,
+        host: Uuid,
+    ) {
+        if let Some(m) = self.matches.get_mut(match_id) {
+            for (uid, name, connect) in &members {
+                if !m.players.contains(uid) {
+                    m.players.push(*uid);
+                }
+                m.names.insert(*uid, (name.clone(), connect.clone()));
+            }
+            m.host = host;
+            m.made = now;
+            let (stream, players, listed) = (m.stream.clone(), m.players.clone(), mods_players(m));
+            if let Some(b) = self.streams.get_mut(&stream) {
+                b.players = players;
+            }
+            self.store.change(&stream, |s| s.entry.players = listed);
+            return;
+        }
+        let players: Vec<Uuid> = members.iter().map(|(u, _, _)| *u).collect();
+        let names = members.into_iter().map(|(u, n, c)| (u, (n, c))).collect();
+        let stream = new_stream_id();
+        self.streams.insert(stream.clone(), StreamBook::new(now, None, players.clone()));
+        self.matches.insert(
+            match_id.to_string(),
+            MatchInfo {
+                mode: "mods",
+                room: Some(code.to_string()),
+                players,
+                host,
+                names,
+                made: now,
+                stream,
+                pairs: [0; 4],
+            },
+        );
+    }
+
     /// A match an earlier mm made, read back from the database when this one started
     /// ([`common::db::recent_matches`]: mm keeps matches in memory only, and a restart, every
     /// deploy, forgot the sets under way, bug report #80). Offers for its games are taken again;
@@ -939,6 +1013,9 @@ impl LiveBook {
             return Ok(());
         }
         let host = m.host == account;
+        // An Other Games room's machine stream: its session's host (whose stream starts at the
+        // session's boot) is its primary as soon as it offers.
+        let machine = m.mode == "mods";
         let mut stream = m.stream.clone();
         let n_players = m.players.len();
         let is_room = m.room.is_some();
@@ -1043,7 +1120,7 @@ impl LiveBook {
         game.offers.push(offerer);
         if game.decided {
             self.assign_late(now, uid, conn, out);
-        } else if game.offers.len() >= n_players {
+        } else if game.offers.len() >= n_players || (machine && host) {
             self.decide(now, uid, out);
         }
         Ok(())
@@ -1298,11 +1375,16 @@ impl LiveBook {
             return Err("over the upload rate".into());
         }
         game.tokens -= bytes.len() as f64;
-        if game.bytes + bytes.len() > cfg.game_budget {
-            return Err("over the game's budget".into());
-        }
         let view = spectate::parse_chunk(&bytes)?;
         let kind = view.kind;
+        let machine_match = self.matches.get(&game.match_id).is_some_and(|m| m.mode == "mods");
+        if kind.is_machine() != machine_match {
+            return Err(format!("{} in a {} stream", kind.name(), if machine_match { "machine" } else { "P+" }));
+        }
+        let budget = if machine_match { cfg.machine_budget } else { cfg.game_budget };
+        if game.bytes + bytes.len() > budget {
+            return Err("over the game's budget".into());
+        }
         let mut info: Option<serde_json::Value> = None;
         let mut endg: Option<serde_json::Value> = None;
         let mut frames: Option<(u32, u32, [u8; 8])> = None;
@@ -1360,6 +1442,43 @@ impl LiveBook {
                 }
                 endg = serde_json::from_slice(&view.raw()?).ok();
             }
+            ChunkKind::Mhdr => {
+                if game.have.contains(&kind) {
+                    return Ok(());
+                }
+                if game.next_frame.is_some() {
+                    return Err("MHDR after the frames".into());
+                }
+                let v: serde_json::Value =
+                    serde_json::from_slice(&view.raw()?).map_err(|e| format!("MHDR is not JSON: {e}"))?;
+                if v.get("kind").and_then(|x| x.as_str()) != Some("machine") {
+                    return Err("MHDR is not a machine stream".into());
+                }
+                if v.get("matchId").and_then(|x| x.as_str()) != Some(game.match_id.as_str()) {
+                    return Err("MHDR names another match".into());
+                }
+                info = Some(v);
+            }
+            ChunkKind::Mfrm => {
+                if !game.headers_done() {
+                    return Err("MFRM before MHDR".into());
+                }
+                let raw = view.raw()?;
+                let head = spectate::machine_frames_head(&raw)?;
+                let expected = game.next_frame.or(from);
+                if let Some(e) = expected {
+                    if head.first_frame != e {
+                        return Err(format!("MFRM starts at {}, expected {e}", head.first_frame));
+                    }
+                }
+                frames = Some((head.first_frame, head.count, spectate::frames_digest(&raw)));
+            }
+            ChunkKind::Mend => {
+                if !game.headers_done() {
+                    return Err("MEND before MHDR".into());
+                }
+                endg = serde_json::from_slice(&view.raw()?).ok();
+            }
         }
         // Kept from here on.
         game.bytes += bytes.len();
@@ -1401,7 +1520,7 @@ impl LiveBook {
         if let Some(b) = self.streams.get_mut(&stream_id) {
             b.last_upload = now;
         }
-        if kind == ChunkKind::Endg {
+        if kind == ChunkKind::Endg || kind == ChunkKind::Mend {
             self.end_game(now, uid, endg.as_ref());
         }
         if let Some(f) = mismatch {
@@ -1475,6 +1594,9 @@ impl LiveBook {
                     rank: None,
                 });
             }
+        }
+        if let Some(m) = m.as_ref().filter(|m| m.mode == "mods") {
+            entry.players = mods_players(m);
         }
         self.store.create(stream_id, entry.clone());
         let mut ordinal = 0;
@@ -2282,6 +2404,85 @@ mod tests {
         assert_eq!(e.players.iter().find(|p| p.uid == b.to_string()).unwrap().wins, 1);
         assert_eq!(e.players.iter().find(|p| p.uid == a.to_string()).unwrap().wins, 0);
         assert!(matches!(read_all(&t.book.store, &e.id).last(), Some(LiveLine::End { game: 1 })));
+    }
+
+    fn mfrm(first: u32, count: u16, salt: u8) -> Vec<u8> {
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&first.to_le_bytes());
+        raw.extend_from_slice(&count.to_le_bytes());
+        raw.push(1);
+        raw.push(0);
+        raw.extend(std::iter::repeat_n(salt, count as usize * spectate::MACHINE_FRAME_BYTES));
+        raw
+    }
+
+    /// An Other Games room's machine stream (docs/design/machine-spectating.md): the room's match
+    /// follows its members; its host is the primary at once; later members are witnesses; only
+    /// machine chunks are taken, aligned and contiguous; MEND ends it.
+    #[test]
+    fn an_other_games_room_streams_its_machine_session() {
+        const ROOM: &str = "mods.KFQB.1";
+        let mut t = T::new(SpectateMode::On);
+        let (a, b) = (t.a, t.b);
+        t.book.sync_mods_match(t.now, ROOM, "KFQB", vec![(a, "alice".into(), "ALI#1".into())], a);
+        let offer = |t: &mut T, conn: ConnId, who: Uuid| {
+            let mut out = vec![];
+            let o = Offer {
+                match_id: ROOM.into(),
+                game_uid: uid_hex(9),
+                game: 1,
+                paused: 0,
+                rollbacks: 0.0,
+                listed: true,
+            };
+            t.book.request(t.now, conn, who, SpectateRequest::Offer(o), &mut out);
+            out
+        };
+        let mut out = vec![];
+        let o = Offer { match_id: ROOM.into(), game_uid: uid_hex(9), game: 1, paused: 0, rollbacks: 0.0, listed: true };
+        t.book.request(t.now, B, b, SpectateRequest::Offer(o), &mut out);
+        assert!(role(&out, B).is_none(), "not a member yet: refused");
+
+        let ra = role(&offer(&mut t, A, a), A).expect("the host is the primary at once");
+        assert_eq!(ra["role"], "primary");
+        let slot = ra["slot"].as_u64().unwrap() as u32;
+        let mhdr = json!({"v": 1, "kind": "machine", "matchId": ROOM, "gameId": "GALE01", "boundary": "vi",
+                          "rtc": "1767225600", "startFrame": 0, "codes": "", "players": 1});
+        t.send_chunk(A, slot, 0, &encode_chunk(b"MHDR", mhdr.to_string().as_bytes(), true));
+        t.send_chunk(A, slot, 1, &encode_chunk(b"MFRM", &mfrm(0, 60, 1), true));
+        t.send_chunk(A, slot, 2, &encode_chunk(b"MFRM", &mfrm(60, 60, 2), true));
+        let id = stream_id(&t);
+        let e = t.book.store.entry(&id).expect("listed");
+        assert_eq!((e.mode.as_str(), e.room.as_deref()), ("mods", Some("KFQB")));
+        let chunks = |t: &T| read_all(&t.book.store, &id).iter().filter(|l| matches!(l, LiveLine::Chunk { .. })).count();
+        assert_eq!(chunks(&t), 3);
+
+        // A member who joins later is a witness.
+        t.book.sync_mods_match(
+            t.now,
+            ROOM,
+            "KFQB",
+            vec![(a, "alice".into(), "ALI#1".into()), (b, "bob".into(), "BOB#2".into())],
+            a,
+        );
+        let rb = role(&offer(&mut t, B, b), B).expect("a member now");
+        assert_eq!(rb["role"], "witness");
+
+        // A chunk that crosses a 60-frame boundary, or a P+ chunk, is refused.
+        assert!(spectate::machine_frames_head(&mfrm(150, 60, 3)).is_err());
+        t.send_chunk(A, slot, 3, &encode_chunk(b"MFRM", &mfrm(120, 60, 3), true));
+        assert_eq!(chunks(&t), 4);
+        let mut pplus = T::new(SpectateMode::On);
+        let rp = role(&{ pplus.offer(A, pplus.a, 1, 0); pplus.offer(B, pplus.b, 1, 1) }, A).unwrap();
+        let ps = rp["slot"].as_u64().unwrap() as u32;
+        let info = pplus.info(1);
+        pplus.send_chunk(A, ps, 0, &info);
+        let refused = pplus.send_chunk(A, ps, 1, &encode_chunk(b"MHDR", mhdr.to_string().as_bytes(), true));
+        assert_eq!(role(&refused, A).map(|r| r["role"].clone()), Some(json!("none")), "machine chunks only in a mods match");
+
+        // MEND ends the game.
+        t.send_chunk(A, slot, 4, &encode_chunk(b"MEND", br#"{"frame":179,"why":"stopped"}"#, false));
+        assert!(matches!(read_all(&t.book.store, &id).last(), Some(LiveLine::End { game: 1 })));
     }
 
     /// Ranked (2026-10-21): a set is streamed, one primary and one witness, whatever `MM_SPECTATE`

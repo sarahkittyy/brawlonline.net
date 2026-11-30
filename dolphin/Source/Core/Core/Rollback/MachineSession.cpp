@@ -64,6 +64,7 @@
 #include "Core/HW/SI/SI_DeviceGCController.h"
 #include "Core/HW/WII_IPC.h"
 #include "Common/ChunkFile.h"
+#include "Core/Rollback/MachineStream.h"
 #include "VideoCommon/PixelEngine.h"
 #include "VideoCommon/CommandProcessor.h"
 #include "Core/HW/AudioInterface.h"
@@ -828,6 +829,37 @@ struct State
   // (AUTO_DELAY...) or 0-9, NO_DELAY_REQUEST for none.
   std::atomic<int> requested_delay{NO_DELAY_REQUEST};
   std::vector<HistoryEntry> history = std::vector<HistoryEntry>(HISTORY_SIZE);
+  // Spectating (MachineStream.h, docs/design/machine-spectating.md). This player's stream: its
+  // recorder, the next confirmed frame it takes (-1: from the session's first frame here), the
+  // epochs its frames mark (frame -> the slot move's byte), and the slot swaps an epoch made in
+  // `history` after frames the recorder has not taken yet (SwapSlots relabels the whole ring:
+  // those frames are swapped back as they are taken).
+  std::unique_ptr<Stream::Recorder> recorder;
+  s64 rec_next = -1;
+  std::map<s64, u8> rec_epochs;
+  std::vector<std::tuple<s64, int, int>> rec_swaps;
+  std::string stream_match, stream_build;  // the room's stream (SetStreamMatch), under net_mutex
+  // A spectator's session (Options::watch): the stream it follows and where it is in it.
+  bool watching = false;
+  Stream::Feed feed;
+  s64 watch_next = 0;
+  bool watch_catching = false, watch_buffering = false, watch_ended_shown = false;
+  bool watch_skip_present = false;
+  Clock::time_point watch_polled{};
+  u64 watch_matched = 0, watch_mismatched = 0, watch_unchecked = 0;
+  s64 watch_first_mismatch = -1;
+  std::array<std::pair<s64, u32>, 64> watch_expect{};  // a frame and its checksum in the stream
+  u64 watch_catch_frames = 0;
+  Clock::time_point watch_catch_start{};
+  double watch_catch_rate = 0;
+  s64 watch_epochs = 0;
+  // GetLinkHealth's numbers: the CPU thread writes them, the Rooms thread reads them.
+  std::atomic<bool> health_running{false};
+  std::atomic<u64> health_late{0};
+  std::atomic<double> health_rollback{0};
+  std::atomic<double> health_ping{-1};
+  Clock::time_point health_last_shown{};
+  Clock::time_point health_ping_at{};
   // The NAND journal mark of each snapshot in RollbackManager's ring, oldest first: a load drops
   // the newer ones, and the journal forgets changes older than the oldest snapshot.
   std::deque<u64> journal_marks;
@@ -911,9 +943,13 @@ Clock::time_point s_pace_pass_start{};
 bool s_pace_pass_resim = false;
 Rollback::FrameProfile::Counters s_pace_pass_c0{};
 
+void FinishRecorder(const std::string& why);
+
 void Fail(std::string why)
 {
   ERROR_LOG_FMT(BRAWLBACK, "machine: {}", why);
+  s.health_running = false;
+  FinishRecorder(why);
   s.error = std::move(why);
   s.phase = Phase::Error;
   OSD::AddMessage("Session ended: " + s.error, 10000, OSD::Color::RED);
@@ -4573,7 +4609,7 @@ void UpdateTimeSync(Core::System& system)
 {
   // As NetPlayClient::UpdateTimeSync (Slippi's): nudge the speed of the peer that runs ahead.
   constexpr s64 INTERVAL = 15;
-  if (s.opts.synctest > 0 || s.current_frame < 0 || s.current_frame % INTERVAL != 0 ||
+  if (s.watching || s.opts.synctest > 0 || s.current_frame < 0 || s.current_frame % INTERVAL != 0 ||
       s.current_frame == s.last_timesync_frame)
     return;
   s.last_timesync_frame = s.current_frame;
@@ -4828,6 +4864,139 @@ void DiagnoseSave(s64 frame)
   }
 }
 
+// ------------------------------------------------------------------------------ spectating
+// (MachineStream.h, docs/design/machine-spectating.md)
+
+// A recorded stream's file from the environment (tests): PPR_MACHINE_RECORD=<path>.
+std::string RecordPath()
+{
+  if (!s.opts.record.empty())
+    return s.opts.record;
+  const char* e = std::getenv("PPR_MACHINE_RECORD");
+  return e && *e ? std::string(e) : std::string();
+}
+
+// CPU thread: hands the recorder every confirmed frame up to `upto` (the frames no rollback can
+// change any more, each with the checksum of its last run). A copy each: nothing else happens on
+// this thread. The recorder starts with the session's first frame here, once the room has named
+// its stream (or at once for a file alone); until then the frames wait in `history`.
+void RecordConfirmed(s64 upto)
+{
+  if (s.watching || s.opts.synctest > 0)
+    return;
+  if (s.rec_next < 0)
+    s.rec_next = s.frame_base;
+  if (upto < s.rec_next)
+    return;
+  if (!s.recorder)
+  {
+    std::string match, build;
+    {
+      std::lock_guard nlk(s.net_mutex);
+      match = s.stream_match;
+      build = s.stream_build;
+    }
+    const bool upload = !match.empty() && Config::Get(Config::ONLINE_STREAM_GAMES);
+    const std::string file = RecordPath();
+    if (!upload && file.empty())
+      return;
+    // A room names its stream within a second or two; a file alone does not wait. Once frames
+    // would fall out of `history`, the recorder starts with what it has.
+    if (!upload && s.opts.room && upto - s.rec_next < static_cast<s64>(HISTORY_SIZE) - 1200)
+      return;
+    Stream::Header h;
+    h.match_id = upload ? match : "";
+    h.game_id = SConfig::GetInstance().GetGameID();
+    h.build = build;
+    h.boundary = SessionBoundary() == Boundary::ViField ? "vi" : "brawl";
+    h.rtc = s.opts.rtc;
+    h.start_frame = s.rec_next;
+    {
+      std::lock_guard nlk(s.net_mutex);
+      h.codes = s.codes_wire;
+    }
+    h.players = static_cast<int>(s.players.load());
+    s.recorder = std::make_unique<Stream::Recorder>();
+    s.recorder->Start(h, file, upload);
+    AddLog(fmt::format("spectator stream from frame {}{}{}", h.start_frame,
+                       file.empty() ? "" : ", file " + file, upload ? ", uploading" : ""));
+  }
+  for (s64 f = s.rec_next; f <= upto; ++f)
+  {
+    const HistoryEntry& e = s.history[static_cast<size_t>(f) % HISTORY_SIZE];
+    if (e.frame != f)
+    {
+      // Not in the ring (it never ran here, or fell out): the stream cannot go on past a gap.
+      WARN_LOG_FMT(BRAWLBACK, "machine stream: frame {} is not in the history; the stream stops", f);
+      s.recorder->Finish(f - 1, "a gap in the history", false);
+      s.rec_next = std::numeric_limits<s64>::max();
+      return;
+    }
+    Stream::Frame fr;
+    fr.frame = f;
+    fr.checksum = e.checksum;
+    fr.inputs = e.inputs;
+    // Swaps made after this frame relabeled it in the ring: undo them, newest first.
+    for (auto it = s.rec_swaps.rbegin(); it != s.rec_swaps.rend(); ++it)
+    {
+      if (std::get<0>(*it) > f)
+        std::swap(fr.inputs[std::get<1>(*it)], fr.inputs[std::get<2>(*it)]);
+    }
+    if (const auto ep = s.rec_epochs.find(f); ep != s.rec_epochs.end())
+    {
+      fr.flags |= Stream::FRAME_EPOCH;
+      fr.move = ep->second;
+    }
+    s.recorder->Push(fr);
+  }
+  s.rec_next = upto + 1;
+  s.rec_epochs.erase(s.rec_epochs.begin(), s.rec_epochs.lower_bound(s.rec_next));
+  std::erase_if(s.rec_swaps, [](const auto& w) { return std::get<0>(w) <= s.rec_next; });
+}
+
+// The session ended here: the recorder takes what is confirmed and stops. Spectators get the
+// stream's end only when this was the session's last player; otherwise mm hands the stream to
+// another player's upload.
+void FinishRecorder(const std::string& why)
+{
+  if (!s.recorder)
+    return;
+  if (s.phase == Phase::Running || s.phase == Phase::Stopped)
+    RecordConfirmed(s.current_frame - MAX_ROLLBACK_FRAMES - 1);
+  const u32 others = s.players.load() & ~(1u << s.opts.local_slot) & ~s.gone.load();
+  s.recorder->Finish(std::min(s.rec_next - 1, s.current_frame), why, others == 0);
+  s.recorder.reset();
+}
+
+constexpr u32 WATCH_EXPECT = 64;
+
+// A spectator's frame was saved: its checksum against the players'.
+void WatchCheck(s64 frame, u32 sum)
+{
+  const auto& [f, expected] = s.watch_expect[static_cast<size_t>(frame) % WATCH_EXPECT];
+  if (f != frame)
+    return;
+  if (expected == 0)
+  {
+    // The players' machine saved no checksum for it (no save that frame): nothing to compare.
+    s.watch_unchecked++;
+    return;
+  }
+  if (expected == sum)
+  {
+    s.watch_matched++;
+    return;
+  }
+  s.watch_mismatched++;
+  if (s.watch_first_mismatch < 0)
+  {
+    s.watch_first_mismatch = frame;
+    WARN_LOG_FMT(BRAWLBACK, "machine watch: frame {} differs (here {:08x}, players {:08x})", frame,
+                 sum, expected);
+    ShowNotice(fmt::format("Lost sync with this game at frame {}.", frame));
+  }
+}
+
 void PerformQueuedSave(Core::System& system)
 {
   if (!s.queued_save.pending)
@@ -4842,6 +5011,8 @@ void PerformQueuedSave(Core::System& system)
   rb.SetCollectChecksumParts(DigestsEnabled());
   const u32 sum = rb.SaveChecksumWithSlice(s.queued_save.frame);
   PaceSave(Clock::now() - save_start);
+  if (s.watching && s.queued_save.frame >= 0)
+    WatchCheck(s.queued_save.frame, sum);
   if (DigestsEnabled() && s.queued_save.frame >= 0)
   {
     FrameDigest& d = s_digests[static_cast<size_t>(s.queued_save.frame) % s_digests.size()];
@@ -4970,8 +5141,30 @@ void DropLeftPeers()
 // round trip in ms to the player with the highest average ping, cyan, under the FPS box. Refreshed
 // once a second while the session runs and left up for Duration::NORMAL, so it fades out after
 // the session. Dolphin's "Show NetPlay Ping" (on by default) turns it off.
+void UpdateHealthPing()
+{
+  const Clock::time_point now = Clock::now();
+  if (!s.gekko || s.opts.synctest > 0 || now < s.health_ping_at)
+    return;
+  s.health_ping_at = now + std::chrono::seconds(1);
+  double worst = -1;
+  const u32 players = s.players.load();
+  const u32 gone = s.gone.load();
+  for (int slot = 0; slot < MAX_PLAYERS; ++slot)
+  {
+    const int h = s.slot_handle[slot];
+    if (slot == s.opts.local_slot || h < 0 || !((players >> slot) & 1) || ((gone >> slot) & 1))
+      continue;
+    GekkoNetworkStats st{};
+    gekko_network_stats(s.gekko, h, &st);
+    worst = std::max(worst, static_cast<double>(st.avg_ping));
+  }
+  s.health_ping.store(worst, std::memory_order_relaxed);
+}
+
 void UpdatePingDisplay()
 {
+  UpdateHealthPing();
   if (!s.gekko || s.opts.synctest > 0)
     return;
   const Clock::time_point now = Clock::now();
@@ -5017,6 +5210,9 @@ void SetFrameLimit()
 // input never stands.
 void PlanEpoch(s64 frame)
 {
+  // A spectator takes its epochs from the stream (FRAME_EPOCH), never from requests.
+  if (s.watching)
+    return;
   if (s.plan.active && frame <= s.plan.request_frame)
   {
     s.plan = {};
@@ -6202,6 +6398,17 @@ void StartEpoch(const State::EpochGo& go)
   // A player before this epoch (not the joiner, who just loaded the epoch's image).
   const bool member = LocalPlays();
   const int joiner = s.plan.admit >= 0 && !Plays(s.plan.admit) ? s.plan.admit : -1;
+  // Every frame before the epoch is confirmed now: a player's recorder takes them as they ran.
+  // The epoch's frame carries its machine effects (below) for spectators, in every machine's
+  // stream alike (the joiner's starts there), so a witness's chunk of it is the primary's bytes.
+  if (member)
+    RecordConfirmed(go.frame - 1);
+  s.rec_epochs[go.frame] =
+      go.move.first >= 0 ?
+          static_cast<u8>(INPUT_MOVE_SWAP | go.move.first | (go.move.second << 2)) :
+          u8{0};
+  if (go.move.first >= 0)
+    s.rec_swaps.emplace_back(go.frame, go.move.first, go.move.second);
   if (go.move.first >= 0)
   {
     SwapSlots(go.move.first, go.move.second);
@@ -7662,8 +7869,135 @@ bool BoundarySleep(Core::System& system, CoreTiming::CoreTimingManager& ct, Cloc
   }
 }
 
+// A spectator's machine follows the stream about this far behind its newest frame, nudging its
+// speed 2% to stay there; more than WATCH_CATCHUP_FRAMES behind (a spectator who came late) it
+// runs as fast as it can, showing one frame in WATCH_SHOW_EVERY, until it is back.
+constexpr s64 WATCH_LIVE_FRAMES = 180;
+constexpr s64 WATCH_CATCHUP_FRAMES = 600;
+constexpr s64 WATCH_SHOW_EVERY = 15;
+// With no frame to run it waits for this many in hand before it goes on ("Buffering...").
+constexpr s64 WATCH_RESUME_FRAMES = 120;
+
+// An epoch at the frame about to run (StartEpoch's machine effects on the players' machines).
+void ApplyWatchEpoch(Core::System& system, u8 move)
+{
+  if (move & INPUT_MOVE_SWAP)
+  {
+    const int a = move & 3, b = (move >> 2) & 3;
+    std::swap(s.controller[a], s.controller[b]);
+    std::swap(s.latched[a], s.latched[b]);
+  }
+  auto& jit = system.GetJitInterface();
+  system.GetPPCState().iCache.Reset(jit);
+  jit.EraseBlocksForRestoredRange(0x00000000, system.GetMemory().GetRamSizeReal());
+  jit.EraseBlocksForRestoredRange(MEM2_BASE, system.GetMemory().GetExRamSizeReal());
+  s.epoch++;
+  s.watch_epochs++;
+}
+
+// A spectator's wait at its frame boundary: the next frame of the stream, when it is there.
+Wait WatchWait(Core::System& system)
+{
+  auto& cpu = system.GetCPU();
+  const auto since = Clock::now();
+  bool waited = false;
+  for (;;)
+  {
+    const Phase phase = s.phase;
+    if (phase == Phase::Error || phase == Phase::Stopped || phase == Phase::Idle)
+      return Wait::Ended;
+    if (cpu.GetState() != CPU::State::Running)
+      return Wait::Yield;
+    const auto now = Clock::now();
+    const Stream::Frame* fr = s.feed.Get(s.watch_next);
+    if (!fr || now - s.watch_polled > std::chrono::milliseconds(200))
+    {
+      s.watch_polled = now;
+      std::string err;
+      if (!s.feed.Poll(&err))
+      {
+        Fail("Spectating: " + err);
+        return Wait::Ended;
+      }
+      fr = s.feed.Get(s.watch_next);
+    }
+    const s64 behind = s.feed.Newest() - s.watch_next;
+    if (fr && s.watch_buffering && behind < WATCH_RESUME_FRAMES && !s.feed.Ended())
+      fr = nullptr;  // still buffering
+    if (fr)
+    {
+      const s64 f = s.watch_next;
+      if (s.watch_buffering)
+      {
+        s.watch_buffering = false;
+        AddLog(fmt::format("watch: frames again at {}", f));
+      }
+      if (fr->flags & Stream::FRAME_EPOCH)
+        ApplyWatchEpoch(system, fr->move);
+      s.ops.Clear();
+      s.ops.count = 1;
+      s.ops.frame[0] = static_cast<s32>(f);
+      s.ops.inputs[0] = fr->inputs;
+      s.ops.save_after[0] = true;
+      s.watch_expect[static_cast<size_t>(f) % WATCH_EXPECT] = {f, fr->checksum};
+      if (!s.watch_catching && behind > WATCH_CATCHUP_FRAMES)
+      {
+        s.watch_catching = true;
+        s.watch_catch_frames = 0;
+        s.watch_catch_start = now;
+        AddLog(fmt::format("watch: catching up from frame {} ({} behind)", f, behind));
+        OSD::AddMessage("Catching up to live...", 3000, OSD::Color::CYAN);
+      }
+      if (s.watch_catching)
+      {
+        s.watch_catch_frames++;
+        if (behind <= WATCH_LIVE_FRAMES)
+        {
+          s.watch_catching = false;
+          const double secs = std::chrono::duration<double>(now - s.watch_catch_start).count();
+          s.watch_catch_rate = secs > 0 ? s.watch_catch_frames / secs : 0;
+          AddLog(fmt::format("watch: live at frame {} ({} frames caught up at {:.0f} frames/s)", f,
+                             s.watch_catch_frames, s.watch_catch_rate));
+        }
+      }
+      s.watch_skip_present = s.watch_catching && (f % WATCH_SHOW_EVERY) != 0;
+      s.speed = s.watch_catching ? 1.0 :
+                behind > WATCH_LIVE_FRAMES + 60 ? 1.02 :
+                behind < WATCH_LIVE_FRAMES - 60 ? 0.98 :
+                                                  1.0;
+      s.watch_next = f + 1;
+      s.feed.Forget(f - static_cast<s64>(WATCH_EXPECT));
+      if (waited)
+        system.GetCoreTiming().ResetThrottleToNow();
+      return Wait::Frames;
+    }
+    if (s.feed.Ended() && !s.feed.Get(s.watch_next))
+    {
+      if (!s.watch_ended_shown)
+      {
+        s.watch_ended_shown = true;
+        AddLog(fmt::format("watch: the session ended at frame {}", s.watch_next - 1));
+        OSD::AddMessage("The session ended.", 10000, OSD::Color::YELLOW);
+      }
+    }
+    else if (!s.watch_buffering)
+    {
+      s.watch_buffering = true;
+      AddLog(fmt::format("watch: buffering at frame {}", s.watch_next));
+      OSD::AddMessage("Buffering...", 2000, OSD::Color::YELLOW);
+    }
+    RedrawWhileWaiting(system, now - since);
+    waited = true;
+    s.mutex.unlock();
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    s.mutex.lock();
+  }
+}
+
 Wait WaitForFrames(Core::System& system)
 {
+  if (s.watching)
+    return WatchWait(system);
   // A peer that sends nothing for this long is gone (GekkoNet drops one after 5 s of silence; a
   // start barrier or handshake that never completes ends the same way).
   constexpr auto STALL_LIMIT = std::chrono::seconds(10);
@@ -8095,7 +8429,10 @@ void BeginPass(Core::System& system)
   s.latched = s.ops.inputs[s.iteration];
   s.current_frame = s.ops.frame[s.iteration];
   s.pass_open = true;
-  s.resim = s.ops.count > 1 && s.iteration != s.ops.count - 1;
+  // A spectator catching up runs its frames as re-runs do (not presented, not throttled), but
+  // for one in WATCH_SHOW_EVERY, so the game visibly fast-forwards.
+  s.resim = (s.ops.count > 1 && s.iteration != s.ops.count - 1) || s.watch_skip_present;
+  const int burst_before = s.burst_frames;
   if (s_schedule_log_until >= 0) [[unlikely]]
   {
     auto& ct = system.GetCoreTiming();
@@ -8115,6 +8452,20 @@ void BeginPass(Core::System& system)
     s.burst_ms_per_frame += (ms / s.burst_frames - s.burst_ms_per_frame) * BURST_AVERAGE_WEIGHT;
     s.burst_ms += (ms - s.burst_ms) * BURST_AVERAGE_WEIGHT;
     s.burst_frames = 0;
+  }
+  if (!s.resim && !s.watching)
+  {
+    // What the spectate uploader judges this player's link by (GetLinkHealth).
+    const auto now = Clock::now();
+    if (s.health_last_shown != Clock::time_point{} &&
+        now - s.health_last_shown > std::chrono::milliseconds(25))
+    {
+      s.health_late.fetch_add(1, std::memory_order_relaxed);
+    }
+    s.health_last_shown = now;
+    const double r = s.health_rollback.load(std::memory_order_relaxed);
+    s.health_rollback.store(r + (burst_before - r) / 120.0, std::memory_order_relaxed);
+    s.health_running.store(true, std::memory_order_relaxed);
   }
   if (!s.resim)
   {
@@ -8180,11 +8531,22 @@ bool Active()
          p == Phase::Running || p == Phase::Epoch || p == Phase::Joining;
 }
 
+std::string s_watch_command_line;
+
 void CheckEnvironment()
 {
   if (s.env_checked)
     return;
   s.env_checked = true;
+  if (!s_watch_command_line.empty())
+  {
+    Options watch;
+    watch.watch = s_watch_command_line;
+    std::string why;
+    if (!Arm(watch, &why))
+      ERROR_LOG_FMT(BRAWLBACK, "machine: could not start spectating: {}", why);
+    return;
+  }
   const char* env = std::getenv("PPR_MACHINE_SESSION");
   if (!env || !*env)
   {
@@ -8531,11 +8893,67 @@ std::optional<Options> ParseOptions(const picojson::value& json, std::string* er
   }
   if (const auto c = o.find("codes"); c != o.end() && !ParseCodes(c->second, &opts, error))
     return std::nullopt;
+  if (const auto r = o.find("record"); r != o.end() && r->second.is<std::string>())
+    opts.record = r->second.get<std::string>();
+  if (const auto w = o.find("watch"); w != o.end() && w->second.is<std::string>())
+    opts.watch = w->second.get<std::string>();
+  if (!opts.watch.empty() && (opts.join || !opts.peers.empty() || opts.synctest > 0))
+  {
+    *error = "a spectator (watch) has no peers, joins nothing and runs no sync test";
+    return std::nullopt;
+  }
   return opts;
 }
 
-bool Arm(const Options& options, std::string* error)
+// A spectator's session (Options::watch): the stream's header decides what the players' machine
+// booted with. The launcher (or the harness) writes the file before it starts Dolphin; the header
+// is waited for a few seconds in case it is still on its way.
+static bool PrepareWatch(Options* options, Stream::Feed* feed, std::string* error)
 {
+  std::string err;
+  for (int i = 0; i < 100; ++i)
+  {
+    if (File::Exists(options->watch) && feed->Open(options->watch, &err) && feed->GetHeader())
+      break;
+    if (!err.empty() && File::Exists(options->watch))
+    {
+      *error = "Spectating: " + err;
+      return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  if (!feed->GetHeader())
+  {
+    *error = "Spectating: the stream has not started yet";
+    return false;
+  }
+  const Stream::Header& h = *feed->GetHeader();
+  if (h.start_frame != 0)
+  {
+    *error = fmt::format("Spectating: this stream starts at frame {}, not at the session's boot",
+                         h.start_frame);
+    return false;
+  }
+  options->rtc = h.rtc;
+  options->boundary = h.boundary == "vi" ? Boundary::ViField : Boundary::BrawlLoop;
+  options->gecko_codes.clear();
+  options->ar_codes.clear();
+  if (!h.codes.empty() && !UnpackCodes(h.codes, &options->gecko_codes, &options->ar_codes))
+  {
+    *error = "Spectating: the stream's codes do not read";
+    return false;
+  }
+  options->peers.clear();
+  options->local_slot = 0;
+  return true;
+}
+
+bool Arm(const Options& options_in, std::string* error)
+{
+  Options options = options_in;
+  Stream::Feed feed;
+  if (!options.watch.empty() && !PrepareWatch(&options, &feed, error))
+    return false;
   std::lock_guard lk(s.mutex);
   s.env_checked = true;
   if (Active())
@@ -8646,7 +9064,33 @@ bool Arm(const Options& options, std::string* error)
   s.pick_frame = -1;
   for (auto& e : s.history)
     e.frame = -1;
-  if (!StartNetwork())
+  s.recorder.reset();
+  s.rec_next = -1;
+  s.rec_epochs.clear();
+  s.rec_swaps.clear();
+  s.health_running = false;
+  s.health_late = 0;
+  s.health_rollback = 0;
+  s.health_ping = -1;
+  s.health_last_shown = {};
+  s.watching = !options.watch.empty();
+  s.watch_next = 0;
+  s.watch_catching = s.watch_buffering = s.watch_ended_shown = s.watch_skip_present = false;
+  s.watch_polled = {};
+  s.watch_matched = s.watch_mismatched = s.watch_unchecked = 0;
+  s.watch_first_mismatch = -1;
+  s.watch_expect = {};
+  s.watch_catch_frames = 0;
+  s.watch_catch_rate = 0;
+  s.watch_epochs = 0;
+  if (s.watching)
+  {
+    // A spectator holds no slot: the players are the stream's, and nobody is reached.
+    s.feed = std::move(feed);
+    s.players = static_cast<u32>(s.feed.GetHeader()->players);
+    s.controller = {};
+  }
+  else if (!StartNetwork())
   {
     *error = s.error;
     return false;
@@ -8654,6 +9098,12 @@ bool Arm(const Options& options, std::string* error)
   // Copies kept in VRAM leave guest RAM alone from the boot on (PresentStats.h).
   Rollback::PresentStats::SetCopiesLeaveGuestRAM(true);
   s.phase = Phase::Armed;
+  if (s.watching)
+  {
+    AddLog(fmt::format("armed to watch {} ({}, clock {}, {} code(s))", options.watch,
+                       s.feed.GetHeader()->game_id, options.rtc,
+                       options.gecko_codes.size() + options.ar_codes.size()));
+  }
   AddLog(fmt::format(
       "armed: slot {}, {} peer(s), port {}, delay {}{}", options.local_slot, options.peers.size(),
       options.local_port,
@@ -8706,6 +9156,9 @@ void Stop()
         enet_host_flush(s.host6);
     }
   }
+  s.health_running = false;
+  FinishRecorder("stopped");
+  s.watching = false;
   StopNetwork();
   DestroyGekko();
   ResetSD();
@@ -8719,6 +9172,14 @@ void Stop()
   s.phase = Phase::Stopped;
   AddLog("stopped");
   OSD::AddMessage("Session ended", 3000, OSD::Color::YELLOW);
+}
+
+void SetWatchCommandLine(std::string stream_file)
+{
+  std::lock_guard lk(s.mutex);
+  s_watch_command_line = std::move(stream_file);
+  if (!Active())
+    s.env_checked = false;
 }
 
 void RecheckEnvironment()
@@ -9506,7 +9967,8 @@ bool GetPad(int port, GCPadStatus* status)
 
 int LocalRumblePad(int port, bool* adapter)
 {
-  if (port != s.opts.local_slot || s.controller[s.opts.local_slot] != Controller::GameCube ||
+  if (s.watching || port != s.opts.local_slot ||
+      s.controller[s.opts.local_slot] != Controller::GameCube ||
       s.opts.local_pad < 0 || s.opts.local_pad >= 4)
   {
     return -1;
@@ -9657,6 +10119,17 @@ bool EnterFirstBoundary(const char* where)
   s.journal_marks.clear();
   if (!rb.m_frame_save_enabled.load(std::memory_order_relaxed))
     rb.ToggleFrameSave();
+  if (s.watching)
+  {
+    // A spectator's first boundary is the players' frame 0: from here every frame comes from the
+    // stream (WatchWait), with nobody to wait for.
+    s.phase = Phase::Running;
+    s.frame_base = 0;
+    s.watch_next = 0;
+    s.health_running = false;
+    AddLog(fmt::format("first boundary ({}): watching", where));
+    return true;
+  }
   if (s.opts.join)
   {
     // A joiner runs this frame by itself and waits at the next boundary, which (as on every
@@ -9741,7 +10214,7 @@ bool TakeHookYield()
 // Players who start together still boot with no input, the same on every machine.
 bool BootIsLocal()
 {
-  return s.phase == Phase::Armed &&
+  return s.phase == Phase::Armed && !s.watching &&
          (s.opts.join || s.players.load() == (1u << s.opts.local_slot));
 }
 
@@ -9853,6 +10326,8 @@ Top FrameTop(Core::System& system)
   }
 
   PerformQueuedSave(system);
+  if (s.phase == Phase::Running && !s.watching)
+    RecordConfirmed(s.current_frame - MAX_ROLLBACK_FRAMES - 1);
   if (s.iteration == 0 || s.iteration >= s.ops.count)
   {
     s.iteration = 0;
@@ -10062,6 +10537,30 @@ bool OnLoopEnd(const Core::CPUThreadGuard& guard)
   return true;
 }
 
+void SetStreamMatch(const std::string& match_id, const std::string& build)
+{
+  std::lock_guard nlk(s.net_mutex);
+  if (s.stream_match != match_id)
+    INFO_LOG_FMT(BRAWLBACK, "machine: the room's spectator stream is {}", match_id.empty() ? "(none)" : match_id);
+  s.stream_match = match_id;
+  s.stream_build = build;
+}
+
+LinkHealth GetLinkHealth()
+{
+  LinkHealth h;
+  h.running = s.health_running.load(std::memory_order_relaxed);
+  h.late_frames = s.health_late.load(std::memory_order_relaxed);
+  h.rollback_avg = s.health_rollback.load(std::memory_order_relaxed);
+  h.ping_ms = s.health_ping.load(std::memory_order_relaxed);
+  return h;
+}
+
+bool IsWatching()
+{
+  return s.watching && IsRunning();
+}
+
 picojson::value Status()
 {
   std::unique_lock lk(s.mutex, std::defer_lock);
@@ -10091,6 +10590,36 @@ picojson::value Status()
   o["speed"] = picojson::value(s.speed);
   o["synctest"] = picojson::value(static_cast<double>(s.opts.synctest));
   o["epoch"] = picojson::value(static_cast<double>(s.epoch));
+  // What the spectate uploader judges this player's link by (GetLinkHealth).
+  o["late_frames"] = picojson::value(static_cast<double>(s.health_late.load()));
+  o["rollback_avg"] = picojson::value(s.health_rollback.load());
+  if (s.recorder)
+  {
+    const auto st = s.recorder->GetStats();
+    picojson::object r;
+    r["frames"] = picojson::value(static_cast<double>(st.frames));
+    r["chunks"] = picojson::value(static_cast<double>(st.chunks));
+    r["bytes"] = picojson::value(static_cast<double>(st.bytes));
+    r["next_frame"] = picojson::value(static_cast<double>(st.next_frame));
+    o["stream"] = picojson::value(r);
+  }
+  if (s.watching)
+  {
+    picojson::object w;
+    w["next"] = picojson::value(static_cast<double>(s.watch_next));
+    w["newest"] = picojson::value(static_cast<double>(s.feed.Newest()));
+    w["behind"] = picojson::value(static_cast<double>(s.feed.Newest() - s.watch_next));
+    w["catching_up"] = picojson::value(s.watch_catching);
+    w["catch_rate"] = picojson::value(s.watch_catch_rate);
+    w["buffering"] = picojson::value(s.watch_buffering);
+    w["ended"] = picojson::value(s.feed.Ended());
+    w["matched"] = picojson::value(static_cast<double>(s.watch_matched));
+    w["mismatched"] = picojson::value(static_cast<double>(s.watch_mismatched));
+    w["unchecked"] = picojson::value(static_cast<double>(s.watch_unchecked));
+    w["first_mismatch"] = picojson::value(static_cast<double>(s.watch_first_mismatch));
+    w["epochs"] = picojson::value(static_cast<double>(s.watch_epochs));
+    o["watch"] = picojson::value(w);
+  }
   o["suggest"] = SuggestStatsJson();
   {
     // What this machine's UDP socket sent and received (ENet's counters; datagrams, UDP payload

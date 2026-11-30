@@ -138,6 +138,15 @@ It is what accounts checks a game only one player reported against (`common::ran
 
 A game only one player reported counts at once when the other player's game told mm the same winner, and voids the set as `ERROR` when it told mm another. Without that, it counts after the grace period (2 minutes) only when the other player's game is not connected to mm (or mm recorded nothing, as for sets from before this); while it is connected, the report waits, and the set is `ORPHANED` after 30 minutes. An `opponent_left` about a player whose game is still connected and running blames nobody. A player whose game had already **stopped running** when the report was made (`stalled_since` at or before the report: frozen, its connection still up) counts as gone, at once: their lone report's game counts without the grace period, and an `opponent_left` about them abandons the set for them at the next sweep (30 s). A game that stopped only after the report is still taken as running then (the report may be untrue), and one that runs again is no longer stopped. Bug report #105 (2026-10-22): the frozen opponent's set waited 19 minutes for its window to close, and would have been `ORPHANED` at 30.
 
+### 1.2 Other Games rooms: machine streams (2026-11-30)
+
+An Other Games room's whole-machine session streams the same way (`docs/design/machine-spectating.md`):
+
+- The room's `mods-state` names its stream: `"stream": "mods.<CODE>.<serial>"`. That is the `matchId` its members' games offer under. mm keeps a match for it whose players are the room's members as they come and go (a member who left stays one), mode `mods`.
+- The session is one game for as long as it runs (every player's offer has the same `gameUid`, the first 16 bytes of SHA-256 of the match id). The room's host is the primary as soon as it offers: its stream starts at the session's boot. Members who joined later are witnesses.
+- Its chunks are `MHDR` (JSON: `kind` `"machine"`, `matchId`, `gameId`, `build`, `boundary`, `rtc`, `startFrame`, `codes`, `players`), `MFRM` (up to 60 frames aligned to multiples of 60: `u32 first_frame, u16 count, u8 1, u8 0`, then per frame `u32 checksum, u8 flags, u8 move` and four 48-byte inputs XOR the frame before's) and `MEND` (JSON, the session's end). mm takes them only in a `mods` match, and P+ chunks never there. `MFRM`s are checked like `FRMS` (contiguous, a takeover's first at `from`), and witnesses' digests are of `MFRM`s. The budget is 64 MB a stream.
+- Listed with mode `mods`, `room` the room's code, and the members as `players` (character 0). `GET /v1/live` leaves them out unless asked with `?machine=1`.
+
 ## 2. Relay (mm → accounts, loopback)
 
 On mm's status listener (`MM_STATUS_LISTEN`):

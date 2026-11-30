@@ -49,16 +49,23 @@ u32 GetU32(std::span<const u8> b, size_t at)
   return u32(b[at]) | u32(b[at + 1]) << 8 | u32(b[at + 2]) << 16 | u32(b[at + 3]) << 24;
 }
 
+// An Other Games room's machine stream (Rollback/MachineStream.h): its header, frames and end.
+constexpr u32 CHUNK_MHDR = Replay::FourCC("MHDR");
+constexpr u32 CHUNK_MFRM = Replay::FourCC("MFRM");
+constexpr u32 CHUNK_MEND = Replay::FourCC("MEND");
+
 bool IsHeader(u32 type)
 {
-  return type == Replay::CHUNK_INFO || type == Replay::CHUNK_SETP || type == Replay::FourCC("SYNC");
+  return type == Replay::CHUNK_INFO || type == Replay::CHUNK_SETP || type == Replay::FourCC("SYNC") ||
+         type == CHUNK_MHDR;
 }
 
 // The chunk types spectators get (never FTSP/FTRM).
 bool Streamed(u32 type)
 {
   return IsHeader(type) || type == Replay::CHUNK_FRMS || type == Replay::CHUNK_EVNT ||
-         type == Replay::CHUNK_ENDG;
+         type == Replay::CHUNK_ENDG || type == CHUNK_MHDR || type == CHUNK_MFRM ||
+         type == CHUNK_MEND;
 }
 
 std::string Json(picojson::object o)
@@ -126,16 +133,17 @@ void Uploader::AddChunk(const std::array<u8, 16>& uid, u32 type, std::vector<u8>
   if (!Streamed(type) || m_game->too_big)
     return;
   Game& g = *m_game;
-  if (g.bytes + chunk.size() > m_options.max_game_bytes)
+  const size_t max_bytes = g.info.max_bytes ? g.info.max_bytes : m_options.max_game_bytes;
+  if (g.bytes + chunk.size() > max_bytes)
   {
     g.too_big = true;
     WARN_LOG_FMT(NETPLAY, "Spectate: game {} is over {} bytes; its upload stops", g.info.game,
-                 m_options.max_game_bytes);
+                 max_bytes);
     return;
   }
   Chunk c;
   c.type = type;
-  if (type == Replay::CHUNK_FRMS && raw.size() >= 8)
+  if ((type == Replay::CHUNK_FRMS || type == CHUNK_MFRM) && raw.size() >= 8)
   {
     c.frames = true;
     c.first_frame = GetU32(raw, 0);

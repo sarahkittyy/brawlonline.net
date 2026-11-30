@@ -1555,6 +1555,16 @@ impl Engine {
                 })
                 .collect();
             self.chat.sync_room(&format!("mods-{code}-{serial}"), &wanted, out);
+            // Its spectator stream's players follow the room too (docs/design/machine-spectating.md).
+            if let Some((members, host)) = self.mod_rooms.stream_players(&code, serial) {
+                self.live.sync_mods_match(
+                    Instant::now(),
+                    &crate::mod_rooms::stream_match_id(&code, serial),
+                    &code,
+                    members,
+                    host,
+                );
+            }
         }
     }
 

@@ -113,6 +113,13 @@ std::unique_ptr<optparse::OptionParser> CreateParser(ParserOptions options)
       .type("string")
       .help("Open or join a Brawl Mods room before booting (JSON as PPR_MODS_ROOM, "
             "docs/design/brawl-mods.md section 3)");
+  parser->add_option("--machine-watch")
+      .action("store")
+      .dest("machine_watch")
+      .metavar("<file>")
+      .type("string")
+      .help("Spectate an Other Games room's session from its stream file, as it grows "
+            "(docs/design/machine-spectating.md)");
   parser->add_option("--controllers")
       .action("store_true")
       .help("Open only the Controllers settings; closing them closes Dolphin (the launcher's "
@@ -148,6 +155,7 @@ std::unique_ptr<optparse::OptionParser> CreateParser(ParserOptions options)
 
   parser->set_defaults("harness_port", "");
   parser->set_defaults("mods_room", "");
+  parser->set_defaults("machine_watch", "");
   parser->set_defaults("video_backend", "");
   parser->set_defaults("audio_emulation", "");
   parser->add_option("-v", "--video_backend").action("store").help("Specify a video backend");

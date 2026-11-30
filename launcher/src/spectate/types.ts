@@ -5,7 +5,9 @@ import type { Rank } from "@accounts/types";
  * (`GET /v1/live`), and watching one in the playback Dolphin.
  */
 
-export type LiveMode = "ranked" | "unranked" | "direct" | "room" | "twos";
+/** `mods`: an Other Games room's machine stream (docs/design/machine-spectating.md), listed only
+ * to a launcher that asks for them (`?machine=1`). */
+export type LiveMode = "ranked" | "unranked" | "direct" | "room" | "twos" | "mods";
 
 export type LivePlayer = {
   uid: string;

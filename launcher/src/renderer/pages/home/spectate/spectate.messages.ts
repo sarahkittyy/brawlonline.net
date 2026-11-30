@@ -19,6 +19,7 @@ export const SpectateMessages = {
   modeDirect: () => "Direct",
   modeRoom: () => "Room",
   modeTwos: () => "2v2",
+  modeOtherGames: () => "Other Games",
   vs: () => "vs",
   and: () => "&",
   gameScore: (game: number, score: string | null) => (score ? `Game ${game} · ${score}` : `Game ${game}`),

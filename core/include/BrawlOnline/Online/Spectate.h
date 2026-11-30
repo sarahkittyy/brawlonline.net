@@ -72,6 +72,9 @@ struct GameInfo
   // Ranked: the set's game as the result report numbers it (Ranked::GameIndexOf), sent with the
   // game's end so the server can check a game only one player reported; 0 otherwise.
   u32 set_game = 0;
+  // The most this game may upload (0: Options::max_game_bytes). An Other Games room's machine
+  // stream (Rollback/MachineStream.h) is one game for as long as its session runs.
+  size_t max_bytes = 0;
 };
 
 // What the gameplay session measured (Gprb::Session::GetLinkHealth): counters since the session

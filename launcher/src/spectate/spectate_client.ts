@@ -4,6 +4,8 @@ import { mkdir } from "fs/promises";
 import path from "path";
 
 import { LiveGameFile } from "./live_game_file";
+import type { MachineStreamHeader } from "./machine_stream_file";
+import { MachineStreamFile } from "./machine_stream_file";
 import type { SpectatorChat } from "./spectator_chat";
 import type { LiveGameEntry, LiveList, SpectateState, WatchResult } from "./types";
 
@@ -50,6 +52,9 @@ export type SpectateClientDeps = {
   closeOnEnd: () => boolean;
   /** Spectator chat in the playback Dolphin's window. */
   chat?: SpectatorChat;
+  /** Plays an Other Games room's machine stream (docs/design/machine-spectating.md) in the player's
+   * own copy of its game. Without it, those streams aren't listed. */
+  playMachine?: (file: string, header: MachineStreamHeader) => Promise<void>;
   fetch?: typeof fetch;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 };
@@ -123,6 +128,9 @@ export type Watch = {
   first?: (r: WatchResult) => void;
   /** Writes to the files and the comm file, one at a time. */
   queue: Promise<void>;
+  /** An Other Games room's machine stream: one growing file from the session's boot, played by the
+   * player's copy of the game once its header came (no comm file, no `mirror`). */
+  machine?: { path: string; file: MachineStreamFile | null; started: boolean };
 };
 
 export class SpectateClient {
@@ -172,7 +180,7 @@ export class SpectateClient {
   }
 
   async list(uid: string): Promise<LiveList> {
-    return await this.get<LiveList>(uid, "/v1/live");
+    return await this.get<LiveList>(uid, this.deps.playMachine ? "/v1/live?machine=1" : "/v1/live");
   }
 
   private async get<T>(uid: string, p: string): Promise<T> {
@@ -207,11 +215,16 @@ export class SpectateClient {
     if (entry.players.some((p) => p.uid === uid)) {
       return { ok: false, message: "You're playing in this game." };
     }
+    const machine = entry.mode === "mods";
+    if (machine && !this.deps.playMachine) {
+      return { ok: false, message: "This launcher can't play Other Games rooms." };
+    }
     this.stopWatching();
     this.clearWait();
     const dir = path.join(this.deps.spectateDir(), stream);
     await mkdir(dir, { recursive: true });
-    const from = startPlace(entry);
+    // A machine stream is watched from the session's boot: its spectator plays every frame.
+    const from = machine ? null : startPlace(entry);
     const w: Watch = {
       uid,
       stream,
@@ -226,6 +239,7 @@ export class SpectateClient {
       over: false,
       done: false,
       queue: Promise.resolve(),
+      machine: machine ? { path: path.join(dir, "session.mstr"), file: null, started: false } : undefined,
     };
     if (from !== null) {
       w.game = from;
@@ -247,6 +261,10 @@ export class SpectateClient {
     void this.loop(w);
     const r = await result;
     if (!r.ok) {
+      return r;
+    }
+    if (w.machine) {
+      // The game starts once the stream's header came (handle, "chunk").
       return r;
     }
     // The playback Dolphin starts (or switches) now, while the game's first chunks arrive: it
@@ -281,6 +299,7 @@ export class SpectateClient {
       for (const f of w.files.values()) {
         await f.close().catch(() => undefined);
       }
+      await w.machine?.file?.close().catch(() => undefined);
     });
   }
 
@@ -305,6 +324,9 @@ export class SpectateClient {
   }
 
   private async writeComm(w: Watch) {
+    if (w.machine) {
+      return; // played from its stream file, not through the playback Dolphin's comm file
+    }
     if (w.done || this.current !== w) {
       return; // stopped, or another stream is watched: it must not open or switch playback
     }
@@ -448,11 +470,60 @@ export class SpectateClient {
     }
   }
 
+  /** An event of an Other Games room's machine stream: its one game's chunks go to the stream file;
+   * the player's copy of the game starts once the header is in it. */
+  private handleMachine(w: Watch, m: NonNullable<Watch["machine"]>, ev: any) {
+    switch (ev?.type) {
+      case "game":
+        if (ev.game === 1 && !m.file) {
+          this.enqueue(w, async () => {
+            m.file = m.file ?? (await MachineStreamFile.create(m.path));
+          });
+        }
+        return;
+      case "chunk": {
+        if (ev.game !== 1 || !Number.isInteger(ev.i) || typeof ev.b !== "string") {
+          return;
+        }
+        w.game = ev.game;
+        w.chunk = ev.i;
+        const bytes = Buffer.from(ev.b, "base64");
+        this.enqueue(w, async () => {
+          m.file = m.file ?? (await MachineStreamFile.create(m.path));
+          const header = await m.file.append(bytes);
+          if (header && !m.started && this.current === w) {
+            m.started = true;
+            try {
+              await this.deps.playMachine!(m.path, header);
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              log.warn(`spectate: could not start the room's game: ${message}`);
+              w.failed = message;
+              this.stopWatching();
+              this.update({ status: "error", message });
+            }
+          }
+        });
+        return;
+      }
+      case "bad":
+        log.warn(`spectate: the room's stream can't be shown further: ${ev.error}`);
+        return;
+      case "over":
+        this.endStream(w, undefined);
+        return;
+    }
+  }
+
   /** One watch event (exposed for tests). */
   handle(w: Watch, ev: any) {
     const live = this.current === w;
     if (live) {
       this.deps.chat?.onEvent(w.stream, ev);
+    }
+    if (w.machine && ev?.type !== "welcome" && ev?.type !== "spectators") {
+      this.handleMachine(w, w.machine, ev);
+      return;
     }
     switch (ev?.type) {
       case "welcome": {
@@ -548,6 +619,7 @@ export class SpectateClient {
           w.cut.add(f.path);
         }
       }
+      await w.machine?.file?.close().catch(() => undefined);
       await this.writeComm(w);
     });
     if (this.current === w) {

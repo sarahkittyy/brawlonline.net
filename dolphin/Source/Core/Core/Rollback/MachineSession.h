@@ -185,6 +185,14 @@ struct Options
   // image. Empty: no codes.
   std::vector<Gecko::GeckoCode> gecko_codes;
   std::vector<ActionReplay::ARCode> ar_codes;
+  // Spectating (Rollback/MachineStream.h, docs/design/machine-spectating.md).
+  // "record": also write this session's stream to this file (tests; a room's player uploads it
+  // to mm once the room names its stream, SetStreamMatch).
+  std::string record;
+  // "watch": this machine is a spectator: it plays the session in this stream file (which grows
+  // as the launcher or the harness appends to it) and holds no slot, sends nothing, and needs no
+  // network. The clock, boundary and codes come from the stream's header.
+  std::string watch;
 };
 
 // A Brawl Mods room's member (Online/ModsRoom.h).
@@ -214,6 +222,9 @@ bool ParseCodes(const picojson::value& codes, Options* options, std::string* err
 // PPR_MACHINE_SESSION (JSON, as ParseOptions) at the first call of IsArmed, or for a Brawl Mods
 // room from PPR_MODS_ROOM (Online/ModsRoom.h).
 bool Arm(const Options& options, std::string* error);
+// The command line's --machine-watch: the next boot is a spectator of the session in this stream
+// file (Options::watch; the launcher's Spectate tab for an Other Games room).
+void SetWatchCommandLine(std::string stream_file);
 // The environment (or the command line's room) changed before boot: the next IsArmed reads it again.
 // Something may have asked IsArmed already (on macOS, before main read its options).
 void RecheckEnvironment();
@@ -253,6 +264,22 @@ bool InImageDoState();
 // carries it, and loading one with the image's rules. The caller holds the CPU (CPUThreadGuard).
 std::vector<u8> SaveImageStateForTest(Core::System& system);
 bool LoadImageStateForTest(Core::System& system, std::vector<u8> state);
+
+// The room's spectator stream (mm's mods-state "stream"; any thread): a player's session uploads
+// its confirmed frames under it (Online/Spectate.h), from the session's first frame on. "" stops
+// nothing (an upload under way goes on until the session ends).
+void SetStreamMatch(const std::string& match_id, const std::string& build);
+// What the uploader judges a player's link by (Online::Spectate::Health), for a machine session.
+struct LinkHealth
+{
+  bool running = false;
+  u64 late_frames = 0;      // displayed frames that came over 25 ms after the one before
+  double rollback_avg = 0;  // rollback depth per displayed frame, about 2 s average
+  double ping_ms = -1;      // the worst link's average ping, refreshed every second
+};
+LinkHealth GetLinkHealth();
+// This machine is a spectator (Options::watch) whose session runs.
+bool IsWatching();
 
 // The configuration every player runs with (ConfigLoaders::GenerateNetPlayConfigLoader).
 NetPlay::NetSettings MakeNetSettings();

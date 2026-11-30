@@ -1679,7 +1679,14 @@ void Thread()
       // is still unacknowledged to mm, before the game feels anything. The round trip is ENet's
       // smoothed one (roundTripTime); lastRoundTripTime is the lowest of the last 5 s throttle
       // window and lags a queue that builds.
-      const Gprb::Session::LinkHealth lh = Gprb::Session::GetLinkHealth();
+      // An Other Games room's session uploads its machine stream (Rollback/MachineStream.h) with
+      // the same rules, judged by that session's own link.
+      Gprb::Session::LinkHealth lh = Gprb::Session::GetLinkHealth();
+      if (Machine::IsRunning() && !Machine::IsWatching())
+      {
+        const Machine::LinkHealth mh = Machine::GetLinkHealth();
+        lh = {mh.running, mh.late_frames, mh.rollback_avg, mh.ping_ms};
+      }
       const Spectate::Outgoing spectate_out = Spectate::Service(
           now, online, online && peer ? UnackedBytes(peer) : 0,
           Spectate::Health{lh.running, lh.late_frames, lh.rollback_avg, lh.ping_ms,

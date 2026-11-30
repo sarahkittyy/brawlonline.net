@@ -29,13 +29,17 @@ export type ModsRoomArg =
       sd_listing?: string;
     };
 
+/** Spectating an Other Games room (docs/design/machine-spectating.md): the stream file the
+ * launcher writes as the room's session streams in, which Dolphin plays (`--machine-watch`). */
+export type ModsWatchArg = { watch: string };
+
 export type ModsArgsInput = {
   /** Arguments selecting the User folder (`-u <User>`), shared with Play (the login, the settings). */
   userArgs: string[];
   build: Pick<ModBuild, "discPath" | "launcherPath" | "sdPath">;
   /** The mod's own Dolphin folder's HD textures (mod_textures.ts), or null for the User folder's. */
   textures?: ModTextures | null;
-  room: ModsRoomArg;
+  room: ModsRoomArg | ModsWatchArg;
   testMode: Pick<TestModeOptions, "active" | "harnessPort" | "dolphinExtraArgs">;
 };
 
@@ -77,7 +81,11 @@ export function buildModsDolphinArgs(input: ModsArgsInput): string[] {
   const disc = configPath(build.discPath, "disc");
   args.push("-C", `Dolphin.Core.DefaultISO=${disc}`);
   args.push("-e", build.launcherPath ? path.resolve(build.launcherPath) : disc);
-  args.push("--mods-room", JSON.stringify(input.room));
+  if ("watch" in input.room) {
+    args.push("--machine-watch", path.resolve(input.room.watch));
+  } else {
+    args.push("--mods-room", JSON.stringify(input.room));
+  }
   if (input.testMode.active) {
     if (input.testMode.harnessPort !== null) {
       args.push("--harness-port", String(input.testMode.harnessPort));

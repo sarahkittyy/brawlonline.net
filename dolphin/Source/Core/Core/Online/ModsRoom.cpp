@@ -65,6 +65,9 @@ struct View
   int host = 0;  // slot 1-4
   int you = 0;   // slot 1-4
   std::string token;
+  // The room's spectator stream (mm's match for it; docs/design/machine-spectating.md): the
+  // session's confirmed frames upload under it. "" from an mm without spectating.
+  std::string stream;
   std::array<bool, 4> open{};
   std::array<std::optional<Member>, 4> slots;
 };
@@ -208,6 +211,7 @@ std::optional<View> ParseState(const picojson::object& o)
   v.host = static_cast<int>(Num(o, "host", 0));
   v.you = static_cast<int>(Num(o, "you", 0));
   v.token = Str(o, "token", 128);
+  v.stream = Str(o, "stream", 96);
   if (v.code.empty() || v.you < 1 || v.you > 4 || v.host < 1 || v.host > 4)
     return std::nullopt;
   const auto sl = o.find("slots");
@@ -605,6 +609,7 @@ bool OnServerMessage(const std::string& text)
       probed = !m->host.empty();
   }
   Machine::SetRoom(view->you - 1, members);
+  Machine::SetStreamMatch(view->stream, view->build_hash);
   Machine::ProbeEndpoint(Config::GetMatchmakingHost(),
                          static_cast<u16>(Config::GetMatchmakingPort()), view->token, probed);
   return true;
