@@ -24,7 +24,7 @@ What else the players' machines do, and the stream carries it:
 | The host's controller on each VI field of a boot it played alone (`LatchBootInput`: every room's host on a Brawl-boundary disc, whose boot a mod's menu or Brawl's save prompt may wait on) | `MBOT`, as runs of fields |
 | Each frame's checksum (the one players compare, `SaveChecksumWithSlice`) | `MFRM`, per frame: the spectator compares its own |
 
-Not carried: the SD card (Wii mods). The session plays it write-protected and the spectator boots the same build, so the same card should need nothing, but no spectator has played a game with an SD card yet (every test here ran without one); a card that differs from the host's (another release under the same build hash, as joiners get synced) is not supported. Nor is a desync repair that loads an image on the uploading player. The spectator reports any of them as a checksum difference ("Lost sync with this game at frame N."), never as a wrong picture.
+The SD card (Wii mods) is not carried: the spectator plays its own copy of the build's card, through the session's card layer as the host does, and it must be the same bytes. `MHDR` carries the host's card root (`sd`, the root joiners compare); a spectator whose card differs, or that has its card on or off when the host's was not, stops at boot with why (`WatchCheckCard`: "your SD card is not the host's (another release of the mod?)") instead of playing out of sync. Joiners get a differing card synced from the players; a spectator, with no link to them, does not. Nor is a desync repair that loads an image on the uploading player. The spectator reports any of them as a checksum difference ("Lost sync with this game at frame N."), never as a wrong picture.
 
 Without `MBOT` a spectator diverged at once on vanilla Brawl with the host alone (frame 1: the host's boot had port 1 plugged in at rest, the spectator's had it unplugged, and frame 0 read the pad), and a host with saves (a real Brawl save, a Melee card) boots on data the spectator does not have.
 
@@ -44,7 +44,7 @@ Without `MBOT` a spectator diverged at once on vanilla Brawl with the host alone
 
 The `.brep` chunk framing (20-byte header with FourCC, flags, lengths and CRC-32; deflate), so mm's checks and relay carry it unchanged:
 
-- **`MHDR`** (JSON, once): `{"kind": "machine", "matchId", "gameId", "build", "boundary": "vi" | "brawl", "rtc", "startFrame", "codes" (hex of the machine image's packed codes), "boot" (the boot's bytes)}`.
+- **`MHDR`** (JSON, once): `{"kind": "machine", "matchId", "gameId", "build", "boundary": "vi" | "brawl", "rtc", "startFrame", "codes" (hex of the machine image's packed codes), "boot" (the boot's bytes), "sd" (the session card's root, `SDCard::RootHex`; "" with none)}`.
 - **`MBOT`** (binary, stored as is): the boot (`Stream::Boot`), `u32` raw size then deflate of: `u32` size and the NAND (`PackNand`'s layout, empty for a GameCube disc); `u32` count and per card file `u8 slot, u16` name length, name, `u32` size, bytes; `u32` count and per run `u32` fields and a 48-byte input. Split into parts of 60 KiB (mm's upload chunk is 64 KiB), right after `MHDR`. Only a player who booted the session has it (a joiner's machine came from an image): its header says `"boot": 0`. A real Brawl save (16.6 MB, mostly an empty `collect.vff`) is about 155 KB.
 - **`MFRM`** (binary): `u32 first_frame, u16 count, u8 version (1), u8 0`, then per frame `u32 checksum, u8 flags, u8 move` and the four 48-byte inputs (deflate takes care of what repeats). Up to 60 frames, **aligned to multiples of 60 in absolute frame numbers**, so every player's chunk of a range is the same bytes: a witness's digest and a takeover's `from` line up.
 - **`MEND`** (JSON): the session ended (`{"frame", "why"}`). Only the session's last player sends it; a player who leaves while others play on just stops uploading, and mm hands the stream to another player's upload.
@@ -101,7 +101,7 @@ python harness/tools/machine_watch.py run/scratch/watch --iso <Melee NTSC 1.02> 
     --players 2 --rtt 60 --seconds 120 --watch-after 40 [--join-at 30]
 ```
 
-`--template` gives the players a User folder (saves in `NetplaySave/`, P+'s template's place), never the spectator, whose saves can only come from the stream; `--env PPR_MACHINE_CARD_DIR=<dir>` gives the players a memory card. It passes when the spectator's checksum equals the stream's on every frame it ran, it ran most of what was recorded, both players' streams hold identical frames, and (`--join-at`) the spectator crossed the join's epoch in sync.
+`--template` gives the players a User folder (saves in `NetplaySave/`, P+'s template's place), never the spectator, whose saves can only come from the stream; `--env PPR_MACHINE_CARD_DIR=<dir>` gives the players a memory card. `--boot <launcher .dol>` boots a mod (the disc stays the default disc) and `--sd-card <image>` links an SD card into every instance (`--spectator-sd-card` another one for the spectator). It passes when the spectator's checksum equals the stream's on every frame it ran, it ran most of what was recorded, both players' streams hold identical frames, and (`--join-at`) the spectator crossed the join's epoch in sync.
 
 Results: §6.1.
 
@@ -144,3 +144,17 @@ Vanilla Brawl (RSBE01) as the Wii test, and the boot (`MBOT`). Before it, vanill
 Not run: a host whose save makes the spectator differ without `MBOT` (the spectators above had no saves of their own, so they only matched by playing the stream's).
 
 Rerun on the final code (after formatting fixes): Brawl with the save only the host has 1,782 frames checked / 0 differing; Brawl, two players, spectator from 45 s, 4,125 / 0; Melee with the card, a join at 30 s, 5,122 / 0 across the epoch; online (pytest) 2,607 / 0. cargo test (mm, common, accounts) passes.
+
+### 6.3 A mod with its SD card: P+ (2026-11-30, gpu-04, Null video)
+
+P+ booted from its Netplay launcher on vanilla Brawl with its 2 GB SD card (1.95 GB in use), the same image linked into every instance:
+
+| Run | Players | What | Spectator: frames checked / differing | Other |
+|---|---|---|---|---|
+| solo | 1 | spectator from 5 s, 120 s | 6,485 / 0 | stream 57 KB for 6,912 frames |
+| late | 2 | spectator from 45 s (catch-up), 150 s | 8,469 / 0 | about 1,000 rollbacks a player; both players' streams equal on all 8,680 common frames |
+| late, with the card check | 2 | spectator from 30 s, 120 s | 6,561 / 0 | both players' streams equal on all 6,807 common frames |
+| another card | 1 | the spectator's card differs from the host's in one byte of each of its 12 Gecko code files | before the check: lost sync at frame 19, silently; with it: stops at boot ("your SD card is not the host's") | |
+
+Not tried: a card that differs only in files the game reads late (the check covers any byte: the root hashes the whole card), REX or another mod.
+

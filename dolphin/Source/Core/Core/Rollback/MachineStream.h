@@ -6,7 +6,7 @@
 // machine image. The stream uses the replay chunk framing (ReplayFile.h) so mm relays it as it
 // relays a P+ game:
 //   MHDR  JSON, once: {"kind": "machine", "matchId", "gameId", "build", "boundary", "rtc",
-//         "startFrame", "codes", "boot"}
+//         "startFrame", "codes", "boot", "sd"}
 //   MBOT  the boot (Boot), stored as is in parts: "boot" bytes in all, before the first MFRM.
 //   MFRM  u32 first_frame, u16 count, u8 1, u8 0, then per frame: u32 checksum, u8 flags
 //         (FRAME_EPOCH), u8 slot move, four 48-byte inputs. A chunk holds frames of one
@@ -55,6 +55,7 @@ struct Header
   s64 start_frame = 0;
   std::vector<u8> codes;  // packed as a machine image packs them
   u32 boot_bytes = 0;
+  std::string sd;  // the session's SD card: its root (SDCard::RootHex), "" with none
 };
 
 // What a spectator needs to boot as the host's machine booted: the session NAND as its game

@@ -4875,6 +4875,7 @@ void RecordConfirmed(s64 upto)
       h.match_id = Config::Get(Config::ONLINE_STREAM_GAMES) ? s.stream_match : "";
       h.build = s.stream_build;
       h.codes = s.codes_wire;
+      h.sd = s.sd_root;
     }
     const char* file = std::getenv("PPR_MACHINE_RECORD");
     if (h.match_id.empty() && !(file && *file))
@@ -9361,7 +9362,7 @@ bool KeepsSessionClock()
   return (s.phase == Phase::Stopped || s.phase == Phase::Error) && Core::WantsDeterminism();
 }
 
-std::shared_ptr<SDCard::SessionCard> CreateSDCard(const std::string& image_path)
+static std::shared_ptr<SDCard::SessionCard> MakeSDCard(const std::string& image_path)
 {
   using SDCard::SessionCard;
   ResetSD();
@@ -9423,6 +9424,36 @@ std::shared_ptr<SDCard::SessionCard> CreateSDCard(const std::string& image_path)
     old = SetSessionCardLocked(card);
     s.sd_files_wire = std::move(files_wire);
   }
+  return card;
+}
+
+// A spectator's card must be the one the host played, or none if it played none: the game reads
+// it, so other bytes lose sync. The host's root is in the stream's header.
+static void WatchCheckCard()
+{
+  std::lock_guard lk(s.mutex);
+  const auto& h = s.feed.GetHeader();
+  if (!s.watching || !h)
+    return;
+  std::string root;
+  {
+    std::lock_guard nlk(s.net_mutex);
+    root = s.sd_root;
+  }
+  if (root == h->sd)
+    return;
+  if (h->sd.empty())
+    Fail("Spectating: the host plays without an SD card. Turn yours off for this game.");
+  else if (root.empty())
+    Fail("Spectating: the host plays with an SD card. Turn yours on for this game.");
+  else
+    Fail("Spectating: your SD card is not the host's (another release of the mod?).");
+}
+
+std::shared_ptr<SDCard::SessionCard> CreateSDCard(const std::string& image_path)
+{
+  std::shared_ptr<SDCard::SessionCard> card = MakeSDCard(image_path);
+  WatchCheckCard();
   return card;
 }
 

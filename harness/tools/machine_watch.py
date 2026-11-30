@@ -83,6 +83,9 @@ def main() -> int:
     ap.add_argument("out")
     ap.add_argument("--iso", required=True)
     ap.add_argument("--exe", required=True)
+    ap.add_argument("--boot", help="what every instance boots (a mod's launcher .dol); the disc stays the default disc")
+    ap.add_argument("--sd-card", help="a Wii SD card image every instance plays (linked, not copied)")
+    ap.add_argument("--spectator-sd-card", help="the spectator's card instead (default: --sd-card)")
     ap.add_argument("--template", help="the players' template User folder, e.g. with saves (default: an empty "
                     "one; the spectator's is always empty: its saves come from the stream)")
     ap.add_argument("--players", type=int, default=1, choices=[1, 2])
@@ -109,17 +112,23 @@ def main() -> int:
     iso = Path(a.iso).resolve()
 
     def make(name: str, session: dict, env_extra: dict[str, str], pads: tuple[int, ...],
-             user: Path = template) -> DolphinInstance:
+             user: Path = template, card: str | None = a.sd_card) -> DolphinInstance:
         env = dict(kv.split("=", 1) for kv in a.env)
         env.update(env_extra)
         env["PPR_MACHINE_SESSION"] = json.dumps(session)
         cfg = InstanceConfig(video_backend=a.video, standard_controllers=pads, other_ports="none",
                              config_args=[f"Dolphin.Core.DefaultISO={iso}", "Logger.Options.WriteToFile=True",
                                           "Logger.Options.Verbosity=4", "Logger.Logs.Brawlback=True",
-                                          "Dolphin.Core.WiiSDCard=False"])
-        inst = DolphinInstance(name, port=free_port(socket.SOCK_STREAM), exe=a.exe, config=cfg, boot=str(iso),
+                                          f"Dolphin.Core.WiiSDCard={bool(card)}"])
+        boot = str(Path(a.boot).resolve()) if a.boot else str(iso)
+        inst = DolphinInstance(name, port=free_port(socket.SOCK_STREAM), exe=a.exe, config=cfg, boot=boot,
                                instances_root=out, keep=True, platform="headless", connect_timeout=120,
                                env=env, template=user)
+        if card:
+            sd = inst.create() / "Wii" / "sd.raw"
+            sd.parent.mkdir(parents=True, exist_ok=True)
+            sd.unlink(missing_ok=True)
+            sd.symlink_to(Path(card).resolve())
         inst.launch()
         inst.connect()
         return inst
@@ -172,7 +181,8 @@ def main() -> int:
                 joined = True
                 print(f"{el:6.1f}s: player 2 joins", flush=True)
             if spectator is None and not a.no_record and el >= a.watch_after and streams[0].exists():
-                spectator = make("spectator", {"watch": str(streams[0])}, {}, (), empty)
+                spectator = make("spectator", {"watch": str(streams[0])}, {}, (), empty,
+                                 a.spectator_sd_card or a.sd_card)
                 print(f"{el:6.1f}s: spectator starts", flush=True)
             if int(el) % 10 == 0:
                 line = [f"{el:6.1f}s"]

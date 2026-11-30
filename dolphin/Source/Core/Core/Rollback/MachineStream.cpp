@@ -56,7 +56,8 @@ std::vector<u8> EncodeHeader(const Header& h)
                      {"rtc", picojson::value(std::to_string(h.rtc))},
                      {"startFrame", picojson::value(static_cast<double>(h.start_frame))},
                      {"codes", picojson::value(codes)},
-                     {"boot", picojson::value(static_cast<double>(h.boot_bytes))}};
+                     {"boot", picojson::value(static_cast<double>(h.boot_bytes))},
+                     {"sd", picojson::value(h.sd)}};
   const std::string s = picojson::value(o).serialize();
   return {s.begin(), s.end()};
 }
@@ -76,7 +77,8 @@ std::optional<Header> DecodeHeader(std::span<const u8> raw)
            .game_id = str("gameId"),
            .build = str("build"),
            .boundary = str("boundary"),
-           .rtc = std::strtoull(str("rtc").c_str(), nullptr, 10)};
+           .rtc = std::strtoull(str("rtc").c_str(), nullptr, 10),
+           .sd = str("sd")};
   h.start_frame = start != o.end() && start->second.is<double>() ? start->second.get<double>() : -1;
   const auto boot = o.find("boot");
   const double boot_bytes =
