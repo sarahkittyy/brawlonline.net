@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deflateSync } from "zlib";
 
 import { frmsLastFrame, LiveGameFile } from "./live_game_file";
+import { MACHINE_STREAM_MAGIC } from "./machine_stream_file";
 import { pickAutoPlay, SpectateClient, startPlace } from "./spectate_client";
 import type { LiveGameEntry, LiveList } from "./types";
 
@@ -150,7 +151,7 @@ class FakeServer {
   private close?: () => void;
 
   fetch: typeof fetch = (async (url: string) => {
-    if (url.endsWith("/v1/live")) {
+    if (url.endsWith("/v1/live") || url.endsWith("/v1/live?machine=1")) {
       return new Response(JSON.stringify(this.list), { status: 200 });
     }
     this.watchUrls.push(url);
@@ -393,5 +394,79 @@ describe("SpectateClient", () => {
     expect(comms.map((c) => c.commandId!.split("-")[1])).toEqual([STREAM, OTHER]);
     expect(client.getState()).toMatchObject({ status: "watching", stream: OTHER });
     client.stop();
+  });
+});
+
+describe("SpectateClient: an Other Games room (docs/design/machine-spectating.md)", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "spectate-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  function make(
+    server: FakeServer,
+    playMachine?: (file: string, header: { gameId: string; build: string }) => Promise<void>,
+  ) {
+    const comms: ReplayCommunication[] = [];
+    const client = new SpectateClient({
+      baseUrl: "http://accounts",
+      userAgent: "test",
+      getToken: async () => "token",
+      spectateDir: () => dir,
+      play: async (comm) => {
+        comms.push(comm);
+      },
+      playbackStatus: async () => null,
+      isPlaybackOpen: () => false,
+      closePlayback: async () => undefined,
+      closeOnEnd: () => true,
+      fetch: server.fetch,
+      sleep: async () => undefined,
+      playMachine,
+    });
+    return { client, comms };
+  }
+
+  it("writes the room's stream from the session's boot and starts the player's copy of the game", async () => {
+    const server = new FakeServer();
+    server.list = { games: [entry(STREAM, "2026-11-30T01:00:00Z", { mode: "mods", room: "KFQB" })] };
+    const started: [string, { gameId: string; build: string }][] = [];
+    const { client, comms } = make(server, async (file, header) => {
+      started.push([file, header]);
+    });
+    const watching = client.watch(ME, STREAM);
+    await connected(server, 1);
+    server.send({ type: "welcome", stream: server.list.games[0], you: ME, chat: [] });
+    expect(await watching).toEqual({ ok: true });
+    // From the session's boot: no game or chunk to start at.
+    expect(server.watchUrls[0]).toBe(`http://accounts/v1/live/${STREAM}/watch`);
+
+    const build = "ab".repeat(32);
+    const mhdr = chunk("MHDR", Buffer.from(JSON.stringify({ v: 1, kind: "machine", gameId: "GALE01", build })), true);
+    const mfrm = chunk("MFRM", Buffer.alloc(8 + 198), true);
+    server.send({ type: "game", game: 1, number: 1, uid: UID });
+    server.send({ type: "chunk", game: 1, i: 0, b: mhdr.toString("base64") });
+    server.send({ type: "chunk", game: 1, i: 1, b: mfrm.toString("base64") });
+    const file = path.join(dir, STREAM, "session.mstr");
+    await vi.waitFor(() => expect(started).toEqual([[file, { gameId: "GALE01", build }]]));
+    await vi.waitFor(async () =>
+      expect(await readFile(file)).toEqual(Buffer.concat([MACHINE_STREAM_MAGIC, mhdr, mfrm])),
+    );
+    expect(comms).toEqual([]); // no playback Dolphin, no mirror request
+    server.send({ type: "over" });
+    await vi.waitFor(() => expect(client.getState().status).toBe("over"));
+  });
+
+  it("a launcher that can't play them neither lists nor watches them", async () => {
+    const server = new FakeServer();
+    server.list = { games: [entry(STREAM, "2026-11-30T01:00:00Z", { mode: "mods", room: "KFQB" })] };
+    const { client } = make(server);
+    expect(await client.watch(ME, STREAM)).toEqual({
+      ok: false,
+      message: "This launcher can't play Other Games rooms.",
+    });
   });
 });

@@ -627,6 +627,8 @@ add_library(core
   Rollback/InputTrace.h
   Rollback/MachineSession.cpp
   Rollback/MachineSession.h
+  Rollback/MachineStream.cpp
+  Rollback/MachineStream.h
   Rollback/Perf.cpp
   Rollback/Perf.h
   Rollback/FrameProfile.cpp

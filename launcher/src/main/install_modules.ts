@@ -38,10 +38,17 @@ export function installModules(flags: ConfigFlags) {
   });
   setupSocialIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager });
   setupDiscordIpc({ dolphinManager });
-  setupSpectateIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager, settingsManager });
+  // Other Games rooms are watched in the player's own copy of the game (docs/design/machine-spectating.md).
+  const mods = setupModsIpc({ settingsManager, dolphinManager, accountsManager });
+  setupSpectateIpc({
+    accountsManager,
+    accountsApi: serviceUrls.accountsApi,
+    dolphinManager,
+    settingsManager,
+    playMachine: (file, header) => mods.spectate(file, header),
+  });
   setupReplaysIpc({ settingsManager, dolphinManager });
   setupSettingsIpc({ settingsManager, dolphinManager });
-  setupModsIpc({ settingsManager, dolphinManager, accountsManager });
   const isoGameData = isoGameDataReader(dolphinManager);
   setupGameAssetsIpc({ settingsManager, dolphinManager, checkIso: (isoPath) => checkIso(isoPath, isoGameData) });
   const emissary = setupEmissaryIpc({

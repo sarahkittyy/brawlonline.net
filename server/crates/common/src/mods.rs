@@ -315,6 +315,10 @@ pub struct ModsState {
     /// The receiver's endpoint token: its session sends it in `mods-endpoint` from its P2P socket.
     pub token: String,
     pub slots: Vec<ModsSlot>,
+    /// The room's spectator stream: the match its session's machine stream is offered under
+    /// (`spectate-offer`'s `matchId`; `docs/design/machine-spectating.md`). Left out by older mm.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub stream: String,
 }
 
 /// `mods-endpoint`, from the member's P2P socket.

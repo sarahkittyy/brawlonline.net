@@ -158,6 +158,8 @@ const modeLabel = (mode: LiveMode): string => {
       return Messages.modeRoom();
     case "twos":
       return Messages.modeTwos();
+    case "mods":
+      return Messages.modeOtherGames();
   }
 };
 
@@ -562,7 +564,9 @@ export const LiveGameRow = React.memo(function LiveGameRow({
   const disabled = own;
   const tooltip = own ? Messages.yourGameTooltip() : over ? Messages.watchEndedTooltip() : Messages.watchTooltip();
   const sides = sidesOf(game);
-  const stage = stageInfo(game.game.stageId)?.name;
+  // An Other Games room (docs/design/machine-spectating.md): its members by name, no stage or characters.
+  const machine = game.mode === "mods";
+  const stage = machine ? undefined : stageInfo(game.game.stageId)?.name;
   const time =
     game.game.state === "playing"
       ? gameClock(game.game.startedAt, now)
@@ -585,15 +589,17 @@ export const LiveGameRow = React.memo(function LiveGameRow({
           }
         }}
       >
-        {stageIcon ? (
+        {stageIcon && !machine ? (
           <img className={styles.stageThumb} src={stageIcon} alt="" />
         ) : (
           <span className={styles.stageThumb} />
         )}
-        <SidesCell sides={sides} />
+        {machine ? <span>{game.players.map((p) => p.displayName).join(", ")}</span> : <SidesCell sides={sides} />}
         <div className={styles.game}>
           <div className={styles.gameLine}>
-            {modeLabel(game.mode)} · {Messages.gameScore(game.game.number, setScore(game))}
+            {machine
+              ? `${modeLabel(game.mode)} · ${game.room ?? ""}`
+              : `${modeLabel(game.mode)} · ${Messages.gameScore(game.game.number, setScore(game))}`}
           </div>
           {stage && <div className={styles.stage}>{stage}</div>}
         </div>

@@ -185,6 +185,9 @@ struct Options
   // image. Empty: no codes.
   std::vector<Gecko::GeckoCode> gecko_codes;
   std::vector<ActionReplay::ARCode> ar_codes;
+  // "watch": a spectator (Rollback/MachineStream.h): plays the session in this growing stream file,
+  // with no slot and no network; the clock, boundary and codes come from its header.
+  std::string watch;
 };
 
 // A Brawl Mods room's member (Online/ModsRoom.h).
@@ -214,6 +217,8 @@ bool ParseCodes(const picojson::value& codes, Options* options, std::string* err
 // PPR_MACHINE_SESSION (JSON, as ParseOptions) at the first call of IsArmed, or for a Brawl Mods
 // room from PPR_MODS_ROOM (Online/ModsRoom.h).
 bool Arm(const Options& options, std::string* error);
+// --machine-watch: the next boot spectates this stream file (Options::watch).
+void SetWatchCommandLine(std::string stream_file);
 // The environment (or the command line's room) changed before boot: the next IsArmed reads it again.
 // Something may have asked IsArmed already (on macOS, before main read its options).
 void RecheckEnvironment();
@@ -253,6 +258,25 @@ bool InImageDoState();
 // carries it, and loading one with the image's rules. The caller holds the CPU (CPUThreadGuard).
 std::vector<u8> SaveImageStateForTest(Core::System& system);
 bool LoadImageStateForTest(Core::System& system, std::vector<u8> state);
+
+// The room's spectator stream (mods-state "stream", any thread): the session uploads under it.
+void SetStreamMatch(const std::string& match_id, const std::string& build);
+// The spectate uploader's view of this session's link (as Gprb::Session::LinkHealth).
+struct LinkHealth
+{
+  bool running = false;
+  u64 late_frames = 0;      // presented over 25 ms after the frame before
+  double rollback_avg = 0;  // frames, about 2 s average
+  double ping_ms = -1;      // the worst link's
+};
+LinkHealth GetLinkHealth();
+// Armed or running as a spectator.
+bool IsWatching();
+// The session's saves as its game boots (MachineStream.h's Boot): a player who boots the session
+// keeps them for its stream, a spectator's become the stream's. The Wii NAND once its saves are
+// set up (Core.cpp), a memory card's folder before the card reads it.
+void BootNand(Core::System& system);
+void BootCard(int slot, const std::string& dir);
 
 // The configuration every player runs with (ConfigLoaders::GenerateNetPlayConfigLoader).
 NetPlay::NetSettings MakeNetSettings();
