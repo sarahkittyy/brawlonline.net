@@ -153,7 +153,7 @@ TEST(WrittenPagesTest, RandomWritesCapturesAndLoads)
 
 TEST(TmemSnapshotTest, IncrementalSavesAndLoadsMatchFullCopies)
 {
-  constexpr size_t PAGE = VideoCommon::TMEM_SNAPSHOT_PAGE_SIZE;
+  constexpr size_t TMEM_PAGE = VideoCommon::TMEM_SNAPSHOT_PAGE_SIZE;
   constexpr size_t TOTAL = TMEM_SIZE;
   std::mt19937 rng(20261124);
 
@@ -185,7 +185,7 @@ TEST(TmemSnapshotTest, IncrementalSavesAndLoadsMatchFullCopies)
     {
       const unsigned int off = static_cast<unsigned int>(rng() % TOTAL);
       const unsigned int len =
-          static_cast<unsigned int>(1 + rng() % std::min<size_t>(TOTAL - off, 3 * PAGE));
+          static_cast<unsigned int>(1 + rng() % std::min<size_t>(TOTAL - off, 3 * TMEM_PAGE));
       const u8 val = static_cast<u8>(rng());
       std::memset(s_tex_mem.data() + off, val, len);
       VideoCommon_TmemWritten(off, len);
