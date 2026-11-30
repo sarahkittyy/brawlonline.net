@@ -40,8 +40,8 @@ Not carried, so not supported yet: a Brawl build's boot input on a lone host (`L
 
 The `.brep` chunk framing (20-byte header with FourCC, flags, lengths and CRC-32; deflate), so mm's checks and relay carry it unchanged:
 
-- **`MHDR`** (JSON, once): `{"v": 1, "kind": "machine", "matchId", "gameId", "build", "boundary": "vi" | "brawl", "rtc", "startFrame", "codes" (hex of the machine image's packed codes), "players" (bitmask)}`.
-- **`MFRM`** (binary): `u32 first_frame, u16 count, u8 version (1), u8 0`, then per frame `u32 checksum, u8 flags, u8 move` and the four inputs XOR the frame before's in the chunk. Up to 60 frames, **aligned to multiples of 60 in absolute frame numbers**, so every player's chunk of a range is the same bytes: a witness's digest and a takeover's `from` line up.
+- **`MHDR`** (JSON, once): `{"kind": "machine", "matchId", "gameId", "build", "boundary": "vi" | "brawl", "rtc", "startFrame", "codes" (hex of the machine image's packed codes)}`.
+- **`MFRM`** (binary): `u32 first_frame, u16 count, u8 version (1), u8 0`, then per frame `u32 checksum, u8 flags, u8 move` and the four 48-byte inputs (deflate takes care of what repeats). Up to 60 frames, **aligned to multiples of 60 in absolute frame numbers**, so every player's chunk of a range is the same bytes: a witness's digest and a takeover's `from` line up.
 - **`MEND`** (JSON): the session ended (`{"frame", "why"}`). Only the session's last player sends it; a player who leaves while others play on just stops uploading, and mm hands the stream to another player's upload.
 
 A stream file is `BMSTRM\x01\n`, then the chunks.
@@ -65,7 +65,7 @@ Size: Melee with one or two players and the seeded test input records about 0.3-
 
 - Armed from the stream file (`{"watch": "<file>"}`, `PPR_MACHINE_SESSION`): the header gives the clock, boundary and codes. The launcher (or the harness) boots the same disc. No network, no slot, no controller. The header must say `startFrame` 0: a spectator starts at the session's boot.
 - At its first boundary it is the players' frame 0. Each frame comes from the file (`WatchWait`); `FRAME_EPOCH` applies the epoch's effects first. Every frame is saved as the players' are (the snapshot ring is what computes the checksum), and its checksum compared (`WatchCheck`).
-- **Live**: 3 s behind the stream's newest frame, nudging speed 2 % to stay there; "Buffering..." with nothing to run, and 2 s in hand before it goes on.
+- **Live**: at 1x, as far behind the stream's newest frame as it started (frames come a 60-frame chunk at a time); with nothing to run it waits until 2 s are in hand.
 - **Catching up**: more than 10 s behind (a spectator who came late) it runs frames as a rollback's re-runs run (not presented, not throttled), showing one frame in 15, until it is 3 s behind. The status reports the rate.
 
 ## 4. Players come first
@@ -121,3 +121,5 @@ Results: §6.1.
 | Stream | 64.6 KB per 120 s (540 B/s) | |
 
 The upload itself is the P+ uploader with its rules unchanged; its safety tests (`spectating.md` §4.5) apply to it as they stand.
+
+Rerun after the code was trimmed (same setups): solo 3,314 frames checked / 0 differing; two-late 5,741 / 0 (both players' streams equal on 5,981 frames); join 5,721 / 0 across the epoch (4,092 common frames equal); online 2,638 / 0 across the epoch and the takeover.

@@ -146,8 +146,7 @@ def main() -> int:
     streams = [out / "p1.mstr", out / "p2.mstr"]
     test_input = {"PPR_MACHINE_TEST_INPUT": f"{a.seed}:600"}
     host_session: dict = {"slot": 0, "port": p0}
-    if not a.no_record:
-        host_session["record"] = str(streams[0])
+    record = [{} if a.no_record else {"PPR_MACHINE_RECORD": str(p)} for p in streams]
     late = a.players == 2 and a.join_at is not None
     if a.players == 2:
         host_session["peers"] = [{"slot": 1, "host": "127.0.0.1", "port": t1, "late": late}]
@@ -156,19 +155,18 @@ def main() -> int:
     report: dict = {"players": a.players, "rtt": a.rtt, "seconds": a.seconds, "watch_after": a.watch_after}
     failures: list[str] = []
     try:
-        players.append(make("p1", host_session, test_input, (0,)))
+        players.append(make("p1", host_session, {**test_input, **record[0]}, (0,)))
         p2_session = {"slot": 1, "port": p1, "peers": [{"slot": 0, "host": "127.0.0.1", "port": t0}]}
-        if not a.no_record:
-            p2_session["record"] = str(streams[1])
+        p2_env = {"PPR_MACHINE_TEST_INPUT": f"{int(a.seed) + 1}:600", **record[1]}
         if a.players == 2 and not late:
-            players.append(make("p2", p2_session, {"PPR_MACHINE_TEST_INPUT": f"{int(a.seed) + 1}:600"}, (0,)))
+            players.append(make("p2", p2_session, p2_env, (0,)))
         t_start = time.time()
         joined = False
         while time.time() - t_start < a.seconds:
             el = time.time() - t_start
             if late and not joined and el >= a.join_at:
                 p2_session["join"] = True
-                players.append(make("p2", p2_session, {"PPR_MACHINE_TEST_INPUT": f"{int(a.seed) + 1}:600"}, (0,)))
+                players.append(make("p2", p2_session, p2_env, (0,)))
                 joined = True
                 print(f"{el:6.1f}s: player 2 joins", flush=True)
             if spectator is None and not a.no_record and el >= a.watch_after and streams[0].exists():
@@ -179,7 +177,7 @@ def main() -> int:
                 for i, p in enumerate(players):
                     st = status(p)
                     line.append(f"p{i + 1} {st.get('phase')} f{st.get('frame')} rb{st.get('rollbacks')} "
-                                f"desync{st.get('desyncs')} stream{(st.get('stream') or {}).get('next_frame')}")
+                                f"desync{st.get('desyncs')} rec{st.get('recording_from')}")
                 if spectator:
                     w = status(spectator).get("watch") or {}
                     line.append(f"spec f{w.get('next')} behind{w.get('behind')} ok{w.get('matched')} "
@@ -214,7 +212,7 @@ def main() -> int:
     for i, st in enumerate(report.get("players_status", [])):
         print(f"player {i + 1}: frames {st.get('frame')}, late frames {st.get('late_frames')}, "
               f"rollbacks {st.get('rollbacks')} (max {st.get('max_rollback')}), "
-              f"desyncs {st.get('desyncs')}, stream {st.get('stream')}")
+              f"desyncs {st.get('desyncs')}")
         if st.get("desyncs"):
             failures.append(f"player {i + 1} desynced")
     if not a.no_record:
@@ -236,8 +234,7 @@ def main() -> int:
                 failures.append(f"the players' streams differ from frame {differ[0]}")
         w = (report.get("spectator") or {}).get("watch") or {}
         print(f"spectator: ran to frame {w.get('next')}, matched {w.get('matched')}, mismatched {w.get('mismatched')} "
-              f"(first {w.get('first_mismatch')}), unchecked {w.get('unchecked')}, epochs {w.get('epochs')}, "
-              f"catch-up {w.get('catch_rate')} frames/s, behind {w.get('behind')}")
+              f"(first {w.get('first_mismatch')}), epochs {w.get('epochs')}, behind {w.get('behind')}")
         if not w:
             failures.append("no spectator status")
         else:

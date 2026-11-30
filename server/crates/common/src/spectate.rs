@@ -60,8 +60,7 @@ pub enum ChunkKind {
     Frms,
     Evnt,
     Endg,
-    /// An Other Games room's machine stream (`docs/design/machine-spectating.md`,
-    /// `dolphin/Source/Core/Core/Rollback/MachineStream.h`): its header, frames and end.
+    /// An Other Games room's machine stream (`MachineStream.h`): header, frames, end.
     Mhdr,
     Mfrm,
     Mend,
@@ -107,8 +106,8 @@ impl ChunkKind {
             ChunkKind::Frms => 1 << 20,
             ChunkKind::Evnt => 64 << 10,
             ChunkKind::Endg => 16 << 10,
-            ChunkKind::Mhdr => MACHINE_MAX_HEADER,
-            ChunkKind::Mfrm => MACHINE_FRAMES_HEAD + MACHINE_FRAMES_PER_CHUNK * MACHINE_FRAME_BYTES,
+            ChunkKind::Mhdr => 256 << 10,
+            ChunkKind::Mfrm => 8 + FRAMES_PER_CHUNK * MACHINE_FRAME_BYTES,
             ChunkKind::Mend => 16 << 10,
         }
     }
@@ -118,7 +117,6 @@ impl ChunkKind {
         matches!(self, ChunkKind::Info | ChunkKind::Setp | ChunkKind::Sync | ChunkKind::Mhdr)
     }
 
-    /// A machine stream's chunk (an Other Games room), not a P+ game's.
     pub fn is_machine(self) -> bool {
         matches!(self, ChunkKind::Mhdr | ChunkKind::Mfrm | ChunkKind::Mend)
     }
@@ -215,33 +213,18 @@ pub fn encode_chunk(kind: &[u8; 4], raw: &[u8], deflate: bool) -> Vec<u8> {
     out
 }
 
-/// A machine stream's `MFRM` (`MachineStream.h`): `u32 first_frame`, `u16 count`, `u8 version`
-/// (1), a zero byte, then per frame a `u32` checksum, a flags byte, a slot-move byte and four
-/// players' 48-byte inputs. Frames are grouped by multiples of 60 in absolute frame numbers.
-pub const MACHINE_FRAMES_PER_CHUNK: usize = 60;
-pub const MACHINE_FRAMES_HEAD: usize = 8;
+/// One frame of a machine stream's `MFRM`: checksum, flags, slot move, four 48-byte inputs.
 pub const MACHINE_FRAME_BYTES: usize = 4 + 1 + 1 + 4 * 48;
-pub const MACHINE_MAX_HEADER: usize = 256 << 10;
 
-/// Reads a raw `MFRM` chunk's head and checks its size against it.
+/// A raw `MFRM`'s head (`u32 first_frame, u16 count, u8 1, u8 0`), checked against its size and
+/// its 60-frame-aligned range (every player's chunk of a range is then the same bytes).
 pub fn machine_frames_head(raw: &[u8]) -> Result<FramesHead, String> {
-    if raw.len() < MACHINE_FRAMES_HEAD {
-        return Err("MFRM too short".into());
-    }
-    let first_frame = u32_at(raw, 0);
-    let count = u16_at(raw, 4) as usize;
-    if raw[6] != 1 {
-        return Err(format!("MFRM version {}", raw[6]));
-    }
-    if count == 0 || count > MACHINE_FRAMES_PER_CHUNK {
-        return Err(format!("MFRM holds {count} frames"));
-    }
-    let per = MACHINE_FRAMES_PER_CHUNK as u64;
-    if first_frame as u64 / per != (first_frame as u64 + count as u64 - 1) / per {
-        return Err("MFRM crosses a 60-frame boundary".into());
-    }
-    if raw.len() != MACHINE_FRAMES_HEAD + count * MACHINE_FRAME_BYTES {
-        return Err("MFRM size does not match its frames".into());
+    let (first_frame, count) = if raw.len() >= 8 { (u32_at(raw, 0), u16_at(raw, 4) as usize) } else { (0, 0) };
+    let last = first_frame as usize + count.max(1) - 1;
+    if count == 0 || raw[6] != 1 || raw.len() != 8 + count * MACHINE_FRAME_BYTES
+        || first_frame as usize / FRAMES_PER_CHUNK != last / FRAMES_PER_CHUNK
+    {
+        return Err("MFRM layout".into());
     }
     Ok(FramesHead { first_frame, count: count as u32, ports: 0 })
 }

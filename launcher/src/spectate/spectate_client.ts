@@ -52,8 +52,8 @@ export type SpectateClientDeps = {
   closeOnEnd: () => boolean;
   /** Spectator chat in the playback Dolphin's window. */
   chat?: SpectatorChat;
-  /** Plays an Other Games room's machine stream (docs/design/machine-spectating.md) in the player's
-   * own copy of its game. Without it, those streams aren't listed. */
+  /** Plays an Other Games room's machine stream in the player's own copy of the game
+   * (docs/design/machine-spectating.md). Without it, those streams aren't listed. */
   playMachine?: (file: string, header: MachineStreamHeader) => Promise<void>;
   fetch?: typeof fetch;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -128,8 +128,7 @@ export type Watch = {
   first?: (r: WatchResult) => void;
   /** Writes to the files and the comm file, one at a time. */
   queue: Promise<void>;
-  /** An Other Games room's machine stream: one growing file from the session's boot, played by the
-   * player's copy of the game once its header came (no comm file, no `mirror`). */
+  /** An Other Games room: one file from the session's boot, no comm file. */
   machine?: { path: string; file: MachineStreamFile | null; started: boolean };
 };
 
@@ -223,7 +222,6 @@ export class SpectateClient {
     this.clearWait();
     const dir = path.join(this.deps.spectateDir(), stream);
     await mkdir(dir, { recursive: true });
-    // A machine stream is watched from the session's boot: its spectator plays every frame.
     const from = machine ? null : startPlace(entry);
     const w: Watch = {
       uid,
@@ -264,8 +262,7 @@ export class SpectateClient {
       return r;
     }
     if (w.machine) {
-      // The game starts once the stream's header came (handle, "chunk").
-      return r;
+      return r; // its game starts once the stream's header came (handleMachine)
     }
     // The playback Dolphin starts (or switches) now, while the game's first chunks arrive: it
     // waits for them. The click waits for it too, so a Dolphin that can't open is said there
@@ -325,7 +322,7 @@ export class SpectateClient {
 
   private async writeComm(w: Watch) {
     if (w.machine) {
-      return; // played from its stream file, not through the playback Dolphin's comm file
+      return;
     }
     if (w.done || this.current !== w) {
       return; // stopped, or another stream is watched: it must not open or switch playback
@@ -470,49 +467,29 @@ export class SpectateClient {
     }
   }
 
-  /** An event of an Other Games room's machine stream: its one game's chunks go to the stream file;
-   * the player's copy of the game starts once the header is in it. */
+  /** An Other Games room's chunks go to its stream file; the game starts once the header is in. */
   private handleMachine(w: Watch, m: NonNullable<Watch["machine"]>, ev: any) {
-    switch (ev?.type) {
-      case "game":
-        if (ev.game === 1 && !m.file) {
-          this.enqueue(w, async () => {
-            m.file = m.file ?? (await MachineStreamFile.create(m.path));
-          });
-        }
-        return;
-      case "chunk": {
-        if (ev.game !== 1 || !Number.isInteger(ev.i) || typeof ev.b !== "string") {
-          return;
-        }
-        w.game = ev.game;
-        w.chunk = ev.i;
-        const bytes = Buffer.from(ev.b, "base64");
-        this.enqueue(w, async () => {
-          m.file = m.file ?? (await MachineStreamFile.create(m.path));
-          const header = await m.file.append(bytes);
-          if (header && !m.started && this.current === w) {
-            m.started = true;
-            try {
-              await this.deps.playMachine!(m.path, header);
-            } catch (err) {
-              const message = err instanceof Error ? err.message : String(err);
-              log.warn(`spectate: could not start the room's game: ${message}`);
-              w.failed = message;
-              this.stopWatching();
-              this.update({ status: "error", message });
-            }
-          }
-        });
-        return;
-      }
-      case "bad":
-        log.warn(`spectate: the room's stream can't be shown further: ${ev.error}`);
-        return;
-      case "over":
-        this.endStream(w, undefined);
-        return;
+    if (ev?.type === "over") {
+      this.endStream(w, undefined);
     }
+    if (ev?.type !== "chunk" || ev.game !== 1 || !Number.isInteger(ev.i) || typeof ev.b !== "string") {
+      return;
+    }
+    w.game = ev.game;
+    w.chunk = ev.i;
+    const bytes = Buffer.from(ev.b, "base64");
+    this.enqueue(w, async () => {
+      m.file ??= await MachineStreamFile.create(m.path);
+      const header = await m.file.append(bytes);
+      if (header && !m.started && this.current === w) {
+        m.started = true;
+        await this.deps.playMachine!(m.path, header).catch((err) => {
+          w.failed = err instanceof Error ? err.message : String(err);
+          this.stopWatching();
+          this.update({ status: "error", message: w.failed });
+        });
+      }
+    });
   }
 
   /** One watch event (exposed for tests). */

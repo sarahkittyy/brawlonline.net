@@ -39,6 +39,7 @@ const LIVE_MODE: Record<LiveGameEntry["mode"], string> = {
   direct: "Direct",
   room: "a room",
   twos: "2v2",
+  mods: "Other Games",
 };
 
 /** A typed connect code, as the search box may hold one: offered as a friend request when no friend matches. */

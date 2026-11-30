@@ -68,9 +68,7 @@ impl Default for ModRoomsConfig {
     }
 }
 
-/// A room's spectator stream: the match its session's machine stream is offered under
-/// (`docs/design/machine-spectating.md`). One per room (its chat group's `serial`): the session
-/// goes on while members come and go, and so does the stream.
+/// A room's spectator stream (`docs/design/machine-spectating.md`): one per room, as its session.
 pub fn stream_match_id(code: &str, serial: u64) -> String {
     format!("mods.{code}.{serial}")
 }
@@ -648,20 +646,12 @@ impl ModRoomBook {
         members.into_iter().map(|m| m.conn).collect()
     }
 
-    /// A room's members' accounts in joining order and its host's, if the room with this code is
-    /// still the one with this serial: the players of its spectator stream (`LiveBook`).
+    /// The players of a room's spectator stream (account, name, code) and its host.
     pub fn stream_players(&self, code: &str, serial: u64) -> Option<(Vec<(Uuid, String, String)>, Uuid)> {
         let room = self.rooms.get(code).filter(|r| r.serial == serial)?;
-        let mut members: Vec<&Member> = room.members().map(|(_, m)| m).collect();
-        members.sort_by_key(|m| m.joined);
-        let host = room.slots[room.host].as_ref().map(|m| m.info.uid)?;
-        Some((
-            members
-                .into_iter()
-                .map(|m| (m.info.uid, m.info.display_name.clone(), m.info.connect_code.clone()))
-                .collect(),
-            host,
-        ))
+        let host = room.slots[room.host].as_ref()?.info.uid;
+        let members = room.members().map(|(_, m)| (m.info.uid, m.info.display_name.clone(), m.info.connect_code.clone()));
+        Some((members.collect(), host))
     }
 
     /// Kick bans run out; members of a room put back after a restart who did not come back leave.

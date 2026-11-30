@@ -29,7 +29,7 @@ import { discIdentity, isBrawlGameId, readDiscInfo } from "./disc_info";
 import { findModParts } from "./folder_import";
 import { gcSaveDir, importGcSave, summarizeGcSave } from "./gc_save";
 import { knownDiscName, knownModName } from "./known_builds";
-import type { ModsRoomArg } from "./mods_args";
+import type { ModsRoomArg, ModsWatchArg } from "./mods_args";
 import { readModRoomStatus, writeModRoomRequest } from "./room_files";
 import { discLabel, matchRoom } from "./room_match";
 import {
@@ -1340,35 +1340,19 @@ export class ModsManager {
     return root;
   }
 
-  /**
-   * Spectating an Other Games room (docs/design/machine-spectating.md): the player's own copy of
-   * the room's game plays its session from `file`, the stream the Spectate tab writes as it comes.
-   * The build is the one with the room's build hash, else one of the same disc (`gameId`).
-   */
+  /** Spectating an Other Games room (docs/design/machine-spectating.md): the player's copy of its
+   * game (by build hash, else by disc) plays the stream file the Spectate tab writes. */
   async spectate(file: string, header: { gameId: string; build: string }): Promise<void> {
-    const builds = this.builds();
     const build =
-      builds.find((b) => !!header.build && b.hash === header.build) ??
-      builds.find((b) => !!header.gameId && b.gameId === header.gameId && !b.launcherPath);
+      this.builds().find((b) => !!header.build && b.hash === header.build) ??
+      this.builds().find((b) => !!header.gameId && b.gameId === header.gameId && !b.launcherPath);
     if (!build) {
       throw new Error(`To watch this room, add its game (${header.gameId}) in Other Games first.`);
     }
-    if (this.running) {
-      throw new Error("Dolphin is already open. Close it first.");
-    }
-    if (this.dolphin.isNetplayRunning() && !(await this.dolphin.closeNetplayForOtherGame())) {
-      throw new Error(this.dolphin.netplayOpenMessage());
-    }
-    await this.dolphin.launchModsDolphin(build, { watch: file }, () => this.onDolphinClosed());
-    this.running = true;
-    this.runningBuildId = build.id;
-    this.lastError = null;
-    this.status = null;
-    this.statusText = "";
-    this.emitState();
+    await this.launch(build, { watch: file });
   }
 
-  private async launch(build: ModBuild, room: ModsRoomArg): Promise<void> {
+  private async launch(build: ModBuild, room: ModsRoomArg | ModsWatchArg): Promise<void> {
     if (this.running) {
       throw new Error("Dolphin is already open. Close it first.");
     }

@@ -100,8 +100,7 @@ pub struct LiveConfig {
     /// replaced.
     pub stall: Duration,
     pub max_games_per_match: usize,
-    /// The most an Other Games room's machine stream may upload: one game for as long as its
-    /// session runs (0.3-0.6 KB a second of GameCube play).
+    /// The most an Other Games room's machine stream (one game per session) may upload.
     pub machine_budget: usize,
 }
 
@@ -506,26 +505,14 @@ impl StreamBook {
 /// Ranked the first to `WINS_NEEDED` wins the set. A quit never ends a set (in Ranked it loses
 /// that game, docs/game-code.md "The quit per mode"; in a room's set the game didn't happen), a
 /// desync restarts the game, and runbacks play on, as does a room's next game after its set.
-/// An Other Games room's stream lists the room's members (no characters: nothing in its stream
-/// knows the game).
+/// An Other Games room's stream lists the room's members (its stream knows no characters).
 fn mods_players(m: &MatchInfo) -> Vec<LivePlayer> {
-    m.players
-        .iter()
-        .map(|uid| {
-            let (name, code) = m.names.get(uid).cloned().unwrap_or_default();
-            LivePlayer {
-                uid: uid.to_string(),
-                display_name: name,
-                connect_code: code,
-                character_id: 0,
-                costume: 0,
-                team_id: None,
-                wins: 0,
-                rating: None,
-                rank: None,
-            }
-        })
-        .collect()
+    let player = |uid: &Uuid| {
+        let (display_name, connect_code) = m.names.get(uid).cloned().unwrap_or_default();
+        LivePlayer { uid: uid.to_string(), display_name, connect_code, character_id: 0, costume: 0, team_id: None,
+                     wins: 0, rating: None, rank: None }
+    };
+    m.players.iter().map(player).collect()
 }
 
 fn ends_stream(mode: &str, method: &str, best_wins: u32) -> bool {
@@ -779,10 +766,9 @@ impl LiveBook {
         );
     }
 
-    /// An Other Games room's spectator stream (`docs/design/machine-spectating.md`): a match whose
-    /// players are the room's members as they come and go (a member who left stays one, so an
-    /// upload it handed on is still taken), and whose one game is the room's machine session.
-    /// Called whenever the room's members change; every call keeps the match fresh.
+    /// An Other Games room's spectator stream (`docs/design/machine-spectating.md`): a match of
+    /// the room's members (one who left stays, so an upload it handed on is still taken) whose one
+    /// game is the room's session. Called whenever the members change.
     pub fn sync_mods_match(
         &mut self,
         now: Instant,
@@ -1013,8 +999,7 @@ impl LiveBook {
             return Ok(());
         }
         let host = m.host == account;
-        // An Other Games room's machine stream: its session's host (whose stream starts at the
-        // session's boot) is its primary as soon as it offers.
+        // A room's host (whose stream starts at its session's boot) is the primary at once.
         let machine = m.mode == "mods";
         let mut stream = m.stream.clone();
         let n_players = m.players.len();
@@ -1379,7 +1364,7 @@ impl LiveBook {
         let kind = view.kind;
         let machine_match = self.matches.get(&game.match_id).is_some_and(|m| m.mode == "mods");
         if kind.is_machine() != machine_match {
-            return Err(format!("{} in a {} stream", kind.name(), if machine_match { "machine" } else { "P+" }));
+            return Err(format!("{} in the wrong kind of stream", kind.name()));
         }
         let budget = if machine_match { cfg.machine_budget } else { cfg.game_budget };
         if game.bytes + bytes.len() > budget {
@@ -1417,16 +1402,17 @@ impl LiveBook {
                     info = Some(v);
                 }
             }
-            ChunkKind::Frms => {
+            ChunkKind::Frms | ChunkKind::Mfrm => {
                 if !game.headers_done() {
-                    return Err("FRMS before INFO and SETP".into());
+                    return Err(format!("{} before the headers", kind.name()));
                 }
                 let raw = view.raw()?;
-                let head = spectate::frames_head(&raw)?;
+                let head =
+                    if kind == ChunkKind::Frms { spectate::frames_head(&raw)? } else { spectate::machine_frames_head(&raw)? };
                 let expected = game.next_frame.or(from);
                 if let Some(e) = expected {
                     if head.first_frame != e {
-                        return Err(format!("FRMS starts at {}, expected {e}", head.first_frame));
+                        return Err(format!("{} starts at {}, expected {e}", kind.name(), head.first_frame));
                     }
                 }
                 frames = Some((head.first_frame, head.count, spectate::frames_digest(&raw)));
@@ -1436,9 +1422,9 @@ impl LiveBook {
                     return Err("EVNT before INFO and SETP".into());
                 }
             }
-            ChunkKind::Endg => {
+            ChunkKind::Endg | ChunkKind::Mend => {
                 if !game.headers_done() {
-                    return Err("ENDG before INFO and SETP".into());
+                    return Err(format!("{} before the headers", kind.name()));
                 }
                 endg = serde_json::from_slice(&view.raw()?).ok();
             }
@@ -1446,38 +1432,11 @@ impl LiveBook {
                 if game.have.contains(&kind) {
                     return Ok(());
                 }
-                if game.next_frame.is_some() {
-                    return Err("MHDR after the frames".into());
-                }
-                let v: serde_json::Value =
-                    serde_json::from_slice(&view.raw()?).map_err(|e| format!("MHDR is not JSON: {e}"))?;
-                if v.get("kind").and_then(|x| x.as_str()) != Some("machine") {
-                    return Err("MHDR is not a machine stream".into());
-                }
-                if v.get("matchId").and_then(|x| x.as_str()) != Some(game.match_id.as_str()) {
-                    return Err("MHDR names another match".into());
+                let v: serde_json::Value = serde_json::from_slice(&view.raw()?).map_err(|e| format!("MHDR: {e}"))?;
+                if v["kind"] != "machine" || v["matchId"] != game.match_id.as_str() || game.next_frame.is_some() {
+                    return Err("MHDR is not this match's".into());
                 }
                 info = Some(v);
-            }
-            ChunkKind::Mfrm => {
-                if !game.headers_done() {
-                    return Err("MFRM before MHDR".into());
-                }
-                let raw = view.raw()?;
-                let head = spectate::machine_frames_head(&raw)?;
-                let expected = game.next_frame.or(from);
-                if let Some(e) = expected {
-                    if head.first_frame != e {
-                        return Err(format!("MFRM starts at {}, expected {e}", head.first_frame));
-                    }
-                }
-                frames = Some((head.first_frame, head.count, spectate::frames_digest(&raw)));
-            }
-            ChunkKind::Mend => {
-                if !game.headers_done() {
-                    return Err("MEND before MHDR".into());
-                }
-                endg = serde_json::from_slice(&view.raw()?).ok();
             }
         }
         // Kept from here on.
