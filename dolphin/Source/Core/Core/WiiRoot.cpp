@@ -213,7 +213,7 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     }
     s_machine_session_nand = true;
     s_store_title = save_title;
-    s_store_write_back = !Machine::JoinsRunningSession();
+    s_store_write_back = !Machine::JoinsRunningSession() && !Machine::IsWatching();
     const std::string hash = Online::ModsRoom::BuildHash();
     s_store_root = hash.size() >= 16 ?
                        File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) + DIR_SEP :

@@ -60,8 +60,9 @@ pub enum ChunkKind {
     Frms,
     Evnt,
     Endg,
-    /// An Other Games room's machine stream (`MachineStream.h`): header, frames, end.
+    /// An Other Games room's machine stream (`MachineStream.h`): header, boot, frames, end.
     Mhdr,
+    Mbot,
     Mfrm,
     Mend,
 }
@@ -76,6 +77,7 @@ impl ChunkKind {
             b"EVNT" => ChunkKind::Evnt,
             b"ENDG" => ChunkKind::Endg,
             b"MHDR" => ChunkKind::Mhdr,
+            b"MBOT" => ChunkKind::Mbot,
             b"MFRM" => ChunkKind::Mfrm,
             b"MEND" => ChunkKind::Mend,
             _ => return None,
@@ -91,6 +93,7 @@ impl ChunkKind {
             ChunkKind::Evnt => "EVNT",
             ChunkKind::Endg => "ENDG",
             ChunkKind::Mhdr => "MHDR",
+            ChunkKind::Mbot => "MBOT",
             ChunkKind::Mfrm => "MFRM",
             ChunkKind::Mend => "MEND",
         }
@@ -107,6 +110,7 @@ impl ChunkKind {
             ChunkKind::Evnt => 64 << 10,
             ChunkKind::Endg => 16 << 10,
             ChunkKind::Mhdr => 256 << 10,
+            ChunkKind::Mbot => 64 << 10,
             ChunkKind::Mfrm => 8 + FRAMES_PER_CHUNK * MACHINE_FRAME_BYTES,
             ChunkKind::Mend => 16 << 10,
         }
@@ -114,11 +118,11 @@ impl ChunkKind {
 
     /// The chunks a game sends before its frames, once each.
     pub fn is_header(self) -> bool {
-        matches!(self, ChunkKind::Info | ChunkKind::Setp | ChunkKind::Sync | ChunkKind::Mhdr)
+        matches!(self, ChunkKind::Info | ChunkKind::Setp | ChunkKind::Sync | ChunkKind::Mhdr | ChunkKind::Mbot)
     }
 
     pub fn is_machine(self) -> bool {
-        matches!(self, ChunkKind::Mhdr | ChunkKind::Mfrm | ChunkKind::Mend)
+        matches!(self, ChunkKind::Mhdr | ChunkKind::Mbot | ChunkKind::Mfrm | ChunkKind::Mend)
     }
 }
 

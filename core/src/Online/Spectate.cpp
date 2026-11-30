@@ -49,23 +49,23 @@ u32 GetU32(std::span<const u8> b, size_t at)
   return u32(b[at]) | u32(b[at + 1]) << 8 | u32(b[at + 2]) << 16 | u32(b[at + 3]) << 24;
 }
 
-// An Other Games room's machine stream (Rollback/MachineStream.h): its header, frames and end.
+// An Other Games room's machine stream (Rollback/MachineStream.h): its header, boot, frames, end.
 constexpr u32 CHUNK_MHDR = Replay::FourCC("MHDR");
+constexpr u32 CHUNK_MBOT = Replay::FourCC("MBOT");
 constexpr u32 CHUNK_MFRM = Replay::FourCC("MFRM");
 constexpr u32 CHUNK_MEND = Replay::FourCC("MEND");
 
 bool IsHeader(u32 type)
 {
   return type == Replay::CHUNK_INFO || type == Replay::CHUNK_SETP || type == Replay::FourCC("SYNC") ||
-         type == CHUNK_MHDR;
+         type == CHUNK_MHDR || type == CHUNK_MBOT;
 }
 
 // The chunk types spectators get (never FTSP/FTRM).
 bool Streamed(u32 type)
 {
   return IsHeader(type) || type == Replay::CHUNK_FRMS || type == Replay::CHUNK_EVNT ||
-         type == Replay::CHUNK_ENDG || type == CHUNK_MHDR || type == CHUNK_MFRM ||
-         type == CHUNK_MEND;
+         type == Replay::CHUNK_ENDG || type == CHUNK_MFRM || type == CHUNK_MEND;
 }
 
 std::string Json(picojson::object o)

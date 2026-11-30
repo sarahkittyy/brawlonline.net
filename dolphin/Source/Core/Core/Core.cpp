@@ -721,7 +721,10 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
     boot_session_data.InvokeWiiSyncCleanup();
   }};
   if (system.IsWii())
+  {
     Core::InitializeWiiFileSystemContents(savegame_redirect, boot_session_data);
+    Machine::BootNand(system);
+  }
   else
     wiifs_guard.Dismiss();
 

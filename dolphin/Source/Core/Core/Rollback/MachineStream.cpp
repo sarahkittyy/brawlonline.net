@@ -21,10 +21,14 @@ namespace Machine::Stream
 namespace
 {
 using Gprb::Replay::FourCC;
-constexpr u32 MHDR = FourCC("MHDR"), MFRM = FourCC("MFRM"), MEND = FourCC("MEND");
+constexpr u32 MHDR = FourCC("MHDR"), MFRM = FourCC("MFRM"), MEND = FourCC("MEND"),
+              MBOT = FourCC("MBOT");
 constexpr size_t FRAME_BYTES = 6 + MAX_PLAYERS * INPUT_SIZE;
 constexpr u32 MAX_RAW = 256 << 10;
 constexpr size_t MAX_STREAM_BYTES = 64u << 20;
+// An MBOT part: under mm's 64 KiB upload chunk. A boot inflates to at most MAX_BOOT_RAW.
+constexpr size_t BOOT_PART = 60 << 10;
+constexpr u32 MAX_BOOT_RAW = 256u << 20;
 
 u32 U32(std::span<const u8> b, size_t at)
 {
@@ -51,7 +55,8 @@ std::vector<u8> EncodeHeader(const Header& h)
                      {"boundary", picojson::value(h.boundary)},
                      {"rtc", picojson::value(std::to_string(h.rtc))},
                      {"startFrame", picojson::value(static_cast<double>(h.start_frame))},
-                     {"codes", picojson::value(codes)}};
+                     {"codes", picojson::value(codes)},
+                     {"boot", picojson::value(static_cast<double>(h.boot_bytes))}};
   const std::string s = picojson::value(o).serialize();
   return {s.begin(), s.end()};
 }
@@ -70,6 +75,12 @@ std::optional<Header> DecodeHeader(std::span<const u8> raw)
   Header h{.match_id = str("matchId"), .game_id = str("gameId"), .build = str("build"),
            .boundary = str("boundary"), .rtc = std::strtoull(str("rtc").c_str(), nullptr, 10)};
   h.start_frame = start != o.end() && start->second.is<double>() ? start->second.get<double>() : -1;
+  const auto boot = o.find("boot");
+  const double boot_bytes =
+      boot != o.end() && boot->second.is<double>() ? boot->second.get<double>() : 0;
+  if (boot_bytes < 0 || boot_bytes > MAX_STREAM_BYTES)
+    return std::nullopt;
+  h.boot_bytes = static_cast<u32>(boot_bytes);
   const std::string codes = str("codes");
   for (size_t i = 0; i + 1 < codes.size(); i += 2)
     h.codes.push_back(static_cast<u8>(std::strtoul(codes.substr(i, 2).c_str(), nullptr, 16)));
@@ -97,6 +108,99 @@ std::vector<u8> EncodeFrames(std::span<const Frame> frames)
 }
 }  // namespace
 
+std::vector<u8> EncodeBoot(const Boot& boot)
+{
+  std::vector<u8> raw;
+  const auto put32 = [&](size_t v) {
+    const u32 x = static_cast<u32>(v);
+    Put(raw, &x, 4);
+  };
+  put32(boot.nand.size());
+  Put(raw, boot.nand.data(), boot.nand.size());
+  put32(boot.card.size());
+  for (const auto& [slot, name, bytes] : boot.card)
+  {
+    const u16 len = static_cast<u16>(name.size());
+    raw.push_back(slot);
+    Put(raw, &len, 2);
+    Put(raw, name.data(), name.size());
+    put32(bytes.size());
+    Put(raw, bytes.data(), bytes.size());
+  }
+  put32(boot.inputs.size());
+  for (const auto& [fields, input] : boot.inputs)
+  {
+    put32(fields);
+    Put(raw, input.data(), input.size());
+  }
+  uLongf size = compressBound(static_cast<uLong>(raw.size()));
+  std::vector<u8> out(4 + size);
+  const u32 raw_size = static_cast<u32>(raw.size());
+  std::memcpy(out.data(), &raw_size, 4);
+  if (compress2(out.data() + 4, &size, raw.data(), static_cast<uLong>(raw.size()), 6) != Z_OK)
+    return {};
+  out.resize(4 + size);
+  return out;
+}
+
+std::optional<Boot> DecodeBoot(std::span<const u8> blob)
+{
+  Boot boot;
+  if (blob.empty())
+    return boot;
+  if (blob.size() < 4 || U32(blob, 0) > MAX_BOOT_RAW)
+    return std::nullopt;
+  std::vector<u8> raw(U32(blob, 0));
+  uLongf out = static_cast<uLongf>(raw.size());
+  uLong in = static_cast<uLong>(blob.size() - 4);
+  if (uncompress2(raw.data(), &out, blob.data() + 4, &in) != Z_OK || out != raw.size())
+    return std::nullopt;
+  size_t at = 0;
+  const auto need = [&](size_t n) { return raw.size() - at >= n; };
+  const auto get32 = [&](u32* v) { return need(4) && (*v = U32(raw, at), at += 4, true); };
+  u32 n = 0;
+  if (!get32(&n) || !need(n))
+    return std::nullopt;
+  boot.nand.assign(raw.begin() + at, raw.begin() + at + n);
+  at += n;
+  if (!get32(&n) || n > 1024)
+    return std::nullopt;
+  for (u32 i = 0; i < n; ++i)
+  {
+    u32 size = 0;
+    if (!need(3))
+      return std::nullopt;
+    const u8 slot = raw[at];
+    const size_t len = raw[at + 1] | raw[at + 2] << 8;
+    at += 3;
+    if (slot > 1 || len == 0 || !need(len))
+      return std::nullopt;
+    std::string name(raw.begin() + at, raw.begin() + at + len);
+    at += len;
+    // A file name in the spectator's card folder: nothing that leaves it.
+    const auto bad = [](char c) {
+      return c < 0x20 || c > 0x7E || c == '/' || c == '\\' || c == ':';
+    };
+    if (name == "." || name == ".." || std::ranges::any_of(name, bad) || !get32(&size) ||
+        !need(size))
+    {
+      return std::nullopt;
+    }
+    boot.card.emplace_back(slot, std::move(name),
+                           std::vector<u8>(raw.begin() + at, raw.begin() + at + size));
+    at += size;
+  }
+  if (!get32(&n) || !need(static_cast<size_t>(n) * (4 + INPUT_SIZE)))
+    return std::nullopt;
+  for (u32 i = 0; i < n; ++i)
+  {
+    auto& [fields, input] = boot.inputs.emplace_back(U32(raw, at), Input{});
+    std::memcpy(input.data(), raw.data() + at + 4, INPUT_SIZE);
+    at += 4 + INPUT_SIZE;
+  }
+  return at == raw.size() ? std::optional(std::move(boot)) : std::nullopt;
+}
+
 // ---- Recorder ----
 
 Recorder::~Recorder()
@@ -104,7 +208,8 @@ Recorder::~Recorder()
   Finish("", false);
 }
 
-void Recorder::Start(const Header& header, const std::string& file, bool upload)
+void Recorder::Start(const Header& header, std::span<const u8> boot, const std::string& file,
+                     bool upload)
 {
   m_upload = upload && !header.match_id.empty();
   // Every player names the stream's one game the same way.
@@ -124,6 +229,8 @@ void Recorder::Start(const Header& header, const std::string& file, bool upload)
                                  .max_bytes = MAX_STREAM_BYTES});
   }
   Emit(MHDR, EncodeHeader(header));
+  for (size_t at = 0; at < boot.size(); at += BOOT_PART)
+    Emit(MBOT, boot.subspan(at, std::min(BOOT_PART, boot.size() - at)), 0);
   m_thread = std::thread([this] { Run(); });
 }
 
@@ -151,9 +258,9 @@ void Recorder::Finish(const std::string& why, bool end)
   m_file.Close();
 }
 
-void Recorder::Emit(u32 type, std::span<const u8> raw)
+void Recorder::Emit(u32 type, std::span<const u8> raw, u32 flags)
 {
-  const auto chunk = Gprb::Replay::EncodeChunk(type, Gprb::Replay::FLAG_DEFLATE, raw);
+  const auto chunk = Gprb::Replay::EncodeChunk(type, flags, raw);
   if (!chunk)
     return;
   if (m_file.IsOpen())
@@ -236,7 +343,8 @@ bool Feed::Poll(const std::string& path, std::string* error)
   {
     const std::span<const u8> b(m_pending.data() + at, m_pending.size() - at);
     const u32 type = U32(b, 0), stored_len = U32(b, 8), raw_len = U32(b, 12);
-    if ((type != MHDR && type != MFRM && type != MEND) || raw_len > MAX_RAW || stored_len > MAX_RAW)
+    if ((type != MHDR && type != MBOT && type != MFRM && type != MEND) || raw_len > MAX_RAW ||
+        stored_len > MAX_RAW)
       return *error = "not a machine stream chunk", false;
     if (b.size() < HEAD + stored_len)
       break;
@@ -259,6 +367,12 @@ bool Feed::Poll(const std::string& path, std::string* error)
       if (!m_header)
         return *error = "MHDR does not read", false;
       m_next = m_header->start_frame;
+    }
+    else if (type == MBOT)
+    {
+      if (!m_header || m_boot.size() + raw.size() > m_header->boot_bytes)
+        return *error = "MBOT does not read", false;
+      m_boot.insert(m_boot.end(), raw.begin(), raw.end());
     }
     else if (type == MEND)
     {

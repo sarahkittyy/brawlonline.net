@@ -843,6 +843,11 @@ struct State
   s64 watch_next = 0, watch_first_mismatch = -1, watch_epochs = 0;
   u64 watch_matched = 0, watch_mismatched = 0;
   std::array<std::pair<s64, u32>, 64> watch_expect{};
+  // The session's boot (Stream::Boot): what this machine booted with, or a spectator's to play
+  // (`boot_run`, `boot_field`: the next boot field).
+  Stream::Boot boot;
+  size_t boot_run = 0;
+  u32 boot_field = 0;
   // GetLinkHealth: the CPU thread writes, the Rooms thread reads.
   std::atomic<bool> health_running{false};
   std::atomic<u64> health_late{0};
@@ -4878,8 +4883,11 @@ void RecordConfirmed(s64 upto)
     h.boundary = SessionBoundary() == Boundary::ViField ? "vi" : "brawl";
     h.rtc = s.opts.rtc;
     h.start_frame = s.rec_next;
+    // Only a machine that booted the session has its boot (a joiner's came from an image).
+    const std::vector<u8> boot = s.opts.join ? std::vector<u8>{} : Stream::EncodeBoot(s.boot);
+    h.boot_bytes = static_cast<u32>(boot.size());
     s.recorder = std::make_unique<Stream::Recorder>();
-    s.recorder->Start(h, file ? file : "", true);
+    s.recorder->Start(h, boot, file ? file : "", true);
   }
   for (; s.rec_next <= upto; ++s.rec_next)
   {
@@ -8754,16 +8762,19 @@ bool Arm(const Options& options_in, std::string* error)
   // A spectator boots as the stream's header says the players' machine booted.
   Options options = options_in;
   Stream::Feed feed;
+  std::optional<Stream::Boot> watch_boot;
   if (!options.watch.empty())
   {
-    for (int i = 0; i < 100 && !feed.GetHeader() && feed.Poll(options.watch, error); ++i)
+    for (int i = 0; i < 600 && !feed.BootReady() && feed.Poll(options.watch, error); ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(50));
     const auto& h = feed.GetHeader();
-    if (!h || h->start_frame != 0 ||
+    watch_boot = feed.BootReady() ? Stream::DecodeBoot(feed.GetBoot()) : std::nullopt;
+    if (!h || !watch_boot || h->start_frame != 0 ||
         (!h->codes.empty() && !UnpackCodes(h->codes, &options.gecko_codes, &options.ar_codes)))
     {
-      *error = "Spectating: " + (h ? std::string("the stream does not start at boot") :
-                                 error->empty() ? "the stream has not started" : *error);
+      *error = "Spectating: " + (h && watch_boot ? std::string("the stream does not start at boot") :
+                                 error->empty()    ? "the stream has not started" :
+                                                     *error);
       return false;
     }
     options.rtc = h->rtc;
@@ -8889,6 +8900,8 @@ bool Arm(const Options& options_in, std::string* error)
   s.health_last_shown = {};
   s.watching = !options.watch.empty();
   s.watch_path = options.watch;
+  s.boot = watch_boot ? std::move(*watch_boot) : Stream::Boot{};
+  s.boot_run = s.boot_field = 0;
   s.feed = std::move(feed);
   s.watch_next = s.watch_epochs = s.watch_matched = s.watch_mismatched = 0;
   s.watch_first_mismatch = -1;
@@ -10020,6 +10033,66 @@ void LatchBootInput(Core::System& system)
   s.latched[0] = ReadLocalInput();
   s.boot_local = true;
   SyncWiimotes(system);
+  // The stream's boot: a spectator plays this field as this machine did.
+  auto& runs = s.boot.inputs;
+  if (!runs.empty() && runs.back().second == s.latched[0])
+    runs.back().first++;
+  else
+    runs.emplace_back(1, s.latched[0]);
+}
+
+// A spectator's boot field: the host's controller on it, when the host played the boot.
+static void WatchBootInput(Core::System& system)
+{
+  const auto& runs = s.boot.inputs;
+  if (runs.empty())
+    return;
+  if (s.boot_run < runs.size())
+  {
+    s.latched[0] = runs[s.boot_run].second;
+    if (++s.boot_field >= runs[s.boot_run].first)
+      s.boot_run++, s.boot_field = 0;
+  }
+  SyncWiimotes(system);
+}
+
+void BootNand(Core::System& system)
+{
+  if (!IsArmed() || s.opts.join)
+    return;
+  if (!s.watching)
+  {
+    s.boot.nand = PackNand(system);
+    return;
+  }
+  std::string error;
+  if (!s.boot.nand.empty() && !UnpackNand(system, s.boot.nand.data(), s.boot.nand.size(), &error))
+    Fail("Spectating: " + error);
+}
+
+void BootCard(int slot, const std::string& dir)
+{
+  if (!IsArmed() || s.opts.join)
+    return;
+  if (s.watching)
+  {
+    for (const auto& [card, name, bytes] : s.boot.card)
+    {
+      if (card == slot)
+      {
+        File::WriteStringToFile(dir + name,
+                                {reinterpret_cast<const char*>(bytes.data()), bytes.size()});
+      }
+    }
+    return;
+  }
+  std::erase_if(s.boot.card, [&](const auto& f) { return std::get<0>(f) == slot; });
+  for (const File::FSTEntry& e : File::ScanDirectoryTree(dir, false).children)
+  {
+    std::string data;
+    if (!e.isDirectory && File::ReadFileToString(e.physicalName, data))
+      s.boot.card.emplace_back(slot, e.virtualName, std::vector<u8>(data.begin(), data.end()));
+  }
 }
 
 bool g_vi_boundary = false;
@@ -10036,6 +10109,8 @@ void OnViBoundary(Core::System& system)
   // A VI-field session's first boundary is the game's first field: it has no boot to play.
   if (BootIsLocal() && SessionBoundary() == Boundary::BrawlLoop)
     LatchBootInput(system);
+  else if (s.watching && s.phase == Phase::Armed && SessionBoundary() == Boundary::BrawlLoop)
+    WatchBootInput(system);
   if (!Active() || SessionBoundary() != Boundary::ViField)
   {
     g_vi_boundary = false;
@@ -10342,7 +10417,7 @@ LinkHealth GetLinkHealth()
 
 bool IsWatching()
 {
-  return s.watching && IsRunning();
+  return s.watching && Active();
 }
 
 picojson::value Status()

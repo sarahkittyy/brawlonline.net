@@ -193,13 +193,16 @@ void CEXIMemoryCard::SetupGciFolder(const Memcard::HeaderData& header_data)
     const std::string hash = Online::ModsRoom::BuildHash();
     std::string session_dir;
     bool write_back = false;
-    if (const char* test_dir = std::getenv("PPR_MACHINE_CARD_DIR"); test_dir && *test_dir)
+    // A spectator plays the host's card as it booted (Machine::BootCard), in a folder of its own.
+    const bool watching = Machine::IsWatching();
+    const char* test_dir = std::getenv("PPR_MACHINE_CARD_DIR");
+    if (test_dir && *test_dir && !watching)
     {
       // Tests: that folder plays as the build's store.
       session_dir = std::string(test_dir) + DIR_SEP;
       write_back = !Machine::JoinsRunningSession();
     }
-    else if (hash.size() >= 16)
+    else if (hash.size() >= 16 && !watching)
     {
       session_dir =
           File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) + DIR_SEP "GC" DIR_SEP;
@@ -211,6 +214,7 @@ void CEXIMemoryCard::SetupGciFolder(const Memcard::HeaderData& header_data)
       File::DeleteDirRecursively(session_dir);
     }
     File::CreateFullPath(session_dir);
+    Machine::BootCard(static_cast<int>(m_card_slot), session_dir);
     INFO_LOG_FMT(EXPANSIONINTERFACE, "Memory card {}: the session's, {}{}", m_card_slot, session_dir,
                  write_back ? "" : " (not written back)");
     m_memory_card = std::make_unique<GCMemcardDirectory>(session_dir, m_card_slot, header_data,

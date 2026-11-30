@@ -270,7 +270,13 @@ struct LinkHealth
   double ping_ms = -1;      // the worst link's
 };
 LinkHealth GetLinkHealth();
+// Armed or running as a spectator.
 bool IsWatching();
+// The session's saves as its game boots (MachineStream.h's Boot): a player who boots the session
+// keeps them for its stream, a spectator's become the stream's. The Wii NAND once its saves are
+// set up (Core.cpp), a memory card's folder before the card reads it.
+void BootNand(Core::System& system);
+void BootCard(int slot, const std::string& dir);
 
 // The configuration every player runs with (ConfigLoaders::GenerateNetPlayConfigLoader).
 NetPlay::NetSettings MakeNetSettings();

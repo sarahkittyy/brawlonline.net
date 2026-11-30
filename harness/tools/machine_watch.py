@@ -83,7 +83,8 @@ def main() -> int:
     ap.add_argument("out")
     ap.add_argument("--iso", required=True)
     ap.add_argument("--exe", required=True)
-    ap.add_argument("--template", help="a template User folder (default: an empty one under <out>)")
+    ap.add_argument("--template", help="the players' template User folder, e.g. with saves (default: an empty "
+                    "one; the spectator's is always empty: its saves come from the stream)")
     ap.add_argument("--players", type=int, default=1, choices=[1, 2])
     ap.add_argument("--join-at", type=float, default=None,
                     help="with --players 2: player 2 joins the running session this many seconds in (an epoch)")
@@ -102,12 +103,13 @@ def main() -> int:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    template = Path(a.template) if a.template else out / "template-user"
-    if not a.template:
-        (template / "Config").mkdir(parents=True)
+    empty = out / "template-user"
+    (empty / "Config").mkdir(parents=True)
+    template = Path(a.template) if a.template else empty
     iso = Path(a.iso).resolve()
 
-    def make(name: str, session: dict, env_extra: dict[str, str], pads: tuple[int, ...]) -> DolphinInstance:
+    def make(name: str, session: dict, env_extra: dict[str, str], pads: tuple[int, ...],
+             user: Path = template) -> DolphinInstance:
         env = dict(kv.split("=", 1) for kv in a.env)
         env.update(env_extra)
         env["PPR_MACHINE_SESSION"] = json.dumps(session)
@@ -117,7 +119,7 @@ def main() -> int:
                                           "Dolphin.Core.WiiSDCard=False"])
         inst = DolphinInstance(name, port=free_port(socket.SOCK_STREAM), exe=a.exe, config=cfg, boot=str(iso),
                                instances_root=out, keep=True, platform="headless", connect_timeout=120,
-                               env=env, template=template)
+                               env=env, template=user)
         inst.launch()
         inst.connect()
         return inst
@@ -170,7 +172,7 @@ def main() -> int:
                 joined = True
                 print(f"{el:6.1f}s: player 2 joins", flush=True)
             if spectator is None and not a.no_record and el >= a.watch_after and streams[0].exists():
-                spectator = make("spectator", {"watch": str(streams[0])}, {}, ())
+                spectator = make("spectator", {"watch": str(streams[0])}, {}, (), empty)
                 print(f"{el:6.1f}s: spectator starts", flush=True)
             if int(el) % 10 == 0:
                 line = [f"{el:6.1f}s"]

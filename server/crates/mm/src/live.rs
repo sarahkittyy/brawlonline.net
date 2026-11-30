@@ -1438,6 +1438,12 @@ impl LiveBook {
                 }
                 info = Some(v);
             }
+            // The boot's parts, between the header and the first frames.
+            ChunkKind::Mbot => {
+                if !game.have.contains(&ChunkKind::Mhdr) || game.next_frame.is_some() {
+                    return Err("MBOT outside the header".into());
+                }
+            }
         }
         // Kept from here on.
         game.bytes += bytes.len();
@@ -2377,7 +2383,8 @@ mod tests {
 
     /// An Other Games room's machine stream (docs/design/machine-spectating.md): the room's match
     /// follows its members; its host is the primary at once; later members are witnesses; only
-    /// machine chunks are taken, aligned and contiguous; MEND ends it.
+    /// machine chunks are taken (the boot between the header and the frames), aligned and
+    /// contiguous; MEND ends it.
     #[test]
     fn an_other_games_room_streams_its_machine_session() {
         const ROOM: &str = "mods.KFQB.1";
@@ -2408,13 +2415,14 @@ mod tests {
         let mhdr = json!({"v": 1, "kind": "machine", "matchId": ROOM, "gameId": "GALE01", "boundary": "vi",
                           "rtc": "1767225600", "startFrame": 0, "codes": "", "players": 1});
         t.send_chunk(A, slot, 0, &encode_chunk(b"MHDR", mhdr.to_string().as_bytes(), true));
-        t.send_chunk(A, slot, 1, &encode_chunk(b"MFRM", &mfrm(0, 60, 1), true));
-        t.send_chunk(A, slot, 2, &encode_chunk(b"MFRM", &mfrm(60, 60, 2), true));
+        t.send_chunk(A, slot, 1, &encode_chunk(b"MBOT", &[7; 100], false));
+        t.send_chunk(A, slot, 2, &encode_chunk(b"MFRM", &mfrm(0, 60, 1), true));
+        t.send_chunk(A, slot, 3, &encode_chunk(b"MFRM", &mfrm(60, 60, 2), true));
         let id = stream_id(&t);
         let e = t.book.store.entry(&id).expect("listed");
         assert_eq!((e.mode.as_str(), e.room.as_deref()), ("mods", Some("KFQB")));
         let chunks = |t: &T| read_all(&t.book.store, &id).iter().filter(|l| matches!(l, LiveLine::Chunk { .. })).count();
-        assert_eq!(chunks(&t), 3);
+        assert_eq!(chunks(&t), 4);
 
         // A member who joins later is a witness.
         t.book.sync_mods_match(
@@ -2429,8 +2437,8 @@ mod tests {
 
         // A chunk that crosses a 60-frame boundary, or a P+ chunk, is refused.
         assert!(spectate::machine_frames_head(&mfrm(150, 60, 3)).is_err());
-        t.send_chunk(A, slot, 3, &encode_chunk(b"MFRM", &mfrm(120, 60, 3), true));
-        assert_eq!(chunks(&t), 4);
+        t.send_chunk(A, slot, 4, &encode_chunk(b"MFRM", &mfrm(120, 60, 3), true));
+        assert_eq!(chunks(&t), 5);
         let mut pplus = T::new(SpectateMode::On);
         let rp = role(&{ pplus.offer(A, pplus.a, 1, 0); pplus.offer(B, pplus.b, 1, 1) }, A).unwrap();
         let ps = rp["slot"].as_u64().unwrap() as u32;
@@ -2440,7 +2448,7 @@ mod tests {
         assert_eq!(role(&refused, A).map(|r| r["role"].clone()), Some(json!("none")), "machine chunks only in a mods match");
 
         // MEND ends the game.
-        t.send_chunk(A, slot, 4, &encode_chunk(b"MEND", br#"{"frame":179,"why":"stopped"}"#, false));
+        t.send_chunk(A, slot, 5, &encode_chunk(b"MEND", br#"{"frame":179,"why":"stopped"}"#, false));
         assert!(matches!(read_all(&t.book.store, &id).last(), Some(LiveLine::End { game: 1 })));
     }
 
