@@ -175,6 +175,17 @@ public:
   // against older cores can leave its override out.)
 #define BRAWL_ONLINE_ENGINE_STALL_REPORT 1
   virtual std::string StallReport() const { return {}; }
+
+  // ---- Input delay ----
+  // Frames added to the delay an automatic profile picks (Aggressive, Normal, Smooth:
+  // Gprb::Session::ProfileInputDelay), for an engine whose screen shows a frame sooner than
+  // Dolphin's: its players then feel what Dolphin's players feel, with fewer rollbacks. A delay
+  // the player set in frames is kept as set. EmissaryRecomp presents each frame when the game
+  // finishes drawing it instead of at the game's copy of it during the next frame, a frame sooner.
+  // (BRAWL_ONLINE_ENGINE_PROFILE_DELAY_FRAMES: an engine built against older cores can leave its
+  // override out.)
+#define BRAWL_ONLINE_ENGINE_PROFILE_DELAY_FRAMES 1
+  virtual int ProfileDelayFrames() const { return 0; }
 };
 
 // The process's engine (Dolphin registers its own at start-up; EmissaryRecomp its own).
