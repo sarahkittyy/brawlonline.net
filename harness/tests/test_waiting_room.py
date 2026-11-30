@@ -358,6 +358,31 @@ def test_waiting_room_cancels(backend: OnlineBackend, dolphin: Callable[..., Dol
 
 
 @pytest.mark.slow
+def test_waiting_room_cancel_start_held_on(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                           gpu_backend: str) -> None:
+    """Bug report #404: the START held in the room to cancel, held on after the CSS is back, does
+    not search again (the CSS's START is the search). It searches once let go and pressed again."""
+    test = "waiting-room-cancel-held"
+    ua = backend.create_user("pia", "PIA")
+    a = _boot(dolphin, "wr-h", backend, ua, gpu_backend, test, "gameplay")
+    a.to_main_menu()
+    a.to_online_page()
+    a.to_css("unranked")
+
+    _search(a, 1)
+    assert _in_room(a)
+    a.steps("wait 30")
+    n = a.finds()
+    a.steps("tap START 600", "wait 30")   # the cancel at 30 frames, the CSS back long before 600
+    _back_on_css(a, "back on the CSS after holding START")
+    a.shot("01-css-start-held-on")
+    assert a.finds() == n, "START held on from the room's cancel searched again"
+    assert a.c.mm_status()["state"] == "idle", a.c.mm_status()
+    _search(a, 1)   # a new press does
+    assert _in_room(a)
+
+
+@pytest.mark.slow
 def test_waiting_room_speed_check(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                   gpu_backend: str) -> None:
     """The room's speed check (docs/design/speed-check.md, log only): a search that waits in the

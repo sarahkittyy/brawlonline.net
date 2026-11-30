@@ -109,6 +109,7 @@ namespace OnlineMenu {
         u32 roomLeaveFrames;    // frames on the CSS since the search started for the room
         u32 roomHoldStart;      // the waiting room: frames START has been held (hold START cancels)
         bool roomStartUp;       // START was up once in the room (the CSS's search press is not a hold)
+        bool roomCancelHeld;    // the START held to cancel in the room is still down (the CSS drops it)
         u32 searchSeq;          // seq of the current FIND_OPPONENT (0 = no search)
         bool pollPending;       // a GET_MATCH_STATE (or the FIND_OPPONENT) awaits its answer
         u32 pollFrames;         // frames it has been waiting
@@ -4190,6 +4191,7 @@ namespace OnlineMenu {
         if (s.phase == PH_SEARCHING || s.phase == PH_CONNECTING) {
             if (s.roomHoldStart >= ROOM_HOLD_START_FRAMES) {
                 s.roomHoldStart = 0;
+                s.roomCancelHeld = true;
                 cleanup();
                 playSE(SE_BACK);
                 TrainingRoom::end(TrainingRoom::END_CSS);
@@ -4594,6 +4596,13 @@ namespace OnlineMenu {
         if (s.startGuard) {
             s.startGuard--;
             pressed &= ~BTN_START;
+        }
+        // The START held in the waiting room to cancel the search is still down on the CSS it went
+        // back to: it searches nothing until it is let go (bug report #404: a player who held it a
+        // moment past the cancel was searching again at once, the CSS's START being the search).
+        if (s.roomCancelHeld) {
+            if (padButtons(0x0) & BTN_START) pressed &= ~BTN_START;
+            else s.roomCancelHeld = false;
         }
         if (pressed & BTN_START) {
             int p = pressedPort(BTN_START);
