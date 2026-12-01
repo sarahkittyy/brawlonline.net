@@ -167,10 +167,11 @@ pub enum RoomRequest {
     Leave,
     /// `room-slot {slot, open}` (host only): slot 1-4.
     Slot { slot: u8, open: bool },
-    /// `room-teams {on, colors?}` (host only). `colors` (2026-10-21; missing: false): with `on`,
-    /// P+'s plain team battle, every player in their team's costume; else its rainbow team battle
-    /// (any costume, a team glow on each fighter).
-    Teams { on: bool, colors: bool },
+    /// `room-teams {on, colors?, random?}` (host only). `colors` (2026-10-21; missing: false): with
+    /// `on`, P+'s plain team battle, every player in their team's costume; else its rainbow team
+    /// battle (any costume, a team glow on each fighter). `random` (2026-11-30; missing: false): with
+    /// `on`, RANDOM, the rainbow team battle with teams mm deals (`colors` is then ignored).
+    Teams { on: bool, colors: bool, random: bool },
     /// `room-public {public, friends?}` (host only). `friends` (2026-11-14; missing: false) with
     /// `public: false`: a friends-only room, listed only to the friends of its players
     /// (`docs/design/friends.md`); a game from before it asks for public or private only.
@@ -308,7 +309,13 @@ impl RoomRequest {
                 v
             }
             RoomRequest::Slot { slot, open } => json!({ "slot": slot, "open": open }),
-            RoomRequest::Teams { on, colors } => json!({ "on": on, "colors": colors }),
+            RoomRequest::Teams { on, colors, random } => {
+                let mut v = json!({ "on": on, "colors": colors });
+                if *random {
+                    v["random"] = json!(true);
+                }
+                v
+            }
             RoomRequest::Public { public, friends } => {
                 let mut v = json!({ "public": public });
                 if *friends {
@@ -413,6 +420,10 @@ impl RoomRequest {
                 colors: match v.get("colors") {
                     None | Some(serde_json::Value::Null) => false,
                     Some(_) => flag("colors")?,
+                },
+                random: match v.get("random") {
+                    None | Some(serde_json::Value::Null) => false,
+                    Some(_) => flag("random")?,
                 },
             },
             ROOM_PUBLIC => {
@@ -702,6 +713,10 @@ pub struct RoomState {
     /// rainbow team battle. Absent from servers before 2026-10-21.
     #[serde(default)]
     pub team_colors: bool,
+    /// With `teams` (never with `team_colors`): RANDOM, the rainbow team battle with teams mm deals
+    /// (when the host picks it and after each game). Absent from servers before 2026-11-30.
+    #[serde(default)]
+    pub random_teams: bool,
     pub mode: RoomMode,
     pub status: RoomStatus,
     /// The receiving member's slot.
@@ -1278,8 +1293,9 @@ mod tests {
             RoomRequest::Join { code: "KFQB".into() },
             RoomRequest::Leave,
             RoomRequest::Slot { slot: 3, open: true },
-            RoomRequest::Teams { on: true, colors: false },
-            RoomRequest::Teams { on: true, colors: true },
+            RoomRequest::Teams { on: true, colors: false, random: false },
+            RoomRequest::Teams { on: true, colors: true, random: false },
+            RoomRequest::Teams { on: true, colors: false, random: true },
             RoomRequest::Public { public: false, friends: false },
             RoomRequest::Public { public: false, friends: true },
             RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None },
@@ -1318,7 +1334,7 @@ mod tests {
         // A game from before 2026-10-21: the rainbow team battle.
         assert_eq!(
             RoomRequest::parse(ROOM_TEAMS, &json!({"on": true})).unwrap(),
-            RoomRequest::Teams { on: true, colors: false }
+            RoomRequest::Teams { on: true, colors: false, random: false }
         );
     }
 
@@ -1331,6 +1347,7 @@ mod tests {
             (ROOM_SLOT, json!({"slot": "2", "open": true})),
             (ROOM_TEAMS, json!({"on": "yes"})),
             (ROOM_TEAMS, json!({"on": true, "colors": 1})),
+            (ROOM_TEAMS, json!({"on": true, "random": "yes"})),
             (ROOM_SIT_OUT, json!({"slot": 0, "sitOut": true})),
             (ROOM_SIT_OUT, json!({"slot": 2})),
             (ROOM_BACK, json!({"pickers": 16})),

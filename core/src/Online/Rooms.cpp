@@ -2285,6 +2285,7 @@ picojson::object Status()
     vo["public"] = picojson::value(v.is_public);
     vo["teams"] = picojson::value(v.teams);
     vo["team_colors"] = picojson::value(v.team_colors);
+    vo["random_teams"] = picojson::value(v.random_teams);
     vo["mode"] = picojson::value(ModeName(v.mode));
     vo["status"] = picojson::value(StatusName(v.status));
     vo["you"] = picojson::value(static_cast<double>(v.you));
@@ -2390,6 +2391,7 @@ std::optional<std::string> HarnessRequest(const picojson::object& args)
     r.op = Op::Teams;
     r.flag = flag("on", true);
     r.colors = flag("colors", false);
+    r.random = flag("random", false);
   }
   else if (op == "public")
   {

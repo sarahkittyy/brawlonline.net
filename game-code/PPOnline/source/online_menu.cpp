@@ -3353,7 +3353,7 @@ namespace OnlineMenu {
     static char s_playPrinted[200];
 
     // The room's Teams setting as ROOM_TEAMS takes it: 0 off, 1 the rainbow team battle, 2 the
-    // teams' costumes.
+    // teams' costumes, 3 RANDOM (the rainbow one with teams mm deals).
     // The shade of the team's colour the local player has in TEAMS with the teams' costumes (P+'s
     // "team set"): which of the character's costumes of the team's colour (tickRoom).
     static int s_teamShade = 0;
@@ -3369,6 +3369,7 @@ namespace OnlineMenu {
     static int roomTeamsKind(const PPOM::Session& se)
     {
         if (!(se.roomFlags & PPOM::RF_TEAMS)) return 0;
+        if (se.roomFlags & PPOM::RF_RANDOM_TEAMS) return 3;
         return (se.roomFlags & PPOM::RF_TEAM_COLORS) ? 2 : 1;
     }
 
@@ -3811,8 +3812,9 @@ namespace OnlineMenu {
             }
             if (teamsSwitch) {
                 // FFA, then TEAMS in rainbow letters (P+'s rainbow team battle, the first: the user's,
-                // 2026-10-21), then TEAMS in the teams' costumes, then FFA again.
-                postRoom(PPOM::ROOM_TEAMS, (u8)((roomTeamsKind(se) + 1) % 3), 0, NULL);
+                // 2026-10-21), then TEAMS in the teams' costumes, then RANDOM in rainbow letters
+                // (P+'s random teams: Sarah's board, 2026-11-30), then FFA again.
+                postRoom(PPOM::ROOM_TEAMS, (u8)((roomTeamsKind(se) + 1) % 4), 0, NULL);
                 playSE(1);
             }
             // A on a slot's panel: an empty slot opens or closes at once. An occupied one closes

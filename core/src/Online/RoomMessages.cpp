@@ -391,6 +391,7 @@ std::optional<View> ParseView(const picojson::object& o, std::string* why)
   v.teams = *teams;
   // Absent from servers before 2026-10-21: the rainbow team battle.
   v.team_colors = *teams && Bool(o, "teamColors").value_or(false);
+  v.random_teams = *teams && !v.team_colors && Bool(o, "randomTeams").value_or(false);
   if (*mode == "1v1")
     v.mode = Mode::OneVsOne;
   else if (*mode == "ffa")
@@ -848,7 +849,9 @@ std::optional<std::string> RequestJson(const Request& r)
   case Op::Teams:
     o["type"] = picojson::value("room-teams");
     o["on"] = picojson::value(r.flag);
-    o["colors"] = picojson::value(r.flag && r.colors);
+    o["colors"] = picojson::value(r.flag && r.colors && !r.random);
+    if (r.flag && r.random)
+      o["random"] = picojson::value(true);
     break;
   case Op::Public:
     o["type"] = picojson::value("room-public");

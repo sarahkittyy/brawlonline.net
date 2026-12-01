@@ -34,6 +34,7 @@ use std::net::{SocketAddrV4, SocketAddrV6};
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
+use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 use common::proto::{GetTicketResp, Player, GET_TICKET_RESP};
 use common::ratelimit::{RateLimiter, Window};
@@ -221,8 +222,14 @@ struct Room {
     teams: bool,
     /// With `teams`: every player in their team's costume (P+'s plain team battle), else P+'s
     /// rainbow team battle (any costume, a team glow). The host's FFA / TEAMS button goes FFA,
-    /// rainbow TEAMS, TEAMS (the user's, 2026-10-21).
+    /// rainbow TEAMS, TEAMS (the user's, 2026-10-21), then RANDOM.
     team_colors: bool,
+    /// With `teams` (never with `team_colors`): RANDOM, P+'s random teams (the fourth TEAMS option
+    /// of its VERSUS) in the rainbow team battle. mm deals the teams ([`Room::deal_teams`]) when
+    /// the host picks it and after each game; a set's once before it and again after it (Sarah's
+    /// board, 2026-11-30). The players see them on the CSS and can change them as in TEAMS.
+    #[serde(default)]
+    random_teams: bool,
     open: [bool; ROOM_SLOTS],
     slots: [Option<Member>; ROOM_SLOTS],
     /// Slot index (0-3) of the host.
@@ -331,6 +338,80 @@ impl Room {
         let mut teams = self.members().filter(|(_, m)| !self.sits_out(m)).map(|(_, m)| m.team);
         let Some(first) = teams.next() else { return false };
         teams.all(|t| t == first)
+    }
+    /// RANDOM teams: deals everyone who plays (all but those who sit out) onto two teams, as P+'s
+    /// random teams do (`Teams.asm`, "Assign Teams randomises colour & order": the first player and
+    /// a random partner, two random colours of red, blue and green): two players on a colour each,
+    /// three as a random two against one (P+ gives each their own team), four as a random two
+    /// against two. Two who are teammates now (the last game's, or the last deal's) are never dealt
+    /// together again (Sarah's board, 2026-11-30: "you never get the same partner twice in a row").
+    fn deal_teams(&mut self) {
+        if !(self.teams && self.random_teams) {
+            return;
+        }
+        let players: Vec<usize> = self.members().filter(|(_, m)| !self.sits_out(m)).map(|(i, _)| i).collect();
+        // Every way to split them, as the first team (the others are the second).
+        let splits: Vec<Vec<usize>> = match players.len() {
+            2 => vec![vec![players[0]]],
+            3 => (0..3).map(|k| players.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, &i)| i).collect()).collect(),
+            4 => (1..4).map(|k| vec![players[0], players[k]]).collect(),
+            _ => return,
+        };
+        let together_now = |a: usize, b: usize| {
+            matches!((self.slots[a].as_ref(), self.slots[b].as_ref()), (Some(a), Some(b)) if a.team == b.team)
+        };
+        let pairs_of = |first: &[usize]| -> [Vec<usize>; 2] {
+            [first.to_vec(), players.iter().copied().filter(|i| !first.contains(i)).collect()]
+        };
+        let fresh: Vec<&Vec<usize>> = splits
+            .iter()
+            .filter(|first| pairs_of(first).iter().all(|t| !matches!(t.as_slice(), [a, b] if together_now(*a, *b))))
+            .collect();
+        let mut rng = rand::thread_rng();
+        // Two teams of two now rule out one split, as two against one; any split when everyone is
+        // on one team (none is fresh then).
+        let first = fresh.choose(&mut rng).copied().or_else(|| splits.choose(&mut rng)).cloned().unwrap_or_default();
+        let mut colours = [0u8, 1, 2];
+        colours.shuffle(&mut rng);
+        for (k, team) in pairs_of(&first).iter().enumerate() {
+            for &i in team {
+                if let Some(m) = self.slots[i].as_mut() {
+                    m.team = colours[k];
+                }
+            }
+        }
+    }
+    /// RANDOM teams, back from a game: a new deal, except in a set that goes on (its sides play it
+    /// to the end; the game that ends it deals again).
+    fn deal_after_game(&mut self) {
+        if self.teams && self.random_teams && !self.set_on() {
+            tracing::info!(code = %self.code, "room random teams dealt");
+            self.deal_teams();
+        }
+    }
+    /// RANDOM teams: puts the member in `slot` on the team with fewer of the others who play (a
+    /// random one when they are as many; a colour nobody has when the others are all on one).
+    fn onto_smaller_team(&mut self, slot: usize) {
+        if !(self.teams && self.random_teams) {
+            return;
+        }
+        let mut count = [0usize; TEAM_COUNT as usize];
+        for (i, m) in self.members() {
+            if i != slot && !self.sits_out(m) {
+                count[m.team as usize] += 1;
+            }
+        }
+        let used: Vec<u8> = (0..TEAM_COUNT).filter(|&t| count[t as usize] > 0).collect();
+        let fewest = used.iter().map(|&t| count[t as usize]).min().unwrap_or(0);
+        let choices: Vec<u8> = match used.len() {
+            0 => return,
+            1 => (0..TEAM_COUNT).filter(|&t| t != used[0]).collect(),
+            _ => used.into_iter().filter(|&t| count[t as usize] == fewest).collect(),
+        };
+        let Some(&team) = choices.choose(&mut rand::thread_rng()) else { return };
+        if let Some(m) = self.slots[slot].as_mut() {
+            m.team = team;
+        }
     }
     /// Two or more play, all of them ready, and nobody is still in the last game. Empty open slots
     /// and the members who sit out are not waited for.
@@ -661,6 +742,7 @@ impl Room {
             friends: self.friends && !self.public,
             teams: self.teams,
             team_colors: self.teams && self.team_colors,
+            random_teams: self.teams && self.random_teams,
             mode: self.mode(),
             status: self.status(),
             you: slot as u8 + 1,
@@ -1154,6 +1236,7 @@ impl RoomBook {
                 friends: false,
                 teams: false,
                 team_colors: false,
+                random_teams: false,
                 open: [true, true, false, false],
                 slots,
                 host: 0,
@@ -1291,6 +1374,8 @@ impl RoomBook {
             search: None,
             pair: None,
         });
+        // RANDOM teams: the new player goes on the smaller team (Sarah's board, 2026-11-30).
+        room.onto_smaller_team(slot);
         tracing::info!(%code, player = %who.connect_code, slot = slot + 1, "joined room");
         if let Some(set) = room.set.as_mut() {
             if set.back(who.uid) {
@@ -1717,8 +1802,10 @@ impl RoomBook {
                     }
                 }
             }
-            RoomRequest::Teams { on, colors } => {
-                let colors = on && colors;
+            RoomRequest::Teams { on, colors, random } => {
+                // RANDOM is the rainbow team battle (Sarah's board, 2026-11-30).
+                let random = on && random;
+                let colors = on && colors && !random;
                 if !is_host {
                     return Err(msg::HOST_ONLY);
                 }
@@ -1728,14 +1815,20 @@ impl RoomBook {
                 if room.set_on() {
                     return Err(msg::SET_ON);
                 }
-                if room.teams != on || room.team_colors != colors {
+                if room.teams != on || room.team_colors != colors || room.random_teams != random {
                     room.teams = on;
                     room.team_colors = colors;
+                    room.random_teams = random;
                     room.set = None;
                     // Everyone's lock-in was made for the other mode (with the team colours, a
-                    // costume of the team's).
+                    // costume of the team's; with RANDOM, another team).
                     for m in room.slots.iter_mut().flatten() {
                         m.ready = false;
+                    }
+                    // Picking RANDOM deals, also when the host goes round to it again.
+                    if random {
+                        tracing::info!(%code, "room random teams dealt");
+                        room.deal_teams();
                     }
                 }
             }
@@ -1796,12 +1889,17 @@ impl RoomBook {
                     return Err(msg::SET_SIT_OUT);
                 }
                 let m = room.slots[s].as_mut().ok_or(msg::INVALID_REQUEST)?;
+                let back = m.sitting_out && !sit_out;
                 if m.sitting_out != sit_out {
                     tracing::info!(%code, slot, sit_out, by = me + 1, "room sit out");
                 }
                 m.sitting_out = sit_out;
                 if sit_out {
                     m.ready = false;
+                }
+                // RANDOM teams: back to playing, onto the smaller team, as a new player.
+                if back {
+                    room.onto_smaller_team(s);
                 }
             }
             RoomRequest::Watch { want, watching } => {
@@ -2176,6 +2274,7 @@ impl RoomBook {
             }
             room.phase = Phase::Waiting;
             room.game_over_at = Some(Instant::now());
+            room.deal_after_game();
         }
     }
 
@@ -2550,6 +2649,7 @@ impl RoomBook {
                     m.in_game = false;
                 }
                 room.phase = Phase::Waiting;
+                room.deal_after_game();
             }
             self.broadcast(&code, out);
             self.maybe_start(now, &code, out);
@@ -2937,7 +3037,7 @@ mod tests {
         assert_eq!((s["statusText"].as_str(), s["public"].as_bool()), (Some("Set paused: player2 left"), Some(false)));
         assert_eq!(s["set"]["canResume"], false);
         assert_eq!(msgs(&join(&mut t, 3, &code), 3)[0]["error"], msg::ROOM_FULL);
-        assert_eq!(msgs(&t.req(1, RoomRequest::Teams { on: true, colors: false }), 1)[0]["error"], msg::SET_ON);
+        assert_eq!(msgs(&t.req(1, RoomRequest::Teams { on: true, colors: false, random: false }), 1)[0]["error"], msg::SET_ON);
         assert_eq!(msgs(&t.req(1, RoomRequest::Set { resume: true }), 1)[0]["error"], msg::SET_NOT_RESUMABLE);
         // They come back into their slot: the set goes on by itself, the room is public again,
         // and the next start goes on at game 2 from the strikes made so far.
@@ -3603,7 +3703,7 @@ mod tests {
         let code = create(&mut t, 1);
         t.req(1, RoomRequest::Slot { slot: 3, open: true });
         t.req(1, RoomRequest::Slot { slot: 4, open: true });
-        t.req(1, RoomRequest::Teams { on: true, colors: false });
+        t.req(1, RoomRequest::Teams { on: true, colors: false, random: false });
         for n in 2..=4 {
             join(&mut t, n, &code);
         }
@@ -4210,7 +4310,7 @@ mod tests {
         }
         assert_eq!(last_state(&out, 1)["status"], "starting");
         // Changes wait; nobody else fits.
-        assert_eq!(msgs(&t.req(1, RoomRequest::Teams { on: true, colors: false }), 1)[0]["error"], msg::BETWEEN_GAMES);
+        assert_eq!(msgs(&t.req(1, RoomRequest::Teams { on: true, colors: false, random: false }), 1)[0]["error"], msg::BETWEEN_GAMES);
         assert_eq!(msgs(&join(&mut t, 9, &code), 9)[0]["error"], msg::ROOM_FULL);
         // Tickets: a stranger is refused, members are matched once all are in.
         let addr = |n: u8| SocketAddrV4::new([203, 0, 113, n].into(), 41000 + n as u16);
@@ -4359,21 +4459,239 @@ mod tests {
         t.req(1, RoomRequest::Slot { slot: 3, open: true });
         join(&mut t, 2, &code);
         // Colours without Teams are nothing.
-        let s = last_state(&t.req(1, RoomRequest::Teams { on: false, colors: true }), 1);
+        let s = last_state(&t.req(1, RoomRequest::Teams { on: false, colors: true, random: false }), 1);
         assert_eq!((s["teams"].clone(), s["teamColors"].clone()), (serde_json::json!(false), serde_json::json!(false)));
         // The rainbow team battle first, as the host's button goes.
-        let s = last_state(&t.req(1, RoomRequest::Teams { on: true, colors: false }), 2);
+        let s = last_state(&t.req(1, RoomRequest::Teams { on: true, colors: false, random: false }), 2);
         assert_eq!((s["teams"].clone(), s["teamColors"].clone()), (serde_json::json!(true), serde_json::json!(false)));
         // A lock-in made in the rainbow one is taken back for the teams' costumes.
         t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None });
-        let s = last_state(&t.req(1, RoomRequest::Teams { on: true, colors: true }), 2);
+        let s = last_state(&t.req(1, RoomRequest::Teams { on: true, colors: true, random: false }), 2);
         assert_eq!((s["teams"].clone(), s["teamColors"].clone()), (serde_json::json!(true), serde_json::json!(true)));
         assert_eq!(s["slots"][1]["player"]["ready"], serde_json::json!(false));
         // Only the host.
-        assert_eq!(msgs(&t.req(2, RoomRequest::Teams { on: true, colors: false }), 2)[0]["error"], msg::HOST_ONLY);
+        assert_eq!(msgs(&t.req(2, RoomRequest::Teams { on: true, colors: false, random: false }), 2)[0]["error"], msg::HOST_ONLY);
         // Teams off clears it.
-        let s = last_state(&t.req(1, RoomRequest::Teams { on: false, colors: false }), 2);
+        let s = last_state(&t.req(1, RoomRequest::Teams { on: false, colors: false, random: false }), 2);
         assert_eq!(s["teamColors"], serde_json::json!(false));
+    }
+
+    const RANDOM: RoomRequest = RoomRequest::Teams { on: true, colors: false, random: true };
+
+    /// The members' teams by slot (`None`: an empty slot).
+    fn teams_of(t: &T, code: &str) -> Vec<Option<u8>> {
+        t.book.rooms[code].slots.iter().map(|m| m.as_ref().map(|m| m.team)).collect()
+    }
+
+    /// The teams' slots, each team in slot order, the teams by their first slot.
+    fn split_of(teams: &[Option<u8>]) -> Vec<Vec<usize>> {
+        let mut split: Vec<(u8, Vec<usize>)> = Vec::new();
+        for (i, t) in teams.iter().enumerate() {
+            let Some(t) = t else { continue };
+            match split.iter_mut().find(|(c, _)| c == t) {
+                Some((_, v)) => v.push(i),
+                None => split.push((*t, vec![i])),
+            }
+        }
+        split.into_iter().map(|(_, v)| v).collect()
+    }
+
+    /// The teammates (pairs of slots) of a split.
+    fn pairs_of(split: &[Vec<usize>]) -> Vec<Vec<usize>> {
+        split.iter().filter(|t| t.len() == 2).cloned().collect()
+    }
+
+    /// A game of `conns` from the ready to everyone back (a minute later: no request limit).
+    fn play_game(t: &mut T, code: &str, conns: &[ConnId]) -> Vec<Output> {
+        t.now += Duration::from_secs(60);
+        ready_all(t, conns);
+        assert!(!tickets(t, code, conns).matched.is_empty(), "the game starts");
+        let mut out = vec![];
+        for &c in conns {
+            out = t.req(c, RoomRequest::Back { pickers: None, wins: None });
+        }
+        out
+    }
+
+    /// RANDOM (Sarah's board, 2026-11-30): the host picking it deals two against two, in the
+    /// rainbow team battle, and takes back the lock-ins; going round to it again deals again,
+    /// and so does every game; a deal never puts the last deal's teammates together.
+    #[test]
+    fn random_teams_deal_two_against_two_and_never_the_same_teammates() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        t.req(1, RoomRequest::Slot { slot: 3, open: true });
+        t.req(1, RoomRequest::Slot { slot: 4, open: true });
+        for n in 2..=4 {
+            join(&mut t, n, &code);
+        }
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None });
+        let s = last_state(&t.req(1, RANDOM), 2);
+        assert_eq!(
+            (s["teams"].clone(), s["teamColors"].clone(), s["randomTeams"].clone()),
+            (serde_json::json!(true), serde_json::json!(false), serde_json::json!(true))
+        );
+        assert_eq!(s["slots"][1]["player"]["ready"], serde_json::json!(false));
+        let mut last = split_of(&teams_of(&t, &code));
+        let mut seen = HashSet::new();
+        for round in 0..40 {
+            if round % 2 == 0 {
+                // The host goes round: FFA, then RANDOM again.
+                t.now += Duration::from_secs(60);
+                t.req(1, RoomRequest::Teams { on: false, colors: false, random: false });
+                t.req(1, RANDOM);
+            } else {
+                play_game(&mut t, &code, &[1, 2, 3, 4]);
+            }
+            let split = split_of(&teams_of(&t, &code));
+            assert_eq!(split.len(), 2, "{split:?}");
+            assert!(split.iter().all(|team| team.len() == 2), "{split:?}");
+            assert_ne!(pairs_of(&split), pairs_of(&last), "round {round}: the same teammates again");
+            seen.insert(split.clone());
+            last = split;
+        }
+        // Every pairing comes up.
+        assert_eq!(seen.len(), 3, "{seen:?}");
+        // The players change the dealt teams (A on their panels): the next deal goes by the teams
+        // they played, players 1 and 2 against 3 and 4.
+        for _ in 0..10 {
+            t.now += Duration::from_secs(60);
+            for (c, team) in [(1, 0), (2, 0), (3, 1), (4, 1)] {
+                t.req(c, RoomRequest::Team { team });
+            }
+            play_game(&mut t, &code, &[1, 2, 3, 4]);
+            let split = split_of(&teams_of(&t, &code));
+            assert_ne!(pairs_of(&split), vec![vec![0, 1], vec![2, 3]]);
+        }
+        // Asking for RANDOM again while it is on deals nothing.
+        let before = teams_of(&t, &code);
+        t.req(1, RANDOM);
+        assert_eq!(teams_of(&t, &code), before);
+        // Another kind of Teams ends it.
+        let s = last_state(&t.req(1, RoomRequest::Teams { on: true, colors: true, random: false }), 2);
+        assert_eq!((s["teamColors"].clone(), s["randomTeams"].clone()), (serde_json::json!(true), serde_json::json!(false)));
+        let before = teams_of(&t, &code);
+        play_game(&mut t, &code, &[1, 2, 3, 4]);
+        assert_eq!(teams_of(&t, &code), before);
+    }
+
+    /// RANDOM with three players: a random two against one (P+ gives each their own team), never
+    /// the same two twice in a row; each player can change their team, until the next deal.
+    #[test]
+    fn random_teams_deal_three_players_two_against_one() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        t.req(1, RoomRequest::Slot { slot: 3, open: true });
+        for n in 2..=3 {
+            join(&mut t, n, &code);
+        }
+        t.req(1, RANDOM);
+        let mut last = split_of(&teams_of(&t, &code));
+        let mut alone = HashSet::new();
+        for round in 0..30 {
+            let split = split_of(&teams_of(&t, &code));
+            let mut sizes: Vec<usize> = split.iter().map(Vec::len).collect();
+            sizes.sort();
+            assert_eq!(sizes, vec![1, 2], "{split:?}");
+            if round > 0 {
+                assert_ne!(pairs_of(&split), pairs_of(&last), "round {round}: the same two again");
+            }
+            alone.insert(split.iter().find(|t| t.len() == 1).unwrap()[0]);
+            last = split;
+            play_game(&mut t, &code, &[1, 2, 3]);
+        }
+        assert_eq!(alone.len(), 3, "{alone:?}");
+        // A dealt team can be changed.
+        let mine = teams_of(&t, &code)[0].unwrap();
+        let other = (mine + 1) % TEAM_COUNT;
+        t.req(1, RoomRequest::Team { team: other });
+        assert_eq!(teams_of(&t, &code)[0], Some(other));
+    }
+
+    /// RANDOM: two players get a colour each; a player who joins, or plays again after sitting
+    /// out, goes on the smaller team; a player who leaves leaves two against one.
+    #[test]
+    fn random_teams_put_a_new_player_on_the_smaller_team() {
+        for _ in 0..20 {
+            let mut t = T::new();
+            let code = create(&mut t, 1);
+            t.req(1, RoomRequest::Slot { slot: 3, open: true });
+            t.req(1, RoomRequest::Slot { slot: 4, open: true });
+            join(&mut t, 2, &code);
+            t.req(1, RANDOM);
+            let teams = teams_of(&t, &code);
+            assert_ne!(teams[0], teams[1]);
+            // The third makes it two against one.
+            join(&mut t, 3, &code);
+            let split = split_of(&teams_of(&t, &code));
+            assert_eq!(split.len(), 2, "{split:?}");
+            // The fourth goes on the one.
+            join(&mut t, 4, &code);
+            let split = split_of(&teams_of(&t, &code));
+            assert!(split.len() == 2 && split.iter().all(|t| t.len() == 2), "{split:?}");
+            // One sits out (no deal: two against one), plays again: back on the smaller team.
+            sit(&mut t, 4, 4, true);
+            let before = teams_of(&t, &code);
+            t.req(4, RoomRequest::Team { team: before[0].unwrap() });
+            sit(&mut t, 4, 4, false);
+            let split = split_of(&teams_of(&t, &code));
+            assert!(split.len() == 2 && split.iter().all(|t| t.len() == 2), "{split:?}");
+            // One leaves: two against one, as they are.
+            let before = teams_of(&t, &code);
+            t.req(2, RoomRequest::Leave);
+            let after = teams_of(&t, &code);
+            assert_eq!((after[0], after[2], after[3]), (before[0], before[2], before[3]));
+        }
+    }
+
+    /// RANDOM with a set (Sarah's board, 2026-11-30): the deal before game 1 plays the whole set;
+    /// the game that ends it deals again.
+    #[test]
+    fn random_teams_keep_a_sets_teams_until_it_is_over() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        t.req(1, RoomRequest::Slot { slot: 3, open: true });
+        t.req(1, RoomRequest::Slot { slot: 4, open: true });
+        for n in 2..=4 {
+            join(&mut t, n, &code);
+        }
+        let mut r = Ruleset { best_of: 3, strikes: vec![1, 2, 1], ..Default::default() };
+        r.normalize();
+        let mut out = vec![];
+        t.book.apply_ruleset(&code, r, Some("BCDFGH".into()), &mut out).unwrap();
+        t.req(1, RANDOM);
+        let dealt = teams_of(&t, &code);
+        let pairs = pairs_of(&split_of(&dealt));
+        // Game 1, then everyone back: the set goes on with its teams.
+        ready_all(&mut t, &[1, 2, 3, 4]);
+        let done = tickets(&mut t, &code, &[1, 2, 3, 4]);
+        let set = done.matched[0].1.set.clone().expect("the set ticket");
+        let side0: Vec<usize> = set.members[0].iter().map(|&p| p as usize).collect();
+        assert!(pairs.contains(&side0), "{pairs:?} {side0:?}");
+        for n in 1..=4 {
+            t.req(n, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
+        }
+        for n in 1..=4 {
+            t.req(n, RoomRequest::Back { pickers: None, wins: None });
+        }
+        assert!(t.book.rooms[&code].set_on());
+        assert_eq!(teams_of(&t, &code), dealt);
+        // Nor can the host deal one.
+        t.req(1, RoomRequest::Teams { on: false, colors: false, random: false });
+        assert_eq!(teams_of(&t, &code), dealt);
+        // Game 2 wins it: a new deal, other teammates.
+        ready_all(&mut t, &[1, 2, 3, 4]);
+        tickets(&mut t, &code, &[1, 2, 3, 4]);
+        for n in 1..=4 {
+            t.req(n, RoomRequest::Result { game: 2, winner_side: 0, stage: 0x21 });
+        }
+        for n in 1..=4 {
+            t.req(n, RoomRequest::Back { pickers: None, wins: None });
+        }
+        assert!(!t.book.rooms[&code].set_on());
+        let split = split_of(&teams_of(&t, &code));
+        assert!(split.len() == 2 && split.iter().all(|t| t.len() == 2), "{split:?}");
+        assert_ne!(pairs_of(&split), pairs);
     }
 
     #[test]
@@ -4381,7 +4699,7 @@ mod tests {
         let mut t = T::new();
         let code = create(&mut t, 1);
         t.req(1, RoomRequest::Slot { slot: 3, open: true });
-        t.req(1, RoomRequest::Teams { on: true, colors: false });
+        t.req(1, RoomRequest::Teams { on: true, colors: false, random: false });
         join(&mut t, 2, &code);
         join(&mut t, 3, &code);
         for c in 1..=3 {
@@ -4412,7 +4730,7 @@ mod tests {
         // Slots 1 and 3, Teams on: still a 1v1.
         t.req(1, RoomRequest::Slot { slot: 3, open: true });
         t.req(1, RoomRequest::Slot { slot: 2, open: false });
-        t.req(1, RoomRequest::Teams { on: true, colors: false });
+        t.req(1, RoomRequest::Teams { on: true, colors: false, random: false });
         join(&mut t, 2, &code);
         ready_all(&mut t, &[1, 2]);
         let addr = |n: u8| SocketAddrV4::new([203, 0, 113, n].into(), 41000 + n as u16);
@@ -4490,7 +4808,7 @@ mod tests {
         assert_eq!(last_state(&join(&mut t, 4, &other), 4)["kind"], "twos");
         // A party has no settings.
         for req in [
-            RoomRequest::Teams { on: true, colors: false },
+            RoomRequest::Teams { on: true, colors: false, random: false },
             RoomRequest::Slot { slot: 3, open: true },
             RoomRequest::Public { public: true, friends: false },
             RoomRequest::SitOut { slot: 1, sit_out: true },

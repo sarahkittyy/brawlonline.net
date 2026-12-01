@@ -681,7 +681,7 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     the team colour's shades and keep the team. A 2-against-1 team
     battle in the teams' costumes: SESSION teams 3, gmSelCharData+0x33 1 (no glow), every player's
     match costume of their team's colour; blue walks off, 0 checksum mismatches, back in the room,
-    and one more press is FFA."""
+    one more press is RANDOM (2026-11-30) and one more FFA."""
     test = "team-colours"
     users = [backend.create_user(n, n[:4].upper()) for n in ("tcara", "tcbo", "tccy")]
     a, b, c = gs = [_boot(dolphin, f"roomtc-{x}", backend, u, gpu_backend, test, "gameplay", artifacts=ART)
@@ -819,13 +819,140 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     assert common and not bad, (len(common), bad[:5])
     _wait(lambda: all(g.scene() == CSS for g in gs), 180, "all back on the room's CSS")
     until_view(a, lambda v: v["status"] == 0 and v["game"] == game + 1, "the room waiting", timeout=60)
-    # One more press: FFA, with the hand off the player box (R there is P+'s player colour only).
+    # One more press: RANDOM, then FFA, with the hand off the player box (R there is P+'s player
+    # colour only).
     a.steps("wait 60")
     print(f"A's hand after the game: {hand(a)}, button {hex(_u32(a, _u32(a, css_area(a) + 0x1A8) + 0xAC))}")
     hand_to(a, -23.0, 10.5)
     a.steps("tap R 8", "wait 30")
-    until_view(a, lambda v: not v["flags"] & (ppom.RF_TEAMS | ppom.RF_TEAM_COLORS), "FFA")
+    until_view(a, lambda v: v["flags"] & ppom.RF_RANDOM_TEAMS and not v["flags"] & ppom.RF_TEAM_COLORS, "RANDOM")
+    a.steps("tap R 8", "wait 30")
+    until_view(a, lambda v: not v["flags"] & (ppom.RF_TEAMS | ppom.RF_TEAM_COLORS | ppom.RF_RANDOM_TEAMS), "FFA")
     a.shot("06-ffa-again")
+
+
+def test_room_random_teams(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                           gpu_backend: str) -> None:
+    """RANDOM (Sarah's board, 2026-11-30): the host's FFA / TEAMS button goes FFA, rainbow TEAMS,
+    TEAMS, RANDOM in rainbow letters: P+'s random teams in its rainbow team battle, the teams dealt
+    by mm. Two players who join go on the smaller team, so three are two against one; a player
+    changes theirs with A on the panel; the game plays the teams as they are, with the team glow
+    (SESSION teams 2, gmSelCharData+0x33 2), 0 checksum mismatches; back in the room mm has dealt
+    again, two against one, and the game's two teammates are not together; one more press is FFA."""
+    test = "random-teams"
+    users = [backend.create_user(n, n[:4].upper()) for n in ("rtara", "rtbo", "rtcy")]
+    a, b, c = gs = [_boot(dolphin, f"roomrt-{x}", backend, u, gpu_backend, test, "gameplay", artifacts=ART)
+                    for x, u in zip("abc", users)]
+    _all(*[g.to_main_menu for g in gs])
+    _all(*[g.to_online_page for g in gs])
+
+    code = create_room(a)
+    pick(a)
+    hand_to(a, PANEL_X[2], -10.0)
+    a.steps("tap A 8", "wait 30")
+    until_view(a, lambda v: v["slots"][2]["bits"] & ppom.SLOT_OPEN, "slot 3 open")
+    kinds = ppom.RF_TEAMS | ppom.RF_TEAM_COLORS | ppom.RF_RANDOM_TEAMS
+    for want, what in ((ppom.RF_TEAMS, "rainbow TEAMS"), (ppom.RF_TEAMS | ppom.RF_TEAM_COLORS, "TEAMS"),
+                       (ppom.RF_TEAMS | ppom.RF_RANDOM_TEAMS, "RANDOM")):
+        a.steps("tap R 8", "wait 30")
+        until_view(a, lambda v, want=want: v["flags"] & kinds == want, what)
+    hand_to(a, -23.0, 10.5)   # back on Fox
+    a.steps("wait 30")
+    a.shot("02-random")
+
+    _all(lambda: to_join_room(b), lambda: to_join_room(c))
+    pick(b, right=1)
+    pick(c, right=4)
+    for g in gs:
+        B.write_rules(g.c, stocks=1, minutes=1, items_off=True)
+        ppom.allow_test_rules(g.c)
+    type_room_code(b, code)
+    until_view(b, lambda v: v["flags"] & ppom.RF_IN, "B in the room")
+    v = until_view(a, lambda v: v["slots"][1]["bits"] & ppom.SLOT_TAKEN, "B in A's view")
+    assert v["slots"][1]["team"] != v["slots"][0]["team"], v["slots"][:2]
+    type_room_code(c, code)
+    until_view(c, lambda v: v["flags"] & ppom.RF_IN, "C in the room")
+
+    def teams(v: dict[str, Any]) -> list[int]:
+        return [s["team"] for s in v["slots"][:3]]
+
+    def two_against_one(v: dict[str, Any]) -> bool:
+        t = teams(v)
+        return all(s["bits"] & ppom.SLOT_TAKEN for s in v["slots"][:3]) and sorted(t.count(x) for x in set(t)) == [1, 2]
+
+    v = until_view(a, two_against_one, "C on the smaller team: two against one")
+    print(f"dealt and joined: {teams(v)}")
+    for g in gs:
+        g.steps("wait 30")
+        g.shot("03-joined")
+
+    # C changes team with A on its panel: with A if C is alone, else with the one it is not with.
+    t = teams(v)
+    mate = 0 if t.count(t[2]) == 1 or t[2] == t[1] else 1
+    hand_to(c, PANEL_X[2], -10.0)
+    for _ in range(3):
+        if teams(room_view(a))[2] == t[mate]:
+            break
+        c.steps("tap A 8", "wait 30")
+    v = until_view(a, lambda v: teams(v)[2] == t[mate], f"C with player {mate + 1}")
+    played = teams(v)
+    pair = sorted(i for i in range(3) if played.count(played[i]) == 2)
+    assert pair == sorted([2, mate]), (played, pair)
+    print(f"played: {played}, teammates {pair}")
+
+    game = room_view(a)["game"]
+    for g in gs:
+        g.steps("tap START 8", "wait 10")
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] in ("running", "error", "ended") for g in gs),
+                    240, "the room's game running on all three")
+    st = [online_set.gstatus(g.c) for g in gs]
+    assert all(s["phase"] == "running" for s in st), [(s["phase"], s.get("error")) for s in st]
+    for g in gs:
+        se = ppom.read_session(g.c, ppom.find_block(g.c))
+        assert se["teams"] == ppom.TEAMS_RAINBOW and se["game"] == game, se
+        assert [pl["team"] for pl in se["players"][:3]] == played, se
+        assert sel_teams(g) == 2, (g.name, sel_teams(g))   # the rainbow team battle: the glow
+    time.sleep(8)
+    for g in gs:
+        g.shot("04-random-teams-battle")
+
+    from ppharness import flows as F
+    solo = next(i for i in range(3) if i not in pair)
+    walker = gs[solo]
+    with contextlib.suppress(Exception):
+        F.fight([F.Seat(walker.c, solo, 0, "solo")], 60 * 60, mode="selfdestruct", seed="rt",
+                stop=lambda: online_set.gstatus(walker.c)["phase"] != "running")
+    try:
+        online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] != "running" for g in gs), 240,
+                        "the game to end")
+    except TimeoutError:
+        for g in gs:
+            g.shot("04-timeout")
+        raise AssertionError(f"the game did not end: {[online_set.gstatus(g.c) for g in gs]}")
+    st = [online_set.gstatus(g.c) for g in gs]
+    limit = min(s["current_frame"] for s in st) - online_set.CONFIRM_MARGIN
+    cks = [{r[0]: r[1] for r in g.c.call("gprb_checksums", since=0)["rows"] if r[0] <= limit} for g in gs]
+    common = sorted(set(cks[0]) & set(cks[1]) & set(cks[2]))
+    bad = [f for f in common if not cks[0][f] == cks[1][f] == cks[2][f]]
+    print(f"random teams: frames {[s['current_frame'] for s in st]}, end {[s['end_reason'] for s in st]}, "
+          f"checksums compared {len(common)}, mismatches {len(bad)}")
+    assert common and not bad, (len(common), bad[:5])
+
+    # Back in the room: dealt again, two against one, the game's teammates apart.
+    _wait(lambda: all(g.scene() == CSS for g in gs), 180, "all back on the room's CSS")
+    v = until_view(a, lambda v: v["status"] == 0 and v["game"] == game + 1, "the room waiting", timeout=60)
+    assert two_against_one(v), teams(v)
+    again = teams(v)
+    assert again[pair[0]] != again[pair[1]], (played, again)
+    print(f"dealt again: {again}")
+    for g in gs:
+        g.steps("wait 60")
+        g.shot("05-dealt-again")
+    a.steps("wait 60")
+    hand_to(a, -23.0, 10.5)
+    a.steps("tap R 8", "wait 30")
+    until_view(a, lambda v: not v["flags"] & kinds, "FFA")
+    a.shot("06-ffa")
 
 
 def write_join(g: Game, code: str) -> str:

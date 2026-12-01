@@ -264,8 +264,10 @@ constexpr u8 SCREEN_ROOM_CSS = static_cast<u8>(Rooms::Screen::Room);
 // docs/design/2v2.md): the 2V2 character select's two panels; ROOM_STATUS 3 while it searches.
 // RF_FRIENDS (2026-11-14): without RF_PUBLIC, a friends-only room (docs/design/friends.md): the
 // host's button says FRIENDS.
+// RF_RANDOM_TEAMS (2026-11-30): with RF_TEAMS, RANDOM: the rainbow team battle with teams mm deals;
+// the host's button says RANDOM.
 constexpr u8 RF_IN = 1, RF_PUBLIC = 2, RF_TEAMS = 4, RF_WATCH = 8, RF_TEAM_COLORS = 0x10, RF_TWOS = 0x20,
-             RF_FRIENDS = 0x40;
+             RF_FRIENDS = 0x40, RF_RANDOM_TEAMS = 0x80;
 // The 2v2 queue's mode (Matchmaking::Mode::Twos; ppom.h MODE_TWOS).
 constexpr u8 MODE_TWOS = 5;
 // SESSION's mode while a 2v2 party's pair room is the session (Client::TickPairRoom; ppom.h
@@ -1061,11 +1063,13 @@ Response RoomResponse(const Core::CPUThreadGuard& guard, u32 payload, u16 versio
     ok = arg < SESSION_PLAYERS;
     break;
   case 5:
-    // arg 0 off, 1 the rainbow team battle, 2 the teams' costumes (2026-10-21).
+    // arg 0 off, 1 the rainbow team battle, 2 the teams' costumes (2026-10-21), 3 RANDOM
+    // (2026-11-30).
     r.op = Rooms::Op::Teams;
     r.flag = arg != 0;
     r.colors = arg == 2;
-    ok = arg <= 2;
+    r.random = arg == 3;
+    ok = arg <= 3;
     break;
   case 6:
     // arg 0 private, 1 public, 2 friends only (2026-11-14).
@@ -1672,7 +1676,8 @@ void PutRoom(std::vector<u8>& session, const Rooms::Snapshot& room, const Gprb::
   }
   session[S_ROOM_FLAGS] = RF_IN | (v.is_public ? RF_PUBLIC : 0) | (v.teams ? RF_TEAMS : 0) |
                           (v.teams && v.team_colors ? RF_TEAM_COLORS : 0) | (v.twos ? RF_TWOS : 0) |
-                          (!v.is_public && v.friends ? RF_FRIENDS : 0);
+                          (!v.is_public && v.friends ? RF_FRIENDS : 0) |
+                          (v.teams && v.random_teams ? RF_RANDOM_TEAMS : 0);
   for (size_t k = 0; k < 4; ++k)
     session[S_ROOM_CODE + k] = k < v.code.size() ? static_cast<u8>(v.code[k]) : 0;
   session[S_ROOM_HOST] = static_cast<u8>(v.host - 1);

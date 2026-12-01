@@ -181,6 +181,9 @@ struct View
   // With Teams on: P+'s plain team battle, every player in their team's costume (the user's,
   // 2026-10-21); false is its rainbow team battle, any costume and a team glow on each fighter.
   bool team_colors = false;
+  // With Teams on (never with team_colors): RANDOM, the rainbow team battle with teams mm deals
+  // (Sarah's board, 2026-11-30); false from servers before it.
+  bool random_teams = false;
   Mode mode = Mode::OneVsOne;
   Status status = Status::Waiting;
   int you = 0;   // 1-4
@@ -318,6 +321,7 @@ struct Request
   int slot = 0;        // Slot, SitOut: 1-4
   u8 team = 0;         // Team
   bool colors = false;  // Teams: the team colours (with `flag`), else the rainbow team battle
+  bool random = false;  // Teams: RANDOM (with `flag`; the rainbow team battle, mm deals the teams)
   std::string code;    // Join (normalised)
   std::string ruleset;  // Create (the launcher's box), Ruleset: a ruleset code, "" none
   bool remembered = false;  // Create: the game's own Create Room (the account's remembered ruleset)
