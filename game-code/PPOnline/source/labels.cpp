@@ -260,7 +260,8 @@ namespace Labels {
         }
     }
 
-    static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly);
+    static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
+                           bool pixel);
 
     static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -278,15 +279,94 @@ namespace Labels {
 
     bool render(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim)
     {
-        return renderImpl(tex0, text, x0, y0, x1, y1, rim, 0);
+        return renderImpl(tex0, text, x0, y0, x1, y1, rim, 0, false);
     }
 
-    bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim)
+    bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool pixel)
     {
-        return renderImpl(tex0, text, x0, y0, x1, y1, rim, 1);
+        return renderImpl(tex0, text, x0, y0, x1, y1, rim, 1, pixel);
     }
 
-    static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly)
+    // Pixel letters for a word the font cannot fit (the room's RANDOM in 40 texels: its O and M
+    // ran together): 11 rows, bit 7 the leftmost texel, 2-texel strokes as the game's own labels.
+    struct PixelGlyph {
+        char c;
+        u8 width;
+        u8 rows[11];
+    };
+    static const PixelGlyph PIXEL_GLYPHS[] = {
+        {'R', 6, {0xF8, 0xFC, 0xCC, 0xCC, 0xFC, 0xF8, 0xD8, 0xD8, 0xCC, 0xCC, 0xCC}},
+        {'A', 6, {0x78, 0xFC, 0xCC, 0xCC, 0xCC, 0xFC, 0xFC, 0xCC, 0xCC, 0xCC, 0xCC}},
+        {'N', 6, {0xCC, 0xEC, 0xEC, 0xFC, 0xFC, 0xDC, 0xDC, 0xCC, 0xCC, 0xCC, 0xCC}},
+        {'D', 5, {0xF0, 0xF8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xF8, 0xF0}},
+        {'O', 5, {0x70, 0xF8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xF8, 0x70}},
+        {'M', 7, {0xC6, 0xEE, 0xFE, 0xD6, 0xD6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6}},
+    };
+
+    static const PixelGlyph* pixelGlyph(char c)
+    {
+        for (u32 i = 0; i < sizeof(PIXEL_GLYPHS) / sizeof(PIXEL_GLYPHS[0]); i++)
+            if (PIXEL_GLYPHS[i].c == c) return &PIXEL_GLYPHS[i];
+        return NULL;
+    }
+
+    // `text` in pixel letters, a texel between two, centred in the box, into mask[w*h]; false if a
+    // letter has none or the word does not fit.
+    static bool pixelLayout(u8* mask, int w, int h, const char* text, int bx0, int by0, int bx1, int by1)
+    {
+        int width = 0, n = 0;
+        for (const char* p = text; *p; p++, n++) {
+            const PixelGlyph* g = pixelGlyph(*p);
+            if (!g) return false;
+            width += g->width + (n ? 1 : 0);
+        }
+        if (!n || width > bx1 - bx0 || 11 > by1 - by0) return false;
+        int x = bx0 + (bx1 - bx0 - width) / 2, top = by0 + (by1 - by0 - 11 + 1) / 2;
+        for (const char* p = text; *p; p++) {
+            const PixelGlyph* g = pixelGlyph(*p);
+            for (int r = 0; r < 11; r++) {
+                for (int c = 0; c < g->width; c++) {
+                    int X = x + c, Y = top + r;
+                    if ((g->rows[r] & (0x80 >> c)) && X >= 0 && X < w && Y >= 0 && Y < h) mask[Y * w + X] = 255;
+                }
+            }
+            x += g->width + 1;
+        }
+        return true;
+    }
+
+    // The 0-255 brightness of an RGB565 colour.
+    static int luma565(u16 c)
+    {
+        int r = (c >> 11) * 255 / 31, g = ((c >> 5) & 63) * 255 / 63, b = (c & 31) * 255 / 31;
+        return (r * 2 + g * 5 + b) / 8;
+    }
+
+    // A CMPR 4x4 sub-block (c0, c1, 2-bit indices) with its bright texels set to its darkest
+    // colour: the rest of the game's own word next to renderInBox's box (the button's border
+    // there is dark, its letters white).
+    static void darkenBright(u8* e)
+    {
+        u16 c0 = *(u16*)e, c1 = *(u16*)(e + 2);
+        int l0 = luma565(c0), l1 = luma565(c1);
+        int lum[4] = {l0, l1, (l0 + l1) / 2, -1};   // c0 <= c1: the mix, then clear
+        if (c0 > c1) {
+            lum[2] = (2 * l0 + l1) / 3;
+            lum[3] = (l0 + 2 * l1) / 3;
+        }
+        u32 dark = 0;
+        for (u32 k = 1; k < 4; k++)
+            if (lum[k] >= 0 && lum[k] < lum[dark]) dark = k;
+        u32 idx = *(u32*)(e + 4), out = 0;
+        for (int t = 15; t >= 0; t--) {
+            u32 k = (idx >> (2 * t)) & 3;
+            out = (out << 2) | (lum[k] > 100 ? dark : k);
+        }
+        *(u32*)(e + 4) = out;
+    }
+
+    static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
+                           bool pixel)
     {
         if (!isPtr((u32)tex0) || *(u32*)tex0 != 0x54455830 /* TEX0 */) return false;
         if (!findFont()) return false;
@@ -313,7 +393,12 @@ namespace Labels {
         if (!buf) return false;
         u8* rimBuf = buf + n;
         memset(buf, 0, n);
-        layout(buf, mw, mh, text, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0);
+        if (!pixel) {
+            layout(buf, mw, mh, text, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0);
+        } else if (!pixelLayout(buf, mw, mh, text, x0 - mx0, y0 - my0, x1 - mx0, y1 - my0)) {
+            free(buf);
+            return false;
+        }
         Mask mask = {buf, mx0, my0, mw, mh}, rimMask = {rimBuf, mx0, my0, mw, mh};
         if (fmt == 5) {
             grow(buf, rimBuf, mw, mh, rim);
@@ -349,8 +434,12 @@ namespace Labels {
                     for (int sb = 0; sb < 4; sb++) {
                         int sx = bx * 8 + (sb & 1) * 4, sy = by * 8 + (sb >> 1) * 4;
                         // In a box (a button's own art around it): only the sub-blocks inside it,
-                        // white letters on a black outline as Brawl's button labels.
-                        if (boxOnly && (sx < x0 || sy < y0 || sx + 4 > x1 || sy + 4 > y1)) continue;
+                        // white letters on a black outline as Brawl's button labels; the ones
+                        // just left and right of it lose the game's own letters.
+                        if (boxOnly && (sx < x0 || sy < y0 || sx + 4 > x1 || sy + 4 > y1)) {
+                            if (sy >= y0 && sy + 4 <= y1 && (sx + 4 == x0 || sx == x1)) darkenBright(blk + sb * 8);
+                            continue;
+                        }
                         u32 letter = boxOnly ? 1 : 0, outline = boxOnly ? 0 : 1;
                         u32 idx = 0;
                         for (int yy = 0; yy < 4; yy++) {

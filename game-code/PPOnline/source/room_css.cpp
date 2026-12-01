@@ -566,10 +566,13 @@ namespace RoomCss {
         const char* tex;
         const char* text[HEADER_STATES];   // NULL: no such state
         u8 rainbow;            // the states whose letters are rainbow (bits)
+        u8 pixel;              // the states in pixel letters (bits; Labels::renderInBox)
     };
     static const HeaderLabel HEADER[2] = {
-        {0x420, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", NULL}, 0},
-        {0x424, "MenSelchrWifi00Button12", {"FFA", "TEAMS", "TEAMS", "RANDOM"}, 1 << 1 | 1 << 3},
+        {0x420, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", NULL}, 0, 0},
+        // RANDOM in the font ran its O and M together in the 40 texels (Sarah's board, 2026-11-30:
+        // "why does it say ramdon lol").
+        {0x424, "MenSelchrWifi00Button12", {"FFA", "TEAMS", "TEAMS", "RANDOM"}, 1 << 1 | 1 << 3, 1 << 3},
     };
     static u8* s_hdrCopy[2][HEADER_STATES];
     static u32 s_hdrOrig[2];      // the game's image word of each
@@ -597,7 +600,8 @@ namespace RoomCss {
                 s_hdrCopy[b][k] = Labels::copyBlock(0x40 + bytes);
                 if (!s_hdrCopy[b][k]) return;
                 memcpy(s_hdrCopy[b][k], cur, 0x40 + bytes);
-                Labels::renderInBox(s_hdrCopy[b][k], H.text[k], 4, 4, 44, 20, 1);
+                if (!(H.pixel & (1 << k)) || !Labels::renderInBox(s_hdrCopy[b][k], H.text[k], 4, 4, 44, 20, 1, true))
+                    Labels::renderInBox(s_hdrCopy[b][k], H.text[k], 4, 4, 44, 20, 1);
                 if (H.rainbow & (1 << k)) Labels::rainbowInBox(s_hdrCopy[b][k], 4, 4, 44, 20);
             }
         }

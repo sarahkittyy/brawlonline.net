@@ -8,8 +8,12 @@ namespace Labels {
     // the font is not there.
     bool render(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim);
     // CMPR only: the label inside the box (4-texel aligned), the texture's own art around it
-    // kept; white letters with a black outline (Brawl's button labels, e.g. the CSS's ITEM).
-    bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim);
+    // kept; white letters with a black outline (Brawl's button labels, e.g. the CSS's ITEM). The
+    // texel columns just left and right of the box lose the game's own word there (its bright
+    // texels go dark: the ends of the CSS's "STAGE" stood out as white dashes). `pixel`: the word
+    // in pixel letters drawn by hand (11 texels tall, as the game's own "STAGE"), for a word too
+    // long for the font at this size (RANDOM); false if one of its letters has none.
+    bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool pixel = false);
     // After renderInBox: the letters in the box in rainbow colours, red at x0 to violet at x1, a
     // colour per 4-texel column, the black outline kept (the room's rainbow TEAMS, as P+'s own
     // rainbow TEAM BATTLE button).
