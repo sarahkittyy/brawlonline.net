@@ -25,7 +25,7 @@ import { removeTree } from "utils/remove_tree";
 
 import { isBrawlOnlineDolphinVersion, notBrawlOnlineDolphinMessage } from "./brawl_online_build";
 import { IniFile } from "./config/ini_file";
-import { isAbnormalExit, keepCrashLog } from "./crash_log";
+import { isAbnormalExit, keepCrashLog, keepEmissaryLog } from "./crash_log";
 import { dolphinToolNextTo } from "./dolphin_tool";
 import { closeEmissary, emissaryIdle } from "./emissary/close";
 import type { EmissaryRecomp } from "./emissary/emissary";
@@ -1231,6 +1231,10 @@ export class DolphinManager {
       }
       void clearRoomRequest(this.netplayOnlineDir()).catch(() => undefined);
       log.warn(`EmissaryRecomp exit code: ${exitCode?.toString(16)}, signal: ${signal}`);
+      // Its core's log, out of the rotation the next Dolphin starts (crash_log.ts).
+      void keepEmissaryLog(path.join(installation.userFolder, "Logs"))
+        .then((kept) => kept && log.info(`Kept the EmissaryRecomp run's core log as ${kept}`))
+        .catch((e) => log.error("Could not keep the EmissaryRecomp run's core log.", e));
     });
     instance.on("error", (err: Error) => log.error(err));
     await instance.start();

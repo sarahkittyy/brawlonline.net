@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { CRASH_LOGS_KEPT, isAbnormalExit, keepCrashLog } from "./crash_log";
+import { CRASH_LOGS_KEPT, EMISSARY_LOGS_KEPT, isAbnormalExit, keepCrashLog, keepEmissaryLog } from "./crash_log";
 
 describe("crash log", () => {
   let dir: string;
@@ -42,9 +42,30 @@ describe("crash log", () => {
     expect(await fs.promises.readFile(path.join(dir, "dolphin.log"), "utf-8")).toBe(`run ${CRASH_LOGS_KEPT + 1}\n`);
   });
 
+  it("keeps EmissaryRecomp runs' logs apart from the crash logs", async () => {
+    await fs.promises.writeFile(path.join(dir, "dolphin.log"), "crashed\n");
+    await keepCrashLog(dir, new Date(2026, 10, 30, 0, 1, 0));
+    for (let i = 0; i < EMISSARY_LOGS_KEPT + 1; i++) {
+      await fs.promises.writeFile(path.join(dir, "dolphin.log"), `recomp ${i}\n`);
+      await keepEmissaryLog(dir, new Date(2026, 10, 30, 0, 10 + i, 0));
+    }
+    const left = (await fs.promises.readdir(dir)).sort();
+    expect(left).toEqual([
+      "crash-2026-11-30-000100.log",
+      "dolphin.log",
+      "emissary-2026-11-30-001100.log",
+      "emissary-2026-11-30-001200.log",
+      "emissary-2026-11-30-001300.log",
+    ]);
+    expect(await fs.promises.readFile(path.join(dir, "emissary-2026-11-30-001300.log"), "utf-8")).toBe(
+      `recomp ${EMISSARY_LOGS_KEPT}\n`,
+    );
+  });
+
   it("does nothing without a log", async () => {
     expect(await keepCrashLog(path.join(dir, "missing"))).toBeNull();
     expect(await keepCrashLog(dir)).toBeNull();
+    expect(await keepEmissaryLog(dir)).toBeNull();
     expect(await fs.promises.readdir(dir)).toEqual([]);
   });
 });
