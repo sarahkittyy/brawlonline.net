@@ -288,6 +288,10 @@ class MockModsClient implements ModsService {
     // Nothing to read in dev mode.
   }
 
+  async dismissError() {
+    // No Dolphin closes in dev mode.
+  }
+
   async saveInfo(id: string): Promise<ModSaveInfo | null> {
     const build = this.builds.find((b) => b.id === id);
     if (!build?.hash) {

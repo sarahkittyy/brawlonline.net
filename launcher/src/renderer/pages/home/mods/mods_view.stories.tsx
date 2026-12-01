@@ -141,6 +141,7 @@ const Frame = ({
       onControllerChange={noop}
       onConfigureControllers={noop}
       onRefreshControllers={noop}
+      onDismissError={noop}
       onAddBuild={noop}
       onAddFolder={noop}
       onEditBuild={noop}

@@ -362,6 +362,8 @@ export interface ModsService {
   refreshControllers(): Promise<void>;
   /** Opens Dolphin's Controllers settings: over the game while one runs, else in a Dolphin of its own. */
   configureControllers(): Promise<void>;
+  /** The player closed the message saying why the last Dolphin closed: it stays gone. */
+  dismissError(): Promise<void>;
   /** The game's save in rooms (a Wii game, once hashed), or null when it has none to show. */
   saveInfo(id: string): Promise<ModSaveInfo | null>;
   /** Puts a save (a data.bin or a folder with one) in the game's store, the old one kept aside. */

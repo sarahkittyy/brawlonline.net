@@ -69,6 +69,8 @@ export type ModsViewProps = {
   onControllerChange: (controller: ModsController) => void;
   onConfigureControllers: () => void;
   onRefreshControllers: () => void;
+  /** The player closed the message saying why the last Dolphin closed (state.lastError). */
+  onDismissError: () => void;
   onAddBuild: () => void;
   onAddFolder: () => void;
   onEditBuild: (build: ModBuild) => void;
@@ -112,7 +114,8 @@ export const ModsView = (props: ModsViewProps) => {
   // The running room's game, if it is one of ours: what it is made for.
   const roomBuild = status?.room ? matchRoom(status.room.build, state?.builds ?? []).build ?? undefined : undefined;
   // Why the last Dolphin closed (a kick, a failed join), until the player closes the message; a
-  // new room clears it anyway.
+  // new room clears it anyway. Closing it also clears it in the launcher (onDismissError), so it
+  // stays closed when this page is opened again; `dismissed` hides it until that state arrives.
   const [dismissed, setDismissed] = useState<string | null>(null);
   const running = !!state?.running;
   useEffect(() => {
@@ -161,7 +164,10 @@ export const ModsView = (props: ModsViewProps) => {
             <IconButton
               size="small"
               aria-label={Messages.dismiss()}
-              onClick={() => setDismissed(state?.lastError ?? null)}
+              onClick={() => {
+                setDismissed(state?.lastError ?? null);
+                props.onDismissError();
+              }}
             >
               <CloseRoundedIcon fontSize="small" />
             </IconButton>

@@ -539,6 +539,16 @@ export class ModsManager {
     return this.settings.get().modsController ?? defaultControllerKind(this.controllers);
   }
 
+  /** The player closed the message saying why the last Dolphin closed (lastError): it stays gone
+   * when Home > Other Games is opened again, until another Dolphin closes with one. */
+  dismissError(): void {
+    if (this.lastError === null) {
+      return;
+    }
+    this.lastError = null;
+    this.emitState();
+  }
+
   async refreshControllers(): Promise<void> {
     const next = await readDolphinControllers(this.dolphin.netplayUserFolder());
     if (JSON.stringify(next) !== JSON.stringify(this.controllers)) {

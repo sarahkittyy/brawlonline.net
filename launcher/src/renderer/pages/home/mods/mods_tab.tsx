@@ -416,6 +416,7 @@ export const ModsTab = React.memo(function ModsTab() {
         onControllerChange={(controller) => void modsService.setController(controller).catch(showError)}
         onConfigureControllers={() => void modsService.configureControllers().catch(showError)}
         onRefreshControllers={() => void modsService.refreshControllers().catch(() => undefined)}
+        onDismissError={() => void modsService.dismissError().catch(() => undefined)}
         onAddBuild={() => {
           setEditingId(null);
           setAdding({ kind: "game", name: "", discPath: null, launcherPath: null, sdPath: null });

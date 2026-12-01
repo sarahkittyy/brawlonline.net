@@ -10,6 +10,7 @@ import {
   ipc_modsCodeLists,
   ipc_modsConfigureControllers,
   ipc_modsDatabaseCodes,
+  ipc_modsDismissError,
   ipc_modsEvent,
   ipc_modsGetState,
   ipc_modsHashBuild,
@@ -123,6 +124,10 @@ export default function setupModsIpc({
   });
   ipc_modsRefreshControllers.main!.handle(async () => {
     await mods.refreshControllers();
+    return { success: true };
+  });
+  ipc_modsDismissError.main!.handle(async () => {
+    mods.dismissError();
     return { success: true };
   });
   ipc_modsConfigureControllers.main!.handle(async () => {

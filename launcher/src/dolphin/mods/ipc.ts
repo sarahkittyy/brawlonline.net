@@ -79,6 +79,8 @@ export const ipc_modsRefreshControllers = makeEndpoint.main(
   <SuccessPayload>_,
 );
 
+export const ipc_modsDismissError = makeEndpoint.main("mods_dismissError", <EmptyPayload>_, <SuccessPayload>_);
+
 export const ipc_modsConfigureControllers = makeEndpoint.main(
   "mods_configureControllers",
   <EmptyPayload>_,

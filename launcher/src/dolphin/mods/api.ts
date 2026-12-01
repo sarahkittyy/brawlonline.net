@@ -5,6 +5,7 @@ import {
   ipc_modsCodeLists,
   ipc_modsConfigureControllers,
   ipc_modsDatabaseCodes,
+  ipc_modsDismissError,
   ipc_modsEvent,
   ipc_modsGetState,
   ipc_modsHashBuild,
@@ -77,6 +78,9 @@ const modsApi: ModsService = {
   },
   async configureControllers() {
     await ipc_modsConfigureControllers.renderer!.trigger({});
+  },
+  async dismissError() {
+    await ipc_modsDismissError.renderer!.trigger({});
   },
   async saveInfo(id) {
     const { result } = await ipc_modsSaveInfo.renderer!.trigger({ id });

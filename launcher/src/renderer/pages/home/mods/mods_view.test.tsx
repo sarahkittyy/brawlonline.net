@@ -78,6 +78,7 @@ const props = (state: ViewState | null, extra: Partial<ModsViewProps> = {}): Mod
   onControllerChange: vi.fn(),
   onConfigureControllers: vi.fn(),
   onRefreshControllers: vi.fn(),
+  onDismissError: vi.fn(),
   onAddBuild: vi.fn(),
   onAddFolder: vi.fn(),
   onEditBuild: vi.fn(),
@@ -768,6 +769,14 @@ describe("ModsView", () => {
     const p = props({ builds: [minus], running: false, status: null, lastError: "Room not found." });
     const { getByText } = render(<ModsView {...p} />);
     expect(getByText("Room not found.")).toBeTruthy();
+  });
+
+  it("closing why a join failed clears it in the launcher, so it stays closed on the next visit", () => {
+    const p = props({ builds: [minus], running: false, status: null, lastError: "Room not found." });
+    const { getByLabelText, queryByText } = render(<ModsView {...p} />);
+    fireEvent.click(getByLabelText(Messages.dismiss()));
+    expect(p.onDismissError).toHaveBeenCalledTimes(1);
+    expect(queryByText("Room not found.")).toBeNull();
   });
 
   it("lets the host drag a player to another slot", () => {
