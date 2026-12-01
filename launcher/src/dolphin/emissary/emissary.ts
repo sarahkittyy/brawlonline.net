@@ -1,8 +1,9 @@
 // EmissaryRecomp (https://github.com/kalomaze/EmissaryRecomp, GPLv3): Super Smash Bros. Brawl
 // statically recompiled into a native PC program, with Brawl Online's rollback. An add-on: the
 // launcher downloads its release for this computer, keeps it up to date and removes it
-// (docs/design/brawl-recompiled.md §5). It plays the files of the player's own Brawl disc, which
-// are extracted once from the Settings disc image with the bundled DolphinTool.
+// (docs/design/brawl-recompiled.md §5). It plays the player's own Brawl disc: the Settings disc
+// image itself, read in place, when its program reads images (`--probe-disc`, EmissaryRecomp PR
+// #19), or else its files, extracted once from that image with the bundled DolphinTool.
 //
 // On disk, `<netplay>/emissary-recomp/`:
 //   portable.txt, UserData/     the game's settings, saves and logs (the runtime looks for
@@ -21,7 +22,8 @@
 //                               program's volume in its mixer by the program's path (linkProgram)
 //   current.json                the version that plays (its program, its manifest, what it can do)
 //   staged.json                 a newer version, downloaded while the game ran: played next time
-//   game/DATA/                  the disc's game partition (sys/, files/); game.json says whose
+//   game/DATA/                  the disc's game partition (sys/, files/), when the program can't read
+//                               the image in place; game.json says whose (or that the image plays)
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -361,12 +363,18 @@ export type EmissaryFeatures = {
    * `-i <comm file>`, docs/design/brawl-online-core.md §12). Absent in records from before it was read.
    */
   playback?: boolean;
+  /**
+   * It reads the disc image in place (`WiiCompiled --probe-disc <image>`, EmissaryRecomp PR #19):
+   * no extracted copy of the game. Absent in records from before it was read.
+   */
+  discImages?: boolean;
 };
 
 const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
   readOnlyCard: "BRAWL_SD_VOLATILE_WRITES",
   core: "BRAWL_ONLINE_CORE",
   playback: "BRAWL_ONLINE_REPLAY_COMM",
+  discImages: "--probe-disc",
 };
 
 /** Whether `file` holds each of `markers` (read in chunks: the program is about 240 MB). */
@@ -394,7 +402,7 @@ async function fileHolds(file: string, markers: string[]): Promise<boolean[]> {
 
 /** Scans the program's files (CI's WiiCompiled, v0.6.0's engine DLLs or Linux program) for the feature switches' names. */
 export async function releaseFeatures(programDir: string): Promise<EmissaryFeatures> {
-  const found: Required<EmissaryFeatures> = { readOnlyCard: false, core: false, playback: false };
+  const found: Required<EmissaryFeatures> = { readOnlyCard: false, core: false, playback: false, discImages: false };
   const names = await fs.promises.readdir(programDir).catch(() => [] as string[]);
   const targets = names.filter((n) =>
     // Emissary: the macOS program, in Emissary.app/Contents/MacOS.
@@ -421,7 +429,23 @@ function playsOnline(record: Current | null): boolean {
     (!record.manifest || record.manifest.protocol === EMISSARY_PROTOCOL)
   );
 }
-type GameFiles = { v: 1; iso: string; size: number; mtimeMs: number; bytes: number; extractedAt: string };
+/** game.json: whose files are in game/DATA, or (`image`) that the program reads that disc image in place. */
+type GameFiles = {
+  v: 1;
+  iso: string;
+  size: number;
+  mtimeMs: number;
+  bytes: number;
+  extractedAt: string;
+  image?: boolean;
+};
+
+/** `WiiCompiled --probe-disc <image>` (or a test double): its exit code (0: it reads the image) and its `disc-probe:` line. */
+export type ProbeFn = (
+  program: string,
+  image: string,
+  signal?: AbortSignal,
+) => Promise<{ code: number | null; line: string }>;
 
 /** Runs `DolphinTool extract` (or a test double): resolves on success, rejects with its error output. */
 export type ExtractFn = (
@@ -457,6 +481,7 @@ export type EmissaryOptions = {
   tag?: string;
   fetch?: Fetch;
   extract?: ExtractFn;
+  probe?: ProbeFn;
   unpack?: UnpackFn;
   /** Asks a loader for its engine (askEngine by default). */
   askEngine?: EngineQuery;
@@ -485,6 +510,10 @@ export class EmissaryRecomp {
   private playbackRunning = 0;
   /** Whether a version plays replays, for records from before current.json said (prepareForPlayback). */
   private readonly playbackFeature = new Map<string, boolean>();
+  /** Whether a version reads disc images, for records from before current.json said (readsImages). */
+  private readonly discImagesFeature = new Map<string, boolean>();
+  /** Images a program refused (`--probe-disc`): program, image, its size and time; not asked again. */
+  private readonly probeRefused = new Set<string>();
   /**
    * The engine this computer's loader names (missingEngine), asked once while the launcher runs:
    * never written down, so an install moved to another computer is asked again there.
@@ -514,6 +543,12 @@ export class EmissaryRecomp {
   /** The extracted disc (`sys/`, `files/`). */
   get gameFolder(): string {
     return path.join(this.opts.root, "game", "DATA");
+  }
+
+  /** What the game reads (its `dvd_root`): the Settings disc image when it plays it in place, else gameFolder. */
+  async gameRoot(): Promise<string> {
+    const files = await this.readJson<GameFiles>("game.json");
+    return files?.image ? files.iso : this.gameFolder;
   }
 
   private file(name: string): string {
@@ -659,14 +694,18 @@ export class EmissaryRecomp {
     return !release.manifest || release.manifest.protocol === EMISSARY_PROTOCOL;
   }
 
-  /** The extracted files are the Settings disc's. */
+  /** The extracted files (or the image played in place) are the Settings disc's. */
   private async gameFilesCurrent(files: GameFiles | null): Promise<boolean> {
     const iso = this.opts.isoPath();
     if (!files || !iso || files.iso !== iso) {
       return false;
     }
     const stat = await fs.promises.stat(iso).catch(() => null);
-    return stat != null && stat.size === files.size && Math.trunc(stat.mtimeMs) === Math.trunc(files.mtimeMs);
+    if (stat == null || stat.size !== files.size || Math.trunc(stat.mtimeMs) !== Math.trunc(files.mtimeMs)) {
+      return false;
+    }
+    // The image plays in place only with a program that reads it (another version: extracted again).
+    return !files.image || (await this.readsImages()) != null;
   }
 
   async state({ refresh = false }: { refresh?: boolean } = {}): Promise<EmissaryState> {
@@ -717,7 +756,7 @@ export class EmissaryRecomp {
             brawlOnline: program.manifest?.brawlOnline ?? null,
           }
         : null,
-      gameFiles: files ? { bytes: files.bytes } : null,
+      gameFiles: files ? { bytes: files.image ? 0 : files.bytes } : null,
       gameFilesCurrent: filesCurrent,
       discReady,
       latest,
@@ -725,7 +764,8 @@ export class EmissaryRecomp {
       upToDate,
       downloadBytes: upToDate ? 0 : archive,
       diskBytes:
-        (program ? 0 : Math.round(archive * UNPACK_FACTOR)) + (filesCurrent ? 0 : files?.bytes ?? GAME_FILES_BYTES),
+        (program ? 0 : Math.round(archive * UNPACK_FACTOR)) +
+        (filesCurrent || program?.features?.discImages ? 0 : files?.bytes ?? GAME_FILES_BYTES),
       staged: staged?.version ?? null,
       job: this.job,
       running: this.running,
@@ -780,10 +820,16 @@ export class EmissaryRecomp {
       }
       if (!this.running) {
         await this.applyStaged();
+        await this.useImageForGame().catch((err) => this.log(`EmissaryRecomp: ${err}`));
       }
       let s = await this.state();
       if (s.status === "needsDisc" && this.opts.checkDisc) {
         await this.opts.checkDisc();
+        s = await this.state();
+      }
+      if (s.status === "needsFiles" && !this.running) {
+        // Another disc image chosen: a program that reads it in place plays it now (nothing to extract).
+        await this.useImageForGame().catch((err) => this.log(`EmissaryRecomp: ${err}`));
         s = await this.state();
       }
       if (s.status === "updateAvailable") {
@@ -1065,6 +1111,101 @@ export class EmissaryRecomp {
         throw new EmissaryError("Close EmissaryRecomp first: it plays the game files being replaced.");
       }
       await this.prepareGameFiles(signal);
+    } else {
+      // Extracted by a release before disc images: the new one plays the image and the copy goes.
+      await this._useImageForGame(signal);
+    }
+  }
+
+  /** The version that plays reads disc images in place (EmissaryFeatures.discImages). */
+  private async readsImages(): Promise<string | null> {
+    const current = await this.readJson<Current>("current.json");
+    const exe = await this.engine();
+    if (!current || !exe) {
+      return null;
+    }
+    let reads = current.features?.discImages ?? this.discImagesFeature.get(current.version);
+    if (reads === undefined) {
+      // Records from before the switch was read: read now, once.
+      reads = (await releaseFeatures(path.dirname(exe))).discImages === true;
+      this.discImagesFeature.set(current.version, reads);
+    }
+    return reads ? exe : null;
+  }
+
+  /**
+   * The Settings disc image plays in place when the program reads it (`--probe-disc`): game.json
+   * says so, and an extracted copy (about 7 GB, from before or from an image it couldn't read) is
+   * removed once nothing plays from it. Resolves to whether the image plays.
+   */
+  async useImageForGame(): Promise<boolean> {
+    if (this.job) {
+      return false;
+    }
+    return this.lock.runExclusive(() => this._useImageForGame());
+  }
+
+  private async _useImageForGame(signal?: AbortSignal): Promise<boolean> {
+    const iso = this.opts.isoPath();
+    const files = await this.readJson<GameFiles>("game.json");
+    if (files?.image && (await this.gameFilesCurrent(files))) {
+      await this.removeExtractedGame();
+      return true;
+    }
+    if (!iso || !this.opts.isoValid()) {
+      return false;
+    }
+    const exe = await this.readsImages();
+    const stat = await fs.promises.stat(iso).catch(() => null);
+    if (!exe || !stat) {
+      return false;
+    }
+    const key = `${exe}|${iso}|${stat.size}|${stat.mtimeMs}`;
+    if (this.probeRefused.has(key)) {
+      return false;
+    }
+    const probed = await (this.opts.probe ?? runProbe)(exe, iso, signal);
+    if (probed.code !== 0) {
+      // Only an answer counts: a program that didn't start or was stopped is asked again next time.
+      if (typeof probed.code === "number" && !signal?.aborted) {
+        this.probeRefused.add(key);
+      }
+      this.log(
+        `EmissaryRecomp: it can't read ${iso} in place (${probed.line || `exit ${probed.code}`}): ` +
+          "it plays extracted files",
+      );
+      return false;
+    }
+    const record: GameFiles = {
+      v: 1,
+      iso,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      bytes: 0,
+      extractedAt: new Date().toISOString(),
+      image: true,
+    };
+    await this.writeJson("game.json", record);
+    this.log(`EmissaryRecomp: plays ${iso} in place (${probed.line})`);
+    await this.removeExtractedGame();
+    await this.emit();
+    return true;
+  }
+
+  /** game/ (and a game.partial/ left by a cancelled extraction), unless a game or a replay plays from it. */
+  private async removeExtractedGame() {
+    if (this.running || this.playbackRunning > 0) {
+      return;
+    }
+    for (const dir of [path.join(this.opts.root, "game"), path.join(this.opts.root, "game.partial")]) {
+      if (await exists(dir)) {
+        try {
+          await removeTree(dir);
+          this.log(`EmissaryRecomp: removed the extracted game files ${dir} (the disc image plays in place)`);
+        } catch (err) {
+          this.log(`EmissaryRecomp: could not remove ${dir} yet: ${err instanceof Error ? err.message : err}`);
+        }
+      }
     }
   }
 
@@ -1416,6 +1557,9 @@ export class EmissaryRecomp {
     if (!stat) {
       throw new EmissaryError(`The disc image ${iso} was not found.`);
     }
+    if (await this._useImageForGame(signal)) {
+      return;
+    }
     this.setJob({ kind: "gameFiles", phase: "gameFiles", current: 0, total: 100 });
     const gameRoot = path.join(this.opts.root, "game");
     const partial = `${gameRoot}.partial`;
@@ -1589,6 +1733,44 @@ export const unpackArchive: UnpackFn = async (archive, dir, signal) => {
     );
   });
 };
+
+/** How long `--probe-disc` may take: a freshly installed program starts slowly (antivirus scans, a cold disk). */
+const PROBE_TIMEOUT_MS = 180_000;
+
+/** `WiiCompiled --probe-disc <image>`: whether the program reads the image in place (it writes nothing). */
+export const runProbe: ProbeFn = (program, image, signal) =>
+  new Promise((resolve) => {
+    let out = "";
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(program, ["--probe-disc", image], {
+        cwd: path.dirname(program),
+        windowsHide: true,
+        signal,
+        timeout: PROBE_TIMEOUT_MS,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch (err) {
+      resolve({ code: null, line: String(err) });
+      return;
+    }
+    child.stdout?.on("data", (d) => {
+      if (out.length < 65536) {
+        out += String(d);
+      }
+    });
+    child.on("error", (err) => resolve({ code: null, line: err.message }));
+    child.on("close", (code) =>
+      resolve({
+        code,
+        line:
+          out
+            .split(/\r?\n/)
+            .find((l) => l.startsWith("disc-probe:"))
+            ?.trim() ?? "",
+      }),
+    );
+  });
 
 /** `DolphinTool extract -g`: only the game partition, as `<out>/DATA/{sys,files}`. */
 export const runExtract: ExtractFn = (tool, iso, out, onPercent, signal) =>

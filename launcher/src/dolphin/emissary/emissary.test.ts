@@ -8,6 +8,7 @@ import { ZipFile } from "yazl";
 
 import { BRAWL_BANNER_SIZE, brawlSaveDir } from "../install/brawl_save";
 import {
+  type ProbeFn,
   compareTags,
   EMISSARY_API,
   EmissaryCancelled,
@@ -64,11 +65,11 @@ const releaseZip = (marker: string, online = true) =>
 // A release from EmissaryRecomp's CI: WiiCompiled.exe with Brawl Online's core, its DLLs, Sys/,
 // wii_bootstrap/ and a portable.txt + UserData of its own, in one top folder. `split`: a release
 // since the older CPUs' engine has a download of its own (its loader answers --engine).
-const ciZip = (marker: string, { core = true, playback = true, split = false } = {}) =>
+const ciZip = (marker: string, { core = true, playback = true, split = false, images = false } = {}) =>
   zipOf({
     "EmissaryRecomp/WiiCompiled.exe": `exe ${marker} BRAWL_SD_VOLATILE_WRITES${core ? " BRAWL_ONLINE_CORE" : ""}${
       core && playback ? " BRAWL_ONLINE_REPLAY_COMM" : ""
-    }${split ? " --engine" : ""}`,
+    }${split ? " --engine" : ""}${images ? " --probe-disc" : ""}`,
     ...(split ? { "EmissaryRecomp/engine_usa.dll": `v3 ${marker}` } : {}),
     "EmissaryRecomp/SDL3.dll": "sdl",
     "EmissaryRecomp/Sys/files.txt": "sys",
@@ -253,6 +254,9 @@ describe("EmissaryRecomp", () => {
   let damageEngineDownloads: boolean;
   let extracts: number;
   let isoValid: boolean;
+  /** --probe-disc's double: its exit code, and the images it was asked about. */
+  let probeCode: number;
+  let probed: string[];
 
   const published = (tag: string) => (tag === latest.tag ? latest : older[tag]);
   const fetchImpl = async (url: string) => {
@@ -312,6 +316,10 @@ describe("EmissaryRecomp", () => {
         await fs.promises.writeFile(path.join(out, "DATA", "sys", "main.dol"), "dol");
         onPercent(100);
       },
+      probe: async (_program, image) => {
+        probed.push(image);
+        return { code: probeCode, line: probeCode === 0 ? "disc-probe: ok format=iso id=RSBE01 revision=1" : "" };
+      },
       onChange: (s) => states.push(s),
     });
 
@@ -330,6 +338,8 @@ describe("EmissaryRecomp", () => {
     failEngineDownloads = false;
     damageEngineDownloads = false;
     isoValid = true;
+    probeCode = 0;
+    probed = [];
   });
 
   afterEach(async () => {
@@ -395,6 +405,118 @@ describe("EmissaryRecomp", () => {
     await em.install();
     expect(extracts).toBe(2);
     expect((await em.state()).status).toBe("ready");
+  });
+
+  describe("the disc image read in place (--probe-disc)", () => {
+    const extracted = (em: EmissaryRecomp) => fs.existsSync(path.join(em.root, "game"));
+
+    it("plays the Settings disc itself: nothing extracted, no room asked for it", async () => {
+      latest = { tag: "v0.7.8", zip: await ciZip("0.7.8", { images: true }) };
+      const em = make();
+      const s = await em.install();
+      expect(s.status).toBe("ready");
+      expect(extracts).toBe(0);
+      expect(probed).toEqual([iso]);
+      expect(await em.gameRoot()).toBe(iso);
+      expect(extracted(em)).toBe(false);
+      expect(s.diskBytes).toBe(0);
+      expect(s.gameFiles).toEqual({ bytes: 0 });
+      expect(await em.prepareForPlay()).toMatchObject({ version: "v0.7.8" });
+    });
+
+    it("extracts an image the program can't read in place (NKit, LZMA)", async () => {
+      latest = { tag: "v0.7.8", zip: await ciZip("0.7.8", { images: true }) };
+      probeCode = 2;
+      const em = make();
+      expect((await em.install()).status).toBe("ready");
+      expect(extracts).toBe(1);
+      expect(await em.gameRoot()).toBe(em.gameFolder);
+      // Not asked again about the same image (the launcher tidies the game files every so often).
+      expect(await em.useImageForGame()).toBe(false);
+      expect(await em.prepareForPlay()).toMatchObject({ version: "v0.7.8" });
+      expect(probed).toEqual([iso]);
+      expect(await em.gameRoot()).toBe(em.gameFolder);
+    });
+
+    it("asks again after a probe that got no answer (the program didn't start in time)", async () => {
+      latest = { tag: "v0.7.8", zip: await ciZip("0.7.8", { images: true }) };
+      probeCode = -1;
+      const em = make();
+      (em as unknown as { opts: { probe: ProbeFn } }).opts.probe = async (_program, image) => {
+        probed.push(image);
+        return probeCode < 0 ? { code: null, line: "" } : { code: 0, line: "disc-probe: ok" };
+      };
+      await em.install();
+      expect(extracts).toBe(1);
+      probeCode = 0;
+      expect(await em.useImageForGame()).toBe(true);
+      expect(probed).toEqual([iso, iso]);
+      expect(await em.gameRoot()).toBe(iso);
+      expect(extracted(em)).toBe(false);
+    });
+
+    it("removes the extracted copy when the launcher tidies up, not while the game plays from it", async () => {
+      latest = { tag: "v0.7.7", zip: await ciZip("0.7.7") };
+      const em = make();
+      await em.install();
+      // The new release came while the launcher was closed (its auto-update installs it).
+      latest = { tag: "v0.7.8", zip: await ciZip("0.7.8", { images: true }) };
+      em.setRunning(true);
+      await em.install();
+      (em as unknown as { running: boolean }).running = false;
+      await (em as unknown as { applyStaged: () => Promise<void> }).applyStaged();
+      em.setPlaybackRunning(true);
+      expect(await em.useImageForGame()).toBe(true);
+      expect(await em.gameRoot()).toBe(iso);
+      expect(extracted(em)).toBe(true);
+      em.setPlaybackRunning(false);
+      expect(await em.useImageForGame()).toBe(true);
+      expect(extracted(em)).toBe(false);
+      expect(probed).toEqual([iso]);
+    });
+
+    it("removes the files an earlier release extracted, once the new one reads the image", async () => {
+      latest = { tag: "v0.7.7", zip: await ciZip("0.7.7") };
+      const em = make();
+      await em.install();
+      expect(extracts).toBe(1);
+      expect(probed).toEqual([]);
+      expect(await em.gameRoot()).toBe(em.gameFolder);
+
+      latest = { tag: "v0.7.8", zip: await ciZip("0.7.8", { images: true }) };
+      await em.install();
+      expect(extracts).toBe(1);
+      expect(await em.gameRoot()).toBe(iso);
+      expect(extracted(em)).toBe(false);
+    });
+
+    it("keeps the extracted files while the game plays from them, and removes them at the next Play", async () => {
+      latest = { tag: "v0.7.7", zip: await ciZip("0.7.7") };
+      const em = make();
+      await em.install();
+      latest = { tag: "v0.7.8", zip: await ciZip("0.7.8", { images: true }) };
+      em.setRunning(true);
+      await em.install();
+      expect(await em.stagedVersion()).toBe("v0.7.8");
+      expect(extracted(em)).toBe(true);
+      // Closed without setRunning(false) having switched yet: Play switches, then plays the image.
+      (em as unknown as { running: boolean }).running = false;
+      expect(await em.prepareForPlay()).toMatchObject({ version: "v0.7.8" });
+      expect(await em.gameRoot()).toBe(iso);
+      expect(extracted(em)).toBe(false);
+    });
+
+    it("plays another disc image chosen in Settings without extracting it", async () => {
+      latest = { tag: "v0.7.8", zip: await ciZip("0.7.8", { images: true }) };
+      const em = make();
+      await em.install();
+      iso = path.join(dir, "rev2.rvz");
+      await fs.promises.writeFile(iso, "another disc");
+      expect((await em.state()).status).toBe("needsFiles");
+      expect(await em.prepareForPlay()).toMatchObject({ version: "v0.7.8" });
+      expect(await em.gameRoot()).toBe(iso);
+      expect(extracts).toBe(0);
+    });
   });
 
   it("refuses a damaged download and leaves nothing installed", async () => {
@@ -909,17 +1031,35 @@ describe("release manifest and features", () => {
         path.join(dir, "WiiCompiled.exe"),
         Buffer.concat([big, Buffer.from("BRAWL_ONLINE_CORE..BRAWL_SD_VOLATILE_WRITES")]),
       );
-      expect(await releaseFeatures(dir)).toEqual({ readOnlyCard: true, core: true, playback: false });
+      expect(await releaseFeatures(dir)).toEqual({
+        readOnlyCard: true,
+        core: true,
+        playback: false,
+        discImages: false,
+      });
       await fs.promises.writeFile(path.join(dir, "WiiCompiled.exe"), "BRAWL_ONLINE_IPC BRAWL_SD_VOLATILE_WRITES");
-      expect(await releaseFeatures(dir)).toEqual({ readOnlyCard: true, core: false, playback: false });
+      expect(await releaseFeatures(dir)).toEqual({
+        readOnlyCard: true,
+        core: false,
+        playback: false,
+        discImages: false,
+      });
       // The switch may be in a DLL (CI's engine_usa.dll has the core).
-      await fs.promises.writeFile(path.join(dir, "engine_usa.dll"), "BRAWL_ONLINE_CORE BRAWL_ONLINE_REPLAY_COMM");
-      expect(await releaseFeatures(dir)).toEqual({ readOnlyCard: true, core: true, playback: true });
+      await fs.promises.writeFile(
+        path.join(dir, "engine_usa.dll"),
+        "BRAWL_ONLINE_CORE BRAWL_ONLINE_REPLAY_COMM --probe-disc",
+      );
+      expect(await releaseFeatures(dir)).toEqual({ readOnlyCard: true, core: true, playback: true, discImages: true });
       // macOS: Emissary.app/Contents/MacOS/Emissary.
       const macos = path.join(dir, "MacOS");
       await fs.promises.mkdir(macos);
       await fs.promises.writeFile(path.join(macos, "Emissary"), "BRAWL_ONLINE_CORE BRAWL_SD_VOLATILE_WRITES");
-      expect(await releaseFeatures(macos)).toEqual({ readOnlyCard: true, core: true, playback: false });
+      expect(await releaseFeatures(macos)).toEqual({
+        readOnlyCard: true,
+        core: true,
+        playback: false,
+        discImages: false,
+      });
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true });
     }

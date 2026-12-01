@@ -1148,7 +1148,7 @@ export class DolphinManager {
       const env = await prepareEmissaryLaunch(
         {
           userData: emissary.playbackUserData,
-          gameFolder: emissary.gameFolder,
+          gameFolder: await emissary.gameRoot(),
           sdCardImage,
           netplaySave: netplaySaveStore(projectPlusStoreFolder(this.netplayFolder())),
           netplayNand: await installation.nandRoot(),
@@ -1199,7 +1199,7 @@ export class DolphinManager {
     const env = await prepareEmissaryLaunch(
       {
         userData: emissary.userData,
-        gameFolder: emissary.gameFolder,
+        gameFolder: await emissary.gameRoot(),
         sdCardImage,
         netplaySave: netplaySaveStore(projectPlusStoreFolder(this.netplayFolder())),
         netplayNand: await installation.nandRoot(),

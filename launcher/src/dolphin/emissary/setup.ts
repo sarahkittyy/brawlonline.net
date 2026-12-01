@@ -145,9 +145,21 @@ export default function setupEmissaryIpc({
         .catch((err) => log.warn(`EmissaryRecomp auto-update: ${err instanceof Error ? err.message : err}`));
     }
   };
+  // Game files extracted before the program read disc images (about 7 GB) go once it plays the
+  // Settings disc in place (useImageForGame; never while the game or a replay plays from them).
+  const tidyGameFiles = async () => {
+    const em = emissary();
+    if (!dolphinManager.isEmissaryRunning() && (await em.state()).installed) {
+      await em.useImageForGame();
+    }
+  };
+  const tick = () =>
+    void autoUpdate()
+      .then(tidyGameFiles)
+      .catch((err) => log.warn(`EmissaryRecomp: ${err instanceof Error ? err.message : err}`));
   setTimeout(() => {
-    void autoUpdate();
-    setInterval(() => void autoUpdate(), AUTO_UPDATE_PLAYING_MS).unref();
+    tick();
+    setInterval(tick, AUTO_UPDATE_PLAYING_MS).unref();
   }, AUTO_UPDATE_FIRST_MS).unref();
 
   // The server's word while the game runs (update_watch.ts): a release the game heard of is looked

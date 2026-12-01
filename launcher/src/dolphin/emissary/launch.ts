@@ -15,7 +15,8 @@
 //   temporary NAND), and nothing online reads the save beyond what the session syncs
 //   (docs/game-code.md, "Online determinism"). Without a save P+ boots with there, the template's
 //   own copy plays, as before;
-// - Config.toml: the extracted disc, and the game's own 16:9 mode (Dolphin pins SYSCONF IPL.AR on;
+// - Config.toml: the game (the extracted disc, or the disc image itself), and the game's own
+//   16:9 mode (Dolphin pins SYSCONF IPL.AR on;
 //   the game frames its camera, and screen KOs, by it), whatever the player chose in F10;
 // - BRAWL_ONLINE_CORE: the netplay Dolphin's User folder (Config/Dolphin.ini with the [Online]
 //   settings, Online/ with the account and the room hand-off files, Logs/, the replays), which the
@@ -39,7 +40,7 @@ export const NETPLAY_GECKO_CONFIG = "/Project+/gc.txt";
 export type EmissaryLaunchInput = {
   /** The recomp's UserData (`<emissary-recomp>/UserData`). */
   userData: string;
-  /** The extracted disc (`.../game/DATA`). */
+  /** The game: the extracted disc (`.../game/DATA`), or the disc image the program reads in place. */
   gameFolder: string;
   /** The online card the netplay Dolphin would boot (`pponline-sd/sd.raw`). */
   sdCardImage: string;
