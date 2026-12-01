@@ -648,6 +648,11 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
     HW::Shutdown(system);
     INFO_LOG_FMT(CONSOLE, "{}", StopMessage(false, "HW shutdown"));
 
+    // A controller the game left rumbling stops now that nothing will tell it to. Only a pause
+    // did this before, so a stop without one (Confirm on Stop is off) left a GameCube adapter's
+    // controller rumbling until the adapter was unplugged.
+    ResetRumble();
+
     // The config must be restored only after the whole HW has shut down,
     // not when it is still running.
     BootManager::RestoreConfig();

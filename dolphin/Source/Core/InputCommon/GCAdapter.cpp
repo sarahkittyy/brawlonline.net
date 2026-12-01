@@ -835,6 +835,12 @@ static void Reset()
     s_read_adapter_thread.join();
   // The read thread will close the write thread
 
+#if GCADAPTER_USE_LIBUSB_IMPLEMENTATION
+  // The adapter keeps the last rumble it was sent after we let it go (at exit too), so a
+  // controller rumbling now would go on until the adapter is unplugged.
+  ResetRumbleLockNeeded();
+#endif
+
   s_read_thread_has_init.Clear();
 
   s_port_states.fill({});
