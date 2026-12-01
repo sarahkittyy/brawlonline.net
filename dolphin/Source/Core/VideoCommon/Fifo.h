@@ -103,6 +103,12 @@ public:
   // In single core mode, this runs the GPU for a single slice.
   // In dual core mode, this synchronizes with the GPU thread.
   void SyncGPUForRegisterAccess();
+  // The frame-end present (BrawlOnline::Engine::FlushGpuAtLoopTop), at a Brawl loop top: what the
+  // CPU wrote to the FIFO goes to the GPU now (the deterministic GPU thread, or single core) rather
+  // than at the next sync slot, so the frame that just ended can be shown before the loop top's
+  // pacing wait. Moves when the commands' interrupts come in emulated time. No-op for the
+  // free-running GPU thread, which reads the FIFO by itself. CPU thread.
+  void RunGpuAtLoopTop();
 
   void PushFifoAuxBuffer(const void* ptr, size_t size);
   void* PopFifoAuxBuffer(size_t size);

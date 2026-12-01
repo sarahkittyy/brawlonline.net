@@ -22,6 +22,7 @@
 #include "Core/ConfigManager.h"
 #include "Core/CoreTiming.h"
 #include "Core/Harness/Harness.h"
+#include "Core/Rollback/PresentStats.h"
 #include "Core/HW/MMIO.h"
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HW/SI/SI_DeviceGBA.h"
@@ -541,6 +542,7 @@ void SerialInterfaceManager::UpdateDevices()
   // Typically 120hz but is variable
   g_controller_interface.SetCurrentInputChannel(ciface::InputChannel::SerialInterface);
   g_controller_interface.UpdateInput();
+  Rollback::PresentStats::FrameEndTrace('S', 0);
 
   // Update channels and set the status bit if there's new data
   for (u32 i = 0; i != MAX_SI_CHANNELS; ++i)
@@ -568,6 +570,32 @@ void SerialInterfaceManager::UpdateDevices()
 
   // Polling finished
   NetPlay::SetSIPollBatching(false);
+}
+
+void SerialInterfaceManager::RelatchInputs()
+{
+  g_controller_interface.SetCurrentInputChannel(ciface::InputChannel::SerialInterface);
+  g_controller_interface.UpdateInput();
+  Rollback::PresentStats::FrameEndTrace('S', 1);
+  bool any = false;
+  for (u32 i = 0; i != MAX_SI_CHANNELS; ++i)
+  {
+    const SIDevices type = GetDeviceType(static_cast<int>(i));
+    if (type != SIDEVICE_GC_CONTROLLER && type != SIDEVICE_WIIU_ADAPTER)
+      continue;
+    u32 hi = m_channel[i].in_hi.hex, lo = m_channel[i].in_lo.hex;
+    if (m_channel[i].device->GetData(hi, lo) != DataResponse::Success)
+      continue;
+    // The ERRLATCH bit stays as the poll left it.
+    const u32 errlatch = m_channel[i].in_hi.ERRLATCH.Value();
+    m_channel[i].in_hi.hex = hi;
+    m_channel[i].in_lo.hex = lo;
+    m_channel[i].in_hi.ERRLATCH = errlatch;
+    m_status_reg.hex |= GetRDSTBit(i);
+    any = true;
+  }
+  if (any)
+    UpdateInterrupts();
 }
 
 SIDevices SerialInterfaceManager::GetDeviceType(int channel) const

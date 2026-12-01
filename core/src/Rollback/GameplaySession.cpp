@@ -603,6 +603,11 @@ struct State
   PendingOps ops;
   int iteration = 0;
   bool resim_pass = false;
+  // The running game presents at the frame's end and paces at the loop top (FrameEndPresent).
+  bool frame_end = false;
+  // This loop top's pacing wait was the engine's (Engine::PaceLoopTop): the local controller is read
+  // again after it.
+  bool paced_at_loop_top = false;
   bool spinning = false;  // this pass through the loop runs no game logic
   // The main loop watchdog (OnField): the emulated time of the game's last loop top, and the
   // reports since then.
@@ -706,6 +711,7 @@ struct State
     double speed_min = 1e9, speed_max = -1e9;
     double pad_age_sum = 0, pad_age_max = 0;
     u64 pad_age_n = 0;
+    u64 loop_top_reads = 0;  // a frame-end game's local reads after the loop top's wait
     HostPadReadStats pad_reads;  // the SI's reads of the host controllers (ReadHostPad)
     Rollback::PresentStats::Cadence cadence;  // presents, and hitches on a 59.94 Hz screen
   };
@@ -913,6 +919,9 @@ struct State
     SyncBlock sync;
     std::vector<std::vector<std::string>> tasks;
     bool sync_task_order = true;
+    // The file's Replay::SIM_VERSION: one before SIM_VERSION_FRAME_END plays as it was recorded,
+    // without the frame-end present (FrameEndPresent).
+    u32 sim = Replay::SIM_VERSION;
     std::vector<u8> session;
     std::array<u16, MAX_LOBBY_PLAYERS> holds{};  // the countdown's buttons (SETP "holds")
     std::string end_method;
@@ -1417,7 +1426,10 @@ std::array<u8, MAX_LOBBY_PLAYERS> MatchTeams(const Guest& g)
 
 // How the countdown's input is made (CountdownSlots), in the setup hash: 1 = each player's
 // buttons held at the barrier (2026-10-14; builds before ran it neutral and hash without it).
-constexpr u8 COUNTDOWN_INPUT_VERSION = 1;
+// 2 = the frame-end present (Replay::SIM_VERSION_FRAME_END, 2026-11-30): Dolphin feeds its GPU at
+// every loop top, which moves when the game's GPU interrupts come; builds of 1 and 2 cannot play
+// each other, and fail the barrier instead of desyncing.
+constexpr u8 COUNTDOWN_INPUT_VERSION = 2;
 
 // The setup key, the session's start frame and how the countdown's input is made: peers that
 // would start the rollback on different frames (builds with different start frames) or run the
@@ -4155,11 +4167,32 @@ int GekkoDelayFor(int delay)
   return s.early_input ? std::max(delay - 1, 0) : delay;
 }
 
+// The delay this player's setting gives at a round trip: a number of frames as set, or the
+// profile's pick plus what the engine adds to profiles (Engine::ProfileDelayFrames).
+// The engine's frames for the profiles (Engine::ProfileDelayFrames), for this player's controller:
+// a GameCube controller, which the frame-end present reads again after the loop top's wait. A Wii
+// controller is read at the pad thread's pass, before that wait, so its pictures may come little
+// sooner (not measured): it keeps the profile's own delay.
+int LocalPad();
+
+int EngineProfileFrames()
+{
+  return LocalPad() < 4 ? BrawlOnline::GetEngine().ProfileDelayFrames() : 0;
+}
+
+int SettingInputDelay(double rtt_ms)
+{
+  if (s.net_opts.delay)
+    return std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY);
+  return std::clamp(ProfileInputDelay(OwnDelayLevel(), GameRoundTrip(rtt_ms)) +
+                        EngineProfileFrames(),
+                    0, MAX_INPUT_DELAY);
+}
+
 int PickInputDelay(double* rtt_ms)
 {
   *rtt_ms = OwnRoundTrip();
-  return s.net_opts.delay ? std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY) :
-                            ProfileInputDelay(OwnDelayLevel(), GameRoundTrip(*rtt_ms));
+  return SettingInputDelay(*rtt_ms);
 }
 
 // A change of the player's setting since this session last looked (SetInputDelay) becomes the
@@ -4191,8 +4224,7 @@ void ApplyLiveDelay()
   const int level = OwnDelayLevel();
   if (s.delay_rtt < 0)
     s.delay_rtt = OwnRoundTrip();
-  const int delay = s.net_opts.delay ? std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY) :
-                                       ProfileInputDelay(level, GameRoundTrip(s.delay_rtt));
+  const int delay = SettingInputDelay(s.delay_rtt);
   if (delay == s.input_delay)
     return;
   INFO_LOG_FMT(BRAWLBACK,
@@ -4382,10 +4414,14 @@ bool CreateGekko(bool stress, int num_players)
     }
     u32 held = 0;
     ForEachPeer([&](int, const PeerView& p) { held += p.pongs.Held(); });
+    const int engine_frames = EngineProfileFrames();
+    const std::string how = s.net_opts.delay ? "set" :
+                            engine_frames    ? fmt::format("auto, {:+} for this engine", engine_frames) :
+                                               "auto";
     INFO_LOG_FMT(BRAWLBACK,
                  "gprb: input delay {} ({}, round trip {:.0f} ms, in game {:.0f} ms), controller "
                  "{}, profile {}{}",
-                 s.input_delay, s.net_opts.delay ? "set" : "auto", rtt, GameRoundTrip(rtt),
+                 s.input_delay, how, rtt, GameRoundTrip(rtt),
                  PadName(s.local_pad), DelayLevelName(OwnDelayLevel()),
                  held ? fmt::format("; {} pongs held up together left out", held) : "");
     if (s.gone_enabled)
@@ -4884,6 +4920,9 @@ void EndRunning(Core::System& system, const std::string& reason)
   system.GetFifo().SetRollbackSessionDeterminism(false);
   BrawlOnline::GetEngine().SetPresentPacing(false);
   BrawlOnline::GetEngine().SetPacedSleepLead(nullptr);
+  // The menus and offline play present at the frame's end (an older replay's way ends here).
+  s.frame_end = false;
+  BrawlOnline::GetEngine().SetFrameEndPresent(true);
   s.resim_pass = false;
   s.end_reason = reason;
   s_health_running.store(false, std::memory_order_relaxed);
@@ -5620,6 +5659,8 @@ std::string NetStatsLine(const State::NetStats& w)
     line += fmt::format(", pad sample age avg {:.1f} ms max {:.1f} ms", w.pad_age_sum / w.pad_age_n,
                         w.pad_age_max);
   }
+  if (w.loop_top_reads)
+    line += fmt::format(", {} read after the loop top's wait", w.loop_top_reads);
   if (const HostPadReadStats& r = w.pad_reads;
       r.on_time + r.latched + r.relatched + r.late_history + r.late_live + r.late_far)
   {
@@ -6983,7 +7024,21 @@ void UpdateMatchQuality()
 // Half a VI field (59.94 Hz).
 constexpr auto HALF_FIELD = std::chrono::microseconds(8342);
 
-void CaptureLocalInputs()
+// A frame-end game's pacing wait (Engine::PaceLoopTop), without s.mutex: the network thread takes
+// it for every datagram, and PacedSleepLead for the remote inputs that end the wait early for a
+// rollback. CPU thread, at a loop top outside re-runs.
+void PaceAtLoopTop()
+{
+  s.paced_at_loop_top = false;
+  if (!s.frame_end)
+    return;
+  s.mutex.unlock();
+  const bool paced = BrawlOnline::GetEngine().PaceLoopTop();
+  s.mutex.lock();
+  s.paced_at_loop_top = paced;
+}
+
+void CaptureLocalInputs(Core::System& system)
 {
   RawPads latest;
   if (s.mode == Mode::Network)
@@ -7025,6 +7080,22 @@ void CaptureLocalInputs()
       std::memcpy(latest.data() + s.local_pad * INPUT_SIZE, decoded.data(), INPUT_SIZE);
       s.local_sampled_at = decoded_at;
       s.local_decoded = true;
+    }
+    // A frame-end game paced here (PaceAtLoopTop): the SI read above came before the pacing wait,
+    // a wait (up to a field) before this frame is due. The GameCube controller again, at that
+    // read's due instant (HostDecodeReadAt: the state then, or now), once it has come; a wait cut
+    // short for a rollback is read after the re-runs instead (ArmDeferredLocalInput).
+    if (s.paced_at_loop_top && s.local_pad < 4)
+    {
+      const auto last_due = HostPadLastDue(s.local_pad);
+      if (last_due && Clock::now() >= *last_due &&
+          HostDecodeReadAt(system, s.local_pad, &decoded, &decoded_at, /*loop_top=*/true))
+      {
+        std::memcpy(latest.data() + s.local_pad * INPUT_SIZE, decoded.data(), INPUT_SIZE);
+        s.local_sampled_at = decoded_at;
+        s.local_decoded = true;
+        ++s.net_window.loop_top_reads;
+      }
     }
   }
   else
@@ -7684,6 +7755,22 @@ void PreparePlaybackKeyframes(Core::System& system)
   s.pb_keys->Reset(std::move(ranges));
 }
 
+// The frame-end present for the game starting (Engine::SetFrameEndPresent): every live game, and
+// a replay of Replay::SIM_VERSION_FRAME_END or later; an older replay plays as it was recorded.
+// PPR_GPRB_FRAME_END=0 (A/B runs, never in a release): the old way, =1 on for every replay. It changes the simulation
+// (Engine::FlushGpuAtLoopTop), so every player of a game must set it alike.
+bool FrameEndPresent()
+{
+  // PPR_GPRB_FRAME_END=1 (tests): on for every replay too, an older one included.
+  static const int forced = [] {
+    const char* e = std::getenv("PPR_GPRB_FRAME_END");
+    return e && *e == '0' ? 0 : e && *e == '1' ? 1 : -1;
+  }();
+  if (forced >= 0)
+    return forced == 1;
+  return s.mode != Mode::Playback || Replay::SimVersionFrameEnd(s.pb.sim);
+}
+
 void StartRunning(Core::System& system)
 {
   // Before the first frame: GPUDeterminismMode "auto" turns the deterministic GPU thread on for
@@ -7692,6 +7779,12 @@ void StartRunning(Core::System& system)
   // frame buffer's slots, which it left waiting for a draw done, out of the set.
   system.GetFifo().SetRollbackSessionDeterminism(true);
   BrawlOnline::GetEngine().SetPresentPacing(true);
+  s.frame_end = FrameEndPresent();
+  BrawlOnline::GetEngine().SetFrameEndPresent(s.frame_end);
+  INFO_LOG_FMT(BRAWLBACK, "gprb: frame-end present: {}",
+               s.frame_end ? "on" :
+               s.mode == Mode::Playback ? fmt::format("off (a replay of version {})", s.pb.sim) :
+                                          std::string("off (PPR_GPRB_FRAME_END=0)"));
   if (s.mode == Mode::Network)
   {
     BrawlOnline::GetEngine().SetPacedSleepLead(RerunInSleep() ? &PacedSleepLead : nullptr);
@@ -8240,6 +8333,11 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
   auto& system = guard.GetSystem();
   auto& ct = BrawlOnline::GetEngine();
   const Guest g(system.GetMemory());
+  // The frame that just ended (any pass's: re-runs too, as every machine and every playback of a
+  // frame-end game does it) goes to the GPU before anything else here, so its picture can be shown
+  // during the loop top's pacing wait (Engine::FlushGpuAtLoopTop).
+  if (s.frame_end)
+    ct.FlushGpuAtLoopTop();
 
   if (!IsSceneMelee(g))
   {
@@ -8294,6 +8392,7 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
       SetLoopDefault();
       return true;
     case PlaybackStep::Run:
+      PaceAtLoopTop();
       break;
     }
   }
@@ -8303,7 +8402,8 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
     ApplyPeerDrops();
     HardTimeSync(system);
     FlushDeferredLocalInput();
-    CaptureLocalInputs();
+    PaceAtLoopTop();
+    CaptureLocalInputs(system);
     ArmDeferredLocalInput();
     if (s.mode == Mode::Network)
     {
@@ -9347,6 +9447,7 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
                        "this one plays {})",
                        sim ? std::to_string(*sim) : std::string("unknown"), Replay::SIM_VERSION);
   }
+  pb.sim = static_cast<u32>(*sim);
   const auto start = PeerData::JsonUInt(get("start_frame"), 600);
   const auto index = PeerData::JsonUInt(get("match_index"), 0xFFFFFFFF);
   const auto seed = PeerData::JsonUInt(get("seed"), 0xFFFFFFFF);
@@ -10374,12 +10475,9 @@ void BeginReplay(Core::System& system)
   const auto& tasks = host ? s.task_order : hp->task_order;
   const std::vector<u8>& init = host ? s.init_block : hp->init_block;
 
-  // A Wii Remote in the game (its player's countdown hold carries its type) makes it a version 3
-  // file; GameCube controllers alone simulate as version 2 did, and are written so.
-  const bool wii = s.holds_valid && std::any_of(s.holds.begin(), s.holds.end(), [](u16 h) {
-                     return (h & HOLD_TYPE_MASK) != 0;
-                   });
-  const u32 sim = wii ? Replay::SIM_VERSION : Replay::SIM_VERSION_GC;
+  // Every game since the frame-end present is a version 4 file (before it, a Wii Remote in the
+  // game made a 3 and GameCube controllers alone a 2).
+  const u32 sim = Replay::SIM_VERSION;
   picojson::object o;
   o["v"] = picojson::value(1.0);
   o["sim"] = picojson::value(static_cast<double>(sim));
@@ -11715,6 +11813,12 @@ bool IsResimulationPass()
 bool IsRunning()
 {
   return s.phase == Phase::Running;
+}
+
+bool InMatchSimulation()
+{
+  return s.phase == Phase::Barrier || s.phase == Phase::Countdown ||
+         s.phase == Phase::StartBarrier || s.phase == Phase::Running;
 }
 
 u32 InputDisplayPorts()

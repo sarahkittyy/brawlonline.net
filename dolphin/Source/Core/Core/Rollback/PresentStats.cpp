@@ -130,6 +130,39 @@ bool DecideXFBCopy()
     s_outputs_since_displayed_frame.fetch_add(1, std::memory_order_relaxed);
   return true;
 }
+
+// The frame-end present's decisions (FrameEndShows), on the deciding thread (as the copies'): the
+// last XFB copy was in frame-end mode and its pass's picture waits for the token after it.
+struct FrameEndDecider
+{
+  bool awaits = false;
+  bool token_shows = false;  // that pass is shown (not a re-run)
+};
+FrameEndDecider s_frame_end;
+// Deterministic dual core: the tokens' decisions, taken by the GPU thread in command order.
+std::deque<CopyDecision> s_token_decisions;
+std::atomic<u64> s_frame_end_presents{0};
+std::atomic<u64> s_frame_end_fallbacks{0};
+
+// An XFB copy in frame-end mode: whether the copy is shown (`shown_pass`: its pass is not a re-run).
+bool FrameEndCopy(bool shown_pass)
+{
+  if (!FrameEndShows())
+  {
+    s_frame_end.awaits = false;
+    return shown_pass;
+  }
+  // No token since the copy before (a scene without one): that one's picture was never shown.
+  const bool fallback = s_frame_end.awaits;
+  if (fallback && shown_pass)
+    s_frame_end_fallbacks.fetch_add(1, std::memory_order_relaxed);
+  s_frame_end.awaits = true;
+  s_frame_end.token_shows = shown_pass;
+  return shown_pass && fallback;
+}
+
+// CPU thread, a presented XFB copy or frame-end token (PresentTraceEnabled): its stamp.
+CpuStamp TakeCpuStamp();
 }  // namespace
 
 bool OnXFBField(bool resimulating)
@@ -145,8 +178,10 @@ bool OnXFBField(bool resimulating)
   return true;
 }
 
+namespace
+{
 // CPU thread, a presented XFB copy (PresentTraceEnabled): its stamp, and a new pending one.
-static CpuStamp TakeCpuStamp()
+CpuStamp TakeCpuStamp()
 {
   s_cpu_pending.copy = Clock::now();
   auto& core_timing = Core::System::GetInstance().GetCoreTiming();
@@ -160,9 +195,146 @@ static CpuStamp TakeCpuStamp()
   return stamp;
 }
 
+// A frame-end token's decision (`present`), with the hold's due time: the loop top's, which the
+// frame that drew the picture was paced to (the token comes at the next loop top, before its own
+// pacing).
+CopyDecision TokenDecision(bool present)
+{
+  CopyDecision decision{present, false, {}};
+  if (!present)
+    return decision;
+  auto& core_timing = Core::System::GetInstance().GetCoreTiming();
+  const DT slack = core_timing.TakeThrottleSleep();
+  if (core_timing.PresentPacingActive())
+  {
+    decision.paced = true;
+    decision.due = core_timing.LoopTopDue().value_or(Clock::now());
+    decision.slack = slack;
+  }
+  return decision;
+}
+
+// A shown frame-end token's trace stamp: the picture is its own pass's.
+void StampFrameEndToken(bool to_gpu_queue)
+{
+  if (!PresentTraceEnabled())
+    return;
+  CpuStamp stamp = TakeCpuStamp();
+  stamp.picture_frame = stamp.pass_frame;
+  std::lock_guard lk(s_trace_mutex);
+  if (to_gpu_queue)
+  {
+    s_cpu_stamps.push_back(stamp);
+  }
+  else
+  {
+    s_gpu_stamp = stamp;
+    s_gpu_have_stamp = true;
+  }
+}
+}  // namespace
+
+void FrameEndTrace(char kind, int arg)
+{
+  static std::FILE* const file = [] {
+    const char* env = std::getenv("PPR_FRAME_END_TRACE");
+    std::string path = env ? env : "";
+    if (const size_t at = path.find("{pid}"); at != std::string::npos)
+#ifdef _WIN32
+      path.replace(at, 5, std::to_string(_getpid()));
+#else
+      path.replace(at, 5, std::to_string(getpid()));
+#endif
+    return path.empty() ? nullptr : std::fopen(path.c_str(), "w");
+  }();
+  if (!file)
+    return;
+  static std::mutex mutex;
+  const long long us = std::chrono::duration_cast<std::chrono::microseconds>(
+                           std::chrono::steady_clock::now().time_since_epoch())
+                           .count();
+  std::lock_guard lk(mutex);
+  std::fprintf(file, "%c %lld %d\n", kind, us, arg);
+  static unsigned lines = 0;
+  if (++lines % 256 == 0)
+    std::fflush(file);
+}
+
+bool IsFrameEndToken(u16 token)
+{
+  return token == END_OF_RENDER_TOKEN;
+}
+
+bool FrameEndShows()
+{
+  auto& system = Core::System::GetInstance();
+  return system.GetCoreTiming().LoopTopPacing(Clock::now()) && g_ActiveConfig.bImmediateXFB &&
+         g_backend_info.bSupportsCopyToVram && !g_ActiveConfig.bDisableCopyToVRAM &&
+         !PresentResimulated() && !Machine::PacedAtBoundary();
+}
+
+void OnFrameEndTokenPreprocess()
+{
+  bool present = false;
+  if (std::exchange(s_frame_end.awaits, false))
+    present = s_frame_end.token_shows;
+  if (present)
+    StampFrameEndToken(true);
+  const CopyDecision decision = TokenDecision(present);
+  std::lock_guard lk(s_copy_decisions_mutex);
+  s_token_decisions.push_back(decision);
+}
+
+bool OnFrameEndToken(bool preprocessed)
+{
+  bool present = false;
+  if (!preprocessed)
+  {
+    if (std::exchange(s_frame_end.awaits, false))
+      present = s_frame_end.token_shows;
+    if (!present)
+      return false;
+    // Single core: the present follows on this thread. (Free-running dual core: approximate.)
+    if (!Core::System::GetInstance().IsDualCoreMode())
+      StampFrameEndToken(false);
+    const CopyDecision decision = TokenDecision(true);
+    s_gpu_copy = decision;
+    s_gpu_copy_pending = true;
+    s_frame_end_presents.fetch_add(1, std::memory_order_relaxed);
+    return true;
+  }
+  {
+    std::lock_guard lk(s_copy_decisions_mutex);
+    if (s_token_decisions.empty())
+      return false;
+    const CopyDecision decision = s_token_decisions.front();
+    s_token_decisions.pop_front();
+    present = decision.present;
+    if (present)
+    {
+      s_gpu_copy = decision;
+      s_gpu_copy_pending = true;
+    }
+  }
+  if (present && PresentTraceEnabled())
+  {
+    std::lock_guard lk(s_trace_mutex);
+    if (!s_cpu_stamps.empty())
+    {
+      s_gpu_stamp = s_cpu_stamps.front();
+      s_cpu_stamps.pop_front();
+      s_gpu_have_stamp = true;
+    }
+  }
+  if (present)
+    s_frame_end_presents.fetch_add(1, std::memory_order_relaxed);
+  return present;
+}
+
 void OnEFBCopyPreprocess(bool to_xfb)
 {
-  const bool present = !to_xfb || DecideXFBCopy();
+  const bool shown_pass = !to_xfb || DecideXFBCopy();
+  const bool present = !to_xfb || FrameEndCopy(shown_pass);
   if (to_xfb && present)
     Core::System::GetInstance().GetCoreTiming().OnPresentedXFBCopy();
   if (to_xfb && present && PresentTraceEnabled())
@@ -172,7 +344,7 @@ void OnEFBCopyPreprocess(bool to_xfb)
     s_cpu_stamps.push_back(stamp);
   }
   CopyDecision decision{present, false, {}};
-  decision.redraw = to_xfb && !present && Gprb::Session::RedrawUnshownFrameDue();
+  decision.redraw = to_xfb && !shown_pass && Gprb::Session::RedrawUnshownFrameDue();
   if (to_xfb && present)
   {
     auto& core_timing = Core::System::GetInstance().GetCoreTiming();
@@ -193,6 +365,7 @@ void ClearPendingCopyDecisions()
   {
     std::lock_guard lk(s_copy_decisions_mutex);
     s_copy_decisions.clear();
+    s_token_decisions.clear();
   }
   {
     std::lock_guard lk(s_trace_mutex);
@@ -219,9 +392,10 @@ bool OnEFBCopy(bool to_xfb, bool preprocessed, bool* redraw)
     *redraw = false;
   if (!preprocessed)
   {
-    const bool present = !to_xfb || DecideXFBCopy();
+    const bool shown_pass = !to_xfb || DecideXFBCopy();
+    const bool present = !to_xfb || FrameEndCopy(shown_pass);
     if (redraw)
-      *redraw = to_xfb && !present && Gprb::Session::RedrawUnshownFrameDue();
+      *redraw = to_xfb && !shown_pass && Gprb::Session::RedrawUnshownFrameDue();
     // Single core: the copy runs on the CPU thread.
     if (to_xfb && present && !Core::System::GetInstance().IsDualCoreMode())
     {
@@ -616,6 +790,8 @@ Stats Get()
   stats.copy_decision_misses = s_copy_decision_misses.load(std::memory_order_relaxed);
   stats.presents = s_presents.load(std::memory_order_relaxed);
   stats.duplicate_presents = s_duplicate_presents.load(std::memory_order_relaxed);
+  stats.frame_end_presents = s_frame_end_presents.load(std::memory_order_relaxed);
+  stats.frame_end_fallbacks = s_frame_end_fallbacks.load(std::memory_order_relaxed);
   stats.displayed_frames = s_displayed_frames.load(std::memory_order_relaxed);
   stats.displayed_frames_after_resim =
       s_displayed_frames_after_resim.load(std::memory_order_relaxed);
@@ -800,7 +976,10 @@ void Reset()
   }
   s_outputs_since_displayed_frame = 0;
   s_seen_displayed_frame = false;
+  s_frame_end_presents = 0;
+  s_frame_end_fallbacks = 0;
   std::lock_guard lk(s_copy_decisions_mutex);
   s_copy_decisions.clear();
+  s_token_decisions.clear();
 }
 }  // namespace Rollback::PresentStats

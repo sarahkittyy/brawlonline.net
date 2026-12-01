@@ -38,6 +38,11 @@ public:
   void ViSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height, u64 ticks,
               TimePoint presentation_time);
   void ImmediateSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height);
+  // The frame-end present (TextureCacheBase::CopyEFBForPresent): shows `entry`, the picture the
+  // frame just finished, as ImmediateSwap shows an XFB copy. The last XFB (what a redraw and a
+  // savestate take) stays the game's own. GPU thread.
+  void ImmediateSwapEntry(RcTcacheEntry entry, const MathUtil::Rectangle<int>& display_rect,
+                          u32 fb_width, u32 fb_height);
 
   void SetNextSwapEstimatedTime(u64 ticks, TimePoint host_time);
 

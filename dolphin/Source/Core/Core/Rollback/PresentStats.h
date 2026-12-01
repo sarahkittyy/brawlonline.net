@@ -50,6 +50,30 @@ void ClearPendingCopyDecisions();
 // the CPU thread with the copy's present).
 bool OnEFBCopy(bool to_xfb, bool preprocessed, bool* redraw = nullptr);
 
+// The frame-end present (CoreTiming::SetFrameEndPresent, docs/design/frame-end-present.md): while
+// Brawl's loop tops pace (CoreTiming::LoopTopPacing; Brawl only: its end-of-render token is the
+// frame's end) and the backend can copy the EFB to VRAM, a frame's picture is shown at its own
+// end-of-render token, not at the game's XFB copy of it during the next frame. Each XFB copy then
+// decides whether its pass's picture is shown (not a re-run), and the token after it shows it; the
+// copy itself is not shown, unless no token came since the copy before it (a scene without one).
+// The decisions are made where the copies' are (OnEFBCopyPreprocess / OnEFBCopy) and taken by the
+// GPU thread in command order.
+bool FrameEndShows();
+// PPR_FRAME_END_TRACE=<file> ("{pid}" in it: the process ID), measurements: a line per event, steady
+// clock in us: "S <us> <0 poll|1 relatch>" for each host read of the SI's port 1, "T <us>" each loop
+// top outside a session (after its pacing), "Z <us> <us slept>" each loop-top pacing wait, "K <us>"
+// each end-of-render token the GPU runs, "P <us> <1 frame end|0 XFB copy>" each present, and with
+// PPR_FRAME_END_VERIFY=1 "V <us> <1 the same|0 differ|2 not compared>" for each XFB copy against the
+// picture the frame-end present showed of it (BPStructs). Any thread.
+void FrameEndTrace(char kind, int arg = 0);
+bool IsFrameEndToken(u16 token);
+// CPU thread, deterministic dual core: the FIFO preprocessor saw the end-of-render token.
+void OnFrameEndTokenPreprocess();
+// The end-of-render token is executed (GPU thread in dual core, CPU thread in single core). Returns
+// whether the EFB is to be shown now, made into the last XFB copy's picture
+// (TextureCacheBase::CopyEFBForPresent, Presenter::ImmediateSwapEntry).
+bool OnFrameEndToken(bool preprocessed);
+
 // CPU thread, at the start of every displayed (not resimulated) frame of the rollback game loop.
 // `after_resimulation` is true when frames were resimulated just before it.
 void OnDisplayedFrameStart(bool after_resimulation);
@@ -127,6 +151,8 @@ struct Stats
   u64 copy_decision_misses = 0;      // dual core: a copy ran without a preprocessed decision
   u64 presents = 0;                  // frames the presenter actually showed
   u64 duplicate_presents = 0;        // of those, the same XFB as the previous present
+  u64 frame_end_presents = 0;        // of those, at the frame's end (FrameEndShows)
+  u64 frame_end_fallbacks = 0;       // XFB copies shown at the copy: no frame end since the last
   u64 displayed_frames = 0;          // displayed frames of the rollback loop
   u64 displayed_frames_after_resim = 0;
   // Frames sent to the presenter between the starts of two displayed frames, i.e. per displayed

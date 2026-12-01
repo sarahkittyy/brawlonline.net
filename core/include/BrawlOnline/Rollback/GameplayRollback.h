@@ -439,8 +439,10 @@ bool PadsHostDecoded(int chan, std::array<u8, Addr::PAD_STRIDE>* pad, Clock::tim
 // mapped in Dolphin has its devices updated first, as the SI does before its reads. A frame
 // whose paced sleep ended early for a rollback reads its local input with it after the re-runs
 // (Session's deferred loop-top read): that SI read came early, the read is made again on time.
+// `loop_top`: a frame-end game's read after the loop top's wait (counted apart from the deferred
+// reads after a rollback).
 bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_STRIDE>* pad,
-                      Clock::time_point* instant);
+                      Clock::time_point* instant, bool loop_top = false);
 // Any thread: whether channel `chan`'s newest decoded read came from `source` (input suggestions:
 // which of the channel's controllers the game reads).
 bool HostDecodeReads(int chan, HostPadSource source);

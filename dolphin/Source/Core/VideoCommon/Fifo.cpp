@@ -1073,6 +1073,25 @@ void FifoManager::SyncGPUCallback(Core::System& system, u64 ticks, s64 cyclesLat
     system.GetCoreTiming().ScheduleEvent(next, fifo.m_event_sync_gpu, next);
 }
 
+void FifoManager::RunGpuAtLoopTop()
+{
+  if (m_system.IsDualCoreMode() && !m_use_deterministic_gpu_thread)
+    return;
+  // Single core runs the commands within a tick budget (the CPU's ticks since the last slot, less
+  // the GPU's debt); here every command written so far runs, as the deterministic GPU thread's
+  // preprocessing does. (How a GPU's time is charged is not part of a match's checksums: single-core
+  // and dual-core players have always charged it differently.)
+  if (!m_system.IsDualCoreMode())
+    m_sync_ticks.store(std::max(m_sync_ticks.load(), 0));
+  const int next = RunGpuOnCpu(m_system.IsDualCoreMode() ? GPU_TIME_SLOT_SIZE : (1 << 24));
+  // (As SyncGPUCallback: work left over, or a suspended sync, gets a slot.)
+  if (next >= 0 && m_syncing_suspended)
+  {
+    m_syncing_suspended = false;
+    m_system.GetCoreTiming().ScheduleEvent(next, m_event_sync_gpu, next);
+  }
+}
+
 void FifoManager::SyncGPUForRegisterAccess()
 {
   SyncGPU(SyncGPUReason::Other);

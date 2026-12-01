@@ -56,6 +56,11 @@ public:
   void RemoveEvent(int device_number);
 
   void UpdateDevices();
+  // The frame-end present outside a gameplay session (offline, the menus: the HLE loop top, after
+  // its pacing wait, CoreTiming::PaceLoopTop): the GameCube controllers read again into the channels
+  // the last poll filled, so that the game's next read of them takes them as they are now, not as
+  // they were before the wait. Host input only: no device change, no harness poll. CPU thread.
+  void RelatchInputs();
   u32 GetInLength() const { return m_com_csr.INLNGTH; }
 
   void RemoveDevice(int device_number);

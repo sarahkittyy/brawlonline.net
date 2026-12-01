@@ -169,7 +169,9 @@ def _check_pair(fa: R.Replay, fb: R.Replay) -> None:
     assert fa.first_frame == fb.first_frame and fa.ports == fb.ports == 0x3
     final = min(fa.endg["finalFrame"], fb.endg["finalFrame"])
     n = final - fa.first_frame + 1
-    assert n > 600, n
+    # (A 1-stock game of the scripted players: since the frame-end present reads the controller again
+    # after the loop top's wait, the scripts' presses land a poll later and the game ends ~580 frames in.)
+    assert n > 300, n
     assert fa.slots[:n] == fb.slots[:n]
     assert fa.checksums[:n] == fb.checksums[:n]
     assert {p["displayName"] for p in fa.info["players"]} == {p["displayName"] for p in fb.info["players"]}

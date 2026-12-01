@@ -2244,6 +2244,41 @@ bool TextureCacheBase::CopyFilterCanOverflow(const std::array<u32, 3>& coefficie
   return coefficients[0] + coefficients[1] + coefficients[2] >= 128;
 }
 
+RcTcacheEntry TextureCacheBase::CopyEFBForPresent(
+    u32 copy_width, u32 copy_height, u32 fb_width, u32 fb_height,
+    const MathUtil::Rectangle<int>& src_rect, float y_scale, float gamma, bool clamp_top,
+    bool clamp_bottom, const CopyFilterCoefficients::Values& filter_coefficients,
+    MathUtil::Rectangle<int>* display_rect)
+{
+  if (!g_backend_info.bSupportsCopyToVram || g_ActiveConfig.bDisableCopyToVRAM || copy_width == 0 ||
+      copy_height == 0)
+  {
+    return {};
+  }
+  // As CopyRenderTargetToTexture's XFB copy to VRAM: the EFB's scale, linear filtering when it is
+  // scaled or the copy stretches lines.
+  const u32 scaled_w = g_framebuffer_manager->EFBToScaledX(copy_width);
+  const u32 scaled_h = g_framebuffer_manager->EFBToScaledY(copy_height);
+  const bool linear_filter = g_framebuffer_manager->GetEFBScale() != 1 || y_scale > 1.0f;
+  const TextureConfig config(scaled_w, scaled_h, 1, g_framebuffer_manager->GetEFBLayers(), 1,
+                             AbstractTextureFormat::RGBA8, AbstractTextureFlag_RenderTarget,
+                             AbstractTextureType::Texture_2DArray);
+  RcTcacheEntry entry = AllocateCacheEntry(config);
+  if (!entry)
+    return {};
+  entry->SetGeneralParameters(0, 0, TexDecoder_GetEFBCopyBaseFormat(EFBCopyFormat::XFB), true);
+  entry->SetDimensions(copy_width, copy_height, 1);
+  entry->frameCount = FRAMECOUNT_INVALID;
+  entry->may_have_overlapping_textures = false;
+  entry->is_custom_tex = false;
+  CopyEFBToCacheEntry(entry, false, src_rect, false, linear_filter, EFBCopyFormat::XFB, false,
+                      gamma, clamp_top, clamp_bottom,
+                      GetVRAMCopyFilterCoefficients(filter_coefficients));
+  entry->texture->FinishedRendering();
+  GetDisplayRectForXFBEntry(entry.get(), fb_width, fb_height, display_rect);
+  return entry;
+}
+
 void TextureCacheBase::CopyRenderTargetToTexture(
     u32 dstAddr, EFBCopyFormat dstFormat, u32 width, u32 height, u32 dstStride, bool is_depth_copy,
     const MathUtil::Rectangle<int>& srcRect, bool isIntensity, bool scaleByHalf, float y_scale,

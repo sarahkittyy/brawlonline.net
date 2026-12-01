@@ -645,7 +645,10 @@ void CoreTimingManager::Throttle(const s64 target_cycle)
   // Make sure we don't get too far ahead of proper timing though,
   //  otherwise the emulator unreasonably speeds through loading screens that don't have XFB copies,
   //  making audio sound terrible.
-  const bool skip_throttle = already_throttled && m_config_rush_frame_presentation &&
+  // The frame-end present paces at the loop top (PaceLoopTop): the frame's throttles sleep only
+  // when it runs that far ahead.
+  const bool skip_throttle = (LoopTopPacing(time) ||
+                              (already_throttled && m_config_rush_frame_presentation)) &&
                              ((GetTargetHostTime(target_cycle) - time) < m_max_throttle_skip_time);
   if (skip_throttle)
     return;
@@ -663,6 +666,15 @@ void CoreTimingManager::Throttle(const s64 target_cycle)
     return;
   }
 
+  // The paced sleep (the first throttle after a presented copy) with a rollback session's lead.
+  ThrottleSleep(target_cycle, time,
+                !already_throttled && m_paced_sleep_lead && PresentPacingActive() &&
+                    !LoopTopPacing(time));
+}
+
+TimePoint CoreTimingManager::ThrottleSleep(const s64 target_cycle, const TimePoint time,
+                                           const bool paced_lead)
+{
   // Push throttle reference values forward by exact seconds.
   // This avoids drifting from cumulative rounding errors.
   {
@@ -694,8 +706,6 @@ void CoreTimingManager::Throttle(const s64 target_cycle)
   // The sleep's end: the target less the session's reserve (SetThrottleReserve).
   const TimePoint sleep_until = target_time - m_throttle_reserve.load(std::memory_order_relaxed);
 
-  // The paced sleep (the first throttle after a presented copy) with a rollback session's lead.
-  const bool paced_lead = !already_throttled && m_paced_sleep_lead && PresentPacingActive();
   if (!paced_lead && sleep_until > time)
     m_throttle_sleep += sleep_until - time;
   {
@@ -714,6 +724,69 @@ void CoreTimingManager::Throttle(const s64 target_cycle)
   }
   if (Rollback::PresentStats::PresentTraceEnabled())
     Rollback::PresentStats::TraceThrottle(time, target_time, Clock::now());
+  return target_time;
+}
+
+// A loop top paced this recently: loop-top pacing is on (Brawl's loop tops come a field apart; a
+// game without them, or one stopped in a loading screen, gets the throttle's own pacing back).
+constexpr auto LOOP_TOP_PACING_GAP = std::chrono::milliseconds(100);
+
+// PPR_FRAME_END_PACING=0 (A/B runs): the frame-end present paces as before (Rush: the first
+// throttle after the copy) and presents at the XFB copy, though a frame-end game's simulation
+// (Engine::FlushGpuAtLoopTop) stays; never in a release.
+static bool FrameEndPacingAllowed()
+{
+  static const bool on = [] {
+    const char* e = std::getenv("PPR_FRAME_END_PACING");
+    return !(e && *e == '0');
+  }();
+  return on;
+}
+
+bool CoreTimingManager::LoopTopPacing(TimePoint now) const
+{
+  const s64 last = m_last_loop_top_pace_ns.load(std::memory_order_relaxed);
+  return m_frame_end_present.load(std::memory_order_relaxed) && last != 0 &&
+         now.time_since_epoch() - std::chrono::nanoseconds(last) < LOOP_TOP_PACING_GAP;
+}
+
+bool CoreTimingManager::LoopTopPacingWanted() const
+{
+  return m_frame_end_present.load(std::memory_order_relaxed) && FrameEndPacingAllowed();
+}
+
+bool CoreTimingManager::PaceLoopTop()
+{
+  if (!m_frame_end_present.load(std::memory_order_relaxed) || !FrameEndPacingAllowed())
+    return false;
+  const TimePoint time = Clock::now();
+  m_last_loop_top_pace_ns.store(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(time.time_since_epoch()).count(),
+      std::memory_order_relaxed);
+  const s64 ticks = static_cast<s64>(GetTicks());
+  if (!IsSpeedUnlimited())
+  {
+    m_max_behind_schedule = std::max(
+        m_max_behind_schedule,
+        std::chrono::duration_cast<DT>(time - CalculateTargetHostTimeInternal(ticks)));
+  }
+  m_throttled_after_presentation.store(true, std::memory_order_relaxed);
+  Common::ScopeGuard perf_marker{[&] {
+    m_system.GetPerfMetrics().CountPerformanceMarker(ticks,
+                                                     m_system.GetSystemTimers().GetTicksPerSecond());
+  }};
+  if (IsSpeedUnlimited())
+  {
+    ResetThrottle(ticks);
+    m_throttle_disable_vi_int = false;
+    m_loop_top_due = time;
+    return true;
+  }
+  m_loop_top_due = ThrottleSleep(ticks, time, m_paced_sleep_lead && PresentPacingActive());
+  Rollback::PresentStats::FrameEndTrace(
+      'Z', static_cast<int>(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - time)
+                                .count()));
+  return true;
 }
 
 bool CoreTimingManager::PresentPacingActive() const

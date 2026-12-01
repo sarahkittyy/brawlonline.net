@@ -259,6 +259,7 @@ void Presenter::ImmediateSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_
   const u64 ticks = m_next_swap_estimated_ticks;
 
   FetchXFB(xfb_addr, fb_width, fb_stride, fb_height, ticks);
+  Rollback::PresentStats::FrameEndTrace('P', 0);
 
   PresentInfo present_info{
       .frame_count = m_frame_count++,
@@ -278,6 +279,49 @@ void Presenter::ImmediateSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_
   Present(&present_info);
   ProcessFrameDumping(ticks);
   Rollback::PresentStats::OnPresent(false);
+
+  video_events.after_present_event.Trigger(present_info);
+}
+
+void Presenter::ImmediateSwapEntry(RcTcacheEntry entry, const MathUtil::Rectangle<int>& display_rect,
+                                   u32 fb_width, u32 fb_height)
+{
+  if (!entry)
+    return;
+  if (m_immediate_swap_happened_this_field.exchange(true, std::memory_order_relaxed) &&
+      Config::Get(Config::GFX_HACK_CAP_IMMEDIATE_XFB))
+  {
+    return;
+  }
+
+  Rollback::PresentStats::TraceSwapStart();
+  const u64 ticks = m_next_swap_estimated_ticks;
+
+  ReleaseXFBContentLock();
+  m_xfb_entry = std::move(entry);
+  m_xfb_rect = display_rect;
+  m_last_xfb_id = m_xfb_entry->id;
+  m_xfb_entry->AcquireContentLock();  // (as FetchXFB: ReleaseXFBContentLock balances it)
+
+  PresentInfo present_info{
+      .frame_count = m_frame_count++,
+      .present_count = m_present_count++,
+      .emulated_timestamp = ticks,
+      .intended_present_time = m_next_swap_estimated_time,
+      .reason = PresentInfo::PresentReason::Immediate,
+      .frame_buffer_width = fb_width,
+      .frame_buffer_height = fb_height,
+  };
+
+  auto& video_events = GetVideoEvents();
+
+  video_events.before_present_event.Trigger(present_info);
+
+  m_last_swap_ticks = ticks;
+  Present(&present_info);
+  ProcessFrameDumping(ticks);
+  Rollback::PresentStats::OnPresent(false);
+  Rollback::PresentStats::FrameEndTrace('P', 1);
 
   video_events.after_present_event.Trigger(present_info);
 }
