@@ -166,6 +166,22 @@ namespace RoomCss {
     // the panel, over the box's "P<n>") took turns in front of each other, frame to frame, as the
     // flag moved (staging feedback 2026-10-11); "Ready" was always in front of it.
     static const u8 STATE_PRIORITY_FRONT = 0x17;
+    // The win stars (showStars' models, area +0xDC/+0xE0/+0xE4: the star and its count's digits,
+    // sel_char .data table 11/12/13) one above it: at their own priority the state box's
+    // translucent card covered them, faded in the panel's colour on the others' panels and under
+    // the local "Ready" (Sarah's board, 2026-11-30, bug report #196).
+    static const u8 STARS_PRIORITY_FRONT = STATE_PRIORITY_FRONT + 1;
+    static const u16 STAR_MODELS[] = {0xDC, 0xE0, 0xE4};
+
+    static void showStars(u8* a, int count)
+    {
+        SHOW_STARS(a, count, 1);
+        for (unsigned k = 0; k < sizeof(STAR_MODELS) / sizeof(STAR_MODELS[0]); k++) {
+            u8* mo = *(u8**)(a + STAR_MODELS[k]);
+            u8* scn = isPtr((u32)mo) ? *(u8**)(mo + 0xC) : NULL;
+            if (isPtr((u32)scn)) scn[0xD0] = scn[0xD1] = STARS_PRIORITY_FRONT;
+        }
+    }
 
     struct Shown {
         u8 kind;          // PanelView kind shown (0xFF: not set up yet)
@@ -709,7 +725,7 @@ namespace RoomCss {
                      sitShown == 2                                ? WATCHING_PLATE :
                      sitting                                      ? SIT_OUT_PLATE :
                                                                     v.name);
-            SHOW_STARS(a, v.kind != PV_CLOSED && v.kind != PV_SEARCHING ? v.stars : 0, 1);
+            showStars(a, v.kind != PV_CLOSED && v.kind != PV_SEARCHING ? v.stars : 0);
             sh.sittingOut = sitShown;
             sh.stars = v.stars;
             sh.inRoom = inRoomShown;
@@ -1153,7 +1169,7 @@ namespace RoomCss {
             s_myTeamShown = myTeam;
         }
         if (a0 && myStars != s_myStarsShown) {
-            SHOW_STARS(a0, myStars, 1);
+            showStars(a0, myStars);
             s_myStarsShown = myStars;
         }
         // Sitting out: the local card grey with "SIT OUT" on its plate, as the others see it.
