@@ -2,6 +2,9 @@ import type { EmissaryStatus } from "@dolphin/emissary/types";
 
 export const AddonsSettingsMessages = {
   emissary: () => "EmissaryRecomp",
+  // Its short name: Home's version line and the sidebar's update (Sarah's board, 2026-12-01: "it should also say
+  // "Emissary", not "EmissaryRecomp"").
+  emissaryShort: () => "Emissary",
   beta: () => "BETA",
   by: () => "by",
   // Sarah's words (board, 2026-11-24).
@@ -32,7 +35,7 @@ export const AddonsSettingsMessages = {
   jobUnpack: () => "Unpacking",
   jobGameFiles: () => "Extracting the game files from your disc image",
   // The sidebar's set-up status while it downloads (as "Downloading Project+").
-  downloadingEmissary: () => "Downloading EmissaryRecomp",
+  downloadingEmissary: () => "Downloading Emissary",
   extractingGameFiles: () => "Extracting game files",
   statusText: (status: EmissaryStatus): string => {
     switch (status) {

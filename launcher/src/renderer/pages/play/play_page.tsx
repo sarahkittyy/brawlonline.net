@@ -108,7 +108,7 @@ const EmissaryVersion = () => {
       onClick={() => navigate(ADDONS_SETTINGS_PATH)}
       data-testid="emissary-version"
     >
-      {`${AddonsSettingsMessages.playWithEmissaryOn()} ${installed}${next && next !== installed ? ` → ${next}` : ""}`}
+      {`${AddonsSettingsMessages.emissaryShort()} ${installed}${next && next !== installed ? ` → ${next}` : ""}`}
     </button>
   );
 };

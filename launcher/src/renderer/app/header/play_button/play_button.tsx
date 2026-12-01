@@ -64,6 +64,8 @@ export function setupPhaseLabel(phase: DolphinSetupPhase | undefined): string {
       return Messages.preparingSdCard();
     case "moveGameFiles":
       return Messages.movingFiles();
+    case "updateEmissary":
+      return Messages.updatingEmissary();
     default:
       return Messages.updating();
   }
@@ -138,6 +140,18 @@ type LauncherUpdateButtonProps = Omit<MainButtonProps, "children" | "dimWhenDisa
   newVersion: string;
   /** Set while the new version downloads (0 to 1): filled like a set-up step, with its percentage. */
   downloadProgress?: number;
+  /** What updates when it is not the launcher ("Emissary"): named before the versions. */
+  product?: string;
+};
+
+/**
+ * An update's versions line: "v0.1.98 → v0.1.99", or "Emissary v0.7.6 → v0.7.8" for another product (its tags have
+ * their "v" already). One version when both are the same (an update that only adds a file).
+ */
+export const updateVersionsLine = (currentVersion: string, newVersion: string, product?: string) => {
+  const v = (version: string) => (version.startsWith("v") ? version : `v${version}`);
+  const versions = currentVersion === newVersion ? v(newVersion) : `${v(currentVersion)} → ${v(newVersion)}`;
+  return product ? `${product} ${versions}` : versions;
 };
 
 /**
@@ -145,7 +159,7 @@ type LauncherUpdateButtonProps = Omit<MainButtonProps, "children" | "dimWhenDisa
  * and the versions under it, filled as the update downloads, as Project+'s first download is.
  */
 export const LauncherUpdateButton = React.memo(
-  ({ currentVersion, newVersion, downloadProgress, ...props }: LauncherUpdateButtonProps) => {
+  ({ currentVersion, newVersion, downloadProgress, product, ...props }: LauncherUpdateButtonProps) => {
     const downloading = downloadProgress !== undefined;
     const percent = Math.floor(Math.min(1, Math.max(0, downloadProgress ?? 0)) * 100);
     return (
@@ -182,7 +196,7 @@ export const LauncherUpdateButton = React.memo(
               text-overflow: ellipsis;
             `}
           >
-            {`v${currentVersion} → v${newVersion}`}
+            {updateVersionsLine(currentVersion, newVersion, product)}
           </span>
         </span>
       </MainButton>

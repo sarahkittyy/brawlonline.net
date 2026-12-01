@@ -27,6 +27,13 @@ describe("LauncherUpdateRing", () => {
     expect(fill[fill.length - 1].getAttribute("aria-valuenow")).toBe("45");
   });
 
+  it("names another product before its versions, which have their v already", () => {
+    const action = update({ currentVersion: "v0.7.6", newVersion: "v0.7.8", product: "Emissary" });
+    const { container } = render(<LauncherUpdateRing update={action} />);
+    const emissary = container.querySelector<HTMLButtonElement>('[data-testid="emissary-update-ring"]')!;
+    expect(emissary.getAttribute("aria-label")).toBe("Update Emissary v0.7.6 → v0.7.8");
+  });
+
   it("installs on a click once downloaded", () => {
     const action = update();
     const { container } = render(<LauncherUpdateRing update={action} />);

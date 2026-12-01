@@ -6,7 +6,7 @@ import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 
 import { type LauncherUpdateAction } from "@/app/header/play_button/launcher_update";
-import { setupPhaseLabel } from "@/app/header/play_button/play_button";
+import { setupPhaseLabel, updateVersionsLine } from "@/app/header/play_button/play_button";
 import { PlayButtonMessages } from "@/app/header/play_button/play_button.messages";
 
 import styles from "./update_ring.module.css";
@@ -19,13 +19,14 @@ const percentOf = (fraction: number) => Math.floor(Math.min(1, Math.max(0, fract
  * click does what the button does. Downloaded (or to fetch from the website), the whole circle is the accent.
  */
 export const LauncherUpdateRing = ({ update }: { update: LauncherUpdateAction }) => {
-  const { downloadProgress, currentVersion, newVersion, onClick, disabled, title } = update;
+  const { downloadProgress, currentVersion, newVersion, onClick, disabled, title, product } = update;
   const downloading = downloadProgress !== undefined;
   const percent = percentOf(downloadProgress ?? 0);
+  const versions = updateVersionsLine(currentVersion, newVersion, product);
   const tip = (
     <span className={styles.tip}>
       <span>{downloading ? `${PlayButtonMessages.update()} ${percent}%` : PlayButtonMessages.update()}</span>
-      <span>{`v${currentVersion} → v${newVersion}`}</span>
+      <span>{versions}</span>
       {title && <span>{title}</span>}
     </span>
   );
@@ -37,8 +38,8 @@ export const LauncherUpdateRing = ({ update }: { update: LauncherUpdateAction })
           className={clsx(styles.ring, !downloading && !disabled && styles.ready)}
           onClick={onClick}
           disabled={downloading || disabled}
-          aria-label={`${PlayButtonMessages.update()} v${currentVersion} → v${newVersion}`}
-          data-testid="update-ring"
+          aria-label={`${PlayButtonMessages.update()} ${versions}`}
+          data-testid={product ? "emissary-update-ring" : "update-ring"}
         >
           {downloading && <Ring value={percent} />}
           {disabled && <CircularProgress className={styles.fill} size={36} thickness={3} />}

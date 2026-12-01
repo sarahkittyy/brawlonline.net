@@ -1,8 +1,8 @@
 import type { EmissaryFallback, EmissaryState } from "@dolphin/emissary/types";
 import Alert from "@mui/material/Alert";
 
-import { UpdatingButton } from "@/app/header/play_button/play_button";
-import { SetupRing } from "@/app/shell/update_ring";
+import { LauncherUpdateButton, UpdatingButton } from "@/app/header/play_button/play_button";
+import { LauncherUpdateRing, SetupRing } from "@/app/shell/update_ring";
 import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_settings.messages";
 import { EmissarySettingView } from "@/pages/settings/addons_settings/emissary_setting_view";
 import { PlayProjectPlusWithView } from "@/pages/settings/game_settings/play_project_plus_with_view";
@@ -235,5 +235,29 @@ export const SidebarStatus = () => (
       <UpdatingButton fillPercent={0.37} label={AddonsSettingsMessages.extractingGameFiles()} />
     </div>
     <SetupRing phase={undefined} fillPercent={0.41} name={AddonsSettingsMessages.downloadingEmissary()} />
+  </div>
+);
+
+// The sidebar's update while a newer release is out (use_emissary_update.ts): as the launcher's own, named Emissary;
+// ready, then downloading (open and folded).
+const emissaryUpdate = {
+  currentVersion: "v0.7.6",
+  newVersion: "v0.7.8",
+  disabled: false,
+  onClick: noop,
+  title: undefined,
+  product: AddonsSettingsMessages.emissaryShort(),
+};
+
+export const SidebarUpdate = () => (
+  <div style={{ display: "flex", gap: 24, alignItems: "center", padding: 16 }}>
+    <div style={{ width: 176 }}>
+      <LauncherUpdateButton {...emissaryUpdate} />
+    </div>
+    <div style={{ width: 176 }}>
+      <LauncherUpdateButton {...emissaryUpdate} downloadProgress={0.43} />
+    </div>
+    <LauncherUpdateRing update={{ ...emissaryUpdate, downloadProgress: undefined }} />
+    <LauncherUpdateRing update={{ ...emissaryUpdate, downloadProgress: 0.43 }} />
   </div>
 );

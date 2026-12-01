@@ -374,7 +374,7 @@ export type DolphinSetupPhase =
   | "updateProjectPlus"
   | "prepareSdCard"
   | "moveGameFiles"
-  /** EmissaryRecomp's update, downloaded before it plays (the button says "Updating"). */
+  /** EmissaryRecomp's update, downloaded before it plays (the sidebar says "Updating Emissary"). */
   | "updateEmissary";
 
 export type DolphinDownloadProgressEvent = {

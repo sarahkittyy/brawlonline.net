@@ -12,4 +12,6 @@ export const PlayButtonMessages = {
   updatingProjectPlus: () => "Updating Project+",
   preparingSdCard: () => "Preparing SD card",
   movingFiles: () => "Moving files",
+  // Play's EmissaryRecomp update before the game starts (Sarah's board, 2026-12-01: "it should say emissary").
+  updatingEmissary: () => "Updating Emissary",
 };

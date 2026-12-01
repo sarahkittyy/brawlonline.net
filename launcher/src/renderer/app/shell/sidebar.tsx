@@ -33,6 +33,7 @@ import { usePlay, usePlayDialogs } from "@/lib/dolphin/use_play";
 import hintStyles from "@/lib/emissary/emissary_hint.module.css";
 import { useEmissary } from "@/lib/emissary/use_emissary";
 import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
+import { useEmissaryUpdate } from "@/lib/emissary/use_emissary_update";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useAppUpdate } from "@/lib/hooks/use_app_update";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
@@ -368,13 +369,14 @@ export const NavBadge = ({ children, live = false }: { children: React.ReactNode
 );
 
 /**
- * The old Play button while it had something to say: a set-up step's progress, or a launcher update to install.
- * Folded, a ring that fills as the button does (update_ring.tsx).
+ * The old Play button while it had something to say: a set-up step's progress, or a launcher or EmissaryRecomp update
+ * to install. Folded, a ring that fills as the button does (update_ring.tsx).
  */
 const SetupStatus = ({ onClick, folded }: { onClick: () => void; folded: boolean }) => {
   const installStatus = useDolphinStore((store) => store.netplayStatus);
   const installProgress = useDolphinStore((store) => store.netplayDownloadProgress);
   const launcherUpdate = useLauncherUpdate();
+  const emissaryUpdate = useEmissaryUpdate();
   const fillPercent = useMemo(() => {
     if (installProgress && installProgress.total > 0) {
       return installProgress.current / installProgress.total;
@@ -386,6 +388,14 @@ const SetupStatus = ({ onClick, folded }: { onClick: () => void; folded: boolean
     return (
       <div className={styles.status}>
         {folded ? <LauncherUpdateRing update={launcherUpdate} /> : <LauncherUpdateButton {...launcherUpdate} />}
+      </div>
+    );
+  }
+  // Play's own update of it before the game starts is this button too, while it downloads.
+  if (emissaryUpdate && (!settingUp || installProgress?.phase === "updateEmissary")) {
+    return (
+      <div className={styles.status} data-testid="emissary-update-status">
+        {folded ? <LauncherUpdateRing update={emissaryUpdate} /> : <LauncherUpdateButton {...emissaryUpdate} />}
       </div>
     );
   }

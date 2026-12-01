@@ -38,6 +38,8 @@ export type LauncherUpdateAction = {
   onClick: () => void;
   /** The button's tooltip when it opens the website instead. */
   title: string | undefined;
+  /** What updates when it is not the launcher ("Emissary", use_emissary_update.ts): named before the versions. */
+  product?: string;
 };
 
 /** What the update button shows and does (LauncherUpdate, and the folded sidebar's ring); null while no update is out. */
