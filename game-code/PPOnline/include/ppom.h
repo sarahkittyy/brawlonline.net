@@ -612,7 +612,10 @@ namespace PPOM {
         // Rooms (Dolphin, as roomChar): the stock count the player picked on their panel (stock
         // control), shown once they are ready; 0 none (still v8, this was padding).
         u8 roomStocks;    // 0x3D
-        u8 _pad2[2];
+        // Rooms (Dolphin): the games the player won in the room since they joined it, set games
+        // too, up to 255: their win stars (bug report #196; still v14, this was padding).
+        u8 roomWins;      // 0x3E
+        u8 _pad2;
         PortValues pv;    // the player's name tag and controls (from their lock-in)
         float restoreDamage;   // 0x7C
     };                    // 0x80

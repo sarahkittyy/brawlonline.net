@@ -88,8 +88,8 @@ namespace RoomCss {
         u8 css;           // CSS id of the character (PV_READY; PV_CHOOSING: the coin placed), else 0x28
         u8 costume;
         u8 team;          // PPOM::Team
-        u8 stars;         // Brawl's win stars by the name plate: the side's set wins during a set,
-                          // else 1 for the room's host (rooms.md #8)
+        u8 stars;         // Brawl's win stars by the name plate: the player's room wins (bug
+                          // report #196, Session player roomWins)
         u8 stocks;        // the box's count the player picked (shown once ready), 0 none: stock control's
                           // stocks, or in stamina the HP / 10
         u8 sittingOut;    // SIT OUT: a CPU's grey card, "SIT OUT" on the plate; 2: "WATCHING"

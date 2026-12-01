@@ -3100,19 +3100,15 @@ namespace OnlineMenu {
     // The other three areas' panels (areas 1-3): each shows the room slot it stands at
     // (RoomCss::portOfArea: panels are in slot order on every screen, the local player's own
     // panel, area 0, at the local slot).
-    // A panel's stars (RoomCss::PanelView): while the room has a set (on, paused or finished)
-    // the wins of the slot's side (RoomPlay sideSlots, a bit per slot; without them, a 1v1's
-    // sides are the in-game ports, which are the slots), so the score is on the panels; the host
-    // is then shown by "Host: <name>" alone. Otherwise the host's one star (rooms.md #8).
-    static int roomStars(int slot, bool host)
+    // A panel's stars (RoomCss::PanelView), as Brawl's Versus CSS counts them: the games the
+    // slot's player won in the room since they joined it, set games too (Dolphin: room-state
+    // `wins`). A set's score is on the room's line; the host is shown by "Host: <name>" (bug
+    // report #196, Sarah's board 2026-11-30: until then a set's score, else the host's one star).
+    static int roomStars(int slot)
     {
-        const PPOM::RoomPlay& p = PPOM::g_block.session.play;
-        if (!p.valid || !p.setOn) return host ? 1 : 0;
-        for (int side = 0; side < 2; side++) {
-            bool on = (p.sideSlots[0] | p.sideSlots[1]) ? (p.sideSlots[side] >> slot) & 1 : p.sides[side] == slot;
-            if (on) return p.score[side] < 100 ? p.score[side] : 99;
-        }
-        return 0;
+        if (slot < 0 || slot >= PPOM::SESSION_PLAYERS) return 0;
+        int wins = PPOM::g_block.session.players[slot].roomWins;
+        return wins < 100 ? wins : 99;
     }
 
     // The room's rules have P+'s STOCK CONTROL, in a stock match (P+ shows no STOCKS box in time
@@ -3146,7 +3142,7 @@ namespace OnlineMenu {
             } else {
                 taken |= (u8)(1 << i);
                 u16Name(p.name, pl.name);
-                p.stars = (u8)roomStars(i, (bits & PPOM::SLOT_HOST) || se.roomHost == i);
+                p.stars = (u8)roomStars(i);
                 // Ready: the lock-in; not yet: the coin they have placed (the user's, 2026-10-18).
                 int css = pl.roomChar != 0xFF ? cssOfKind(pl.roomChar) : -1;
                 p.sittingOut = (bits & PPOM::SLOT_WATCHING) ? 2 : (bits & PPOM::SLOT_SITTING_OUT) ? 1 : 0;
@@ -3337,7 +3333,7 @@ namespace OnlineMenu {
     // and FFA / Teams are the CSS's own ITEM and STAGE buttons at the right end of the bar,
     // relabelled (RoomCss::headerButtons) and pressed as the game presses them (the hand's
     // buttons 0x19 / 0x1A, cssSwitchButtons -> s_headerPress); L and R do the same. Under
-    // LEAVE: the room's host, "Host: <name>", or for the host "A: open/close / Hold A: remove"
+    // LEAVE: the room's host, "Host: <name>", or for the host "A: open/close / Hold A: kick"
     // (window 2 of the rule line's MuMsg, attached as the own-code window). Window units are 1.3
     // screen pixels (2000 wide) from x = 1265 px (found live).
     static const u32 ROOM_HOST_WINDOW = 2;
@@ -3470,7 +3466,7 @@ namespace OnlineMenu {
             char hostName[RoomCss::NAME_SIZE];
             hostName[0] = 0;
             if (se.roomHost < PPOM::SESSION_PLAYERS) u16Name(hostName, se.players[se.roomHost].name);
-            if (host) strcpy(text, "A: open/close\nHold A: remove");
+            if (host) strcpy(text, "A: open/close\nHold A: kick");
             else sprintf(text, "Host:\n%s", hostName);
         }
         if (strcmp(text, s.roomBtnPrinted[0]) == 0) return;
@@ -3920,7 +3916,7 @@ namespace OnlineMenu {
         // Stock control: Brawl's picker on the local STOCKS box opens while locked in too; the pick
         // stays the one the lock-in carries (as the character, cssCoinAPress).
         if (g_onlineCssLock && (pressed & BTN_A) && RoomCss::handOnMyStocks()) maskPressed(BTN_A);
-        RoomCss::tick(views, teams, myTeam, in && me >= 0 ? roomStars(me, host) : 0, myName, roomLockedForNext(),
+        RoomCss::tick(views, teams, myTeam, in && me >= 0 ? roomStars(me) : 0, myName, roomLockedForNext(),
                       roomStaminaHp() ? RoomCss::BOX_HP : roomStockControl() ? RoomCss::BOX_STOCKS : RoomCss::BOX_NONE,
                       roomLockedForNext() ? s.lockedStocks : -1, sitting);
         roomButtons(in, host);

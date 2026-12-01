@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -116,6 +117,10 @@ struct Snapshot
   bool error = false;
   u32 serial = 0;             // changes with text, error, phase or the view
   bool game_active = false;   // a room game runs (room-start .. room-back)
+  // The games each slot won in this player's last room game, sent with room-back, while the room
+  // still says the game goes on (its other players are not back yet): mm adds them to the members'
+  // `wins` when it is over, so the panels show them meanwhile (bug report #196).
+  std::array<u8, 4> unsettled_wins{};
 };
 Snapshot GetSnapshot();
 // The screen the game reports (LOCAL.screen, Screen), for the chat window: Match while a match runs.

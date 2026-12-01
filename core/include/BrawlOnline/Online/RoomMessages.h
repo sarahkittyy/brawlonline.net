@@ -109,6 +109,8 @@ struct Player
   bool watching = false;
   // A 2v2 party's player whose game plays the pair room (docs/design/2v2.md, "The pair room").
   bool pair_room = false;
+  // The games they won in the room since they joined it (bug report #196): their win stars.
+  u16 wins = 0;
 };
 
 struct Slot
@@ -323,6 +325,8 @@ struct Request
   std::optional<u8> stocks;              // Ready: the picked stock count (stock control), 1-99
   std::optional<u16> hp;                 // Ready: the picked HP (a stamina match), 1-MAX_PICKED_HP
   std::optional<u8> pickers;             // Back: the next game's stage pickers as this game saw it
+  // Back: the games each slot (in-game port) won in this player's session of the room's game
+  std::optional<std::array<u8, 4>> wins;
   std::optional<MatchRules> rules;        // Rules
   u32 game = 0;                           // Result: the set's game
   u8 winner_side = 0;                     // Result: 0 / 1, SIDE_DRAW, SIDE_VOID

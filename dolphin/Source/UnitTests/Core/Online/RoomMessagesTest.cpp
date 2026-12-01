@@ -640,6 +640,28 @@ TEST(RoomMessages, SitOutAndPickers)
   EXPECT_EQ(RequestJson(r), std::nullopt);
 }
 
+// The room's win stars (bug report #196): each player's room wins, and the games each slot won in
+// this player's session of the room's game, sent with room-back.
+TEST(RoomMessages, Wins)
+{
+  const Message m = Parse(Replace(STATE, R"("costume": 3, "inGame": false)",
+                                  R"("costume": 3, "inGame": false, "wins": 12)"));
+  ASSERT_EQ(m.kind, Message::Kind::RoomState) << m.why;
+  EXPECT_EQ(m.view->slots[0].player->wins, 12);
+  EXPECT_EQ(m.view->slots[1].player->wins, 0);
+  // Out of range: none (the player is still read).
+  const Message bad = Parse(Replace(STATE, R"("costume": 3, "inGame": false)",
+                                    R"("costume": 3, "inGame": false, "wins": -1)"));
+  ASSERT_EQ(bad.kind, Message::Kind::RoomState) << bad.why;
+  EXPECT_EQ(bad.view->slots[0].player->wins, 0);
+
+  Request r;
+  r.op = Op::Back;
+  r.pickers = 2;
+  r.wins = std::array<u8, 4>{3, 0, 1, 0};
+  EXPECT_EQ(RequestJson(r), R"({"pickers":2,"type":"room-back","wins":[3,0,1,0]})");
+}
+
 TEST(RoomMessages, Requests)
 {
   Request r;

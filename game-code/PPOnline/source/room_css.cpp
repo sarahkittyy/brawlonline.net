@@ -19,9 +19,9 @@
 //   0x8069A4DC decide(area)                  the portrait's "picked" look (coin put down)
 //   0x80698A1C showTeam(area)                team colour from area+0x1C0 when task+0x5C8 is set
 //   0x806977FC showStars(area, count, kind)  Brawl's win stars above the name plate (kind 1,
-//                                            1-5 stars, more as a star and "x N"): during a set the
-//                                            side's set wins, else the host's mark, one star
-//                                            (rooms.md #8: a reused Brawl icon). One star display
+//                                            1-5 stars, more as a star and "x N"): the games the
+//                                            player won in the room (bug report #196; until
+//                                            2026-11-30 the host's one star). One star display
 //                                            per panel: each call takes the area's star models
 //                                            out of the group (area+0xAC) and puts back those it
 //                                            shows (one star model, visibility frame = count, or
@@ -129,7 +129,7 @@ namespace RoomCss {
     static const u8 HANDICAP_STOCK_CONTROL = 2;   // set rule +5 (P+'s STOCK CONTROL on)
     // The box lower and further left than P+ has it (setPos units, as SLOT_POS): at P+'s place it
     // sits under the panel's state box ("Choosing...", "Ready"), which the CSS has only online, and
-    // lower at P+'s x under the win stars (the host's star). There it is over the character
+    // lower at P+'s x under the win stars. There it is over the character
     // picture, above the name plate (screenshots, 2026-10-15); the hand's button follows the model.
     static const float STOCK_BOX_DX = -3.6f, STOCK_BOX_DY = -3.3f;
     // Stamina's box is Brawl's own HP box, MenSelchrChp4 (its count's animation has frames 0-100,

@@ -867,13 +867,16 @@ def test_room_ruleset_and_set(play_game: Game) -> None:
     assert v.read()["browse"] == 0xFF and v.read()["posts"] == posts and menu_open(g)
     close_rules(g)
 
-    # The score on the panels: Brawl's win stars, one a game won (no host star during a set).
+    # Brawl's win stars are each player's room wins (bug report #196), not the set's score (on the
+    # line) and never a star for the host.
+    assert panel_stars(g)[:2] == [0, 0], panel_stars(g)
     r.score = [0, 2]
     g.wait(30)
-    assert panel_stars(g)[:2] == [0, 2], panel_stars(g)
+    assert panel_stars(g)[:2] == [0, 0], panel_stars(g)
+    r.members[0].wins, r.members[1].wins = 3, 1
     r.score = [1, 0]
     g.wait(30)
-    assert panel_stars(g)[:2] == [1, 0], panel_stars(g)
+    assert panel_stars(g)[:2] == [3, 1], panel_stars(g)
 
     # Paused because a player left (rules.md §1.1 A): the set waits for them; the host can only
     # end it (End set, right), A on the score does nothing.
@@ -919,7 +922,7 @@ def test_room_ruleset_and_set(play_game: Game) -> None:
     st = v.read()
     assert (st["op"], st["arg"]) == (9, 0) and not r.set_on and r.score == [0, 0], st
     g.wait(20)
-    assert panel_stars(g)[:2] == [1, 0], panel_stars(g)   # no set: the host's star again
+    assert panel_stars(g)[:2] == [3, 1], panel_stars(g)   # no set: still the room wins
 
     # Not the host: both lines read-only.
     r.set_on, r.score, r.set_flags = True, [0, 1], 3
@@ -942,15 +945,16 @@ def test_room_ruleset_and_set(play_game: Game) -> None:
     g.shot("11-viewer")
     close_rules(g)
 
-    # A 2v2 set: every member of a side shows its wins (sideSlots: slots 1+3 against 2+4).
+    # A 2v2 set: every player shows their own room wins (sideSlots: slots 1+3 against 2+4).
     r.host = 0
     r.open = [True, True, True, True]
     sim.add_player(2, "bob")
     sim.add_player(3, "carol")
     r.teams = True
     r.set_on, r.set_flags, r.score, r.side_slots = True, 0, [2, 1], [0b0101, 0b1010]
+    r.members[2].wins = 12
     g.wait(60)
-    assert panel_stars(g) == [2, 1, 2, 1], panel_stars(g)
+    assert panel_stars(g) == [3, 1, 12, 0], panel_stars(g)
     assert v.line() == "Ruleset: Typed Code   Bo3: Sarah 2 - 1 alice", v.line()
     g.shot("12-2v2-stars")
 

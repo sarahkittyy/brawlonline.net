@@ -464,6 +464,9 @@ struct State
   LockIn local_lock;
   MatchSetup setup;
   u8 last_winner = 0xFF;
+  // The games each in-game port won in this session (WinnerPorts): a room's win stars (bug report
+  // #196), which Online/Rooms.cpp reports with room-back.
+  std::array<u8, MAX_LOBBY_PLAYERS> session_wins{};
   // This player's cursor on an online stage select (the game's, SetLocalSssCursor).
   SssCursor local_sss_cursor;
   // Ports (bits) that pick the next game's stage (GameSetup::DecideOutcome; a 1v1: the loser,
@@ -4671,6 +4674,32 @@ u8 ReadSessionByte(const Guest& g, u32 session_off)
   return p ? *p : 0;
 }
 
+// The ports that won a game (bug report #196, a room's win stars): a 1v1's winner, else every port
+// placed first (a team battle: the winning team's players still in it); none after a draw or a
+// game not counted.
+u8 WinnerPorts(const GameResult& r)
+{
+  if (r.winner >= MAX_LOBBY_PLAYERS)
+    return 0;
+  u8 bits = 0;
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    if (r.place[port] == 1)
+      bits |= static_cast<u8>(1u << port);
+  }
+  return bits ? bits : static_cast<u8>(1u << r.winner);
+}
+
+void CountWins(const GameResult& r)
+{
+  const u8 won = WinnerPorts(r);
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    if ((won >> port) & 1)
+      s.session_wins[port] = static_cast<u8>(std::min(s.session_wins[port] + 1, 255));
+  }
+}
+
 // The result of a game that ended with game set, from the state every peer ended on: per port of
 // the match its stocks and damage (ReadFighterFields, by player number), its team and its place in
 // the game's elimination order (SESSION `out`, rolled back with the match), the winner and who
@@ -5002,6 +5031,7 @@ void EndRunning(Core::System& system, const std::string& reason)
           r.pickers = static_cast<u8>(1u << r.quitter);
           s.last_winner = r.winner;
           s.last_pickers = r.pickers;
+          CountWins(r);
         }
         else
         {
@@ -5025,6 +5055,7 @@ void EndRunning(Core::System& system, const std::string& reason)
       const GameResult r = ReadGameResult(system);
       s.last_winner = r.winner;
       s.last_pickers = r.pickers;
+      CountWins(r);
       std::string who;
       for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
       {
@@ -8956,6 +8987,7 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   s.input_delay = DEFAULT_INPUT_DELAY;
   s.delay_rtt = -1;
   s.last_winner = 0xFF;
+  s.session_wins = {};
   s.last_pickers = options.initial_pickers & 0x0F;
   s.setup_error = 0;
   s.last_stage = NO_STAGE;
@@ -9249,6 +9281,7 @@ Lobby GetLobby()
     l.restore = s.setup.restore;
   }
   l.last_winner = s.last_winner;
+  l.session_wins = s.session_wins;
   l.stage_pickers = StagePickers();
   l.anyone_picks = s.net_opts.anyone_picks;
   if (l.anyone_picks)

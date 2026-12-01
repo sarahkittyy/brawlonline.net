@@ -554,6 +554,7 @@ SCREENS = {"unknown": 0, "menus": 1, "online-css": 2, "room": 3, "online-busy": 
 S_ROOM_FLAGS, S_ROOM_CODE, S_ROOM_HOST, S_ROOM_STATUS, S_ROOM_MODE = 0x213, 0x214, 0x218, 0x219, 0x21A
 SP_ROOM_SLOT, SP_ROOM_TEAM, SP_ROOM_CHAR, SP_ROOM_COSTUME = 0x38, 0x39, 0x3A, 0x3B
 SP_ROOM_STOCKS = 0x3D   # (still v8) the stock count a ready player picked (stock control), 0 none
+SP_ROOM_WINS = 0x3E     # (still v14) the games the player won in the room: their win stars (bug #196)
 SLOT_OPEN, SLOT_TAKEN, SLOT_READY, SLOT_HOST, SLOT_IN_GAME, SLOT_SITTING_OUT = 1, 2, 4, 8, 0x10, 0x20
 SLOT_WATCHING = 0x40   # 2026-10-19: watching the room's game from the room CSS
 RF_IN, RF_PUBLIC, RF_TEAMS = 1, 2, 4
@@ -596,6 +597,7 @@ def read_room(c: HarnessClient, b: Block) -> dict:
         slots.append({"bits": se[o + SP_ROOM_SLOT], "team": se[o + SP_ROOM_TEAM],
                       "char": se[o + SP_ROOM_CHAR], "costume": se[o + SP_ROOM_COSTUME],
                       "stocks": se[o + SP_ROOM_STOCKS],
+                      "wins": se[o + SP_ROOM_WINS],
                       "name": from_u16s(se[o + 4:o + 4 + 2 * NAME_LEN]),
                       "picks_stage": se[o + SP_PICKS_STAGE]})
     return {"flags": se[S_ROOM_FLAGS], "code": se[S_ROOM_CODE:S_ROOM_CODE + 4].decode("ascii", "replace"),

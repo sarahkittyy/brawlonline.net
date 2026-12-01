@@ -144,6 +144,10 @@ struct Member {
     /// The HP picked on the panel (a stamina match), with the lock-in.
     hp: Option<u16>,
     in_game: bool,
+    /// The room's games this member won since they joined (set games too): their panel's win stars
+    /// (bug report #196). Leaving the room ends it; joining again starts at 0.
+    #[serde(default)]
+    wins: u16,
     /// The panel's SIT OUT: the room's games start without this member until they play again.
     sitting_out: bool,
     /// `room-watch` `want` (2026-10-19, `docs/design/rooms.md` §1.3): the room's games this member
@@ -188,7 +192,9 @@ enum Phase {
     /// `unreachable`: the pairs of slots (1-4, lower first) that reported they could not connect
     /// to each other (`room-unreachable`), each told to the room once. `players`: the game's
     /// players (slot, account). `set`: the session plays the room's set (its games are counted as
-    /// they are reported, not when it ends).
+    /// they are reported, not when it ends). `wins`: the games each slot won in it, as its players
+    /// report them with `room-back` (the lowest report per slot: one player's game cannot raise
+    /// another's count), added to the members' wins when the game is over.
     InGame {
         #[serde(with = "ago")]
         since: Instant,
@@ -196,6 +202,8 @@ enum Phase {
         unreachable: BTreeSet<[u8; 2]>,
         players: Vec<(usize, Uuid)>,
         set: bool,
+        #[serde(default)]
+        wins: Option<[u8; ROOM_SLOTS]>,
     },
 }
 
@@ -683,6 +691,8 @@ impl Room {
                                 && self.ruleset.rules.special.stamina == common::rules::Stamina::Stamina
                         }),
                         in_game: m.in_game,
+                        // Not in a 2v2 party (its games are the 2v2 queue's, not the party's).
+                        wins: if self.twos { 0 } else { m.wins },
                         sitting_out: self.sits_out(m),
                         watching: m.watching.is_some(),
                         pair_room: self.twos && m.info.pair_room,
@@ -1123,6 +1133,7 @@ impl RoomBook {
             stocks: None,
             hp: None,
             in_game: false,
+            wins: 0,
             sitting_out: false,
             watch,
             watching: None,
@@ -1272,6 +1283,7 @@ impl RoomBook {
             stocks: None,
             hp: None,
             in_game: false,
+            wins: 0,
             // Joiners play (the user's, 2026-10-18): the next game waits for them to ready.
             sitting_out: false,
             watch,
@@ -1826,7 +1838,7 @@ impl RoomBook {
                 }
                 m.team = team.min(TEAM_COUNT - 1);
             }
-            RoomRequest::Back { pickers } => {
+            RoomRequest::Back { pickers, wins } => {
                 // Only a player of the game knows who picks next (the last to come back saw the
                 // game end); of its pickers, those who left the room meanwhile pick nothing.
                 let still_here = match &room.phase {
@@ -1836,6 +1848,7 @@ impl RoomBook {
                         .fold(0u8, |bits, (i, _)| bits | 1 << i),
                     _ => 0,
                 };
+                let played = room.slots[me].as_ref().is_some_and(|m| m.in_game);
                 if let Some(m) = room.slots[me].as_mut() {
                     if m.in_game {
                         if let Some(p) = pickers {
@@ -1845,6 +1858,12 @@ impl RoomBook {
                         }
                     }
                     m.in_game = false;
+                }
+                // The games each slot won (bug report #196): every player's game saw the same
+                // games end, but one that left the session early saw fewer, so the lowest count.
+                if let (true, Some(w), Phase::InGame { wins: room_wins, .. }) = (played, wins, &mut room.phase) {
+                    let both = room_wins.map_or(w, |r| std::array::from_fn(|i| r[i].min(w[i])));
+                    *room_wins = Some(both);
                 }
                 self.maybe_game_over(now, &code, out);
             }
@@ -2147,6 +2166,14 @@ impl RoomBook {
                     out.push(Output::RulesetPlayed { code: ruleset.clone() });
                 }
             }
+            // Each player of the game still in their slot gets the games they won in it.
+            if let Phase::InGame { players, wins: Some(wins), .. } = &room.phase {
+                for (i, uid) in players {
+                    if let Some(m) = room.slots[*i].as_mut().filter(|m| m.info.uid == *uid) {
+                        m.wins = m.wins.saturating_add(wins[*i] as u16);
+                    }
+                }
+            }
             room.phase = Phase::Waiting;
             room.game_over_at = Some(Instant::now());
         }
@@ -2394,6 +2421,7 @@ impl RoomBook {
             unreachable: BTreeSet::new(),
             players: in_game.iter().map(|(i, m)| (*i, m.info.uid)).collect(),
             set: room.set.as_ref().is_some_and(|s| s.on()),
+            wins: None,
         };
         for (i, slot) in room.slots.iter_mut().enumerate() {
             if let Some(m) = slot.as_mut().filter(|_| member_slots.contains(&i)) {
@@ -2903,7 +2931,7 @@ mod tests {
             .req(2, RoomRequest::Step { game: 2, actions: [vec![0x02, 0x03], vec![]], match_started: false })
             .is_empty());
         t.req(2, RoomRequest::Leave);
-        let out = t.req(1, RoomRequest::Back { pickers: None });
+        let out = t.req(1, RoomRequest::Back { pickers: None, wins: None });
         let s = last_state(&out, 1);
         assert_eq!((s["set"]["paused"].as_bool(), s["set"]["waitingFor"].as_str()), (Some(true), Some("player2")));
         assert_eq!((s["statusText"].as_str(), s["public"].as_bool()), (Some("Set paused: player2 left"), Some(false)));
@@ -2926,7 +2954,7 @@ mod tests {
         // (2-0) is over. Back in the room, the result shows until someone readies.
         t.req(1, RoomRequest::Step { game: 2, actions: [vec![0x02, 0x03], vec![0x21]], match_started: true });
         t.req(2, RoomRequest::Leave);
-        let out = t.req(1, RoomRequest::Back { pickers: None });
+        let out = t.req(1, RoomRequest::Back { pickers: None, wins: None });
         let s = last_state(&out, 1);
         assert_eq!((s["set"]["finished"].as_bool(), s["set"]["winner"].as_u64()), (Some(true), Some(0)));
         assert_eq!((s["set"]["score"].clone(), s["public"].as_bool()), (serde_json::json!([2, 0]), Some(true)));
@@ -2939,8 +2967,8 @@ mod tests {
         t.req(1, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x02 });
         let out = t.req(2, RoomRequest::Result { game: 1, winner_side: 1, stage: 0x02 });
         assert_eq!(last_state(&out, 1)["set"]["paused"], true);
-        t.req(1, RoomRequest::Back { pickers: None });
-        let out = t.req(2, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(2, RoomRequest::Back { pickers: None, wins: None });
         assert_eq!(last_state(&out, 1)["statusText"], msg::SET_HOST_DECIDES);
         assert_eq!(last_state(&out, 1)["set"]["canResume"], true);
         assert_eq!(msgs(&t.req(2, RoomRequest::Set { resume: true }), 2)[0]["error"], msg::HOST_ONLY);
@@ -2996,8 +3024,8 @@ mod tests {
         // While it is on, the length waits.
         let mut out = vec![];
         t.book.announce(&code, &mut out);
-        t.req(1, RoomRequest::Back { pickers: None });
-        t.req(2, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
         assert_eq!(msgs(&t.req(1, RoomRequest::BestOf { best_of: 5 }), 1)[0]["error"], msg::SET_ON);
         // The host ends the set that is on (End set): no result, the room is free again. (In its
         // session, between games, too: see the_host_ends_a_running_set_between_games.)
@@ -3045,8 +3073,8 @@ mod tests {
         // Replay (resume) still only between games.
         assert_eq!(msgs(&t.req(1, RoomRequest::Set { resume: true }), 1)[0]["error"], msg::BETWEEN_GAMES);
         // Their games end the session; the room waits again, and the next all-ready starts a new set.
-        t.req(1, RoomRequest::Back { pickers: None });
-        let out = t.req(2, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(2, RoomRequest::Back { pickers: None, wins: None });
         assert_eq!(last_state(&out, 1)["status"], "waiting");
         let set = play(&mut t, &code, 103);
         assert_eq!((set.game, set.wins), (1, [0, 0]));
@@ -3066,8 +3094,8 @@ mod tests {
             (rec.match_id, rec.room.set)
         }
         fn back(t: &mut T) {
-            t.req(1, RoomRequest::Back { pickers: None });
-            t.req(2, RoomRequest::Back { pickers: None });
+            t.req(1, RoomRequest::Back { pickers: None, wins: None });
+            t.req(2, RoomRequest::Back { pickers: None, wins: None });
         }
         fn won_by_player1(t: &mut T, game: u32) {
             t.req(1, RoomRequest::Result { game, winner_side: 0, stage: 0x21 });
@@ -3182,7 +3210,7 @@ mod tests {
         assert!(last_state(&out, 1).get("set").is_none());
         // Striking every game: the same, with its own note.
         for n in 1..=3 {
-            t.req(n, RoomRequest::Back { pickers: None });
+            t.req(n, RoomRequest::Back { pickers: None, wins: None });
         }
         let strike = Ruleset { best_of: 0, stage_choice: common::rules::StageChoice::Strike, ..r };
         let mut out = vec![];
@@ -3211,7 +3239,7 @@ mod tests {
         let resp = start(&mut t, &code, 100);
         assert_eq!((resp.pick_from_stages, resp.alternate_stages), (None, Some(true)));
         for n in 1..=2 {
-            t.req(n, RoomRequest::Back { pickers: None });
+            t.req(n, RoomRequest::Back { pickers: None, wins: None });
         }
 
         let mut r = Ruleset {
@@ -3235,7 +3263,7 @@ mod tests {
 
         // A ruleset with alternate stages on: the picks play the held L/R/Z layouts.
         for n in 1..=2 {
-            t.req(n, RoomRequest::Back { pickers: None });
+            t.req(n, RoomRequest::Back { pickers: None, wins: None });
         }
         let r = Ruleset { name: "Alts".into(), version: 1, alternate_stages: true, ..Default::default() };
         r.validate().unwrap();
@@ -3369,7 +3397,7 @@ mod tests {
         t.book.ticket(400, addr(1), None, String::new(), info(1).uid, &code).unwrap();
         t.book.ticket(401, addr(2), None, String::new(), info(2).uid, &code).unwrap();
         for n in 1..=2 {
-            t.req(n, RoomRequest::Back { pickers: None });
+            t.req(n, RoomRequest::Back { pickers: None, wins: None });
         }
         let out = t.req(1, f(StageChoice::LoserPicks, vec![1, 2, 1], 0, false, false));
         assert_eq!(msgs(&out, 1)[0]["error"], msg::SET_ON);
@@ -3405,19 +3433,19 @@ mod tests {
         // A quick quit counts nothing; a game of 30 s and more counts once, when it is over.
         start(&mut t, 101);
         t.now += Duration::from_secs(10);
-        assert!(played(&t.req(1, RoomRequest::Back { pickers: None })).is_empty());
-        assert!(played(&t.req(2, RoomRequest::Back { pickers: None })).is_empty());
+        assert!(played(&t.req(1, RoomRequest::Back { pickers: None, wins: None })).is_empty());
+        assert!(played(&t.req(2, RoomRequest::Back { pickers: None, wins: None })).is_empty());
         start(&mut t, 103);
         t.now += Duration::from_secs(31);
-        assert!(played(&t.req(1, RoomRequest::Back { pickers: None })).is_empty());
-        assert_eq!(played(&t.req(2, RoomRequest::Back { pickers: None })), vec!["BCDFGH".to_string()]);
+        assert!(played(&t.req(1, RoomRequest::Back { pickers: None, wins: None })).is_empty());
+        assert_eq!(played(&t.req(2, RoomRequest::Back { pickers: None, wins: None })), vec!["BCDFGH".to_string()]);
         // Edited rules are Custom: nothing counts.
         let rules = MatchRules { stocks: 2, ..t.book.rooms[&code].ruleset.rules.clone() };
         t.req(1, RoomRequest::Rules { rules });
         start(&mut t, 105);
         t.now += Duration::from_secs(60);
-        t.req(1, RoomRequest::Back { pickers: None });
-        assert!(played(&t.req(2, RoomRequest::Back { pickers: None })).is_empty());
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        assert!(played(&t.req(2, RoomRequest::Back { pickers: None, wins: None })).is_empty());
 
         // A set: each game both report counts at once, however short; a quit (void) does not, nor
         // does the set's end.
@@ -3441,8 +3469,8 @@ mod tests {
             vec!["CDFGHJ".to_string()]
         );
         t.now += Duration::from_secs(600);
-        t.req(1, RoomRequest::Back { pickers: None });
-        assert!(played(&t.req(2, RoomRequest::Back { pickers: None })).is_empty());
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        assert!(played(&t.req(2, RoomRequest::Back { pickers: None, wins: None })).is_empty());
     }
 
     /// Players 1 and 2 ready up and their tickets come in (as `ticket..ticket+1`): the set ticket.
@@ -3501,8 +3529,8 @@ mod tests {
         assert_eq!(b.players(&code, serial), vec![(11, info(1).uid), (12, info(2).uid)]);
         // Their game ends; player 3's game never came back: the game is over when the grace is.
         let mut out = vec![];
-        b.request(t.now, 11, &info(1), RoomRequest::Back { pickers: None }, &mut out);
-        b.request(t.now, 12, &info(2), RoomRequest::Back { pickers: None }, &mut out);
+        b.request(t.now, 11, &info(1), RoomRequest::Back { pickers: None, wins: None }, &mut out);
+        b.request(t.now, 12, &info(2), RoomRequest::Back { pickers: None, wins: None }, &mut out);
         assert_eq!(last_state(&out, 11)["status"], "in-game");
         let mut out = vec![];
         b.tick(t.now + Duration::from_secs(59), &mut out);
@@ -3530,8 +3558,8 @@ mod tests {
         play(&mut t, &code, 101);
         t.req(1, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
         t.req(2, RoomRequest::Result { game: 1, winner_side: 0, stage: 0x21 });
-        t.req(1, RoomRequest::Back { pickers: None });
-        t.req(2, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
         ready_all(&mut t, &[1, 2]);
         assert!(matches!(t.book.rooms[&code].phase, Phase::Starting { .. }));
         let mut b = restart(&t);
@@ -3560,7 +3588,7 @@ mod tests {
         r.normalize();
         t.book.apply_ruleset(&code, r, Some("BCDFGH".into()), &mut vec![]).unwrap();
         play(&mut t, &code, 101);
-        t.req(1, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
         let mut out = vec![];
         t.book.banned(t.now, 2, &mut out);
         assert!(msgs(&out, 2).is_empty(), "the ban's own error tells them");
@@ -3607,7 +3635,7 @@ mod tests {
         // A teammate who leaves mid-match loses the game for the team.
         t.req(2, RoomRequest::Step { game: 2, actions: [vec![], vec![]], match_started: true });
         t.req(3, RoomRequest::Leave);
-        let out = t.req(1, RoomRequest::Back { pickers: None });
+        let out = t.req(1, RoomRequest::Back { pickers: None, wins: None });
         let s = last_state(&out, 1);
         assert_eq!(
             (s["set"]["score"].clone(), s["set"]["finished"].as_bool()),
@@ -3615,7 +3643,7 @@ mod tests {
         );
         assert_eq!(s["set"]["winner"], 1);
         for n in [2, 4] {
-            t.req(n, RoomRequest::Back { pickers: None });
+            t.req(n, RoomRequest::Back { pickers: None, wins: None });
         }
         join(&mut t, 3, &code);
         let out = t.req(3, RoomRequest::Team { team: 0 });
@@ -3681,14 +3709,50 @@ mod tests {
         assert_eq!(last_state(&out, 3)["slots"][2]["player"]["inGame"], false);
         // They can ready during the game; back, the next game waits only for the two.
         t.req(3, RoomRequest::Ready { ready: true, character: Some(3), costume: Some(0), stocks: None, hp: None });
-        t.req(1, RoomRequest::Back { pickers: Some(2) });
-        let out = t.req(2, RoomRequest::Back { pickers: Some(2) });
+        t.req(1, RoomRequest::Back { pickers: Some(2), wins: None });
+        let out = t.req(2, RoomRequest::Back { pickers: Some(2), wins: None });
         assert_eq!(last_state(&out, 1)["statusText"], msg::waiting_on(&["player1", "player2"]));
         assert_eq!(last_state(&out, 1)["mode"], "ffa");
         let out = ready_all(&mut t, &[1, 2]);
         let start = start_of(&out, 3).expect("room-start");
         assert_eq!(start["players"], serde_json::json!([1, 2, 3]));
         assert_eq!(start["pickers"], 2, "the last game's loser (P2) plays and picks");
+    }
+
+    /// Bug report #196: each member's room wins (their panel's stars) are the games they won, as the
+    /// game's players report them with `room-back` (the lowest per slot), added when the game is
+    /// over; a member who was not in it keeps theirs, one who leaves starts at 0 again.
+    #[test]
+    fn members_keep_the_games_they_won() {
+        let wins_of = |out: &[Output], to: ConnId| -> Vec<Value> {
+            let st = last_state(out, to);
+            (0..3).map(|i| st["slots"][i]["player"]["wins"].clone()).collect()
+        };
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        t.req(1, RoomRequest::Slot { slot: 3, open: true });
+        join(&mut t, 2, &code);
+        ready_all(&mut t, &[1, 2]);
+        tickets(&mut t, &code, &[1, 2]);
+        // Joined during the game: not in it, and nothing it reports counts.
+        join(&mut t, 3, &code);
+        let out = t.req(3, RoomRequest::Back { pickers: None, wins: Some([9, 9, 9, 0]) });
+        assert_eq!(wins_of(&out, 3), [Value::Null, Value::Null, Value::Null]);
+        // One player's game claims more for P1 than the other's: the lower count.
+        t.req(1, RoomRequest::Back { pickers: Some(2), wins: Some([3, 1, 0, 0]) });
+        let out = t.req(2, RoomRequest::Back { pickers: Some(2), wins: Some([2, 1, 0, 0]) });
+        assert_eq!(wins_of(&out, 3), [serde_json::json!(2), serde_json::json!(1), Value::Null], "0 is not written");
+        // The next game, all three: P3 wins it; a game that reports none (an older one) is fine.
+        ready_all(&mut t, &[1, 2, 3]);
+        tickets(&mut t, &code, &[1, 2, 3]);
+        t.req(1, RoomRequest::Back { pickers: None, wins: Some([0, 0, 1, 0]) });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(3, RoomRequest::Back { pickers: None, wins: Some([0, 0, 1, 0]) });
+        assert_eq!(wins_of(&out, 1), [serde_json::json!(2), serde_json::json!(1), serde_json::json!(1)]);
+        // P2 leaves and joins again: their wins are gone.
+        t.req(2, RoomRequest::Leave);
+        let out = join(&mut t, 2, &code);
+        assert_eq!(wins_of(&out, 1), [serde_json::json!(2), Value::Null, serde_json::json!(1)]);
     }
 
     /// SIT OUT (the user's, 2026-10-18): the game starts without who sits out, they get no
@@ -3767,11 +3831,11 @@ mod tests {
         assert_eq!(last_state(&out, 1)["slots"][2]["player"]["watching"], true);
         // The players are back while it still watches: the next game starts without it. One back
         // before the other never watches the game they played.
-        t.req(1, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
         assert_eq!(t.book.watch_targets().len(), 1, "player 1 is back, player 2 still plays");
         let out = t.req(1, RoomRequest::Watch { want: None, watching: Some(true) });
         assert!(last_state(&out, 1)["slots"][0]["player"].get("watching").is_none());
-        let out = t.req(2, RoomRequest::Back { pickers: None });
+        let out = t.req(2, RoomRequest::Back { pickers: None, wins: None });
         assert_eq!(last_state(&out, 1)["statusText"], msg::waiting_on(&["player1", "player2"]));
         let out = ready_all(&mut t, &[1, 2]);
         assert_eq!(start_of(&out, 1).expect("room-start")["players"], serde_json::json!([1, 2]));
@@ -3780,8 +3844,8 @@ mod tests {
         // Back on the CSS: the next game waits for it.
         let out = t.req(3, RoomRequest::Watch { want: None, watching: Some(false) });
         assert!(last_state(&out, 1)["slots"][2]["player"].get("watching").is_none());
-        t.req(1, RoomRequest::Back { pickers: None });
-        let out = t.req(2, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(2, RoomRequest::Back { pickers: None, wins: None });
         assert_eq!(last_state(&out, 1)["statusText"], msg::waiting_on(&["player1", "player2", "player3"]));
         let out = ready_all(&mut t, &[1, 2]);
         assert!(start_of(&out, 1).is_none());
@@ -3835,8 +3899,8 @@ mod tests {
         tickets(&mut t, &code, &[1, 2]);
         join(&mut t, 3, &code);
         t.req(3, RoomRequest::Watch { want: Some(true), watching: Some(true) });
-        t.req(1, RoomRequest::Back { pickers: None });
-        t.req(2, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
         let mut out = vec![];
         t.book.tick(t.now + Duration::from_secs(5), &mut out);
         assert!(out.is_empty(), "still within the game's tail");
@@ -3861,8 +3925,8 @@ mod tests {
             let out = ready_all(&mut t, &[1, 2]);
             assert_eq!(start_of(&out, 1).expect("room-start")["players"], serde_json::json!([1, 2]));
             tickets(&mut t, &code, &[1, 2]);
-            t.req(1, RoomRequest::Back { pickers: Some(1) });
-            let out = t.req(2, RoomRequest::Back { pickers: Some(1) });
+            t.req(1, RoomRequest::Back { pickers: Some(1), wins: None });
+            let out = t.req(2, RoomRequest::Back { pickers: Some(1), wins: None });
             assert_eq!(last_state(&out, 1)["slots"][2]["player"]["sittingOut"], true);
         }
     }
@@ -3889,8 +3953,8 @@ mod tests {
         t.book.announce(&code, &mut out);
         assert_eq!(last_state(&out, 2)["host"], 1);
         // Still the host: sits P3 out between games.
-        t.req(2, RoomRequest::Back { pickers: None });
-        t.req(3, RoomRequest::Back { pickers: None });
+        t.req(2, RoomRequest::Back { pickers: None, wins: None });
+        t.req(3, RoomRequest::Back { pickers: None, wins: None });
         let out = sit(&mut t, 1, 3, true);
         assert_eq!(last_state(&out, 3)["slots"][2]["player"]["sittingOut"], true);
     }
@@ -3929,14 +3993,14 @@ mod tests {
         assert_eq!(start_of(&out, 1).unwrap()["pickers"], 0b11, "game 1: both pick");
         tickets(&mut t, &code, &[1, 2]);
         // The loser's report changes nothing: everyone picks again.
-        t.req(1, RoomRequest::Back { pickers: Some(0b10) });
-        t.req(2, RoomRequest::Back { pickers: Some(0b10) });
+        t.req(1, RoomRequest::Back { pickers: Some(0b10), wins: None });
+        t.req(2, RoomRequest::Back { pickers: Some(0b10), wins: None });
         sit(&mut t, 3, 3, false);
         let out = ready_all(&mut t, &[1, 2, 3]);
         assert_eq!(start_of(&out, 1).unwrap()["pickers"], 0b111);
         tickets(&mut t, &code, &[1, 2, 3]);
         for n in 1..=3 {
-            t.req(n, RoomRequest::Back { pickers: Some(0b100) });
+            t.req(n, RoomRequest::Back { pickers: Some(0b100), wins: None });
         }
         // A set: its steps pick (no pickers), and the stage choice is the set's.
         let out = t.req(1, RoomRequest::BestOf { best_of: 3 });
@@ -3959,10 +4023,10 @@ mod tests {
         let out = ready_all(&mut t, &[1, 2]);
         assert!(start_of(&out, 1).unwrap().get("pickers").is_none(), "game 1: no report yet");
         tickets(&mut t, &code, &[1, 2]);
-        t.req(1, RoomRequest::Back { pickers: Some(0b10) });
-        t.req(2, RoomRequest::Back { pickers: Some(0b10) });
+        t.req(1, RoomRequest::Back { pickers: Some(0b10), wins: None });
+        t.req(2, RoomRequest::Back { pickers: Some(0b10), wins: None });
         // Who sits out reporting changes nothing (they were not in the game).
-        t.req(3, RoomRequest::Back { pickers: Some(0b1) });
+        t.req(3, RoomRequest::Back { pickers: Some(0b1), wins: None });
         // P2 lost and sits out; P1 and P3 play: one of them picks.
         sit(&mut t, 2, 2, true);
         sit(&mut t, 3, 3, false);
@@ -3985,8 +4049,8 @@ mod tests {
         assert_eq!(start_of(&out, 1).unwrap()["pickers"].as_u64(), Some(shown));
         tickets(&mut t, &code, &[1, 3]);
         // A draw left both picking; one of them sits out: the other picks.
-        t.req(1, RoomRequest::Back { pickers: Some(0b101) });
-        t.req(3, RoomRequest::Back { pickers: Some(0b101) });
+        t.req(1, RoomRequest::Back { pickers: Some(0b101), wins: None });
+        t.req(3, RoomRequest::Back { pickers: Some(0b101), wins: None });
         sit(&mut t, 3, 3, true);
         sit(&mut t, 2, 2, false);
         let out = ready_all(&mut t, &[1, 2]);
@@ -3994,8 +4058,8 @@ mod tests {
         tickets(&mut t, &code, &[1, 2]);
         // The loser plays again after the others readied: they pick, and the one the pick was
         // drawn for readies again (their lock-in said they pick); the other keeps their ready.
-        t.req(1, RoomRequest::Back { pickers: Some(0b10) });
-        t.req(2, RoomRequest::Back { pickers: Some(0b10) });
+        t.req(1, RoomRequest::Back { pickers: Some(0b10), wins: None });
+        t.req(2, RoomRequest::Back { pickers: Some(0b10), wins: None });
         sit(&mut t, 2, 2, true);
         sit(&mut t, 3, 3, false);
         let mut out = vec![];
@@ -4006,8 +4070,8 @@ mod tests {
         // (P2 sitting out, both ready: that game starts.) P3 loses it and sits out; P1 and P2
         // play, and one of them gets the pick.
         tickets(&mut t, &code, &[1, 3]);
-        t.req(1, RoomRequest::Back { pickers: Some(0b100) });
-        t.req(3, RoomRequest::Back { pickers: Some(0b100) });
+        t.req(1, RoomRequest::Back { pickers: Some(0b100), wins: None });
+        t.req(3, RoomRequest::Back { pickers: Some(0b100), wins: None });
         sit(&mut t, 3, 3, true);
         sit(&mut t, 2, 2, false);
         let mut out = vec![];
@@ -4030,23 +4094,23 @@ mod tests {
         assert_eq!((start["pickers"].clone(), start["players"].clone()), (0b100.into(), serde_json::json!([1, 2, 3])));
         tickets(&mut t, &code, &[1, 2, 3]);
         // The loser left: the pick is still someone's.
-        t.req(1, RoomRequest::Back { pickers: Some(0b10) });
-        t.req(2, RoomRequest::Back { pickers: Some(0b10) });
+        t.req(1, RoomRequest::Back { pickers: Some(0b10), wins: None });
+        t.req(2, RoomRequest::Back { pickers: Some(0b10), wins: None });
         t.req(2, RoomRequest::Leave);
-        t.req(3, RoomRequest::Back { pickers: Some(0b10) });
+        t.req(3, RoomRequest::Back { pickers: Some(0b10), wins: None });
         let out = ready_all(&mut t, &[1, 3]);
         let p = start_of(&out, 1).unwrap()["pickers"].as_u64().unwrap();
         assert!(p == 0b1 || p == 0b100, "{p:#b}");
         tickets(&mut t, &code, &[1, 3]);
         // Game 1's random stage (no picker) stays random.
-        t.req(1, RoomRequest::Back { pickers: Some(0) });
-        t.req(3, RoomRequest::Back { pickers: Some(0) });
+        t.req(1, RoomRequest::Back { pickers: Some(0), wins: None });
+        t.req(3, RoomRequest::Back { pickers: Some(0), wins: None });
         let out = ready_all(&mut t, &[1, 3]);
         assert_eq!(start_of(&out, 1).unwrap()["pickers"], 0);
         tickets(&mut t, &code, &[1, 3]);
         // A ruleset that strikes leaves no stage to the loser: nothing sent.
-        t.req(1, RoomRequest::Back { pickers: Some(0b1) });
-        t.req(3, RoomRequest::Back { pickers: Some(0b1) });
+        t.req(1, RoomRequest::Back { pickers: Some(0b1), wins: None });
+        t.req(3, RoomRequest::Back { pickers: Some(0b1), wins: None });
         let strike = Ruleset { stage_choice: StageChoice::Random, ..Default::default() };
         t.book.apply_ruleset(&code, strike, None, &mut vec![]).unwrap();
         let out = ready_all(&mut t, &[1, 3]);
@@ -4114,7 +4178,7 @@ mod tests {
             }
         }
         for c in [1, 2] {
-            t.req(c, RoomRequest::Back { pickers: None });
+            t.req(c, RoomRequest::Back { pickers: None, wins: None });
         }
         assert_eq!(msgs(&sit(&mut t, 2, 2, true), 2).iter().find(|m| m["type"] == "room-error"), None);
         let mut out = vec![];
@@ -4208,8 +4272,8 @@ mod tests {
         let out = join(&mut t, 4, &code);
         assert_eq!(last_state(&out, 4)["statusText"], msg::WAITING_FOR_GAME);
         assert!(t.book.public_rooms(10)[0].joinable || t.book.public_rooms(10)[0].players == 3);
-        t.req(1, RoomRequest::Back { pickers: None });
-        let out = t.req(2, RoomRequest::Back { pickers: None });
+        t.req(1, RoomRequest::Back { pickers: None, wins: None });
+        let out = t.req(2, RoomRequest::Back { pickers: None, wins: None });
         assert_eq!(last_state(&out, 1)["status"], "waiting");
         assert_eq!(last_state(&out, 1)["statusText"], msg::waiting_on(&["player1", "player2", "player4"]));
         assert_eq!(msg::waiting_on(&["player1", "player2", "player4"]), "Waiting on: player1, player2 +1");
@@ -4259,7 +4323,7 @@ mod tests {
         assert!(t.req(2, RoomRequest::Unreachable { match_id: "mode.room-old".into(), slots: vec![4] }).is_empty());
         // Once the game is over, a late report changes nothing either.
         for c in 1..=4 {
-            t.req(c, RoomRequest::Back { pickers: None });
+            t.req(c, RoomRequest::Back { pickers: None, wins: None });
         }
         assert!(t.req(2, unreachable(vec![1])).is_empty());
     }
@@ -4502,7 +4566,7 @@ mod tests {
             assert_eq!(players[0]["ipAddressLan"], "192.168.0.2:41001");
         }
         // Both 2v2 tickets still search: the party tickets took nothing from them.
-        assert_eq!(last_state(&t.req(1, RoomRequest::Back { pickers: None }), 1)["status"], "searching");
+        assert_eq!(last_state(&t.req(1, RoomRequest::Back { pickers: None, wins: None }), 1)["status"], "searching");
     }
 
     #[test]
@@ -4605,7 +4669,7 @@ mod tests {
         // 1 searches again by itself (its group broke up); 2 is back on the party's CSS.
         let mut out = vec![];
         t.book.party_ticket(201, uid(1), &code, &mut out).unwrap();
-        let s = last_state(&t.req(2, RoomRequest::Back { pickers: None }), 2);
+        let s = last_state(&t.req(2, RoomRequest::Back { pickers: None, wins: None }), 2);
         assert_eq!(s["status"], "waiting");
         assert_eq!(s["statusText"], "Waiting on: player2");
         assert_eq!(s["slots"][0]["player"]["ready"], true, "1 searches");

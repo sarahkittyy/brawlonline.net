@@ -476,6 +476,9 @@ struct Lobby
   u8 asl = 0;
   std::array<LobbyPlayer, MAX_LOBBY_PLAYERS> players{};  // by in-game port
   u8 last_winner = 0xFF;      // in-game port of the last game's winner, 0xFE draw, 0xFF none
+  // The games each in-game port won in this session (a team battle: each of the winning team's
+  // players), from the first game; a room's win stars (bug report #196)
+  std::array<u8, MAX_LOBBY_PLAYERS> session_wins{};
   bool teams = false;         // the next game is a team battle (players[i].team)
   bool team_colors = false;   // ... in the teams' costumes (else the rainbow team battle)
   u8 stage_pickers = 0;       // ports (bits) that pick the next stage (GameSetup::Outcome)

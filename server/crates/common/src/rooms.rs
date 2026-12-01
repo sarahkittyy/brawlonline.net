@@ -196,8 +196,10 @@ pub enum RoomRequest {
     Team { team: u8 },
     /// `room-back {pickers?}`: this player is back on the room's CSS after a game. `pickers`: the
     /// ports (bits 0-3) that pick the next game's stage as this player's game saw the game end (the
-    /// last game's loser), which the server carries to the next game's players.
-    Back { pickers: Option<u8> },
+    /// last game's loser), which the server carries to the next game's players. `wins`: the games
+    /// each slot (index 0-3) won in this player's session of the room's game (several with a set or
+    /// a runback), which the server adds to the members' room wins (bug report #196).
+    Back { pickers: Option<u8>, wins: Option<[u8; ROOM_SLOTS]> },
     /// `room-rules {rules}` (host only, between games): the room's match rules
     /// (`docs/design/room-rules.md`), checked by `MatchRules::validate`.
     Rules { rules: crate::rules::MatchRules },
@@ -284,10 +286,16 @@ impl RoomRequest {
             RoomRequest::CreateTwos => json!({ "kind": "twos" }),
             RoomRequest::Join { code } => json!({ "code": code }),
             RoomRequest::Leave | RoomRequest::RulesetList => json!({}),
-            RoomRequest::Back { pickers } => match pickers {
-                Some(p) => json!({ "pickers": p }),
-                None => json!({}),
-            },
+            RoomRequest::Back { pickers, wins } => {
+                let mut v = json!({});
+                if let Some(p) = pickers {
+                    v["pickers"] = json!(p);
+                }
+                if let Some(w) = wins {
+                    v["wins"] = json!(w);
+                }
+                v
+            }
             RoomRequest::SitOut { slot, sit_out } => json!({ "slot": slot, "sitOut": sit_out }),
             RoomRequest::Watch { want, watching } => {
                 let mut v = json!({});
@@ -437,7 +445,21 @@ impl RoomRequest {
             ROOM_TEAM => RoomRequest::Team {
                 team: small("team", (TEAM_COUNT - 1) as u64)?.ok_or_else(|| format!("{kind}: `team` is missing"))?,
             },
-            ROOM_BACK => RoomRequest::Back { pickers: small("pickers", 0x0F)? },
+            ROOM_BACK => RoomRequest::Back {
+                pickers: small("pickers", 0x0F)?,
+                wins: match v.get("wins") {
+                    None | Some(serde_json::Value::Null) => None,
+                    Some(w) => {
+                        let bad = || format!("{kind}: `wins` must be {ROOM_SLOTS} numbers from 0 to 255");
+                        let a = w.as_array().filter(|a| a.len() == ROOM_SLOTS).ok_or_else(bad)?;
+                        let mut out = [0u8; ROOM_SLOTS];
+                        for (o, n) in out.iter_mut().zip(a) {
+                            *o = n.as_u64().filter(|n| *n <= 255).ok_or_else(bad)? as u8;
+                        }
+                        Some(out)
+                    }
+                },
+            },
             ROOM_SIT_OUT => {
                 let slot = small("slot", ROOM_SLOTS as u64)?
                     .filter(|s| *s >= 1)
@@ -610,6 +632,10 @@ pub enum RoomStatus {
     Searching,
 }
 
+fn no_wins(n: &u16) -> bool {
+    *n == 0
+}
+
 /// A player on a panel, as every member sees it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -631,6 +657,10 @@ pub struct RoomPlayer {
     pub hp: Option<u16>,
     /// Still in the last game (not back on the room's CSS).
     pub in_game: bool,
+    /// The games this member won in the room since they joined it, set games included (bug
+    /// report #196): their panel's win stars. Written only when not 0.
+    #[serde(default, skip_serializing_if = "no_wins")]
+    pub wins: u16,
     /// Sits out the room's games (the panel's SIT OUT), by choice or outside a set that is on.
     #[serde(default)]
     pub sitting_out: bool,
@@ -1257,8 +1287,10 @@ mod tests {
             RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: Some(250) },
             RoomRequest::Ready { ready: false, character: None, costume: None, stocks: None, hp: None },
             RoomRequest::Team { team: 2 },
-            RoomRequest::Back { pickers: None },
-            RoomRequest::Back { pickers: Some(2) },
+            RoomRequest::Back { pickers: None, wins: None },
+            RoomRequest::Back { pickers: Some(2), wins: None },
+            RoomRequest::Back { pickers: Some(1), wins: Some([0, 3, 0, 0]) },
+            RoomRequest::Back { pickers: None, wins: Some([1, 1, 2, 0]) },
             RoomRequest::SitOut { slot: 3, sit_out: true },
             RoomRequest::SitOut { slot: 1, sit_out: false },
             RoomRequest::Watch { want: Some(true), watching: None },
@@ -1302,6 +1334,10 @@ mod tests {
             (ROOM_SIT_OUT, json!({"slot": 0, "sitOut": true})),
             (ROOM_SIT_OUT, json!({"slot": 2})),
             (ROOM_BACK, json!({"pickers": 16})),
+            (ROOM_BACK, json!({"wins": [1, 0, 0]})),
+            (ROOM_BACK, json!({"wins": [1, 0, 0, 256]})),
+            (ROOM_BACK, json!({"wins": [1, 0, -1, 0]})),
+            (ROOM_BACK, json!({"wins": 2})),
             (ROOM_RULES, json!({})),
             (ROOM_RULES, json!({"rules": {"stocks": 0}})),
             (ROOM_RULES, json!({"rules": {"stonks": 4}})),

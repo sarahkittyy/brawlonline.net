@@ -129,6 +129,11 @@ struct RoomGame
   // Who picks the next stage, read when the match ended (the other players' cleanup may end
   // this session before this game leaves the match scene).
   std::optional<u8> pickers;
+  // The games each in-game port won in the session (Lobby::session_wins), sent with room-back;
+  // none once this player left a 3-4 player match with the pause screen's quit (its session did
+  // not see the others' games end: mm takes the lowest count it hears).
+  std::optional<std::array<u8, 4>> wins;
+  bool quit_left = false;
   bool abort = false;  // the player left the room: end the room's game (no room-back)
   bool set = false;    // the session plays a set: it goes on after a game until the set is won
   u32 games = 0;       // the matches it played
@@ -206,6 +211,8 @@ struct State
   std::string game_room;
   u8 pickers = 0;
   RoomGame rg;
+  // Snapshot::unsettled_wins: the wins sent with the last room-back, until the room's game is over.
+  std::optional<std::array<u8, 4>> back_wins;
   u64 games_started = 0, games_done = 0, games_failed = 0;
   std::string last_game_end;
   std::string last_match_id;  // the last room game's, once it ended
@@ -301,6 +308,7 @@ void ClearRoom()
 {
   // under s_mutex
   s.view.reset();
+  s.back_wins.reset();
   s.phase = s.pending ? Phase::Joining : Phase::None;
   RestartAway();
   ++s.serial;
@@ -488,6 +496,9 @@ void Handle(const Message& m, Actions* a, Clock::time_point now)
     s.create_left.clear();
     const bool new_room = !s.view || s.view->code != v.code;
     s.view = v;
+    // The room's game is over: mm has added its wins to the members'.
+    if (new_room || v.status != Status::InGame)
+      s.back_wins.reset();
     s.phase = Phase::In;
     if (s.pending)
     {
@@ -1225,6 +1236,7 @@ void EndGame(bool played, const std::string& error, std::optional<u8> pickers, b
     return;
   // A set's session played several games: the room's game numbers go on after all of them.
   const u32 games = std::max<u32>(1, s.rg.games);
+  const auto wins = played ? s.rg.wins : std::nullopt;
   s.last_match_id = s.rg.match_id;
   s.rg = RoomGame{};
   // The time away from the room CSS counts from the game's end (a set's session can end with
@@ -1249,6 +1261,8 @@ void EndGame(bool played, const std::string& error, std::optional<u8> pickers, b
     // Who picks the next stage as this game saw it end: mm carries it to the next game's
     // players, who may not have played this one.
     r.pickers = s.pickers;
+    r.wins = wins;
+    s.back_wins = wins;
     s.outbox.push_back(r);
   }
   if (!error.empty())
@@ -1323,6 +1337,13 @@ void SuperviseGame(Clock::time_point now)
     g.saw_session = true;
   if (lobby.in_match)
     g.saw_match = true;
+  // The room's win stars (bug report #196): the session counts every game it saw end.
+  if (lobby.active && lobby.quit_left)
+    g.quit_left = true;
+  if (g.quit_left)
+    g.wins.reset();
+  else if (lobby.active)
+    g.wins = lobby.session_wins;
   // A set's steps so far, kept by the server for a session that starts again (room-rules.md A).
   if (g.set)
   {
@@ -1371,6 +1392,8 @@ void SuperviseGame(Clock::time_point now)
       s.rg.saw_match = g.saw_match;
       s.rg.match_ended = g.match_ended;
       s.rg.pickers = g.pickers;
+      s.rg.wins = g.wins;
+      s.rg.quit_left = g.quit_left;
     }
   }
   if (match_over && scene_left && g.set && !GameSetup::SetDone() && lobby.active)
@@ -2132,6 +2155,8 @@ Snapshot GetSnapshot()
   snap.direct_queue = s.direct_queue;
   snap.create_seq = s.create_seq;
   snap.game_active = s.rg.active;
+  if (s.back_wins)
+    snap.unsettled_wins = *s.back_wins;
   auto [text, error] = Line(Clock::now());
   const std::string shown = text + (error ? "\x01" : "\x02");
   if (shown != s.shown)

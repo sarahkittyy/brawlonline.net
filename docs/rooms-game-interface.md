@@ -67,7 +67,8 @@ Room fields are written whenever this player is in a room and no match runs; dur
 | player i +0x3B | `_pad2[3]` | **`roomCostume`** | the costume of that lock-in, else 0. |
 | player i +0x3C | | `restoreStocks` | a desynced game played again (`docs/game-code.md` §11) |
 | player i +0x3D | | **`roomStocks`** (still v8, 2026-10-15) | under the rules' stock control: the stock count that player picked on their panel (room-state `stocks`), while `SLOT_READY` as `roomChar`; 0 none. The room CSS draws it on their STOCKS box. |
-| player i +0x3E-0x3F | | `_pad2[2]` | free |
+| player i +0x3E | | **`roomWins`** (still v14, 2026-11-30, bug report #196) | the games that player won in the room since they joined it, set games too (room-state `wins`, plus those of the room's game this machine plays or has just played that mm has not added yet), up to 255: their panel's win stars (99 at most). |
+| player i +0x3F | | `_pad2` | free |
 
 Indices are in-game ports (slot 1 = index 0). Ports may have gaps (P1, P3). Every value comes from mm through Dolphin, which validates it first (codes of the 20 letters, slots 1-4, teams 0-2, names cut to 15 UTF-16 units, characters and costumes 0-255 passed through only while the player is ready).
 

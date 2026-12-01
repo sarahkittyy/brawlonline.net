@@ -113,6 +113,7 @@ std::optional<Player> ParsePlayer(const picojson::object& o, std::string* why)
   p.sitting_out = Bool(o, "sittingOut").value_or(false);
   p.watching = Bool(o, "watching").value_or(false);
   p.pair_room = Bool(o, "pairRoom").value_or(false);
+  p.wins = static_cast<u16>(Int(o, "wins", 0, 0xFFFF).value_or(0));
   // The placed coin shows before the ready too (the user's, 2026-10-18; docs/design/rooms.md #15
   // had only the lock-in); the picked stocks only with the ready.
   p.character = character;
@@ -889,6 +890,13 @@ std::optional<std::string> RequestJson(const Request& r)
       if (*r.pickers > 0x0F)
         return std::nullopt;
       o["pickers"] = picojson::value(static_cast<double>(*r.pickers));
+    }
+    if (r.wins)
+    {
+      picojson::array a;
+      for (const u8 w : *r.wins)
+        a.emplace_back(static_cast<double>(w));
+      o["wins"] = picojson::value(std::move(a));
     }
     break;
   case Op::Watch:

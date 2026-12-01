@@ -38,6 +38,7 @@ class Member:
     local: bool = False
     sitting_out: bool = False  # SIT OUT (ROOM_SIT_OUT): the room's games start without them
     hp: int = 0               # the HP picked on the panel while ready (a stamina match, v9)
+    wins: int = 0             # the games won in the room since joining (room-state `wins`, bug #196)
 
 
 # (hazards off but on Fountain of Dreams: hazardStages at +0x18, 2026-10-26)
@@ -428,6 +429,7 @@ class RoomSim:
             se[o + ppom.SP_ROOM_CHAR] = m.char if m else 0xFF
             se[o + ppom.SP_ROOM_COSTUME] = m.costume if (m and m.char != 0xFF) else 0
             se[o + ppom.SP_ROOM_STOCKS] = m.stocks if (m and m.ready) else 0
+            se[o + ppom.SP_ROOM_WINS] = min(m.wins, 255) if m else 0
             se[o + 4:o + 4 + 2 * ppom.NAME_LEN] = ppom.u16s(m.name if m else "", ppom.NAME_LEN)
             se[o + 0x24:o + 0x24 + 2 * ppom.CODE_LEN] = ppom.u16s(m.code if m else "", ppom.CODE_LEN)
         lo[ppom.L_ROOM] = self.phase

@@ -244,6 +244,10 @@ constexpr u32 SP_ROOM_SLOT = 0x38, SP_ROOM_TEAM = 0x39, SP_ROOM_CHAR = 0x3A, SP_
 // The stock count the player picked on their panel (the rules' stock control), shown with their
 // lock-in as SP_ROOM_CHAR is (0 none; still v8, a padding byte after restoreStocks).
 constexpr u32 SP_ROOM_STOCKS = 0x3D;
+// The games the player won in the room since they joined it (room-state `wins`, bug report #196),
+// with those of the room's game this machine plays or just played that mm has not added yet; up to
+// 255 (still v14, a padding byte after roomStocks).
+constexpr u32 SP_ROOM_WINS = 0x3E;
 // SLOT_WATCHING (2026-10-19): the player watches the room's game from the room CSS (room-state
 // `watching`): the next game does not wait for them.
 // SLOT_PAIR_ROOM (2026-11-03): a 2v2 party's player whose game plays the pair room
@@ -1617,9 +1621,14 @@ void PutRoom(std::vector<u8>& session, const Rooms::Snapshot& room, const Gprb::
     session[p + SP_ROOM_CHAR] = 0xFF;
     session[p + SP_ROOM_COSTUME] = 0;
     session[p + SP_ROOM_STOCKS] = 0;
+    session[p + SP_ROOM_WINS] = 0;
     if (sl.player)
     {
       const Rooms::Player& pl = *sl.player;
+      // A set's session between its games: the games it played so far count at once.
+      const u32 unsettled = lobby.active && room.game_active ? lobby.session_wins[i] :
+                                                               room.unsettled_wins[i];
+      session[p + SP_ROOM_WINS] = static_cast<u8>(std::min<u32>(pl.wins + unsettled, 255));
       bits |= SLOT_TAKEN;
       if (pl.ready)
         bits |= SLOT_READY;
