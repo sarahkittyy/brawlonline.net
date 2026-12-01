@@ -32,6 +32,7 @@
 #include "online.h"
 #include "online_menu.h"
 #include "ppom.h"
+#include "red_flash.h"
 #include "stage_legal.h"
 #include "training_room.h"
 #include "all_star.h"
@@ -1723,6 +1724,7 @@ namespace OnlineMatch {
     {
         api->syReplaceFuncRel(0x002466C0, reinterpret_cast<void*>(hkReadyGoProcess),
                               (void**)&s_readyGoProcess, 27 /* SORA_MELEE */);
+        RedFlash::install(api);
         MatchHud::install(api);
         TrainingRoom::install(api);
         api->sySimpleHookRel(0x00036F64, reinterpret_cast<void*>(hookState3), 1 /* SORA_SCENE */);

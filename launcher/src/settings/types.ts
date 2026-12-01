@@ -67,6 +67,16 @@ export interface SettingsSchema {
   // (docs/game-code.md, Potato mode). Synced to Dolphin.ini `[Online] PotatoMode`.
   potatoMode: boolean;
 
+  // Gecko Codes > "Disable Screen Shake": the picture does not shake with the camera's quakes (not
+  // in rendered clips); only this player's picture changes (docs/game-code.md, Gecko Codes). Synced
+  // to Dolphin.ini `[Online] DisableScreenShake` of both Dolphins.
+  disableScreenShake: boolean;
+
+  // Gecko Codes > "Red Flash on L-Cancel Failure": this player's fighter flashes red on a missed
+  // L-cancel, in the games this PC plays (docs/game-code.md, Gecko Codes). Synced to the netplay
+  // Dolphin.ini `[Online] RedFlashLCancel`.
+  redFlashLCancel: boolean;
+
   // Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game
   // uploads its games' inputs for spectators (Ranked's always, listed only when a player allows
   // it). Synced to Dolphin.ini `[Online] StreamGames`.

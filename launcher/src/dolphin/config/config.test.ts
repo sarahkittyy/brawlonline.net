@@ -70,6 +70,40 @@ describe("online settings: potato mode", () => {
   });
 });
 
+describe("online settings: disable screen shake", () => {
+  it("is off in a Dolphin.ini without the key", async () => {
+    const ini = await IniFile.init(iniPath);
+    expect((await getOnlineSettings(ini)).disableScreenShake).toBe(false);
+  });
+
+  it("round-trips through [Online] DisableScreenShake", async () => {
+    const ini = await IniFile.init(iniPath);
+    await setOnlineSettings(ini, { disableScreenShake: true });
+    expect(await fs.promises.readFile(iniPath, "utf8")).toMatch(/\[Online\][^[]*DisableScreenShake = True/);
+    expect((await getOnlineSettings(await IniFile.init(iniPath))).disableScreenShake).toBe(true);
+
+    await setOnlineSettings(ini, { disableScreenShake: false });
+    expect((await getOnlineSettings(await IniFile.init(iniPath))).disableScreenShake).toBe(false);
+  });
+});
+
+describe("online settings: red flash on L-cancel failure", () => {
+  it("is off in a Dolphin.ini without the key", async () => {
+    const ini = await IniFile.init(iniPath);
+    expect((await getOnlineSettings(ini)).redFlashLCancel).toBe(false);
+  });
+
+  it("round-trips through [Online] RedFlashLCancel", async () => {
+    const ini = await IniFile.init(iniPath);
+    await setOnlineSettings(ini, { redFlashLCancel: true });
+    expect(await fs.promises.readFile(iniPath, "utf8")).toMatch(/\[Online\][^[]*RedFlashLCancel = True/);
+    expect((await getOnlineSettings(await IniFile.init(iniPath))).redFlashLCancel).toBe(true);
+
+    await setOnlineSettings(ini, { redFlashLCancel: false });
+    expect((await getOnlineSettings(await IniFile.init(iniPath))).redFlashLCancel).toBe(false);
+  });
+});
+
 describe("online settings: let others stream my games", () => {
   it("is on in a Dolphin.ini without the key", async () => {
     const ini = await IniFile.init(iniPath);

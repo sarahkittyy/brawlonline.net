@@ -158,4 +158,10 @@ describe("buildRenderDolphinArgs", () => {
   it("never renders in potato mode, so a video shows the whole stage", () => {
     expect(buildRenderDolphinArgs({ music: true, resolution: 720 })).toContain("Dolphin.Online.PotatoMode=False");
   });
+
+  it("renders with the screen shake, so a video shows the game as it was played", () => {
+    expect(buildRenderDolphinArgs({ music: true, resolution: 720 })).toContain(
+      "Dolphin.Online.DisableScreenShake=False",
+    );
+  });
 });

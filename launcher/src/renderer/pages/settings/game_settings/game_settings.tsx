@@ -24,6 +24,7 @@ import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_ste
 import { SettingItem } from "../setting_item_section";
 import { ChatKeySetting } from "./chat_key_setting";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
+import { GeckoCodesSetting } from "./gecko_codes_setting";
 import { InputDelaySetting } from "./input_delay_setting";
 import { InputDisplaySetting } from "./input_display_setting";
 import { NetplayNetworkSetting } from "./netplay_network_setting";
@@ -114,6 +115,8 @@ export const GameSettings = React.memo(() => {
         />
       </SettingItem>
       <PlayProjectPlusWithSetting disabled={netplayDolphinOpen} />
+      {/* High on the page, in view without scrolling (Sarah's board, 2026-11-30). */}
+      <GeckoCodesSetting />
       <InputDelaySetting />
       <SettingItem>
         <Tooltip title={netplayDolphinOpen ? Messages.closeDolphinToChange() : ""} placement="bottom-start">

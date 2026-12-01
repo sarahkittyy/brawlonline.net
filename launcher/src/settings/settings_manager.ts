@@ -158,6 +158,14 @@ export class SettingsManager extends EventEmitter {
     return this.get().settings.potatoMode;
   }
 
+  getDisableScreenShake(): boolean {
+    return this.get().settings.disableScreenShake;
+  }
+
+  getRedFlashLCancel(): boolean {
+    return this.get().settings.redFlashLCancel;
+  }
+
   getEnableStreamGames(): boolean {
     return this.get().settings.enableStreamGames;
   }

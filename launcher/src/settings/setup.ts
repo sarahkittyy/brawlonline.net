@@ -104,6 +104,21 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
     await installation.updateSettings({ potatoMode });
   });
 
+  // Both Dolphins: replays and spectated games are watched the same way (clip renders: netplay_args.ts).
+  settingsManager.onSettingChange("disableScreenShake", async (disableScreenShake) => {
+    await Promise.all(
+      [DolphinLaunchType.NETPLAY, DolphinLaunchType.PLAYBACK].map((launchType) =>
+        dolphinManager.getInstallation(launchType).updateSettings({ disableScreenShake }),
+      ),
+    );
+  });
+
+  // Only the games this PC plays (GameBridge leaves it off in a playback).
+  settingsManager.onSettingChange("redFlashLCancel", async (redFlashLCancel) => {
+    const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
+    await installation.updateSettings({ redFlashLCancel });
+  });
+
   // The input display: the game and the playback Dolphin draw it (replays and spectated games:
   // every player's), and a running one moves it at once.
   settingsManager.onSettingChange("inputDisplay", async () => {

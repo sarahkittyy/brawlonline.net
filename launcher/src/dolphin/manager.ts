@@ -2374,6 +2374,9 @@ export class DolphinManager {
       disableChat: this.settingsManager.getDisableChat(),
       // Only the games this PC plays: replays, spectated games and clips draw the whole stage.
       potatoMode: launchType === DolphinLaunchType.NETPLAY && this.settingsManager.getPotatoMode(),
+      disableScreenShake: this.settingsManager.getDisableScreenShake(),
+      // Only the games this PC plays: it flashes this player's own fighter.
+      redFlashLCancel: launchType === DolphinLaunchType.NETPLAY && this.settingsManager.getRedFlashLCancel(),
       enableStreamGames: this.settingsManager.getEnableStreamGames(),
       netplayNetwork: this.settingsManager.getNetplayNetwork(),
       pplusRelease: this.pplusVersions().currentRelease,
@@ -2418,6 +2421,14 @@ export class DolphinManager {
     if (launchType === DolphinLaunchType.NETPLAY) {
       await this._updateLauncherSetting(this.settingsManager.getPotatoMode(), newSettings.potatoMode, (val) =>
         this.settingsManager.updateSetting("potatoMode", val),
+      );
+      await this._updateLauncherSetting(
+        this.settingsManager.getDisableScreenShake(),
+        newSettings.disableScreenShake,
+        (val) => this.settingsManager.updateSetting("disableScreenShake", val),
+      );
+      await this._updateLauncherSetting(this.settingsManager.getRedFlashLCancel(), newSettings.redFlashLCancel, (val) =>
+        this.settingsManager.updateSetting("redFlashLCancel", val),
       );
     }
     await this._updateLauncherSetting(

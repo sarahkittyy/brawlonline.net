@@ -47,7 +47,8 @@ namespace PPOM {
                   __builtin_offsetof(Local, ownMore) == 0xF8 &&
                   __builtin_offsetof(Local, aspect) == 0xF4 &&
                   __builtin_offsetof(Local, potato) == 0xF0 &&
-                  __builtin_offsetof(Local, readySeconds) == 0xF1 && __builtin_offsetof(Local, readyPorts) == 0xF2,
+                  __builtin_offsetof(Local, readySeconds) == 0xF1 && __builtin_offsetof(Local, readyPorts) == 0xF2 &&
+                  __builtin_offsetof(Local, codes) == 0xF3,
                   "local");
     static_assert(sizeof(SssCursor) == 8 && __builtin_offsetof(Local, ownCursor) == 0xC8 &&
                   __builtin_offsetof(Local, cursors) == 0xD0, "local cursors");
