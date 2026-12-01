@@ -231,12 +231,13 @@ struct Room {
     teams: bool,
     /// With `teams`: every player in their team's costume (P+'s plain team battle), else P+'s
     /// rainbow team battle (any costume, a team glow). The host's FFA / TEAMS button goes FFA,
-    /// rainbow TEAMS, TEAMS (the user's, 2026-10-21), then RANDOM.
+    /// TEAMS, rainbow TEAMS, RANDOM, rainbow RANDOM, FFA (Sarah's board, 2026-12-01).
     team_colors: bool,
-    /// With `teams` (never with `team_colors`): RANDOM, P+'s random teams (the fourth TEAMS option
-    /// of its VERSUS) in the rainbow team battle. mm deals the teams ([`Room::deal_teams`]) when
-    /// the host picks it and after each game; a set's once before it and again after it (Sarah's
-    /// board, 2026-11-30). The players see them on the CSS and can change them as in TEAMS.
+    /// With `teams`: RANDOM, P+'s random teams (the fourth TEAMS option of its VERSUS), in the
+    /// teams' costumes with `team_colors` (Sarah's board, 2026-12-01), else in the rainbow team
+    /// battle. mm deals the teams ([`Room::deal_teams`]) when the host picks it and after each
+    /// game; a set's once before it and again after it (Sarah's board, 2026-11-30). The players
+    /// see them on the CSS and can change them as in TEAMS.
     #[serde(default)]
     random_teams: bool,
     open: [bool; ROOM_SLOTS],
@@ -1823,9 +1824,10 @@ impl RoomBook {
                 }
             }
             RoomRequest::Teams { on, colors, random } => {
-                // RANDOM is the rainbow team battle (Sarah's board, 2026-11-30).
+                // RANDOM in the teams' costumes or in the rainbow team battle (Sarah's board,
+                // 2026-12-01; the rainbow one only before it).
                 let random = on && random;
-                let colors = on && colors && !random;
+                let colors = on && colors;
                 if !is_host {
                     return Err(msg::HOST_ONLY);
                 }
@@ -1836,6 +1838,7 @@ impl RoomBook {
                     return Err(msg::SET_ON);
                 }
                 if room.teams != on || room.team_colors != colors || room.random_teams != random {
+                    let was_random = room.teams && room.random_teams;
                     room.teams = on;
                     room.team_colors = colors;
                     room.random_teams = random;
@@ -1845,8 +1848,9 @@ impl RoomBook {
                     for m in room.slots.iter_mut().flatten() {
                         m.ready = false;
                     }
-                    // Picking RANDOM deals, also when the host goes round to it again.
-                    if random {
+                    // Picking RANDOM deals, also when the host goes round to it again. From one
+                    // RANDOM to the other only the costumes change: the teams stay.
+                    if random && !was_random {
                         tracing::info!(%code, "room random teams dealt");
                         room.deal_teams();
                     }
@@ -4524,6 +4528,54 @@ mod tests {
     }
 
     const RANDOM: RoomRequest = RoomRequest::Teams { on: true, colors: false, random: true };
+    const RANDOM_COLOURS: RoomRequest = RoomRequest::Teams { on: true, colors: true, random: true };
+
+    /// RANDOM in the teams' costumes (Sarah's board, 2026-12-01): the host's button goes TEAMS,
+    /// rainbow TEAMS, RANDOM, rainbow RANDOM. Picking it deals as the rainbow one; going on to
+    /// rainbow RANDOM keeps the teams (only the costumes change), and both deal after each game.
+    #[test]
+    fn random_teams_in_the_teams_costumes() {
+        let mut t = T::new();
+        let code = create(&mut t, 1);
+        t.req(1, RoomRequest::Slot { slot: 3, open: true });
+        t.req(1, RoomRequest::Slot { slot: 4, open: true });
+        for n in 2..=4 {
+            join(&mut t, n, &code);
+        }
+        t.req(1, RoomRequest::Teams { on: true, colors: true, random: false });
+        t.req(1, RoomRequest::Teams { on: true, colors: false, random: false });
+        // Everyone on red: a deal makes two teams of two.
+        for c in 1..=4 {
+            t.req(c, RoomRequest::Team { team: 0 });
+        }
+        t.now += Duration::from_secs(60);
+        t.req(2, RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None });
+        let s = last_state(&t.req(1, RANDOM_COLOURS), 2);
+        assert_eq!(
+            (s["teams"].clone(), s["teamColors"].clone(), s["randomTeams"].clone()),
+            (serde_json::json!(true), serde_json::json!(true), serde_json::json!(true))
+        );
+        assert_eq!(s["slots"][1]["player"]["ready"], serde_json::json!(false));
+        let dealt = teams_of(&t, &code);
+        let split = split_of(&dealt);
+        assert!(split.len() == 2 && split.iter().all(|team| team.len() == 2), "{split:?}");
+        // On to rainbow RANDOM: the same teams.
+        t.now += Duration::from_secs(60);
+        let s = last_state(&t.req(1, RANDOM), 2);
+        assert_eq!((s["teamColors"].clone(), s["randomTeams"].clone()), (serde_json::json!(false), serde_json::json!(true)));
+        assert_eq!(teams_of(&t, &code), dealt);
+        // And back: the same teams again.
+        t.now += Duration::from_secs(60);
+        t.req(1, RANDOM_COLOURS);
+        assert_eq!(teams_of(&t, &code), dealt);
+        // A game deals again, other teammates.
+        play_game(&mut t, &code, &[1, 2, 3, 4]);
+        let after = split_of(&teams_of(&t, &code));
+        assert!(after.len() == 2 && after.iter().all(|team| team.len() == 2), "{after:?}");
+        assert_ne!(pairs_of(&after), pairs_of(&split));
+        let s = last_state(&t.req(1, RANDOM_COLOURS), 2);
+        assert_eq!((s["teamColors"].clone(), s["randomTeams"].clone()), (serde_json::json!(true), serde_json::json!(true)));
+    }
 
     /// The members' teams by slot (`None`: an empty slot).
     fn teams_of(t: &T, code: &str) -> Vec<Option<u8>> {

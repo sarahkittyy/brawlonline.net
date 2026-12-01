@@ -545,13 +545,16 @@ def test_room_three_players_teams(backend: OnlineBackend, dolphin: Callable[...,
 
     code = create_room(a)
     pick(a)
-    # Slot 3 (port 2): the hand over the third panel, A. R: Teams on.
+    # Slot 3 (port 2): the hand over the third panel, A. R twice: TEAMS, then rainbow TEAMS
+    # (Sarah's board, 2026-12-01: the teams' costumes first).
     hand_to(a, PANEL_X[2], -10.0)
     a.steps("tap A 8", "wait 30")
     until_view(a, lambda v: v["slots"][2]["bits"] & ppom.SLOT_OPEN, "slot 3 open")
     a.steps("tap R 8", "wait 30")
-    v = until_view(a, lambda v: v["flags"] & ppom.RF_TEAMS, "Teams on")
-    assert not v["flags"] & ppom.RF_TEAM_COLORS, v   # the rainbow team battle first (2026-10-21)
+    until_view(a, lambda v: v["flags"] & ppom.RF_TEAMS and v["flags"] & ppom.RF_TEAM_COLORS, "TEAMS")
+    a.steps("tap R 8", "wait 30")
+    v = until_view(a, lambda v: v["flags"] & ppom.RF_TEAMS and not v["flags"] & ppom.RF_TEAM_COLORS,
+                   "rainbow TEAMS")
     # Any costume on any team (the user's, 2026-10-12): X twice, the costume after next; the team
     # stays (P+'s rainbow TEAM BATTLE, the user's, 2026-10-15: X / Y the costume, A the team).
     costume0 = _u32(a, css_area(a) + 0x1BC)
@@ -674,14 +677,15 @@ def test_room_three_players_teams(backend: OnlineBackend, dolphin: Callable[...,
 
 def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                            gpu_backend: str) -> None:
-    """The host's FFA / TEAMS button goes FFA, TEAMS in rainbow letters, TEAMS (the user's,
-    2026-10-21). In the rainbow team battle two players pick costumes of another colour than their
-    team's and one of them readies; the host's next press (TEAMS, the teams' costumes) takes the
-    lock-in back and every panel goes back to a costume of its team's colour; X / Y then go through
-    the team colour's shades and keep the team. A 2-against-1 team
-    battle in the teams' costumes: SESSION teams 3, gmSelCharData+0x33 1 (no glow), every player's
-    match costume of their team's colour; blue walks off, 0 checksum mismatches, back in the room,
-    one more press is RANDOM (2026-11-30) and one more FFA."""
+    """The host's FFA / TEAMS button goes FFA, TEAMS, TEAMS in rainbow letters, RANDOM, RANDOM in
+    rainbow letters (Sarah's board, 2026-12-01). In the rainbow team battle two players pick
+    costumes of another colour than their team's and one of them readies; the host's next press
+    (RANDOM in the teams' costumes) takes the lock-in back, mm deals two against one (A and C, red,
+    apart) and every panel goes to a costume of its dealt team's colour; X / Y then go through the
+    team colour's shades and keep the team. A 2-against-1 team battle in the teams' costumes:
+    SESSION teams 3, gmSelCharData+0x33 1 (no glow), every player's match costume of their team's
+    colour; the solo player walks off, 0 checksum mismatches, back in the room mm has dealt again;
+    one more press is rainbow RANDOM with the same teams, and one more FFA."""
     test = "team-colours"
     users = [backend.create_user(n, n[:4].upper()) for n in ("tcara", "tcbo", "tccy")]
     a, b, c = gs = [_boot(dolphin, f"roomtc-{x}", backend, u, gpu_backend, test, "gameplay", artifacts=ART)
@@ -694,11 +698,15 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     hand_to(a, PANEL_X[2], -10.0)
     a.steps("tap A 8", "wait 30")
     until_view(a, lambda v: v["slots"][2]["bits"] & ppom.SLOT_OPEN, "slot 3 open")
-    # R: TEAMS in rainbow letters, P+'s rainbow team battle.
-    a.steps("tap R 8", "wait 30")
-    v = until_view(a, lambda v: v["flags"] & ppom.RF_TEAMS, "Teams on")
-    assert not v["flags"] & ppom.RF_TEAM_COLORS, v
+    kinds = ppom.RF_TEAMS | ppom.RF_TEAM_COLORS | ppom.RF_RANDOM_TEAMS
     hand_to(a, -23.0, 10.5)   # back on Fox
+    # R: TEAMS in the teams' costumes, then R: TEAMS in rainbow letters, P+'s rainbow team battle.
+    a.steps("tap R 8", "wait 30")
+    until_view(a, lambda v: v["flags"] & kinds == ppom.RF_TEAMS | ppom.RF_TEAM_COLORS, "TEAMS")
+    a.steps("wait 30")
+    a.shot("01-teams")
+    a.steps("tap R 8", "wait 30")
+    until_view(a, lambda v: v["flags"] & kinds == ppom.RF_TEAMS, "rainbow TEAMS")
     a.steps("wait 30")
     a.shot("02-rainbow-teams")
 
@@ -740,21 +748,32 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     until_view(a, lambda v: v["slots"][1]["bits"] & ppom.SLOT_READY, "B ready")
     assert _u32(b, css_area(b) + 0x1BC) == costume_b and _u32(c, css_area(c) + 0x1BC) == costume_c
 
-    # R again: TEAMS in the teams' costumes. B's lock-in is taken back and every panel is in a
-    # costume of its team's colour.
+    # R again: RANDOM in the teams' costumes. B's lock-in is taken back, mm deals two against one
+    # with A and C (red) apart, and every panel is in a costume of its dealt team's colour.
+    def teams(v: dict[str, Any]) -> list[int]:
+        return [s["team"] for s in v["slots"][:3]]
+
+    def two_against_one(v: dict[str, Any]) -> bool:
+        t = teams(v)
+        return sorted(t.count(x) for x in set(t)) == [1, 2]
+
     a.steps("tap R 8", "wait 30")
-    until_view(a, lambda v: v["flags"] & ppom.RF_TEAMS and v["flags"] & ppom.RF_TEAM_COLORS, "TEAMS (colours)")
-    until_view(a, lambda v: not v["slots"][1]["bits"] & ppom.SLOT_READY, "B's lock-in taken back")
-    for g, team in ((a, 0), (b, 1), (c, 0)):
+    until_view(a, lambda v: v["flags"] & kinds == kinds, "RANDOM (colours)")
+    v = until_view(a, lambda v: not v["slots"][1]["bits"] & ppom.SLOT_READY and two_against_one(v),
+                   "B's lock-in taken back, two against one")
+    dealt = teams(v)
+    assert dealt[0] != dealt[2], dealt
+    print(f"dealt: {dealt}")
+    for g, team in zip(gs, dealt):
         def on_team(g: Game = g, team: int = team) -> bool:
             area = css_area(g)
             return costume_colour(g, _u32(g, area + 0x1B8), _u32(g, area + 0x1BC)) == team_colour(g, team)
         _wait(on_team, 10, f"{g.name}: a costume of team {team}'s colour")
         g.steps("wait 30")
         g.shot("04-team-colours")
-    assert _u32(b, css_area(b) + 0x1BC) != costume_b and _u32(c, css_area(c) + 0x1BC) != costume_c
-    # X / Y go through the shades of the team's colour only (the user's, 2026-10-21): B stays
-    # blue, X the next blue costume its character has (the same one if it has one), Y back.
+    # X / Y go through the shades of the team's colour only (the user's, 2026-10-21): B stays on
+    # its team, X the next costume of its colour its character has (the same one if it has one),
+    # Y back.
     def colours_of(g: Game, css: int) -> list[int]:
         lst, out = _u32(g, 0x80585B08 + css * 0x10), []
         for i in range(0x20):
@@ -764,7 +783,7 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
             out.append(c)
         return out
     css_b = _u32(b, css_area(b) + 0x1B8)
-    blues = [i for i, c in enumerate(colours_of(b, css_b)) if c == team_colour(b, 1)]
+    blues = [i for i, c in enumerate(colours_of(b, css_b)) if c == team_colour(b, dealt[1])]
     start = _u32(b, css_area(b) + 0x1BC)
     assert start in blues, (start, blues)
     after_x = blues[(blues.index(start) + 1) % len(blues)]
@@ -773,8 +792,8 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     b.steps("tap Y 8", "wait 30")
     assert _u32(b, css_area(b) + 0x1BC) == start, (_u32(b, css_area(b) + 0x1BC), start, blues)
     time.sleep(1)
-    assert room_view(a)["slots"][1]["team"] == 1, room_view(a)
-    print(f"B's blue costumes {blues}: X {start} -> {after_x}, Y back")
+    assert room_view(a)["slots"][1]["team"] == dealt[1], room_view(a)
+    print(f"B's costumes of team {dealt[1]}'s colour {blues}: X {start} -> {after_x}, Y back")
     b.shot("04b-x-y-shades")
     css = [_u32(g, css_area(g) + 0x1B8) for g in gs]
 
@@ -788,20 +807,22 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     for g in gs:
         se = ppom.read_session(g.c, ppom.find_block(g.c))
         assert se["teams"] == ppom.TEAMS_COLORS and se["game"] == game, se
-        assert [pl["team"] for pl in se["players"][:3]] == [0, 1, 0], se
+        assert [pl["team"] for pl in se["players"][:3]] == dealt, se
         assert sel_teams(g) == 1, (g.name, sel_teams(g))   # P+'s plain team battle: no glow
     setups = [B.read_match_setup(g.c.read_mem) for g in gs]
     assert setups[0] == setups[1] == setups[2], setups
     colours = [costume_colour(a, css[i], setups[0].players[i].color_no) for i in range(3)]
-    assert colours == [team_colour(a, t) for t in (0, 1, 0)], (colours, setups[0].players)
+    assert colours == [team_colour(a, t) for t in dealt], (colours, setups[0].players)
     time.sleep(8)
     for g in gs:
         g.shot("05-team-colours-battle")
 
     from ppharness import flows as F
+    solo = next(i for i in range(3) if dealt.count(dealt[i]) == 1)
+    walker = gs[solo]
     with contextlib.suppress(Exception):
-        F.fight([F.Seat(b.c, 1, 0, "B")], 60 * 60, mode="selfdestruct", seed="tc",
-                stop=lambda: online_set.gstatus(b.c)["phase"] != "running")
+        F.fight([F.Seat(walker.c, solo, 0, "solo")], 60 * 60, mode="selfdestruct", seed="tc",
+                stop=lambda: online_set.gstatus(walker.c)["phase"] != "running")
     try:
         online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] != "running" for g in gs), 240,
                         "the game to end")
@@ -818,24 +839,33 @@ def test_room_team_colours(backend: OnlineBackend, dolphin: Callable[..., Dolphi
           f"checksums compared {len(common)}, mismatches {len(bad)}")
     assert common and not bad, (len(common), bad[:5])
     _wait(lambda: all(g.scene() == CSS for g in gs), 180, "all back on the room's CSS")
-    until_view(a, lambda v: v["status"] == 0 and v["game"] == game + 1, "the room waiting", timeout=60)
-    # One more press: RANDOM, then FFA, with the hand off the player box (R there is P+'s player
-    # colour only).
+    v = until_view(a, lambda v: v["status"] == 0 and v["game"] == game + 1, "the room waiting", timeout=60)
+    # mm dealt again: two against one, the game's teammates apart.
+    again = teams(v)
+    pair = [i for i in range(3) if i != solo]
+    assert two_against_one(v) and again[pair[0]] != again[pair[1]], (dealt, again)
+    print(f"dealt again: {again}")
+    # One more press: RANDOM in rainbow letters, the same teams; then FFA. The hand off the player
+    # box (R there is P+'s player colour only).
     a.steps("wait 60")
     print(f"A's hand after the game: {hand(a)}, button {hex(_u32(a, _u32(a, css_area(a) + 0x1A8) + 0xAC))}")
     hand_to(a, -23.0, 10.5)
     a.steps("tap R 8", "wait 30")
-    until_view(a, lambda v: v["flags"] & ppom.RF_RANDOM_TEAMS and not v["flags"] & ppom.RF_TEAM_COLORS, "RANDOM")
+    v = until_view(a, lambda v: v["flags"] & kinds == ppom.RF_TEAMS | ppom.RF_RANDOM_TEAMS, "rainbow RANDOM")
+    assert teams(v) == again, (again, teams(v))
+    a.steps("wait 30")
+    a.shot("06-rainbow-random")
     a.steps("tap R 8", "wait 30")
-    until_view(a, lambda v: not v["flags"] & (ppom.RF_TEAMS | ppom.RF_TEAM_COLORS | ppom.RF_RANDOM_TEAMS), "FFA")
-    a.shot("06-ffa-again")
+    until_view(a, lambda v: not v["flags"] & kinds, "FFA")
+    a.shot("07-ffa-again")
 
 
 def test_room_random_teams(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                            gpu_backend: str) -> None:
-    """RANDOM (Sarah's board, 2026-11-30): the host's FFA / TEAMS button goes FFA, rainbow TEAMS,
-    TEAMS, RANDOM in rainbow letters: P+'s random teams in its rainbow team battle, the teams dealt
-    by mm. Two players who join go on the smaller team, so three are two against one; a player
+    """RANDOM (Sarah's board, 2026-11-30): the host's FFA / TEAMS button goes FFA, TEAMS, rainbow
+    TEAMS, RANDOM, RANDOM in rainbow letters (2026-12-01): P+'s random teams in its rainbow team
+    battle, the teams dealt by mm. Two players who join go on the smaller team, so three are two
+    against one; a player
     changes theirs with A on the panel; the game plays the teams as they are, with the team glow
     (SESSION teams 2, gmSelCharData+0x33 2), 0 checksum mismatches; back in the room mm has dealt
     again, two against one, and the game's two teammates are not together; one more press is FFA."""
@@ -852,8 +882,8 @@ def test_room_random_teams(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     a.steps("tap A 8", "wait 30")
     until_view(a, lambda v: v["slots"][2]["bits"] & ppom.SLOT_OPEN, "slot 3 open")
     kinds = ppom.RF_TEAMS | ppom.RF_TEAM_COLORS | ppom.RF_RANDOM_TEAMS
-    for want, what in ((ppom.RF_TEAMS, "rainbow TEAMS"), (ppom.RF_TEAMS | ppom.RF_TEAM_COLORS, "TEAMS"),
-                       (ppom.RF_TEAMS | ppom.RF_RANDOM_TEAMS, "RANDOM")):
+    for want, what in ((ppom.RF_TEAMS | ppom.RF_TEAM_COLORS, "TEAMS"), (ppom.RF_TEAMS, "rainbow TEAMS"),
+                       (kinds, "RANDOM"), (ppom.RF_TEAMS | ppom.RF_RANDOM_TEAMS, "rainbow RANDOM")):
         a.steps("tap R 8", "wait 30")
         until_view(a, lambda v, want=want: v["flags"] & kinds == want, what)
     hand_to(a, -23.0, 10.5)   # back on Fox

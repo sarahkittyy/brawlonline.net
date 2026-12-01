@@ -209,12 +209,17 @@ TEST(RoomMessages, TeamColors)
 
 TEST(RoomMessages, RandomTeams)
 {
-  // RANDOM (2026-11-30): only with Teams on, and never with the teams' costumes.
+  // RANDOM (2026-11-30): only with Teams on; in the teams' costumes too since 2026-12-01.
   const Message random =
       Parse(Replace(STATE, R"("teams": false,)", R"("teams": true, "randomTeams": true,)"));
   ASSERT_EQ(random.kind, Message::Kind::RoomState) << random.why;
   EXPECT_TRUE(random.view->random_teams);
   EXPECT_FALSE(random.view->team_colors);
+  const Message colours = Parse(Replace(STATE, R"("teams": false,)",
+                                        R"("teams": true, "teamColors": true, "randomTeams": true,)"));
+  ASSERT_EQ(colours.kind, Message::Kind::RoomState) << colours.why;
+  EXPECT_TRUE(colours.view->random_teams);
+  EXPECT_TRUE(colours.view->team_colors);
   const Message off = Parse(Replace(STATE, R"("teams": false,)", R"("teams": false, "randomTeams": true,)"));
   ASSERT_EQ(off.kind, Message::Kind::RoomState) << off.why;
   EXPECT_FALSE(off.view->random_teams);
@@ -227,7 +232,7 @@ TEST(RoomMessages, RandomTeams)
   r.random = true;
   EXPECT_EQ(RequestJson(r), R"({"colors":false,"on":true,"random":true,"type":"room-teams"})");
   r.colors = true;
-  EXPECT_EQ(RequestJson(r), R"({"colors":false,"on":true,"random":true,"type":"room-teams"})");
+  EXPECT_EQ(RequestJson(r), R"({"colors":true,"on":true,"random":true,"type":"room-teams"})");
   r.flag = false;
   EXPECT_EQ(RequestJson(r), R"({"colors":false,"on":false,"type":"room-teams"})");
 }

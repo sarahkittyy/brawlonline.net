@@ -51,7 +51,7 @@ class Room:
     code: str = "KFQB"
     public: bool = True
     teams: bool = False
-    teams_kind: int = 0   # ROOM_TEAMS' arg: 1 rainbow, 2 the teams' costumes, 3 RANDOM
+    teams_kind: int = 0   # ROOM_TEAMS' arg: 1 rainbow, 2 the teams' costumes, 3 rainbow RANDOM, 4 RANDOM
     status: int = 0           # 0 waiting, 1 starting, 2 in game
     host: int = 0
     open: list = field(default_factory=lambda: [True, True, False, False])
@@ -382,7 +382,7 @@ class RoomSim:
         if r and self.phase == 2:
             flags = ppom.RF_IN | (ppom.RF_PUBLIC if r.public else 0) | (ppom.RF_TEAMS if r.teams else 0)
             kind = r.teams_kind if r.teams else 0
-            flags |= (ppom.RF_TEAM_COLORS if kind == 2 else 0) | (ppom.RF_RANDOM_TEAMS if kind == 3 else 0)
+            flags |= (ppom.RF_TEAM_COLORS if kind in (2, 4) else 0) | (ppom.RF_RANDOM_TEAMS if kind in (3, 4) else 0)
         se[ppom.S_ROOM_FLAGS] = flags
         se[ppom.S_ROOM_CODE:ppom.S_ROOM_CODE + 4] = (r.code if r else "\0\0\0\0").encode("ascii")[:4].ljust(4, b"\0")
         se[ppom.S_ROOM_HOST] = r.host if r else 0xFF

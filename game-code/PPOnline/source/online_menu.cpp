@@ -3353,7 +3353,8 @@ namespace OnlineMenu {
     static char s_playPrinted[200];
 
     // The room's Teams setting as ROOM_TEAMS takes it: 0 off, 1 the rainbow team battle, 2 the
-    // teams' costumes, 3 RANDOM (the rainbow one with teams mm deals).
+    // teams' costumes, 3 RANDOM (the rainbow one with teams mm deals), 4 RANDOM in the teams'
+    // costumes (Sarah's board, 2026-12-01).
     // The shade of the team's colour the local player has in TEAMS with the teams' costumes (P+'s
     // "team set"): which of the character's costumes of the team's colour (tickRoom).
     static int s_teamShade = 0;
@@ -3369,8 +3370,9 @@ namespace OnlineMenu {
     static int roomTeamsKind(const PPOM::Session& se)
     {
         if (!(se.roomFlags & PPOM::RF_TEAMS)) return 0;
-        if (se.roomFlags & PPOM::RF_RANDOM_TEAMS) return 3;
-        return (se.roomFlags & PPOM::RF_TEAM_COLORS) ? 2 : 1;
+        const bool colours = (se.roomFlags & PPOM::RF_TEAM_COLORS) != 0;
+        if (se.roomFlags & PPOM::RF_RANDOM_TEAMS) return colours ? 4 : 3;
+        return colours ? 2 : 1;
     }
 
     static void roomButtons(bool in, bool host)
@@ -3811,10 +3813,12 @@ namespace OnlineMenu {
                 playSE(1);
             }
             if (teamsSwitch) {
-                // FFA, then TEAMS in rainbow letters (P+'s rainbow team battle, the first: the user's,
-                // 2026-10-21), then TEAMS in the teams' costumes, then RANDOM in rainbow letters
-                // (P+'s random teams: Sarah's board, 2026-11-30), then FFA again.
-                postRoom(PPOM::ROOM_TEAMS, (u8)((roomTeamsKind(se) + 1) % 4), 0, NULL);
+                // FFA, TEAMS in the teams' costumes, TEAMS in rainbow letters (P+'s rainbow team
+                // battle), RANDOM (P+'s random teams, mm deals) in the teams' costumes, RANDOM in
+                // rainbow letters, FFA again (Sarah's board, 2026-12-01; from 2026-10-21 rainbow
+                // TEAMS came first, and RANDOM was the rainbow one only from 2026-11-30).
+                static const u8 NEXT[5] = {2, 4, 1, 0, 3};   // by roomTeamsKind
+                postRoom(PPOM::ROOM_TEAMS, NEXT[roomTeamsKind(se)], 0, NULL);
                 playSE(1);
             }
             // A on a slot's panel: an empty slot opens or closes at once. An occupied one closes

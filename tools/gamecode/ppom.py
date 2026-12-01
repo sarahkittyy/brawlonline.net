@@ -565,7 +565,7 @@ RF_IN, RF_PUBLIC, RF_TEAMS = 1, 2, 4
 RF_WATCH = 8           # 2026-10-19: SESSION holds a room game this player watches
 RF_TEAM_COLORS = 0x10  # 2026-10-21: with RF_TEAMS, every player in their team's costume
 RF_TWOS = 0x20         # 2026-11-02: the room is a 2v2 party (docs/design/2v2.md)
-RF_RANDOM_TEAMS = 0x80  # 2026-11-30: with RF_TEAMS, RANDOM (the rainbow team battle, mm deals the teams)
+RF_RANDOM_TEAMS = 0x80  # 2026-11-30: with RF_TEAMS, RANDOM (mm deals the teams; with RF_TEAM_COLORS in their costumes)
 RS_SEARCHING = 3       # (SESSION roomStatus) the party searches for a 2v2 match
 MODE_TWOS, QUEUE_TWOS = 5, 4   # the 2v2 queue; QUEUE_TWOS = LOCAL directNumber from the launcher
 MODE_PAIR = 6   # 2026-11-03: SESSION while a 2v2 party's pair room is the session (docs/design/2v2.md)

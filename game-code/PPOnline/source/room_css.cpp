@@ -552,7 +552,8 @@ namespace RoomCss {
     // (friends only, docs/design/friends.md: Sarah's board, 2026-11-14), STAGE "FFA" /
     // "TEAMS" in rainbow letters (P+'s rainbow team battle: any costume, a team glow) / "TEAMS"
     // (the teams' costumes; the user's, 2026-10-21) / "RANDOM" in rainbow letters (P+'s random
-    // teams in its rainbow team battle, mm deals: Sarah's board, 2026-11-30), and the game's own
+    // teams in its rainbow team battle, mm deals: Sarah's board, 2026-11-30) / "RANDOM" (random
+    // teams in the teams' costumes: Sarah's board, 2026-12-01), and the game's own
     // press on them (hand
     // buttons 0x19 / 0x1A, online_menu.cpp
     // cssSwitchButtons) switches them. Their label textures (MenSelchrWifi00Button11 / 12, CMPR
@@ -560,7 +561,7 @@ namespace RoomCss {
     // button's colour is its material) are copied, once per label, with the new word drawn in
     // the border (texels 4..44 x 4..20, the border kept), and the button is pointed at the copy
     // for its state, as the state labels are (labelModel / labelWords).
-    static const int HEADER_STATES = 4;
+    static const int HEADER_STATES = 5;
     struct HeaderLabel {
         u32 obj;          // muSelCharTask offset
         const char* tex;
@@ -569,10 +570,11 @@ namespace RoomCss {
         u8 pixel;              // the states in pixel letters (bits; Labels::renderInBox)
     };
     static const HeaderLabel HEADER[2] = {
-        {0x420, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", NULL}, 0, 0},
+        {0x420, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", NULL, NULL}, 0, 0},
         // RANDOM in the font ran its O and M together in the 40 texels (Sarah's board, 2026-11-30:
         // "why does it say ramdon lol").
-        {0x424, "MenSelchrWifi00Button12", {"FFA", "TEAMS", "TEAMS", "RANDOM"}, 1 << 1 | 1 << 3, 1 << 3},
+        {0x424, "MenSelchrWifi00Button12", {"FFA", "TEAMS", "TEAMS", "RANDOM", "RANDOM"}, 1 << 1 | 1 << 3,
+         1 << 3 | 1 << 4},
     };
     static u8* s_hdrCopy[2][HEADER_STATES];
     static u32 s_hdrOrig[2];      // the game's image word of each
@@ -661,7 +663,7 @@ namespace RoomCss {
         u8* task = cssTask();
         if (!task) return;
         showHeaderLabel(task, 0, visibility >= 0 && visibility <= 2 ? visibility : 0);
-        showHeaderLabel(task, 1, teams >= 0 && teams <= 3 ? teams : 0);
+        showHeaderLabel(task, 1, teams >= 0 && teams < HEADER_STATES ? teams : 0);
     }
 
     static void labelSeeking(u8* a, int ai)

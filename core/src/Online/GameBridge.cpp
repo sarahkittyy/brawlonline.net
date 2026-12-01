@@ -268,8 +268,8 @@ constexpr u8 SCREEN_ROOM_CSS = static_cast<u8>(Rooms::Screen::Room);
 // docs/design/2v2.md): the 2V2 character select's two panels; ROOM_STATUS 3 while it searches.
 // RF_FRIENDS (2026-11-14): without RF_PUBLIC, a friends-only room (docs/design/friends.md): the
 // host's button says FRIENDS.
-// RF_RANDOM_TEAMS (2026-11-30): with RF_TEAMS, RANDOM: the rainbow team battle with teams mm deals;
-// the host's button says RANDOM.
+// RF_RANDOM_TEAMS (2026-11-30): with RF_TEAMS, RANDOM: teams mm deals, in the rainbow team battle or,
+// with RF_TEAM_COLORS (2026-12-01), in the teams' costumes; the host's button says RANDOM.
 constexpr u8 RF_IN = 1, RF_PUBLIC = 2, RF_TEAMS = 4, RF_WATCH = 8, RF_TEAM_COLORS = 0x10, RF_TWOS = 0x20,
              RF_FRIENDS = 0x40, RF_RANDOM_TEAMS = 0x80;
 // The 2v2 queue's mode (Matchmaking::Mode::Twos; ppom.h MODE_TWOS).
@@ -1068,12 +1068,12 @@ Response RoomResponse(const Core::CPUThreadGuard& guard, u32 payload, u16 versio
     break;
   case 5:
     // arg 0 off, 1 the rainbow team battle, 2 the teams' costumes (2026-10-21), 3 RANDOM
-    // (2026-11-30).
+    // (2026-11-30: the rainbow one), 4 RANDOM in the teams' costumes (2026-12-01).
     r.op = Rooms::Op::Teams;
     r.flag = arg != 0;
-    r.colors = arg == 2;
-    r.random = arg == 3;
-    ok = arg <= 3;
+    r.colors = arg == 2 || arg == 4;
+    r.random = arg == 3 || arg == 4;
+    ok = arg <= 4;
     break;
   case 6:
     // arg 0 private, 1 public, 2 friends only (2026-11-14).

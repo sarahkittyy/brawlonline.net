@@ -174,7 +174,8 @@ pub enum RoomRequest {
     /// `room-teams {on, colors?, random?}` (host only). `colors` (2026-10-21; missing: false): with
     /// `on`, P+'s plain team battle, every player in their team's costume; else its rainbow team
     /// battle (any costume, a team glow on each fighter). `random` (2026-11-30; missing: false): with
-    /// `on`, RANDOM, the rainbow team battle with teams mm deals (`colors` is then ignored).
+    /// `on`, RANDOM, teams mm deals, in the kind `colors` says (2026-12-01; until then `colors`
+    /// was ignored with it: the rainbow team battle only).
     Teams { on: bool, colors: bool, random: bool },
     /// `room-public {public, friends?}` (host only). `friends` (2026-11-14; missing: false) with
     /// `public: false`: a friends-only room, listed only to the friends of its players
@@ -717,8 +718,9 @@ pub struct RoomState {
     /// rainbow team battle. Absent from servers before 2026-10-21.
     #[serde(default)]
     pub team_colors: bool,
-    /// With `teams` (never with `team_colors`): RANDOM, the rainbow team battle with teams mm deals
-    /// (when the host picks it and after each game). Absent from servers before 2026-11-30.
+    /// With `teams`: RANDOM, teams mm deals (when the host picks it and after each game), in the
+    /// teams' costumes with `team_colors` (2026-12-01; never with it before), else in the rainbow
+    /// team battle. Absent from servers before 2026-11-30.
     #[serde(default)]
     pub random_teams: bool,
     pub mode: RoomMode,
@@ -1300,6 +1302,7 @@ mod tests {
             RoomRequest::Teams { on: true, colors: false, random: false },
             RoomRequest::Teams { on: true, colors: true, random: false },
             RoomRequest::Teams { on: true, colors: false, random: true },
+            RoomRequest::Teams { on: true, colors: true, random: true },
             RoomRequest::Public { public: false, friends: false },
             RoomRequest::Public { public: false, friends: true },
             RoomRequest::Ready { ready: true, character: Some(12), costume: Some(3), stocks: None, hp: None },
