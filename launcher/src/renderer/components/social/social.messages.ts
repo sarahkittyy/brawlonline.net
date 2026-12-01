@@ -25,6 +25,9 @@ export const SocialMessages = {
   ignoredNotice: () => "You're ignoring this player. Their messages are hidden.",
   e2e: () => "Messages are end-to-end encrypted.",
   showMessage: () => "Click to show",
+  // The chat bar's messages list (new words, for Sarah's review).
+  messages: () => "Messages",
+  searchMessages: () => "Search messages",
   invitedYouRoom: (name: string) => `${name} invited you to their room.`,
   invitedYouTwos: (name: string) => `${name} invited you to their 2v2.`,
   invitedYouDirect: (name: string) => `${name} invited you to a Direct 1v1.`,

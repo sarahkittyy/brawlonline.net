@@ -9,12 +9,16 @@
  * the history's length. Every account on the PC shares one budget (MAX_BYTES, MAX_CHUNKS): over it,
  * the chunk whose newest line is the oldest goes, so the oldest messages are cleared first.
  *
+ * Each conversation's folder also keeps `player.json`, the other player as last seen (name, code,
+ * main, flag), so the messages list (the chat bar's pinned button) can name a player who is offline.
+ * It is rewritten when that changes and deleted with the folder's last chunk.
+ *
  * The files are the launcher's own, but they are still read as untrusted: a line that doesn't parse
  * or whose text doesn't survive the chat cleaner is skipped.
  */
 
 import electronLog from "electron-log";
-import { appendFile, mkdir, readdir, readFile, rmdir, stat, unlink } from "fs/promises";
+import { appendFile, mkdir, readdir, readFile, rename, rmdir, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 
 import { cleanText } from "./chat_text";
@@ -36,6 +40,11 @@ const MAX_READ_BYTES = 4 * CHUNK_BYTES;
 const MAX_ID_CHARS = 64;
 
 const CHUNK_RE = /^(\d{8})\.jsonl$/;
+const PLAYER_FILE = "player.json";
+/** A player.json bigger than this wasn't written by us: it isn't read. */
+const MAX_PLAYER_BYTES = 8 * 1024;
+/** Conversations the messages list shows at most. */
+export const MAX_CONVERSATIONS = 200;
 const chunkName = (n: number) => `${String(n).padStart(8, "0")}.jsonl`;
 
 type Chunk = { file: string; bytes: number; /** Newest line's write, ms. */ newest: number };
@@ -75,6 +84,8 @@ export class ChatHistory {
   private total = 0;
   /** The chunk being written per conversation folder: its number. */
   private current = new Map<string, number>();
+  /** The player.json last written or read per conversation folder (its JSON). */
+  private players = new Map<string, string>();
   /** Writes and reads, one at a time and in order, so a page sees every line appended before it. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -208,9 +219,101 @@ export class ChatHistory {
       const dir = path.dirname(oldest.file);
       if ((await this.chunkNumbers(dir)).length === 0) {
         this.current.delete(dir);
+        this.players.delete(dir);
+        await unlink(path.join(dir, PLAYER_FILE)).catch(() => undefined);
         await rmdir(dir).catch(() => undefined);
       }
     }
+  }
+
+  /**
+   * Keeps who the other player of a conversation is (`player.json`), written in the background
+   * when it changed. `player` is plain data (the client checks it again when it reads it back).
+   */
+  setPlayer(me: string, them: string, player: object): void {
+    if (!isUid(me) || !isUid(them) || me === them) {
+      return;
+    }
+    const dir = this.convDir(me, them);
+    const json = JSON.stringify(player);
+    if (this.players.get(dir) === json || Buffer.byteLength(json) > MAX_PLAYER_BYTES) {
+      return;
+    }
+    this.players.set(dir, json);
+    void this.enqueue(async () => {
+      try {
+        // Only beside a history: the folder goes when its last chunk does.
+        if ((await this.chunkNumbers(dir)).length === 0) {
+          this.players.delete(dir);
+          return;
+        }
+        const file = path.join(dir, PLAYER_FILE);
+        await writeFile(`${file}.tmp`, json, "utf8");
+        await rename(`${file}.tmp`, file);
+      } catch (err) {
+        this.players.delete(dir);
+        log.warn("can't save a chat's player", err);
+      }
+    });
+  }
+
+  private async readPlayer(dir: string): Promise<unknown> {
+    try {
+      const file = path.join(dir, PLAYER_FILE);
+      if ((await stat(file)).size > MAX_PLAYER_BYTES) {
+        return undefined;
+      }
+      const json = await readFile(file, "utf8");
+      const v = JSON.parse(json);
+      this.players.set(dir, JSON.stringify(v));
+      return v;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * `me`'s conversations, the one with the newest line first: the other player's uid, their
+   * `player.json` as stored (unchecked, undefined when there is none) and the newest line.
+   */
+  conversations(me: string, limit = MAX_CONVERSATIONS): Promise<{ uid: string; player: unknown; last: ChatLine }[]> {
+    return this.enqueue(async () => {
+      if (!isUid(me)) {
+        return [];
+      }
+      const chunks = await this.scan();
+      // Each conversation's newest chunk, from what is known of the folder (no reads).
+      const newest = new Map<string, Chunk>();
+      const base = path.join(this.dir, me) + path.sep;
+      for (const c of chunks.values()) {
+        if (!c.file.startsWith(base)) {
+          continue;
+        }
+        const dir = path.dirname(c.file);
+        const had = newest.get(dir);
+        if (!had || c.newest > had.newest || (c.newest === had.newest && c.file > had.file)) {
+          newest.set(dir, c);
+        }
+      }
+      const order = [...newest.values()].sort((a, b) => b.newest - a.newest);
+      const out: { uid: string; player: unknown; last: ChatLine }[] = [];
+      for (const c of order) {
+        if (out.length >= limit) {
+          break;
+        }
+        const dir = path.dirname(c.file);
+        const uid = path.basename(dir);
+        if (!isUid(uid) || uid === me) {
+          continue;
+        }
+        const lines = await this.readChunk(c.file);
+        const last = lines[lines.length - 1];
+        if (last) {
+          out.push({ uid, player: await this.readPlayer(dir), last });
+        }
+      }
+      return out.sort((a, b) => b.last.at - a.last.at);
+    });
   }
 
   private async readChunk(file: string): Promise<ChatLine[]> {

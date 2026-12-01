@@ -14,6 +14,7 @@ import { findPlayer, frontTab, useSocial } from "@/lib/social/use_social";
 import { FriendsIcon } from "./friend_icons";
 import { FriendPill } from "./friend_pill";
 import { InviteButton, PlayerName } from "./invite_button";
+import { MessagesButton, MessagesWindow } from "./messages_list";
 import type { PlayerMenuTarget } from "./player_menu";
 import { PlayerMenu } from "./player_menu";
 import { SocialMessages as Messages } from "./social.messages";
@@ -29,8 +30,9 @@ const LOAD_OLDER_PX = 200;
 const STICK_PX = 24;
 
 /**
- * The bar along the bottom of the window: one tab per conversation, from the left, shrinking to
- * fit. A tab's header opens and closes its chat window, which draws over the page above it. Where
+ * The bar along the bottom of the window: the messages button pinned first (its list of every
+ * conversation opens over the page like a chat window, messages_list.tsx), then one tab per
+ * conversation, from the left, shrinking to fit. A tab's header opens and closes its chat window, which draws over the page above it. Where
  * windows overlap, the last one opened, clicked or whose tab was hovered is on top, so running the
  * mouse along the tabs shows each chat in turn.
  */
@@ -41,7 +43,9 @@ export const ChatDock = React.memo(function ChatDock() {
   const slotRefs = useRef(new Map<string, HTMLDivElement>());
   const [lefts, setLefts] = useState<Record<string, number>>({});
   const [menu, setMenu] = useState<PlayerMenuTarget | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const front = frontTab(tabs);
+  const closeList = useCallback(() => setListOpen(false), []);
 
   // A window starts at its tab's left edge, kept inside the launcher's window.
   useLayoutEffect(() => {
@@ -79,7 +83,16 @@ export const ChatDock = React.memo(function ChatDock() {
           />
         );
       })}
-      <div className={styles.tabs}>
+      {listOpen && (
+        <MessagesWindow
+          // Over the chat windows.
+          z={tabs.reduce((m, t) => Math.max(m, t.z), 0) + 1}
+          onClose={closeList}
+          onMenu={setMenu}
+        />
+      )}
+      <MessagesButton open={listOpen} onClick={() => setListOpen((o) => !o)} />
+      <div className={clsx(styles.tabs, styles.afterMessages)}>
         {tabs.map((tab) => {
           const player = findPlayer(state, tab.uid) ?? tab.player;
           if (!player) {

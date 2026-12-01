@@ -342,6 +342,47 @@ describe("social client", () => {
     expect(await client.history(BOB, null)).toEqual({ lines: [], before: null });
   });
 
+  it("lists the conversations for the messages list, naming players who are offline", async () => {
+    server.send(dmFrom(bob, "hi"));
+    await until(() => client.getState().conversations[BOB]?.lines.length === 1);
+    expect(await client.sendMessage(BOB, "hey")).toEqual({ ok: true });
+    // An older conversation on disk with nobody's name (from before player.json): its profile names it.
+    history.append(ME, CAROL, { id: "c1", own: false, text: "old one", at: 5 });
+    await history.flush();
+    server.routes[`GET /v1/profiles/${CAROL}`] = () => ({
+      uid: CAROL,
+      displayName: "carol",
+      connectCode: "CA#1",
+      mains: ["fox"],
+      showMain: true,
+      country: "se",
+      showCountry: false,
+    });
+    const list = await client.conversations();
+    expect(list.map((c) => [c.player.uid, c.player.displayName, c.last.text])).toEqual([
+      [BOB, "bob", "hey"],
+      [CAROL, "carol", "old one"],
+    ]);
+    expect(list[1].player).toEqual({ uid: CAROL, displayName: "carol", connectCode: "CA#1", main: "fox" });
+    // Saved, so the next launch doesn't ask again; bob offline is named from his conversation.
+    await history.flush();
+    client.disconnect();
+    await client.connect(ME);
+    await until(() => client.getState().status === "connecting");
+    await tick();
+    server.send({ type: "welcome", you: ME, online: [], room: null });
+    await until(() => client.getState().status === "online");
+    const profileCalls = server.calls.filter((c) => c.path.startsWith("/v1/profiles/")).length;
+    const again = await client.conversations();
+    expect(again.map((c) => [c.player.displayName, c.player.connectCode])).toEqual([
+      ["bob", "BO#7"],
+      ["carol", "CA#1"],
+    ]);
+    expect(server.calls.filter((c) => c.path.startsWith("/v1/profiles/")).length).toBe(profileCalls);
+    client.disconnect();
+    expect(await client.conversations()).toEqual([]);
+  });
+
   it("ignores: lines stay, no unread, no sound, no invites; shared with the game's file", async () => {
     await client.setIgnored(BOB, true);
     expect(JSON.parse(await readFile(path.join(dir, HIDDEN_FILE), "utf8"))).toEqual({ hidden: [BOB] });
@@ -637,6 +678,28 @@ describe("social client: friends and the account's ignore list", () => {
     // carol as soon as the file is seen, before the PUT: waiting for it let teardown race the write).
     await untilAsync(async () => (await readHiddenFile(dir, syncedHiddenFile(ME)))?.includes(CAROL) === true);
     expect(client.getState().ignored).toContain(CAROL);
+  });
+
+  it("names the ignored players for Settings, the account's list first", async () => {
+    await start(
+      {
+        "GET /v1/friends": () => lists(),
+        "GET /v1/me/ignores": () => ({
+          ignored: [CAROL, DAVE],
+          imported: true,
+          players: [dave, carol, { ...carol, uid: "nope" }, { uid: BOB, displayName: "not ignored" }],
+        }),
+      },
+      [CAROL, DAVE],
+      [CAROL, DAVE],
+    );
+    await until(() => client.getState().ignored.length === 2);
+    const players = await client.ignoredPlayers();
+    expect(players.map((p) => [p.uid, p.displayName])).toEqual([
+      [DAVE, "dave"],
+      [CAROL, "carol"],
+    ]);
+    expect(players[0].main).toBe("fox");
   });
 
   it("with the install's copy, sends only what the game changed since", async () => {

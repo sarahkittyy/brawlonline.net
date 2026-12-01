@@ -126,6 +126,46 @@ describe("ChatHistory", () => {
     expect(bytes).toBeLessThanOrEqual(1000);
   });
 
+  it("lists the conversations, the newest line first, with each one's player as last seen", async () => {
+    const h = new ChatHistory(dir, { chunkBytes: 200, now });
+    for (let i = 1; i <= 8; i++) {
+      h.append(ME, BOB, line(i, i === 8));
+    }
+    h.setPlayer(ME, BOB, { uid: BOB, displayName: "bob" });
+    h.append(ME, CAROL, line(20));
+    h.append(OTHER_ME, BOB, line(30));
+    // No player.json without a history beside it.
+    h.setPlayer(ME, OTHER_ME, { uid: OTHER_ME, displayName: "nobody" });
+    await h.flush();
+    expect(await h.conversations(ME)).toEqual([
+      { uid: CAROL, player: undefined, last: line(20) },
+      { uid: BOB, player: { uid: BOB, displayName: "bob" }, last: line(8, true) },
+    ]);
+    await expect(readdir(path.join(dir, ME, OTHER_ME))).rejects.toThrow();
+    // Rewritten when the player changes; a new launch reads it back.
+    h.setPlayer(ME, BOB, { uid: BOB, displayName: "bobby" });
+    await h.flush();
+    const next = new ChatHistory(dir, { chunkBytes: 200, now });
+    expect((await next.conversations(ME)).map((c) => c.player)).toEqual([
+      undefined,
+      { uid: BOB, displayName: "bobby" },
+    ]);
+    expect(await next.conversations(ME, 1)).toHaveLength(1);
+    expect(await next.conversations("nope")).toEqual([]);
+  });
+
+  it("deletes a conversation's player.json with its last chunk", async () => {
+    const h = new ChatHistory(dir, { chunkBytes: 200, maxBytes: 400, now });
+    h.append(ME, BOB, line(1));
+    h.setPlayer(ME, BOB, { uid: BOB, displayName: "bob" });
+    for (let i = 2; i <= 20; i++) {
+      h.append(ME, CAROL, line(i));
+    }
+    await h.flush();
+    await expect(readdir(path.join(dir, ME, BOB))).rejects.toThrow();
+    expect((await h.conversations(ME)).map((c) => c.uid)).toEqual([CAROL]);
+  });
+
   it("keeps at most so many chunk files", async () => {
     const h = new ChatHistory(dir, { maxChunks: 3, now });
     const people = [BOB, CAROL, OTHER_ME, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"];

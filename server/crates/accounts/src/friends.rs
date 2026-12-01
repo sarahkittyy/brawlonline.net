@@ -503,10 +503,47 @@ async fn add_ignore(state: &AppState, uid: Uuid, whom: Uuid) -> ApiResult<bool> 
     Ok(added)
 }
 
-/// `GET /v1/me/ignores`: [`IgnoresView`].
-pub async fn ignores_list(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<IgnoresView>> {
+/// `GET /v1/me/ignores`: [`IgnoresView`] and who the players are.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IgnoresList {
+    #[serde(flatten)]
+    pub view: IgnoresView,
+    /// The ignored players as the lists show them (Settings > Social's Ignored Users), the most
+    /// recently ignored first; `since` is when. Banned accounts too (they can still be unignored).
+    pub players: Vec<Person>,
+}
+
+async fn ignored_people(pool: &PgPool, uid: Uuid) -> sqlx::Result<Vec<Person>> {
+    let rows: Vec<(Uuid, String, Option<String>, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT u.uid, u.display_name, u.connect_code, i.created_at FROM ignores i
+           JOIN users u ON u.uid = i.ignored
+          WHERE i.uid = $1
+          ORDER BY i.created_at DESC, u.uid",
+    )
+    .bind(uid)
+    .fetch_all(pool)
+    .await?;
+    let uids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
+    let tags = name_tags(pool, &uids).await?;
+    Ok(rows
+        .into_iter()
+        .map(|(uid, name, code, at)| Person {
+            uid: uid.to_string(),
+            display_name: name,
+            connect_code: code.unwrap_or_default(),
+            tag: tags.get(&uid).cloned().unwrap_or_default(),
+            since: at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        })
+        .collect())
+}
+
+/// `GET /v1/me/ignores`: [`IgnoresList`].
+pub async fn ignores_list(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<IgnoresList>> {
     let user = current_user(&state, &headers).await?;
-    Ok(Json(ignores_view(&state.pool, user.uid).await?))
+    let view = ignores_view(&state.pool, user.uid).await?;
+    let players = ignored_people(&state.pool, user.uid).await?;
+    Ok(Json(IgnoresList { view, players }))
 }
 
 /// `PUT /v1/me/ignores/{uid}`: ignores a player; a friend no longer is one, and the requests

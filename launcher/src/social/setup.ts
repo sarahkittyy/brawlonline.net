@@ -9,6 +9,7 @@ import { ChatHistory } from "./chat_history";
 import {
   ipc_socialAnswerInvite,
   ipc_socialConnect,
+  ipc_socialConversations,
   ipc_socialDisconnect,
   ipc_socialDismissInvite,
   ipc_socialDismissRequestPopup,
@@ -16,6 +17,7 @@ import {
   ipc_socialFriendAction,
   ipc_socialGetState,
   ipc_socialHistory,
+  ipc_socialIgnoredPlayers,
   ipc_socialInvite,
   ipc_socialMarkRead,
   ipc_socialSendFriendRequest,
@@ -88,5 +90,7 @@ export default function setupSocialIpc({
     return { success: true };
   });
   ipc_socialHistory.main!.handle(async ({ uid, before }) => ({ page: await client.history(uid, before) }));
+  ipc_socialConversations.main!.handle(async () => ({ conversations: await client.conversations() }));
+  ipc_socialIgnoredPlayers.main!.handle(async () => ({ players: await client.ignoredPlayers() }));
   return client;
 }

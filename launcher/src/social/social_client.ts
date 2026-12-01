@@ -16,6 +16,7 @@ import { randomUUID } from "crypto";
 import electronLog from "electron-log";
 
 import type { ChatHistory } from "./chat_history";
+import { MAX_CONVERSATIONS } from "./chat_history";
 import { cleanBytes, cleanText, MAX_NAME_CODE_POINTS } from "./chat_text";
 import {
   boxAd,
@@ -52,6 +53,7 @@ import {
 import type {
   ChatLine,
   Conversation,
+  ConversationSummary,
   Friend,
   FriendRequestResult,
   FriendsState,
@@ -80,6 +82,8 @@ export const INVITE_SHOWN_MS = 110_000;
 const HIDDEN_POLL_MS = 2000;
 /** Players in each of the friend lists at most (the server keeps 500 friends, 100 sent requests). */
 export const MAX_FRIEND_LIST = 2000;
+/** Profiles looked up per messages list or Ignored Users read (players this launcher can't name). */
+export const MAX_PLAYER_LOOKUPS = 10;
 /** Ignore list changes sent to the server in one go (the rest wait for the next look). */
 const MAX_IGNORE_CALLS = 100;
 const MAX_EVENT_BYTES = 64 * 1024;
@@ -714,6 +718,7 @@ export class SocialClient {
   private addLine(player: SocialPlayer, line: ChatLine, unread: boolean) {
     if (this.uid) {
       this.deps.history?.append(this.uid, player.uid, line);
+      this.deps.history?.setPlayer(this.uid, player.uid, player);
     }
     const prev = this.state.conversations[player.uid];
     const lines = [...(prev?.lines ?? []), line].slice(-MAX_LINES);
@@ -1035,6 +1040,126 @@ export class SocialClient {
       const lines = this.uid === me ? this.state.conversations[uid]?.lines ?? [] : [];
       return new Set(lines.map((l) => l.id));
     });
+  }
+
+  /** The players this launcher knows now: online, in the friends lists, in this launch's chats. */
+  private knownPlayers(): Map<string, SocialPlayer> {
+    const known = new Map<string, SocialPlayer>();
+    const { friends, conversations } = this.state;
+    for (const p of [...friends.friends, ...friends.incoming, ...friends.outgoing]) {
+      known.set(p.uid, p);
+    }
+    for (const c of Object.values(conversations)) {
+      known.set(c.player.uid, c.player);
+    }
+    for (const peer of this.peers.values()) {
+      known.set(peer.player.uid, peer.player);
+    }
+    return known;
+  }
+
+  /** A player by uid from their public profile (`GET /v1/profiles/<uid>`), as the lists show them. */
+  private async lookUpPlayer(uid: string): Promise<SocialPlayer | undefined> {
+    const res = await this.call("GET", `/v1/profiles/${uid}`);
+    if (!res.ok || !res.json || res.json.uid !== uid) {
+      return undefined;
+    }
+    const p = res.json;
+    return parsePlayer({
+      uid,
+      displayName: p.displayName,
+      connectCode: p.connectCode,
+      ...(p.showCountry === true && { country: p.country }),
+      ...(p.showMain === true && Array.isArray(p.mains) && { main: p.mains[0] }),
+      mainIcon: p.mainIcon,
+      mainIconLabel: p.mainIconLabel,
+      badges: p.badges,
+    });
+  }
+
+  /**
+   * The messages list (the chat bar's pinned button): every conversation on disk, with this
+   * launch's newer lines, the newest first. A player is named as they are known now, else as their
+   * conversation last saw them (`player.json`), else from their profile (a conversation from before
+   * player.json, a few per call; found ones are saved).
+   */
+  async conversations(): Promise<ConversationSummary[]> {
+    const me = this.uid;
+    if (!me) {
+      return [];
+    }
+    const stored = (await this.deps.history?.conversations(me)) ?? [];
+    if (this.uid !== me) {
+      return [];
+    }
+    const known = this.knownPlayers();
+    const byUid = new Map<string, ConversationSummary>();
+    let lookups = 0;
+    for (const c of stored) {
+      let player = known.get(c.uid) ?? parsePlayer(c.player);
+      if (player && player.uid !== c.uid) {
+        player = undefined;
+      }
+      if (!player && lookups < MAX_PLAYER_LOOKUPS) {
+        lookups++;
+        player = await this.lookUpPlayer(c.uid);
+        if (player && this.uid === me) {
+          this.deps.history?.setPlayer(me, c.uid, player);
+        }
+      }
+      if (player) {
+        byUid.set(c.uid, { player, last: c.last });
+      }
+    }
+    for (const [uid, c] of Object.entries(this.state.conversations)) {
+      const last = c.lines[c.lines.length - 1];
+      const had = byUid.get(uid);
+      if (last && (!had || last.at > had.last.at)) {
+        byUid.set(uid, { player: known.get(uid) ?? c.player, last });
+      }
+    }
+    return [...byUid.values()].sort((a, b) => b.last.at - a.last.at).slice(0, MAX_CONVERSATIONS);
+  }
+
+  /**
+   * The ignored players, named (Settings > Social's Ignored Users): the account's list as
+   * `GET /v1/me/ignores` names it, the most recently ignored first; an ignored uid it doesn't name
+   * (a change the account doesn't have yet, an older server) after them, as this launcher knows
+   * the player, or by profile.
+   */
+  async ignoredPlayers(): Promise<SocialPlayer[]> {
+    const me = this.uid;
+    if (!me) {
+      return [];
+    }
+    const res = await this.call("GET", "/v1/me/ignores");
+    const ignored = new Set(this.state.ignored);
+    const out: SocialPlayer[] = [];
+    const seen = new Set<string>();
+    if (res.ok && Array.isArray(res.json?.players)) {
+      for (const item of res.json.players.slice(0, MAX_HIDDEN * 2)) {
+        const p = parsePlayer(item);
+        if (p && ignored.has(p.uid) && !seen.has(p.uid)) {
+          seen.add(p.uid);
+          out.push(p);
+        }
+      }
+    }
+    const known = this.knownPlayers();
+    let lookups = 0;
+    for (const uid of [...this.state.ignored].reverse()) {
+      if (seen.has(uid)) {
+        continue;
+      }
+      let player = known.get(uid);
+      if (!player && lookups < MAX_PLAYER_LOOKUPS) {
+        lookups++;
+        player = await this.lookUpPlayer(uid);
+      }
+      seen.add(uid);
+      out.push(player ?? { uid, displayName: uid.slice(0, 8), connectCode: "" });
+    }
+    return this.uid === me ? out : [];
   }
 
   // ---------------------------------------------------------------- sending

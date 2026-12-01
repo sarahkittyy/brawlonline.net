@@ -1,4 +1,5 @@
 // Settings > Social: chat in the game (Disable Chat; Quick Chat's D-pad messages, docs/design/quick-chat.md); the
+// ignored players (Ignored Users, folded); the
 // player's Discord activity (renderer/lib/discord), and its two parts; their Twitch account
 // (docs/design/twitch-live.md), connected or not, when logged in on a server that can connect one.
 import { css } from "@emotion/react";
@@ -11,6 +12,7 @@ import { useDisableChat, useDiscordActivity, useDiscordButtons, useDiscordShowPl
 import { useTwitchLink } from "@/lib/twitch/use_twitch";
 
 import { SettingItem } from "../setting_item_section";
+import { IgnoredUsers } from "./ignored_users";
 import { QuickChatSetting } from "./quick_chat_setting";
 import { SocialSettingsMessages as Messages } from "./social_settings.messages";
 
@@ -43,6 +45,7 @@ export const SocialSettings = React.memo(function SocialSettings() {
   return (
     <div>
       <ChatSettings />
+      <IgnoredUsers />
       <SettingItem>
         <Toggle
           value={discordActivity}

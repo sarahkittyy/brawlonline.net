@@ -2,6 +2,7 @@
 import {
   ipc_socialAnswerInvite,
   ipc_socialConnect,
+  ipc_socialConversations,
   ipc_socialDisconnect,
   ipc_socialDismissInvite,
   ipc_socialDismissRequestPopup,
@@ -9,6 +10,7 @@ import {
   ipc_socialFriendAction,
   ipc_socialGetState,
   ipc_socialHistory,
+  ipc_socialIgnoredPlayers,
   ipc_socialInvite,
   ipc_socialMarkRead,
   ipc_socialSendFriendRequest,
@@ -76,6 +78,14 @@ const socialApi: SocialApi = {
   async history(uid, before) {
     const { result } = await ipc_socialHistory.renderer!.trigger({ uid, before });
     return result.page;
+  },
+  async conversations() {
+    const { result } = await ipc_socialConversations.renderer!.trigger({});
+    return result.conversations;
+  },
+  async ignoredPlayers() {
+    const { result } = await ipc_socialIgnoredPlayers.renderer!.trigger({});
+    return result.players;
   },
   onStateChange(handle) {
     const { destroy } = ipc_socialStateChangedEvent.renderer!.handle(async ({ state }) => {

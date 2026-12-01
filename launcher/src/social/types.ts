@@ -54,6 +54,9 @@ export type ChatLine = {
  */
 export type HistoryPage = { lines: ChatLine[]; before: string | null };
 
+/** A conversation in the messages list (the chat bar's pinned button): its player and newest line. */
+export type ConversationSummary = { player: SocialPlayer; last: ChatLine };
+
 export type Conversation = {
   player: SocialPlayer;
   lines: ChatLine[];
@@ -205,6 +208,10 @@ export interface SocialApi {
    * the conversation has this session left out), else the last page's `before`.
    */
   history(uid: string, before: string | null): Promise<HistoryPage>;
+  /** Every conversation kept on disk (and this launch's), the newest first. */
+  conversations(): Promise<ConversationSummary[]>;
+  /** The ignored players, named (the account's list; the most recently ignored first). */
+  ignoredPlayers(): Promise<SocialPlayer[]>;
   onStateChange(handle: (state: SocialState) => void): () => void;
   onEvent(handle: (event: SocialEvent) => void): () => void;
 }

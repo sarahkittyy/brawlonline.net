@@ -185,13 +185,20 @@ async fn requests_ignores_and_friends_only_rooms() {
 
     // The ignore list: uploaded once (unknown and own uids skipped), then kept on the account.
     let (st, v) = stack.get("/v1/me/ignores", Some(&sc)).await;
-    assert_eq!((st, v), (200, json!({"ignored": [], "imported": false})));
+    assert_eq!((st, v), (200, json!({"ignored": [], "imported": false, "players": []})));
     let junk = "00000000-0000-4000-8000-000000000000";
     let (st, v) =
         stack.post("/v1/me/ignores/import", Some(&sc), json!({"uids": [alice.uid, junk, carol.uid, "x"]})).await;
     assert_eq!((st, v), (200, json!({"ignored": [alice.uid], "imported": true})));
     let (_, v) = stack.post("/v1/me/ignores/import", Some(&sc), json!({"uids": [bob.uid]})).await;
     assert_eq!(v["ignored"], json!([alice.uid]), "a second upload changes nothing");
+    // The list names them (Settings > Social's Ignored Users).
+    let (st, v) = stack.get("/v1/me/ignores", Some(&sc)).await;
+    assert_eq!(st, 200);
+    assert_eq!(v["players"].as_array().map(|a| a.len()), Some(1));
+    assert_eq!(v["players"][0]["uid"], json!(alice.uid));
+    assert_eq!(v["players"][0]["connectCode"], json!(alice.connect_code));
+    assert!(v["players"][0]["displayName"].as_str().is_some_and(|n| !n.is_empty()));
     // A request from someone you ignore: stored, never shown, nobody told; the sender sees it sent.
     let mut c = connect(&stack, &sc, &carol).await;
     let (_, v) = stack.post("/v1/friends/requests", Some(&sa), json!({"to": carol.connect_code})).await;
