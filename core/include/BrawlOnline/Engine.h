@@ -53,6 +53,13 @@ struct EngineIdentity
   std::string version;
 };
 
+// Which builds can play each other online: two games whose NETCODE_VERSION differs fail the
+// session's barrier ("match setup differs"), so mm keeps them apart (`netcode` in its hello and
+// tickets; a build from before the field is 1). Bump it with anything that makes a build unable to
+// play the one before it (the setup hash's COUNTDOWN_INPUT_VERSION, GameplaySession.cpp; the
+// session's start frame; the messages peers send). 2 = the frame-end present (2026-11-30).
+constexpr u32 NETCODE_VERSION = 2;
+
 class Engine
 {
 public:

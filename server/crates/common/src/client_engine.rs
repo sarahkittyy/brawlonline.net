@@ -13,6 +13,24 @@ pub const EMISSARY: &str = "emissary";
 /// An engine that does not say (the core's default) or names something malformed.
 pub const UNKNOWN: &str = "unknown";
 
+/// Which builds can play each other online (the core's `BrawlOnline::NETCODE_VERSION`, Engine.h):
+/// `netcode` in mm's `hello` and tickets. Two games of different ones fail the session's barrier
+/// ("match setup differs"), so mm pairs and starts rooms only with equal ones. A build from before
+/// the field: [`netcode`].
+pub const NETCODE: u32 = 2;
+/// The netcode of a build that leaves `netcode` out and is older than [`NETCODE_2_RELEASE`]: every
+/// build from the countdown's buttons (2026-10-14) to the frame-end present.
+pub const NETCODE_BEFORE_FIELD: u32 = 1;
+/// The first Brawl Online release that plays netcode 2 (the frame-end present, 2026-11-30): its
+/// games, and the recomp builds of its core (whose `appVersion` is that release), leave the field
+/// out too.
+pub const NETCODE_2_RELEASE: (u64, u64, u64) = (0, 2, 17);
+
+/// The netcode a game plays: what it says, else what its release (`appVersion`, parsed) played.
+pub fn netcode(raw: Option<u32>, app_version: (u64, u64, u64)) -> u32 {
+    raw.unwrap_or(if app_version >= NETCODE_2_RELEASE { 2 } else { NETCODE_BEFORE_FIELD })
+}
+
 pub const MAX_NAME_BYTES: usize = 32;
 pub const MAX_VERSION_BYTES: usize = 64;
 

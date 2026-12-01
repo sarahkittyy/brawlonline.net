@@ -122,6 +122,7 @@ impl OnlineClient {
             platform: platform.into(),
             engine: engine.into(),
             engine_version: engine_version.into(),
+            netcode: Some(common::client_engine::NETCODE),
             chat_key: chat_key.into(),
             game_alive,
             pair_room: false,

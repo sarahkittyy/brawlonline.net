@@ -287,6 +287,19 @@ pub fn cannot_connect(code: &str) -> String {
     format!("Couldn't connect to {code}.")
 }
 
+/// Direct, or a room's start: the other player's game cannot play this one (a different
+/// `netcode`; bug report #406), `newer` when theirs is the newer. A name too wide for the line:
+/// "A player".
+pub fn netcode_differs(name: &str, newer: bool) -> String {
+    let what = if newer { "newer" } else { "older" };
+    let full = format!("{name} plays a {what} version");
+    if full.chars().count() <= 36 && rough_width(&full) <= 640 {
+        full
+    } else {
+        format!("A player plays a {what} version")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,6 +331,8 @@ mod tests {
             update_to("10.10.10"),
             did_not_connect("WWWW#999"),
             cannot_connect("WWWW#999"),
+            netcode_differs("WWWW#999", true),
+            netcode_differs(&"W".repeat(15), false),
             ROOM_NOT_FOUND.to_string(),
             ROOM_FULL.to_string(),
             REMOVED.to_string(),

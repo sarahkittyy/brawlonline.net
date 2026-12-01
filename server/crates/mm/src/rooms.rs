@@ -128,6 +128,15 @@ pub struct MemberInfo {
     /// The member's game plays a 2v2 party's pair room (its `hello`'s `pairRoom`).
     #[serde(default)]
     pub pair_room: bool,
+    /// Which games it can play ([`common::client_engine::netcode`] of its `hello`): a room game
+    /// starts only with players of the same one (bug report #406). A room saved by an mm from
+    /// before the field: the member's `hello` puts it back when they are back.
+    #[serde(default = "netcode_before_field")]
+    pub netcode: u32,
+}
+
+fn netcode_before_field() -> u32 {
+    common::client_engine::NETCODE_BEFORE_FIELD
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -415,6 +424,17 @@ impl Room {
     }
     /// Two or more play, all of them ready, and nobody is still in the last game. Empty open slots
     /// and the members who sit out are not waited for.
+    /// A playing member other than `me` whose game plays a newer netcode than `me`'s
+    /// (`MemberInfo::netcode`): `me` cannot play the room's game with them.
+    fn newer_netcode_than(&self, me: usize) -> Option<&Member> {
+        let mine = self.slots[me].as_ref()?.info.netcode;
+        self.playing()
+            .into_iter()
+            .filter(|&i| i != me)
+            .filter_map(|i| self.slots[i].as_ref())
+            .find(|m| m.info.netcode > mine)
+    }
+
     fn can_start(&self) -> bool {
         let playing = self.playing();
         !self.twos
@@ -1859,6 +1879,17 @@ impl RoomBook {
                 if ready && outside_set {
                     return Err(msg::SET_SIT_OUT);
                 }
+                // A game that cannot play a newer one in the room (bug report #406): refused (red on
+                // the CSS), as a game too old to play; the host can sit it out.
+                if ready {
+                    if let Some(newer) = room.newer_netcode_than(me) {
+                        let text = msg::netcode_differs(&newer.info.display_name, true);
+                        tracing::info!(%code, slot = me + 1, "ready refused: netcode older than a player's");
+                        room_error(out, conn, rooms::ROOM_READY, &text);
+                        return Ok(());
+                    }
+                }
+                let m = room.slots[me].as_mut().ok_or(msg::NOT_IN_ROOM)?;
                 // Ready or not, the coin's character (none: in the hand), shown to the others.
                 m.ready = ready;
                 m.character = character;
@@ -2316,6 +2347,21 @@ impl RoomBook {
             return;
         }
         let players = room.playing();
+        // Players whose games cannot play a newer one here (one readied before that player sat
+        // down): not ready again, told why, and no game that would end at its barrier.
+        let older: Vec<(usize, String)> =
+            players.iter().filter_map(|&i| Some((i, room.newer_netcode_than(i)?.info.display_name.clone()))).collect();
+        if !older.is_empty() {
+            for (i, newer) in older {
+                if let Some(m) = room.slots[i].as_mut() {
+                    tracing::info!(%code, slot = i + 1, "room start held: netcode older than a player's");
+                    m.ready = false;
+                    room_error(out, m.conn, rooms::ROOM_READY, &msg::netcode_differs(&newer, true));
+                }
+            }
+            self.broadcast(code, out);
+            return;
+        }
         let host = room.game_host(&players);
         let pickers = room.next_pickers(&players);
         self.match_counter += 1;
@@ -2671,6 +2717,7 @@ mod tests {
             connect_code: format!("P#{n}"),
             room_name: None,
             pair_room: true,
+            netcode: common::client_engine::NETCODE,
         }
     }
 

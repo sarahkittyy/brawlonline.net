@@ -551,7 +551,7 @@ struct TwosSearch {
     after: Option<String>,
 }
 
-/// The build a game says it is (`appVersion`, `platform`, `engine`, `engineVersion`).
+/// The build a game says it is (`appVersion`, `platform`, `engine`, `engineVersion`, `netcode`).
 #[derive(Debug, Clone, Default)]
 struct ClientBuild {
     app_version: String,
@@ -559,15 +559,20 @@ struct ClientBuild {
     /// [`common::client_engine::name`]: `dolphin` (also from builds before the field), `emissary`.
     engine: String,
     engine_version: String,
+    /// [`common::client_engine::netcode`]: only games of the same one can play each other (bug
+    /// report #406: a recomp of the old netcode was paired with a Dolphin of the new while its
+    /// release was still building, and every game ended at the barrier, "match setup differs").
+    netcode: u32,
 }
 
 impl ClientBuild {
-    fn new(app_version: String, platform: String, engine: &str, engine_version: &str) -> Self {
+    fn new(app_version: String, platform: String, engine: &str, engine_version: &str, netcode: Option<u32>) -> Self {
         ClientBuild {
-            app_version,
             platform,
             engine: common::client_engine::name(engine),
             engine_version: common::client_engine::version(engine_version),
+            netcode: common::client_engine::netcode(netcode, parse_version(&app_version)),
+            app_version,
         }
     }
 
@@ -1812,6 +1817,7 @@ impl Engine {
                     connect_code: o.code.clone(),
                     room_name: o.user.room_name.clone(),
                     pair_room: o.pair_room,
+                    netcode: o.client.netcode,
                 };
                 // Going to a room ends the match chat (the room's own group comes with the room).
                 if matches!(req, RoomRequest::Create { .. } | RoomRequest::Join { .. }) {
@@ -1831,6 +1837,7 @@ impl Engine {
                     connect_code: o.code.clone(),
                     room_name: o.user.mods_room_name.clone(),
                     pair_room: o.pair_room,
+                    netcode: o.client.netcode,
                 };
                 // One room at a time: a mod room leaves the P+ room.
                 if matches!(req, common::mods::ModsRequest::Create { .. } | common::mods::ModsRequest::Join { .. })
@@ -1957,7 +1964,7 @@ impl Engine {
     /// `hello`: the same checks as a ticket (version, uid, play key), then the connection stays
     /// open as an online connection.
     fn on_hello(&mut self, now: Instant, conn: ConnId, h: common::rooms::Hello, out: &mut Vec<Output>) {
-        let client = ClientBuild::new(h.app_version, h.platform, &h.engine, &h.engine_version);
+        let client = ClientBuild::new(h.app_version, h.platform, &h.engine, &h.engine_version, h.netcode);
         if let Some(latest) = self.outdated(&client) {
             let text = self.update_message(&client, &latest);
             return self.refuse_hello(out, conn, &text, Some(latest.clone()));
@@ -2026,7 +2033,7 @@ impl Engine {
         if let Some(name) = unsupported {
             return self.refuse(out, conn, msg::not_available(name));
         }
-        let client = ClientBuild::new(t.app_version, t.platform, &t.engine, &t.engine_version);
+        let client = ClientBuild::new(t.app_version, t.platform, &t.engine, &t.engine_version, t.netcode);
         if let Some(latest) = self.outdated(&client) {
             let text = self.update_message(&client, &latest);
             return self.refuse(out, conn, text);
@@ -2539,6 +2546,15 @@ impl Engine {
         let Some(Conn { state: State::Waiting(them), .. }) = self.conns.get(&other) else { return };
         let key = pair_key(me.user.uid, them.user.uid);
         let (my_code, their_code) = (me.code.clone(), them.code.clone());
+        // Games that cannot play each other (`ClientBuild::netcode`): each is told the other's is
+        // another version, instead of a match that ends at its barrier.
+        let (mine, theirs) = (me.client.netcode, them.client.netcode);
+        if mine != theirs {
+            tracing::info!(%my_code, %their_code, mine, theirs, "Direct pair refused: netcode differs");
+            self.fail_ticket(out, conn, msg::netcode_differs(&their_code, theirs > mine), None);
+            self.fail_ticket(out, other, msg::netcode_differs(&my_code, mine > theirs), None);
+            return;
+        }
         let searched = me.since.min(them.since);
 
         if let Some(h) = self.history.get(&key).copied() {
@@ -2743,6 +2759,10 @@ impl Engine {
             let mut retry: Option<(ConnId, u32, (f64, f64))> = None;
             for (b, wb) in &queue[i + 1..] {
                 if wa.user.uid == wb.user.uid {
+                    continue;
+                }
+                // Games that cannot play each other (`ClientBuild::netcode`) wait for their own.
+                if wa.client.netcode != wb.client.netcode {
                     continue;
                 }
                 if ranked && self.ranked_avoid.contains_key(&pair_key(wa.user.uid, wb.user.uid)) {
@@ -3107,9 +3127,10 @@ impl Engine {
 
     /// How good a group of units is (lower is better: the waiting its highest ping and its teams'
     /// gap needed, then that ping), or `None` if it may not be made yet: a player twice, regions
-    /// apart before either has waited `region_widen`, a pair from different units above the ping
-    /// limit of the shorter-waiting of the two or that just failed to connect, or teams further
-    /// apart than the rating band of the longest-waiting player.
+    /// apart before either has waited `region_widen`, games that cannot play each other
+    /// (`ClientBuild::netcode`), a pair from different units above the ping limit of the
+    /// shorter-waiting of the two or that just failed to connect, or teams further apart than the
+    /// rating band of the longest-waiting player.
     fn twos_group_score(&self, now: Instant, units: &[Vec<ConnId>], group: &[usize]) -> Option<(f64, f64)> {
         let mut players: Vec<(&Waiting, usize)> = Vec::with_capacity(4);
         for &u in group {
@@ -3126,6 +3147,9 @@ impl Engine {
         uids.sort_unstable();
         uids.dedup();
         if uids.len() != 4 {
+            return None;
+        }
+        if players.iter().any(|(w, _)| w.client.netcode != players[0].0.client.netcode) {
             return None;
         }
         let widened = players.iter().any(|(w, _)| waited(w) >= self.cfg.region_widen);
@@ -6770,5 +6794,123 @@ mod tests {
         let r = twos_splits(&[2000.0, 1000.0, 1900.0, 1100.0], &[0, 1, 2, 3]);
         assert_eq!(r[0].0, [0, 0, 1, 1]);
         assert!(r[0].1 <= r[1].1 && r[1].1 <= r[2].1);
+    }
+
+    // ---- Netcode: games that cannot play each other are never paired (bug report #406) ----
+
+    /// A ticket of a game of release `version` that says its netcode (None: a build from before
+    /// the field, whose release says it).
+    fn netcode_ticket(
+        h: &mut Harness,
+        conn: ConnId,
+        u: &MmUser,
+        target: &str,
+        mode: u8,
+        version: &str,
+        netcode: Option<u32>,
+    ) -> Vec<Output> {
+        let mut v = h.ticket_json(u, target, mode);
+        v["appVersion"] = json!(version);
+        if let Some(n) = netcode {
+            v["netcode"] = json!(n);
+        }
+        h.raw(conn, v.to_string().as_bytes())
+    }
+
+    fn errors_sent(out: &[Output], conn: ConnId) -> Vec<String> {
+        sent(out, conn).iter().filter_map(|m| m["error"].as_str().map(String::from)).collect()
+    }
+
+    #[test]
+    fn queues_pair_only_games_of_the_same_netcode() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(3);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        // A 0.2.16 (netcode 1, from before the field) and today's (2) wait; a 0.2.17 that does
+        // not say it (2: the first release of netcode 2, and the recomp of its core) is paired
+        // with today's.
+        assert!(matches(&netcode_ticket(&mut h, 1, &u[0], "", 1, "0.2.16", None)).is_empty());
+        h.now += Duration::from_secs(1);
+        assert!(matches(&netcode_ticket(&mut h, 2, &u[1], "", 1, "0.2.18", Some(2))).is_empty());
+        assert_eq!(h.e.waiting_count(), 2);
+        h.now += Duration::from_secs(1);
+        let m = matches(&netcode_ticket(&mut h, 3, &u[2], "", 1, "0.2.17", None));
+        assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[2].uid));
+        assert_eq!(h.e.waiting_count(), 1);
+    }
+
+    #[test]
+    fn direct_tells_both_when_the_netcodes_differ() {
+        let mut h = Harness::new(EngineConfig::default());
+        let (a, b) = (user("AAAA#1", "alice"), user("BB#22", "bob"));
+        h.add(&a);
+        h.add(&b);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        netcode_ticket(&mut h, 1, &a, "BB#22", 2, "0.2.16", None);
+        let out = netcode_ticket(&mut h, 2, &b, "AAAA#1", 2, "0.2.18", Some(2));
+        assert!(matches(&out).is_empty());
+        assert_eq!(errors_sent(&out, 1), vec![msg::netcode_differs("BB#22", true)]);
+        assert_eq!(errors_sent(&out, 2), vec![msg::netcode_differs("AAAA#1", false)]);
+        assert_eq!(h.e.waiting_count(), 0);
+    }
+
+    #[test]
+    fn a_room_starts_only_with_games_of_the_same_netcode() {
+        let mut h = Harness::new(EngineConfig { rulesets: Rulesets::load(None).unwrap(), ..Default::default() });
+        let (a, b, c) = (user("AA#1", "alice"), user("BB#1", "bob"), user("CC#1", "carol"));
+        for u in [&a, &b, &c] {
+            h.add(u);
+        }
+        // alice and carol play today's netcode, bob a 0.2.16 (from before the field: 1).
+        for (conn, u, version, netcode) in
+            [(1, &a, "0.2.18", Some(2)), (2, &b, "0.2.16", None), (3, &c, "0.2.17", None)]
+        {
+            h.connect(conn, conn as u16);
+            let mut v = json!({
+                "type": "hello",
+                "user": {"uid": u.uid.to_string(), "playKey": h.secret.derive(u.uid, u.play_key_version)},
+                "appVersion": version,
+            });
+            if let Some(n) = netcode {
+                v["netcode"] = json!(n);
+            }
+            h.raw(conn, v.to_string().as_bytes());
+        }
+        let started = |out: &[Output], conn| sent(out, conn).iter().any(|m| m["type"] == "room-start");
+        let ready_error = |out: &[Output], conn| {
+            sent(out, conn)
+                .into_iter()
+                .find(|m| m["type"] == "room-error" && m["op"] == "room-ready")
+                .map(|m| m["error"].as_str().unwrap().to_string())
+        };
+
+        // bob's room: he readies alone; alice sits down and readies: no game, bob is not ready
+        // any more and is told alice's game is newer.
+        let out = h.room(2, json!({"type": "room-create"}));
+        let code = state_of(&out, 2)["code"].as_str().unwrap().to_string();
+        h.room(2, json!({"type": "room-ready", "ready": true}));
+        h.room(1, json!({"type": "room-join", "code": code}));
+        let out = h.room(1, json!({"type": "room-ready", "ready": true}));
+        assert!(!started(&out, 1) && !started(&out, 2));
+        assert_eq!(ready_error(&out, 2), Some(msg::netcode_differs("alice", true)));
+        assert_eq!(ready_error(&out, 1), None);
+        let slots = state_of(&out, 1)["slots"].clone();
+        assert_eq!((&slots[0]["player"]["ready"], &slots[1]["player"]["ready"]), (&json!(false), &json!(true)));
+
+        // bob's ready again is refused while alice plays.
+        let out = h.room(2, json!({"type": "room-ready", "ready": true}));
+        assert_eq!(ready_error(&out, 2), Some(msg::netcode_differs("alice", true)));
+        assert!(!started(&out, 1) && !started(&out, 2));
+
+        // carol (today's) joins; once bob sits out, the room's game starts without him.
+        h.room(2, json!({"type": "room-slot", "slot": 3, "open": true}));
+        h.room(3, json!({"type": "room-join", "code": code}));
+        h.room(3, json!({"type": "room-ready", "ready": true}));
+        let out = h.room(2, json!({"type": "room-sit-out", "slot": 1, "sitOut": true}));
+        assert!(started(&out, 1) && started(&out, 3));
+        assert!(!started(&out, 2));
     }
 }

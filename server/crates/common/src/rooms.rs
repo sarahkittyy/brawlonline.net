@@ -124,6 +124,10 @@ pub struct Hello {
     pub engine: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub engine_version: String,
+    /// As a ticket's `netcode`: which builds it can play ([`crate::client_engine::NETCODE`]);
+    /// None from builds older than the field ([`crate::client_engine::NETCODE_BEFORE_FIELD`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub netcode: Option<u32>,
     /// The install's chat identity key (64 hex digits, Ed25519; `docs/chat-protocol.md` §1). Empty
     /// from builds older than chat: such a connection can't chat. Anything but a string reads as
     /// empty (a malformed key is ignored, never a reason to refuse the `hello`).
@@ -1423,6 +1427,7 @@ mod tests {
             platform: String::new(),
             engine: String::new(),
             engine_version: String::new(),
+            netcode: None,
             chat_key: String::new(),
             game_alive: false,
             pair_room: false,

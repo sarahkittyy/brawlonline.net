@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstring>
 
+#include "BrawlOnline/Engine.h"
+
 namespace Online::Rooms
 {
 namespace
@@ -777,6 +779,8 @@ std::string HelloJson(const std::string& uid, const std::string& play_key,
     o["engine"] = picojson::value(engine);
   if (!engine_version.empty())
     o["engineVersion"] = picojson::value(engine_version);
+  // Who this build can play: a room starts only with players of the same one.
+  o["netcode"] = picojson::value(static_cast<double>(BrawlOnline::NETCODE_VERSION));
   // This build sends `game-alive` while its emulation runs (Online/GameAlive.h).
   o["gameAlive"] = picojson::value(true);
   // ... and plays a 2v2 party's pair room (docs/design/2v2.md, "The pair room").

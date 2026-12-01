@@ -22,10 +22,12 @@ All messages are JSON in reliable ENet packets on channel 0, like tickets (`serv
 ### `hello` (client → server)
 
 ```json
-{"type": "hello", "user": {"uid": "…", "playKey": "…"}, "appVersion": "0.1.0", "platform": "win", "engine": "dolphin", "engineVersion": "v0.1.0", "chatKey": "3d40…", "gameAlive": true}
+{"type": "hello", "user": {"uid": "…", "playKey": "…"}, "appVersion": "0.1.0", "platform": "win", "engine": "dolphin", "engineVersion": "v0.1.0", "netcode": 2, "chatKey": "3d40…", "gameAlive": true}
 ```
 
 `engine`, `engineVersion` (optional, from builds after 2026-11-19): the engine that runs the game, `dolphin` (our Dolphin; `engineVersion` its git describe, `v0.2.5` for a release) or `emissary` (EmissaryRecomp running the same online core; its own release), and `unknown` from an engine that does not say. Absent: our Dolphin (every older build). mm keeps them with the connection: its speed checks and speed reports are stored with them, and its log lines name them (`docs/design/brawl-online-core.md` §10, "Which engine"). Tickets carry the same two fields.
+
+`netcode` (optional, from builds after 2026-12-01, bug report #406): which games it can play online (the core's `BrawlOnline::NETCODE_VERSION`, Engine.h; 2 = the frame-end present). Absent: 1 (every older build). Two games of different ones fail the session's barrier ("match setup differs"), so mm keeps them apart: Unranked, Ranked and 2v2 pair only equal ones; a Direct pair of different ones ends both tickets (`<code> plays a newer version` / `older`); in a room, a game older than a playing member's is refused `room-ready` (`<name> plays a newer version`), and one that readied before the newer player sat down is made not ready with the same error when everyone else is ready, so the room never starts that game (sitting the older player out lets it start). Tickets carry the same field.
 
 `chatKey` (optional): the install's chat identity key, 64 hex digits; chat on this connection is `docs/chat-protocol.md`.
 

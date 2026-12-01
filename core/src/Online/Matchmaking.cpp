@@ -931,6 +931,8 @@ void Matchmaking::StartMatchmaking()
   const BrawlOnline::EngineIdentity engine = BrawlOnline::ThisEngine();
   request["engine"] = picojson::value(engine.name);
   request["engineVersion"] = picojson::value(engine.version);
+  // Who this build can play (mm pairs only equal ones).
+  request["netcode"] = picojson::value(static_cast<double>(BrawlOnline::NETCODE_VERSION));
   request["ipAddressLan"] = picojson::value(lan_addr);
   if (!m_ipv6_token.empty())
   {

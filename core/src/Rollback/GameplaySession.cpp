@@ -1431,7 +1431,8 @@ std::array<u8, MAX_LOBBY_PLAYERS> MatchTeams(const Guest& g)
 // buttons held at the barrier (2026-10-14; builds before ran it neutral and hash without it).
 // 2 = the frame-end present (Replay::SIM_VERSION_FRAME_END, 2026-11-30): Dolphin feeds its GPU at
 // every loop top, which moves when the game's GPU interrupts come; builds of 1 and 2 cannot play
-// each other, and fail the barrier instead of desyncing.
+// each other, and fail the barrier instead of desyncing. Bump BrawlOnline::NETCODE_VERSION
+// (Engine.h) with it, so mm keeps such builds apart instead of pairing them for that failure.
 constexpr u8 COUNTDOWN_INPUT_VERSION = 2;
 
 // The setup key, the session's start frame and how the countdown's input is made: peers that

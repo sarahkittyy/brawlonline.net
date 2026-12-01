@@ -501,6 +501,7 @@ fn run() -> anyhow::Result<i32> {
                 platform: String::new(),
                 engine: String::new(),
                 engine_version: String::new(),
+                netcode: Some(common::client_engine::NETCODE),
                 local_port: port,
                 lan_ip,
                 match_timeout: (timeout_secs > 0).then(|| Duration::from_secs(timeout_secs)),

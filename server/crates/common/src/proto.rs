@@ -106,6 +106,10 @@ pub struct CreateTicket {
     pub engine: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub engine_version: String,
+    /// Which builds it can play ([`crate::client_engine::NETCODE`]); None from builds older than
+    /// the field ([`crate::client_engine::NETCODE_BEFORE_FIELD`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub netcode: Option<u32>,
     #[serde(default)]
     pub ip_address_lan: String,
     /// The token of the game's IPv6 probes (`common::probe6`): mm tells the match's players the
