@@ -278,6 +278,51 @@ def test_a_player_whose_game_is_its_own_does_not_keep_a_joiner_out(backend: Onli
     assert after == before, (before, after)
 
 
+def test_a_join_goes_on_when_the_deciding_players_game_is_its_own(backend: OnlineBackend,
+                                                                  dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #410 (an SRTE room): the host left and came back, and every join of theirs was
+    refused, "the players' games differ". The player who then let joiners in had a game of its own
+    (its image digest no other player's), the two other players had the same game, and that
+    player told those two to leave and join again. Now that player steps aside and the next one
+    decides and sends its game, with the first one's game its own to the joiner. Here the host's
+    game differs from its two joiners' (a word of free RAM, written as an outside tool writes it)
+    and a third joiner comes."""
+    host_user = backend.create_user("hostl", "HSTL")
+    users = [backend.create_user(f"joinl{c}", f"JNL{c}") for c in "ABC"]
+    host, code = _host(dolphin, backend, "mods-lone-host", host_user)
+    joiners: list[DolphinInstance] = []
+    for i, user in enumerate(users[:2]):
+        inst = _boot(dolphin, backend, f"mods-lone-join{i + 1}", user,
+                     {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes"})
+        _wait(lambda: "machine: running" in _log(inst), 180, f"joiner {i + 1}'s session running", interval=1)
+        joiners.append(inst)
+    one, two = joiners
+    _wait(lambda: host.client.call("machine_status").get("players") == 7, 30, "three players")
+    word = host.client.call("read_mem", addr=0x80002F10, len=4)["hex"]
+    assert word != "0badf00d"
+    host.client.call("write_mem", addr=0x80002F10, hex="0badf00d", dirty=False)
+    three = _boot(dolphin, backend, "mods-lone-join3", users[2],
+                  {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes"})
+    _wait(lambda: "machine: running" in _log(three), 180, "the third joiner's session running", interval=1)
+    host_log, one_log, three_log = _log(host), _log(one), _log(three)
+    assert "player 4 joins: this machine's game differs from the others'" in host_log, host_log[-3000:]
+    assert "cannot join" not in host_log, host_log[-3000:]
+    # Where: the word is in the state's memory, nothing else.
+    assert re.search(r"player 2's image differs from this one's: state 0x[0-9a-f]+-0x[0-9a-f]+\n", host_log), \
+        host_log[-3000:]
+    assert re.search(r"epoch \d+: player 1's game differs from the others'; player 2 decides it", one_log), \
+        one_log[-3000:]
+    assert re.search(r"player 4 joins: the game of .+ differs from this one, each its own", one_log), one_log[-3000:]
+    assert "machine image coming from player 2" in three_log, three_log[-3000:]
+    assert "player 1's game is its own" in three_log, three_log[-3000:]
+    # The third joiner has the game the two joiners have; the host keeps its own.
+    assert three.client.call("read_mem", addr=0x80002F10, len=4)["hex"] == word
+    assert host.client.call("read_mem", addr=0x80002F10, len=4)["hex"] == "0badf00d"
+    for inst in (host, one, two, three):
+        _wait(lambda: inst.client.call("machine_status").get("phase") == "running", 30, "the game going on")
+        assert inst.client.call("machine_status").get("players") == 15
+
+
 def _watch(inst: DolphinInstance, seen: dict[str, float], t0: float) -> None:
     """What `inst` shows now, on screen and in its chat window, kept with when it first showed."""
     try:

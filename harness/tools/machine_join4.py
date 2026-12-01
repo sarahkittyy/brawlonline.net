@@ -54,6 +54,12 @@ def main() -> int:
     ap.add_argument("--env", action="append", default=[], help="KEY=VALUE for every Dolphin")
     ap.add_argument("--config", action="append", default=[], help="System.Section.Key=Value for every Dolphin")
     ap.add_argument("--video", default="Null")
+    ap.add_argument("--host-leaves", action="store_true",
+                    help="after everyone is in: the host's process dies, and a new one joins in its slot, so "
+                         "player 2 decides that epoch (bug report #410: refused, 'the players' games differ')")
+    ap.add_argument("--own-game", type=int, default=0, metavar="PLAYER",
+                    help="after everyone is in: a word of free RAM written on this player only, without "
+                         "rollback marks (as an outside tool writes), so its image is no other's")
     a = ap.parse_args()
     n = a.players
 
@@ -83,11 +89,11 @@ def main() -> int:
             p["late"] = True
         return p
 
-    def make(slot: int) -> DolphinInstance:
+    def make(slot: int, rejoin: bool = False) -> DolphinInstance:
         # Players before this one play; the ones after it join later.
         session = {"slot": slot, "port": ports[slot], "controller": a.controller,
-                   "peers": [peer(o, slot, o > slot) for o in range(n) if o != slot]}
-        if slot > 0:
+                   "peers": [peer(o, slot, o > slot and not rejoin) for o in range(n) if o != slot]}
+        if slot > 0 or rejoin:
             session["join"] = True
         env = dict(kv.split("=", 1) for kv in a.env)
         env["PPR_MACHINE_SESSION"] = json.dumps(session)
@@ -100,8 +106,9 @@ def main() -> int:
                                                    "Logger.Options.WriteToFile=True", "Logger.Options.Verbosity=4",
                                                    "Logger.Logs.Brawlback=True", "Logger.Logs.CORE=True"]
                              + a.config)
-        inst = DolphinInstance(f"p{slot + 1}", port=free_port(socket.SOCK_STREAM), exe=a.exe, config=cfg, boot=boot,
-                               instances_root=out, keep=True, platform="headless", connect_timeout=120, env=env)
+        inst = DolphinInstance(f"p{slot + 1}{'b' if rejoin else ''}", port=free_port(socket.SOCK_STREAM), exe=a.exe,
+                               config=cfg, boot=boot, instances_root=out, keep=True, platform="headless",
+                               connect_timeout=120, env=env)
         inst.create()
         inst.launch()
         below_normal(inst.process.pid)
@@ -165,6 +172,20 @@ def main() -> int:
                 break
             result["in"].append(slot)
             time.sleep(a.gap)
+        if a.own_game and len(result["in"]) == n:
+            insts[a.own_game - 1].client.call("write_mem", addr=0x80002F10, hex="0badf00d", dirty=False)
+            print(f"player {a.own_game}'s game is its own now", flush=True)
+            time.sleep(2)
+        if a.host_leaves and len(result["in"]) == n:
+            host.process.kill()
+            # The others' GekkoNet drops it after its disconnect timeout; then it joins again.
+            time.sleep(12)
+            inst = make(0, rejoin=True)
+            insts.append(inst)
+            ok = wait_running(inst, 180)
+            print(f"player 1 again {'in' if ok else 'NOT in'} (player 2 frame {status(insts[1]).get('frame')})",
+                  flush=True)
+            result["rejoined"] = ok
         time.sleep(a.seconds)
         for inst in insts:
             text = log_of(inst)
@@ -178,7 +199,8 @@ def main() -> int:
             result[inst.name] = {"desyncs": len(desyncs), "epoch_mismatch": sorted(set(sums)),
                                  "rollbacks": st.get("rollbacks")}
             for line in re.findall(r"machine: ((?:epoch \d+|at epoch \d+|player \d+ left|notice|"
-                                   r"Could not|machine image from).*)", text):
+                                   r"Could not|machine image from|player \d+ (?:joins|cannot)|"
+                                   r"player \d+'s (?:game|image)).*)", text):
                 if "%" not in line:
                     print(f"    {line[:160]}", flush=True)
     finally:

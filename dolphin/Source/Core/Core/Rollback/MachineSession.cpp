@@ -297,6 +297,9 @@ struct PeerLink
   bool suggestions = false;  // its hello says it takes input suggestions (CHANNEL_SUGGEST)
   // Its hello says it joins while a player's game is that player's own (LoneDigest).
   bool own_games = false;
+  // Its hello says it knows a decider's epoch_pass (EpochStep), and the epoch it stepped aside at.
+  bool passes = false;
+  int epoch_passed = -1;
   // ENet's round trip on this link, a sample every 10 ms (net thread), for PaceSD.
   std::deque<std::pair<Clock::time_point, enet_uint32>> rtt_window;
   // Its game has an SD card, and the session card's root it plays (RootHex; "" until it has
@@ -314,6 +317,7 @@ struct PeerLink
   // A player's digest of the machine image at that epoch (for a joiner: it loads an image only if
   // every player's digest matches it).
   std::string epoch_digest;
+  std::string epoch_parts;  // its PartsSummary of that image
   bool dropped = false;  // GekkoNet was told (DropLeftPeers)
   // When its hello came on `peer` (KeepLink), and whether that link dropped while the session ran
   // and has not come back (ENet's DISCONNECT: the player is not gone for it, ReconnectLostLinks).
@@ -743,6 +747,8 @@ struct State
   Clock::time_point epoch_since{};
   u32 epoch_sum = 0;
   std::string epoch_digest;  // of this machine's image at the epoch (when it admits a joiner)
+  int epoch_passed = -1;     // the epoch this player stepped aside from deciding at (EpochStep)
+  std::string epoch_parts;   // PartsSummary of that image
   u32 epoch_sum_warned = 0;  // the players whose other checksum at the epoch is logged
   bool image_built = false;
   double image_ms = 0;
@@ -1185,6 +1191,8 @@ void KeepLink(PeerLink& p, ENetPeer* peer, const picojson::object& msg, bool six
     p.suggestions = sg != msg.end() && sg->second.is<double>() && sg->second.get<double>() >= 1;
     const auto og = msg.find("own_games");
     p.own_games = og != msg.end() && og->second.is<double>() && og->second.get<double>() >= 1;
+    const auto ps = msg.find("epoch_pass");
+    p.passes = ps != msg.end() && ps->second.is<double>() && ps->second.get<double>() >= 1;
     const auto card = msg.find("sd_card");
     p.sd_card = card != msg.end() && card->second.is<bool>() && card->second.get<bool>();
     const auto root = msg.find("sd");
@@ -1349,6 +1357,16 @@ void HandleControl(ENetPeer* peer, const u8* data, size_t size)
     p.epoch_digest.clear();
     if (d != msg.end() && d->second.is<std::string>() && d->second.get<std::string>().size() == 64)
       p.epoch_digest = d->second.get<std::string>();
+    const auto parts = msg.find("parts");
+    p.epoch_parts = parts != msg.end() && parts->second.is<std::string>() ?
+                        parts->second.get<std::string>().substr(0, 3000) :
+                        std::string();
+  }
+  else if (type == "epoch_pass")
+  {
+    // It decided this epoch and steps aside: its game is the one that differs (EpochStep).
+    if (epoch >= 0)
+      p.epoch_passed = epoch;
   }
   else if (type == "epoch_go")
   {
@@ -3069,6 +3087,8 @@ void NetThread()
             hello["sg"] = picojson::value(1.0);
           // Joins while a player's game is that player's own (LoneDigest).
           hello["own_games"] = picojson::value(1.0);
+          // Knows a decider's epoch_pass (EpochStep).
+          hello["epoch_pass"] = picojson::value(1.0);
           hello["sd_card"] = picojson::value(Config::Get(Config::MAIN_WII_SD_CARD));
           hello["sd"] = picojson::value(s.sd_root);
           const std::string text = picojson::value(hello).serialize();
@@ -5685,6 +5705,81 @@ std::string ImageDigest(const ImageParts& p)
                      marks.first(g1), marks.subspan(g1));
 }
 
+// Where two players' images differ, when their digests do (bug report #410: one player's image
+// was no other's while its memory was the same as theirs, and nothing said which part): Adler-32
+// of the image's parts beside the state ("h" frame, sizes and last inputs; "n" NAND; "s" SD card;
+// "c" codes; "m" EFB copy marks), the state's size and piece size, then the state's pieces, at
+// most 256 (about 2 KB in the player's epoch_at, under MAX_CONTROL_SIZE).
+std::string PartsSummary(const ImageParts& p)
+{
+  auto adler = [](std::span<const u8> d) {
+    return fmt::format("{:08x}", Common::HashAdler32(d.data(), d.size()));
+  };
+  std::vector<u8> head;
+  auto put = [&](const void* v, size_t n) {
+    head.insert(head.end(), static_cast<const u8*>(v), static_cast<const u8*>(v) + n);
+  };
+  put(&p.frame, sizeof(p.frame));
+  put(&p.mem1, sizeof(p.mem1));
+  put(&p.mem2, sizeof(p.mem2));
+  for (const Input& in : p.last)
+    put(in.data(), in.size());
+  constexpr size_t STEP = 64 << 10;
+  const size_t piece =
+      std::max<size_t>(256 << 10, (p.state.size() / 256 + STEP - 1) / STEP * STEP);
+  std::string out = fmt::format("h{} n{} s{} c{} m{} {} {} ", adler(head), adler(p.nand),
+                                adler(p.sd), adler(p.codes), adler(p.marks), p.state.size(), piece);
+  for (size_t at = 0; at < p.state.size(); at += piece)
+    out += adler(std::span<const u8>(p.state).subspan(at, std::min(piece, p.state.size() - at)));
+  return out;
+}
+
+// What differs between two PartsSummary: the parts, and the state's byte ranges.
+std::string PartsDiff(const std::string& mine, const std::string& theirs)
+{
+  if (theirs.empty())
+    return "its build says no more";
+  std::vector<std::string> a = SplitString(mine, ' '), b = SplitString(theirs, ' ');
+  if (a.size() != 8 || b.size() != 8)
+    return "not comparable";
+  std::string out;
+  auto add = [&](const std::string& what) { out += (out.empty() ? "" : ", ") + what; };
+  for (size_t i = 0; i < 5; ++i)
+  {
+    if (a[i] != b[i])
+    {
+      static constexpr const char* NAMES[] = {"frame or last inputs", "NAND", "SD card", "codes",
+                                              "EFB copy marks"};
+      add(NAMES[i]);
+    }
+  }
+  if (a[5] != b[5] || a[6] != b[6] || a[7].size() != b[7].size())
+  {
+    add(fmt::format("state size {} vs {}", a[5], b[5]));
+    return out;
+  }
+  const u64 piece = std::strtoull(a[6].c_str(), nullptr, 10);
+  const u64 size = std::strtoull(a[5].c_str(), nullptr, 10);
+  int ranges = 0;
+  for (size_t i = 0; i * 8 < a[7].size();)
+  {
+    if (a[7].compare(i * 8, 8, b[7], i * 8, 8) == 0)
+    {
+      ++i;
+      continue;
+    }
+    size_t j = i + 1;
+    while (j * 8 < a[7].size() && a[7].compare(j * 8, 8, b[7], j * 8, 8) != 0)
+      ++j;
+    if (++ranges <= 8)
+      add(fmt::format("state 0x{:x}-0x{:x}", i * piece, std::min<u64>(j * piece, size)));
+    i = j;
+  }
+  if (ranges > 8)
+    add(fmt::format("{} more state ranges", ranges - 8));
+  return out.empty() ? "nothing summarized" : out;
+}
+
 std::optional<ImageParts> s_image_parts;  // this player's, at the epoch it admits a joiner at
 
 std::vector<u8> BuildImage(const ImageParts& parts, u32 sum, u64* raw_size)
@@ -6390,20 +6485,33 @@ picojson::object EpochAtMessage()
   at["sum"] = picojson::value(static_cast<double>(s.epoch_sum));
   if (!s.epoch_digest.empty())
     at["digest"] = picojson::value(s.epoch_digest);
+  if (!s.epoch_parts.empty())
+    at["parts"] = picojson::value(s.epoch_parts);
   return at;
 }
 
+// Whether a player no longer decides this epoch (`net_mutex` held): it left the session, or it
+// stepped aside (epoch_pass, EpochStep).
+bool OutOfEpochLocked(int slot)
+{
+  const int next = s.epoch + 1;
+  if (slot == s.opts.local_slot)
+    return s.epoch_passed == next;
+  return s.peers[slot].left || s.peers[slot].epoch_passed == next;
+}
+
 // Who decides the epoch (`net_mutex` held): the player whose request planned it, until that
-// player leaves the session (its link dropped, or it said it leaves); then the lowest slot still
-// playing, this one included. Every player left sees the same leave, so they all pick the same.
+// player leaves the session (its link dropped, or it said it leaves) or steps aside; then the
+// lowest slot still playing, this one included. Every player left sees the same leave and the
+// same step aside, so they all pick the same.
 int EpochDeciderLocked()
 {
   const int from = s.plan.from;
-  if (from < 0 || from == s.opts.local_slot || !s.peers[from].left)
+  if (from < 0 || !OutOfEpochLocked(from))
     return from;
   for (int slot = 0; slot < MAX_PLAYERS; ++slot)
   {
-    if (Plays(slot) && (slot == s.opts.local_slot || !s.peers[slot].left))
+    if (Plays(slot) && !OutOfEpochLocked(slot))
       return slot;
   }
   return from;
@@ -6425,6 +6533,7 @@ void EnterEpoch()
   const bool admitting = joiner >= 0 && !Plays(joiner);
   s_image_parts.reset();
   s.epoch_digest.clear();
+  s.epoch_parts.clear();
   StartScheduleLog(Core::System::GetInstance(), s.plan.frame, "epoch");
   if (admitting)
   {
@@ -6433,6 +6542,7 @@ void EnterEpoch()
                        s.plan.from == s.opts.local_slot))
     {
       s.epoch_digest = ImageDigest(parts);
+      s.epoch_parts = PartsSummary(parts);
       // Diagnostics (PPR_MACHINE_DUMP_DIR): the parts, to compare players whose digests differ.
       if (const char* dir = std::getenv("PPR_MACHINE_DUMP_DIR"); dir && *dir)
       {
@@ -6515,9 +6625,12 @@ void TakeOverEpoch()
 {
   const int old = s.plan.from;
   int decider;
+  bool passed;
   {
     std::lock_guard lk(s.net_mutex);
     decider = EpochDeciderLocked();
+    passed = old >= 0 && (old == s.opts.local_slot ? s.epoch_passed :
+                                                     s.peers[old].epoch_passed) == s.epoch + 1;
   }
   if (decider == old)
     return;
@@ -6527,8 +6640,12 @@ void TakeOverEpoch()
   s.image_tenths_shown = -1;
   const int joiner = s.plan.admit;
   const bool admitting = joiner >= 0 && !Plays(joiner);
-  AddLog(fmt::format("epoch {}: player {} left before it said who plays; player {} decides it now",
-                     s.epoch + 1, old + 1, decider + 1));
+  AddLog(passed ? fmt::format("epoch {}: player {}'s game differs from the others'; player {} "
+                              "decides it and sends the game",
+                              s.epoch + 1, old + 1, decider + 1) :
+                  fmt::format("epoch {}: player {} left before it said who plays; player {} "
+                              "decides it now",
+                              s.epoch + 1, old + 1, decider + 1));
   if (admitting)
   {
     // The joiner's progress starts over with the new image.
@@ -6644,6 +6761,8 @@ void EpochStep(Core::System& system)
         differ += (differ.empty() ? "" : " and ") + NameOf(slot);
         count++;
         lone = lone && LoneDigest(s.peers[slot].epoch_digest, all);
+        AddLog(fmt::format("player {}'s image differs from this one's: {}", slot + 1,
+                           PartsDiff(s.epoch_parts, s.peers[slot].epoch_parts)));
       }
     }
     if (count > 0 && lone)
@@ -6654,6 +6773,45 @@ void EpochStep(Core::System& system)
     }
     else if (count > 0)
     {
+      // This player's game may be the one that differs: its digest is no other player's, and the
+      // others' games are one (bug report #410: the host of an SRTE room left and came back; the
+      // player who then decided had a game of its own, the two others had the same game, and every
+      // join was refused, telling those two to leave). The joiner takes an image only with the
+      // players' word, so another player sends its own: this one steps aside (epoch_pass) and the
+      // lowest other player decides in its place (TakeOverEpoch), with this player's game its own
+      // to the joiner (LoneDigest). Only when every player knows the step aside.
+      const bool self_lone = LoneDigest(s.epoch_digest, all);
+      int to = -1;
+      bool pass = own_games_on && s.peers[joiner].own_games && self_lone;
+      for (int slot = 0; pass && slot < MAX_PLAYERS; ++slot)
+      {
+        if (!((others >> slot) & 1))
+          continue;
+        if (!s.peers[slot].passes)
+          pass = false;
+        else if (to < 0 && s.peers[slot].epoch_passed != next)
+          to = slot;
+      }
+      pass = pass && to >= 0;
+      for (size_t i = 0; pass && i < all.size(); ++i)
+        pass = all[i] == s.peers[to].epoch_digest || LoneDigest(all[i], all);
+      if (pass)
+      {
+        picojson::object m;
+        m["type"] = picojson::value("epoch_pass");
+        m["epoch"] = picojson::value(static_cast<double>(next));
+        m["frame"] = picojson::value(static_cast<double>(s.plan.frame));
+        for (int slot = 0; slot < MAX_PLAYERS; ++slot)
+        {
+          if ((others >> slot) & 1)
+            SendControl(slot, m);
+        }
+        s.epoch_passed = next;
+        AddLog(fmt::format("player {} joins: this machine's game differs from the others' ({}); "
+                           "player {} sends its game",
+                           joiner + 1, differ, to + 1));
+        return;
+      }
       const std::string self = !s.room_name.empty() ? s.room_name :
                                !s.opts.name.empty() ? s.opts.name :
                                                       fmt::format("Player {}", s.opts.local_slot + 1);
@@ -6662,10 +6820,19 @@ void EpochStep(Core::System& system)
       refused_why = fmt::format("the players' games differ (a desync between {} and {}), so the "
                                 "game cannot be sent to you",
                                 self, differ);
-      go_why = fmt::format("{} from {}'s (a desync). {} can leave the room and join it again to "
-                           "get {}'s game.",
-                           count == 1 ? differ + "'s game differs" : "the games of " + differ + " differ",
-                           self, differ, self);
+      // Two or more others whose games are one: this player's is the one to get again.
+      const bool others_one =
+          count >= 2 && std::all_of(all.begin() + 1, all.end(),
+                                    [&](const std::string& d) { return d == all[1]; });
+      go_why = self_lone && others_one ?
+                   fmt::format("{}'s game differs from the others' (a desync). {} can leave the "
+                               "room and join it again to get theirs.",
+                               self, self) :
+                   fmt::format("{} from {}'s (a desync). {} can leave the room and join it again "
+                               "to get {}'s game.",
+                               count == 1 ? differ + "'s game differs" :
+                                            "the games of " + differ + " differ",
+                               self, differ, self);
       joiner_gone = true;
     }
   }
