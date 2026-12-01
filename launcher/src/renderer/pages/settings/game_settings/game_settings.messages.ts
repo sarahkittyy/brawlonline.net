@@ -28,6 +28,8 @@ export const GameSettingsMessages = {
   enableMusicDescription: () => "Play the game's music in menus and matches.",
   potatoMode: () => "Potato Mode",
   potatoModeDescription: () => "Disables shadows and backgrounds.",
+  geckoCodes: () => "Gecko Codes",
+  geckoCodesClose: () => "Close",
   disableScreenShake: () => "Disable Screen Shake",
   disableScreenShakeDescription: () =>
     "The screen no longer shakes on strong hits and stage effects. Only your screen changes.",

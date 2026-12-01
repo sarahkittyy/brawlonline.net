@@ -67,9 +67,9 @@ export interface SettingsSchema {
   // (docs/game-code.md, Potato mode). Synced to Dolphin.ini `[Online] PotatoMode`.
   potatoMode: boolean;
 
-  // "Disable Screen Shake": the picture does not shake with the camera's quakes (not in rendered
-  // clips); only this player's picture changes (docs/game-code.md, Disable screen shake). Synced to
-  // Dolphin.ini `[Online] DisableScreenShake` of both Dolphins.
+  // Gecko Codes > "Disable Screen Shake": the picture does not shake with the camera's quakes (not
+  // in rendered clips); only this player's picture changes (docs/game-code.md, Gecko Codes). Synced
+  // to Dolphin.ini `[Online] DisableScreenShake` of both Dolphins.
   disableScreenShake: boolean;
 
   // Online: "Show my games on the Spectate tab" (docs/design/spectating.md): this player's game

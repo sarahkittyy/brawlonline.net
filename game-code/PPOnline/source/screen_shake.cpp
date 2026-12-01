@@ -1,4 +1,4 @@
-// Disable screen shake (docs/game-code.md, Disable screen shake).
+// Gecko Codes > Disable Screen Shake (docs/game-code.md, Gecko Codes).
 //
 // A quake (cmReqQuake) gives the gfCamera an offset at +0x9C (three floats, set every frame by the
 // camera controller), and gfCamera::calc moves the view matrix by it. That view matrix is match
@@ -23,7 +23,7 @@ namespace ScreenShake {
     static void hkToG3D(void* camera, void* g3dCamera)
     {
         const u32 lr = (u32)__builtin_return_address(0);
-        if (!PPOM::g_block.local.noShake || (lr != SCENE_CALL && lr != LAYER_CALL)) {
+        if (!(PPOM::g_block.local.codes & PPOM::CODE_NO_SCREEN_SHAKE) || (lr != SCENE_CALL && lr != LAYER_CALL)) {
             s_origToG3D(camera, g3dCamera);
             return;
         }

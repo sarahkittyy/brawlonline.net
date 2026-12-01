@@ -101,6 +101,9 @@ namespace PPOM {
     // queue (docs/design/2v2.md; 4 is Slippi's Party, never used). MODE_PAIR is SESSION's mode
     // only: a 2v2 party's pair room (docs/design/2v2.md, "The pair room"), its two players in the
     // waiting room together while their 2v2 search runs; the CSS's mode stays MODE_TWOS.
+    // LOCAL.codes: the launcher's Gecko Codes (Settings > Game), one bit each.
+    enum Code { CODE_NO_SCREEN_SHAKE = 1 << 0 };   // [Online] DisableScreenShake, screen_shake.cpp
+
     enum Mode { MODE_RANKED = 0, MODE_UNRANKED = 1, MODE_DIRECT = 2, MODE_TEAMS = 3, MODE_TWOS = 5, MODE_PAIR = 6 };
 
     // mmState values = Slippi's ProcessState (SlippiMatchmaking.h).
@@ -548,9 +551,10 @@ namespace PPOM {
         // in for it, this player's included; 0 outside one.
         u8 readySeconds;
         u8 readyPorts;
-        // Dolphin (still v13, this was padding), every frame: 1 = disable screen shake
-        // ([Online] DisableScreenShake; screen_shake.cpp). Only this machine's picture changes.
-        u8 noShake;
+        // Dolphin (still v13, this was padding), every frame: the launcher's Gecko Codes that are
+        // on (CODE_* bits; docs/game-code.md, Gecko Codes). Each changes only what this machine
+        // draws, never the game state the machines compare.
+        u8 codes;
         // v12: Dolphin, every frame: the shape this machine shows the picture at, width / height
         // (2.333 a 21:9 window, 1.333 a 4:3 one; 0: as the game draws it). The game draws for
         // that shape (local_aspect.cpp): only what this machine draws changes, the cameras the
