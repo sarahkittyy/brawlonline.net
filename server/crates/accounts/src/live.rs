@@ -512,10 +512,15 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap) -> ApiResul
         })
         .collect();
     crate::staging_fake::spectators(&mut games);
-    // The list still goes out without them if the ratings can't be read.
-    match placed_ratings(&state.pool, &games).await {
+    // The list still goes out without them if the ratings or flags can't be read.
+    let (ratings, flags) = tokio::join!(placed_ratings(&state.pool, &games), flags_of(&state.pool, &games));
+    match ratings {
         Ok(ratings) => fill_ratings(&mut games, &ratings),
         Err(e) => tracing::warn!("reading the live players' ratings failed: {e}"),
+    }
+    match flags {
+        Ok(flags) => fill_flags(&mut games, &flags),
+        Err(e) => tracing::warn!("reading the live players' flags failed: {e}"),
     }
     Ok(Json(json!({ "games": games })))
 }
@@ -559,6 +564,23 @@ fn fill_ratings(games: &mut [LiveEntry], ratings: &HashMap<Uuid, Placed>) {
         let placed = Uuid::parse_str(&p.uid).ok().and_then(|uid| ratings.get(&uid));
         p.rating = placed.map(|r| r.rating);
         p.rank = Some(placed.and_then(|r| r.rank.clone()));
+    }
+}
+
+/// The live games' players' flags, for those whose profile shows one.
+async fn flags_of(pool: &sqlx::PgPool, games: &[LiveEntry]) -> sqlx::Result<HashMap<Uuid, String>> {
+    let mut uids: Vec<Uuid> =
+        games.iter().flat_map(|g| &g.players).filter_map(|p| Uuid::parse_str(&p.uid).ok()).collect();
+    uids.sort_unstable();
+    uids.dedup();
+    let tags = crate::profile::name_tags(pool, &uids).await?;
+    Ok(tags.into_iter().filter_map(|(uid, t)| t.country.map(|c| (uid, c))).collect())
+}
+
+/// Every player with a flag shown gets it; the others none.
+fn fill_flags(games: &mut [LiveEntry], flags: &HashMap<Uuid, String>) {
+    for p in games.iter_mut().flat_map(|g| &mut g.players) {
+        p.country = Uuid::parse_str(&p.uid).ok().and_then(|uid| flags.get(&uid).cloned());
     }
 }
 
@@ -1057,5 +1079,20 @@ mod tests {
         // mm's entries have no rank key at all.
         let from_mm = serde_json::to_value(LivePlayer::default()).unwrap();
         assert!(from_mm.get("rank").is_none(), "{from_mm}");
+    }
+
+    #[test]
+    fn players_showing_a_flag_get_it_and_the_others_none() {
+        use common::spectate::LivePlayer;
+        let flagged = Uuid::from_bytes([1; 16]);
+        let player = |uid: String| LivePlayer { uid, country: Some("xx".into()), ..Default::default() };
+        let mut games = vec![LiveEntry {
+            players: vec![player(flagged.to_string()), player(Uuid::from_bytes([2; 16]).to_string())],
+            ..Default::default()
+        }];
+        fill_flags(&mut games, &HashMap::from([(flagged, "jp".to_string())]));
+        let json = serde_json::to_value(&games[0].players).unwrap();
+        assert_eq!(json[0]["country"], "jp");
+        assert!(json[1].get("country").is_none(), "no flag, no key: {json}");
     }
 }

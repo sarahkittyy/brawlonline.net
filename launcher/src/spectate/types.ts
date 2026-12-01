@@ -21,6 +21,9 @@ export type LivePlayer = {
   rating?: number;
   /** Their Ranked rank (the emblem beside their name); null while placing or never ranked. Absent from an older server. */
   rank?: Rank | null;
+  /** Their flag (ISO 3166-1 alpha-2, lower case) when their profile shows one; absent otherwise and from an older
+   * server (bug report #407: "spectate tab should show where players are from"). */
+  country?: string;
 };
 
 export type LiveGameEntry = {

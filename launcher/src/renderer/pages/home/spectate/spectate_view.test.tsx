@@ -314,7 +314,8 @@ describe("SpectateView", () => {
     expect(text("aaaaaaaaaaaa")).toContain("bob");
     expect(text("aaaaaaaaaaaa")).toContain("Ranked");
     expect(text("aaaaaaaaaaaa")).toContain("10:00");
-    expect(text("aaaaaaaaaaaa")).toContain("Final Destination");
+    // The stage is its picture's: no name (bug report #407).
+    expect(text("aaaaaaaaaaaa")).not.toContain("Final Destination");
     const eye = container.querySelector('[data-stream="aaaaaaaaaaaa"] [data-testid="spectators"]')!;
     expect(eye.textContent).toBe("12");
     expect(text("bbbbbbbbbbbb")).toContain("Game 2 · 1-0");
@@ -550,6 +551,17 @@ describe("SpectateView", () => {
     expect(card.textContent).toContain("BOB#2");
     expect(card.textContent).toContain("Sweden");
     expect(fetchProfile).toHaveBeenCalledWith("aaaaaaaaaaaa-b");
+  });
+
+  it("shows a player's flag before their name, and none for a player without one", () => {
+    const flagged: LiveGameEntry = {
+      ...games[0],
+      players: [{ ...games[0].players[0], country: "jp" }, games[0].players[1]],
+    };
+    const { container } = view({ kind: "ready", games: [flagged] });
+    const row = container.querySelector(`[data-stream="${flagged.id}"]`)!;
+    const flags = Array.from(row.querySelectorAll("[title]")).map((f) => f.getAttribute("title"));
+    expect(flags).toEqual(["Japan"]);
   });
 
   it("counts the game's time and the set's score", () => {

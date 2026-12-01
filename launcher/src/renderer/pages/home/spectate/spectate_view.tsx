@@ -1,5 +1,5 @@
 import type { TwitchStream } from "@accounts/types";
-import { stageInfo } from "@common/stages";
+import { countryName } from "@common/profile";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
@@ -25,6 +25,7 @@ import { clsx } from "clsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ShellMessages } from "@/app/shell/shell.messages";
+import { Flag } from "@/components/flag/flag";
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
 import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
@@ -497,6 +498,12 @@ const LivePlayerName = ({ player }: { player: LivePlayer }) => {
   );
 };
 
+/** A live player's flag, when their profile shows one (bug report #407). */
+const LiveFlag = ({ player }: { player: LivePlayer }) =>
+  player.country ? (
+    <Flag code={player.country} height={12} title={countryName(player.country)} className={styles.flag} />
+  ) : null;
+
 /**
  * Who plays, in one of three shapes only (Sarah's board): all on one line; the first side on one line and "vs" with
  * the second side on the next; or, when a side doesn't fit on a line, each player on a line of their own ("vs" before
@@ -505,7 +512,7 @@ const LivePlayerName = ({ player }: { player: LivePlayer }) => {
 const SidesCell = ({ sides }: { sides: LivePlayer[][] }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [stacked, setStacked] = useState(false);
-  const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}`).join("&")).join("|");
+  const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}:${p.country}`).join("&")).join("|");
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) {
@@ -539,6 +546,7 @@ const SidesCell = ({ sides }: { sides: LivePlayer[][] }) => {
             <span key={p.uid} className={styles.player}>
               {i > 0 && j === 0 && <span className={styles.vs}>{Messages.vs()}</span>}
               <img className={styles.stock} src={getCharacterIcon(p.characterId, p.costume)} alt="" />
+              <LiveFlag player={p} />
               <LivePlayerName player={p} />
               {j < side.length - 1 && <span className={styles.vs}>{Messages.and()}</span>}
             </span>
@@ -573,7 +581,6 @@ export const LiveGameRow = React.memo(function LiveGameRow({
   const disabled = own;
   const tooltip = own ? Messages.yourGameTooltip() : over ? Messages.watchEndedTooltip() : Messages.watchTooltip();
   const sides = sidesOf(game);
-  const stage = stageInfo(game.game.stageId)?.name;
   const time =
     game.game.state === "playing" ? (
       <GameClock startedAt={game.game.startedAt} />
@@ -604,25 +611,28 @@ export const LiveGameRow = React.memo(function LiveGameRow({
           <span className={styles.stageThumb} />
         )}
         <SidesCell sides={sides} />
-        <div className={styles.game}>
-          <div className={styles.gameLine}>
-            {modeLabel(game.mode)} · {Messages.gameScore(game.game.number, setScore(game))}
-          </div>
-          {stage && <div className={styles.stage}>{stage}</div>}
-        </div>
-        <span
-          className={clsx(styles.time, game.game.state === "playing" && styles.live, over && styles.ended)}
-          data-testid="game-time"
-        >
-          {game.game.state === "playing" && <span className={styles.liveDot} />}
-          {time}
-        </span>
-        <RowTooltip title={Messages.spectators(spectators)} placement="top" disableInteractive={true}>
-          <span className={styles.eye} data-testid="spectators">
-            <VisibilityOutlinedIcon style={{ fontSize: 16 }} />
-            {spectators}
+        {/* The game's facts in one column at the right (bug report #407, Sarah's pick "A" of the mockups): the clock
+            and the watchers over the mode, game and score; the stage is its picture's. The names get the rest. */}
+        <div className={styles.meta}>
+          <span className={styles.metaTop}>
+            <span
+              className={clsx(styles.time, game.game.state === "playing" && styles.live, over && styles.ended)}
+              data-testid="game-time"
+            >
+              {game.game.state === "playing" && <span className={styles.liveDot} />}
+              {time}
+            </span>
+            <RowTooltip title={Messages.spectators(spectators)} placement="top" disableInteractive={true}>
+              <span className={styles.eye} data-testid="spectators">
+                <VisibilityOutlinedIcon style={{ fontSize: 15 }} />
+                {spectators}
+              </span>
+            </RowTooltip>
           </span>
-        </RowTooltip>
+          <span className={styles.metaGame}>
+            {modeLabel(game.mode)} · {Messages.gameScore(game.game.number, setScore(game))}
+          </span>
+        </div>
         <span className={styles.action}>
           {starting ? (
             <CircularProgress color="inherit" size={14} />
@@ -631,10 +641,7 @@ export const LiveGameRow = React.memo(function LiveGameRow({
           ) : watching ? (
             Messages.watching()
           ) : (
-            <>
-              {Messages.watch()}
-              <ChevronRightIcon style={{ fontSize: 18 }} />
-            </>
+            <ChevronRightIcon style={{ fontSize: 20 }} aria-label={Messages.watch()} />
           )}
         </span>
       </button>
@@ -704,6 +711,7 @@ const FeaturedGame = ({
   const person = (p: LivePlayer, mirrored: boolean) => {
     const parts = [
       <img key="stock" className={styles.featuredStock} src={getCharacterIcon(p.characterId, p.costume)} alt="" />,
+      <LiveFlag key="flag" player={p} />,
       <LivePlayerName key="name" player={p} />,
     ];
     return <span className={styles.featuredPlayer}>{mirrored ? parts.reverse() : parts}</span>;

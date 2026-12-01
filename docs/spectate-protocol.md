@@ -178,7 +178,7 @@ Every endpoint needs a session (`Authorization: Bearer`).
   "game": {"number": 2, "place": 2, "startedAt": "…", "stageId": 3, "state": "playing"},
   "players": [{"uid": "…", "displayName": "Drsmsh", "connectCode": "DRS#1",
                "characterId": 17, "costume": 0, "teamId": null, "wins": 1, "rating": 1523.4,
-               "rank": {"tier": "emerald", "division": 3}}]
+               "rank": {"tier": "emerald", "division": 3}, "country": "se"}]
 }]}
 ```
 
@@ -187,6 +187,7 @@ Every endpoint needs a session (`Authorization: Bearer`).
 - `state` is `playing`, `between` (waiting for the set's next game) or `over`.
 - `rating` is the player's Ranked rating once placed, read by accounts for each answer (mm's entries don't have it); a player still placing, or one who never played Ranked, has no `rating` key. The launcher only sorts by it and doesn't show it (the user, 2026-10-24). If the ratings can't be read, the list goes out without them.
 - `rank` (2026-11-14) is the player's Ranked rank, the leaderboard's `{tier, division}` (the emblem beside their name); `null` while placing or never ranked. Read with `rating`; absent when the ratings can't be read.
+- `country` (2026-12-01, bug report #407) is the player's flag, ISO 3166-1 alpha-2 in lower case, when their profile shows one (the room list's `countries`); absent otherwise, from mm, and when the profiles can't be read. The launcher shows it before the name.
 - A game marked bad is listed with `state: "over"`.
 - The answer comes from a snapshot about a second old (mm refreshes it every 0.5 s and accounts keeps it for 1 s). It's limited like `/v1/rooms`.
 

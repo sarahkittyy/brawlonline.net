@@ -557,6 +557,11 @@ pub struct LivePlayer {
     /// it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rank: Option<Option<LiveRank>>,
+    /// The player's flag (ISO 3166-1 alpha-2, lower case) when their profile shows one, filled in
+    /// by accounts for `GET /v1/live` (bug report #407: "spectate tab should show where players
+    /// are from"); left out otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
 }
 
 /// [`LivePlayer::rank`]: `{"tier": "gold", "division": 2}`, as the leaderboard's (division null for

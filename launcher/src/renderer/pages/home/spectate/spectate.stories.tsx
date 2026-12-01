@@ -25,7 +25,20 @@ export default {
 const NOW = Date.parse("2026-10-14T02:10:00Z");
 const ME = "me";
 
+/** Some players' flags (the others show none). */
+const COUNTRIES: Record<string, string> = {
+  a1: "us",
+  a2: "se",
+  b1: "jp",
+  b2: "jp",
+  c1: "br",
+  c3: "de",
+  d1: "fi",
+  e2: "gb",
+};
+
 const player = (uid: string, displayName: string, characterId: number, wins = 0, teamId: number | null = null) => ({
+  country: COUNTRIES[uid],
   uid,
   displayName,
   connectCode: `${displayName.slice(0, 4).toUpperCase()}#1`,

@@ -101,8 +101,8 @@
   box-sizing: border-box;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px 104px 48px 76px;
-  grid-template-areas: "players game time eye action";
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "players meta action";
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
@@ -232,29 +232,7 @@
   white-space: nowrap;
 }
 
-.game {
-  grid-area: game;
-  min-width: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.gameLine {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.stage {
-  margin-top: 2px;
-  color: var(--text-dim);
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .time {
-  grid-area: time;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -281,7 +259,6 @@
 }
 
 .eye {
-  grid-area: eye;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -317,17 +294,36 @@
   color: var(--live-red);
 }
 
-/* Narrower still (a small window in a dev build): two lines, the players and Watch over the game, its time and the
-   watchers, so the names keep the row's width. The header's watch status goes; the watched row shows it. */
-@container (width < 560px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "players players action"
-      "game time eye";
-    gap: 4px 12px;
-  }
+/* The game's facts at the row's right (bug report #407, Sarah's pick "A"): the clock and the watchers over the mode,
+   game and score, right-aligned, as narrow as they are; the names get the rest at every width. */
+.meta {
+  grid-area: meta;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
 
+.metaTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.metaGame {
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* A player's flag, between their character and their name. */
+.flag {
+  margin-right: -1px;
+}
+
+/* A small window: the header's watch status goes; the watched row shows it. */
+@container (width < 560px) {
   .watchStatus {
     display: none;
   }
@@ -405,10 +401,9 @@
   gap: 0;
 }
 
-/* The mode leads the game's line ("Ranked · Game 1 · 0-0"), so no width hides it. */
 .row {
-  grid-template-columns: 52px minmax(0, 1fr) 150px 96px 40px 64px;
-  grid-template-areas: "stage players game time eye action";
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
+  grid-template-areas: "stage players meta action";
   padding: 6px 12px;
   min-height: 58px;
   border-radius: 6px;
@@ -428,17 +423,7 @@
 
 @container (width < 760px) {
   .row {
-    grid-template-columns: 52px minmax(0, 1fr) 150px 96px 40px 60px;
-    gap: 8px;
-  }
-}
-
-@container (width < 560px) {
-  .row {
-    grid-template-columns: 52px minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "stage players players action"
-      "stage game time eye";
+    gap: 10px;
   }
 }
 

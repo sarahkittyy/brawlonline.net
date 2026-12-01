@@ -1473,6 +1473,7 @@ impl LiveBook {
                     wins: wins.get(&uid).copied().unwrap_or(0),
                     rating: None,
                     rank: None,
+                    country: None,
                 });
             }
         }
