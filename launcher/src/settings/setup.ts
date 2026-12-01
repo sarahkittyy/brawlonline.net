@@ -113,6 +113,12 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
     );
   });
 
+  // Only the games this PC plays (GameBridge leaves it off in a playback).
+  settingsManager.onSettingChange("redFlashLCancel", async (redFlashLCancel) => {
+    const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
+    await installation.updateSettings({ redFlashLCancel });
+  });
+
   // The input display: the game and the playback Dolphin draw it (replays and spectated games:
   // every player's), and a running one moves it at once.
   settingsManager.onSettingChange("inputDisplay", async () => {

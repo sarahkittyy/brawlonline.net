@@ -31,6 +31,8 @@ export const GameSettingsMessages = {
   geckoCodes: () => "Gecko Codes",
   geckoCodesClose: () => "Close",
   disableScreenShake: () => "Disable Screen Shake",
+  redFlashLCancel: () => "Red Flash on L-Cancel Failure",
+  redFlashLCancelDescription: () => "Flashes your fighter red when you miss an L-cancel. Only you see it.",
   disableScreenShakeDescription: () =>
     "The screen no longer shakes on strong hits and stage effects. Only your screen changes.",
   enableStreamGames: () => "Show my games on the Spectate tab",

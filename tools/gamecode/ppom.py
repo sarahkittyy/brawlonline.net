@@ -319,6 +319,7 @@ def read_local(c: HarnessClient, b: Block) -> dict:
                 "cursors": [sss_cursor(d[L_CURSORS + 8 * i:L_CURSORS + 8 * (i + 1)]) for i in range(4)]}
                if len(d) >= L_CURSORS + 32 else {}),
             **({"potato": d[L_POTATO]} if len(d) > L_POTATO else {}),
+            **({"codes": d[L_CODES]} if len(d) > L_CODES else {}),
             **({"aspect": struct.unpack_from(">f", d, L_ASPECT)[0]} if len(d) >= L_ASPECT + 4 else {})}
 
 
@@ -328,6 +329,9 @@ L_OWN_CURSOR, L_CURSORS = 0xC8, 0xD0
 L_POTATO = 0xF0
 # (still v11) a 2v2 session between games (docs/design/2v2.md): seconds left to ready up, ports ready.
 L_READY_SECONDS, L_READY_PORTS = 0xF1, 0xF2
+# (still v13) the launcher's Gecko Codes that are on (docs/game-code.md, Gecko Codes), one bit each.
+L_CODES = 0xF3
+CODE_NO_SCREEN_SHAKE, CODE_RED_FLASH_L_CANCEL = 1 << 0, 1 << 1
 # v12: any screen shape (LOCAL; docs/game-code.md, Any screen shape): the shape this machine shows
 # the picture at (width / height, f32), Dolphin's every frame; 0 = as the game draws it.
 L_ASPECT = 0xF4

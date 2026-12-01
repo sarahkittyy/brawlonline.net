@@ -21,6 +21,8 @@ export type SyncedDolphinSettings = {
   potatoMode: boolean;
   /** No screen shake in the picture (`[Online] DisableScreenShake`, docs/game-code.md). */
   disableScreenShake: boolean;
+  /** Red flash on a missed L-cancel (`[Online] RedFlashLCancel`, docs/game-code.md). */
+  redFlashLCancel: boolean;
   /** "Show my games on the Spectate tab" (`[Online] StreamGames`, docs/design/spectating.md). */
   enableStreamGames: boolean;
   /**
@@ -82,6 +84,9 @@ export async function setOnlineSettings(iniFile: IniFile, options: Partial<Synce
   if (options.disableScreenShake !== undefined) {
     section.set("DisableScreenShake", convertBooleanToIniVal(options.disableScreenShake));
   }
+  if (options.redFlashLCancel !== undefined) {
+    section.set("RedFlashLCancel", convertBooleanToIniVal(options.redFlashLCancel));
+  }
   if (options.enableStreamGames !== undefined) {
     section.set("StreamGames", convertBooleanToIniVal(options.enableStreamGames));
   }
@@ -117,6 +122,7 @@ export async function getOnlineSettings(iniFile: IniFile): Promise<SyncedDolphin
   const disableChat = section.get("DisableChat", "False") === "True";
   const potatoMode = section.get("PotatoMode", "False") === "True";
   const disableScreenShake = section.get("DisableScreenShake", "False") === "True";
+  const redFlashLCancel = section.get("RedFlashLCancel", "False") === "True";
   const enableStreamGames = section.get("StreamGames", "True") === "True";
 
   return {
@@ -128,6 +134,7 @@ export async function getOnlineSettings(iniFile: IniFile): Promise<SyncedDolphin
     disableChat,
     potatoMode,
     disableScreenShake,
+    redFlashLCancel,
     enableStreamGames,
   };
 }

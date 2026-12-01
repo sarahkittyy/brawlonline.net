@@ -68,6 +68,9 @@ extern const Info<bool> ONLINE_POTATO_MODE;
 // camera's quakes. GameBridge passes it to the game in LOCAL.codes; only this machine's picture
 // changes (docs/game-code.md, Gecko Codes).
 extern const Info<bool> ONLINE_DISABLE_SCREEN_SHAKE;
+// Gecko Codes > Red Flash on L-Cancel Failure: this player's fighter flashes red on a missed
+// L-cancel, in the games this machine plays (docs/game-code.md, Gecko Codes).
+extern const Info<bool> ONLINE_RED_FLASH_L_CANCEL;
 
 // A Brawl build's boot runs unthrottled until its first menu (Online/LoadFastForward.h).
 extern const Info<bool> ONLINE_LOAD_FAST_FORWARD;

@@ -10,7 +10,7 @@ import React from "react";
 
 import { Toggle } from "@/components/form/toggle";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
-import { useDisableScreenShake } from "@/lib/hooks/use_settings";
+import { useDisableScreenShake, useRedFlashLCancel } from "@/lib/hooks/use_settings";
 
 import { SettingItem } from "../setting_item_section";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
@@ -50,6 +50,7 @@ const CodeToggle = ({
 export const GeckoCodesSetting = () => {
   const [open, setOpen] = React.useState(false);
   const [disableScreenShake, setDisableScreenShake] = useDisableScreenShake();
+  const [redFlashLCancel, setRedFlashLCancel] = useRedFlashLCancel();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
   const playbackDolphinOpen = useDolphinStore((store) => store.playbackOpened);
   const locked = netplayDolphinOpen || playbackDolphinOpen;
@@ -88,6 +89,14 @@ export const GeckoCodesSetting = () => {
             value={disableScreenShake}
             onChange={(checked) => setDisableScreenShake(checked)}
             locked={locked}
+          />
+          {/* Only the netplay Dolphin's games flash: the playback Dolphin never reads it. */}
+          <CodeToggle
+            label={Messages.redFlashLCancel()}
+            description={Messages.redFlashLCancelDescription()}
+            value={redFlashLCancel}
+            onChange={(checked) => setRedFlashLCancel(checked)}
+            locked={netplayDolphinOpen}
           />
         </DialogContent>
         <DialogActions>

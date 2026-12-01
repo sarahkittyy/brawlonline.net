@@ -102,7 +102,10 @@ namespace PPOM {
     // only: a 2v2 party's pair room (docs/design/2v2.md, "The pair room"), its two players in the
     // waiting room together while their 2v2 search runs; the CSS's mode stays MODE_TWOS.
     // LOCAL.codes: the launcher's Gecko Codes (Settings > Game), one bit each.
-    enum Code { CODE_NO_SCREEN_SHAKE = 1 << 0 };   // [Online] DisableScreenShake, screen_shake.cpp
+    enum Code {
+        CODE_NO_SCREEN_SHAKE = 1 << 0,      // [Online] DisableScreenShake, screen_shake.cpp
+        CODE_RED_FLASH_L_CANCEL = 1 << 1,   // [Online] RedFlashLCancel, red_flash.cpp
+    };
 
     enum Mode { MODE_RANKED = 0, MODE_UNRANKED = 1, MODE_DIRECT = 2, MODE_TEAMS = 3, MODE_TWOS = 5, MODE_PAIR = 6 };
 

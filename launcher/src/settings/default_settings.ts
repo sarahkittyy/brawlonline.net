@@ -51,6 +51,7 @@ export const defaultAppSettings: AppSettings = {
     quickChat: [...DEFAULT_QUICK_CHAT],
     potatoMode: false,
     disableScreenShake: false,
+    redFlashLCancel: false,
     enableStreamGames: true,
     netplayNetwork: "",
     closeDolphinAfterSpectating: true,
