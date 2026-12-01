@@ -25,6 +25,7 @@
 #include "Common/Logging/Log.h"
 #include "Core/FifoPlayer/FifoRecorder.h"
 #include "Core/HW/Memmap.h"
+#include "Core/Rollback/PresentStats.h"
 #include "Core/System.h"
 #include "VideoCommon/BPMemory.h"
 #include "VideoCommon/CPMemory.h"
@@ -296,6 +297,7 @@ public:
           VertexLoaderManager::RunVertices<false>(vat, primitive, num_vertices, vertex_data);
 
       ASSERT(bytes == size);
+      Rollback::PresentStats::OnGuestDraw();
     }
 
     // 4 GPU ticks per vertex, 3 CPU ticks per GPU tick

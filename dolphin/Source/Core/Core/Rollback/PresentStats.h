@@ -58,7 +58,15 @@ bool OnEFBCopy(bool to_xfb, bool preprocessed, bool* redraw = nullptr);
 // copy itself is not shown, unless no token came since the copy before it (a scene without one).
 // The decisions are made where the copies' are (OnEFBCopyPreprocess / OnEFBCopy) and taken by the
 // GPU thread in command order.
+// Not while the game draws after its end-of-render token (OnGuestDraw: a mod's overlay drawn after
+// Brawl's frame, as Project Punch's menu): the token's picture lacks it, so the XFB copies are
+// shown until FRAME_END_OVERLAY_COPIES of them came without such a draw.
 bool FrameEndShows();
+// The GPU runs a draw (a primitive; GPU thread in dual core, CPU thread in single core): one after
+// an end-of-render token and before the XFB copy is an overlay the token's picture doesn't have.
+void OnGuestDraw();
+// The GPU runs an XFB copy (as OnGuestDraw's thread).
+void OnXFBCopyRun();
 // PPR_FRAME_END_TRACE=<file> ("{pid}" in it: the process ID), measurements: a line per event, steady
 // clock in us: "S <us> <0 poll|1 relatch>" for each host read of the SI's port 1, "T <us>" each loop
 // top outside a session (after its pacing), "Z <us> <us slept>" each loop-top pacing wait, "K <us>"

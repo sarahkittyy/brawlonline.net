@@ -37,6 +37,12 @@ recomp): the old flow presents picture N ~1.7 ms after frame N+1's controller re
   (`PresentStats::OnFrameEndTokenPreprocess` / `OnFrameEndToken`: a re-run's picture is never shown; a copy with no
   token since the last one is shown at the copy, as before). Only while loop tops pace, so only Brawl. The recomp:
   PR #27's `GX_HLE_FrameEndFlush` / `aurora_gx_early_display_copy`.
+- **Overlays drawn after the token** (Dolphin; card 1079, 2026-12-01): a mod that draws after Brawl's frame, before
+  the XFB copy, is missing from the token's picture. Project Punch's training menu is one: it opens by itself at
+  the match start and pauses the game, so the picture stayed on "Ready" and the game looked frozen. A draw between
+  a token and the next XFB copy (`PresentStats::OnGuestDraw`, at every primitive the GPU runs) shows the XFB
+  copies again, as before, until 120 copies came without one (`FRAME_END_OVERLAY_COPIES`). Brawl itself draws
+  nothing there.
 - **Dolphin's GPU gets the frame before the wait.** With the deterministic GPU thread (every online session) the
   GPU only gets what the CPU thread preprocessed at its sync slots, and the frame's last commands would wait out the
   loop top's sleep. `Engine::FlushGpuAtLoopTop` (`FifoManager::RunGpuAtLoopTop`) runs at every pass's loop top,

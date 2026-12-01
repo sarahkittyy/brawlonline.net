@@ -513,6 +513,7 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
                             static_cast<bool>(bpmem.triggerEFBCopy.clamp_top),
                             static_cast<bool>(bpmem.triggerEFBCopy.clamp_bottom),
                             bpmem.copyfilter.GetCoefficients()};
+        Rollback::PresentStats::OnXFBCopyRun();
         if (FrameEndVerifyOn())
           FrameEndVerify();
 

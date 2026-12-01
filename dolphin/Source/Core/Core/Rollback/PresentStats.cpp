@@ -24,6 +24,7 @@
 #include <unistd.h>
 #endif
 
+#include "Common/Logging/Log.h"
 #include "Common/Swap.h"
 #include "Core/HW/Memmap.h"
 
@@ -143,6 +144,13 @@ FrameEndDecider s_frame_end;
 std::deque<CopyDecision> s_token_decisions;
 std::atomic<u64> s_frame_end_presents{0};
 std::atomic<u64> s_frame_end_fallbacks{0};
+// Draws after the end-of-render token (OnGuestDraw). GPU thread (CPU thread in single core):
+// a token ran and no XFB copy since.
+bool s_after_frame_end_token = false;
+// XFB copies still shown as before (FrameEndShows false): set at each draw after the token.
+constexpr u32 FRAME_END_OVERLAY_COPIES = 120;
+std::atomic<u32> s_overlay_copies_left{0};
+u32 s_overlay_logs = 0;
 
 // An XFB copy in frame-end mode: whether the copy is shown (`shown_pass`: its pass is not a re-run).
 bool FrameEndCopy(bool shown_pass)
@@ -270,7 +278,32 @@ bool FrameEndShows()
   auto& system = Core::System::GetInstance();
   return system.GetCoreTiming().LoopTopPacing(Clock::now()) && g_ActiveConfig.bImmediateXFB &&
          g_backend_info.bSupportsCopyToVram && !g_ActiveConfig.bDisableCopyToVRAM &&
-         !PresentResimulated() && !Machine::PacedAtBoundary();
+         !PresentResimulated() && !Machine::PacedAtBoundary() &&
+         s_overlay_copies_left.load(std::memory_order_relaxed) == 0;
+}
+
+void OnGuestDraw()
+{
+  if (!s_after_frame_end_token)
+    return;
+  s_after_frame_end_token = false;
+  if (s_overlay_copies_left.exchange(FRAME_END_OVERLAY_COPIES, std::memory_order_relaxed) == 0 &&
+      s_overlay_logs < 5)
+  {
+    ++s_overlay_logs;
+    NOTICE_LOG_FMT(CORE, "Frame-end present: the game draws after its end-of-render token (an "
+                          "overlay, as Project Punch's menu): frames are shown at the XFB copy "
+                          "until {} copies come without such a draw",
+                   FRAME_END_OVERLAY_COPIES);
+  }
+}
+
+void OnXFBCopyRun()
+{
+  s_after_frame_end_token = false;
+  u32 left = s_overlay_copies_left.load(std::memory_order_relaxed);
+  if (left != 0)
+    s_overlay_copies_left.store(left - 1, std::memory_order_relaxed);
 }
 
 void OnFrameEndTokenPreprocess()
@@ -287,6 +320,7 @@ void OnFrameEndTokenPreprocess()
 
 bool OnFrameEndToken(bool preprocessed)
 {
+  s_after_frame_end_token = true;
   bool present = false;
   if (!preprocessed)
   {
