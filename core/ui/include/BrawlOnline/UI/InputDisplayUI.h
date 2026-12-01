@@ -6,8 +6,9 @@
 // a GameCube controller, a Wii Remote held sideways, a Wii Remote with a Nunchuk or a Classic
 // Controller, each with its buttons, sticks (where they point), triggers (how far, on GameCube and
 // Classic) and D-pad. Online and offline this machine's own controller; in a replay or a spectated
-// game one box per player, side by side. What it shows is Online::InputView's (the game's own pad
-// records, read at each shown frame): display only, it never touches inputs or the game.
+// game one box per player at opposite sides (two: left and right; more: the corners). What it
+// shows is Online::InputView's (the game's own pad records, read at each shown frame): display
+// only, it never touches inputs or the game.
 //
 // Off by default; [Online] InputDisplay, InputDisplayX/Y/Width (the launcher's Settings > Game >
 // Input Display, whose preview draws the same boxes: launcher/src/renderer/pages/settings/

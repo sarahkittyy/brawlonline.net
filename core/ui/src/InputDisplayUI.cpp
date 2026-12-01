@@ -352,23 +352,48 @@ void Display(float scale)
     };
     float w = gw * setting(Config::ONLINE_INPUT_DISPLAY_WIDTH, Config::INPUT_DISPLAY_MIN_WIDTH,
                            Config::INPUT_DISPLAY_MAX_WIDTH);
-    // Every player's box side by side (a replay), a gap of GAP widths between: smaller when they
+    // Several players' boxes (a replay, a spectated game) at opposite sides of the picture, in
+    // port order (bug report #407: "spectating in a room for 1v1s shows the input controllers
+    // correctly but right next to one another"; Sarah: "it should show the inputs at opposite
+    // sides ... for 4p it could show one in each corner"): two at the setting's height, left and
+    // right; three or four in the corners, the first two at the top. Each is as far from its
+    // edges as the one box is from its nearer ones, at least GAP widths apart, smaller when they
     // would not fit.
     constexpr float GAP = 0.04f;
-    const float n = static_cast<float>(view.count);
-    w = std::min(w, gw / (n * (1 + GAP) - GAP));
+    const u32 n = view.count;
+    const bool corners = n > 2;
+    if (n > 1)
+      w = std::min(w, gw / (2 + GAP));
+    if (corners)
+      w = std::min(w, 2 * gh / (2 + GAP));
     const float h = w / 2;
-    const float total = w * (n * (1 + GAP) - GAP);
     float x = rect.left + gw * setting(Config::ONLINE_INPUT_DISPLAY_X, 0, 1000);
     float y = rect.top + gh * setting(Config::ONLINE_INPUT_DISPLAY_Y, 0, 1000);
-    // Inside the picture; several boxes grow towards its middle from where the one box is.
-    const bool leftwards = x + w / 2 > rect.left + gw / 2;
-    if (leftwards)
-      x = x + w - total;
-    x = std::clamp(x, static_cast<float>(rect.left), std::max<float>(rect.left, rect.right - total));
+    x = std::clamp(x, static_cast<float>(rect.left), std::max<float>(rect.left, rect.right - w));
     y = std::clamp(y, static_cast<float>(rect.top), std::max<float>(rect.top, rect.bottom - h));
-    for (u32 i = 0; i < view.count; ++i)
-      boxes.push_back(Box{ImVec2(x + i * w * (1 + GAP), y), w, view.pads[i]});
+    if (n == 1)
+    {
+      boxes.push_back(Box{ImVec2(x, y), w, view.pads[0]});
+    }
+    else
+    {
+      // The one box's distance from its nearer side (and, in the corners, its nearer top or
+      // bottom), no more than leaves the gap between two boxes.
+      const float inset_x =
+          std::min(std::min(x - rect.left, rect.right - x - w), (gw - w * (2 + GAP)) / 2);
+      const float inset_y =
+          std::min(std::min(y - rect.top, rect.bottom - y - h), (gh - h * (2 + GAP)) / 2);
+      const float left = rect.left + std::max(0.0f, inset_x);
+      const float right = rect.right - std::max(0.0f, inset_x) - w;
+      const float top = rect.top + std::max(0.0f, inset_y);
+      const float bottom = rect.bottom - std::max(0.0f, inset_y) - h;
+      for (u32 i = 0; i < n; ++i)
+      {
+        const float bx = i % 2 == 0 ? left : right;
+        const float by = !corners ? y : i < 2 ? top : bottom;
+        boxes.push_back(Box{ImVec2(bx, by), w, view.pads[i]});
+      }
+    }
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     for (const Box& b : boxes)
       DrawBox(dl, b, scale, view.count > 1);
