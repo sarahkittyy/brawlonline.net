@@ -117,6 +117,8 @@ private:
   float m_backbuffer_scale;
   // GL_DEBUG_OUTPUT as last set: -1 not set yet, else 0 or 1.
   int m_debug_output = -1;
+  // Set GL_DEBUG_OUTPUT at every present anyway (the Steam Deck, bug report #412).
+  bool m_debug_output_each_present = false;
 };
 
 inline OGLGfx* GetOGLGfx()

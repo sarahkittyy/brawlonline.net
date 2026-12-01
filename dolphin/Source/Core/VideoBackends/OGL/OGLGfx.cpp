@@ -150,6 +150,15 @@ OGLGfx::OGLGfx(std::unique_ptr<GLContext> main_gl_context, float backbuffer_scal
   // Setup Debug logging
   if (g_ogl_config.bSupportsDebug)
   {
+    // The Steam Deck's GPU keeps the per-present GL_DEBUG_OUTPUT call (see UpdateDebugOutput).
+    const std::string_view renderer(g_ogl_config.gl_renderer ? g_ogl_config.gl_renderer : "");
+    m_debug_output_each_present = renderer.find("radeonsi") != std::string_view::npos &&
+                                  renderer.find("vangogh") != std::string_view::npos;
+    if (m_debug_output_each_present)
+    {
+      NOTICE_LOG_FMT(VIDEO, "OpenGL: GL_DEBUG_OUTPUT is set at each present (Steam Deck): "
+                            "radeonsi's shader compiles finish before each frame is shown");
+    }
     if (GLExtensions::Supports("GL_KHR_debug"))
     {
       glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, true);
@@ -412,13 +421,18 @@ bool OGLGfx::BindBackbuffer(const ClearColor& clear_color)
 // every shader its compiler threads have queued (si_set_debug_callback, util_queue_finish). Done
 // each present, the GPU thread waited on the background shader compiles every frame, and on one
 // player's Linux PC (RX 9070 XT, Mesa 25.2.8, bug report #170) it never came back from that wait.
+// The Steam Deck (radeonsi on vangogh) still sets it at every present, as before that fix: since
+// that build, one player's Steam Deck had a GPU reset in about 4% of its games (Mesa then aborts
+// Dolphin: "amdgpu: The CS has cancelled because the context is lost"), where its 90 games on the
+// builds before had none (bug report #412). That per-frame wait for the compiles is the only
+// GPU-side change in between; whether it is the cause is not proven.
 void OGLGfx::UpdateDebugOutput()
 {
   const int enabled = Common::Log::LogManager::GetInstance()->IsEnabled(
                           Common::Log::LogType::HOST_GPU, Common::Log::LogLevel::LERROR) ?
                           1 :
                           0;
-  if (enabled == m_debug_output)
+  if (enabled == m_debug_output && !m_debug_output_each_present)
     return;
   m_debug_output = enabled;
   if (enabled)
