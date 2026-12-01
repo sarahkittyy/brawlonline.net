@@ -46,8 +46,10 @@ recomp): the old flow presents picture N ~1.7 ms after frame N+1's controller re
   below. Still, it is a new simulation version (next section).
 - **One more frame for the automatic delay profiles** (PR #83, `Engine::ProfileDelayFrames`, both engines): the
   picture comes ~14-15 ms sooner, so Normal's delay + 1 plays with today's latency and far fewer rollbacks. A delay
-  set in frames is kept as set (it then plays ~14 ms sooner, with the rollbacks of a frame less). Not for a player
-  on a Wii controller (`EngineProfileFrames`).
+  set in frames is kept as set (it then plays ~14 ms sooner, with the rollbacks of a frame less). For a GameCube
+  controller and a Wii controller Dolphin decodes on the host (its emulated ones, read after the wait as well:
+  `WiiHostDecodeRead`); not for a Wii controller read at the pad thread's pass (a real Wii Remote, EmissaryRecomp's),
+  before the wait (`EngineProfileFrames`).
 
 ## Versions
 
@@ -97,6 +99,6 @@ pacing in their matches, and 12/12 with the frame-end present forced on (`PPR_GP
 feed does not change the gameplay state); EmissaryRecomp plays them the old way too; new (version 4) replays
 recorded by Dolphins, by Dolphin and EmissaryRecomp, play back on either engine; sessions Dolphin-Dolphin
 (dual core, and single core against dual core) and Dolphin-EmissaryRecomp through netsim: 0 checksum mismatches.
-Not tested: Wii Remotes (read at the pad thread's pass, before the loop top's wait, so their pictures may come
-little sooner: a Wii controller's player gets no +1, `EngineProfileFrames`), macOS,
+Not tested: Wii Remotes (Dolphin's emulated ones are decoded on the host after the loop top's wait and get the +1;
+a real one is the pad thread's pass, before the wait, and gets none: `EngineProfileFrames`), macOS,
 120/144 Hz screens, fullscreen, the Qt Dolphin.exe.

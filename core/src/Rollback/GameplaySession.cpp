@@ -4172,15 +4172,19 @@ int GekkoDelayFor(int delay)
 
 // The delay this player's setting gives at a round trip: a number of frames as set, or the
 // profile's pick plus what the engine adds to profiles (Engine::ProfileDelayFrames).
-// The engine's frames for the profiles (Engine::ProfileDelayFrames), for this player's controller:
-// a GameCube controller, which the frame-end present reads again after the loop top's wait. A Wii
-// controller is read at the pad thread's pass, before that wait, so its pictures may come little
-// sooner (not measured): it keeps the profile's own delay.
+// The engine's frames for the profiles (Engine::ProfileDelayFrames), for a controller read after
+// the frame-end present's loop-top wait: a GameCube controller (HostDecodeReadAt), and a Wii
+// controller the host decodes (Dolphin's emulated ones: WiiHostDecodeRead in CaptureLocalInputs,
+// after PaceAtLoopTop, at the same due time). A Wii controller the host cannot read (a real Wii
+// Remote; EmissaryRecomp's) is the pad thread's pass, before that wait: its pictures come little
+// sooner, and it keeps the profile's own delay.
 int LocalPad();
 
 int EngineProfileFrames()
 {
-  return LocalPad() < 4 ? BrawlOnline::GetEngine().ProfileDelayFrames() : 0;
+  const int pad = LocalPad();
+  const bool read_after_wait = pad < 4 || WiiHostDecodable(pad - 4);
+  return read_after_wait ? BrawlOnline::GetEngine().ProfileDelayFrames() : 0;
 }
 
 int SettingInputDelay(double rtt_ms)

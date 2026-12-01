@@ -1996,6 +1996,11 @@ bool SetWiiHostDecode(int chan)
   return true;
 }
 
+bool WiiHostDecodable(int chan)
+{
+  return chan >= 0 && chan < 4 && WiiDecodeEnabled() && WiiSource::Read(chan).has_value();
+}
+
 bool WiiHostDecodeRead(int chan, const u8* pass, std::array<u8, Addr::PAD_STRIDE>* pad,
                        Clock::time_point* instant)
 {

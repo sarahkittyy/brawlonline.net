@@ -529,6 +529,9 @@ std::optional<WiiPadRead> ReadAt(int index, Clock::time_point t);
 // the session ended). True when its decode can be used (the engine can read it: Dolphin's
 // emulated Wii Remotes). CPU thread.
 bool SetWiiHostDecode(int chan);
+// Whether Wii Remote `chan` (0-3) would be decoded (SetWiiHostDecode would return true), without
+// starting anything. CPU thread.
+bool WiiHostDecodable(int chan);
 // CPU thread, the loop top: Wii Remote `chan` read for the loop top's due time (now when it is on
 // time; from the controller's past, WiiSource::ReadAt, when it comes over a millisecond behind, as
 // ReadHostPad reads a GameCube controller) and written over `pass` (its newest pass's pad) into
