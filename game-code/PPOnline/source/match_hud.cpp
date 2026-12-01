@@ -87,15 +87,19 @@ namespace MatchHud {
     // the screen stretches back out. Our text was drawn unsqueezed, so it came out 4/3 too wide
     // (bug report #198: "the player name tags under the character portraits are stretched
     // horizontally at all times"). The screen setting: gmGlobalRecord (GameGlobal 0x805A00E0
-    // +0x24) +0x838, bits 0xC0 (0xC0 16:9, 0 4:3).
+    // +0x24) +0x838, bits 0xC0 (0xC0 16:9, 0 4:3). Both live in MEM2 (GameGlobal 0x90181300,
+    // the record 0x9017B640 in a match): until 2026-11-30 a MEM1-only check here read them as no
+    // pointer, so the text kept its full width and was still 4/3 too wide.
     static float s_aspectX = 1.0f;   // the text's width factor: 0.75 in 16:9
+
+    static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
 
     static float aspectX()
     {
         u32 gg = *(u32*)0x805A00E0;
-        if (gg < 0x80000000 || gg >= 0x81800000) return 1.0f;
+        if (!isPtr(gg)) return 1.0f;
         u32 rec = *(u32*)(gg + 0x24);
-        if (rec < 0x80000000 || rec >= 0x81800000) return 1.0f;
+        if (!isPtr(rec)) return 1.0f;
         return (*(u8*)(rec + 0x838) & 0xC0) == 0xC0 ? 0.75f : 1.0f;
     }
 
