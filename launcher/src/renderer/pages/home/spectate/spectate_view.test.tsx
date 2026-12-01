@@ -27,6 +27,18 @@ const fetchProfile = vi.fn(async (uid: string) => ({
   socials: [],
 }));
 vi.mock("@/services", () => ({ useServices: () => ({ backendService: { fetchProfile } }) }));
+// Each row draws its players' characters: the calls count the rows drawn.
+const { characterIcons } = vi.hoisted(() => ({ characterIcons: { calls: 0 } }));
+vi.mock("@/lib/utils", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/utils")>();
+  return {
+    ...actual,
+    getCharacterIcon: (...args: Parameters<typeof actual.getCharacterIcon>) => {
+      characterIcons.calls += 1;
+      return actual.getCharacterIcon(...args);
+    },
+  };
+});
 
 const ME = "me";
 const NOW = Date.parse("2026-10-14T02:10:00Z");
@@ -473,6 +485,40 @@ describe("SpectateView", () => {
     const name = games.find((g) => g.id === featuredId)!.players[0].displayName;
     fireEvent.change(search, { target: { value: name } });
     expect(rows()).toContain(featuredId);
+  });
+
+  it("puts the list's bar, Live games with the search and sort, under the featured game and the Twitch row", () => {
+    const v = view({ kind: "ready", games }, { showFeatured: true, streams: [stream("aaaaaaaaaaaa-a", 5)] });
+    const heading = v.getByRole("heading", { level: 2, name: Messages.liveGames() });
+    const bar = heading.parentElement!;
+    expect(bar.contains(v.getByTestId("search"))).toBe(true);
+    expect(bar.contains(v.getByTestId("sort"))).toBe(true);
+    const after = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(after(v.getByTestId("featured-game"), bar)).toBe(true);
+    expect(after(v.getByTestId("twitch-row"), bar)).toBe(true);
+    expect(after(bar, v.getAllByRole("listitem")[0])).toBe(true);
+    expect(v.getByRole("heading", { level: 1 }).parentElement!.contains(v.getByTestId("search"))).toBe(false);
+  });
+
+  it("ticks the games' clocks without drawing the rows again", () => {
+    const onWatch = vi.fn();
+    const v = view({ kind: "ready", games }, { onWatch });
+    expect(v.getAllByTestId("game-time")[0].textContent).toBe("1:05");
+    characterIcons.calls = 0;
+    v.rerender(
+      <SpectateView
+        state={{ kind: "ready", games }}
+        uid={ME}
+        autoPlay={false}
+        onAutoPlayChange={vi.fn()}
+        onWatch={onWatch}
+        onRetry={vi.fn()}
+        onLogIn={vi.fn()}
+        now={NOW + 2000}
+      />,
+    );
+    expect(v.getAllByTestId("game-time")[0].textContent).toBe("1:07");
+    expect(characterIcons.calls).toBe(0);
   });
 
   it("shows the empty, logged-out and unreachable states", () => {

@@ -47,8 +47,11 @@ without Twitch (the typed handle, or the name, becomes the account).
   2026-11-28 (Sarah's board, "so little room for the live games"): while the row's cards show, the featured game
   is a card beside them (200 px, a little bigger than a stream's; the stage cropped past its frame, clock and
   watchers in a pill, Watch in the corner, players and game under it); collapsed or without streams it is the wide
-  box under the row. The search and sort sit on the title's line, which stays at the top while the whole page
-  scrolls, so the list gets the page; the search filters the list only, never the featured game or the streams.
+  box under the row. The search filters the list only, never the featured game or the streams.
+  2026-11-30 (Sarah's board): the search and sort sit on a thin "Live games" bar under the streams and the featured
+  game (15 px heading, a line under it), not on the title's line; the bar stays at the top while the whole page
+  scrolls, so the list gets the page. A second's clock tick redraws the clocks only, not every row (~100 live games
+  made scrolling stutter once a second).
   A card's picture and title open the stream; the player's name under the picture is a name as anywhere else
   (hover card, profile on a click, player menu on a right click), so the card itself is no button.
 - **Sidebar:** Twitch's logo before Spectate's live count while there are streams (not when folded).

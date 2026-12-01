@@ -1,5 +1,5 @@
-/* The page scrolls as one (Sarah's board): the Twitch row and the featured game go up under the title's line, which
-   stays, and the list gets the page. */
+/* The page scrolls as one (Sarah's board): the title, the Twitch row and the featured game go up under the list's bar,
+   which stays, and the list gets the page. */
 .page {
   height: 100%;
   padding: 20px;
@@ -338,19 +338,12 @@
   padding: 0 28px 20px;
 }
 
-/* Stuck at the page's top while it scrolls, on the page's colour so the rows go under it; 10 px wider each side for
-   what reaches past the page's edges (the Twitch fold arrow, the cards' hover outline). */
 .head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  margin: 0 -10px;
-  padding: 20px 10px 14px;
-  background-color: var(--page);
+  padding: 20px 0 14px;
 }
 
 .title {
@@ -371,26 +364,40 @@
   color: var(--text-primary);
 }
 
-.body {
-  flex: 1 0 auto;
-  margin-top: 12px;
+/* The list's bar, "Live games" with its search and sort, thinner than the title's line: stuck at the page's top while
+   it scrolls, on the page's colour with a line under it so the rows go under it; 10 px wider each side, as far as the
+   block's clip reaches, so no row shows past its ends. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px -10px 0;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  background-color: var(--page);
 }
 
-/* The list's heading, for screen readers: the title's line holds the list's search and sort. */
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.barHeading {
+  margin: 0 auto 0 0;
   white-space: nowrap;
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.body {
+  flex: 1 0 auto;
+  margin-top: 6px;
 }
 
 .search {
   background-color: var(--shell);
   border: 1px solid var(--line-soft);
   border-radius: 6px;
-  height: 34px;
 }
 
 .list {
@@ -733,4 +740,9 @@
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Nothing between the title's line and the bar (no Twitch row, no featured game): the title's own space is enough. */
+.head + .bar {
+  margin-top: 0;
 }

@@ -125,19 +125,22 @@ const queryClient = new QueryClient();
 const Frame = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider client={queryClient}>
     <ServiceProvider>
-      <div className={styles.page} style={{ height: "100vh", width: "100vw" }}>
+      <div className={styles.page} style={{ height: "100vh", width: "100vw", background: "var(--page)" }}>
         {children}
       </div>
     </ServiceProvider>
   </QueryClientProvider>
 );
 
+/** One function, as the page's: a new one each render would redraw every row (LiveGameRow is memo). */
+const noWatch = () => undefined;
+
 const props = (state: SpectateListState, extra: Partial<SpectateViewProps> = {}): SpectateViewProps => ({
   state,
   uid: ME,
   autoPlay: false,
   onAutoPlayChange: () => undefined,
-  onWatch: () => undefined,
+  onWatch: noWatch,
   onRetry: () => undefined,
   onLogIn: () => undefined,
   now: NOW,
@@ -262,3 +265,61 @@ export const TwitchCollapsed = () => <TwitchRow collapsed={true} />;
 
 /** Nobody live: the heading and Connect account only. */
 export const TwitchNoStreams = () => <TwitchRow collapsed={false} live={false} />;
+
+const NAMES = ["Drsmsh", "Sarah", "Toon Link Main", "ギガクッパ", "Lucas", "Ness", "Wario Fan", "ann", "bob", "Kirbo"];
+/** A busy evening: 100 live games and two streams, the clocks ticking (for scrolling the whole list). */
+const manyGames: LiveGameEntry[] = Array.from({ length: 100 }, (_, i) => {
+  const teams = i % 9 === 4;
+  const started = new Date(Date.now() - (i * 37 + 20) * 1000).toISOString();
+  return {
+    id: `many${String(i).padStart(8, "0")}`,
+    mode: (["ranked", "unranked", "direct", "room", "twos"] as const)[i % 5],
+    room: null,
+    isTeams: teams,
+    startedAt: started,
+    spectators: (i * 7) % 13,
+    game: {
+      number: 1 + (i % 3),
+      place: 1,
+      startedAt: started,
+      stageId: [0x02, 0x1f, 0x03, 0x05][i % 4],
+      state: "playing",
+    },
+    players: (teams ? [0, 1, 2, 3] : [0, 1]).map((k) =>
+      player(
+        `m${i}-${k}`,
+        `${NAMES[(i + k * 3) % NAMES.length]} ${i}`,
+        (i * 5 + k * 11) % 0x20,
+        k % 2,
+        teams ? k % 2 : null,
+      ),
+    ),
+  };
+});
+
+/** One list, as the page's (a new one each render would redraw every name). */
+const manyStreams = [stream("m0-0", "Drsmsh", 40), stream("m1-0", "Sarah", 3)];
+
+const ManyGamesPage = () => {
+  const [now, setNow] = useState(() => Date.now());
+  React.useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <Frame>
+      <SpectateView
+        {...props(
+          { kind: "ready", games: manyGames },
+          {
+            now,
+            showFeatured: true,
+            streams: manyStreams,
+          },
+        )}
+      />
+    </Frame>
+  );
+};
+
+export const ManyGames = () => <ManyGamesPage />;

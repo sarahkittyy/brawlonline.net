@@ -79,6 +79,16 @@ export type SpectateViewProps = {
   onTwitchCollapsedChange?: (collapsed: boolean) => void;
 };
 
+/**
+ * The time now (ms), for the games' clocks only: the rows don't take it, so a second's tick redraws the clocks and
+ * not every row with its tooltips (Sarah's board: "the spectate list feels sluggish to scroll down"; with ~100 live
+ * games each tick re-rendered all of them, a 40-70 ms frame every second while scrolling).
+ */
+const NowContext = React.createContext(0);
+
+/** "4:05" since `startedAt`, ticking with the page's clock. */
+const GameClock = ({ startedAt }: { startedAt: string }) => <>{gameClock(startedAt, React.useContext(NowContext))}</>;
+
 const NO_STREAMS: ReadonlyMap<string, TwitchStream> = new Map();
 /** The live streams by player uid, for the names in the list and the featured game. */
 const StreamsContext = React.createContext<ReadonlyMap<string, TwitchStream>>(NO_STREAMS);
@@ -199,7 +209,6 @@ export const SpectateView = ({
   const featuredGame = featured && (
     <FeaturedGame
       game={featured}
-      now={now}
       watching={watchedId === featured.id}
       starting={startingId === featured.id}
       busy={startingId != null}
@@ -208,51 +217,56 @@ export const SpectateView = ({
     />
   );
   return (
-    <StreamsContext.Provider value={streamOf}>
-      <div className={styles.block}>
-        {/* The title's line holds the list's search and sort too, and stays at the top while the page scrolls: the
-            Twitch row and the featured game scroll away and the list gets the page (Sarah's board: "live games fills
-            more of the screen as you scroll down"). */}
-        <div className={styles.head}>
-          <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
-          {status && <div className={styles.watchStatus}>{status}</div>}
-          <span className={styles.grow} />
-          {state.kind === "ready" && renderListControls()}
-          {state.kind !== "logged-out" && (
-            <Tooltip title={Messages.autoPlayTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
-              <FormControlLabel
-                className={styles.autoPlay}
-                sx={{ "& .MuiFormControlLabel-label": { fontSize: 13 } }}
-                control={
-                  <Switch
-                    size="small"
-                    color="secondary"
-                    checked={autoPlay}
-                    onChange={(e) => onAutoPlayChange(e.target.checked)}
-                    inputProps={{ "aria-label": Messages.autoPlay() }}
-                    data-testid="auto-play"
-                  />
-                }
-                label={Messages.autoPlay()}
-              />
-            </Tooltip>
-          )}
-        </div>
-        {twitchCards ? (
-          <div className={styles.strip}>
-            {featuredGame}
-            {twitchRow}
+    <NowContext.Provider value={now}>
+      <StreamsContext.Provider value={streamOf}>
+        <div className={styles.block}>
+          <div className={styles.head}>
+            <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
+            {status && <div className={styles.watchStatus}>{status}</div>}
+            <span className={styles.grow} />
+            {state.kind !== "logged-out" && (
+              <Tooltip title={Messages.autoPlayTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
+                <FormControlLabel
+                  className={styles.autoPlay}
+                  sx={{ "& .MuiFormControlLabel-label": { fontSize: 13 } }}
+                  control={
+                    <Switch
+                      size="small"
+                      color="secondary"
+                      checked={autoPlay}
+                      onChange={(e) => onAutoPlayChange(e.target.checked)}
+                      inputProps={{ "aria-label": Messages.autoPlay() }}
+                      data-testid="auto-play"
+                    />
+                  }
+                  label={Messages.autoPlay()}
+                />
+              </Tooltip>
+            )}
           </div>
-        ) : (
-          <>
-            {twitchRow}
-            {featuredGame}
-          </>
-        )}
-        <h2 className={styles.visuallyHidden}>{Messages.liveGames()}</h2>
-        <div className={styles.body}>{renderBody(featured?.id)}</div>
-      </div>
-    </StreamsContext.Provider>
+          {twitchCards ? (
+            <div className={styles.strip}>
+              {featuredGame}
+              {twitchRow}
+            </div>
+          ) : (
+            <>
+              {twitchRow}
+              {featuredGame}
+            </>
+          )}
+          {/* The list's own bar, under the Twitch row and the featured game, with its search and sort; it stays at the
+            top while the page scrolls, so the list gets the page (Sarah's board: "the sort and search features should
+            be below the stream + featured game, and maybe we should bring the "Live Games" header back-- we can make
+            it thinner than it used to be"). */}
+          <div className={styles.bar}>
+            <h2 className={styles.barHeading}>{Messages.liveGames()}</h2>
+            {state.kind === "ready" && renderListControls()}
+          </div>
+          <div className={styles.body}>{renderBody(featured?.id)}</div>
+        </div>
+      </StreamsContext.Provider>
+    </NowContext.Provider>
   );
 
   function renderTwitchRow() {
@@ -401,7 +415,6 @@ export const SpectateView = ({
               <li key={game.id}>
                 <LiveGameRow
                   game={game}
-                  now={now}
                   own={uid != null && game.players.some((p) => p.uid === uid)}
                   watching={watchedId === game.id}
                   starting={startingId === game.id}
@@ -538,7 +551,6 @@ const SidesCell = ({ sides }: { sides: LivePlayer[][] }) => {
 
 export const LiveGameRow = React.memo(function LiveGameRow({
   game,
-  now,
   own,
   watching,
   starting,
@@ -547,7 +559,6 @@ export const LiveGameRow = React.memo(function LiveGameRow({
   onWatch,
 }: {
   game: LiveGameEntry;
-  now: number;
   /** The player plays in it: no Watch. */
   own: boolean;
   /** It is the game being watched. */
@@ -564,11 +575,13 @@ export const LiveGameRow = React.memo(function LiveGameRow({
   const sides = sidesOf(game);
   const stage = stageInfo(game.game.stageId)?.name;
   const time =
-    game.game.state === "playing"
-      ? gameClock(game.game.startedAt, now)
-      : game.game.state === "between"
-      ? Messages.betweenGames()
-      : Messages.ended();
+    game.game.state === "playing" ? (
+      <GameClock startedAt={game.game.startedAt} />
+    ) : game.game.state === "between" ? (
+      Messages.betweenGames()
+    ) : (
+      Messages.ended()
+    );
   const spectators = game.spectators ?? 0;
   const stageIcon = useStageIcon()(game.game.stageId);
 
@@ -647,7 +660,6 @@ export function pickFeatured(games: readonly LiveGameEntry[], uid?: string): Liv
  */
 const FeaturedGame = ({
   game,
-  now,
   watching,
   starting,
   busy,
@@ -655,7 +667,6 @@ const FeaturedGame = ({
   card = false,
 }: {
   game: LiveGameEntry;
-  now: number;
   watching: boolean;
   starting: boolean;
   busy: boolean;
@@ -700,7 +711,7 @@ const FeaturedGame = ({
   const clock = (
     <span className={clsx(styles.time, playing && styles.live)}>
       {playing && <span className={styles.liveDot} />}
-      {playing ? gameClock(game.game.startedAt, now) : Messages.betweenGames()}
+      {playing ? <GameClock startedAt={game.game.startedAt} /> : Messages.betweenGames()}
     </span>
   );
   const eye = (

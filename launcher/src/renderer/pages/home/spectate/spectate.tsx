@@ -1,5 +1,5 @@
 import type { LiveGameEntry } from "@spectate/types";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { TwitchConnectButton } from "@/components/twitch/twitch";
 import twitchStyles from "@/components/twitch/twitch.module.css";
@@ -61,6 +61,11 @@ export const Spectate = React.memo(function Spectate() {
     }
   };
 
+  // One function for the page's life: a new one each render would redraw every row each second (LiveGameRow is memo).
+  const watchRef = useRef(watch);
+  watchRef.current = watch;
+  const onWatch = useCallback((game: LiveGameEntry) => void watchRef.current(game), []);
+
   const outdated = query.isError && Date.now() - query.dataUpdatedAt > STALE_AFTER_MS;
   let state: SpectateListState;
   if (!uid) {
@@ -83,7 +88,7 @@ export const Spectate = React.memo(function Spectate() {
         startingId={startingId}
         autoPlay={autoPlay}
         onAutoPlayChange={setAutoPlay}
-        onWatch={(game) => void watch(game)}
+        onWatch={onWatch}
         onRetry={() => void query.refetch()}
         onLogIn={openLogin}
         now={now}
