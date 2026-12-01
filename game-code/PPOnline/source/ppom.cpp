@@ -6,7 +6,7 @@ namespace PPOM {
 
     // LOCAL's and SESSION's sizes at a version (OLDEST_CORE_VERSION on): what a core of that
     // version checks a header's sizes against (GameBridge.cpp LocalSize, SessionSize).
-    constexpr u16 localSizeAt(u16 v) { return v >= 13 ? 0x180 : 0xF8; }
+    constexpr u16 localSizeAt(u16 v) { return v >= 14 ? 0x1A0 : v >= 13 ? 0x180 : 0xF8; }
     constexpr u16 sessionSizeAt(u16 v) { return v >= 13 ? 0x640 : 0x420; }
     // A version that changes a size adds it above (and a compat header below).
     static_assert(localSizeAt(VERSION) == sizeof(Local) && sessionSizeAt(VERSION) == sizeof(Session),
@@ -31,18 +31,19 @@ namespace PPOM {
     // Aggregate-initialised so it lives in .data with its headers already set: the harness (and
     // a core) can find it before the plugin's prolog has run any code. Newest first: a core takes
     // the first header it knows.
-    static_assert(VERSION - OLDEST_CORE_VERSION == 1,
+    static_assert(VERSION - OLDEST_CORE_VERSION == 2,
                   "one compat header per version from VERSION - 1 down to OLDEST_CORE_VERSION");
     Block g_block __attribute__((aligned(32))) = {
         headerAt(VERSION, 0),
-        {headerAt(12, COMPAT_AT)},
+        {headerAt(13, COMPAT_AT), headerAt(12, COMPAT_AT + sizeof(Header))},
     };
 
     // The contract with Dolphin (GameBridge.cpp): sizes and the mailbox/LOCAL adjacency.
     static_assert(sizeof(Mailbox) == 0x410, "mailbox");
     static_assert(sizeof(LockIn) == 0x0C, "lock-in");
     static_assert(sizeof(PortValues) == 0x3C, "port values");
-    static_assert(sizeof(Local) == 0x180 && __builtin_offsetof(Local, ownExtra) == 0x80 &&
+    static_assert(sizeof(Local) == 0x1A0 && sizeof(CssPick) == 4 && __builtin_offsetof(Local, cssPicks) == 0x180 &&
+                  __builtin_offsetof(Local, ownExtra) == 0x80 &&
                   __builtin_offsetof(Local, ownMore) == 0xF8 &&
                   __builtin_offsetof(Local, aspect) == 0xF4 &&
                   __builtin_offsetof(Local, potato) == 0xF0 &&
@@ -160,6 +161,15 @@ namespace PPOM {
             if (x[i] != (b ? y[i] : 0)) return false;
         }
         return true;
+    }
+
+    void rememberCssPick(int pad, const CssPick& pick)
+    {
+        if (pad < 0 || pad >= CSS_PADS || pick.present != 1 || pick.css == 0x28 || pick.css >= 0x40) return;
+        CssPick& saved = g_block.local.cssPicks[pad];
+        if (sameBytes(&saved, &pick, sizeof(pick))) return;
+        saved = pick;
+        flushRange(&saved, sizeof(saved));
     }
 
     void writeLockIn(bool ready, u8 cssChar, u8 charKind, u8 costume, u16 stagePick, u8 asl, u8 game,

@@ -57,7 +57,8 @@ namespace PPOM {
     // 13: All-Star rosters of up to 50, P+'s own limit (bug #351): LOCAL grows to 0x180 with the
     // player's roster entries 16-49 (RosterMore) at +0xF8, SESSION to 0x640 with every player's at
     // +0x420.
-    const u16 VERSION = 13;
+    // 14: the last placed character and appearance for each physical controller in LOCAL.
+    const u16 VERSION = 14;
     // The oldest version an EmissaryRecomp release's core still takes at most (v0.7.0 and v0.7.1:
     // 12). The launcher puts this plugin on every player's card the moment it updates, while the
     // recomp release built on the same core comes out later (its CI takes half an hour, and can
@@ -492,6 +493,14 @@ namespace PPOM {
 
     enum LocalState { LS_NONE = 0, LS_CONNECTING = 1, LS_CONNECTED = 2, LS_IN_MATCH = 3 };
 
+    const int CSS_PADS = 8;   // four GameCube ports, then four Wii Remotes
+    struct CssPick {
+        u8 present;           // 1 for a placed coin, including Mario (CSS id 0)
+        u8 css;
+        u8 costume;           // the CSS colour number and COSTUME_ALT_Z / _R
+        u8 slotColour;        // as PortValues: 0 for the slot's default, otherwise colour + 1
+    };
+
     struct Local {
         u32 seq;          // Dolphin: bumped after each update
         u8 state;         // LocalState
@@ -556,7 +565,8 @@ namespace PPOM {
         // match is played with stay the 16:9 ones on every machine.
         f32 aspect;
         RosterMore ownMore;   // v13, game: the rest of ownExtra's roster, written with the lock-in
-    };                    // 0x180
+        CssPick cssPicks[CSS_PADS];   // v14: seeded by the core on boot, updated by local human panels
+    };                    // 0x1A0
 
     // ---- SESSION ----
 
@@ -905,6 +915,7 @@ namespace PPOM {
 
     // Game side API.
     u32 post(u8 cmd, const void* payload, u32 size);    // returns seq
+    void rememberCssPick(int pad, const CssPick& pick);
     const Response* pollResponse();                     // new response since last poll, or NULL
     const Response* lastResponse();
 

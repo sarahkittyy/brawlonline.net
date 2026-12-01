@@ -18,9 +18,11 @@ built plugin and the server binaries plus Postgres, as test_online_game.py.
 
 from __future__ import annotations
 
+import configparser
 import json
 import struct
 import time
+from pathlib import Path
 from typing import Any, Callable, Iterator
 
 import pytest
@@ -448,6 +450,63 @@ def _banned(g: Game, words: tuple[str, ...]) -> list[str]:
 
 def _area(g: Game) -> int:
     return _u(g.c, _task(g) + 0x44)
+
+
+def test_last_pick_follows_the_controller(backend: OnlineBackend,
+                                          dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Two controllers use the same online panel. A lifted coin and a blank record preserve the last pick."""
+    def previous_boot(user_dir: Path) -> None:
+        picks = user_dir / "Online" / "css-picks"
+        picks.mkdir(parents=True, exist_ok=True)
+        (picks / "1.ini").write_text("[Selection]\nCharacter = 40\nCostume = 0\nSlotColour = 0\n")
+        (picks / "3.ini").write_text("[Selection]\nCharacter = 7\nCostume = 65\nSlotColour = 6\n")
+
+    user = backend.create_user("csspicks", "PICK")
+    g = _boot(dolphin, "picks", backend, user, gpu_backend, "last-pick", "record",
+              standard_controllers=(0, 2), before_launch=previous_boot)
+    g.to_main_menu()
+    g.steps("tap DRIGHT 4", "wait 30", "tap A", "wait 90")  # WITH ANYONE
+
+    def enter(port: int) -> B.CssArea:
+        B.tap(g.c, port, ["A"])
+        B.wait_scene(g.c, [B.Scene.CSS], 800)
+        B.step(g.c, 90)
+        area = B.read_css_area(g.c.read_mem, 0)
+        assert area and g.c.read_u32(area.area + 0x1DC) == port
+        return area
+
+    def leave(port: int) -> None:
+        B.tap(g.c, port, ["B"], hold=110, release=15)
+        B.wait_scene(g.c, [B.Scene.MAIN_MENU], 800)
+        B.step(g.c, 90)
+
+    assert not enter(0).placed
+    mario = B.css_pick_character(g.c, 0, B.CSS_ID["mario"])
+    B.tap(g.c, 0, ["X"], release=12)
+    colour = g.c.read_u32(mario.area + 0x1BC)
+    assert colour > 0
+    B.tap(g.c, 0, ["B"])
+    assert not B.read_css_area(g.c.read_mem, 0).placed
+    leave(0)
+    saved = configparser.ConfigParser()
+    saved.read(g.inst.user_dir / "Online" / "css-picks" / "1.ini")
+    assert int(saved["Selection"]["Character"], 0) == B.CSS_ID["mario"]
+    assert int(saved["Selection"]["Costume"], 0) == colour
+
+    fox = enter(2)
+    assert fox.placed and fox.character == B.CSS_ID["fox"]
+    assert g.c.read_u32(fox.area + 0x1BC) == 1
+    assert g.c.read_u32(g.c.read_u32(0x804E02F4) + 8) == 5  # the local panel's slot colour
+    leave(2)
+
+    mario = enter(0)
+    assert mario.placed and mario.character == B.CSS_ID["mario"]
+    assert g.c.read_u32(mario.area + 0x1BC) == colour
+    leave(0)
+    assert enter(2).placed
+    B.tap(g.c, 2, ["START"])
+    _wait(lambda: g.lock_in()["ready"], 5, "restored Fox locked in")
+    assert online_set.local(g.c)["lock"]["costume"] == 0x41
 
 
 def test_hold_shield_forms_lock_in_as_bowser_and_wario(backend: OnlineBackend,

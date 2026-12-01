@@ -241,8 +241,8 @@ class Game:
         """From the ONLINE page (WITH FRIENDS highlighted) to the mode's CSS: WITH FRIENDS ->
         BASIC VERSUS = Direct, TEAM BATTLE = Teams; WITH ANYONE -> Unranked (the first button,
         highlighted), Ranked (right of it), 2V2 (below Ranked; its party's CSS). Then pick a character (the hand starts on the P1 panel; up to the
-        second row, Fox): as on Slippi, START does nothing on the online CSS until a character is
-        selected. `tag` > 0 first picks the `tag`-th of the save's name tags on the panel's name
+        second row, Fox) unless the controller's pick from earlier in the test is placed: as on
+        Slippi, START does nothing on the online CSS until a character is selected. `tag` > 0 first picks the `tag`-th of the save's name tags on the panel's name
         button (pick_tag)."""
         if mode in ("unranked", "ranked", "twos"):
             self.steps("tap DRIGHT 4", "wait 30", "tap A", "wait 90")
@@ -258,7 +258,11 @@ class Game:
         self.steps("tap A", "wait 400", "until scSelctCharacter 600")
         if tag:
             self.pick_tag(tag)
-        self.steps("stick up 30", "wait 5", "tap A 8", "wait 30")
+        # The controller's last pick comes back on the online CSS (PR #79): A there would take
+        # that coin back to the hand.
+        p = online_set.css_panel(self.c)
+        if p["coin_in_hand"] or p["char"] == 0x28:
+            self.steps("stick up 30", "wait 5", "tap A 8", "wait 30")
         self.shot(f"03-css-{mode}")
 
     def pick_tag(self, n: int) -> None:

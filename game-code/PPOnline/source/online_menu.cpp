@@ -134,9 +134,8 @@ namespace OnlineMenu {
         // select comes once every player is locked in), else the stage picked there.
         u16 lockStage;
         u8 lockedStocks;   // the stock count the lock-in carries (stock control), 0 none
-        // The last character and costume locked in. Brawl's Wi-Fi CSS comes back from a match or
-        // the stage select with the coin in the hand (it restores no selection in Wi-Fi mode);
-        // while connected, START locks in with these unless another character is picked.
+        // The current set's fallback for a lock-in with the coin up (e.g. finishing a stage pick).
+        // The choice restored on entry belongs to the physical pad in LOCAL.cssPicks.
         int lastCss;
         int lastCostume;
         // The name tag on the player's panel (save tag index, -1 none), kept from one online
@@ -145,11 +144,11 @@ namespace OnlineMenu {
         // earlier boot, which Dolphin keeps (OnlineStatus lastTag, found by its name).
         int lastTag;
         bool tagChosen;     // lastTag is from this boot's CSS, not Dolphin's
-        // The controller port (0-3) that last pressed START on the CSS: the lock-in carries it,
+        // The controller (0-7) that owns the panel or last pressed START: the lock-in carries it,
         // and the match plays the local player from that controller.
         u8 startPad;
-        // P+'s alt costume (PPOM::COSTUME_ALT_Z / _R, 0 none) held on that START, the CSS's
-        // own (not the keypad's); every lock-in carries it (altHeld).
+        // The restored coin's alt, overridden by Z/R on the CSS's START. It carries through the
+        // keypad confirmation to the lock-in.
         u8 startAlt;
         // Rooms (RoomEntry; MODE_TEAMS): how the room CSS was entered, and what Dolphin says.
         int roomEntry;
@@ -247,7 +246,8 @@ namespace OnlineMenu {
         return isPtr(p) ? (u8*)p : NULL;
     }
 
-    static const int PADS = 8;   // GameCube ports 0-3, Wii Remotes 4-7
+    static const int PADS = PPOM::CSS_PADS;
+    static u8 s_coinAlt[4];      // alt on each placed coin, released when the player picks again
 
     // Buttons of every controller, read before maskStart() below: `field` 0x8 = held,
     // 0xC = pressed this frame (the pad system's own trigger, as the menus use it, so a short
@@ -391,14 +391,15 @@ namespace OnlineMenu {
     // The character only once the coin is put down: with the coin in the hand (+0x1F8) or flying
     // to its place (+0x1F9), +0x1B8 is the portrait the hand is over, and START readied the player
     // with whatever the hand was passing (the user's, 2026-10-18).
-    static int selectedChar()
+    static int placedChar(const u8* area)
     {
-        u8* area = playerArea();
         if (!area) return -1;
         if (area[0x1F8] || area[0x1F9]) return -1;
-        int c = *(int*)(area + 0x1B8);
+        int c = *(const int*)(area + 0x1B8);
         return (c >= 0 && c < 0x40 && c != 0x28) ? c : -1;
     }
+
+    static int selectedChar() { return placedChar(playerArea()); }
 
     // P+'s "Hold Z for AltZ Characters, R/C for AltR Characters" (LegacyTE/AltCostume.asm, hook
     // 0x8068478C) reads the buttons of the player's controller when its CSS is left: Z AltZ, else R
@@ -540,6 +541,7 @@ namespace OnlineMenu {
     static u8 lockSlotColour();
     static void cssSlotColours();
     static void followLocalSlot(u32 pressed);
+    static void rememberPanel(u8* area, int slot, int alt = -1);
 
     static void portValuesOf(int tag, PPOM::PortValues* pv)
     {
@@ -714,6 +716,7 @@ namespace OnlineMenu {
         saveAllStarTables(allStar);
         PPOM::writeLockIn(true, (u8)coin, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
                           (u8)game, &pv, s.startPad, &ex);
+        if (picked >= 0) rememberPanel(playerArea(), LOCAL_PORT, s.startAlt);
         s.lockedGame = game;
         s.lockStage = stagePick;
         s.lastCss = picked >= 0 ? picked : s.lastCss;
@@ -728,13 +731,7 @@ namespace OnlineMenu {
         OnlineMatch::clearPickedStage();
     }
 
-    // The CSS remembers the placed character (Slippi: after a match or the stage select the
-    // character is still selected, coin and costume included). Brawl's Wi-Fi CSS writes no
-    // selection into gmSelCharData when it leaves, and it rebuilds the player's panel from
-    // gmSelCharData when it starts: the character from its per-port byte (+0x0A + 4 * port), the
-    // costume, state and name tag from the player's record (+0xB8: +0x01 state, +0x05 colour,
-    // +0x18 tag). So the coin is noted here when the CSS is left, and written back before the CSS
-    // starts again (OnlineMatch's way back to the CSS).
+    // Keep the current set's lock-in fallback when leaving for a match or the stage select.
     static void rememberCss()
     {
         int c = selectedChar();
@@ -744,7 +741,7 @@ namespace OnlineMenu {
         s.lastTag = selectedTag();
     }
 
-    // Every online CSS (built from gmSelCharData, see above) starts with the player's tag.
+    // Every online CSS starts with the player's tag from gmSelCharData.
     static void restoreTag()
     {
         u32 gg = *(u32*)0x805A00E0;
@@ -827,18 +824,6 @@ namespace OnlineMenu {
         prepareCss();
         restoreAllStarTables();
         if (s.mode >= 0) cssSlotColours();   // the match's colours out of the lines
-        if (s.mode < 0 || s.lastCss < 0) return;
-        u32 gg = *(u32*)0x805A00E0;
-        if (!isPtr(gg)) return;
-        u32 selp = *(u32*)(gg + 0x10);   // gmSelCharData
-        if (!isPtr(selp)) return;
-        u8* sel = (u8*)selp;
-        u8* rec = sel + 0xB8 + LOCAL_PORT * 0x5C;
-        sel[0x0A + 4 * LOCAL_PORT] = (u8)s.lastCss;
-        if (s.lastCss != 0x29) rec[0x00] = charKindOf(s.lastCss);
-        rec[0x01] = 0;                                   // human
-        rec[0x05] = (u8)s.lastCostume;                   // colour
-        PPOM::g_block.debug.scratch[12] = 0x10000 | ((u32)s.lastCss << 8) | (u8)s.lastCostume;
     }
 
     // Leave the CSS scene with an exit code (the scene manager's own mechanism, as every scene
@@ -1152,6 +1137,138 @@ namespace OnlineMenu {
     static u8 lockSlotColour()
     {
         return s_ownSlotColour >= 0 ? (u8)(s_ownSlotColour + 1) : 0;
+    }
+
+    // Only a local human owns a controller. The room's other panels can show placed coins too.
+    static int panelPad(const u8* area)
+    {
+        if (!isPtr((u32)area) || *(const int*)area != 0 || *(const int*)(area + 0x1B4) != 1) return -1;
+        int pad = *(const int*)(area + 0x1DC);
+        return pad >= 0 && pad < PADS ? pad : -1;
+    }
+
+    static void rememberPanel(u8* area, int slot, int alt)
+    {
+        int pad = panelPad(area);
+        if (pad < 0 || nobodyPlaysHere()) return;
+        int css = placedChar(area);
+        if (css < 0) {
+            s_coinAlt[slot] = 0;
+            return;
+        }
+        int colour = *(int*)(area + 0x1BC);
+        if (colour < 0 || colour > PPOM::COSTUME_COLOUR) return;
+        const PPOM::CssPick& last = PPOM::g_block.local.cssPicks[pad];
+        if (alt >= 0) s_coinAlt[slot] = (u8)alt;
+        else if (last.css != css || (last.costume & PPOM::COSTUME_COLOUR) != colour) s_coinAlt[slot] = 0;
+
+        u8 slotColour = last.slotColour;
+        u32* line = slotColourLine(slot);
+        if (line && line[2] < PPOM::SLOT_COLOURS) {
+            if (g_onlineCss) {
+                noteOwnSlotColour();
+                slotColour = lockSlotColour();
+            } else {
+                slotColour = line[2] == line[4] ? 0 : (u8)(line[2] + 1);
+            }
+        }
+        PPOM::CssPick pick = {1, (u8)css, (u8)(colour | s_coinAlt[slot]), slotColour};
+        PPOM::rememberCssPick(pad, pick);
+    }
+
+    // Online CSS only: offline Versus keeps Brawl's own panels (a saved pick there joined every
+    // plugged-in controller's panel at once, READY TO FIGHT before anyone pressed a button).
+    static void rememberPanels(u8* task)
+    {
+        if (!task || !g_onlineCss || nobodyPlaysHere()) return;
+        int count = *(int*)(task + 0x648);
+        if (count < 1 || count > 4) return;
+        rememberPanel(*(u8**)(task + 0x44 + LOCAL_PORT * 4), LOCAL_PORT, -1);
+    }
+
+    // What restorePanel changed for the online panel, put back when the menus load (undoRestore,
+    // from leave()): Brawl's selection record (the coin, fighter, player kind and costume) and the
+    // colour it put on P1's line. The offline CSSs read the same record and lines, and come up as
+    // without it.
+    static bool s_selKept;
+    static u8 s_selKeep[4];
+    static int s_restoredColour = -2;
+
+    // buildArea receives the physical controller from Brawl after it assigns pads to panels.
+    // Seed the same records the native constructor uses for its portrait, token and ready state.
+    static void restorePanel(u8* task, int slot, int pad)
+    {
+        s_coinAlt[slot] = 0;
+        if (pad < 0 || pad >= PADS || !g_onlineCss || slot != LOCAL_PORT || nobodyPlaysHere()) return;
+        u8* ps = padSystem();
+        if (!ps || *(s8*)(ps + 0x244 + 0x40 * pad + 0x38) == -1) return;
+        u32 gg = *(u32*)0x805A00E0;
+        if (!isPtr(gg) || !isPtr(*(u32*)(gg + 0x10))) return;
+        u8* sel = *(u8**)(gg + 0x10);
+        u8* rec = sel + 0xB8 + slot * 0x5C;
+
+        const PPOM::CssPick& pick = PPOM::g_block.local.cssPicks[pad];
+        u8& coin = sel[0x0A + slot * 4];
+        if (!s_selKept) {
+            s_selKeep[0] = coin;
+            s_selKeep[1] = rec[0];
+            s_selKeep[2] = rec[1];
+            s_selKeep[3] = rec[5];
+            s_selKept = true;
+        }
+        s.startPad = (u8)pad;
+        s.startAlt = 0;
+        if (pick.present != 1 || pick.css == 0x28) {
+            coin = 0x28;
+            return;
+        }
+        // A restricted roster can omit a previous choice. Shield forms share their base icon.
+        int icon = pick.css == 0x37 ? 0x10 : plainCss(pick.css);
+        int icons = *(int*)(task + 0x138);
+        const int* roster = (const int*)(task + 0x70);
+        int i = 0;
+        while (i < icons && roster[i] != icon) ++i;
+        if (i >= icons && pick.css != 0x29) {
+            coin = 0x28;
+            return;
+        }
+
+        coin = pick.css;
+        if (coin != 0x29) rec[0] = charKindOf(coin);
+        rec[1] = 0;
+        rec[5] = pick.costume & PPOM::COSTUME_COLOUR;
+        s_coinAlt[slot] = pick.costume & PPOM::COSTUME_ALTS;
+        s.startAlt = s_coinAlt[slot];
+        s_ownSlotColour = (int)pick.slotColour - 1;
+        s_restoredColour = s_ownSlotColour;
+        cssSlotColours();
+        PPOM::g_block.debug.scratch[12] = 0x10000 | ((u32)coin << 8) | rec[5];
+    }
+
+    static void undoRestore()
+    {
+        u32 gg = *(u32*)0x805A00E0;
+        if (s_selKept && isPtr(gg) && isPtr(*(u32*)(gg + 0x10))) {
+            u8* sel = *(u8**)(gg + 0x10);
+            sel[0x0A + LOCAL_PORT * 4] = s_selKeep[0];
+            sel[0xB8 + LOCAL_PORT * 0x5C] = s_selKeep[1];
+            sel[0xB8 + LOCAL_PORT * 0x5C + 1] = s_selKeep[2];
+            sel[0xB8 + LOCAL_PORT * 0x5C + 5] = s_selKeep[3];
+        }
+        s_selKept = false;
+        // A restored colour the player kept: P1's line as the online CSS leaves it without one.
+        if (s_restoredColour != -2 && s_ownSlotColour == s_restoredColour) {
+            s_ownSlotColour = -1;
+            setSlotColour(0, slotDefault(s_colourSlot));
+        }
+        s_restoredColour = -2;
+    }
+
+    static void (*s_buildArea)(u8*, int, void*, int);
+    static void buildArea(u8* task, int slot, void* resources, int pad)
+    {
+        if (slot >= 0 && slot < 4) restorePanel(task, slot, pad);
+        s_buildArea(task, slot, resources, pad);
     }
 
     // Every frame on the online CSS: the lines follow the local panel's slot (a free-for-all
@@ -2079,6 +2196,7 @@ namespace OnlineMenu {
         CodeEntry::install(api);
         OnlineMatch::install(api);
         RoomRules::install(api);
+        api->syReplaceFuncRel(0x2DC0, reinterpret_cast<void*>(buildArea), (void**)&s_buildArea, 10);
         api->sySimpleHookRel(0x726C, reinterpret_cast<void*>(cssBPressed), 10 /* sora_menu_sel_char */);
         api->sySimpleHookRel(0x7280, reinterpret_cast<void*>(cssCostume), 10);
         api->sySimpleHookRel(0x75B4, reinterpret_cast<void*>(cssCoinAPress), 10);
@@ -2159,6 +2277,7 @@ namespace OnlineMenu {
         // Leaving a room's CSS other than for its match: leave the room (Dolphin would after 5 s
         // on the menus anyway).
         if ((roomCss() || s.mode == PPOM::MODE_TWOS) && roomActive()) postRoom(PPOM::ROOM_LEAVE, 0, 0, NULL);
+        undoRestore();   // the offline CSSs start as without the remembered pick (PR #79)
         s.roomEntry = ROOM_ENTRY_NONE;
         s.mode = -1;
         s.codePreset = false;
@@ -4528,7 +4647,9 @@ namespace OnlineMenu {
         launcherDirect(scene);
         launcherCreate(scene);
 
-        bool onCss = g_onlineCss && s.mode >= 0 && strcmp(scene, "scSelctCharacter") == 0;
+        const bool characterSelect = strcmp(scene, "scSelctCharacter") == 0;
+        if (characterSelect) rememberPanels(cssTask());
+        bool onCss = g_onlineCss && s.mode >= 0 && characterSelect;
         if (!onCss) s.stepFloor = s.stepSeq;   // only a step asked for on the CSS counts there
         g_onlineCssLock = (onCss && (lockedIn() || waitsForCharTurn() || resumeStep())) ? 1 : 0;
         if (g_onlineCss && s.mode >= 0 && strcmp(scene, "scSelStage") == 0) {
@@ -4607,7 +4728,10 @@ namespace OnlineMenu {
         if (pressed & BTN_START) {
             int p = pressedPort(BTN_START);
             if (p >= 0) s.startPad = (u8)p;
-            if (p >= 0 && !CodeEntry::active()) s.startAlt = altHeld(p);
+            if (p >= 0 && !CodeEntry::active()) {
+                u8 alt = altHeld(p);
+                s.startAlt = alt ? alt : s_coinAlt[LOCAL_PORT];
+            }
         }
         maskStart();
         // Ranked's ping check: its popup takes the controllers while it is up.

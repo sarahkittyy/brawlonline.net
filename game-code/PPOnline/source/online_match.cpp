@@ -349,14 +349,20 @@ namespace OnlineMatch {
     u16 pickedStage() { return s_pickedStage; }
     u8 pickedAsl() { return s_pickedAsl; }
 
-    // Every place that loads fighters from the online CSS writes all four (the match setup, the
-    // waiting room): P+ applies them every frame, and what the last match left would come back.
+    u8 altCostume(int slot)
+    {
+        u32 word = *(volatile u32*)(ALT_COSTUME_WORDS + slot * PLAYER_SIZE);
+        return word == 1 ? PPOM::COSTUME_ALT_Z : word == 2 ? PPOM::COSTUME_ALT_R : 0;
+    }
+    void setAltCostume(int slot, u8 alt)
+    {
+        *(volatile u32*)(ALT_COSTUME_WORDS + slot * PLAYER_SIZE) =
+            alt == PPOM::COSTUME_ALT_Z ? 1 : alt == PPOM::COSTUME_ALT_R ? 2 : 0;
+    }
+    // The match setup and waiting room write all four, since P+ applies them every frame.
     void setAltCostumes(const u8* alt)
     {
-        for (int i = 0; i < 4; i++) {
-            *(volatile u32*)(ALT_COSTUME_WORDS + i * PLAYER_SIZE) =
-                alt[i] == PPOM::COSTUME_ALT_Z ? 1 : alt[i] == PPOM::COSTUME_ALT_R ? 2 : 0;
-        }
+        for (int i = 0; i < 4; ++i) setAltCostume(i, alt[i]);
     }
     void clearPickedStage() { s_pickedStage = 0xFFFF; s_pickedAsl = 0; }
     void noteSssButtons(u32 held, u32 pressed)

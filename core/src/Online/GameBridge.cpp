@@ -17,6 +17,7 @@
 
 #include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
+#include "Common/IniFile.h"
 #include "Common/Logging/Log.h"
 #include "Common/ScopeGuard.h"
 #include "Common/StringUtil.h"
@@ -88,7 +89,8 @@ constexpr u32 MAGIC = 0x50504F4D;  // "PPOM"
 // All-Star of the whole cast came back to the first character after the 16th): LOCAL grows to
 // 0x180 with the player's roster entries 16-49 (ppom.h RosterMore) at +0xF8, SESSION to 0x640 with
 // every player's at +0x420. A v4-v12 plugin still works (16 a player, as before).
-constexpr u16 VERSION = 13;
+// 14: LOCAL also carries the last placed CSS coin and its appearance for each physical pad.
+constexpr u16 VERSION = 14;
 constexpr u16 MIN_VERSION = 4;
 constexpr u32 HEADER_SIZE = 0x24;
 
@@ -112,7 +114,8 @@ constexpr u32 LOCAL_SIZE_V9 = 0xC8;
 constexpr u32 LOCAL_SIZE_V10 = 0xF0;
 constexpr u32 LOCAL_SIZE_V11 = 0xF4;
 constexpr u32 LOCAL_SIZE_V12 = 0xF8;
-constexpr u32 LOCAL_SIZE = 0x180;
+constexpr u32 LOCAL_SIZE_V13 = 0x180;
+constexpr u32 LOCAL_SIZE = 0x1A0;
 // v9: the player's special-mode picks (ppom.h PortExtra), game-written with the lock-in.
 constexpr u32 L_OWN_EXTRA = 0x80;
 // v10: ppom.h SssCursor {state, page, pad[2], x s16, y s16}: the player's own (game) and the
@@ -131,11 +134,14 @@ constexpr u32 L_ASPECT = 0xF4;
 // v13: ppom.h RosterMore, the player's All-Star roster entries 16-49 (Gprb::Session::PortExtra's
 // bytes from PORT_EXTRA_V9_SIZE on), game-written with the lock-in as L_OWN_EXTRA.
 constexpr u32 L_OWN_MORE = 0xF8;
+constexpr u32 L_CSS_PICKS = 0x180, CSS_PADS = 8;
+using CssPick = std::array<u8, 4>;  // present, CSS id, costume (including alt), slot colour
 constexpr u32 PX_V9 = static_cast<u32>(Gprb::Session::PORT_EXTRA_V9_SIZE);
 constexpr u32 PX_MORE = static_cast<u32>(Gprb::Session::PORT_EXTRA_SIZE) - PX_V9;
 constexpr u32 LocalSize(u16 version)
 {
-  return version >= 13 ? LOCAL_SIZE :
+  return version >= 14 ? LOCAL_SIZE :
+         version >= 13 ? LOCAL_SIZE_V13 :
          version >= 12 ? LOCAL_SIZE_V12 :
          version >= 11 ? LOCAL_SIZE_V11 :
          version >= 10 ? LOCAL_SIZE_V10 :
@@ -273,7 +279,8 @@ static_assert(L_ROOM_CREATE == L_DESYNCED + 1 && L_QUIT_LEFT == L_ROOM_CREATE + 
               L_CURSORS + 4 * CURSOR_SIZE == LOCAL_SIZE_V10 && L_POTATO == LOCAL_SIZE_V10 &&
               L_POTATO + 4 == LOCAL_SIZE_V11 && L_ASPECT == LOCAL_SIZE_V11 &&
               L_ASPECT + 4 == LOCAL_SIZE_V12 && L_OWN_MORE == LOCAL_SIZE_V12 &&
-              L_OWN_MORE + PX_MORE == LOCAL_SIZE);
+              L_OWN_MORE + PX_MORE == LOCAL_SIZE_V13 && L_CSS_PICKS == LOCAL_SIZE_V13 &&
+              L_CSS_PICKS + CSS_PADS * sizeof(CssPick) == LOCAL_SIZE);
 static_assert(L_ROOM < L_DIRECT_JOIN && L_DIRECT_NUMBER + 2 == L_OWN &&
               L_DIRECT_PREFIX + DIRECT_PREFIX_LEN == L_DIRECT_NUMBER);
 static_assert(L_ROOM < L_OWN && S_ROOM_MODE < SESSION_SIZE && SP_ROOM_COSTUME < SP_PORT_VALUES &&
@@ -573,6 +580,64 @@ void SetLastTag(const std::u16string& tag)
   File::CreateFullPath(path);
   if (!File::WriteStringToFile(path, picojson::value(o).serialize()))
     ERROR_LOG_FMT(NETPLAY, "Online: unable to write {}", path);
+}
+
+// Each controller has its own file so simultaneous instances using different pads can save
+// independently. Only the local CSS writes these records, even when a room shows other players.
+std::optional<std::array<CssPick, CSS_PADS>> s_css_picks;
+
+std::string CssPickPath(size_t pad)
+{
+  return File::GetUserPath(D_ONLINE_IDX) + fmt::format("css-picks/{}.ini", pad + 1);
+}
+
+bool ValidCssPick(u32 css, u32 costume, u32 slot_colour)
+{
+  return css <= Gprb::PeerData::MAX_CSS_ID && css != 0x28 &&
+         Gprb::PeerData::ValidCostume(costume) && slot_colour <= Gprb::PeerData::MAX_SLOT_COLOUR;
+}
+
+void SyncCssPicks(std::vector<u8>& local)
+{
+  if (!s_css_picks)
+  {
+    auto& picks = s_css_picks.emplace();
+    for (size_t pad = 0; pad < picks.size(); ++pad)
+    {
+      Common::IniFile ini;
+      if (!ini.Load(CssPickPath(pad)))
+        continue;
+      const auto* section = ini.GetSection("Selection");
+      u32 css, costume, colour;
+      if (section && section->Get("Character", &css) && section->Get("Costume", &costume) &&
+          section->Get("SlotColour", &colour) && ValidCssPick(css, costume, colour))
+        picks[pad] = {1, static_cast<u8>(css), static_cast<u8>(costume), static_cast<u8>(colour)};
+    }
+  }
+  for (size_t pad = 0; pad < CSS_PADS; ++pad)
+  {
+    auto it = local.begin() + L_CSS_PICKS + pad * sizeof(CssPick);
+    CssPick& last = (*s_css_picks)[pad];
+    if (std::equal(last.begin(), last.end(), it))
+      continue;
+    if (it[0] != 1 || !ValidCssPick(it[1], it[2], it[3]))
+    {
+      std::copy(last.begin(), last.end(), it);
+      // WriteBlock compares against its last output. The guest may have lost that value since.
+      s_local_written.clear();
+      continue;
+    }
+    std::copy_n(it, last.size(), last.begin());
+    Common::IniFile ini;
+    auto* section = ini.GetOrCreateSection("Selection");
+    section->Set("Character", unsigned(last[1]));
+    section->Set("Costume", unsigned(last[2]));
+    section->Set("SlotColour", unsigned(last[3]));
+    const std::string path = CssPickPath(pad);
+    File::CreateFullPath(path);
+    if (!ini.Save(path))
+      ERROR_LOG_FMT(NETPLAY, "Online: unable to save character selection to {}", path);
+  }
 }
 
 std::optional<Located> Locate(const Core::CPUThreadGuard& guard)
@@ -2324,6 +2389,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   // Keep the game's lock-in as it is.
   for (u32 i = L_LOCK; i < local.size(); ++i)
     local[i] = R8(guard, loc.local + i);
+  if (loc.version >= 14 && !lobby.in_match && !Machine::IsArmed())
+    SyncCssPicks(local);
   PutPotato(local, true);
   PutAspect(local);
   if (local.size() >= L_READY_PORTS + 1)
@@ -2633,6 +2700,7 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
                                               MAILBOX_SIZE + LocalSize(located->version));
     s_session_written.clear();
     s_local_written.clear();
+    s_css_picks.reset();
     std::lock_guard lk(s_mutex);
     s_located = located;
   }
