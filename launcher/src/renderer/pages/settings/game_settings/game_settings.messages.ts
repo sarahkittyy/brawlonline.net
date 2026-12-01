@@ -32,9 +32,6 @@ export const GameSettingsMessages = {
   geckoCodesClose: () => "Close",
   disableScreenShake: () => "Disable Screen Shake",
   redFlashLCancel: () => "Red Flash on L-Cancel Failure",
-  redFlashLCancelDescription: () => "Flashes your fighter red when you miss an L-cancel. Only you see it.",
-  disableScreenShakeDescription: () =>
-    "The screen no longer shakes on strong hits and stage effects. Only your screen changes.",
   enableStreamGames: () => "Show my games on the Spectate tab",
   enableStreamGamesDescription: () =>
     "Streams inputs to the server for others to spectate you. Very minimal network load. Your opponent's setting may still show the match. Ranked games are always sent to the server to check results, and shown only if a player allows it.",

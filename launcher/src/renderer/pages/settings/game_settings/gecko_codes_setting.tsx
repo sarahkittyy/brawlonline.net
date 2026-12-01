@@ -15,17 +15,15 @@ import { useDisableScreenShake, useRedFlashLCancel } from "@/lib/hooks/use_setti
 import { SettingItem } from "../setting_item_section";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 
-/** One switch of the list: off to change while a Dolphin that plays or watches games is open (the
+/** One switch of the list, its name only (no description): off to change while a Dolphin that plays or watches games is open (the
  * game reads it as it starts). */
 const CodeToggle = ({
   label,
-  description,
   value,
   onChange,
   locked,
 }: {
   label: string;
-  description: string;
   value: boolean;
   onChange: (value: boolean) => void;
   locked: boolean;
@@ -36,7 +34,7 @@ const CodeToggle = ({
         padding: 8px 0;
       `}
     >
-      <Toggle value={value} onChange={onChange} label={label} description={description} disabled={locked} />
+      <Toggle value={value} onChange={onChange} label={label} disabled={locked} />
     </div>
   </Tooltip>
 );
@@ -85,7 +83,6 @@ export const GeckoCodesSetting = () => {
         <DialogContent>
           <CodeToggle
             label={Messages.disableScreenShake()}
-            description={Messages.disableScreenShakeDescription()}
             value={disableScreenShake}
             onChange={(checked) => setDisableScreenShake(checked)}
             locked={locked}
@@ -93,7 +90,6 @@ export const GeckoCodesSetting = () => {
           {/* Only the netplay Dolphin's games flash: the playback Dolphin never reads it. */}
           <CodeToggle
             label={Messages.redFlashLCancel()}
-            description={Messages.redFlashLCancelDescription()}
             value={redFlashLCancel}
             onChange={(checked) => setRedFlashLCancel(checked)}
             locked={netplayDolphinOpen}
