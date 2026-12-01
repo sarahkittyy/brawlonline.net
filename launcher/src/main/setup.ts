@@ -19,7 +19,7 @@ import { getAppBootstrap } from "./bootstrap";
 import type { BrowserWindowManager } from "./browser_window_manager";
 import { checkIso, isoGameDataReader } from "./check_iso";
 import type { ConfigFlags } from "./flags/flags";
-import { driverEventsText } from "./gpu_driver_events";
+import { driverEventsText, kernelGpuEventsText } from "./gpu_driver_events";
 import {
   ipc_checkForUpdate,
   ipc_checkValidIso,
@@ -247,6 +247,10 @@ async function logFiles(
   // Whether the graphics driver reset (bug report #364: EmissaryRecomp closed on a lost Vulkan device).
   if (process.platform === "win32") {
     files.push({ name: "gpu-driver-events.txt", source: { text: await driverEventsText() } });
+  }
+  // And on Linux, which program's GPU work hung the GPU (bug report #412: Mesa closed Dolphin, "context is lost").
+  if (process.platform === "linux") {
+    files.push({ name: "gpu-driver-events.txt", source: { text: await kernelGpuEventsText() } });
   }
   // What macOS saw of a crash (bug report #366: Dolphin crashed at start, before its log).
   if (isMac) {

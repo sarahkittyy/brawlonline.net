@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { describe, expect, it } from "vitest";
 
-import { driverEventLines, driverEventsQuery } from "./gpu_driver_events";
+import { driverEventLines, driverEventsQuery, kernelGpuEventLines } from "./gpu_driver_events";
 
 // As `wevtutil qe System /f:RenderedXml /rd:true` prints them: newest first, on one line.
 const NVLDDMKM_153 =
@@ -40,6 +40,39 @@ describe("driverEventLines", () => {
 
   it("is empty when there are none", () => {
     expect(driverEventLines("")).toEqual([]);
+  });
+});
+
+describe("kernelGpuEventLines", () => {
+  // As `journalctl _TRANSPORT=kernel -o short-iso --no-hostname` prints them, an amdgpu hang among other lines.
+  const JOURNAL = [
+    "2026-11-30T21:39:50+0200 kernel: amdgpu 0000:04:00.0: amdgpu: SMU is initialized successfully!",
+    "2026-11-30T21:39:51+0200 kernel: usb 1-1.4: new full-speed USB device number 5 using xhci_hcd",
+    "2026-11-30T21:40:01+0200 kernel: [drm] PSR support 0, DC PSR ver -1, sink PSR ver 0 DPCD caps 0x0 su_y_granularity 0",
+    "2026-11-30T21:40:03+0200 kernel: amdgpu 0000:04:00.0: [drm] display mode changed",
+    "2026-11-30T21:40:30+0200 kernel: amdgpu 0000:04:00.0: amdgpu: ring gfx_0.0.0 timeout, signaled seq=1, emitted seq=3",
+    "2026-11-30T21:40:30+0200 kernel: amdgpu 0000:04:00.0: amdgpu: Process information: process dolphin pid 4321 thread dolphin:cs0 pid 4330",
+    "2026-11-30T21:40:30+0200 kernel: amdgpu 0000:04:00.0: amdgpu: GPU reset begin!",
+    "2026-11-30T21:40:31+0200 kernel: [drm] VRAM is lost due to GPU reset!",
+    "2026-11-30T21:40:31+0200 kernel: amdgpu 0000:04:00.0: amdgpu: GPU reset(2) succeeded!",
+    "",
+  ].join("\n");
+
+  it("keeps the graphics driver's hang, reset and fault lines, oldest first", () => {
+    expect(kernelGpuEventLines(JOURNAL)).toEqual([
+      "2026-11-30T21:40:30+0200 kernel: amdgpu 0000:04:00.0: amdgpu: ring gfx_0.0.0 timeout, signaled seq=1, emitted seq=3",
+      "2026-11-30T21:40:30+0200 kernel: amdgpu 0000:04:00.0: amdgpu: Process information: process dolphin pid 4321 thread dolphin:cs0 pid 4330",
+      "2026-11-30T21:40:30+0200 kernel: amdgpu 0000:04:00.0: amdgpu: GPU reset begin!",
+      "2026-11-30T21:40:31+0200 kernel: [drm] VRAM is lost due to GPU reset!",
+      "2026-11-30T21:40:31+0200 kernel: amdgpu 0000:04:00.0: amdgpu: GPU reset(2) succeeded!",
+    ]);
+  });
+
+  it("keeps the newest 200", () => {
+    const many = Array.from({ length: 250 }, (_, i) => `t${i} kernel: amdgpu: GPU reset begin!`).join("\n");
+    const lines = kernelGpuEventLines(many);
+    expect(lines).toHaveLength(200);
+    expect(lines[0]).toBe("t50 kernel: amdgpu: GPU reset begin!");
   });
 });
 

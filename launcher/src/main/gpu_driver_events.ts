@@ -60,6 +60,66 @@ export function driverEventLines(xml: string): string[] {
   return lines.reverse();
 }
 
+/** A kernel log line from a graphics driver (amdgpu, i915/xe, nouveau, NVIDIA's NVRM, drm itself)... */
+const KERNEL_GPU_DRIVER = /\b(amdgpu|radeon|i915|xe|nouveau|NVRM|drm)\b/i;
+/** ...that tells of a hang, reset or fault: amdgpu's "ring gfx_0.0.0 timeout" is followed by "Process information:
+ * process X pid N thread Y", the program whose GPU work hung; then "GPU reset begin!" / "VRAM is lost". */
+const KERNEL_GPU_EVENT =
+  /timeout|timed out|\breset|\bfault|\bhang|guilty|\blost\b|process information|recover|\berror|\bfail|\bXid\b/i;
+
+/**
+ * The graphics driver's hang/reset/fault lines of journalctl's (or dmesg's) kernel log output, the newest
+ * MAX_EVENTS, oldest first. Bug report #412 (Steam Deck): Mesa closed Dolphin with "amdgpu: The CS has cancelled
+ * because the context is lost. This context is innocent." again and again, and only the kernel's lines say which
+ * program's GPU work hung the GPU.
+ */
+export function kernelGpuEventLines(text: string): string[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => KERNEL_GPU_DRIVER.test(line) && KERNEL_GPU_EVENT.test(line));
+  return lines.slice(-MAX_EVENTS);
+}
+
+const runText = (file: string, args: string[]) =>
+  new Promise<string>((resolve, reject) => {
+    execFile(file, args, { timeout: WEVTUTIL_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) =>
+      err && !stdout ? reject(err) : resolve(stdout),
+    );
+  });
+
+/** The text of gpu-driver-events.txt in a Linux logs zip: the kernel log's GPU driver events; never rejects. */
+export async function kernelGpuEventsText(): Promise<string> {
+  const header =
+    `Graphics driver hangs, resets and faults in the kernel log, the last ${EVENT_DAYS} days (local time). ` +
+    `amdgpu "ring ... timeout" + "Process information" = the program whose GPU work hung; ` +
+    `"GPU reset" = the driver reset the GPU (Mesa then closes OpenGL programs: "context is lost").\n\n`;
+  const sources: [string, string[]][] = [
+    // Every boot's kernel messages (--dmesg would be this boot's only); readable by the wheel group (SteamOS' deck).
+    [
+      "journalctl",
+      ["_TRANSPORT=kernel", `--since=-${EVENT_DAYS}d`, "--no-pager", "-q", "-o", "short-iso", "--no-hostname"],
+    ],
+    // This boot's only, where there is no journal or it can't be read.
+    ["dmesg", ["--time-format", "iso"]],
+  ];
+  const failures: string[] = [];
+  for (const [file, args] of sources) {
+    try {
+      const text = await runText(file, args);
+      if (text.trim() === "") {
+        failures.push(`${file}: nothing (no permission to read the kernel log?)`);
+        continue;
+      }
+      const lines = kernelGpuEventLines(text);
+      return `${header}${file}:\n${lines.length > 0 ? lines.join("\n") : "none"}\n`;
+    } catch (err) {
+      failures.push(`${file} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return `${header}${failures.join("\n")}\n`;
+}
+
 /** The text of gpu-driver-events.txt in a logs zip; never rejects. */
 export function driverEventsText(): Promise<string> {
   const header =
