@@ -1496,7 +1496,7 @@ bool DeferredReadDueOn()
 }
 
 bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_STRIDE>* pad,
-                      Clock::time_point* instant)
+                      Clock::time_point* instant, bool loop_top)
 {
   HostPads& h = s_host_pads;
   if (chan < 0 || chan >= 4 || !HostDecodeEnabled() || s_decode.off ||
@@ -1568,8 +1568,9 @@ bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_S
          HostDecodeHoldsStart(system.GetMemory(), chan)};
   }
   HostDecodeWith(st, c, pad->data());
-  ++h.stats.deferred_read;
-  LogRead(chan, now, due, false, "deferred", st, *instant);
+  if (!loop_top)
+    ++h.stats.deferred_read;
+  LogRead(chan, now, due, false, loop_top ? "looptop" : "deferred", st, *instant);
   return true;
 }
 

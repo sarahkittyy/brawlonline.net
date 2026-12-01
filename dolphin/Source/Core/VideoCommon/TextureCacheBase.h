@@ -284,6 +284,18 @@ public:
   RcTcacheEntry GetXFBTexture(u32 address, u32 width, u32 height, u32 stride,
                               MathUtil::Rectangle<int>* display_rect);
 
+  // The frame-end present (Rollback::PresentStats::OnFrameEndToken): the EFB as it is now, made
+  // into the picture an XFB copy with these settings would hold (the last real XFB copy's: by the
+  // frame's end the game has set the copy registers for other copies), for the presenter only. Not
+  // in the cache and never written to guest RAM; the game's own XFB copy of the same picture comes
+  // a frame later. Empty when the backend cannot copy to VRAM (Null, Software) or EFB copies to
+  // VRAM are off. GPU thread.
+  RcTcacheEntry CopyEFBForPresent(u32 copy_width, u32 copy_height, u32 fb_width, u32 fb_height,
+                                  const MathUtil::Rectangle<int>& src_rect, float y_scale,
+                                  float gamma, bool clamp_top, bool clamp_bottom,
+                                  const CopyFilterCoefficients::Values& filter_coefficients,
+                                  MathUtil::Rectangle<int>* display_rect);
+
   virtual void BindTextures(BitSet32 used_textures, const std::array<SamplerState, 8>& samplers);
   void CopyRenderTargetToTexture(u32 dstAddr, EFBCopyFormat dstFormat, u32 width, u32 height,
                                  u32 dstStride, bool is_depth_copy,

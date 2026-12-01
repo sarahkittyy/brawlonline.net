@@ -798,6 +798,10 @@ bool OnLoopEnd(const Core::CPUThreadGuard& guard);
 bool IsResimulationPass();
 // True while a session drives the game loop (between the barrier and the end of the match).
 bool IsRunning();
+// A network or sync-test match's simulation is under way (its barrier, countdown, start barrier or
+// running phase): the frames are the same on every machine, so nothing outside the session may
+// change how they run (the frame-end present's offline loop top, HLE_Misc).
+bool InMatchSimulation();
 // True while a replay or a spectated game is armed or plays (ArmPlayback).
 bool IsPlayback();
 // CPU thread: the in-game ports the input display shows (Online/InputView.h, a bit each) while

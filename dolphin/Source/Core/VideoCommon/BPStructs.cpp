@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <fmt/format.h>
 
@@ -23,6 +25,8 @@
 #include "Core/Rollback/PresentStats.h"
 #include "Core/System.h"
 
+#include "VideoCommon/AbstractGfx.h"
+#include "VideoCommon/AbstractStagingTexture.h"
 #include "VideoCommon/BPFunctions.h"
 #include "VideoCommon/BPMemory.h"
 #include "VideoCommon/BoundingBox.h"
@@ -57,6 +61,94 @@ static constexpr Common::EnumMap<float, GammaCorrection::Invalid2_2> s_gammaLUT 
 static bool s_present_efb_copy = true;
 // Not presented, the last frame shown again instead (a replay's seek running unseen).
 static bool s_redraw_efb_copy = false;
+
+// The frame-end present (Rollback::PresentStats::OnFrameEndToken): the last real XFB copy's
+// settings, to make the EFB into its picture at the end-of-render token. GPU thread.
+struct FrameEndCopySettings
+{
+  bool valid = false;
+  MathUtil::Rectangle<int> src_rect;
+  u32 copy_width = 0, copy_height = 0;  // the copy (EFB columns, XFB lines)
+  u32 fb_width = 0, fb_height = 0;      // the XFB the presenter shows (stride / 2, lines)
+  float y_scale = 1.0f;
+  float gamma = 1.0f;
+  bool clamp_top = false, clamp_bottom = false;
+  CopyFilterCoefficients::Values filter{};
+};
+static FrameEndCopySettings s_frame_end_copy;
+
+// PPR_FRAME_END_VERIFY=1 (tests): each XFB copy whose picture the frame-end present showed is read back and
+// compared byte for byte with what was shown; a line in the log every 600 copies. GPU thread.
+static bool FrameEndVerifyOn()
+{
+  static const bool on = [] {
+    const char* e = std::getenv("PPR_FRAME_END_VERIFY");
+    return e && *e == '1';
+  }();
+  return on;
+}
+// (Never destroyed: a static entry would outlive the texture cache at exit.)
+static RcTcacheEntry& s_frame_end_shown = *new RcTcacheEntry();
+static u64 s_verify_same = 0, s_verify_differ = 0, s_verify_skipped = 0;
+
+static std::vector<u8> ReadBack(const AbstractTexture* tex)
+{
+  const TextureConfig& c = tex->GetConfig();
+  const TextureConfig one(c.width, c.height, 1, 1, 1, c.format, 0, AbstractTextureType::Texture_2DArray);
+  auto staging = g_gfx->CreateStagingTexture(StagingTextureType::Readback, one);
+  if (!staging)
+    return {};
+  staging->CopyFromTexture(tex, 0, 0);
+  staging->Flush();
+  if (!staging->Map())
+    return {};
+  std::vector<u8> out(size_t(c.width) * c.height * 4);
+  for (u32 y = 0; y < c.height; ++y)
+    std::memcpy(out.data() + size_t(y) * c.width * 4,
+                staging->GetMappedPointer() + y * staging->GetMappedStride(), size_t(c.width) * 4);
+  staging->Unmap();
+  return out;
+}
+
+// At an XFB copy, before its clear: the EFB made into its picture again (the same conversion, CopyEFBForPresent)
+// against the picture shown at the token before it.
+static void FrameEndVerify()
+{
+  RcTcacheEntry shown = std::move(s_frame_end_shown);
+  if (!shown)
+    return;
+  const FrameEndCopySettings& c = s_frame_end_copy;
+  MathUtil::Rectangle<int> rect;
+  RcTcacheEntry copy = g_texture_cache->CopyEFBForPresent(c.copy_width, c.copy_height, c.fb_width, c.fb_height,
+                                                          c.src_rect, c.y_scale, c.gamma, c.clamp_top,
+                                                          c.clamp_bottom, c.filter, &rect);
+  // (PPR_FRAME_END_TRACE: "V <us> <1 the same | 0 differ | 2 not compared>".)
+  int outcome = 2;
+  if (copy && copy->texture->GetConfig().width == shown->texture->GetConfig().width &&
+      copy->texture->GetConfig().height == shown->texture->GetConfig().height)
+  {
+    const std::vector<u8> a = ReadBack(shown->texture.get()), b = ReadBack(copy->texture.get());
+    if (!a.empty() && !b.empty())
+      outcome = a == b ? 1 : 0;
+  }
+  ++(outcome == 1 ? s_verify_same : outcome == 0 ? s_verify_differ : s_verify_skipped);
+  Rollback::PresentStats::FrameEndTrace('V', outcome);
+}
+
+static void PresentAtFrameEnd()
+{
+  const FrameEndCopySettings& c = s_frame_end_copy;
+  if (!c.valid)
+    return;
+  MathUtil::Rectangle<int> display_rect;
+  RcTcacheEntry entry = g_texture_cache->CopyEFBForPresent(
+      c.copy_width, c.copy_height, c.fb_width, c.fb_height, c.src_rect, c.y_scale, c.gamma,
+      c.clamp_top, c.clamp_bottom, c.filter, &display_rect);
+  if (entry && FrameEndVerifyOn())
+    s_frame_end_shown = entry;
+  if (entry)
+    g_presenter->ImmediateSwapEntry(std::move(entry), display_rect, c.fb_width, c.fb_height);
+}
 
 // ArmNoSkipDraws (BPStructs.h): 0 off; NO_SKIP_DRAWS_ARMED armed, the copy that ends it not known
 // yet; else that copy's destination (physical, as bpmem.copyTexDest << 5). Written by the CPU
@@ -410,6 +502,19 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
             destAddr, EFBCopyFormat::XFB, copy_width, height, destStride, is_depth_copy, srcRect,
             false, false, yScale, s_gammaLUT[PE_copy.gamma], bpmem.triggerEFBCopy.clamp_top,
             bpmem.triggerEFBCopy.clamp_bottom, bpmem.copyfilter.GetCoefficients());
+        s_frame_end_copy = {!is_depth_copy,
+                            srcRect,
+                            copy_width,
+                            height,
+                            destStride / 2,
+                            height,
+                            yScale,
+                            s_gammaLUT[PE_copy.gamma],
+                            static_cast<bool>(bpmem.triggerEFBCopy.clamp_top),
+                            static_cast<bool>(bpmem.triggerEFBCopy.clamp_bottom),
+                            bpmem.copyfilter.GetCoefficients()};
+        if (FrameEndVerifyOn())
+          FrameEndVerify();
 
         auto& system = Core::System::GetInstance();
 
@@ -904,6 +1009,16 @@ void LoadBPReg(u8 reg, u32 value, int cycles_into_future)
   BPWritten(system.GetPixelShaderManager(), system.GetXFStateManager(),
             system.GetGeometryShaderManager(), bp, cycles_into_future);
 
+  // The frame-end present: the picture the frame just finished, at its end-of-render token (every
+  // draw before it is done: BPWritten flushed the pipeline).
+  if (reg == BPMEM_PE_TOKEN_INT_ID &&
+      Rollback::PresentStats::IsFrameEndToken(static_cast<u16>(newval & 0xFFFF)))
+  {
+    Rollback::PresentStats::FrameEndTrace('K');
+    if (Rollback::PresentStats::OnFrameEndToken(system.GetFifo().UseDeterministicGPUThread()))
+      PresentAtFrameEnd();
+  }
+
   if (reg == BPMEM_TRIGGER_EFB_COPY || reg == BPMEM_SETDRAWDONE || reg == BPMEM_PE_TOKEN_ID ||
       reg == BPMEM_PE_TOKEN_INT_ID)
   {
@@ -954,6 +1069,8 @@ void LoadBPRegPreprocess(u8 reg, u32 value, int cycles_into_future, bool in_disp
   case BPMEM_PE_TOKEN_INT_ID:  // Pixel Engine Interrupt Token ID
     system.GetPixelEngine().SetToken(newval & 0xffff, true, cycles_into_future);
     Rollback::PresentStats::TraceToken(newval & 0xffff);
+    if (Rollback::PresentStats::IsFrameEndToken(static_cast<u16>(newval & 0xffff)))
+      Rollback::PresentStats::OnFrameEndTokenPreprocess();
     system.GetFifo().OnPreprocessSyncBP(false, true, in_display_list);
     break;
   case BPMEM_TRIGGER_EFB_COPY:

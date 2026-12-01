@@ -243,6 +243,28 @@ public:
   {
     m_throttle_reserve.store(reserve, std::memory_order_relaxed);
   }
+
+  // The frame-end present (BrawlOnline::Engine::SetFrameEndPresent, docs/design/frame-end-present.md):
+  // Brawl's frames are paced once, at the loop top (PaceLoopTop), before the controllers are read,
+  // instead of at the first throttle after the XFB copy, which came between a frame's logic and
+  // its drawing. While loop tops pace (one did in the last LOOP_TOP_PACING_GAP), the throttles in
+  // the frame sleep only when the game runs more than m_max_throttle_skip_time ahead (as Rush
+  // Frame Presentation's do). Off for an older replay played as recorded. CPU thread.
+  void SetFrameEndPresent(bool on) { m_frame_end_present.store(on, std::memory_order_relaxed); }
+  bool FrameEndPresent() const { return m_frame_end_present.load(std::memory_order_relaxed); }
+  // The pacing wait at the loop top: the throttle's sleep to the current emulated instant's host
+  // time (with a session's rollback lead, SetPacedSleepLead). Returns whether it paced (false while
+  // the frame-end present is off or PPR_FRAME_END_PACING=0). CPU thread.
+  bool PaceLoopTop();
+  // The due time of the last PaceLoopTop's instant (the present hold's due time for that frame's
+  // picture); empty before the first.
+  std::optional<TimePoint> LoopTopDue() const { return m_loop_top_due; }
+  // Loop tops pace now (PaceLoopTop within LOOP_TOP_PACING_GAP).
+  bool LoopTopPacing(TimePoint now) const;
+  // The frame-end present wants loop-top pacing (on, and not PPR_FRAME_END_PACING=0).
+  bool LoopTopPacingWanted() const;
+  // Loop tops stop pacing now (a match's synchronized frames that pace the old way: its countdown).
+  void StopLoopTopPacing() { m_last_loop_top_pace_ns.store(0, std::memory_order_relaxed); }
   // Gameplay-only rollback leaves the sound system out of the snapshot, so a sound keeps playing
   // through a rollback. With this mode set (for the whole session), the audio clock waits for the
   // resimulated passes: the session adds the fields each one takes to a pause that the audio DMA
@@ -395,6 +417,14 @@ private:
   // Used to optionally minimize throttling for improving input latency.
   std::atomic_bool m_throttled_after_presentation = false;
   DT m_max_throttle_skip_time{};
+
+  // The frame-end present (SetFrameEndPresent, PaceLoopTop).
+  std::atomic<bool> m_frame_end_present{true};
+  std::atomic<s64> m_last_loop_top_pace_ns{0};  // PaceLoopTop's last pace (any thread reads)
+  std::optional<TimePoint> m_loop_top_due;
+  // The sleep of Throttle (and PaceLoopTop) to `target_cycle`'s host time, from `time`; with the
+  // rollback lead when `paced_lead`. Returns the target time.
+  TimePoint ThrottleSleep(s64 target_cycle, TimePoint time, bool paced_lead);
 };
 
 }  // namespace CoreTiming

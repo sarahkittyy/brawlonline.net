@@ -53,8 +53,20 @@ namespace Gprb::Replay
 // (GameplayRollback WriteSlots), and the countdown's holds carry the type. A game where everyone
 // plays on GameCube controllers simulates as before and is still written as 2 (SIM_VERSION_GC),
 // so that older builds play it; a game with a Wii Remote is 3, which they refuse.
-constexpr u32 SIM_VERSION = 3;
+// 4 (2026-11-30): the frame-end present (Engine::SetFrameEndPresent). Dolphin hands its GPU the
+// game's commands at every loop top (Engine::FlushGpuAtLoopTop), which moves when the game's GPU
+// interrupts come in emulated time. Every game is written as 4; playback plays a file of 3 or
+// less as it was recorded (no frame-end present, Dolphin's GPU fed at its own sync slots).
+constexpr u32 SIM_VERSION = 4;
+constexpr u32 SIM_VERSION_FRAME_END = 4;
+// The versions before 4: a game with a Wii Remote, and GameCube controllers alone.
+constexpr u32 SIM_VERSION_WII = 3;
 constexpr u32 SIM_VERSION_GC = 2;
+// A replay of this version presents at the frame's end and paces at the loop top.
+constexpr bool SimVersionFrameEnd(u64 sim)
+{
+  return sim >= SIM_VERSION_FRAME_END;
+}
 constexpr bool SimVersionPlays(u64 sim)
 {
   return sim >= 1 && sim <= SIM_VERSION;

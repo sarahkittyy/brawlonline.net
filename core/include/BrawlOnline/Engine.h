@@ -178,14 +178,43 @@ public:
 
   // ---- Input delay ----
   // Frames added to the delay an automatic profile picks (Aggressive, Normal, Smooth:
-  // Gprb::Session::ProfileInputDelay), for an engine whose screen shows a frame sooner than
-  // Dolphin's: its players then feel what Dolphin's players feel, with fewer rollbacks. A delay
-  // the player set in frames is kept as set. EmissaryRecomp presents each frame when the game
-  // finishes drawing it instead of at the game's copy of it during the next frame, a frame sooner.
+  // Gprb::Session::ProfileInputDelay), for an engine whose screen shows a frame sooner than the
+  // profiles were made for: its players then feel what they felt before, with fewer rollbacks. A
+  // delay the player set in frames is kept as set. Both engines present each frame when the game
+  // finishes drawing it instead of at the game's copy of it during the next frame (the frame-end
+  // present, below), ~14-15 ms sooner, and add 1.
   // (BRAWL_ONLINE_ENGINE_PROFILE_DELAY_FRAMES: an engine built against older cores can leave its
   // override out.)
 #define BRAWL_ONLINE_ENGINE_PROFILE_DELAY_FRAMES 1
   virtual int ProfileDelayFrames() const { return 0; }
+
+  // ---- The picture at the frame's end ----
+  // Brawl draws a frame's picture after the frame's logic and copies it out for display (its XFB
+  // copy) only during the next frame, after that frame's logic and its wait for the field: shown
+  // at that copy, every picture reached the screen a frame late, and the frame's pacing wait sat
+  // between its controller read and its drawing. With the frame-end present an engine shows each
+  // picture when Brawl finishes drawing it (its draw sync token 0xFFE0 at the frame's end) and
+  // paces each frame once, at the loop top, before the controllers are read: read, run, draw and
+  // show in one go, ~15 ms sooner (docs/design/frame-end-present.md).
+  // (BRAWL_ONLINE_ENGINE_FRAME_END_PRESENT: an engine built against older cores can leave these
+  // out.)
+#define BRAWL_ONLINE_ENGINE_FRAME_END_PRESENT 1
+  // Whether what runs next presents at the frame's end and paces at the loop top: the menus,
+  // offline play, live games and replays of Replay::SIM_VERSION_FRAME_END or later (true, the
+  // default); an older replay plays as it was recorded (false). Set by the session when a game
+  // starts, and back to true when it ends.
+  virtual void SetFrameEndPresent(bool /*on*/) {}
+  // At every pass's loop top of a frame-end session (re-runs too), before its snapshot save: the
+  // engine hands its GPU what the game sent it, so the frame that just ended can be shown before
+  // the loop top's pacing wait. Dolphin's deterministic GPU thread only gets the FIFO the CPU
+  // thread preprocessed, at its sync slots; the loop top's preprocessing moves when the game's GPU
+  // interrupts come in emulated time, which is why a frame-end session is a new SIM_VERSION.
+  virtual void FlushGpuAtLoopTop() {}
+  // At a frame-end session's loop top, outside re-runs, before the local controllers are read:
+  // the frame's pacing wait (to the loop top's due time, less a coming rollback's lead). Returns
+  // whether it paced there (the session then reads the local controller again after it); false for
+  // an engine that paces its loop top itself (EmissaryRecomp's RunLoop, before the session's hook).
+  virtual bool PaceLoopTop() { return false; }
 };
 
 // The process's engine (Dolphin registers its own at start-up; EmissaryRecomp its own).

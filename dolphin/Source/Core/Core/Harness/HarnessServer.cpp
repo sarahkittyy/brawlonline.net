@@ -518,6 +518,8 @@ Result CmdStatus(const Args&)
     p["immediate_xfb"] = picojson::value(Config::Get(Config::GFX_HACK_IMMEDIATE_XFB));
     p["presents"] = Num(ps.presents);
     p["duplicate_presents"] = Num(ps.duplicate_presents);
+    p["frame_end_presents"] = Num(ps.frame_end_presents);
+    p["frame_end_fallbacks"] = Num(ps.frame_end_fallbacks);
     p["displayed_frames"] = Num(ps.displayed_frames);
     p["displayed_frames_after_resim"] = Num(ps.displayed_frames_after_resim);
     picojson::array all, after;

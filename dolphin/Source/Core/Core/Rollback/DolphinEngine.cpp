@@ -4,6 +4,7 @@
 #include "Core/Rollback/DolphinEngine.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
 
 #include "AudioCommon/AudioCommon.h"
@@ -19,6 +20,8 @@
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/Rollback/RollbackManager.h"
 #include "Core/System.h"
+#include "VideoCommon/Fifo.h"
+#include "VideoCommon/VideoConfig.h"
 
 namespace Rollback
 {
@@ -210,6 +213,29 @@ public:
   {
     const auto m = Rollback::RollbackManager::Get().PartialSkippedStats();
     return {m.begin(), m.end()};
+  }
+
+  // The frame-end present (Engine.h; CoreTiming::PaceLoopTop, PresentStats::FrameEndShows).
+  void SetFrameEndPresent(bool on) override { Timing().SetFrameEndPresent(on); }
+  void FlushGpuAtLoopTop() override { Core::System::GetInstance().GetFifo().RunGpuAtLoopTop(); }
+  bool PaceLoopTop() override { return Timing().PaceLoopTop(); }
+  // The picture comes a frame sooner with the frame-end present: a frame more for the profiles
+  // (PR #83's reason), when this Dolphin shows it at the frame's end (immediate XFB, EFB copies to
+  // VRAM, not turned off for A/B runs). Asked when a game's delay is picked, before it runs.
+  int ProfileDelayFrames() const override
+  {
+    static const bool pacing_off = [] {
+      const char* e = std::getenv("PPR_FRAME_END_PACING");
+      return e && *e == '0';
+    }();
+    static const bool sim_off = [] {
+      const char* e = std::getenv("PPR_GPRB_FRAME_END");
+      return e && *e == '0';
+    }();
+    return !pacing_off && !sim_off && g_ActiveConfig.bImmediateXFB &&
+                   g_backend_info.bSupportsCopyToVram && !g_ActiveConfig.bDisableCopyToVRAM ?
+               1 :
+               0;
   }
 
 private:

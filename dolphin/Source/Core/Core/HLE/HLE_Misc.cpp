@@ -14,6 +14,7 @@
 #include "Core/HW/CPU.h"
 #include "Core/HW/EXI/EXI_DeviceIPL.h"
 #include "Core/HW/Memmap.h"
+#include "Core/HW/SI/SI.h"
 #include "Core/Harness/Harness.h"
 #include "Core/Host.h"
 #include "Core/NetPlayClient.h"
@@ -30,6 +31,7 @@
 #include "Core/Rollback/RollbackManager.h"
 #include "Core/System.h"
 #include "VideoCommon/BPStructs.h"
+#include "VideoCommon/Fifo.h"
 
 namespace HLE_Misc
 {
@@ -199,6 +201,24 @@ void BrawlbackGekkoNetUnconditionalFrame(const Core::CPUThreadGuard& guard)
 
   if (!netplay_running || !rollback_mode)
   {
+    // The frame-end present outside a gameplay session (offline play, the menus): the frame's
+    // pacing wait is here, before the game reads its controllers, and they are read again after
+    // it (CoreTiming::PaceLoopTop; docs/design/frame-end-present.md). A running session paces in
+    // its own loop top (Gprb::Session::OnLoopTop returned above).
+    // (Single core runs the GPU's FIFO at its own sync slots: the frame that just ended goes to it now,
+    // as a session's loop top does, so it is shown before the wait.)
+    // Not in a match's synchronized frames (its countdown runs here too): those pace the old way.
+    if (Gprb::Session::InMatchSimulation())
+    {
+      core_timing.StopLoopTopPacing();
+    }
+    else if (core_timing.LoopTopPacingWanted())
+    {
+      system.GetFifo().RunGpuAtLoopTop();
+      if (core_timing.PaceLoopTop())
+        system.GetSerialInterface().RelatchInputs();
+    }
+    Rollback::PresentStats::FrameEndTrace('T');
     gekko_sync_activated = false;
     NetPlay::SetGekkoCpuStalled(false);
     core_timing.SetRollbackResimulating(false);
