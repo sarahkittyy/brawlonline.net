@@ -24,6 +24,8 @@
 
 #include <fmt/format.h>
 
+#include "BrawlOnline/Config/OnlineSettings.h"
+#include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
 #include "Common/StringUtil.h"
@@ -1389,5 +1391,32 @@ std::optional<std::string> HarnessRequest(const std::string& command, const pico
     return std::nullopt;
   }
   return "unknown chat command";
+}
+
+void PollLauncherFile(const std::string& online_dir)
+{
+  const std::string path = online_dir + "chat-settings.json";
+  if (!File::Exists(path))
+    return;
+  std::string text;
+  const bool read = File::GetSize(path) <= 4096 && File::ReadFileToString(path, text);
+  File::Delete(path, File::IfAbsentBehavior::NoConsoleWarning);
+  picojson::value v;
+  if (!read || !picojson::parse(v, text).empty() || !v.is<picojson::object>())
+  {
+    WARN_LOG_FMT(BRAWLBACK, "chat-settings.json unreadable or not a JSON object: ignored");
+    return;
+  }
+  const auto& o = v.get<picojson::object>();
+  const picojson::value* version = Get(o, "version");
+  const picojson::value* disabled = Get(o, "disabled");
+  if (!version || !version->is<double>() || version->get<double>() != 1 || !disabled ||
+      !disabled->is<bool>())
+  {
+    WARN_LOG_FMT(BRAWLBACK, "chat-settings.json: not version 1 with disabled: ignored");
+    return;
+  }
+  INFO_LOG_FMT(BRAWLBACK, "launcher: chat {}", disabled->get<bool>() ? "disabled" : "enabled");
+  Config::SetBaseOrCurrent(Config::ONLINE_DISABLE_CHAT, disabled->get<bool>());
 }
 }  // namespace Online::Chat

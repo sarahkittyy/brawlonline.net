@@ -121,9 +121,11 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
     await dolphinManager.writeQuickChat();
   });
 
+  // Disable Chat: a running game takes it within a second (spectator chat: spectate/setup.ts).
   settingsManager.onSettingChange("disableChat", async (disableChat) => {
     const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
     await installation.updateSettings({ disableChat });
+    await dolphinManager.sendChatSettingsToGame(disableChat);
   });
 
   settingsManager.onSettingChange("enableStreamGames", async (enableStreamGames) => {

@@ -131,6 +131,10 @@ bool IsHidden(const std::string& uid);
 // written (a missing file is an empty list; a damaged one keeps the list as it was). Not for the
 // CPU or GPU thread: TakeOutbox calls it on the Rooms thread at most once a second.
 void CheckIgnoreFile();
+// chat-settings.json in the launcher's online folder (Settings > Social > Disable Chat, changed
+// while the game runs): {"version": 1, "disabled": bool}. Taken into [Online] DisableChat
+// (Dolphin.ini, which the launcher writes too) and deleted. Rooms' file poll calls it.
+void PollLauncherFile(const std::string& online_dir);
 // Reports this member's recent messages (at most MAX_REPORTED_MESSAGES) to mm.
 bool Report(const std::string& uid, const std::string& reason);
 

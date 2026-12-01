@@ -1868,6 +1868,7 @@ void Thread()
       PollJoinRequest();
       PollInputDelayRequest();
       InputView::PollLauncherFile(OnlineDir());
+      Chat::PollLauncherFile(OnlineDir());
       QuickChat::PollFile(OnlineDir());
       ModsRoom::Files(OnlineDir());
       // Room watch's clips: the kept games' files, the clips for the launcher (Online/RoomWatch.h).

@@ -479,6 +479,21 @@ export class DolphinManager {
     await rename(tmp, file);
   }
 
+  /**
+   * The Disable Chat setting changed: chat-settings.json in the netplay online folder, which a
+   * running game (Dolphin or EmissaryRecomp) takes within a second (Online::Chat::PollLauncherFile)
+   * and deletes. Its Dolphin.ini has it already. Written when nothing runs too: the next game reads
+   * the same value from Dolphin.ini anyway.
+   */
+  async sendChatSettingsToGame(disableChat: boolean): Promise<void> {
+    const dir = this.netplayOnlineDir();
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, "chat-settings.json");
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    await writeFile(tmp, JSON.stringify({ version: 1, disabled: disableChat }));
+    await rename(tmp, file);
+  }
+
   /** The netplay User folder (its `Config` has the controller settings). */
   netplayUserFolder(): string {
     return this.getInstallation(DolphinLaunchType.NETPLAY).userFolder;
