@@ -1355,9 +1355,10 @@ def brawlback_peer(args: argparse.Namespace) -> None:
     sys.exit(subprocess.call(cmd))
 
 
-def brawlback_client_env(cfg: dict, profile_name: str) -> dict[str, str]:
+def brawlback_client_env(cfg: dict, profile_name: str, account: str | None = None) -> dict[str, str]:
     """What points a staging launcher at the stand-in: its server, a test player per profile (a is
-    1, b is 2, ...), Brawlback's release and Project+'s from the kept zips, its Dolphin without sound."""
+    1, b is 2, ...) named after the profile's staging account (Red, Blue, ...; else "Player N"),
+    Brawlback's release and Project+'s from the kept zips, its Dolphin without sound."""
     kept, _ = brawlback_release()
     env = {
         "PPO_BRAWLBACK_SERVER": f"ws://127.0.0.1:{brawlback_port(cfg)}",
@@ -1366,6 +1367,8 @@ def brawlback_client_env(cfg: dict, profile_name: str) -> dict[str, str]:
         # No sound: Brawlback's Dolphin takes this from its Dolphin.ini, not from arguments.
         "PPO_BRAWLBACK_DOLPHIN_INI": json.dumps({"DSP": {"Volume": "0", "Backend": "No Audio Output"}}),
     }
+    if account:
+        env["PPO_BRAWLBACK_TEST_NAME"] = account
     zips = sorted(PPLUS_CACHE.glob("pplus-*.zip"))
     if zips:
         env["PPO_BRAWLBACK_PPLUS_ZIP"] = str(zips[-1])
@@ -1427,8 +1430,9 @@ def win_run(args: argparse.Namespace) -> None:
     if getattr(args, "brawlback", False):
         if not brawlback_pid():
             say("warning: the Brawlback stand-in is not running (`brawlback up`)")
-        env.update(brawlback_client_env(cfg, args.profile))
-        say(f"Brawlback crossplay goes to the stand-in, as its test player {env['PPO_BRAWLBACK_TEST_PLAYER']}")
+        env.update(brawlback_client_env(cfg, args.profile, account))
+        say(f"Brawlback crossplay goes to the stand-in, as its test player {env['PPO_BRAWLBACK_TEST_PLAYER']}"
+            + (f" ({account})" if account else ""))
     flags = 0x00000008 | 0x00000200  # detached, own process group
     subprocess.Popen([str(exe)], cwd=exe.parent, env=env, creationflags=flags,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

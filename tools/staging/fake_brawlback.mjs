@@ -1,7 +1,7 @@
 // A stand-in for Brawlback's matchmaking server, for staging and the launcher's tests
 // (docs/design/brawlback-crossplay.md). It speaks what Brawlback's client v1.0.0 speaks:
 //
-//   HTTP   POST /v1/test/session {player}        -> {token, user}   (numbered test players)
+//   HTTP   POST /v1/test/session {player, name?} -> {token, user}   (numbered test players)
 //          POST /v1/accounts/session {code, ...}  -> {token, user}   (any code: test player 1)
 //          GET  /v1/account/profile               -> {user}
 //          DELETE /v1/accounts/session
@@ -106,15 +106,16 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
     log(JSON.stringify(event));
   };
 
-  const userOf = (player) => ({
+  // A name (staging: the profile's staging account) in place of "Player N".
+  const userOf = (player, name) => ({
     id: `test-player-${player}`,
-    username: `player${player}`,
-    display_name: `Player ${player}`,
+    username: name ? name.toLowerCase() : `player${player}`,
+    display_name: name || `Player ${player}`,
     country_code: "US",
   });
-  const newSession = (player) => {
+  const newSession = (player, name) => {
     const token = id(24);
-    const user = userOf(player);
+    const user = userOf(player, name);
     sessions.set(token, user);
     return { token, user };
   };
@@ -490,7 +491,8 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
       const body = await readBody(request);
       const player = Number(body.player);
       if (!Number.isInteger(player) || player < 1 || player > 99) return reply(response, 400, { error: "Invalid player" });
-      return reply(response, 200, newSession(player));
+      const name = typeof body.name === "string" ? body.name.trim().slice(0, 32) : "";
+      return reply(response, 200, newSession(player, name || undefined));
     }
     if (route === "POST /v1/accounts/session") {
       const body = await readBody(request);

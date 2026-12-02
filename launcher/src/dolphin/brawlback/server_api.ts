@@ -113,14 +113,14 @@ export class BrawlbackServerApi {
   }
 
   /** A numbered test player's session: only a server on this computer has them. */
-  async createTestSession(player: number): Promise<BrawlbackSession> {
+  async createTestSession(player: number, name?: string): Promise<BrawlbackSession> {
     if (!isLocalServer(this.serverUrl)) {
       throw new Error("Test sessions need a Brawlback server on this computer");
     }
     const response = await this.fetchFn(`${this.base}/v1/test/session`, {
       method: "POST",
       headers: this.headers({ "content-type": "application/json" }),
-      body: JSON.stringify({ player }),
+      body: JSON.stringify(name ? { player, name } : { player }),
     });
     const payload = await readJson(response);
     if (!response.ok) {

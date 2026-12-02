@@ -121,6 +121,8 @@ export type BrawlbackOptions = {
   saveSession: (session: BrawlbackSession | null) => Promise<void>;
   /** A test server's numbered player instead of the browser sign-in. */
   testPlayer?: number;
+  /** The test player's name (staging: the profile's staging account), else the server's "Player N". */
+  testName?: string;
   /** The Brawl disc image of Settings > Game, or null. */
   isoPath: () => string | null;
   /** The netplay User folder: its controller settings, and Project+'s card as installed. */
@@ -430,7 +432,7 @@ export class Brawlback {
     try {
       let session: BrawlbackSession;
       if (this.opts.testPlayer !== undefined) {
-        session = await this.api.createTestSession(this.opts.testPlayer);
+        session = await this.api.createTestSession(this.opts.testPlayer, this.opts.testName);
       } else {
         const answer = await (this.opts.signIn ?? signInWithBrowser)({
           mode,

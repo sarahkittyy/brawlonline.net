@@ -98,6 +98,7 @@ export default function setupBrawlbackIpc({
   // release zips from files, and Dolphin's window placed and silent.
   const serverUrl = env("PPO_BRAWLBACK_SERVER");
   const testPlayer = Number(env("PPO_BRAWLBACK_TEST_PLAYER"));
+  const testName = env("PPO_BRAWLBACK_TEST_NAME");
   const zip = env("PPO_BRAWLBACK_ZIP");
   const localRelease: BrawlbackRelease | undefined = zip
     ? { version: env("PPO_BRAWLBACK_ZIP_VERSION") ?? "local", url: pathToFileURL(zip).toString(), size: 0 }
@@ -152,7 +153,7 @@ export default function setupBrawlbackIpc({
         openUrl: (url) => shell.openExternal(url),
         loadSession,
         saveSession,
-        ...(Number.isInteger(testPlayer) && testPlayer > 0 ? { testPlayer } : {}),
+        ...(Number.isInteger(testPlayer) && testPlayer > 0 ? { testPlayer, ...(testName ? { testName } : {}) } : {}),
         ...(localRelease ? { release: localRelease } : {}),
         ...(pplusZip ? { pplusZipUrl: pathToFileURL(pplusZip).toString() } : {}),
         dolphinArgs,

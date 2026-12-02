@@ -600,6 +600,14 @@ describe("Brawlback crossplay", () => {
     await expect(connecting).rejects.toThrow();
     expect(a.brawlback.state().status).toBe("signedOut");
   });
+
+  it("names a test player after staging's account, again after a disconnect", async () => {
+    const a = await player(1, { fresh: true, signedIn: false, options: { testPlayer: 3, testName: "Red" } });
+    expect((await a.brawlback.connect()).account).toMatchObject({ id: "test-player-3", displayName: "Red" });
+    await a.brawlback.disconnect();
+    expect(a.brawlback.state().status).toBe("signedOut");
+    expect((await a.brawlback.connect()).account).toMatchObject({ id: "test-player-3", displayName: "Red" });
+  });
   // ---- rooms ----
 
   /** A player on Brawlback's own client: hosts rooms on the stand-in. */
