@@ -4,7 +4,7 @@
 import type { PublicModRoom } from "@accounts/types";
 import type { GameEntry, GamesState } from "@dolphin/games/types";
 import { matchRoom } from "@dolphin/mods/room_match";
-import type { ModBuild } from "@dolphin/mods/types";
+import type { ModBuild, ModRoom } from "@dolphin/mods/types";
 
 /** The order of the games that are not starred (starred ones are always first). */
 export type GameOrder = "players" | "name" | "recent";
@@ -212,6 +212,23 @@ export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
     .map((item, at) => ({ item, at }))
     .sort((a, b) => Number(b.item.starred) - Number(a.item.starred) || by(a.item, b.item) || a.at - b.at)
     .map((x) => x.item);
+}
+
+/**
+ * A search's own room is for two (Sarah's board, 2026-12-02: "queue matchmaking rooms should be 2player"): the
+ * slots its host closes once the room is open. One seat stays beside the host's, the one a player already has or
+ * else the first free one; every other free slot is closed. None for a room this player does not host.
+ */
+export function searchRoomSlotsToClose(room: Pick<ModRoom, "host" | "you" | "slots">): number[] {
+  if (room.you !== room.host) {
+    return [];
+  }
+  const others = room.slots.filter((s) => s.slot !== room.host);
+  const free = others
+    .filter((s) => s.open && !s.player)
+    .map((s) => s.slot)
+    .sort((a, b) => a - b);
+  return others.some((s) => s.player) ? free : free.slice(1);
 }
 
 /** What Play would download first: the game's whole pack, or nothing for a game that is here and current. */

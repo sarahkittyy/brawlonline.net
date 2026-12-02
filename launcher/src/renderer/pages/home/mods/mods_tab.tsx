@@ -52,7 +52,7 @@ import { AddBuildDialog, formatSaveSummary } from "./add_build_dialog";
 import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
 import type { GameItem } from "./game_items";
-import { roomToJoin } from "./game_items";
+import { roomToJoin, searchRoomSlotsToClose } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
 import { ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
@@ -111,6 +111,10 @@ export const ModsTab = React.memo(function ModsTab() {
   const [replacing, setReplacing] = useState<{ source: string; current: ModSaveInfo } | null>(null);
   // The game whose save is being read: an answer for another one (opened before) is dropped.
   const saveFor = useRef<string | null>(null);
+  // Play opened a room of its own (no player was waiting): it is made a room for two when it is open.
+  const searchRoom = useRef(false);
+  const closingSlots = useRef(false);
+  const askedSlot = useRef({ slot: 0, at: 0 });
   // A room whose game the player does not have (a code typed in, or a public room), or has with
   // a part that differs (`closest`: a code typed in; the public rooms' list shows that itself).
   const [missing, setMissing] = useState<MissingGame | null>(null);
@@ -315,6 +319,8 @@ export const ModsTab = React.memo(function ModsTab() {
         action === "play" && publicRooms.kind === "ready"
           ? roomToJoin({ ...item, build }, publicRooms.rooms, state?.status?.room?.code ?? null)
           : null;
+      // A search that opens its own room: a room for two, once it is open (the effect below).
+      searchRoom.current = action === "play" && !waiting;
       await start(build, () =>
         waiting
           ? joinRoom(build.id, waiting.code)
@@ -326,6 +332,42 @@ export const ModsTab = React.memo(function ModsTab() {
       setStarting(null);
     }
   };
+
+  // A search's own room is for two (Sarah's board, 2026-12-02: "queue matchmaking rooms should be 2player"): Dolphin
+  // opens every room with four slots, so its host closes the others as soon as the room says its slots. One request
+  // at a time, the next when the room shows the last one done: Dolphin reads a single request file, and a second
+  // request written at once replaced the first (one slot stayed open). Once per room: the host can open them again.
+  const hostedRoom = state?.status?.room ?? null;
+  const dolphinRuns = !!state?.running;
+  useEffect(() => {
+    if (!dolphinRuns) {
+      closingSlots.current = false;
+      return;
+    }
+    if (!hostedRoom) {
+      return;
+    }
+    if (searchRoom.current) {
+      searchRoom.current = false;
+      closingSlots.current = true;
+    }
+    if (!closingSlots.current) {
+      return;
+    }
+    const [slot] = searchRoomSlotsToClose(hostedRoom);
+    if (slot === undefined) {
+      closingSlots.current = false;
+      return;
+    }
+    // The room's state comes several times a second: the same slot is asked again only after a while.
+    const now = Date.now();
+    if (askedSlot.current.slot === slot && now - askedSlot.current.at < 2000) {
+      return;
+    }
+    askedSlot.current = { slot, at: now };
+    void modsService.request({ op: "slot", slot, open: false }).catch(showError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dolphinRuns, hostedRoom]);
 
   /** Join on a room of a catalog game the player does not have: its download, then the join. */
   const installAndJoin = async (room: PublicModRoom, entry: GameEntry) => {

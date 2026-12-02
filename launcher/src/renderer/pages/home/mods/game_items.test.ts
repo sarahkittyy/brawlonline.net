@@ -4,7 +4,7 @@ import type { ModBuild } from "@dolphin/mods/types";
 import { describe, expect, it } from "vitest";
 
 import type { GameItem } from "./game_items";
-import { buildGameItems, needsDownload, roomGame, roomToJoin } from "./game_items";
+import { buildGameItems, needsDownload, roomGame, roomToJoin, searchRoomSlotsToClose } from "./game_items";
 
 const DISC = "d".repeat(40);
 const build = (id: string, over: Partial<ModBuild> = {}): ModBuild => ({
@@ -224,6 +224,26 @@ describe("the games of the page", () => {
     expect(keys("name")).toEqual(["game:alpha", "game:mid", "game:zulu"]);
     expect(keys("recent")).toEqual(["game:mid", "game:alpha", "game:zulu"]);
     expect(keys("name", ["game:zulu"])).toEqual(["game:zulu", "game:alpha", "game:mid"]);
+  });
+});
+
+describe("a search's own room", () => {
+  const slots = (...taken: number[]) =>
+    [1, 2, 3, 4].map((slot) => ({
+      slot,
+      open: true,
+      ...(taken.includes(slot) ? { player: { name: "p" } as never } : {}),
+    }));
+
+  it("is for two: its host closes every free slot but one", () => {
+    expect(searchRoomSlotsToClose({ host: 1, you: 1, slots: slots(1) })).toEqual([3, 4]);
+    // Someone is in already: theirs is the other seat, wherever it is.
+    expect(searchRoomSlotsToClose({ host: 1, you: 1, slots: slots(1, 3) })).toEqual([2, 4]);
+    // A slot that is closed already stays as it is.
+    const closed = slots(1).map((s) => (s.slot === 2 ? { ...s, open: false } : s));
+    expect(searchRoomSlotsToClose({ host: 1, you: 1, slots: closed })).toEqual([4]);
+    // Not the host: nothing to ask.
+    expect(searchRoomSlotsToClose({ host: 1, you: 2, slots: slots(1, 2) })).toEqual([]);
   });
 });
 
