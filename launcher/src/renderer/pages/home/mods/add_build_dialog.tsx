@@ -36,6 +36,11 @@ export type AddBuildInitial = {
   /** Files of the game that are no longer where they were picked: each shows red with what to do until another
    * is selected. */
   missing?: ModBuildFile[];
+  /** The game plays on the Brawl disc set in Settings (a Brawl mod; `followBrawlDisc` in mods_manager.ts): its disc
+   * is not shown, unless it is missing. */
+  settingsDisc?: boolean;
+  /** The Brawl disc set in Settings: a new game's disc once a mod launcher is picked without one. */
+  brawlDisc?: string | null;
   /** A built-in game being edited (Brawl Online's own P+, or Brawl): its files are not the player's
    * to change, only its save. */
   builtIn?: boolean;
@@ -165,6 +170,8 @@ export const AddBuildDialog = ({
   const missingNote = (field: ModBuildFile, value: string | null, text: string) =>
     missing(field, value) ? <div className={styles.missingFile}>{text}</div> : null;
 
+  const hideDisc = !!initial?.settingsDisc && !!discPath && !missing("disc", discPath);
+
   const add = async () => {
     if (!discPath) {
       return;
@@ -226,7 +233,7 @@ export const AddBuildDialog = ({
           onChange={(e) => setName(e.target.value)}
           margin="dense"
         />
-        <div {...pulse("disc")}>
+        <div {...pulse("disc")} hidden={hideDisc}>
           <div>{Messages.disc()}</div>
           <PathInput
             value={discPath ?? ""}
@@ -242,7 +249,11 @@ export const AddBuildDialog = ({
           <PathInput
             value={launcherPath ?? ""}
             placeholder={Messages.launcherHelp()}
-            onSelect={setLauncherPath}
+            onSelect={(file) => {
+              setLauncherPath(file);
+              // A mod's launcher: it plays on the Brawl disc set in Settings unless another disc is picked.
+              setDiscPath((disc) => disc ?? initial?.brawlDisc ?? null);
+            }}
             options={{ filters: DOL_FILTERS }}
             endAdornment={clearButton(launcherPath, () => setLauncherPath(null))}
             error={missing("launcher", launcherPath)}

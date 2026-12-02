@@ -170,17 +170,50 @@ describe("rehashChanged", () => {
   });
 });
 
-describe("missingFiles", () => {
+describe("checkFiles", () => {
   it("names the files of a game that are no longer where they were picked (Play opens its edit window on them)", async () => {
     const sdPath = path.join(tmp, "sd.raw");
     await writeFile(sdPath, "card");
     const moved = await oldBuild("moved", { launcherPath: path.join(tmp, "gone", "boot.dol"), sdPath });
     const { mods } = manager([moved, await oldBuild("fine")]);
-    expect(await mods.missingFiles("fine")).toEqual([]);
-    expect(await mods.missingFiles("moved")).toEqual(["launcher"]);
+    expect((await mods.checkFiles("fine")).missing).toEqual([]);
+    expect((await mods.checkFiles("moved")).missing).toEqual(["launcher"]);
     await rm(moved.discPath);
     await rm(sdPath);
-    expect(await mods.missingFiles("moved")).toEqual(["disc", "launcher", "sd"]);
+    expect((await mods.checkFiles("moved")).missing).toEqual(["disc", "launcher", "sd"]);
+  });
+});
+
+describe("Brawl mods on the Settings disc", () => {
+  it("move to the Brawl disc set in Settings, with their hash; another game keeps its disc", async () => {
+    const settingsDisc = path.join(tmp, "Brawl (Rev 2).rvz");
+    await writeFile(settingsDisc, "rev 2");
+    const builtIn = await oldBuild("brawl", { builtIn: true, builtInGame: "brawl", discPath: settingsDisc });
+    builtIn.parts = { disc: BRAWL_NTSC_U_DISC, launcher: null, sd: false, sdCard: null };
+    const mod = await oldBuild("rex", { launcherPath: path.join(tmp, "rex.elf") });
+    await writeFile(mod.launcherPath!, "rex");
+    mod.parts = { disc: BRAWL_NTSC_U_DISC, launcher: "rex", sd: false, sdCard: null };
+    const other = await oldBuild("tvc", { gameId: "STKE08" });
+    const { mods, builds } = manager([builtIn, mod, other], {
+      modBuilds: [builtIn, mod, other],
+      settings: { isoPath: settingsDisc },
+    });
+    // Its own copy of Brawl is gone: Play finds nothing missing, the game is on the Settings disc.
+    await rm(mod.discPath);
+    const files = await mods.checkFiles("rex");
+    expect(files.missing).toEqual([]);
+    expect(files.build.discPath).toBe(settingsDisc);
+    expect(files.build.hash).toBe(mod.hash);
+    expect(builds().find((b) => b.id === "tvc")!.discPath).toBe(other.discPath);
+  });
+
+  it("keep their disc while no game on the Settings disc was checked as Brawl", async () => {
+    const settingsDisc = path.join(tmp, "unchecked.iso");
+    await writeFile(settingsDisc, "?");
+    const mod = await oldBuild("rex");
+    mod.parts = { disc: BRAWL_NTSC_U_DISC, launcher: null, sd: false, sdCard: null };
+    const { mods } = manager([mod], { modBuilds: [mod], settings: { isoPath: settingsDisc } });
+    expect((await mods.checkFiles("rex")).build.discPath).toBe(mod.discPath);
   });
 });
 

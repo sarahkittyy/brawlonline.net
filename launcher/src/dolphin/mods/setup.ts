@@ -6,6 +6,7 @@ import electronLog from "electron-log";
 import type { DolphinManager } from "../manager";
 import {
   ipc_modsAddBuild,
+  ipc_modsCheckFiles,
   ipc_modsCheckRoomCards,
   ipc_modsCodeLists,
   ipc_modsConfigureControllers,
@@ -19,7 +20,6 @@ import {
   ipc_modsInspectFolder,
   ipc_modsJoin,
   ipc_modsJoinByCode,
-  ipc_modsMissingFiles,
   ipc_modsOpenSaveFolder,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
@@ -135,7 +135,7 @@ export default function setupModsIpc({
     await mods.configureControllers();
     return { success: true };
   });
-  ipc_modsMissingFiles.main!.handle(async ({ id }) => ({ files: await mods.missingFiles(id) }));
+  ipc_modsCheckFiles.main!.handle(async ({ id }) => await mods.checkFiles(id));
   ipc_modsSaveInfo.main!.handle(async ({ id }) => ({ save: await mods.saveInfo(id) }));
   ipc_modsCodeLists.main!.handle(async ({ id }) => await mods.codeLists(id));
   ipc_modsSetCodes.main!.handle(async ({ id, codes }) => ({ codes: await mods.setCodes(id, codes) }));

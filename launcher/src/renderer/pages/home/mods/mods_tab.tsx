@@ -1,11 +1,12 @@
 import type { PublicModRoom } from "@accounts/types";
 import { withoutIpcPrefix } from "@common/disk_space";
+import { BRAWL_NTSC_U_DISC } from "@dolphin/brawl_disc";
 import type { GameEntry } from "@dolphin/games/types";
 import { QUEUE_UNRANKED } from "@dolphin/hand_off_target";
 import type {
   ModBuild,
   ModBuildCodes,
-  ModBuildFile,
+  ModBuildFiles,
   ModBuildInput,
   ModCodeLists,
   ModRoomRequest,
@@ -232,9 +233,9 @@ export const ModsTab = React.memo(function ModsTab() {
       setError(null);
       // A file the player picked that is gone (moved, renamed): the game's edit window, that field red, to pick it
       // again (Sarah's board, 2026-12-02), not a line over the page.
-      const missing = build.builtIn ? [] : await missingFiles(build.id);
-      if (missing.length > 0) {
-        openEdit(build, undefined, missing);
+      const files = build.builtIn ? null : await checkFiles(build);
+      if (files && files.missing.length > 0) {
+        openEdit(files.build, undefined, files.missing);
         return;
       }
       try {
@@ -425,7 +426,9 @@ export const ModsTab = React.memo(function ModsTab() {
   const onAdd = async (input: ModBuildInput) => {
     try {
       if (editingId) {
-        await modsService.updateBuild(editingId, input);
+        // A disc not shown is left as it is (it follows the Settings disc).
+        const { discPath: _disc, ...rest } = input;
+        await modsService.updateBuild(editingId, adding?.settingsDisc ? rest : input);
       } else {
         await modsService.addBuild(input);
       }
@@ -448,6 +451,7 @@ export const ModsTab = React.memo(function ModsTab() {
         kind: "mod",
         name: parts.name,
         discPath: isoPath,
+        settingsDisc: true,
         launcherPath: parts.launcherPath,
         sdPath: parts.sdPath,
       });
@@ -456,16 +460,24 @@ export const ModsTab = React.memo(function ModsTab() {
     }
   };
 
-  // The game's files that are gone; none when the check fails or takes long (a drive that does not answer).
-  const missingFiles = (id: string): Promise<ModBuildFile[]> =>
-    Promise.race([
-      modsService.missingFiles(id).catch(() => []),
-      new Promise<ModBuildFile[]>((resolve) => setTimeout(() => resolve([]), 2000)),
+  // The game as it is now and its files that are gone; as it was, none gone, when the check fails or takes long (a
+  // drive that does not answer).
+  const checkFiles = (build: ModBuild): Promise<ModBuildFiles> => {
+    const asIs: ModBuildFiles = { build, missing: [] };
+    return Promise.race([
+      modsService.checkFiles(build.id).catch(() => asIs),
+      new Promise<ModBuildFiles>((resolve) => setTimeout(() => resolve(asIs), 2000)),
     ]);
+  };
 
   // The edit window: the game's files (any that are gone in red), and a Wii game's save.
   const editBuild = async (build: ModBuild) => {
-    openEdit(build, undefined, build.builtIn ? [] : await missingFiles(build.id));
+    if (build.builtIn) {
+      openEdit(build);
+      return;
+    }
+    const files = await checkFiles(build);
+    openEdit(files.build, undefined, files.missing);
   };
   const openEdit = (build: ModBuild, highlight?: AddBuildInitial["highlight"], missing?: ModBuildFile[]) => {
     setEditingId(build.id);
@@ -479,6 +491,9 @@ export const ModsTab = React.memo(function ModsTab() {
       sdPath: build.sdPath ?? null,
       highlight,
       missing,
+      settingsDisc:
+        !build.builtIn && !!isoPath && build.discPath === isoPath && build.parts?.disc === BRAWL_NTSC_U_DISC,
+      brawlDisc: isoPath,
     });
     saveFor.current = build.id;
     setSaveInfo("loading");
@@ -615,7 +630,7 @@ export const ModsTab = React.memo(function ModsTab() {
         onDismissError={() => void modsService.dismissError().catch(() => undefined)}
         onAddBuild={() => {
           setEditingId(null);
-          setAdding({ kind: "game", name: "", discPath: null, launcherPath: null, sdPath: null });
+          setAdding({ kind: "game", name: "", discPath: null, launcherPath: null, sdPath: null, brawlDisc: isoPath });
         }}
         onEditBuild={(build) => void editBuild(build)}
         onAddFolder={() => void onAddFolder()}

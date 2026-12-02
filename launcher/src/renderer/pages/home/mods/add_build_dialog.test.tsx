@@ -30,6 +30,54 @@ describe("AddBuildDialog", () => {
     expect(showOpenDialog).toHaveBeenCalled();
   });
 
+  it("shows no disc for a game on the Brawl disc set in Settings, unless it is missing", () => {
+    const onSettingsDisc = { ...moved, missing: [], settingsDisc: true };
+    const shown = render(
+      <AddBuildDialog initial={onSettingsDisc} onClose={() => undefined} onAdd={async () => undefined} />,
+    );
+    expect(shown.getByText(Messages.disc()).parentElement!.hidden).toBe(true);
+    shown.unmount();
+    const gone = render(
+      <AddBuildDialog
+        initial={{ ...onSettingsDisc, missing: ["disc"] }}
+        onClose={() => undefined}
+        onAdd={async () => undefined}
+      />,
+    );
+    expect(gone.getByText(Messages.disc()).parentElement!.hidden).toBe(false);
+  });
+
+  it("puts a new mod on the Brawl disc set in Settings once its launcher is picked", async () => {
+    const showOpenDialog = vi.fn(async () => ({ canceled: false, filePaths: ["D:/Mods/boot.elf"] }));
+    (window as any).electron = { common: { showOpenDialog } };
+    const onAdd = vi.fn(async () => undefined);
+    const { getAllByText, getByText } = render(
+      <AddBuildDialog
+        initial={{
+          kind: "game",
+          name: "",
+          discPath: null,
+          launcherPath: null,
+          sdPath: null,
+          brawlDisc: "E:/Brawl.iso",
+        }}
+        onClose={() => undefined}
+        onAdd={onAdd}
+      />,
+    );
+    // The launcher's Select (the second of the three).
+    fireEvent.click(getAllByText("Select")[1]);
+    await vi.waitFor(() =>
+      expect((getByText(Messages.add()) as HTMLButtonElement).closest("button")!.disabled).toBe(false),
+    );
+    fireEvent.click(getByText(Messages.add()));
+    await vi.waitFor(() =>
+      expect(onAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ discPath: "E:/Brawl.iso", launcherPath: "D:/Mods/boot.elf" }),
+      ),
+    );
+  });
+
   it("says nothing of a game whose files are all there", () => {
     const { queryByText } = render(
       <AddBuildDialog initial={{ ...moved, missing: [] }} onClose={() => undefined} onAdd={async () => undefined} />,

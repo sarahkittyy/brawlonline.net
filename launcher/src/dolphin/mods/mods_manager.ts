@@ -54,6 +54,7 @@ import type {
   ModBuild,
   ModBuildCodes,
   ModBuildFile,
+  ModBuildFiles,
   ModBuildInput,
   ModCode,
   ModCodeLists,
@@ -422,8 +423,48 @@ export class ModsManager {
       .then(() => this.doRefreshBuiltIn("brawl"))
       .catch((err) => log.warn(`Brawl in Other Games: ${err}`))
       .then(() => this.doRefreshCatalogGames())
-      .catch((err) => log.warn(`The catalog's games in Other Games: ${err}`));
+      .catch((err) => log.warn(`The catalog's games in Other Games: ${err}`))
+      .then(() => this.followBrawlDisc())
+      .catch((err) => log.warn(`Brawl mods on the Settings disc: ${err}`));
     return this.builtInRefresh;
+  }
+
+  /** The Brawl disc set in Settings, once a game on it was checked as NTSC-U Brawl (Rev 1 or 2; the built-in P+ and
+   * Brawl are checked at start), else null. */
+  private settingsBrawlDisc(): string | null {
+    const disc = this.settings.get().settings?.isoPath || null;
+    const checked = this.builds().some((b) => samePath(b.discPath, disc) && b.parts?.disc === BRAWL_NTSC_U_DISC);
+    return disc && checked ? disc : null;
+  }
+
+  /**
+   * The player's Brawl mods play on the Brawl disc set in Settings, as the built-in and catalog games do (Sarah's
+   * board, 2026-12-02: "do brawl mods even need a disk image anymore? [...] they can all share what the launcher
+   * provides"): rooms take NTSC-U Rev 1 and Rev 2 as one disc in any format (BRAWL_NTSC_U_DISC), so a game whose
+   * disc was checked as Brawl moves to the Settings one with its hash, and a moved or deleted copy of Brawl breaks
+   * none of them. Another disc (another game, a PAL Brawl) stays the player's pick. `checking`: the game whose
+   * check runs this (others being checked are left to theirs).
+   */
+  private async followBrawlDisc(checking?: string): Promise<void> {
+    const disc = this.settingsBrawlDisc();
+    if (this.running || !disc || !(await isFile(disc))) {
+      return;
+    }
+    const moves = (b: ModBuild) =>
+      !b.builtIn &&
+      b.parts?.disc === BRAWL_NTSC_U_DISC &&
+      !samePath(b.discPath, disc) &&
+      (b.id === checking || !this.hashing.has(b.id));
+    if (!this.builds().some(moves)) {
+      return;
+    }
+    // Its revision, which rooms show (the disc part is the same).
+    const { revision } = await readDiscInfo(await this.toolPath(), disc);
+    const builds = this.builds();
+    for (const b of builds.filter(moves)) {
+      log.info(`${b.name} plays on the Brawl disc set in Settings: ${disc} (was ${b.discPath})`);
+    }
+    await this.saveBuilds(builds.map((b) => (moves(b) ? { ...b, discPath: disc, revision } : b)));
   }
 
   /** The catalog's games whose files are on this computer (told at start and after each install, update and
@@ -1156,9 +1197,11 @@ export class ModsManager {
     return latest?.codes ?? codes;
   }
 
-  /** The game's files that are no longer where the player picked them: Play opens its edit window on them
-   * (Sarah's board, 2026-12-02: a moved disc only said so in a line over the page). */
-  async missingFiles(id: string): Promise<ModBuildFile[]> {
+  /** The game as it is now (a Brawl mod on the Settings disc first) and its files that are no longer where the
+   * player picked them: Play opens its edit window on them (Sarah's board, 2026-12-02: a moved disc only said so in
+   * a line over the page). */
+  async checkFiles(id: string): Promise<ModBuildFiles> {
+    await this.followBrawlDisc().catch((err) => log.warn(`Brawl mods on the Settings disc: ${err}`));
     const build = this.findBuild(id);
     const files: [ModBuildFile, string | null][] = [
       ["disc", build.discPath],
@@ -1166,7 +1209,7 @@ export class ModsManager {
       ["sd", build.sdPath],
     ];
     const missing = await Promise.all(files.map(async ([kind, file]) => (file && !(await isFile(file)) ? kind : null)));
-    return missing.filter((kind): kind is ModBuildFile => kind !== null);
+    return { build, missing: missing.filter((kind): kind is ModBuildFile => kind !== null) };
   }
 
   /** The game's save in rooms: null for a game not hashed yet (its store is named by its hash). A
@@ -1268,6 +1311,7 @@ export class ModsManager {
   }
 
   private async doHash(id: string): Promise<ModBuild> {
+    await this.followBrawlDisc(id).catch((err) => log.warn(`Brawl mods on the Settings disc: ${err}`));
     let build = this.findBuild(id);
     await assertBuildFile(build, build.discPath, "game file");
     await assertBuildFile(build, build.launcherPath, "launcher file");

@@ -4,7 +4,7 @@ import { _, makeEndpoint } from "utils/ipc";
 import type {
   ModBuild,
   ModBuildCodes,
-  ModBuildFile,
+  ModBuildFiles,
   ModBuildInput,
   ModCode,
   ModCodeLists,
@@ -88,11 +88,7 @@ export const ipc_modsConfigureControllers = makeEndpoint.main(
   <SuccessPayload>_,
 );
 
-export const ipc_modsMissingFiles = makeEndpoint.main(
-  "mods_missingFiles",
-  <{ id: string }>_,
-  <{ files: ModBuildFile[] }>_,
-);
+export const ipc_modsCheckFiles = makeEndpoint.main("mods_checkFiles", <{ id: string }>_, <ModBuildFiles>_);
 
 export const ipc_modsSaveInfo = makeEndpoint.main("mods_saveInfo", <{ id: string }>_, <{ save: ModSaveInfo | null }>_);
 
