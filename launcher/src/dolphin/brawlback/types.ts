@@ -1,0 +1,124 @@
+// Brawlback crossplay (docs/design/brawlback-crossplay.md): the launcher signs in to Brawlback's
+// matchmaking with the player's Brawlback account, downloads Brawlback's own Dolphin as an add-on,
+// and searches there while the game searches Unranked in ours. The first match found cancels the
+// other search. A Brawlback match is played in Brawlback's Dolphin, on Project+'s unchanged card.
+
+export const BRAWLBACK_NAME = "Brawlback";
+export const BRAWLBACK_SITE_URL = "https://brawlback.gg";
+/** Brawlback's releases: its client, its Dolphin and its game configs in one zip per platform. */
+export const BRAWLBACK_REPO = "Brawlback-Team/brawlback-client";
+
+/** The player's Brawlback account, as Brawlback's server names it. */
+export type BrawlbackAccount = {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+};
+
+/** One download or copy in progress (bytes). */
+export type BrawlbackJob = {
+  /**
+   * dolphin: Brawlback's Dolphin from its release. card: Project+'s unchanged SD card (copied from
+   * the one on this PC when that is byte for byte the release's, downloaded otherwise).
+   * disc: reading the Brawl disc image for its MD5.
+   */
+  kind: "dolphin" | "card" | "disc";
+  phase: "download" | "unpack" | "copy" | "verify";
+  current: number;
+  total: number;
+};
+
+/**
+ * Whether the Settings disc plays with Brawlback's players: its MD5 (as Dolphin's Verify computes
+ * it, so an RVZ of a good dump counts) must be one of the discs Brawlback's Project+ config lists.
+ * `none`: no disc in Settings > Game. `unknown`: not read yet. `checking`: being read (job).
+ * `unlisted`: read, and not one of them (a scrubbed image such as WBFS, or another dump).
+ */
+export type BrawlbackDiscStatus = "none" | "unknown" | "checking" | "listed" | "unlisted";
+
+/** Where the link to Brawlback's server stands. */
+export type BrawlbackConnection = "off" | "connecting" | "online" | "retrying";
+
+/** The search on Brawlback's side. `checking`: a candidate opponent is being pinged. */
+export type BrawlbackQueue = "idle" | "searching" | "checking";
+
+/** A match Brawlback's matchmaking made, played in Brawlback's Dolphin. */
+export type BrawlbackMatch = {
+  id: string;
+  /** The other player(s), by their Brawlback display names. */
+  opponents: string[];
+  /**
+   * closing: our own game is closing first (one controller adapter, one game at a time).
+   * starting: Brawlback's Dolphin is starting. connecting / synchronizing: what it reports.
+   * playing: the game runs.
+   */
+  phase: "closing" | "starting" | "connecting" | "synchronizing" | "playing";
+};
+
+/**
+ * What stands between the player and crossplay, first one first (the card's state):
+ * `unsupported` this platform has no Brawlback release; `signedOut` no Brawlback account connected;
+ * `signingIn` the browser is open; `needsDolphin` / `needsCard` not downloaded (or a job runs:
+ * `job`); `needsDisc` no disc, or it is not read yet; `discUnlisted` the disc is not one Brawlback
+ * pairs; `off` the player turned crossplay off; `ready` Unranked searches both.
+ */
+export type BrawlbackStatus =
+  | "unsupported"
+  | "signedOut"
+  | "signingIn"
+  | "needsDolphin"
+  | "needsCard"
+  | "needsDisc"
+  | "discUnlisted"
+  | "off"
+  | "ready";
+
+export type BrawlbackState = {
+  status: BrawlbackStatus;
+  /** `<netplay>/brawlback`. */
+  folder: string;
+  account: BrawlbackAccount | null;
+  /** Brawlback's Dolphin: the installed release, and the latest one when known. */
+  dolphin: {
+    installed: { version: string; bytes: number } | null;
+    latest: { version: string; downloadBytes: number } | null;
+  };
+  /** Project+'s unchanged card is in place and verified. */
+  cardReady: boolean;
+  /** What the card still needs on disk (0 once in place). */
+  cardBytes: number;
+  disc: { status: BrawlbackDiscStatus; md5: string | null };
+  /** The running download, copy or disc read; the set-up runs them one after another. */
+  job: BrawlbackJob | null;
+  /** The player's switch (Settings `brawlbackCrossplay`): Unranked also searches Brawlback. */
+  enabled: boolean;
+  connection: BrawlbackConnection;
+  /** Players online on Brawlback's side, when its server said. */
+  online: number | null;
+  queue: BrawlbackQueue;
+  match: BrawlbackMatch | null;
+  /** The last failure (sign-in, a download, the server), in its own words. */
+  error: string | null;
+};
+
+export interface BrawlbackService {
+  getState(): Promise<BrawlbackState>;
+  /**
+   * Opens Brawlback's sign-in page in the browser and waits for it; then downloads what is missing
+   * (its Dolphin, the card) and reads the disc. Resolves once signed in (the set-up goes on by
+   * itself, in `job`); rejects when the sign-in fails or is cancelled.
+   */
+  connect(mode?: "sign-in" | "sign-up"): Promise<BrawlbackState>;
+  /** Stops waiting for the browser (a sign-in that was never finished). */
+  cancelConnect(): Promise<void>;
+  /** Signs out of Brawlback. What was downloaded stays (remove deletes it). */
+  disconnect(): Promise<void>;
+  /** Runs the set-up again after a failure (or after the disc changed). */
+  setUp(): Promise<void>;
+  /** Stops the running download or copy. */
+  cancelJob(): Promise<void>;
+  /** Deletes Brawlback's Dolphin and the card copy. */
+  remove(): Promise<void>;
+  onState(handle: (state: BrawlbackState) => void): () => void;
+}

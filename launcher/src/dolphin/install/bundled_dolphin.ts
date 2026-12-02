@@ -45,6 +45,8 @@ export const PROTECTED_ENTRIES = new Set([
   "project-punch",
   // EmissaryRecomp: its program, the disc's files and its settings (emissary/emissary.ts).
   "emissary-recomp",
+  // Brawlback crossplay: Brawlback's Dolphin, Project+'s unchanged card (brawlback/install.ts).
+  "brawlback",
   "downloads",
   DOLPHIN_MANIFEST_NAME,
 ]);

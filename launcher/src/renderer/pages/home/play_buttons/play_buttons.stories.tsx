@@ -15,6 +15,11 @@ export const Etas = () => (
   <PlayButtonsView etas={{ unranked: 28, ranked: null }} twosQueue={2} twosPlaying={8} onPlay={noop} />
 );
 
+/** Brawlback crossplay is ready: Unranked also searches Brawlback's matchmaking, its button carries Brawlback's mark. */
+export const UnrankedAlsoSearchesBrawlback = () => (
+  <PlayButtonsView etas={{ unranked: 28, ranked: null }} twosQueue={2} twosPlaying={8} brawlback={true} onPlay={noop} />
+);
+
 /** Three-digit counts: the widest they get in practice. */
 export const BigCounts = () => <PlayButtonsView twosQueue={23} twosPlaying={148} onPlay={noop} />;
 

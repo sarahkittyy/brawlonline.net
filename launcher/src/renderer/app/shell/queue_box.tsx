@@ -1,16 +1,23 @@
+import type { BrawlbackMatch } from "@dolphin/brawlback/types";
+import { BRAWLBACK_NAME } from "@dolphin/brawlback/types";
 import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
+import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 import type { QueueMode, QueueState, SocialPlayer } from "@social/types";
 import { clsx } from "clsx";
 import React from "react";
 
+import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
 import { MainPicture } from "@/components/main_picture/main_picture";
 import { useMainPictureUrl } from "@/components/profile/character_icon";
+import { SocialMessages } from "@/components/social/social.messages";
+import { brawlbackMatchLook, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
 import { QueueMessages } from "@/lib/queue/queue.messages";
 import { formatClock, formatEta } from "@/lib/queue/queue_eta";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useSocial } from "@/lib/social/use_social";
 import { useNow } from "@/lib/spectate/use_spectate";
+import { ModsMessages } from "@/pages/home/mods/mods.messages";
 import { SpectateMessages } from "@/pages/home/spectate/spectate.messages";
 
 import styles from "./queue_box.module.css";
@@ -34,38 +41,51 @@ export function queueModeName(mode: QueueMode): string {
  * the launcher sees at once when their game is found. Searching: the mode, how long, and the ETA (2v2: the partner).
  * In a match: the opponent and the game's score, in the selected-page frame. In the folded sidebar (§14) the box is
  * the dot and the search's time, or the opponent and the score; the rest is in its tooltip.
+ *
+ * Brawlback crossplay (docs/design/brawlback-crossplay.md): which matchmaking the player is on shows here. A search
+ * that also runs on Brawlback has Brawlback's mark after its line; a match Brawlback made (our game is closed then,
+ * so there is no search or match of ours) shows in the box instead, under Brawlback's mark and name.
  */
 export const QueueBox = React.memo(function QueueBox({ folded = false }: { folded?: boolean }) {
   const queue = useSocial((s) => s.state.queue ?? null);
+  const brawlback = useBrawlbackState();
+  if (brawlback?.match) {
+    return <BrawlbackMatchBox match={brawlback.match} folded={folded} />;
+  }
   if (!queue) {
     return null;
   }
-  return <QueueBoxView queue={queue} folded={folded} />;
+  return <QueueBoxView queue={queue} folded={folded} brawlback={brawlback != null && brawlback.queue !== "idle"} />;
 });
 
 export const QueueBoxView = ({
   queue,
   eta,
   folded = false,
+  brawlback = false,
 }: {
   queue: QueueState;
   eta?: number | null;
   folded?: boolean;
+  /** The search also runs on Brawlback's matchmaking. */
+  brawlback?: boolean;
 }) => {
   if (queue.state === "playing") {
     return <PlayingBox queue={queue} folded={folded} />;
   }
-  return <SearchingBox queue={queue} eta={eta} folded={folded} />;
+  return <SearchingBox queue={queue} eta={eta} folded={folded} brawlback={brawlback} />;
 };
 
 const SearchingBox = ({
   queue,
   eta: etaOverride,
   folded,
+  brawlback,
 }: {
   queue: Extract<QueueState, { state: "searching" }>;
   eta?: number | null;
   folded: boolean;
+  brawlback: boolean;
 }) => {
   const now = useNow(1000);
   const { query } = useRoomList();
@@ -81,7 +101,10 @@ const SearchingBox = ({
   const text = (
     <div className={styles.text}>
       <div className={styles.mode}>{queueModeName(queue.mode)}</div>
-      <div className={styles.sub}>{QueueMessages.searching(formatClock(elapsed))}</div>
+      <div className={clsx(styles.sub, brawlback && styles.also)}>
+        {QueueMessages.searching(formatClock(elapsed))}
+        {brawlback && <BrawlbackMark size={12} />}
+      </div>
       {queue.partner ? (
         <div className={clsx(styles.sub, styles.partner)}>
           <PlayerPicture player={queue.partner} size={18} />
@@ -103,6 +126,7 @@ const SearchingBox = ({
         <div className={clsx(styles.box, styles.folded)} data-testid="queue-box" data-state="searching">
           <span className={styles.pulse} aria-hidden={true} />
           <div className={styles.sub}>{formatClock(elapsed)}</div>
+          {brawlback && <BrawlbackMark size={12} className={styles.foldedMark} />}
         </div>
       </Tooltip>
     );
@@ -140,6 +164,65 @@ const PlayingBox = ({ queue, folded }: { queue: Extract<QueueState, { state: "pl
   }
   return (
     <div className={clsx(styles.box, styles.playing)} data-testid="queue-box" data-state="playing">
+      {picture}
+      {text}
+    </div>
+  );
+};
+
+/** What a Brawlback match waits on before its game runs, in the launcher's words for it. */
+const brawlbackPhaseText = (phase: BrawlbackMatch["phase"]): string | null => {
+  switch (phase) {
+    case "closing":
+    case "starting":
+      return ModsMessages.opening();
+    case "connecting":
+    case "synchronizing":
+      return SocialMessages.connecting();
+    case "playing":
+      return null;
+  }
+};
+
+/**
+ * A match Brawlback's matchmaking made, played in Brawlback's Dolphin: Brawlback's mark where a match of ours has the
+ * opponent's picture (Brawlback sends names only), its name where ours has the mode, and the opponents. Until its game
+ * runs the mark sits in a turning ring over what it waits on; then the box takes the playing frame, as a match of ours.
+ */
+export const BrawlbackMatchBox = ({ match, folded = false }: { match: BrawlbackMatch; folded?: boolean }) => {
+  const look = brawlbackMatchLook(match);
+  const opponents = match.opponents.join(` ${SpectateMessages.and()} `);
+  const phase = brawlbackPhaseText(match.phase);
+  const text = (
+    <div className={styles.text}>
+      <div className={styles.mode}>{BRAWLBACK_NAME}</div>
+      {opponents && (
+        <div className={clsx(styles.sub, styles.ellipsis)}>
+          {SpectateMessages.vs()} {opponents}
+        </div>
+      )}
+      {phase && <div className={styles.sub}>{phase}</div>}
+    </div>
+  );
+  const size = folded ? 26 : 32;
+  const picture = (
+    <span className={styles.brawlback} style={{ width: size, height: size }}>
+      <BrawlbackMark size={look === "starting" ? size * 0.5 : size * 0.75} />
+      {look === "starting" && <CircularProgress size={size} thickness={2.4} color="inherit" className={styles.ring} />}
+    </span>
+  );
+  const className = clsx(styles.box, look === "playing" && styles.playing, folded && styles.folded);
+  if (folded) {
+    return (
+      <Tooltip title={<div className={styles.tip}>{text}</div>} placement="right">
+        <div className={className} data-testid="queue-box" data-state={look} data-matchmaking="brawlback">
+          {picture}
+        </div>
+      </Tooltip>
+    );
+  }
+  return (
+    <div className={className} data-testid="queue-box" data-state={look} data-matchmaking="brawlback">
       {picture}
       {text}
     </div>

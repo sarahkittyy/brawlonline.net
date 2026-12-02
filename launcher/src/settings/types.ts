@@ -41,6 +41,9 @@ export interface SettingsSchema {
   playProjectPlusWith: "dolphin" | "emissary";
   // Settings > Add-ons > EmissaryRecomp: "Update automatically".
   emissaryAutoUpdate: boolean;
+  // Settings > Add-ons > Brawlback: Unranked also searches Brawlback's matchmaking (dolphin/brawlback),
+  // once a Brawlback account is connected and its Dolphin is downloaded.
+  brawlbackCrossplay: boolean;
   autoUpdateLauncher: boolean;
 
   // "Hardware Acceleration": the launcher draws with the graphics card. Read once at start (main.ts:

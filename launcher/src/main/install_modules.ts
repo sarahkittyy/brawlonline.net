@@ -1,4 +1,5 @@
 import setupAccountsIpc from "@accounts/setup";
+import setupBrawlbackIpc from "@dolphin/brawlback/setup";
 import setupEmissaryIpc from "@dolphin/emissary/setup";
 import { DolphinManager } from "@dolphin/manager";
 import setupModsIpc from "@dolphin/mods/setup";
@@ -36,7 +37,7 @@ export function installModules(flags: ConfigFlags) {
       accountsManager.prefetchAtStart(uid);
     }
   });
-  setupSocialIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager });
+  const socialClient = setupSocialIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager });
   setupDiscordIpc({ dolphinManager });
   setupSpectateIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager, settingsManager });
   setupReplaysIpc({ settingsManager, dolphinManager });
@@ -50,6 +51,7 @@ export function installModules(flags: ConfigFlags) {
     checkIso: (isoPath) => checkIso(isoPath, isoGameData),
   });
   dolphinManager.setEmissary(emissary);
+  setupBrawlbackIpc({ dolphinManager, settingsManager, socialClient });
   const browserWindowManager = new BrowserWindowManager();
   setupMainIpc({ dolphinManager, settingsManager, flags, browserWindowManager, appUpdater, accountsManager });
   return { dolphinManager, settingsManager, browserWindowManager, appUpdater };

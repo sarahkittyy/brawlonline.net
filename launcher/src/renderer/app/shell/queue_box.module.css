@@ -127,3 +127,31 @@
   white-space: nowrap;
   min-width: 0;
 }
+
+/* Brawlback crossplay: a search that also runs on Brawlback has Brawlback's mark after its line. */
+.also {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.foldedMark {
+  color: var(--text-secondary);
+  margin-top: -2px;
+}
+
+/* A Brawlback match: its mark where a match of ours has the opponent's picture, in a turning ring until the game runs. */
+.brawlback {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: #fff;
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+  color: var(--accent-primary);
+}

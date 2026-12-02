@@ -1,6 +1,7 @@
 import type { QueueTarget } from "@dolphin/hand_off_target";
 import React, { useState } from "react";
 
+import { useBrawlbackState } from "@/lib/brawlback/use_brawlback";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 
@@ -15,6 +16,7 @@ export const PlayButtons = React.memo(function PlayButtons() {
   const { uid, query } = useRoomList();
   const handOff = useHandOff();
   const [starting, setStarting] = useState<QueueTarget>();
+  const brawlback = useBrawlbackState();
 
   const play = async (queue: QueueTarget) => {
     setStarting(queue);
@@ -35,6 +37,7 @@ export const PlayButtons = React.memo(function PlayButtons() {
       twosPlaying={playing?.twos}
       etas={known ? query.data?.queueEta : undefined}
       starting={starting}
+      brawlback={brawlback?.status === "ready"}
       onPlay={(q) => void play(q)}
     />
   );

@@ -1237,6 +1237,137 @@ def stage_windows_dolphin(binaries: Path, out: Path, dsrc: Path, sha: str, log: 
 def win_profile(name: str) -> Path:
     return WIN / "profiles" / name
 
+# --------------------------------------------------------------------------- Brawlback crossplay
+#
+# docs/design/brawlback-crossplay.md, docs/staging.md "Brawlback". `brawlback up` starts a stand-in
+# for Brawlback's matchmaking server on this PC (fake_brawlback.mjs); `win run --brawlback` points
+# a staging launcher at it, signed in as the stand-in's test player; `brawlback peer` is a player
+# on Brawlback's own client for that launcher to be matched with (brawlback_peer.mjs). The
+# stand-in's port is config.json `brawlback_port` (18590 when unset).
+
+BRAWLBACK = STAGE / "brawlback"
+# Brawlback's release (its Windows zip, and the same unpacked for the peer) is kept once for every stage.
+BRAWLBACK_CACHE = FIRST_STAGE / "brawlback"
+BRAWLBACK_ZIP_URL = "https://github.com/Brawlback-Team/brawlback-client/releases/latest/download/Brawlback-Windows.zip"
+
+
+def brawlback_port(cfg: dict) -> int:
+    return int(cfg.get("brawlback_port", 18590))
+
+
+def brawlback_pid() -> int | None:
+    try:
+        pid = int((BRAWLBACK / "pid").read_text())
+    except (OSError, ValueError):
+        return None
+    return pid if pid_alive(pid) else None
+
+
+def brawlback_release() -> tuple[Path, Path]:
+    """Brawlback's Windows release, downloaded once: the zip (what a launcher installs from) and
+    the folder "Brawlback Client" unpacked from it (what the peer plays with)."""
+    kept = BRAWLBACK_CACHE / "Brawlback-Windows.zip"
+    client = BRAWLBACK_CACHE / "Brawlback Client"
+    if not kept.exists():
+        BRAWLBACK_CACHE.mkdir(parents=True, exist_ok=True)
+        say(f"downloading Brawlback's release to {kept} (~600 MB, once)")
+        part = kept.with_suffix(".part")
+        with urllib.request.urlopen(BRAWLBACK_ZIP_URL) as r, open(part, "wb") as f:
+            shutil.copyfileobj(r, f, 4 * 1024 * 1024)
+        part.replace(kept)
+    if not (client / "Dolphin" / "Dolphin.exe").exists():
+        say(f"unpacking {kept}")
+        with zipfile.ZipFile(kept) as z:
+            z.extractall(BRAWLBACK_CACHE, [n for n in z.namelist()
+                                           if not n.endswith(".pdb") and "/GameConfigs/vbrawl/" not in n])
+    return kept, client
+
+
+def brawlback_up(_args: argparse.Namespace) -> None:
+    cfg = load_config()
+    if brawlback_pid():
+        say(f"the Brawlback stand-in already runs (pid {brawlback_pid()})")
+        return
+    BRAWLBACK.mkdir(parents=True, exist_ok=True)
+    LOGS.mkdir(parents=True, exist_ok=True)
+    out = open(LOGS / "brawlback.log", "ab")  # noqa: SIM115 - inherited by the detached process
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if IS_WINDOWS else 0  # detached, own group, no window
+    proc = subprocess.Popen(["node", str(ROOT / "tools" / "staging" / "fake_brawlback.mjs"),
+                             "--port", str(brawlback_port(cfg))],
+                            cwd=STAGE, stdout=out, stderr=subprocess.STDOUT, creationflags=flags,
+                            start_new_session=not IS_WINDOWS)
+    (BRAWLBACK / "pid").write_text(str(proc.pid))
+    say(f"the Brawlback stand-in listens on 127.0.0.1:{brawlback_port(cfg)} "
+        f"(pid {proc.pid}, log {LOGS / 'brawlback.log'})")
+
+
+def brawlback_down(_args: argparse.Namespace | None = None) -> None:
+    pid = brawlback_pid()
+    if pid:
+        say(f"stopping the Brawlback stand-in ({pid})")
+        kill_tree(pid)
+    (BRAWLBACK / "pid").unlink(missing_ok=True)
+
+
+def brawlback_status(_args: argparse.Namespace) -> None:
+    cfg = load_config()
+    pid = brawlback_pid()
+    state = f"running (pid {pid})" if pid else "stopped"
+    print(f"  brawlback {state}  ws://127.0.0.1:{brawlback_port(cfg)}")
+
+
+def stock_pplus_card() -> Path:
+    """Project+'s unchanged sd.raw out of the kept release zip (the peer's card), unpacked once."""
+    card = BRAWLBACK_CACHE / "sd.raw"
+    if card.exists():
+        return card
+    zips = sorted(PPLUS_CACHE.glob("pplus-*.zip"))
+    if not zips:
+        die(f"no Project+ release in {PPLUS_CACHE}: start a staging client once (`win run`)")
+    BRAWLBACK_CACHE.mkdir(parents=True, exist_ok=True)
+    say(f"unpacking Project+'s card from {zips[-1]}")
+    part = card.with_suffix(".part")
+    with zipfile.ZipFile(zips[-1]) as z, z.open("user/Wii/sd.raw") as src, open(part, "wb") as f:
+        shutil.copyfileobj(src, f, 8 * 1024 * 1024)
+    part.replace(card)
+    return card
+
+
+def brawlback_peer(args: argparse.Namespace) -> None:
+    """A player on Brawlback's own client, searching its Project+ queue until stopped (Ctrl+C)."""
+    cfg = load_config()
+    if not brawlback_pid():
+        die("the Brawlback stand-in is not running: `brawlback up`")
+    iso = args.iso or cfg.get("brawl_iso") or next((str(p) for p in ROOT.glob("*.iso")), None)
+    if not iso:
+        die("no Brawl disc image: --iso <file> (or config.json brawl_iso)")
+    _, client = brawlback_release()
+    scratch = BRAWLBACK / f"peer-{args.player}"
+    cmd = ["node", str(ROOT / "tools" / "staging" / "brawlback_peer.mjs"),
+           "--server", f"ws://127.0.0.1:{brawlback_port(cfg)}", "--player", str(args.player),
+           "--client", str(client), "--card", str(stock_pplus_card()), "--iso", iso, "--dir", str(scratch)]
+    if args.once:
+        cmd.append("--once")
+    sys.exit(subprocess.call(cmd))
+
+
+def brawlback_client_env(cfg: dict, profile_name: str) -> dict[str, str]:
+    """What points a staging launcher at the stand-in: its server, a test player per profile (a is
+    1, b is 2, ...), Brawlback's release and Project+'s from the kept zips, Dolphin silent."""
+    kept, _ = brawlback_release()
+    env = {
+        "PPO_BRAWLBACK_SERVER": f"ws://127.0.0.1:{brawlback_port(cfg)}",
+        "PPO_BRAWLBACK_TEST_PLAYER": str(max(1, ord(profile_name[:1].lower() or "a") - ord("a") + 1)),
+        "PPO_BRAWLBACK_ZIP": str(kept),
+        "PPO_BRAWLBACK_DOLPHIN_ARGS": json.dumps(["-C", "Dolphin.DSP.Volume=0",
+                                                  "-C", "Dolphin.Display.RenderWindowXPos=60",
+                                                  "-C", "Dolphin.Display.RenderWindowYPos=60"]),
+    }
+    zips = sorted(PPLUS_CACHE.glob("pplus-*.zip"))
+    if zips:
+        env["PPO_BRAWLBACK_PPLUS_ZIP"] = str(zips[-1])
+    return env
+
 
 def win_processes() -> list[tuple[int, str]]:
     """Processes started from the staging app or a staging profile (launcher, Dolphin)."""
@@ -1290,6 +1421,11 @@ def win_run(args: argparse.Namespace) -> None:
             die("this stage has no EmissaryRecomp build: `emissary build` (after `win build`)")
         set_play_with(profile, args.engine)
         say(f"Play plays Project+ with {'EmissaryRecomp ' + tag if args.engine == 'emissary' else 'Dolphin'}")
+    if getattr(args, "brawlback", False):
+        if not brawlback_pid():
+            say("warning: the Brawlback stand-in is not running (`brawlback up`)")
+        env.update(brawlback_client_env(cfg, args.profile))
+        say(f"Brawlback crossplay goes to the stand-in, as its test player {env['PPO_BRAWLBACK_TEST_PLAYER']}")
     flags = 0x00000008 | 0x00000200  # detached, own process group
     subprocess.Popen([str(exe)], cwd=exe.parent, env=env, creationflags=flags,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1716,6 +1852,7 @@ def status(args: argparse.Namespace) -> None:
     cfg = load_config()
     print("server:")
     server_status(args)
+    brawlback_status(args)
     built = json.loads((WIN / "build.json").read_text()) if (WIN / "build.json").exists() else None
     print(f"windows client: {built['sha'][:10] + ' (' + built['ref'] + ', ' + built['built'] + ')' if built else 'not built'}")
     for pid, exe in win_processes():
@@ -1734,6 +1871,7 @@ def status(args: argparse.Namespace) -> None:
 
 def down(args: argparse.Namespace) -> None:
     win_stop(None)
+    brawlback_down()
     try:
         mac_stop(None)
     except SystemExit:
@@ -1804,6 +1942,9 @@ def main() -> None:
         p.add_argument("--engine", choices=["dolphin", "emissary"],
                        help="what Play plays Project+ with (emissary: the stage's "
                             + ("`emissary build`)" if area == "win" else "`emissary build --mac`)"))
+        if area == "win":
+            p.add_argument("--brawlback", action="store_true",
+                           help="Brawlback crossplay against this stage's stand-in server (`brawlback up`)")
         p.set_defaults(func=run_)
         cs.add_parser("stop").set_defaults(func=stop)
         p = cs.add_parser("reset", help="delete a profile (fresh install on the next run)")
@@ -1821,6 +1962,17 @@ def main() -> None:
     p.add_argument("--mac", action="store_true",
                    help="build it on the Mac (Apple silicon) with the core of the stage's `mac build`, for `mac run`")
     p.set_defaults(func=emissary_build)
+
+    c = sub.add_parser("brawlback", help="a stand-in for Brawlback's matchmaking, and a player on its client")
+    cs = c.add_subparsers(dest="cmd", required=True)
+    cs.add_parser("up", help="start the stand-in server").set_defaults(func=brawlback_up)
+    cs.add_parser("down").set_defaults(func=brawlback_down)
+    cs.add_parser("status").set_defaults(func=brawlback_status)
+    p = cs.add_parser("peer", help="a player on Brawlback's own client who searches its queue (Ctrl+C ends)")
+    p.add_argument("--player", type=int, default=9, help="the stand-in's test player number (default 9)")
+    p.add_argument("--iso", help="Brawl disc image (default: config.json brawl_iso, or the checkout's)")
+    p.add_argument("--once", action="store_true", help="leave after one match")
+    p.set_defaults(func=brawlback_peer)
 
     sub.add_parser("status", help="server, builds, profiles, running clients").set_defaults(func=status)
     sub.add_parser("down", help="stop the clients and the server (the database stays)").set_defaults(func=down)

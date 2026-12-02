@@ -1,5 +1,6 @@
 import accountsApi from "@accounts/api";
 import dolphinApi from "@dolphin/api";
+import brawlbackApi from "@dolphin/brawlback/api";
 import emissaryApi from "@dolphin/emissary/api";
 import modsApi from "@dolphin/mods/api";
 import projectPunchApi from "@dolphin/project_punch/api";
@@ -41,6 +42,7 @@ const api = {
   mods: modsApi,
   projectPunch: projectPunchApi,
   emissary: emissaryApi,
+  brawlback: brawlbackApi,
   replays: replaysApi,
   social: socialApi,
   discord: discordApi,

@@ -1,10 +1,22 @@
 // Settings > Add-ons (was Training): Project Punch and EmissaryRecomp, each a card with the same
-// download / update / remove (docs/design/brawl-recompiled.md §4.1).
+// download / update / remove (docs/design/brawl-recompiled.md §4.1), and Brawlback's below them: the player's
+// Brawlback account and its set-up (docs/design/brawlback-crossplay.md).
+import { formatBytes } from "@common/disk_space";
+import { BRAWLBACK_NAME, BRAWLBACK_SITE_URL } from "@dolphin/brawlback/types";
 import { EMISSARY_REPO_URL } from "@dolphin/emissary/types";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
+import {
+  cancelBrawlbackConnect,
+  cancelBrawlbackJob,
+  connectBrawlback,
+  disconnectBrawlback,
+  removeBrawlback,
+  setUpBrawlback,
+  useBrawlbackState,
+} from "@/lib/brawlback/use_brawlback";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import {
   cancelEmissary,
@@ -16,13 +28,14 @@ import {
   watchEmissary,
 } from "@/lib/emissary/use_emissary";
 import { useEmissaryHint } from "@/lib/emissary/use_emissary_hint";
-import { useEmissaryAutoUpdate, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
+import { useBrawlbackCrossplay, useEmissaryAutoUpdate, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 
 import { GameSettingsMessages } from "../game_settings/game_settings.messages";
 import { emissaryUsable } from "../game_settings/play_project_plus_with_view";
 import { TrainingSettings } from "../training_settings/training_settings";
 import { AddonsSettingsMessages as Messages } from "./addons_settings.messages";
+import { BrawlbackSettingView } from "./brawlback_setting_view";
 import { EmissarySettingView } from "./emissary_setting_view";
 import { GAME_SETTINGS_PATH } from "./paths";
 
@@ -37,6 +50,10 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const brawlback = useBrawlbackState();
+  const [crossplay, setCrossplay] = useBrawlbackCrossplay();
+  const [brawlbackBusy, setBrawlbackBusy] = useState(false);
+  const [confirmRemoveBrawlback, setConfirmRemoveBrawlback] = useState(false);
 
   useEffect(() => {
     watchEmissary();
@@ -67,6 +84,17 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
     }
   };
 
+  const runBrawlback = async (fn: () => Promise<unknown>) => {
+    setBrawlbackBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      showError(err);
+    } finally {
+      setBrawlbackBusy(false);
+    }
+  };
+
   return (
     <div>
       <TrainingSettings />
@@ -93,6 +121,33 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
         title={Messages.remove()}
       >
         {Messages.removeConfirm()}
+      </ConfirmationModal>
+      <BrawlbackSettingView
+        state={brawlback}
+        crossplay={crossplay}
+        busy={brawlbackBusy}
+        onConnect={() => void runBrawlback(connectBrawlback)}
+        onCancelConnect={cancelBrawlbackConnect}
+        onDisconnect={() => void runBrawlback(disconnectBrawlback)}
+        onRetry={() => void runBrawlback(setUpBrawlback)}
+        onCancelJob={cancelBrawlbackJob}
+        onRemove={() => setConfirmRemoveBrawlback(true)}
+        onOpenFolder={() => brawlback && void window.electron.shell.openPath(brawlback.folder)}
+        onOpenSite={() => void window.electron.shell.openExternal(BRAWLBACK_SITE_URL)}
+        onChooseDisc={() => navigate(GAME_SETTINGS_PATH)}
+        onCrossplay={(value) => void setCrossplay(value).catch(showError)}
+      />
+      {/* Remove asks first, as EmissaryRecomp's: what goes is named by its folder and its size (no new words). */}
+      <ConfirmationModal
+        open={confirmRemoveBrawlback}
+        onClose={() => setConfirmRemoveBrawlback(false)}
+        onSubmit={() => void runBrawlback(removeBrawlback)}
+        title={`${Messages.remove()} ${BRAWLBACK_NAME}`}
+      >
+        <div style={{ overflowWrap: "anywhere" }}>{brawlback?.folder}</div>
+        {brawlback?.dolphin.installed && (
+          <div style={{ opacity: 0.7 }}>{formatBytes(brawlback.dolphin.installed.bytes)}</div>
+        )}
       </ConfirmationModal>
     </div>
   );

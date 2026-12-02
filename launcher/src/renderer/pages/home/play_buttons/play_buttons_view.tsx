@@ -5,6 +5,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 
+import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
 import { formatEta } from "@/lib/queue/queue_eta";
 
 import { PlayButtonsMessages as Messages } from "./play_buttons.messages";
@@ -19,6 +20,11 @@ export type PlayButtonsViewProps = {
   etas?: { unranked: number | null; ranked: number | null };
   /** The queue being handed to the game (its button shows a spinner, both wait). */
   starting?: QueueTarget;
+  /**
+   * Brawlback crossplay is ready (docs/design/brawlback-crossplay.md): Unranked also searches Brawlback's
+   * matchmaking, and its button carries Brawlback's mark.
+   */
+  brawlback?: boolean;
   onPlay: (queue: QueueTarget) => void;
 };
 
@@ -27,7 +33,14 @@ export type PlayButtonsViewProps = {
  * status on its right. Unranked and Ranked show the stopwatch and the hour's ETA (players searching is 0-2 at most
  * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game").
  */
-export const PlayButtonsView = ({ twosQueue, twosPlaying, etas, starting, onPlay }: PlayButtonsViewProps) => (
+export const PlayButtonsView = ({
+  twosQueue,
+  twosPlaying,
+  etas,
+  starting,
+  brawlback,
+  onPlay,
+}: PlayButtonsViewProps) => (
   <div className={styles.buttons}>
     <div className={styles.play}>
       <PlayButton
@@ -37,6 +50,7 @@ export const PlayButtonsView = ({ twosQueue, twosPlaying, etas, starting, onPlay
         disabled={starting != null}
         onClick={() => onPlay(QUEUE_UNRANKED)}
         testId="play-unranked"
+        brawlback={brawlback}
       />
       <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
     </div>
@@ -94,6 +108,7 @@ const PlayButton = ({
   disabled,
   onClick,
   testId,
+  brawlback,
 }: {
   label: string;
   tooltip: string;
@@ -101,6 +116,7 @@ const PlayButton = ({
   disabled: boolean;
   onClick: () => void;
   testId: string;
+  brawlback?: boolean;
 }) => (
   <Tooltip title={tooltip} placement="bottom" enterDelay={400} disableInteractive={true}>
     <span className={styles.buttonSlot}>
@@ -114,7 +130,18 @@ const PlayButton = ({
         className={styles.button}
       >
         {/* The spinner takes the label's place, so the button keeps its width. */}
-        <span style={{ visibility: starting ? "hidden" : undefined }}>{label}</span>
+        <span
+          style={{
+            visibility: starting ? "hidden" : undefined,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 7,
+          }}
+        >
+          {label}
+          {/* After the label, as part of it: the themed button's frame leaves no room for it in a corner. */}
+          {brawlback && <BrawlbackMark size={13} />}
+        </span>
         {starting && <CircularProgress color="inherit" size={16} className={styles.spinner} />}
       </Button>
     </span>

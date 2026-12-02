@@ -1,0 +1,88 @@
+// Helpers for this folder's tests: a zip written by hand, and the stand-in for Brawlback's server
+// (tools/staging/fake_brawlback.mjs, the one staging runs).
+
+import path from "path";
+import { pathToFileURL } from "url";
+import zlib from "zlib";
+
+import { crc32 } from "./remote_zip";
+
+export type ZipSource = { name: string; data: Buffer; store?: boolean };
+
+/** A plain zip of `files`, written by hand: local headers, data, the central directory, the end record. */
+export function makeZip(files: ZipSource[]): Buffer {
+  const parts: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(file.name, "utf8");
+    const packed = file.store ? file.data : zlib.deflateRawSync(file.data);
+    const crc = crc32(file.data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(file.store ? 0 : 8, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(file.data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    // An extra field in the local header only: its length must come from the local header.
+    const extra = Buffer.from([0x99, 0x99, 0x02, 0x00, 0xab, 0xcd]);
+    local.writeUInt16LE(extra.length, 28);
+    const header = Buffer.alloc(46);
+    header.writeUInt32LE(0x02014b50, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(20, 6);
+    header.writeUInt16LE(file.store ? 0 : 8, 10);
+    header.writeUInt32LE(crc, 16);
+    header.writeUInt32LE(packed.length, 20);
+    header.writeUInt32LE(file.data.length, 24);
+    header.writeUInt16LE(name.length, 28);
+    header.writeUInt32LE(offset, 42);
+    central.push(header, name);
+    parts.push(local, name, extra, packed);
+    offset += local.length + name.length + extra.length + packed.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, directory, end]);
+}
+
+export type FakeBrawlback = {
+  port: number;
+  serverUrl: string;
+  httpUrl: string;
+  rendezvousAddr: string;
+  events: Record<string, unknown>[];
+  players: () => { id: string; queue: "idle" | "searching" | "checking"; match: string | null; availability: string }[];
+  cancelMatch: (matchId: string, reason?: string) => void;
+  close: () => Promise<void>;
+};
+
+/** Starts the stand-in on a free port. */
+export async function startFakeBrawlback(): Promise<FakeBrawlback> {
+  const file = path.resolve(__dirname, "../../../../tools/staging/fake_brawlback.mjs");
+  const module = (await import(/* @vite-ignore */ pathToFileURL(file).href)) as {
+    startFakeBrawlback: (opts?: { port?: number }) => Promise<FakeBrawlback>;
+  };
+  return await module.startFakeBrawlback({ port: 0 });
+}
+
+/** Waits until `check` holds (it is polled), or fails after `timeoutMs`. */
+export async function until(check: () => boolean | Promise<boolean>, what: string, timeoutMs = 5000): Promise<void> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if (await check()) {
+      return;
+    }
+    if (Date.now() > end) {
+      throw new Error(`Timed out waiting for ${what}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}

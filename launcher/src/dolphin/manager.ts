@@ -170,6 +170,10 @@ export class DolphinManager {
   private pplusVersionStore: PPlusVersions | null = null;
   private netplayDolphinInstance: DolphinInstance | null = null;
   private emissary: (() => EmissaryRecomp) | null = null;
+  /** A Brawlback match is on, in Brawlback's own Dolphin (brawlback/setup.ts). */
+  private brawlbackMatch: () => boolean = () => false;
+  /** The netplay game the launcher is closing for a Brawlback match: however it exits, it did not crash. */
+  private netplayClosedOnPurpose: DolphinInstance | null = null;
   /** The open netplay instance is EmissaryRecomp (not Dolphin): it is always in its game. */
   private netplayIsEmissary = false;
   /** When Play started the open netplay Dolphin, and whether it boots P+ (null: Configure's, or none). */
@@ -267,6 +271,60 @@ export class DolphinManager {
     this.launchGate = gate;
   }
 
+  /**
+   * Brawlback crossplay (brawlback/setup.ts): while `inMatch`, Brawlback's own Dolphin plays a
+   * match. It has the controller adapter, so no game of ours starts beside it, and the launcher
+   * counts as busy.
+   */
+  setBrawlbackMatch(inMatch: () => boolean): void {
+    this.brawlbackMatch = inMatch;
+  }
+
+  /** Play, a room, Other Games or Project Punch while a Brawlback match is on: its Dolphin is the open game. */
+  private _assertNoBrawlbackMatch(): void {
+    if (this.brawlbackMatch()) {
+      throw new Error("Dolphin is already open with a game. Close it first.");
+    }
+  }
+
+  /**
+   * Brawlback's matchmaking found a match first (brawlback/brawlback.ts): the open netplay game
+   * closes whatever it is doing, a search in the waiting room included. The match is played in
+   * Brawlback's Dolphin, and one game at a time has the controller adapter. The game is asked
+   * first, so it cancels its search and writes its saves as when its window is closed; one that
+   * has not closed by then is ended. Resolves once it is gone.
+   */
+  async closeNetplayForBrawlback(): Promise<void> {
+    const instance = this.netplayDolphinInstance;
+    if (!instance) {
+      return;
+    }
+    this.netplayClosedOnPurpose = instance;
+    if (this.netplayIsEmissary) {
+      log.info("A Brawlback match was found: closing EmissaryRecomp");
+      await this._closeEmissary(instance);
+    } else {
+      log.info("A Brawlback match was found: closing the netplay Dolphin");
+      const dir = this.netplayOnlineDir();
+      await mkdir(dir, { recursive: true });
+      // The other player is waiting: a game that has answered (its search is cancelled by then)
+      // gets a few seconds to stop, not the fifteen a quitting launcher gives it.
+      const closed = await closeIfIdle(dir, () => this.netplayDolphinInstance === instance, {
+        force: true,
+        closingTimeoutMs: 4000,
+        log: (message) => log.info(message),
+      });
+      if (!closed) {
+        log.warn("The netplay Dolphin did not close: ending it");
+        instance.stop();
+      }
+    }
+    // The process is gone once its close event cleared the instance.
+    for (let waited = 0; this.netplayDolphinInstance === instance && waited < 5000; waited += 50) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
   /** EmissaryRecomp (emissary/setup.ts): Play starts it instead of Dolphin when Settings > Game says so. */
   setEmissary(emissary: () => EmissaryRecomp): void {
     this.emissary = emissary;
@@ -297,6 +355,7 @@ export class DolphinManager {
     const rendering = this.renderQueue?.jobs().some((job) => !["done", "error", "cancelled"].includes(job.state));
     return (
       this.netplayDolphinInstance != null ||
+      this.brawlbackMatch() ||
       this.playbackDolphinInstances.size > 0 ||
       (this.bundledInstall != null && !this.bundledInstallDone) ||
       this.projectPlusInstall != null ||
@@ -981,6 +1040,7 @@ export class DolphinManager {
       }
     }
     this._assertNotMoving();
+    this._assertNoBrawlbackMatch();
     await this.launchGate();
 
     const netplayInstallation = this.getInstallation(DolphinLaunchType.NETPLAY);
@@ -1064,19 +1124,27 @@ export class DolphinManager {
       } catch (e) {
         log.error("Error encountered updating launcher settings.", e);
       }
+      // Closed by the launcher for a Brawlback match (closeNetplayForBrawlback), ended when it did
+      // not stop in time: not a crash to tell the player about, whatever its exit code.
+      const onPurpose = this.netplayClosedOnPurpose === dolphinInstance;
+      if (onPurpose) {
+        this.netplayClosedOnPurpose = null;
+      }
       this.eventSubject.next({
         type: DolphinEventType.CLOSED,
         dolphinType: DolphinLaunchType.NETPLAY,
-        exitCode,
+        exitCode: onPurpose ? 0 : exitCode,
       });
 
       this.netplayDolphinInstance = null;
       this.netplayStart = null;
       // A room request the game never picked up must not act on the next start.
       void clearRoomRequest(this.netplayOnlineDir()).catch(() => undefined);
-      log.warn(`Dolphin exit code: ${exitCode?.toString(16)}`);
+      log.warn(`Dolphin exit code: ${exitCode?.toString(16)}${onPurpose ? " (closed for a Brawlback match)" : ""}`);
       log.warn(`Dolphin exit signal: ${signal}`);
-      await this._keepCrashLog(netplayInstallation, exitCode, signal);
+      if (!onPurpose) {
+        await this._keepCrashLog(netplayInstallation, exitCode, signal);
+      }
     });
     dolphinInstance.on("error", (err: Error) => {
       log.error(err);
@@ -1223,7 +1291,16 @@ export class DolphinManager {
     const instance = new DolphinInstance(exe, [], { env, cwd: path.dirname(exe), ignoreOutput: true });
     instance.on("close", (exitCode: number | null, signal: string | null) => {
       emissary.setRunning(false);
-      this.eventSubject.next({ type: DolphinEventType.CLOSED, dolphinType: DolphinLaunchType.NETPLAY, exitCode });
+      // Closed for a Brawlback match (closeNetplayForBrawlback): not a crash, whatever its exit code.
+      const onPurpose = this.netplayClosedOnPurpose === instance;
+      if (onPurpose) {
+        this.netplayClosedOnPurpose = null;
+      }
+      this.eventSubject.next({
+        type: DolphinEventType.CLOSED,
+        dolphinType: DolphinLaunchType.NETPLAY,
+        exitCode: onPurpose ? 0 : exitCode,
+      });
       if (this.netplayDolphinInstance === instance) {
         this.netplayDolphinInstance = null;
         this.netplayIsEmissary = false;
@@ -1253,6 +1330,7 @@ export class DolphinManager {
    */
   async launchModsDolphin(build: ModBuild, room: ModsRoomArg, onClose?: () => void | Promise<void>) {
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
+    this._assertNoBrawlbackMatch();
     await this.launchGate();
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     await this._repairBundledDolphin();
@@ -1332,6 +1410,7 @@ export class DolphinManager {
     }
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
     this._assertNotMoving();
+    this._assertNoBrawlbackMatch();
     await this.launchGate();
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     await this._repairBundledDolphin();
