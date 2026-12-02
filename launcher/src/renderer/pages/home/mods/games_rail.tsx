@@ -21,7 +21,7 @@ import { ShellMessages } from "@/app/shell/shell.messages";
 
 import { GameArt } from "./game_art";
 import type { GameItem, GameOrder } from "./game_items";
-import { needsDownload } from "./game_items";
+import { needsDownload, playersOf } from "./game_items";
 import styles from "./games.module.css";
 import { ModsMessages as Messages } from "./mods.messages";
 
@@ -151,7 +151,7 @@ export const GamesRail = (props: GamesRailProps) => {
                 >
                   {item.starred ? <StarRoundedIcon /> : <StarBorderRoundedIcon />}
                 </button>
-                {!open && item.inGame > 0 && <span className={styles.corner}>{item.inGame}</span>}
+                {!open && playersOf(item) > 0 && <span className={styles.corner}>{playersOf(item)}</span>}
                 {!open && get === "install" && (
                   <span className={clsx(styles.corner, styles.cornerGet)}>
                     <FileDownloadOutlinedIcon />
@@ -174,10 +174,10 @@ export const GamesRail = (props: GamesRailProps) => {
                       </span>
                     )}
                   </span>
-                  {item.inGame > 0 && (
+                  {playersOf(item) > 0 && (
                     <span className={styles.railCount} data-testid="game-count">
                       <PersonOutlineIcon />
-                      {item.inGame}
+                      {playersOf(item)}
                     </span>
                   )}
                 </>

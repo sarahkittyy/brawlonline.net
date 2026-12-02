@@ -4,6 +4,7 @@ import Tooltip from "@mui/material/Tooltip";
 import { ShellMessages } from "@/app/shell/shell.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
+import { playersOf } from "@/pages/home/mods/game_items";
 import games from "@/pages/home/mods/games.module.css";
 import { PlayButtonsMessages } from "@/pages/home/play_buttons/play_buttons.messages";
 
@@ -56,7 +57,7 @@ export const OtherGamesBlockView = ({ items, coversUrl, onOpen, onPick }: OtherG
               onClick={() => onPick(item)}
             >
               <GameArt item={item} coversUrl={coversUrl} size={38} />
-              {item.inGame > 0 && <span className={games.corner}>{item.inGame}</span>}
+              {playersOf(item) > 0 && <span className={games.corner}>{playersOf(item)}</span>}
             </button>
           </Tooltip>
         ))}
