@@ -293,8 +293,12 @@ public:
     {
       const u32 size = vertex_size * num_vertices;
 
+      // A re-run nobody sees (PresentStats::SetResimRenderSkip): nothing loaded or drawn; the
+      // command's size and GPU time are the same.
       const u32 bytes =
-          VertexLoaderManager::RunVertices<false>(vat, primitive, num_vertices, vertex_data);
+          Rollback::PresentStats::ResimRenderSkip() ?
+              size :
+              VertexLoaderManager::RunVertices<false>(vat, primitive, num_vertices, vertex_data);
 
       ASSERT(bytes == size);
       Rollback::PresentStats::OnGuestDraw();

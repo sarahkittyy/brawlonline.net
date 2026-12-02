@@ -18,6 +18,7 @@
 #include "Core/HW/VideoInterface.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
+#include "Core/Rollback/PresentStats.h"
 #include "Core/Rollback/RollbackManager.h"
 #include "Core/System.h"
 #include "VideoCommon/Fifo.h"
@@ -218,6 +219,7 @@ public:
   // The frame-end present (Engine.h; CoreTiming::PaceLoopTop, PresentStats::FrameEndShows).
   void SetFrameEndPresent(bool on) override { Timing().SetFrameEndPresent(on); }
   void FlushGpuAtLoopTop() override { Core::System::GetInstance().GetFifo().RunGpuAtLoopTop(); }
+  void SetResimRenderSkip(bool on) override { Rollback::PresentStats::SetResimRenderSkip(on); }
   bool PaceLoopTop() override { return Timing().PaceLoopTop(); }
   // The picture comes a frame sooner with the frame-end present: a frame more for the profiles
   // (PR #83's reason), when this Dolphin shows it at the frame's end (immediate XFB, EFB copies to

@@ -938,6 +938,7 @@ struct PaceStats
   double load_ms = 0, load_max_ms = 0, load_sync_ms = 0, load_dostate_ms = 0, load_jit_ms = 0;
   double resim_ms = 0, resim_max_ms = 0, save_ms = 0, save_max_ms = 0;
   u64 load_granules = 0, load_changed = 0, load_jit_dropped = 0;
+  u32 drew_nothing = 0;  // re-runs with no host rendering (PresentStats::SetResimRenderSkip)
   u32 saves = 0;
   // The frame profile (Rollback::FrameProfile) of re-run passes and of shown passes (a shown
   // pass's includes the rollback load before the re-runs that follow it, and the throttle).
@@ -7785,12 +7786,13 @@ void PaceFrame(Core::System& system, bool resim)
         "machine pace costs: loads {:.1f} ms (each {:.2f}, at most {:.2f}: video thread "
         "{:.2f}, devices {:.2f}, {} granules, {} changed, JIT {:.2f}, {} dropped its blocks); "
         "re-run frames {:.1f} ms (each {:.2f}, at most {:.2f}); {} saves {:.1f} ms (each "
-        "{:.2f}, at most {:.2f})",
+        "{:.2f}, at most {:.2f}); {} re-runs drew nothing",
         s_pace.load_ms, s_pace.load_ms / r, s_pace.load_max_ms, s_pace.load_sync_ms / r,
         s_pace.load_dostate_ms / r, s_pace.load_granules / r, s_pace.load_changed / r,
         s_pace.load_jit_ms / r, s_pace.load_jit_dropped, s_pace.resim_ms,
         s_pace.resim ? s_pace.resim_ms / s_pace.resim : 0.0, s_pace.resim_max_ms, s_pace.saves,
-        s_pace.save_ms, s_pace.saves ? s_pace.save_ms / s_pace.saves : 0.0, s_pace.save_max_ms);
+        s_pace.save_ms, s_pace.saves ? s_pace.save_ms / s_pace.saves : 0.0, s_pace.save_max_ms,
+        s_pace.drew_nothing);
   }
   {
     // Per frame, in ms: JIT compiling (blocks), CoreTiming events by kind, waits for the GPU
@@ -7894,6 +7896,7 @@ void StopPacing(CoreTiming::CoreTimingManager& ct)
   ct.SetPresentPacing(false);
   ct.SetThrottleReserve({});
   s.paced_at_boundary.store(false, std::memory_order_relaxed);
+  Rollback::PresentStats::SetResimRenderSkip(false);
 }
 
 // When it returns true, the sleep ended within a rollback's time of `due` (the session's average,
@@ -7901,7 +7904,12 @@ void StopPacing(CoreTiming::CoreTimingManager& ct)
 // comes that late would start a rollback that ends after `due`, making this frame late; held, it
 // rolls back early in the next frame's sleep, which has the time. Inputs taken before then still
 // end the sleep early for their rollback, as above. PPR_MACHINE_DEFER_LATE_RX_MS: that time in ms
-// (0: never hold, A/B).
+// (0: never hold, A/B). The trade, measured on P+ (2026-12-02, 120 ms round trip, delay 1, its
+// presents through PresentMon): held, rollbacks are a frame deeper (4 against 3; at 60 ms with 2
+// frames of delay 33-56 rollbacks a minute against none), and without the hold the picture came
+// 3-6 ms late after such rollbacks: presents over 20 ms apart 133 a minute against 2.5 (28 with
+// the re-run render skip, which makes rollbacks cheaper). Brawlback, which never holds, rolls back a
+// frame less deep at those pings and has the late frames.
 bool BoundarySleep(Core::System& system, CoreTiming::CoreTimingManager& ct, Clock::time_point due)
 {
   const bool rerun_in_sleep = RerunInSleep();
@@ -8444,6 +8452,21 @@ void BeginPass(Core::System& system)
   s.history[static_cast<size_t>(s.current_frame) % HISTORY_SIZE].ticks = system.GetCoreTiming().GetTicks();
   auto& core_timing = system.GetCoreTiming();
   core_timing.SetRollbackResimulating(s.resim);
+  {
+    // A re-run that only another re-run follows draws nothing on the host GPU (its picture is
+    // never shown: a game shows a frame's picture in that frame or the next). The last re-run
+    // draws, for the presented frame that may show it. PPR_MACHINE_RESIM_SKIP_RENDER: 0 never,
+    // 1 those (the default), 2 every re-run (the frame after a rollback may then show the
+    // mispredicted picture).
+    static const int skip_mode = [] {
+      const char* e = std::getenv("PPR_MACHINE_RESIM_SKIP_RENDER");
+      return e ? std::atoi(e) : 1;
+    }();
+    const bool hidden = s.resim && (skip_mode >= 2 || (skip_mode == 1 && s.iteration + 2 < s.ops.count));
+    Rollback::PresentStats::SetResimRenderSkip(hidden);
+    if (hidden && Rollback::PresentStats::ResimRenderSkip())
+      s_pace.drew_nothing++;
+  }
   UpdateTimeSync(system);
   core_timing.SetRollbackSpeedAdjustment(s.speed);
   if (!s.resim)

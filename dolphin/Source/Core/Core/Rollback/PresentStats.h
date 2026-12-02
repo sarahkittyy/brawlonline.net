@@ -207,6 +207,15 @@ bool SessionEFBCopiesToRAM();
 // The games upstream Dolphin's GameSettings mark EFBToTextureEnable = False (copies to RAM), by
 // game ID as Dolphin matches its INIs: the ID's first letter, its first three, or all of it.
 bool GameNeedsEFBCopiesInRAM(std::string_view game_id);
+// A rollback's re-run whose picture nobody sees draws nothing on the host GPU (CPU thread, at the
+// pass's start): the video thread loads no vertices, clears nothing and makes no EFB or XFB copy
+// that stays in VRAM. The guest runs exactly as it would: its GX commands are read, timed and
+// answered (tokens, draw done) the same, and a copy that writes guest RAM still runs. Off while
+// anything rendered can reach the guest (EFB access, bounding box, performance queries, a session
+// game's EFB copies in RAM). The video thread catches up before it switches (SyncGPU), so the flag
+// covers the pass's own commands.
+void SetResimRenderSkip(bool on);
+bool ResimRenderSkip();  // video thread (and CPU thread in single core)
 // Video thread: an EFB copy readback (host GPU -> guest RAM) took `us` microseconds.
 void OnGpuReadback(u64 us);
 

@@ -2408,6 +2408,24 @@ void TextureCacheBase::CopyRenderTargetToTexture(
     return;
   }
 
+  // A re-run nobody sees (PresentStats::SetResimRenderSkip): no copy on the GPU. Guest RAM gets
+  // what it gets without the skip (a copy kept in VRAM leaves nothing there in a whole-machine
+  // session, its fill outside one); a copy to RAM runs as usual.
+  if (Rollback::PresentStats::ResimRenderSkip() && !copy_to_ram)
+  {
+    if (!Rollback::PresentStats::CopiesLeaveGuestRAM())
+    {
+      if (is_xfb_copy)
+        UninitializeXFBMemory(dst, dstStride, bytes_per_row, num_blocks_y);
+      else
+        UninitializeEFBMemory(dst, dstStride, bytes_per_row, num_blocks_y);
+      memory.MarkRangeDirty(dstAddr, covered_range);
+      Rollback::PresentStats::OnGpuRamWrite(Rollback::PresentStats::GpuRamWriteKind::Fill,
+                                            dstAddr, covered_range);
+    }
+    return;
+  }
+
   if (g_ActiveConfig.bGraphicMods)
   {
     FBInfo info;
