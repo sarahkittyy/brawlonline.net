@@ -2,7 +2,8 @@
 // the player has it (the two built-in ones, the games they added, the catalog's games they downloaded) or because
 // the catalog offers it; each with how many play it now, from the public rooms.
 import type { PublicModRoom } from "@accounts/types";
-import type { GameEntry, GamesState } from "@dolphin/games/types";
+import type { CatalogIcon, GameEntry, GamesState } from "@dolphin/games/types";
+import { combineBuildHash } from "@dolphin/mods/build_hash_text";
 import { matchRoom } from "@dolphin/mods/room_match";
 import type { ModBuild, ModRoom } from "@dolphin/mods/types";
 
@@ -64,42 +65,118 @@ export type RoomGameInput = {
   discAlone?: Readonly<Record<string, string>>;
   /** The game the player picked for each room mod (ModsState.roomGames). */
   roomGames?: Readonly<Record<string, string>>;
+  /** The catalog's pictures for mods by card or launcher (GamesState.icons): a launcher they name tells a room. */
+  icons?: readonly CatalogIcon[];
 };
+
+type Art = { url: string; cover: boolean };
+
+/** The build hash a mod's launcher file makes on a disc (build_hash.ts: the card counts only as there or not). */
+const launcherHashes = new Map<string, string>();
+function launcherBuildHash(disc: string, launcher: string, sd: boolean): string {
+  const key = `${disc}|${launcher}|${sd}`;
+  let hash = launcherHashes.get(key);
+  if (!hash) {
+    hash = combineBuildHash({ disc, launcher, sd });
+    launcherHashes.set(key, hash);
+  }
+  return hash;
+}
+
+/** What the catalog knows a room's mod to be: its game (a catalog game) and its picture, and how it was told. */
+export type RoomMod = { entry?: GameEntry; art?: Art; by: "card" | "launcher" };
+
+/**
+ * The mod a public room plays, as the catalog knows it: by its card (a catalog game's root, or an `icons` rule's),
+ * else by its launcher file. A room does not say its launcher, but its build hash is its disc, its launcher and
+ * whether it has a card (build_hash.ts), not the card's contents: a host who changed a few files of Cobalt's card
+ * still plays Cobalt (Sarah's board, 2026-12-02: "if they're using, like, cobalt but with a few changes, we
+ * automatically know it's cobalt"). A launcher the catalog gives to two mods (REX's offline one, which REX Raturdays
+ * TE boots with too) tells the mod its rule without a card names, else none.
+ */
+export function roomMod(
+  room: Pick<PublicModRoom, "build">,
+  entries: readonly GameEntry[],
+  icons: readonly CatalogIcon[] = [],
+  catalogDisc?: string | null,
+): RoomMod | null {
+  const { sd, disc, hash } = room.build;
+  if (sd) {
+    const entry = !catalogDisc || disc === catalogDisc ? entries.find((e) => e.game.card.root === sd) : undefined;
+    if (entry) {
+      return { entry, ...(entry.game.art ? { art: entry.game.art } : {}), by: "card" };
+    }
+    const icon = icons.find((i) => i.card === sd);
+    if (icon) {
+      return { art: icon.art, by: "card" };
+    }
+  }
+  if (!disc) {
+    return null;
+  }
+  const plays = (launcher: string | undefined) => !!launcher && launcherBuildHash(disc, launcher, !!sd) === hash;
+  const games = !catalogDisc || disc === catalogDisc ? entries.filter((e) => plays(e.game.launcher.sha256)) : [];
+  const rule = icons.find((i) => !i.card && plays(i.launcher));
+  if (rule) {
+    const entry = games.find((e) => e.game.art?.url === rule.art.url);
+    return { ...(entry ? { entry } : {}), art: rule.art, by: "launcher" };
+  }
+  // No rule for the launcher alone: the one catalog game with it, else the card rules with it, when they are one mod.
+  const cardRules = icons.filter((i) => i.card && plays(i.launcher));
+  if (games.length > 1 || (games.length === 0 && new Set(cardRules.map((i) => i.art.url)).size !== 1)) {
+    return null;
+  }
+  const entry = games[0];
+  const art = entry ? entry.game.art ?? cardRules[0]?.art : cardRules[0].art;
+  return { ...(entry ? { entry } : {}), ...(art ? { art } : {}), by: "launcher" };
+}
 
 /**
  * The game of the list a public room is of, and whether that game can join it: its players count for that game
- * (Sarah's board, 2026-12-02: "player count should show even when the game isn't downloaded").
- * A catalog game by its card, on this computer or not. Else the game the room list would join it with (its "Joins
- * with": a REX room whose card differs a little is still the player's REX), or the player's game of the same
- * title on another disc (the one to fix). The two built-in games only for a room that is exactly theirs: every
- * player has them on the Brawl disc, and a room of a mod the player lacks is not Project+.
+ * (Sarah's board, 2026-12-02: "player count should show even when the game isn't downloaded"), and it gives the
+ * room its picture. A catalog game by its card, on this computer or not. Else the player's game that is the room's
+ * mod: its launcher on the disc (the room's build hash) or the room's card, or the one the player picked for it.
+ * Else a catalog game by its launcher (`roomMod`). Else the player's game of the same title on another disc (the one
+ * to fix), when that is surely the room's game: a disc alone, or the same launcher. Never a guess among the
+ * player's mods on the disc: a room of a mod they lack is not their REX (Sarah's board, 2026-12-02: "these all
+ * say rex lol"), and the two built-in games only for a room that is exactly theirs.
  */
 export function roomGame(room: PublicModRoom, input: RoomGameInput): { key: string; joinable: boolean } | null {
-  const sd = room.build.sd;
-  if (sd && (!input.catalogDisc || room.build.disc === input.catalogDisc)) {
-    const entry = input.entries.find((e) => e.game.card.root === sd);
-    if (entry) {
-      return { key: catalogKey(entry.game.id), joinable: true };
+  const mod = roomMod(room, input.entries, input.icons, input.catalogDisc);
+  if (mod?.entry && mod.by === "card") {
+    return { key: catalogKey(mod.entry.game.id), joinable: true };
+  }
+  const chosen = input.roomGames?.[room.build.hash];
+  const match = matchRoom(room.build, input.builds, (disc) => input.discAlone?.[disc], chosen);
+  const build = match.discOnly ? null : match.build;
+  const disc = room.build.disc;
+  const sameMod =
+    !!build &&
+    (build.hash === room.build.hash ||
+      (match.sd === "same" && !!room.build.sd) ||
+      (build.id === chosen && match.disc === "same") ||
+      // The disc alone, for a room of the disc with no card.
+      (match.disc === "same" && match.joinable && !room.build.sd && !build.launcherPath && !build.sdPath) ||
+      // Another dump of the game: its disc alone, or its launcher on the room's disc.
+      (match.disc === "wrong" &&
+        !!disc &&
+        (build.parts?.launcher
+          ? launcherBuildHash(disc, build.parts.launcher, !!room.build.sd) === room.build.hash
+          : !room.build.sd && !build.sdPath)));
+  if (build && sameMod) {
+    if (build.builtIn && !build.catalogId) {
+      // Project+ by its build or its card; the plain disc by a room of the disc with no card.
+      const plain = !build.launcherPath && !build.sdPath && match.joinable && match.sd === null;
+      if (build.hash !== room.build.hash && match.sd !== "same" && !plain) {
+        return null;
+      }
     }
+    return { key: buildKey(build), joinable: match.joinable };
   }
-  const match = matchRoom(
-    room.build,
-    input.builds,
-    (disc) => input.discAlone?.[disc],
-    input.roomGames?.[room.build.hash],
-  );
-  const build = match.build;
-  if (!build || match.discOnly) {
-    return null;
+  if (mod?.entry) {
+    return { key: catalogKey(mod.entry.game.id), joinable: true };
   }
-  if (build.builtIn && !build.catalogId) {
-    // Project+ by its build or its card; the plain disc by a room of the disc with no card.
-    const plain = !build.launcherPath && !build.sdPath && match.joinable && match.sd === null;
-    if (build.hash !== room.build.hash && match.sd !== "same" && !plain) {
-      return null;
-    }
-  }
-  return { key: buildKey(build), joinable: match.joinable };
+  return null;
 }
 
 function counts(rooms: PublicModRoom[], input: RoomGameInput) {
@@ -144,7 +221,6 @@ export function buildGameItems(input: {
   // it), and so is a card the catalog's `icons` name. Then by its launcher file: the `icons`' rule for it, else the
   // catalog game with the same launcher. The card first, because two mods can boot with the same file (REX
   // Raturdays TE and REX's offline build; Sarah's board, 2026-12-02: "raturdays thumbnail is not the one i gave").
-  type Art = { url: string; cover: boolean };
   const cardArt = new Map<string, Art>();
   const launcherArt = new Map<string, Art>();
   for (const e of games?.games ?? []) {
@@ -171,6 +247,7 @@ export function buildGameItems(input: {
     catalogDisc: input.catalogDisc,
     discAlone: input.discAlone,
     roomGames: input.roomGames,
+    icons: games?.icons,
   });
   const items: GameItem[] = [];
   const seen = new Set<string>();

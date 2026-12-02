@@ -12,14 +12,13 @@
  * when a part's size or modification time changed (`hashKey`).
  */
 
-import { createHash } from "crypto";
 import { stat } from "fs/promises";
 import type { ByteProgress } from "utils/copy_file";
 import { hashFileWithProgress } from "utils/copy_file";
 
 import type { ModBuild, ModBuildParts } from "./types";
 
-export const BUILD_HASH_PREFIX = "brawl-mods-build-v4\n";
+export { BUILD_HASH_PREFIX, combineBuildHash } from "./build_hash_text";
 
 /** `buildHashKey`'s version: a game whose key has another was hashed by an older launcher.
  * v4: the disc is its game data (disc_info.ts discIdentity), not its contents' SHA-1. v5: a WBFS
@@ -55,14 +54,6 @@ export async function sdHashKey(build: Pick<ModBuild, "sdPath">): Promise<string
   }
   const s = await stat(build.sdPath);
   return `${s.size}:${Math.floor(s.mtimeMs)}`;
-}
-
-/** Combines the parts' hashes (hex, or null for a part the build does not have). */
-export function combineBuildHash(parts: ModBuildParts): string {
-  const text = `${BUILD_HASH_PREFIX}disc:${parts.disc}\nlauncher:${parts.launcher ?? "-"}\nsd:${
-    parts.sd ? "card" : "-"
-  }\n`;
-  return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
 /**

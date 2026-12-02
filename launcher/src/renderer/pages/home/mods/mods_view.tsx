@@ -51,7 +51,7 @@ import { CodesChip } from "./codes_dialog";
 import { ControllerMenu } from "./controller_menu";
 import { GameArt } from "./game_art";
 import type { GameItem, GameOrder } from "./game_items";
-import { buildGameItems, roomGame } from "./game_items";
+import { buildGameItems, roomGame, roomMod } from "./game_items";
 import { GamePanel } from "./game_panel";
 import games from "./games.module.css";
 import { GamesRail } from "./games_rail";
@@ -267,14 +267,16 @@ export const ModsView = (props: ModsViewProps) => {
   const pickedError =
     gamesState?.error && picked?.entry?.game.id === gamesState.error.id ? gamesState.error.message : null;
   const busy = !!state?.running || props.startingBuildId !== null || !!props.starting;
+  const icons = gamesState?.icons;
+  /** The mod a room plays, as the catalog knows it (by its card, else its launcher). */
+  const modOf = (room: PublicModRoom) => roomMod(room, gamesState?.games ?? [], icons, catalogDisc);
   /** The catalog game a room plays, when the player does not have it: Join downloads it first. */
-  const catalogFor = (room: PublicModRoom): GameEntry | null =>
-    (room.build.sd &&
-      gamesState?.games.find(
-        (e) => e.game.card.root === room.build.sd && !builds?.some((b) => b.catalogId === e.game.id),
-      )) ||
-    null;
-  /** A room's game's picture: the game of the list it counts for, else its disc's box art. */
+  const catalogFor = (room: PublicModRoom): GameEntry | null => {
+    const entry = modOf(room)?.entry;
+    return entry && !builds?.some((b) => b.catalogId === entry.game.id) ? entry : null;
+  };
+  /** A room's game's picture: the game of the list it counts for, else its mod's in the catalog, else its disc's box
+   * art. */
   const roomArt = (room: PublicModRoom) => {
     const game = roomGame(room, {
       builds: builds ?? [],
@@ -282,9 +284,11 @@ export const ModsView = (props: ModsViewProps) => {
       catalogDisc,
       discAlone,
       roomGames,
+      icons,
     });
     const item = (game && items.find((i) => i.key === game.key)) ?? null;
     const gameId = room.build.discLabel?.split(" ")[0];
+    const art = item ? undefined : modOf(room)?.art;
     const shown: GameItem = item ?? {
       key: `room:${room.code}`,
       name: room.build.name,
@@ -293,6 +297,7 @@ export const ModsView = (props: ModsViewProps) => {
       inGame: 0,
       starred: false,
       lastPlayed: 0,
+      ...(art ? { art } : {}),
       ...(gameId ? { build: { gameId } as ModBuild } : {}),
     };
     return <GameArt item={shown} coversUrl={coversUrl} size={38} />;
@@ -772,14 +777,19 @@ const PublicRoomsBlock = ({
           const match = matchOf(room);
           // A game of the catalog the player does not have: Join downloads it first, rather than joining with
           // another game on the same disc and taking the host's card (a stranger's). Not when a game of the
-          // player's is the room's (its build or its card), or is one they added and the only one to join with.
-          // Project+ alone on the disc, as every new player has it, is no such game.
+          // player's is the room's (its build or its card), or the one they picked for it. A game they added and the
+          // only one to join with is theirs too, unless the catalog knows the room's mod by its card or its launcher
+          // (a Cobalt room whose host changed a few files of the card is Cobalt, not the player's REX). Project+
+          // alone on the disc, as every new player has it, is no such game.
+          const catalogGame = catalogFor?.(room) ?? null;
+          const picked = pickedHere[room.code] ?? roomGames?.[room.build.hash];
           const theirs =
             match.joinable &&
             (match.sd === "same" ||
               match.build?.hash === room.build.hash ||
-              (match.sure && !!match.build && !match.build.builtIn));
-          const offer = catalogFor && !theirs ? catalogFor(room) ?? null : null;
+              (!!picked && match.build?.id === picked) ||
+              (!catalogGame && match.sure && !!match.build && !match.build.builtIn));
+          const offer = theirs ? null : catalogGame;
           const build = match.joinable && !offer ? match.build : null;
           // Joining with a game that is only a guess (none is the room's mod or has its card)
           // asks which one first.

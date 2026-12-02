@@ -1,10 +1,19 @@
 import type { PublicModRoom } from "@accounts/types";
 import type { GameEntry } from "@dolphin/games/types";
+import { combineBuildHash } from "@dolphin/mods/build_hash_text";
 import type { ModBuild } from "@dolphin/mods/types";
 import { describe, expect, it } from "vitest";
 
 import type { GameItem } from "./game_items";
-import { buildGameItems, needsDownload, roomGame, roomToJoin, searchRoomSlotsToClose } from "./game_items";
+import {
+  buildGameItems,
+  needsDownload,
+  playersOf,
+  roomGame,
+  roomMod,
+  roomToJoin,
+  searchRoomSlotsToClose,
+} from "./game_items";
 
 const DISC = "d".repeat(40);
 const build = (id: string, over: Partial<ModBuild> = {}): ModBuild => ({
@@ -160,8 +169,11 @@ describe("the games of the page", () => {
       gameId: "RMCE01",
       parts: { disc: "k".repeat(40), launcher: null, sd: false },
     });
-    // Another release of REX: its card differs, and the list says "Joins with rex".
+    // REX with a card its host changed: the same launcher on the disc, so the same build hash.
     const rexRoom = room("REXR", null, 1, 4, "another-rex-card");
+    rexRoom.build.hash = rex.hash!;
+    // Another mod on the disc, which the room list would join with REX: not a REX room.
+    const otherRoom = room("OTHR", null, 1, 4, "alternate-universe-card");
     // Mario Kart Wii from another dump of the disc: not joinable, still that game's players.
     const kartRoom: PublicModRoom = {
       code: "KART",
@@ -174,7 +186,7 @@ describe("the games of the page", () => {
       ...base,
       builds: [pplus, brawl, rex, kart],
       games: null,
-      rooms: [rexRoom, kartRoom],
+      rooms: [rexRoom, kartRoom, otherRoom],
     });
     expect(Object.fromEntries(withRex.map((i) => [i.key, [i.inQueue, i.inGame]]))).toEqual({
       // The host waiting alone: in queue only (Sarah's board, 2026-12-02: "1 in queue · 1 in game").
@@ -192,6 +204,12 @@ describe("the games of the page", () => {
       joinable: true,
     });
     expect(roomGame(rexRoom, { builds: [pplus, brawl], entries: [] })).toBeNull();
+    // Sarah's board, 2026-12-02: "these all say rex lol".
+    expect(roomGame(otherRoom, { builds: [pplus, brawl, rex], entries: [] })).toBeNull();
+    // Unless the player picked REX for that mod's rooms.
+    expect(
+      roomGame(otherRoom, { builds: [pplus, brawl, rex], entries: [], roomGames: { [otherRoom.build.hash]: "rex" } }),
+    ).toEqual({ key: "game:rex", joinable: true });
     // A room of the catalog's card is that game's, downloaded or not, before any game on the disc.
     expect(
       roomGame(room("COBA", null, 2, 4, "cobalt-card"), {
@@ -200,6 +218,66 @@ describe("the games of the page", () => {
         catalogDisc: DISC,
       }),
     ).toEqual({ key: "catalog:cobalt", joinable: true });
+  });
+
+  it("tells a room's mod by its launcher when its host changed the card", () => {
+    const sha = (c: string) => c.repeat(64);
+    const art = (name: string) => ({ url: `https://s/art/${name}.png`, cover: false });
+    const withLauncher = (e: GameEntry, launcher: string, file: string): GameEntry => ({
+      ...e,
+      game: { ...e.game, launcher: { ...e.game.launcher, sha256: launcher }, art: art(file) },
+    });
+    const cobalt = withLauncher(entry("cobalt", "notInstalled"), sha("c"), "cobalt");
+    // REX Raturdays TE boots with REX's offline launcher.
+    const raturdays = withLauncher(entry("raturdays", "notInstalled"), sha("5"), "raturdays");
+    const icons = [
+      { card: "raturdays-card", launcher: sha("5"), art: art("raturdays") },
+      { card: "alpha-card", launcher: sha("a"), art: art("alpha") },
+      { launcher: sha("5"), art: art("rex") },
+      { launcher: sha("4"), art: art("rex") },
+    ];
+    const roomOf = (launcher: string, sd: string) => ({
+      build: { hash: combineBuildHash({ disc: DISC, launcher, sd: true }), name: "x", disc: DISC, sd },
+    });
+    const entries = [cobalt, raturdays];
+    // Cobalt's launcher, a card of a few changes: Cobalt, downloadable.
+    expect(roomMod(roomOf(sha("c"), "changed-cobalt"), entries, icons, DISC)).toEqual({
+      entry: cobalt,
+      art: art("cobalt"),
+      by: "launcher",
+    });
+    // REX's offline launcher with REX's card is REX (its rule without a card), not Raturdays; with Raturdays' card,
+    // Raturdays.
+    expect(roomMod(roomOf(sha("5"), "rex-card"), entries, icons, DISC)).toEqual({ art: art("rex"), by: "launcher" });
+    expect(roomMod(roomOf(sha("5"), "raturdays-card"), entries, icons, DISC)?.art).toEqual(art("raturdays"));
+    expect(roomMod(roomOf(sha("4"), "rex-card"), entries, icons, DISC)?.art).toEqual(art("rex"));
+    // A mod the catalog has only a card rule for: its launcher tells it too.
+    expect(roomMod(roomOf(sha("a"), "changed-alpha"), entries, icons, DISC)).toEqual({
+      art: art("alpha"),
+      by: "launcher",
+    });
+    // A launcher the catalog does not know.
+    expect(roomMod(roomOf(sha("9"), "alternate-universe"), entries, icons, DISC)).toBeNull();
+    // In the list: the changed Cobalt room counts for the catalog's Cobalt, not the player's REX, and the unknown
+    // mod's room for nothing.
+    const rex = build("rex", { parts: { disc: DISC, launcher: sha("4"), sd: true, sdCard: "rex-card" } });
+    rex.hash = combineBuildHash({ disc: DISC, launcher: sha("4"), sd: true });
+    const items = buildGameItems({
+      ...base,
+      builds: [rex],
+      games: { ...state(entries), icons },
+      rooms: [
+        { ...roomOf(sha("c"), "changed-cobalt"), code: "COBA", hostName: "h", players: 1, open: 4 },
+        { ...roomOf(sha("9"), "alternate-universe"), code: "ALTU", hostName: "h", players: 2, open: 4 },
+        { ...roomOf(sha("4"), "changed-rex"), code: "REXR", hostName: "h", players: 3, open: 4 },
+      ],
+      catalogDisc: DISC,
+    });
+    expect(Object.fromEntries(items.map((i) => [i.key, playersOf(i)]))).toEqual({
+      "game:rex": 3,
+      "catalog:cobalt": 1,
+      "catalog:raturdays": 0,
+    });
   });
 
   it("tells a disc played alone from a mod on the same disc", () => {
