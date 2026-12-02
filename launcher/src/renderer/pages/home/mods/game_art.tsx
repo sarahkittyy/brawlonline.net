@@ -6,29 +6,44 @@ import type { GameItem } from "./game_items";
 import styles from "./games.module.css";
 import pplusLogo from "./images/pplus.png";
 
+/** GameTDB's box art language folder for a game ID's region letter (as Dolphin's cover download picks it). */
+const GAMETDB_REGIONS: Record<string, string> = { E: "US", J: "JA", K: "KO", W: "ZH" };
+
+/** A disc's box art at GameTDB, by game ID (GameCube discs are in the same folder). */
+export const gameTdbCoverUrl = (gameId: string) =>
+  `https://art.gametdb.com/wii/cover/${GAMETDB_REGIONS[gameId[3]] ?? "EN"}/${gameId}.png`;
+
+type ArtSource = { url: string; cover: boolean };
+
 /**
- * Where a game's picture is: the catalog's (its own as a catalog game, or the one for the mod's launcher file),
- * Project+'s logo, else its disc's box art in the store. The catalog decides, so a wrong picture is changed there
- * (tools/games/games.py art / icon) and not in a launcher release.
+ * Where a game's picture may be, best first: the catalog's (its own as a catalog game, or the one for the mod's
+ * launcher file), Project+'s logo, else its disc's box art: ours in the store if we serve one, then GameTDB's
+ * (Sarah's board, 2026-12-02: "have the launcher ask gametdb for the disk image, unless we serve one from prod, then
+ * use that"; a disc holds no box art). The catalog decides, so a wrong picture is changed there
+ * (tools/games/games.py art / icon / covers) and not in a launcher release. GameTDB's answers keep 30 days in the
+ * HTTP cache.
  */
-export function gameArtSource(item: GameItem, coversUrl: string | null): { url: string; cover: boolean } | null {
+export function gameArtSources(item: GameItem, coversUrl: string | null): ArtSource[] {
   const art = item.art ?? item.entry?.game.art;
   if (art) {
-    return art;
+    return [art];
   }
   if (item.pplus) {
-    return { url: pplusLogo, cover: false };
+    return [{ url: pplusLogo, cover: false }];
   }
   const gameId = item.build?.gameId ?? item.entry?.game.disc;
-  if (coversUrl && gameId && /^[A-Z0-9]{6}$/.test(gameId)) {
-    return { url: `${coversUrl}${gameId}.png`, cover: true };
+  if (!gameId || !/^[A-Z0-9]{6}$/.test(gameId)) {
+    return [];
   }
-  return null;
+  return [
+    ...(coversUrl ? [{ url: `${coversUrl}${gameId}.png`, cover: true }] : []),
+    { url: gameTdbCoverUrl(gameId), cover: true },
+  ];
 }
 
 /**
  * A game's picture (Sarah's board, 2026-12-02: "i like the game disk thumbnails for sure"): a mod's logo on a dark
- * tile, a disc's box art as it is, a disc mark where there is none (or it did not load).
+ * tile, a disc's box art as it is, a disc mark where there is none (or none loaded).
  */
 export const GameArt = ({
   item,
@@ -41,9 +56,9 @@ export const GameArt = ({
   size: number;
   className?: string;
 }) => {
-  const source = gameArtSource(item, coversUrl);
-  const [failed, setFailed] = useState<string | null>(null);
-  const shown = source && failed !== source.url ? source : null;
+  const sources = gameArtSources(item, coversUrl);
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const shown = sources.find((source) => !failed.includes(source.url)) ?? null;
   return (
     <span
       className={clsx(styles.art, shown?.cover && styles.artCover, className)}
@@ -51,7 +66,13 @@ export const GameArt = ({
       data-testid="game-art"
     >
       {shown ? (
-        <img src={shown.url} alt="" draggable={false} onError={() => setFailed(shown.url)} />
+        <img
+          key={shown.url}
+          src={shown.url}
+          alt=""
+          draggable={false}
+          onError={() => setFailed((urls) => [...urls, shown.url])}
+        />
       ) : (
         <AlbumOutlinedIcon style={{ fontSize: Math.round(size * 0.55) }} />
       )}
