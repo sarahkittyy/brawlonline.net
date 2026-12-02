@@ -779,3 +779,25 @@ The reporter's install heals with the next release: the bad record then builds.
 Reproduced from a copy of a real v0.7.6 `pipeline_cache.bin` with one GX record's position `attrType` (config byte 88)
 set to `GX_NONE` and its xxh3 content hash (seed = shader type) recomputed: v0.7.6 logs the same line and exits 1, the
 fixed build prewarms all 2339 pipelines and runs.
+
+## 29. PokeFloats' balloons drawn without their shading (2026-12-01)
+
+Sarah's board, card for bug report #411: "pokefloats has no shaders??? all the pokemon floats are fullbright". Next to
+Dolphin at the same moment of the same match (Lucario against a CPU R.O.B., P+'s PokeFloats, stage kind 0x50), Onix's
+rocks and Squirtle's sides had one color per material in the recomp, at the brightness of Dolphin's lit faces, and none
+of Dolphin's darker faces.
+
+P+'s balloons, ported from Melee, light themselves through a ramp texture: a texgen `GX_TG_SRTG` from `GX_TG_COLOR0` (s
+= red, t = green of the color channel) looks the shading up, and no TEV stage reads the channel's color itself. On GX
+that texgen source is the color channel's lit output (XF lighting runs before texgen). Aurora's vertex shader took the
+vertex color attribute instead, and the balloons' vertex color is one gray (0x808080): every vertex looked up the same
+texel. The channel's lighting was not even in the shader, since only a TEV stage that rasterizes a channel marked it
+used.
+
+Fixed in recomp windows-build (aurora `gx/shader_info.cpp`, `gx/shader.cpp`): a sampled texgen from `GX_TG_COLOR0`/`1`
+marks that color channel used (its lighting and uniforms go into the shader), and the texgen reads `vout.cc<N>`, the
+lit channel. Checked with a v0.7.8 build with only the two files changed: Onix's faces then span the same range as
+Dolphin's (5-95% brightness 99-195 against Dolphin's 100-178 in the same picture area). Found with a local debug build whose
+`AURORA_DRAW_DUMP` lines also held each draw's channel state and shader hash (with `AURORA_SHADER_DUMP`), then a shader that paints
+lit channels green and unlit ones red: the balloons kept their colors, so their color came from a texture, not a
+rasterized channel.
