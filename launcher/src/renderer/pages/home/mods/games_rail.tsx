@@ -61,7 +61,7 @@ const ORDERS: { order: GameOrder; label: () => string; icon: ReactNode }[] = [
  * count, a-z, and most recent ... buttons at the bottom of the sidebar should have text ... should also show player
  * count even when you don't have it downloaded ... deleting them just in a right click menu"). Closed it is the
  * games' pictures, each with how many play it in the corner; open it is their names. A click picks a game for the
- * panel; the star in a row's corner (hollow, while the row is hovered) pins it to the top; a right click has its
+ * panel; the star on its picture's top left corner (hollow, while the row is hovered) pins it to the top; a right click has its
  * folder and, for a downloaded game, Delete locally.
  */
 export const GamesRail = (props: GamesRailProps) => {
@@ -138,6 +138,19 @@ export const GamesRail = (props: GamesRailProps) => {
             >
               <span className={styles.railArt}>
                 <GameArt item={item} coversUrl={props.coversUrl} size={40} />
+                <button
+                  type="button"
+                  className={clsx(styles.star, item.starred && styles.starOn)}
+                  aria-label={item.name}
+                  aria-pressed={item.starred}
+                  data-testid="game-star"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    props.onStar(item);
+                  }}
+                >
+                  {item.starred ? <StarRoundedIcon /> : <StarBorderRoundedIcon />}
+                </button>
                 {!open && item.inGame > 0 && <span className={styles.corner}>{item.inGame}</span>}
                 {!open && get === "install" && (
                   <span className={clsx(styles.corner, styles.cornerGet)}>
@@ -169,19 +182,6 @@ export const GamesRail = (props: GamesRailProps) => {
                   )}
                 </>
               )}
-              <button
-                type="button"
-                className={clsx(styles.star, item.starred && styles.starOn)}
-                aria-label={item.name}
-                aria-pressed={item.starred}
-                data-testid="game-star"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  props.onStar(item);
-                }}
-              >
-                {item.starred ? <StarRoundedIcon /> : <StarBorderRoundedIcon />}
-              </button>
             </div>
           );
           return open ? (

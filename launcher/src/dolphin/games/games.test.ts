@@ -5,7 +5,7 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import zlib from "zlib";
 
-import { parseCatalog } from "./catalog";
+import { parseCatalog, parseCatalogIcons } from "./catalog";
 import { Games, GamesCancelled } from "./games";
 import type { RangeFetch } from "./pack";
 import { assembleCard, CHUNK_BYTES, chunkHash, parseIndex, planRuns } from "./pack";
@@ -229,6 +229,26 @@ describe("the catalog", () => {
   it("throws on what is no catalog", () => {
     expect(() => parseCatalog("<html>", "https://host/")).toThrow();
     expect(() => parseCatalog("{}", "https://host/")).toThrow();
+  });
+
+  it("reads pictures for mods by their launcher file, and none from a catalog without them", () => {
+    const icons = (list: unknown) =>
+      parseCatalogIcons(JSON.stringify({ format: 1, games: [], icons: list }), "https://host/games/catalog.json");
+    const sha = "d".repeat(64);
+    expect(icons([{ launcher: sha, file: "art/rex-1a2b3c4d.png", name: "REX" }])).toEqual([
+      { launcher: sha, art: { url: "https://host/games/art/rex-1a2b3c4d.png", cover: false } },
+    ]);
+    // Not a hash, not an address of the web, the same mod twice: left out.
+    expect(
+      icons([
+        { launcher: "rex", file: "art/a.png" },
+        { launcher: sha, file: "file:///c:/x.png" },
+        { launcher: sha, file: "art/a.png", cover: true },
+        { launcher: sha, file: "art/b.png" },
+      ]),
+    ).toEqual([{ launcher: sha, art: { url: "https://host/games/art/a.png", cover: true } }]);
+    expect(icons(undefined)).toEqual([]);
+    expect(parseCatalogIcons("<html>", "https://host/")).toEqual([]);
   });
 });
 

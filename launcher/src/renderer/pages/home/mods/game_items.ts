@@ -17,6 +17,8 @@ export type GameItem = {
   release?: string;
   /** A catalog game's own words under its name. */
   tagline?: string;
+  /** Its picture, when the catalog has one: its own as a catalog game, else the one for its launcher file. */
+  art?: { url: string; cover: boolean };
   /** The player's game: absent for a catalog game that is not on this computer. */
   build?: ModBuild;
   /** The catalog's entry, for a game of the catalog. */
@@ -134,6 +136,17 @@ export function buildGameItems(input: {
 }): GameItem[] {
   const { builds, games, rooms, starred, recent, order } = input;
   const entries = new Map((games?.games ?? []).map((e) => [e.game.id, e]));
+  // A game the player added themselves, by its launcher file: the catalog's picture for that mod (`icons`), else
+  // the picture of the catalog game with the same launcher (their own copy of it).
+  const launcherArt = new Map<string, { url: string; cover: boolean }>();
+  for (const e of games?.games ?? []) {
+    if (e.game.art) {
+      launcherArt.set(e.game.launcher.sha256, e.game.art);
+    }
+  }
+  for (const icon of games?.icons ?? []) {
+    launcherArt.set(icon.launcher, icon.art);
+  }
   const playing = counts(rooms, {
     builds,
     entries: games?.games ?? [],
@@ -149,11 +162,13 @@ export function buildGameItems(input: {
     const key = buildKey(build);
     seen.add(key);
     const live = pplus && input.unranked ? input.unranked : playing(key);
+    const art = entry?.game.art ?? (build.parts?.launcher ? launcherArt.get(build.parts.launcher) : undefined);
     items.push({
       key,
       name: nameOf(build, entry),
       ...(entry ? { release: build.catalogRelease ?? entry.installedRelease } : {}),
       ...(entry?.game.tagline ? { tagline: entry.game.tagline } : {}),
+      ...(art && !pplus ? { art } : {}),
       build,
       ...(entry ? { entry } : {}),
       pplus,
@@ -174,6 +189,7 @@ export function buildGameItems(input: {
       name: entry.game.name,
       release: entry.game.release,
       ...(entry.game.tagline ? { tagline: entry.game.tagline } : {}),
+      ...(entry.game.art ? { art: entry.game.art } : {}),
       entry,
       pplus: false,
       ...live,

@@ -6,10 +6,15 @@ import type { GameItem } from "./game_items";
 import styles from "./games.module.css";
 import pplusLogo from "./images/pplus.png";
 
-/** Where a game's picture is: the catalog's own, Project+'s logo, else its disc's box art in the store. */
+/**
+ * Where a game's picture is: the catalog's (its own as a catalog game, or the one for the mod's launcher file),
+ * Project+'s logo, else its disc's box art in the store. The catalog decides, so a wrong picture is changed there
+ * (tools/games/games.py art / icon) and not in a launcher release.
+ */
 export function gameArtSource(item: GameItem, coversUrl: string | null): { url: string; cover: boolean } | null {
-  if (item.entry?.game.art) {
-    return item.entry.game.art;
+  const art = item.art ?? item.entry?.game.art;
+  if (art) {
+    return art;
   }
   if (item.pplus) {
     return { url: pplusLogo, cover: false };

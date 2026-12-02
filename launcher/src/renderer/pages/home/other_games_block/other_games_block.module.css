@@ -27,14 +27,9 @@
   gap: 5px;
 }
 
-/* A narrow panel keeps the button and gives up the tiles; a narrower one the whole block (the sidebar has the page). */
-@container (max-width: 640px) {
-  .tiles {
-    display: none;
-  }
-}
-
-@container (max-width: 520px) {
+/* A panel too narrow for the three Play buttons, this block and the small rank card gives the block up (the
+   sidebar has the page): under 670 px the rank card would have less than its badge and its rating take. */
+@container (max-width: 670px) {
   .block {
     display: none;
   }

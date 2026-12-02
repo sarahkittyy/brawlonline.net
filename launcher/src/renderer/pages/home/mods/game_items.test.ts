@@ -72,6 +72,48 @@ describe("the games of the page", () => {
     expect(items[0].release).toBe("1");
   });
 
+  it("gives a game the catalog's picture: its own, or the one for a mod the player added, by its launcher", () => {
+    const sha = (c: string) => c.repeat(64);
+    // The catalog's Raturdays, downloaded, and the player's own REX: the same launcher file, another card.
+    const withArt = (e: GameEntry, file: string, launcher: string): GameEntry => ({
+      ...e,
+      game: {
+        ...e.game,
+        art: { url: `https://s/art/${file}`, cover: false },
+        launcher: { ...e.game.launcher, sha256: launcher },
+      },
+    });
+    const raturdays = build("raturdays", {
+      catalogId: "raturdays",
+      builtIn: true,
+      parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "raturdays-card" },
+    });
+    const rex = build("rex", { parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "rex-card" } });
+    const minus = build("minus", { parts: { disc: DISC, launcher: sha("7"), sd: true, sdCard: "my-minus-card" } });
+    const other = build("other", { parts: { disc: DISC, launcher: sha("9"), sd: true, sdCard: "other-card" } });
+    const pplus = build("pplus", { builtIn: true, parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "p" } });
+    const games = {
+      ...state([
+        withArt(entry("raturdays", "installed"), "vs.png", sha("5")),
+        withArt(entry("minus", "notInstalled"), "minus.png", sha("7")),
+      ]),
+      icons: [{ launcher: sha("5"), art: { url: "https://s/art/rex.png", cover: false } }],
+    };
+    const items = buildGameItems({ ...base, builds: [pplus, raturdays, rex, minus, other], games, rooms: [] });
+    const art = Object.fromEntries(items.map((i) => [i.key, i.art?.url]));
+    expect(art).toEqual({
+      // Project+ keeps its own logo.
+      "game:pplus": undefined,
+      "catalog:raturdays": "https://s/art/vs.png",
+      // The catalog's picture for that launcher, before the catalog game that shares the launcher.
+      "game:rex": "https://s/art/rex.png",
+      // The player's own copy of a catalog game: that game's picture.
+      "game:minus": "https://s/art/minus.png",
+      "game:other": undefined,
+      "catalog:minus": "https://s/art/minus.png",
+    });
+  });
+
   it("gives Project+ the players of Unranked", () => {
     const pplus = build("pplus", { builtIn: true });
     const [item] = buildGameItems({

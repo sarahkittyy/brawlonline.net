@@ -11,10 +11,10 @@ import { createHash } from "crypto";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "fs/promises";
 import path from "path";
 
-import { parseCatalog } from "./catalog";
+import { parseCatalog, parseCatalogIcons } from "./catalog";
 import type { PackProgress, RangeFetch } from "./pack";
 import { assembleCard, httpRangeFetch, parseIndex } from "./pack";
-import type { CatalogGame, GameEntry, GameJob, GamesState, InstalledGame } from "./types";
+import type { CatalogGame, CatalogIcon, GameEntry, GameJob, GamesState, InstalledGame } from "./types";
 
 export const GAMES_FOLDER = "games";
 const INSTALLED_NAME = "installed.json";
@@ -57,6 +57,7 @@ export type GamesOptions = {
 
 export class Games {
   private catalog: CatalogGame[] | null = null;
+  private icons: CatalogIcon[] = [];
   private catalogAt = 0;
   private catalogOk = false;
   private job: GameJob | null = null;
@@ -96,6 +97,7 @@ export class Games {
       }
       const text = await response.text();
       this.catalog = parseCatalog(text, this.options.catalogUrl);
+      this.icons = parseCatalogIcons(text, this.options.catalogUrl);
       this.catalogOk = true;
       await mkdir(this.options.root(), { recursive: true });
       await writeFile(cache, JSON.stringify({ url: this.options.catalogUrl, text }));
@@ -106,6 +108,7 @@ export class Games {
         try {
           const kept = JSON.parse(await readFile(cache, "utf8")) as { url: string; text: string };
           this.catalog = parseCatalog(kept.text, kept.url);
+          this.icons = parseCatalogIcons(kept.text, kept.url);
         } catch {
           this.catalog = [];
         }
@@ -172,6 +175,7 @@ export class Games {
     return {
       catalog: this.catalogOk ? "ready" : "unreachable",
       coversUrl: new URL("covers/", this.options.catalogUrl).toString(),
+      icons: this.icons,
       games,
       job: this.job,
       error: this.error,

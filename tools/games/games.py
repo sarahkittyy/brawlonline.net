@@ -19,6 +19,9 @@ for it: publishing writes a new release beside the old one and points catalog.js
     python tools/games/games.py publish --store <dir> --id rex ...      pack them into the store
     python tools/games/games.py check --store <dir> [--id rex]          rebuild each card from the store and compare
     python tools/games/games.py covers --store <dir> RSBE01 RMCE01      discs' box art for the list, by game ID
+    python tools/games/games.py art --store <dir> --id rex --art x.png  change a game's picture
+    python tools/games/games.py icon --store <dir> --launcher <file or sha256> --art x.png
+                                                                        a picture for a mod players add themselves
     python tools/games/games.py serve --store <dir> [--port 8787]       serve the store (Range requests), for tests
 
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -364,6 +367,57 @@ def read_catalog(store: Path) -> dict:
     return {"format": CATALOG_FORMAT, "games": []}
 
 
+def write_catalog(store: Path, catalog: dict) -> None:
+    """The catalog with a new `updated`; what a tool does not know of it (`icons`, later fields) is kept."""
+    catalog = {**catalog, "format": CATALOG_FORMAT, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    (store / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+def store_art(store: Path, name: str, picture: str, cover: bool) -> dict:
+    """Copies a picture into the store's art folder and gives its catalog entry. The file's name carries its
+    hash, so a changed picture has a new address and no launcher shows the old one from its cache."""
+    data = Path(picture).read_bytes()
+    kind = Path(picture).suffix.lower()
+    if kind not in (".png", ".jpg", ".jpeg", ".webp"):
+        raise SystemExit(f"{picture}: a picture is a .png, .jpg or .webp")
+    art_dir = store / "art"
+    art_dir.mkdir(exist_ok=True)
+    art_name = f"{slug(name)}-{hashlib.sha256(data).hexdigest()[:8]}{kind}"
+    (art_dir / art_name).write_bytes(data)
+    return {"file": "art/" + art_name, "cover": bool(cover)}
+
+
+def set_art(args) -> None:
+    """A game's picture, changed without a new release of the game."""
+    store = Path(args.store)
+    catalog = read_catalog(store)
+    game = next((g for g in catalog["games"] if g["id"] == args.id), None)
+    if not game:
+        raise SystemExit(f"no game {args.id} in {store / 'catalog.json'}")
+    game["art"] = store_art(store, args.id, args.art, args.cover)
+    write_catalog(store, catalog)
+    print(f"{game['name']}: {game['art']['file']}", flush=True)
+
+
+def set_icon(args) -> None:
+    """A picture for a mod that players add themselves (it is no game of the catalog, or they have their own copy),
+    told by its launcher file: the file itself, or its SHA-256."""
+    store = Path(args.store)
+    launcher = args.launcher.lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", launcher):
+        launcher = sha256_file(Path(args.launcher))
+    catalog = read_catalog(store)
+    icons = [i for i in catalog.get("icons", []) if i.get("launcher") != launcher]
+    if args.art:
+        entry = {"launcher": launcher, **store_art(store, args.name or launcher[:12], args.art, args.cover)}
+        if args.name:
+            entry["name"] = args.name
+        icons.append(entry)
+    catalog["icons"] = icons
+    write_catalog(store, catalog)
+    print(f"{args.name or launcher[:12]}: {'art/' + Path(icons[-1]['file']).name if args.art else 'no picture'}", flush=True)
+
+
 def publish(args) -> None:
     store = Path(args.store)
     launcher, card = Path(args.launcher), Path(args.card)
@@ -397,11 +451,7 @@ def publish(args) -> None:
     if args.dolphin_tool:
         entry["card"]["root"] = card_root(args.dolphin_tool, card, store / ".sdhash")
     if args.art:
-        art_dir = store / "art"
-        art_dir.mkdir(exist_ok=True)
-        art_name = args.id + Path(args.art).suffix.lower()
-        shutil.copyfile(args.art, art_dir / art_name)
-        entry["art"] = {"file": "art/" + art_name, "cover": bool(args.cover)}
+        entry["art"] = store_art(store, args.id, args.art, args.cover)
     if args.tagline:
         entry["tagline"] = args.tagline
     catalog = read_catalog(store)
@@ -411,8 +461,7 @@ def publish(args) -> None:
     games = [g for g in catalog["games"] if g["id"] != args.id]
     position = catalog["games"].index(previous) if previous else len(games)
     games.insert(position, entry)
-    catalog = {"format": CATALOG_FORMAT, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "games": games}
-    (store / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    write_catalog(store, {**catalog, "games": games})
     print(
         f"published {args.name} {args.release}: card {packed['bytes'] / 1e9:.2f} GB -> {packed['packedBytes'] / 1e9:.2f} GB "
         f"in {len(packed['parts'])} part(s), {packed['seconds']} s",
@@ -557,6 +606,19 @@ def main() -> None:
     v.add_argument("--store", required=True)
     v.add_argument("ids", nargs="+")
 
+    a = sub.add_parser("art", help="change a game's picture")
+    a.add_argument("--store", required=True)
+    a.add_argument("--id", required=True)
+    a.add_argument("--art", required=True)
+    a.add_argument("--cover", action="store_true", help="the picture is box art, not a logo")
+
+    i = sub.add_parser("icon", help="a picture for a mod players add themselves, by its launcher file")
+    i.add_argument("--store", required=True)
+    i.add_argument("--launcher", required=True, help="the launcher file, or its SHA-256")
+    i.add_argument("--art", help="the picture; without it the mod's picture is taken away")
+    i.add_argument("--cover", action="store_true", help="the picture is box art, not a logo")
+    i.add_argument("--name", help="what the mod is, for whoever reads the catalog")
+
     s = sub.add_parser("serve", help="serve the store with Range requests (tests)")
     s.add_argument("--store", required=True)
     s.add_argument("--port", type=int, default=8787)
@@ -569,6 +631,10 @@ def main() -> None:
         publish(args)
     elif args.command == "check":
         check(args)
+    elif args.command == "art":
+        set_art(args)
+    elif args.command == "icon":
+        set_icon(args)
     elif args.command == "covers":
         covers(args)
     else:

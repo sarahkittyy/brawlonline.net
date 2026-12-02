@@ -33,6 +33,12 @@ export type CatalogGame = {
   };
 };
 
+/**
+ * A picture for a mod the player added themselves, told by its launcher file's SHA-256 (as known_builds.ts names
+ * mods): the catalog's `icons`, so a picture is added or changed without a launcher release.
+ */
+export type CatalogIcon = { launcher: string; art: { url: string; cover: boolean } };
+
 /** What the launcher has of a game: its files are in `<games>/<id>/`. */
 export type InstalledGame = {
   id: string;
@@ -59,6 +65,8 @@ export type GamesState = {
   catalog: "ready" | "unreachable";
   /** Where the store keeps discs' box art, by game ID (`<coversUrl>RSBE01.png`); a disc without one has none. */
   coversUrl: string;
+  /** Pictures for the player's own mods, by launcher file (the catalog's `icons`). */
+  icons?: CatalogIcon[];
   games: GameEntry[];
   job: GameJob | null;
   /** Why the last download stopped, until the next one starts. */

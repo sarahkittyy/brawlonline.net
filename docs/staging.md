@@ -287,7 +287,7 @@ python tools/games/games.py serve --store <store folder> --port 8787
 set PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json
 ```
 
-`tools/games/games.py fetch` and `publish` make the store; `launcher/src/dolphin/games/games.store.e2e.test.ts` (run with `GAMES_STORE_E2E=<catalog address>`, `GAMES_E2E_DIR`, `GAMES_E2E_DOLPHIN_TOOL`) downloads every game of it with the launcher's own code and checks each card.
+`tools/games/games.py fetch` and `publish` make the store, `art` changes a game's picture and `icon` sets one for a mod players add themselves (by its launcher file); `launcher/src/dolphin/games/games.store.e2e.test.ts` (run with `GAMES_STORE_E2E=<catalog address>`, `GAMES_E2E_DIR`, `GAMES_E2E_DOLPHIN_TOOL`) downloads every game of it with the launcher's own code and checks each card.
 
 ## First-time notes
 

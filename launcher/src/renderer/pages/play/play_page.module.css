@@ -211,15 +211,37 @@
   container-type: normal;
 }
 
-@container (max-width: 600px) {
+/* The rank card fits its side of the panel, whatever is beside it (the Other Games block took 190 px of it, and the
+   line under the rating went off the panel's edge; Sarah's board, 2026-12-02: "graph goes off the side"). Its side
+   is the measure: the numbers give way (the small line is cut with dots, the line under them is as wide as they
+   are), then the card is the small one, then the line and the small line go. */
+.rankedSide {
+  container-type: inline-size;
+}
+
+.ranked {
+  max-width: 100%;
+}
+
+.numbers {
+  flex: 0 1 auto;
+}
+
+.sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spark {
+  max-width: 100%;
+  height: auto;
+}
+
+@container (max-width: 300px) {
   .ranked {
     --rank-badge-size: 56px;
 
     gap: 10px;
-  }
-
-  .spark {
-    display: none;
   }
 
   .rating {
@@ -227,8 +249,14 @@
   }
 }
 
-@container (max-width: 500px) {
+@container (max-width: 195px) {
   .sub {
+    display: none;
+  }
+}
+
+@container (max-width: 165px) {
+  .spark {
     display: none;
   }
 }

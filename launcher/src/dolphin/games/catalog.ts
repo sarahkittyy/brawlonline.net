@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { CatalogGame } from "./types";
+import type { CatalogGame, CatalogIcon } from "./types";
 
 /** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
 export const CATALOG_FORMAT = 1;
@@ -12,6 +12,7 @@ const MAX_GAMES = 200;
 const MAX_CARD_BYTES = 64 * 1024 ** 3;
 const MAX_LAUNCHER_BYTES = 64 * 1024 ** 2;
 const MAX_PARTS = 256;
+const MAX_ICONS = 500;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown, max: number): string | null =>
@@ -109,6 +110,33 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
       parts,
     },
   };
+}
+
+/**
+ * The catalog's pictures for mods by their launcher file (`icons`: `{ launcher: <sha256>, file | url, cover? }`).
+ * None from a catalog without them, or one that cannot be read: pictures are never worth an error.
+ */
+export function parseCatalogIcons(json: string, base: string): CatalogIcon[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  if (!isObject(value) || !Array.isArray(value.icons)) {
+    return [];
+  }
+  const icons: CatalogIcon[] = [];
+  const seen = new Set<string>();
+  for (const entry of value.icons.slice(0, MAX_ICONS)) {
+    const launcher = isObject(entry) ? hex(entry.launcher, 64) : null;
+    const url = isObject(entry) ? fileUrl(entry, base) : null;
+    if (launcher && url && !seen.has(launcher)) {
+      seen.add(launcher);
+      icons.push({ launcher, art: { url, cover: isObject(entry) && entry.cover === true } });
+    }
+  }
+  return icons;
 }
 
 /** The games of a catalog file read from `base` (its own address). Throws when it is no catalog at all. */

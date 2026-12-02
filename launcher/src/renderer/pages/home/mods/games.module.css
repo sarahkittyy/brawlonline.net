@@ -449,13 +449,14 @@
   font-size: 15px;
 }
 
-/* The star, in the row's top right corner: gold on a starred game; hollow, and only while the row is hovered, on
-   another; gold under the pointer either way. */
+/* The star, on the top left corner of the game's picture (Sarah's board, 2026-12-02: "star should be on the top
+   left of the actual game icon"): gold on a starred game; hollow, and only while the row is hovered, on another;
+   gold under the pointer either way. */
 .star {
   all: unset;
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: -6px;
+  left: -6px;
   display: none;
   color: var(--text-dim);
   cursor: pointer;
