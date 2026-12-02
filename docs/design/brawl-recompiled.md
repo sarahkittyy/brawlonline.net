@@ -801,3 +801,26 @@ Dolphin's (5-95% brightness 99-195 against Dolphin's 100-178 in the same picture
 `AURORA_DRAW_DUMP` lines also held each draw's channel state and shader hash (with `AURORA_SHADER_DUMP`), then a shader that paints
 lit channels green and unlit ones red: the balloons kept their colors, so their color came from a texture, not a
 rasterized channel.
+
+## 30. Vulkan's swapchain refused, and the start never reached Direct3D 12 (bug report #425, 2026-12-02)
+
+Bug report #425 (SAIK#151, v0.7.8, RTX 5070 Ti, driver 617.14, Windows 10): "EmissaryRecomp crashing", exit 0xc0000409
+at every start, the console's last line the Vulkan loader's "vkCreateSwapchainKHR Terminator: device handle. This is
+likely the result of a layer wrapping device handles and failing to unwrap them in all functions." Its game had seven
+overlay DLLs in it, Vulkan layers among them: RivaTuner (`RTSSVkLayer64.dll`), Overwolf (`ow-graphics-vulkan.dll`), OBS's
+hook and FPS Monitor (`fpsmonvk64.dll`). Sarah's PC runs Vulkan with the same RivaTuner, Overwolf and OBS, so FPS
+Monitor's layer is the likeliest one; which one it was is not known.
+
+The first swapchain came back `VK_ERROR_INITIALIZATION_FAILED`, and Automatic should then have tried Direct3D 12. But
+`gpu::initialize` makes a device only when there is none, and the start-up loop let the failed Vulkan device live: the
+"Direct3D 12" attempt took that same Vulkan device ("Graphics device: ... on vulkan" a second time in the log), claimed
+the new window with it, and that second swapchain is where a layer handed the loader a handle it did not know; the
+loader aborts there by design.
+
+Fixed in recomp windows-build (aurora `aurora.cpp`): a backend that fails at start-up has its device shut down with its
+window; a backend asked for by name that failed is not tried again in the automatic search; and when Automatic's
+Vulkan failed and Direct3D 12 started, `UserData/automatic-graphics-api.txt` says `direct3d12` (as after two Vulkan
+device losses, section 20), so later starts never reach the failing swapchain. Test hook (`gpu.cpp`):
+`AURORA_TEST_VULKAN_SWAPCHAIN_FAILS=1` answers every Vulkan swapchain with that error. With it, the build before the
+fix logged the Vulkan device twice and "Graphics initialization failed"; with the fix the second device is Direct3D 12,
+the game runs, and the next start logs "Direct3D 12 first". Not checked: the player's own layers.
