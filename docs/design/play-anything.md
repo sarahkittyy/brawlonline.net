@@ -1,10 +1,35 @@
 # Play Anything: built-in games and a queue for every game (design proposal)
 
-_2026-12-02. Branch `play-anything`. A proposal with mockups: nothing here is built, and nothing is decided until Sarah picks. Her card, 2026-12-02: "your job tonight is to set up the ui for queueing for any game, not just P+. the goal is to have another button on the homepage somewhere. "Play Anything". it opens the "Other Games" page, where we need to design a new dropdown for "built-in" games. ... i would like it to support basically every brawl related mod out there. vBrawl, P+, REX, REX raturdays, cobalt, etc. for vBrawl it should have the best codes. for P+ it should say "great for emissary". it handles downloading for you and enters you into a brawlback-style queue. ... i want a queue for all games but if it's buried and also conflicts with "Other Games" then im not sure it's of any use. ... we could also do a pre-installed game thing for them just for making rooms, and have the queue make a room for them and launch you into the first "queue-made" room. ... it has to supoprt any mod and also make it easy to push updates to these mods when they come out. there needs to be auto download functionality for it. maybe we wanna shrink the list of games or totally refactor it as having a lot of games is cluttered."_
+_2026-12-02. Branch `play-anything`. A proposal with mockups: nothing here is built. Section 0 has what Sarah decided on the first mockups and what is still open. Her card, 2026-12-02: "your job tonight is to set up the ui for queueing for any game, not just P+. the goal is to have another button on the homepage somewhere. "Play Anything". it opens the "Other Games" page, where we need to design a new dropdown for "built-in" games. ... i would like it to support basically every brawl related mod out there. vBrawl, P+, REX, REX raturdays, cobalt, etc. for vBrawl it should have the best codes. for P+ it should say "great for emissary". it handles downloading for you and enters you into a brawlback-style queue. ... i want a queue for all games but if it's buried and also conflicts with "Other Games" then im not sure it's of any use. ... we could also do a pre-installed game thing for them just for making rooms, and have the queue make a room for them and launch you into the first "queue-made" room. ... it has to supoprt any mod and also make it easy to push updates to these mods when they come out. there needs to be auto download functionality for it. maybe we wanna shrink the list of games or totally refactor it as having a lot of games is cluttered."_
 
-Mockups (local, not in git): `run/design/play-anything/`. They are drawn with the launcher's real components and styles at her window size (1264x711); the sidebar and the players rail are crops of the real launcher. `overview-other-games.png` and `overview-home.png` put the options side by side. The players, rooms, counts and most download sizes in them are made up; the games' names, releases and pictures are real.
+Mockups (local, not in git): `run/design/play-anything/` (round 2) and `run/design/play-anything/round1/` (the files sections 3 and 4 name). They are drawn with the launcher's real components and styles at her window size (1264x711); the sidebar and the players rail are crops of the real launcher. `overview-other-games.png` and `overview-home.png` put the options side by side. The players, rooms, counts and most download sizes in them are made up; the games' names, releases and pictures are real.
 
 ---
+
+## 0. Round 2: Sarah's notes on the first mockups (2026-12-02)
+
+Her words, and what each changed. The round 1 mockups are in `run/design/play-anything/round1/`; round 2's are `R-*.png`, `home-side-*.png` and `overview-round2.png`. Sections 3 and 4 below describe round 1 and are kept for the record.
+
+| She said | So |
+|---|---|
+| "C-1-game-page looks weird with the list on the left." "the shelf games are weird because it doesn't scale well to more games, and the space below is misused." | **The picker (A) is the page.** B and C are dropped. |
+| "i like the game disk thumbnails for sure." | Box art for every disc, in the menu, the panel and the room rows. |
+| "i like the queue counts rather than an eta." | Under Play: "N in queue · N in game" for every game, Project+ too (`R-4-project-plus.png`). Home's Unranked and Ranked rows keep their ETA until she says otherwise. |
+| "brawlback's rooms should get less of a spotlight i think." | No box and no column of their own: the room list is one column, and Brawlback's rooms are rows at its end under one line (their mark, "Brawlback", how many) that folds (`R-1-page.png` open, `R-2-brawlback-folded.png` folded). Connect account and Set up go on that line. |
+| "wii / gcn games, and subspace emissary, are the most used parts from other games. most people don't even know that subspace is playable." | **Subspace Emissary is a built-in game of its own** (`R-3-menu-open.png`, `R-5-subspace-emissary.png`): the Brawl disc under its own name and picture, with its own count, so it can be found. It is first among Home's tiles. |
+| "i wonder if "Other Games" is a bit like, not very obvious as a name." | Open. One mockup tries the Home button's own words for the page and the sidebar (`R-9-named-play-anything.png`, `home-side-4-named-play-anything.png`): one name for one thing. Question 1 below. |
+| "i like the fourth button, we could feature other mods that aren't P+ as tiles, so it's more obvious. but four buttons in a row looks weird. it's a lot of options. i like the fourth button on the side a bit more. it should have a tooltip that just says "Any Wii / Gamecube Game"." | Home: Play Anything is on the side of the three buttons, over tiles of the games that are not Project+, each with how many are in it; a tile opens the page with that game picked. Two rows of four (`home-side-1-tiles.png`, with the tooltip `home-side-2-tooltip.png`) or one row of four that keeps the panel's height (`home-side-3-one-row.png`). |
+| "we would have to decide if these additional games get settings menus to manage their space / uninstall them or if there's room in our ui design to fit like, a trash icon, or something." | Proposed: no settings page. Under the picker, a downloaded built-in game shows what it takes ("5.8 GB") and the bin the player's own games already have (`R-1-page.png`): the bin deletes its files and the game goes back to "downloads 5.8 GB" in the menu. Project+, Brawl and Subspace Emissary have no bin (they are the Settings disc and the launcher's own files). Question 3. |
+| "i'll have to get you the dl links eventually. we should have some reusable abstraction for how each game is downloaded and extracted, as they could all be in different formats." | Section 6.1. |
+| "i have grace from all the devs of all the teams, cobalt dev szion loves brawl online." | The mods may be fetched and mirrored; old question 5 is only "from where", which her links answer. |
+
+**Still open**
+
+1. The page's name: keep "Other Games", or "Play Anything" for the button, the sidebar and the title (the mockup), or other words of hers.
+2. Brawlback's line: folded or open the first time?
+3. The bin and the size under the picker, as mocked, or a settings page?
+4. Home's tiles: two rows of eight or one row of four, and which games (mocked: Subspace Emissary, Brawl, REX, Cobalt X, Brawl Minus, Project M, then the two most played of the player's own).
+5. From round 1, unanswered: Project+'s Play on this page = Unranked? A search room of two, or up to four for REX? Is "REX Raturdays" a build of its own?
 
 ## 1. What the numbers say
 
@@ -127,6 +152,34 @@ One list, served by our server, read by the launcher at start, every 6 hours and
 - **Downloads are by chunk hash**, with what the room card sync already has: a card's listing (a hash per 64 KiB chunk and its files, `DolphinTool sdhash --listing`), which the accounts server keeps per card root since rooms compare cards before a join (`sd_listing.ts`, `sd_cards.rs`). The launcher fetches the entry's listing, compares it with the card it has (`DolphinTool sdcompare`: the old release, or Project+'s card for a build made from it) and fetches only the chunks that differ. A hotfix that changes 50 MB downloads 50 MB. Because every chunk is checked against the listing, and the listing against the catalog's root, the bytes can come from anywhere: our mirror, the mod's own plain `sd.raw` where it publishes one (Range requests, as Brawlback's set-up reads Project+'s), or the room's host for a mod we may not mirror.
 - **What exists already and becomes one thing**: the built-in Project+ and Brawl (`ModsManager.refreshBuiltIn`), Project Punch's download, update and card making, Brawlback's zip-by-Range reader and block-diff card (`remote_zip.ts`, `card_build.ts`), the room card sync's file listing (`sd_listing.ts`), the recommended codes (`recommended_codes.json`, which would move into the catalog so codes change without a launcher release), the known-mod names (`known_builds.ts`).
 
+### 6.1 One installer for every game
+
+Sarah, 2026-12-02: "we should have some reusable abstraction for how each game is downloaded and extracted, as they could all be in different formats." Today the launcher has four installers that each know one thing: Project+'s release, Project Punch (a GitHub zip whose files are written into a card), Brawlback (a zip read by Range, a card built from blocks) and EmissaryRecomp (zip or tar.gz). A catalog entry instead carries a **recipe**, and one engine runs it. Every step is an interface with a few implementations; a new format is one new implementation, not a new installer.
+
+```jsonc
+"install": {
+  "from": [                                  // tried in order; the first that answers
+    { "kind": "http", "url": "https://.../REX_0.5.1_Dolphin.rar", "bytes": 6100000000, "sha256": "..." },
+    { "kind": "github-release", "repo": "MinuseryGames/Minusery-Dolphin", "tag": "v5.1.5-1", "asset": "*-Windows.zip" }
+  ],
+  "unpack": "auto",                          // by the file's first bytes: zip, rar, 7z, tar.gz, or none (a bare sd.raw)
+  "take": {                                  // where the two files are inside; absent: found as "Add mod folder" finds them
+    "launcher": "**/Launcher/*Netplay*.elf",
+    "sdCard": "**/Wii/sd.raw"                // or "sdFiles": "**/sd/**": loose files written into a new card
+  }
+}
+```
+
+| Step | Interface | Implementations |
+|---|---|---|
+| Fetch | `GameSource`: its size, whether it answers Range, a stream from an offset (so a download resumes) | `http` (any direct link), `github-release` (the asset's link from the API); later a mirror of chunks (section 6) |
+| Unpack | `GameArchive`: its entries, one entry as a stream | zip (by Range when the source answers them, so only the wanted entries are downloaded: `remote_zip.ts`), tar.gz, bare file; rar and 7z through a bundled 7-Zip program (or a WebAssembly unrar; picked when a link needs one): download whole, extract the wanted entries, delete the archive |
+| Find | `take`'s patterns, else `folder_import.ts`, which finds a mod folder's launcher and card for "Add mod folder" today | one |
+| Card | the image as it is, or loose files written into a card (Project Punch's card maker writes a zip's files into a copy of Project+'s card) | two |
+| Check | the launcher's SHA-256 and the card's root against the entry (section 6) | one: a file that fails is deleted, and the next `from` is tried |
+
+One job type for all of it (phase, bytes done, bytes in all, Cancel), so the panel's bar, the sidebar and a room's Join show any game's download the same way; free disk space is checked before the first byte (a rar needs its own size and the card's until it is unpacked). A game lives in `<game files>/games/<id>/<release>/`; the bin deletes that folder; an update writes the new release beside the old one and removes the old when it is whole. Google Drive and MediaFire pages are not links a program can follow (a confirm page for large files, a quota, Cloudflare), which is why the entry takes direct links.
+
 **Pushing a mod's update** ("make it easy"), one command and one click:
 
 1. `pp-admin game publish rex --release "Release 0½ Hotfix 2" --from <the mod's Dolphin folder or archive>` hashes the launcher and the card, cuts the chunks, uploads the ones the mirror lacks, and writes a draft entry.
@@ -134,7 +187,7 @@ One list, served by our server, read by the launcher at start, every 6 hours and
 3. The board shows the draft with Publish, as patch notes. Published, every launcher has it within its next look; a player on the old release updates at their next Play.
 4. For the mods on GitHub (Project+, Brawl Minus, Project+ Ex's parts) a daily look at their releases can run steps 1 and 2 by itself and leave only the click.
 
-**Where the bytes live** is the one thing that needs a decision outside the code (question 5): REX, Cobalt X and the older mods are on Drive, MediaFire, MEGA or Discord, which a launcher cannot download from. Mirroring them means asking their teams (REX counts its downloads on its own page) and somewhere to keep about 15 GB to start: the server's `/data` behind Cloudflare, or a bucket without egress fees. Without a mirror those mods still work the way they do today (the player adds the folder once; the launcher recognises it as the catalog's), they just are not one click.
+**Where the bytes live** (round 1's question 5; answered in round 2: the teams agree, and Sarah will send the links): REX, Cobalt X and the older mods are on Drive, MediaFire, MEGA or Discord, which a launcher cannot download from. Mirroring them means asking their teams (REX counts its downloads on its own page) and somewhere to keep about 15 GB to start: the server's `/data` behind Cloudflare, or a bucket without egress fees. Without a mirror those mods still work the way they do today (the player adds the folder once; the launcher recognises it as the catalog's), they just are not one click.
 
 ## 7. Work, in build order
 
@@ -168,4 +221,4 @@ Reused as they are: "Play", "Create room", "Public rooms", "Room code", "Join", 
 
 ## 10. The mockup kit
 
-`launcher/.scratch-pa/` in the `play-anything` worktree (`D:\code\pm_rollback\.claude\worktrees\play-anything`; a copy in `run/design/play-anything/kit`): a scratch Storybook config with one story that draws a whole window (`?v=a1`, `b1`, `c1`, `h1`, ...; `&w=1150` for the narrowest page beside an open rail). From `launcher/` with a short PATH: `npx storybook dev -c .scratch-pa -p 6141 --ci --no-open`, then `bash .scratch-pa/shoot.sh a1 "A-8-narrow-window=a1&w=1150"` writes the PNGs. `concept_a.tsx`, `concept_b.tsx`, `concept_c.tsx` and `home.tsx` are the screens; `catalog.ts` is their data. It needs `PartChip` and `RoomPanel` exported from `mods_view.tsx` (this branch's only source change). The games' pictures (`static/art`) are the mods' own logos and GameTDB's box art, fetched for the mockups and not in git.
+`launcher/.scratch-pa/` in the `play-anything` worktree (`D:\code\pm_rollback\.claude\worktrees\play-anything`; a copy in `run/design/play-anything/kit`): a scratch Storybook config with one story that draws a whole window (`?v=a1`, `b1`, `c1`, `h1`, ...; `&w=1150` for the narrowest page beside an open rail). From `launcher/` with a short PATH: `npx storybook dev -c .scratch-pa -p 6141 --ci --no-open`, then `bash .scratch-pa/shoot.sh a1 "A-8-narrow-window=a1&w=1150"` writes the PNGs. `round2.tsx` is round 2's screens (`?v=r1` .. `r8`, `hs`, `hst`, `hs1`, `hsr`), `concept_a.tsx`, `concept_b.tsx`, `concept_c.tsx` and `home.tsx` round 1's; `catalog.ts` is their data. It needs `PartChip` and `RoomPanel` exported from `mods_view.tsx` (this branch's only source change). The games' pictures (`static/art`) are the mods' own logos and GameTDB's box art, fetched for the mockups and not in git.
