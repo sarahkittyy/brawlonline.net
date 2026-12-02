@@ -9,8 +9,8 @@ import { PlayButtonsMessages } from "@/pages/home/play_buttons/play_buttons.mess
 
 import styles from "./other_games_block.module.css";
 
-/** How many games the block features: two rows of four. */
-export const FEATURED_GAMES = 8;
+/** How many games the block features: one row (Sarah's board, 2026-12-02: "make "other games" one row, not two"). */
+export const FEATURED_GAMES = 4;
 
 export type OtherGamesBlockViewProps = {
   /** The games to feature, in order (never Project+: the three Play buttons are its). */
@@ -25,7 +25,7 @@ export type OtherGamesBlockViewProps = {
 /**
  * Beside the three Play buttons (docs/design/play-anything.md; Sarah's board, 2026-12-02: "i like the fourth button
  * on the side a bit more", "we could feature other mods that aren't P+ as tiles, so it's more obvious", "it should
- * have a tooltip that just says "Any Wii / Gamecube Game""): the way to every other game, over two rows of the
+ * have a tooltip that just says "Any Wii / Gamecube Game""): the way to every other game, over one row of the
  * games' pictures, each with how many play it now.
  */
 export const OtherGamesBlockView = ({ items, coversUrl, onOpen, onPick }: OtherGamesBlockViewProps) => (

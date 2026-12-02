@@ -35,10 +35,11 @@ describe("OtherGamesBlockView", () => {
     expect(onPick).toHaveBeenCalledWith(items[1]);
   });
 
-  it("features two rows of four at most, and is the button alone with no games", () => {
+  it("features one row of four at most, and is the button alone with no games", () => {
     const many = Array.from({ length: 12 }, (_, i) => item(String(i)));
     const full = render(<OtherGamesBlockView items={many} coversUrl={null} onOpen={vi.fn()} onPick={vi.fn()} />);
-    expect(full.container.querySelectorAll("[data-game]").length).toBe(FEATURED_GAMES);
+    expect(full.container.querySelectorAll("[data-game]").length).toBe(4);
+    expect(FEATURED_GAMES).toBe(4);
     full.unmount();
     const none = render(<OtherGamesBlockView items={[]} coversUrl={null} onOpen={vi.fn()} onPick={vi.fn()} />);
     expect(none.container.querySelectorAll("[data-game]").length).toBe(0);
