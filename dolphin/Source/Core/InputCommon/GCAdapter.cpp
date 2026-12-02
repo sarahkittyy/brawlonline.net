@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <utility>
 
 using namespace std::chrono_literals;
@@ -25,6 +26,8 @@ using namespace std::chrono_literals;
 #elif GCADAPTER_USE_ANDROID_IMPLEMENTATION
 #include <jni.h>
 #endif
+
+#include <fmt/format.h>
 
 #include "Common/BitUtils.h"
 #include "Common/Config/Config.h"
@@ -973,6 +976,73 @@ static bool HeldSticksToRest(GCPadStatus* pad)
   return changed;
 }
 
+// A port's controller going away and coming back mid-session, in the Brawlback log type that
+// players' logs have (the "New device connected" line is CONTROLLERINTERFACE, off there). Bug
+// report #421 (BIRD#263, a box and PhobGCCs on the adapter): the controllers kept rebooting (a box
+// back in its default mode, its "P+ mode" gone), one of them 127 ms after the player's own KO,
+// which Brawl rumbles; a Phob that rebooted at its motor starts was bug report #331. Whether the
+// motor was on when the port went empty says whether the game's rumble takes the controller down.
+// The CPU thread's motor commands (Output) as the read thread sees them.
+static std::array<std::atomic<bool>, SerialInterface::MAX_SI_CHANNELS> s_motor_on{};
+static std::array<std::atomic<Clock::rep>, SerialInterface::MAX_SI_CHANNELS> s_motor_changed_at{};
+// Read thread only.
+static std::array<std::optional<Clock::time_point>, SerialInterface::MAX_SI_CHANNELS>
+    s_port_gone_at;
+static std::array<int, SerialInterface::MAX_SI_CHANNELS> s_port_events_logged{};
+// A loose cable can flap many times a second; the first ones say what happens.
+constexpr int PORT_EVENTS_LOGGED_MAX = 40;
+
+static void NoteMotor(int chan, bool on)
+{
+  s_motor_changed_at[chan].store(Clock::now().time_since_epoch().count(),
+                                 std::memory_order_relaxed);
+  s_motor_on[chan].store(on, std::memory_order_relaxed);
+}
+
+static std::string MotorText(int chan, Clock::time_point now)
+{
+  const Clock::rep changed = s_motor_changed_at[chan].load(std::memory_order_relaxed);
+  if (changed == 0)
+    return "motor never switched";
+  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                      now - Clock::time_point(Clock::duration(changed)))
+                      .count();
+  return fmt::format("motor {} for {} ms",
+                     s_motor_on[chan].load(std::memory_order_relaxed) ? "on" : "off", ms);
+}
+
+static void LogPortEvent(int chan, bool connected, u8 status, Clock::time_point now)
+{
+  if (s_port_events_logged[chan] >= PORT_EVENTS_LOGGED_MAX)
+    return;
+  ++s_port_events_logged[chan];
+  const char* const more = s_port_events_logged[chan] == PORT_EVENTS_LOGGED_MAX ?
+                               " (no more of these for this port)" :
+                               "";
+  if (!connected)
+  {
+    s_port_gone_at[chan] = now;
+    NOTICE_LOG_FMT(BRAWLBACK, "GC adapter: port {} controller gone ({}){}", chan + 1,
+                   MotorText(chan, now), more);
+    return;
+  }
+  // The status byte: 0x10 wired, 0x20 wireless; 0x04 is read as the adapter's second (power)
+  // cable plugged in, the one the motors run on.
+  if (s_port_gone_at[chan])
+  {
+    const auto ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - *s_port_gone_at[chan]).count();
+    NOTICE_LOG_FMT(BRAWLBACK,
+                   "GC adapter: port {} controller back after {} ms (status {:02x}, {}){}",
+                   chan + 1, ms, status, MotorText(chan, now), more);
+  }
+  else
+  {
+    NOTICE_LOG_FMT(BRAWLBACK, "GC adapter: port {} controller connected (status {:02x}, {}){}",
+                   chan + 1, status, MotorText(chan, now), more);
+  }
+}
+
 // Get ControllerType from first byte in input payload.
 static ControllerType IdentifyControllerType(u8 data)
 {
@@ -1075,10 +1145,14 @@ void ProcessInputPayload(const u8* data, std::size_t size)
                          chan + 1, channel_data[3], channel_data[4], channel_data[5],
                          channel_data[6], pad.stickX, pad.stickY, pad.substickX, pad.substickY);
         }
+        LogPortEvent(chan, true, channel_data[0], now);
         pad_state.origin = pad;
         pad_state.is_new_connection = true;
         s_port_history[chan].Clear();  // not the controller that was there before
       }
+
+      if (type == ControllerType::None && pad_state.controller_type != ControllerType::None)
+        LogPortEvent(chan, false, channel_data[0], now);
 
       pad_state.controller_type = type;
       pad_state.status = pad;
@@ -1152,6 +1226,11 @@ static void ResetRumbleLockNeeded()
   }
 
   s_controller_rumble.fill(0);
+  for (int chan = 0; chan != SerialInterface::MAX_SI_CHANNELS; ++chan)
+  {
+    if (s_motor_on[chan].load(std::memory_order_relaxed))
+      NoteMotor(chan, false);
+  }
 
   std::array<u8, CONTROLLER_OUTPUT_RUMBLE_PAYLOAD_SIZE> rumble = {
       0x11, s_controller_rumble[0], s_controller_rumble[1], s_controller_rumble[2],
@@ -1190,6 +1269,7 @@ void Output(int chan, u8 rumble_command)
       s_port_states[chan].controller_type != ControllerType::Wireless)
   {
     s_controller_rumble[chan] = rumble_command;
+    NoteMotor(chan, rumble_command != 0);
     std::array<u8, CONTROLLER_OUTPUT_RUMBLE_PAYLOAD_SIZE> rumble = {
         0x11, s_controller_rumble[0], s_controller_rumble[1], s_controller_rumble[2],
         s_controller_rumble[3]};
