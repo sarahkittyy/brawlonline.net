@@ -49,7 +49,8 @@ export type GamePanelProps = {
 };
 
 /**
- * The picked game (docs/design/play-anything.md): its picture, name and release; Create room and Play. Under Play,
+ * The picked game (docs/design/play-anything.md): its picture, name and release; Create room and Play (Project+'s
+ * Play is Unranked; its Create room opens an Other Games room of it, as it always could). Under Play,
  * what a search would meet ("1 in queue · 6 in game": Sarah's board, 2026-12-02, "i like the queue counts rather
  * than an eta"), or what Play downloads first for a game that is not on this computer. While it downloads: the bar,
  * how far it is, and Cancel; Play goes on by itself when the download is whole.
@@ -129,26 +130,25 @@ export const GamePanel = (props: GamePanelProps) => {
         )}
         {props.error && !job && <div className={styles.panelError}>{props.error}</div>}
       </div>
-      <div className={styles.panelActions}>
-        {!item.pplus && (
-          <Tooltip title={Messages.hostTooltip()} placement="bottom" enterDelay={400} disableInteractive={true}>
-            <span>
-              <Button
-                variant="outlined"
-                color="inherit"
-                className={styles.create}
-                startIcon={
-                  props.starting === "create" ? <CircularProgress color="inherit" size={16} /> : <AddRoundedIcon />
-                }
-                disabled={off || hashing}
-                onClick={props.onCreate}
-                data-testid="game-create"
-              >
-                {PublicRoomsMessages.createRoom()}
-              </Button>
-            </span>
-          </Tooltip>
-        )}
+      <div className={styles.panelActions} data-panel-actions="">
+        {/* Project+ too: its Play is Unranked, its room here is an Other Games room as any game's. */}
+        <Tooltip title={Messages.hostTooltip()} placement="bottom" enterDelay={400} disableInteractive={true}>
+          <span>
+            <Button
+              variant="outlined"
+              color="inherit"
+              className={styles.create}
+              startIcon={
+                props.starting === "create" ? <CircularProgress color="inherit" size={16} /> : <AddRoundedIcon />
+              }
+              disabled={off || hashing}
+              onClick={props.onCreate}
+              data-testid="game-create"
+            >
+              {PublicRoomsMessages.createRoom()}
+            </Button>
+          </span>
+        </Tooltip>
         <div className={styles.playSlot}>
           <Button
             variant="contained"

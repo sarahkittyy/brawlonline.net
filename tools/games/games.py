@@ -507,10 +507,20 @@ class RangeHandler(http.server.SimpleHTTPRequestHandler):
                 left -= len(piece)
 
 
+class StoreServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address) -> None:
+        # A launcher that cancels a download drops its connections: not worth a traceback each.
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
+
+
 def serve(args) -> None:
     os.chdir(args.store)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), RangeHandler)
-    print(f"serving {args.store} at http://127.0.0.1:{args.port}/catalog.json", flush=True)
+    server = StoreServer((args.host, args.port), RangeHandler)
+    print(f"serving {args.store} at http://{args.host}:{args.port}/catalog.json", flush=True)
     server.serve_forever()
 
 
@@ -550,6 +560,7 @@ def main() -> None:
     s = sub.add_parser("serve", help="serve the store with Range requests (tests)")
     s.add_argument("--store", required=True)
     s.add_argument("--port", type=int, default=8787)
+    s.add_argument("--host", default="127.0.0.1", help="0.0.0.0 for other machines too (staging's Mac)")
 
     args = parser.parse_args()
     if args.command == "fetch":

@@ -1,4 +1,4 @@
-import type { ModBuild } from "@dolphin/mods/types";
+import type { ModsState } from "@dolphin/mods/types";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -26,7 +26,8 @@ function readStarred(): string[] {
 /** Play: the Other Games block. The games of the player and of the catalog, starred first, then by who plays now. */
 export const OtherGamesBlock = React.memo(function OtherGamesBlock() {
   const { modsService } = useServices();
-  const [builds, setBuilds] = useState<ModBuild[]>([]);
+  const [mods, setMods] = useState<Pick<ModsState, "builds" | "discAlone" | "roomGames">>({ builds: [] });
+  const builds = mods.builds;
   const games = useGames((store) => store.state);
   const { uid, query } = useRoomList();
   const navigate = useNavigate();
@@ -35,11 +36,11 @@ export const OtherGamesBlock = React.memo(function OtherGamesBlock() {
     let alive = true;
     void modsService
       .getState()
-      .then((state) => alive && setBuilds(state.builds))
+      .then((state) => alive && setMods(state))
       .catch(() => undefined);
     const stop = modsService.onEvent((event) => {
       if (event.type === "state") {
-        setBuilds(event.state.builds);
+        setMods(event.state);
       }
     });
     return () => {
@@ -58,8 +59,10 @@ export const OtherGamesBlock = React.memo(function OtherGamesBlock() {
         recent: {},
         order: "players",
         catalogDisc: builds.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null,
+        discAlone: mods.discAlone,
+        roomGames: mods.roomGames,
       }).filter((item) => !item.pplus),
-    [builds, games, rooms],
+    [builds, mods.discAlone, mods.roomGames, games, rooms],
   );
   const open = (game?: string) => {
     const state: OtherGamesLocationState = game ? { game } : null;

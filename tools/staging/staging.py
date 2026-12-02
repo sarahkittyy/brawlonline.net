@@ -137,10 +137,15 @@ DEFAULTS = {
     # image beside it when it isn't there yet.
     "mac_emissary_game": "$HOME/code/brawlonline.net/emissary-game/DATA",
     "mac_emissary_disc": "$HOME/Games/SSBB_NTSC.iso",
+    # Other Games' built-in games (docs/staging.md "Built-in games"): a store folder made by
+    # tools/games/games.py publish, served to the clients as their catalog. Empty: the stage's own
+    # games-store folder, if it has one.
+    "games_store": "",
+    "games_port": 18095,
 }
 if STAGE_NAME:
     # A named stage's own ports, so both servers run at once: the first's + 100.
-    for _port in ("accounts_port", "mm_port", "mm_status_port", "pg_port"):
+    for _port in ("accounts_port", "mm_port", "mm_status_port", "pg_port", "games_port"):
         DEFAULTS[_port] += 100
 # The Mac's staging folder, from its home (scp and git paths) and inside double quotes there ("~"
 # would not expand).
@@ -200,7 +205,8 @@ def load_config() -> dict:
     if STAGE_NAME and not CONFIG.exists() and first.exists():
         # A new named stage starts from the first stage's Mac and LAN settings, never its ports or secrets.
         theirs = json.loads(first.read_text())
-        cfg.update({k: v for k, v in theirs.items() if k.startswith("mac_") or k in ("lan_ip", "latest_version")})
+        cfg.update({k: v for k, v in theirs.items()
+                    if k.startswith("mac_") or k in ("lan_ip", "latest_version", "games_store")})
     if CONFIG.exists():
         cfg.update(json.loads(CONFIG.read_text()))
     changed = False
@@ -243,7 +249,18 @@ def urls(cfg: dict) -> dict[str, str]:
         "mm_port": str(cfg["mm_port"]),
         # A feed that answers 404: the staging launcher finds no update instead of a release.
         "updates": f"{accounts}/staging-no-updates",
+        # Other Games' catalog, from the games store `server up` serves ("" with no store).
+        "games": f"http://{cfg['lan_ip']}:{cfg['games_port']}/catalog.json" if games_store(cfg) else "",
     }
+
+
+def games_store(cfg: dict) -> Path | None:
+    """The folder of Other Games' built-in games this stage serves (a store made by
+    tools/games/games.py publish): config.json's "games_store", else the stage's games-store."""
+    for folder in (cfg.get("games_store") or "", STAGE / "games-store"):
+        if folder and (Path(folder) / "catalog.json").is_file():
+            return Path(folder)
+    return None
 
 
 def pid_alive(pid: int) -> bool:
@@ -454,6 +471,50 @@ def accounts_healthy(cfg: dict) -> bool:
         return False
 
 
+def games_healthy(cfg: dict) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{cfg['games_port']}/catalog.json", timeout=2) as r:
+            return isinstance(json.loads(r.read()).get("games"), list)
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def games_up(cfg: dict) -> None:
+    """The games store's files over HTTP (tools/games/games.py serve), for the clients' catalog
+    and downloads. Nothing to do without a store; a store that will not start is only a warning."""
+    store = games_store(cfg)
+    if not store or games_healthy(cfg):
+        return
+    LOGS.mkdir(parents=True, exist_ok=True)
+    out = open(LOGS / "games.log", "ab")  # noqa: SIM115 - inherited by the detached process
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if IS_WINDOWS else 0  # detached, own group, no window
+    say(f"starting the games store ({store})")
+    proc = subprocess.Popen([sys.executable, "-I", str(ROOT / "tools" / "games" / "games.py"), "serve",
+                             "--store", str(store), "--port", str(cfg["games_port"]), "--host", "0.0.0.0"],
+                            cwd=STAGE, stdout=out, stderr=subprocess.STDOUT, creationflags=flags,
+                            start_new_session=not IS_WINDOWS)
+    pids = load_pids()
+    pids["games"] = proc.pid
+    PIDS.write_text(json.dumps(pids))
+    deadline = time.monotonic() + 15
+    while not games_healthy(cfg):
+        if proc.poll() is not None or time.monotonic() > deadline:
+            say(f"warning: the games store did not start; see {LOGS / 'games.log'}")
+            return
+        time.sleep(0.3)
+
+
+def games_down() -> None:
+    pids = load_pids()
+    pid = pids.pop("games", None)
+    # Only the store server itself: a pid kept from before a restart can be anything by now.
+    if pid and pid_alive(pid) and (process_name(pid) or "").lower().startswith("python"):
+        say(f"stopping the games store ({pid})")
+        kill_tree(pid)
+    if STAGE.exists():
+        PIDS.write_text(json.dumps(pids))
+
+
 def server_up(args: argparse.Namespace) -> None:
     cfg = load_config()
     for name in ("accounts", "mm", "admin"):
@@ -483,10 +544,12 @@ def server_up(args: argparse.Namespace) -> None:
             if not pid_alive(pid) or time.monotonic() > deadline:
                 die(f"mm did not start; see {mm_log}")
             time.sleep(0.2)
+    games_up(cfg)
     server_status(args)
 
 
 def server_down(_args: argparse.Namespace | None = None) -> None:
+    games_down()
     pids = load_pids()
     for name in ("mm", "accounts"):
         pid = pids.pop(name, None)
@@ -519,6 +582,11 @@ def server_status(_args: argparse.Namespace) -> None:
         print(f"  {name:<9} {state}")
     print(f"  accounts  {u['accounts']}   healthz: {'ok' if accounts_healthy(cfg) else '-'}")
     print(f"  mm        udp {u['mm_host']}:{u['mm_port']}")
+    store = games_store(cfg)
+    if store:
+        print(f"  games     {u['games']}   {'ok' if games_healthy(cfg) else 'stopped'}  ({store})")
+    else:
+        print("  games     no store (docs/staging.md, Built-in games)")
     print(f"  binaries  {server_bin('accounts').parent}")
 
 
@@ -582,6 +650,8 @@ def client_env(cfg: dict, profile: Path) -> dict[str, str]:
         "PPO_MM_HOST": u["mm_host"],
         "PPO_UPDATES_URL": u["updates"],
         "PPO_DOLPHIN_EXTRA_ARGS": json.dumps(dolphin_args),
+        # Other Games' built-in games come from the stage's store (the site has none in staging).
+        **({"PPO_GAMES_CATALOG": u["games"]} if u["games"] else {}),
     }
 
 

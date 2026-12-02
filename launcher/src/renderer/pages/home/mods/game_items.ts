@@ -3,6 +3,7 @@
 // the catalog offers it; each with how many play it now, from the public rooms.
 import type { PublicModRoom } from "@accounts/types";
 import type { GameEntry, GamesState } from "@dolphin/games/types";
+import { matchRoom } from "@dolphin/mods/room_match";
 import type { ModBuild } from "@dolphin/mods/types";
 
 /** The order of the games that are not starred (starred ones are always first). */
@@ -14,6 +15,7 @@ export type GameItem = {
   name: string;
   /** The release, where the name does not say it. */
   release?: string;
+  /** A catalog game's own words under its name. */
   tagline?: string;
   /** The player's game: absent for a catalog game that is not on this computer. */
   build?: ModBuild;
@@ -46,18 +48,71 @@ export function roomPlays(
   return game.sdCard ? room.build.sd === game.sdCard : !room.build.sd;
 }
 
-function counts(rooms: PublicModRoom[], plays: (room: PublicModRoom) => boolean) {
-  let inQueue = 0;
-  let inGame = 0;
-  for (const room of rooms) {
-    if (plays(room)) {
-      inGame += room.players;
-      if (room.players === 1 && room.open > 1) {
-        inQueue += 1;
-      }
+/** What tells which game of the list a room is of. */
+export type RoomGameInput = {
+  builds: ModBuild[];
+  /** The catalog's games. */
+  entries: readonly GameEntry[];
+  /** The disc the catalog's games are played on, as rooms name it (the Brawl disc's part), when known. */
+  catalogDisc?: string | null;
+  /** The build hash of each of the player's discs played alone (ModsState.discAlone). */
+  discAlone?: Readonly<Record<string, string>>;
+  /** The game the player picked for each room mod (ModsState.roomGames). */
+  roomGames?: Readonly<Record<string, string>>;
+};
+
+/**
+ * The game of the list a public room is of, and whether that game can join it: its players count for that game
+ * (Sarah's board, 2026-12-02: "player count should show even when the game isn't downloaded").
+ * A catalog game by its card, on this computer or not. Else the game the room list would join it with (its "Joins
+ * with": a REX room whose card differs a little is still the player's REX), or the player's game of the same
+ * title on another disc (the one to fix). The two built-in games only for a room that is exactly theirs: every
+ * player has them on the Brawl disc, and a room of a mod the player lacks is not Project+.
+ */
+export function roomGame(room: PublicModRoom, input: RoomGameInput): { key: string; joinable: boolean } | null {
+  const sd = room.build.sd;
+  if (sd && (!input.catalogDisc || room.build.disc === input.catalogDisc)) {
+    const entry = input.entries.find((e) => e.game.card.root === sd);
+    if (entry) {
+      return { key: catalogKey(entry.game.id), joinable: true };
     }
   }
-  return { inQueue, inGame };
+  const match = matchRoom(
+    room.build,
+    input.builds,
+    (disc) => input.discAlone?.[disc],
+    input.roomGames?.[room.build.hash],
+  );
+  const build = match.build;
+  if (!build || match.discOnly) {
+    return null;
+  }
+  if (build.builtIn && !build.catalogId) {
+    // Project+ by its build or its card; the plain disc by a room of the disc with no card.
+    const plain = !build.launcherPath && !build.sdPath && match.joinable && match.sd === null;
+    if (build.hash !== room.build.hash && match.sd !== "same" && !plain) {
+      return null;
+    }
+  }
+  return { key: buildKey(build), joinable: match.joinable };
+}
+
+function counts(rooms: PublicModRoom[], input: RoomGameInput) {
+  const by = new Map<string, { inQueue: number; inGame: number }>();
+  for (const room of rooms) {
+    const game = roomGame(room, input);
+    if (!game) {
+      continue;
+    }
+    const at = by.get(game.key) ?? { inQueue: 0, inGame: 0 };
+    at.inGame += room.players;
+    // A search meets a player who waits alone in a room it can join.
+    if (game.joinable && room.players === 1 && room.open > 1) {
+      at.inQueue += 1;
+    }
+    by.set(game.key, at);
+  }
+  return (key: string) => by.get(key) ?? { inQueue: 0, inGame: 0 };
 }
 
 /** A game's name on the list. A downloaded catalog game's is the catalog's (its room name carries the release). */
@@ -72,13 +127,20 @@ export function buildGameItems(input: {
   order: GameOrder;
   /** Unranked's players (Project+'s counts), when the room list has them. */
   unranked?: { inQueue: number; inGame: number };
-  /** Project+'s words under its name. */
-  pplusTagline?: string;
   /** The disc the catalog's games are played on, as rooms name it (the Brawl disc's part), when known. */
   catalogDisc?: string | null;
+  discAlone?: Readonly<Record<string, string>>;
+  roomGames?: Readonly<Record<string, string>>;
 }): GameItem[] {
   const { builds, games, rooms, starred, recent, order } = input;
   const entries = new Map((games?.games ?? []).map((e) => [e.game.id, e]));
+  const playing = counts(rooms, {
+    builds,
+    entries: games?.games ?? [],
+    catalogDisc: input.catalogDisc,
+    discAlone: input.discAlone,
+    roomGames: input.roomGames,
+  });
   const items: GameItem[] = [];
   const seen = new Set<string>();
   for (const build of builds) {
@@ -86,25 +148,12 @@ export function buildGameItems(input: {
     const pplus = !!build.builtIn && !build.builtInGame && !build.catalogId;
     const key = buildKey(build);
     seen.add(key);
-    const live =
-      pplus && input.unranked
-        ? input.unranked
-        : counts(rooms, (room) =>
-            roomPlays(room, {
-              hash: build.hash,
-              disc: build.parts?.disc,
-              sdCard: build.sdPath ? build.parts?.sdCard ?? entry?.game.card.root ?? "?" : null,
-            }),
-          );
+    const live = pplus && input.unranked ? input.unranked : playing(key);
     items.push({
       key,
       name: nameOf(build, entry),
       ...(entry ? { release: build.catalogRelease ?? entry.installedRelease } : {}),
-      ...(pplus && input.pplusTagline
-        ? { tagline: input.pplusTagline }
-        : entry?.game.tagline
-        ? { tagline: entry.game.tagline }
-        : {}),
+      ...(entry?.game.tagline ? { tagline: entry.game.tagline } : {}),
       build,
       ...(entry ? { entry } : {}),
       pplus,
@@ -119,10 +168,7 @@ export function buildGameItems(input: {
       continue;
     }
     // Not on this computer: its rooms are told by its card (the catalog's root), on the catalog's disc.
-    const root = entry.game.card.root;
-    const live = root
-      ? counts(rooms, (room) => room.build.sd === root && (!input.catalogDisc || room.build.disc === input.catalogDisc))
-      : { inQueue: 0, inGame: 0 };
+    const live = playing(key);
     items.push({
       key,
       name: entry.game.name,

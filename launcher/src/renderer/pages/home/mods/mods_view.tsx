@@ -48,7 +48,7 @@ import { CodesChip } from "./codes_dialog";
 import { ControllerMenu } from "./controller_menu";
 import { GameArt } from "./game_art";
 import type { GameItem, GameOrder } from "./game_items";
-import { buildGameItems, roomPlays } from "./game_items";
+import { buildGameItems, roomGame } from "./game_items";
 import { GamePanel } from "./game_panel";
 import games from "./games.module.css";
 import { GamesRail } from "./games_rail";
@@ -139,9 +139,23 @@ const ORDER_KEY = "OTHER_GAMES_ORDER";
 const RECENT_KEY = "OTHER_GAMES_RECENT";
 const PICKED_KEY = "OTHER_GAMES_PICKED";
 const RAIL_KEY = "OTHER_GAMES_RAIL";
-/** A page at least this wide has the open sidebar beside the rooms; a narrower one has it lie over them
- * (Sarah's board, 2026-12-02: "it should float at smaller widths and be fixed at bigger widths"). */
-const RAIL_BESIDE_PX = 700;
+/**
+ * The open sidebar stands beside the rooms while the picked game's panel still has its buttons on its name's line
+ * with it there; on a narrower page it lies over them (Sarah's board, 2026-12-02: "it should float at smaller
+ * widths and be fixed at bigger widths", then "the sidebar should float before the width forces play onto the next
+ * line"). The panel's line without its buttons: its edges, its picture, the gaps and the least its name takes
+ * (games.module.css .panel, .panelMain), and the rooms column's scrollbar.
+ */
+const PANEL_LINE_PX = 14 + 64 + 16 + 190 + 16 + 16 + 12;
+/** Between the rooms' column and the sidebar (games.module.css .layout). */
+const RAIL_GAP_PX = 14;
+/** Until they are measured: the open sidebar (its two Add buttons on a line) and the panel's buttons. */
+const RAIL_OPEN_GUESS_PX = 240;
+const ACTIONS_GUESS_PX = 300;
+
+/** Whether a layout this wide has room for the open sidebar beside the panel on one line. */
+export const railFitsBeside = (layoutPx: number, actionsPx: number, railPx: number) =>
+  layoutPx >= PANEL_LINE_PX + actionsPx + RAIL_GAP_PX + railPx;
 /** How long the public switch shows a click the room file does not say yet. */
 const PUBLIC_WAIT_MS = 5000;
 
@@ -174,15 +188,7 @@ export const ModsView = (props: ModsViewProps) => {
   const [floating, setFloating] = useState(false);
   const [wide, setWide] = useState(true);
   const layout = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = layout.current;
-    if (!el || typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(() => setWide(el.clientWidth >= RAIL_BESIDE_PX));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const railPx = useRef(RAIL_OPEN_GUESS_PX);
   // Home's tile picked a game.
   const initialGame = props.initialGame;
   useEffect(() => {
@@ -196,6 +202,10 @@ export const ModsView = (props: ModsViewProps) => {
   const builds = state?.builds;
   const gamesState = props.games ?? null;
   const unranked = props.unranked;
+  // The catalog's games are played on the Settings disc, which the two built-in games are on too.
+  const catalogDisc = builds?.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null;
+  const discAlone = state?.discAlone;
+  const roomGames = state?.roomGames;
   const items = useMemo(
     () =>
       buildGameItems({
@@ -206,11 +216,11 @@ export const ModsView = (props: ModsViewProps) => {
         recent,
         order,
         unranked,
-        pplusTagline: Messages.pplusTagline(),
-        // The catalog's games are played on the Settings disc, which the two built-in games are on too.
-        catalogDisc: builds?.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null,
+        catalogDisc,
+        discAlone,
+        roomGames,
       }),
-    [builds, gamesState, listedRooms, starred, recent, order, unranked],
+    [builds, gamesState, listedRooms, starred, recent, order, unranked, catalogDisc, discAlone, roomGames],
   );
   // The picked game: the room's while one runs, else the one picked last, else the first.
   const picked =
@@ -220,6 +230,30 @@ export const ModsView = (props: ModsViewProps) => {
     null;
   const coversUrl = gamesState?.coversUrl ?? null;
   const railOpen = wide ? railChoice === "open" : floating;
+  // The page's width against what the panel's line and the open sidebar take: both measured (the theme's font and
+  // the game's buttons change them), the sidebar whenever it is open.
+  const hasPanel = picked !== null;
+  useEffect(() => {
+    const el = layout.current;
+    if (!el || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const actions = el.querySelector<HTMLElement>("[data-panel-actions]");
+    const rail = el.querySelector<HTMLElement>('[data-testid="games-rail"]');
+    const fit = () => {
+      if (rail && rail.dataset.open === "true" && rail.offsetWidth > 0) {
+        railPx.current = rail.offsetWidth;
+      }
+      setWide(railFitsBeside(el.clientWidth, actions?.offsetWidth || ACTIONS_GUESS_PX, railPx.current));
+    };
+    const observer = new ResizeObserver(fit);
+    for (const watched of [el, actions, rail]) {
+      if (watched) {
+        observer.observe(watched);
+      }
+    }
+    return () => observer.disconnect();
+  }, [hasPanel]);
   const played = (item: GameItem) => setRecent({ ...recent, [item.key]: Date.now() });
   const toggleStar = (item: GameItem) =>
     setStarred(item.starred ? starred.filter((k) => k !== item.key) : [...starred, item.key]);
@@ -235,19 +269,16 @@ export const ModsView = (props: ModsViewProps) => {
         (e) => e.game.card.root === room.build.sd && !builds?.some((b) => b.catalogId === e.game.id),
       )) ||
     null;
-  /** A room's game's picture: the game of the list it plays, else its disc's box art. */
+  /** A room's game's picture: the game of the list it counts for, else its disc's box art. */
   const roomArt = (room: PublicModRoom) => {
-    const item =
-      items.find(
-        (i) =>
-          (i.build &&
-            roomPlays(room, {
-              hash: i.build.hash,
-              disc: i.build.parts?.disc,
-              sdCard: i.build.sdPath ? i.build.parts?.sdCard ?? "?" : null,
-            })) ||
-          (!i.build && !!room.build.sd && i.entry?.game.card.root === room.build.sd),
-      ) ?? null;
+    const game = roomGame(room, {
+      builds: builds ?? [],
+      entries: gamesState?.games ?? [],
+      catalogDisc,
+      discAlone,
+      roomGames,
+    });
+    const item = (game && items.find((i) => i.key === game.key)) ?? null;
     const gameId = room.build.discLabel?.split(" ")[0];
     const shown: GameItem = item ?? {
       key: `room:${room.code}`,
@@ -708,8 +739,15 @@ const PublicRoomsBlock = ({
         {listed.map((room) => {
           const match = matchOf(room);
           // A game of the catalog the player does not have: Join downloads it first, rather than joining with
-          // another game on the same disc and taking the host's card (a stranger's).
-          const offer = catalogFor && !(match.joinable && match.sure) ? catalogFor(room) ?? null : null;
+          // another game on the same disc and taking the host's card (a stranger's). Not when a game of the
+          // player's is the room's (its build or its card), or is one they added and the only one to join with.
+          // Project+ alone on the disc, as every new player has it, is no such game.
+          const theirs =
+            match.joinable &&
+            (match.sd === "same" ||
+              match.build?.hash === room.build.hash ||
+              (match.sure && !!match.build && !match.build.builtIn));
+          const offer = catalogFor && !theirs ? catalogFor(room) ?? null : null;
           const build = match.joinable && !offer ? match.build : null;
           // Joining with a game that is only a guess (none is the room's mod or has its card)
           // asks which one first.

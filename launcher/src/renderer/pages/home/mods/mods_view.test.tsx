@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodesMessages } from "./codes.messages";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsViewProps } from "./mods_view";
-import { ModsView } from "./mods_view";
+import { ModsView, railFitsBeside } from "./mods_view";
 
 const minus: ModBuild = {
   id: "minus",
@@ -216,6 +216,30 @@ describe("ModsView", () => {
     fireEvent.click(getByText("Dee's room"));
     expect(p.onInstallAndJoin).toHaveBeenCalledWith(rooms[0], entry);
     expect(p.onMissingGame).not.toHaveBeenCalled();
+    cleanup();
+
+    // A new player has Project+ alone on that disc: the room still downloads its own game, and is never joined
+    // with Project+ and the host's card.
+    const pplus: ModBuild = {
+      ...minus,
+      id: "pplus",
+      name: "Project+ v3.2.1",
+      builtIn: true,
+      parts: { disc: "d".repeat(40), launcher: "l".repeat(64), sd: true, sdCard: "p".repeat(64) },
+    };
+    const q = props(
+      { builds: [pplus], running: false, status: null },
+      {
+        games: { catalog: "ready", coversUrl: "https://s/covers/", games: [entry], job: null, error: null },
+        publicRooms: { kind: "ready", rooms },
+        onInstallAndJoin: vi.fn(),
+      },
+    );
+    const fresh = render(<ModsView {...q} />);
+    expect(fresh.queryByText(Messages.joinsWith())).toBeNull();
+    fireEvent.click(fresh.getByText("Dee's room"));
+    expect(q.onInstallAndJoin).toHaveBeenCalledWith(rooms[0], entry);
+    expect(q.onJoin).not.toHaveBeenCalled();
   });
 
   it("shows a download in the panel, with Cancel, and keeps Play off meanwhile", () => {
@@ -774,19 +798,21 @@ describe("ModsView", () => {
     expect(q.onRequest).toHaveBeenCalledWith({ op: "sd-sync", choice: "yes" });
   });
 
-  it("shows Brawl Online's own P+ with its save's pencil, its words, Unranked's counts, and no Create room", () => {
+  it("shows Brawl Online's own P+ with its save's pencil, Unranked's counts, and Create room for a room of it", () => {
     const pplus: ModBuild = { ...minus, id: "pplus", name: "Project+ v3.2.1", builtIn: true };
     const p = props(
       { builds: [pplus], running: false, status: null },
-      { unranked: { inQueue: 2, inGame: 43 }, onPlay: vi.fn() },
+      { unranked: { inQueue: 2, inGame: 43 }, onPlay: vi.fn(), onCreate: vi.fn() },
     );
-    const { getByText, getByLabelText, getByTestId, queryByTestId, queryByText } = render(<ModsView {...p} />);
-    expect(getByText(Messages.pplusTagline())).toBeTruthy();
+    const { getByText, getByLabelText, getByTestId, queryByText } = render(<ModsView {...p} />);
+    // No words of ours under its name (Sarah's board, 2026-12-02: "we can get rid of that text").
+    expect(getByTestId("game-panel").textContent).not.toMatch(/Emissary/);
     expect(getByTestId("game-status").textContent).toBe("2 in queue · 43 in game");
-    // Its Play is Unranked; its rooms are made on Home.
-    expect(queryByTestId("game-create")).toBeNull();
+    // Its Play is Unranked; Create room opens an Other Games room of it, as for any game.
     fireEvent.click(getByTestId("game-play"));
     expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ pplus: true }));
+    fireEvent.click(getByTestId("game-create"));
+    expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ pplus: true }), true);
     fireEvent.click(getByLabelText(Messages.edit()));
     expect(p.onEditBuild).toHaveBeenCalledWith(pplus);
     // Its right click has its folder, and no way to delete it.
@@ -978,6 +1004,18 @@ describe("ModsView", () => {
     const { getByText } = render(<ModsView {...p} />);
     fireEvent.click(getByText(Messages.logIn()));
     expect(p.onLogIn).toHaveBeenCalled();
+  });
+});
+
+describe("the games sidebar's place", () => {
+  it("is beside the rooms only while the panel's buttons still fit on its name's line", () => {
+    // The panel's line without its buttons is 328 px, the gap to the sidebar 14.
+    const actions = 300;
+    const rail = 236;
+    expect(railFitsBeside(328 + actions + 14 + rail, actions, rail)).toBe(true);
+    expect(railFitsBeside(328 + actions + 14 + rail - 1, actions, rail)).toBe(false);
+    // Wider buttons (another theme's font, Brawlback's switch beside the counts) need a wider page.
+    expect(railFitsBeside(328 + actions + 14 + rail, actions + 40, rail)).toBe(false);
   });
 });
 

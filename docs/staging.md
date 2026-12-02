@@ -219,7 +219,8 @@ It needs a staging server built from a commit that has `server/crates/accounts/s
 reads again when it changes; `accounts/src/staging_fake.rs`): about 34 fakes online in the social
 stream's list, 6 P+ rooms (Peachy's friends-only FFA, a named waiting FFA, two full 1v1s and a
 teams room in game, a lone waiting 1v1), 3 Brawl Mods rooms (REX with an SD card and codes,
-Tatsunoko vs. Capcom with codes, Mario Kart Wii) and 7 live games (2 Ranked with the top players,
+Tatsunoko vs. Capcom with codes, Mario Kart Wii) plus one for each of the first three games of the
+stage's games store ("Built-in games" below), and 7 live games (2 Ranked with the top players,
 Direct, 2 Unranked, a room's game and a 2v2), with spectator counts and the queue and in-game
 counts. Every real account's friends are spread over it: Peachy in her friends-only room, one
 friend in a live game, two in the launcher, four offline.
@@ -272,11 +273,18 @@ python tools/staging/staging.py brawlback down
 
 ## Built-in games (Other Games)
 
-The launcher reads the catalog of built-in games from `<site>/downloads/games/catalog.json` (docs/design/play-anything.md), which staging's server does not have. To try a store before it is published, serve it and point a test-mode launcher at it:
+The launcher reads the catalog of built-in games from `<site>/downloads/games/catalog.json` (docs/design/play-anything.md), which staging's server does not have. Staging serves a store folder of its own instead (one made by `tools/games/games.py publish`):
+
+- The store is `config.json`'s `"games_store"` (a folder with `catalog.json`), else `run/staging/games-store` if that is there. A named stage starts with the first stage's.
+- `server up` starts `tools/games/games.py serve` on it (port `games_port`, 18095; log `logs/games.log`), `server down` stops it, and `server status` has its line. Without a store nothing is started and Other Games has only the player's own games, as on a launcher whose site has no catalog.
+- Every client gets `PPO_GAMES_CATALOG=http://<lan ip>:<games_port>/catalog.json` (`win run`, and in the app's `staging-env.json` at the next `win build` / `mac build`), so the games show as downloadable and download from this PC.
+- `server seed-fake` adds a room for each of the catalog's first three games (their real cards), so their players count on games that are not downloaded.
+
+By hand, for a test-mode launcher that is not staging's:
 
 ```
 python tools/games/games.py serve --store <store folder> --port 8787
-set PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json     (before `win run`)
+set PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json
 ```
 
 `tools/games/games.py fetch` and `publish` make the store; `launcher/src/dolphin/games/games.store.e2e.test.ts` (run with `GAMES_STORE_E2E=<catalog address>`, `GAMES_E2E_DIR`, `GAMES_E2E_DOLPHIN_TOOL`) downloads every game of it with the launcher's own code and checks each card.

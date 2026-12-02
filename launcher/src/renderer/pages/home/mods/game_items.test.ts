@@ -4,7 +4,7 @@ import type { ModBuild } from "@dolphin/mods/types";
 import { describe, expect, it } from "vitest";
 
 import type { GameItem } from "./game_items";
-import { buildGameItems, needsDownload, roomToJoin } from "./game_items";
+import { buildGameItems, needsDownload, roomGame, roomToJoin } from "./game_items";
 
 const DISC = "d".repeat(40);
 const build = (id: string, over: Partial<ModBuild> = {}): ModBuild => ({
@@ -72,7 +72,7 @@ describe("the games of the page", () => {
     expect(items[0].release).toBe("1");
   });
 
-  it("gives Project+ the players of Unranked and its words", () => {
+  it("gives Project+ the players of Unranked", () => {
     const pplus = build("pplus", { builtIn: true });
     const [item] = buildGameItems({
       ...base,
@@ -80,9 +80,66 @@ describe("the games of the page", () => {
       games: null,
       rooms: [],
       unranked: { inQueue: 2, inGame: 40 },
-      pplusTagline: "Great for Emissary",
     });
-    expect(item).toMatchObject({ pplus: true, inQueue: 2, inGame: 40, tagline: "Great for Emissary" });
+    expect(item).toMatchObject({ pplus: true, inQueue: 2, inGame: 40 });
+    expect(item.tagline).toBeUndefined();
+  });
+
+  it("counts a room for the game the room list joins it with, and never a mod's room for a built-in game", () => {
+    const pplus = build("pplus", { builtIn: true });
+    const brawl = build("brawl", {
+      builtIn: true,
+      builtInGame: "brawl",
+      launcherPath: null,
+      sdPath: null,
+      parts: { disc: DISC, launcher: null, sd: false },
+    });
+    const rex = build("rex");
+    const kart = build("kart", {
+      launcherPath: null,
+      sdPath: null,
+      gameId: "RMCE01",
+      parts: { disc: "k".repeat(40), launcher: null, sd: false },
+    });
+    // Another release of REX: its card differs, and the list says "Joins with rex".
+    const rexRoom = room("REXR", null, 1, 4, "another-rex-card");
+    // Mario Kart Wii from another dump of the disc: not joinable, still that game's players.
+    const kartRoom: PublicModRoom = {
+      code: "KART",
+      build: { hash: "m".repeat(64), name: "Mario Kart Wii", disc: "o".repeat(40), discLabel: "RMCE01" },
+      hostName: "h",
+      players: 1,
+      open: 4,
+    };
+    const withRex = buildGameItems({
+      ...base,
+      builds: [pplus, brawl, rex, kart],
+      games: null,
+      rooms: [rexRoom, kartRoom],
+    });
+    expect(Object.fromEntries(withRex.map((i) => [i.key, [i.inQueue, i.inGame]]))).toEqual({
+      "game:rex": [1, 1],
+      // Nobody can be met there: none in queue.
+      "game:kart": [0, 1],
+      "game:pplus": [0, 0],
+      "game:brawl": [0, 0],
+    });
+    // Without REX the room would be joined with Project+, taking the host's card: it is still not a Project+ room.
+    const without = buildGameItems({ ...base, builds: [pplus, brawl], games: null, rooms: [rexRoom] });
+    expect(without.map((i) => i.inGame)).toEqual([0, 0]);
+    expect(roomGame(rexRoom, { builds: [pplus, brawl, rex], entries: [] })).toEqual({
+      key: "game:rex",
+      joinable: true,
+    });
+    expect(roomGame(rexRoom, { builds: [pplus, brawl], entries: [] })).toBeNull();
+    // A room of the catalog's card is that game's, downloaded or not, before any game on the disc.
+    expect(
+      roomGame(room("COBA", null, 2, 4, "cobalt-card"), {
+        builds: [pplus, rex],
+        entries: [entry("cobalt", "notInstalled")],
+        catalogDisc: DISC,
+      }),
+    ).toEqual({ key: "catalog:cobalt", joinable: true });
   });
 
   it("tells a disc played alone from a mod on the same disc", () => {

@@ -204,6 +204,34 @@ MOD_ROOMS = [
     ("grapejuice", "Mario Kart Wii", "479693f2a8c7e1d9b3f60a5c4e2d1b0a9f8e7d6c", "RMCE01", False,
      [], 3, 4, "kart night"),
 ]
+# Rooms of the stage's built-in games (staging.games_store), told by their cards as the launcher
+# tells them: (host, players, open, name), one per catalog game from the top.
+CATALOG_ROOMS = [
+    ("Zephyr", 3, 4, None),
+    ("Mochi", 1, 2, None),
+    ("NoJohns", 2, 4, "minus mondays"),
+]
+
+
+def catalog_rooms(cfg: dict) -> list[tuple]:
+    """MOD_ROOMS rows for the catalog's first games, each with its real card (catalog.json's root)."""
+    store = staging.games_store(cfg)
+    if not store:
+        return []
+    try:
+        games = json.loads((store / "catalog.json").read_text(encoding="utf-8")).get("games", [])
+    except (OSError, ValueError):
+        return []
+    rows = []
+    for game, (host, players, open_, name) in zip(games, CATALOG_ROOMS):
+        root = (game.get("card") or {}).get("root")
+        if game.get("disc") != "RSBE01" or not root:
+            continue
+        rows.append((host, f"{game['name']} {game['release']}", BRAWL_DISC, "RSBE01 Rev 1", root, [], players,
+                     open_, name))
+    return rows
+
+
 RULESETS = {
     # key: (owner, ruleset as POST /v1/rulesets takes it)
     "alc": ("chillguy", {"name": "Auto L Cancel v4", "bestOf": 0, "stageChoice": "loser-picks-list"}),
@@ -770,7 +798,8 @@ def live_state(fakes: dict[str, Fake], rulesets: dict, rng: random.Random, now: 
         build = {"hash": "".join(rng.choice("0123456789abcdef") for _ in range(64)), "name": game, "disc": disc,
                  "discLabel": label}
         if card:
-            build["sd"] = "".join(rng.choice("0123456789abcdef") for _ in range(64))
+            # A catalog game's own card, else some card of the host's.
+            build["sd"] = card if isinstance(card, str) else "".join(rng.choice("0123456789abcdef") for _ in range(64))
         if codes:
             build["codes"] = codes
         mod_rooms.append({"code": code, "build": build, "hostName": host, "hostUid": str(h.uid),
@@ -1029,6 +1058,7 @@ def main() -> None:
     if not args.config.exists():
         raise SystemExit(f"no {args.config}: start the staging server first (staging.py server up)")
     cfg = dict(staging.DEFAULTS, **json.loads(args.config.read_text()))
+    MOD_ROOMS.extend(catalog_rooms(cfg))
     db = Db(cfg, args.pg_bin)
     admin_bin = args.admin or staging.server_bin("admin")
 
