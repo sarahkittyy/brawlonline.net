@@ -343,6 +343,9 @@ bool Uploader::OnMessage(const picojson::object& o)
     // A fresh role (a takeover back to this player): its earlier pauses are history.
     g.paused = false;
     g.stopped = false;
+    // A takeover is judged from its own start (Service sets `role_since` at its next tick).
+    g.role_since.reset();
+    g.role_start_pending = g.from.has_value();
   }
   INFO_LOG_FMT(NETPLAY, "Spectate: game {}: {} (slot {}{})", g.info.game, *role, g.slot,
                g.from ? fmt::format(", from frame {}", *g.from) : "");
@@ -357,6 +360,13 @@ std::optional<std::string> Uploader::Unhealthy(Game& g, Clock::time_point now, s
   // During the game's first `baseline` its normal is being learned: only the queue counts.
   if (!health.running || g.samples.empty() || !g.baseline_done)
     return std::nullopt;
+  // A primary that took the game over is judged on what came after it got the game: the late
+  // frames since then only, and the rollbacks and the ping (averages over about 2 s) once it has
+  // had the game for `window`. What paused the upload it took over came before this player sent
+  // anything, and both players' games feel the same hitch and the same link: judged on it, 1,464
+  // of prod's 8,689 takeovers on 2026-12-01 paused again within half a second, and a room's
+  // watchers froze until someone's 10 clean seconds were over (bug report #423).
+  const bool settling = g.role_since && now - *g.role_since < m_options.window;
   // The counters' growth since the newest sample at least `window` old (Service keeps them),
   // against the game's normal over as long.
   const Sample& oldest = g.samples.front();
@@ -366,6 +376,8 @@ std::optional<std::string> Uploader::Unhealthy(Game& g, Clock::time_point now, s
   };
   if (worse(health.late_frames - oldest.late, g.base_late_per_s, m_options.late_margin))
     return "frame";
+  if (settling)
+    return std::nullopt;
   if (health.rollback_avg > g.base_rollbacks + m_options.rollback_margin)
     return "rollback";
   if (g.base_ping_n > 0 && health.ping_ms > 0 &&
@@ -484,6 +496,14 @@ Outgoing Uploader::Service(Clock::time_point now, bool online, size_t unacked, c
   if (!m_game)
     return out;
   Game& g = *m_game;
+
+  // A takeover's late frames count from here (Unhealthy).
+  if (g.role_start_pending)
+  {
+    g.role_start_pending = false;
+    g.role_since = now;
+    g.samples.clear();
+  }
 
   // The game's normal: its first `baseline` of running; the average rollback depth over the game
   // goes with the next offer.

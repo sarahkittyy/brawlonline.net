@@ -16,6 +16,8 @@
 // one) and resumes only after 10 s without any of it; after three pauses it stops for the game.
 // A paused primary mm handed on (a standby) says so too once it has had 10 s without any of it
 // (spectate-resume), so mm can give it the game back when the upload it went to pauses as well.
+// A primary that took the game over counts only the late frames since it got the game, and the
+// rollbacks and the ping only once it has had it for 2 s: the trouble before was not its upload's.
 // A witness sends nothing while unhealthy either. Each game is measured against its own start, so
 // a PC that always shows some late frames (a slower PC, a busy one) is not held to a stranger's
 // normal; the start itself (its hitch at GO) is that normal.
@@ -216,6 +218,9 @@ private:
     bool standby = false;
     u32 standby_slot = 0;
     std::deque<Sample> samples;
+    // When this primary took the game over (a role with `from`): its signals count from then.
+    std::optional<Clock::time_point> role_since;
+    bool role_start_pending = false;
     // The game's normal (its first `baseline` of running).
     std::optional<Clock::time_point> running_since;
     u64 late_at_start = 0;

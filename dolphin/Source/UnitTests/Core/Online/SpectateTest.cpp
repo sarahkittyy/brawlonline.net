@@ -549,6 +549,70 @@ TEST(Spectate, RollbacksAndPingAboveTheGamesNormalPause)
   EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "rtt");
 }
 
+// Bug report #423: the primary paused on a hitch both players' games felt, and the witness it
+// went to paused at once on the same late frames and the same averages, so a room's watchers
+// froze for 10 s. A takeover counts only the late frames since it got the game, and the rollbacks
+// and the ping (averages over about 2 s) once it has had the game for 2 s.
+TEST(Spectate, ATakeoverIsJudgedOnWhatCameAfterIt)
+{
+  const auto takeover = [](Rig& t) {
+    t.AddGame(20);
+    t.health.running = true;
+    t.health.ping_ms = 40;
+    t.Tick();
+    t.Role("witness", 8);
+    t.Learn();  // no late frames, no rollbacks
+    // The hitch that paused the primary, felt here too.
+    t.health.late_frames += 8;
+    t.health.rollback_avg = 3;
+    t.health.ping_ms = 90;
+    t.Tick(100ms);
+    t.Role("primary", 9, 240, false);
+  };
+
+  // It uploads through the hitch's window.
+  Rig t;
+  takeover(t);
+  std::vector<std::vector<u8>> packets;
+  for (int i = 0; i < 19; ++i)
+  {
+    auto out = t.Tick(100ms);
+    EXPECT_TRUE(out.json.empty()) << i;
+    packets.insert(packets.end(), out.data.begin(), out.data.end());
+  }
+  const auto got = Rig::Join(packets, 9);
+  ASSERT_FALSE(got.empty());
+  EXPECT_EQ(got[0], t.chunks[4]);
+  // Its own late frames pause it at once.
+  t.health.late_frames += 5;
+  auto out = t.Tick(50ms);
+  ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-pause"});
+  EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "frame");
+
+  // Rollbacks still deep once it has had the game for 2 s pause it.
+  Rig u;
+  takeover(u);
+  int paused_at = -1;
+  for (int i = 0; i < 25 && paused_at < 0; ++i)
+  {
+    out = u.Tick(100ms);
+    if (!out.json.empty())
+    {
+      ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-pause"});
+      EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "rollback");
+      paused_at = i;
+    }
+  }
+  EXPECT_EQ(paused_at, 20);
+
+  // The queue holds it from the start.
+  Rig q;
+  takeover(q);
+  out = q.Tick(100ms, 9000);
+  ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-pause"});
+  EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "queue");
+}
+
 TEST(Spectate, ATakeoverSkipsTheHeadersAndStartsAtItsFrame)
 {
   Rig t;
