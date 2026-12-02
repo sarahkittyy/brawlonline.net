@@ -107,6 +107,16 @@ What is lost against our packs:
 
 Set and checked 2026-12-02 on a copy of the test store (`E:\brawl-online-testing\official-links\store`, hard links to the play-anything store's files, its own catalog.json): Brawl Minus, Project M 3.6 Reload and Project+ All-Stars from their GitHub zips, `--host none`; REX Raturdays TE and Cobalt X from their Drive files, `--host backup`. All five zips' entries matched the published files by CRC-32. Then `games.store.e2e.test.ts` against that catalog (served by `games.py serve`) installed all five by the launcher's code from the makers' downloads, each card's root by DolphinTool the catalog's: REX Raturdays TE from Drive, Deflate64, 3.67 GB in 568 s; Project M 3.6 Reload from GitHub, 1.80 GB in 194 s; Brawl Minus, Project+ All-Stars (GitHub) and Cobalt X (Drive, 7.27 GB) in 1,163 s together. One run stopped on this PC's loopback stalls (the local store's index, not a makers' download) and was run again for the games left.
 
+**Live on the site, 2026-12-02** (Sarah: "for things like drive that are sometimes unreliable we can keep the server dist as the fallback. we can remove anything hosted on prod that has a reliable download permalink i think?"; earlier: "rather than upload files to the server, can we just ssh to the server and download the files from the original links?"):
+
+| Game | Site's catalog | On the server |
+|---|---|---|
+| Brawl Minus, Project M 3.6 Reload, Project+ All-Stars | GitHub release zip only | `card.index` only (Brawl Minus's copy and All-Stars' half-uploaded one deleted) |
+| REX Raturdays TE | Drive, our copy behind it | its pack (uploaded from this PC: Deflate64, which `mirror` cannot unpack) |
+| Cobalt X | Drive, our copy behind it | its pack, made on the server by `games.py mirror` from the Drive file in about 4 minutes (the upload would have taken 2.5 hours), byte for byte the tested one |
+
+Brawl Minus went GitHub-only once launcher 0.2.26 (eda96e5d6, the first release with this code) was the update feed's: a launcher before it lists only the games our store serves, so 0.2.25 and older see REX Raturdays TE and Cobalt X alone. The launcher's code installed Brawl Minus from the live catalog (index from the site, files from GitHub) with its card's root right. A later release of a mod: `games.py publish` it into the local store, `games.py source` for its links, then for a Drive game `games.py mirror` on the server; the site's catalog was written by `run/scratch/official-links/prod_catalog.py` (checks every file an entry names on the server first).
+
 ## 0-5. Round 5: Sarah's notes on round 4 (2026-12-02)
 
 Mockups: `run/design/play-anything/V-*.png`, `X-*.png`, `overview-round5.png`, `overview-round5-narrow-window.png` (earlier rounds in `round1/` .. `round4/`). This section is the current state; where an older section differs, this one holds.
