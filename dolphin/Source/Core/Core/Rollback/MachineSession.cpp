@@ -870,6 +870,29 @@ void AddLog(std::string line)
   s.log.push_back(std::move(line));
 }
 
+// The codes a session runs, in the log only: one line per code, its name and its lines (bug
+// report #420: a game crashed in a room whose host ran two Gecko codes, and the log said only
+// "2 Gecko"; whether their hooks fit the game's version could not be checked).
+void LogCodes(const std::vector<Gecko::GeckoCode>& gecko,
+              const std::vector<ActionReplay::ARCode>& ar)
+{
+  for (const auto& code : gecko)
+  {
+    std::string lines;
+    for (const auto& c : code.codes)
+      lines += fmt::format(" {:08X} {:08X}", c.address, c.data);
+    INFO_LOG_FMT(BRAWLBACK, "machine: code: Gecko \"{}\"{}:{}", code.name,
+                 code.creator.empty() ? "" : fmt::format(" [{}]", code.creator), lines);
+  }
+  for (const auto& code : ar)
+  {
+    std::string lines;
+    for (const auto& op : code.ops)
+      lines += fmt::format(" {:08X} {:08X}", op.cmd_addr, op.value);
+    INFO_LOG_FMT(BRAWLBACK, "machine: code: Action Replay \"{}\":{}", code.name, lines);
+  }
+}
+
 // How long a notice stays on screen when the chat window doesn't show it.
 constexpr u32 NOTICE_OSD_MS = 8000;
 
@@ -8956,6 +8979,7 @@ bool Arm(const Options& options, std::string* error)
   {
     AddLog(fmt::format("codes: {} Gecko and {} Action Replay code(s)", options.gecko_codes.size(),
                        options.ar_codes.size()));
+    LogCodes(options.gecko_codes, options.ar_codes);
   }
   return true;
 }
