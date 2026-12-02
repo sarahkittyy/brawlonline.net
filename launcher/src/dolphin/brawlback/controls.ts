@@ -283,3 +283,24 @@ export async function carryOverControls(
   }
   return { pad, ini, summary };
 }
+
+/**
+ * Whether Brawlback's Dolphin may only start once our game is gone: when the player's controller is
+ * one that a single program holds at a time. The GameCube adapter is (both Dolphins find it by USB
+ * hotplug, and one that finds it taken does not look again), and so is a real Wii Remote. A
+ * controller Dolphin reads through XInput, SDL or DirectInput, or the keyboard, is shared: then
+ * Brawlback's Dolphin starts while ours is still closing (docs/design/brawlback-crossplay.md §12).
+ */
+export async function controllerIsHeldByOurGame(ourUser: string, kind?: BrawlbackControllerType): Promise<boolean> {
+  const pad = await ourPad(ourUser, kind);
+  const config = path.join(ourUser, "Config");
+  const dolphin = await readText(path.join(config, "Dolphin.ini"));
+  if (pad.kind === "gamecube") {
+    return (readIniValue(dolphin, "Core", `SIDevice${pad.index}`) ?? OUR_SI_DEFAULT) === SI_ADAPTER;
+  }
+  if ((readIniValue(dolphin, "BluetoothPassthrough", "Enabled") ?? "").toLowerCase() === "true") {
+    return true;
+  }
+  const wiimotes = await readText(path.join(config, "WiimoteNew.ini"));
+  return readIniValue(wiimotes, `Wiimote${pad.index + 1}`, "Source") === "2";
+}

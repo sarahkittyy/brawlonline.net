@@ -60,3 +60,8 @@
   color: #f2b33d;
   line-height: 1.4;
 }
+
+/* Each of its two sentences keeps to its own line. */
+.noticeLine {
+  white-space: nowrap;
+}

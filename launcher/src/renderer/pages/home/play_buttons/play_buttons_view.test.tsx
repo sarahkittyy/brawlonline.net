@@ -88,7 +88,11 @@ describe("PlayButtonsView with Brawlback crossplay", () => {
     const { container, rerender } = render(<PlayButtonsView brawlback={brawlback(true, true)} onPlay={vi.fn()} />);
     const notice = () => container.querySelector("[data-testid=brawlback-emissary-notice]");
     // In full, not in a tooltip, and the sentence alone (no sign before it).
-    expect(notice()?.textContent).toBe("Emissary does not support Brawlback. Dolphin will be used.");
+    // Two lines, a sentence each.
+    expect(Array.from(notice()?.children ?? [], (line) => line.textContent)).toEqual([
+      "Emissary does not support Brawlback.",
+      "Dolphin will be used.",
+    ]);
     expect(notice()?.querySelector("svg")).toBeNull();
     // Off: nothing of it.
     rerender(<PlayButtonsView brawlback={brawlback(false, true)} onPlay={vi.fn()} />);

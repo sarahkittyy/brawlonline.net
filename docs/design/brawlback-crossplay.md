@@ -60,8 +60,8 @@ recomp, beside Brawlback's; when Brawlback's side finds the match (or a room's h
 launcher closes the recomp and opens Brawlback's Dolphin, as it closes our Dolphin. The UI says so
 only while EmissaryRecomp is picked and Unranked also searches Brawlback, in full and in the
 warning colour: on Brawlback's card, under Home's Unranked row, and under EmissaryRecomp in
-Settings > Game. The words are Sarah's: "Emissary does not support Brawlback. Dolphin will be
-used."
+Settings > Game. The words are Sarah's, "Emissary does not support Brawlback." and "Dolphin will
+be used.", each on a line of its own ("this should be two lines").
 
 ### One Dolphin at a time
 
@@ -72,12 +72,11 @@ staging's stand-in player only.)
 
 While a search runs, only our game is open; the launcher itself holds the place in Brawlback's
 queue. Brawlback's Dolphin is not opened ahead of a match: it starts from the match's ticket (who
-the opponent is, where to meet), so there is nothing to start it on before, and two games open at
-once would fight over the controller adapter. When Brawlback's side finds the match, our game is
-closed (asked to quit, ended after four seconds if it does not) and Brawlback's Dolphin starts:
-about 6.5 seconds from the match to its window on this PC. It can't be one Dolphin for both: a
-rollback match needs the same emulator build on both ends, Brawlback's players have Brawlback's,
-and its source is not public, so ours can't be made to speak to it (nor theirs to ours).
+the opponent is, where to meet), so there is nothing to start it on before. When Brawlback's side
+finds the match, the game changes hands (§12): a small window says so at once, our game closes and
+Brawlback's Dolphin opens where it was. It can't be one Dolphin for both: a rollback match needs
+the same emulator build on both ends, Brawlback's players have Brawlback's, and its source is not
+public, so ours can't be made to speak to it (nor theirs to ours).
 
 ### What the UI leaves out
 
@@ -334,3 +333,61 @@ One thing can't be carried: a GameCube adapter user whose controller is plugged 
 adapter's port 2 to 4. Our game plays it; Brawlback's Dolphin reads the adapter's port 1, and a
 setting can't move a plug. The log says so (`Controls: ...`). Not tried with a real adapter or a
 real Wii Remote (no hardware in tests).
+
+## 12. The hand-over
+
+Sarah, 2026-12-01: "any way to get the transition to brawlback dolphin to not be so jarring? it
+suddenly closes your own client and then just sits on the desktop like it crashed for 5 seconds
+before loading brawlback. it needs to load faster, and maybe show some sort of prompt like our
+update prompt as it transfers you." And: "find out what the longest wait time is for the
+transition and see how much we can minimize it."
+
+**Measured** (the built launcher against staging, the other player on Brawlback's own client, a
+watcher logging each process and window by the millisecond; `match found` is 0):
+
+| | before | now, a shared controller | now, the adapter |
+|---|---|---|---|
+| our game has stopped its game | 0.1 s | 0.1 s | 0.1 s |
+| our Dolphin is gone | 4.1 s (3.5 in another run) | 1.7 s | 1.7 s |
+| Brawlback's Dolphin is started | 4.2 s | 0.1 s | 1.7 s |
+| something says what is happening | never | 0.15 s | 0.15 s |
+| Brawlback's window is on the screen | **7.7 s** | **3.8 s, 4.2 s** | **5.2 s** |
+| its game runs | 9.3 s | 5.3 s, 6.2 s | 6.5 s |
+
+The two long waits were, one after the other: **our own Dolphin closing** (it stops its game in a
+tenth of a second, then takes 2 to 4 more to exit; nothing of that is logged), and **Brawlback's
+Dolphin from its start to its window** (3.6 to 4.2 s: 0.8 to connect, 0.8 to meet the other
+player, 2 until both are ready and its window opens; the other player's Dolphin waits for ours
+through all of it). The second is Brawlback's own and not ours to shorten. One run in four took 19
+seconds with every step of both Dolphins slow, while this PC was busy with other work.
+
+**What changed.**
+
+- *Side by side.* Our game is asked to close and Brawlback's Dolphin is started in the same
+  moment, unless the player's controller is one only one program can hold: the GameCube adapter
+  (both Dolphins find it by USB hotplug, and one that finds it taken does not look again until it
+  is plugged in anew) or a real Wii Remote (`controllerIsHeldByOurGame`). Then Brawlback's Dolphin
+  still waits for ours to be gone, as before.
+- *Our game is ended sooner.* Once it has answered that it is closing (its game stopped, its
+  search cancelled, its save and card closed) it gets 1.5 s, not 4, before it is ended. Its
+  settings are written by rename, so an ended Dolphin leaves no half-written file; the place of
+  its window in that session is not kept.
+- *The hand-over window* (`transition_window.ts`). From the moment of the match until Brawlback's
+  game runs, a small window sits where the game was: Brawlback's mark in a turning ring,
+  "Brawlback", "vs <the opponent>", and "Starting Dolphin…" then "Connecting...": the sidebar's
+  Brawlback match box on its own, in its words, as the installer's "Updating Brawl Online..." box
+  is during an update. It takes no focus, is in no taskbar, stays over a game that fills the
+  screen, and is a page with nothing to load, so it is up 0.15 s after the match.
+- *The same place.* Brawlback's Dolphin opens its window in the middle of a screen of its own
+  choosing (on this PC: another monitor than the game's). Our Dolphin's kept window geometry
+  (`Config/Qt.ini`, `[mainwindow]`) is written into Brawlback's as its game window's
+  (`[renderwidget]`, `qt_geometry.ts`), so its window opens exactly where ours was, at its size.
+  Brawlback's Dolphin does not read a window's place from Dolphin.ini's `[Display]` (tried).
+
+So the desktop is never bare without a word: our game's window stays until Brawlback's is up (a
+shared controller), or the hand-over window stands in the gap (the adapter, 3.5 s).
+
+**What is left.** Our Dolphin's slow exit is the adapter players' wait: finding what it does in
+those seconds (a thread it joins, a connection it waits out) and cutting it is work in Dolphin,
+not done here; with it gone, an adapter player's wait would be Brawlback's own 3.7 s too. Not
+tried with a real adapter or with EmissaryRecomp as our game (it closes in 0.4 s).

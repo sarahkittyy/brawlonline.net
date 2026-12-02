@@ -1,9 +1,13 @@
+import { TransitionWords } from "@dolphin/brawlback/transition_page";
 import type { BrawlbackJoinedRoom, BrawlbackMatch, BrawlbackState } from "@dolphin/brawlback/types";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BrawlbackMatchBox, BrawlbackRoomBox, QueueBoxView } from "@/app/shell/queue_box";
+import { SocialMessages } from "@/components/social/social.messages";
+import { ModsMessages } from "@/pages/home/mods/mods.messages";
 import { PlayButtonsView } from "@/pages/home/play_buttons/play_buttons_view";
+import { SpectateMessages } from "@/pages/home/spectate/spectate.messages";
 
 import { PlayProjectPlusWithView } from "../game_settings/play_project_plus_with_view";
 import type { BrawlbackSettingViewProps } from "./brawlback_setting_view";
@@ -286,6 +290,15 @@ describe("Brawlback's mark around the launcher", () => {
     expect(container.querySelector("[data-testid=brawlback-mark]")).toBeNull();
   });
 
+  it("is in the hand-over window with the sidebar box's own words", () => {
+    expect(TransitionWords).toEqual({
+      vs: SpectateMessages.vs(),
+      and: SpectateMessages.and(),
+      opening: ModsMessages.opening(),
+      connecting: SocialMessages.connecting(),
+    });
+  });
+
   it("heads a Brawlback match in the sidebar: starting, then playing", () => {
     const match: BrawlbackMatch = { id: "m", opponents: ["Zigs", "Kim"], phase: "connecting" };
     const { getByTestId, rerender } = render(<BrawlbackMatchBox match={match} />);
@@ -299,7 +312,8 @@ describe("Brawlback's mark around the launcher", () => {
 
 describe("EmissaryRecomp is not used for Brawlback's matches", () => {
   afterEach(cleanup);
-  const SENTENCE = "Emissary does not support Brawlback. Dolphin will be used.";
+  // Its two sentences are a line each, so its text runs them together.
+  const SENTENCE = "Emissary does not support Brawlback.Dolphin will be used.";
   const notice = (container: HTMLElement) => container.querySelector("[data-testid=brawlback-emissary-notice]");
 
   it("says so on the card, in full and without a sign, while Play Project+ with says EmissaryRecomp", () => {

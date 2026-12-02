@@ -33,8 +33,10 @@ import {
   ipc_brawlbackWatchRooms,
 } from "./ipc";
 import { withLocalFiles } from "./local_fetch";
+import { qtGeometryRect, readQtGeometry } from "./qt_geometry";
 import type { BrawlbackSession } from "./server_api";
 import { accountFrom } from "./server_api";
+import { TransitionWindow } from "./transition_window";
 
 const log = electronLog.scope("dolphin/brawlback");
 
@@ -138,6 +140,22 @@ export default function setupBrawlbackIpc({
 
   // The netplay folder can move (Settings > Dolphin): one store per folder.
   let store: Brawlback | null = null;
+  const transition = new TransitionWindow({
+    themeColor: () => settingsManager.get().settings.themeColor,
+    near: () => {
+      // The middle of our game's window as our Dolphin last saved it (qt_geometry.ts).
+      try {
+        const qt = fs.readFileSync(path.join(dolphinManager.netplayUserFolder(), "Config", "Qt.ini"), "utf8");
+        const raw = readQtGeometry(qt, "mainwindow") ?? readQtGeometry(qt, "renderwidget");
+        const rect = raw === null ? null : qtGeometryRect(raw);
+        return rect ? { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) } : null;
+      } catch {
+        return null;
+      }
+    },
+    log: (message) => log.warn(message),
+  });
+
   const brawlback = (): Brawlback => {
     const root = path.join(dolphinManager.netplayFolder(), BRAWLBACK_FOLDER);
     if (!store || store.files.root !== root) {
@@ -167,6 +185,8 @@ export default function setupBrawlbackIpc({
         // warn: main.log keeps warn and up in packaged builds; a match that did not start belongs in bug reports.
         log: (message) => log.warn(message),
         onChange: (state) => {
+          // The hand-over window first: it is what the player sees while the game changes hands.
+          transition.follow(state.match);
           void ipc_brawlbackState.main!.trigger(state).catch(log.error);
         },
       });
@@ -260,7 +280,10 @@ export default function setupBrawlbackIpc({
         .catch((err) => log.warn(`Brawlback update check: ${err}`));
     }, UPDATE_EVERY_MS).unref();
   }, FIRST_START_MS).unref();
-  app.on("will-quit", () => store?.dispose());
+  app.on("will-quit", () => {
+    transition.close();
+    store?.dispose();
+  });
 
   return brawlback;
 }

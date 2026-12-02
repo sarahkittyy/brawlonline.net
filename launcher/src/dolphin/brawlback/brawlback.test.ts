@@ -417,6 +417,53 @@ describe("Brawlback crossplay", () => {
     expect(fake.events).toContainEqual({ event: "match_ended", player: "test-player-1", match: a.started[0].match_id });
   });
 
+  it("starts Brawlback's Dolphin while our game still closes, unless the controller is one our game holds", async () => {
+    // Our game takes a while to close, as the real one does.
+    const slowClose = () => {
+      const state = { asked: 0, finish: () => undefined as void };
+      const close = () =>
+        new Promise<void>((resolve) => {
+          state.asked++;
+          state.finish = resolve;
+        });
+      return { state, close };
+    };
+    const ours = slowClose();
+    const a = await player(1, { options: { closeOurGame: ours.close } });
+    const b = await player(2, { discMd5: OTHER_LISTED_DISC });
+    // Player 1 plays on a standard controller (shared between programs).
+    await fs.promises.writeFile(path.join(dir, "p1", "User", "Config", "Dolphin.ini"), "[Core]\nSIDevice0 = 6\n");
+    await fs.promises.writeFile(
+      path.join(dir, "p1", "User", "Config", "GCPadNew.ini"),
+      "[GCPad1]\nDevice = XInput/0/Gamepad\n",
+    );
+    searching(a);
+    searching(b);
+    // Player 1's Dolphin starts though our game has not finished closing.
+    await until(() => a.started.length === 1, "player 1's Dolphin to start", 15_000);
+    expect(ours.state.asked).toBe(1);
+    expect(a.logs).toContain("Starting Brawlback's Dolphin while our game closes: the controller is shared");
+    expect(a.brawlback.state().match?.phase).toBe("starting");
+    ours.state.finish();
+
+    // Our default, the adapter: Brawlback's Dolphin waits until our game is gone.
+    const theirs = slowClose();
+    const c = await player(3, { discMd5: OTHER_LISTED_DISC, options: { closeOurGame: theirs.close } });
+    const d = await player(4);
+    searching(c);
+    searching(d);
+    await until(
+      () => theirs.state.asked === 1 && d.started.length === 1,
+      "player 3's game to be asked to close",
+      15_000,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(c.started).toHaveLength(0);
+    expect(c.brawlback.state().match?.phase).toBe("closing");
+    theirs.state.finish();
+    await until(() => c.started.length === 1, "player 3's Dolphin to start");
+  }, 40_000);
+
   it("says why when Brawlback's Dolphin fails before the game", async () => {
     const a = await player(1);
     const b = await player(2);

@@ -17,7 +17,7 @@ import path from "path";
 import { throttleProgress } from "utils/copy_file";
 
 import { SignInCancelled, signInWithBrowser } from "./auth";
-import { NO_TAG, ourPad, ourTag } from "./controls";
+import { controllerIsHeldByOurGame, NO_TAG, ourPad, ourTag } from "./controls";
 import type { BrawlbackRelease, CardImage, InstalledGame, InstallState } from "./install";
 import {
   BrawlbackCancelled,
@@ -1447,15 +1447,27 @@ export class Brawlback {
     let end: { result: string; reason: string; started: boolean } = { result: "error", reason: "", started: false };
     try {
       const game = await this.matchGame(found.game);
-      await this.opts.closeOurGame();
+      // The kind the match was made with: both Dolphins read this seat that way.
+      const kind = found.players.find((player) => player.player_id === found.player_id)?.controller_type;
+      // Our game is asked to close at once. Its shutdown takes seconds (measured: 2 to 4), and
+      // Brawlback's Dolphin needs about as long to show its window, so the two run side by side
+      // unless the player's controller is one only one program can hold (the GameCube adapter, a
+      // real Wii Remote): then Brawlback's Dolphin waits for ours to be gone.
+      const closing = this.opts.closeOurGame();
+      const held = await controllerIsHeldByOurGame(this.opts.netplayUserFolder(), kind).catch(() => true);
+      if (held) {
+        await closing;
+      } else {
+        this.opts.log("Starting Brawlback's Dolphin while our game closes: the controller is shared");
+        closing.catch((err: unknown) => this.opts.log(`Our game did not close: ${messageOf(err)}`));
+      }
       if (this.match !== match) {
         return;
       }
       match.phase = "starting";
       this.changed();
       const video = await carryOverSettings(this.opts.netplayUserFolder(), this.files.user, this.opts.dolphinIni, {
-        // The kind the match was made with: both Dolphins read this seat that way.
-        kind: found.players.find((player) => player.player_id === found.player_id)?.controller_type,
+        kind,
         log: this.opts.log,
       });
       const run = await (this.opts.startMatch ?? runMatch)({

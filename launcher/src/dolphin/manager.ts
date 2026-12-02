@@ -307,11 +307,14 @@ export class DolphinManager {
       log.info("A Brawlback match was found: closing the netplay Dolphin");
       const dir = this.netplayOnlineDir();
       await mkdir(dir, { recursive: true });
-      // The other player is waiting: a game that has answered (its search is cancelled by then)
-      // gets a few seconds to stop, not the fifteen a quitting launcher gives it.
+      // The other player is waiting, and the player is looking at a desktop meanwhile. A game that
+      // has answered has stopped its game within a tenth of a second (its search cancelled, its
+      // save and card closed); what it does after that until it exits took 2 to 4 seconds when
+      // measured. It gets a second and a half of it, not the fifteen a quitting launcher gives.
       const closed = await closeIfIdle(dir, () => this.netplayDolphinInstance === instance, {
         force: true,
-        closingTimeoutMs: 4000,
+        closingTimeoutMs: 1500,
+        pollMs: 50,
         log: (message) => log.info(message),
       });
       if (!closed) {

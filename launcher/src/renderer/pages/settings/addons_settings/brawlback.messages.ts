@@ -14,5 +14,6 @@ export const BrawlbackMessages = {
   updating: () => "Updating Brawlback",
   // While Play Project+ with says EmissaryRecomp and Unranked also searches Brawlback: under this card's switch, under
   // Home's Unranked button and under EmissaryRecomp in Settings > Game's picker (Sarah's words, 2026-12-01).
-  emissaryNotUsed: () => "Emissary does not support Brawlback. Dolphin will be used.",
+  // Two lines, a sentence each, wherever it shows (Sarah's board, 2026-12-01: "this should be two lines").
+  emissaryNotUsed: (): [string, string] => ["Emissary does not support Brawlback.", "Dolphin will be used."],
 };
