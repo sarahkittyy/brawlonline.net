@@ -5,6 +5,7 @@ import type { GameEntry } from "@dolphin/games/types";
 import type {
   ModBuild,
   ModBuildCodes,
+  ModBuildFile,
   ModBuildFiles,
   ModBuildInput,
   ModCodeLists,

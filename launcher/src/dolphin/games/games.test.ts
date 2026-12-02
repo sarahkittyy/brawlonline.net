@@ -530,7 +530,7 @@ describe("a game from its makers' download", () => {
         const first = Number(range?.[1] ?? 0);
         const last = Math.min(server.zip.length - 1, range?.[2] ? Number(range[2]) : server.zip.length - 1);
         server.asked += last - first + 1;
-        return new Response(server.zip.subarray(first, last + 1), {
+        return new Response(new Uint8Array(server.zip.subarray(first, last + 1)), {
           status: 206,
           headers: { "Content-Range": `bytes ${first}-${last}/${server.zip.length}` },
         });
