@@ -22,16 +22,12 @@ export function withLocalFiles(inner: typeof fetch): typeof fetch {
         headers: { "content-length": String(size) },
       });
     }
-    let start: number;
-    let end: number;
     if (range[1] === "") {
-      // The last N bytes.
-      start = Math.max(0, size - Number(range[2]));
-      end = size - 1;
-    } else {
-      start = Number(range[1]);
-      end = range[2] === "" ? size - 1 : Math.min(size - 1, Number(range[2]));
+      // "The last N bytes": refused, as GitHub's release downloads refuse it.
+      return new Response("Unsupported client range", { status: 501 });
     }
+    const start = Number(range[1]);
+    const end = range[2] === "" ? size - 1 : Math.min(size - 1, Number(range[2]));
     if (start >= size || start > end) {
       return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
     }

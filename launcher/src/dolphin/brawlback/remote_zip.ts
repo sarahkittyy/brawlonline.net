@@ -146,14 +146,23 @@ export async function openRemoteZip(
   opts: { fetch?: Fetch; signal?: AbortSignal } = {},
 ): Promise<RemoteZip> {
   const fetchFn = opts.fetch ?? fetch;
-  const tailResponse = await fetchRange(fetchFn, url, `-${TAIL_BYTES}`, opts.signal);
-  const total = Number(/\/(\d+)$/.exec(tailResponse.headers.get("content-range") ?? "")?.[1]);
+  // How long the file is, from its first byte: GitHub's release downloads refuse "the last N bytes"
+  // (`bytes=-N`: HTTP 501 "Unsupported client range"), so the end is asked for by its offsets.
+  const firstResponse = await fetchRange(fetchFn, url, "0-0", opts.signal);
+  const total = Number(/\/(\d+)$/.exec(firstResponse.headers.get("content-range") ?? "")?.[1]);
   // A release download redirects to a signed address: the next requests go straight there.
-  const resolved = tailResponse.url || url;
-  const tail = Buffer.from(await tailResponse.arrayBuffer());
+  const resolved = firstResponse.url || url;
+  await firstResponse.body?.cancel().catch(() => undefined);
   if (!Number.isFinite(total) || total < 22) {
     throw new Error(`Could not read ${url}: the server did not say how long the file is`);
   }
+  const tailResponse = await fetchRange(
+    fetchFn,
+    resolved,
+    `${Math.max(0, total - TAIL_BYTES)}-${total - 1}`,
+    opts.signal,
+  );
+  const tail = Buffer.from(await tailResponse.arrayBuffer());
   let eocd = -1;
   for (let i = tail.length - 22; i >= 0; i--) {
     if (tail.readUInt32LE(i) === EOCD_SIGNATURE && i + 22 + tail.readUInt16LE(i + 20) === tail.length) {

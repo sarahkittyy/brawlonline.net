@@ -150,7 +150,8 @@ Our own play is not affected (ours accepts discs by their game data, any format)
 
 `<netplay>/brawlback/client/` mirrors Brawlback's portable folder (`Dolphin/` with its own `User`,
 `GameConfigs/`). It comes from Brawlback's own release on GitHub (the latest: §9). Only the needed
-entries are downloaded (Range requests into the zip): about 25 MB of the 570 MB archive, without
+entries are downloaded (Range requests into the zip, always by offsets: GitHub's release
+downloads answer "the last N bytes" with HTTP 501): about 25 MB of the 570 MB archive, without
 its debug symbols, its other programs and vanilla Brawl's card (§6). Files already
 there and whole (size and CRC) are kept, so an update fetches what changed and the player's files
 in its `User` folder stay. Remove deletes the folder; Disconnect only signs out.

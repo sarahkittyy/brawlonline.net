@@ -52,7 +52,12 @@ describe("reading files out of a zip on a server", () => {
     const zip = await openRemoteZip(url, { fetch: fetchFn });
     expect(zip.entries.map((entry) => entry.name)).toEqual(files.map((file) => file.name));
     expect(zip.entries[2]).toMatchObject({ method: 0, size: 3_000_000, compressedSize: 3_000_000 });
-    expect(requests).toHaveLength(1);
+    // Its length from the first byte, then its end by offsets: never "the last N bytes", which
+    // GitHub's release downloads refuse (HTTP 501 "Unsupported client range"; the server here does too).
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toBe("bytes=0-0");
+    expect(requests[1]).toMatch(/^bytes=\d+-\d+$/);
+    expect((await fetchFn(url, { headers: { Range: "bytes=-22" } })).status).toBe(501);
   });
 
   it("downloads the wanted entries only, whole and in few requests", async () => {
