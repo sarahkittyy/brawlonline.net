@@ -25,6 +25,8 @@ catalog: then only card.index (to check the download against) is ours to serve; 
     python tools/games/games.py source --store <dir> --id rex --official <link> --host backup|none
     python tools/games/games.py source --store <dir> --id rex --host always
                                                                         its makers' downloads, and what our store serves
+    python tools/games/games.py mirror --store <dir> --id cobalt-x       our copy, packed from its makers' download as it
+                                                                        downloads (on the server: no upload)
     python tools/games/games.py check --store <dir> [--id rex]          rebuild each card from the store and compare
     python tools/games/games.py covers --store <dir> RSBE01 RMCE01      discs' box art for the list, by game ID
     python tools/games/games.py art --store <dir> --id rex --art x.png  change a game's picture
@@ -133,17 +135,22 @@ class PartWriter:
 
 def pack_card(card: Path, folder: Path, part_bytes: int = PART_BYTES, progress=None) -> dict:
     """Packs `card` into `folder` (card.index, card.pack.NNN); what the catalog says of it."""
-    size = card.stat().st_size
-    count = (size + CHUNK - 1) // CHUNK
-    records = bytearray()
-    seen: dict[bytes, tuple[int, int]] = {}
-    writer = PartWriter(folder, part_bytes)
-    started = time.time()
 
     def chunks():
         with open(card, "rb") as f:
             while data := f.read(CHUNK):
                 yield data
+
+    return pack_chunks(chunks(), card.stat().st_size, folder, part_bytes, progress)
+
+
+def pack_chunks(chunks, size: int, folder: Path, part_bytes: int = PART_BYTES, progress=None) -> dict:
+    """Packs a card that comes as `chunks` (CHUNK bytes each, the last one shorter) into `folder`."""
+    count = (size + CHUNK - 1) // CHUNK
+    records = bytearray()
+    seen: dict[bytes, tuple[int, int]] = {}
+    writer = PartWriter(folder, part_bytes)
+    started = time.time()
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as pool:
         done = 0
@@ -168,11 +175,13 @@ def pack_card(card: Path, folder: Path, part_bytes: int = PART_BYTES, progress=N
                 if progress and done % 4096 == 0:
                     progress(done, count)
 
-        for data in chunks():
+        for data in chunks:
             pending.append(pool.submit(_pack_chunk, data))
             drain(256)
         drain(0)
     writer.close()
+    if done != count:
+        raise SystemExit(f"the card came to {done} chunks, not {count}")
     index = INDEX_HEAD.pack(INDEX_MAGIC, INDEX_VERSION, CHUNK, size, count) + bytes(records)
     index_path = folder / "card.index"
     index_path.write_bytes(zlib.compress(index, 9))
@@ -547,8 +556,11 @@ def remote_zip(url: str) -> tuple[int, dict[str, dict]]:
                     v += 8
                 if packed == 0xFFFFFFFF:
                     packed = struct.unpack_from("<Q", extra, v)[0]
+                    v += 8
+                if offset == 0xFFFFFFFF:
+                    offset = struct.unpack_from("<Q", extra, v)[0]
             k += 4 + field_len
-        entries[name] = {"method": method, "crc": crc, "packed": packed, "size": unpacked}
+        entries[name] = {"method": method, "crc": crc, "packed": packed, "size": unpacked, "offset": offset}
         at += 46 + name_len + extra_len + comment_len
     return size, entries
 
@@ -624,6 +636,106 @@ def set_source(args) -> None:
 
 def host_of(url: str) -> str:
     return re.sub(r"^https?://([^/]+).*$", r"\1", url)
+
+
+def entry_stream(url: str, entry: dict):
+    """An entry of a zip on the web, unpacked as it downloads, in CHUNK-byte pieces (the last one shorter). The
+    download goes on from where it stopped when the connection drops; the entry's CRC-32 is checked at its end."""
+    _, header = range_get(url, entry["offset"], entry["offset"] + 29)
+    if header[:4] != b"PK\x03\x04":
+        raise SystemExit(f"{url}: the archive is damaged at an entry")
+    name_len, extra_len = struct.unpack_from("<HH", header, 26)
+    start = entry["offset"] + 30 + name_len + extra_len
+    if entry["method"] not in (0, 8):
+        raise SystemExit("this entry is packed with Deflate64 (zip method 9), which Python cannot unpack: "
+                         "publish it from a copy unpacked with 7-Zip instead")
+    inflater = zlib.decompressobj(-15) if entry["method"] == 8 else None
+    got, crc, out_bytes, pending = 0, 0, 0, b""
+    shown = time.time()
+    while got < entry["packed"]:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={start + got}-{start + entry['packed'] - 1}"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                if r.status != 206:
+                    raise SystemExit(f"{url} does not answer Range requests now (HTTP {r.status})")
+                while piece := r.read(4 * 1024 * 1024):
+                    got += len(piece)
+                    data = inflater.decompress(piece) if inflater else piece
+                    crc = zlib.crc32(data, crc)
+                    out_bytes += len(data)
+                    pending += data
+                    while len(pending) >= CHUNK:
+                        yield pending[:CHUNK]
+                        pending = pending[CHUNK:]
+                    if time.time() - shown > 30:
+                        shown = time.time()
+                        print(f"  {got / 1e6:.0f} of {entry['packed'] / 1e6:.0f} MB", flush=True)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            print(f"  the download stopped ({e}); going on", flush=True)
+            time.sleep(5)
+    if inflater:
+        data = inflater.flush()
+        crc = zlib.crc32(data, crc)
+        out_bytes += len(data)
+        pending += data
+    if pending:
+        yield pending
+    if out_bytes != entry["size"] or crc != entry["crc"]:
+        raise SystemExit(f"{url}: the entry did not unpack whole ({out_bytes} bytes, CRC-32 {crc:08x})")
+
+
+def mirror(args) -> None:
+    """Our store's copy of a game made from its makers' download, which never passes through this computer's disk
+    as a card: the entry is unpacked and packed as it downloads (for a store on a server: no upload). The game's
+    launcher file and every chunk of its card are checked against what the catalog says before the catalog is
+    changed to serve them."""
+    store = Path(args.store)
+    catalog = read_catalog(store)
+    game = next((g for g in catalog["games"] if g["id"] == args.id), None)
+    if not game or not game.get("sources"):
+        raise SystemExit(f"no game {args.id} with official downloads in {store / 'catalog.json'}")
+    source = game["sources"][0]
+    url = source["url"]
+    size, entries = remote_zip(url)
+    if size != source["bytes"] or source["launcher"] not in entries or source["card"] not in entries:
+        raise SystemExit(f"{url} is not the archive the catalog names")
+    le, ce = entries[source["launcher"]], entries[source["card"]]
+    if ce["size"] != game["card"]["bytes"]:
+        raise SystemExit(f"{url}: its card is not the size of the catalog's")
+    base = f"{args.id}/{slug(game['release'])}/"
+    release_dir = store / base
+    release_dir.mkdir(parents=True, exist_ok=True)
+    old_index = release_dir / "card.index"
+    wanted = read_index(old_index.read_bytes())[1] if old_index.exists() else None
+    launcher = b"".join(entry_stream(url, le))
+    if hashlib.sha256(launcher).hexdigest() != game["launcher"]["sha256"]:
+        raise SystemExit(f"{url}: its launcher file is not the catalog's")
+    work = store / ".mirror" / args.id
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    (work / "launcher.bin").write_bytes(launcher)
+    print(f"packing {source['card']} from {host_of(url)} ({ce['packed'] / 1e9:.2f} GB)", flush=True)
+    packed = pack_chunks(entry_stream(url, ce), ce["size"], work, args.part_bytes)
+    if wanted is not None:
+        made = read_index((work / "card.index").read_bytes())[1]
+        if [r[0] for r in made] != [r[0] for r in wanted]:
+            raise SystemExit("the card from the makers' download is not the one the catalog's index names")
+    for old in release_dir.glob("card.pack.*"):
+        old.unlink()
+    for f in work.iterdir():
+        f.replace(release_dir / f.name)
+    shutil.rmtree(store / ".mirror", ignore_errors=True)
+    game["launcher"]["file"] = base + "launcher.bin"
+    game["card"]["chunkBytes"] = packed["chunkBytes"]
+    game["card"]["packedBytes"] = packed["packedBytes"]
+    game["card"]["index"] = {**packed["index"], "file": base + packed["index"]["file"]}
+    game["card"]["parts"] = [{**p, "file": base + p["file"]} for p in packed["parts"]]
+    write_catalog(store, catalog)
+    print(
+        f"{game['name']} {game['release']}: our copy made from {host_of(url)}, {packed['packedBytes'] / 1e9:.2f} GB "
+        f"in {len(packed['parts'])} part(s), {packed['seconds']} s",
+        flush=True,
+    )
 
 
 def covers(args) -> None:
@@ -768,6 +880,11 @@ def main() -> None:
         help="our store: not at all (only card.index), behind the official downloads, or alone",
     )
 
+    m = sub.add_parser("mirror", help="our store's copy of a game, made from its makers' download as it downloads")
+    m.add_argument("--store", required=True)
+    m.add_argument("--id", required=True)
+    m.add_argument("--part-bytes", type=int, default=PART_BYTES)
+
     c = sub.add_parser("check", help="rebuild every card from its pack and hash it")
     c.add_argument("--store", required=True)
     c.add_argument("--id")
@@ -802,6 +919,8 @@ def main() -> None:
         publish(args)
     elif args.command == "source":
         set_source(args)
+    elif args.command == "mirror":
+        mirror(args)
     elif args.command == "check":
         check(args)
     elif args.command == "art":
