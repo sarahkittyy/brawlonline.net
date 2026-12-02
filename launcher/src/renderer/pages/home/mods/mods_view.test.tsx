@@ -94,7 +94,10 @@ const props = (state: ViewState | null, extra: Partial<ModsViewProps> = {}): Mod
 });
 
 describe("ModsView", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
 
   it("asks for a build when there is none", () => {
     const p = props({ builds: [], running: false, status: null });
@@ -104,12 +107,15 @@ describe("ModsView", () => {
     expect(p.onAddBuild).toHaveBeenCalled();
   });
 
-  it("shows a build's short hash and hosts with it; one code box joins by code", () => {
-    const p = props({ builds: [minus], running: false, status: null });
-    const { getByText, getAllByLabelText } = render(<ModsView {...p} />);
-    expect(getByText("3f9a1c07")).toBeTruthy();
-    fireEvent.click(getByText(Messages.host()));
-    expect(p.onHost).toHaveBeenCalledWith(minus, true);
+  it("creates a room with the picked game; one code box joins by code", () => {
+    const p = props({ builds: [minus], running: false, status: null }, { onCreate: vi.fn(), onPlay: vi.fn() });
+    const { getByTestId, getAllByLabelText } = render(<ModsView {...p} />);
+    // The only game is the picked one: its name is the panel's.
+    expect(within(getByTestId("game-panel")).getByText(minus.name)).toBeTruthy();
+    fireEvent.click(getByTestId("game-create"));
+    expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ build: minus }), true);
+    fireEvent.click(getByTestId("game-play"));
+    expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ build: minus }));
     // One box, by the public rooms (not one per game).
     const boxes = getAllByLabelText(Messages.roomCode());
     expect(boxes).toHaveLength(1);
@@ -118,41 +124,200 @@ describe("ModsView", () => {
     expect(p.onJoinCode).toHaveBeenCalledWith("KFQB");
   });
 
-  it("hosts private from a game's own switch, which every game shares", () => {
-    localStorage.clear();
-    const pplus = { ...minus, id: "pplus", name: "Project+ v3.2.1" };
-    const p = props({ builds: [minus, pplus], running: false, status: null });
-    const { getAllByRole, getAllByText } = render(<ModsView {...p} />);
-    // One switch on each game's row, by Host (Sarah's board, 2026-11-15: "put the public/private switch back").
-    const toggles = () => getAllByRole("checkbox") as HTMLInputElement[];
-    expect(toggles().map((t) => t.checked)).toEqual([true, true]);
-    fireEvent.click(toggles()[1]);
-    // One value for every game: both say Private, and Host opens a private room.
-    expect(toggles().map((t) => t.checked)).toEqual([false, false]);
-    expect(getAllByText(Messages.privateRoom()).every((e) => e.getAttribute("aria-hidden") === "false")).toBe(true);
-    fireEvent.click(getAllByText(Messages.host())[0]);
-    expect(p.onHost).toHaveBeenCalledWith(minus, false);
-    localStorage.clear();
+  it("creates the next room the way the last one was left, public or private", () => {
+    localStorage.setItem("MODS_HOST_PUBLIC", "false");
+    const p = props({ builds: [minus], running: false, status: null }, { onCreate: vi.fn() });
+    const { getByTestId } = render(<ModsView {...p} />);
+    fireEvent.click(getByTestId("game-create"));
+    expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ build: minus }), false);
   });
 
-  it("edits a build from its pencil, by the trash can", () => {
+  it("picks a game from the sidebar, and remembers the pick", () => {
+    const p = props({ builds: [minus, nsmbw], running: false, status: null });
+    const first = render(<ModsView {...p} />);
+    expect(first.getByTestId("game-panel").getAttribute("data-game")).toBe("game:minus");
+    fireEvent.click(within(first.getByTestId("games-rail")).getByText(nsmbw.name));
+    expect(first.getByTestId("game-panel").getAttribute("data-game")).toBe("game:nsmbw");
+    first.unmount();
+    const again = render(<ModsView {...p} />);
+    expect(again.getByTestId("game-panel").getAttribute("data-game")).toBe("game:nsmbw");
+  });
+
+  it("keeps starred games first, whatever the order, and orders the rest three ways", () => {
+    const a: ModBuild = { ...nsmbw, id: "a", name: "Alpha" };
+    const z: ModBuild = { ...nsmbw, id: "z", name: "Zulu", hash: "f".repeat(64) };
+    const rooms = [{ code: "ZZZZ", build: { hash: z.hash!, name: z.name }, hostName: "Dee", players: 3, open: 4 }];
+    const p = props({ builds: [minus, a, z], running: false, status: null }, { publicRooms: { kind: "ready", rooms } });
+    const { getByTestId, getByLabelText } = render(<ModsView {...p} />);
+    const names = () =>
+      Array.from(getByTestId("games-rail").querySelectorAll("[data-game]")).map((e) => e.getAttribute("data-game"));
+    // By player count: the game with a room first; the others as they were.
+    expect(names()).toEqual(["game:z", "game:minus", "game:a"]);
+    expect(within(getByTestId("games-rail")).getByTestId("game-count").textContent).toBe("3");
+    fireEvent.click(getByLabelText(Messages.orderName()));
+    expect(names()).toEqual(["game:a", "game:minus", "game:z"]);
+    // A star pins a game above the order.
+    const stars = getByTestId("games-rail").querySelectorAll("[data-testid=game-star]");
+    fireEvent.click(stars[2]);
+    expect(names()).toEqual(["game:z", "game:a", "game:minus"]);
+    // Most recent: the game last played from here.
+    fireEvent.click(getByLabelText(Messages.orderRecent()));
+    fireEvent.click(within(getByTestId("games-rail")).getByText(minus.name));
+    fireEvent.click(getByTestId("game-play"));
+    expect(names()).toEqual(["game:z", "game:minus", "game:a"]);
+  });
+
+  it("lists a catalog game that is not here with its players and its download, and Play asks for it", () => {
+    const entry = {
+      game: {
+        id: "rex",
+        name: "REX",
+        release: "0.5",
+        disc: "RSBE01",
+        launcher: { name: "REX.elf", url: "https://s/l", bytes: 1, sha256: "a".repeat(64) },
+        card: {
+          bytes: 1,
+          root: "c".repeat(64),
+          packedBytes: 2 * 1024 ** 3,
+          index: { url: "https://s/i", bytes: 1, sha256: "b".repeat(64) },
+          parts: [{ url: "https://s/p", bytes: 2 * 1024 ** 3 }],
+        },
+      },
+      status: "notInstalled" as const,
+    };
+    const rooms = [
+      {
+        code: "REXR",
+        build: { hash: "9".repeat(64), name: "REX 0.5", disc: "d".repeat(40), discLabel: "RSBE01", sd: "c".repeat(64) },
+        hostName: "Dee",
+        players: 2,
+        open: 4,
+      },
+    ];
+    const p = props(
+      { builds: [minus], running: false, status: null },
+      {
+        games: { catalog: "ready", coversUrl: "https://s/covers/", games: [entry], job: null, error: null },
+        publicRooms: { kind: "ready", rooms },
+        onPlay: vi.fn(),
+        onInstallAndJoin: vi.fn(),
+      },
+    );
+    const { getByTestId, getByText } = render(<ModsView {...p} />);
+    const row = getByTestId("games-rail").querySelector('[data-game="catalog:rex"]') as HTMLElement;
+    // How many play it shows though it is not downloaded, and what the download is.
+    expect(within(row).getByTestId("game-count").textContent).toBe("2");
+    expect(within(row).getByText("2.0 GB")).toBeTruthy();
+    fireEvent.click(row);
+    expect(getByTestId("game-status").textContent).toBe("2.0 GB");
+    fireEvent.click(getByTestId("game-play"));
+    expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ key: "catalog:rex", entry }));
+    // Its room is not greyed out: Join downloads the game first.
+    fireEvent.click(getByText("Dee's room"));
+    expect(p.onInstallAndJoin).toHaveBeenCalledWith(rooms[0], entry);
+    expect(p.onMissingGame).not.toHaveBeenCalled();
+  });
+
+  it("shows a download in the panel, with Cancel, and keeps Play off meanwhile", () => {
+    const entry = {
+      game: {
+        id: "rex",
+        name: "REX",
+        release: "0.5",
+        disc: "RSBE01",
+        launcher: { name: "REX.elf", url: "https://s/l", bytes: 1, sha256: "a".repeat(64) },
+        card: {
+          bytes: 1,
+          packedBytes: 1,
+          index: { url: "https://s/i", bytes: 1, sha256: "b".repeat(64) },
+          parts: [{ url: "https://s/p", bytes: 1 }],
+        },
+      },
+      status: "notInstalled" as const,
+    };
+    const job = { id: "rex", phase: "download" as const, done: 512 * 1024 ** 2, total: 2 * 1024 ** 3 };
+    const p = props(
+      { builds: [], running: false, status: null },
+      {
+        games: { catalog: "ready", coversUrl: "https://s/covers/", games: [entry], job, error: null },
+        onCancelDownload: vi.fn(),
+      },
+    );
+    const { getByTestId } = render(<ModsView {...p} />);
+    expect(within(getByTestId("game-download")).getByText(Messages.downloadingGame("512 MB", "2.0 GB"))).toBeTruthy();
+    expect((getByTestId("game-play") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(getByTestId("game-download")).getByText(Messages.cancel()));
+    expect(p.onCancelDownload).toHaveBeenCalled();
+  });
+
+  it("deletes a downloaded game from its right click, after a yes", () => {
+    const rex: ModBuild = {
+      ...minus,
+      id: "rex",
+      name: "REX 0.5",
+      builtIn: true,
+      catalogId: "rex",
+      catalogRelease: "0.5",
+    };
+    const p = props(
+      { builds: [rex, nsmbw], running: false, status: null },
+      { onDeleteGame: vi.fn(), onOpenGameFolder: vi.fn() },
+    );
+    const { getByTestId, getByText, queryByText } = render(<ModsView {...p} />);
+    const row = (key: string) => getByTestId("games-rail").querySelector(`[data-game="${key}"]`) as HTMLElement;
+    fireEvent.contextMenu(row("catalog:rex"));
+    fireEvent.click(getByText(Messages.openGameFolder()));
+    expect(p.onOpenGameFolder).toHaveBeenCalledWith(expect.objectContaining({ build: rex }));
+    fireEvent.contextMenu(row("catalog:rex"));
+    fireEvent.click(getByText(Messages.deleteLocally()));
+    // "Delete REX 0.5?" No leaves it; Yes deletes.
+    expect(getByText(Messages.deleteGameTitle("REX 0.5"))).toBeTruthy();
+    fireEvent.click(getByText(Messages.no()));
+    expect(p.onDeleteGame).not.toHaveBeenCalled();
+    fireEvent.contextMenu(row("catalog:rex"));
+    fireEvent.click(getByText(Messages.deleteLocally()));
+    fireEvent.click(getByText(Messages.yes()));
+    expect(p.onDeleteGame).toHaveBeenCalledWith(expect.objectContaining({ build: rex }));
+    // A game the player added has Remove (off the list), not Delete locally.
+    fireEvent.contextMenu(row("game:nsmbw"));
+    expect(queryByText(Messages.deleteLocally())).toBeNull();
+    fireEvent.click(getByText(Messages.remove()));
+    expect(p.onRemoveBuild).toHaveBeenCalledWith(nsmbw);
+  });
+
+  it("folds the sidebar to the games' pictures, with how many play each", () => {
+    const rooms = [
+      { code: "MMMM", build: { hash: minus.hash!, name: minus.name }, hostName: "Dee", players: 2, open: 4 },
+    ];
+    const p = props({ builds: [minus], running: false, status: null }, { publicRooms: { kind: "ready", rooms } });
+    const { getByTestId } = render(<ModsView {...p} />);
+    expect(getByTestId("games-rail").getAttribute("data-open")).toBe("true");
+    fireEvent.click(getByTestId("games-rail-toggle"));
+    const rail = getByTestId("games-rail");
+    expect(rail.getAttribute("data-open")).toBe("false");
+    // No names; the count is in the picture's corner; the two Add buttons are icons with their names as labels.
+    expect(within(rail).queryByText(minus.name)).toBeNull();
+    expect(rail.querySelector('[data-game="game:minus"]')!.textContent).toBe("2");
+    fireEvent.click(within(rail).getByLabelText(Messages.addBuild()));
+    expect(p.onAddBuild).toHaveBeenCalled();
+  });
+
+  it("edits the picked game from its pencil", () => {
     const p = props({ builds: [minus], running: false, status: null });
     const { getByLabelText } = render(<ModsView {...p} />);
     fireEvent.click(getByLabelText(Messages.edit()));
     expect(p.onEditBuild).toHaveBeenCalledWith(minus);
-    fireEvent.click(getByLabelText(Messages.remove()));
-    expect(p.onRemoveBuild).toHaveBeenCalledWith(minus);
   });
 
-  it("shows hashing progress and keeps the build's buttons off meanwhile", () => {
+  it("shows hashing progress and keeps the game's buttons off meanwhile", () => {
     const p = props(
       { builds: [{ ...minus, hash: null }], running: false, status: null },
       { hashProgress: { minus: 0.42 } },
     );
-    const { getByText, getByLabelText } = render(<ModsView {...p} />);
+    const { getByText, getByTestId } = render(<ModsView {...p} />);
     expect(getByText(Messages.checking(42))).toBeTruthy();
-    expect((getByText(Messages.host()).closest("button") as HTMLButtonElement).disabled).toBe(true);
-    expect((getByLabelText(Messages.edit()) as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId("game-create") as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId("game-play") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("shows a check whose share is not known (DolphinTool on a compressed disc) without a percentage", () => {
@@ -160,10 +325,10 @@ describe("ModsView", () => {
       { builds: [{ ...minus, hash: null }], running: false, status: null },
       { hashProgress: { minus: null } },
     );
-    const { getByText, getByRole } = render(<ModsView {...p} />);
+    const { getByText, getByRole, getByTestId } = render(<ModsView {...p} />);
     expect(getByText(Messages.checkingDisc())).toBeTruthy();
     expect(getByRole("progressbar").getAttribute("aria-valuenow")).toBeNull();
-    expect((getByText(Messages.host()).closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId("game-create") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("keeps Host's label while Host waits for the check, and the bar shows it", () => {
@@ -191,8 +356,9 @@ describe("ModsView", () => {
     expect(p.onRequest).toHaveBeenCalledWith({ op: "slot", slot: 3, open: false });
     fireEvent.click(getByText(Messages.leave()));
     expect(p.onRequest).toHaveBeenCalledWith({ op: "leave" });
-    // Host and join are off while Dolphin runs a room.
-    expect((getByText(Messages.host()).closest("button") as HTMLButtonElement).disabled).toBe(true);
+    // Create room and Play are off while Dolphin runs a room.
+    expect((getByTestId("game-create") as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId("game-play") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("moves the room's public switch at the click, before the room file says it", () => {
@@ -253,28 +419,18 @@ describe("ModsView", () => {
         yours: [],
       },
     };
-    const builtIn: ModBuild = { ...minus, id: "pplus", name: "Project+", builtIn: true };
-    // The built-in Brawl is its disc alone: it has them.
-    const brawl: ModBuild = {
-      ...nsmbw,
-      id: "brawl",
-      name: "Super Smash Bros. Brawl (USA)",
-      gameId: "RSBE01",
-      builtIn: true,
-      builtInGame: "brawl",
-    };
     const onCodes = vi.fn();
-    const p = props({ builds: [builtIn, brawl, withCodes, minus], running: false, status: null }, { onCodes });
-    const { getAllByLabelText } = render(<ModsView {...p} />);
-    // Not for a mod's launcher (its own Gecko code handler) nor Brawl Online's P+. (A game with none
-    // on has its button greyed, inside its tooltip's span of the same label.)
-    const buttons = getAllByLabelText(CodesMessages.codes()).filter((e) => e.tagName === "BUTTON");
-    expect(buttons).toHaveLength(2);
-    expect(buttons[1].textContent).toBe(CodesMessages.codesCount(1));
-    fireEvent.click(buttons[1]);
+    const p = props({ builds: [withCodes, minus], running: false, status: null }, { onCodes });
+    const { getByTestId, getAllByLabelText, queryAllByLabelText } = render(<ModsView {...p} />);
+    const codeButtons = () => queryAllByLabelText(CodesMessages.codes()).filter((e) => e.tagName === "BUTTON");
+    // The picked game is booted from its disc: its panel has the button, with how many are on.
+    expect(codeButtons()).toHaveLength(1);
+    expect(codeButtons()[0].textContent).toBe(CodesMessages.codesCount(1));
+    fireEvent.click(getAllByLabelText(CodesMessages.codes()).filter((e) => e.tagName === "BUTTON")[0]);
     expect(onCodes).toHaveBeenCalledWith(withCodes);
-    fireEvent.click(buttons[0]);
-    expect(onCodes).toHaveBeenCalledWith(brawl);
+    // Not for a mod's launcher (its own Gecko code handler).
+    fireEvent.click(within(getByTestId("games-rail")).getByText(minus.name));
+    expect(codeButtons()).toHaveLength(0);
   });
 
   it("shows a room's codes beside its disc, in the list and in the room", () => {
@@ -618,17 +774,29 @@ describe("ModsView", () => {
     expect(q.onRequest).toHaveBeenCalledWith({ op: "sd-sync", choice: "yes" });
   });
 
-  it("shows Brawl Online's own P+ with its save's pencil and no trash can", () => {
+  it("shows Brawl Online's own P+ with its save's pencil, its words, Unranked's counts, and no Create room", () => {
     const pplus: ModBuild = { ...minus, id: "pplus", name: "Project+ v3.2.1", builtIn: true };
-    const p = props({ builds: [pplus], running: false, status: null });
-    const { getByText, getByLabelText, queryByLabelText } = render(<ModsView {...p} />);
-    expect(getByText(Messages.parts("Brawl.iso", Messages.builtInFiles(), null))).toBeTruthy();
-    expect(queryByLabelText(Messages.remove())).toBeNull();
+    const p = props(
+      { builds: [pplus], running: false, status: null },
+      { unranked: { inQueue: 2, inGame: 43 }, onPlay: vi.fn() },
+    );
+    const { getByText, getByLabelText, getByTestId, queryByTestId, queryByText } = render(<ModsView {...p} />);
+    expect(getByText(Messages.pplusTagline())).toBeTruthy();
+    expect(getByTestId("game-status").textContent).toBe("2 in queue · 43 in game");
+    // Its Play is Unranked; its rooms are made on Home.
+    expect(queryByTestId("game-create")).toBeNull();
+    fireEvent.click(getByTestId("game-play"));
+    expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ pplus: true }));
     fireEvent.click(getByLabelText(Messages.edit()));
     expect(p.onEditBuild).toHaveBeenCalledWith(pplus);
+    // Its right click has its folder, and no way to delete it.
+    fireEvent.contextMenu(getByTestId("games-rail").querySelector('[data-game="game:pplus"]')!);
+    expect(getByText(Messages.openGameFolder())).toBeTruthy();
+    expect(queryByText(Messages.deleteLocally())).toBeNull();
+    expect(queryByText(Messages.remove())).toBeNull();
   });
 
-  it("shows the built-in Brawl as its disc alone, with no trash can", () => {
+  it("shows the built-in Brawl with Create room, and no way to take it off the list", () => {
     const brawl: ModBuild = {
       ...nsmbw,
       id: "brawl",
@@ -637,9 +805,11 @@ describe("ModsView", () => {
       builtInGame: "brawl",
     };
     const p = props({ builds: [brawl], running: false, status: null });
-    const { getByText, queryByLabelText } = render(<ModsView {...p} />);
-    expect(getByText(Messages.parts("Brawl.iso", null, null))).toBeTruthy();
-    expect(queryByLabelText(Messages.remove())).toBeNull();
+    const { getByTestId, getByText, queryByText } = render(<ModsView {...p} />);
+    expect(getByTestId("game-create")).toBeTruthy();
+    fireEvent.contextMenu(getByTestId("games-rail").querySelector('[data-game="game:brawl"]')!);
+    expect(getByText(Messages.openGameFolder())).toBeTruthy();
+    expect(queryByText(Messages.remove())).toBeNull();
   });
 
   it("says nothing about versions for a small SD card difference", () => {
@@ -814,39 +984,45 @@ describe("ModsView", () => {
 describe("ModsView with Brawlback's rooms", () => {
   afterEach(cleanup);
 
-  it("has Brawlback's section under our own public rooms, and none unless told", () => {
-    const brawlback = {
-      state: {
-        status: "signedOut",
-        folder: "",
-        account: null,
-        dolphin: { installed: null, latest: null },
-        cardReady: false,
-        cardBytes: 0,
-        disc: { status: "unknown", md5: null },
-        job: null,
-        enabled: true,
-        connection: "off",
-        online: null,
-        queue: "idle",
-        match: null,
-        rooms: null,
-        room: null,
-        error: null,
-      },
-      onConnect: vi.fn(),
-      onCancelConnect: vi.fn(),
-      onSetUp: vi.fn(),
-      onJoin: vi.fn(),
-      onLeave: vi.fn(),
-      onCancelJob: vi.fn(),
-    } as const;
+  it("has Brawlback's rooms under our own public rooms, and only for a player who connected Brawlback", () => {
+    const brawlback = (status: string) =>
+      ({
+        state: {
+          status,
+          folder: "",
+          account: status === "ready" ? { id: "a", name: "Ann", avatarUrl: null } : null,
+          dolphin: { installed: null, latest: null },
+          cardReady: false,
+          cardBytes: 0,
+          disc: { status: "unknown", md5: null },
+          job: null,
+          enabled: true,
+          connection: "off",
+          online: null,
+          queue: "idle",
+          match: null,
+          rooms: [],
+          room: null,
+          error: null,
+        },
+        onConnect: vi.fn(),
+        onCancelConnect: vi.fn(),
+        onSetUp: vi.fn(),
+        onJoin: vi.fn(),
+        onLeave: vi.fn(),
+        onCancelJob: vi.fn(),
+      } as unknown as NonNullable<ModsViewProps["brawlback"]>);
     const state = { builds: [minus], running: false, status: null };
-    const { getByTestId, getByText, container, rerender } = render(<ModsView {...props(state, { brawlback })} />);
+    const { getByTestId, getByText, container, rerender } = render(
+      <ModsView {...props(state, { brawlback: brawlback("ready") })} />,
+    );
     const section = getByTestId("brawlback-rooms");
     const ours = getByText(Messages.publicRooms()).closest("section")!;
     expect(ours.parentElement).toBe(section.parentElement);
     expect(ours.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Not connected: nothing of Brawlback on this page (Settings > Add-ons and Home have the way in).
+    rerender(<ModsView {...props(state, { brawlback: brawlback("signedOut") })} />);
+    expect(container.querySelector("[data-testid=brawlback-rooms]")).toBeNull();
     rerender(<ModsView {...props(state)} />);
     expect(container.querySelector("[data-testid=brawlback-rooms]")).toBeNull();
   });

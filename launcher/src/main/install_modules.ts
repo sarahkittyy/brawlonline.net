@@ -1,6 +1,7 @@
 import setupAccountsIpc from "@accounts/setup";
 import setupBrawlbackIpc from "@dolphin/brawlback/setup";
 import setupEmissaryIpc from "@dolphin/emissary/setup";
+import setupGamesIpc from "@dolphin/games/setup";
 import { DolphinManager } from "@dolphin/manager";
 import setupModsIpc from "@dolphin/mods/setup";
 import setupProjectPunchIpc from "@dolphin/project_punch/setup";
@@ -42,7 +43,8 @@ export function installModules(flags: ConfigFlags) {
   setupSpectateIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager, settingsManager });
   setupReplaysIpc({ settingsManager, dolphinManager });
   setupSettingsIpc({ settingsManager, dolphinManager });
-  setupModsIpc({ settingsManager, dolphinManager, accountsManager });
+  const mods = setupModsIpc({ settingsManager, dolphinManager, accountsManager });
+  setupGamesIpc({ dolphinManager, mods, site: serviceUrls.accountsApi });
   const isoGameData = isoGameDataReader(dolphinManager);
   setupGameAssetsIpc({ settingsManager, dolphinManager, checkIso: (isoPath) => checkIso(isoPath, isoGameData) });
   const emissary = setupEmissaryIpc({

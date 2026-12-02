@@ -70,6 +70,11 @@ export type ModBuild = {
   builtIn?: boolean;
   /** Which built-in game (absent: P+). */
   builtInGame?: "brawl";
+  /** A game of the catalog the launcher downloaded (dolphin/games): its id there. Such a game is `builtIn` too
+   * (its files are the launcher's, its card is never overwritten by a room's); deleting its files takes it out. */
+  catalogId?: string;
+  /** The catalog's release its files are. */
+  catalogRelease?: string;
   /** The codes the player's rooms of this game run (docs/design/room-codes.md); absent until the
    * launcher first looked (it starts with the ones on in the player's own Dolphin). */
   codes?: ModBuildCodes;
