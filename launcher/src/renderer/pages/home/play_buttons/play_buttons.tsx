@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
-import { useBrawlbackCrossplay, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
+import { useBrawlbackCrossplay, useHideBrawlbackOnHome, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
@@ -20,7 +20,8 @@ import { PlayButtonsView } from "./play_buttons_view";
  * release is being installed) it is the `brawlbackCrossplay` setting, the same as the switch on Settings > Add-ons'
  * card. In any other state (no account, the set-up, "outdated") it is crossed out and opens that card, which flashes
  * (Sarah's board, 2026-12-02: "if you don't have it linked, it opens settings > addons and gives a little glow flash
- * to the brawlback add-on."). Nothing where Brawlback can't be used (macOS) or before main has said which.
+ * to the brawlback add-on."). Nothing where Brawlback can't be used (macOS), before main has said which, or with
+ * Settings > Add-ons' "Hide Brawlback on homepage" on (`hideBrawlbackOnHome`).
  */
 export const PlayButtons = React.memo(function PlayButtons() {
   const { uid, query } = useRoomList();
@@ -28,6 +29,7 @@ export const PlayButtons = React.memo(function PlayButtons() {
   const [starting, setStarting] = useState<QueueTarget>();
   const brawlback = useBrawlbackState();
   const [crossplay, setCrossplay] = useBrawlbackCrossplay();
+  const [hidden] = useHideBrawlbackOnHome();
   const [playWith] = usePlayProjectPlusWith();
   const { showError } = useToasts();
   const navigate = useNavigate();
@@ -52,7 +54,9 @@ export const PlayButtons = React.memo(function PlayButtons() {
       etas={known ? query.data?.queueEta : undefined}
       starting={starting}
       brawlback={
-        brawlbackSetUpDone(brawlback)
+        hidden
+          ? undefined
+          : brawlbackSetUpDone(brawlback)
           ? {
               on: crossplay,
               emissary: playWith === "emissary",

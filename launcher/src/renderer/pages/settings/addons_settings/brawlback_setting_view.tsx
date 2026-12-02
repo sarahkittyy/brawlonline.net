@@ -54,6 +54,9 @@ export type BrawlbackSettingViewProps = {
   onOpenSite: () => void;
   onChooseDisc: () => void;
   onCrossplay: (value: boolean) => void;
+  /** Settings `hideBrawlbackOnHome`: Home shows nothing of Brawlback. */
+  hideOnHome: boolean;
+  onHideOnHome: (value: boolean) => void;
   /** Home's Brawlback button brought the player here: the card is scrolled to and flashes (while true). */
   flash?: boolean;
 };
@@ -124,6 +127,8 @@ export const BrawlbackSettingView = ({
   onOpenSite,
   onChooseDisc,
   onCrossplay,
+  hideOnHome,
+  onHideOnHome,
   flash = false,
 }: BrawlbackSettingViewProps) => {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -322,6 +327,11 @@ export const BrawlbackSettingView = ({
             )}
           </div>
         )}
+        {/* In every state: Home's button shows before an account is connected too (Sarah's board, 2026-12-02: "add a
+            switch on the addons to hide the brawlback button. "Hide Brawlback on homepage.", default off."). */}
+        <div className={styles.toggle} data-testid="brawlback-hide-home">
+          <Toggle value={hideOnHome} onChange={onHideOnHome} label={Messages.hideOnHome()} />
+        </div>
       </div>
     </SettingItem>
   );

@@ -46,6 +46,7 @@ export const defaultAppSettings: AppSettings = {
     playProjectPlusWith: "dolphin",
     emissaryAutoUpdate: true,
     brawlbackCrossplay: true,
+    hideBrawlbackOnHome: false,
     inputDelay: INPUT_DELAY_NORMAL,
     enableMusic: true,
     disableChat: false,

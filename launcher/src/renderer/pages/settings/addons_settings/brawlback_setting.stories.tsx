@@ -124,6 +124,8 @@ const card =
           onOpenSite={noop}
           onChooseDisc={noop}
           onCrossplay={noop}
+          hideOnHome={false}
+          onHideOnHome={noop}
           flash={flash}
         />
       </div>

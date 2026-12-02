@@ -64,6 +64,8 @@ const view = (s: BrawlbackState | null, over: Partial<BrawlbackSettingViewProps>
     onOpenSite: vi.fn(),
     onChooseDisc: vi.fn(),
     onCrossplay: vi.fn(),
+    hideOnHome: false,
+    onHideOnHome: vi.fn(),
     ...over,
   };
   return { props, ...render(<BrawlbackSettingView {...props} />) };
@@ -82,7 +84,9 @@ describe("BrawlbackSettingView", () => {
 
   it("signed out: what it does and Connect account", () => {
     const { container, props, getByTestId } = view(state());
-    expect(container.textContent).toBe("BrawlbackUnranked also searches Brawlback · brawlback.ggConnect account");
+    expect(container.textContent).toBe(
+      "BrawlbackUnranked also searches Brawlback · brawlback.ggConnect accountHide Brawlback on homepage",
+    );
     // Brawlback's mark is beside its name, once: not on the button under it too.
     expect(container.querySelectorAll("[data-testid=brawlback-mark]").length).toBe(1);
     fireEvent.click(getByTestId("brawlback-connect"));
@@ -225,6 +229,20 @@ describe("BrawlbackSettingView", () => {
   it("shows a failure of Brawlback's server in its own words", () => {
     const { getByTestId } = view(ready({ connection: "retrying", online: null, error: "Lost the connection." }));
     expect(getByTestId("brawlback-error").textContent).toBe("Lost the connection.");
+  });
+
+  it("has Hide Brawlback on homepage in every state, off by default, and it changes the setting", () => {
+    for (const s of [state(), state({ status: "signingIn" }), ready(), ready({ status: "off", enabled: false })]) {
+      const { getByTestId, props } = view(s);
+      const input = getByTestId("brawlback-hide-home").querySelector("input") as HTMLInputElement;
+      expect(getByTestId("brawlback-hide-home").textContent).toBe("Hide Brawlback on homepage");
+      expect(input.checked).toBe(false);
+      fireEvent.click(input);
+      expect(props.onHideOnHome).toHaveBeenCalledWith(true);
+      cleanup();
+    }
+    const { getByTestId } = view(ready(), { hideOnHome: true });
+    expect((getByTestId("brawlback-hide-home").querySelector("input") as HTMLInputElement).checked).toBe(true);
   });
 
   it("flashes and is scrolled to while Home's Brawlback button brought the player here", () => {

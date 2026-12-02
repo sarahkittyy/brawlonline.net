@@ -44,6 +44,9 @@ export interface SettingsSchema {
   // Settings > Add-ons > Brawlback: Unranked also searches Brawlback's matchmaking (dolphin/brawlback),
   // once a Brawlback account is connected and its Dolphin is downloaded.
   brawlbackCrossplay: boolean;
+  // Settings > Add-ons > Brawlback: "Hide Brawlback on homepage": Home's Brawlback button (and the lines under
+  // Unranked's row) are not shown. Unranked's search is the switch above's alone.
+  hideBrawlbackOnHome: boolean;
   autoUpdateLauncher: boolean;
 
   // "Hardware Acceleration": the launcher draws with the graphics card. Read once at start (main.ts:

@@ -43,7 +43,10 @@ its client's source (`protocol.ts` names the files) and checked against its rele
    Add-ons, scrolled to Brawlback's card, which flashes gold twice (Sarah, 2026-12-02: "show the
    brawlback icon on the main menu next to unranked. if you don't have it linked, it opens settings
    > addons and gives a little glow flash to the brawlback add-on."). Other Games' "Set up" goes
-   there the same way. Only where Brawlback has no release (macOS) is there nothing on Home.
+   there the same way. Only where Brawlback has no release (macOS) is there nothing on Home. The
+   card's last switch, in every state, "Hide Brawlback on homepage" (setting `hideBrawlbackOnHome`,
+   off by default; Sarah, 2026-12-02), takes the button and the lines under Unranked's row off Home;
+   Unranked's search still follows the switch above it.
 4. **Whichever finds a match first wins.**
    - Ours: nothing changes; the launcher leaves Brawlback's queue.
    - Brawlback's: our game closes, Brawlback's Dolphin opens on the match, and the sidebar's box

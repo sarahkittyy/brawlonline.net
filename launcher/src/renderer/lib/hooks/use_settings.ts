@@ -98,6 +98,7 @@ export const useLaunchGameOnPlay = () => useSetting("launchGameOnPlay");
 export const usePlayProjectPlusWith = () => useSetting("playProjectPlusWith");
 export const useEmissaryAutoUpdate = () => useSetting("emissaryAutoUpdate");
 export const useBrawlbackCrossplay = () => useSetting("brawlbackCrossplay");
+export const useHideBrawlbackOnHome = () => useSetting("hideBrawlbackOnHome");
 
 export const useAutoUpdateLauncher = () => useSetting("autoUpdateLauncher");
 

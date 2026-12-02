@@ -28,7 +28,12 @@ import {
   watchEmissary,
 } from "@/lib/emissary/use_emissary";
 import { useEmissaryHint } from "@/lib/emissary/use_emissary_hint";
-import { useBrawlbackCrossplay, useEmissaryAutoUpdate, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
+import {
+  useBrawlbackCrossplay,
+  useEmissaryAutoUpdate,
+  useHideBrawlbackOnHome,
+  usePlayProjectPlusWith,
+} from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 
 import { GameSettingsMessages } from "../game_settings/game_settings.messages";
@@ -57,6 +62,7 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const brawlback = useBrawlbackState();
   const [crossplay, setCrossplay] = useBrawlbackCrossplay();
+  const [hideOnHome, setHideOnHome] = useHideBrawlbackOnHome();
   const [brawlbackBusy, setBrawlbackBusy] = useState(false);
   const [confirmRemoveBrawlback, setConfirmRemoveBrawlback] = useState(false);
   const [brawlbackFlash, setBrawlbackFlash] = useState(false);
@@ -153,6 +159,8 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
         onOpenSite={() => void window.electron.shell.openExternal(BRAWLBACK_SITE_URL)}
         onChooseDisc={() => navigate(GAME_SETTINGS_PATH)}
         onCrossplay={(value) => void setCrossplay(value).catch(showError)}
+        hideOnHome={hideOnHome}
+        onHideOnHome={(value) => void setHideOnHome(value).catch(showError)}
         flash={brawlbackFlash}
       />
       {/* Remove asks first, as EmissaryRecomp's: what goes is named by its folder and its size (no new words). */}

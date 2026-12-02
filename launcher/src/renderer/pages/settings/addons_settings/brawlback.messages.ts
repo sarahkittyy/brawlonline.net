@@ -6,6 +6,8 @@ export const BrawlbackMessages = {
   dolphin: () => "Dolphin",
   // What connecting an account does, under the card's name while no account is connected; the switch's label after.
   crossplay: () => "Unranked also searches Brawlback",
+  // The card's last switch, in every state: Home shows nothing of Brawlback (Sarah's words, 2026-12-02).
+  hideOnHome: () => "Hide Brawlback on homepage",
   // The Settings disc's MD5 is not one of the discs Brawlback's Project+ config lists (the MD5 shows under it).
   discUnlisted: () => "Your disc image is not one Brawlback's players use.",
   // A newer Brawlback release is being installed over the one here (by itself: before every search, at the launcher's
