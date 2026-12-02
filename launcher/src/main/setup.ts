@@ -1,5 +1,7 @@
 import type { AccountsManager } from "@accounts/accounts_manager";
 import { IsoValidity } from "@common/types";
+import { BrawlbackFiles } from "@dolphin/brawlback/install";
+import { BRAWLBACK_FOLDER } from "@dolphin/brawlback/setup";
 import { EMISSARY_FOLDER, EMISSARY_PLAYBACK_FOLDER } from "@dolphin/emissary/emissary";
 import { patchedSdCardFolder } from "@dolphin/install/paths";
 import { describeSdCard, PATCHED_SD_IMAGE_NAME } from "@dolphin/install/sd_card";
@@ -267,6 +269,13 @@ async function logFiles(
     } catch (err) {
       log.error(`Could not find the ${launchType} Dolphin's User folder: `, err);
     }
+  }
+  // Brawlback's Dolphin (Settings > Add-ons): its last two matches' logs (bug report #427: a match that never connected).
+  try {
+    const brawlback = new BrawlbackFiles(path.join(dolphinManager.netplayFolder(), BRAWLBACK_FOLDER), "");
+    files.push(...(await dolphinUserFiles(brawlback.user, "brawlback-dolphin")));
+  } catch (err) {
+    log.error("Could not read Brawlback's Dolphin's logs: ", err);
   }
   // EmissaryRecomp (Settings > Add-ons): its last runs' logs and the crash dumps of the core in it.
   try {

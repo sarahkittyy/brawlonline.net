@@ -239,8 +239,18 @@ describe("a Brawlback match's Dolphin", () => {
     expect(await fs.promises.readFile(path.join(files.user, "Config", "GCPadNew.ini"), "utf8")).toContain(
       "XInput/0/Gamepad",
     );
+    // Its log is on (bug report #427), the last match's kept beside the next one's.
+    const logger = await fs.promises.readFile(path.join(files.user, "Config", "Logger.ini"), "utf8");
+    expect(readIniValue(logger, "Options", "WriteToFile")).toBe("True");
+    expect(readIniValue(logger, "Logs", "NETPLAY")).toBe("True");
+    await fs.promises.writeFile(path.join(files.user, "Logs", "dolphin.log"), "the last match\n");
+
     // Nothing of ours to read: Brawlback's defaults, and a backend every PC has.
     expect(await carryOverSettings(path.join(dir, "nothing"), files.user)).toMatchObject({ internalResolution: 1 });
+    expect(await fs.promises.readFile(path.join(files.user, "Logs", "dolphin.prev.log"), "utf8")).toBe(
+      "the last match\n",
+    );
+    expect(fs.existsSync(path.join(files.user, "Logs", "dolphin.log"))).toBe(false);
   });
 });
 
