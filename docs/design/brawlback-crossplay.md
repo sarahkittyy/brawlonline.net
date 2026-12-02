@@ -398,3 +398,38 @@ shared controller), or the hand-over window stands in the gap (the adapter, 3.5 
 those seconds (a thread it joins, a connection it waits out) and cutting it is work in Dolphin,
 not done here; with it gone, an adapter player's wait would be Brawlback's own 3.7 s too. Not
 tried with a real adapter or with EmissaryRecomp as our game (it closes in 0.4 s).
+
+## 13. The sign-in's way back
+
+Sarah, 2026-12-02: "staging isnt connecting my account when i auth. stuck on connect acc". Her
+three tries left one line each in the log ("Cancelled") and nothing else: the launcher had waited
+for the browser, and she had cancelled each time.
+
+The sign-in ends with the browser coming back to a listener of the launcher on `127.0.0.1`
+(Brawlback's own client does the same). On her PC a connection to a program on the same computer
+does not always get through: at times, for a minute or two, each one hangs 21 seconds and fails
+(known on this PC for months; nobody knows which piece of security software does it). Measured on
+the staging launcher she ran: the first five connections to its sign-in listener failed, 105
+seconds in all, then every one got through; started again, none failed. At the minute of her first
+try the same launcher could not reach the staging account server on the same PC either. Her
+browser could not make the one connection the sign-in ends with, so it never arrived.
+
+What the launcher does about it (`auth.ts`):
+
+- **One listener, open from the launcher's start** (`SignInListener`), not one per click. The
+  launcher tries it from this computer every two seconds until a connection gets through
+  (`ready`), and a sign-in opens the browser only then (it waits up to 150 s with the spinner the
+  card has anyway, then opens it regardless). On a PC without the trouble the first try gets
+  through at once and nothing waits.
+- **The browser goes to the listener first** (`/auth/start`, which sends it on to Brawlback's
+  sign-in page). So it already has a connection to the launcher while the player signs in, and it
+  comes back on that connection rather than a new one (browsers keep one open for a minute or two;
+  tried with Firefox: the answer came on the same connection 40 s later). A browser that can't
+  reach the launcher at all shows so at once, before anyone has signed in.
+- **Every step is logged** (never the code or the state): the browser opened, the browser reached
+  the listener, it came back with a code or an error, a cancel or a timeout with how many requests
+  the listener had seen, the listener reachable late. The exchange of the code at Brawlback's
+  server has 20 seconds, then "Brawlback's server did not answer."
+
+A sign-in that takes longer than the browser keeps its connection (about two minutes) and ends in
+one of those bad minutes can still fail; the log then says the browser never came back.

@@ -16,7 +16,7 @@ import fs from "fs";
 import path from "path";
 import { throttleProgress } from "utils/copy_file";
 
-import { SignInCancelled, signInWithBrowser } from "./auth";
+import { SignInCancelled, SignInListener, signInWithBrowser } from "./auth";
 import { controllerIsHeldByOurGame, NO_TAG, ourPad, ourTag } from "./controls";
 import type { BrawlbackRelease, CardImage, InstalledGame, InstallState } from "./install";
 import {
@@ -56,7 +56,7 @@ import {
   queueJoinRequest,
 } from "./protocol";
 import type { BrawlbackSession } from "./server_api";
-import { BRAWLBACK_SERVER, BrawlbackServerApi, BrawlbackSignedOut } from "./server_api";
+import { BRAWLBACK_SERVER, BrawlbackNoAnswer, BrawlbackServerApi, BrawlbackSignedOut } from "./server_api";
 import type {
   BrawlbackConnection,
   BrawlbackDiscStatus,
@@ -185,6 +185,8 @@ export class Brawlback {
   private error: string | null = null;
 
   private signIn: AbortController | null = null;
+  /** Where the browser comes back to after a sign-in: open and tried from the launcher's start (auth.ts). */
+  private signInListener: SignInListener | null = null;
   private setUpRun: { abort: AbortController; done: Promise<void> } | null = null;
 
   private ourSearch: OurSearch = "idle";
@@ -396,6 +398,7 @@ export class Brawlback {
    */
   async start(): Promise<void> {
     await this.load();
+    this.openSignInListener();
     if (!this.session || !this.pkg) {
       return;
     }
@@ -414,6 +417,24 @@ export class Brawlback {
     }
     this.changed();
     void this.setUp({ checkLatest: true });
+  }
+
+  /**
+   * The sign-in's listener, opened once and tried until it can be reached: on some PCs a program's
+   * first minutes pass before anything can connect to it, and the browser's way back from the
+   * sign-in is such a connection (auth.ts SignInListener). Not for a test player, who has no browser.
+   */
+  private openSignInListener(): SignInListener | null {
+    if (!this.pkg || this.opts.testPlayer !== undefined || this.opts.signIn || this.disposed) {
+      return null;
+    }
+    if (!this.signInListener) {
+      this.signInListener = new SignInListener(this.opts.log);
+      void this.signInListener
+        .ready()
+        .catch((err: unknown) => this.opts.log(`Brawlback's sign-in listener: ${messageOf(err)}`));
+    }
+    return this.signInListener;
   }
 
   /** Signs in through the browser, then starts the set-up. Resolves once signed in. */
@@ -439,7 +460,10 @@ export class Brawlback {
           openUrl: this.opts.openUrl,
           signal: abort.signal,
           ...(this.install.settings?.workosClientId ? { clientId: this.install.settings.workosClientId } : {}),
+          log: this.opts.log,
+          ...(this.openSignInListener() ? { listener: this.signInListener! } : {}),
         });
+        this.opts.log(`Brawlback's sign-in: asking ${this.api.serverUrl} for the session`);
         session = await this.api.createSession(answer.code, answer.codeVerifier);
       }
       this.session = session;
@@ -448,7 +472,8 @@ export class Brawlback {
     } catch (err) {
       if (!(err instanceof SignInCancelled)) {
         this.error = messageOf(err);
-        this.opts.log(`The Brawlback sign-in failed: ${this.error}`);
+        const cause = err instanceof BrawlbackNoAnswer ? ` (${err.why})` : "";
+        this.opts.log(`The Brawlback sign-in failed: ${this.error}${cause}`);
       }
       throw err;
     } finally {
@@ -1534,6 +1559,8 @@ export class Brawlback {
     this.cancelJob();
     this.signIn?.abort();
     this.matchRun?.stop();
+    this.signInListener?.close();
+    this.signInListener = null;
     if (this.latestRetry) {
       clearTimeout(this.latestRetry);
       this.latestRetry = null;

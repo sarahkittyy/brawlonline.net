@@ -46,7 +46,11 @@ export async function connectBrawlback(mode: "sign-in" | "sign-up" = "sign-in"):
   try {
     useBrawlback.setState({ state: await window.electron.brawlback.connect(mode) });
   } catch (err) {
-    if (!(err as { cancelled?: boolean }).cancelled) {
+    // Cancel is no error. The bridge from main keeps an error's message and nothing else, so the
+    // message tells it (dolphin/brawlback/auth.ts SignInCancelled).
+    const cancelled =
+      (err as { cancelled?: boolean }).cancelled === true || (err instanceof Error && /\bCancelled$/.test(err.message));
+    if (!cancelled) {
       log.warn(err);
     }
     await refreshBrawlback();

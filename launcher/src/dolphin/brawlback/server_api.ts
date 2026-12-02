@@ -83,6 +83,16 @@ function sessionFrom(payload: Record<string, unknown>): BrawlbackSession {
   return { token: payload.token, account: accountFrom(payload.user) };
 }
 
+/** Brawlback's server could not be reached, or took too long: the join's own words, with why for the log. */
+export class BrawlbackNoAnswer extends Error {
+  constructor(readonly why: string) {
+    super("Brawlback's server did not answer.");
+  }
+}
+
+/** How long Brawlback's server has to answer a sign-in. */
+const SESSION_TIMEOUT_MS = 20_000;
+
 export class BrawlbackServerApi {
   private readonly base: string;
 
@@ -104,6 +114,10 @@ export class BrawlbackServerApi {
       method: "POST",
       headers: this.headers({ "content-type": "application/json" }),
       body: JSON.stringify({ code, code_verifier: codeVerifier }),
+      // A server that never answers must not leave the launcher signing in for good.
+      signal: AbortSignal.timeout(SESSION_TIMEOUT_MS),
+    }).catch((err: unknown) => {
+      throw new BrawlbackNoAnswer(err instanceof Error ? err.message : String(err));
     });
     const payload = await readJson(response);
     if (!response.ok) {
