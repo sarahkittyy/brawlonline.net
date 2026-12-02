@@ -11,9 +11,7 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
 
 import { ShellMessages } from "@/app/shell/shell.messages";
-import { BrawlbackToggle } from "@/components/brawlback/brawlback_toggle";
 import { PlayButtonsMessages } from "@/pages/home/play_buttons/play_buttons.messages";
-import type { PlayButtonsBrawlback } from "@/pages/home/play_buttons/play_buttons_view";
 
 import { CodesButton, hasRoomCodes } from "./codes_dialog";
 import { GameArt } from "./game_art";
@@ -36,8 +34,6 @@ export type GamePanelProps = {
   starting: "play" | "create" | null;
   /** Dolphin runs a room, or something is starting: Play cannot be clicked. */
   disabled: boolean;
-  /** Project+: Brawlback's button beside its counts, as on Home. */
-  brawlback?: PlayButtonsBrawlback;
   onPlay: () => void;
   onCancelDownload: () => void;
   onStar: () => void;
@@ -47,9 +43,10 @@ export type GamePanelProps = {
 };
 
 /**
- * The picked game (docs/design/play-anything.md): its picture, name and release, and Play (Project+'s is
- * Unranked). Create room is in the public rooms' bar, as Home's: beside Play the two took the panel's whole line
- * with the games sidebar open at the window's usual size (Sarah's board, 2026-12-02). Under Play,
+ * The picked game (docs/design/play-anything.md): its picture, name and release, and Play: a search of its public
+ * rooms, Project+'s too (not Unranked: Sarah's board, 2026-12-02). Create room is in the public rooms' bar, as
+ * Home's: beside Play the two took the panel's whole line with the games sidebar open at the window's usual size
+ * (Sarah's board, 2026-12-02). Under Play,
  * what a search would meet ("1 in queue · 6 in game": Sarah's board, 2026-12-02, "i like the queue counts rather
  * than an eta"), or what Play downloads first for a game that is not on this computer. While it downloads: the bar,
  * how far it is, and Cancel; Play goes on by itself when the download is whole.
@@ -157,13 +154,6 @@ export const GamePanel = (props: GamePanelProps) => {
                 {`${PlayButtonsMessages.inQueue(item.inQueue)} · ${PlayButtonsMessages.inGame(item.inGame)}`}
               </>
             )}
-            {item.pplus &&
-              props.brawlback &&
-              ("onChange" in props.brawlback ? (
-                <BrawlbackToggle on={props.brawlback.on} disabled={off} onChange={props.brawlback.onChange} />
-              ) : (
-                <BrawlbackToggle onSetUp={props.brawlback.onSetUp} />
-              ))}
           </span>
         </div>
       </div>

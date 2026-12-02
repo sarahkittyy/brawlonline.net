@@ -44,7 +44,6 @@ import { UserName } from "@/components/user_name/user_name";
 import { brawlbackConnected } from "@/lib/brawlback/use_brawlback";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { PublicRoomsMessages } from "@/pages/home/overview/public_rooms/public_rooms.messages";
-import type { PlayButtonsBrawlback } from "@/pages/home/play_buttons/play_buttons_view";
 
 import type { BrawlbackRoomsViewProps } from "./brawlback_rooms_view";
 import { BrawlbackRoomsView } from "./brawlback_rooms_view";
@@ -114,15 +113,11 @@ export type ModsViewProps = {
   brawlback?: BrawlbackRoomsViewProps;
   /** The catalog's games (dolphin/games): what it offers, what is here, the download running. null: not read yet. */
   games?: GamesState | null;
-  /** Unranked's players, for Project+'s counts. */
-  unranked?: { inQueue: number; inGame: number };
-  /** Brawlback's button beside Project+'s counts, as on Home. */
-  pplusBrawlback?: PlayButtonsBrawlback;
   /** The game Home's tile picked (a GameItem key), until the player picks another. */
   initialGame?: string | null;
   /** The game whose Play or Create room is starting. */
   starting?: { key: string; action: "play" | "create" } | null;
-  /** Play on the picked game: its search (Project+: Unranked), after its download if it needs one. */
+  /** Play on the picked game: its search, after its download if it needs one. */
   onPlay?: (item: GameItem) => void;
   /** Create room on the picked game, after its download if it needs one. */
   onCreate?: (item: GameItem, isPublic: boolean) => void;
@@ -207,7 +202,6 @@ export const ModsView = (props: ModsViewProps) => {
   const listedRooms = props.publicRooms.kind === "ready" ? props.publicRooms.rooms : null;
   const builds = state?.builds;
   const gamesState = props.games ?? null;
-  const unranked = props.unranked;
   // The catalog's games are played on the Settings disc, which the two built-in games are on too.
   const catalogDisc = builds?.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null;
   const discAlone = state?.discAlone;
@@ -221,12 +215,11 @@ export const ModsView = (props: ModsViewProps) => {
         starred,
         recent,
         order,
-        unranked,
         catalogDisc,
         discAlone,
         roomGames,
       }),
-    [builds, gamesState, listedRooms, starred, recent, order, unranked, catalogDisc, discAlone, roomGames],
+    [builds, gamesState, listedRooms, starred, recent, order, catalogDisc, discAlone, roomGames],
   );
   // The picked game: the room's while one runs, else the one picked last, else the first.
   const picked =
@@ -362,7 +355,6 @@ export const ModsView = (props: ModsViewProps) => {
             hashProgress={picked?.build ? props.hashProgress[picked.build.id] : undefined}
             starting={props.starting && picked && props.starting.key === picked.key ? props.starting.action : null}
             disabled={busy || (job !== null && !pickedJob)}
-            brawlback={props.pplusBrawlback}
             onPlay={() => {
               if (picked) {
                 played(picked);

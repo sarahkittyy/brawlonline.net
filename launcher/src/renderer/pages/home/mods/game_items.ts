@@ -24,7 +24,7 @@ export type GameItem = {
   build?: ModBuild;
   /** The catalog's entry, for a game of the catalog. */
   entry?: GameEntry;
-  /** Brawl Online's own Project+: its Play is Unranked. */
+  /** Brawl Online's own Project+ (the launcher's own picture; not on Home's Other Games tiles). */
   pplus: boolean;
   /**
    * Players waiting alone in a public room of it (what a search would meet), and the other players in its public
@@ -208,8 +208,6 @@ export function buildGameItems(input: {
   starred: readonly string[];
   recent: Readonly<Record<string, number>>;
   order: GameOrder;
-  /** Unranked's players (Project+'s counts), when the room list has them. */
-  unranked?: { inQueue: number; inGame: number };
   /** The disc the catalog's games are played on, as rooms name it (the Brawl disc's part), when known. */
   catalogDisc?: string | null;
   discAlone?: Readonly<Record<string, string>>;
@@ -256,7 +254,9 @@ export function buildGameItems(input: {
     const pplus = !!build.builtIn && !build.builtInGame && !build.catalogId;
     const key = buildKey(build);
     seen.add(key);
-    const live = pplus && input.unranked ? input.unranked : playing(key);
+    // Project+ too: its Play here is a whole-machine room, so only the players of those count, not Unranked's
+    // (Sarah's board, 2026-12-02: "this shouldn't queue you into unranked ... count only whole machine players").
+    const live = playing(key);
     const art = entry?.game.art ?? ownArt(build);
     items.push({
       key,

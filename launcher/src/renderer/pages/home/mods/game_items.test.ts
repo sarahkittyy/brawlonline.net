@@ -140,17 +140,19 @@ describe("the games of the page", () => {
     });
   });
 
-  it("gives Project+ the players of Unranked", () => {
+  it("counts only Project+'s own rooms for it, not Unranked's players", () => {
+    // Sarah's board, 2026-12-02: "this shouldn't queue you into unranked ... count only whole machine players".
     const pplus = build("pplus", { builtIn: true });
     const [item] = buildGameItems({
       ...base,
       builds: [pplus],
       games: null,
-      rooms: [],
-      unranked: { inQueue: 2, inGame: 40 },
+      rooms: [room("PPA1", pplus, 1, 2), room("PPA2", pplus, 2, 2)],
     });
-    expect(item).toMatchObject({ pplus: true, inQueue: 2, inGame: 40 });
+    expect(item).toMatchObject({ pplus: true, inQueue: 1, inGame: 2 });
     expect(item.tagline).toBeUndefined();
+    // Its Play joins the one waiting there, as any game's.
+    expect(roomToJoin(item, [room("PPA1", pplus, 1, 2)], null)?.code).toBe("PPA1");
   });
 
   it("counts a room for the game the room list joins it with, and never a mod's room for a built-in game", () => {

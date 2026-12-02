@@ -798,17 +798,22 @@ describe("ModsView", () => {
     expect(q.onRequest).toHaveBeenCalledWith({ op: "sd-sync", choice: "yes" });
   });
 
-  it("shows Brawl Online's own P+ with its save's pencil, Unranked's counts, and Create room for a room of it", () => {
+  it("shows Brawl Online's own P+ with its save's pencil, its rooms' counts, and Create room for a room of it", () => {
     const pplus: ModBuild = { ...minus, id: "pplus", name: "Project+ v3.2.1", builtIn: true };
+    // Only its whole-machine rooms count, not Unranked (Sarah's board, 2026-12-02: "count only whole machine players").
+    const rooms = [
+      { code: "PPA1", build: { hash: pplus.hash!, name: pplus.name }, hostName: "Dee", players: 1, open: 2 },
+      { code: "PPA2", build: { hash: pplus.hash!, name: pplus.name }, hostName: "Bo", players: 2, open: 2 },
+    ];
     const p = props(
       { builds: [pplus], running: false, status: null },
-      { unranked: { inQueue: 2, inGame: 43 }, onPlay: vi.fn(), onCreate: vi.fn() },
+      { publicRooms: { kind: "ready", rooms }, onPlay: vi.fn(), onCreate: vi.fn() },
     );
     const { getByText, getByLabelText, getByTestId, queryByText } = render(<ModsView {...p} />);
     // No words of ours under its name (Sarah's board, 2026-12-02: "we can get rid of that text").
     expect(getByTestId("game-panel").textContent).not.toMatch(/Emissary/);
-    expect(getByTestId("game-status").textContent).toBe("2 in queue · 43 in game");
-    // Its Play is Unranked; Create room opens an Other Games room of it, as for any game.
+    expect(getByTestId("game-status").textContent).toBe("1 in queue · 2 in game");
+    // Its Play is a search of its rooms and Create room opens a room of it, as for any game.
     fireEvent.click(getByTestId("game-play"));
     expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ pplus: true }));
     fireEvent.click(getByTestId("game-create"));

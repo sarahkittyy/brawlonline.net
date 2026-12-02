@@ -2,7 +2,6 @@ import type { PublicModRoom } from "@accounts/types";
 import { withoutIpcPrefix } from "@common/disk_space";
 import { BRAWL_NTSC_U_DISC } from "@dolphin/brawl_disc";
 import type { GameEntry } from "@dolphin/games/types";
-import { QUEUE_UNRANKED } from "@dolphin/hand_off_target";
 import type {
   ModBuild,
   ModBuildCodes,
@@ -26,8 +25,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   brawlbackConnected,
-  brawlbackSetUpDone,
-  brawlbackUpdating,
   cancelBrawlbackConnect,
   cancelBrawlbackJob,
   connectBrawlback,
@@ -41,9 +38,8 @@ import { usePlayDialogs } from "@/lib/dolphin/use_play";
 import { cancelGameDownload, installGame, refreshGames, removeGame, useGames, watchGames } from "@/lib/games/use_games";
 import { useAccount, useIsAdmin } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
-import { useBrawlbackCrossplay, useHideBrawlbackOnHome, useSettings } from "@/lib/hooks/use_settings";
+import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
@@ -154,9 +150,6 @@ export const ModsTab = React.memo(function ModsTab() {
     void refreshGames(true);
   }, []);
   const [starting, setStarting] = useState<{ key: string; action: "play" | "create" } | null>(null);
-  const handOff = useHandOff();
-  const [crossplay, setCrossplay] = useBrawlbackCrossplay();
-  const [hideBrawlback] = useHideBrawlbackOnHome();
   const initialGame = (useLocation().state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
     if (brawlbackSignedIn) {
@@ -306,9 +299,10 @@ export const ModsTab = React.memo(function ModsTab() {
   };
 
   /**
-   * Play: Project+'s is Unranked, as on Home. Any other game's is a search made of rooms (docs/design/
-   * play-anything.md section 5): it joins the public room of the game where a player waits, else opens a public
-   * room and waits in the game. Create room opens the player's own.
+   * Play: a search made of rooms (docs/design/play-anything.md section 5), Project+'s too: not Unranked, only its
+   * whole-machine rooms (Sarah's board, 2026-12-02: "this shouldn't queue you into unranked"). It joins the public
+   * room of the game where a player waits, else opens a public room and waits in the game. Create room opens the
+   * player's own.
    */
   const playGame = async (item: GameItem, action: "play" | "create", isPublic: boolean) => {
     if (starting) {
@@ -317,10 +311,6 @@ export const ModsTab = React.memo(function ModsTab() {
     setError(null);
     setStarting({ key: item.key, action });
     try {
-      if (item.pplus && action === "play") {
-        await handOff(QUEUE_UNRANKED);
-        return;
-      }
       const build = await readyBuild(item.entry, item.build);
       if (!build) {
         return;
@@ -660,24 +650,6 @@ export const ModsTab = React.memo(function ModsTab() {
           void navigator.clipboard.writeText(code).then(() => showSuccess(Messages.copied()));
         }}
         games={games}
-        unranked={
-          uid && !query.isError && query.data?.queues && query.data.playing
-            ? { inQueue: query.data.queues.unranked, inGame: query.data.playing.unranked }
-            : undefined
-        }
-        pplusBrawlback={
-          hideBrawlback
-            ? undefined
-            : brawlbackSetUpDone(brawlback)
-            ? {
-                on: crossplay,
-                updating: brawlbackUpdating(brawlback),
-                onChange: (on) => void setCrossplay(on).catch(showError),
-              }
-            : brawlback && brawlback.status !== "unsupported"
-            ? { onSetUp: () => navigate(ADDONS_SETTINGS_PATH, { state: BRAWLBACK_FLASH_STATE }) }
-            : undefined
-        }
         initialGame={initialGame}
         starting={starting}
         onPlay={(item) => void playGame(item, "play", true)}
