@@ -474,6 +474,33 @@ export class ModsManager {
     return this.refreshBuiltIn();
   }
 
+  /**
+   * A game the player added that is a catalog game file for file (its card's root and its launcher are the
+   * catalog's), with both files still where they were picked: the download of that game starts from them.
+   */
+  async ownCopyOf(game: { cardRoot?: string; launcherSha256: string }): Promise<{
+    launcherPath: string;
+    sdPath: string;
+  } | null> {
+    for (const b of this.builds()) {
+      if (
+        b.builtIn ||
+        b.catalogId ||
+        !b.launcherPath ||
+        !b.sdPath ||
+        !game.cardRoot ||
+        b.parts?.sdCard !== game.cardRoot ||
+        b.parts.launcher !== game.launcherSha256
+      ) {
+        continue;
+      }
+      if ((await isFile(b.launcherPath)) && (await isFile(b.sdPath))) {
+        return { launcherPath: b.launcherPath, sdPath: b.sdPath };
+      }
+    }
+    return null;
+  }
+
   /** The catalog game the running room plays, if it is one. */
   runningCatalogId(): string | null {
     return (this.running && this.builds().find((b) => b.id === this.runningBuildId)?.catalogId) || null;

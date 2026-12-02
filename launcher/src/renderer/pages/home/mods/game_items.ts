@@ -239,8 +239,22 @@ export function buildGameItems(input: {
   const ownArt = (build: ModBuild): Art | undefined =>
     (build.sdPath && build.parts?.sdCard ? cardArt.get(build.parts.sdCard) : undefined) ??
     (build.parts?.launcher ? launcherArt.get(build.parts.launcher) : undefined);
+  // A game the player added that is a catalog game file for file (its card and launcher are the catalog's) is that
+  // game: one row, the catalog's, which downloads it (from that copy, while its files are there) and is never
+  // edited (Sarah's board, 2026-12-02: "it's the built in rex raturdays ... i'd rather just redownload it, i don't
+  // know why it's letting me edit a built-in mod"). A copy with any other card or launcher is the player's own.
+  const isCatalogCopy = (build: ModBuild) =>
+    !build.builtIn &&
+    !build.catalogId &&
+    !!build.sdPath &&
+    !!build.parts?.sdCard &&
+    !!build.parts.launcher &&
+    [...entries.values()].some(
+      (e) => e.game.card.root === build.parts!.sdCard && e.game.launcher.sha256 === build.parts!.launcher,
+    );
+  const listed = builds.filter((b) => !isCatalogCopy(b));
   const playing = counts(rooms, {
-    builds,
+    builds: listed,
     entries: games?.games ?? [],
     catalogDisc: input.catalogDisc,
     discAlone: input.discAlone,
@@ -249,7 +263,7 @@ export function buildGameItems(input: {
   });
   const items: GameItem[] = [];
   const seen = new Set<string>();
-  for (const build of builds) {
+  for (const build of listed) {
     const entry = build.catalogId ? entries.get(build.catalogId) : undefined;
     const pplus = !!build.builtIn && !build.builtInGame && !build.catalogId;
     const key = buildKey(build);
@@ -298,8 +312,13 @@ export function buildGameItems(input: {
 /** Everyone playing a game: those waiting for a search and those in its rooms. */
 export const playersOf = (item: GameItem) => item.inQueue + item.inGame;
 
-/** Starred games first, always; then by the order picked. Equal games keep the list's own order. */
+/**
+ * Starred games first, always; then the games on this computer before the ones that are not (Sarah's board,
+ * 2026-12-02: "i think not-installed mods should go at the bottom of the list"); then by the order picked. Equal
+ * games keep the list's own order.
+ */
 export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
+  const away = (item: GameItem) => Number(needsDownload(item) === "install");
   const by =
     order === "name"
       ? (a: GameItem, b: GameItem) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })
@@ -308,7 +327,13 @@ export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
       : (a: GameItem, b: GameItem) => playersOf(b) - playersOf(a);
   return items
     .map((item, at) => ({ item, at }))
-    .sort((a, b) => Number(b.item.starred) - Number(a.item.starred) || by(a.item, b.item) || a.at - b.at)
+    .sort(
+      (a, b) =>
+        Number(b.item.starred) - Number(a.item.starred) ||
+        away(a.item) - away(b.item) ||
+        by(a.item, b.item) ||
+        a.at - b.at,
+    )
     .map((x) => x.item);
 }
 

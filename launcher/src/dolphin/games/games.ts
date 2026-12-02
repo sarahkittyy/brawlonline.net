@@ -8,7 +8,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { createHash } from "crypto";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "fs/promises";
 import path from "path";
 
 import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod } from "../brawlback/remote_zip";
@@ -77,6 +77,9 @@ export type GamesOptions = {
   onChange?: (state: GamesState) => void;
   /** After a game was installed, updated or removed: the games on this computer. */
   onInstalled?: (games: InstalledGame[]) => void | Promise<void>;
+  /** A copy of the game the player added themselves, file for file, that is still on this computer: its files are
+   * where the download starts from. */
+  ownCopy?: (game: CatalogGame) => Promise<{ launcherPath: string; sdPath: string } | null>;
   now?: () => number;
 };
 
@@ -287,8 +290,18 @@ export class Games {
         ...(game.sources ?? []).map((source): Route => ({ kind: "source", source })),
         ...(game.launcher.url && game.card.parts.length > 0 ? [{ kind: "store" } as const] : []),
       ];
+      // The player's own copy of the game, copied in and checked chunk by chunk: nothing to download.
+      const seeded =
+        (await this.fromOwnCopy(game, { launcherPath, sdPath })) &&
+        (await this.cardMatches(game, index, sdPath, signal));
+      if (seeded) {
+        this.log(
+          `${game.name} ${game.release} is installed from the player's own copy: 0 bytes downloaded, ` +
+            `${Math.round((this.now() - started) / 1000)} s`,
+        );
+      }
       const sameRelease = record?.release === game.release;
-      for (let i = 0; i < routes.length; i++) {
+      for (let i = 0; i < (seeded ? 0 : routes.length); i++) {
         const route = routes[i];
         try {
           const fetched =
@@ -335,6 +348,42 @@ export class Games {
   private setJob(id: string, progress: PackProgress | Omit<GameJob, "id">): void {
     this.job = { ...progress, id };
     void this.emit(false);
+  }
+
+  /**
+   * The player's own copy of the game, when the card is not here yet: its launcher and card copied in. A player who
+   * added a catalog game's folder before it was in the catalog has it under the catalog's name, and its download is
+   * a copy (Sarah's board, 2026-12-02: "it's the built in rex raturdays ... i'd rather just redownload it"). True when
+   * the card was copied (then checked chunk by chunk; a card that is not the index's is fixed by the downloads).
+   */
+  private async fromOwnCopy(game: CatalogGame, opts: { launcherPath: string; sdPath: string }): Promise<boolean> {
+    const { launcherPath, sdPath } = opts;
+    const here = await stat(sdPath).then(
+      () => true,
+      () => false,
+    );
+    const copy = !here && this.options.ownCopy ? await this.options.ownCopy(game).catch(() => null) : null;
+    if (!copy) {
+      return false;
+    }
+    const cardBytes = await stat(copy.sdPath).then(
+      (s) => s.size,
+      () => -1,
+    );
+    if (cardBytes !== game.card.bytes || (await sha256File(copy.launcherPath)) !== game.launcher.sha256) {
+      return false;
+    }
+    await this.ensureSpace(path.dirname(sdPath), game.card.bytes, game);
+    try {
+      await copyFile(copy.launcherPath, launcherPath);
+      await copyFile(copy.sdPath, `${sdPath}.part`);
+      await rename(`${sdPath}.part`, sdPath);
+    } catch (err) {
+      this.log(`${game.name}: the player's own copy at ${copy.sdPath} could not be copied (${err}); downloading it`);
+      return false;
+    }
+    this.log(`${game.name} ${game.release}: copied from the player's own copy at ${copy.sdPath}`);
+    return true;
   }
 
   /**

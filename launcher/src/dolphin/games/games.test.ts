@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -428,6 +428,46 @@ describe("the games on this computer", () => {
     const later = await games.state({ refresh: true });
     expect(later.catalog).toBe("unreachable");
     expect(later.games[0].status).toBe("installed");
+  });
+
+  it("installs from the player's own copy of the game, fetching only the file list", async () => {
+    const card = makeCard(32, 11);
+    const { games, store, launcher } = setUp(card, "1");
+    const own = path.join(dir, "own");
+    await mkdir(own, { recursive: true });
+    await writeFile(path.join(own, "REX Launcher.elf"), launcher);
+    await writeFile(path.join(own, "sd.raw"), card);
+    (games as unknown as { options: { ownCopy: unknown } }).options.ownCopy = async () => ({
+      launcherPath: path.join(own, "REX Launcher.elf"),
+      sdPath: path.join(own, "sd.raw"),
+    });
+    await games.install("rex");
+    const [installed] = await games.installed();
+    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
+    expect((await readFile(installed.launcherPath)).equals(launcher)).toBe(true);
+    expect(Object.keys(store.asked)).toEqual(["https://store.test/rex/card.index"]);
+    // The player's files stay where they were.
+    expect((await readFile(path.join(own, "sd.raw"))).equals(card)).toBe(true);
+  });
+
+  it("downloads what the player's copy has wrong", async () => {
+    const card = makeCard(32, 12);
+    const { games, store, launcher } = setUp(card, "1");
+    const own = path.join(dir, "own");
+    await mkdir(own, { recursive: true });
+    const changed = Buffer.from(card);
+    changed.fill("changed ", 6 * CHUNK_BYTES, 7 * CHUNK_BYTES);
+    await writeFile(path.join(own, "l.elf"), launcher);
+    await writeFile(path.join(own, "sd.raw"), changed);
+    (games as unknown as { options: { ownCopy: unknown } }).options.ownCopy = async () => ({
+      launcherPath: path.join(own, "l.elf"),
+      sdPath: path.join(own, "sd.raw"),
+    });
+    await games.install("rex");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+    // The one chunk that differs, and no other.
+    expect(store.asked["https://store.test/rex/card.pack.000"]).toBeLessThanOrEqual(CHUNK_BYTES);
+    expect(store.asked["https://store.test/rex/launcher.bin"]).toBeUndefined();
   });
 
   it("refuses a launcher file that is not the catalog's", async () => {

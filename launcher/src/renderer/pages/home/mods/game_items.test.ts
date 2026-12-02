@@ -101,9 +101,10 @@ describe("the games of the page", () => {
     const rex = build("rex", { parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "rex-card" } });
     const minus = build("minus", { parts: { disc: DISC, launcher: sha("7"), sd: true, sdCard: "my-minus-card" } });
     const other = build("other", { parts: { disc: DISC, launcher: sha("9"), sd: true, sdCard: "other-card" } });
-    // The player's own Raturdays (the catalog's card, the launcher REX has a rule for), and a mod only its card tells.
+    // The player's own Raturdays (the catalog's card, the launcher REX has a rule for, an edited launcher), and a
+    // mod only its card tells.
     const ownRaturdays = build("mine", {
-      parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "raturdays-card" },
+      parts: { disc: DISC, launcher: sha("6"), sd: true, sdCard: "raturdays-card" },
     });
     const byCard = build("bycard", { parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: sha("c") } });
     const pplus = build("pplus", { builtIn: true, parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "p" } });
@@ -307,6 +308,48 @@ describe("the games of the page", () => {
       ["game:rex", 3],
       ["game:brawl", 2],
     ]);
+  });
+
+  it("shows the player's copy of a catalog game, file for file, as that game: one row, the catalog's", () => {
+    const sha = (c: string) => c.repeat(64);
+    const raturdays: GameEntry = {
+      ...entry("raturdays", "notInstalled", "raturdays-card"),
+    };
+    raturdays.game.launcher = { ...raturdays.game.launcher, sha256: sha("5") };
+    // Added before the catalog had it: the catalog's card and launcher (its files moved since).
+    const copy = build("copy", {
+      name: "Rex Raturdays TE 1.1.1",
+      parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "raturdays-card" },
+    });
+    // The same card with another launcher: the player's own version, a row of its own.
+    const edited = build("edited", { parts: { disc: DISC, launcher: sha("6"), sd: true, sdCard: "raturdays-card" } });
+    const items = buildGameItems({
+      ...base,
+      builds: [copy, edited],
+      games: state([raturdays]),
+      rooms: [room("AAAA", copy, 2, 4)],
+      catalogDisc: DISC,
+    });
+    expect(items.map((i) => [i.key, i.build?.id ?? null, playersOf(i)])).toEqual([
+      ["game:edited", "edited", 0],
+      ["catalog:raturdays", null, 2],
+    ]);
+    expect(needsDownload(items[1])).toBe("install");
+  });
+
+  it("puts the games to download under the ones on this computer, starred ones still first", () => {
+    const here = build("here");
+    const items = (starred: string[]) =>
+      buildGameItems({
+        ...base,
+        order: "name",
+        starred,
+        builds: [here, build("zed", { catalogId: "zed", builtIn: true })],
+        games: state([entry("abc", "notInstalled"), entry("zed", "update")]),
+        rooms: [],
+      }).map((i) => i.key);
+    expect(items([])).toEqual(["game:here", "catalog:zed", "catalog:abc"]);
+    expect(items(["catalog:abc"])).toEqual(["catalog:abc", "game:here", "catalog:zed"]);
   });
 
   it("keeps starred games first in every order, and orders the rest by players, name or last played", () => {
