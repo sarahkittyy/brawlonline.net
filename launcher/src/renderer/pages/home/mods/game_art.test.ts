@@ -1,7 +1,7 @@
 import type { ModBuild } from "@dolphin/mods/types";
 import { describe, expect, it } from "vitest";
 
-import { gameArtSources, gameTdbCoverUrl } from "./game_art";
+import { gameArtSources, gameTdbCoverUrl, isPlayersOwn } from "./game_art";
 import type { GameItem } from "./game_items";
 
 const item = (over: Partial<GameItem> = {}): GameItem => ({
@@ -49,5 +49,16 @@ describe("gameTdbCoverUrl", () => {
     expect(gameTdbCoverUrl("RSBP01")).toContain("/EN/");
     expect(gameTdbCoverUrl("RSBK01")).toContain("/KO/");
     expect(gameTdbCoverUrl("GALE01")).toContain("/US/");
+  });
+});
+
+describe("isPlayersOwn", () => {
+  it("is a game the player added, not a built-in game or a catalog download", () => {
+    expect(isPlayersOwn(item({ build: { id: "rat" } as ModBuild }))).toBe(true);
+    expect(isPlayersOwn(item({ build: { id: "pplus", builtIn: true } as ModBuild }))).toBe(false);
+    expect(isPlayersOwn(item({ build: { id: "rat", builtIn: true, catalogId: "rex-raturdays-te" } as ModBuild }))).toBe(
+      false,
+    );
+    expect(isPlayersOwn(item())).toBe(false);
   });
 });

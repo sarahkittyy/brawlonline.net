@@ -69,7 +69,7 @@ export const GamePanel = (props: GamePanelProps) => {
   const off = props.disabled || job !== null;
   return (
     <section className={styles.panel} data-testid="game-panel" data-game={item.key}>
-      <GameArt item={item} coversUrl={props.coversUrl} size={64} />
+      <GameArt item={item} coversUrl={props.coversUrl} size={64} markOwn={true} />
       <div className={styles.panelMain}>
         <div className={styles.panelName}>{item.name}</div>
         {job ? (

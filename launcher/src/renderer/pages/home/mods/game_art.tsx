@@ -42,6 +42,11 @@ export function gameArtSources(item: GameItem, coversUrl: string | null): ArtSou
 }
 
 /**
+ * A game the player added themselves (Add game / Add mod folder): not built in and not a download of the catalog's.
+ */
+export const isPlayersOwn = (item: GameItem) => !!item.build && !item.build.builtIn && !item.build.catalogId;
+
+/**
  * A game's picture (Sarah's board, 2026-12-02: "i like the game disk thumbnails for sure"): a mod's logo on a dark
  * tile, a disc's box art as it is, a disc mark where there is none (or none loaded).
  */
@@ -50,20 +55,33 @@ export const GameArt = ({
   coversUrl,
   size,
   className,
+  markOwn,
 }: {
   item: GameItem;
   coversUrl: string | null;
   size: number;
   className?: string;
+  /**
+   * A game the player added has its picture in a dashed frame, so their own copy of a mod reads apart from ours
+   * with the same picture (Sarah's board, 2026-12-02: "subtly distinguish whether a mod is a built in version or a
+   * custom version of the same mod, imported", then "i like the dashed frame").
+   */
+  markOwn?: boolean;
 }) => {
   const sources = gameArtSources(item, coversUrl);
   const [failed, setFailed] = useState<readonly string[]>([]);
   const shown = sources.find((source) => !failed.includes(source.url)) ?? null;
   return (
     <span
-      className={clsx(styles.art, shown?.cover && styles.artCover, className)}
+      className={clsx(
+        styles.art,
+        shown?.cover && styles.artCover,
+        markOwn && isPlayersOwn(item) && styles.artOwn,
+        className,
+      )}
       style={{ width: size, height: size }}
       data-testid="game-art"
+      data-own={(markOwn && isPlayersOwn(item)) || undefined}
     >
       {shown ? (
         <img

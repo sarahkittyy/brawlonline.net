@@ -138,7 +138,7 @@ export const GamesRail = (props: GamesRailProps) => {
               }}
             >
               <span className={styles.railArt}>
-                <GameArt item={item} coversUrl={props.coversUrl} size={40} />
+                <GameArt item={item} coversUrl={props.coversUrl} size={40} markOwn={true} />
                 <button
                   type="button"
                   className={clsx(styles.star, item.starred && styles.starOn)}
