@@ -96,6 +96,7 @@ export async function carryOverSettings(
   }
   const theirIni = path.join(theirConfig, "Dolphin.ini");
   await fs.promises.writeFile(theirIni, setIniValues(await readText(theirIni), carried));
+  await keepMatchLog(theirUser);
 
   const backends: Record<string, TicketVideo["backend"]> = { D3D: "D3D", D3D12: "D3D12", Vulkan: "Vulkan", OGL: "OGL" };
   const fallback: TicketVideo["backend"] = process.platform === "win32" ? "D3D" : "Vulkan";
@@ -106,6 +107,28 @@ export async function carryOverSettings(
     aspectRatio: 5,
     fullscreen: (readIniValue(ours, "Display", "Fullscreen") ?? "").toLowerCase() === "true",
   };
+}
+
+/**
+ * The log categories Brawlback's Dolphin writes to User/Logs/dolphin.log in a match: the ticket,
+ * its rendezvous and the game's start and end (bug report #427: a match that never connected left
+ * no trace, their release ships with WriteToFile off). Info, not Debug: no per-frame lines.
+ */
+export const MATCH_LOG_CATEGORIES = ["NETPLAY", "CORE", "BOOT", "COMMON", "Brawlback", "Rollback", "GekkoNet"];
+
+/** Turns on that log and keeps the last match's as dolphin.prev.log (the bug report sends both). */
+async function keepMatchLog(theirUser: string): Promise<void> {
+  const loggerIni = path.join(theirUser, "Config", "Logger.ini");
+  await fs.promises.writeFile(
+    loggerIni,
+    setIniValues(await readText(loggerIni), {
+      Options: { WriteToFile: "True", Verbosity: "4" },
+      Logs: Object.fromEntries(MATCH_LOG_CATEGORIES.map((name) => [name, "True"])),
+    }),
+  );
+  const logs = path.join(theirUser, "Logs");
+  await fs.promises.mkdir(logs, { recursive: true });
+  await fs.promises.rename(path.join(logs, "dolphin.log"), path.join(logs, "dolphin.prev.log")).catch(() => undefined);
 }
 
 /** The game a match plays: what its ticket names. */
