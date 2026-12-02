@@ -81,6 +81,14 @@ export default function setupModsIpc({
       },
     },
   );
+  // A search waiting alone reads the public rooms itself (mods_manager.ts findSearchToJoin).
+  mods.setRoomList(async (uid) => {
+    const result = await accountsManager.rooms(uid);
+    if (!result.ok) {
+      throw new Error(result.error.message);
+    }
+    return result.value.modRooms ?? [];
+  });
   mods.onEvent((event) => {
     void ipc_modsEvent.main!.trigger(event).catch(log.error);
   });

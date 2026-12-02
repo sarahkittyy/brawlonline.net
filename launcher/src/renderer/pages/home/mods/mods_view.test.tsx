@@ -799,11 +799,18 @@ describe("ModsView", () => {
   });
 
   it("shows Brawl Online's own P+ with its save's pencil, its rooms' counts, and Create room for a room of it", () => {
-    const pplus: ModBuild = { ...minus, id: "pplus", name: "Project+ v3.2.1", builtIn: true };
+    const pplus: ModBuild = {
+      ...minus,
+      id: "pplus",
+      name: "Project+ v3.2.1",
+      builtIn: true,
+      parts: { disc: "d".repeat(40), launcher: "l".repeat(64), sd: true, sdCard: "c".repeat(64) },
+    };
     // Only its whole-machine rooms count, not Unranked (Sarah's board, 2026-12-02: "count only whole machine players").
+    const of = { hash: pplus.hash!, name: pplus.name, disc: pplus.parts!.disc, sd: pplus.parts!.sdCard ?? "" };
     const rooms = [
-      { code: "PPA1", build: { hash: pplus.hash!, name: pplus.name }, hostName: "Dee", players: 1, open: 2 },
-      { code: "PPA2", build: { hash: pplus.hash!, name: pplus.name }, hostName: "Bo", players: 2, open: 2 },
+      { code: "PPA1", build: of, hostName: "Dee", players: 1, open: 2 },
+      { code: "PPA2", build: of, hostName: "Bo", players: 2, open: 2 },
     ];
     const p = props(
       { builds: [pplus], running: false, status: null },

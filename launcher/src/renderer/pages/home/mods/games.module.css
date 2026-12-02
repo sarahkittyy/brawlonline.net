@@ -219,6 +219,24 @@
   overflow-wrap: anywhere;
 }
 
+/* A catalog game whose files are gone. */
+.missingIcon {
+  font-size: 14px !important;
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+
+.cornerMissing {
+  color: #f08a8a;
+}
+
+.railMissing {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #f08a8a;
+}
+
 .panelEmpty {
   color: var(--text-secondary);
   font-size: 14px;

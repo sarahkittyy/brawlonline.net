@@ -1,6 +1,7 @@
 import { gameDownloadBytes } from "@dolphin/games/types";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
+import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
@@ -120,7 +121,7 @@ export const GamesRail = (props: GamesRailProps) => {
               className={clsx(
                 styles.railRow,
                 item.key === props.pickedKey && styles.railRowOn,
-                get === "install" && styles.railRowOff,
+                get === "install" && !item.missing && styles.railRowOff,
               )}
               aria-pressed={item.key === props.pickedKey}
               aria-label={item.name}
@@ -154,8 +155,8 @@ export const GamesRail = (props: GamesRailProps) => {
                 </button>
                 {!open && playersOf(item) > 0 && <span className={styles.corner}>{playersOf(item)}</span>}
                 {!open && get === "install" && (
-                  <span className={clsx(styles.corner, styles.cornerGet)}>
-                    <FileDownloadOutlinedIcon />
+                  <span className={clsx(styles.corner, styles.cornerGet, item.missing && styles.cornerMissing)}>
+                    {item.missing ? <ErrorOutlineRoundedIcon /> : <FileDownloadOutlinedIcon />}
                   </span>
                 )}
               </span>
@@ -165,7 +166,13 @@ export const GamesRail = (props: GamesRailProps) => {
                     <span className={styles.railName}>{item.name}</span>
                     {(item.release || get) && (
                       <span className={styles.railSub}>
-                        {get === "install" && item.entry && (
+                        {get === "install" && item.missing && (
+                          <span className={styles.railMissing} data-testid="game-missing">
+                            <ErrorOutlineRoundedIcon />
+                            {Messages.gameFilesMissing()}
+                          </span>
+                        )}
+                        {get === "install" && !item.missing && item.entry && (
                           <>
                             <FileDownloadOutlinedIcon />
                             {Messages.megabytes(gameDownloadBytes(item.entry.game))}
@@ -188,7 +195,12 @@ export const GamesRail = (props: GamesRailProps) => {
           return open ? (
             row
           ) : (
-            <Tooltip key={item.key} title={item.name} placement="left" disableInteractive={true}>
+            <Tooltip
+              key={item.key}
+              title={item.missing ? `${item.name}: ${Messages.gameFilesMissing()}` : item.name}
+              placement="left"
+              disableInteractive={true}
+            >
               {row}
             </Tooltip>
           );

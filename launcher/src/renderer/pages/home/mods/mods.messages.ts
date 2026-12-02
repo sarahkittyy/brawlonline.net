@@ -63,6 +63,9 @@ export const ModsMessages = {
   orderName: () => "A-Z",
   orderRecent: () => "Most recent",
   downloadingGame: (done: string, total: string) => `Downloading ${done} / ${total}`,
+  // A catalog game whose files were deleted outside the launcher (Sarah's board, 2026-12-02: "we need some obvious
+  // ui if they decide to delete that folder"); Play downloads it again. New wording, for her review.
+  gameFilesMissing: () => "Files are missing.",
   // A built-in game needs the Brawl disc of Settings.
   needsBrawlDisc: () => "Set your Brawl disc in Settings first.",
   catalogUnreachable: () => "Can't reach the server right now.",

@@ -262,18 +262,27 @@ export const ModsView = (props: ModsViewProps) => {
     gamesState?.error && picked?.entry?.game.id === gamesState.error.id ? gamesState.error.message : null;
   const busy = !!state?.running || props.startingBuildId !== null || !!props.starting;
   const icons = gamesState?.icons;
+  // The games that can play a room: not a catalog game whose files are gone.
+  const playable = useMemo(() => (builds ?? []).filter((b) => !b.missing), [builds]);
   /** The mod a room plays, as the catalog knows it (by its card, else its launcher). */
   const modOf = (room: PublicModRoom) => roomMod(room, gamesState?.games ?? [], icons, catalogDisc);
-  /** The catalog game a room plays, when the player does not have it: Join downloads it first. */
+  /** The catalog game a room plays, when Join downloads it first: the player does not have it (or its files are
+   * gone), or has the release before the room's. */
   const catalogFor = (room: PublicModRoom): GameEntry | null => {
     const entry = modOf(room)?.entry;
-    return entry && !builds?.some((b) => b.catalogId === entry.game.id) ? entry : null;
+    if (!entry) {
+      return null;
+    }
+    if (!playable.some((b) => b.catalogId === entry.game.id)) {
+      return entry;
+    }
+    return entry.status === "update" && room.build.sd === entry.game.card.root ? entry : null;
   };
   /** A room's game's picture: the game of the list it counts for, else its mod's in the catalog, else its disc's box
    * art. */
   const roomArt = (room: PublicModRoom) => {
     const game = roomGame(room, {
-      builds: builds ?? [],
+      builds: playable,
       entries: gamesState?.games ?? [],
       catalogDisc,
       discAlone,
@@ -385,7 +394,7 @@ export const ModsView = (props: ModsViewProps) => {
           <PublicRoomsBlock
             rooms={props.publicRooms}
             ownCode={status?.room?.code ?? null}
-            builds={state?.builds ?? []}
+            builds={playable}
             discAlone={state?.discAlone}
             roomGames={state?.roomGames}
             onSetRoomGame={props.onSetRoomGame}
@@ -782,7 +791,8 @@ const PublicRoomsBlock = ({
               match.build?.hash === room.build.hash ||
               (!!picked && match.build?.id === picked) ||
               (!catalogGame && match.sure && !!match.build && !match.build.builtIn));
-          const offer = theirs ? null : catalogGame;
+          // A release behind: its update first, whichever game of the player's would join.
+          const offer = catalogGame && (catalogGame.status === "update" || !theirs) ? catalogGame : null;
           const build = match.joinable && !offer ? match.build : null;
           // Joining with a game that is only a guess (none is the room's mod or has its card)
           // asks which one first.

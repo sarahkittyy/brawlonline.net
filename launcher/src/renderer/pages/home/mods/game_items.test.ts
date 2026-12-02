@@ -65,19 +65,44 @@ const state = (games: GameEntry[]) => ({
 
 describe("the games of the page", () => {
   it("is one row for a downloaded catalog game, under the catalog name, with the players of its rooms", () => {
-    const rex = build("rex", { catalogId: "rex", catalogRelease: "1", builtIn: true, name: "REX 1" });
+    // Release 1 here; the catalog's is 2.
+    const rex = build("rex", {
+      catalogId: "rex",
+      catalogRelease: "1",
+      builtIn: true,
+      name: "REX 1",
+      parts: { disc: DISC, launcher: "l".repeat(64), sd: true, sdCard: "rex-card-1" },
+    });
+    // A room of the catalog's release: its launcher on the disc, its card.
+    const current: PublicModRoom = {
+      code: "AAAA",
+      build: {
+        hash: combineBuildHash({ disc: DISC, launcher: "a".repeat(64), sd: true }),
+        name: "REX 2",
+        disc: DISC,
+        sd: "rex-card",
+      },
+      hostName: "h",
+      players: 1,
+      open: 2,
+    };
     const items = buildGameItems({
       ...base,
       builds: [rex],
       games: state([entry("rex", "update"), entry("cobalt", "notInstalled")]),
-      rooms: [room("AAAA", rex, 1, 2), room("BBBB", rex, 3, 4), room("CCCC", null, 2, 4, "cobalt-card")],
+      rooms: [current, room("BBBB", rex, 3, 4), room("DDDD", rex, 1, 2), room("CCCC", null, 2, 4, "cobalt-card")],
       catalogDisc: DISC,
     });
     expect(items.map((i) => [i.key, i.name, i.inQueue, i.inGame])).toEqual([
-      // The one waiting alone in AAAA is in queue, not also in game.
-      ["catalog:rex", "REX", 1, 3],
+      // The one waiting alone in AAAA is in queue, not also in game. The one alone in DDDD plays release 1: a search
+      // never meets them (Sarah's board, 2026-12-02: "we should only match people with builds on their exact
+      // version"), so in game.
+      ["catalog:rex", "REX", 1, 4],
       ["catalog:cobalt", "COBALT", 0, 2],
     ]);
+    // Play searches the catalog's release, before the update is here.
+    expect(items[0].search).toEqual({ hash: current.build.hash, sd: "rex-card" });
+    expect(roomToJoin(items[0], [room("DDDD", rex, 1, 2), current], null)?.code).toBe("AAAA");
     expect(items.map(needsDownload)).toEqual(["update", "install"]);
     expect(items[0].release).toBe("1");
   });
@@ -192,8 +217,8 @@ describe("the games of the page", () => {
       rooms: [rexRoom, kartRoom, otherRoom],
     });
     expect(Object.fromEntries(withRex.map((i) => [i.key, [i.inQueue, i.inGame]]))).toEqual({
-      // The host waiting alone: in queue only (Sarah's board, 2026-12-02: "1 in queue · 1 in game").
-      "game:rex": [1, 0],
+      // REX's player, but on a card of their own: another version, which a search does not meet (in game).
+      "game:rex": [0, 1],
       // Nobody can be met there: none in queue.
       "game:kart": [0, 1],
       "game:pplus": [0, 0],
@@ -281,6 +306,76 @@ describe("the games of the page", () => {
       "catalog:cobalt": 1,
       "catalog:raturdays": 0,
     });
+  });
+
+  it("never sends a search of a mod to a room of another mod with the same launcher file", () => {
+    // REX Raturdays TE boots with REX's offline launcher: their rooms have the same build hash, not the same card.
+    const sha = (c: string) => c.repeat(64);
+    const raturdays = entry("raturdays", "installed", "raturdays-card");
+    raturdays.game.launcher = { ...raturdays.game.launcher, sha256: sha("5") };
+    const hash = combineBuildHash({ disc: DISC, launcher: sha("5"), sd: true });
+    const mine = build("raturdays", {
+      catalogId: "raturdays",
+      builtIn: true,
+      hash,
+      parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "raturdays-card" },
+    });
+    const rexRoom: PublicModRoom = {
+      code: "REXR",
+      build: { hash, name: "REX", disc: DISC, sd: "rex-card" },
+      hostName: "h",
+      players: 1,
+      open: 2,
+    };
+    const [item] = buildGameItems({
+      ...base,
+      builds: [mine],
+      games: state([raturdays]),
+      rooms: [rexRoom],
+      catalogDisc: DISC,
+    });
+    expect(item.inQueue).toBe(0);
+    expect(roomToJoin(item, [rexRoom], null)).toBeNull();
+    expect(
+      roomToJoin(item, [{ ...rexRoom, code: "RATS", build: { ...rexRoom.build, sd: "raturdays-card" } }], null)?.code,
+    ).toBe("RATS");
+  });
+
+  it("says a catalog game whose files are gone is missing, keeps it with the player's games, and Play gets it", () => {
+    const rex = build("rex", { catalogId: "rex", builtIn: true, missing: true });
+    const items = buildGameItems({
+      ...base,
+      order: "name",
+      builds: [rex, build("zed")],
+      games: state([entry("rex", "notInstalled"), entry("abc", "notInstalled")]),
+      rooms: [room("REXR", rex, 3, 4)],
+      catalogDisc: DISC,
+    });
+    expect(items.map((i) => [i.key, !!i.missing])).toEqual([
+      ["catalog:rex", true],
+      ["game:zed", false],
+      ["catalog:abc", false],
+    ]);
+    expect(needsDownload(items[0])).toBe("install");
+    // Its folder deleted while the launcher ran: the launcher's list still has it, the games' does not.
+    const gone = buildGameItems({
+      ...base,
+      builds: [{ ...rex, missing: undefined }],
+      games: state([entry("rex", "notInstalled")]),
+      rooms: [],
+    });
+    expect(gone[0].missing).toBe(true);
+    // Not while its download runs.
+    const getting = buildGameItems({
+      ...base,
+      builds: [{ ...rex, missing: undefined }],
+      games: {
+        ...state([entry("rex", "notInstalled")]),
+        job: { id: "rex", phase: "download" as const, done: 1, total: 2 },
+      },
+      rooms: [],
+    });
+    expect(getting[0].missing).toBeUndefined();
   });
 
   it("tells a disc played alone from a mod on the same disc", () => {
@@ -394,6 +489,7 @@ describe("the room a search joins", () => {
     key: "game:rex",
     name: "rex",
     build: rex,
+    search: { hash: rex.hash!, sd: "rex-card" },
     pplus: false,
     inQueue: 0,
     inGame: 0,
@@ -401,7 +497,7 @@ describe("the room a search joins", () => {
     lastPlayed: 0,
   };
 
-  it("is a room of the game with a player in it and a slot open, the fullest first", () => {
+  it("is a room of exactly the game where one player waits, another search's first", () => {
     const rooms = [
       room("FULL", rex, 2, 2),
       room("ONE4", rex, 1, 4),
@@ -410,10 +506,27 @@ describe("the room a search joins", () => {
     ];
     expect(roomToJoin(item, rooms, null)?.code).toBe("ONE2");
     expect(roomToJoin(item, rooms, "ONE2")?.code).toBe("ONE4");
+    // Never a room of the player's own that their Dolphin left behind (still listed).
+    const mine = rooms.map((r) => (r.code === "ONE2" ? { ...r, hostUid: "me" } : r));
+    expect(roomToJoin(item, mine, null, "me")?.code).toBe("ONE4");
   });
 
-  it("is none when nobody waits: the search opens a room", () => {
+  it("is none when nobody waits alone: the search opens a room", () => {
+    // Sarah's board, 2026-12-02: "play should only join rooms with 1 player".
+    expect(roomToJoin(item, [room("TWO4", rex, 2, 4), room("THR4", rex, 3, 4)], null)).toBeNull();
     expect(roomToJoin(item, [room("FULL", rex, 2, 2), room("OTHR", build("minus"), 1, 2)], null)).toBeNull();
-    expect(roomToJoin({ ...item, build: undefined }, [room("ONE2", rex, 1, 2)], null)).toBeNull();
+    // Another card (another release, or the host's own changes), or a room that does not say its parts.
+    expect(
+      roomToJoin(
+        item,
+        [room("CARD", null, 1, 2, "rex-card-2")].map((r) => ({ ...r, build: { ...r.build, hash: rex.hash! } })),
+        null,
+      ),
+    ).toBeNull();
+    expect(
+      roomToJoin(item, [{ ...room("OLD1", rex, 1, 2), build: { hash: rex.hash!, name: "rex" } }], null),
+    ).toBeNull();
+    // A game not checked yet: nothing to match.
+    expect(roomToJoin({ ...item, search: undefined }, [room("ONE2", rex, 1, 2)], null)).toBeNull();
   });
 });

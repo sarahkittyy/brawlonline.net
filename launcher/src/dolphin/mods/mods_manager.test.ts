@@ -782,10 +782,63 @@ describe("Brawl Online's own Project+", () => {
     await refreshed(m);
     expect(rex()).toMatchObject({ name: "REX 2" });
 
-    // Deleted from this computer: off the list.
+    // Its folder deleted outside the launcher: still on the list, missing, until it is downloaded again.
+    const back = rex().id;
     await m.mods.setCatalogGames([]);
+    expect(rex()).toMatchObject({ id: back, missing: true });
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "2", launcherPath, sdPath, missing: true }]);
+    expect(rex()).toMatchObject({ id: back, missing: true });
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "2", launcherPath, sdPath }]);
+    expect(rex().missing).toBeUndefined();
+    await vi.waitFor(() => expect(rex().parts).toBeTruthy());
+    // A download that did not finish: no game to play.
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "3", launcherPath, sdPath, partial: true }]);
+    expect(m.builds().some((b) => b.catalogId)).toBe(false);
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "2", launcherPath, sdPath }]);
+
+    // Delete locally: off the list.
+    await m.mods.setCatalogGames([], "rex");
     expect((await refreshed(m)).some((b) => b.catalogId)).toBe(false);
     expect(m.builds().length).toBe(2);
+  });
+
+  it("makes a game the player added that is a catalog game file for file that game, its codes kept", async () => {
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "my REX");
+    await mkdir(folder, { recursive: true });
+    const launcherPath = path.join(folder, "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card of release 1");
+    const on = [{ name: "Mine", kind: "gecko" as const, lines: ["04000000 00000001"], source: "yours" as const }];
+    const mine = await oldBuild("mine", {
+      name: "My REX",
+      discPath: iso,
+      launcherPath,
+      sdPath,
+      codes: { on, yours: [] },
+    });
+    const m = manager([mine], { modBuilds: [mine], settings: { isoPath: iso } });
+    await refreshed(m);
+    await m.mods.hashBuild("mine");
+    const parts = m.builds().find((b) => b.id === "mine")!.parts!;
+    // What the games manager asks: its card and launcher the catalog's, its files as they were checked.
+    expect(await m.mods.ownCopyOf({ cardRoot: parts.sdCard!, launcherSha256: parts.launcher! })).toEqual({
+      launcherPath,
+      sdPath,
+    });
+    expect(await m.mods.ownCopyOf({ cardRoot: "0".repeat(64), launcherSha256: parts.launcher! })).toBeNull();
+
+    // The games manager took it: one game, the catalog's, with the player's id, codes and files.
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "1", launcherPath, sdPath, own: true }]);
+    const rex = m.builds().filter((b) => b.catalogId === "rex");
+    expect(rex).toHaveLength(1);
+    expect(rex[0]).toMatchObject({ id: "mine", name: "REX 1", builtIn: true, launcherPath, sdPath, codes: { on } });
+    expect(m.builds().some((b) => b.id === "mine" && !b.catalogId)).toBe(false);
+
+    // Written to since (played offline): not the catalog's card any more.
+    await writeFile(sdPath, "card of release 1, with the player's settings");
+    expect(await m.mods.ownCopyOf({ cardRoot: parts.sdCard!, launcherSha256: parts.launcher! })).toBeNull();
   });
 });
 
@@ -926,5 +979,140 @@ describe("room codes", () => {
     await expect(m.mods.setCodes("mp6", { on: [], yours: [] })).rejects.toThrow(/Leave the room/);
     await m.closeAll();
     await m.mods.setCodes("mp6", { on: [], yours: [] });
+  });
+});
+
+describe("Play's search room", () => {
+  const online = () => path.join(tmp, "netplay", "User", "Online");
+  /** Dolphin's room file: this player hosts `code`, with players in `taken` and the slots in `closed` closed. */
+  async function roomFile(code: string, taken: number[], closed: number[] = [], error = "", hash = "h"): Promise<void> {
+    await mkdir(online(), { recursive: true });
+    const status = {
+      version: 1,
+      kind: "host",
+      state: "in",
+      error,
+      room: {
+        code,
+        public: true,
+        build: { hash, name: "x" },
+        host: 1,
+        you: 1,
+        slots: [1, 2, 3, 4].map((slot) => ({
+          slot,
+          open: !closed.includes(slot),
+          ...(taken.includes(slot) ? { player: { name: `p${slot}` } } : {}),
+        })),
+      },
+      session: { phase: "idle" },
+      lastRequest: null,
+      pid: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeFile(path.join(online(), "mods-room.json"), JSON.stringify(status));
+  }
+  const request = async () =>
+    JSON.parse(await readFile(path.join(online(), "mods-request.json"), "utf8").catch(() => "{}")) as {
+      op?: string;
+      slot?: number;
+    };
+
+  it("closes its slots one at a time once it is open, then lets the host open them again", async () => {
+    const m = manager([await oldBuild("mp6")]);
+    await m.mods.host({ buildId: "mp6", public: true, search: true });
+    expect(m.mods.getState().search).toBe(true);
+    await roomFile("AAAA", [1]);
+    await vi.waitFor(() => expect(request()).resolves.toMatchObject({ op: "slot", slot: 3 }), { timeout: 3000 });
+    await roomFile("AAAA", [1], [3]);
+    await vi.waitFor(() => expect(request()).resolves.toMatchObject({ op: "slot", slot: 4 }), { timeout: 3000 });
+    await roomFile("AAAA", [1], [3, 4]);
+    await vi.waitFor(
+      () =>
+        expect(
+          m.mods
+            .getState()
+            .status?.room?.slots.filter((x) => !x.open)
+            .map((x) => x.slot),
+        ).toEqual([3, 4]),
+      { timeout: 3000 },
+    );
+    await rm(path.join(online(), "mods-request.json"));
+    // Done: a slot the host opens again stays open.
+    await roomFile("AAAA", [1], [4]);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(await request()).toEqual({});
+    await m.closeAll();
+    expect(m.mods.getState().search).toBe(false);
+  });
+
+  it("is not a search room when the room was created, or joined", async () => {
+    const m = manager([await oldBuild("mp6")]);
+    await m.mods.host({ buildId: "mp6", public: true });
+    expect(m.mods.getState().search).toBe(false);
+    await m.closeAll();
+  });
+
+  it("finds another search's room of its game in the public rooms by itself, and the later code moves", async () => {
+    const other: PublicModRoom = { code: "AAAA", build: { hash: "", name: "x" }, hostName: "h", players: 1, open: 2 };
+    const m = manager([await oldBuild("mp6")], undefined, other);
+    const listed: PublicModRoom[] = [];
+    let reads = 0;
+    m.mods.setRoomList(async () => {
+      reads += 1;
+      return listed;
+    });
+    await m.mods.host({ buildId: "mp6", public: true, uid: "u", search: true });
+    const built = m.builds()[0];
+    other.build = { hash: built.hash!, name: "x", disc: built.parts!.disc, sd: "" };
+    const mine: PublicModRoom = { ...other, code: "BBBB", hostUid: "u" };
+    // A room of the player's own left behind (an earlier code), another search's of another game, and the other
+    // search's room of this game.
+    listed.push(
+      { ...mine, code: "AAAA" },
+      { ...other, code: "AAAB", build: { ...other.build, sd: "c".repeat(64) } },
+      mine,
+    );
+    await roomFile("BBBB", [1], [3, 4], "", built.hash!);
+    await vi.waitFor(() => expect(reads).toBeGreaterThanOrEqual(2), { timeout: 12_000, interval: 200 });
+    expect(m.launches).toHaveLength(1);
+    listed.splice(0, listed.length, other, mine);
+    await vi.waitFor(() => expect(request()).resolves.toMatchObject({ op: "leave" }), {
+      timeout: 15_000,
+      interval: 200,
+    });
+    await m.closeAll();
+    await vi.waitFor(() => expect(m.launches[1]).toMatchObject({ join: "AAAA" }));
+    await m.closeAll();
+  }, 40_000);
+
+  it("moves to another search's room of the same game, and opens its own again when that join fails", async () => {
+    const other: PublicModRoom = { code: "AAAA", build: { hash: "", name: "x" }, hostName: "h", players: 1, open: 2 };
+    const m = manager([await oldBuild("mp6")], undefined, other);
+    await m.mods.host({ buildId: "mp6", public: true, uid: "u", search: true });
+    const built = m.builds()[0];
+    other.build = { hash: built.hash!, name: "x", disc: built.parts!.disc, sd: "" };
+    // Still closing its own slots: it stays.
+    await m.mods.moveSearch({ buildId: "mp6", code: "AAAA", uid: "u" });
+    expect(m.launches).toHaveLength(1);
+    await roomFile("BBBB", [1], [3, 4]);
+    await vi.waitFor(() => expect(m.mods.getState().status?.room?.code).toBe("BBBB"), { timeout: 3000 });
+    // Not the same card: it stays.
+    other.build = { ...other.build, sd: "c".repeat(64) };
+    await m.mods.moveSearch({ buildId: "mp6", code: "AAAA", uid: "u" });
+    expect(m.launches).toHaveLength(1);
+    other.build = { ...other.build, sd: "" };
+
+    const moving = m.mods.moveSearch({ buildId: "mp6", code: "AAAA", uid: "u" });
+    await vi.waitFor(() => expect(request()).resolves.toMatchObject({ op: "leave" }), { timeout: 3000 });
+    await m.closeAll();
+    await moving;
+    expect(m.launches[1]).toMatchObject({ join: "AAAA" });
+    // The room was gone by then: Dolphin closes with why, and the search's own room opens again.
+    await roomFile("", [], [], "Room not found.");
+    await m.closeAll();
+    await vi.waitFor(() => expect(m.launches).toHaveLength(3));
+    expect(m.launches[2]).toMatchObject({ host: true, public: true });
+    expect(m.mods.getState().search).toBe(true);
+    await m.closeAll();
   });
 });

@@ -415,7 +415,9 @@ describe("the games on this computer", () => {
     };
     (games as unknown as { options: { fetchRange: RangeFetch } }).options.fetchRange = stopping;
     await expect(games.install("rex")).rejects.toBeInstanceOf(GamesCancelled);
-    expect(await games.installed()).toEqual([]);
+    // Listed as a download that did not finish: no game to play (the games manager leaves it out).
+    expect((await games.installed()).map((g) => [g.id, !!g.partial])).toEqual([["rex", true]]);
+    expect(installedSeen[installedSeen.length - 1].map((g) => !!g.partial)).toEqual([true]);
     expect((await games.state()).games[0].status).toBe("notInstalled");
     await games.install("rex");
     expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
@@ -430,51 +432,104 @@ describe("the games on this computer", () => {
     expect(later.games[0].status).toBe("installed");
   });
 
-  it("installs from the player's own copy of the game, fetching only the file list", async () => {
+  /** The player's own copy of the game, in a folder of theirs, given as the games manager would. */
+  async function ownCopy(games: Games, launcher: Buffer, card: Buffer) {
+    const own = path.join(dir, "own");
+    await mkdir(own, { recursive: true });
+    const files = { launcherPath: path.join(own, "My REX.elf"), sdPath: path.join(own, "sd.raw") };
+    await writeFile(files.launcherPath, launcher);
+    await writeFile(files.sdPath, card);
+    await writeFile(path.join(own, "Dolphin.exe"), "their Dolphin");
+    (games as unknown as { options: { ownCopy: unknown } }).options.ownCopy = async () => files;
+    return { own, ...files };
+  }
+
+  it("takes the player's own copy of the game where it is: nothing downloaded, nothing copied", async () => {
     const card = makeCard(32, 11);
     const { games, store, launcher } = setUp(card, "1");
-    const own = path.join(dir, "own");
-    await mkdir(own, { recursive: true });
-    await writeFile(path.join(own, "REX Launcher.elf"), launcher);
-    await writeFile(path.join(own, "sd.raw"), card);
-    (games as unknown as { options: { ownCopy: unknown } }).options.ownCopy = async () => ({
-      launcherPath: path.join(own, "REX Launcher.elf"),
-      sdPath: path.join(own, "sd.raw"),
-    });
-    await games.install("rex");
+    const own = await ownCopy(games, launcher, card);
+    await games.adoptOwnCopies();
     const [installed] = await games.installed();
-    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
-    expect((await readFile(installed.launcherPath)).equals(launcher)).toBe(true);
-    expect(Object.keys(store.asked)).toEqual(["https://store.test/rex/card.index"]);
-    // The player's files stay where they were.
-    expect((await readFile(path.join(own, "sd.raw"))).equals(card)).toBe(true);
+    expect(installed).toMatchObject({
+      id: "rex",
+      release: "1",
+      own: true,
+      launcherPath: own.launcherPath,
+      sdPath: own.sdPath,
+    });
+    expect(installed.missing).toBeUndefined();
+    expect(installedSeen[installedSeen.length - 1].map((g) => g.id)).toEqual(["rex"]);
+    expect(store.asked).toEqual({});
+    expect((await games.state()).games[0].status).toBe("installed");
+    // Install has nothing to do.
+    await games.install("rex");
+    expect(store.asked).toEqual({});
   });
 
-  it("downloads what the player's copy has wrong", async () => {
-    const card = makeCard(32, 12);
+  it("does not take a copy whose launcher file or card size is not the catalog's", async () => {
+    const card = makeCard(32, 13);
+    const { games, launcher } = setUp(card, "1");
+    await ownCopy(games, Buffer.concat([launcher, Buffer.from("!")]), card);
+    await games.adoptOwnCopies();
+    expect(await games.installed()).toEqual([]);
+    await ownCopy(games, launcher, card.subarray(0, card.length - CHUNK_BYTES));
+    await games.adoptOwnCopies();
+    expect(await games.installed()).toEqual([]);
+  });
+
+  it("says a game whose files are gone is missing, and downloads it into its own folder again", async () => {
+    const card = makeCard(16, 14);
     const { games, store, launcher } = setUp(card, "1");
-    const own = path.join(dir, "own");
-    await mkdir(own, { recursive: true });
-    const changed = Buffer.from(card);
-    changed.fill("changed ", 6 * CHUNK_BYTES, 7 * CHUNK_BYTES);
-    await writeFile(path.join(own, "l.elf"), launcher);
-    await writeFile(path.join(own, "sd.raw"), changed);
-    (games as unknown as { options: { ownCopy: unknown } }).options.ownCopy = async () => ({
-      launcherPath: path.join(own, "l.elf"),
-      sdPath: path.join(own, "sd.raw"),
-    });
+    const own = await ownCopy(games, launcher, card);
+    await games.adoptOwnCopies();
+    await rm(own.own, { recursive: true, force: true });
+    expect((await games.installed())[0]).toMatchObject({ id: "rex", missing: true });
+    expect((await games.state()).games[0]).toMatchObject({ status: "notInstalled", missing: true });
+    // The copy is gone: the games manager has none to give.
+    (games as unknown as { options: { ownCopy: unknown } }).options.ownCopy = async () => null;
     await games.install("rex");
-    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
-    // The one chunk that differs, and no other.
-    expect(store.asked["https://store.test/rex/card.pack.000"]).toBeLessThanOrEqual(CHUNK_BYTES);
-    expect(store.asked["https://store.test/rex/launcher.bin"]).toBeUndefined();
+    const [installed] = await games.installed();
+    expect(installed.own).toBeUndefined();
+    expect(installed.sdPath.startsWith(path.join(dir, "games"))).toBe(true);
+    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
+    expect(store.asked["https://store.test/rex/card.pack.000"]).toBeGreaterThan(0);
+  });
+
+  it("updates the player's copy from its card into its own folder, fetching only what changed", async () => {
+    const v1 = makeCard(32, 12);
+    const one = setUp(v1, "1");
+    const own = await ownCopy(one.games, one.launcher, v1);
+    await one.games.adoptOwnCopies();
+    const v2 = Buffer.from(v1);
+    v2.fill("release two ", 6 * CHUNK_BYTES, 7 * CHUNK_BYTES);
+    const two = setUp(v2, "2");
+    (two.games as unknown as { options: { ownCopy: unknown } }).options.ownCopy = async () => null;
+    expect((await two.games.state()).games[0].status).toBe("update");
+    await two.games.install("rex");
+    const [installed] = await two.games.installed();
+    expect(installed).toMatchObject({ release: "2" });
+    expect(installed.own).toBeUndefined();
+    expect((await readFile(installed.sdPath)).equals(v2)).toBe(true);
+    // The one chunk that differs, and no other; the player's files are left as they were.
+    expect(two.store.asked["https://store.test/rex/card.pack.000"]).toBeLessThanOrEqual(CHUNK_BYTES);
+    expect((await readFile(own.sdPath)).equals(v1)).toBe(true);
+  });
+
+  it("deletes the player's copy's two files with the game, and not the rest of their folder", async () => {
+    const card = makeCard(8, 15);
+    const { games, launcher } = setUp(card, "1");
+    const own = await ownCopy(games, launcher, card);
+    await games.adoptOwnCopies();
+    await games.remove("rex");
+    expect(await games.installed()).toEqual([]);
+    expect((await readdir(own.own)).sort()).toEqual(["Dolphin.exe"]);
   });
 
   it("refuses a launcher file that is not the catalog's", async () => {
     const { games, state } = setUp(makeCard(8, 10), "1");
     state.files["https://store.test/rex/launcher.bin"].fill(0);
     await expect(games.install("rex")).rejects.toThrow(/launcher file/);
-    expect(await games.installed()).toEqual([]);
+    expect((await games.installed()).every((g) => g.partial)).toBe(true);
   });
 });
 
@@ -645,6 +700,25 @@ describe("a game from its makers' download", () => {
     await expect(games.install("rex")).rejects.toThrow(/HTTP 200/);
     const state = await games.state();
     expect(state.error?.id).toBe("rex");
-    expect(await games.installed()).toEqual([]);
+    expect((await games.installed()).every((g) => g.partial)).toBe(true);
+  });
+
+  it("updates from our store first, which fetches only the chunks that differ, not the makers' whole card", async () => {
+    const card = makeCard(32, 26);
+    const { games, server, store } = setUp(card, { store: true });
+    // An older release here: the same card but one chunk.
+    const folder = path.join(dir, "games", "rex");
+    await mkdir(folder, { recursive: true });
+    const old = Buffer.from(card);
+    old.fill("release one ", 5 * CHUNK_BYTES, 6 * CHUNK_BYTES);
+    await writeFile(path.join(folder, "sd.raw"), old);
+    await writeFile(
+      path.join(folder, "installed.json"),
+      JSON.stringify({ id: "rex", name: "REX", release: "0", launcherName: "REX Launcher.elf", complete: false }),
+    );
+    await games.install("rex");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+    expect(server.asked).toBe(0);
+    expect(packAsked(store)).toBeLessThanOrEqual(CHUNK_BYTES);
   });
 });

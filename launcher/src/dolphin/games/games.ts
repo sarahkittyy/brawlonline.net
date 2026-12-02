@@ -4,6 +4,9 @@
 // A game lives in `<games>/<id>/`: `installed.json` (what release its files are), `launcher/<the launcher's own
 // name>` and `sd.raw`. `installed.json` is written with `complete: false` before its files are touched and
 // `complete: true` after, so a download that stopped (a cancel, a crash, the power) is seen as one and carried on.
+// A game the player added themselves that is a catalog game file for file is that game, used where its files are
+// (`own` in `installed.json`): nothing is downloaded or copied (Sarah's board, 2026-12-02: "if a player adds a mod
+// manually, and it's exactly identical to a built-in mod, it should be used and take its row").
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -38,6 +41,12 @@ const host = (url: string) => {
 };
 const describeRoute = (route: Route) => (route.kind === "store" ? "our store" : host(route.source.url));
 
+const isFile = (file: string) =>
+  stat(file).then(
+    (s) => s.isFile(),
+    () => false,
+  );
+
 async function sha256File(file: string): Promise<string | null> {
   try {
     return createHash("sha256")
@@ -62,6 +71,8 @@ type InstalledRecord = {
   launcherName: string;
   cardRoot?: string;
   complete: boolean;
+  /** The player's own copy of the game, used where it is: its two files. */
+  own?: { launcherPath: string; sdPath: string };
 };
 
 export type GamesOptions = {
@@ -75,10 +86,11 @@ export type GamesOptions = {
   freeBytes?: (folder: string) => Promise<number | null>;
   log?: (message: string) => void;
   onChange?: (state: GamesState) => void;
-  /** After a game was installed, updated or removed: the games on this computer. */
-  onInstalled?: (games: InstalledGame[]) => void | Promise<void>;
-  /** A copy of the game the player added themselves, file for file, that is still on this computer: its files are
-   * where the download starts from. */
+  /** After a game was installed, updated or removed: the games on this computer (`removed`: the one Delete locally
+   * took off). */
+  onInstalled?: (games: InstalledGame[], removed?: string) => void | Promise<void>;
+  /** A copy of the game the player added themselves, file for file (its card's root and its launcher the
+   * catalog's), that is still on this computer: used as the game where it is. */
   ownCopy?: (game: CatalogGame) => Promise<{ launcherPath: string; sdPath: string } | null>;
   now?: () => number;
 };
@@ -156,6 +168,19 @@ export class Games {
     }
   }
 
+  /** A game's files: the player's own copy's, else under `<games>/<id>/`. */
+  private filesOf(id: string, record: InstalledRecord): { launcherPath: string; sdPath: string } {
+    return record.own
+      ? { launcherPath: record.own.launcherPath, sdPath: record.own.sdPath }
+      : this.paths(id, record.launcherName);
+  }
+
+  /** Whether a whole game's two files are there. */
+  private async filesHere(id: string, record: InstalledRecord): Promise<boolean> {
+    const files = this.filesOf(id, record);
+    return (await isFile(files.launcherPath)) && (await isFile(files.sdPath));
+  }
+
   private paths(id: string, launcherName: string): { launcherPath: string; sdPath: string } {
     return {
       launcherPath: path.join(this.folder(id), "launcher", launcherName),
@@ -163,7 +188,8 @@ export class Games {
     };
   }
 
-  /** The games whose files are whole on this computer (also ones the catalog no longer lists). */
+  /** The games whose files are whole on this computer (also ones the catalog no longer lists), the ones whose
+   * files are gone (`missing`), and the ones whose download did not finish (`partial`). */
   async installed(): Promise<InstalledGame[]> {
     let ids: string[] = [];
     try {
@@ -181,9 +207,13 @@ export class Games {
           id,
           name: record.name,
           release: record.release,
-          ...this.paths(id, record.launcherName),
+          ...this.filesOf(id, record),
           ...(record.cardRoot ? { cardRoot: record.cardRoot } : {}),
+          ...(record.own ? { own: true } : {}),
+          ...((await this.filesHere(id, record)) ? {} : { missing: true }),
         });
+      } else if (record) {
+        games.push({ id, name: record.name, release: record.release, ...this.filesOf(id, record), partial: true });
       }
     }
     return games;
@@ -194,10 +224,13 @@ export class Games {
     const games: GameEntry[] = [];
     for (const game of catalog) {
       const record = await this.record(game.id);
+      const missing = !!record?.complete && !(await this.filesHere(game.id, record));
       games.push({
         game,
-        status: !record?.complete ? "notInstalled" : record.release === game.release ? "installed" : "update",
-        ...(record?.complete ? { installedRelease: record.release } : {}),
+        status:
+          !record?.complete || missing ? "notInstalled" : record.release === game.release ? "installed" : "update",
+        ...(record?.complete && !missing ? { installedRelease: record.release } : {}),
+        ...(missing ? { missing: true } : {}),
       });
     }
     return {
@@ -249,7 +282,12 @@ export class Games {
       throw new GamesError("This game is not in the list of games any more.");
     }
     const record = await this.record(id);
-    if (record?.complete && record.release === game.release) {
+    const here = !!record?.complete && (await this.filesHere(id, record));
+    if (here && record!.release === game.release) {
+      return this.state();
+    }
+    // The player's own copy of this very release: the game, where it is.
+    if (!here && (await this.adopt(game))) {
       return this.state();
     }
     this.abort = new AbortController();
@@ -284,24 +322,18 @@ export class Games {
       if (index.cardBytes !== game.card.bytes) {
         throw new GamesError("The game's file list is not what the list of games says.");
       }
-      // Its makers' downloads first, our store last. A failure goes on to the next one; only the last one's
-      // reaches the player.
-      const routes: Route[] = [
-        ...(game.sources ?? []).map((source): Route => ({ kind: "source", source })),
-        ...(game.launcher.url && game.card.parts.length > 0 ? [{ kind: "store" } as const] : []),
-      ];
-      // The player's own copy of the game, copied in and checked chunk by chunk: nothing to download.
-      const seeded =
-        (await this.fromOwnCopy(game, { launcherPath, sdPath })) &&
-        (await this.cardMatches(game, index, sdPath, signal));
-      if (seeded) {
-        this.log(
-          `${game.name} ${game.release} is installed from the player's own copy: 0 bytes downloaded, ` +
-            `${Math.round((this.now() - started) / 1000)} s`,
-        );
-      }
+      // An older release that was the player's own copy: its card is where this one starts from (copied in; their
+      // files are left as they are).
+      await this.seedFromOwn(game, record, sdPath);
+      // A card here already (an older release, or a download that stopped): our store first, which fetches only the
+      // chunks that differ (Sarah's board, 2026-12-02: "definitely need to download card diffs"), where a makers'
+      // download is the whole card again. Else its makers' downloads first, our store last. A failure goes on to
+      // the next one; only the last one's reaches the player.
+      const store: Route[] = game.launcher.url && game.card.parts.length > 0 ? [{ kind: "store" }] : [];
+      const sources = (game.sources ?? []).map((source): Route => ({ kind: "source", source }));
+      const routes: Route[] = (await isFile(sdPath)) ? [...store, ...sources] : [...sources, ...store];
       const sameRelease = record?.release === game.release;
-      for (let i = 0; i < (seeded ? 0 : routes.length); i++) {
+      for (let i = 0; i < routes.length; i++) {
         const route = routes[i];
         try {
           const fetched =
@@ -335,6 +367,8 @@ export class Games {
       this.log(`${game.name} ${game.release}: the download ${cancelled ? "was cancelled" : `failed: ${err}`}`);
       this.job = null;
       this.abort = null;
+      // Its files are no game to play now (an update that stopped has written over part of the older release).
+      await this.options.onInstalled?.(await this.installed());
       await this.emit();
       throw cancelled ? new GamesCancelled() : err instanceof Error ? err : new GamesError(String(err));
     }
@@ -351,18 +385,11 @@ export class Games {
   }
 
   /**
-   * The player's own copy of the game, when the card is not here yet: its launcher and card copied in. A player who
-   * added a catalog game's folder before it was in the catalog has it under the catalog's name, and its download is
-   * a copy (Sarah's board, 2026-12-02: "it's the built in rex raturdays ... i'd rather just redownload it"). True when
-   * the card was copied (then checked chunk by chunk; a card that is not the index's is fixed by the downloads).
+   * The player's own copy of the game's release, used as the game where its files are: its launcher file and its
+   * card's size checked here (its card's root by the games manager). True when it was taken.
    */
-  private async fromOwnCopy(game: CatalogGame, opts: { launcherPath: string; sdPath: string }): Promise<boolean> {
-    const { launcherPath, sdPath } = opts;
-    const here = await stat(sdPath).then(
-      () => true,
-      () => false,
-    );
-    const copy = !here && this.options.ownCopy ? await this.options.ownCopy(game).catch(() => null) : null;
+  private async adopt(game: CatalogGame): Promise<boolean> {
+    const copy = this.options.ownCopy ? await this.options.ownCopy(game).catch(() => null) : null;
     if (!copy) {
       return false;
     }
@@ -373,17 +400,58 @@ export class Games {
     if (cardBytes !== game.card.bytes || (await sha256File(copy.launcherPath)) !== game.launcher.sha256) {
       return false;
     }
-    await this.ensureSpace(path.dirname(sdPath), game.card.bytes, game);
-    try {
-      await copyFile(copy.launcherPath, launcherPath);
-      await copyFile(copy.sdPath, `${sdPath}.part`);
-      await rename(`${sdPath}.part`, sdPath);
-    } catch (err) {
-      this.log(`${game.name}: the player's own copy at ${copy.sdPath} could not be copied (${err}); downloading it`);
-      return false;
-    }
-    this.log(`${game.name} ${game.release}: copied from the player's own copy at ${copy.sdPath}`);
+    const record: InstalledRecord = {
+      id: game.id,
+      name: game.name,
+      release: game.release,
+      launcherName: path.basename(copy.launcherPath),
+      ...(game.card.root ? { cardRoot: game.card.root } : {}),
+      complete: true,
+      own: { launcherPath: copy.launcherPath, sdPath: copy.sdPath },
+    };
+    await mkdir(this.folder(game.id), { recursive: true });
+    await writeFile(path.join(this.folder(game.id), INSTALLED_NAME), JSON.stringify(record, null, 2));
+    this.error = null;
+    this.log(`${game.name} ${game.release} is the player's own copy at ${copy.sdPath}: used where it is`);
+    await this.options.onInstalled?.(await this.installed());
+    await this.emit();
     return true;
+  }
+
+  /**
+   * The games the player added that are a catalog game file for file, taken as those games (`adopt`): each game of
+   * the catalog that is not on this computer, or whose files are gone. Runs between downloads.
+   */
+  adoptOwnCopies(): Promise<void> {
+    const run = this.running.then(async () => {
+      for (const game of await this.readCatalog(false)) {
+        const record = await this.record(game.id);
+        if (!(record?.complete && (await this.filesHere(game.id, record)))) {
+          await this.adopt(game);
+        }
+      }
+    });
+    this.running = run.catch(() => undefined);
+    return run;
+  }
+
+  /** An update of a game that was the player's own copy: their card copied in as the one the new release's
+   * download starts from (only its chunks that differ are fetched). */
+  private async seedFromOwn(game: CatalogGame, record: InstalledRecord | null, sdPath: string): Promise<void> {
+    const own = record?.own?.sdPath;
+    if (!own || (await isFile(sdPath)) || !(await isFile(own))) {
+      return;
+    }
+    const bytes = (await stat(own)).size;
+    await this.ensureSpace(path.dirname(sdPath), Math.max(bytes, game.card.bytes), game);
+    try {
+      await copyFile(own, `${sdPath}.part`);
+      await rename(`${sdPath}.part`, sdPath);
+      this.log(`${game.name}: the update starts from the player's own copy at ${own}`);
+    } catch (err) {
+      await rm(`${sdPath}.part`, { force: true });
+      this.log(`${game.name}: the player's own copy at ${own} could not be copied (${err})`);
+    }
   }
 
   /**
@@ -560,9 +628,16 @@ export class Games {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
       throw new GamesError("Not a game.");
     }
+    // The player's own copy that was the game: its two files go too (Delete locally deletes the game's files), not
+    // the rest of the folder they are in.
+    const own = (await this.record(id))?.own;
+    if (own) {
+      await rm(own.launcherPath, { force: true });
+      await rm(own.sdPath, { force: true });
+    }
     await rm(this.folder(id), { recursive: true, force: true });
-    this.log(`${id}: its files were deleted from this computer`);
-    await this.options.onInstalled?.(await this.installed());
+    this.log(`${id}: its files were deleted from this computer${own ? ` (the player's copy at ${own.sdPath})` : ""}`);
+    await this.options.onInstalled?.(await this.installed(), id);
     await this.emit();
   }
 }

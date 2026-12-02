@@ -49,6 +49,8 @@ import type { SdHashFn } from "./sd_hash";
 import { sdCardRoot } from "./sd_hash";
 import type { SdListingStore } from "./sd_listing";
 import { checkRoomCard, compareSdListing, noListings, readSdListing } from "./sd_listing";
+import type { SearchRoom } from "./search_room";
+import { searchMoveTarget, searchRoomSlotsToClose } from "./search_room";
 import type {
   DolphinControllers,
   ModBuild,
@@ -115,6 +117,17 @@ export async function fetchCodeDatabase(cacheDir: string, gameId: string): Promi
 
 /** How often the room file is read while Dolphin runs a room. */
 const POLL_MS = 500;
+/** A search's slot asked closed is asked again after this long when the room still shows it open. */
+const SEARCH_SLOT_RETRY_MS = 2000;
+/** How long a search's room has to close when it moves to another search's room. */
+const SEARCH_LEAVE_MS = 15_000;
+/** A move whose join fails this soon opens the player's search room again. */
+const SEARCH_MOVE_BACK_MS = 60_000;
+/** How often a search waiting alone reads the public rooms for another search's room of its game. */
+const SEARCH_LIST_MS = 4000;
+/** How long another search's room has to stay listed before this search's room moves to it (not a room the list
+ * still shows after it closed). */
+const SEARCH_MOVE_AFTER_MS = 3000;
 const MAX_BUILD_NAME = 64;
 /** How long a room card's listing fetched for the SD card question is kept for the join its answer
  * starts (the player reads the question first). */
@@ -237,8 +250,31 @@ export class ModsManager {
   private builtInRefresh: Promise<void> = Promise.resolve();
   /** The catalog's games on this computer (dolphin/games), once told; null before. */
   private catalogGames: InstalledGame[] | null = null;
+  /** The catalog games Delete locally took off: they leave the list (any other whose files are gone stays, missing). */
+  private readonly removedCatalog = new Set<string>();
   /** The game the running room plays. */
   private runningBuildId: string | null = null;
+  /** The running room is Play's own (a search): `closing` while its other slots are being closed, one at a time
+   * (Dolphin reads a single request file: two written at once left one open). */
+  private search: {
+    closing: boolean;
+    asked: { slot: number; at: number };
+    /** The account that hosts it, whose public rooms list is read. */
+    uid: string | null;
+    /** When the public rooms were last asked for, and whether that answer is still to come. */
+    listAt: number;
+    listing: boolean;
+    /** Another search's room it is about to move to, and since when it was listed. */
+    seen: { code: string; since: number } | null;
+    moving: boolean;
+  } | null = null;
+  /** The public Other Games rooms (`GET /v1/rooms`) as the account `uid` sees them: read by the main process, which
+   * keeps reading while the launcher's window is hidden behind Dolphin's (the page's list stops then). */
+  private listRooms: ((uid: string) => Promise<PublicModRoom[]>) | null = null;
+  /** A search that joined (or moved to) another player's room: its own search room if that join fails. */
+  private moveBack: { buildId: string; uid: string; at: number } | null = null;
+  /** Waiting for Dolphin to close (a search's move). */
+  private closedWaiters: Array<() => void> = [];
   /** The room card's listing fetched last (the SD card question's), for the join its answer
    * starts: Dolphin reads it instead of waiting for the players to send the same list. */
   private lastListing: { uid: string; root: string; listing: Uint8Array; at: number } | null = null;
@@ -350,6 +386,7 @@ export class ModsManager {
         this.builds().flatMap((b) => (b.parts ? [[b.parts.disc, discAloneHash(b.parts.disc)]] : [])),
       ),
       roomGames: this.roomGames(),
+      search: this.running && this.search !== null,
     };
   }
 
@@ -469,14 +506,21 @@ export class ModsManager {
 
   /** The catalog's games whose files are on this computer (told at start and after each install, update and
    * delete): each is a game of the list, on the Brawl disc set in Settings. */
-  setCatalogGames(games: InstalledGame[]): Promise<void> {
+  setCatalogGames(games: InstalledGame[], removed?: string): Promise<void> {
     this.catalogGames = games;
+    if (removed) {
+      this.removedCatalog.add(removed);
+    }
+    for (const game of games) {
+      this.removedCatalog.delete(game.id);
+    }
     return this.refreshBuiltIn();
   }
 
   /**
    * A game the player added that is a catalog game file for file (its card's root and its launcher are the
-   * catalog's), with both files still where they were picked: the download of that game starts from them.
+   * catalog's, as last checked, and neither changed since), with both files still where they were picked: it is
+   * that game (games.ts adopt).
    */
   async ownCopyOf(game: { cardRoot?: string; launcherSha256: string }): Promise<{
     launcherPath: string;
@@ -494,9 +538,14 @@ export class ModsManager {
       ) {
         continue;
       }
-      if ((await isFile(b.launcherPath)) && (await isFile(b.sdPath))) {
-        return { launcherPath: b.launcherPath, sdPath: b.sdPath };
+      if (this.hashing.has(b.id) || !(await isFile(b.launcherPath)) || !(await isFile(b.sdPath))) {
+        continue;
       }
+      // Written to since it was checked (a mod's settings, played offline): not the catalog's card any more.
+      if (b.sdHashKey !== (await sdHashKey(b)) || b.hashKey !== (await buildHashKey(b))) {
+        continue;
+      }
+      return { launcherPath: b.launcherPath, sdPath: b.sdPath };
     }
     return null;
   }
@@ -508,9 +557,12 @@ export class ModsManager {
 
   /**
    * The downloaded games of the catalog in the list (`ModBuild.catalogId`), as the two built-in games are: on the
-   * Settings disc, their files the launcher's own. One whose files were deleted, or all of them while no disc is
-   * set, leave the list (their room saves stay in their store, by their hash). A new release has other files: it
-   * is checked again.
+   * Settings disc, their files the launcher's own (or the player's own copy of the game, used where it is: that
+   * game of theirs becomes the catalog's, its codes and save kept). One Delete locally took off, one whose download
+   * did not finish, or all of them while no disc is set, leave the list (their room saves stay in their store, by
+   * their hash). One whose files are gone otherwise stays, `missing`, so the page says so and Play downloads it again
+   * (Sarah's board, 2026-12-02: "we need some obvious ui if they decide to delete that folder"). A new release has
+   * other files: it is checked again.
    */
   private async doRefreshCatalogGames(): Promise<void> {
     const games = this.catalogGames;
@@ -520,27 +572,64 @@ export class ModsManager {
     const discPath = this.settings.get().settings?.isoPath || null;
     const discReady = !!discPath && (await isFile(discPath));
     const before = this.builds();
-    let builds = before.filter((b) => !b.catalogId || (discReady && games.some((g) => g.id === b.catalogId)));
+    const stays = (b: ModBuild) => {
+      if (!b.catalogId) {
+        return true;
+      }
+      const game = games.find((g) => g.id === b.catalogId);
+      return discReady && (game ? !game.partial : !this.removedCatalog.has(b.catalogId));
+    };
+    let builds = before.filter(stays);
     let changed = builds.length !== before.length;
+    // Gone: its files (or its whole folder) deleted outside the launcher.
+    builds = builds.map((b) => {
+      const game = b.catalogId ? games.find((g) => g.id === b.catalogId) : undefined;
+      const gone = !!b.catalogId && (!game || !!game.missing);
+      if (gone && !b.missing) {
+        log.info(`${b.name}'s files are gone: ${b.sdPath ?? b.launcherPath ?? ""}`);
+        changed = true;
+        return { ...b, missing: true };
+      }
+      return b;
+    });
     const toCheck: ModBuild[] = [];
     for (const game of discReady ? games : []) {
+      if (game.partial || game.missing) {
+        continue;
+      }
       const current = builds.find((b) => b.catalogId === game.id) ?? null;
-      if (current && this.hashing.has(current.id)) {
+      // The player's own game whose files these are: it becomes the catalog's game (one row, never edited).
+      const adopted = current
+        ? null
+        : builds.find(
+            (b) =>
+              !b.builtIn &&
+              !b.catalogId &&
+              samePath(b.launcherPath ?? null, game.launcherPath) &&
+              samePath(b.sdPath ?? null, game.sdPath),
+          ) ?? null;
+      const base = current ?? adopted;
+      if (base && this.hashing.has(base.id)) {
         continue;
       }
       const name = `${game.name} ${game.release}`;
       const filesChanged =
-        !current ||
-        current.catalogRelease !== game.release ||
-        !samePath(current.discPath, discPath) ||
-        !samePath(current.launcherPath, game.launcherPath) ||
-        !samePath(current.sdPath, game.sdPath);
+        !base ||
+        (!!current && current.catalogRelease !== game.release) ||
+        !!base.missing ||
+        !samePath(base.discPath, discPath) ||
+        !samePath(base.launcherPath ?? null, game.launcherPath) ||
+        !samePath(base.sdPath ?? null, game.sdPath);
       if (current && !filesChanged && current.name === name) {
         toCheck.push(current);
         continue;
       }
+      if (adopted) {
+        log.info(`${adopted.name} is ${name} file for file: it is that game now (${game.sdPath})`);
+      }
+      const { missing: _missing, ...kept } = base ?? { id: randomUUID(), hash: null, hashKey: null };
       let build: ModBuild = {
-        ...(current ?? { id: randomUUID(), hash: null, hashKey: null }),
+        ...kept,
         name,
         autoName: false,
         builtIn: true,
@@ -552,7 +641,7 @@ export class ModsManager {
       };
       if (filesChanged) {
         build = { ...build, hash: null, parts: null, hashKey: null, sdHashKey: null };
-        if (!current || !samePath(current.discPath, discPath)) {
+        if (!base || !samePath(base.discPath, discPath)) {
           const info = await readDiscInfo(await this.toolPath(), discPath!);
           build = {
             ...build,
@@ -564,10 +653,10 @@ export class ModsManager {
           };
         }
       }
-      builds = current ? builds.map((b) => (b.id === build.id ? build : b)) : [...builds, build];
+      builds = base ? builds.map((b) => (b.id === build.id ? build : b)) : [...builds, build];
       changed = true;
       toCheck.push(build);
-      log.info(`${name} is in Other Games${current ? ` (was ${current.name})` : ""}: ${game.launcherPath}`);
+      log.info(`${name} is in Other Games${base ? ` (was ${base.name})` : ""}: ${game.launcherPath}`);
     }
     if (changed) {
       await this.saveBuilds(builds);
@@ -947,6 +1036,18 @@ export class ModsManager {
       controller: await this.launchController(),
       ...(codes.length > 0 ? { codes } : {}),
     });
+    if (options.search) {
+      this.search = {
+        closing: true,
+        asked: { slot: 0, at: 0 },
+        uid: options.uid ?? null,
+        listAt: 0,
+        listing: false,
+        seen: null,
+        moving: false,
+      };
+      this.emitState();
+    }
     // While Dolphin boots and opens the room: the card's listing, for joiners whose card differs.
     if (options.uid && build.sdPath) {
       void this.sendListing(options.uid, build).catch((err) =>
@@ -1080,6 +1181,9 @@ export class ModsManager {
       ...(sdSync ? { sd_sync: sdSync } : {}),
       ...(sdListing ? { sd_listing: sdListing } : {}),
     });
+    if (options.search && options.uid) {
+      this.moveBack = { buildId: build.id, uid: options.uid, at: Date.now() };
+    }
     return { outcome: "joining" };
   }
 
@@ -1535,6 +1639,7 @@ export class ModsManager {
     await this.dolphin.launchModsDolphin(build, room, () => this.onDolphinClosed());
     this.running = true;
     this.runningBuildId = build.id;
+    this.search = null;
     this.lastError = null;
     this.status = null;
     this.statusText = "";
@@ -1551,11 +1656,158 @@ export class ModsManager {
     this.running = false;
     this.status = null;
     this.statusText = "";
+    this.search = null;
     if (this.pollTimer) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    const waiters = this.closedWaiters;
+    this.closedWaiters = [];
+    waiters.forEach((resolve) => resolve());
     this.emitState();
+    // A search that moved to a room that was gone by then: its own room again, so the player stays in the search.
+    const back = this.moveBack;
+    this.moveBack = null;
+    if (back && this.lastError && Date.now() - back.at < SEARCH_MOVE_BACK_MS) {
+      log.info(`the search's move failed (${this.lastError}): opening its own room again`);
+      void this.host({ buildId: back.buildId, public: true, uid: back.uid, search: true }).catch((err) =>
+        log.warn(`the search's room could not be opened again: ${err}`),
+      );
+    }
+  }
+
+  /**
+   * A search's room moves to another search's room of the same game (search_room.ts searchMoveTarget): only when
+   * that room is still there with a seat free and is exactly this game (its build and card), so the join asks
+   * nothing; then this room is left and that one joined. A join that fails opens this player's room again.
+   */
+  async moveSearch(options: { buildId: string; code: string; uid: string }): Promise<void> {
+    if (!this.running || !this.search || this.search.closing || this.runningBuildId !== options.buildId) {
+      return;
+    }
+    const build = this.findBuild(options.buildId);
+    const room = await this.lookupRoom(options.uid, options.code).catch(() => null);
+    const sd = build.sdPath ? build.parts?.sdCard ?? null : "";
+    if (
+      !room ||
+      !build.hash ||
+      sd === null ||
+      room.build.hash !== build.hash ||
+      (room.build.sd ?? null) !== sd ||
+      room.players >= room.open
+    ) {
+      return;
+    }
+    if (!this.running || !this.search) {
+      return;
+    }
+    log.info(`the search's room ${this.status?.room?.code ?? "?"} moves to ${room.code}, another search's`);
+    const closed = new Promise<void>((resolve) => {
+      this.closedWaiters.push(resolve);
+      setTimeout(resolve, SEARCH_LEAVE_MS);
+    });
+    await writeModRoomRequest(this.dolphin.netplayOnlineDir(), { op: "leave" });
+    await closed;
+    if (this.running) {
+      throw new Error("Dolphin did not close.");
+    }
+    this.moveBack = { buildId: build.id, uid: options.uid, at: Date.now() };
+    await this.launch(build, { join: room.code, build: roomBuild(build), controller: await this.launchController() });
+  }
+
+  /** Where the public rooms are read from (dolphin/mods/setup.ts: the accounts server). */
+  setRoomList(list: (uid: string) => Promise<PublicModRoom[]>): void {
+    this.listRooms = list;
+  }
+
+  /**
+   * Two searches waiting alone, each in its own room of the very same game, become one room (Sarah's board,
+   * 2026-12-02: "2 people alone in a room with an identical mod that specifically both launched through matchmaking
+   * should have one join the other"): while this search's room is alone with its slots closed, the public rooms are
+   * read every few seconds, and once another search's room of exactly its game has been listed a few seconds, the
+   * one of the two with the later code moves (search_room.ts searchMoveTarget). Never a room of the player's own (one
+   * their Dolphin left behind, still listed).
+   */
+  private findSearchToJoin(): void {
+    const search = this.search;
+    const room = this.status?.room;
+    const build = this.builds().find((b) => b.id === this.runningBuildId);
+    if (!search || search.closing || search.moving || search.listing || !search.uid || !this.listRooms) {
+      return;
+    }
+    if (!room || room.you !== room.host || !build?.hash || !build.parts || room.build.hash !== build.hash) {
+      return;
+    }
+    const sd = build.sdPath ? build.parts.sdCard : "";
+    const now = Date.now();
+    if (sd === null || sd === undefined || now - search.listAt < SEARCH_LIST_MS) {
+      return;
+    }
+    const own: SearchRoom = {
+      code: room.code,
+      build: { hash: build.hash, disc: build.parts.disc, sd },
+      players: room.slots.filter((s) => s.player).length,
+      open: room.slots.filter((s) => s.open).length,
+    };
+    search.listAt = now;
+    search.listing = true;
+    const uid = search.uid;
+    void this.listRooms(uid)
+      .then((rooms) => {
+        if (this.search !== search) {
+          return;
+        }
+        const target = searchMoveTarget(
+          own,
+          rooms.filter((r) => r.hostUid !== uid),
+        );
+        if (!target) {
+          search.seen = null;
+          return;
+        }
+        if (search.seen?.code !== target.code) {
+          search.seen = { code: target.code, since: Date.now() };
+          return;
+        }
+        if (Date.now() - search.seen.since >= SEARCH_MOVE_AFTER_MS) {
+          search.moving = true;
+          void this.moveSearch({ buildId: build.id, code: target.code, uid })
+            .catch((err) => log.warn(`the search's room could not move to ${target.code}: ${err}`))
+            .finally(() => {
+              if (this.search === search) {
+                search.moving = false;
+                search.seen = null;
+              }
+            });
+        }
+      })
+      .catch((err) => log.warn(`reading the public rooms for the search: ${err}`))
+      .finally(() => {
+        search.listing = false;
+      });
+  }
+
+  /** A search's room: its next slot to close, asked once the last one shows closed (or after a while). */
+  private closeSearchSlots(): void {
+    const room = this.status?.room;
+    const search = this.search;
+    if (!search?.closing || !room) {
+      return;
+    }
+    const [slot] = searchRoomSlotsToClose(room);
+    if (slot === undefined) {
+      search.closing = false;
+      this.emitState();
+      return;
+    }
+    const now = Date.now();
+    if (search.asked.slot === slot && now - search.asked.at < SEARCH_SLOT_RETRY_MS) {
+      return;
+    }
+    search.asked = { slot, at: now };
+    void writeModRoomRequest(this.dolphin.netplayOnlineDir(), { op: "slot", slot, open: false }).catch((err) =>
+      log.warn(`closing the search room's slot ${slot}: ${err}`),
+    );
   }
 
   private startPolling(): void {
@@ -1567,12 +1819,20 @@ export class ModsManager {
       void readModRoomStatus(dir)
         .then((status) => {
           const text = status ? JSON.stringify({ ...status, updatedAt: "" }) : "";
-          if (!this.running || text === this.statusText) {
+          if (!this.running) {
             return;
           }
-          this.statusText = text;
-          this.status = status;
-          this.emitState();
+          if (text !== this.statusText) {
+            this.statusText = text;
+            this.status = status;
+            if (status?.room) {
+              // In a room: a move's join went through.
+              this.moveBack = null;
+            }
+            this.emitState();
+          }
+          this.closeSearchSlots();
+          this.findSearchToJoin();
         })
         .catch((err) => log.warn(`reading the room file: ${err}`));
     }, POLL_MS);

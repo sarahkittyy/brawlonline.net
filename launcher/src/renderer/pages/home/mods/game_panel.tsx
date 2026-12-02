@@ -1,6 +1,7 @@
 import type { GameJob } from "@dolphin/games/types";
 import { gameDownloadBytes } from "@dolphin/games/types";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import StarBorderRoundedIcon from "@mui/icons-material/StarBorderRounded";
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
@@ -124,6 +125,12 @@ export const GamePanel = (props: GamePanelProps) => {
                 </Tooltip>
               )}
             </span>
+          </div>
+        )}
+        {item.missing && !job && !props.error && (
+          <div className={styles.panelError} data-testid="game-missing">
+            <ErrorOutlineRoundedIcon className={styles.missingIcon} />
+            {Messages.gameFilesMissing()}
           </div>
         )}
         {props.error && !job && <div className={styles.panelError}>{props.error}</div>}

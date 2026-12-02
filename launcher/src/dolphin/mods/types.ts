@@ -75,6 +75,9 @@ export type ModBuild = {
   catalogId?: string;
   /** The catalog's release its files are. */
   catalogRelease?: string;
+  /** A catalog game whose files were on this computer and are gone (deleted outside the launcher): Play downloads
+   * it again. */
+  missing?: boolean;
   /** The codes the player's rooms of this game run (docs/design/room-codes.md); absent until the
    * launcher first looked (it starts with the ones on in the player's own Dolphin). */
   codes?: ModBuildCodes;
@@ -263,6 +266,8 @@ export type ModsState = {
   /** The game the player joins each room mod with (`matchRoom`'s `chosenId`), by the room's
    * build hash: picked in the room list's "Joins with" menu. */
   roomGames?: Record<string, string>;
+  /** The running room is one Play opened for a search (a room for two that another search may join). */
+  search?: boolean;
 };
 
 export type ModsEvent =
@@ -298,7 +303,13 @@ export type ModSaveImportResult = { save: ModSaveInfo; backup: string | null };
 
 /** `uid`: the account that hosts, whose launcher puts the game's SD card listing on the server
  * (docs/design/brawl-mods.md §6.5), so joiners see what differs before their Dolphin starts. */
-export type ModsHostOptions = { buildId: string; public: boolean; uid?: string };
+export type ModsHostOptions = {
+  buildId: string;
+  public: boolean;
+  uid?: string;
+  /** Play's own room (a search): a room for two, its other slots closed once it is open. */
+  search?: boolean;
+};
 
 /** What a joiner would download of a room's SD card, asked in the launcher before Dolphin starts
  * (docs/design/brawl-mods.md §6.5; the user's, 2026-10-19). */
@@ -324,6 +335,9 @@ export type ModsJoinOptions = {
   uid?: string;
   sdSync?: ModsSdChoice;
   discOnly?: boolean;
+  /** Play's join of a player waiting: when the room is gone by the time Dolphin joins, the player's own search
+   * room opens instead. */
+  search?: boolean;
 };
 export type ModsJoinResult =
   | { outcome: "joining" }

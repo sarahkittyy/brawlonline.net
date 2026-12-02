@@ -83,6 +83,12 @@ export type InstalledGame = {
   sdPath: string;
   /** The catalog's root of the card it holds, when the catalog gave one. */
   cardRoot?: string;
+  /** Its files are the player's own copy of the game, used where they are (not under `<games>/<id>/`). */
+  own?: boolean;
+  /** Its launcher file or its card is gone (deleted outside the launcher): it is downloaded again. */
+  missing?: boolean;
+  /** A download of it that did not finish (cancelled, failed, or running): not a game to play. */
+  partial?: boolean;
 };
 
 /**
@@ -96,6 +102,8 @@ export type GameEntry = {
   /** "installed": this release is on this computer; "update": an older one is. */
   status: "notInstalled" | "installed" | "update";
   installedRelease?: string;
+  /** It was on this computer and its files are gone (status "notInstalled"): Play downloads it again. */
+  missing?: boolean;
 };
 
 export type GamesState = {

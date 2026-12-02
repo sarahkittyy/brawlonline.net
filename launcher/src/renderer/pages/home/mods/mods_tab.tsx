@@ -51,7 +51,7 @@ import { AddBuildDialog, formatSaveSummary } from "./add_build_dialog";
 import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
 import type { GameItem } from "./game_items";
-import { roomToJoin, searchRoomSlotsToClose } from "./game_items";
+import { roomToJoin } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
 import { ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
@@ -110,10 +110,16 @@ export const ModsTab = React.memo(function ModsTab() {
   const [replacing, setReplacing] = useState<{ source: string; current: ModSaveInfo } | null>(null);
   // The game whose save is being read: an answer for another one (opened before) is dropped.
   const saveFor = useRef<string | null>(null);
-  // Play opened a room of its own (no player was waiting): it is made a room for two when it is open.
-  const searchRoom = useRef(false);
-  const closingSlots = useRef(false);
-  const askedSlot = useRef({ slot: 0, at: 0 });
+  // The page is open: a Play that downloads first starts its room only if the player is still here once the
+  // download is whole (Sarah's board, 2026-12-02: "the download should probably continue when you leave and come
+  // back, but the play should not").
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // A room whose game the player does not have (a code typed in, or a public room), or has with
   // a part that differs (`closest`: a code typed in; the public rooms' list shows that itself).
   const [missing, setMissing] = useState<MissingGame | null>(null);
@@ -170,6 +176,9 @@ export const ModsTab = React.memo(function ModsTab() {
   } else {
     publicRooms = { kind: "loading" };
   }
+  // The rooms as they are now, for a Play that waited for a download (its own render's list is old by then).
+  const latestRooms = useRef(publicRooms);
+  latestRooms.current = publicRooms;
 
   useEffect(() => {
     let alive = true;
@@ -254,8 +263,22 @@ export const ModsTab = React.memo(function ModsTab() {
   );
 
   // Joins a room; one whose SD card differs comes back to ask first (Dolphin starts on Yes).
-  const joinRoom = async (buildId: string, code: string, sdSync?: ModsSdChoice, discOnly?: boolean) => {
-    const result = await modsService.join({ buildId, code, uid: uid ?? undefined, sdSync, discOnly });
+  // `search`: Play's join of a player waiting; a room gone by then opens the player's own search room instead.
+  const joinRoom = async (
+    buildId: string,
+    code: string,
+    sdSync?: ModsSdChoice,
+    discOnly?: boolean,
+    search?: boolean,
+  ) => {
+    const result = await modsService.join({
+      buildId,
+      code,
+      uid: uid ?? undefined,
+      sdSync,
+      discOnly,
+      ...(search ? { search: true } : {}),
+    });
     if (result.outcome === "sd-card") {
       setSdAsk({ buildId: result.buildId, code: result.code, check: result.check, roomName: result.roomName });
     }
@@ -313,19 +336,25 @@ export const ModsTab = React.memo(function ModsTab() {
     setStarting({ key: item.key, action });
     try {
       const build = await readyBuild(item.entry, item.build);
-      if (!build) {
+      if (!build || !mounted.current) {
         return;
       }
+      const rooms = latestRooms.current;
       const waiting =
-        action === "play" && publicRooms.kind === "ready"
-          ? roomToJoin({ ...item, build }, publicRooms.rooms, state?.status?.room?.code ?? null)
+        action === "play" && rooms.kind === "ready"
+          ? roomToJoin({ ...item, build }, rooms.rooms, state?.status?.room?.code ?? null, uid)
           : null;
-      // A search that opens its own room: a room for two, once it is open (the effect below).
-      searchRoom.current = action === "play" && !waiting;
+      // A search that opens its own room: a room for two (main closes its other slots once it is open).
+      const host = () =>
+        modsService.host({
+          buildId: build.id,
+          public: action === "play" ? true : isPublic,
+          uid: uid ?? undefined,
+          ...(action === "play" ? { search: true } : {}),
+        });
+      // The player waiting there left before the join (the room is gone): the search goes on in a room of its own.
       await start(build, () =>
-        waiting
-          ? joinRoom(build.id, waiting.code)
-          : modsService.host({ buildId: build.id, public: action === "play" ? true : isPublic, uid: uid ?? undefined }),
+        waiting ? joinRoom(build.id, waiting.code, undefined, undefined, true).catch(host) : host(),
       );
     } catch (err) {
       setError(errorText(err));
@@ -334,41 +363,8 @@ export const ModsTab = React.memo(function ModsTab() {
     }
   };
 
-  // A search's own room is for two (Sarah's board, 2026-12-02: "queue matchmaking rooms should be 2player"): Dolphin
-  // opens every room with four slots, so its host closes the others as soon as the room says its slots. One request
-  // at a time, the next when the room shows the last one done: Dolphin reads a single request file, and a second
-  // request written at once replaced the first (one slot stayed open). Once per room: the host can open them again.
-  const hostedRoom = state?.status?.room ?? null;
-  const dolphinRuns = !!state?.running;
-  useEffect(() => {
-    if (!dolphinRuns) {
-      closingSlots.current = false;
-      return;
-    }
-    if (!hostedRoom) {
-      return;
-    }
-    if (searchRoom.current) {
-      searchRoom.current = false;
-      closingSlots.current = true;
-    }
-    if (!closingSlots.current) {
-      return;
-    }
-    const [slot] = searchRoomSlotsToClose(hostedRoom);
-    if (slot === undefined) {
-      closingSlots.current = false;
-      return;
-    }
-    // The room's state comes several times a second: the same slot is asked again only after a while.
-    const now = Date.now();
-    if (askedSlot.current.slot === slot && now - askedSlot.current.at < 2000) {
-      return;
-    }
-    askedSlot.current = { slot, at: now };
-    void modsService.request({ op: "slot", slot, open: false }).catch(showError);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dolphinRuns, hostedRoom]);
+  // Two searches waiting alone in their own rooms of the same game become one room: main does it
+  // (mods_manager.ts findSearchToJoin), as the launcher's window is behind Dolphin's then.
 
   /** Join on a room of a catalog game the player does not have: its download, then the join. */
   const installAndJoin = async (room: PublicModRoom, entry: GameEntry) => {
@@ -379,7 +375,7 @@ export const ModsTab = React.memo(function ModsTab() {
     setStarting({ key: `catalog:${entry.game.id}`, action: "play" });
     try {
       const build = await readyBuild(entry, undefined);
-      if (build) {
+      if (build && mounted.current) {
         await start(build, () => joinRoom(build.id, room.code));
       }
     } catch (err) {

@@ -55,22 +55,55 @@ export default function setupGamesIpc({
         onChange: (state) => {
           void ipc_gamesState.main!.trigger(state).catch(log.error);
         },
-        onInstalled: (list) => mods.setCatalogGames(list),
+        onInstalled: (list, removed) => mods.setCatalogGames(list, removed),
         ownCopy: (game) => mods.ownCopyOf({ cardRoot: game.card.root, launcherSha256: game.launcher.sha256 }),
       });
     }
     return store;
   };
+  // A game the player adds that is a catalog game file for file becomes that game: looked for whenever the games'
+  // files or hashes change (a game added, or checked).
+  let ownCopiesKey = "";
+  const adoptOwnCopies = () =>
+    void games()
+      .adoptOwnCopies()
+      .catch((err) => log.warn(`the player's own copies of games could not be checked: ${err}`));
+  mods.onEvent((event) => {
+    if (event.type !== "state") {
+      return;
+    }
+    const key = event.state.builds
+      .filter((b) => !b.builtIn && b.launcherPath && b.sdPath)
+      .map((b) => `${b.id}|${b.parts?.launcher ?? ""}|${b.parts?.sdCard ?? ""}`)
+      .join(",");
+    if (key !== ownCopiesKey) {
+      ownCopiesKey = key;
+      if (key) {
+        adoptOwnCopies();
+      }
+    }
+  });
   // The games already here are in the list before the page is opened.
   void app.whenReady().then(async () => {
     try {
       await mods.setCatalogGames(await games().installed());
+      adoptOwnCopies();
     } catch (err) {
       log.warn(`the downloaded games could not be listed: ${err}`);
     }
   });
 
-  ipc_gamesGetState.main!.handle(async ({ refresh }) => games().state({ refresh }));
+  ipc_gamesGetState.main!.handle(async ({ refresh }) => {
+    const state = await games().state({ refresh });
+    if (refresh) {
+      // The page opened: files deleted since are seen (the games manager's list says they are missing).
+      void games()
+        .installed()
+        .then((list) => mods.setCatalogGames(list))
+        .catch((err) => log.warn(`the downloaded games could not be listed: ${err}`));
+    }
+    return state;
+  });
 
   ipc_gamesInstall.main!.handle(async ({ id }) => {
     try {

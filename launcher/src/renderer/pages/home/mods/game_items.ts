@@ -5,7 +5,11 @@ import type { PublicModRoom } from "@accounts/types";
 import type { CatalogIcon, GameEntry, GamesState } from "@dolphin/games/types";
 import { combineBuildHash } from "@dolphin/mods/build_hash_text";
 import { matchRoom } from "@dolphin/mods/room_match";
-import type { ModBuild, ModRoom } from "@dolphin/mods/types";
+import type { SearchIdentity } from "@dolphin/mods/search_room";
+import { roomIsExact } from "@dolphin/mods/search_room";
+import type { ModBuild } from "@dolphin/mods/types";
+
+export { searchRoomSlotsToClose } from "@dolphin/mods/search_room";
 
 /** The order of the games that are not starred (starred ones are always first). */
 export type GameOrder = "players" | "name" | "recent";
@@ -27,8 +31,17 @@ export type GameItem = {
   /** Brawl Online's own Project+ (the launcher's own picture; not on Home's Other Games tiles). */
   pplus: boolean;
   /**
-   * Players waiting alone in a public room of it (what a search would meet), and the other players in its public
-   * rooms: one player is never both (Sarah's board, 2026-12-02: "1 in queue · 1 in game" for a lone host).
+   * What Play matches rooms on: this very release of the game (its build and its card). A catalog game's is the
+   * catalog's release, so a search never meets another release (Sarah's board, 2026-12-02: "we should only match
+   * people with builds on their exact version"). Absent while it is not known (a game not checked yet).
+   */
+  search?: SearchIdentity;
+  /** A game whose files were on this computer and are gone: Play downloads it again. */
+  missing?: boolean;
+  /**
+   * Players waiting alone in a public room of exactly this release (what a search would meet), and the other
+   * players in its public rooms: one player is never both (Sarah's board, 2026-12-02: "1 in queue · 1 in game" for
+   * a lone host).
    */
   inQueue: number;
   inGame: number;
@@ -39,20 +52,6 @@ export type GameItem = {
 
 export const catalogKey = (id: string) => `catalog:${id}`;
 const buildKey = (build: ModBuild) => (build.catalogId ? catalogKey(build.catalogId) : `game:${build.id}`);
-
-/** Whether a public room plays this game: the same mod (its hash), or the same disc and SD card. */
-export function roomPlays(
-  room: PublicModRoom,
-  game: { hash?: string | null; disc?: string | null; sdCard?: string | null },
-): boolean {
-  if (game.hash && room.build.hash === game.hash) {
-    return true;
-  }
-  if (!game.disc || room.build.disc !== game.disc) {
-    return false;
-  }
-  return game.sdCard ? room.build.sd === game.sdCard : !room.build.sd;
-}
 
 /** What tells which game of the list a room is of. */
 export type RoomGameInput = {
@@ -179,7 +178,34 @@ export function roomGame(room: PublicModRoom, input: RoomGameInput): { key: stri
   return null;
 }
 
-function counts(rooms: PublicModRoom[], input: RoomGameInput) {
+/**
+ * What a search of a game matches rooms on (`GameItem.search`): a catalog game's current release (its launcher on
+ * the catalog's disc, and its card), whether or not the player has it yet, or is a release behind; else the
+ * player's game as it was checked.
+ */
+export function searchIdentity(
+  build: ModBuild | undefined,
+  entry: GameEntry | undefined,
+  catalogDisc: string | null | undefined,
+): SearchIdentity | null {
+  if (entry) {
+    const root = entry.game.card.root;
+    return catalogDisc && root
+      ? { hash: launcherBuildHash(catalogDisc, entry.game.launcher.sha256, true), sd: root }
+      : null;
+  }
+  if (!build?.hash || !build.parts) {
+    return null;
+  }
+  const sd = build.sdPath ? build.parts.sdCard : "";
+  return sd === null || sd === undefined ? null : { hash: build.hash, sd };
+}
+
+/** A room a search of a game joins: exactly its release, its one player waiting, a seat free. */
+const searchMeets = (room: PublicModRoom, id: SearchIdentity | null | undefined) =>
+  !!id && room.players === 1 && room.open > 1 && roomIsExact(room.build, id);
+
+function counts(rooms: PublicModRoom[], input: RoomGameInput, ids: ReadonlyMap<string, SearchIdentity | null>) {
   const by = new Map<string, { inQueue: number; inGame: number }>();
   for (const room of rooms) {
     const game = roomGame(room, input);
@@ -187,8 +213,9 @@ function counts(rooms: PublicModRoom[], input: RoomGameInput) {
       continue;
     }
     const at = by.get(game.key) ?? { inQueue: 0, inGame: 0 };
-    // A search meets a player who waits alone in a room it can join: in queue, not in game, as Unranked's counts.
-    if (game.joinable && room.players === 1 && room.open > 1) {
+    // A search meets a player who waits alone in a room of the very same release: in queue, not in game, as
+    // Unranked's counts. Players of another release of it are in game.
+    if (game.joinable && searchMeets(room, ids.get(game.key))) {
       at.inQueue += 1;
     } else {
       at.inGame += room.players;
@@ -253,14 +280,35 @@ export function buildGameItems(input: {
       (e) => e.game.card.root === build.parts!.sdCard && e.game.launcher.sha256 === build.parts!.launcher,
     );
   const listed = builds.filter((b) => !isCatalogCopy(b));
-  const playing = counts(rooms, {
-    builds: listed,
-    entries: games?.games ?? [],
-    catalogDisc: input.catalogDisc,
-    discAlone: input.discAlone,
-    roomGames: input.roomGames,
-    icons: games?.icons,
-  });
+  // A catalog game whose files are gone: the games manager says so, or the launcher's list still has the game and
+  // the games' does not (its folder was deleted); not while its download runs.
+  const filesGone = (build: ModBuild, entry: GameEntry | undefined) =>
+    games?.job?.id !== build.catalogId &&
+    (!!build.missing || !!entry?.missing || (!!build.catalogId && entry?.status === "notInstalled"));
+  const ids = new Map<string, SearchIdentity | null>();
+  for (const build of listed) {
+    const entry = build.catalogId ? entries.get(build.catalogId) : undefined;
+    ids.set(buildKey(build), searchIdentity(build, entry, input.catalogDisc));
+  }
+  for (const entry of entries.values()) {
+    const key = catalogKey(entry.game.id);
+    if (!ids.has(key)) {
+      ids.set(key, searchIdentity(undefined, entry, input.catalogDisc));
+    }
+  }
+  const playing = counts(
+    rooms,
+    {
+      // A game whose files are gone plays no room: its rooms are the catalog's game, as for a player without it.
+      builds: listed.filter((b) => !b.missing),
+      entries: games?.games ?? [],
+      catalogDisc: input.catalogDisc,
+      discAlone: input.discAlone,
+      roomGames: input.roomGames,
+      icons: games?.icons,
+    },
+    ids,
+  );
   const items: GameItem[] = [];
   const seen = new Set<string>();
   for (const build of listed) {
@@ -272,9 +320,12 @@ export function buildGameItems(input: {
     // (Sarah's board, 2026-12-02: "this shouldn't queue you into unranked ... count only whole machine players").
     const live = playing(key);
     const art = entry?.game.art ?? ownArt(build);
+    const search = ids.get(key);
     items.push({
       key,
       name: nameOf(build, entry),
+      ...(search ? { search } : {}),
+      ...(filesGone(build, entry) ? { missing: true } : {}),
       ...(entry ? { release: build.catalogRelease ?? entry.installedRelease } : {}),
       ...(entry?.game.tagline ? { tagline: entry.game.tagline } : {}),
       ...(art && !pplus ? { art } : {}),
@@ -293,9 +344,12 @@ export function buildGameItems(input: {
     }
     // Not on this computer: its rooms are told by its card (the catalog's root), on the catalog's disc.
     const live = playing(key);
+    const search = ids.get(key);
     items.push({
       key,
       name: entry.game.name,
+      ...(search ? { search } : {}),
+      ...(entry.missing && games?.job?.id !== entry.game.id ? { missing: true } : {}),
       release: entry.game.release,
       ...(entry.game.tagline ? { tagline: entry.game.tagline } : {}),
       ...(entry.game.art ? { art: entry.game.art } : {}),
@@ -318,7 +372,8 @@ export const playersOf = (item: GameItem) => item.inQueue + item.inGame;
  * games keep the list's own order.
  */
 export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
-  const away = (item: GameItem) => Number(needsDownload(item) === "install");
+  // A game whose files went missing stays among the player's games, where they look for it.
+  const away = (item: GameItem) => Number(needsDownload(item) === "install" && !item.missing);
   const by =
     order === "name"
       ? (a: GameItem, b: GameItem) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })
@@ -337,23 +392,6 @@ export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
     .map((x) => x.item);
 }
 
-/**
- * A search's own room is for two (Sarah's board, 2026-12-02: "queue matchmaking rooms should be 2player"): the
- * slots its host closes once the room is open. One seat stays beside the host's, the one a player already has or
- * else the first free one; every other free slot is closed. None for a room this player does not host.
- */
-export function searchRoomSlotsToClose(room: Pick<ModRoom, "host" | "you" | "slots">): number[] {
-  if (room.you !== room.host) {
-    return [];
-  }
-  const others = room.slots.filter((s) => s.slot !== room.host);
-  const free = others
-    .filter((s) => s.open && !s.player)
-    .map((s) => s.slot)
-    .sort((a, b) => a - b);
-  return others.some((s) => s.player) ? free : free.slice(1);
-}
-
 /** What Play would download first: the game's whole pack, or nothing for a game that is here and current. */
 export function needsDownload(item: GameItem): "install" | "update" | null {
   if (!item.entry) {
@@ -363,25 +401,20 @@ export function needsDownload(item: GameItem): "install" | "update" | null {
 }
 
 /**
- * The public room a search of this game joins: one of the game with a player waiting and a slot open, the fullest
- * first (so two searches meet); null when there is none (the search opens a room and waits in the game).
+ * The public room a search of this game joins (Sarah's board, 2026-12-02: "play should only join rooms with 1
+ * player"): one of exactly its release where one player waits and a seat is free, another search's first (Play's
+ * rooms are for two); null when there is none (the search opens a room and waits in the game).
  */
-export function roomToJoin(item: GameItem, rooms: PublicModRoom[], ownCode: string | null): PublicModRoom | null {
-  const build = item.build;
-  if (!build) {
-    return null;
-  }
+export function roomToJoin(
+  item: GameItem,
+  rooms: PublicModRoom[],
+  ownCode: string | null,
+  /** The player's account: a room they host is never joined (one their Dolphin left behind, still listed). */
+  ownUid?: string | null,
+): PublicModRoom | null {
   const open = rooms.filter(
-    (room) =>
-      room.code !== ownCode &&
-      room.players >= 1 &&
-      room.players < room.open &&
-      roomPlays(room, {
-        hash: build.hash,
-        disc: build.parts?.disc,
-        sdCard: build.sdPath ? build.parts?.sdCard ?? "?" : null,
-      }),
+    (room) => room.code !== ownCode && !(ownUid && room.hostUid === ownUid) && searchMeets(room, item.search),
   );
-  open.sort((a, b) => a.open - a.players - (b.open - b.players));
+  open.sort((a, b) => a.open - b.open || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   return open[0] ?? null;
 }
