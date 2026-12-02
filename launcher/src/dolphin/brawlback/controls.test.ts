@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { carryOverControls, lastPad, NO_TAG, ourPad, ourTag, tagFromSave } from "./controls";
+import { brawlbackLayout, carryOverControls, lastPad, NO_TAG, ourPad, ourTag, tagFromSave } from "./controls";
 import { readIniSection, readIniValue, setIniSection } from "./ini_text";
 import { saveWithTags } from "./testing";
 
@@ -147,6 +147,34 @@ describe("the player's controls for Brawlback's Dolphin", () => {
     expect(tagFromSave(save.subarray(0, 4096), NOTAP)).toBeNull();
     // The last record of the save.
     expect(tagFromSave(saveWithTags([{ name: "Ｚ" }], 118), "Ｚ")?.controller_tag).toBe("Ｚ");
+  });
+
+  it("sends a layout only as Brawlback's Dolphin takes one (bug #426)", () => {
+    // A real tag's layouts (Sarah's own save): GameCube flags 0x01, which Brawlback's Dolphin
+    // refused the match for ("The matchmaking ticket contains an invalid controller profile").
+    const real = Buffer.from(
+      "0303040a0b0c000105020201" + "0100050903040204" + "0a0c0b000104030202040340" + "030304040a0b0c000105020280",
+      "hex",
+    );
+    const save = saveWithTags([{ name: "ＳＡＲＡＨ", rumble: true }]);
+    real.copy(save, 0x3dd8 + 0x14);
+    // The same with the GameCube flags 0x00, and the rumble byte in front.
+    const fixed = Buffer.from(real);
+    fixed[11] = 0;
+    expect(tagFromSave(save, "ＳＡＲＡＨ")?.controller_profile).toBe("01" + fixed.toString("hex"));
+    // Each flag byte keeps only its own bits; an action past 0x0E ("none") is the default's.
+    const odd = Buffer.from(real);
+    odd[0] = 0x20;
+    odd[11] = 0xff;
+    odd[20] = 0x0f;
+    odd[31] = 0xff;
+    odd[44] = 0xf1;
+    const sent = brawlbackLayout(odd);
+    expect([0, 11, 20, 31, 44].map((i) => sent[i])).toEqual([0x03, 0xf0, 0x0a, 0xc3, 0x80]);
+    // The rest as it was.
+    expect([...sent].filter((_, i) => ![0, 11, 20, 31, 44].includes(i))).toEqual(
+      [...real].filter((_, i) => ![0, 11, 20, 31, 44].includes(i)),
+    );
   });
 
   it("sends the tag of the player's last lock-in, from the newer copy of the save; none without one", async () => {

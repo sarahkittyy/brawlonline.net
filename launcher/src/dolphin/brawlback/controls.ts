@@ -104,6 +104,39 @@ const TAG_REPERTOIRE = new Set(
   ),
 );
 
+/** Brawl's default layout (Brawlback's client: BRAWL_DEFAULT_LAYOUT). */
+const DEFAULT_LAYOUT = [
+  0x03, 0x03, 0x04, 0x0a, 0x0b, 0x0c, 0x00, 0x01, 0x05, 0x02, 0x02, 0x80, 0x01, 0x00, 0x05, 0x09, 0x03, 0x04, 0x02,
+  0x04, 0x0a, 0x0c, 0x0b, 0x00, 0x01, 0x04, 0x03, 0x02, 0x02, 0x04, 0x03, 0x40, 0x03, 0x03, 0x04, 0x04, 0x0a, 0x0b,
+  0x0c, 0x00, 0x01, 0x05, 0x02, 0x02, 0x80,
+];
+
+/**
+ * The bits each flag byte of a layout may have in Brawlback's Dolphin (its profile check in
+ * Dolphin.exe v1.0.0, RVA 0x397890): GameCube 0xF0 (tap jump 0x80, P+'s "controls set" 0x70),
+ * Nunchuk 0xC3, Classic Controller 0x80. Every other byte is an action, at most 0x0E ("none").
+ */
+const LAYOUT_FLAG_BITS: Record<number, number> = { 11: 0xf0, 31: 0xc3, 44: 0x80 };
+
+/**
+ * A save's layout as Brawlback's Dolphin takes one. Real tags have other bits in the flag bytes
+ * (bug #426: GameCube flags 0x01, in Sarah's own tags too), and Brawlback's Dolphin refuses the
+ * whole match for one ("The matchmaking ticket contains an invalid controller profile"). The game
+ * reads none of those bits, and our game drops them too when it applies a tag (online_match.cpp
+ * layoutByte, an action out of range = the default's): the controls stay the player's.
+ */
+export function brawlbackLayout(layout: Uint8Array): Buffer {
+  return Buffer.from(
+    Array.from(layout, (value, i) => {
+      const flags = LAYOUT_FLAG_BITS[i];
+      if (flags !== undefined) {
+        return value & flags;
+      }
+      return value <= 0x0e ? value : DEFAULT_LAYOUT[i];
+    }),
+  );
+}
+
 /** A tag's name as the save has it (UTF-16, big-endian, up to five characters). */
 function tagName(save: Buffer, at: number): string {
   let name = "";
@@ -142,7 +175,7 @@ export function tagFromSave(save: Buffer, name: string): ControllerTag | null {
     }
     const profile = Buffer.concat([
       Buffer.from([save[at + TAG_RUMBLE] ? 1 : 0]),
-      save.subarray(at + TAG_LAYOUTS, at + TAG_LAYOUTS + TAG_LAYOUTS_SIZE),
+      brawlbackLayout(save.subarray(at + TAG_LAYOUTS, at + TAG_LAYOUTS + TAG_LAYOUTS_SIZE)),
     ]);
     return { controller_tag: sent, controller_profile: profile.toString("hex") };
   }

@@ -337,7 +337,11 @@ they play ours with is what plays there (`controls.ts`).
   last-tag.json`) is read out of the Brawl save of the netplay NAND (`autosv0.bin`: 120 records of
   0x124 bytes from 0x3DD8) and sent with the search and with a room's join, for games whose config
   takes tags (Project+ and vanilla Brawl). A player with no tag plays on the game's defaults, as in
-  ours. Seen with the real Dolphins: the tag, with exactly our bytes, is the first name tag of the
+  ours. The layouts go as Brawlback's Dolphin takes them (`brawlbackLayout`): its check refuses
+  the whole match ("The matchmaking ticket contains an invalid controller profile", bug #426) for
+  a flag byte with other bits than GameCube 0xF0 / Nunchuk 0xC3 / Classic 0x80, or an action past
+  0x0E, and real tags have GameCube flags 0x01. Those bits go, and an action out of range is the
+  default's, as our game does when it applies a tag (`online_match.cpp` `layoutByte`). Seen with the real Dolphins: the tag, with exactly our bytes, is the first name tag of the
   match's save on both machines. The player's name plate on Brawlback's character select still
   said "PLAYER 2" at first, so the tag is there to pick, not picked by itself as on our CSS; that
   is Brawlback's game and the same as for a player on its own client.
