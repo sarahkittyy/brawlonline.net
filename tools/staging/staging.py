@@ -507,8 +507,12 @@ def games_up(cfg: dict) -> None:
 def games_down() -> None:
     pids = load_pids()
     pid = pids.pop("games", None)
-    # Only the store server itself: a pid kept from before a restart can be anything by now.
-    if pid and pid_alive(pid) and (process_name(pid) or "").lower().startswith("python"):
+    if IS_WINDOWS and CONFIG.exists():
+        # Whoever serves the store's port, if it is a Python: the pid kept in pids.json can be lost, or
+        # be some other program's by now (the store does not outlive the session that started it).
+        held = port_owners().get(("TCP", int(load_config()["games_port"])))
+        pid = held if held and (process_name(held) or "").lower().startswith("python") else None
+    if pid and pid_alive(pid):
         say(f"stopping the games store ({pid})")
         kill_tree(pid)
     if STAGE.exists():
