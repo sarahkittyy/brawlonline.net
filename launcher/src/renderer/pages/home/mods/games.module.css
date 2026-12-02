@@ -71,7 +71,7 @@
 }
 
 .panelMain {
-  flex: 1 1 190px;
+  flex: 1 1 150px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -120,11 +120,27 @@
   margin-left: auto;
 }
 
+/* Create room, in the public rooms' bar: as tall as the room code box beside it. */
 .create {
   flex: none;
-  height: 40px;
+  height: 34px;
+  padding: 0 12px !important;
+  border-color: var(--line) !important;
   text-transform: none !important;
   white-space: nowrap;
+}
+
+/* Beside the open sidebar in the window's usual size the bar is about 430 px: the code box gives way so the heading,
+   the box and Create room stay on one line. */
+@container (max-width: 500px) {
+  .codeNarrow > div {
+    width: 96px;
+  }
+
+  .codeNarrow input {
+    padding-left: 10px !important;
+    padding-right: 4px !important;
+  }
 }
 
 .playSlot {

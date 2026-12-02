@@ -1,5 +1,4 @@
 import type { GameJob } from "@dolphin/games/types";
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import StarBorderRoundedIcon from "@mui/icons-material/StarBorderRounded";
@@ -12,7 +11,6 @@ import Tooltip from "@mui/material/Tooltip";
 
 import { ShellMessages } from "@/app/shell/shell.messages";
 import { BrawlbackToggle } from "@/components/brawlback/brawlback_toggle";
-import { PublicRoomsMessages } from "@/pages/home/overview/public_rooms/public_rooms.messages";
 import { PlayButtonsMessages } from "@/pages/home/play_buttons/play_buttons.messages";
 import type { PlayButtonsBrawlback } from "@/pages/home/play_buttons/play_buttons_view";
 
@@ -33,14 +31,13 @@ export type GamePanelProps = {
   error: string | null;
   /** The game being checked (its files hashed): the share done, null while not known; undefined when not. */
   hashProgress?: number | null;
-  /** Which of the two buttons is starting Dolphin. */
+  /** Play, or the rooms' Create room, is starting Dolphin. */
   starting: "play" | "create" | null;
-  /** Dolphin runs a room, or something is starting: neither button can be clicked. */
+  /** Dolphin runs a room, or something is starting: Play cannot be clicked. */
   disabled: boolean;
   /** Project+: Brawlback's button beside its counts, as on Home. */
   brawlback?: PlayButtonsBrawlback;
   onPlay: () => void;
-  onCreate: () => void;
   onCancelDownload: () => void;
   onStar: () => void;
   /** The game's edit window (a game on this computer). */
@@ -49,8 +46,9 @@ export type GamePanelProps = {
 };
 
 /**
- * The picked game (docs/design/play-anything.md): its picture, name and release; Create room and Play (Project+'s
- * Play is Unranked; its Create room opens an Other Games room of it, as it always could). Under Play,
+ * The picked game (docs/design/play-anything.md): its picture, name and release, and Play (Project+'s is
+ * Unranked). Create room is in the public rooms' bar, as Home's: beside Play the two took the panel's whole line
+ * with the games sidebar open at the window's usual size (Sarah's board, 2026-12-02). Under Play,
  * what a search would meet ("1 in queue · 6 in game": Sarah's board, 2026-12-02, "i like the queue counts rather
  * than an eta"), or what Play downloads first for a game that is not on this computer. While it downloads: the bar,
  * how far it is, and Cancel; Play goes on by itself when the download is whole.
@@ -131,24 +129,6 @@ export const GamePanel = (props: GamePanelProps) => {
         {props.error && !job && <div className={styles.panelError}>{props.error}</div>}
       </div>
       <div className={styles.panelActions} data-panel-actions="">
-        {/* Project+ too: its Play is Unranked, its room here is an Other Games room as any game's. */}
-        <Tooltip title={Messages.hostTooltip()} placement="bottom" enterDelay={400} disableInteractive={true}>
-          <span>
-            <Button
-              variant="outlined"
-              color="inherit"
-              className={styles.create}
-              startIcon={
-                props.starting === "create" ? <CircularProgress color="inherit" size={16} /> : <AddRoundedIcon />
-              }
-              disabled={off || hashing}
-              onClick={props.onCreate}
-              data-testid="game-create"
-            >
-              {PublicRoomsMessages.createRoom()}
-            </Button>
-          </span>
-        </Tooltip>
         <div className={styles.playSlot}>
           <Button
             variant="contained"

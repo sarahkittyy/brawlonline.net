@@ -1008,14 +1008,16 @@ describe("ModsView", () => {
 });
 
 describe("the games sidebar's place", () => {
-  it("is beside the rooms only while the panel's buttons still fit on its name's line", () => {
-    // The panel's line without its buttons is 328 px, the gap to the sidebar 14.
-    const actions = 300;
-    const rail = 236;
-    expect(railFitsBeside(328 + actions + 14 + rail, actions, rail)).toBe(true);
-    expect(railFitsBeside(328 + actions + 14 + rail - 1, actions, rail)).toBe(false);
-    // Wider buttons (another theme's font, Brawlback's switch beside the counts) need a wider page.
-    expect(railFitsBeside(328 + actions + 14 + rail, actions + 40, rail)).toBe(false);
+  it("is beside the rooms only while Play still fits on the picked game's name's line", () => {
+    // The panel's line without Play is 288 px, the gap to the sidebar 14.
+    const play = 150;
+    const rail = 244;
+    expect(railFitsBeside(288 + play + 14 + rail, play, rail)).toBe(true);
+    expect(railFitsBeside(288 + play + 14 + rail - 1, play, rail)).toBe(false);
+    // Wider counts under Play (another theme's font, Brawlback's switch beside them) need a wider page.
+    expect(railFitsBeside(288 + play + 14 + rail, play + 40, rail)).toBe(false);
+    // The window's usual size, both of the launcher's own columns open: about 717 px of page, room for both.
+    expect(railFitsBeside(717, play, rail)).toBe(true);
   });
 });
 

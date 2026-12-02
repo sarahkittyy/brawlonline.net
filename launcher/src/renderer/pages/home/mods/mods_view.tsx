@@ -13,6 +13,7 @@ import type {
   ModsState,
 } from "@dolphin/mods/types";
 import { defaultController } from "@dolphin/mods/types";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -22,6 +23,7 @@ import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -40,6 +42,7 @@ import { RoomNameField } from "@/components/room_name/room_name_field";
 import { UserName } from "@/components/user_name/user_name";
 import { brawlbackConnected } from "@/lib/brawlback/use_brawlback";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import { PublicRoomsMessages } from "@/pages/home/overview/public_rooms/public_rooms.messages";
 import type { PlayButtonsBrawlback } from "@/pages/home/play_buttons/play_buttons_view";
 
 import type { BrawlbackRoomsViewProps } from "./brawlback_rooms_view";
@@ -140,18 +143,20 @@ const RECENT_KEY = "OTHER_GAMES_RECENT";
 const PICKED_KEY = "OTHER_GAMES_PICKED";
 const RAIL_KEY = "OTHER_GAMES_RAIL";
 /**
- * The open sidebar stands beside the rooms while the picked game's panel still has its buttons on its name's line
- * with it there; on a narrower page it lies over them (Sarah's board, 2026-12-02: "it should float at smaller
- * widths and be fixed at bigger widths", then "the sidebar should float before the width forces play onto the next
- * line"). The panel's line without its buttons: its edges, its picture, the gaps and the least its name takes
- * (games.module.css .panel, .panelMain), and the rooms column's scrollbar.
+ * The open sidebar stands beside the rooms while the picked game's panel still has Play on its name's line with it
+ * there; on a narrower page it lies over them (Sarah's board, 2026-12-02: "it should float at smaller widths and
+ * be fixed at bigger widths", then "the sidebar should float before the width forces play onto the next line",
+ * then, of a rule that closed it in the window's usual size, "it's weird how it's collapsed / floating by default
+ * at regular size": the panel is Play alone since, so the usual window has room for both). The panel's line
+ * without Play: its edges, its picture, the gaps and the least its name takes (games.module.css .panel,
+ * .panelMain), and the rooms column's scrollbar.
  */
-const PANEL_LINE_PX = 14 + 64 + 16 + 190 + 16 + 16 + 12;
+const PANEL_LINE_PX = 14 + 64 + 16 + 150 + 16 + 16 + 12;
 /** Between the rooms' column and the sidebar (games.module.css .layout). */
 const RAIL_GAP_PX = 14;
-/** Until they are measured: the open sidebar (its two Add buttons on a line) and the panel's buttons. */
+/** Until they are measured: the open sidebar (its two Add buttons on a line) and Play with its counts. */
 const RAIL_OPEN_GUESS_PX = 240;
-const ACTIONS_GUESS_PX = 300;
+const ACTIONS_GUESS_PX = 150;
 
 /** Whether a layout this wide has room for the open sidebar beside the panel on one line. */
 export const railFitsBeside = (layoutPx: number, actionsPx: number, railPx: number) =>
@@ -358,12 +363,6 @@ export const ModsView = (props: ModsViewProps) => {
                 props.onPlay?.(picked);
               }
             }}
-            onCreate={() => {
-              if (picked) {
-                played(picked);
-                props.onCreate?.(picked, hostPublic);
-              }
-            }}
             onCancelDownload={() => props.onCancelDownload?.()}
             onStar={() => picked && toggleStar(picked)}
             onEdit={picked?.build ? () => props.onEditBuild(picked.build!) : undefined}
@@ -403,6 +402,36 @@ export const ModsView = (props: ModsViewProps) => {
             catalogFor={props.onInstallAndJoin ? catalogFor : undefined}
             onInstallAndJoin={props.onInstallAndJoin}
             roomArt={roomArt}
+            create={
+              picked && (
+                <Tooltip title={Messages.hostTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
+                  <span>
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      className={games.create}
+                      startIcon={
+                        props.starting?.key === picked.key && props.starting.action === "create" ? (
+                          <CircularProgress color="inherit" size={14} />
+                        ) : (
+                          <AddRoundedIcon />
+                        )
+                      }
+                      disabled={
+                        busy || job !== null || (!!picked.build && props.hashProgress[picked.build.id] !== undefined)
+                      }
+                      onClick={() => {
+                        played(picked);
+                        props.onCreate?.(picked, hostPublic);
+                      }}
+                      data-testid="game-create"
+                    >
+                      {PublicRoomsMessages.createRoom()}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )
+            }
           />
           {/* Brawlback's rooms under ours, and only for a player who connected Brawlback (Sarah's board, 2026-12-02:
               "below all the brawlonline rooms, and you can scroll to them, and only when you're integrated"). */}
@@ -646,7 +675,10 @@ const PublicRoomsBlock = ({
   catalogFor,
   onInstallAndJoin,
   roomArt,
+  create,
 }: {
+  /** The bar's Create room: a room of the picked game (Home's place for it). */
+  create?: ReactNode;
   rooms: ModsPublicRooms;
   /** The room this player is in: listed, marked as theirs. */
   ownCode: string | null;
@@ -964,7 +996,7 @@ const PublicRoomsBlock = ({
       <div className={styles.bar}>
         <h2 className={styles.heading}>{Messages.publicRooms()}</h2>
         {rooms.kind !== "logged-out" && (
-          <div className={styles.codeBox}>
+          <div className={clsx(styles.codeBox, games.codeNarrow)}>
             <TextField
               size="small"
               variant="outlined"
@@ -988,6 +1020,7 @@ const PublicRoomsBlock = ({
             </Tooltip>
           </div>
         )}
+        {create}
       </div>
       <div className={styles.room}>
         {content}
