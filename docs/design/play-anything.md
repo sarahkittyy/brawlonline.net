@@ -1,12 +1,30 @@
 # Play Anything: built-in games and a queue for every game (design proposal)
 
-_2026-12-02. Branch `play-anything`. A proposal with mockups: nothing here is built. Section 0 (round 3) has what Sarah decided and what is still open; section 0.1 what her Raturdays link and a search for other mods found. Her card, 2026-12-02: "your job tonight is to set up the ui for queueing for any game, not just P+. the goal is to have another button on the homepage somewhere. "Play Anything". it opens the "Other Games" page, where we need to design a new dropdown for "built-in" games. ... i would like it to support basically every brawl related mod out there. vBrawl, P+, REX, REX raturdays, cobalt, etc. for vBrawl it should have the best codes. for P+ it should say "great for emissary". it handles downloading for you and enters you into a brawlback-style queue. ... i want a queue for all games but if it's buried and also conflicts with "Other Games" then im not sure it's of any use. ... we could also do a pre-installed game thing for them just for making rooms, and have the queue make a room for them and launch you into the first "queue-made" room. ... it has to supoprt any mod and also make it easy to push updates to these mods when they come out. there needs to be auto download functionality for it. maybe we wanna shrink the list of games or totally refactor it as having a lot of games is cluttered."_
+_2026-12-02. Branch `play-anything`. A proposal with mockups: nothing here is built. Section 0 (round 4) has what Sarah decided and what is still open; section 0.1 what her Raturdays link and a search for other mods found; section 6.2 how a game is published and updated. Her card, 2026-12-02: "your job tonight is to set up the ui for queueing for any game, not just P+. the goal is to have another button on the homepage somewhere. "Play Anything". it opens the "Other Games" page, where we need to design a new dropdown for "built-in" games. ... i would like it to support basically every brawl related mod out there. vBrawl, P+, REX, REX raturdays, cobalt, etc. for vBrawl it should have the best codes. for P+ it should say "great for emissary". it handles downloading for you and enters you into a brawlback-style queue. ... i want a queue for all games but if it's buried and also conflicts with "Other Games" then im not sure it's of any use. ... we could also do a pre-installed game thing for them just for making rooms, and have the queue make a room for them and launch you into the first "queue-made" room. ... it has to supoprt any mod and also make it easy to push updates to these mods when they come out. there needs to be auto download functionality for it. maybe we wanna shrink the list of games or totally refactor it as having a lot of games is cluttered."_
 
 Mockups (local, not in git): `run/design/play-anything/` (round 2) and `run/design/play-anything/round1/` (the files sections 3 and 4 name). They are drawn with the launcher's real components and styles at her window size (1264x711); the sidebar and the players rail are crops of the real launcher. `overview-other-games.png` and `overview-home.png` put the options side by side. The players, rooms, counts and most download sizes in them are made up; the games' names, releases and pictures are real.
 
 ---
 
-## 0. Round 3: Sarah's notes on round 2 (2026-12-02)
+## 0. Round 4: Sarah's notes on round 3 (2026-12-02)
+
+Mockups: `run/design/play-anything/U-*.png`, `overview-round4.png` (earlier rounds in `round1/`, `round2/`, `round3/`; this round's first try with bigger cards in `round4-bigger-cards/`). This section is the current state; where an older section differs, this one holds.
+
+| She said | So |
+|---|---|
+| "i don't like the subspace emissary queue or anythin. i think we can leave it out and just boot brawl mods to the css." | No Subspace Emissary anywhere. A Brawl build's Play lands on the character select screen: checked for each build when it is published (most netplay launchers do it already); where one does not, the publish step patches the card's boot code before it is uploaded, so every player has the same card (as Project Punch's card patch does today). |
+| "i do think we should show off all the games available better than just a dropdown." then, mid-round: "the cards that display all the games can't take up too much room, though. public rooms still needs to be the focus" | **The dropdown is gone; every game is a small tile in the picked game's own panel**, the tiles Home's Play Anything block has: the picture, how many are in it in the corner, a download mark if it is not on this computer; its name is its tooltip and, once clicked, the panel's line (`U-1-tiles-in-the-panel.png`, `U-3-a-tile-not-downloaded.png`). Eleven games are one row; 24 are two (`U-2-with-24-games.png`); the row wraps in a narrow window (`U-8-narrow-window.png`). The public rooms keep the page's whole width under the panel. Second layout: the same tiles in a narrow column on the right, the rooms two thirds (`U-6-games-in-a-narrow-column.png`). |
+| "could sort by player count, or name, or maybe you can add / star favorite games to the top. we could add maybe a subtle tiny sorting gizmo somewhere. or we could skip all that and allow dragging the games around. depends." | Mocked: **starred games first** (the star beside the picked game's name; a small star on its tile), the rest **by how many are in each**, and a two-icon control at the end of the tiles for players or name (`U-4-ordered-by-name.png`); no words. Dragging was tried on the bigger cards (`round4-bigger-cards/T-4-dragged-into-order.png`); on 40 px tiles a star is the easier target, and an order by players keeps the live games in front without the player doing anything. Question 2. |
+| "our generic abstraction for like, game downloads should support updates. i should be able to push updates without a launcher push / version bump. not sure if it needs generic downloaders for every type of distribution or whatever." | Section 6.2: the launcher gets **one** downloader; the many formats are handled once, by the publish tool. |
+
+**Still open**
+
+1. Tiles in the panel (recommended) or in a narrow column?
+2. The order: stars first then by players, with the two-icon control (mocked), or without the control, or dragging?
+3. Where the published games are kept (section 6.2): a GitHub repository's releases of our own, or a storage bucket.
+4. From before, unanswered: the two pages' names (round 3: Project+'s wordmark for "Play", "Other Games" kept?); the bin and size beside the picked game instead of a settings page; Project+'s Play on this page = Unranked; a search room of two, or up to four for REX.
+
+## 0a. Round 3: Sarah's notes on round 2 (2026-12-02)
 
 Mockups: `run/design/play-anything/S-*.png`, `names-*.png`, `overview-round3.png` (round 2's are in `round2/`, round 1's in `round1/`). This section is the current state; "Round 2" below it is kept for the record, and where the two differ this one holds.
 
@@ -244,7 +262,38 @@ Sarah, 2026-12-02: "we should have some reusable abstraction for how each game i
 
 One job type for all of it (phase, bytes done, bytes in all, Cancel), so the panel's bar, the sidebar and a room's Join show any game's download the same way; free disk space is checked before the first byte (a rar needs its own size and the card's until it is unpacked). A game lives in `<game files>/games/<id>/<release>/`; the bin deletes that folder; an update writes the new release beside the old one and removes the old when it is whole. A shared Google Drive file turned out to be a link a program can follow, Range requests and all (section 0.1), so `google-drive` is a `from` kind beside `http` and `github-release`; a Drive folder, MediaFire and MEGA are not.
 
-**Pushing a mod's update** ("make it easy"), one command and one click:
+### 6.2 Updates without a launcher release: one downloader, one publish tool (round 4)
+
+Sarah, 2026-12-02: "our generic abstraction for like, game downloads should support updates. i should be able to push updates without a launcher push / version bump. not sure if it needs generic downloaders for every type of distribution or whatever." It does not. Section 6.1 put a reader for every host and archive format into every player's launcher; this replaces it. The formats are a problem once per release, on the machine that publishes, not on every player's.
+
+**The launcher knows one thing: our store.** For each release of a game the store holds the launcher file, the card as a pack (each 64 KiB chunk compressed on its own, one after another, with an index of where each is; unused chunks left out), and the card's listing (its chunk hashes). The launcher:
+
+1. reads the catalog (the server's list: at start, every 6 hours, before a search or a join);
+2. for a game to install or update, fetches the release's listing and compares it with the card it has (nothing, the old release, or Project+'s card for a build made from it);
+3. fetches the chunks that differ by Range requests against the pack and writes them into its card; checks the card's root against the catalog's.
+
+So an install and an update are the same code, an update costs what changed, and a download can stop and go on. Nothing here depends on the launcher's version: a new game or a new release is a new row in the catalog and new files in the store. The catalog carries a format number; a launcher that meets a newer one than it knows skips those entries, which is the only time a launcher update is needed.
+
+**The publish tool knows the many things**, on Sarah's PC (or the board's): `games publish <id> --release "1.1.1" --from <link, archive or folder>`.
+
+1. Gets the build: a folder, a direct link, a GitHub release, a shared Google Drive file (section 0.1: it downloads by program).
+2. Unpacks it with 7-Zip, whatever it is (zip with Deflate64, rar, 7z, tar.gz).
+3. Finds the launcher file and the card (as "Add mod folder" does); a build that ships loose card files gets a card made.
+4. Checks that the build boots to the character select screen in the harness and stays in sync against itself; patches the card's boot code if it has to.
+5. Hashes, packs, uploads what the store lacks, and writes the catalog row as a draft.
+6. The board shows the draft with Publish. Players have it at their launcher's next look.
+
+For the builds on GitHub (Project+, Project M 3.6 Reload, Brawl Minus, Project+ All-Stars) a daily look at their releases can run steps 1 to 5 by itself.
+
+**Where the store is** (question 3). The files are large (a card is 2 to 7 GB, about half packed) and must answer Range requests:
+
+- **Releases of a GitHub repository of ours**: free, fast everywhere, Range works, nothing to run. An asset is at most 2 GB, so a pack is cut into parts. It is where the launcher and EmissaryRecomp already come from.
+- **A storage bucket without egress fees** (Cloudflare R2 or the like): no size limit, cents a month for 50 GB, needs an account and keys.
+- The server's own `/data`: no new account, but its bandwidth and disk are the site's.
+
+Section 6.1's recipe lives on, moved: `from`, `unpack` and `take` are the publish tool's arguments, not catalog fields a launcher reads.
+
+**Pushing a mod's update** (round 1's sketch; section 6.2 is the current one):
 
 1. `pp-admin game publish rex --release "Release 0½ Hotfix 2" --from <the mod's Dolphin folder or archive>` hashes the launcher and the card, cuts the chunks, uploads the ones the mirror lacks, and writes a draft entry.
 2. The harness plays the draft against itself for four minutes on two Dolphins (its sync test, as run by hand for the Other Games titles of card 1094); a desync stops the draft.
@@ -285,4 +334,4 @@ Reused as they are: "Play", "Create room", "Public rooms", "Room code", "Join", 
 
 ## 10. The mockup kit
 
-`launcher/.scratch-pa/` in the `play-anything` worktree (`D:\code\pm_rollback\.claude\worktrees\play-anything`; a copy in `run/design/play-anything/kit`): a scratch Storybook config with one story that draws a whole window (`?v=a1`, `b1`, `c1`, `h1`, ...; `&w=1150` for the narrowest page beside an open rail). From `launcher/` with a short PATH: `npx storybook dev -c .scratch-pa -p 6141 --ci --no-open`, then `bash .scratch-pa/shoot.sh a1 "A-8-narrow-window=a1&w=1150"` writes the PNGs. `round3.tsx` is round 3's screens (`?v=p1` .. `p7`, `p1s`, `n1h`, `n1p`, `n2h`, `n3h`, `n3p`, `names`), `round2.tsx` round 2's (`r1` .. `r8`, `hs`, `hst`, `hs1`, `hsr`), `concept_a.tsx`, `concept_b.tsx`, `concept_c.tsx` and `home.tsx` round 1's; `catalog.ts` is their data. It needs `PartChip` and `RoomPanel` exported from `mods_view.tsx` (this branch's only source change). The games' pictures (`static/art`) are the mods' own logos and GameTDB's box art, fetched for the mockups and not in git.
+`launcher/.scratch-pa/` in the `play-anything` worktree (`D:\code\pm_rollback\.claude\worktrees\play-anything`; a copy in `run/design/play-anything/kit`): a scratch Storybook config with one story that draws a whole window (`?v=a1`, `b1`, `c1`, `h1`, ...; `&w=1150` for the narrowest page beside an open rail). From `launcher/` with a short PATH: `npx storybook dev -c .scratch-pa -p 6141 --ci --no-open`, then `bash .scratch-pa/shoot.sh a1 "A-8-narrow-window=a1&w=1150"` writes the PNGs. `round4b.tsx` is round 4's screens (`?v=u1` .. `u7`), `round4.tsx` its first try with bigger cards (`t1` .. `t6`), `round3.tsx` is round 3's screens (`?v=p1` .. `p7`, `p1s`, `n1h`, `n1p`, `n2h`, `n3h`, `n3p`, `names`), `round2.tsx` round 2's (`r1` .. `r8`, `hs`, `hst`, `hs1`, `hsr`), `concept_a.tsx`, `concept_b.tsx`, `concept_c.tsx` and `home.tsx` round 1's; `catalog.ts` is their data. It needs `PartChip` and `RoomPanel` exported from `mods_view.tsx` (this branch's only source change). The games' pictures (`static/art`) are the mods' own logos and GameTDB's box art, fetched for the mockups and not in git.
