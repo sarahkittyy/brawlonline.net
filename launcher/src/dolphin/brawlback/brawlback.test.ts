@@ -312,6 +312,14 @@ describe("Brawlback crossplay", () => {
       platform: "win32",
       arch: "x64",
       serverUrl: fake.serverUrl,
+      // As in player(): the latest release is the installed one, from a file. Without it a search
+      // first asks GitHub, which a CI runner may not answer within the test's time.
+      fetch: withLocalFiles(fetch),
+      release: {
+        version: "v1.0.0",
+        url: pathToFileURL(path.join(path.dirname(who.iso), "Brawlback-Windows.zip")).toString(),
+        size: 0,
+      },
       openUrl: () => undefined,
       loadSession: async () => who.session,
       saveSession: async () => undefined,
