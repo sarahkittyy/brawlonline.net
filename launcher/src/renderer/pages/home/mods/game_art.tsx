@@ -70,12 +70,16 @@ export const GameArt = ({
 }) => {
   const sources = gameArtSources(item, coversUrl);
   const [failed, setFailed] = useState<readonly string[]>([]);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const shown = sources.find((source) => !failed.includes(source.url)) ?? null;
+  // The disc mark stays until the picture is in: a site that is slow or down (GameTDB timed out for a while on
+  // 2026-12-02, Sarah's board: "nothing on prod for tvc") leaves the mark, not an empty frame, while the browser waits.
+  const ready = !!shown && loaded === shown.url;
   return (
     <span
       className={clsx(
         styles.art,
-        shown?.cover && styles.artCover,
+        ready && shown.cover && styles.artCover,
         markOwn && isPlayersOwn(item) && styles.artOwn,
         className,
       )}
@@ -83,17 +87,18 @@ export const GameArt = ({
       data-testid="game-art"
       data-own={(markOwn && isPlayersOwn(item)) || undefined}
     >
-      {shown ? (
+      {shown && (
         <img
           key={shown.url}
           src={shown.url}
           alt=""
           draggable={false}
+          style={ready ? undefined : { display: "none" }}
+          onLoad={() => setLoaded(shown.url)}
           onError={() => setFailed((urls) => [...urls, shown.url])}
         />
-      ) : (
-        <AlbumOutlinedIcon style={{ fontSize: Math.round(size * 0.55) }} />
       )}
+      {!ready && <AlbumOutlinedIcon style={{ fontSize: Math.round(size * 0.55) }} />}
     </span>
   );
 };
