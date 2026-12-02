@@ -64,6 +64,36 @@ This section is the current state: where an older section below differs, this on
 4. The catalog's own per-game Dolphin settings (REX ships `MMU = True`) are not carried.
 5. The page and the sidebar are still named "Other Games" (the names question of round 3 is open); Home's button carries the page's name.
 
+### 0.3 Downloading from the mods' official links (checked 2026-12-02, not built)
+
+Sarah, 2026-12-02: "check what it would take to get them all downloaded from their official release links. i think i'd generally prefer that whenever possible."
+
+Each official archive was read by Range requests (its zip directory, or REX's RAR headers) without downloading it:
+
+| Game | Official file | Card entry in it | Packing | Card bytes to fetch (our pack) |
+|---|---|---|---|---|
+| Project M 3.6 Reload Beta 0.2 | GitHub `AeonSSB/Project-M-Reload-Dolphin` `v3.6R_Beta_0.2`, `Project-M-Reload-Dolphin.Windows.zip` (1.83 GB) | `Project-M-Reload-Dolphin.Windows/user/Wii/sd.raw` | deflate | 1,803 MB (1,810 MB) |
+| Brawl Minus v5.1.5-1 | GitHub `MinuseryGames/Minusery-Dolphin` `v5.1.5-1`, `Minusery-Dolphin-v5.1.5-1-Windows.zip` (1.17 GB) | `Brawl Minus v5.1.5-1 Windows Dolphin/User/Wii/sd.raw` | deflate | 1,010 MB (1,021 MB) |
+| Project+ All-Stars v1.1.6 | GitHub `ilikepizza107/Project-Plus-All-Stars-Dolphin` `ASv1.1.6`, `Project.Plus.All.Stars.v1.1.6.Dolphin.Windows.zip` (1.79 GB) | `user/Wii/sd.raw` | deflate | 1,770 MB (1,777 MB) |
+| Cobalt X 1.34 | Google Drive file `1RyNZsZ6WK5FJEFzykf6e3zxlJ_U9cya4`, `Cobalt 1.34.zip` (9.19 GB) | `SD.raw` | deflate | 7,265 MB (7.27 GB) |
+| REX Raturdays TE 1.1.1 | Google Drive file `1VuRYvQGlbaDijjP5u0a7nOYFQDwOBQPx` (5.78 GB zip) | `Rex Raturdays TE 1.1.1/user/Wii/sd.raw` | **Deflate64** (zip method 9) | 3,672 MB (3,307 MB) |
+| REX 0½ Hotfix 1 (not in the store) | Google Drive file `1H3Rx4mLDNmPnkg1tAXixdeOA_VZlF549`, `REX Release 0½ Hotfix 1 - Dolphin.rar` (8.42 GB; it answered this time) | not reached: Drive answered 503 after a few hundred header reads | **RAR5**, not solid, method 3 | ? |
+
+The launcher files are small entries of the same archives, packed the same way as each archive's card. The card entries are the published cards' sizes byte for byte: the store was made from these same files.
+
+What it takes:
+
+- **The three GitHub games and Cobalt X: little new code.** `remote_zip.ts` already does this for Project+'s card (`ensureCard`): read the directory, Range-fetch one entry's packed bytes into a file that resumes, inflate it, check it. The catalog row gets a `source` (the address, the two entry names, the archive's size) beside or instead of `card.pack`; the launcher takes the card and the launcher file from it and checks them against what we publish (`card.index`, under 2 MB, or the card's SHA-256). About the same bytes as our pack.
+- **Raturdays needs a Deflate64 inflater.** Node's zlib, Windows' own `tar.exe` (libarchive 3.7.7, tried: "Unsupported ZIP compression method (9: deflation-64-bit)") and Dolphin's externals (zlib-ng, minizip-ng) cannot. Either a small TypeScript port of zlib's `contrib/infback9`, or 7-Zip.
+- **REX needs a RAR5 decoder:** 7-Zip bundled for Windows, macOS and Linux (signed with the launcher), fed the whole 8.4 GB, or a small archive made of the RAR's own headers around the one Range-fetched entry. Windows' and macOS' `tar` (libarchive) read RAR5; Linux has nothing by default. REX has never been through the sync test.
+- **A launcher release**, as for any downloader change. A mod's later releases stay catalog-only.
+
+What is lost against our packs:
+
+- **Updates fetch the whole card** (1 to 7 GB) instead of the chunks that changed.
+- **Disk at install:** the packed entry and the card side by side (Cobalt X: 7.3 + 8.6 GB), unless the inflate runs during the download.
+- **Google Drive is not dependable.** REX's public file answered "Quota exceeded" earlier on 2026-12-02 and worked later; Drive answered 503 to this check after a few hundred requests. The quota is per file and shared with the mod's own players, so sending ours there can lock theirs out too. A Drive file can be replaced in place under the same address; the check then fails until we publish again. GitHub release assets have none of this.
+
 ## 0-5. Round 5: Sarah's notes on round 4 (2026-12-02)
 
 Mockups: `run/design/play-anything/V-*.png`, `X-*.png`, `overview-round5.png`, `overview-round5-narrow-window.png` (earlier rounds in `round1/` .. `round4/`). This section is the current state; where an older section differs, this one holds.
