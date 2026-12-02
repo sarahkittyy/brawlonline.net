@@ -272,14 +272,21 @@ def direct_url(link: str) -> str:
     return link
 
 
+RANGE_BYTES = 256 * 1024 * 1024
+
+
 def download(link: str, out: Path) -> Path:
     """Downloads `link` to `out`, going on from where a part of it stopped."""
     url = direct_url(link)
     part = out.with_suffix(out.suffix + ".part")
     have = part.stat().st_size if part.exists() else 0
     started = time.time()
+    total = None
     while True:
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={have}-"})
+        # Ranges with an end: Google Drive refuses a whole popular file ("Quota exceeded", even as `bytes=N-`) and
+        # still serves it in bounded ranges (seen 2026-12-02 on REX's release).
+        last = have + RANGE_BYTES - 1 if total is None else min(have + RANGE_BYTES, total) - 1
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={have}-{last}"})
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
                 if "text/html" in (r.headers.get("Content-Type") or ""):
