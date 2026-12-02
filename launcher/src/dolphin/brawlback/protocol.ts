@@ -452,6 +452,8 @@ export function launchTicket(opts: {
   /** The game's Gecko codes file (`paths.geckoCodes`), null without one. */
   geckoCodes: Buffer | null;
   saveReplays: boolean;
+  /** The launcher's Music setting: off turns on their Dolphin's own music-off (only this player's). */
+  music?: boolean;
   game?: TicketGame;
 }): LaunchTicket {
   const game = opts.game ?? PPLUS_TICKET_GAME;
@@ -489,7 +491,7 @@ export function launchTicket(opts: {
     frame_boundary: match.frame_boundary,
     gecko_codes_path: paths.geckoCodes,
     wii_save_data_bin_path: "",
-    disable_project_plus_music: false,
+    disable_project_plus_music: opts.music === false,
     brawl_iso_path: "",
     project_plus_sd_path: "",
     sd_card_path: paths.card,

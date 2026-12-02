@@ -181,6 +181,7 @@ export default function setupBrawlbackIpc({
         localCard: () => dolphinManager.plainSdCardImage(),
         enabled: () => settingsManager.get().settings.brawlbackCrossplay,
         saveReplays: () => settingsManager.get().settings.enableNetplayReplays,
+        music: () => settingsManager.get().settings.enableMusic,
         closeOurGame: () => dolphinManager.closeNetplayForBrawlback(),
         // warn: main.log keeps warn and up in packaged builds; a match that did not start belongs in bug reports.
         log: (message) => log.warn(message),

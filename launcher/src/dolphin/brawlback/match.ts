@@ -169,6 +169,8 @@ export async function runMatch(opts: {
   disc: string;
   video: TicketVideo;
   saveReplays: boolean;
+  /** The launcher's Music setting (on when not given). */
+  music?: boolean;
   /** Extra Dolphin arguments (tests: window place, sound off). */
   extraArgs?: readonly string[];
   onStatus?: (status: DolphinStatus) => void;
@@ -201,6 +203,7 @@ export async function runMatch(opts: {
     video: opts.video,
     geckoCodes,
     saveReplays: opts.saveReplays,
+    music: opts.music,
     game: game.ticket,
   });
   await fs.promises.rm(statusFile, { force: true });

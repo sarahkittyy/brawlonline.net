@@ -137,6 +137,8 @@ export type BrawlbackOptions = {
   /** Settings `brawlbackCrossplay`. */
   enabled: () => boolean;
   saveReplays: () => boolean;
+  /** Settings `enableMusic` (on when not given). */
+  music?: () => boolean;
   /** Closes our own game, whatever it is doing; resolves once it is gone. */
   closeOurGame: () => Promise<void>;
   /** Extra arguments for Brawlback's Dolphin (tests). */
@@ -1537,6 +1539,7 @@ export class Brawlback {
         disc: iso,
         video,
         saveReplays: this.opts.saveReplays(),
+        music: this.opts.music?.() ?? true,
         extraArgs: this.opts.dolphinArgs,
         log: this.opts.log,
         onStatus: (status) => {

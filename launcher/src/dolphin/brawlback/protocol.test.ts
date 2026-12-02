@@ -69,6 +69,15 @@ describe("the launch ticket", () => {
     expect(ticket.session_fingerprint).toBe(CLIENT_FINGERPRINT);
   });
 
+  it("turns their Dolphin's music off for this player only when the launcher's Music is off", () => {
+    const on = launchTicket({ match, paths, video, geckoCodes: Buffer.from(CODES), saveReplays: true });
+    const off = launchTicket({ match, paths, video, geckoCodes: Buffer.from(CODES), saveReplays: true, music: false });
+    expect(on.disable_project_plus_music).toBe(false);
+    expect(off.disable_project_plus_music).toBe(true);
+    // A player's own: a peer with the other Music setting still plays with them.
+    expect(off.session_fingerprint).toBe(CLIENT_FINGERPRINT);
+  });
+
   it("carries the match, the files and no fields of its own", () => {
     const ticket = launchTicket({ match, paths, video, geckoCodes: Buffer.from(CODES), saveReplays: true });
     expect(ticket).toMatchObject({
