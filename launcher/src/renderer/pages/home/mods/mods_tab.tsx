@@ -37,7 +37,7 @@ import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
-import { ADDONS_SETTINGS_PATH } from "@/pages/settings/addons_settings/paths";
+import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
 import { useServices } from "@/services";
 
 import type { AddBuildInitial, SaveSectionProps } from "./add_build_dialog";
@@ -487,7 +487,7 @@ export const ModsTab = React.memo(function ModsTab() {
             void connectBrawlback().finally(() => setBrawlbackBusy(false));
           },
           onCancelConnect: cancelBrawlbackConnect,
-          onSetUp: () => navigate(ADDONS_SETTINGS_PATH),
+          onSetUp: () => navigate(ADDONS_SETTINGS_PATH, { state: BRAWLBACK_FLASH_STATE }),
           // Main's reason (full, a wrong password, gone, a game that can't be played here), as it gives it.
           onJoin: (room, password) => {
             setBrawlbackJoining(room.id);

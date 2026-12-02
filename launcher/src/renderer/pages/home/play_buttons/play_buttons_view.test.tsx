@@ -111,6 +111,23 @@ describe("PlayButtonsView with Brawlback crossplay", () => {
     expect(getByTestId("brawlback-toggle")).not.toBeNull();
   });
 
+  it("is crossed out before Brawlback is set up, and a click goes to its card instead of changing anything", () => {
+    const onSetUp = vi.fn();
+    const { container, getByTestId } = render(
+      <PlayButtonsView etas={{ unranked: 28, ranked: null }} brawlback={{ onSetUp }} onPlay={vi.fn()} />,
+    );
+    const toggle = getByTestId("brawlback-toggle");
+    expect(toggle.querySelector("[data-testid=brawlback-mark]")).not.toBeNull();
+    expect(toggle.getAttribute("aria-label")).toBe("Brawlback");
+    // Not a switch yet: no pressed state, crossed out by its class.
+    expect(toggle.hasAttribute("aria-pressed")).toBe(false);
+    expect(toggle.className).toMatch(/off/);
+    expect(getByTestId("play-unranked-eta").parentElement).toBe(toggle.closest("span[class]")?.parentElement);
+    expect(container.textContent).not.toContain("Brawlback");
+    fireEvent.click(toggle);
+    expect(onSetUp).toHaveBeenCalledTimes(1);
+  });
+
   it("can't be changed while a Play is handed to the game", () => {
     const onChange = vi.fn();
     const { getByTestId } = render(

@@ -2,7 +2,7 @@
    that EmissaryRecomp does not play Brawlback's matches. */
 
 /* Home's Brawlback button: the logo in a small round button beside Unranked's ETA; crossed out and dimmed while
-   Unranked does not search Brawlback. */
+   Unranked does not search Brawlback (also before Brawlback is set up, when it leads to its card). */
 .toggleSlot {
   display: inline-flex;
 }
@@ -27,12 +27,12 @@
   border-color: rgb(255 255 255 / 35%);
 }
 
-.toggle[aria-pressed="false"] > svg {
+.off > svg {
   opacity: 0.4;
 }
 
 /* The line through it, from the lower left to the upper right, with a dark edge so it reads over the logo. */
-.toggle[aria-pressed="false"]::after {
+.off::after {
   content: "";
   position: absolute;
   left: 2px;

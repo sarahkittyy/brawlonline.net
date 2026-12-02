@@ -5,7 +5,7 @@ import { formatBytes } from "@common/disk_space";
 import { BRAWLBACK_NAME, BRAWLBACK_SITE_URL } from "@dolphin/brawlback/types";
 import { EMISSARY_REPO_URL } from "@dolphin/emissary/types";
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
 import {
@@ -37,15 +37,20 @@ import { TrainingSettings } from "../training_settings/training_settings";
 import { AddonsSettingsMessages as Messages } from "./addons_settings.messages";
 import { BrawlbackSettingView } from "./brawlback_setting_view";
 import { EmissarySettingView } from "./emissary_setting_view";
-import { GAME_SETTINGS_PATH } from "./paths";
+import { flashesBrawlback, GAME_SETTINGS_PATH } from "./paths";
+
+/** How long Brawlback's card flashes when Home's Brawlback button brought the player here (its animation's length). */
+const BRAWLBACK_FLASH_MS = 2000;
 
 export const AddonsSettings = React.memo(function AddonsSettings() {
   const state = useEmissary((s) => s.state);
   const [autoUpdate, setAutoUpdate] = useEmissaryAutoUpdate();
   const [playWith, setPlayWith] = usePlayProjectPlusWith();
   const gameOpen = useDolphinStore((store) => store.netplayOpened);
-  // The card glows on the first visit since EmissaryRecomp came (use_emissary_hint.ts), and the way here stops glowing.
-  const [glow] = useState(() => !useEmissaryHint.getState().seen);
+  const location = useLocation();
+  // The card glows on the first visit since EmissaryRecomp came (use_emissary_hint.ts), and the way here stops glowing;
+  // not when Home's Brawlback button brought the player here: Brawlback's card is the one that flashes then.
+  const [glow] = useState(() => !useEmissaryHint.getState().seen && !flashesBrawlback(location.state));
   const { showError } = useToasts();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -54,6 +59,17 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
   const [crossplay, setCrossplay] = useBrawlbackCrossplay();
   const [brawlbackBusy, setBrawlbackBusy] = useState(false);
   const [confirmRemoveBrawlback, setConfirmRemoveBrawlback] = useState(false);
+  const [brawlbackFlash, setBrawlbackFlash] = useState(false);
+
+  // Home's Brawlback button, before Brawlback is set up, comes here with BRAWLBACK_FLASH_STATE: its card flashes.
+  useEffect(() => {
+    if (!flashesBrawlback(location.state)) {
+      return;
+    }
+    setBrawlbackFlash(true);
+    const timer = window.setTimeout(() => setBrawlbackFlash(false), BRAWLBACK_FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [location.key, location.state]);
 
   useEffect(() => {
     watchEmissary();
@@ -137,6 +153,7 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
         onOpenSite={() => void window.electron.shell.openExternal(BRAWLBACK_SITE_URL)}
         onChooseDisc={() => navigate(GAME_SETTINGS_PATH)}
         onCrossplay={(value) => void setCrossplay(value).catch(showError)}
+        flash={brawlbackFlash}
       />
       {/* Remove asks first, as EmissaryRecomp's: what goes is named by its folder and its size (no new words). */}
       <ConfirmationModal

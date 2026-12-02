@@ -38,8 +38,12 @@ its client's source (`protocol.ts` names the files) and checked against its rele
    like that this slider's here. maybe a separate icon button that's brawlback's logo, and it's
    either crossed out or not, default to not crossed out when you set up brawlback"). The card has
    the same as a switch (setting `brawlbackCrossplay`, on by default and turned on again whenever
-   an account is connected). Neither disconnects the account. A player who is not connected sees
-   nothing of this on Home.
+   an account is connected). Neither disconnects the account. A player who is not connected (or
+   whose set-up has not finished) sees the same button crossed out; a click opens Settings >
+   Add-ons, scrolled to Brawlback's card, which flashes gold twice (Sarah, 2026-12-02: "show the
+   brawlback icon on the main menu next to unranked. if you don't have it linked, it opens settings
+   > addons and gives a little glow flash to the brawlback add-on."). Other Games' "Set up" goes
+   there the same way. Only where Brawlback has no release (macOS) is there nothing on Home.
 4. **Whichever finds a match first wins.**
    - Ours: nothing changes; the launcher leaves Brawlback's queue.
    - Brawlback's: our game closes, Brawlback's Dolphin opens on the match, and the sidebar's box

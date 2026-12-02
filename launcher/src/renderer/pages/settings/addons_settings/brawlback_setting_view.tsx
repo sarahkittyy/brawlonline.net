@@ -17,7 +17,8 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
-import { useState } from "react";
+import { clsx } from "clsx";
+import { useEffect, useRef, useState } from "react";
 
 import { PlayButtonMessages } from "@/app/header/play_button/play_button.messages";
 import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
@@ -53,6 +54,8 @@ export type BrawlbackSettingViewProps = {
   onOpenSite: () => void;
   onChooseDisc: () => void;
   onCrossplay: (value: boolean) => void;
+  /** Home's Brawlback button brought the player here: the card is scrolled to and flashes (while true). */
+  flash?: boolean;
 };
 
 /**
@@ -121,7 +124,15 @@ export const BrawlbackSettingView = ({
   onOpenSite,
   onChooseDisc,
   onCrossplay,
+  flash = false,
 }: BrawlbackSettingViewProps) => {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const shown = state != null && state.status !== "unsupported";
+  useEffect(() => {
+    if (flash && shown) {
+      cardRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }
+  }, [flash, shown]);
   if (!state || state.status === "unsupported") {
     return null;
   }
@@ -144,7 +155,12 @@ export const BrawlbackSettingView = ({
         </span>
       }
     >
-      <div className={styles.card} data-testid="brawlback-card" data-status={status}>
+      <div
+        ref={cardRef}
+        className={clsx(styles.card, flash && styles.flash)}
+        data-testid="brawlback-card"
+        data-status={status}
+      >
         {signedIn ? (
           <>
             <div className={styles.account} data-testid="brawlback-account">

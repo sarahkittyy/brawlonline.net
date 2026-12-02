@@ -106,7 +106,7 @@ export const states: Record<string, BrawlbackState> = {
 };
 
 const card =
-  (state: BrawlbackState, emissary = false) =>
+  (state: BrawlbackState, emissary = false, flash = false) =>
   () =>
     (
       <div style={{ width: 640, padding: 16 }}>
@@ -124,6 +124,7 @@ const card =
           onOpenSite={noop}
           onChooseDisc={noop}
           onCrossplay={noop}
+          flash={flash}
         />
       </div>
     );
@@ -131,6 +132,8 @@ const card =
 /** This platform has no Brawlback release: no card at all. */
 export const Unsupported = card(states.unsupported);
 export const SignedOut = card(states.signedOut);
+/** Home's Brawlback button brought the player here: the card flashes (reload the story to see it again). */
+export const SignedOutFlash = card(states.signedOut, false, true);
 export const SignedOutAfterDisconnect = card(states.signedOutAfterDisconnect);
 export const SignedOutError = card(states.signedOutError);
 export const SigningIn = card(states.signingIn);

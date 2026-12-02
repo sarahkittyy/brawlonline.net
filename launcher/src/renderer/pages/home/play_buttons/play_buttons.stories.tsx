@@ -28,12 +28,22 @@ const withBrawlback = (on: boolean, emissary = false, updating = false) => (
 );
 
 /**
- * Brawlback's set-up is done: its button after Unranked's ETA, on (Unranked also searches Brawlback). Without a
- * Brawlback account, and during its set-up, Home is `Etas` above: nothing of Brawlback.
+ * Brawlback's set-up is done: its button after Unranked's ETA, on (Unranked also searches Brawlback). Where Brawlback
+ * can't be used (macOS), Home is `Etas` above: nothing of Brawlback.
  */
 export const BrawlbackOn = () => withBrawlback(true);
 /** Off: crossed out. */
 export const BrawlbackOff = () => withBrawlback(false);
+/** No Brawlback account (or its set-up): crossed out; a click opens Settings > Add-ons, whose Brawlback card flashes. */
+export const BrawlbackNotSetUp = () => (
+  <PlayButtonsView
+    etas={{ unranked: 28, ranked: null }}
+    twosQueue={2}
+    twosPlaying={8}
+    brawlback={{ onSetUp: noop }}
+    onPlay={noop}
+  />
+);
 /** Play Project+ with says EmissaryRecomp: the sentence under the row, in full. */
 export const BrawlbackOnWithEmissaryRecomp = () => withBrawlback(true, true);
 /** Off: EmissaryRecomp plays every match, so no sentence. */

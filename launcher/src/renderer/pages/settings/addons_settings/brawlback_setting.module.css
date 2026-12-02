@@ -5,6 +5,41 @@
   background: rgb(0 0 0 / 25%);
 }
 
+/* Home's Brawlback button brought the player here (addons_settings.tsx): two quick pulses of the hints' gold
+   (emissary_hint.module.css), then nothing; a still ring for the same time without motion. */
+.flash {
+  --brawlback-flash: 255 205 70;
+
+  box-shadow: 0 0 0 2px rgb(var(--brawlback-flash) / 85%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flash {
+    animation: brawlbackFlash 2s ease-in-out forwards;
+  }
+}
+
+@keyframes brawlbackFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--brawlback-flash) / 0%);
+  }
+
+  20%,
+  60% {
+    box-shadow: 0 0 0 2px rgb(var(--brawlback-flash) / 90%),
+      0 0 12px 3px rgb(var(--brawlback-flash) / 45%);
+  }
+
+  40% {
+    box-shadow: 0 0 0 1px rgb(var(--brawlback-flash) / 55%),
+      0 0 4px 1px rgb(var(--brawlback-flash) / 20%);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgb(var(--brawlback-flash) / 0%);
+  }
+}
+
 .name {
   display: inline-flex;
   align-items: center;

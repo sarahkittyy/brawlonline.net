@@ -226,6 +226,22 @@ describe("BrawlbackSettingView", () => {
     const { getByTestId } = view(ready({ connection: "retrying", online: null, error: "Lost the connection." }));
     expect(getByTestId("brawlback-error").textContent).toBe("Lost the connection.");
   });
+
+  it("flashes and is scrolled to while Home's Brawlback button brought the player here", () => {
+    const scrolled = vi.fn();
+    const scrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      const { getByTestId, rerender, props } = view(state(), { flash: true });
+      expect(getByTestId("brawlback-card").className).toMatch(/flash/);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      rerender(<BrawlbackSettingView {...props} flash={false} />);
+      expect(getByTestId("brawlback-card").className).not.toMatch(/flash/);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = scrollIntoView;
+    }
+  });
 });
 
 describe("BrawlbackSettingView while Brawlback is ahead of the launcher (outdated)", () => {
@@ -272,11 +288,13 @@ describe("BrawlbackSettingView while Brawlback is ahead of the launcher (outdate
 describe("Brawlback's mark around the launcher", () => {
   afterEach(cleanup);
 
-  it("is Home's button beside Unranked once the set-up is done, and nowhere on Home before", () => {
+  it("is Home's button beside Unranked, before the set-up too, and nowhere on Home where it can't be used", () => {
     const { rerender, container } = render(
       <PlayButtonsView brawlback={{ on: true, onChange: vi.fn() }} onPlay={vi.fn()} />,
     );
     expect(container.querySelectorAll("[data-testid=brawlback-mark]")).toHaveLength(1);
+    expect(container.querySelector("[data-testid=brawlback-toggle] [data-testid=brawlback-mark]")).not.toBeNull();
+    rerender(<PlayButtonsView brawlback={{ onSetUp: vi.fn() }} onPlay={vi.fn()} />);
     expect(container.querySelector("[data-testid=brawlback-toggle] [data-testid=brawlback-mark]")).not.toBeNull();
     rerender(<PlayButtonsView onPlay={vi.fn()} />);
     expect(container.querySelector("[data-testid=brawlback-mark]")).toBeNull();

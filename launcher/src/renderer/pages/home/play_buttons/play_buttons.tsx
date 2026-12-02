@@ -1,11 +1,13 @@
 import type { QueueTarget } from "@dolphin/hand_off_target";
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
 import { useBrawlbackCrossplay, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
+import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
 
 import { PlayButtonsView } from "./play_buttons_view";
 
@@ -14,10 +16,11 @@ import { PlayButtonsView } from "./play_buttons_view";
  * it isn't running (a `queue` hand-off, docs/rooms-protocol.md §5). 2v2's counts come from the room list's poll
  * (`GET /v1/rooms` `queues` and `playing`).
  *
- * Brawlback crossplay: once its set-up is done, Brawlback's button beside Unranked's (the `brawlbackCrossplay` setting,
- * the same as the switch on Settings > Add-ons' card), also while a newer Brawlback release is being installed. In any
- * other state (no account, the set-up, "outdated") Home shows nothing of Brawlback: connecting an account is
- * Settings > Add-ons' and Other Games'.
+ * Brawlback crossplay: Brawlback's button beside Unranked's. Once its set-up is done (also while a newer Brawlback
+ * release is being installed) it is the `brawlbackCrossplay` setting, the same as the switch on Settings > Add-ons'
+ * card. In any other state (no account, the set-up, "outdated") it is crossed out and opens that card, which flashes
+ * (Sarah's board, 2026-12-02: "if you don't have it linked, it opens settings > addons and gives a little glow flash
+ * to the brawlback add-on."). Nothing where Brawlback can't be used (macOS) or before main has said which.
  */
 export const PlayButtons = React.memo(function PlayButtons() {
   const { uid, query } = useRoomList();
@@ -27,6 +30,7 @@ export const PlayButtons = React.memo(function PlayButtons() {
   const [crossplay, setCrossplay] = useBrawlbackCrossplay();
   const [playWith] = usePlayProjectPlusWith();
   const { showError } = useToasts();
+  const navigate = useNavigate();
 
   const play = async (queue: QueueTarget) => {
     setStarting(queue);
@@ -55,6 +59,8 @@ export const PlayButtons = React.memo(function PlayButtons() {
               updating: brawlbackUpdating(brawlback),
               onChange: (on) => void setCrossplay(on).catch(showError),
             }
+          : brawlback && brawlback.status !== "unsupported"
+          ? { onSetUp: () => navigate(ADDONS_SETTINGS_PATH, { state: BRAWLBACK_FLASH_STATE }) }
           : undefined
       }
       onPlay={(q) => void play(q)}
