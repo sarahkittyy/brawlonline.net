@@ -393,7 +393,7 @@ export const SdCardDialog = ({
 };
 
 /** One part of a game as rooms compare it ("Brawl: 3f9a1c"), with how the player's compares. */
-const PartChip = ({
+export const PartChip = ({
   label,
   hash,
   match,
@@ -937,7 +937,7 @@ const PublicLabel = ({ isPublic }: { isPublic: boolean }) => (
   </span>
 );
 
-const RoomPanel = ({
+export const RoomPanel = ({
   status,
   onRequest,
   onCopyCode,
