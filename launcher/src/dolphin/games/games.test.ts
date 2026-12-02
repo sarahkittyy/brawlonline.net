@@ -247,6 +247,18 @@ describe("the catalog", () => {
         { launcher: sha, file: "art/b.png" },
       ]),
     ).toEqual([{ launcher: sha, art: { url: "https://host/games/art/a.png", cover: true } }]);
+    // A rule with a card is the card's, whatever launcher it names beside it; the first of each holds.
+    const card = "e".repeat(64);
+    expect(
+      icons([
+        { card, launcher: sha, file: "art/vs.png" },
+        { launcher: sha, file: "art/rex.png" },
+        { card, file: "art/late.png" },
+      ]),
+    ).toEqual([
+      { card, art: { url: "https://host/games/art/vs.png", cover: false } },
+      { launcher: sha, art: { url: "https://host/games/art/rex.png", cover: false } },
+    ]);
     expect(icons(undefined)).toEqual([]);
     expect(parseCatalogIcons("<html>", "https://host/")).toEqual([]);
   });

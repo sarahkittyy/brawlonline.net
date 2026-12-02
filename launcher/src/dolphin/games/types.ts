@@ -34,10 +34,13 @@ export type CatalogGame = {
 };
 
 /**
- * A picture for a mod the player added themselves, told by its launcher file's SHA-256 (as known_builds.ts names
- * mods): the catalog's `icons`, so a picture is added or changed without a launcher release.
+ * A picture for a mod the player added themselves: the catalog's `icons`, so a picture is added or changed without
+ * a launcher release. Told by its SD card (`card`, the card's root as rooms compare it), or else by its launcher
+ * file's SHA-256 (`launcher`, as known_builds.ts names mods). The card says more: REX Raturdays TE boots with the
+ * very file REX's offline build does, and only their cards differ, so a rule with a card comes before one with a
+ * launcher alone.
  */
-export type CatalogIcon = { launcher: string; art: { url: string; cover: boolean } };
+export type CatalogIcon = { launcher?: string; card?: string; art: { url: string; cover: boolean } };
 
 /** What the launcher has of a game: its files are in `<games>/<id>/`. */
 export type InstalledGame = {

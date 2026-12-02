@@ -65,7 +65,8 @@ describe("the games of the page", () => {
       catalogDisc: DISC,
     });
     expect(items.map((i) => [i.key, i.name, i.inQueue, i.inGame])).toEqual([
-      ["catalog:rex", "REX", 1, 4],
+      // The one waiting alone in AAAA is in queue, not also in game.
+      ["catalog:rex", "REX", 1, 3],
       ["catalog:cobalt", "COBALT", 0, 2],
     ]);
     expect(items.map(needsDownload)).toEqual(["update", "install"]);
@@ -91,15 +92,28 @@ describe("the games of the page", () => {
     const rex = build("rex", { parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "rex-card" } });
     const minus = build("minus", { parts: { disc: DISC, launcher: sha("7"), sd: true, sdCard: "my-minus-card" } });
     const other = build("other", { parts: { disc: DISC, launcher: sha("9"), sd: true, sdCard: "other-card" } });
+    // The player's own Raturdays (the catalog's card, the launcher REX has a rule for), and a mod only its card tells.
+    const ownRaturdays = build("mine", {
+      parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "raturdays-card" },
+    });
+    const byCard = build("bycard", { parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: sha("c") } });
     const pplus = build("pplus", { builtIn: true, parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "p" } });
     const games = {
       ...state([
         withArt(entry("raturdays", "installed"), "vs.png", sha("5")),
         withArt(entry("minus", "notInstalled"), "minus.png", sha("7")),
       ]),
-      icons: [{ launcher: sha("5"), art: { url: "https://s/art/rex.png", cover: false } }],
+      icons: [
+        { card: sha("c"), art: { url: "https://s/art/bycard.png", cover: false } },
+        { launcher: sha("5"), art: { url: "https://s/art/rex.png", cover: false } },
+      ],
     };
-    const items = buildGameItems({ ...base, builds: [pplus, raturdays, rex, minus, other], games, rooms: [] });
+    const items = buildGameItems({
+      ...base,
+      builds: [pplus, raturdays, rex, minus, other, ownRaturdays, byCard],
+      games,
+      rooms: [],
+    });
     const art = Object.fromEntries(items.map((i) => [i.key, i.art?.url]));
     expect(art).toEqual({
       // Project+ keeps its own logo.
@@ -110,6 +124,9 @@ describe("the games of the page", () => {
       // The player's own copy of a catalog game: that game's picture.
       "game:minus": "https://s/art/minus.png",
       "game:other": undefined,
+      // The card says which mod it is, before the launcher two mods share.
+      "game:mine": "https://s/art/vs.png",
+      "game:bycard": "https://s/art/bycard.png",
       "catalog:minus": "https://s/art/minus.png",
     });
   });
@@ -160,7 +177,8 @@ describe("the games of the page", () => {
       rooms: [rexRoom, kartRoom],
     });
     expect(Object.fromEntries(withRex.map((i) => [i.key, [i.inQueue, i.inGame]]))).toEqual({
-      "game:rex": [1, 1],
+      // The host waiting alone: in queue only (Sarah's board, 2026-12-02: "1 in queue · 1 in game").
+      "game:rex": [1, 0],
       // Nobody can be met there: none in queue.
       "game:kart": [0, 1],
       "game:pplus": [0, 0],

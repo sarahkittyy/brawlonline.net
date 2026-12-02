@@ -113,8 +113,11 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
 }
 
 /**
- * The catalog's pictures for mods by their launcher file (`icons`: `{ launcher: <sha256>, file | url, cover? }`).
- * None from a catalog without them, or one that cannot be read: pictures are never worth an error.
+ * The catalog's pictures for mods players add themselves (`icons`: `{ card?: <root>, launcher?: <sha256>, file |
+ * url, cover? }`). A rule with a `card` is that card's, whatever launcher it names (it names one for the launchers
+ * from before cards, which take the first rule of each launcher); a rule without is its launcher's. The first rule
+ * of a card or of a launcher holds. None from a catalog without them, or one that cannot be read: pictures are
+ * never worth an error.
  */
 export function parseCatalogIcons(json: string, base: string): CatalogIcon[] {
   let value: unknown;
@@ -129,11 +132,16 @@ export function parseCatalogIcons(json: string, base: string): CatalogIcon[] {
   const icons: CatalogIcon[] = [];
   const seen = new Set<string>();
   for (const entry of value.icons.slice(0, MAX_ICONS)) {
-    const launcher = isObject(entry) ? hex(entry.launcher, 64) : null;
-    const url = isObject(entry) ? fileUrl(entry, base) : null;
-    if (launcher && url && !seen.has(launcher)) {
-      seen.add(launcher);
-      icons.push({ launcher, art: { url, cover: isObject(entry) && entry.cover === true } });
+    if (!isObject(entry)) {
+      continue;
+    }
+    const card = hex(entry.card, 64);
+    const launcher = hex(entry.launcher, 64);
+    const url = fileUrl(entry, base);
+    const key = card ? `card:${card}` : launcher ? `launcher:${launcher}` : null;
+    if (key && url && !seen.has(key)) {
+      seen.add(key);
+      icons.push({ ...(card ? { card } : { launcher: launcher! }), art: { url, cover: entry.cover === true } });
     }
   }
   return icons;

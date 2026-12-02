@@ -25,7 +25,10 @@ export type GameItem = {
   entry?: GameEntry;
   /** Brawl Online's own Project+: its Play is Unranked. */
   pplus: boolean;
-  /** Players waiting alone in a public room of it, and all the players in its public rooms. */
+  /**
+   * Players waiting alone in a public room of it (what a search would meet), and the other players in its public
+   * rooms: one player is never both (Sarah's board, 2026-12-02: "1 in queue · 1 in game" for a lone host).
+   */
   inQueue: number;
   inGame: number;
   starred: boolean;
@@ -107,10 +110,11 @@ function counts(rooms: PublicModRoom[], input: RoomGameInput) {
       continue;
     }
     const at = by.get(game.key) ?? { inQueue: 0, inGame: 0 };
-    at.inGame += room.players;
-    // A search meets a player who waits alone in a room it can join.
+    // A search meets a player who waits alone in a room it can join: in queue, not in game, as Unranked's counts.
     if (game.joinable && room.players === 1 && room.open > 1) {
       at.inQueue += 1;
+    } else {
+      at.inGame += room.players;
     }
     by.set(game.key, at);
   }
@@ -136,17 +140,31 @@ export function buildGameItems(input: {
 }): GameItem[] {
   const { builds, games, rooms, starred, recent, order } = input;
   const entries = new Map((games?.games ?? []).map((e) => [e.game.id, e]));
-  // A game the player added themselves, by its launcher file: the catalog's picture for that mod (`icons`), else
-  // the picture of the catalog game with the same launcher (their own copy of it).
-  const launcherArt = new Map<string, { url: string; cover: boolean }>();
+  // A game the player added themselves. By its card first: a catalog game's card is that game (their own copy of
+  // it), and so is a card the catalog's `icons` name. Then by its launcher file: the `icons`' rule for it, else the
+  // catalog game with the same launcher. The card first, because two mods can boot with the same file (REX
+  // Raturdays TE and REX's offline build; Sarah's board, 2026-12-02: "raturdays thumbnail is not the one i gave").
+  type Art = { url: string; cover: boolean };
+  const cardArt = new Map<string, Art>();
+  const launcherArt = new Map<string, Art>();
   for (const e of games?.games ?? []) {
     if (e.game.art) {
       launcherArt.set(e.game.launcher.sha256, e.game.art);
+      if (e.game.card.root) {
+        cardArt.set(e.game.card.root, e.game.art);
+      }
     }
   }
   for (const icon of games?.icons ?? []) {
-    launcherArt.set(icon.launcher, icon.art);
+    if (icon.card) {
+      cardArt.set(icon.card, icon.art);
+    } else if (icon.launcher) {
+      launcherArt.set(icon.launcher, icon.art);
+    }
   }
+  const ownArt = (build: ModBuild): Art | undefined =>
+    (build.sdPath && build.parts?.sdCard ? cardArt.get(build.parts.sdCard) : undefined) ??
+    (build.parts?.launcher ? launcherArt.get(build.parts.launcher) : undefined);
   const playing = counts(rooms, {
     builds,
     entries: games?.games ?? [],
@@ -162,7 +180,7 @@ export function buildGameItems(input: {
     const key = buildKey(build);
     seen.add(key);
     const live = pplus && input.unranked ? input.unranked : playing(key);
-    const art = entry?.game.art ?? (build.parts?.launcher ? launcherArt.get(build.parts.launcher) : undefined);
+    const art = entry?.game.art ?? ownArt(build);
     items.push({
       key,
       name: nameOf(build, entry),
@@ -200,6 +218,9 @@ export function buildGameItems(input: {
   return sortGameItems(items, order);
 }
 
+/** Everyone playing a game: those waiting for a search and those in its rooms. */
+export const playersOf = (item: GameItem) => item.inQueue + item.inGame;
+
 /** Starred games first, always; then by the order picked. Equal games keep the list's own order. */
 export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
   const by =
@@ -207,7 +228,7 @@ export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
       ? (a: GameItem, b: GameItem) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })
       : order === "recent"
       ? (a: GameItem, b: GameItem) => b.lastPlayed - a.lastPlayed
-      : (a: GameItem, b: GameItem) => b.inGame - a.inGame;
+      : (a: GameItem, b: GameItem) => playersOf(b) - playersOf(a);
   return items
     .map((item, at) => ({ item, at }))
     .sort((a, b) => Number(b.item.starred) - Number(a.item.starred) || by(a.item, b.item) || a.at - b.at)

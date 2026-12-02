@@ -20,7 +20,7 @@ for it: publishing writes a new release beside the old one and points catalog.js
     python tools/games/games.py check --store <dir> [--id rex]          rebuild each card from the store and compare
     python tools/games/games.py covers --store <dir> RSBE01 RMCE01      discs' box art for the list, by game ID
     python tools/games/games.py art --store <dir> --id rex --art x.png  change a game's picture
-    python tools/games/games.py icon --store <dir> --launcher <file or sha256> --art x.png
+    python tools/games/games.py icon --store <dir> --launcher <file or sha256> [--card <root>] --art x.png
                                                                         a picture for a mod players add themselves
     python tools/games/games.py serve --store <dir> [--port 8787]       serve the store (Range requests), for tests
 
@@ -401,18 +401,26 @@ def set_art(args) -> None:
 
 def set_icon(args) -> None:
     """A picture for a mod that players add themselves (it is no game of the catalog, or they have their own copy),
-    told by its launcher file: the file itself, or its SHA-256."""
+    told by its launcher file (the file itself, or its SHA-256), or by its card (`--card`, the card's root as
+    DolphinTool sdhash gives it): two mods can boot with the same file, and then only the card tells them apart.
+    Rules with a card are kept first: a launcher from before cards takes the first rule of each launcher."""
     store = Path(args.store)
     launcher = args.launcher.lower()
     if not re.fullmatch(r"[0-9a-f]{64}", launcher):
         launcher = sha256_file(Path(args.launcher))
+    card = (args.card or "").lower()
+    if card and not re.fullmatch(r"[0-9a-f]{64}", card):
+        raise SystemExit("--card is a card's root: 64 hex digits (DolphinTool sdhash)")
     catalog = read_catalog(store)
-    icons = [i for i in catalog.get("icons", []) if i.get("launcher") != launcher]
+    same = (lambda i: i.get("card") == card) if card else (lambda i: not i.get("card") and i.get("launcher") == launcher)
+    icons = [i for i in catalog.get("icons", []) if not same(i)]
     if args.art:
-        entry = {"launcher": launcher, **store_art(store, args.name or launcher[:12], args.art, args.cover)}
+        entry = {**({"card": card} if card else {}), "launcher": launcher,
+                 **store_art(store, args.name or launcher[:12], args.art, args.cover)}
         if args.name:
             entry["name"] = args.name
         icons.append(entry)
+    icons.sort(key=lambda i: 0 if i.get("card") else 1)
     catalog["icons"] = icons
     write_catalog(store, catalog)
     print(f"{args.name or launcher[:12]}: {'art/' + Path(icons[-1]['file']).name if args.art else 'no picture'}", flush=True)
@@ -615,6 +623,7 @@ def main() -> None:
     i = sub.add_parser("icon", help="a picture for a mod players add themselves, by its launcher file")
     i.add_argument("--store", required=True)
     i.add_argument("--launcher", required=True, help="the launcher file, or its SHA-256")
+    i.add_argument("--card", help="the card's root: the rule is for this card only")
     i.add_argument("--art", help="the picture; without it the mod's picture is taken away")
     i.add_argument("--cover", action="store_true", help="the picture is box art, not a logo")
     i.add_argument("--name", help="what the mod is, for whoever reads the catalog")
