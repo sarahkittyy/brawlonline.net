@@ -5,6 +5,7 @@ import { QUEUE_UNRANKED } from "@dolphin/hand_off_target";
 import type {
   ModBuild,
   ModBuildCodes,
+  ModBuildFile,
   ModBuildInput,
   ModCodeLists,
   ModRoomRequest,
@@ -229,6 +230,13 @@ export const ModsTab = React.memo(function ModsTab() {
   const start = useCallback(
     async (build: ModBuild, run: () => Promise<void>) => {
       setError(null);
+      // A file the player picked that is gone (moved, renamed): the game's edit window, that field red, to pick it
+      // again (Sarah's board, 2026-12-02), not a line over the page.
+      const missing = build.builtIn ? [] : await missingFiles(build.id);
+      if (missing.length > 0) {
+        openEdit(build, undefined, missing);
+        return;
+      }
       try {
         if (!(await ensureOnline())) {
           return;
@@ -246,6 +254,7 @@ export const ModsTab = React.memo(function ModsTab() {
         setStartingBuildId(null);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [ensureOnline],
   );
 
@@ -447,8 +456,18 @@ export const ModsTab = React.memo(function ModsTab() {
     }
   };
 
-  // The edit window: the game's files, and a Wii game's save.
-  const openEdit = (build: ModBuild, highlight?: AddBuildInitial["highlight"]) => {
+  // The game's files that are gone; none when the check fails or takes long (a drive that does not answer).
+  const missingFiles = (id: string): Promise<ModBuildFile[]> =>
+    Promise.race([
+      modsService.missingFiles(id).catch(() => []),
+      new Promise<ModBuildFile[]>((resolve) => setTimeout(() => resolve([]), 2000)),
+    ]);
+
+  // The edit window: the game's files (any that are gone in red), and a Wii game's save.
+  const editBuild = async (build: ModBuild) => {
+    openEdit(build, undefined, build.builtIn ? [] : await missingFiles(build.id));
+  };
+  const openEdit = (build: ModBuild, highlight?: AddBuildInitial["highlight"], missing?: ModBuildFile[]) => {
     setEditingId(build.id);
     // A name the launcher picked shows empty, so it keeps following the game's files.
     setAdding({
@@ -459,6 +478,7 @@ export const ModsTab = React.memo(function ModsTab() {
       launcherPath: build.launcherPath ?? null,
       sdPath: build.sdPath ?? null,
       highlight,
+      missing,
     });
     saveFor.current = build.id;
     setSaveInfo("loading");
@@ -597,7 +617,7 @@ export const ModsTab = React.memo(function ModsTab() {
           setEditingId(null);
           setAdding({ kind: "game", name: "", discPath: null, launcherPath: null, sdPath: null });
         }}
-        onEditBuild={(build) => openEdit(build)}
+        onEditBuild={(build) => void editBuild(build)}
         onAddFolder={() => void onAddFolder()}
         onRemoveBuild={(build) => void modsService.removeBuild(build.id).catch(showError)}
         onCodes={openCodes}

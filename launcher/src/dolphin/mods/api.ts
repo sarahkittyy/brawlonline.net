@@ -14,6 +14,7 @@ import {
   ipc_modsInspectFolder,
   ipc_modsJoin,
   ipc_modsJoinByCode,
+  ipc_modsMissingFiles,
   ipc_modsOpenSaveFolder,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
@@ -81,6 +82,10 @@ const modsApi: ModsService = {
   },
   async dismissError() {
     await ipc_modsDismissError.renderer!.trigger({});
+  },
+  async missingFiles(id) {
+    const { result } = await ipc_modsMissingFiles.renderer!.trigger({ id });
+    return result.files;
   },
   async saveInfo(id) {
     const { result } = await ipc_modsSaveInfo.renderer!.trigger({ id });

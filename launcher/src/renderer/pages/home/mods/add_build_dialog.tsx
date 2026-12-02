@@ -1,4 +1,4 @@
-import type { ModBuildInput, ModSaveInfo } from "@dolphin/mods/types";
+import type { ModBuildFile, ModBuildInput, ModSaveInfo } from "@dolphin/mods/types";
 import ArrowDropDownRoundedIcon from "@mui/icons-material/ArrowDropDownRounded";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -33,6 +33,9 @@ export type AddBuildInitial = {
   /** The field a room pointed at (its disc or SD card differs from the room's): it pulses gold
    * until it is clicked. */
   highlight?: "disc" | "sd";
+  /** Files of the game that are no longer where they were picked: each shows red with what to do until another
+   * is selected. */
+  missing?: ModBuildFile[];
   /** A built-in game being edited (Brawl Online's own P+, or Brawl): its files are not the player's
    * to change, only its save. */
   builtIn?: boolean;
@@ -154,6 +157,14 @@ export const AddBuildDialog = ({
     },
   });
 
+  // A file that is gone stays red until another is picked (or it is cleared).
+  const missing = (field: ModBuildFile, value: string | null) => {
+    const picked = { disc: initial?.discPath, launcher: initial?.launcherPath, sd: initial?.sdPath }[field];
+    return !!value && value === picked && !!initial?.missing?.includes(field);
+  };
+  const missingNote = (field: ModBuildFile, value: string | null, text: string) =>
+    missing(field, value) ? <div className={styles.missingFile}>{text}</div> : null;
+
   const add = async () => {
     if (!discPath) {
       return;
@@ -222,7 +233,9 @@ export const AddBuildDialog = ({
             placeholder={Messages.discHelp()}
             onSelect={setDiscPath}
             options={{ filters: DISC_FILTERS }}
+            error={missing("disc", discPath)}
           />
+          {missingNote("disc", discPath, Messages.discMissing())}
         </div>
         <div>
           <div>{Messages.launcher()}</div>
@@ -232,7 +245,9 @@ export const AddBuildDialog = ({
             onSelect={setLauncherPath}
             options={{ filters: DOL_FILTERS }}
             endAdornment={clearButton(launcherPath, () => setLauncherPath(null))}
+            error={missing("launcher", launcherPath)}
           />
+          {missingNote("launcher", launcherPath, Messages.launcherMissing())}
         </div>
         <div {...pulse("sd")}>
           <div>{Messages.sdCard()}</div>
@@ -242,7 +257,9 @@ export const AddBuildDialog = ({
             onSelect={setSdPath}
             options={{ filters: SD_FILTERS }}
             endAdornment={clearButton(sdPath, () => setSdPath(null))}
+            error={missing("sd", sdPath)}
           />
+          {missingNote("sd", sdPath, Messages.sdCardMissing())}
         </div>
         {initial?.kind === "edit" && save && (
           <>

@@ -710,6 +710,13 @@
   color: #f5c542;
 }
 
+/* A file of the game that is gone (add_build_dialog.tsx). */
+.missingFile {
+  margin-top: 6px;
+  color: var(--mui-palette-error-main, #f44336);
+  font-size: 14px;
+}
+
 /* The edit window's save data (add_build_dialog.tsx). */
 .saveLine {
   margin-top: 4px;

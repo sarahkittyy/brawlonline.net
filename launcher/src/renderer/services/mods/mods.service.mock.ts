@@ -2,6 +2,7 @@ import type {
   DolphinControllers,
   ModBuild,
   ModBuildCodes,
+  ModBuildFile,
   ModBuildInput,
   ModCode,
   ModCodeLists,
@@ -290,6 +291,10 @@ class MockModsClient implements ModsService {
 
   async dismissError() {
     // No Dolphin closes in dev mode.
+  }
+
+  async missingFiles(): Promise<ModBuildFile[]> {
+    return [];
   }
 
   async saveInfo(id: string): Promise<ModSaveInfo | null> {

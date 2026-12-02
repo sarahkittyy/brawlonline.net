@@ -170,6 +170,20 @@ describe("rehashChanged", () => {
   });
 });
 
+describe("missingFiles", () => {
+  it("names the files of a game that are no longer where they were picked (Play opens its edit window on them)", async () => {
+    const sdPath = path.join(tmp, "sd.raw");
+    await writeFile(sdPath, "card");
+    const moved = await oldBuild("moved", { launcherPath: path.join(tmp, "gone", "boot.dol"), sdPath });
+    const { mods } = manager([moved, await oldBuild("fine")]);
+    expect(await mods.missingFiles("fine")).toEqual([]);
+    expect(await mods.missingFiles("moved")).toEqual(["launcher"]);
+    await rm(moved.discPath);
+    await rm(sdPath);
+    expect(await mods.missingFiles("moved")).toEqual(["disc", "launcher", "sd"]);
+  });
+});
+
 describe("a new Wii game's save", () => {
   const BRAWL = "0001000052534245";
   const brawlData = (root: string) => path.join(root, "Wii", "title", "00010000", "52534245", "data");

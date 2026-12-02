@@ -15,6 +15,7 @@ export const ModsMessages = {
   partsTooltip: () =>
     "Rooms compare these: the disc must be the same, and a different SD card is downloaded from the host when you join.",
   checking: (percent: number) => `Checking files… ${percent}%`,
+  unpacking: (percent: number) => `Unpacking… ${percent}%`,
   checkingDisc: () => "Checking the disc…",
   hashFailed: (name: string, error: string) => `Couldn't check ${name}: ${error}`,
   edit: () => "Edit",
@@ -104,6 +105,10 @@ export const ModsMessages = {
   launcherHelp: () => "A mod's .dol or .elf. Leave empty to play the disc.",
   sdCard: () => "SD card image (optional)",
   sdCardHelp: () => "The mod's SD card image, if it has one.",
+  // A file of the game is no longer where it was picked (Sarah's words, 2026-12-02 board, for the disc).
+  discMissing: () => "ISO is missing. Select a new one.",
+  launcherMissing: () => "Launcher is missing. Select a new one.",
+  sdCardMissing: () => "SD card is missing. Select a new one.",
   clear: () => "Clear",
   cancel: () => "Cancel",
   add: () => "Add",

@@ -18,10 +18,12 @@ type PathInputProps = {
   tooltipText?: string;
   /** The button's text (default "Select"). */
   buttonText?: string;
+  /** The path is wrong (its file is gone): the box shows red. */
+  error?: boolean;
 };
 
 export const PathInput = React.forwardRef<HTMLInputElement, PathInputProps>((props, ref) => {
-  const { value, placeholder, endAdornment, onSelect, options, disabled, tooltipText, buttonText } = props;
+  const { value, placeholder, endAdornment, onSelect, options, disabled, tooltipText, buttonText, error } = props;
   const onClick = async () => {
     const result = await window.electron.common.showOpenDialog({ properties: ["openFile"], ...options });
     const res = result.filePaths;
@@ -32,7 +34,7 @@ export const PathInput = React.forwardRef<HTMLInputElement, PathInputProps>((pro
   };
   return (
     <Outer>
-      <InputContainer>
+      <InputContainer sx={error ? { boxShadow: (theme) => `0 0 0 2px ${theme.palette.error.main}` } : undefined}>
         <CustomInput inputRef={ref} disabled={true} value={value} placeholder={placeholder} />
         {endAdornment}
       </InputContainer>

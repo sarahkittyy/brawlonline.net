@@ -51,3 +51,20 @@ export const GameCube = () => (
     }}
   />
 );
+
+/** Play on a game whose disc was moved: its edit window, the disc in red. */
+export const DiscMissing = () => (
+  <AddBuildDialog
+    initial={{
+      kind: "edit",
+      name: "Rex Raturdays TE 1.1.1",
+      discPath: "C:/Users/me/Downloads/Super Smash Bros. Brawl (USA, Canada) (Rev 2).iso",
+      launcherPath: "C:/Users/me/Downloads/Rex Raturdays/boot.elf",
+      sdPath: "C:/Users/me/Downloads/Rex Raturdays/sd.raw",
+      missing: ["disc"],
+    }}
+    onClose={noop}
+    onAdd={async () => undefined}
+    save={save({ folder, files: 0, bytes: 0, modified: null })}
+  />
+);

@@ -273,6 +273,9 @@ export type ModsEvent =
   /** The check started when a game was added failed (Host checks it again). */
   | { type: "hashFailed"; name: string; error: string };
 
+/** A file the player picked for a game: its disc, its launcher, its SD card image. */
+export type ModBuildFile = "disc" | "launcher" | "sd";
+
 /** A Wii game's save in its build's store (`save_import.ts`), which the game plays in rooms. */
 export type ModSaveInfo = {
   /** The save's folder. */
@@ -369,6 +372,8 @@ export interface ModsService {
   configureControllers(): Promise<void>;
   /** The player closed the message saying why the last Dolphin closed: it stays gone. */
   dismissError(): Promise<void>;
+  /** The game's files that are no longer where the player picked them (moved, renamed, deleted). */
+  missingFiles(id: string): Promise<ModBuildFile[]>;
   /** The game's save in rooms (a Wii game, once hashed), or null when it has none to show. */
   saveInfo(id: string): Promise<ModSaveInfo | null>;
   /** Puts a save (a data.bin or a folder with one) in the game's store, the old one kept aside. */

@@ -53,6 +53,7 @@ import type {
   DolphinControllers,
   ModBuild,
   ModBuildCodes,
+  ModBuildFile,
   ModBuildInput,
   ModCode,
   ModCodeLists,
@@ -1153,6 +1154,19 @@ export class ModsManager {
       await this.saveBuilds(this.builds().map((b) => (b.id === id ? { ...b, codes } : b)));
     }
     return latest?.codes ?? codes;
+  }
+
+  /** The game's files that are no longer where the player picked them: Play opens its edit window on them
+   * (Sarah's board, 2026-12-02: a moved disc only said so in a line over the page). */
+  async missingFiles(id: string): Promise<ModBuildFile[]> {
+    const build = this.findBuild(id);
+    const files: [ModBuildFile, string | null][] = [
+      ["disc", build.discPath],
+      ["launcher", build.launcherPath],
+      ["sd", build.sdPath],
+    ];
+    const missing = await Promise.all(files.map(async ([kind, file]) => (file && !(await isFile(file)) ? kind : null)));
+    return missing.filter((kind): kind is ModBuildFile => kind !== null);
   }
 
   /** The game's save in rooms: null for a game not hashed yet (its store is named by its hash). A
