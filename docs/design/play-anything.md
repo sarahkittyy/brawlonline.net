@@ -64,7 +64,7 @@ This section is the current state: where an older section below differs, this on
 4. The catalog's own per-game Dolphin settings (REX ships `MMU = True`) are not carried.
 5. The page and the sidebar are still named "Other Games" (the names question of round 3 is open); Home's button carries the page's name.
 
-### 0.3 Downloading from the mods' official links (checked 2026-12-02, not built)
+### 0.3 Downloading from the mods' official links (checked 2026-12-02; built the same day, see "Built" below)
 
 Sarah, 2026-12-02: "check what it would take to get them all downloaded from their official release links. i think i'd generally prefer that whenever possible."
 
@@ -93,6 +93,17 @@ What is lost against our packs:
 - **Updates fetch the whole card** (1 to 7 GB) instead of the chunks that changed.
 - **Disk at install:** the packed entry and the card side by side (Cobalt X: 7.3 + 8.6 GB), unless the inflate runs during the download.
 - **Google Drive is not dependable.** REX's public file answered "Quota exceeded" earlier on 2026-12-02 and worked later; Drive answered 503 to this check after a few hundred requests. The quota is per file and shared with the mod's own players, so sending ours there can lock theirs out too. A Drive file can be replaced in place under the same address; the check then fails until we publish again. GitHub release assets have none of this.
+
+**Built** (e6c928ed4, 38d7b111c). Sarah, on the above: "whatever abstraction we use to catalog these games should be flexible to whether it's fully not hosted by us or if we host a backup or if we always serve it. i agree with your recommendations. download errors should seamlessly fall back to our download, or show a notification toast with the failure if not."
+
+- **The catalog says it game by game.** A game's `sources` are its makers' zips (`{kind: "zip", url, bytes, launcher, card, downloadBytes}`: the archive's address and size, the two entries' paths, what an install fetches). Three shapes: `sources` only (no `launcher.file`, no `card.parts`: not served by us; our `card.index` stays, under 2 MB, to check the download against); `sources` and the store's files (our store is the backup); the store's files only (as before). A source kind the launcher does not know (a later `rar`) is skipped and the rest stay. Launchers released before this skip a game with no store files and use the store for one that has both.
+- **The launcher tries the makers' downloads in order, our store last** (`games.ts` `fromSource` / `fromStore`). From a zip it reads the directory and the two entries by Range requests (`remote_zip.ts`), checks the launcher file by SHA-256 and the card chunk by chunk against `card.index`. Any failure goes on to the next download without a word: Google Drive's quota page, a zip whose size changed, an entry that is not the catalog's, no disk room for the packed card beside the card (the store needs less), a download that stopped three times without getting further. Our store, after a makers' download gave a wrong card, keeps its right chunks and fetches the rest. Only the last download's failure reaches the player: on the game's panel as before, and as a toast ("REX Raturdays TE: ...", `use_games.ts`), since a download can start from a room or Home.
+- **Deflate64** (`inflate64.ts`): a streaming decoder after zlib's `contrib/infback9` and puff.c, about 113 MB/s. Its unit test unpacks a 7-Zip Deflate64 stream (`fixtures/deflate64.bin`) in pieces of 1 byte to 64 KiB.
+- **The panel** says "Unpacking… N%" while a downloaded card unpacks (new string, for Sarah's review); the download size shown is the first download's (`gameDownloadBytes`).
+- **`games.py source --store <dir> --id <id> --official <link> --host none|backup|always`** sets a game's downloads after checking each zip's two entries by CRC-32 against the published launcher file and card; `--host always` takes the sources out again; `none` takes the store's files out of the catalog (the pack stays in the local store, so `backup` puts them back without packing again). `publish` writes a release without sources: run `source` after it for each new release.
+- **REX's public release** (the RAR) is not done: it needs a RAR5 decoder, so its makers' download cannot be a source yet.
+
+Set and checked 2026-12-02 on a copy of the test store (`E:\brawl-online-testing\official-links\store`, hard links to the play-anything store's files, its own catalog.json): Brawl Minus, Project M 3.6 Reload and Project+ All-Stars from their GitHub zips, `--host none`; REX Raturdays TE and Cobalt X from their Drive files, `--host backup`. All five zips' entries matched the published files by CRC-32. Then `games.store.e2e.test.ts` against that catalog (served by `games.py serve`) installed all five by the launcher's code from the makers' downloads, each card's root by DolphinTool the catalog's: REX Raturdays TE from Drive, Deflate64, 3.67 GB in 568 s; Project M 3.6 Reload from GitHub, 1.80 GB in 194 s; Brawl Minus, Project+ All-Stars (GitHub) and Cobalt X (Drive, 7.27 GB) in 1,163 s together. One run stopped on this PC's loopback stalls (the local store's index, not a makers' download) and was run again for the games left.
 
 ## 0-5. Round 5: Sarah's notes on round 4 (2026-12-02)
 
