@@ -215,8 +215,18 @@
   overflow: hidden;
 }
 
+/* Open, the sidebar is exactly as wide as its two Add buttons side by side (Sarah's board, 2026-12-02: "we could
+   fit these on one line and ensure the sidebar is always exactly the width required to fit them"): the foot gives
+   the width, and the head and the list take it without adding to it (a long name wraps). */
 .railOpen {
-  width: 256px;
+  width: max-content;
+}
+
+.railOpen .railHead,
+.railOpen .railList {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
 }
 
 /* The place a closed sidebar takes, kept while the open one lies over the rooms. */
@@ -456,8 +466,7 @@
 .railFoot {
   flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: 2px;
   padding: 6px 8px 8px;
   border-top: 1px solid var(--line-soft);
@@ -465,13 +474,13 @@
 }
 
 .railFoot button {
-  justify-content: flex-start;
+  flex: none;
   text-transform: none;
   white-space: nowrap;
 }
 
 .rail:not(.railOpen) .railFoot {
-  align-items: center;
+  flex-direction: column;
   padding: 4px 6px 8px;
 }
 

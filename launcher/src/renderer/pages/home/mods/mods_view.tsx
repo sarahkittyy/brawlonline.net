@@ -707,7 +707,10 @@ const PublicRoomsBlock = ({
       <ul className={styles.roomList}>
         {listed.map((room) => {
           const match = matchOf(room);
-          const build = match.joinable ? match.build : null;
+          // A game of the catalog the player does not have: Join downloads it first, rather than joining with
+          // another game on the same disc and taking the host's card (a stranger's).
+          const offer = catalogFor && !(match.joinable && match.sure) ? catalogFor(room) ?? null : null;
+          const build = match.joinable && !offer ? match.build : null;
           // Joining with a game that is only a guess (none is the room's mod or has its card)
           // asks which one first.
           const ask = !!build && !match.sure && match.choices.length > 1;
@@ -717,8 +720,6 @@ const PublicRoomsBlock = ({
             : Messages.buildName(room.build.name, room.build.hash.slice(0, 8));
           const own = room.code === ownCode;
           const off = disabled || own;
-          // A game of the catalog the player does not have: Join downloads it first.
-          const offer = !build ? catalogFor?.(room) ?? null : null;
           const gameId = room.build.discLabel?.split(" ")[0];
           const fix = (part: "disc" | "sd") => () => {
             if (match.build) {
@@ -886,7 +887,7 @@ const PublicRoomsBlock = ({
                           {room.build.codes && room.build.codes.length > 0 && <CodesChip names={room.build.codes} />}
                         </>
                       )}
-                      {!own && (
+                      {!own && !offer && (
                         <JoinsWith
                           match={match}
                           anchorRef={(el) => {

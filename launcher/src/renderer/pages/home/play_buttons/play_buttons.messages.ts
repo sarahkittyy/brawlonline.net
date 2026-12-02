@@ -7,6 +7,8 @@ export const PlayButtonsMessages = {
   playTwosTooltip: () =>
     "Opens 2v2's character select in your game, like Online > With Anyone > 2V2. A friend joins you with your code or an invite.",
   etaTooltip: () => "Estimated queue time",
+  // The Other Games button beside the three (her words; Sarah's board, 2026-12-02).
+  otherGamesTooltip: () => "Any Wii / Gamecube Game",
   inQueue: (n: number) => `${n} in queue`,
   inGame: (n: number) => `${n} in game`,
 };

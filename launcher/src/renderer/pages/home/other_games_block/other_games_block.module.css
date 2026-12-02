@@ -1,0 +1,41 @@
+/* Play: the Other Games button over the games' tiles, beside the three Play buttons. */
+.block {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+  align-self: stretch;
+  justify-content: center;
+}
+
+.buttonSlot {
+  display: grid;
+}
+
+.button {
+  height: 36px;
+  font-size: 15px !important;
+  text-transform: none !important;
+  white-space: nowrap;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 38px);
+  gap: 5px;
+}
+
+/* A narrow panel keeps the button and gives up the tiles; a narrower one the whole block (the sidebar has the page). */
+@container (max-width: 640px) {
+  .tiles {
+    display: none;
+  }
+}
+
+@container (max-width: 520px) {
+  .block {
+    display: none;
+  }
+}

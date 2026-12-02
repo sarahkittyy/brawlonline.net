@@ -1,12 +1,63 @@
 # Play Anything: built-in games and a queue for every game (design proposal)
 
-_2026-12-02. Branch `play-anything`. A proposal with mockups: nothing here is built. Section 0 (round 5) has what Sarah decided and what is still open; section 0.2 how the page gives way in a narrow window; section 0.1 what her Raturdays link and a search for other mods found; section 6.2 how a game is published and updated. Her card, 2026-12-02: "your job tonight is to set up the ui for queueing for any game, not just P+. the goal is to have another button on the homepage somewhere. "Play Anything". it opens the "Other Games" page, where we need to design a new dropdown for "built-in" games. ... i would like it to support basically every brawl related mod out there. vBrawl, P+, REX, REX raturdays, cobalt, etc. for vBrawl it should have the best codes. for P+ it should say "great for emissary". it handles downloading for you and enters you into a brawlback-style queue. ... i want a queue for all games but if it's buried and also conflicts with "Other Games" then im not sure it's of any use. ... we could also do a pre-installed game thing for them just for making rooms, and have the queue make a room for them and launch you into the first "queue-made" room. ... it has to supoprt any mod and also make it easy to push updates to these mods when they come out. there needs to be auto download functionality for it. maybe we wanna shrink the list of games or totally refactor it as having a lot of games is cluttered."_
+_2026-12-02. Branch `play-anything`. Section 0 says what is built and tested (round 6); the sections after it are the five rounds of mockups that led there. Section 0 (round 5) has what Sarah decided and what is still open; section 0.2 how the page gives way in a narrow window; section 0.1 what her Raturdays link and a search for other mods found; section 6.2 how a game is published and updated. Her card, 2026-12-02: "your job tonight is to set up the ui for queueing for any game, not just P+. the goal is to have another button on the homepage somewhere. "Play Anything". it opens the "Other Games" page, where we need to design a new dropdown for "built-in" games. ... i would like it to support basically every brawl related mod out there. vBrawl, P+, REX, REX raturdays, cobalt, etc. for vBrawl it should have the best codes. for P+ it should say "great for emissary". it handles downloading for you and enters you into a brawlback-style queue. ... i want a queue for all games but if it's buried and also conflicts with "Other Games" then im not sure it's of any use. ... we could also do a pre-installed game thing for them just for making rooms, and have the queue make a room for them and launch you into the first "queue-made" room. ... it has to supoprt any mod and also make it easy to push updates to these mods when they come out. there needs to be auto download functionality for it. maybe we wanna shrink the list of games or totally refactor it as having a lot of games is cluttered."_
 
 Mockups (local, not in git): `run/design/play-anything/` (round 2) and `run/design/play-anything/round1/` (the files sections 3 and 4 name). They are drawn with the launcher's real components and styles at her window size (1264x711); the sidebar and the players rail are crops of the real launcher. `overview-other-games.png` and `overview-home.png` put the options side by side. The players, rooms, counts and most download sizes in them are made up; the games' names, releases and pictures are real.
 
 ---
 
-## 0. Round 5: Sarah's notes on round 4 (2026-12-02)
+## 0. Built (2026-12-02, round 6)
+
+Sarah, on round 5: "i like the sidebar. i think it should float at smaller widths and be fixed at bigger widths. starred games above all. 3 sorting options: player count, a-z, and most recent. favorited at the top, always. buttons at the bottom of the sidebar should have text, like "Add Mod Folder" and "Add Game". should also show player count even when you don't have it downloaded. i think we can put deleting them just in a right click menu, on the mod, like, "right click ->" and it's "open game folder", and "Delete locally" (with a very basic confirmation of "delete REX?", "yes", "no") games should have a hollow star in the top right for unfavorited, that only shows up when the game is hovered, and you can hover the star and it goes gold, and click it to fav / unfav. you can implement. be sure to test the downloads for all the brawl mods in that they download correctly, and they work." Then, on the built sidebar's two Add buttons: "we could fit these on one line and ensure the sidebar is always exactly the width required to fit them."
+
+This section is the current state: where an older section below differs, this one holds. Screenshots of the built page (the real components): `run/design/play-anything/built-*.png`; of the real launcher against the test store: `inapp-*.png`.
+
+### What is built
+
+**The page** (`pages/home/mods/`: `mods_view.tsx`, `game_panel.tsx`, `games_rail.tsx`, `game_items.ts`, `game_art.tsx`):
+
+- The picked game's panel: its picture, name, release, star, pencil, Codes; **Create room** and **Play**, with "N in queue · N in game" under Play (what a download would be, for a game that is not here). While it downloads: the bar, "Downloading 412 MB / 973 MB", Cancel; Play goes on by itself when the download is whole.
+- The public rooms under it, each with its game's picture. A room of a catalog game the player does not have says Join with the download mark and downloads the game first (rather than joining with another game on the same disc and taking the host's card). Brawlback's rooms are under ours, and only for a player who connected Brawlback.
+- **The games sidebar** on the right. Open: every game's picture, name, release (or its download's size) and how many play it now, also for a game that is not downloaded. Closed: the pictures, the count in the corner. On a page 700 px wide or more the open sidebar stands beside the rooms (remembered open or closed); on a narrower one it is closed and opens over the rooms for one pick. Open, it is exactly as wide as its two buttons, "Add mod folder" and "Add game", on one line.
+- **Starred games first, always**; the rest by player count, A-Z or most recent (three small buttons; the most recent is the game last played from this page). The star is in a row's top right corner: gold on a starred game; hollow, and only while the row is hovered, on another; gold under the pointer.
+- **A right click** on a game: "Open game folder"; "Delete locally" for a downloaded game ("Delete REX?", No / Yes); "Remove" for a game the player added (off the list, its files stay). The two built-in games have only the folder.
+- Home: an **Other Games** button beside the three Play buttons, over two rows of four tiles of the games that are not Project+ (starred first, then by who plays), each with its count; the tooltip is "Any Wii / Gamecube Game"; a tile opens the page with that game picked (`pages/home/other_games_block/`).
+
+**The games** (`dolphin/games/`: `catalog.ts`, `pack.ts`, `games.ts`; `tools/games/games.py`): section 6.2's one downloader and one publish tool, as written there, with these particulars:
+
+- The catalog is `<site>/downloads/games/catalog.json` (`PPO_GAMES_CATALOG` overrides it in test mode). It is read at every start of the page and before every download. Until one is published there the page simply has no catalog games.
+- A release's card is `card.index` (a hash and a place per 64 KiB chunk, SHA-256's first 16 bytes) and `card.pack.NNN` (each chunk raw-deflated on its own; all-zero chunks left out; the same bytes twice kept once; parts of at most 1.9 GB so a GitHub release can hold them). Making the card is one rule: hash the file that is there, fetch the chunks that differ by Range requests, check each, write it in place. A first install, an update and a download that stopped are the same code.
+- A downloaded game lives in `<game files>/games/<id>/` (kept across launcher updates, moved with the game files) and is a game of the list on the Settings disc (`ModBuild.catalogId`), as the two built-in ones are.
+- Disc box art comes from the store too (`covers/<game ID>.png`, put there by `games.py covers`), so a launcher asks no site but ours.
+- `games.py fetch <link|archive|folder> <folder>` gets a build's two files (a shared Google Drive file, a GitHub asset, any direct link; 7-Zip unpacks zip with Deflate64, rar, 7z); `publish` packs them and writes the catalog row; `check` rebuilds every card from its pack; `serve` is a store on localhost for tests.
+
+**Play** is the search of section 5 made on the player's side, with today's server: it joins the public room of the game where a player waits (the fullest first), else opens a public room and waits in the game. Project+'s Play is Unranked, as on Home, with Brawlback's button.
+
+### Tested
+
+| Mod | Its build, fetched from | Card | Pack | Downloaded by the launcher's code | Two players, 60 ms, random inputs |
+|---|---|---|---|---|---|
+| REX Raturdays TE 1.1.1 | her Google Drive link (zip, Deflate64) | 7.26 GB | 3.31 GB, 2 parts | card root matches | 3,456 frames, 0 desyncs |
+| Project M 3.6 Reload Beta 0.2 | GitHub release zip | 2.10 GB | 1.81 GB | card root matches | 5,039 frames, 0 desyncs |
+| Brawl Minus v5.1.5-1 | GitHub release zip | 2.15 GB | 1.02 GB | card root matches | 4,951 frames, 0 desyncs |
+| Project+ All-Stars v1.1.6 | GitHub release zip | 2.10 GB | 1.78 GB | card root matches | 5,104 frames, 0 desyncs |
+
+- "Downloaded by the launcher's code": `games.store.e2e.test.ts` installs every game of the store over HTTP and compares each card's root (DolphinTool, as rooms compare cards) with the catalog's; all four in 337 s.
+- "Two players": `harness/tools/machine_pace.py --mode pair` booting the downloaded launcher file and card on the Brawl disc.
+- In the real launcher (the branch's build, a staging account, the test store): the page lists the four with their pictures and sizes; Play on Brawl Minus downloaded it, it became a game of the list, Dolphin started and its public room opened (`inapp-3-room-open.png`); Delete locally removed its files and took it off the list.
+- Unit tests: the pack (whole from nothing, only what changed, parts, damaged bytes refused), the catalog (unsafe ids, names, sizes and addresses left out), the manager (install, update, cancel and go on, delete), the games list (counts, stars, the three orders, the room a search joins), the page and Home's block. The launcher's whole suite passes (1,727 tests).
+
+**Not got:** REX's public release (its Google Drive file answered "Quota exceeded" today, its MediaFire mirror is behind a Cloudflare check) and Cobalt X (no link yet). Both are one `games.py fetch` and `publish` away once a file is in hand.
+
+### Not built, and what is needed to go live
+
+1. **The store has to be put somewhere.** A test store with the four games is at `E:\brawl-online-testing\play-anything\store` (7.9 GB, ready to upload as it is). The launcher looks for `https://brawlonline.net/downloads/games/catalog.json`; the catalog's file addresses may be beside it or absolute, so the packs can be on the site, in releases of a GitHub repository of ours, or in a bucket. The server's `/` has 33 GB free and `/data` 9.9 GB (2026-12-02), so the site itself is the tightest of the three.
+2. **A search is two-sided only by luck of timing.** Two players who press Play in the same few seconds both open a room. Pairing them is section 5's server step (mm marks a search room and answers "join this one"); it also makes the search room two slots instead of the four a room opens with.
+3. **Boot to the character select screen** is whatever each build's launcher file does today; the publish step's check and card patch (section 0-4) are not written.
+4. The catalog's own per-game Dolphin settings (REX ships `MMU = True`) are not carried.
+5. The page and the sidebar are still named "Other Games" (the names question of round 3 is open); Home's button carries the page's name.
+
+## 0-5. Round 5: Sarah's notes on round 4 (2026-12-02)
 
 Mockups: `run/design/play-anything/V-*.png`, `X-*.png`, `overview-round5.png`, `overview-round5-narrow-window.png` (earlier rounds in `round1/` .. `round4/`). This section is the current state; where an older section differs, this one holds.
 
