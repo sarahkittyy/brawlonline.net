@@ -121,13 +121,28 @@ adapter.
 
 Brawlback requires Project+ v3.2.1's `sd.raw` byte for byte (2,097,152,000 bytes, SHA-256
 `c0bb317a…`): the same file that is inside the Project+ release zip our launcher installs from, and
-whose netplay launcher DOL is the one Brawlback ships. Ours can't be used: it carries our plugin.
-So Brawlback gets a card of its own, `<netplay>/brawlback/sd.raw`:
+whose netplay launcher DOL is the one Brawlback ships. The player's own card can't be used as it
+is: the launcher and the game have written to it. So Brawlback gets a card of its own,
+`<netplay>/brawlback/sd.raw`, and it is **built on the player's PC**, not downloaded whole (Sarah,
+2026-12-01, watching it download 1.8 GB: "why am i downloading an sd card? can't i build it
+locally?"):
 
-1. the card in the netplay User folder, when its SHA-256 is the release's (a fresh install's is):
-   copied, no download;
-2. otherwise the `user/Wii/sd.raw` entry of Project+'s release zip, read out of the zip on GitHub
-   by itself (`remote_zip.ts`), continued where a broken download stopped.
+1. From the card in the netplay User folder (`card_build.ts`). A card that was played on differs
+   from the unchanged one in about 80 MB of its 2 GB (the file tables, the files added or
+   replaced). The launcher carries the unchanged card's block list (`pplus_card_blocks.ts`: 8,000
+   blocks of 256 KiB, the first 8 bytes of each one's SHA-256, 64 KB; written by
+   `tools/brawlback_card_blocks.mjs`). The player's card is copied block by block and each block
+   compared; only the blocks that differ are fetched, by their offsets, out of the plain `sd.raw`
+   that Project+'s own release has as a file of its own (`PPlusReleases/releases/download/v3.2.1/
+   sd.raw`), four requests at a time, each fetched block checked against the list. On Sarah's own
+   card: 497 blocks, 124 MB, the whole card in place after 68 seconds. A card never played on
+   fetches nothing. The player's card is only read.
+2. When that can't be done (no card of that size here, one that is mostly different such as
+   another build's, or a download that is no longer the listed card): the `user/Wii/sd.raw` entry
+   of Project+'s release zip, read out of the zip on GitHub by itself (`remote_zip.ts`, 1.8 GB),
+   continued where a broken download stopped; and after that Project+'s current `sd.raw`.
+3. A card Brawlback moves to later has no block list in this launcher: the card here is used when
+   it is that card exactly, else it is downloaded (2), until the list is written again.
 
 Either way the result's SHA-256 is checked, and its size and time are remembered: a card that
 changed since is checked again. Brawlback's Dolphin does not write to it (checked: unchanged after

@@ -585,6 +585,7 @@ export class Brawlback {
         signal,
         ...(this.opts.pplusZipUrl ? { pplusZipUrl: this.opts.pplusZipUrl } : {}),
         card: this.card,
+        log: this.opts.log,
         onProgress: (next, current, total) => {
           if (next !== phase || this.job?.kind !== "card") {
             phase = next;

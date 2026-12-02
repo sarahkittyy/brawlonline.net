@@ -15,6 +15,9 @@ import path from "path";
 import { copyFileWithProgress, hashFileWithProgress } from "utils/copy_file";
 import { removeTree } from "utils/remove_tree";
 
+import type { CardBlocks } from "./card_build";
+import { buildCardFromLocal } from "./card_build";
+import { PPLUS_CARD_BLOCKS } from "./pplus_card_blocks";
 import type { GameConfig, PPlusGameConfig } from "./protocol";
 import { BRAWLBACK_PPLUS_CARD, BRAWLBACK_PPLUS_LAUNCHER, parseGameConfig, parsePPlusGameConfig } from "./protocol";
 import type { ExtractItem, RemoteZip } from "./remote_zip";
@@ -498,7 +501,7 @@ export async function cardReady(
 
 /** Project+'s current card by itself, as Brawlback's own FAQ points players to it. */
 export const PPLUS_LATEST_CARD_URL =
-  "https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/latest/sd.raw";
+  "https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/latest/download/sd.raw";
 
 /** Downloads `url` to `file`, continuing what an earlier try left there. */
 async function downloadResumable(
@@ -560,6 +563,9 @@ export async function ensureCard(
     /** Project+'s current card by itself (PPLUS_LATEST_CARD_URL). */
     latestCardUrl?: string;
     card?: CardImage;
+    /** The card's block list, to build it from `localCard` (card_build.ts); null: never built. */
+    blocks?: CardBlocks | null;
+    log?: (message: string) => void;
   } = {},
 ): Promise<InstallState> {
   const card = opts.card ?? BRAWLBACK_PPLUS_CARD;
@@ -586,9 +592,37 @@ export async function ensureCard(
     return await accept();
   }
   const partial = `${files.card}.copy`;
-  if (localCard && path.resolve(localCard) !== path.resolve(files.card) && (await isRelease(localCard))) {
+  const local = localCard && path.resolve(localCard) !== path.resolve(files.card) ? localCard : null;
+  const blocks = opts.blocks === undefined ? PPLUS_CARD_BLOCKS : opts.blocks;
+  if (local && blocks && blocks.sha256 === card.sha256 && blocks.bytes === card.bytes) {
+    // Built here: the player's own card, with the blocks it has differently fetched (none, for a
+    // card that was never played on).
     try {
-      await copyFileWithProgress(localCard, partial, { onProgress: aborting(opts.signal, report("copy")) });
+      const fetched = await buildCardFromLocal(local, partial, blocks, {
+        fetch: opts.fetch,
+        signal: opts.signal,
+        onProgress: (phase, current, total) => aborting(opts.signal, report(phase))(current, total),
+        log: opts.log,
+      });
+      if (fetched !== null && (await isRelease(partial))) {
+        await fs.promises.rename(partial, files.card);
+        opts.log?.(`Brawlback's SD card was built from the one here: ${Math.round(fetched / 1e6)} MB fetched`);
+        return await accept();
+      }
+    } catch (err) {
+      if (opts.signal?.aborted || err instanceof BrawlbackCancelled) {
+        throw err;
+      }
+      // The whole download is still there to try.
+      opts.log?.(
+        `Brawlback's SD card could not be built from the one here: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      await fs.promises.rm(partial, { force: true }).catch(() => undefined);
+    }
+  } else if (local && (await isRelease(local))) {
+    try {
+      await copyFileWithProgress(local, partial, { onProgress: aborting(opts.signal, report("copy")) });
       // The copy is checked too: the source may have changed under it.
       if (await isRelease(partial)) {
         await fs.promises.rename(partial, files.card);
