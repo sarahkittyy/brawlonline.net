@@ -629,9 +629,12 @@ jobs:
             fi
           done
           nonce="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh workflow run mac-ping.yml -R "$REPO" --ref "$DEFAULT_BRANCH" -f nonce="$nonce" ||
+          started="$(gh workflow run mac-ping.yml -R "$REPO" --ref "$DEFAULT_BRANCH" -f nonce="$nonce" 2>&1)" ||
             pick "$namespace" "could not start mac-ping.yml"
-          ping_run=""
+          echo "$started"
+          # gh prints the new run's URL: the id from there, as the workflow's run list can leave a run out for good
+          # (EmissaryRecomp v0.7.10: the Mac ran the ping in 3 s, the list never showed it, the build left the Mac).
+          ping_run="$(printf '%s\n' "$started" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\).*|\1|p' | head -n 1)"
           for i in $(seq 1 18); do
             sleep 5
             [ -n "$ping_run" ] || ping_run="$(gh api "repos/$REPO/actions/workflows/mac-ping.yml/runs?event=workflow_dispatch&per_page=20" \
