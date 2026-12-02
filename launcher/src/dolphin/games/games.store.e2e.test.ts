@@ -1,6 +1,7 @@
 // Every game of a real store, downloaded by the launcher's own code over HTTP and compared with what the store's
 // catalog says of it (the card's root by DolphinTool, as rooms compare cards). Not part of the unit run: it needs a
-// published store (tools/games/games.py publish, then `games.py serve`) and downloads gigabytes.
+// published store (tools/games/games.py publish, then `games.py serve`) and downloads gigabytes. A game with its
+// makers' downloads in the catalog (`games.py source`) comes from those, as a player's would; the log says which.
 //
 //   GAMES_STORE_E2E=http://127.0.0.1:8787/catalog.json   the catalog
 //   GAMES_E2E_DIR=E:\brawl-online-testing\play-anything\installed   where the games go (kept, to boot them after)
@@ -14,6 +15,7 @@ import { promisify } from "util";
 import { describe, expect, it } from "vitest";
 
 import { Games } from "./games";
+import { gameDownloadBytes } from "./types";
 
 const catalogUrl = process.env.GAMES_STORE_E2E;
 const dir = process.env.GAMES_E2E_DIR;
@@ -60,7 +62,7 @@ describe.skipIf(!catalogUrl || !dir)("a real store", () => {
         await games.install(game.id);
         // eslint-disable-next-line no-console
         console.log(
-          `${game.name} ${game.release}: ${(game.card.packedBytes / 1e9).toFixed(2)} GB in ${Math.round(
+          `${game.name} ${game.release}: ${(gameDownloadBytes(game) / 1e9).toFixed(2)} GB in ${Math.round(
             (Date.now() - started) / 1000,
           )} s, ${rootLine}\n  ${lines.filter((l) => l.startsWith(game.name)).join("\n  ")}`,
         );

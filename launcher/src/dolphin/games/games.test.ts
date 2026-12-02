@@ -1,15 +1,19 @@
 import { createHash } from "crypto";
-import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import zlib from "zlib";
 
+import { inflate64Sync } from "../brawlback/inflate64";
+import type { ZipSource } from "../brawlback/testing";
+import { makeZip } from "../brawlback/testing";
 import { parseCatalog, parseCatalogIcons } from "./catalog";
 import { Games, GamesCancelled } from "./games";
 import type { RangeFetch } from "./pack";
 import { assembleCard, CHUNK_BYTES, chunkHash, parseIndex, planRuns } from "./pack";
 import type { InstalledGame } from "./types";
+import { gameDownloadBytes } from "./types";
 
 const STORED = 0x8000_0000;
 
@@ -226,6 +230,48 @@ describe("the catalog", () => {
     expect(read([game, game]).length).toBe(1);
   });
 
+  it("reads a game's official downloads, with or without our store behind them", () => {
+    const source = {
+      kind: "zip",
+      url: "https://github.com/x/y/releases/download/v1/rex.zip",
+      bytes: 1000,
+      launcher: "rex/user/Launcher/REX Launcher.elf",
+      card: "rex/user/Wii/sd.raw",
+      downloadBytes: 900,
+    };
+    const parsed = {
+      kind: "zip",
+      url: source.url,
+      bytes: 1000,
+      launcherEntry: source.launcher,
+      cardEntry: source.card,
+      downloadBytes: 900,
+    };
+    // Our store as the backup.
+    const [backed] = read([{ ...game, sources: [source] }]);
+    expect(backed.sources).toEqual([parsed]);
+    expect(backed.launcher.url).toBe("https://host/games/rex/1/launcher.bin");
+    expect(gameDownloadBytes(backed)).toBe(900);
+    // Not on our store at all: no launcher file, no pack.
+    const { file: _file, ...launcher } = game.launcher;
+    const { parts: _parts, packedBytes: _packed, ...card } = game.card;
+    const [official] = read([{ ...game, launcher, card, sources: [source] }]);
+    expect(official.launcher.url).toBeUndefined();
+    expect(official.card.parts).toEqual([]);
+    expect(official.sources).toEqual([parsed]);
+    // Our store only, as before.
+    const [ours] = read([game]);
+    expect(ours.sources).toBeUndefined();
+    expect(gameDownloadBytes(ours)).toBe(10);
+    // Nowhere to get it from, half a store, or a download of a kind this launcher does not read: left out.
+    expect(read([{ ...game, launcher, card }])).toEqual([]);
+    expect(read([{ ...game, card, sources: [source] }])).toEqual([]);
+    expect(read([{ ...game, launcher, card, sources: [{ ...source, kind: "rar" }] }])).toEqual([]);
+    expect(read([{ ...game, launcher, card, sources: [{ ...source, url: "file:///c:/x.zip" }] }])).toEqual([]);
+    // A kind it does not read beside one it does: the other stays.
+    expect(read([{ ...game, sources: [{ ...source, kind: "rar" }, source] }])[0].sources).toEqual([parsed]);
+  });
+
   it("throws on what is no catalog", () => {
     expect(() => parseCatalog("<html>", "https://host/")).toThrow();
     expect(() => parseCatalog("{}", "https://host/")).toThrow();
@@ -388,6 +434,177 @@ describe("the games on this computer", () => {
     const { games, state } = setUp(makeCard(8, 10), "1");
     state.files["https://store.test/rex/launcher.bin"].fill(0);
     await expect(games.install("rex")).rejects.toThrow(/launcher file/);
+    expect(await games.installed()).toEqual([]);
+  });
+});
+
+describe("a game from its makers' download", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "games-test-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const ZIP_URL = "https://github.test/rex/releases/download/v1/REX.zip";
+  const LAUNCHER_ENTRY = "REX Dolphin/user/Launcher/REX Launcher.elf";
+  const CARD_ENTRY = "REX Dolphin/user/Wii/sd.raw";
+
+  /**
+   * A game whose makers publish a zip of a whole Dolphin with its two files in it; `store`: our store has it too.
+   * `zip` is what the makers' server serves (by default the right one).
+   */
+  function setUp(card: Buffer, opts: { store: boolean; zip?: Buffer; cardEntry?: ZipSource }) {
+    const launcher = Buffer.from("the makers' launcher file");
+    const pack = makePack(card);
+    const zip =
+      opts.zip ??
+      makeZip([
+        // A Dolphin beside the two files, as big as they are: an install downloads none of it.
+        { name: "REX Dolphin/Dolphin.exe", data: makeCard(48, 99) },
+        { name: LAUNCHER_ENTRY, data: launcher },
+        opts.cardEntry ?? { name: CARD_ENTRY, data: card },
+      ]);
+    const base = "https://store.test/";
+    const files: Record<string, Buffer> = {
+      [`${base}rex/card.index`]: pack.index,
+      ...(opts.store ? { [`${base}rex/launcher.bin`]: launcher, [`${base}rex/card.pack.000`]: pack.parts[0] } : {}),
+    };
+    const catalog = {
+      format: 1,
+      games: [
+        {
+          id: "rex",
+          name: "REX",
+          release: "1",
+          disc: "RSBE01",
+          launcher: {
+            name: "REX Launcher.elf",
+            bytes: launcher.length,
+            sha256: sha(launcher),
+            ...(opts.store ? { file: "rex/launcher.bin" } : {}),
+          },
+          card: {
+            bytes: card.length,
+            index: { file: "rex/card.index", bytes: pack.index.length, sha256: sha(pack.index) },
+            ...(opts.store
+              ? {
+                  packedBytes: pack.parts[0].length,
+                  parts: [{ file: "rex/card.pack.000", bytes: pack.parts[0].length }],
+                }
+              : {}),
+          },
+          sources: [
+            {
+              kind: "zip",
+              url: ZIP_URL,
+              bytes: zip.length,
+              launcher: LAUNCHER_ENTRY,
+              card: CARD_ENTRY,
+              downloadBytes: zip.length,
+            },
+          ],
+        },
+      ],
+    };
+    const store = fakeStore(files);
+    const server = { zip, down: false, asked: 0 };
+    const logs: string[] = [];
+    const games = new Games({
+      root: () => path.join(dir, "games"),
+      catalogUrl: `${base}catalog.json`,
+      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("catalog.json")) {
+          return new Response(JSON.stringify(catalog), { status: 200 });
+        }
+        if (url !== ZIP_URL) {
+          return new Response("no", { status: 404 });
+        }
+        if (server.down) {
+          // Google Drive's answer when too many have downloaded a file today: a page, not the file.
+          return new Response("<html>Quota exceeded</html>", { status: 200, headers: { "Content-Type": "text/html" } });
+        }
+        const range = /bytes=(\d+)-(\d*)/.exec(new Headers(init?.headers).get("Range") ?? "");
+        const first = Number(range?.[1] ?? 0);
+        const last = Math.min(server.zip.length - 1, range?.[2] ? Number(range[2]) : server.zip.length - 1);
+        server.asked += last - first + 1;
+        return new Response(server.zip.subarray(first, last + 1), {
+          status: 206,
+          headers: { "Content-Range": `bytes ${first}-${last}/${server.zip.length}` },
+        });
+      }) as typeof fetch,
+      fetchRange: store.fetchRange,
+      log: (message) => logs.push(message),
+    });
+    return { games, store, server, launcher, logs, zip };
+  }
+
+  const packAsked = (store: { asked: Record<string, number> }) =>
+    store.asked["https://store.test/rex/card.pack.000"] ?? 0;
+
+  it("installs from the makers' zip alone: only its two files, checked against our index", async () => {
+    const card = makeCard(24, 21, 300);
+    const { games, server, store, launcher, zip } = setUp(card, { store: false });
+    await games.install("rex");
+    const [installed] = await games.installed();
+    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
+    expect((await readFile(installed.launcherPath)).equals(launcher)).toBe(true);
+    // The Dolphin beside them is not downloaded; nothing of a pack is (there is none).
+    expect(server.asked).toBeLessThan(zip.length);
+    expect(packAsked(store)).toBe(0);
+    // Nothing is left beside the card.
+    expect((await readdir(path.dirname(installed.sdPath))).sort()).toEqual(["installed.json", "launcher", "sd.raw"]);
+  });
+
+  it("unpacks a card the makers packed with Deflate64", async () => {
+    const fixture = await readFile(path.join(__dirname, "..", "brawlback", "fixtures", "deflate64.bin"));
+    const card = inflate64Sync(fixture);
+    const { games } = setUp(card, {
+      store: false,
+      cardEntry: { name: CARD_ENTRY, data: card, packed: fixture, method: 9 },
+    });
+    await games.install("rex");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+  });
+
+  it("goes on to our store when the makers' download is refused, and nothing reaches the player", async () => {
+    const card = makeCard(16, 22);
+    const { games, server, logs } = setUp(card, { store: true });
+    server.down = true;
+    const state = await games.install("rex");
+    expect(state.error).toBeNull();
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+    expect(logs.some((l) => /github\.test.*failed.*trying our store/.test(l))).toBe(true);
+  });
+
+  it("goes on to our store when the makers' card is not the one the catalog names, keeping what is right", async () => {
+    const card = makeCard(32, 23);
+    const wrong = Buffer.from(card);
+    wrong.fill("changed ", 3 * CHUNK_BYTES, 4 * CHUNK_BYTES);
+    const { games, store } = setUp(card, { store: true, cardEntry: { name: CARD_ENTRY, data: wrong } });
+    await games.install("rex");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+    // One chunk came from the store, not the whole pack.
+    expect(packAsked(store)).toBeLessThan(2 * CHUNK_BYTES);
+  });
+
+  it("goes on to our store when the makers' zip has changed since the catalog was written", async () => {
+    const card = makeCard(8, 24);
+    const { games, server, store } = setUp(card, { store: true });
+    server.zip = Buffer.concat([server.zip, Buffer.alloc(10)]);
+    await games.install("rex");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+    expect(packAsked(store)).toBeGreaterThan(0);
+  });
+
+  it("says why when the makers' download fails and there is no store to go on to", async () => {
+    const { games, server } = setUp(makeCard(8, 25), { store: false });
+    server.down = true;
+    await expect(games.install("rex")).rejects.toThrow(/HTTP 200/);
+    const state = await games.state();
+    expect(state.error?.id).toBe("rex");
     expect(await games.installed()).toEqual([]);
   });
 });

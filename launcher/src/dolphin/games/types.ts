@@ -6,9 +6,31 @@
 export type StoreFile = { url: string; bytes: number };
 
 /**
+ * A game's official download: an archive its makers publish (a GitHub release asset, a shared Google Drive file)
+ * that holds its launcher file and its card. Only those two entries are fetched, by Range requests.
+ */
+export type CatalogSource = {
+  kind: "zip";
+  url: string;
+  /** The archive's size: an archive of another size has changed since it was published, and is not used. */
+  bytes: number;
+  /** The launcher file's and the card's paths in the archive. */
+  launcherEntry: string;
+  cardEntry: string;
+  /** What an install fetches from it: the two entries, packed. */
+  downloadBytes: number;
+};
+
+/**
  * One game of the catalog: a launcher file and an SD card image, played on the player's own disc. The catalog is a
  * file on a web host (`tools/games/games.py publish` writes it), read again at every start and before every install,
  * so a new game or a new release needs no launcher release.
+ *
+ * Where its files come from is the catalog's to say, game by game (docs/design/play-anything.md section 0.3):
+ * - its makers' downloads only: `sources`, and no `launcher.url` or `card.parts`;
+ * - its makers' downloads, our store as the backup: `sources`, `launcher.url` and `card.parts`;
+ * - our store only: no `sources`.
+ * The makers' downloads are tried first, in order, and our store last; a failure goes on to the next one.
  */
 export type CatalogGame = {
   id: string;
@@ -21,17 +43,27 @@ export type CatalogGame = {
   disc: string;
   /** Its picture; `cover`: box art, shown whole, else a logo on a dark tile. */
   art?: { url: string; cover: boolean };
-  launcher: StoreFile & { name: string; sha256: string };
+  /** `url`: our store's copy, when it has one. */
+  launcher: { name: string; bytes: number; sha256: string; url?: string };
   card: {
     bytes: number;
     /** The card's root as rooms compare it (DolphinTool sdhash); absent from a catalog made without DolphinTool. */
     root?: string;
-    /** What a first install downloads. */
+    /** Our store's pack: its size, 0 without one. */
     packedBytes: number;
+    /** The card's chunks and their hashes: every download of the card is checked against it, whoever served it. */
     index: StoreFile & { sha256: string };
+    /** Our store's pack, in parts; none when the store does not serve the game. */
     parts: StoreFile[];
   };
+  /** Its makers' downloads, tried before our store (absent: our store only). */
+  sources?: CatalogSource[];
 };
+
+/** What a first install of `game` downloads: from its makers' first download, else from our store. */
+export function gameDownloadBytes(game: CatalogGame): number {
+  return game.sources?.[0]?.downloadBytes ?? game.card.packedBytes;
+}
 
 /**
  * A picture for a mod the player added themselves: the catalog's `icons`, so a picture is added or changed without
@@ -53,8 +85,11 @@ export type InstalledGame = {
   cardRoot?: string;
 };
 
-/** A download running: `phase` "check" reads the card the launcher has, "download" fetches what differs. */
-export type GameJob = { id: string; phase: "check" | "download"; done: number; total: number };
+/**
+ * A download running: `phase` "check" reads the card the launcher has, "download" fetches what differs (or the
+ * card packed, from its makers' download), "unpack" unpacks that.
+ */
+export type GameJob = { id: string; phase: "check" | "download" | "unpack"; done: number; total: number };
 
 export type GameEntry = {
   game: CatalogGame;

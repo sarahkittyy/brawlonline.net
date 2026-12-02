@@ -4,6 +4,8 @@ import type { GamesState } from "@dolphin/games/types";
 import log from "electron-log";
 import { create } from "zustand";
 
+import createNotificationClient from "@/services/notification/notification.service";
+
 type Store = { state: GamesState | null };
 
 export const useGames = create<Store>(() => ({ state: null }));
@@ -29,7 +31,11 @@ export async function refreshGames(refresh = true): Promise<void> {
   }
 }
 
-/** Downloads or updates a game; resolves with whether it is whole now. A failure shows in the state's `error`. */
+/**
+ * Downloads or updates a game; resolves with whether it is whole now. A failure shows in the state's `error` and
+ * as a toast (the download may have been started from a room or Home, away from the game's panel). Main has
+ * already tried every download the catalog gives the game: one that fails goes on to the next by itself.
+ */
 export async function installGame(id: string): Promise<boolean> {
   try {
     useGames.setState({ state: await window.electron.games.install(id) });
@@ -37,6 +43,9 @@ export async function installGame(id: string): Promise<boolean> {
   } catch (err) {
     if (!(err as { cancelled?: boolean }).cancelled) {
       log.warn(err);
+      const name = useGames.getState().state?.games.find((e) => e.game.id === id)?.game.name;
+      const message = err instanceof Error ? err.message : String(err);
+      createNotificationClient().showError(name ? `${name}: ${message}` : message);
     }
     await refreshGames(false);
     return false;

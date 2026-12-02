@@ -1,4 +1,5 @@
 import type { GameJob } from "@dolphin/games/types";
+import { gameDownloadBytes } from "@dolphin/games/types";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import StarBorderRoundedIcon from "@mui/icons-material/StarBorderRounded";
@@ -77,6 +78,8 @@ export const GamePanel = (props: GamePanelProps) => {
             <div className={styles.progressLine}>
               {job.phase === "check"
                 ? Messages.checking(job.total > 0 ? Math.floor((job.done * 100) / job.total) : 0)
+                : job.phase === "unpack"
+                ? Messages.unpacking(job.total > 0 ? Math.floor((job.done * 100) / job.total) : 0)
                 : Messages.downloadingGame(Messages.megabytes(job.done), Messages.megabytes(job.total))}
               <Button size="small" color="inherit" onClick={props.onCancelDownload}>
                 {Messages.cancel()}
@@ -146,7 +149,7 @@ export const GamePanel = (props: GamePanelProps) => {
             {get === "install" && item.entry ? (
               <>
                 <FileDownloadOutlinedIcon />
-                {Messages.megabytes(item.entry.game.card.packedBytes)}
+                {Messages.megabytes(gameDownloadBytes(item.entry.game))}
               </>
             ) : (
               <>

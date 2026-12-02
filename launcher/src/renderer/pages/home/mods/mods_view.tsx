@@ -1,5 +1,6 @@
 import type { PublicModRoom, YourRoom } from "@accounts/types";
 import type { GameEntry, GamesState } from "@dolphin/games/types";
+import { gameDownloadBytes } from "@dolphin/games/types";
 import type { PartMatch, RoomMatch } from "@dolphin/mods/room_match";
 import { matchRoom } from "@dolphin/mods/room_match";
 import type {
@@ -819,7 +820,7 @@ const PublicRoomsBlock = ({
                     : build
                     ? Messages.joinPublicTooltip(match.discOnly ? room.build.name : build.name)
                     : offer
-                    ? Messages.megabytes(offer.game.card.packedBytes)
+                    ? Messages.megabytes(gameDownloadBytes(offer.game))
                     : match.hasParts && match.disc === "wrong"
                     ? Messages.discDiffers(room.build.discLabel)
                     : match.hasParts && match.sd === "wrong"

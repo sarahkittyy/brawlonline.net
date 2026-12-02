@@ -1,3 +1,4 @@
+import { gameDownloadBytes } from "@dolphin/games/types";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
@@ -167,7 +168,7 @@ export const GamesRail = (props: GamesRailProps) => {
                         {get === "install" && item.entry && (
                           <>
                             <FileDownloadOutlinedIcon />
-                            {Messages.megabytes(item.entry.game.card.packedBytes)}
+                            {Messages.megabytes(gameDownloadBytes(item.entry.game))}
                           </>
                         )}
                         {get !== "install" && item.release}
@@ -264,7 +265,9 @@ export const GamesRail = (props: GamesRailProps) => {
           </MenuItem>
         )}
         {menu && !menu.item.build && (
-          <MenuItem disabled={true}>{Messages.megabytes(menu.item.entry?.game.card.packedBytes ?? 0)}</MenuItem>
+          <MenuItem disabled={true}>
+            {Messages.megabytes(menu.item.entry ? gameDownloadBytes(menu.item.entry.game) : 0)}
+          </MenuItem>
         )}
       </Menu>
     </aside>

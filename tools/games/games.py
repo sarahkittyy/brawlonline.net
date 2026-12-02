@@ -15,8 +15,16 @@ The card is cut into 64 KiB chunks. A launcher that has an older release of the 
 change and fetches the others by Range requests, so an update costs what changed and no launcher release is needed
 for it: publishing writes a new release beside the old one and points catalog.json at it.
 
+Where players download a game from is the catalog's to say, game by game (docs/design/play-anything.md section 0.3):
+its makers' own downloads (`sources`: a zip, of which the launcher fetches only the two files by Range requests),
+tried first, and our store's pack as the backup or alone. `source --host none` takes the store's files out of the
+catalog: then only card.index (to check the download against) is ours to serve; the pack stays in the local store.
+
     python tools/games/games.py fetch <link or file> <folder>           get a build and unpack its two files
     python tools/games/games.py publish --store <dir> --id rex ...      pack them into the store
+    python tools/games/games.py source --store <dir> --id rex --official <link> --host backup|none
+    python tools/games/games.py source --store <dir> --id rex --host always
+                                                                        its makers' downloads, and what our store serves
     python tools/games/games.py check --store <dir> [--id rex]          rebuild each card from the store and compare
     python tools/games/games.py covers --store <dir> RSBE01 RMCE01      discs' box art for the list, by game ID
     python tools/games/games.py art --store <dir> --id rex --art x.png  change a game's picture
@@ -190,6 +198,13 @@ def read_index(raw: bytes) -> tuple[int, list[tuple[bytes, int, int]]]:
 
 def unpack_card(folder: Path, out: Path) -> None:
     """The card a pack holds, written whole (the check that a pack is a faithful copy)."""
+    with open(out, "wb") as f:
+        for data in card_chunks(folder):
+            f.write(data)
+
+
+def card_chunks(folder: Path):
+    """The card a pack holds, chunk by chunk, each checked against its hash."""
     size, records = read_index((folder / "card.index").read_bytes())
     parts = sorted(folder.glob("card.pack.*"))
     starts, total = [], 0
@@ -211,7 +226,7 @@ def unpack_card(folder: Path, out: Path) -> None:
             length -= len(piece)
         return out_bytes
 
-    with open(out, "wb") as f:
+    try:
         for i, (digest, length, offset) in enumerate(records):
             want = min(CHUNK, size - i * CHUNK)
             if length == 0:
@@ -221,9 +236,10 @@ def unpack_card(folder: Path, out: Path) -> None:
                 data = packed if length & STORED else zlib.decompress(packed, -15)
             if len(data) != want or chunk_hash(data) != digest:
                 raise SystemExit(f"chunk {i} of the pack is not what its index says")
-            f.write(data)
-    for h in handles:
-        h.close()
+            yield data
+    finally:
+        for h in handles:
+            h.close()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -477,6 +493,139 @@ def publish(args) -> None:
     )
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# A game's makers' downloads
+# ---------------------------------------------------------------------------------------------------------------
+
+# Zip methods the launcher unpacks (remote_zip.ts): stored, deflate, Deflate64.
+LAUNCHER_ZIP_METHODS = (0, 8, 9)
+
+
+def range_get(url: str, first: int, last: int) -> tuple[int, bytes]:
+    """(the file's size, bytes first..last) by one Range request; a page instead of the file (Google Drive's
+    "Quota exceeded") is refused."""
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={first}-{last}"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        if r.status != 206 or "text/html" in (r.headers.get("Content-Type") or ""):
+            raise SystemExit(f"{url} does not answer Range requests with the file now (HTTP {r.status})")
+        return int(r.headers["Content-Range"].split("/")[1]), r.read()
+
+
+def remote_zip(url: str) -> tuple[int, dict[str, dict]]:
+    """A zip's size and its entries, read from its end without downloading it: {name: {method, crc, packed,
+    size}}."""
+    size, _ = range_get(url, 0, 0)
+    tail_start = max(0, size - (22 + 65535 + 20))
+    _, tail = range_get(url, tail_start, size - 1)
+    end = tail.rfind(b"PK\x05\x06")
+    if end < 0:
+        raise SystemExit(f"{url} is not a zip")
+    count, dir_bytes, dir_offset = struct.unpack_from("<HII", tail, end + 10)
+    if dir_offset == 0xFFFFFFFF or count == 0xFFFF or dir_bytes == 0xFFFFFFFF:
+        locator = tail.rfind(b"PK\x06\x07", 0, end)
+        record_offset = struct.unpack_from("<Q", tail, locator + 8)[0]
+        _, record = range_get(url, record_offset, record_offset + 55)
+        count, dir_bytes, dir_offset = struct.unpack_from("<QQQ", record, 32)
+    if dir_offset >= tail_start:
+        directory = tail[dir_offset - tail_start : dir_offset - tail_start + dir_bytes]
+    else:
+        _, directory = range_get(url, dir_offset, dir_offset + dir_bytes - 1)
+    entries, at = {}, 0
+    for _ in range(count):
+        (_, _, _, _, method, _, _, crc, packed, unpacked, name_len, extra_len, comment_len, _, _, _, offset) = (
+            struct.unpack_from("<IHHHHHHIIIHHHHHII", directory, at)
+        )
+        name = directory[at + 46 : at + 46 + name_len].decode("utf-8", "replace")
+        extra = directory[at + 46 + name_len : at + 46 + name_len + extra_len]
+        k = 0
+        while k + 4 <= len(extra):
+            field, field_len = struct.unpack_from("<HH", extra, k)
+            if field == 1:  # zip64: the values that did not fit, in this order
+                v = k + 4
+                if unpacked == 0xFFFFFFFF:
+                    unpacked = struct.unpack_from("<Q", extra, v)[0]
+                    v += 8
+                if packed == 0xFFFFFFFF:
+                    packed = struct.unpack_from("<Q", extra, v)[0]
+            k += 4 + field_len
+        entries[name] = {"method": method, "crc": crc, "packed": packed, "size": unpacked}
+        at += 46 + name_len + extra_len + comment_len
+    return size, entries
+
+
+def crc32_of(chunks) -> int:
+    crc = 0
+    for data in chunks:
+        crc = zlib.crc32(data, crc)
+    return crc
+
+
+def set_source(args) -> None:
+    """Where players download a game from: its makers' zips (checked here against the published files, entry by
+    entry) and whether our store serves it too (`backup`), not at all (`none`) or alone (`always`)."""
+    store = Path(args.store)
+    catalog = read_catalog(store)
+    game = next((g for g in catalog["games"] if g["id"] == args.id), None)
+    if not game:
+        raise SystemExit(f"no game {args.id} in {store / 'catalog.json'}")
+    release_dir = (store / game["card"]["index"]["file"]).parent
+    base = game["card"]["index"]["file"].rsplit("/", 1)[0] + "/"
+    if args.host != "always" and not args.official:
+        raise SystemExit("--official <link> is needed unless the store serves the game alone (--host always)")
+    sources = []
+    launcher_crc = card_crc = None
+    for link in args.official or []:
+        url = direct_url(link)
+        size, entries = remote_zip(url)
+        launcher_entry, card_entry = pick_entries(list(entries), args.launcher_entry, args.card_entry)
+        le, ce = entries[launcher_entry], entries[card_entry]
+        if le["size"] != game["launcher"]["bytes"] or ce["size"] != game["card"]["bytes"]:
+            raise SystemExit(f"{link}: its launcher file or card is not the size of {game['name']} {game['release']}'s")
+        for name, e in ((launcher_entry, le), (card_entry, ce)):
+            if e["method"] not in LAUNCHER_ZIP_METHODS:
+                raise SystemExit(f"{link}: {name} is packed with zip method {e['method']}, which the launcher can't unpack")
+        if launcher_crc is None:
+            launcher_crc = zlib.crc32((release_dir / "launcher.bin").read_bytes())
+            print("checking the card against the archive's...", flush=True)
+            card_crc = crc32_of(card_chunks(release_dir))
+        if le["crc"] != launcher_crc or ce["crc"] != card_crc:
+            raise SystemExit(f"{link}: its launcher file or card is not {game['name']} {game['release']}'s (CRC-32)")
+        sources.append(
+            {
+                "kind": "zip",
+                "url": url,
+                "bytes": size,
+                "launcher": launcher_entry,
+                "card": card_entry,
+                "downloadBytes": le["packed"] + ce["packed"],
+            }
+        )
+        print(f"{host_of(url)}: {launcher_entry} and {card_entry}, {(le['packed'] + ce['packed']) / 1e9:.2f} GB", flush=True)
+    if args.host == "none":
+        game["launcher"].pop("file", None)
+        game["card"].pop("parts", None)
+        game["card"].pop("packedBytes", None)
+    else:
+        # The store's files, as publish wrote them (also after a `none` took them out of the catalog).
+        parts = sorted(release_dir.glob("card.pack.*"))
+        if not parts or not (release_dir / "launcher.bin").exists():
+            raise SystemExit(f"{release_dir} has no pack: publish the game again first")
+        game["launcher"]["file"] = base + "launcher.bin"
+        game["card"]["parts"] = [{"file": base + p.name, "bytes": p.stat().st_size} for p in parts]
+        game["card"]["packedBytes"] = sum(p.stat().st_size for p in parts)
+    if sources and args.host != "always":
+        game["sources"] = sources
+    else:
+        game.pop("sources", None)
+    write_catalog(store, catalog)
+    served = {"none": "not served by our store", "backup": "our store as the backup", "always": "our store only"}[args.host]
+    print(f"{game['name']} {game['release']}: {len(game.get('sources', []))} official download(s), {served}", flush=True)
+
+
+def host_of(url: str) -> str:
+    return re.sub(r"^https?://([^/]+).*$", r"\1", url)
+
+
 def covers(args) -> None:
     """Discs' box art for the games list, by game ID, from GameTDB into the store (`covers/<ID>.png`): the launcher
     asks our store for them, never another site."""
@@ -606,6 +755,19 @@ def main() -> None:
     p.add_argument("--dolphin-tool", help="DolphinTool, for the card's root as rooms compare it")
     p.add_argument("--part-bytes", type=int, default=PART_BYTES)
 
+    o = sub.add_parser("source", help="a game's makers' downloads, and whether our store serves it")
+    o.add_argument("--store", required=True)
+    o.add_argument("--id", required=True)
+    o.add_argument("--official", action="append", help="a zip of its makers (GitHub asset, Google Drive file); tried in order")
+    o.add_argument("--launcher-entry", help="the launcher file's path in the zip (a pattern)")
+    o.add_argument("--card-entry", help="the card's path in the zip (a pattern)")
+    o.add_argument(
+        "--host",
+        required=True,
+        choices=("none", "backup", "always"),
+        help="our store: not at all (only card.index), behind the official downloads, or alone",
+    )
+
     c = sub.add_parser("check", help="rebuild every card from its pack and hash it")
     c.add_argument("--store", required=True)
     c.add_argument("--id")
@@ -638,6 +800,8 @@ def main() -> None:
         fetch(args.source, Path(args.folder), args.launcher, args.card)
     elif args.command == "publish":
         publish(args)
+    elif args.command == "source":
+        set_source(args)
     elif args.command == "check":
         check(args)
     elif args.command == "art":

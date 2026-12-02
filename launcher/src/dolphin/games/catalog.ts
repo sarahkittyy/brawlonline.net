@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { CatalogGame, CatalogIcon } from "./types";
+import type { CatalogGame, CatalogIcon, CatalogSource } from "./types";
 
 /** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
 export const CATALOG_FORMAT = 1;
@@ -13,6 +13,8 @@ const MAX_CARD_BYTES = 64 * 1024 ** 3;
 const MAX_LAUNCHER_BYTES = 64 * 1024 ** 2;
 const MAX_PARTS = 256;
 const MAX_ICONS = 500;
+const MAX_SOURCES = 8;
+const MAX_ARCHIVE_BYTES = 128 * 1024 ** 3;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown, max: number): string | null =>
@@ -36,6 +38,31 @@ function fileUrl(entry: Record<string, unknown>, base: string): string | null {
   }
 }
 
+/**
+ * A game's official downloads this launcher can read (`sources`); one of a kind it does not know (a newer
+ * catalog's) or out of bounds is left out, the others stay.
+ */
+function parseSources(v: unknown): CatalogSource[] {
+  if (!Array.isArray(v)) {
+    return [];
+  }
+  const sources: CatalogSource[] = [];
+  for (const entry of v.slice(0, MAX_SOURCES)) {
+    if (!isObject(entry) || entry.kind !== "zip") {
+      continue;
+    }
+    const url = fileUrl({ url: entry.url }, "https://invalid/");
+    const bytes = count(entry.bytes, MAX_ARCHIVE_BYTES);
+    const launcherEntry = text(entry.launcher, 500);
+    const cardEntry = text(entry.card, 500);
+    const downloadBytes = count(entry.downloadBytes, MAX_ARCHIVE_BYTES);
+    if (url && bytes !== null && launcherEntry && cardEntry && downloadBytes !== null) {
+      sources.push({ kind: "zip", url, bytes, launcherEntry, cardEntry, downloadBytes });
+    }
+  }
+  return sources;
+}
+
 /** One game of the catalog, or null when a part of it is missing or out of bounds (the game is left out). */
 function parseGame(v: unknown, base: string): CatalogGame | null {
   if (!isObject(v) || !isObject(v.launcher) || !isObject(v.card) || !isObject(v.card.index)) {
@@ -47,11 +74,14 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
   const release = text(v.release, 60);
   const disc = text(v.disc, 6);
   const launcherName = text(v.launcher.name, 120);
-  const launcherUrl = fileUrl(v.launcher, base);
+  // Our store's copy: absent when the store does not serve the game.
+  const launcherUrl = v.launcher.file === undefined && v.launcher.url === undefined ? null : fileUrl(v.launcher, base);
+  const storeParts: unknown = v.card.parts === undefined ? [] : v.card.parts;
+  const sources = parseSources(v.sources);
   const launcherBytes = count(v.launcher.bytes, MAX_LAUNCHER_BYTES);
   const launcherSha = hex(v.launcher.sha256, 64);
   const cardBytes = count(v.card.bytes, MAX_CARD_BYTES);
-  const packedBytes = count(v.card.packedBytes, MAX_CARD_BYTES);
+  const packedBytes = v.card.packedBytes === undefined ? 0 : count(v.card.packedBytes, MAX_CARD_BYTES);
   const indexUrl = fileUrl(v.card.index, base);
   const indexBytes = count(v.card.index.bytes, 64 * 1024 ** 2);
   const indexSha = hex(v.card.index.sha256, 64);
@@ -65,7 +95,7 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
     !launcherName ||
     /[\\/:*?"<>|]/.test(launcherName) ||
     !/\.(elf|dol)$/i.test(launcherName) ||
-    !launcherUrl ||
+    (launcherUrl === null && (v.launcher.file !== undefined || v.launcher.url !== undefined)) ||
     launcherBytes === null ||
     !launcherSha ||
     cardBytes === null ||
@@ -74,13 +104,13 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
     !indexUrl ||
     indexBytes === null ||
     !indexSha ||
-    !Array.isArray(v.card.parts) ||
-    v.card.parts.length > MAX_PARTS
+    !Array.isArray(storeParts) ||
+    storeParts.length > MAX_PARTS
   ) {
     return null;
   }
   const parts: CatalogGame["card"]["parts"] = [];
-  for (const part of v.card.parts) {
+  for (const part of storeParts) {
     const url = isObject(part) ? fileUrl(part, base) : null;
     const bytes = isObject(part) ? count(part.bytes, MAX_CARD_BYTES) : null;
     if (!url || bytes === null) {
@@ -89,6 +119,12 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
     parts.push({ url, bytes });
   }
   if (parts.reduce((n, p) => n + p.bytes, 0) !== packedBytes) {
+    return null;
+  }
+  // Somewhere to get it from: its makers' download, or our store's launcher file and pack (both, or it is half
+  // there).
+  const stored = launcherUrl !== null && parts.length > 0;
+  if ((launcherUrl !== null) !== parts.length > 0 || (!stored && sources.length === 0)) {
     return null;
   }
   const artUrl = isObject(v.art) ? fileUrl(v.art, base) : null;
@@ -101,7 +137,12 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
     disc,
     ...(tagline ? { tagline } : {}),
     ...(artUrl ? { art: { url: artUrl, cover: isObject(v.art) && v.art.cover === true } } : {}),
-    launcher: { name: launcherName, url: launcherUrl, bytes: launcherBytes, sha256: launcherSha },
+    launcher: {
+      name: launcherName,
+      bytes: launcherBytes,
+      sha256: launcherSha,
+      ...(launcherUrl ? { url: launcherUrl } : {}),
+    },
     card: {
       bytes: cardBytes,
       ...(root ? { root } : {}),
@@ -109,6 +150,7 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
       index: { url: indexUrl, bytes: indexBytes, sha256: indexSha },
       parts,
     },
+    ...(sources.length > 0 ? { sources } : {}),
   };
 }
 

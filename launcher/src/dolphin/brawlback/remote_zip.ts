@@ -6,11 +6,14 @@
 
 import fs from "fs";
 import path from "path";
+import type { Readable, Transform } from "stream";
 import zlib from "zlib";
+
+import { createInflate64 } from "./inflate64";
 
 export type ZipEntry = {
   name: string;
-  /** 0 stored, 8 deflate. */
+  /** 0 stored, 8 deflate, 9 Deflate64. */
   method: number;
   crc32: number;
   compressedSize: number;
@@ -63,6 +66,16 @@ export function crc32(data: Uint8Array, crc = 0): number {
     c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
   }
   return ~c >>> 0;
+}
+
+/** Whether this launcher unpacks entries packed with `method`: stored, deflate, Deflate64. */
+export function readableMethod(method: number): boolean {
+  return method === 0 || method === 8 || method === 9;
+}
+
+/** The stream that unpacks an entry packed with `method` (8 or 9). */
+function unpacker(method: number): Transform {
+  return method === 9 ? createInflate64() : zlib.createInflateRaw();
 }
 
 async function fetchRange(fetchFn: Fetch, url: string, range: string, signal?: AbortSignal): Promise<Response> {
@@ -304,7 +317,7 @@ async function extractEntry(
   }
   const headerBytes = 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
   await reader.skip(headerBytes - 30);
-  if (entry.method !== 0 && entry.method !== 8) {
+  if (!readableMethod(entry.method)) {
     throw new Error(`${entry.name} is packed in a way this launcher can't read (method ${entry.method})`);
   }
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
@@ -325,7 +338,7 @@ async function extractEntry(
       });
       out.end();
     } else {
-      const inflate = zlib.createInflateRaw();
+      const inflate = unpacker(entry.method);
       inflate.on("data", (piece: Buffer) => {
         crc = crc32(piece, crc);
         written += piece.length;
@@ -447,7 +460,7 @@ export async function extractLargeEntry(
   } = {},
 ): Promise<void> {
   const fetchFn = opts.fetch ?? fetch;
-  if (entry.method !== 0 && entry.method !== 8) {
+  if (!readableMethod(entry.method)) {
     throw new Error(`${entry.name} is packed in a way this launcher can't read (method ${entry.method})`);
   }
   await fs.promises.mkdir(path.dirname(packedFile), { recursive: true });
@@ -506,7 +519,7 @@ export async function extractLargeEntry(
     await new Promise<void>((resolve, reject) => {
       const abort = () => source.destroy(new Error("Cancelled"));
       opts.signal?.addEventListener("abort", abort, { once: true });
-      const stage = entry.method === 8 ? source.pipe(zlib.createInflateRaw()) : source;
+      const stage: Readable = entry.method === 0 ? source : source.pipe(unpacker(entry.method));
       stage.on("data", (piece: Buffer) => {
         written += piece.length;
         if (opts.verifyCrc) {

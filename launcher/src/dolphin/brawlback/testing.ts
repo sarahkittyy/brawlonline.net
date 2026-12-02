@@ -7,7 +7,8 @@ import zlib from "zlib";
 
 import { crc32 } from "./remote_zip";
 
-export type ZipSource = { name: string; data: Buffer; store?: boolean };
+/** `packed` and `method`: the entry's bytes as some other tool packed them (Deflate64: 9). */
+export type ZipSource = { name: string; data: Buffer; store?: boolean; packed?: Buffer; method?: number };
 
 /** A plain zip of `files`, written by hand: local headers, data, the central directory, the end record. */
 export function makeZip(files: ZipSource[]): Buffer {
@@ -16,12 +17,13 @@ export function makeZip(files: ZipSource[]): Buffer {
   let offset = 0;
   for (const file of files) {
     const name = Buffer.from(file.name, "utf8");
-    const packed = file.store ? file.data : zlib.deflateRawSync(file.data);
+    const packed = file.packed ?? (file.store ? file.data : zlib.deflateRawSync(file.data));
+    const method = file.method ?? (file.store ? 0 : 8);
     const crc = crc32(file.data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(file.store ? 0 : 8, 8);
+    local.writeUInt16LE(method, 8);
     local.writeUInt32LE(crc, 14);
     local.writeUInt32LE(packed.length, 18);
     local.writeUInt32LE(file.data.length, 22);
@@ -33,7 +35,7 @@ export function makeZip(files: ZipSource[]): Buffer {
     header.writeUInt32LE(0x02014b50, 0);
     header.writeUInt16LE(20, 4);
     header.writeUInt16LE(20, 6);
-    header.writeUInt16LE(file.store ? 0 : 8, 10);
+    header.writeUInt16LE(method, 10);
     header.writeUInt32LE(crc, 16);
     header.writeUInt32LE(packed.length, 20);
     header.writeUInt32LE(file.data.length, 24);

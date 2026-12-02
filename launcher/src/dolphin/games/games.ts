@@ -11,10 +11,11 @@ import { createHash } from "crypto";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "fs/promises";
 import path from "path";
 
+import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod } from "../brawlback/remote_zip";
 import { parseCatalog, parseCatalogIcons } from "./catalog";
-import type { PackProgress, RangeFetch } from "./pack";
+import type { PackIndex, PackProgress, RangeFetch } from "./pack";
 import { assembleCard, httpRangeFetch, parseIndex } from "./pack";
-import type { CatalogGame, CatalogIcon, GameEntry, GameJob, GamesState, InstalledGame } from "./types";
+import type { CatalogGame, CatalogIcon, CatalogSource, GameEntry, GameJob, GamesState, InstalledGame } from "./types";
 
 export const GAMES_FOLDER = "games";
 const INSTALLED_NAME = "installed.json";
@@ -22,6 +23,30 @@ const CATALOG_CACHE_NAME = "catalog.json";
 /** A catalog read less than this long ago is not read again by a plain look. */
 const CATALOG_FRESH_MS = 60_000;
 const CATALOG_TIMEOUT_MS = 15_000;
+/** A makers' download that stops is opened again and goes on, this many times, while each try gets further. */
+const SOURCE_TRIES = 3;
+
+/** Where a game's files come from: one of its makers' downloads, or our store. */
+type Route = { kind: "source"; source: CatalogSource } | { kind: "store" };
+
+const host = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+const describeRoute = (route: Route) => (route.kind === "store" ? "our store" : host(route.source.url));
+
+async function sha256File(file: string): Promise<string | null> {
+  try {
+    return createHash("sha256")
+      .update(await readFile(file))
+      .digest("hex");
+  } catch {
+    return null;
+  }
+}
 
 export class GamesError extends Error {}
 export class GamesCancelled extends GamesError {
@@ -234,7 +259,6 @@ export class Games {
       const folder = this.folder(id);
       const { launcherPath, sdPath } = this.paths(id, game.launcher.name);
       await mkdir(path.dirname(launcherPath), { recursive: true });
-      await this.ensureSpace(folder, sdPath, game);
       const next: InstalledRecord = {
         id,
         name: game.name,
@@ -249,11 +273,6 @@ export class Games {
         await rm(path.join(folder, "launcher", record.launcherName), { force: true });
       }
       const fetchRange = this.options.fetchRange ?? httpRangeFetch(this.fetchFn);
-      const launcher = await fetchRange(game.launcher.url, 0, game.launcher.bytes - 1, signal);
-      if (createHash("sha256").update(launcher).digest("hex") !== game.launcher.sha256) {
-        throw new GamesError("The game's launcher file is not what the list of games says.");
-      }
-      await writeFile(launcherPath, launcher);
       const indexFile = await fetchRange(game.card.index.url, 0, game.card.index.bytes - 1, signal);
       if (createHash("sha256").update(indexFile).digest("hex") !== game.card.index.sha256) {
         throw new GamesError("The game's file list is not what the list of games says.");
@@ -262,23 +281,41 @@ export class Games {
       if (index.cardBytes !== game.card.bytes) {
         throw new GamesError("The game's file list is not what the list of games says.");
       }
-      const result = await assembleCard({
-        file: sdPath,
-        index,
-        parts: game.card.parts,
-        fetchRange,
-        signal,
-        onProgress: (p: PackProgress) => {
-          this.job = { id, ...p };
-          void this.emit(false);
-        },
-      });
+      // Its makers' downloads first, our store last. A failure goes on to the next one; only the last one's
+      // reaches the player.
+      const routes: Route[] = [
+        ...(game.sources ?? []).map((source): Route => ({ kind: "source", source })),
+        ...(game.launcher.url && game.card.parts.length > 0 ? [{ kind: "store" } as const] : []),
+      ];
+      const sameRelease = record?.release === game.release;
+      for (let i = 0; i < routes.length; i++) {
+        const route = routes[i];
+        try {
+          const fetched =
+            route.kind === "store"
+              ? await this.fromStore(game, index, { launcherPath, sdPath, fetchRange, signal })
+              : await this.fromSource(game, route.source, index, { launcherPath, sdPath, sameRelease, signal });
+          this.log(
+            `${game.name} ${game.release} is ${record?.complete ? `updated from ${record.release}` : "installed"} ` +
+              `from ${describeRoute(route)}: ${fetched} bytes downloaded, ` +
+              `${Math.round((this.now() - started) / 1000)} s`,
+          );
+          break;
+        } catch (err) {
+          if (signal.aborted || i === routes.length - 1) {
+            throw err;
+          }
+          this.log(
+            `${game.name} ${game.release}: the download from ${describeRoute(route)} failed (${err}); ` +
+              `trying ${describeRoute(routes[i + 1])}`,
+          );
+        }
+      }
+      // What a makers' download left beside the card when our store finished it instead.
+      for (const leftover of [`${sdPath}.packed`, `${sdPath}.part`, `${launcherPath}.part`]) {
+        await rm(leftover, { force: true });
+      }
       await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify({ ...next, complete: true }, null, 2));
-      this.log(
-        `${game.name} ${game.release} is ${record?.complete ? `updated from ${record.release}` : "installed"}: ` +
-          `${result.fetchedBytes} bytes downloaded, ${result.keptChunks} of ${index.chunks} chunks kept, ` +
-          `${Math.round((this.now() - started) / 1000)} s`,
-      );
     } catch (err) {
       const cancelled = signal.aborted;
       this.error = cancelled ? null : { id, message: err instanceof Error ? err.message : String(err) };
@@ -295,13 +332,169 @@ export class Games {
     return this.state();
   }
 
-  /** Room for the card before its first byte: its whole size for a first install, nothing more for an update. */
-  private async ensureSpace(folder: string, sdPath: string, game: CatalogGame): Promise<void> {
+  private setJob(id: string, progress: PackProgress | Omit<GameJob, "id">): void {
+    this.job = { ...progress, id };
+    void this.emit(false);
+  }
+
+  /**
+   * The game's files from our store: the launcher file, then the card made from the pack (what the card already
+   * holds right is kept). Resolves with the bytes downloaded.
+   */
+  private async fromStore(
+    game: CatalogGame,
+    index: PackIndex,
+    opts: { launcherPath: string; sdPath: string; fetchRange: RangeFetch; signal: AbortSignal },
+  ): Promise<number> {
+    const { launcherPath, sdPath, fetchRange, signal } = opts;
+    // Room for the card before its first byte: its whole size for a first install, nothing more for an update.
     const have = await stat(sdPath).then(
       (s) => s.size,
       () => 0,
     );
-    const need = Math.max(0, game.card.bytes - have) + 64 * 1024 * 1024;
+    await this.ensureSpace(path.dirname(sdPath), Math.max(0, game.card.bytes - have), game);
+    let fetched = 0;
+    if ((await sha256File(launcherPath)) !== game.launcher.sha256) {
+      const launcher = await fetchRange(game.launcher.url!, 0, game.launcher.bytes - 1, signal);
+      if (createHash("sha256").update(launcher).digest("hex") !== game.launcher.sha256) {
+        throw new GamesError("The game's launcher file is not what the list of games says.");
+      }
+      await writeFile(launcherPath, launcher);
+      fetched += launcher.length;
+    }
+    const result = await assembleCard({
+      file: sdPath,
+      index,
+      parts: game.card.parts,
+      fetchRange,
+      signal,
+      onProgress: (p) => this.setJob(game.id, p),
+    });
+    return fetched + result.fetchedBytes;
+  }
+
+  /**
+   * The game's files from one of its makers' downloads: the two entries out of their archive by Range requests,
+   * the card checked against our index chunk by chunk. Resolves with the bytes downloaded.
+   */
+  private async fromSource(
+    game: CatalogGame,
+    source: CatalogSource,
+    index: PackIndex,
+    opts: { launcherPath: string; sdPath: string; sameRelease: boolean; signal: AbortSignal },
+  ): Promise<number> {
+    const { launcherPath, sdPath, signal } = opts;
+    const where = host(source.url);
+    const packedFile = `${sdPath}.packed`;
+    const packedHave = () =>
+      stat(packedFile).then(
+        (s) => s.size,
+        () => 0,
+      );
+    let fetched = 0;
+    // The card of an install of this release that stopped after the card was whole.
+    const cardReady =
+      opts.sameRelease &&
+      (await stat(sdPath).then(
+        (s) => s.size === game.card.bytes,
+        () => false,
+      )) &&
+      (await this.cardMatches(game, index, sdPath, signal));
+    for (let attempt = 1; ; attempt++) {
+      const before = await packedHave();
+      try {
+        const zip = await openRemoteZip(source.url, { fetch: this.fetchFn, signal });
+        if (zip.size !== source.bytes) {
+          throw new GamesError(`The download at ${where} has changed since the list of games was written.`);
+        }
+        const launcherEntry = zip.entries.find((e) => e.name === source.launcherEntry);
+        const cardEntry = zip.entries.find((e) => e.name === source.cardEntry);
+        if (
+          !launcherEntry ||
+          !cardEntry ||
+          launcherEntry.size !== game.launcher.bytes ||
+          cardEntry.size !== game.card.bytes ||
+          !readableMethod(launcherEntry.method) ||
+          !readableMethod(cardEntry.method)
+        ) {
+          throw new GamesError(`The download at ${where} is not the one the list of games names.`);
+        }
+        if ((await sha256File(launcherPath)) !== game.launcher.sha256) {
+          await extractRemoteEntries(zip, [{ entry: launcherEntry, file: launcherPath }], {
+            fetch: this.fetchFn,
+            signal,
+          });
+          fetched += launcherEntry.compressedSize;
+          if ((await sha256File(launcherPath)) !== game.launcher.sha256) {
+            await rm(launcherPath, { force: true });
+            throw new GamesError("The game's launcher file is not what the list of games says.");
+          }
+        }
+        if (cardReady) {
+          return fetched;
+        }
+        // The packed card and the card it unpacks to are both on the disk for a while.
+        await this.ensureSpace(
+          path.dirname(sdPath),
+          Math.max(0, cardEntry.compressedSize - before) + game.card.bytes,
+          game,
+        );
+        await extractLargeEntry(zip, cardEntry, sdPath, packedFile, {
+          fetch: this.fetchFn,
+          signal,
+          onProgress: (phase, done, total) => this.setJob(game.id, { phase, done, total }),
+        });
+        fetched += cardEntry.compressedSize - before;
+        break;
+      } catch (err) {
+        // A download that stopped on the way is opened again (a release asset's signed address does not last
+        // long) and goes on, as long as each try gets further.
+        const after = await packedHave();
+        if (signal.aborted || err instanceof GamesError || attempt >= SOURCE_TRIES || after <= before) {
+          throw err;
+        }
+        fetched += after - before;
+        this.log(`${game.name}: the download from ${where} stopped (${err}); going on`);
+      }
+    }
+    if (!(await this.cardMatches(game, index, sdPath, signal))) {
+      throw new GamesError(`The download at ${where} is not the one the list of games names.`);
+    }
+    return fetched;
+  }
+
+  /** Whether the card at `sdPath` is the index's, chunk by chunk (nothing is fetched; it is only read). */
+  private async cardMatches(
+    game: CatalogGame,
+    index: PackIndex,
+    sdPath: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    try {
+      const result = await assembleCard({
+        file: sdPath,
+        index,
+        parts: [],
+        fetchRange: () => Promise.reject(new GamesError("Nothing is fetched here.")),
+        signal,
+        onProgress: (p) => {
+          if (p.phase === "check") {
+            this.setJob(game.id, p);
+          }
+        },
+      });
+      return result.writtenChunks === 0;
+    } catch (err) {
+      if (signal.aborted) {
+        throw err;
+      }
+      return false;
+    }
+  }
+
+  /** Room for `needBytes` more (and some to spare) on the disk `folder` is on. */
+  private async ensureSpace(folder: string, needBytes: number, game: CatalogGame): Promise<void> {
+    const need = needBytes + 64 * 1024 * 1024;
     const free = (await this.options.freeBytes?.(folder)) ?? null;
     if (free !== null && free < need) {
       const gb = (n: number) => (n / 1024 ** 3).toFixed(1);
