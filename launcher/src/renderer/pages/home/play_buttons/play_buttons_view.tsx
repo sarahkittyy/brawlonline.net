@@ -6,7 +6,6 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 
-import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
 import { BrawlbackToggle } from "@/components/brawlback/brawlback_toggle";
 import { formatEta } from "@/lib/queue/queue_eta";
 import { BrawlbackMessages } from "@/pages/settings/addons_settings/brawlback.messages";
@@ -15,7 +14,7 @@ import { PlayButtonsMessages as Messages } from "./play_buttons.messages";
 import styles from "./play_buttons.module.css";
 
 export type PlayButtonsBrawlback =
-  | { on: boolean; emissary?: boolean; updating?: boolean; onChange: (on: boolean) => void }
+  | { on: boolean; updating?: boolean; onChange: (on: boolean) => void }
   | { onSetUp: () => void };
 
 export type PlayButtonsViewProps = {
@@ -30,8 +29,7 @@ export type PlayButtonsViewProps = {
   /**
    * Brawlback's button beside Unranked's (docs/design/brawlback-crossplay.md); absent where Brawlback can't be used
    * (macOS) or its state is not read yet. Once its set-up is done: `on` (Unranked also searches Brawlback, Settings
-   * `brawlbackCrossplay`), `emissary` (Play Project+ with says EmissaryRecomp, which Brawlback's matches don't use),
-   * `updating` (a newer Brawlback release is being installed). Before it (no account, the set-up): `onSetUp` only.
+   * `brawlbackCrossplay`), `updating` (a newer Brawlback release is being installed). Before it (no account, the set-up): `onSetUp` only.
    */
   brawlback?: PlayButtonsBrawlback;
   onPlay: (queue: QueueTarget) => void;
@@ -45,8 +43,8 @@ export type PlayButtonsViewProps = {
  * Brawlback crossplay (docs/design/brawlback-crossplay.md): Brawlback's logo is a small button after Unranked's ETA,
  * crossed out while Unranked does not search Brawlback: the one thing of Brawlback's here. A player without a
  * Brawlback account (or during its set-up) sees it crossed out, and it takes them to Settings > Add-ons' Brawlback card
- * (Sarah's board, 2026-12-02). A line under the row only when there is something to say: that EmissaryRecomp does not
- * play Brawlback's matches (while it is picked and the button is on), or that Brawlback is being updated.
+ * (Sarah's board, 2026-12-02). A line under the row only while Brawlback is being updated. Not that EmissaryRecomp does
+ * not play Brawlback's matches: that is self-explanatory once one opens (Sarah's board, 2026-12-02); Settings says it.
  */
 export const PlayButtonsView = ({
   twosQueue,
@@ -117,18 +115,16 @@ export const PlayButtonsView = ({
 const setUp = (brawlback: PlayButtonsBrawlback | undefined) =>
   brawlback && "onChange" in brawlback ? brawlback : undefined;
 
-/** Under Unranked's row: "Updating Brawlback", or the EmissaryRecomp sentence; mostly nothing. */
+/** Under Unranked's row: "Updating Brawlback"; mostly nothing. */
 const BrawlbackLines = ({ brawlback }: { brawlback: ReturnType<typeof setUp> }) => {
-  if (brawlback?.updating) {
-    return (
-      <div className={clsx(styles.brawlbackNote, styles.updating)} data-testid="brawlback-updating">
-        {BrawlbackMessages.updating()}
-      </div>
-    );
+  if (!brawlback?.updating) {
+    return null;
   }
-  // In full, under the row it is about: with EmissaryRecomp picked the player must see that it is not what plays a
-  // Brawlback match.
-  return brawlback?.emissary && brawlback.on ? <BrawlbackEmissaryNotice className={styles.brawlbackNote} /> : null;
+  return (
+    <div className={clsx(styles.brawlbackNote, styles.updating)} data-testid="brawlback-updating">
+      {BrawlbackMessages.updating()}
+    </div>
+  );
 };
 
 /** The stopwatch and the ETA; nothing while it is unknown. */

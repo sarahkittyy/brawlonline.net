@@ -83,28 +83,9 @@ describe("PlayButtonsView with Brawlback crossplay", () => {
     expect(onChange).toHaveBeenLastCalledWith(true);
   });
 
-  it("says that Emissary does not support Brawlback only while EmissaryRecomp is picked and the button is on", () => {
-    const brawlback = (on: boolean, emissary: boolean) => ({ on, emissary, onChange: vi.fn() });
-    const { container, rerender } = render(<PlayButtonsView brawlback={brawlback(true, true)} onPlay={vi.fn()} />);
-    const notice = () => container.querySelector("[data-testid=brawlback-emissary-notice]");
-    // In full, not in a tooltip, and the sentence alone (no sign before it).
-    // Two lines, a sentence each.
-    expect(Array.from(notice()?.children ?? [], (line) => line.textContent)).toEqual([
-      "Emissary does not support Brawlback.",
-      "Dolphin will be used.",
-    ]);
-    expect(notice()?.querySelector("svg")).toBeNull();
-    // Off: nothing of it.
-    rerender(<PlayButtonsView brawlback={brawlback(false, true)} onPlay={vi.fn()} />);
-    expect(notice()).toBeNull();
-    // Dolphin picked: nothing of it.
-    rerender(<PlayButtonsView brawlback={brawlback(true, false)} onPlay={vi.fn()} />);
-    expect(notice()).toBeNull();
-  });
-
   it("says Updating Brawlback, and nothing else, while a newer release is installed", () => {
     const { container, getByTestId } = render(
-      <PlayButtonsView brawlback={{ on: true, emissary: true, updating: true, onChange: vi.fn() }} onPlay={vi.fn()} />,
+      <PlayButtonsView brawlback={{ on: true, updating: true, onChange: vi.fn() }} onPlay={vi.fn()} />,
     );
     expect(getByTestId("brawlback-updating").textContent).toBe("Updating Brawlback");
     expect(container.querySelector("[data-testid=brawlback-emissary-notice]")).toBeNull();

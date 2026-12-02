@@ -66,8 +66,8 @@ Dolphin on both ends. With "Play Project+ with: EmissaryRecomp" the search still
 recomp, beside Brawlback's; when Brawlback's side finds the match (or a room's host starts), the
 launcher closes the recomp and opens Brawlback's Dolphin, as it closes our Dolphin. The UI says so
 only while EmissaryRecomp is picked and Unranked also searches Brawlback, in full and in the
-warning colour: on Brawlback's card, under Home's Unranked row, and under EmissaryRecomp in
-Settings > Game. The words are Sarah's, "Emissary does not support Brawlback." and "Dolphin will
+warning colour: on Brawlback's card and under EmissaryRecomp in Settings > Game. Not under
+Home's Unranked row: it is self-explanatory once one opens (Sarah's board, 2026-12-02). The words are Sarah's, "Emissary does not support Brawlback." and "Dolphin will
 be used.", each on a line of its own ("this should be two lines").
 
 ### One Dolphin at a time
@@ -300,8 +300,8 @@ that is no longer WorkOS, and source files that move (then the three settings ab
 
 - Card: "Unranked also searches Brawlback" (the line while signed out, and the switch),
   "Your disc image is not one Brawlback's players use.",
-  "Emissary does not support Brawlback. Dolphin will be used." (Sarah's own; also under Home's
-  Unranked row and under EmissaryRecomp in Settings > Game),
+  "Emissary does not support Brawlback. Dolphin will be used." (Sarah's own; also under
+  EmissaryRecomp in Settings > Game),
   "Updating Brawlback" (Sarah's own; an update's progress line, and under Home's Unranked row).
 - A join that can't be made, said by the launcher itself (the server's own reasons are shown as
   they come): "Brawlback is not set up yet.", "This launcher can't start that game.",

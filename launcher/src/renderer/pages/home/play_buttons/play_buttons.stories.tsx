@@ -17,12 +17,12 @@ export const Etas = () => (
   <PlayButtonsView etas={{ unranked: 28, ranked: null }} twosQueue={2} twosPlaying={8} onPlay={noop} />
 );
 
-const withBrawlback = (on: boolean, emissary = false, updating = false) => (
+const withBrawlback = (on: boolean, updating = false) => (
   <PlayButtonsView
     etas={{ unranked: 28, ranked: null }}
     twosQueue={2}
     twosPlaying={8}
-    brawlback={{ on, emissary, updating, onChange: noop }}
+    brawlback={{ on, updating, onChange: noop }}
     onPlay={noop}
   />
 );
@@ -44,12 +44,8 @@ export const BrawlbackNotSetUp = () => (
     onPlay={noop}
   />
 );
-/** Play Project+ with says EmissaryRecomp: the sentence under the row, in full. */
-export const BrawlbackOnWithEmissaryRecomp = () => withBrawlback(true, true);
-/** Off: EmissaryRecomp plays every match, so no sentence. */
-export const BrawlbackOffWithEmissaryRecomp = () => withBrawlback(false, true);
 /** A newer Brawlback release is being installed. */
-export const BrawlbackUpdating = () => withBrawlback(true, true, true);
+export const BrawlbackUpdating = () => withBrawlback(true, true);
 
 /** The button changes as it is clicked. */
 export const BrawlbackLive = () => {
@@ -59,7 +55,7 @@ export const BrawlbackLive = () => {
       etas={{ unranked: 28, ranked: null }}
       twosQueue={2}
       twosPlaying={8}
-      brawlback={{ on, emissary: true, onChange: setOn }}
+      brawlback={{ on, onChange: setOn }}
       onPlay={noop}
     />
   );

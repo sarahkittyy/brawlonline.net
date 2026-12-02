@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
-import { useBrawlbackCrossplay, useHideBrawlbackOnHome, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
+import { useBrawlbackCrossplay, useHideBrawlbackOnHome } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
@@ -30,7 +30,6 @@ export const PlayButtons = React.memo(function PlayButtons() {
   const brawlback = useBrawlbackState();
   const [crossplay, setCrossplay] = useBrawlbackCrossplay();
   const [hidden] = useHideBrawlbackOnHome();
-  const [playWith] = usePlayProjectPlusWith();
   const { showError } = useToasts();
   const navigate = useNavigate();
 
@@ -59,7 +58,6 @@ export const PlayButtons = React.memo(function PlayButtons() {
           : brawlbackSetUpDone(brawlback)
           ? {
               on: crossplay,
-              emissary: playWith === "emissary",
               updating: brawlbackUpdating(brawlback),
               onChange: (on) => void setCrossplay(on).catch(showError),
             }
