@@ -121,6 +121,9 @@ struct PortState
 
   ControllerType controller_type = ControllerType::None;
   bool is_new_connection = false;
+  // Since when the port's controller has read as still starting up (IsStartingUp), not yet taken
+  // as connected.
+  std::optional<Clock::time_point> starting_since;
 };
 
 // Only access with s_mutex held!
@@ -976,6 +979,23 @@ static bool HeldSticksToRest(GCPadStatus* pad)
   return changed;
 }
 
+// A controller that is still starting up reads both sticks at 0,0 (bug reports #331, #384, #424;
+// held sticks are never both exactly there). Its triggers in that state are not where they rest,
+// and the first state on a connection is the origin: bug report #424 (OIOL#629, launcher 0.2.18,
+// "sometimes my controller reads a light r press as a full r press causing frequent random grabs.
+// it stops on restart") connected so at Dolphin's start, and the game got triggers L 0 R 0 (that
+// run logged no "origin reported to the game" line, which is left out only for centred sticks and
+// triggers 0) for a controller whose triggers rest at 33 (its other runs: L 33 R 33), so every
+// press read 33 deeper for the whole run. Such a state is not taken as a connection; the first one after it is, so the
+// origin is the controller at rest, as it was in those other runs. A controller that stays so for
+// STARTING_UP_WAIT is taken as it is (its sticks centred by HeldSticksToRest), as before.
+constexpr auto STARTING_UP_WAIT = std::chrono::milliseconds(500);
+
+static bool IsStartingUp(const GCPadStatus& pad)
+{
+  return pad.stickX == 0 && pad.stickY == 0 && pad.substickX == 0 && pad.substickY == 0;
+}
+
 // A port's controller going away and coming back mid-session, in the Brawlback log type that
 // players' logs have (the "New device connected" line is CONTROLLERINTERFACE, off there). Bug
 // report #421 (BIRD#263, a box and PhobGCCs on the adapter): the controllers kept rebooting (a box
@@ -1078,7 +1098,7 @@ void ProcessInputPayload(const u8* data, std::size_t size)
     {
       const u8* const channel_data = &data[1 + (9 * chan)];
 
-      const auto type = IdentifyControllerType(channel_data[0]);
+      auto type = IdentifyControllerType(channel_data[0]);
 
       auto& pad_state = s_port_states[chan];
 
@@ -1123,7 +1143,33 @@ void ProcessInputPayload(const u8* data, std::size_t size)
         pad.triggerLeft = channel_data[7];
         pad.triggerRight = channel_data[8];
       }
-      else if (!Core::WantsDeterminism())
+
+      // A controller still starting up is not connected yet (IsStartingUp).
+      std::optional<Clock::duration> started_up_after;
+      if (type == ControllerType::None)
+      {
+        pad_state.starting_since.reset();
+      }
+      else if (pad_state.controller_type == ControllerType::None)
+      {
+        if (IsStartingUp(pad))
+        {
+          if (!pad_state.starting_since)
+            pad_state.starting_since = now;
+          if (now - *pad_state.starting_since < STARTING_UP_WAIT)
+          {
+            type = ControllerType::None;
+            pad = {};
+          }
+        }
+        if (type != ControllerType::None && pad_state.starting_since)
+        {
+          started_up_after = now - *pad_state.starting_since;
+          pad_state.starting_since.reset();
+        }
+      }
+
+      if (type == ControllerType::None && !Core::WantsDeterminism())
       {
         // This is a hack to prevent a desync due to SI devices
         // being different and returning different values.
@@ -1137,13 +1183,25 @@ void ProcessInputPayload(const u8* data, std::size_t size)
                        chan + 1, channel_data[0]);
 
         pad.button |= PAD_GET_ORIGIN;
+        if (started_up_after)
+        {
+          NOTICE_LOG_FMT(
+              BRAWLBACK,
+              "GC adapter: port {} controller read as starting up (both sticks 0,0) for {} ms; "
+              "origin: stick {},{} C-stick {},{} L {} R {}",
+              chan + 1,
+              std::chrono::duration_cast<std::chrono::milliseconds>(*started_up_after).count(),
+              pad.stickX, pad.stickY, pad.substickX, pad.substickY, pad.triggerLeft,
+              pad.triggerRight);
+        }
         if (HeldSticksToRest(&pad))
         {
           NOTICE_LOG_FMT(BRAWLBACK,
                          "GC adapter: port {} controller connected while held (stick {},{} C-stick "
-                         "{},{}); at rest: stick {},{} C-stick {},{}",
+                         "{},{} L {} R {}); at rest: stick {},{} C-stick {},{}",
                          chan + 1, channel_data[3], channel_data[4], channel_data[5],
-                         channel_data[6], pad.stickX, pad.stickY, pad.substickX, pad.substickY);
+                         channel_data[6], channel_data[7], channel_data[8], pad.stickX, pad.stickY,
+                         pad.substickX, pad.substickY);
         }
         LogPortEvent(chan, true, channel_data[0], now);
         pad_state.origin = pad;
