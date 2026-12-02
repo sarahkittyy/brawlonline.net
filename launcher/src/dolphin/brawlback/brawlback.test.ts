@@ -208,6 +208,8 @@ describe("Brawlback crossplay", () => {
         self.closed++;
       },
       card: CARD,
+      // Brawlback's queue at once (the head start has its own test).
+      headStartMs: 0,
       // The latest release is the installed one, from a file: nothing here asks GitHub.
       release: {
         version: "v1.0.0",
@@ -332,6 +334,7 @@ describe("Brawlback crossplay", () => {
       saveReplays: () => true,
       closeOurGame: async () => undefined,
       card: CARD,
+      headStartMs: 0,
       log: () => undefined,
       onChange: () => undefined,
     };
@@ -358,6 +361,29 @@ describe("Brawlback crossplay", () => {
     expect(a.brawlback.state()).toMatchObject({ connection: "off", queue: "idle", online: null });
     expect(fake.events.some((event) => event.event === "queue_leave")).toBe(true);
     expect(a.closed).toBe(0);
+  });
+
+  it("gives our own search a head start before Brawlback's queue is joined", async () => {
+    const a = await player(1, { options: { headStartMs: 400 } });
+    searching(a);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Still ours alone: not even connected to Brawlback's server.
+    expect(seen(a)).toBeUndefined();
+    expect(a.brawlback.state()).toMatchObject({ connection: "off", queue: "idle" });
+    await until(() => seen(a)?.queue === "searching", "the queue join");
+
+    // Ours matched: Brawlback's queue is left.
+    searching(a, "playing");
+    await until(() => seen(a) === undefined, "the link to close");
+    const joins = () => fake.events.filter((event) => event.event === "queue_join").length;
+    expect(joins()).toBe(1);
+    // The next search has a head start of its own, and one that ends within it never joins.
+    searching(a);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    searching(a, "idle");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(joins()).toBe(1);
+    expect(seen(a)).toBeUndefined();
   });
 
   it("leaves Brawlback's queue when our own matchmaking finds the match", async () => {

@@ -4,7 +4,8 @@
 //
 // The rule both searches follow: the first match found cancels the other. Our own game is the one
 // that searches our matchmaking; the launcher only learns of it (`setOurSearch`). So:
-//   - our search starts            -> connect to Brawlback's server and join its queue
+//   - our search starts            -> after it has searched alone for OUR_QUEUE_HEAD_START_MS,
+//                                     connect to Brawlback's server and join its queue
 //   - our search ends or matches   -> leave its queue and disconnect
 //   - Brawlback finds a match      -> close our game (that ends our search), then start
 //                                     Brawlback's Dolphin on the match's ticket
@@ -95,6 +96,11 @@ const RECONNECT_MS = [1000, 2000, 5000, 10_000];
 export const LATEST_FRESH_MS = 60 * 1000;
 /** How long until a look that failed is tried again while a search waits for it. */
 export const LATEST_RETRY_MS = 15 * 1000;
+/**
+ * How long our own Unranked search runs alone before Brawlback's queue is joined too, so that our
+ * players first have a chance to meet each other (Sarah, 2026-12-02: "i'd wait like 10 seconds").
+ */
+export const OUR_QUEUE_HEAD_START_MS = 10 * 1000;
 /** How often the room list is asked for while a page shows it. */
 const ROOMS_EVERY_MS = 5000;
 /** How long the server has to answer a join. */
@@ -149,6 +155,8 @@ export type BrawlbackOptions = {
   releaseSettings?: typeof releaseSettings;
   validateTicket?: typeof validateTicket;
   now?: () => number;
+  /** Instead of `OUR_QUEUE_HEAD_START_MS`. */
+  headStartMs?: number;
   openSocket?: (url: string, handlers: WsHandlers) => Promise<WsConnection>;
   peerPing?: (request: PeerPingRequest, signal?: AbortSignal) => Promise<PeerPingResult>;
   startMatch?: typeof runMatch;
@@ -190,6 +198,9 @@ export class Brawlback {
   private setUpRun: { abort: AbortController; done: Promise<void> } | null = null;
 
   private ourSearch: OurSearch = "idle";
+  /** Whether our search has run alone for its head start (`OUR_QUEUE_HEAD_START_MS`). */
+  private headStartOver = false;
+  private headStartTimer: ReturnType<typeof setTimeout> | null = null;
   private connection: BrawlbackConnection = "off";
   private online: number | null = null;
   private queue: BrawlbackQueue = "idle";
@@ -865,13 +876,36 @@ export class Brawlback {
   setOurSearch(search: OurSearch): void {
     if (search !== this.ourSearch) {
       this.ourSearch = search;
+      this.startHeadStart();
       this.reconcile();
     }
   }
 
+  /** Our search (re)starts or stops: it has Brawlback's queue to itself for a while first. */
+  private startHeadStart(): void {
+    if (this.headStartTimer) {
+      clearTimeout(this.headStartTimer);
+      this.headStartTimer = null;
+    }
+    const ms = this.opts.headStartMs ?? OUR_QUEUE_HEAD_START_MS;
+    this.headStartOver = this.ourSearch === "searching" && ms <= 0;
+    if (this.ourSearch === "searching" && ms > 0) {
+      this.headStartTimer = setTimeout(() => {
+        this.headStartTimer = null;
+        this.headStartOver = true;
+        this.reconcile();
+      }, ms);
+    }
+  }
+
+  /** Whether our search is one Brawlback's queue will join (now, or after the head start). */
+  private searchComing(): boolean {
+    return this.status() === "ready" && this.ourSearch === "searching" && !this.match && !this.setUpRun;
+  }
+
   /** Whether Brawlback's queue should be searched right now. */
   private searchWanted(): boolean {
-    return this.status() === "ready" && this.ourSearch === "searching" && !this.match && !this.setUpRun;
+    return this.searchComing() && this.headStartOver;
   }
 
   /** Whether the link is needed for Brawlback's rooms: a page lists them, or the player is in one. */
@@ -890,8 +924,9 @@ export class Brawlback {
     if (this.disposed) {
       return;
     }
-    if (this.searchWanted() && this.queue === "idle" && !this.latestIsFresh()) {
-      // Before the queue: is the installed Dolphin still Brawlback's latest?
+    if (this.searchComing() && this.queue === "idle" && !this.latestIsFresh()) {
+      // Before the queue (during the head start, so the join need not wait for it): is the
+      // installed Dolphin still Brawlback's latest?
       this.lookForLatest();
     }
     if (this.linkWanted()) {
@@ -1564,6 +1599,10 @@ export class Brawlback {
     if (this.latestRetry) {
       clearTimeout(this.latestRetry);
       this.latestRetry = null;
+    }
+    if (this.headStartTimer) {
+      clearTimeout(this.headStartTimer);
+      this.headStartTimer = null;
     }
     this.dropLink("quitting");
     this.disposed = true;

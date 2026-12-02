@@ -104,9 +104,17 @@ through the social link's `queue` (`ourSearchOf`: mode `unranked`, and only whil
 
 | Our search | Brawlback's side |
 |---|---|
-| starts | look up Brawlback's latest release and install it if it is newer (§9), connect to its server, say "Do Not Disturb", `queue_join` with the player's controller kind and name tag (§11) |
+| starts | look up Brawlback's latest release and install it if it is newer (§9); after our search has run alone for 10 seconds (`OUR_QUEUE_HEAD_START_MS`), connect to its server, say "Do Not Disturb", `queue_join` with the player's controller kind and name tag (§11) |
 | is cancelled, or the game closes | `queue_leave`, disconnect |
 | matched (`playing`) | `queue_leave`, disconnect |
+
+The head start (Sarah, 2026-12-02: "should the brawlback crossplay have some sort of extra cooldown so
+there's a chance you actually match with a brawlonline player?" then "i'd wait like 10 seconds"):
+our players first get a chance to meet each other, and two of ours who are both searching are less
+likely to be paired by Brawlback's server into a match in Brawlback's Dolphin. Prod's Unranked,
+2026-11-18..12-02: 25% of searches matched within a second, 33% within 10 s, 53% within 30 s. A
+search that matches or ends within the head start never joins Brawlback's queue; each new search
+(also the one after a match) has its own.
 
 | Brawlback's side | What the launcher does |
 |---|---|
