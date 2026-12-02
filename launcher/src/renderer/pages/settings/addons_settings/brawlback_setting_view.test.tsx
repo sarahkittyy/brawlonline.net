@@ -85,7 +85,7 @@ describe("BrawlbackSettingView", () => {
   it("signed out: what it does and Connect account", () => {
     const { container, props, getByTestId } = view(state());
     expect(container.textContent).toBe(
-      "BrawlbackUnranked also searches Brawlback · brawlback.ggConnect accountHide Brawlback on homepage",
+      "BrawlbackUnranked also searches Brawlback · brawlback.ggHide Brawlback on homepageConnect account",
     );
     // Brawlback's mark is beside its name, once: not on the button under it too.
     expect(container.querySelectorAll("[data-testid=brawlback-mark]").length).toBe(1);

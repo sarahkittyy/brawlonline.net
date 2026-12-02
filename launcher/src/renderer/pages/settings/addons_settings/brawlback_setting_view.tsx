@@ -226,13 +226,20 @@ export const BrawlbackSettingView = ({
           </div>
         )}
 
+        {/* The card's switches together, above its buttons (Sarah's board, 2026-12-02: "put these switches next to
+            eachother instead of the button being in the middle"). */}
         {done && (
           <div className={styles.toggle} data-testid="brawlback-crossplay">
             <Toggle value={crossplay} onChange={onCrossplay} label={Messages.crossplay()} />
           </div>
         )}
-        {/* Under the switch it is about, and only while that is on (and not while outdated): no match of Brawlback's is
-            played otherwise. */}
+        {/* In every state: Home's button shows before an account is connected too (Sarah's board, 2026-12-02: "add a
+            switch on the addons to hide the brawlback button. "Hide Brawlback on homepage.", default off."). */}
+        <div className={styles.toggle} data-testid="brawlback-hide-home">
+          <Toggle value={hideOnHome} onChange={onHideOnHome} label={Messages.hideOnHome()} />
+        </div>
+        {/* Under the switches, and only while Unranked also searches Brawlback (and not while outdated): no match of
+            Brawlback's is played otherwise. */}
         {emissary && brawlbackSearchesToo(state) && <BrawlbackEmissaryNotice className={styles.emissary} />}
 
         {job ? (
@@ -327,11 +334,6 @@ export const BrawlbackSettingView = ({
             )}
           </div>
         )}
-        {/* In every state: Home's button shows before an account is connected too (Sarah's board, 2026-12-02: "add a
-            switch on the addons to hide the brawlback button. "Hide Brawlback on homepage.", default off."). */}
-        <div className={styles.toggle} data-testid="brawlback-hide-home">
-          <Toggle value={hideOnHome} onChange={onHideOnHome} label={Messages.hideOnHome()} />
-        </div>
       </div>
     </SettingItem>
   );
