@@ -196,7 +196,12 @@ export default function setupBrawlbackIpc({
   });
   ipc_brawlbackConnect.main!.handle(async ({ mode }) => {
     try {
-      return { ok: true as const, state: await brawlback().connect(mode) };
+      await brawlback().connect(mode);
+      // A newly connected account searches Brawlback too, whatever the switch was left at before.
+      if (!settingsManager.get().settings.brawlbackCrossplay) {
+        await settingsManager.updateSettings([{ key: "brawlbackCrossplay", value: true }]);
+      }
+      return { ok: true as const, state: brawlback().state() };
     } catch (err) {
       return {
         ok: false as const,

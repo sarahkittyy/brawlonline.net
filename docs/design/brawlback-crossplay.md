@@ -33,10 +33,13 @@ its client's source (`protocol.ts` names the files) and checked against its rele
    - *Disc image*: the Settings disc's MD5, checked against the discs Brawlback pairs (§4).
 3. **Ready.** From then on, when the game searches **Unranked**, the launcher searches
    Brawlback's Project+ queue too (the sidebar's search line gets Brawlback's mark). The choice is
-   on Home, under the Unranked button: a two-sided bar, **Brawl Online | Brawl Online + Brawlback**,
-   in the look of Settings > Game's "Play Project+ with"; the card has the same as a switch
-   (setting `brawlbackCrossplay`). Neither disconnects the account. A player who is not connected
-   sees nothing of this on Home.
+   on Home, beside the Unranked button after its ETA: **Brawlback's logo as a small button, crossed
+   out while it is off** (Sarah, 2026-12-01, of the two-sided bar that was there first: "i don't
+   like that this slider's here. maybe a separate icon button that's brawlback's logo, and it's
+   either crossed out or not, default to not crossed out when you set up brawlback"). The card has
+   the same as a switch (setting `brawlbackCrossplay`, on by default and turned on again whenever
+   an account is connected). Neither disconnects the account. A player who is not connected sees
+   nothing of this on Home.
 4. **Whichever finds a match first wins.**
    - Ours: nothing changes; the launcher leaves Brawlback's queue.
    - Brawlback's: our game closes, Brawlback's Dolphin opens on the match, and the sidebar's box
@@ -55,19 +58,37 @@ A Brawlback match is never played in EmissaryRecomp (nor in our Dolphin): it nee
 Dolphin on both ends. With "Play Project+ with: EmissaryRecomp" the search still runs in the
 recomp, beside Brawlback's; when Brawlback's side finds the match (or a room's host starts), the
 launcher closes the recomp and opens Brawlback's Dolphin, as it closes our Dolphin. The UI says so
-wherever the two meet, in full and in the warning colour: on Brawlback's card and under Home's
-queue choice while the choice is both, and under EmissaryRecomp in Settings > Game while it is
-picked ("Brawlback matches are played in Brawlback's Dolphin, not EmissaryRecomp.").
+only while EmissaryRecomp is picked and Unranked also searches Brawlback, in full and in the
+warning colour: on Brawlback's card, under Home's Unranked row, and under EmissaryRecomp in
+Settings > Game. The words are Sarah's: "Emissary does not support Brawlback. Dolphin will be
+used."
+
+### One Dolphin at a time
+
+Brawlback's launcher is never used, and not even downloaded: of its release only its Dolphin and
+its game configs are installed (§5), and that Dolphin is started straight into a match with a
+ticket, without its own window of menus. (Its client program is used by this repo's tests and by
+staging's stand-in player only.)
+
+While a search runs, only our game is open; the launcher itself holds the place in Brawlback's
+queue. Brawlback's Dolphin is not opened ahead of a match: it starts from the match's ticket (who
+the opponent is, where to meet), so there is nothing to start it on before, and two games open at
+once would fight over the controller adapter. When Brawlback's side finds the match, our game is
+closed (asked to quit, ended after four seconds if it does not) and Brawlback's Dolphin starts:
+about 6.5 seconds from the match to its window on this PC. It can't be one Dolphin for both: a
+rollback match needs the same emulator build on both ends, Brawlback's players have Brawlback's,
+and its source is not public, so ours can't be made to speak to it (nor theirs to ours).
 
 ### What the UI leaves out
 
 An independent pass over the UI (Sarah: "it should be self explanatory, obvious, easy, and fit our
 existing style. it shouldn't clutter the ui, so buttons and icons and stuff should be absolutely
-minimal") took out: every Brawlback mark on Home (the bar says it), the set-up's three-step row
-(one line: what, how far, Cancel), the online count on the card, and buttons that were not the
-state's own. On the card Remove shows only after Disconnect, and Retry only where there is
-something to try again. The mark stays in the two section titles and in the sidebar, where it is
-the only sign that a search runs on both.
+minimal") took out: the set-up's three-step row (one line: what, how far, Cancel), the online count
+on the card, and buttons that were not the state's own. On the card Remove shows only after
+Disconnect, and Retry only where there is something to try again. The mark is Home's button, and
+stands in the two section titles and in the sidebar, where it is the only sign that a search runs
+on both. Home has no words of Brawlback's but two lines that show only when they apply: the
+EmissaryRecomp sentence, and "Updating Brawlback" (§9).
 
 ## 2. The two searches
 
@@ -77,7 +98,7 @@ through the social link's `queue` (`ourSearchOf`: mode `unranked`, and only whil
 
 | Our search | Brawlback's side |
 |---|---|
-| starts | connect to its server, say "Do Not Disturb", `queue_join` |
+| starts | look up Brawlback's latest release and install it if it is newer (§9), connect to its server, say "Do Not Disturb", `queue_join` with the player's controller kind and name tag (§11) |
 | is cancelled, or the game closes | `queue_leave`, disconnect |
 | matched (`playing`) | `queue_leave`, disconnect |
 
@@ -144,9 +165,8 @@ Dolphin's bundled save) and the **session fingerprint**: a SHA-256 over what bot
 share. Brawlback's Dolphin refuses a peer whose fingerprint differs, so ours must be exactly what
 Brawlback's client computes; `protocol.test.ts` holds a ticket that client wrote.
 
-Before each match the player's controller profiles and port devices are copied from the netplay
-Dolphin's User folder (`carryOverSettings`); the video backend, internal resolution and fullscreen
-go into the ticket. Name tags and controller layouts (Brawlback's "controller tags") are not sent.
+Before each match the player's controls are copied from the netplay Dolphin's User folder (§11);
+the volume too, and the video backend, internal resolution and fullscreen go into the ticket.
 
 ## 6. Brawlback's rooms
 
@@ -185,18 +205,22 @@ fingerprint too, from Brawlback's client).
 - `brawlback.e2e.test.ts` (off unless `BRAWLBACK_E2E=1`, see its head) is the real thing on this
   PC: Brawlback's release zip, its Dolphin, Project+'s card, a Brawl disc; the other player is
   driven by Brawlback's own client program, which writes that player's ticket. Both Dolphins must
-  start the game: once from the Unranked queue on Project+, once from a vanilla Brawl room.
+  start the game: once from the Unranked queue on Project+, once from a vanilla Brawl room. Our
+  player there is set up as one who plays ours on port 2 with a keyboard mapping and a name tag of
+  their own (§11): pressing the mapped keys (F13 to F15, which nothing else listens to) moved that
+  player's hand in Brawlback's Dolphin, and the tag with its controls was in both players' saves of
+  the match (`User/WiiSession`), the other player's being on Brawlback's own client.
 - Sound: Brawlback's Dolphin does not take settings as arguments the way ours does, so tests and
   staging silence it through its Dolphin.ini (`dolphinIni` / `PPO_BRAWLBACK_DOLPHIN_INI`:
   `[DSP] Backend = No Audio Output`). Checked with Windows' audio sessions: none for either Dolphin.
 - Staging: docs/staging.md "Brawlback".
 - Never tried here: Brawlback's real server (sign-in, queue and rooms need a real account), a
-  match over the internet, and Linux.
+  match over the internet, Linux, and a real GameCube adapter or Wii Remote in Brawlback's Dolphin.
 
 ## 8. What a Brawlback match does not have
 
-It is Brawlback's game, not ours: no ruleset or stage striking, no name tags, quick chat or pause
-rules of ours, no replay in our format, no stats, no hidden rating, no desync recovery, no report.
+It is Brawlback's game, not ours: no ruleset or stage striking, no quick chat or pause rules of
+ours, no replay in our format, no stats, no hidden rating, no desync recovery, no report.
 Brawlback's Dolphin saves its own replays under `<netplay>/brawlback/replays` when "Save replays"
 is on. After the match the player is back in the launcher, not in our game's Unranked screen.
 
@@ -208,10 +232,18 @@ never put into ours.
 "it's ok if the api breaks later", and "we also need to automatically handle future brawlback
 updates" (Sarah). What the launcher follows by itself:
 
-- **A new release** is looked for at the launcher's start, every six hours, and before a search
-  or a room list when the last look is more than half an hour old (the search on Brawlback's side
-  waits for the install; ours goes on meanwhile). GitHub's API first, its release page when the
-  API has answered too often. Only changed files are downloaded.
+- **A new release** is looked for **before every search and every room join** (Sarah, 2026-12-01:
+  "Brawlback update check should be automatic before you queue, you should never be allowed to
+  queue brawlback without updating to their latest version"), and also at the launcher's start
+  and every six hours so that the look before a search rarely finds anything. A look counts for
+  one minute. Brawlback's queue is joined only when the installed Dolphin is the release just
+  looked up: a newer one is installed first (the search on Brawlback's side waits for it; ours
+  goes on meanwhile), and when the look fails (GitHub not reachable) Brawlback's queue is not
+  joined at all, the look is tried again every 15 seconds while the search lasts, and a room join
+  answers "Could not check for a Brawlback update.". GitHub's API first, its release page when the
+  API has answered too often. Only changed files are downloaded. An update shows as two words,
+  "Updating Brawlback", with its bar on the card and in Other Games' section and as a line under
+  Home's Unranked row (`job.kind` `update`); nothing asks the player anything.
 - **What that release's own client is built with** is read from its source at the release's tag
   (`releaseSettings`): its server's address (`src/app-model.ts`), its sign-in client id
   (`src-tauri/src/lib.rs`) and the Project+ card it requires
@@ -222,9 +254,11 @@ updates" (Sarah). What the launcher follows by itself:
   that can't be read, or are not a `wss://` address, a client id or a card, are left as known.
 - **Whether its Dolphin still takes our tickets** is asked of that Dolphin after every install
   and after every launcher update (`--validate-brawlback-ticket` on a sample ticket). When it
-  refuses, the status is `outdated`: no search, no rooms, and the card says that Brawlback changed
-  and the launcher has to follow, with Dolphin's own words. Our own play is untouched. The answer is
-  kept, so it is not asked again until one side changes.
+  refuses, the status is `outdated`: no search, no rooms, and the card and Other Games' section
+  show that Dolphin's own words, nothing of ours (the sentence that was there first, "Brawlback
+  changed. Update the launcher to play with it again.", read as if every Brawlback update needed a
+  launcher update: Sarah, 2026-12-01). Our own play is untouched. The answer is kept, so it is not
+  asked again until one side changes.
 - **Its game configs** (frame boundary, Gecko codes, the discs it pairs, vanilla Brawl's files)
   are read from each release, never from the launcher.
 
@@ -236,12 +270,51 @@ that is no longer WorkOS, and source files that move (then the three settings ab
 
 - Card: "Unranked also searches Brawlback" (the line while signed out, and the switch),
   "Your disc image is not one Brawlback's players use.",
-  "Brawlback matches are played in Brawlback's Dolphin, not EmissaryRecomp." (also at Home's queue
-  choice and under EmissaryRecomp in Settings > Game),
-  "Brawlback changed. Update the launcher to play with it again." (the `outdated` state).
+  "Emissary does not support Brawlback. Dolphin will be used." (Sarah's own; also under Home's
+  Unranked row and under EmissaryRecomp in Settings > Game),
+  "Updating Brawlback" (Sarah's own; an update's progress line, and under Home's Unranked row).
 - A join that can't be made, said by the launcher itself (the server's own reasons are shown as
   they come): "Brawlback is not set up yet.", "This launcher can't start that game.",
-  "That room is gone.", "Already in a Brawlback room.", "Brawlback's server did not answer."
+  "That room is gone.", "Already in a Brawlback room.", "Brawlback's server did not answer.",
+  "Could not check for a Brawlback update." (new on 2026-12-01: a room join while GitHub can't be
+  reached).
 - The browser's page after the sign-in: "Authentication complete. You can return to the
   launcher." / "Authentication failed. You can return to the launcher." (Brawlback's own client
   says the same with "Brawlback" for "the launcher".)
+
+## 11. The player's controls
+
+Sarah, 2026-12-01: "can we make sure the dolphin like, controller configs are 1-1? like, that the
+dolphins use the same controller config and stuff?" The player sets nothing up for Brawlback: what
+they play ours with is what plays there (`controls.ts`).
+
+- **Which controller.** Our game plays whichever controller the player presses with. Brawlback's
+  Dolphin reads **port 1 only** (tried with its real Dolphin: a keyboard mapping on port 1 moves
+  the hand, the same mapping on port 2 alone moves nothing). And the two Dolphins differ in what a
+  port with no setting is: ours takes it for the GameCube controller adapter, Dolphin's own default
+  is a standard controller on port 1. So nothing is left to defaults. The controller the player
+  last picked a character with on our online CSS (our Dolphin keeps each controller's pick in
+  `Online/css-picks/<n>.ini`, so the newest file names it; else the first one set up) becomes
+  Brawlback's port 1, or its Wii Remote 1, and all four ports are written out.
+- **Its mapping.** `GCPadNew.ini` and `WiimoteNew.ini` are our Dolphin's, with that controller's
+  section as the first one; the adapter's rumble, background input, Wii Remote scanning and
+  Bluetooth passthrough settings go along where ours has them set. Brawlback's Dolphin read a
+  keyboard (DInput) mapping written that way and played with it; its program has the same input
+  backends as ours (XInput, DInput, WGInput, SDL), but a controller's mapping was not tried.
+- **The in-game controls.** In Project+ they are the name tag's (tap jump, the buttons' actions),
+  and Brawlback carries a tag with the match ("controller tag": a name and the tag's four
+  controller layouts, as hex). The tag of the player's last lock-in in our game (`Online/
+  last-tag.json`) is read out of the Brawl save of the netplay NAND (`autosv0.bin`: 120 records of
+  0x124 bytes from 0x3DD8) and sent with the search and with a room's join, for games whose config
+  takes tags (Project+ and vanilla Brawl). A player with no tag plays on the game's defaults, as in
+  ours. Seen with the real Dolphins: the tag, with exactly our bytes, is the first name tag of the
+  match's save on both machines. The player's name plate on Brawlback's character select still
+  said "PLAYER 2" at first, so the tag is there to pick, not picked by itself as on our CSS; that
+  is Brawlback's game and the same as for a player on its own client.
+- **The kind of controller** (GameCube or Wii Remote) is said with the search; the match is made
+  with it, so the copy before the match follows the match's.
+
+One thing can't be carried: a GameCube adapter user whose controller is plugged into the
+adapter's port 2 to 4. Our game plays it; Brawlback's Dolphin reads the adapter's port 1, and a
+setting can't move a plug. The log says so (`Controls: ...`). Not tried with a real adapter or a
+real Wii Remote (no hardware in tests).

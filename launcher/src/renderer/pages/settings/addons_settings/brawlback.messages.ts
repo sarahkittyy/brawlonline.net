@@ -8,10 +8,11 @@ export const BrawlbackMessages = {
   crossplay: () => "Unranked also searches Brawlback",
   // The Settings disc's MD5 is not one of the discs Brawlback's Project+ config lists (the MD5 shows under it).
   discUnlisted: () => "Your disc image is not one Brawlback's players use.",
-  // Brawlback's latest Dolphin refuses this launcher's tickets (status "outdated"): on this card and in Other Games'
-  // Brawlback section; that Dolphin's own words show under it.
-  outdated: () => "Brawlback changed. Update the launcher to play with it again.",
+  // A newer Brawlback release is being installed over the one here (by itself: before every search, at the launcher's
+  // start, every few hours): the card's and Other Games' progress line, and under Home's Unranked button. Nothing else
+  // is said of an update (Sarah's board, 2026-12-01: "show very few words of just "Updating Brawlback"").
+  updating: () => "Updating Brawlback",
   // While Play Project+ with says EmissaryRecomp and Unranked also searches Brawlback: under this card's switch, under
-  // Home's queue choice (while it says Brawl Online + Brawlback) and under EmissaryRecomp in Settings > Game's picker.
-  emissaryNotUsed: () => "Brawlback matches are played in Brawlback's Dolphin, not EmissaryRecomp.",
+  // Home's Unranked button and under EmissaryRecomp in Settings > Game's picker (Sarah's words, 2026-12-01).
+  emissaryNotUsed: () => "Emissary does not support Brawlback. Dolphin will be used.",
 };

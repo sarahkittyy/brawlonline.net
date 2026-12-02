@@ -56,6 +56,8 @@ export const states: Record<string, BrawlbackState> = {
   signingIn: { ...base, status: "signingIn" },
   dolphinDownloading: { ...atDolphin, job: { kind: "dolphin", phase: "download", current: 41 * MB, total: 96 * MB } },
   dolphinUnpacking: { ...atDolphin, job: { kind: "dolphin", phase: "unpack", current: 0, total: 0 } },
+  // A newer Brawlback release installing itself over the one here.
+  updating: { ...atDolphin, job: { kind: "update", phase: "download", current: 9 * MB, total: 25 * MB } },
   dolphinError: { ...atDolphin, error: "Could not download Brawlback: HTTP 503" },
   // Cancel was clicked: nothing runs and nothing failed.
   dolphinCancelled: atDolphin,
@@ -149,9 +151,11 @@ export const Ready = card(states.ready);
 export const ReadyServerError = card(states.readyRetrying);
 export const ReadyAvatarAndLongName = card(states.readyAvatarLongName);
 export const Off = card(states.off);
-/** Brawlback changed and the launcher has not followed yet: no switch; Retry looks again. */
+/** A newer Brawlback release installs itself: two words and the bar. */
+export const Updating = card(states.updating);
+/** Brawlback's Dolphin refuses this launcher's tickets: its own words, no switch; Retry looks again. */
 export const Outdated = card(states.outdated);
-/** With EmissaryRecomp picked too: only that Brawlback changed (none of its matches is played then). */
+/** With EmissaryRecomp picked too: the same (none of Brawlback's matches is played then). */
 export const OutdatedWithEmissaryRecomp = card(states.outdated, true);
 
 /** Play Project+ with says EmissaryRecomp: under the switch, that Brawlback's matches don't use it. */

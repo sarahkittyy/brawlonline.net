@@ -2,7 +2,7 @@
 // "lobbies": any game its Dolphin plays, 2 to 4 players, an optional password), listed in our rooms' rows
 // (docs/design/brawlback-crossplay.md). Without an account: Connect account. During the set-up: what runs, on one
 // line; when something stopped it, why, and Set up (the way to Settings > Add-ons, where it is put right). When
-// Brawlback's Dolphin no longer takes this launcher's tickets ("outdated"): that Brawlback changed. In a room:
+// Brawlback's Dolphin no longer takes this launcher's tickets ("outdated"): that Dolphin's own reason. In a room:
 // that room on top with its members, until its host starts the game (then it is a match, in the sidebar's box).
 // A pure view of BrawlbackState.
 import type { BrawlbackJob, BrawlbackJoinedRoom, BrawlbackRoom, BrawlbackState } from "@dolphin/brawlback/types";
@@ -321,9 +321,9 @@ export const BrawlbackRoomsView = ({
               {reason && <div className={clsx(own.reason, reason.error && own.reasonError)}>{reason.text}</div>}
             </div>
           )}
-          {look === "outdated" && (
+          {look === "outdated" && state.error && (
             <div className={own.setUp} data-testid="brawlback-rooms-outdated">
-              <div className={own.reason}>{BrawlbackMessages.outdated()}</div>
+              <div className={own.reason}>{state.error}</div>
             </div>
           )}
           {top && (

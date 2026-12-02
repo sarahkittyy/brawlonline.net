@@ -1,49 +1,57 @@
-/* Brawlback crossplay's shared pieces (docs/design/brawlback-crossplay.md): Home's queue choice and the sentence that
-   EmissaryRecomp is not used for Brawlback's matches. */
+/* Brawlback crossplay's shared pieces (docs/design/brawlback-crossplay.md): Home's Brawlback button and the sentence
+   that EmissaryRecomp does not play Brawlback's matches. */
 
-/* The queue choice: the launcher's two-sided bar (components/form/two_way_toggle.tsx: its pill, its fill, its dimmed
-   other side), with sides as wide as their own words and Home's 12 px, so it fits under the Play buttons. */
-.choice {
+/* Home's Brawlback button: the logo in a small round button beside Unranked's ETA; crossed out and dimmed while
+   Unranked does not search Brawlback. */
+.toggleSlot {
   display: inline-flex;
-  padding: 3px;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 999px;
-  background: rgb(0 0 0 / 35%);
 }
 
-.side {
+.toggle {
   all: unset;
   box-sizing: border-box;
-  padding: 3px 11px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgb(255 255 255 / 14%);
   border-radius: 999px;
+  background: rgb(0 0 0 / 35%);
   color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-  opacity: 0.65;
   cursor: pointer;
-  transition: color 180ms ease, opacity 180ms ease, background-color 180ms ease;
+  transition: color 180ms ease, border-color 180ms ease;
 }
 
-.side:hover:not(:disabled) {
-  opacity: 1;
+.toggle:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 35%);
 }
 
-.side[aria-checked="true"] {
-  background-color: var(--choice-fill, var(--accent-primary));
-  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
-  color: var(--choice-on, #fff);
-  opacity: 1;
-  cursor: default;
+.toggle[aria-pressed="false"] > svg {
+  opacity: 0.4;
 }
 
-.side:focus-visible {
+/* The line through it, from the lower left to the upper right, with a dark edge so it reads over the logo. */
+.toggle[aria-pressed="false"]::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: currentcolor;
+  box-shadow: 0 0 0 1.5px rgb(18 18 22);
+  transform: rotate(-45deg);
+}
+
+.toggle:focus-visible {
   outline: 2px solid var(--accent-primary-bright);
   outline-offset: 1px;
 }
 
-.side:disabled {
+.toggle:disabled {
   cursor: default;
 }
 

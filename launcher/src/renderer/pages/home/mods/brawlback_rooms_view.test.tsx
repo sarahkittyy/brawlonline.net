@@ -135,7 +135,7 @@ describe("BrawlbackRoomsView", () => {
     expect(getByTestId("brawlback-rooms").children.length).toBe(1);
   });
 
-  it("outdated: that Brawlback changed where the set-up would be, the rooms listed and none to join", () => {
+  it("outdated: its Dolphin's own words where the set-up would be, the rooms listed and none to join", () => {
     const { container, props, getByTestId } = view(
       state({
         status: "outdated",
@@ -144,9 +144,8 @@ describe("BrawlbackRoomsView", () => {
       }),
     );
     expect(getByTestId("brawlback-rooms").getAttribute("data-look")).toBe("outdated");
-    expect(getByTestId("brawlback-rooms-outdated").textContent).toBe(
-      "Brawlback changed. Update the launcher to play with it again.",
-    );
+    expect(getByTestId("brawlback-rooms-outdated").textContent).toBe("Unsupported launch ticket version 1");
+    expect(container.textContent).not.toContain("Update the launcher");
     expect(container.querySelector("[data-testid=brawlback-rooms-set-up]")).toBeNull();
     expect(container.querySelectorAll("button[data-room]").length).toBe(5);
     for (const r of rooms) {
@@ -156,10 +155,18 @@ describe("BrawlbackRoomsView", () => {
     expect(props.onJoin).not.toHaveBeenCalled();
   });
 
-  it("outdated with no rooms listed: the sentence alone under the title", () => {
-    expect(view(state({ status: "outdated" })).container.textContent).toBe(
-      "BrawlbackBrawlback changed. Update the launcher to play with it again.",
+  it("outdated with no rooms listed and no words from its Dolphin: the title alone", () => {
+    expect(view(state({ status: "outdated" })).container.textContent).toBe("Brawlback");
+  });
+
+  it("an update: Updating Brawlback and its bar, nothing else", () => {
+    const { getByTestId } = view(
+      state({
+        status: "needsDolphin",
+        job: { kind: "update", phase: "download", current: 5_000_000, total: 25_000_000 },
+      }),
     );
+    expect(getByTestId("brawlback-rooms-job").textContent).toBe("Updating Brawlback");
   });
 
   it("rooms listed during the set-up can't be joined yet", () => {

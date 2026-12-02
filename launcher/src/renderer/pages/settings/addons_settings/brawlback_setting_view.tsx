@@ -6,8 +6,8 @@
 // up after Cancel did), Choose disc image only when the disc is what stops it, Remove only once the account is
 // disconnected (what was downloaded stays then). While Play Project+ with says EmissaryRecomp and the switch is on, the card says that
 // Brawlback's matches don't use it. "outdated" (Brawlback's latest Dolphin refuses this launcher's tickets) is a state
-// of its own: the account, that Brawlback changed with its Dolphin's own words, and Retry; no switch. A pure view of
-// BrawlbackState.
+// of its own: the account, that Dolphin's own words, and Retry; no switch. A newer Brawlback release installing
+// itself is "Updating Brawlback" and its bar. A pure view of BrawlbackState.
 import { formatBytes } from "@common/disk_space";
 import type { BrawlbackJob, BrawlbackState } from "@dolphin/brawlback/types";
 import { BRAWLBACK_NAME, BRAWLBACK_SITE_URL } from "@dolphin/brawlback/types";
@@ -81,6 +81,10 @@ export const brawlbackJobText = (job: BrawlbackJob): string => {
  * say (Brawlback's Dolphin, the SD card), what it does, and its bytes. "SD card · Downloading 730 MB / 1.9 GB".
  */
 export const brawlbackJobLine = (job: BrawlbackJob): string => {
+  if (job.kind === "update") {
+    // An update is those two words and its bar.
+    return Messages.updating();
+  }
   const what = job.kind === "dolphin" ? Messages.dolphin() : job.kind === "card" ? ModsMessages.sdPart() : "";
   const does = [brawlbackJobText(job), job.total > 0 ? `${formatBytes(job.current)} / ${formatBytes(job.total)}` : ""]
     .filter(Boolean)
@@ -190,10 +194,9 @@ export const BrawlbackSettingView = ({
             {state.disc.md5 && <div className={styles.md5}>{state.disc.md5}</div>}
           </div>
         )}
-        {!job && outdated && (
+        {!job && outdated && state.error && (
           <div className={styles.note} data-testid="brawlback-note">
-            {Messages.outdated()}
-            {state.error && <div className={styles.md5}>{state.error}</div>}
+            {state.error}
           </div>
         )}
         {state.error && !job && !outdated && (

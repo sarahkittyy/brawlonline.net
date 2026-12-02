@@ -155,7 +155,7 @@ describe("brawlbackRoomsLook", () => {
     ).toBe("setUp");
   });
 
-  it("says that Brawlback changed while outdated, rooms listed or not; Retry's download shows as the set-up", () => {
+  it("is outdated while its Dolphin refuses our tickets, rooms listed or not; Retry's download shows as the set-up", () => {
     expect(brawlbackRoomsLook(state({ status: "outdated", error: "ticket v2" }))).toBe("outdated");
     expect(brawlbackRoomsLook(state({ status: "outdated", rooms: [room({ playable: "setUp" })] }))).toBe("outdated");
     expect(

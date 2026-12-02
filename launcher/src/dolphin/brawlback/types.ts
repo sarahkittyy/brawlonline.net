@@ -19,12 +19,13 @@ export type BrawlbackAccount = {
 /** One download or copy in progress (bytes). */
 export type BrawlbackJob = {
   /**
-   * dolphin: Brawlback's Dolphin from its release. card: Project+'s unchanged SD card (copied from
+   * dolphin: Brawlback's Dolphin from its release, the first time. update: a newer release of it
+   * over the installed one (looked for before every search, installed by itself). card: Project+'s unchanged SD card (copied from
    * the one on this PC when that is byte for byte the release's, downloaded otherwise).
    * disc: reading the Brawl disc image for its MD5.
    * game: another game's files for a room (vanilla Brawl's SD card, out of Brawlback's release).
    */
-  kind: "dolphin" | "card" | "disc" | "game";
+  kind: "dolphin" | "update" | "card" | "disc" | "game";
   phase: "download" | "unpack" | "copy" | "verify";
   current: number;
   total: number;

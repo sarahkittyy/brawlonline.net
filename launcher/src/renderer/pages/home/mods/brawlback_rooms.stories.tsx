@@ -63,7 +63,7 @@ export const roomStates: Record<string, BrawlbackState> = {
   setUpNeedsDisc: states.needsDisc,
   setUpError: states.cardError,
   setUpCancelled: states.dolphinCancelled,
-  // Brawlback changed: the rooms may still be listed, none of them to join.
+  // Brawlback's Dolphin refuses this launcher's tickets: the rooms may still be listed, none of them to join.
   outdated: { ...states.outdated, rooms: brawlbackRooms.map((r) => ({ ...r, playable: "setUp" as const })) },
   outdatedNoRooms: states.outdated,
   loading: ready,
@@ -141,7 +141,7 @@ export const SetUpNeedsDisc = section(roomStates.setUpNeedsDisc);
 export const SetUpError = section(roomStates.setUpError);
 /** Cancel was clicked on the card: Set up beside the title, nothing under them. */
 export const SetUpCancelled = section(roomStates.setUpCancelled);
-/** Brawlback changed and the launcher has not followed: the card's sentence where the set-up would be. */
+/** Brawlback's Dolphin refuses this launcher's tickets: its own words where the set-up would be. */
 export const Outdated = section(roomStates.outdated);
 export const OutdatedNoRooms = section(roomStates.outdatedNoRooms);
 /** Brawlback's server has not answered yet. */

@@ -7,8 +7,9 @@ import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 
 import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
-import { BrawlbackQueueChoice } from "@/components/brawlback/brawlback_queue_choice";
+import { BrawlbackToggle } from "@/components/brawlback/brawlback_toggle";
 import { formatEta } from "@/lib/queue/queue_eta";
+import { BrawlbackMessages } from "@/pages/settings/addons_settings/brawlback.messages";
 
 import { PlayButtonsMessages as Messages } from "./play_buttons.messages";
 import styles from "./play_buttons.module.css";
@@ -23,11 +24,11 @@ export type PlayButtonsViewProps = {
   /** The queue being handed to the game (its button shows a spinner, both wait). */
   starting?: QueueTarget;
   /**
-   * Brawlback's set-up is done (docs/design/brawlback-crossplay.md): where Unranked searches, under its button
-   * (`both`: ours and Brawlback's, Settings `brawlbackCrossplay`). `emissary`: Play Project+ with says EmissaryRecomp,
-   * which Brawlback's matches don't use.
+   * Brawlback's set-up is done (docs/design/brawlback-crossplay.md): its button beside Unranked's (`on`: Unranked also
+   * searches Brawlback, Settings `brawlbackCrossplay`). `emissary`: Play Project+ with says EmissaryRecomp, which
+   * Brawlback's matches don't use. `updating`: a newer Brawlback release is being installed.
    */
-  queueChoice?: { both: boolean; emissary?: boolean; onChange: (both: boolean) => void };
+  brawlback?: { on: boolean; emissary?: boolean; updating?: boolean; onChange: (on: boolean) => void };
   onPlay: (queue: QueueTarget) => void;
 };
 
@@ -36,20 +37,21 @@ export type PlayButtonsViewProps = {
  * status on its right. Unranked and Ranked show the stopwatch and the hour's ETA (players searching is 0-2 at most
  * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game").
  *
- * Brawlback crossplay (docs/design/brawlback-crossplay.md): once its set-up is done, the queue choice sits under the
- * Unranked button, the row's own (Brawl Online, or Brawl Online + Brawlback): the one thing of Brawlback's here. It
- * says where Unranked searches, so the button carries no mark of its own; a player without a Brawlback account, or
- * during its set-up, sees the three buttons as they always were.
+ * Brawlback crossplay (docs/design/brawlback-crossplay.md): once its set-up is done, Brawlback's logo is a small button
+ * after Unranked's ETA, crossed out while Unranked does not search Brawlback: the one thing of Brawlback's here. A
+ * line under the row only when there is something to say: that EmissaryRecomp does not play Brawlback's matches
+ * (while it is picked and the button is on), or that Brawlback is being updated. A player without a Brawlback account,
+ * or during its set-up, sees the three buttons as they always were.
  */
 export const PlayButtonsView = ({
   twosQueue,
   twosPlaying,
   etas,
   starting,
-  queueChoice,
+  brawlback,
   onPlay,
 }: PlayButtonsViewProps) => (
-  <div className={clsx(styles.buttons, queueChoice && styles.withChoice)}>
+  <div className={clsx(styles.buttons, brawlback && styles.withBrawlback)}>
     <div className={styles.play}>
       <PlayButton
         label={Messages.playUnranked()}
@@ -59,15 +61,24 @@ export const PlayButtonsView = ({
         onClick={() => onPlay(QUEUE_UNRANKED)}
         testId="play-unranked"
       />
-      <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
+      {brawlback ? (
+        <span className={styles.status}>
+          <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
+          <BrawlbackToggle on={brawlback.on} disabled={starting != null} onChange={brawlback.onChange} />
+        </span>
+      ) : (
+        <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
+      )}
     </div>
-    {queueChoice && (
-      <div className={styles.choiceRow}>
-        <BrawlbackQueueChoice both={queueChoice.both} disabled={starting != null} onChange={queueChoice.onChange} />
-        {/* In full, under the choice it is about: with EmissaryRecomp picked the player must see that it is not what
-            plays a Brawlback match. */}
-        {queueChoice.emissary && queueChoice.both && <BrawlbackEmissaryNotice className={styles.choiceNotice} />}
+    {brawlback?.updating && (
+      <div className={clsx(styles.brawlbackNote, styles.updating)} data-testid="brawlback-updating">
+        {BrawlbackMessages.updating()}
       </div>
+    )}
+    {/* In full, under the row it is about: with EmissaryRecomp picked the player must see that it is not what plays a
+        Brawlback match. */}
+    {brawlback && !brawlback.updating && brawlback.emissary && brawlback.on && (
+      <BrawlbackEmissaryNotice className={styles.brawlbackNote} />
     )}
     <div className={styles.play}>
       <PlayButton

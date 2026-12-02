@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { BrawlbackOptions, OurSearch } from "./brawlback";
 import { Brawlback } from "./brawlback";
+import { readIniValue } from "./ini_text";
 import type { CardImage } from "./install";
 import { withLocalFiles } from "./local_fetch";
 import type { MatchEnd, MatchGame, MatchRun } from "./match";
@@ -17,7 +18,7 @@ import { BRAWLBACK_PPLUS_LAUNCHER, gameHashes } from "./protocol";
 import type { BrawlbackSession } from "./server_api";
 import { BrawlbackServerApi } from "./server_api";
 import type { FakeBrawlback } from "./testing";
-import { makeZip, startFakeBrawlback, until } from "./testing";
+import { makeZip, saveWithTags, startFakeBrawlback, until } from "./testing";
 import type { BrawlbackState } from "./types";
 import type { WsConnection } from "./ws_client";
 import { openWebSocket } from "./ws_client";
@@ -38,6 +39,7 @@ const GAME_CONFIG = JSON.stringify({
   gecko_codes: "codes.ini",
   known_good_hashes: [OTHER_LISTED_DISC, LISTED_DISC],
   replay_folder: "Project+",
+  controller_tags: true,
 });
 const CODES = "[Gecko]\r\n$Example\r\n04000000 60000000\r\n";
 // Vanilla Brawl, as Brawlback's release ships it: a launcher of its own, its own SD card and NAND.
@@ -915,20 +917,149 @@ describe("Brawlback crossplay", () => {
     expect(installed).toBeGreaterThanOrEqual(0);
     expect(joined).toBeGreaterThan(installed);
 
-    // A second search soon after does not ask again; one much later does.
+    // A search right after another (within the minute a look counts for) does not ask again; every later one does.
     searching(a, "idle");
     await until(() => seen(a) === undefined, "the link to close");
-    now += 60_000;
+    now += 30_000;
     searching(a);
     await until(() => seen(a)?.queue === "searching", "the queue join");
     expect(hub.asked.filter((what) => what === "latest")).toHaveLength(1);
     searching(a, "idle");
     await until(() => seen(a) === undefined, "the link to close");
-    now += 31 * 60_000;
+    now += 61_000;
     searching(a);
     await until(() => seen(a)?.queue === "searching", "the queue join");
     expect(hub.asked.filter((what) => what === "latest")).toHaveLength(2);
+    // A long search is not taken out of the queue to look again.
+    now += 10 * 60_000;
+    a.brawlback.enabledChanged();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(seen(a)?.queue).toBe("searching");
+    expect(hub.asked.filter((what) => what === "latest")).toHaveLength(2);
   }, 20_000);
+
+  it("does not search Brawlback while its latest release can't be looked up, and does once it can", async () => {
+    const hub = github({ version: "v1.0.0", zip: path.join(dir, "p1", "Brawlback-Windows.zip") });
+    let down = true;
+    let now = 1_000_000;
+    const fetchFn = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (down && /^https:\/\/(api\.)?github\.com\//.test(url)) {
+        throw new Error("getaddrinfo ENOTFOUND github.com");
+      }
+      return hub.fetchFn(input, init);
+    }) as typeof fetch;
+    const a = await player(1, { options: { release: undefined, fetch: fetchFn, now: () => now } });
+    expect(a.brawlback.state().status).toBe("ready");
+    searching(a);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Ours searches on; Brawlback's queue was never joined, and nothing is shown as broken.
+    expect(seen(a)?.queue ?? "idle").toBe("idle");
+    expect(fake.events.some((event) => event.event === "queue_join")).toBe(false);
+    expect(a.brawlback.state()).toMatchObject({ status: "ready", queue: "idle" });
+    expect(a.logs.some((line) => /ENOTFOUND/.test(line))).toBe(true);
+    // The same search, a little later, with GitHub back: it looks again and joins.
+    down = false;
+    now += 16_000;
+    searching(a, "idle");
+    searching(a);
+    await until(() => seen(a)?.queue === "searching", "the queue join");
+    expect(hub.asked.filter((what) => what === "latest")).toHaveLength(1);
+  });
+
+  it("shows an update of an installed Brawlback as an update, and joins a room only after it", async () => {
+    const newer = path.join(dir, "v2.zip");
+    await fs.promises.writeFile(
+      newer,
+      makeZip([
+        { name: `Brawlback Client/Dolphin/${EXECUTABLE}`, data: Buffer.from("their dolphin, version two") },
+        { name: `Brawlback Client/Dolphin/User/Launcher/${BRAWLBACK_PPLUS_LAUNCHER}`, data: LAUNCHER, store: true },
+        { name: "Brawlback Client/GameConfigs/project-plus/game.json", data: Buffer.from(GAME_CONFIG) },
+        { name: "Brawlback Client/GameConfigs/project-plus/codes.ini", data: Buffer.from(CODES) },
+      ]),
+    );
+    const hub = github({ version: "v2.0.0", zip: newer });
+    let down = true;
+    const fetchFn = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (down && /^https:\/\/(api\.)?github\.com\//.test(url)) {
+        throw new Error("getaddrinfo ENOTFOUND github.com");
+      }
+      return hub.fetchFn(input, init);
+    }) as typeof fetch;
+    const a = await player(1, { options: { release: undefined, fetch: fetchFn } });
+    const host = await otherPlayer(2);
+    const id = await host.host("project-plus");
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    // No look at the latest release, no room.
+    await expect(a.brawlback.joinRoom(id)).rejects.toThrow("Could not check for a Brawlback update.");
+    expect(a.brawlback.state().room).toBeNull();
+    down = false;
+    a.states.length = 0;
+    await a.brawlback.joinRoom(id);
+    expect(a.brawlback.state().dolphin.installed?.version).toBe("v2.0.0");
+    expect(a.brawlback.state().room?.id).toBe(id);
+    // The download showed as an update, never as the set-up's first download.
+    const jobs = new Set(a.states.map((state) => state.job?.kind).filter(Boolean));
+    expect(jobs.has("update")).toBe(true);
+    expect(jobs.has("dolphin")).toBe(false);
+    expect(a.logs).toContain("Updating Brawlback's Dolphin from v1.0.0 to v2.0.0");
+  }, 20_000);
+
+  it("plays Brawlback's match with the player's own controller, mapping and name tag", async () => {
+    const a = await player(1);
+    const b = await player(2, { discMd5: OTHER_LISTED_DISC });
+    // Player 1 plays ours on port 2 (an Xbox controller; port 1 is left on our default, the adapter) with the tag
+    // NoTap; player 2 never set anything up.
+    const ours = path.join(dir, "p1", "User");
+    await fs.promises.writeFile(
+      path.join(ours, "Config", "Dolphin.ini"),
+      "[Core]\nSIDevice1 = 6\n[DSP]\nVolume = 40\n",
+    );
+    await fs.promises.writeFile(
+      path.join(ours, "Config", "GCPadNew.ini"),
+      "[GCPad2]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n",
+    );
+    await fs.promises.mkdir(path.join(ours, "Online", "css-picks"), { recursive: true });
+    await fs.promises.writeFile(path.join(ours, "Online", "css-picks", "2.ini"), "[Pick]\n");
+    await fs.promises.writeFile(path.join(ours, "Online", "last-tag.json"), JSON.stringify({ tag: "ＮｏＴａｐ" }));
+    const save = path.join(ours, "Wii", "title", "00010000", "52534245", "data");
+    await fs.promises.mkdir(save, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(save, "autosv0.bin"),
+      saveWithTags([{ name: "Ｏｔｈｅｒ" }, { name: "ＮｏＴａｐ" }]),
+    );
+
+    searching(a);
+    searching(b);
+    await until(() => a.started.length === 1 && b.started.length === 1, "both Dolphins to start", 15_000);
+    // Both players' tickets carry player 1's tag and its controls; player 2 has none.
+    for (const match of [a.started[0], b.started[0]]) {
+      expect(match.players.find((p) => p.player_id === "test-player-1")).toMatchObject({
+        controller_type: "gamecube",
+        controller_tag: "ＮｏＴａｐ",
+        controller_profile: expect.stringMatching(/^000303040a0b0c000105020270[0-9a-f]{66}$/),
+      });
+      expect(match.players.find((p) => p.player_id === "test-player-2")).toMatchObject({
+        controller_type: "gamecube",
+        controller_tag: "",
+        controller_profile: "",
+      });
+    }
+    // Brawlback's Dolphin reads port 1 only: player 1's port 2 is its port 1, with its mapping.
+    const theirs = async (who: Player, file: string) =>
+      fs.promises.readFile(path.join(who.brawlback.files.user, "Config", file), "utf8");
+    const dolphinIni = await theirs(a, "Dolphin.ini");
+    expect(readIniValue(dolphinIni, "Core", "SIDevice0")).toBe("6");
+    expect(readIniValue(dolphinIni, "Core", "SIDevice1")).toBe("0");
+    expect(readIniValue(dolphinIni, "DSP", "Volume")).toBe("40");
+    expect(readIniValue(await theirs(a, "GCPadNew.ini"), "GCPad1", "Device")).toBe("XInput/0/Gamepad");
+    expect(a.logs).toContain("Controls: GameCube port 2 (XInput/0/Gamepad) as Brawlback's port 1");
+    // Nothing set up: our Dolphin's default (the adapter on port 1), written out for Brawlback's.
+    expect(readIniValue(await theirs(b, "Dolphin.ini"), "Core", "SIDevice0")).toBe("12");
+    expect(b.logs).toContain("Controls: GameCube port 1 (the adapter) as Brawlback's port 1");
+  });
 
   it("turns crossplay off, with Dolphin's reason, when an update's Dolphin refuses this launcher's tickets", async () => {
     let takes = false;

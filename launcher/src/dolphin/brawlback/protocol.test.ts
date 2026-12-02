@@ -311,6 +311,7 @@ describe("vanilla Brawl, Brawlback's other bundled game", () => {
       nand: "nand",
       knownGoodDiscs: ["d18726e6dfdc8bdbdad540b561051087"],
       replayFolder: "Brawl",
+      controllerTags: true,
     });
   });
 

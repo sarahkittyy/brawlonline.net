@@ -17,6 +17,7 @@ import path from "path";
 import { throttleProgress } from "utils/copy_file";
 
 import { SignInCancelled, signInWithBrowser } from "./auth";
+import { NO_TAG, ourPad, ourTag } from "./controls";
 import type { BrawlbackRelease, CardImage, InstalledGame, InstallState } from "./install";
 import {
   BrawlbackCancelled,
@@ -38,7 +39,14 @@ import type { MatchGame, MatchRun } from "./match";
 import { carryOverSettings, pplusMatchGame, runMatch } from "./match";
 import type { PeerPingRequest, PeerPingResult } from "./peer_ping";
 import { runPeerPing } from "./peer_ping";
-import type { BrawlbackUser, LobbySummary, MatchFound, MatchProbe, ServerEvent } from "./protocol";
+import type {
+  BrawlbackControllerType,
+  BrawlbackUser,
+  LobbySummary,
+  MatchFound,
+  MatchProbe,
+  ServerEvent,
+} from "./protocol";
 import {
   BRAWLBACK_PPLUS_CARD,
   BRAWLBACK_PPLUS_GAME,
@@ -79,8 +87,14 @@ export function ourSearchOf(state: Pick<SocialState, "queue">, gameOpen: boolean
 /** Brawlback's own default for the highest ping a match may have. */
 export const MAX_MATCH_PING_MS = 150;
 const RECONNECT_MS = [1000, 2000, 5000, 10_000];
-/** A search or a room list that starts this long after the last look for a newer Brawlback release looks again first. */
-export const UPDATE_CHECK_FRESH_MS = 30 * 60 * 1000;
+/**
+ * How long a look at Brawlback's latest release counts: a search or a room join later than this
+ * looks again first (Sarah, 2026-12-01: "you should never be allowed to queue brawlback without
+ * updating to their latest version").
+ */
+export const LATEST_FRESH_MS = 60 * 1000;
+/** How long until a look that failed is tried again while a search waits for it. */
+export const LATEST_RETRY_MS = 15 * 1000;
 /** How often the room list is asked for while a page shows it. */
 const ROOMS_EVERY_MS = 5000;
 /** How long the server has to answer a join. */
@@ -145,8 +159,11 @@ export class Brawlback {
   readonly files: BrawlbackFiles;
   private readonly pkg: { asset: string; executable: string } | null;
   private serverApi: BrawlbackServerApi | null = null;
-  /** When a newer release was last looked for (0: not since the launcher started). */
-  private lastUpdateCheck = 0;
+  /** Brawlback's latest release as last looked up, and when. */
+  private latestSeen: { version: string; at: number } | null = null;
+  /** When a look for the latest release (or its install) last failed; 0 when the last one did not. */
+  private latestFailedAt = 0;
+  private latestRetry: ReturnType<typeof setTimeout> | null = null;
 
   private session: BrawlbackSession | null = null;
   private loaded: Promise<void> | null = null;
@@ -486,6 +503,10 @@ export class Brawlback {
         }
       })
       .finally(() => {
+        if (opts.checkLatest === true && !this.latestIsFresh() && this.latestFailedAt === 0) {
+          // Cancelled, or its install failed: a search that waits does not start it again at once.
+          this.latestFailedAt = this.now();
+        }
         this.setUpRun = null;
         this.job = null;
         this.changed();
@@ -507,16 +528,17 @@ export class Brawlback {
 
     // 1. Brawlback's Dolphin. Never replaced under a match.
     if ((!this.dolphinComplete || checkLatest) && !this.matchRun) {
-      this.lastUpdateCheck = this.now();
+      this.latestFailedAt = 0;
       let release: BrawlbackRelease | null = this.opts.release ?? null;
       if (!release) {
         try {
           release = await latestRelease(asset, fetchFn);
         } catch (err) {
+          this.latestFailedAt = this.now();
           if (!this.dolphinComplete) {
             throw err;
           }
-          // An installed one plays on when the newest can't be looked up.
+          // The installed one stays, but no search goes to Brawlback's queue until a look succeeds.
           this.opts.log(messageOf(err));
         }
       }
@@ -526,9 +548,15 @@ export class Brawlback {
         this.latest = { version: release.version, downloadBytes: bytes, release };
         if (stale) {
           signal.throwIfAborted();
-          this.opts.log(`Downloading Brawlback's Dolphin ${release.version}`);
+          // A newer release over an installed one is an update; the first one is part of the set-up.
+          const kind = this.install.dolphin ? "update" : "dolphin";
+          this.opts.log(
+            kind === "update"
+              ? `Updating Brawlback's Dolphin from ${this.install.dolphin?.version} to ${release.version}`
+              : `Downloading Brawlback's Dolphin ${release.version}`,
+          );
           const progress = throttleProgress((current, total) =>
-            this.setJob({ kind: "dolphin", phase: "download", current, total }),
+            this.setJob({ kind, phase: "download", current, total }),
           );
           this.dolphinComplete = false;
           this.install = await installDolphin(release, this.files, executable, {
@@ -538,6 +566,7 @@ export class Brawlback {
           });
           this.opts.log(`Brawlback's Dolphin ${release.version} is installed`);
         }
+        this.latestSeen = { version: release.version, at: this.now() };
       }
       await this.readDisk();
       await this.followRelease();
@@ -745,18 +774,41 @@ export class Brawlback {
   }
 
   /**
-   * A search or a room list is about to use Brawlback's server: when the last look for a newer
-   * release is not recent, look again first (its players are on the newest by then, and Dolphins
-   * of two releases do not play each other). The search waits for an update that is found.
+   * Whether the installed Dolphin is Brawlback's latest release as looked up just now. Nothing goes
+   * to Brawlback's queue or into one of its rooms without it: its players are on the latest, and
+   * Dolphins of two releases do not play each other.
    */
-  private lookForUpdateFirst(): void {
-    if (this.lastUpdateCheck !== 0 && this.now() - this.lastUpdateCheck < UPDATE_CHECK_FRESH_MS) {
+  private latestIsFresh(): boolean {
+    const seen = this.latestSeen;
+    return (
+      seen !== null &&
+      this.dolphinComplete &&
+      this.install.dolphin?.version === seen.version &&
+      this.now() - seen.at < LATEST_FRESH_MS
+    );
+  }
+
+  /**
+   * Looks at Brawlback's latest release now and installs it when it is newer (the set-up, with
+   * `checkLatest`); what waited for it is taken up again when it ends. A look that just failed is
+   * tried again after `LATEST_RETRY_MS`.
+   */
+  private lookForLatest(): void {
+    if (this.setUpRun || this.matchRun || this.gameJob || this.room || !this.session || !this.dolphinComplete) {
       return;
     }
-    if (this.session && this.dolphinComplete && !this.setUpRun && !this.matchRun && !this.room && !this.gameJob) {
-      this.lastUpdateCheck = this.now();
-      void this.setUp({ checkLatest: true });
+    const since = this.now() - this.latestFailedAt;
+    if (this.latestFailedAt !== 0 && since >= 0 && since < LATEST_RETRY_MS) {
+      if (!this.latestRetry) {
+        this.latestRetry = setTimeout(() => {
+          this.latestRetry = null;
+          this.latestFailedAt = 0;
+          this.reconcile();
+        }, LATEST_RETRY_MS - since);
+      }
+      return;
     }
+    void this.setUp({ checkLatest: true });
   }
 
   /** A newer release, looked up now and then (and installed when nothing is being played). */
@@ -810,9 +862,12 @@ export class Brawlback {
     if (this.disposed) {
       return;
     }
+    if (this.searchWanted() && this.queue === "idle" && !this.latestIsFresh()) {
+      // Before the queue: is the installed Dolphin still Brawlback's latest?
+      this.lookForLatest();
+    }
     if (this.linkWanted()) {
       if (!this.socket && this.connection === "off") {
-        this.lookForUpdateFirst();
         void this.openLink();
       } else if (this.socket && this.connection === "online") {
         this.syncLink();
@@ -1057,8 +1112,13 @@ export class Brawlback {
     if (!this.searchWanted() || !this.socket || this.queue !== "idle" || !this.disc.md5) {
       return;
     }
+    if (!this.latestIsFresh()) {
+      this.lookForLatest();
+      return;
+    }
     const id = this.linkId;
     try {
+      const controls = await this.proposedControls(BRAWLBACK_PPLUS_GAME);
       const hashes = gameHashes({
         launcher: await fs.promises.readFile(this.files.launcher),
         cardSha256: this.card.sha256,
@@ -1072,16 +1132,39 @@ export class Brawlback {
         queueJoinRequest(BRAWLBACK_PPLUS_GAME, hashes, 2, {
           input_delay_mode: "safe",
           frame_boundary: this.frameBoundary,
-          controller_type: "gamecube",
+          ...controls,
         }),
       );
       this.queue = "searching";
-      this.opts.log(`Searching Brawlback's queue too (game hash ${hashes.gameHash.slice(0, 12)})`);
+      this.opts.log(
+        `Searching Brawlback's queue too (game hash ${hashes.gameHash.slice(0, 12)}, ${controls.controller_type}, ${
+          controls.controller_tag ? `tag ${controls.controller_tag}` : "no tag"
+        })`,
+      );
       this.changed();
     } catch (err) {
       this.error = messageOf(err);
       this.opts.log(`Could not join Brawlback's queue: ${this.error}`);
       this.changed();
+    }
+  }
+
+  /**
+   * What a search or a room join says of the player's controls: the kind of controller they play
+   * ours with, and their name tag with its controls where the game takes tags (controls.ts).
+   */
+  private async proposedControls(
+    game: string,
+  ): Promise<{ controller_type: BrawlbackControllerType; controller_tag?: string; controller_profile?: string }> {
+    const ourUser = this.opts.netplayUserFolder();
+    try {
+      const pad = await ourPad(ourUser);
+      const takesTags = this.games.get(game)?.config.controllerTags ?? game === BRAWLBACK_PPLUS_GAME;
+      const tag = takesTags ? await ourTag(ourUser) : NO_TAG;
+      return { controller_type: pad.kind, ...(tag.controller_tag ? tag : {}) };
+    } catch (err) {
+      this.opts.log(`The player's controls could not be read: ${messageOf(err)}`);
+      return { controller_type: "gamecube" };
     }
   }
 
@@ -1197,6 +1280,10 @@ export class Brawlback {
     }
     this.watchingRooms = watching;
     void this.load().then(() => {
+      if (watching && !this.latestIsFresh()) {
+        // The page that lists the rooms shows an update before a room is picked.
+        this.lookForLatest();
+      }
       this.reconcile();
       this.changed();
     });
@@ -1257,6 +1344,13 @@ export class Brawlback {
     }
     // An update of its Dolphin that is being installed finishes first: the match starts that Dolphin.
     await this.setUpRun?.done;
+    // And no room without Brawlback's latest release, looked up now.
+    if (!this.latestIsFresh() && this.session && this.dolphinComplete) {
+      await this.setUp({ checkLatest: true });
+      if (!this.latestIsFresh()) {
+        throw new Error("Could not check for a Brawlback update.");
+      }
+    }
     const lobby = this.rooms?.find((candidate) => candidate.id === id);
     if (!lobby) {
       throw new Error("That room is gone.");
@@ -1273,6 +1367,7 @@ export class Brawlback {
     if (playable !== "yes" || !installed) {
       throw new Error("This launcher can't start that game.");
     }
+    const controls = await this.proposedControls(lobby.game);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await new Promise<void>((resolve, reject) => {
@@ -1285,7 +1380,7 @@ export class Brawlback {
             password,
             input_delay_mode: "safe",
             frame_boundary: installed.config.frameBoundary,
-            controller_type: "gamecube",
+            ...controls,
           });
         // The link is there while the list shows; without it, it opens for the join.
         if (!ask()) {
@@ -1355,7 +1450,11 @@ export class Brawlback {
       }
       match.phase = "starting";
       this.changed();
-      const video = await carryOverSettings(this.opts.netplayUserFolder(), this.files.user, this.opts.dolphinIni);
+      const video = await carryOverSettings(this.opts.netplayUserFolder(), this.files.user, this.opts.dolphinIni, {
+        // The kind the match was made with: both Dolphins read this seat that way.
+        kind: found.players.find((player) => player.player_id === found.player_id)?.controller_type,
+        log: this.opts.log,
+      });
       const run = await (this.opts.startMatch ?? runMatch)({
         files: this.files,
         match: found,
@@ -1420,6 +1519,10 @@ export class Brawlback {
     this.cancelJob();
     this.signIn?.abort();
     this.matchRun?.stop();
+    if (this.latestRetry) {
+      clearTimeout(this.latestRetry);
+      this.latestRetry = null;
+    }
     this.dropLink("quitting");
     this.disposed = true;
   }

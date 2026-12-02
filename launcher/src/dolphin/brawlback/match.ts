@@ -7,9 +7,20 @@ import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 
+import { carryOverControls } from "./controls";
+import { readIniValue, setIniValues } from "./ini_text";
 import type { BrawlbackFiles } from "./install";
-import type { DolphinStatus, LaunchTicket, MatchFound, TicketGame, TicketVideo } from "./protocol";
+import type {
+  BrawlbackControllerType,
+  DolphinStatus,
+  LaunchTicket,
+  MatchFound,
+  TicketGame,
+  TicketVideo,
+} from "./protocol";
 import { launchTicket, parseDolphinStatus, PPLUS_TICKET_GAME } from "./protocol";
+
+export { readIniValue, setIniValues } from "./ini_text";
 
 /**
  * How a match's Dolphin ended. `failed`: it said why before the game started (`reason`: the other
@@ -34,98 +45,36 @@ export type MatchRun = {
 
 const STATUS_POLL_MS = 100;
 
-/** The `[Section] Key = value` lines of an ini, changed or added in place; everything else is kept. */
-export function setIniValues(contents: string, values: Record<string, Record<string, string>>): string {
-  const newline = contents.includes("\r\n") ? "\r\n" : "\n";
-  const lines = contents.length > 0 ? contents.split(/\r?\n/) : [];
-  if (lines.length > 0 && lines[lines.length - 1] === "") {
-    lines.pop();
-  }
-  for (const [section, keys] of Object.entries(values)) {
-    const header = `[${section}]`;
-    let start = lines.findIndex((line) => line.trim().toLowerCase() === header.toLowerCase());
-    if (start < 0) {
-      if (lines.length > 0 && lines[lines.length - 1].trim() !== "") {
-        lines.push("");
-      }
-      lines.push(header);
-      start = lines.length - 1;
-    }
-    for (const [key, value] of Object.entries(keys)) {
-      let end = lines.findIndex((line, index) => index > start && /^\s*\[.*\]\s*$/.test(line));
-      if (end < 0) {
-        end = lines.length;
-      }
-      const at = lines.findIndex(
-        (line, index) =>
-          index > start &&
-          index < end &&
-          line.split("=")[0].trim().toLowerCase() === key.toLowerCase() &&
-          line.includes("="),
-      );
-      if (at >= 0) {
-        lines[at] = `${key} = ${value}`;
-      } else {
-        lines.splice(end, 0, `${key} = ${value}`);
-      }
-    }
-  }
-  return lines.join(newline) + newline;
-}
-
-/** One `[Section] Key` of an ini, or null. */
-export function readIniValue(contents: string, section: string, key: string): string | null {
-  let inSection = false;
-  for (const line of contents.split(/\r?\n/)) {
-    const header = /^\s*\[(.*)\]\s*$/.exec(line);
-    if (header) {
-      inSection = header[1].toLowerCase() === section.toLowerCase();
-    } else if (inSection) {
-      const at = line.indexOf("=");
-      if (at > 0 && line.slice(0, at).trim().toLowerCase() === key.toLowerCase()) {
-        return line.slice(at + 1).trim();
-      }
-    }
-  }
-  return null;
-}
-
 const readText = (file: string) => fs.promises.readFile(file, "utf8").catch(() => "");
 
 /**
- * Brawlback's Dolphin plays with the player's own controls: the controller profiles and the
- * ports' devices of the netplay Dolphin's User folder are copied into its User folder before each
- * match. Returns the video settings the ticket carries, read from the same place.
+ * Brawlback's Dolphin plays with the player's own controls (controls.ts: the controller they play
+ * ours with as its port 1, with its mapping) and at the player's volume: read from the netplay
+ * Dolphin's User folder and written into its own before each match. Returns the video settings the
+ * ticket carries, read from the same place.
  */
 export async function carryOverSettings(
   ourUser: string,
   theirUser: string,
   /** Settings written last, over everything else (tests and staging: no sound). */
   overrides: Record<string, Record<string, string>> = {},
+  controls: {
+    /** The controller kind the match was made with (the roster's), when known. */
+    kind?: BrawlbackControllerType;
+    log?: (message: string) => void;
+  } = {},
 ): Promise<TicketVideo> {
   const ourConfig = path.join(ourUser, "Config");
   const theirConfig = path.join(theirUser, "Config");
-  await fs.promises.mkdir(theirConfig, { recursive: true });
-  for (const name of ["GCPadNew.ini", "WiimoteNew.ini"]) {
-    await fs.promises.copyFile(path.join(ourConfig, name), path.join(theirConfig, name)).catch(() => undefined);
-  }
+  const carriedControls = await carryOverControls(ourUser, theirUser, controls.kind);
+  controls.log?.(`Controls: ${carriedControls.summary}`);
   const ours = await readText(path.join(ourConfig, "Dolphin.ini"));
-  const carried: Record<string, Record<string, string>> = { Core: {}, DSP: {}, Interface: {}, Analytics: {} };
-  for (const key of [
-    "SIDevice0",
-    "SIDevice1",
-    "SIDevice2",
-    "SIDevice3",
-    "AdapterRumble0",
-    "AdapterRumble1",
-    "AdapterRumble2",
-    "AdapterRumble3",
-  ]) {
-    const value = readIniValue(ours, "Core", key);
-    if (value !== null) {
-      carried.Core[key] = value;
-    }
-  }
+  const carried: Record<string, Record<string, string>> = {
+    DSP: {},
+    Interface: {},
+    Analytics: {},
+    ...carriedControls.ini,
+  };
   const volume = readIniValue(ours, "DSP", "Volume");
   if (volume !== null) {
     carried.DSP.Volume = volume;

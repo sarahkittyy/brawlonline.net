@@ -46,26 +46,28 @@
   margin: auto;
 }
 
-/* Brawlback crossplay: where Unranked searches, under its button across both columns, closer to it than to Ranked's.
-   Wider than the two, it widens the statuses' column only (an item across a flexible track leaves the buttons'
-   column alone). */
-.withChoice {
+/* Brawlback crossplay: Unranked's status is its ETA and Brawlback's button. */
+.status {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A line under Unranked's row (that EmissaryRecomp is not used, or an update), across both columns and closer to its
+   row than to Ranked's; in the statuses' size, as wide as the buttons' grid and never widening it (it wraps). */
+.withBrawlback {
   grid-template-columns: max-content 1fr;
 }
 
-.choiceRow {
+.brawlbackNote {
   grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-  margin: -1px 0 5px;
-}
-
-/* The sentence under the choice, in the statuses' size: as wide as the buttons' grid, never widening it (it wraps
-   instead). */
-.choiceNotice {
   width: 0;
   min-width: 100%;
+  margin: -1px 0 3px;
   font-size: 12px;
+}
+
+.updating {
+  color: var(--text-secondary);
 }

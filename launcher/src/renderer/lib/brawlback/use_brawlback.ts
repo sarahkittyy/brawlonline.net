@@ -100,8 +100,7 @@ export const brawlbackJobPercent = (job: BrawlbackJob | null) =>
 
 /**
  * The set-up's step a status waits on (0 Brawlback's Dolphin, 1 Project+'s unchanged card, 2 the disc's check), 3 once
- * all are done, null before the sign-in. `outdated` has them all done: what it waits on is a launcher update, no step
- * of the set-up.
+ * all are done, null before the sign-in. `outdated` has them all done: what it waits on is no step of the set-up.
  */
 const waitsOn = (status: BrawlbackState["status"]): number | null => {
   switch (status) {
@@ -139,20 +138,26 @@ export const brawlbackConnected = (state: BrawlbackState | null): boolean =>
 export const brawlbackSearchesToo = (state: BrawlbackState | null): boolean =>
   state != null && brawlbackConnected(state) && state.status !== "outdated" && state.status !== "off" && state.enabled;
 
-/** The set-up is done: Home's Unranked button has the queue choice, whichever way it stands. */
+/** A newer Brawlback release is being installed over the one here (by itself; "Updating Brawlback"). */
+export const brawlbackUpdating = (state: BrawlbackState | null): boolean => state?.job?.kind === "update";
+
+/**
+ * The set-up is done: Home's Unranked button has Brawlback's button, whichever way it stands. Also during an update:
+ * the button does not come and go with one.
+ */
 export const brawlbackSetUpDone = (state: BrawlbackState | null): boolean =>
-  state?.status === "ready" || state?.status === "off";
+  state?.status === "ready" || state?.status === "off" || brawlbackUpdating(state);
 
 /**
  * Brawlback's latest Dolphin does not take this launcher's tickets (Brawlback changed something): crossplay and the
- * rooms are off until a launcher update follows. The card and Other Games' section say so; Home shows nothing of it.
+ * rooms are off. The card and Other Games' section show that Dolphin's own reason; Home shows nothing of it.
  */
 export const brawlbackOutdated = (state: BrawlbackState | null): boolean => state?.status === "outdated";
 
 /**
  * What Other Games' Brawlback section shows under its title. `hidden`: no section (no release for this platform, or
  * main has not answered). `signedOut`: Connect account, nothing else. `setUp`: the set-up's job, or what stopped it
- * (the rooms under it once listed). `outdated`: that Brawlback changed, where the set-up would be (the rooms under it,
+ * (the rooms under it once listed). `outdated`: its Dolphin's own reason, where the set-up would be (the rooms under it,
  * none of them to join). Then the rooms: `loading` until Brawlback's server answered, `empty`, or the `list`.
  */
 export type BrawlbackRoomsLook = "hidden" | "signedOut" | "setUp" | "outdated" | "loading" | "empty" | "list";

@@ -12,6 +12,11 @@
 //   BRAWLBACK_E2E_CARD=<Project+ v3.2.1 sd.raw>        unchanged; two more copies are made
 //   BRAWLBACK_E2E_ISO=<Brawl disc image>
 //   BRAWLBACK_E2E_DIR=<scratch folder>
+//   BRAWLBACK_E2E_HOLD=<seconds>                       optional: how long each game is left running (15)
+//
+// Our player is set up as one who plays ours on GameCube port 2 (a keyboard mapping: F13 stick up,
+// F14 stick down, F15 A; keys nothing else listens to) with a name tag of their own, so a look at the
+// running game can tell that the controller and the tag arrived: Brawlback's Dolphin reads port 1 only.
 
 import type { ChildProcess } from "child_process";
 import { execFileSync, spawn } from "child_process";
@@ -21,13 +26,14 @@ import { pathToFileURL } from "url";
 import { describe, expect, it } from "vitest";
 
 import { Brawlback } from "./brawlback";
+import { readIniSection, readIniValue } from "./ini_text";
 import { withLocalFiles } from "./local_fetch";
 import { runPeerPing } from "./peer_ping";
 import type { MatchFound, MatchProbe } from "./protocol";
 import { BRAWLBACK_PPLUS_CARD, gameHashes, parseDolphinStatus, parseServerEvent, queueJoinRequest } from "./protocol";
 import { BrawlbackServerApi } from "./server_api";
 import type { FakeBrawlback } from "./testing";
-import { startFakeBrawlback, until } from "./testing";
+import { saveWithTags, startFakeBrawlback, until } from "./testing";
 import type { WsConnection } from "./ws_client";
 import { openWebSocket } from "./ws_client";
 
@@ -37,17 +43,30 @@ const enabled = env("BRAWLBACK_E2E") === "1";
 /** No sound from either Dolphin: Brawlback's takes this from its Dolphin.ini. */
 const SILENT = { DSP: { Volume: "0", Backend: "No Audio Output" } };
 
-/** Dolphin settings for a test window: silent, no controller adapter. */
+/** Our player's name tag (no tag of Project+'s own save has this name), and the keyboard mapping of their port 2. */
+const TAG = "ＢＯｔａｇ";
+const PORT_2_MAPPING = [
+  "[GCPad2]",
+  "Device = DInput/0/Keyboard Mouse",
+  "Main Stick/Up = `F13`",
+  "Main Stick/Down = `F14`",
+  "Buttons/A = `F15`",
+  "",
+].join("\r\n");
+
+/** Dolphin settings for a test window: silent, no controller adapter; the controller is on port 2. */
 const testIni = () =>
   [
     "[DSP]",
     "Volume = 0",
     "Backend = No Audio Output",
     "[Core]",
-    "SIDevice0 = 6",
-    "SIDevice1 = 0",
+    "SIDevice0 = 0",
+    "SIDevice1 = 6",
     "SIDevice2 = 0",
     "SIDevice3 = 0",
+    "[Input]",
+    "BackgroundInput = True",
     "[Interface]",
     "ConfirmStop = False",
     "[Analytics]",
@@ -70,6 +89,14 @@ describe.skipIf(!enabled)("real Brawlback matches on this computer", () => {
     const netplayUser = path.join(dir, "our-netplay-user");
     await fs.promises.mkdir(path.join(netplayUser, "Config"), { recursive: true });
     await fs.promises.writeFile(path.join(netplayUser, "Config", "Dolphin.ini"), testIni());
+    await fs.promises.writeFile(path.join(netplayUser, "Config", "GCPadNew.ini"), PORT_2_MAPPING);
+    // As our game leaves them: the last pick was made with port 2, the last lock-in with the tag.
+    await fs.promises.mkdir(path.join(netplayUser, "Online", "css-picks"), { recursive: true });
+    await fs.promises.writeFile(path.join(netplayUser, "Online", "css-picks", "2.ini"), "[Pick]\r\n");
+    await fs.promises.writeFile(path.join(netplayUser, "Online", "last-tag.json"), JSON.stringify({ tag: TAG }));
+    const save = path.join(netplayUser, "Wii", "title", "00010000", "52534245", "data");
+    await fs.promises.mkdir(save, { recursive: true });
+    await fs.promises.writeFile(path.join(save, "autosv0.bin"), saveWithTags([{ name: TAG }]));
     const ours = new Brawlback({
       root: path.join(dir, "ours", "brawlback"),
       serverUrl: fake.serverUrl,
@@ -278,13 +305,20 @@ describe.skipIf(!enabled)("real Brawlback matches on this computer", () => {
     );
     log("ours", `playing: ${JSON.stringify(ours.state().match)}`);
     expect(ours.state().match).toMatchObject({ opponents: ["Player 2"], phase: "playing" });
-    await new Promise((resolve) => setTimeout(resolve, 15_000));
+    await new Promise((resolve) => setTimeout(resolve, (Number(env("BRAWLBACK_E2E_HOLD")) || 15) * 1000));
     expect(ours.state().match?.phase).toBe("playing");
     expect(theirs.state()?.state).toBe("started");
     // Both Dolphins were told to make no sound.
     const ini = fs.readFileSync(path.join(ours.files.user, "Config", "Dolphin.ini"), "utf8");
     expect(ini).toMatch(/Backend = No Audio Output/);
     expect(ini).toMatch(/Volume = 0/);
+    // Our player's port 2 is Brawlback's port 1, with its mapping; and the tag went with the search or the join.
+    expect(readIniValue(ini, "Core", "SIDevice0")).toBe("6");
+    expect(readIniValue(ini, "Core", "SIDevice1")).toBe("0");
+    const pads = fs.readFileSync(path.join(ours.files.user, "Config", "GCPadNew.ini"), "utf8");
+    expect(readIniSection(pads, "GCPad1")).toContain("Main Stick/Up = `F13`");
+    const said = fs.readFileSync(logFile, "utf8");
+    expect(said).toContain("Controls: GameCube port 2 (DInput/0/Keyboard Mouse) as Brawlback's port 1");
   }
 
   it(

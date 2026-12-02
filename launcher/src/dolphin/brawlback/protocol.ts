@@ -295,6 +295,9 @@ export type SessionProposal = {
   input_delay_mode: BrawlbackDelayMode;
   frame_boundary: number;
   controller_type: BrawlbackControllerType;
+  /** The player's name tag and its controls (controls.ts), for a game that takes them; "" for none. */
+  controller_tag?: string;
+  controller_profile?: string;
 };
 
 /** `queue_join` (matchmaking-contract.ts buildQueueJoinRequest). */
@@ -602,6 +605,8 @@ export type GameConfig = {
   nand: string | null;
   knownGoodDiscs: string[];
   replayFolder: string;
+  /** Its players' name tags and controls travel with a match (Brawl and its mods). */
+  controllerTags: boolean;
 };
 
 /** A file of a config's own folder: a plain relative path, never out of it. */
@@ -667,6 +672,7 @@ export function parseGameConfig(text: string): GameConfig {
     nand,
     knownGoodDiscs: discs.filter((hash): hash is string => typeof hash === "string" && /^[0-9a-f]{32}$/.test(hash)),
     replayFolder: isText(value.replay_folder) ? value.replay_folder : name,
+    controllerTags: value.controller_tags === true,
   };
 }
 

@@ -125,6 +125,11 @@ describe("BrawlbackSettingView", () => {
       "Dolphin · Downloading 41 MB / 96 MBCancel",
     );
     expect(line({ kind: "dolphin", phase: "unpack", current: 0, total: 0 })).toBe("Dolphin · UnpackingCancel");
+    // An update of an installed Brawlback: those two words, whatever it is doing.
+    expect(line({ kind: "update", phase: "download", current: 9_000_000, total: 25_000_000 })).toBe(
+      "Updating BrawlbackCancel",
+    );
+    expect(line({ kind: "update", phase: "unpack", current: 0, total: 0 })).toBe("Updating BrawlbackCancel");
     expect(line({ kind: "card", phase: "copy", current: 0, total: 0 })).toBe("SD card · Copying filesCancel");
     expect(line({ kind: "card", phase: "verify", current: 0, total: 0 })).toBe("SD card · Verifying Project+Cancel");
     expect(line({ kind: "disc", phase: "verify", current: 0, total: 0 })).toBe("Checking the disc…Cancel");
@@ -230,14 +235,14 @@ describe("BrawlbackSettingView while Brawlback is ahead of the launcher (outdate
       ...over,
     });
 
-  it("keeps the account and Disconnect, and says that Brawlback changed with its Dolphin's own words", () => {
+  it("keeps the account and Disconnect, and shows its Dolphin's own words and nothing of ours", () => {
     const { container, getByTestId } = view(outdated());
     expect(getByTestId("brawlback-card").getAttribute("data-status")).toBe("outdated");
     expect(getByTestId("brawlback-account").textContent).toBe("SarahDisconnect");
-    expect(getByTestId("brawlback-note").textContent).toBe(
-      "Brawlback changed. Update the launcher to play with it again.Unsupported launch ticket version 1",
-    );
-    // Its words show once, under the sentence: not as an error of the set-up.
+    // No sentence about updating our launcher (Sarah's board, 2026-12-01).
+    expect(getByTestId("brawlback-note").textContent).toBe("Unsupported launch ticket version 1");
+    expect(container.textContent).not.toContain("Update the launcher");
+    // Its words show once: not as an error of the set-up.
     expect(container.querySelector("[data-testid=brawlback-error]")).toBeNull();
     expect(getByTestId("brawlback-installed").textContent).toBe("v1.0.0");
   });
@@ -255,21 +260,20 @@ describe("BrawlbackSettingView while Brawlback is ahead of the launcher (outdate
     expect(container.querySelector("[data-testid=brawlback-emissary-notice]")).toBeNull();
   });
 
-  it("shows the sentence alone when its Dolphin gave no words", () => {
-    expect(view(outdated({ error: null })).getByTestId("brawlback-note").textContent).toBe(
-      "Brawlback changed. Update the launcher to play with it again.",
-    );
+  it("shows no note when its Dolphin gave no words", () => {
+    expect(view(outdated({ error: null })).container.querySelector("[data-testid=brawlback-note]")).toBeNull();
   });
 });
 
 describe("Brawlback's mark around the launcher", () => {
   afterEach(cleanup);
 
-  it("is nowhere on Home's Play buttons: the queue choice says it in words", () => {
+  it("is Home's button beside Unranked once the set-up is done, and nowhere on Home before", () => {
     const { rerender, container } = render(
-      <PlayButtonsView queueChoice={{ both: true, onChange: vi.fn() }} onPlay={vi.fn()} />,
+      <PlayButtonsView brawlback={{ on: true, onChange: vi.fn() }} onPlay={vi.fn()} />,
     );
-    expect(container.querySelector("[data-testid=brawlback-mark]")).toBeNull();
+    expect(container.querySelectorAll("[data-testid=brawlback-mark]")).toHaveLength(1);
+    expect(container.querySelector("[data-testid=brawlback-toggle] [data-testid=brawlback-mark]")).not.toBeNull();
     rerender(<PlayButtonsView onPlay={vi.fn()} />);
     expect(container.querySelector("[data-testid=brawlback-mark]")).toBeNull();
   });
@@ -295,7 +299,7 @@ describe("Brawlback's mark around the launcher", () => {
 
 describe("EmissaryRecomp is not used for Brawlback's matches", () => {
   afterEach(cleanup);
-  const SENTENCE = "Brawlback matches are played in Brawlback's Dolphin, not EmissaryRecomp.";
+  const SENTENCE = "Emissary does not support Brawlback. Dolphin will be used.";
   const notice = (container: HTMLElement) => container.querySelector("[data-testid=brawlback-emissary-notice]");
 
   it("says so on the card, in full and without a sign, while Play Project+ with says EmissaryRecomp", () => {

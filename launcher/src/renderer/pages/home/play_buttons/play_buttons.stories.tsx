@@ -17,37 +17,39 @@ export const Etas = () => (
   <PlayButtonsView etas={{ unranked: 28, ranked: null }} twosQueue={2} twosPlaying={8} onPlay={noop} />
 );
 
-const withChoice = (both: boolean, emissary = false) => (
+const withBrawlback = (on: boolean, emissary = false, updating = false) => (
   <PlayButtonsView
     etas={{ unranked: 28, ranked: null }}
     twosQueue={2}
     twosPlaying={8}
-    queueChoice={{ both, emissary, onChange: noop }}
+    brawlback={{ on, emissary, updating, onChange: noop }}
     onPlay={noop}
   />
 );
 
 /**
- * Brawlback's set-up is done: where Unranked searches, under its button. Both matchmakings (the switch on). Without a
+ * Brawlback's set-up is done: its button after Unranked's ETA, on (Unranked also searches Brawlback). Without a
  * Brawlback account, and during its set-up, Home is `Etas` above: nothing of Brawlback.
  */
-export const QueueChoiceBoth = () => withChoice(true);
-/** Brawl Online only (the switch off). */
-export const QueueChoiceBrawlOnlineOnly = () => withChoice(false);
-/** Play Project+ with says EmissaryRecomp: the sentence under the choice, in full. */
-export const QueueChoiceBothWithEmissaryRecomp = () => withChoice(true, true);
-/** Brawl Online only: EmissaryRecomp plays every match, so no sentence. */
-export const QueueChoiceBrawlOnlineOnlyWithEmissaryRecomp = () => withChoice(false, true);
+export const BrawlbackOn = () => withBrawlback(true);
+/** Off: crossed out. */
+export const BrawlbackOff = () => withBrawlback(false);
+/** Play Project+ with says EmissaryRecomp: the sentence under the row, in full. */
+export const BrawlbackOnWithEmissaryRecomp = () => withBrawlback(true, true);
+/** Off: EmissaryRecomp plays every match, so no sentence. */
+export const BrawlbackOffWithEmissaryRecomp = () => withBrawlback(false, true);
+/** A newer Brawlback release is being installed. */
+export const BrawlbackUpdating = () => withBrawlback(true, true, true);
 
-/** The choice changes as it is clicked. */
-export const QueueChoiceLive = () => {
-  const [both, setBoth] = useState(true);
+/** The button changes as it is clicked. */
+export const BrawlbackLive = () => {
+  const [on, setOn] = useState(true);
   return (
     <PlayButtonsView
       etas={{ unranked: 28, ranked: null }}
       twosQueue={2}
       twosPlaying={8}
-      queueChoice={{ both, emissary: true, onChange: setBoth }}
+      brawlback={{ on, emissary: true, onChange: setOn }}
       onPlay={noop}
     />
   );
