@@ -52,6 +52,21 @@ export const ModsMessages = {
   parts: (disc: string, launcher: string | null, sd: string | null) =>
     [disc, launcher, sd].filter((p): p is string => !!p).join(" · "),
 
+  // The games sidebar and the picked game's panel (docs/design/play-anything.md; Sarah's board, 2026-12-02).
+  pplusTagline: () => "Great for Emissary",
+  openGameFolder: () => "Open game folder",
+  deleteLocally: () => "Delete locally",
+  deleteGameTitle: (name: string) => `Delete ${name}?`,
+  yes: () => "Yes",
+  no: () => "No",
+  orderPlayers: () => "Player count",
+  orderName: () => "A-Z",
+  orderRecent: () => "Most recent",
+  downloadingGame: (done: string, total: string) => `Downloading ${done} / ${total}`,
+  // A built-in game needs the Brawl disc of Settings.
+  needsBrawlDisc: () => "Set your Brawl disc in Settings first.",
+  catalogUnreachable: () => "Can't reach the server right now.",
+
   // The room.
   yourRoom: () => "Your room",
   opening: () => "Starting Dolphin…",

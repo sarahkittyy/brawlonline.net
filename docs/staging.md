@@ -270,6 +270,17 @@ python tools/staging/staging.py brawlback down
 - Brawlback's Dolphin opens its window where it last was, whatever the launcher asks: move it if it
   lands on the wrong screen.
 
+## Built-in games (Other Games)
+
+The launcher reads the catalog of built-in games from `<site>/downloads/games/catalog.json` (docs/design/play-anything.md), which staging's server does not have. To try a store before it is published, serve it and point a test-mode launcher at it:
+
+```
+python tools/games/games.py serve --store <store folder> --port 8787
+set PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json     (before `win run`)
+```
+
+`tools/games/games.py fetch` and `publish` make the store; `launcher/src/dolphin/games/games.store.e2e.test.ts` (run with `GAMES_STORE_E2E=<catalog address>`, `GAMES_E2E_DIR`, `GAMES_E2E_DOLPHIN_TOOL`) downloads every game of it with the launcher's own code and checks each card.
+
 ## First-time notes
 
 - Windows asks once whether `accounts.exe`, `mm.exe` and the staging `Dolphin.exe` may accept

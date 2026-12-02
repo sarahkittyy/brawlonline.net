@@ -21,6 +21,7 @@ import { useRatingHistory } from "@/lib/hooks/use_rating_history";
 import { useEnableRankDisplay, useLaunchGameOnPlay, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { formatPosition, formatProfileRating } from "@/lib/ranked_format";
 import { useRoomList } from "@/lib/social/use_room_list";
+import { OtherGamesBlock } from "@/pages/home/other_games_block/other_games_block";
 import { PublicRooms } from "@/pages/home/overview/public_rooms/public_rooms";
 import { PublicRoomsMessages } from "@/pages/home/overview/public_rooms/public_rooms.messages";
 import { PlayButtons } from "@/pages/home/play_buttons/play_buttons";
@@ -62,6 +63,7 @@ export const PlayPage = React.memo(function PlayPage() {
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}
       <section className={styles.panel}>
         <PlayButtons />
+        <OtherGamesBlock />
         <div className={styles.rankedSide}>
           <RankedCard />
         </div>

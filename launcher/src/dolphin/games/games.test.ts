@@ -1,0 +1,361 @@
+import { createHash } from "crypto";
+import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
+import os from "os";
+import path from "path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import zlib from "zlib";
+
+import { parseCatalog } from "./catalog";
+import { Games, GamesCancelled } from "./games";
+import type { RangeFetch } from "./pack";
+import { assembleCard, CHUNK_BYTES, chunkHash, parseIndex, planRuns } from "./pack";
+import type { InstalledGame } from "./types";
+
+const STORED = 0x8000_0000;
+
+/** A pack as tools/games/games.py writes it: the index, and the pack cut into parts. */
+function makePack(card: Buffer, partBytes = 1 << 30): { index: Buffer; parts: Buffer[] } {
+  const chunks = Math.ceil(card.length / CHUNK_BYTES);
+  const records = Buffer.alloc(chunks * 28);
+  const pieces: Buffer[] = [];
+  const seen = new Map<string, { offset: number; length: number }>();
+  let offset = 0;
+  for (let i = 0; i < chunks; i++) {
+    const data = card.subarray(i * CHUNK_BYTES, (i + 1) * CHUNK_BYTES);
+    const hash = chunkHash(data);
+    hash.copy(records, i * 28);
+    if (data.every((b) => b === 0)) {
+      continue;
+    }
+    const key = hash.toString("hex");
+    let at = seen.get(key);
+    if (!at) {
+      const deflated = zlib.deflateRawSync(data);
+      const stored = deflated.length >= data.length;
+      const packed = stored ? Buffer.from(data) : deflated;
+      at = { offset, length: (packed.length | (stored ? STORED : 0)) >>> 0 };
+      seen.set(key, at);
+      pieces.push(packed);
+      offset += packed.length;
+    }
+    records.writeUInt32LE(at.length, i * 28 + 16);
+    records.writeBigUInt64LE(BigInt(at.offset), i * 28 + 20);
+  }
+  const head = Buffer.alloc(24);
+  head.write("BOGI", 0, "latin1");
+  head.writeUInt32LE(1, 4);
+  head.writeUInt32LE(CHUNK_BYTES, 8);
+  head.writeBigUInt64LE(BigInt(card.length), 12);
+  head.writeUInt32LE(chunks, 20);
+  const pack = Buffer.concat(pieces);
+  const parts: Buffer[] = [];
+  for (let at = 0; at < pack.length; at += partBytes) {
+    parts.push(pack.subarray(at, at + partBytes));
+  }
+  return { index: zlib.deflateSync(Buffer.concat([head, records])), parts: parts.length ? parts : [Buffer.alloc(0)] };
+}
+
+/** Bytes a seed gives every time: random-looking (does not deflate), repeating (deflates), or zeros. */
+function makeCard(chunks: number, seed: number, tail = 0): Buffer {
+  const card = Buffer.alloc(chunks * CHUNK_BYTES + tail);
+  let x = seed >>> 0 || 1;
+  for (let i = 0; i < chunks; i++) {
+    const kind = i % 4;
+    const at = i * CHUNK_BYTES;
+    if (kind === 0) {
+      continue; // zeros
+    }
+    if (kind === 1) {
+      card.fill(`chunk ${seed} ${i % 7} `, at, at + CHUNK_BYTES); // deflates; the same every 28 chunks
+      continue;
+    }
+    for (let k = 0; k < CHUNK_BYTES; k += 4) {
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      card.writeUInt32LE(x >>> 0, at + k);
+    }
+  }
+  card.fill(7, chunks * CHUNK_BYTES);
+  return card;
+}
+
+/** The files of a store by address, and how many bytes each was asked for. */
+function fakeStore(files: Record<string, Buffer>) {
+  const asked: Record<string, number> = {};
+  const fetchRange: RangeFetch = async (url, first, last, signal) => {
+    signal?.throwIfAborted();
+    const file = files[url];
+    if (!file || last >= file.length) {
+      throw new Error(`no such bytes: ${url} ${first}-${last}`);
+    }
+    asked[url] = (asked[url] ?? 0) + (last - first + 1);
+    return Buffer.from(file.subarray(first, last + 1));
+  };
+  return { fetchRange, asked };
+}
+
+const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
+
+describe("a card from a pack", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "games-test-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("is made whole from nothing, across parts, with a short last chunk", async () => {
+    const card = makeCard(40, 1, 1000);
+    const pack = makePack(card, 300_000);
+    expect(pack.parts.length).toBeGreaterThan(2);
+    const files = Object.fromEntries(pack.parts.map((p, i) => [`s/pack.${i}`, p]));
+    const { fetchRange } = fakeStore(files);
+    const file = path.join(dir, "sd.raw");
+    const result = await assembleCard({
+      file,
+      index: parseIndex(pack.index),
+      parts: pack.parts.map((p, i) => ({ url: `s/pack.${i}`, bytes: p.length })),
+      fetchRange,
+    });
+    expect((await readFile(file)).equals(card)).toBe(true);
+    expect(result.writtenChunks).toBeGreaterThan(0);
+  });
+
+  it("fetches only what changed when the file is an older release", async () => {
+    const old = makeCard(64, 2);
+    const next = Buffer.from(old);
+    // Three chunks change: one to other bytes, one to zeros, one from zeros to bytes.
+    next.fill("new bytes ", 2 * CHUNK_BYTES, 3 * CHUNK_BYTES);
+    next.fill(0, 5 * CHUNK_BYTES, 6 * CHUNK_BYTES);
+    next.fill("was zeros ", 8 * CHUNK_BYTES, 9 * CHUNK_BYTES);
+    const pack = makePack(next);
+    const { fetchRange, asked } = fakeStore({ pack: pack.parts[0] });
+    const file = path.join(dir, "sd.raw");
+    await writeFile(file, old);
+    const result = await assembleCard({
+      file,
+      index: parseIndex(pack.index),
+      parts: [{ url: "pack", bytes: pack.parts[0].length }],
+      fetchRange,
+    });
+    expect((await readFile(file)).equals(next)).toBe(true);
+    expect(result.keptChunks).toBe(61);
+    expect(result.writtenChunks).toBe(3);
+    // Two deflated chunks of repeating text: a few hundred bytes, not the pack.
+    expect(asked.pack).toBeLessThan(2000);
+  });
+
+  it("makes a longer or shorter file the card's size", async () => {
+    const card = makeCard(8, 3);
+    const pack = makePack(card);
+    const parts = [{ url: "pack", bytes: pack.parts[0].length }];
+    const { fetchRange } = fakeStore({ pack: pack.parts[0] });
+    const file = path.join(dir, "sd.raw");
+    await writeFile(file, Buffer.concat([card, Buffer.alloc(3 * CHUNK_BYTES, 9)]));
+    await assembleCard({ file, index: parseIndex(pack.index), parts, fetchRange });
+    expect((await readFile(file)).equals(card)).toBe(true);
+    await writeFile(file, card.subarray(0, 3 * CHUNK_BYTES + 17));
+    await assembleCard({ file, index: parseIndex(pack.index), parts, fetchRange });
+    expect((await readFile(file)).equals(card)).toBe(true);
+  });
+
+  it("refuses bytes that are not the chunk the index names", async () => {
+    const card = makeCard(8, 4);
+    const pack = makePack(card);
+    const bad = Buffer.from(pack.parts[0]);
+    bad[bad.length - 5] ^= 0xff;
+    const { fetchRange } = fakeStore({ pack: bad });
+    await expect(
+      assembleCard({
+        file: path.join(dir, "sd.raw"),
+        index: parseIndex(pack.index),
+        parts: [{ url: "pack", bytes: bad.length }],
+        fetchRange,
+      }),
+    ).rejects.toThrow(/download/);
+  });
+
+  it("refuses an index that is cut short or of another kind", () => {
+    const pack = makePack(makeCard(4, 5));
+    expect(() => parseIndex(pack.index.subarray(0, pack.index.length - 9))).toThrow();
+    expect(() => parseIndex(zlib.deflateSync(Buffer.from("not an index at all, but long enough")))).toThrow();
+  });
+
+  it("asks for chunks next to each other in one request", () => {
+    const index = parseIndex(makePack(makeCard(16, 6)).index);
+    const all = Array.from({ length: 16 }, (_, i) => i).filter((i) => index.lengths[i] !== 0);
+    expect(planRuns(index, all).length).toBe(1);
+  });
+});
+
+describe("the catalog", () => {
+  const game = {
+    id: "rex",
+    name: "REX",
+    release: "1",
+    disc: "RSBE01",
+    launcher: { name: "REX Launcher.elf", file: "rex/1/launcher.bin", bytes: 4, sha256: "a".repeat(64) },
+    card: {
+      bytes: 65536,
+      packedBytes: 10,
+      root: "b".repeat(64),
+      index: { file: "rex/1/card.index", bytes: 50, sha256: "c".repeat(64) },
+      parts: [{ file: "rex/1/card.pack.000", bytes: 10 }],
+    },
+    art: { file: "art/rex.png", cover: false },
+  };
+  const read = (games: unknown[]) =>
+    parseCatalog(JSON.stringify({ format: 1, games }), "https://host/games/catalog.json");
+
+  it("makes its files' addresses whole, beside the catalog", () => {
+    const [rex] = read([game]);
+    expect(rex.launcher.url).toBe("https://host/games/rex/1/launcher.bin");
+    expect(rex.card.parts[0].url).toBe("https://host/games/rex/1/card.pack.000");
+    expect(rex.art).toEqual({ url: "https://host/games/art/rex.png", cover: false });
+  });
+
+  it("leaves out a game whose id, launcher name, sizes or addresses are not safe", () => {
+    expect(read([{ ...game, id: "../up" }])).toEqual([]);
+    expect(read([{ ...game, launcher: { ...game.launcher, name: "..\\evil.elf" } }])).toEqual([]);
+    expect(read([{ ...game, launcher: { ...game.launcher, name: "run.exe" } }])).toEqual([]);
+    expect(read([{ ...game, launcher: { ...game.launcher, file: "file:///c:/x" } }])).toEqual([]);
+    expect(read([{ ...game, card: { ...game.card, packedBytes: 11 } }])).toEqual([]);
+    expect(read([{ ...game, card: { ...game.card, bytes: 2 ** 60 } }])).toEqual([]);
+    expect(read([game, game]).length).toBe(1);
+  });
+
+  it("throws on what is no catalog", () => {
+    expect(() => parseCatalog("<html>", "https://host/")).toThrow();
+    expect(() => parseCatalog("{}", "https://host/")).toThrow();
+  });
+});
+
+describe("the games on this computer", () => {
+  let dir: string;
+  let installedSeen: InstalledGame[][];
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "games-test-"));
+    installedSeen = [];
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  /** A store with one game, and a Games over it. */
+  function setUp(card: Buffer, release: string) {
+    const launcher = Buffer.from(`launcher of ${release}`);
+    const pack = makePack(card);
+    const base = "https://store.test/";
+    const files: Record<string, Buffer> = {
+      [`${base}rex/launcher.bin`]: launcher,
+      [`${base}rex/card.index`]: pack.index,
+      [`${base}rex/card.pack.000`]: pack.parts[0],
+    };
+    const catalog = {
+      format: 1,
+      games: [
+        {
+          id: "rex",
+          name: "REX",
+          release,
+          disc: "RSBE01",
+          launcher: {
+            name: "REX Launcher.elf",
+            file: "rex/launcher.bin",
+            bytes: launcher.length,
+            sha256: sha(launcher),
+          },
+          card: {
+            bytes: card.length,
+            packedBytes: pack.parts[0].length,
+            index: { file: "rex/card.index", bytes: pack.index.length, sha256: sha(pack.index) },
+            parts: [{ file: "rex/card.pack.000", bytes: pack.parts[0].length }],
+          },
+        },
+      ],
+    };
+    const store = fakeStore(files);
+    const state = { catalog, files, fail: false };
+    const games = new Games({
+      root: () => path.join(dir, "games"),
+      catalogUrl: `${base}catalog.json`,
+      fetch: (async () => {
+        if (state.fail) {
+          throw new Error("offline");
+        }
+        return new Response(JSON.stringify(state.catalog), { status: 200 });
+      }) as typeof fetch,
+      fetchRange: store.fetchRange,
+      onInstalled: (list) => {
+        installedSeen.push(list);
+      },
+    });
+    return { games, store, state, launcher };
+  }
+
+  it("installs a game, lists it, updates it for what changed, and deletes it", async () => {
+    const v1 = makeCard(32, 7);
+    const one = setUp(v1, "1");
+    expect((await one.games.state()).games[0].status).toBe("notInstalled");
+    const after = await one.games.install("rex");
+    expect(after.games[0].status).toBe("installed");
+    const [installed] = await one.games.installed();
+    expect(installed.release).toBe("1");
+    expect(path.basename(installed.launcherPath)).toBe("REX Launcher.elf");
+    expect((await readFile(installed.sdPath)).equals(v1)).toBe(true);
+    expect((await readFile(installed.launcherPath)).equals(one.launcher)).toBe(true);
+    expect(installedSeen[installedSeen.length - 1].map((g) => g.id)).toEqual(["rex"]);
+
+    // A new release in the catalog: the same folder, read by a launcher started again.
+    const v2 = Buffer.from(v1);
+    v2.fill("release two ", 9 * CHUNK_BYTES, 10 * CHUNK_BYTES);
+    const two = setUp(v2, "2");
+    const seen = await two.games.state();
+    expect(seen.games[0]).toMatchObject({ status: "update", installedRelease: "1" });
+    await two.games.install("rex");
+    expect((await readFile(installed.sdPath)).equals(v2)).toBe(true);
+    expect(two.store.asked["https://store.test/rex/card.pack.000"]).toBeLessThan(2000);
+    expect((await two.games.installed())[0].release).toBe("2");
+
+    await two.games.remove("rex");
+    expect(await two.games.installed()).toEqual([]);
+    expect((await two.games.state()).games[0].status).toBe("notInstalled");
+  });
+
+  it("does not list a game whose download stopped, and goes on with it the next time", async () => {
+    const card = makeCard(48, 8);
+    const { games, store } = setUp(card, "1");
+    let calls = 0;
+    const real = store.fetchRange;
+    const stopping: RangeFetch = async (url, first, last, signal) => {
+      if (url.endsWith("card.pack.000") && ++calls === 1) {
+        games.cancel();
+      }
+      return real(url, first, last, signal);
+    };
+    (games as unknown as { options: { fetchRange: RangeFetch } }).options.fetchRange = stopping;
+    await expect(games.install("rex")).rejects.toBeInstanceOf(GamesCancelled);
+    expect(await games.installed()).toEqual([]);
+    expect((await games.state()).games[0].status).toBe("notInstalled");
+    await games.install("rex");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+  });
+
+  it("keeps the installed games listed while the catalog can't be read", async () => {
+    const { games, state } = setUp(makeCard(8, 9), "1");
+    await games.install("rex");
+    state.fail = true;
+    const later = await games.state({ refresh: true });
+    expect(later.catalog).toBe("unreachable");
+    expect(later.games[0].status).toBe("installed");
+  });
+
+  it("refuses a launcher file that is not the catalog's", async () => {
+    const { games, state } = setUp(makeCard(8, 10), "1");
+    state.files["https://store.test/rex/launcher.bin"].fill(0);
+    await expect(games.install("rex")).rejects.toThrow(/launcher file/);
+    expect(await games.installed()).toEqual([]);
+  });
+});

@@ -694,6 +694,52 @@ describe("Brawl Online's own Project+", () => {
     expect(m.launches).toEqual([expect.not.objectContaining({ sd_listing: expect.anything() })]);
     await m.closeAll();
   });
+
+  it("are games of the list on the Settings disc, follow a new release, and leave when deleted", async () => {
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "netplay", "games", "rex");
+    await mkdir(path.join(folder, "launcher"), { recursive: true });
+    const launcherPath = path.join(folder, "launcher", "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card of release 1");
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "1", launcherPath, sdPath }]);
+    const rex = () => m.builds().find((b) => b.catalogId === "rex")!;
+    expect(rex()).toMatchObject({
+      name: "REX 1",
+      builtIn: true,
+      catalogRelease: "1",
+      discPath: iso,
+      launcherPath,
+      sdPath,
+    });
+    // Brawl Online's own Project+ and Brawl are still themselves, before it.
+    expect(m.builds().map((b) => b.catalogId ?? (b.builtInGame || "pplus"))).toEqual(["pplus", "brawl", "rex"]);
+    // Its files are the launcher's: it is not taken off the list by hand.
+    await expect(m.mods.removeBuild(rex().id)).rejects.toThrow(/built into/);
+    const id = rex().id;
+    await vi.waitFor(() => expect(rex().parts).toBeTruthy());
+
+    // A new release: the same game of the list, checked again.
+    await writeFile(sdPath, "card of release 2, longer");
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "2", launcherPath, sdPath }]);
+    expect(rex()).toMatchObject({ id, name: "REX 2", catalogRelease: "2" });
+    await vi.waitFor(() => expect(rex().parts).toBeTruthy());
+
+    // No Brawl disc: the catalog's games leave with the two built-in ones, and come back with it.
+    (m.settings.settings as Record<string, unknown>).isoPath = null;
+    await m.mods.refreshBuiltIn();
+    expect(m.builds()).toEqual([]);
+    (m.settings.settings as Record<string, unknown>).isoPath = iso;
+    await refreshed(m);
+    expect(rex()).toMatchObject({ name: "REX 2" });
+
+    // Deleted from this computer: off the list.
+    await m.mods.setCatalogGames([]);
+    expect((await refreshed(m)).some((b) => b.catalogId)).toBe(false);
+    expect(m.builds().length).toBe(2);
+  });
 });
 
 describe("room codes", () => {

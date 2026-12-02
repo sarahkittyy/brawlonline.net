@@ -1,0 +1,135 @@
+// The catalog of built-in games (docs/design/play-anything.md): one JSON file on a web host, read by the launcher at
+// every start, so a game or a release is added without a launcher release. Everything in it is checked here: a
+// catalog is data from the network, and a game it names is files written to the player's disk.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import type { CatalogGame } from "./types";
+
+/** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
+export const CATALOG_FORMAT = 1;
+const MAX_GAMES = 200;
+const MAX_CARD_BYTES = 64 * 1024 ** 3;
+const MAX_LAUNCHER_BYTES = 64 * 1024 ** 2;
+const MAX_PARTS = 256;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const text = (v: unknown, max: number): string | null =>
+  typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null;
+const count = (v: unknown, max: number): number | null =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= max ? v : null;
+const hex = (v: unknown, digits: number): string | null =>
+  typeof v === "string" && v.length === digits && /^[0-9a-f]+$/.test(v) ? v : null;
+
+/** A file's address: the catalog's `file` (beside the catalog) or `url`, http(s) only. */
+function fileUrl(entry: Record<string, unknown>, base: string): string | null {
+  const raw = text(entry.url, 2000) ?? text(entry.file, 500);
+  if (!raw) {
+    return null;
+  }
+  try {
+    const url = new URL(raw, base);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One game of the catalog, or null when a part of it is missing or out of bounds (the game is left out). */
+function parseGame(v: unknown, base: string): CatalogGame | null {
+  if (!isObject(v) || !isObject(v.launcher) || !isObject(v.card) || !isObject(v.card.index)) {
+    return null;
+  }
+  // The id names a folder on the player's disk.
+  const id = text(v.id, 40);
+  const name = text(v.name, 80);
+  const release = text(v.release, 60);
+  const disc = text(v.disc, 6);
+  const launcherName = text(v.launcher.name, 120);
+  const launcherUrl = fileUrl(v.launcher, base);
+  const launcherBytes = count(v.launcher.bytes, MAX_LAUNCHER_BYTES);
+  const launcherSha = hex(v.launcher.sha256, 64);
+  const cardBytes = count(v.card.bytes, MAX_CARD_BYTES);
+  const packedBytes = count(v.card.packedBytes, MAX_CARD_BYTES);
+  const indexUrl = fileUrl(v.card.index, base);
+  const indexBytes = count(v.card.index.bytes, 64 * 1024 ** 2);
+  const indexSha = hex(v.card.index.sha256, 64);
+  if (
+    !id ||
+    !/^[a-z0-9][a-z0-9-]*$/.test(id) ||
+    !name ||
+    !release ||
+    !disc ||
+    !/^[A-Z0-9]{6}$/.test(disc) ||
+    !launcherName ||
+    /[\\/:*?"<>|]/.test(launcherName) ||
+    !/\.(elf|dol)$/i.test(launcherName) ||
+    !launcherUrl ||
+    launcherBytes === null ||
+    !launcherSha ||
+    cardBytes === null ||
+    cardBytes === 0 ||
+    packedBytes === null ||
+    !indexUrl ||
+    indexBytes === null ||
+    !indexSha ||
+    !Array.isArray(v.card.parts) ||
+    v.card.parts.length > MAX_PARTS
+  ) {
+    return null;
+  }
+  const parts: CatalogGame["card"]["parts"] = [];
+  for (const part of v.card.parts) {
+    const url = isObject(part) ? fileUrl(part, base) : null;
+    const bytes = isObject(part) ? count(part.bytes, MAX_CARD_BYTES) : null;
+    if (!url || bytes === null) {
+      return null;
+    }
+    parts.push({ url, bytes });
+  }
+  if (parts.reduce((n, p) => n + p.bytes, 0) !== packedBytes) {
+    return null;
+  }
+  const artUrl = isObject(v.art) ? fileUrl(v.art, base) : null;
+  const tagline = text(v.tagline, 60);
+  const root = hex(v.card.root, 64);
+  return {
+    id,
+    name,
+    release,
+    disc,
+    ...(tagline ? { tagline } : {}),
+    ...(artUrl ? { art: { url: artUrl, cover: isObject(v.art) && v.art.cover === true } } : {}),
+    launcher: { name: launcherName, url: launcherUrl, bytes: launcherBytes, sha256: launcherSha },
+    card: {
+      bytes: cardBytes,
+      ...(root ? { root } : {}),
+      packedBytes,
+      index: { url: indexUrl, bytes: indexBytes, sha256: indexSha },
+      parts,
+    },
+  };
+}
+
+/** The games of a catalog file read from `base` (its own address). Throws when it is no catalog at all. */
+export function parseCatalog(json: string, base: string): CatalogGame[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    throw new Error("The list of games could not be read.");
+  }
+  if (!isObject(value) || typeof value.format !== "number" || !Array.isArray(value.games)) {
+    throw new Error("The list of games could not be read.");
+  }
+  const games: CatalogGame[] = [];
+  const seen = new Set<string>();
+  for (const entry of value.games.slice(0, MAX_GAMES)) {
+    const game = parseGame(entry, base);
+    if (game && !seen.has(game.id)) {
+      seen.add(game.id);
+      games.push(game);
+    }
+  }
+  return games;
+}

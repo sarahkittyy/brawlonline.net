@@ -48,6 +48,8 @@ export const PROTECTED_ENTRIES = new Set([
   // Brawlback crossplay: Brawlback's Dolphin, Project+'s unchanged card (brawlback/install.ts).
   "brawlback",
   "downloads",
+  // The catalog's games the launcher downloaded (games/games.ts).
+  "games",
   DOLPHIN_MANIFEST_NAME,
 ]);
 /** Where an install moves the old build before deleting it (see moveAside). */

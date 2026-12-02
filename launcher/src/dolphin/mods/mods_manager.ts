@@ -9,6 +9,7 @@ import path from "path";
 import { throttleProgress } from "utils/copy_file";
 
 import { BRAWL_NTSC_U_DISC } from "../brawl_disc";
+import type { InstalledGame } from "../games/types";
 import { PPLUS_RELEASE } from "../install/pplus_release";
 import type { DolphinManager } from "../manager";
 import { DolphinLaunchType } from "../types";
@@ -203,7 +204,8 @@ export function roomBuild(build: ModBuild): ModRoomBuild {
 /** Which built-in game a build is (`ModBuild.builtInGame`; absent on P+, the first one), or null. */
 type BuiltInGame = NonNullable<ModBuild["builtInGame"]> | "pplus";
 function builtInGame(build: ModBuild): BuiltInGame | null {
-  return build.builtIn ? build.builtInGame ?? "pplus" : null;
+  // A downloaded game of the catalog is `builtIn` too, and neither of these two.
+  return build.builtIn && !build.catalogId ? build.builtInGame ?? "pplus" : null;
 }
 
 /** A hash key's version and disc part (`buildHashKey`): two games with the same one on the same
@@ -231,6 +233,8 @@ export class ModsManager {
   private rehashing: Promise<void> = Promise.resolve();
   /** The last refreshBuiltIn: one runs at a time. */
   private builtInRefresh: Promise<void> = Promise.resolve();
+  /** The catalog's games on this computer (dolphin/games), once told; null before. */
+  private catalogGames: InstalledGame[] | null = null;
   /** The game the running room plays. */
   private runningBuildId: string | null = null;
   /** The room card's listing fetched last (the SD card question's), for the join its answer
@@ -415,8 +419,93 @@ export class ModsManager {
       .then(() => this.doRefreshBuiltIn("pplus"))
       .catch((err) => log.warn(`Project+ in Other Games: ${err}`))
       .then(() => this.doRefreshBuiltIn("brawl"))
-      .catch((err) => log.warn(`Brawl in Other Games: ${err}`));
+      .catch((err) => log.warn(`Brawl in Other Games: ${err}`))
+      .then(() => this.doRefreshCatalogGames())
+      .catch((err) => log.warn(`The catalog's games in Other Games: ${err}`));
     return this.builtInRefresh;
+  }
+
+  /** The catalog's games whose files are on this computer (told at start and after each install, update and
+   * delete): each is a game of the list, on the Brawl disc set in Settings. */
+  setCatalogGames(games: InstalledGame[]): Promise<void> {
+    this.catalogGames = games;
+    return this.refreshBuiltIn();
+  }
+
+  /** The catalog game the running room plays, if it is one. */
+  runningCatalogId(): string | null {
+    return (this.running && this.builds().find((b) => b.id === this.runningBuildId)?.catalogId) || null;
+  }
+
+  /**
+   * The downloaded games of the catalog in the list (`ModBuild.catalogId`), as the two built-in games are: on the
+   * Settings disc, their files the launcher's own. One whose files were deleted, or all of them while no disc is
+   * set, leave the list (their room saves stay in their store, by their hash). A new release has other files: it
+   * is checked again.
+   */
+  private async doRefreshCatalogGames(): Promise<void> {
+    const games = this.catalogGames;
+    if (this.running || games === null) {
+      return;
+    }
+    const discPath = this.settings.get().settings?.isoPath || null;
+    const discReady = !!discPath && (await isFile(discPath));
+    const before = this.builds();
+    let builds = before.filter((b) => !b.catalogId || (discReady && games.some((g) => g.id === b.catalogId)));
+    let changed = builds.length !== before.length;
+    const toCheck: ModBuild[] = [];
+    for (const game of discReady ? games : []) {
+      const current = builds.find((b) => b.catalogId === game.id) ?? null;
+      if (current && this.hashing.has(current.id)) {
+        continue;
+      }
+      const name = `${game.name} ${game.release}`;
+      const filesChanged =
+        !current ||
+        current.catalogRelease !== game.release ||
+        !samePath(current.discPath, discPath) ||
+        !samePath(current.launcherPath, game.launcherPath) ||
+        !samePath(current.sdPath, game.sdPath);
+      if (current && !filesChanged && current.name === name) {
+        toCheck.push(current);
+        continue;
+      }
+      let build: ModBuild = {
+        ...(current ?? { id: randomUUID(), hash: null, hashKey: null }),
+        name,
+        autoName: false,
+        builtIn: true,
+        catalogId: game.id,
+        catalogRelease: game.release,
+        discPath: discPath!,
+        launcherPath: game.launcherPath,
+        sdPath: game.sdPath,
+      };
+      if (filesChanged) {
+        build = { ...build, hash: null, parts: null, hashKey: null, sdHashKey: null };
+        if (!current || !samePath(current.discPath, discPath)) {
+          const info = await readDiscInfo(await this.toolPath(), discPath!);
+          build = {
+            ...build,
+            gameId: info.gameId,
+            revision: info.revision,
+            gameTitle: info.title,
+            platform: info.platform,
+            titleId: info.titleId,
+          };
+        }
+      }
+      builds = current ? builds.map((b) => (b.id === build.id ? build : b)) : [...builds, build];
+      changed = true;
+      toCheck.push(build);
+      log.info(`${name} is in Other Games${current ? ` (was ${current.name})` : ""}: ${game.launcherPath}`);
+    }
+    if (changed) {
+      await this.saveBuilds(builds);
+    }
+    for (const build of toCheck) {
+      this.checkBuiltIn(build);
+    }
   }
 
   /**

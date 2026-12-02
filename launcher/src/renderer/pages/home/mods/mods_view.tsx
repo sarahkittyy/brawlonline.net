@@ -1,4 +1,5 @@
 import type { PublicModRoom, YourRoom } from "@accounts/types";
+import type { GameEntry, GamesState } from "@dolphin/games/types";
 import type { PartMatch, RoomMatch } from "@dolphin/mods/room_match";
 import { matchRoom } from "@dolphin/mods/room_match";
 import type {
@@ -12,15 +13,12 @@ import type {
   ModsState,
 } from "@dolphin/mods/types";
 import { defaultController } from "@dolphin/mods/types";
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
-import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
-import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import Button from "@mui/material/Button";
@@ -35,17 +33,25 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { RoomNameMessages } from "@/components/room_name/room_name.messages";
 import { RoomNameField } from "@/components/room_name/room_name_field";
 import { UserName } from "@/components/user_name/user_name";
+import { brawlbackConnected } from "@/lib/brawlback/use_brawlback";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import type { PlayButtonsBrawlback } from "@/pages/home/play_buttons/play_buttons_view";
 
 import type { BrawlbackRoomsViewProps } from "./brawlback_rooms_view";
 import { BrawlbackRoomsView } from "./brawlback_rooms_view";
-import { CodesButton, CodesChip, hasRoomCodes } from "./codes_dialog";
+import { CodesChip } from "./codes_dialog";
 import { ControllerMenu } from "./controller_menu";
+import { GameArt } from "./game_art";
+import type { GameItem, GameOrder } from "./game_items";
+import { buildGameItems, roomPlays } from "./game_items";
+import { GamePanel } from "./game_panel";
+import games from "./games.module.css";
+import { GamesRail } from "./games_rail";
 import type { CardCheckState } from "./join_with_menu";
 import { cardCheckKey, JoinsWith, JoinWithMenu } from "./join_with_menu";
 import { ModsMessages as Messages } from "./mods.messages";
@@ -100,14 +106,42 @@ export type ModsViewProps = {
   onSetRoomGame?: (roomHash: string, buildId: string) => void;
   /** What joining a room whose card is `roomRoot` downloads with each game, by build id (logged in). */
   checkRoomCards?: (roomRoot: string, buildIds: string[]) => Promise<Record<string, ModSdCardCheck>>;
-  /** Brawlback's rooms, in their own section under ours (brawlback_rooms_view.tsx); absent: no section. */
+  /** Brawlback's rooms, under ours, for a player who connected Brawlback (brawlback_rooms_view.tsx); absent: none. */
   brawlback?: BrawlbackRoomsViewProps;
+  /** The catalog's games (dolphin/games): what it offers, what is here, the download running. null: not read yet. */
+  games?: GamesState | null;
+  /** Unranked's players, for Project+'s counts. */
+  unranked?: { inQueue: number; inGame: number };
+  /** Brawlback's button beside Project+'s counts, as on Home. */
+  pplusBrawlback?: PlayButtonsBrawlback;
+  /** The game Home's tile picked (a GameItem key), until the player picks another. */
+  initialGame?: string | null;
+  /** The game whose Play or Create room is starting. */
+  starting?: { key: string; action: "play" | "create" } | null;
+  /** Play on the picked game: its search (Project+: Unranked), after its download if it needs one. */
+  onPlay?: (item: GameItem) => void;
+  /** Create room on the picked game, after its download if it needs one. */
+  onCreate?: (item: GameItem, isPublic: boolean) => void;
+  onCancelDownload?: () => void;
+  /** "Delete locally", confirmed. */
+  onDeleteGame?: (item: GameItem) => void;
+  onOpenGameFolder?: (item: GameItem) => void;
+  /** Join on a room of a catalog game that is not on this computer: its download, then the join. */
+  onInstallAndJoin?: (room: PublicModRoom, entry: GameEntry) => void;
 };
-
-const fileName = (p: string | null) => (p ? p.split(/[\\/]/).pop() ?? p : null);
 
 /** Whether the next room the player hosts is public: the room panel's switch, as last left (on this computer). */
 const HOST_PUBLIC_KEY = "MODS_HOST_PUBLIC";
+/** The games sidebar, on this computer: the starred games, the order of the rest, when each was last played, the
+ * game picked last, and whether the sidebar is open on a wide page. */
+const STARRED_KEY = "OTHER_GAMES_STARRED";
+const ORDER_KEY = "OTHER_GAMES_ORDER";
+const RECENT_KEY = "OTHER_GAMES_RECENT";
+const PICKED_KEY = "OTHER_GAMES_PICKED";
+const RAIL_KEY = "OTHER_GAMES_RAIL";
+/** A page at least this wide has the open sidebar beside the rooms; a narrower one has it lie over them
+ * (Sarah's board, 2026-12-02: "it should float at smaller widths and be fixed at bigger widths"). */
+const RAIL_BESIDE_PX = 700;
 /** How long the public switch shows a click the room file does not say yet. */
 const PUBLIC_WAIT_MS = 5000;
 
@@ -130,6 +164,103 @@ export const ModsView = (props: ModsViewProps) => {
   const shownError = error ?? (!state?.running && state?.lastError !== dismissed ? state?.lastError : null);
   // Public or private is the room's: its panel has the switch. A new room opens the way the last one was left.
   const [hostPublic, setHostPublic] = useLocalStorage(HOST_PUBLIC_KEY, true);
+  const [starred, setStarred] = useLocalStorage<string[]>(STARRED_KEY, []);
+  const [order, setOrder] = useLocalStorage<GameOrder>(ORDER_KEY, "players");
+  const [recent, setRecent] = useLocalStorage<Record<string, number>>(RECENT_KEY, {});
+  // "" for none: the hook keeps a stored value only when it is of the default's type.
+  const [pickedKey, setPickedKey] = useLocalStorage<string>(PICKED_KEY, "");
+  const [railChoice, setRailChoice] = useLocalStorage<"open" | "closed">(RAIL_KEY, "open");
+  // On a narrow page the sidebar opens over the rooms, for one pick: not remembered.
+  const [floating, setFloating] = useState(false);
+  const [wide, setWide] = useState(true);
+  const layout = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = layout.current;
+    if (!el || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => setWide(el.clientWidth >= RAIL_BESIDE_PX));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // Home's tile picked a game.
+  const initialGame = props.initialGame;
+  useEffect(() => {
+    if (initialGame) {
+      setPickedKey(initialGame);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialGame]);
+  const [deleting, setDeleting] = useState<GameItem | null>(null);
+  const listedRooms = props.publicRooms.kind === "ready" ? props.publicRooms.rooms : null;
+  const builds = state?.builds;
+  const gamesState = props.games ?? null;
+  const unranked = props.unranked;
+  const items = useMemo(
+    () =>
+      buildGameItems({
+        builds: builds ?? [],
+        games: gamesState,
+        rooms: listedRooms ?? [],
+        starred,
+        recent,
+        order,
+        unranked,
+        pplusTagline: Messages.pplusTagline(),
+        // The catalog's games are played on the Settings disc, which the two built-in games are on too.
+        catalogDisc: builds?.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null,
+      }),
+    [builds, gamesState, listedRooms, starred, recent, order, unranked],
+  );
+  // The picked game: the room's while one runs, else the one picked last, else the first.
+  const picked =
+    (running && items.find((i) => i.build && i.build.id === state?.runningBuildId)) ||
+    items.find((i) => i.key === pickedKey) ||
+    items[0] ||
+    null;
+  const coversUrl = gamesState?.coversUrl ?? null;
+  const railOpen = wide ? railChoice === "open" : floating;
+  const played = (item: GameItem) => setRecent({ ...recent, [item.key]: Date.now() });
+  const toggleStar = (item: GameItem) =>
+    setStarred(item.starred ? starred.filter((k) => k !== item.key) : [...starred, item.key]);
+  const job = gamesState?.job ?? null;
+  const pickedJob = job && picked?.entry?.game.id === job.id ? job : null;
+  const pickedError =
+    gamesState?.error && picked?.entry?.game.id === gamesState.error.id ? gamesState.error.message : null;
+  const busy = !!state?.running || props.startingBuildId !== null || !!props.starting;
+  /** The catalog game a room plays, when the player does not have it: Join downloads it first. */
+  const catalogFor = (room: PublicModRoom): GameEntry | null =>
+    (room.build.sd &&
+      gamesState?.games.find(
+        (e) => e.game.card.root === room.build.sd && !builds?.some((b) => b.catalogId === e.game.id),
+      )) ||
+    null;
+  /** A room's game's picture: the game of the list it plays, else its disc's box art. */
+  const roomArt = (room: PublicModRoom) => {
+    const item =
+      items.find(
+        (i) =>
+          (i.build &&
+            roomPlays(room, {
+              hash: i.build.hash,
+              disc: i.build.parts?.disc,
+              sdCard: i.build.sdPath ? i.build.parts?.sdCard ?? "?" : null,
+            })) ||
+          (!i.build && !!room.build.sd && i.entry?.game.card.root === room.build.sd),
+      ) ?? null;
+    const gameId = room.build.discLabel?.split(" ")[0];
+    const shown: GameItem = item ?? {
+      key: `room:${room.code}`,
+      name: room.build.name,
+      pplus: false,
+      inQueue: 0,
+      inGame: 0,
+      starred: false,
+      lastPlayed: 0,
+      ...(gameId ? { build: { gameId } as ModBuild } : {}),
+    };
+    return <GameArt item={shown} coversUrl={coversUrl} size={38} />;
+  };
   return (
     <div className={styles.page}>
       <div className={styles.head}>
@@ -178,9 +309,35 @@ export const ModsView = (props: ModsViewProps) => {
           )}
         </div>
       )}
-      {/* Left: the player's own room while Dolphin runs one, then the public rooms; right: the player's games. */}
-      <div className={styles.columns}>
-        <div className={styles.column}>
+      {/* The picked game and the rooms; the games sidebar on the right (docs/design/play-anything.md). */}
+      <div className={games.layout} ref={layout}>
+        <div className={games.main}>
+          <GamePanel
+            item={picked}
+            coversUrl={coversUrl}
+            job={pickedJob}
+            error={pickedError}
+            hashProgress={picked?.build ? props.hashProgress[picked.build.id] : undefined}
+            starting={props.starting && picked && props.starting.key === picked.key ? props.starting.action : null}
+            disabled={busy || (job !== null && !pickedJob)}
+            brawlback={props.pplusBrawlback}
+            onPlay={() => {
+              if (picked) {
+                played(picked);
+                props.onPlay?.(picked);
+              }
+            }}
+            onCreate={() => {
+              if (picked) {
+                played(picked);
+                props.onCreate?.(picked, hostPublic);
+              }
+            }}
+            onCancelDownload={() => props.onCancelDownload?.()}
+            onStar={() => picked && toggleStar(picked)}
+            onEdit={picked?.build ? () => props.onEditBuild(picked.build!) : undefined}
+            onCodes={picked?.build && props.onCodes ? () => props.onCodes?.(picked.build!) : undefined}
+          />
           {state?.running && (
             <RoomPanel
               status={status}
@@ -205,67 +362,63 @@ export const ModsView = (props: ModsViewProps) => {
             roomGames={state?.roomGames}
             onSetRoomGame={props.onSetRoomGame}
             checkRoomCards={props.checkRoomCards}
-            disabled={!!state?.running || props.startingBuildId !== null}
+            disabled={busy || job !== null}
             onJoin={props.onJoin}
             onJoinCode={props.onJoinCode}
             onMissingGame={props.onMissingGame}
             onFixBuild={props.onFixBuild}
             onLogIn={props.onLogIn}
             onAdminRename={props.onAdminRenameRoom}
+            catalogFor={props.onInstallAndJoin ? catalogFor : undefined}
+            onInstallAndJoin={props.onInstallAndJoin}
+            roomArt={roomArt}
           />
-          {props.brawlback && <BrawlbackRoomsView {...props.brawlback} />}
+          {/* Brawlback's rooms under ours, and only for a player who connected Brawlback (Sarah's board, 2026-12-02:
+              "below all the brawlonline rooms, and you can scroll to them, and only when you're integrated"). */}
+          {props.brawlback && brawlbackConnected(props.brawlback.state) && <BrawlbackRoomsView {...props.brawlback} />}
         </div>
-        <div className={styles.column}>
-          <section className={styles.section}>
-            <div className={styles.bar}>
-              <h2 className={styles.heading}>{Messages.yourBuilds()}</h2>
-              <div className={styles.addButtons}>
-                <Tooltip title={Messages.addFolderTooltip()}>
-                  <Button
-                    size="small"
-                    color="inherit"
-                    classes={{ startIcon: styles.addIcon }}
-                    startIcon={<CreateNewFolderOutlinedIcon />}
-                    onClick={props.onAddFolder}
-                  >
-                    <span className={styles.addLabel}>{Messages.addFolder()}</span>
-                  </Button>
-                </Tooltip>
-                <Tooltip title={Messages.addBuildTooltip()}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="inherit"
-                    classes={{ startIcon: styles.addIcon }}
-                    startIcon={<AddRoundedIcon />}
-                    onClick={props.onAddBuild}
-                  >
-                    <span className={styles.addLabel}>{Messages.addBuild()}</span>
-                  </Button>
-                </Tooltip>
-              </div>
-            </div>
-            <div className={styles.builds}>
-              {state && state.builds.length === 0 && <p className={styles.empty}>{Messages.noBuilds()}</p>}
-              {state?.builds.map((build) => (
-                <BuildRow
-                  key={build.id}
-                  build={build}
-                  progress={props.hashProgress[build.id]}
-                  starting={props.startingBuildId === build.id}
-                  disabled={!!state.running || props.startingBuildId !== null}
-                  onEdit={() => props.onEditBuild(build)}
-                  onRemove={() => props.onRemoveBuild(build)}
-                  onCodes={props.onCodes ? () => props.onCodes?.(build) : undefined}
-                  isPublic={hostPublic}
-                  onPublicChange={setHostPublic}
-                  onHost={() => props.onHost(build, hostPublic)}
-                />
-              ))}
-            </div>
-          </section>
-        </div>
+        {/* A closed sidebar's place is kept while the open one lies over the rooms. */}
+        {railOpen && !wide && <span className={games.railSpacer} />}
+        <GamesRail
+          items={items}
+          pickedKey={picked?.key ?? null}
+          coversUrl={coversUrl}
+          order={order}
+          onOrder={setOrder}
+          open={railOpen}
+          over={!wide}
+          onToggle={() => (wide ? setRailChoice(railChoice === "open" ? "closed" : "open") : setFloating(!floating))}
+          onPick={(item) => {
+            setPickedKey(item.key);
+            setFloating(false);
+          }}
+          onStar={toggleStar}
+          onOpenFolder={(item) => props.onOpenGameFolder?.(item)}
+          onDelete={setDeleting}
+          onRemove={(item) => item.build && props.onRemoveBuild(item.build)}
+          onAddBuild={props.onAddBuild}
+          onAddFolder={props.onAddFolder}
+        />
       </div>
+      {/* "Delete REX?" Yes / No (Sarah's board, 2026-12-02). */}
+      <Dialog open={deleting !== null} onClose={() => setDeleting(null)} maxWidth="xs">
+        <DialogTitle>{deleting && Messages.deleteGameTitle(deleting.name)}</DialogTitle>
+        <DialogActions>
+          <Button onClick={() => setDeleting(null)}>{Messages.no()}</Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              const item = deleting;
+              setDeleting(null);
+              if (item) {
+                props.onDeleteGame?.(item);
+              }
+            }}
+          >
+            {Messages.yes()}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <SdSyncDialog
         sync={status?.session?.sd_sync ?? null}
         build={state?.builds.find((b) => b.id === state.runningBuildId) ?? null}
@@ -393,7 +546,7 @@ export const SdCardDialog = ({
 };
 
 /** One part of a game as rooms compare it ("Brawl: 3f9a1c"), with how the player's compares. */
-const PartChip = ({
+export const PartChip = ({
   label,
   hash,
   match,
@@ -459,6 +612,9 @@ const PublicRoomsBlock = ({
   onFixBuild,
   onLogIn,
   onAdminRename,
+  catalogFor,
+  onInstallAndJoin,
+  roomArt,
 }: {
   rooms: ModsPublicRooms;
   /** The room this player is in: listed, marked as theirs. */
@@ -478,6 +634,11 @@ const PublicRoomsBlock = ({
   onLogIn: () => void;
   /** An admin account: each room's pencil, as its host has. */
   onAdminRename?: (code: string, name: string) => Promise<void>;
+  /** The catalog game a room plays, when the player does not have it. */
+  catalogFor?: (room: PublicModRoom) => GameEntry | null;
+  onInstallAndJoin?: (room: PublicModRoom, entry: GameEntry) => void;
+  /** The room's game's picture, before its lines. */
+  roomArt?: (room: PublicModRoom) => ReactNode;
 }) => {
   const [code, setCode] = useState("");
   // "Joins with": a game picked for one room only (by its code), each game's card against a
@@ -546,7 +707,10 @@ const PublicRoomsBlock = ({
       <ul className={styles.roomList}>
         {listed.map((room) => {
           const match = matchOf(room);
-          const build = match.joinable ? match.build : null;
+          // A game of the catalog the player does not have: Join downloads it first, rather than joining with
+          // another game on the same disc and taking the host's card (a stranger's).
+          const offer = catalogFor && !(match.joinable && match.sure) ? catalogFor(room) ?? null : null;
+          const build = match.joinable && !offer ? match.build : null;
           // Joining with a game that is only a guess (none is the room's mod or has its card)
           // asks which one first.
           const ask = !!build && !match.sure && match.choices.length > 1;
@@ -574,6 +738,8 @@ const PublicRoomsBlock = ({
                     ? Messages.joinWithPickTooltip()
                     : build
                     ? Messages.joinPublicTooltip(match.discOnly ? room.build.name : build.name)
+                    : offer
+                    ? Messages.megabytes(offer.game.card.packedBytes)
                     : match.hasParts && match.disc === "wrong"
                     ? Messages.discDiffers(room.build.discLabel)
                     : match.hasParts && match.sd === "wrong"
@@ -586,7 +752,7 @@ const PublicRoomsBlock = ({
               >
                 <button
                   type="button"
-                  className={clsx(styles.roomRow, !build && styles.roomRowOff)}
+                  className={clsx(styles.roomRow, roomArt && games.roomWithArt, !build && !offer && styles.roomRowOff)}
                   aria-disabled={off}
                   data-room={room.code}
                   onClick={(e) => {
@@ -601,6 +767,8 @@ const PublicRoomsBlock = ({
                       } else {
                         onJoin(build, room.code);
                       }
+                    } else if (offer) {
+                      onInstallAndJoin?.(room, offer);
                     } else if (match.build && match.hasParts) {
                       fix(match.disc === "wrong" ? "disc" : "sd")();
                     } else {
@@ -608,126 +776,135 @@ const PublicRoomsBlock = ({
                     }
                   }}
                 >
+                  {roomArt?.(room)}
                   {/* The room's name with its players and Join on one line, the host and game under it, then its
                       parts, codes and "Joins with" in one line that wraps. */}
-                  <div className={styles.roomTop}>
-                    {onAdminRename ? (
-                      <div className={styles.roomHost}>
-                        <RoomNameField
-                          name={room.name ?? null}
-                          fallback={Messages.roomHost(room.hostName)}
-                          canEdit={true}
-                          onSave={async (name) => onAdminRename(room.code, name)}
-                          inButton={true}
-                        />
-                      </div>
-                    ) : (
-                      // A room its host didn't name: "alice's room" in grey, so a real name stands out.
-                      <div className={clsx(styles.roomHost, !room.name && styles.roomUnnamed)}>
-                        {room.name ?? Messages.roomHost(room.hostName)}
-                      </div>
-                    )}
-                    <span className={styles.roomPlayers}>
-                      <PersonOutlineIcon style={{ fontSize: 16 }} />
-                      {Messages.roomPlayers(room.players, room.open)}
-                    </span>
-                    <span className={styles.roomAction}>
-                      {own ? (
-                        Messages.yourRoomLabel()
-                      ) : build ? (
-                        <>
-                          {Messages.join()}
-                          <ChevronRightIcon style={{ fontSize: 18 }} />
-                        </>
-                      ) : match.hasParts && match.build && match.disc === "wrong" ? (
-                        Messages.noJoinDisc()
+                  <div className={games.roomBody}>
+                    <div className={styles.roomTop}>
+                      {onAdminRename ? (
+                        <div className={styles.roomHost}>
+                          <RoomNameField
+                            name={room.name ?? null}
+                            fallback={Messages.roomHost(room.hostName)}
+                            canEdit={true}
+                            onSave={async (name) => onAdminRename(room.code, name)}
+                            inButton={true}
+                          />
+                        </div>
                       ) : (
-                        Messages.noGame()
+                        // A room its host didn't name: "alice's room" in grey, so a real name stands out.
+                        <div className={clsx(styles.roomHost, !room.name && styles.roomUnnamed)}>
+                          {room.name ?? Messages.roomHost(room.hostName)}
+                        </div>
                       )}
-                    </span>
-                  </div>
-                  <div className={styles.roomGame}>
-                    <span className={styles.crown} title={Messages.hostLabel()}>
-                      {"♛ "}
-                    </span>
-                    <UserName
-                      user={{
-                        uid: room.hostUid,
-                        displayName: room.hostName,
-                        country: room.hostCountry,
-                        badges: room.hostBadges,
-                      }}
-                      showCode={false}
-                      showFlag={true}
-                      badgePlace="rooms"
-                      className={styles.hostName}
-                    />
-                    {` · ${label}`}
-                  </div>
-                  <div className={styles.roomChips}>
-                    {match.hasParts && room.build.disc && (
-                      <>
-                        <PartChip
-                          label={Messages.discPart(gameId)}
-                          hash={room.build.disc}
-                          match={match.disc}
-                          tooltip={
-                            match.disc === "same"
-                              ? Messages.discMatches()
-                              : `${
-                                  gameId?.startsWith("RSB")
-                                    ? Messages.discDiffers(room.build.discLabel)
-                                    : Messages.discDiffersGame(room.build.discLabel)
-                                } ${Messages.fixPartTooltip()}`
-                          }
-                          onClick={match.disc === "same" ? undefined : fix("disc")}
-                        />
-                        {(room.build.sd || match.sd === "wrong") && (
+                      <span className={styles.roomPlayers}>
+                        <PersonOutlineIcon style={{ fontSize: 16 }} />
+                        {Messages.roomPlayers(room.players, room.open)}
+                      </span>
+                      <span className={styles.roomAction}>
+                        {own ? (
+                          Messages.yourRoomLabel()
+                        ) : build ? (
+                          <>
+                            {Messages.join()}
+                            <ChevronRightIcon style={{ fontSize: 18 }} />
+                          </>
+                        ) : offer ? (
+                          <>
+                            <FileDownloadOutlinedIcon style={{ fontSize: 15 }} />
+                            {Messages.join()}
+                            <ChevronRightIcon style={{ fontSize: 18 }} />
+                          </>
+                        ) : match.hasParts && match.build && match.disc === "wrong" ? (
+                          Messages.noJoinDisc()
+                        ) : (
+                          Messages.noGame()
+                        )}
+                      </span>
+                    </div>
+                    <div className={styles.roomGame}>
+                      <span className={styles.crown} title={Messages.hostLabel()}>
+                        {"♛ "}
+                      </span>
+                      <UserName
+                        user={{
+                          uid: room.hostUid,
+                          displayName: room.hostName,
+                          country: room.hostCountry,
+                          badges: room.hostBadges,
+                        }}
+                        showCode={false}
+                        showFlag={true}
+                        badgePlace="rooms"
+                        className={styles.hostName}
+                      />
+                      {` · ${label}`}
+                    </div>
+                    <div className={styles.roomChips}>
+                      {match.hasParts && room.build.disc && !offer && (
+                        <>
                           <PartChip
-                            label={Messages.sdPart()}
-                            hash={room.build.sd || "-"}
-                            match={match.sd}
-                            extra={
-                              match.sd === "differs" &&
-                              cardCheck &&
-                              cardCheck !== "checking" &&
-                              cardCheck.kind === "differs"
-                                ? Messages.megabytes(cardCheck.bytes)
-                                : undefined
-                            }
+                            label={Messages.discPart(gameId)}
+                            hash={room.build.disc}
+                            match={match.disc}
                             tooltip={
-                              match.sd === "same"
-                                ? Messages.sdMatches()
-                                : match.sd === "differs"
-                                ? `${Messages.sdDiffers()} ${Messages.fixPartTooltip()}`
+                              match.disc === "same"
+                                ? Messages.discMatches()
                                 : `${
-                                    room.build.sd ? Messages.sdMissing() : Messages.sdExtra()
+                                    gameId?.startsWith("RSB")
+                                      ? Messages.discDiffers(room.build.discLabel)
+                                      : Messages.discDiffersGame(room.build.discLabel)
                                   } ${Messages.fixPartTooltip()}`
                             }
-                            onClick={match.sd === "same" || !match.build ? undefined : fix("sd")}
+                            onClick={match.disc === "same" ? undefined : fix("disc")}
                           />
-                        )}
-                        {/* The host's codes, which the room runs for everyone (room-codes.md). */}
-                        {room.build.codes && room.build.codes.length > 0 && <CodesChip names={room.build.codes} />}
-                      </>
-                    )}
-                    {!own && (
-                      <JoinsWith
-                        match={match}
-                        anchorRef={(el) => {
-                          if (el) {
-                            anchors.current.set(room.code, el);
-                          } else {
-                            anchors.current.delete(room.code);
-                          }
-                        }}
-                        onOpen={(anchor) => {
-                          if (!off) {
-                            openMenu(room, match, anchor, false);
-                          }
-                        }}
-                      />
-                    )}
+                          {(room.build.sd || match.sd === "wrong") && (
+                            <PartChip
+                              label={Messages.sdPart()}
+                              hash={room.build.sd || "-"}
+                              match={match.sd}
+                              extra={
+                                match.sd === "differs" &&
+                                cardCheck &&
+                                cardCheck !== "checking" &&
+                                cardCheck.kind === "differs"
+                                  ? Messages.megabytes(cardCheck.bytes)
+                                  : undefined
+                              }
+                              tooltip={
+                                match.sd === "same"
+                                  ? Messages.sdMatches()
+                                  : match.sd === "differs"
+                                  ? `${Messages.sdDiffers()} ${Messages.fixPartTooltip()}`
+                                  : `${
+                                      room.build.sd ? Messages.sdMissing() : Messages.sdExtra()
+                                    } ${Messages.fixPartTooltip()}`
+                              }
+                              onClick={match.sd === "same" || !match.build ? undefined : fix("sd")}
+                            />
+                          )}
+                          {/* The host's codes, which the room runs for everyone (room-codes.md). */}
+                          {room.build.codes && room.build.codes.length > 0 && <CodesChip names={room.build.codes} />}
+                        </>
+                      )}
+                      {!own && !offer && (
+                        <JoinsWith
+                          match={match}
+                          anchorRef={(el) => {
+                            if (el) {
+                              anchors.current.set(room.code, el);
+                            } else {
+                              anchors.current.delete(room.code);
+                            }
+                          }}
+                          onOpen={(anchor) => {
+                            if (!off) {
+                              openMenu(room, match, anchor, false);
+                            }
+                          }}
+                        />
+                      )}
+                    </div>
                   </div>
                 </button>
               </Tooltip>
@@ -802,127 +979,6 @@ const PublicRoomsBlock = ({
   );
 };
 
-const BuildRow = ({
-  build,
-  progress,
-  starting,
-  disabled,
-  onEdit,
-  onRemove,
-  onCodes,
-  isPublic,
-  onPublicChange,
-  onHost,
-}: {
-  build: ModBuild;
-  /** Hashing: the share done, null while not known; undefined when not hashing. */
-  progress: number | null | undefined;
-  starting: boolean;
-  disabled: boolean;
-  onEdit: () => void;
-  onRemove: () => void;
-  onCodes?: () => void;
-  /** Whether Host opens a public room: one value for every game (the room panel's switch, as last left). */
-  isPublic: boolean;
-  onPublicChange: (isPublic: boolean) => void;
-  onHost: () => void;
-}) => {
-  const hashing = progress !== undefined;
-  return (
-    <div className={styles.build}>
-      <div className={styles.buildHead}>
-        <div className={styles.buildName}>
-          <Tooltip title={build.name} enterDelay={600}>
-            <span className={styles.name}>{build.name}</span>
-          </Tooltip>
-          {build.hash && build.parts ? (
-            <span className={styles.partChips}>
-              <PartChip
-                label={Messages.discPart(build.gameId ?? undefined)}
-                hash={build.parts.disc}
-                match={null}
-                tooltip={Messages.partsTooltip()}
-              />
-              {build.sdPath && build.parts.sdCard && (
-                <PartChip
-                  label={Messages.sdPart()}
-                  hash={build.parts.sdCard}
-                  match={null}
-                  tooltip={Messages.partsTooltip()}
-                />
-              )}
-            </span>
-          ) : build.hash ? (
-            <Tooltip title={Messages.hashTooltip(build.hash)}>
-              <span className={styles.hash}>{build.hash.slice(0, 8)}</span>
-            </Tooltip>
-          ) : (
-            <span className={styles.hashMissing}>{Messages.notHashed()}</span>
-          )}
-        </div>
-        <div className={styles.parts}>
-          {build.gameId && <span className={styles.gameId}>{build.gameId}</span>}
-          {build.builtIn && build.launcherPath
-            ? Messages.parts(fileName(build.discPath)!, Messages.builtInFiles(), null)
-            : Messages.parts(fileName(build.discPath)!, fileName(build.launcherPath), fileName(build.sdPath))}
-        </div>
-        <Tooltip title={build.builtIn ? Messages.editBuiltInTooltip() : Messages.editTooltip()}>
-          <span>
-            <IconButton size="small" aria-label={Messages.edit()} onClick={onEdit} disabled={disabled || hashing}>
-              <EditOutlinedIcon fontSize="small" />
-            </IconButton>
-          </span>
-        </Tooltip>
-        {!build.builtIn && (
-          <Tooltip title={Messages.removeTooltip()}>
-            <span>
-              <IconButton size="small" aria-label={Messages.remove()} onClick={onRemove} disabled={disabled || hashing}>
-                <DeleteOutlineRoundedIcon fontSize="small" />
-              </IconButton>
-            </span>
-          </Tooltip>
-        )}
-      </div>
-      {hashing && (
-        <div className={styles.progress}>
-          {progress === null ? (
-            <LinearProgress variant="indeterminate" />
-          ) : (
-            <LinearProgress variant="determinate" value={progress * 100} />
-          )}
-          <span>{progress === null ? Messages.checkingDisc() : Messages.checking(Math.floor(progress * 100))}</span>
-        </div>
-      )}
-      <div className={styles.actions}>
-        <Tooltip title={Messages.hostTooltip()}>
-          <span>
-            <Button
-              variant="contained"
-              size="small"
-              className={styles.hostButton}
-              disabled={disabled || hashing}
-              onClick={onHost}
-            >
-              {starting && !hashing ? Messages.opening() : Messages.host()}
-            </Button>
-          </span>
-        </Tooltip>
-        {/* The codes its rooms run, after Host so Host never moves. Not for a mod booted by its launcher (P+'s
-            too): the launcher puts its own Gecko code handler where Dolphin's goes, and the mod's codes are in it. */}
-        {onCodes && hasRoomCodes(build) && (
-          <CodesButton names={(build.codes?.on ?? []).map((c) => c.name)} onClick={onCodes} />
-        )}
-        <Tooltip title={Messages.publicRoomTooltip()}>
-          <label className={clsx(styles.toggle, styles.buildToggle)}>
-            <Switch size="small" checked={isPublic} onChange={(e) => onPublicChange(e.target.checked)} />
-            <PublicLabel isPublic={isPublic} />
-          </label>
-        </Tooltip>
-      </div>
-    </div>
-  );
-};
-
 /** The public switch's label: "Public" on, "Private" off (bug report #282). Both words share one
  *  grid cell, the other one hidden, so the label is as wide as the longer word in any theme's font
  *  and the switch and Host don't move when it flips. */
@@ -937,7 +993,7 @@ const PublicLabel = ({ isPublic }: { isPublic: boolean }) => (
   </span>
 );
 
-const RoomPanel = ({
+export const RoomPanel = ({
   status,
   onRequest,
   onCopyCode,

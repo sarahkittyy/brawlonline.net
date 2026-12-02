@@ -1,0 +1,518 @@
+/* Home > Other Games (docs/design/play-anything.md): the picked game's panel and the games sidebar. */
+
+/* A game's picture: a mod's logo on a dark tile, a disc's box art as it is. */
+.art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background-color: color-mix(in oklab, var(--page) 62%, black);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+  color: var(--text-dim);
+  overflow: hidden;
+}
+
+.art img {
+  display: block;
+  max-width: 84%;
+  max-height: 78%;
+  object-fit: contain;
+}
+
+.artCover {
+  background: none;
+  box-shadow: none;
+  border-radius: 4px;
+}
+
+.artCover img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+}
+
+/* The page under its head: the picked game and the rooms on the left, the games sidebar on the right. A closed
+   sidebar keeps its place; an open one is in the layout on a wide page and lies over the rooms on a narrow one. */
+.layout {
+  position: relative;
+  flex: 1;
+  display: flex;
+  gap: 14px;
+  min-height: 0;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  container-type: inline-size;
+}
+
+.main > * {
+  flex: none;
+}
+
+/* ---- The picked game ---- */
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 16px 12px 14px;
+  border-radius: 10px;
+  background-color: var(--raised);
+  min-width: 0;
+}
+
+.panelMain {
+  flex: 1 1 190px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.panelName {
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.panelSub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 24px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.tagline {
+  color: var(--accent-primary-bright);
+  font-weight: 600;
+}
+
+.panelTools {
+  display: inline-flex;
+  align-items: center;
+  margin: -4px 0 -4px -4px;
+}
+
+.panelTools button {
+  color: var(--text-dim);
+}
+
+.panelActions {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.create {
+  flex: none;
+  height: 40px;
+  text-transform: none !important;
+  white-space: nowrap;
+}
+
+.playSlot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.play {
+  position: relative;
+  height: 40px;
+  min-width: 132px !important;
+  font-size: 16px !important;
+  text-transform: none !important;
+  white-space: nowrap;
+}
+
+.playSpinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 18px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.status svg {
+  font-size: 16px;
+}
+
+.progress {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.progressLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.progressLine button {
+  margin-left: auto;
+  padding-top: 0;
+  padding-bottom: 0;
+  text-transform: none;
+}
+
+.panelError {
+  color: #f08a8a;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.panelEmpty {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* ---- The games sidebar ---- */
+
+.rail {
+  flex: none;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background-color: color-mix(in oklab, var(--page) 96%, white);
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Open, the sidebar is exactly as wide as its two Add buttons side by side (Sarah's board, 2026-12-02: "we could
+   fit these on one line and ensure the sidebar is always exactly the width required to fit them"): the foot gives
+   the width, and the head and the list take it without adding to it (a long name wraps). */
+.railOpen {
+  width: max-content;
+}
+
+.railOpen .railHead,
+.railOpen .railList {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+}
+
+/* The place a closed sidebar takes, kept while the open one lies over the rooms. */
+.railSpacer {
+  flex: none;
+  width: 64px;
+}
+
+.railOver {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  background-color: var(--page);
+  box-shadow: -10px 0 24px rgb(0 0 0 / 45%);
+}
+
+.railHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 8px 4px;
+  color: var(--text-secondary);
+}
+
+.railOpen .railHead {
+  justify-content: space-between;
+  padding-left: 10px;
+}
+
+/* The order: three small buttons, the one picked lit. */
+.order {
+  display: inline-flex;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.orderButton {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.orderButton:hover {
+  color: var(--text-primary);
+}
+
+.orderButton:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.orderButton svg {
+  font-size: 16px;
+}
+
+.orderOn {
+  background-color: rgb(255 255 255 / 10%);
+  color: var(--text-primary);
+}
+
+.railList {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  scrollbar-width: thin;
+}
+
+.railRow {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.rail:not(.railOpen) .railRow {
+  justify-content: center;
+}
+
+.railRow:hover {
+  background-color: rgb(255 255 255 / 5%);
+}
+
+.railRow:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.railRowOn {
+  background-color: var(--raised-hover) !important;
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+
+.railArt {
+  position: relative;
+  display: grid;
+  flex: none;
+}
+
+/* A game that is not on this computer: its picture dimmed, a download mark in its corner. */
+.railRowOff .railArt img {
+  opacity: 0.45;
+}
+
+.railRowOff .railName {
+  color: var(--text-secondary);
+}
+
+.corner {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 8px;
+  background-color: color-mix(in oklab, var(--page) 70%, black);
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--page) 96%, white);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cornerGet {
+  left: -3px;
+  right: auto;
+  padding: 0;
+  width: 15px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.cornerGet svg {
+  font-size: 12px;
+}
+
+.railText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.railName {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.railSub {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.railSub svg {
+  font-size: 13px;
+}
+
+.railCount {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 14px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.railCount svg {
+  font-size: 15px;
+}
+
+/* The star, in the row's top right corner: gold on a starred game; hollow, and only while the row is hovered, on
+   another; gold under the pointer either way. */
+.star {
+  all: unset;
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+}
+
+.star svg {
+  display: block;
+  font-size: 17px;
+}
+
+.railRow:hover .star,
+.railRow:focus-within .star,
+.starOn {
+  display: block;
+}
+
+.starOn,
+.star:hover,
+.star:focus-visible {
+  color: #f0c24a;
+}
+
+.railFoot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 8px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-secondary);
+}
+
+.railFoot button {
+  flex: none;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.rail:not(.railOpen) .railFoot {
+  flex-direction: column;
+  padding: 4px 6px 8px;
+}
+
+/* Home's tiles (play_buttons): a game's picture with how many are in it in the corner. */
+.tile {
+  all: unset;
+  position: relative;
+  display: grid;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tile:hover,
+.tile:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.tile .corner {
+  box-shadow: 0 0 0 1.5px var(--raised);
+}
+
+/* A room's row with its game's picture before its lines. */
+.roomWithArt {
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.roomBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}

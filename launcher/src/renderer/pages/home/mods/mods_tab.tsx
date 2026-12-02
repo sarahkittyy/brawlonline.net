@@ -1,4 +1,7 @@
+import type { PublicModRoom } from "@accounts/types";
 import { withoutIpcPrefix } from "@common/disk_space";
+import type { GameEntry } from "@dolphin/games/types";
+import { QUEUE_UNRANKED } from "@dolphin/hand_off_target";
 import type {
   ModBuild,
   ModBuildCodes,
@@ -17,10 +20,12 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   brawlbackConnected,
+  brawlbackSetUpDone,
+  brawlbackUpdating,
   cancelBrawlbackConnect,
   cancelBrawlbackJob,
   connectBrawlback,
@@ -31,10 +36,12 @@ import {
 } from "@/lib/brawlback/use_brawlback";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { usePlayDialogs } from "@/lib/dolphin/use_play";
+import { cancelGameDownload, installGame, refreshGames, removeGame, useGames, watchGames } from "@/lib/games/use_games";
 import { useAccount, useIsAdmin } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
-import { useSettings } from "@/lib/hooks/use_settings";
+import { useBrawlbackCrossplay, useHideBrawlbackOnHome, useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
@@ -44,9 +51,14 @@ import type { AddBuildInitial, SaveSectionProps } from "./add_build_dialog";
 import { AddBuildDialog, formatSaveSummary } from "./add_build_dialog";
 import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
+import type { GameItem } from "./game_items";
+import { roomToJoin } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
 import { ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
+
+/** What Home's tile hands the page: the game to pick (a GameItem key). */
+export type OtherGamesLocationState = { game?: string } | null;
 
 /** How long a list stays shown while polls fail (as Home > Overview). */
 const STALE_AFTER_MS = 15_000;
@@ -129,6 +141,17 @@ export const ModsTab = React.memo(function ModsTab() {
     watchBrawlbackRooms(true);
     return () => watchBrawlbackRooms(false);
   }, []);
+  // The catalog's games (dolphin/games): read again each time the page opens, so a new release shows.
+  const games = useGames((store) => store.state);
+  useEffect(() => {
+    watchGames();
+    void refreshGames(true);
+  }, []);
+  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" } | null>(null);
+  const handOff = useHandOff();
+  const [crossplay, setCrossplay] = useBrawlbackCrossplay();
+  const [hideBrawlback] = useHideBrawlbackOnHome();
+  const initialGame = (useLocation().state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
     if (brawlbackSignedIn) {
       watchBrawlbackRooms(true);
@@ -246,6 +269,87 @@ export const ModsTab = React.memo(function ModsTab() {
       }
     } catch (err) {
       setError(errorText(err));
+    }
+  };
+
+  /** The game's files on this computer and current: its download first when it needs one. Null when it did not
+   * get there (cancelled, failed: the panel says why; or no Brawl disc is set). */
+  const readyBuild = async (entry: GameEntry | undefined, build: ModBuild | undefined): Promise<ModBuild | null> => {
+    if (!entry || entry.status === "installed") {
+      return build ?? null;
+    }
+    if (!isoPath) {
+      showError(Messages.needsBrawlDisc());
+      return null;
+    }
+    if (!(await installGame(entry.game.id))) {
+      return null;
+    }
+    // The download told the games manager: its list has the game now.
+    const fresh = await modsService.getState();
+    setState(fresh);
+    return fresh.builds.find((b) => b.catalogId === entry.game.id) ?? null;
+  };
+
+  /**
+   * Play: Project+'s is Unranked, as on Home. Any other game's is a search made of rooms (docs/design/
+   * play-anything.md section 5): it joins the public room of the game where a player waits, else opens a public
+   * room and waits in the game. Create room opens the player's own.
+   */
+  const playGame = async (item: GameItem, action: "play" | "create", isPublic: boolean) => {
+    if (starting) {
+      return;
+    }
+    setError(null);
+    setStarting({ key: item.key, action });
+    try {
+      if (item.pplus && action === "play") {
+        await handOff(QUEUE_UNRANKED);
+        return;
+      }
+      const build = await readyBuild(item.entry, item.build);
+      if (!build) {
+        return;
+      }
+      const waiting =
+        action === "play" && publicRooms.kind === "ready"
+          ? roomToJoin({ ...item, build }, publicRooms.rooms, state?.status?.room?.code ?? null)
+          : null;
+      await start(build, () =>
+        waiting
+          ? joinRoom(build.id, waiting.code)
+          : modsService.host({ buildId: build.id, public: action === "play" ? true : isPublic, uid: uid ?? undefined }),
+      );
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  /** Join on a room of a catalog game the player does not have: its download, then the join. */
+  const installAndJoin = async (room: PublicModRoom, entry: GameEntry) => {
+    if (starting) {
+      return;
+    }
+    setError(null);
+    setStarting({ key: `catalog:${entry.game.id}`, action: "play" });
+    try {
+      const build = await readyBuild(entry, undefined);
+      if (build) {
+        await start(build, () => joinRoom(build.id, room.code));
+      }
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  const openGameFolder = (item: GameItem) => {
+    const file = item.build?.sdPath ?? item.build?.launcherPath ?? item.build?.discPath;
+    if (file) {
+      window.electron.shell.showItemInFolder(file);
     }
   };
 
@@ -478,6 +582,37 @@ export const ModsTab = React.memo(function ModsTab() {
         onCopyCode={(code) => {
           void navigator.clipboard.writeText(code).then(() => showSuccess(Messages.copied()));
         }}
+        games={games}
+        unranked={
+          uid && !query.isError && query.data?.queues && query.data.playing
+            ? { inQueue: query.data.queues.unranked, inGame: query.data.playing.unranked }
+            : undefined
+        }
+        pplusBrawlback={
+          hideBrawlback
+            ? undefined
+            : brawlbackSetUpDone(brawlback)
+            ? {
+                on: crossplay,
+                updating: brawlbackUpdating(brawlback),
+                onChange: (on) => void setCrossplay(on).catch(showError),
+              }
+            : brawlback && brawlback.status !== "unsupported"
+            ? { onSetUp: () => navigate(ADDONS_SETTINGS_PATH, { state: BRAWLBACK_FLASH_STATE }) }
+            : undefined
+        }
+        initialGame={initialGame}
+        starting={starting}
+        onPlay={(item) => void playGame(item, "play", true)}
+        onCreate={(item, isPublic) => void playGame(item, "create", isPublic)}
+        onCancelDownload={cancelGameDownload}
+        onDeleteGame={(item) => {
+          if (item.build?.catalogId) {
+            void removeGame(item.build.catalogId).catch((err) => showError(errorText(err)));
+          }
+        }}
+        onOpenGameFolder={openGameFolder}
+        onInstallAndJoin={(room, entry) => void installAndJoin(room, entry)}
         brawlback={{
           state: brawlback,
           joiningId: brawlbackJoining,

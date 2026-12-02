@@ -1,0 +1,568 @@
+#!/usr/bin/env python3
+"""Publishes built-in games for the launcher's Other Games page (docs/design/play-anything.md, section 6.2).
+
+A built-in game is a launcher file (.elf / .dol) and an SD card image, played on the player's own Brawl disc. Every
+mod ships them its own way (a zip on Google Drive, a rar, a GitHub release), so the many formats are dealt with once,
+here, and the launcher only ever reads one thing: a *store*, a folder of plain files any web host can serve.
+
+    store/
+      catalog.json                      the games, their releases, and where their files are
+      <id>/<release>/launcher.bin       the launcher file
+      <id>/<release>/card.index         the card's chunks: a hash, and where each is in the pack
+      <id>/<release>/card.pack.000 ..   the chunks, each deflated on its own, in parts a host can take
+
+The card is cut into 64 KiB chunks. A launcher that has an older release of the card keeps the chunks that did not
+change and fetches the others by Range requests, so an update costs what changed and no launcher release is needed
+for it: publishing writes a new release beside the old one and points catalog.json at it.
+
+    python tools/games/games.py fetch <link or file> <folder>           get a build and unpack its two files
+    python tools/games/games.py publish --store <dir> --id rex ...      pack them into the store
+    python tools/games/games.py check --store <dir> [--id rex]          rebuild each card from the store and compare
+    python tools/games/games.py covers --store <dir> RSBE01 RMCE01      discs' box art for the list, by game ID
+    python tools/games/games.py serve --store <dir> [--port 8787]       serve the store (Range requests), for tests
+
+SPDX-License-Identifier: GPL-3.0-or-later
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import fnmatch
+import hashlib
+import http.server
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import urllib.request
+import zlib
+from pathlib import Path
+
+CHUNK = 64 * 1024
+INDEX_MAGIC = b"BOGI"
+INDEX_VERSION = 1
+INDEX_HEAD = struct.Struct("<4sIIQI")  # magic, version, chunk bytes, card bytes, chunks
+INDEX_RECORD = struct.Struct("<16sIQ")  # the chunk's hash, its packed length and flags, its offset in the pack
+STORED = 0x8000_0000  # the chunk is in the pack as it is (deflating it saved nothing)
+CATALOG_FORMAT = 1
+# A GitHub release asset is at most 2 GiB; parts this size fit there with room to spare.
+PART_BYTES = 1900 * 1024 * 1024
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+
+def chunk_hash(data: bytes) -> bytes:
+    """A chunk's name: the first 16 bytes of its SHA-256."""
+    return hashlib.sha256(data).digest()[:16]
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while piece := f.read(4 * 1024 * 1024):
+            h.update(piece)
+    return h.hexdigest()
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9.]+", "-", text.lower()).strip("-") or "release"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The pack
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def _pack_chunk(data: bytes) -> tuple[bytes, bytes, bool]:
+    """(hash, bytes for the pack, stored as it is). An all-zero chunk has no bytes in the pack."""
+    digest = chunk_hash(data)
+    if not any(data):
+        return digest, b"", False
+    deflater = zlib.compressobj(6, zlib.DEFLATED, -15)
+    packed = deflater.compress(data) + deflater.flush()
+    if len(packed) >= len(data):
+        return digest, data, True
+    return digest, packed, False
+
+
+class PartWriter:
+    """Writes the pack as numbered parts of at most `part_bytes`; a chunk may straddle two."""
+
+    def __init__(self, folder: Path, part_bytes: int):
+        self.folder, self.part_bytes = folder, part_bytes
+        self.parts: list[tuple[str, int]] = []
+        self.file = None
+        self.offset = 0
+
+    def write(self, data: bytes) -> None:
+        while data:
+            if self.file is None or self.parts[-1][1] >= self.part_bytes:
+                self._next()
+            room = self.part_bytes - self.parts[-1][1]
+            piece, data = data[:room], data[room:]
+            self.file.write(piece)
+            self.parts[-1] = (self.parts[-1][0], self.parts[-1][1] + len(piece))
+            self.offset += len(piece)
+
+    def _next(self) -> None:
+        if self.file:
+            self.file.close()
+        name = f"card.pack.{len(self.parts):03d}"
+        self.file = open(self.folder / name, "wb")
+        self.parts.append((name, 0))
+
+    def close(self) -> None:
+        if self.file:
+            self.file.close()
+            self.file = None
+
+
+def pack_card(card: Path, folder: Path, part_bytes: int = PART_BYTES, progress=None) -> dict:
+    """Packs `card` into `folder` (card.index, card.pack.NNN); what the catalog says of it."""
+    size = card.stat().st_size
+    count = (size + CHUNK - 1) // CHUNK
+    records = bytearray()
+    seen: dict[bytes, tuple[int, int]] = {}
+    writer = PartWriter(folder, part_bytes)
+    started = time.time()
+
+    def chunks():
+        with open(card, "rb") as f:
+            while data := f.read(CHUNK):
+                yield data
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as pool:
+        done = 0
+        pending: list[concurrent.futures.Future] = []
+
+        def drain(keep: int) -> None:
+            nonlocal done
+            while len(pending) > keep:
+                digest, packed, stored = pending.pop(0).result()
+                if not packed:
+                    records.extend(INDEX_RECORD.pack(digest, 0, 0))
+                elif digest in seen:
+                    # The same bytes twice in one card are in the pack once.
+                    offset, length = seen[digest]
+                    records.extend(INDEX_RECORD.pack(digest, length, offset))
+                else:
+                    length = len(packed) | (STORED if stored else 0)
+                    seen[digest] = (writer.offset, length)
+                    records.extend(INDEX_RECORD.pack(digest, length, writer.offset))
+                    writer.write(packed)
+                done += 1
+                if progress and done % 4096 == 0:
+                    progress(done, count)
+
+        for data in chunks():
+            pending.append(pool.submit(_pack_chunk, data))
+            drain(256)
+        drain(0)
+    writer.close()
+    index = INDEX_HEAD.pack(INDEX_MAGIC, INDEX_VERSION, CHUNK, size, count) + bytes(records)
+    index_path = folder / "card.index"
+    index_path.write_bytes(zlib.compress(index, 9))
+    return {
+        "bytes": size,
+        "chunkBytes": CHUNK,
+        "index": {"file": "card.index", "bytes": index_path.stat().st_size, "sha256": sha256_file(index_path)},
+        "parts": [{"file": name, "bytes": length} for name, length in writer.parts],
+        "packedBytes": writer.offset,
+        "seconds": round(time.time() - started, 1),
+    }
+
+
+def read_index(raw: bytes) -> tuple[int, list[tuple[bytes, int, int]]]:
+    """(card bytes, [(hash, packed length and flags, offset)])."""
+    data = zlib.decompress(raw)
+    magic, version, chunk_bytes, size, count = INDEX_HEAD.unpack_from(data, 0)
+    if magic != INDEX_MAGIC or version != INDEX_VERSION or chunk_bytes != CHUNK:
+        raise SystemExit("not a card index this tool reads")
+    records = [INDEX_RECORD.unpack_from(data, INDEX_HEAD.size + i * INDEX_RECORD.size) for i in range(count)]
+    return size, records
+
+
+def unpack_card(folder: Path, out: Path) -> None:
+    """The card a pack holds, written whole (the check that a pack is a faithful copy)."""
+    size, records = read_index((folder / "card.index").read_bytes())
+    parts = sorted(folder.glob("card.pack.*"))
+    starts, total = [], 0
+    for p in parts:
+        starts.append(total)
+        total += p.stat().st_size
+    handles = [open(p, "rb") for p in parts]
+
+    def read(offset: int, length: int) -> bytes:
+        out_bytes = b""
+        while length:
+            i = max(k for k, s in enumerate(starts) if s <= offset)
+            handles[i].seek(offset - starts[i])
+            piece = handles[i].read(length)
+            if not piece:
+                raise SystemExit("the pack ends early")
+            out_bytes += piece
+            offset += len(piece)
+            length -= len(piece)
+        return out_bytes
+
+    with open(out, "wb") as f:
+        for i, (digest, length, offset) in enumerate(records):
+            want = min(CHUNK, size - i * CHUNK)
+            if length == 0:
+                data = bytes(want)
+            else:
+                packed = read(offset, length & ~STORED)
+                data = packed if length & STORED else zlib.decompress(packed, -15)
+            if len(data) != want or chunk_hash(data) != digest:
+                raise SystemExit(f"chunk {i} of the pack is not what its index says")
+            f.write(data)
+    for h in handles:
+        h.close()
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Getting a build: a link or a file, unpacked with 7-Zip
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def seven_zip() -> str:
+    for candidate in (shutil.which("7z"), shutil.which("7zz"), r"C:\Program Files\7-Zip\7z.exe"):
+        if candidate and Path(candidate).exists():
+            return candidate
+    raise SystemExit("7-Zip is not installed (7z / 7zz): it unpacks zip (Deflate64 too), rar and 7z")
+
+
+def direct_url(link: str) -> str:
+    """A link a program can download: a shared Google Drive file's page becomes its download address (which answers
+    Range requests, no token); a GitHub release asset and any other direct link are taken as they are."""
+    drive = re.search(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:export=download&)?id=)([\w-]{20,})", link)
+    if drive:
+        return f"https://drive.usercontent.google.com/download?id={drive.group(1)}&export=download&confirm=t"
+    return link
+
+
+def download(link: str, out: Path) -> Path:
+    """Downloads `link` to `out`, going on from where a part of it stopped."""
+    url = direct_url(link)
+    part = out.with_suffix(out.suffix + ".part")
+    have = part.stat().st_size if part.exists() else 0
+    started = time.time()
+    while True:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={have}-"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                if "text/html" in (r.headers.get("Content-Type") or ""):
+                    # Google Drive answers a page instead of the file when too many have downloaded it that day.
+                    page = re.sub(r"<[^>]+>", " ", r.read(4000).decode("utf-8", "replace"))
+                    raise SystemExit("the link answered a page, not a file: " + " ".join(page.split())[:120])
+                total = int(r.headers["Content-Range"].split("/")[1]) if r.status == 206 else None
+                if r.status != 206:
+                    have = 0
+                with open(part, "ab" if r.status == 206 else "wb") as f:
+                    shown = time.time()
+                    while piece := r.read(4 * 1024 * 1024):
+                        f.write(piece)
+                        have += len(piece)
+                        if time.time() - shown > 15:
+                            shown = time.time()
+                            print(f"  {have / 1e6:.0f} MB" + (f" / {total / 1e6:.0f} MB" if total else ""), flush=True)
+            if total is None or have >= total:
+                break
+        except urllib.error.HTTPError as e:
+            if e.code == 416 and have:
+                break  # already whole
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            print(f"  the download stopped ({e}); going on", flush=True)
+            time.sleep(3)
+    part.replace(out)
+    print(f"downloaded {out.name}: {have:,} bytes in {time.time() - started:.0f} s", flush=True)
+    return out
+
+
+LAUNCHER_PATTERNS = ("*netplay*launcher*.elf", "*netplay*launcher*.dol", "*launcher*.elf", "*launcher*.dol", "*.elf", "*.dol")
+
+
+def pick_entries(names: list[str], launcher: str | None, card: str | None) -> tuple[str, str]:
+    """The archive's launcher file and card, by the patterns given or by the names mods use."""
+
+    def first(patterns):
+        for pattern in patterns:
+            found = sorted(n for n in names if fnmatch.fnmatch(n.lower().replace("\\", "/"), pattern.lower()))
+            if found:
+                return found[0]
+        return None
+
+    launcher_entry = first([launcher]) if launcher else first(["*/launcher/" + p for p in LAUNCHER_PATTERNS])
+    card_entry = first([card]) if card else first(["*/wii/sd.raw", "*sd.raw", "*.raw"])
+    if not launcher_entry or not card_entry:
+        raise SystemExit(f"no launcher file or no card in the archive (launcher: {launcher_entry}, card: {card_entry})")
+    return launcher_entry, card_entry
+
+
+def fetch(source: str, folder: Path, launcher: str | None = None, card: str | None = None) -> dict:
+    """Gets a build's two files into `folder` as launcher.bin and sd.raw: `source` is a link, an archive, or a
+    folder already unpacked."""
+    folder.mkdir(parents=True, exist_ok=True)
+    src = Path(source)
+    if re.match(r"https?://", source):
+        src = download(source, folder / "download.bin")
+    if src.is_dir():
+        names = [str(p.relative_to(src)).replace("\\", "/") for p in src.rglob("*") if p.is_file()]
+        launcher_entry, card_entry = pick_entries(["x/" + n for n in names], launcher, card)
+        shutil.copyfile(src / launcher_entry[2:], folder / "launcher.bin")
+        shutil.copyfile(src / card_entry[2:], folder / "sd.raw")
+    else:
+        zip7 = seven_zip()
+        listing = subprocess.run([zip7, "l", "-slt", "-ba", str(src)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if listing.returncode != 0:
+            raise SystemExit(f"7-Zip could not read {src.name}: {listing.stderr.strip() or listing.stdout.strip()[-300:]}")
+        names = [line[7:] for line in listing.stdout.splitlines() if line.startswith("Path = ")]
+        launcher_entry, card_entry = pick_entries(names, launcher, card)
+        work = folder / "unpack"
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir()
+        done = subprocess.run([zip7, "e", "-y", "-bso0", "-bsp0", f"-o{work}", str(src), launcher_entry, card_entry])
+        if done.returncode != 0:
+            raise SystemExit("7-Zip could not unpack the launcher file and the card")
+        (work / Path(launcher_entry).name).replace(folder / "launcher.bin")
+        (work / Path(card_entry).name).replace(folder / "sd.raw")
+        shutil.rmtree(work, ignore_errors=True)
+    info = {
+        "source": source,
+        "launcherName": Path(launcher_entry).name,
+        "launcherEntry": launcher_entry,
+        "cardEntry": card_entry,
+    }
+    (folder / "fetched.json").write_text(json.dumps(info, indent=2), encoding="utf-8", newline="\n")
+    print(f"launcher: {launcher_entry}\ncard: {card_entry}", flush=True)
+    return info
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Publishing into a store
+# ---------------------------------------------------------------------------------------------------------------
+
+
+def card_root(dolphin_tool: str, card: Path, scratch: Path) -> str:
+    """The card's root as rooms compare it (DolphinTool sdhash)."""
+    scratch.mkdir(parents=True, exist_ok=True)
+    run = subprocess.run([dolphin_tool, "sdhash", "-i", str(card), "-u", str(scratch)], capture_output=True, text=True)
+    root = run.stdout.strip().splitlines()[-1].strip() if run.stdout.strip() else ""
+    if run.returncode != 0 or not re.fullmatch(r"[0-9a-f]{64}", root):
+        raise SystemExit(f"DolphinTool sdhash failed: {run.stderr.strip() or run.stdout.strip()}")
+    return root
+
+
+def read_catalog(store: Path) -> dict:
+    path = store / "catalog.json"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"format": CATALOG_FORMAT, "games": []}
+
+
+def publish(args) -> None:
+    store = Path(args.store)
+    launcher, card = Path(args.launcher), Path(args.card)
+    release_dir = store / args.id / slug(args.release)
+    if release_dir.exists():
+        shutil.rmtree(release_dir)
+    release_dir.mkdir(parents=True)
+    shutil.copyfile(launcher, release_dir / "launcher.bin")
+    print(f"packing {card} ({card.stat().st_size / 1e9:.2f} GB)", flush=True)
+    packed = pack_card(card, release_dir, args.part_bytes, lambda d, n: print(f"  {100 * d // n}%", flush=True))
+    base = f"{args.id}/{slug(args.release)}/"
+    entry = {
+        "id": args.id,
+        "name": args.name,
+        "release": args.release,
+        "disc": args.disc,
+        "launcher": {
+            "name": args.launcher_name or launcher.name,
+            "file": base + "launcher.bin",
+            "bytes": launcher.stat().st_size,
+            "sha256": sha256_file(launcher),
+        },
+        "card": {
+            "bytes": packed["bytes"],
+            "chunkBytes": packed["chunkBytes"],
+            "packedBytes": packed["packedBytes"],
+            "index": {**packed["index"], "file": base + packed["index"]["file"]},
+            "parts": [{**p, "file": base + p["file"]} for p in packed["parts"]],
+        },
+    }
+    if args.dolphin_tool:
+        entry["card"]["root"] = card_root(args.dolphin_tool, card, store / ".sdhash")
+    if args.art:
+        art_dir = store / "art"
+        art_dir.mkdir(exist_ok=True)
+        art_name = args.id + Path(args.art).suffix.lower()
+        shutil.copyfile(args.art, art_dir / art_name)
+        entry["art"] = {"file": "art/" + art_name, "cover": bool(args.cover)}
+    if args.tagline:
+        entry["tagline"] = args.tagline
+    catalog = read_catalog(store)
+    previous = next((g for g in catalog["games"] if g["id"] == args.id), None)
+    if previous and "art" in previous and "art" not in entry:
+        entry["art"] = previous["art"]
+    games = [g for g in catalog["games"] if g["id"] != args.id]
+    position = catalog["games"].index(previous) if previous else len(games)
+    games.insert(position, entry)
+    catalog = {"format": CATALOG_FORMAT, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "games": games}
+    (store / "catalog.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(
+        f"published {args.name} {args.release}: card {packed['bytes'] / 1e9:.2f} GB -> {packed['packedBytes'] / 1e9:.2f} GB "
+        f"in {len(packed['parts'])} part(s), {packed['seconds']} s",
+        flush=True,
+    )
+
+
+def covers(args) -> None:
+    """Discs' box art for the games list, by game ID, from GameTDB into the store (`covers/<ID>.png`): the launcher
+    asks our store for them, never another site."""
+    folder = Path(args.store) / "covers"
+    folder.mkdir(parents=True, exist_ok=True)
+    regions = {"E": "US", "P": "EN", "J": "JA", "K": "KO"}
+    for game_id in args.ids:
+        game_id = game_id.upper()
+        if not re.fullmatch(r"[A-Z0-9]{6}", game_id):
+            print(f"{game_id}: not a game ID")
+            continue
+        url = f"https://art.gametdb.com/wii/cover/{regions.get(game_id[3], 'US')}/{game_id}.png"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = r.read()
+            if data[:4] != bytes([0x89, 0x50, 0x4E, 0x47]):
+                raise ValueError("not a picture")
+            (folder / f"{game_id}.png").write_bytes(data)
+            print(f"{game_id}: {len(data):,} bytes")
+        except Exception as e:  # noqa: BLE001
+            print(f"{game_id}: no cover ({e})")
+
+
+def check(args) -> None:
+    """Every game's card rebuilt from its pack and hashed: the proof a published release is whole."""
+    store = Path(args.store)
+    for game in read_catalog(store)["games"]:
+        if args.id and game["id"] != args.id:
+            continue
+        folder = (store / game["card"]["index"]["file"]).parent
+        out = store / ".check.raw"
+        unpack_card(folder, out)
+        size = out.stat().st_size
+        digest = sha256_file(out)
+        out.unlink()
+        ok = size == game["card"]["bytes"]
+        print(f"{game['id']} {game['release']}: {size:,} bytes, sha256 {digest}{'' if ok else '  SIZE DIFFERS'}", flush=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Serving a store for tests: a static file server that answers Range requests
+# ---------------------------------------------------------------------------------------------------------------
+
+
+class RangeHandler(http.server.SimpleHTTPRequestHandler):
+    # Connections are kept open: a download is thousands of requests.
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):  # quiet
+        pass
+
+    def do_GET(self):
+        path = Path(self.translate_path(self.path))
+        if not path.is_file():
+            return self.send_error(404)
+        size = path.stat().st_size
+        match = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        first, last = 0, size - 1
+        if match:
+            first = int(match.group(1))
+            last = min(int(match.group(2)), size - 1) if match.group(2) else size - 1
+            if first >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                return self.end_headers()
+        self.send_response(206 if match else 200)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(last - first + 1))
+        if match:
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+        self.send_header("Content-Type", "application/json" if path.suffix == ".json" else "application/octet-stream")
+        self.end_headers()
+        with open(path, "rb") as f:
+            f.seek(first)
+            left = last - first + 1
+            while left:
+                piece = f.read(min(left, 1024 * 1024))
+                if not piece:
+                    break
+                try:
+                    self.wfile.write(piece)
+                except (ConnectionError, OSError):
+                    return
+                left -= len(piece)
+
+
+def serve(args) -> None:
+    os.chdir(args.store)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), RangeHandler)
+    print(f"serving {args.store} at http://127.0.0.1:{args.port}/catalog.json", flush=True)
+    server.serve_forever()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    f = sub.add_parser("fetch", help="get a build and unpack its launcher file and card")
+    f.add_argument("source", help="a link (Google Drive file, GitHub asset, any direct link), an archive, or a folder")
+    f.add_argument("folder")
+    f.add_argument("--launcher", help="the launcher file's path in the archive (a pattern)")
+    f.add_argument("--card", help="the card's path in the archive (a pattern)")
+
+    p = sub.add_parser("publish", help="pack a launcher file and a card into the store")
+    p.add_argument("--store", required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--name", required=True)
+    p.add_argument("--release", required=True)
+    p.add_argument("--launcher", required=True)
+    p.add_argument("--launcher-name", help="the launcher file's own name (it names the game's settings in Dolphin)")
+    p.add_argument("--card", required=True)
+    p.add_argument("--disc", default="RSBE01")
+    p.add_argument("--art")
+    p.add_argument("--cover", action="store_true", help="the picture is box art, not a logo")
+    p.add_argument("--tagline")
+    p.add_argument("--dolphin-tool", help="DolphinTool, for the card's root as rooms compare it")
+    p.add_argument("--part-bytes", type=int, default=PART_BYTES)
+
+    c = sub.add_parser("check", help="rebuild every card from its pack and hash it")
+    c.add_argument("--store", required=True)
+    c.add_argument("--id")
+
+    v = sub.add_parser("covers", help="put discs' box art in the store, by game ID")
+    v.add_argument("--store", required=True)
+    v.add_argument("ids", nargs="+")
+
+    s = sub.add_parser("serve", help="serve the store with Range requests (tests)")
+    s.add_argument("--store", required=True)
+    s.add_argument("--port", type=int, default=8787)
+
+    args = parser.parse_args()
+    if args.command == "fetch":
+        fetch(args.source, Path(args.folder), args.launcher, args.card)
+    elif args.command == "publish":
+        publish(args)
+    elif args.command == "check":
+        check(args)
+    elif args.command == "covers":
+        covers(args)
+    else:
+        serve(args)
+
+
+if __name__ == "__main__":
+    main()
