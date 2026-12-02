@@ -47,17 +47,18 @@ This section is the current state: where an older section below differs, this on
 | Project M 3.6 Reload Beta 0.2 | GitHub release zip | 2.10 GB | 1.81 GB | card root matches | 5,039 frames, 0 desyncs |
 | Brawl Minus v5.1.5-1 | GitHub release zip | 2.15 GB | 1.02 GB | card root matches | 4,951 frames, 0 desyncs |
 | Project+ All-Stars v1.1.6 | GitHub release zip | 2.10 GB | 1.78 GB | card root matches | 5,104 frames, 0 desyncs |
+| Cobalt X 1.34 | her Google Drive link ("Cobalt 1.34.zip", a whole Dolphin with `SD.raw` beside it, 9.19 GB) | 8.59 GB | 7.27 GB, 4 parts | card root matches (484 s) | 5,097 frames, 0 desyncs |
 
 - "Downloaded by the launcher's code": `games.store.e2e.test.ts` installs every game of the store over HTTP and compares each card's root (DolphinTool, as rooms compare cards) with the catalog's; all four in 337 s.
 - "Two players": `harness/tools/machine_pace.py --mode pair` booting the downloaded launcher file and card on the Brawl disc.
 - In the real launcher (the branch's build, a staging account, the test store): the page lists the four with their pictures and sizes; Play on Brawl Minus downloaded it, it became a game of the list, Dolphin started and its public room opened (`inapp-3-room-open.png`); Delete locally removed its files and took it off the list.
 - Unit tests: the pack (whole from nothing, only what changed, parts, damaged bytes refused), the catalog (unsafe ids, names, sizes and addresses left out), the manager (install, update, cancel and go on, delete), the games list (counts, stars, the three orders, the room a search joins), the page and Home's block. The launcher's whole suite passes (1,727 tests).
 
-**Not got:** REX's public release (its Google Drive file answered "Quota exceeded" today, its MediaFire mirror is behind a Cloudflare check) and Cobalt X (no link yet). Both are one `games.py fetch` and `publish` away once a file is in hand.
+**Not got:** REX's public release (its Google Drive file answered "Quota exceeded" today, its MediaFire mirror is behind a Cloudflare check): one `games.py fetch` and `publish` away once a file is in hand. Cobalt X came later the same day (the row above): in the catalog as "Cobalt X", release "1.34" (the file's own name is "Cobalt 1.34"), both changed by publishing again.
 
 ### Not built, and what is needed to go live
 
-1. **The store has to be put somewhere.** A test store with the four games is at `E:\brawl-online-testing\play-anything\store` (7.9 GB, ready to upload as it is). The launcher looks for `https://brawlonline.net/downloads/games/catalog.json`; the catalog's file addresses may be beside it or absolute, so the packs can be on the site, in releases of a GitHub repository of ours, or in a bucket. The server's `/` has 33 GB free and `/data` 9.9 GB (2026-12-02), so the site itself is the tightest of the three.
+1. **The store has to be put somewhere.** A test store with the five games is at `E:\brawl-online-testing\play-anything\store` (15.7 GB with Cobalt X, ready to upload as it is; staging serves it, docs/staging.md). The launcher looks for `https://brawlonline.net/downloads/games/catalog.json`; the catalog's file addresses may be beside it or absolute, so the packs can be on the site, in releases of a GitHub repository of ours, or in a bucket. The server's `/` has 33 GB free and `/data` 9.9 GB (2026-12-02), so the site itself is the tightest of the three.
 2. **A search is two-sided only by luck of timing.** Two players who press Play in the same few seconds both open a room. Pairing them is section 5's server step (mm marks a search room and answers "join this one"); it also makes the search room two slots instead of the four a room opens with.
 3. **Boot to the character select screen** is whatever each build's launcher file does today; the publish step's check and card patch (section 0-4) are not written.
 4. The catalog's own per-game Dolphin settings (REX ships `MMU = True`) are not carried.
