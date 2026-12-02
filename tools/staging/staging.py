@@ -1278,8 +1278,7 @@ def brawlback_release() -> tuple[Path, Path]:
     if not (client / "Dolphin" / "Dolphin.exe").exists():
         say(f"unpacking {kept}")
         with zipfile.ZipFile(kept) as z:
-            z.extractall(BRAWLBACK_CACHE, [n for n in z.namelist()
-                                           if not n.endswith(".pdb") and "/GameConfigs/vbrawl/" not in n])
+            z.extractall(BRAWLBACK_CACHE, [n for n in z.namelist() if not n.endswith(".pdb")])
     return kept, client
 
 
@@ -1334,7 +1333,8 @@ def stock_pplus_card() -> Path:
 
 
 def brawlback_peer(args: argparse.Namespace) -> None:
-    """A player on Brawlback's own client, searching its Project+ queue until stopped (Ctrl+C)."""
+    """A player on Brawlback's own client until stopped (Ctrl+C): searching its Project+ queue, or
+    with --room hosting a room that starts when someone joins."""
     cfg = load_config()
     if not brawlback_pid():
         die("the Brawlback stand-in is not running: `brawlback up`")
@@ -1348,20 +1348,23 @@ def brawlback_peer(args: argparse.Namespace) -> None:
            "--client", str(client), "--card", str(stock_pplus_card()), "--iso", iso, "--dir", str(scratch)]
     if args.once:
         cmd.append("--once")
+    if args.room:
+        cmd += ["--room", args.room]
+        if args.password:
+            cmd += ["--password", args.password]
     sys.exit(subprocess.call(cmd))
 
 
 def brawlback_client_env(cfg: dict, profile_name: str) -> dict[str, str]:
     """What points a staging launcher at the stand-in: its server, a test player per profile (a is
-    1, b is 2, ...), Brawlback's release and Project+'s from the kept zips, Dolphin silent."""
+    1, b is 2, ...), Brawlback's release and Project+'s from the kept zips, its Dolphin without sound."""
     kept, _ = brawlback_release()
     env = {
         "PPO_BRAWLBACK_SERVER": f"ws://127.0.0.1:{brawlback_port(cfg)}",
         "PPO_BRAWLBACK_TEST_PLAYER": str(max(1, ord(profile_name[:1].lower() or "a") - ord("a") + 1)),
         "PPO_BRAWLBACK_ZIP": str(kept),
-        "PPO_BRAWLBACK_DOLPHIN_ARGS": json.dumps(["-C", "Dolphin.DSP.Volume=0",
-                                                  "-C", "Dolphin.Display.RenderWindowXPos=60",
-                                                  "-C", "Dolphin.Display.RenderWindowYPos=60"]),
+        # No sound: Brawlback's Dolphin takes this from its Dolphin.ini, not from arguments.
+        "PPO_BRAWLBACK_DOLPHIN_INI": json.dumps({"DSP": {"Volume": "0", "Backend": "No Audio Output"}}),
     }
     zips = sorted(PPLUS_CACHE.glob("pplus-*.zip"))
     if zips:
@@ -1972,6 +1975,9 @@ def main() -> None:
     p.add_argument("--player", type=int, default=9, help="the stand-in's test player number (default 9)")
     p.add_argument("--iso", help="Brawl disc image (default: config.json brawl_iso, or the checkout's)")
     p.add_argument("--once", action="store_true", help="leave after one match")
+    p.add_argument("--room", choices=["project-plus", "brawl"],
+                   help="host a room for this game (Project+, or vanilla Brawl) instead of searching the queue")
+    p.add_argument("--password", help="the room's password")
     p.set_defaults(func=brawlback_peer)
 
     sub.add_parser("status", help="server, builds, profiles, running clients").set_defaults(func=status)

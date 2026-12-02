@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import { DEV_BADGE, TROPHY_BADGE } from "@/components/name_badges/story_badges";
 
+import { roomStates } from "./brawlback_rooms.stories";
+import type { BrawlbackRoomsViewProps } from "./brawlback_rooms_view";
 import type { ModsViewProps } from "./mods_view";
 import { ModsView } from "./mods_view";
 
@@ -450,4 +452,33 @@ export const PublicRoomsNarrow = () => (
       ],
     }}
   />
+);
+
+/** Brawlback's rooms in their own section under ours (docs/design/brawlback-crossplay.md). */
+const brawlbackSection = (state: keyof typeof roomStates): BrawlbackRoomsViewProps => ({
+  state: roomStates[state],
+  onConnect: noop,
+  onCancelConnect: noop,
+  onSetUp: noop,
+  onJoin: noop,
+  onLeave: noop,
+  onCancelJob: noop,
+});
+
+export const BrawlbackRooms = () => (
+  <Frame state={{ builds, running: false, status: null }} brawlback={brawlbackSection("list")} />
+);
+
+/** No Brawlback account connected: its section is the title and Connect account. */
+export const BrawlbackNotConnected = () => (
+  <Frame state={{ builds, running: false, status: null }} brawlback={brawlbackSection("signedOut")} />
+);
+
+export const BrawlbackSettingUp = () => (
+  <Frame state={{ builds, running: false, status: null }} brawlback={brawlbackSection("settingUp")} />
+);
+
+/** In a Brawlback room: it is on top of the section with its members. */
+export const InBrawlbackRoom = () => (
+  <Frame state={{ builds, running: false, status: null }} brawlback={brawlbackSection("inRoomFour")} />
 );

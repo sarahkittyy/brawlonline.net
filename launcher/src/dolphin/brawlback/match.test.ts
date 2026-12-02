@@ -249,7 +249,7 @@ describe("what of a Brawlback release is installed", () => {
   const zip = (names: string[]) => ({ url: "", size: 0, entries: names.map(entry) });
   const files = new BrawlbackFiles(path.join("X", "brawlback"), "Dolphin.exe");
 
-  it("takes Dolphin and the Project+ config, and leaves symbols, other programs and other games", () => {
+  it("takes Dolphin and the game configs, and leaves symbols, other programs and the configs' SD cards", () => {
     const items = installItems(
       zip([
         "Brawlback Client/",
@@ -264,6 +264,7 @@ describe("what of a Brawlback release is installed", () => {
         "Brawlback Client/Dolphin/Sys/GameSettings/RSBE01.ini",
         "Brawlback Client/Dolphin/User/Launcher/Project+ Netplay Launcher.dol",
         "Brawlback Client/GameConfigs/project-plus/game.json",
+        "Brawlback Client/GameConfigs/vbrawl/game.json",
         "Brawlback Client/GameConfigs/vbrawl/vBrawl_V4.raw",
         "Brawlback Client/Dolphin/../../outside.txt",
         "Elsewhere/Dolphin/Qt6Gui.dll",
@@ -277,6 +278,7 @@ describe("what of a Brawlback release is installed", () => {
       "Dolphin/Sys/GameSettings/RSBE01.ini",
       "Dolphin/User/Launcher/Project+ Netplay Launcher.dol",
       "GameConfigs/project-plus/game.json",
+      "GameConfigs/vbrawl/game.json",
     ]);
   });
 

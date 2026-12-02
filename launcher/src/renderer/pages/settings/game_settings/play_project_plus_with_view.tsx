@@ -1,5 +1,7 @@
 // Settings > Game > "Play Project+ with" (play_project_plus_with_setting.tsx), the view only: no
-// settings or store reads at import, so stories can show it.
+// settings or store reads at import, so stories can show it. While EmissaryRecomp is the pick and Unranked also
+// searches Brawlback, its option says under it that Brawlback's matches don't use it
+// (docs/design/brawlback-crossplay.md).
 import type { EmissaryState } from "@dolphin/emissary/types";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Link from "@mui/material/Link";
@@ -7,6 +9,8 @@ import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Tooltip from "@mui/material/Tooltip";
 import React from "react";
+
+import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
 
 import { AddonsSettingsMessages } from "../addons_settings/addons_settings.messages";
 import { SettingItem } from "../setting_item_section";
@@ -17,6 +21,8 @@ export type PlayProjectPlusWithViewProps = {
   emissary: EmissaryState | null;
   disabled?: boolean;
   disabledReason?: string;
+  /** Unranked also searches Brawlback: its matches are played in Brawlback's Dolphin, whichever is picked here. */
+  brawlback?: boolean;
   onChange: (value: "dolphin" | "emissary") => void;
   onSetUp: () => void;
 };
@@ -32,6 +38,7 @@ export const PlayProjectPlusWithView = ({
   emissary,
   disabled,
   disabledReason,
+  brawlback,
   onChange,
   onSetUp,
 }: PlayProjectPlusWithViewProps) => {
@@ -97,6 +104,12 @@ export const PlayProjectPlusWithView = ({
               </span>
             }
           />
+          {/* Under EmissaryRecomp's label (in line with its text, after the radio), while it is the pick. */}
+          {brawlback && value === "emissary" && (
+            <div style={{ marginLeft: 35, marginBottom: 4, fontSize: 13 }}>
+              <BrawlbackEmissaryNotice />
+            </div>
+          )}
         </RadioGroup>
       </Tooltip>
     </SettingItem>

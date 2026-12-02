@@ -6,6 +6,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { brawlbackSearchesToo, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
 import { refreshEmissary, useEmissary, watchEmissary } from "@/lib/emissary/use_emissary";
 import { usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 
@@ -16,6 +17,7 @@ import { PlayProjectPlusWithView } from "./play_project_plus_with_view";
 export const PlayProjectPlusWithSetting = ({ disabled }: { disabled?: boolean }) => {
   const [value, setValue] = usePlayProjectPlusWith();
   const emissary = useEmissary((s) => s.state);
+  const brawlback = useBrawlbackState();
   const navigate = useNavigate();
   useEffect(() => {
     watchEmissary();
@@ -27,6 +29,7 @@ export const PlayProjectPlusWithSetting = ({ disabled }: { disabled?: boolean })
       emissary={emissary}
       disabled={disabled}
       disabledReason={Messages.closeDolphinToChange()}
+      brawlback={brawlbackSearchesToo(brawlback)}
       onChange={(v) => void setValue(v)}
       onSetUp={() => navigate(ADDONS_SETTINGS_PATH)}
     />

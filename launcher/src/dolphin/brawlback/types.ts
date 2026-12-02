@@ -22,8 +22,9 @@ export type BrawlbackJob = {
    * dolphin: Brawlback's Dolphin from its release. card: Project+'s unchanged SD card (copied from
    * the one on this PC when that is byte for byte the release's, downloaded otherwise).
    * disc: reading the Brawl disc image for its MD5.
+   * game: another game's files for a room (vanilla Brawl's SD card, out of Brawlback's release).
    */
-  kind: "dolphin" | "card" | "disc";
+  kind: "dolphin" | "card" | "disc" | "game";
   phase: "download" | "unpack" | "copy" | "verify";
   current: number;
   total: number;
@@ -57,11 +58,41 @@ export type BrawlbackMatch = {
 };
 
 /**
+ * Whether this launcher can play a Brawlback room's game. `setUp`: Brawlback's set-up is not done
+ * (no account, its Dolphin, the card or a disc). `download`: the game's files are a download away
+ * (vanilla Brawl's SD card, ~400 MB): joining gets them first. `no`: a game this launcher has no
+ * way to start (another disc, or a game config of the host's own).
+ */
+export type BrawlbackRoomPlayable = "yes" | "setUp" | "download" | "no";
+
+/** A room on Brawlback's side (its "lobbies"): any game its Dolphin plays, 2 to 4 players. */
+export type BrawlbackRoom = {
+  id: string;
+  name: string;
+  /** Brawlback's key for the game (`project-plus`, `brawl`, `dolphin:<disc>`, a config's own). */
+  game: string;
+  /** The game's name: ours for the games we know, else as the host's client named it. */
+  gameName: string;
+  players: number;
+  maxPlayers: number;
+  /** It asks for a password. */
+  locked: boolean;
+  playable: BrawlbackRoomPlayable;
+};
+
+/** The room the player is in. Its host starts the game; then it is a match (`match`). */
+export type BrawlbackJoinedRoom = BrawlbackRoom & {
+  members: { id: string; name: string; host: boolean; me: boolean }[];
+};
+
+/**
  * What stands between the player and crossplay, first one first (the card's state):
  * `unsupported` this platform has no Brawlback release; `signedOut` no Brawlback account connected;
  * `signingIn` the browser is open; `needsDolphin` / `needsCard` not downloaded (or a job runs:
  * `job`); `needsDisc` no disc, or it is not read yet; `discUnlisted` the disc is not one Brawlback
- * pairs; `off` the player turned crossplay off; `ready` Unranked searches both.
+ * pairs; `outdated` Brawlback's latest Dolphin does not take this launcher's tickets (Brawlback
+ * changed something: a launcher update has to follow; `error` has its Dolphin's own words);
+ * `off` the player turned crossplay off; `ready` Unranked searches both.
  */
 export type BrawlbackStatus =
   | "unsupported"
@@ -71,6 +102,7 @@ export type BrawlbackStatus =
   | "needsCard"
   | "needsDisc"
   | "discUnlisted"
+  | "outdated"
   | "off"
   | "ready";
 
@@ -98,6 +130,13 @@ export type BrawlbackState = {
   online: number | null;
   queue: BrawlbackQueue;
   match: BrawlbackMatch | null;
+  /**
+   * Brawlback's rooms, while a page lists them (`watchRooms`): null when nobody asked, the player
+   * is not signed in, or its server has not answered yet.
+   */
+  rooms: BrawlbackRoom[] | null;
+  /** The room the player is in, until they leave, it closes or its game starts. */
+  room: BrawlbackJoinedRoom | null;
   /** The last failure (sign-in, a download, the server), in its own words. */
   error: string | null;
 };
@@ -120,5 +159,18 @@ export interface BrawlbackService {
   cancelJob(): Promise<void>;
   /** Deletes Brawlback's Dolphin and the card copy. */
   remove(): Promise<void>;
+  /**
+   * A page that lists Brawlback's rooms is open (true) or closed (false): while one is, the
+   * launcher stays connected to Brawlback's server and keeps `rooms` fresh. Nothing happens for a
+   * player who is not signed in.
+   */
+  watchRooms(watching: boolean): Promise<void>;
+  /**
+   * Joins a room (`password` for a locked one). Resolves once in it (`room`); rejects with the
+   * server's reason (full, wrong password, gone) or when its game can't be played here. A room
+   * whose game needs a download gets it first (`job`), then joins.
+   */
+  joinRoom(id: string, password?: string): Promise<void>;
+  leaveRoom(): Promise<void>;
   onState(handle: (state: BrawlbackState) => void): () => void;
 }

@@ -1,32 +1,34 @@
-// Settings > Add-ons' Brawlback card (addons_settings.tsx), below EmissaryRecomp's: the player's Brawlback account,
-// the set-up that follows the sign-in by itself (Brawlback's Dolphin, Project+'s unchanged SD card, the disc's check)
-// as one row of three steps, and once it is done the link to Brawlback's server, the "Unranked also searches
-// Brawlback" switch, Disconnect and Remove (docs/design/brawlback-crossplay.md). A pure view of BrawlbackState.
+// Settings > Add-ons' Brawlback card (addons_settings.tsx), below EmissaryRecomp's and in its shape: the player's
+// Brawlback account with Disconnect, what is installed, the set-up that follows the sign-in by itself (Brawlback's
+// Dolphin, Project+'s unchanged SD card, the disc's check) as EmissaryRecomp's download shows (what runs, its bytes, a
+// bar and Cancel), and once it is done the "Unranked also searches Brawlback" switch and Open folder
+// (docs/design/brawlback-crossplay.md). One thing to do at a time: Retry only after an error stopped the set-up (Set
+// up after Cancel did), Choose disc image only when the disc is what stops it, Remove only once the account is
+// disconnected (what was downloaded stays then). While Play Project+ with says EmissaryRecomp and the switch is on, the card says that
+// Brawlback's matches don't use it. "outdated" (Brawlback's latest Dolphin refuses this launcher's tickets) is a state
+// of its own: the account, that Brawlback changed with its Dolphin's own words, and Retry; no switch. A pure view of
+// BrawlbackState.
 import { formatBytes } from "@common/disk_space";
 import type { BrawlbackJob, BrawlbackState } from "@dolphin/brawlback/types";
 import { BRAWLBACK_NAME, BRAWLBACK_SITE_URL } from "@dolphin/brawlback/types";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import FolderOpenRoundedIcon from "@mui/icons-material/FolderOpenRounded";
-import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
-import React, { useState } from "react";
+import { useState } from "react";
 
 import { PlayButtonMessages } from "@/app/header/play_button/play_button.messages";
+import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
 import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
 import { Toggle } from "@/components/form/toggle";
 import { PagedListStatusMessages } from "@/components/paged_list_status/paged_list_status.messages";
-import { SocialMessages } from "@/components/social/social.messages";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
-import type { BrawlbackStep, BrawlbackStepState } from "@/lib/brawlback/use_brawlback";
-import { BRAWLBACK_STEPS, brawlbackInSetUp, brawlbackJobPercent, brawlbackSteps } from "@/lib/brawlback/use_brawlback";
+import { brawlbackInSetUp, brawlbackJobPercent, brawlbackSearchesToo } from "@/lib/brawlback/use_brawlback";
 import { ModsMessages } from "@/pages/home/mods/mods.messages";
-import { SpectateMessages } from "@/pages/home/spectate/spectate.messages";
 
+import { GameSettingsMessages } from "../game_settings/game_settings.messages";
 import { SettingItem } from "../setting_item_section";
 import { AddonsSettingsMessages } from "./addons_settings.messages";
 import { BrawlbackMessages as Messages } from "./brawlback.messages";
@@ -37,6 +39,8 @@ export type BrawlbackSettingViewProps = {
   state: BrawlbackState | null;
   /** Settings `brawlbackCrossplay`: Unranked also searches Brawlback. */
   crossplay: boolean;
+  /** Settings `playProjectPlusWith` says EmissaryRecomp: Brawlback's matches are not played in it. */
+  emissary?: boolean;
   busy?: boolean;
   onConnect: () => void;
   onCancelConnect: () => void;
@@ -51,24 +55,11 @@ export type BrawlbackSettingViewProps = {
   onCrossplay: (value: boolean) => void;
 };
 
-const stepName = (step: BrawlbackStep): string =>
-  step === "dolphin" ? Messages.dolphin() : step === "card" ? ModsMessages.sdPart() : ModsMessages.disc();
-
-const StepIcon = ({ state }: { state: BrawlbackStepState }) => {
-  switch (state) {
-    case "done":
-      return <CheckCircleRoundedIcon />;
-    case "running":
-      return <CircularProgress size={14} thickness={5} color="inherit" />;
-    case "failed":
-      return <ErrorOutlineRoundedIcon />;
-    case "pending":
-      return <RadioButtonUncheckedRoundedIcon />;
-  }
-};
-
-/** What the running job does, in the launcher's words for it; nothing where it has none (the step's name says it). */
-const jobText = (job: BrawlbackJob): string => {
+/**
+ * What the running job does, in the launcher's words for it; nothing where it has none.
+ * A room's game ("game") downloads and verifies as the card does.
+ */
+export const brawlbackJobText = (job: BrawlbackJob): string => {
   switch (job.phase) {
     case "download":
       return AddonsSettingsMessages.jobDownload();
@@ -85,27 +76,16 @@ const jobText = (job: BrawlbackJob): string => {
   }
 };
 
-/** The link to Brawlback's server: a dot and its players online, or that it is (re)connecting. Nothing while off. */
-const Connection = ({ state }: { state: BrawlbackState }) => {
-  switch (state.connection) {
-    case "online":
-      return (
-        <span className={styles.connection} data-testid="brawlback-connection" data-connection="online">
-          <span className={styles.onlineDot} />
-          {state.online != null ? SocialMessages.playersOnline(state.online) : SocialMessages.online()}
-        </span>
-      );
-    case "connecting":
-    case "retrying":
-      return (
-        <span className={styles.connection} data-testid="brawlback-connection" data-connection={state.connection}>
-          <CircularProgress size={11} thickness={5} color="inherit" />
-          {state.connection === "connecting" ? SocialMessages.connecting() : SpectateMessages.statusReconnecting()}
-        </span>
-      );
-    case "off":
-      return null;
-  }
+/**
+ * The running job on one line (this card, and Other Games' Brawlback section): what it is for where its words don't
+ * say (Brawlback's Dolphin, the SD card), what it does, and its bytes. "SD card · Downloading 730 MB / 1.9 GB".
+ */
+export const brawlbackJobLine = (job: BrawlbackJob): string => {
+  const what = job.kind === "dolphin" ? Messages.dolphin() : job.kind === "card" ? ModsMessages.sdPart() : "";
+  const does = [brawlbackJobText(job), job.total > 0 ? `${formatBytes(job.current)} / ${formatBytes(job.total)}` : ""]
+    .filter(Boolean)
+    .join(" ");
+  return [what, does].filter(Boolean).join(" · ");
 };
 
 const Avatar = ({ url }: { url: string | null }) => {
@@ -125,6 +105,7 @@ const Avatar = ({ url }: { url: string | null }) => {
 export const BrawlbackSettingView = ({
   state,
   crossplay,
+  emissary,
   busy,
   onConnect,
   onCancelConnect,
@@ -144,10 +125,11 @@ export const BrawlbackSettingView = ({
   const installed = state.dolphin.installed;
   const signedIn = account != null && status !== "signedOut" && status !== "signingIn";
   const setUp = brawlbackInSetUp(state);
-  const steps = brawlbackSteps(state);
   const done = status === "off" || status === "ready";
-  const noDisc = status === "needsDisc" && state.disc.status === "none";
-  // Something of Brawlback's is on disk: Remove deletes it, also after Disconnect (which keeps it).
+  const outdated = status === "outdated";
+  // The disc is what stops the set-up: the way on is another disc (its check follows by itself), not Retry.
+  const needsDisc = (status === "needsDisc" && state.disc.status === "none") || status === "discUnlisted";
+  // Disconnect keeps what was downloaded: Remove deletes it, once the account is disconnected.
   const onDisk = installed != null || state.cardReady;
   return (
     <SettingItem
@@ -160,21 +142,28 @@ export const BrawlbackSettingView = ({
     >
       <div className={styles.card} data-testid="brawlback-card" data-status={status}>
         {signedIn ? (
-          <div className={styles.account} data-testid="brawlback-account">
-            <Avatar url={account.avatarUrl} />
-            <span className={styles.accountName}>{account.displayName}</span>
-            {done && <Connection state={state} />}
-            <Button
-              className={styles.right}
-              size="small"
-              variant="outlined"
-              color="secondary"
-              disabled={busy}
-              onClick={onDisconnect}
-            >
-              {TwitchMessages.disconnect()}
-            </Button>
-          </div>
+          <>
+            <div className={styles.account} data-testid="brawlback-account">
+              <Avatar url={account.avatarUrl} />
+              <span className={styles.accountName}>{account.displayName}</span>
+              <Button
+                className={styles.right}
+                size="small"
+                variant="outlined"
+                color="secondary"
+                disabled={busy}
+                onClick={onDisconnect}
+              >
+                {TwitchMessages.disconnect()}
+              </Button>
+            </div>
+            <div className={styles.row}>
+              <span className={styles.rowLabel}>{AddonsSettingsMessages.installed()}</span>
+              <span className={installed ? styles.rowValue : undefined} data-testid="brawlback-installed">
+                {installed ? installed.version : AddonsSettingsMessages.notInstalled()}
+              </span>
+            </div>
+          </>
         ) : (
           <div className={styles.description}>
             {Messages.crossplay()}
@@ -190,32 +179,7 @@ export const BrawlbackSettingView = ({
           </div>
         )}
 
-        {installed && !setUp && (
-          <div className={styles.row}>
-            <span className={styles.rowLabel}>{AddonsSettingsMessages.installed()}</span>
-            <span data-testid="brawlback-installed">
-              {Messages.dolphin()} {installed.version}
-            </span>
-          </div>
-        )}
-
-        {setUp && (
-          <div className={styles.steps} data-testid="brawlback-steps">
-            {BRAWLBACK_STEPS.map((step, i) => (
-              <React.Fragment key={step}>
-                {i > 0 && <span className={styles.stepLine} />}
-                <span className={styles.step} data-step={step} data-state={steps[step]}>
-                  <span className={styles.stepIcon}>
-                    <StepIcon state={steps[step]} />
-                  </span>
-                  {stepName(step)}
-                </span>
-              </React.Fragment>
-            ))}
-          </div>
-        )}
-
-        {!job && noDisc && (
+        {!job && status === "needsDisc" && state.disc.status === "none" && (
           <div className={styles.note} data-testid="brawlback-note">
             {AddonsSettingsMessages.statusText("needsDisc")}
           </div>
@@ -226,7 +190,13 @@ export const BrawlbackSettingView = ({
             {state.disc.md5 && <div className={styles.md5}>{state.disc.md5}</div>}
           </div>
         )}
-        {state.error && !job && (
+        {!job && outdated && (
+          <div className={styles.note} data-testid="brawlback-note">
+            {Messages.outdated()}
+            {state.error && <div className={styles.md5}>{state.error}</div>}
+          </div>
+        )}
+        {state.error && !job && !outdated && (
           <div className={styles.error} data-testid="brawlback-error">
             {state.error}
           </div>
@@ -237,14 +207,13 @@ export const BrawlbackSettingView = ({
             <Toggle value={crossplay} onChange={onCrossplay} label={Messages.crossplay()} />
           </div>
         )}
+        {/* Under the switch it is about, and only while that is on (and not while outdated): no match of Brawlback's is
+            played otherwise. */}
+        {emissary && brawlbackSearchesToo(state) && <BrawlbackEmissaryNotice className={styles.emissary} />}
 
         {job ? (
           <div className={styles.job} data-testid="brawlback-job">
-            <div className={styles.jobText}>
-              {[jobText(job), job.total > 0 ? `${formatBytes(job.current)} / ${formatBytes(job.total)}` : ""]
-                .filter(Boolean)
-                .join(" ")}
-            </div>
+            <div className={styles.jobText}>{brawlbackJobLine(job)}</div>
             <div className={styles.jobBar}>
               <LinearProgress
                 style={{ flex: 1, borderRadius: 2 }}
@@ -263,7 +232,6 @@ export const BrawlbackSettingView = ({
                 size="small"
                 variant="contained"
                 color="secondary"
-                startIcon={<BrawlbackMark size={14} />}
                 disabled={busy}
                 onClick={onConnect}
                 data-testid="brawlback-connect"
@@ -288,21 +256,24 @@ export const BrawlbackSettingView = ({
                 </Button>
               </>
             )}
-            {setUp && (noDisc || status === "discUnlisted") && (
+            {setUp && needsDisc && (
               <Button size="small" variant="contained" color="secondary" onClick={onChooseDisc}>
                 {AddonsSettingsMessages.chooseDisc()}
               </Button>
             )}
-            {setUp && !noDisc && (
+            {/* The set-up again: Retry after an error stopped it, Set up after Cancel did (nothing failed). While
+                outdated Retry only looks again (the way on is a launcher update), so it is not the card's framed
+                button. */}
+            {((setUp && !needsDisc) || outdated) && (
               <Button
                 size="small"
-                variant={status === "discUnlisted" ? "outlined" : "contained"}
+                variant={outdated ? "outlined" : "contained"}
                 color="secondary"
                 disabled={busy}
                 onClick={onRetry}
                 data-testid="brawlback-retry"
               >
-                {PagedListStatusMessages.retry()}
+                {state.error || outdated ? PagedListStatusMessages.retry() : GameSettingsMessages.emissarySetUp()}
               </Button>
             )}
             {done && (
@@ -316,7 +287,7 @@ export const BrawlbackSettingView = ({
                 {AddonsSettingsMessages.openFolder()}
               </Button>
             )}
-            {onDisk && status !== "signingIn" && (
+            {status === "signedOut" && onDisk && (
               <Button
                 className={styles.right}
                 size="small"

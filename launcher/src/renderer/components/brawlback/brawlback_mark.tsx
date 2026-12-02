@@ -2,9 +2,11 @@ import { BRAWLBACK_NAME } from "@dolphin/brawlback/types";
 import type { CSSProperties } from "react";
 
 /**
- * Brawlback's logomark (brawlback.gg; its client's assets/brawlback-logomark.svg), in the text's colour: wherever
- * the launcher says "this is Brawlback's side" (docs/design/brawlback-crossplay.md): the Add-ons card, the sidebar's
- * search and match, the Unranked button. `size` is its height; it is about 6% wider than tall.
+ * Brawlback's logomark (brawlback.gg; its client's assets/brawlback-logomark.svg), in the text's colour. It stands
+ * beside Brawlback's name where its things are (the Add-ons card's and Other Games' section's titles) and alone only
+ * in the sidebar, where there is no room for the name: after a search that also runs on Brawlback, and as the picture
+ * of a Brawlback room or match (docs/design/brawlback-crossplay.md). `size` is its height; it is about 6% wider than
+ * tall.
  */
 export const BrawlbackMark = ({
   size = 14,

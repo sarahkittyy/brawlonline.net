@@ -45,3 +45,27 @@
   inset: 0;
   margin: auto;
 }
+
+/* Brawlback crossplay: where Unranked searches, under its button across both columns, closer to it than to Ranked's.
+   Wider than the two, it widens the statuses' column only (an item across a flexible track leaves the buttons'
+   column alone). */
+.withChoice {
+  grid-template-columns: max-content 1fr;
+}
+
+.choiceRow {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin: -1px 0 5px;
+}
+
+/* The sentence under the choice, in the statuses' size: as wide as the buttons' grid, never widening it (it wraps
+   instead). */
+.choiceNotice {
+  width: 0;
+  min-width: 100%;
+  font-size: 12px;
+}

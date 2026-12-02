@@ -75,6 +75,8 @@ export async function signInWithBrowser(opts: {
   openUrl: (url: string) => Promise<void> | void;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Brawlback's client id at WorkOS, when its release names another than the one known here. */
+  clientId?: string;
   /** The page the browser shows once the launcher has the answer. */
   page?: (ok: boolean) => string;
 }): Promise<SignInResult> {
@@ -127,7 +129,17 @@ export async function signInWithBrowser(opts: {
           reject(new Error(answer.error));
         }
       });
-      Promise.resolve(opts.openUrl(authorizeUrl({ mode: opts.mode, redirectUri, state, challenge }))).catch(reject);
+      Promise.resolve(
+        opts.openUrl(
+          authorizeUrl({
+            mode: opts.mode,
+            redirectUri,
+            state,
+            challenge,
+            ...(opts.clientId ? { clientId: opts.clientId } : {}),
+          }),
+        ),
+      ).catch(reject);
     });
   } finally {
     clearTimeout(timer);

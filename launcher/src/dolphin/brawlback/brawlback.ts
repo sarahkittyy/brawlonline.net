@@ -13,10 +13,11 @@
 
 import type { SocialState } from "@social/types";
 import fs from "fs";
+import path from "path";
 import { throttleProgress } from "utils/copy_file";
 
 import { SignInCancelled, signInWithBrowser } from "./auth";
-import type { BrawlbackRelease, CardImage, InstallState } from "./install";
+import type { BrawlbackRelease, CardImage, InstalledGame, InstallState } from "./install";
 import {
   BrawlbackCancelled,
   BrawlbackFiles,
@@ -25,25 +26,38 @@ import {
   discMd5,
   dolphinDownloadBytes,
   ensureCard,
+  ensureGameCard,
   installDolphin,
   latestRelease,
   platformPackage,
+  releaseSettings,
   removeAll,
+  validateTicket,
 } from "./install";
-import type { MatchRun } from "./match";
-import { carryOverSettings, runMatch } from "./match";
+import type { MatchGame, MatchRun } from "./match";
+import { carryOverSettings, pplusMatchGame, runMatch } from "./match";
 import type { PeerPingRequest, PeerPingResult } from "./peer_ping";
 import { runPeerPing } from "./peer_ping";
-import type { MatchFound, MatchProbe, ServerEvent } from "./protocol";
-import { BRAWLBACK_PPLUS_CARD, BRAWLBACK_PPLUS_GAME, gameHashes, parseServerEvent, queueJoinRequest } from "./protocol";
+import type { BrawlbackUser, LobbySummary, MatchFound, MatchProbe, ServerEvent } from "./protocol";
+import {
+  BRAWLBACK_PPLUS_CARD,
+  BRAWLBACK_PPLUS_GAME,
+  gameHashes,
+  launchTicket,
+  parseServerEvent,
+  queueJoinRequest,
+} from "./protocol";
 import type { BrawlbackSession } from "./server_api";
-import { BrawlbackServerApi, BrawlbackSignedOut } from "./server_api";
+import { BRAWLBACK_SERVER, BrawlbackServerApi, BrawlbackSignedOut } from "./server_api";
 import type {
   BrawlbackConnection,
   BrawlbackDiscStatus,
   BrawlbackJob,
+  BrawlbackJoinedRoom,
   BrawlbackMatch,
   BrawlbackQueue,
+  BrawlbackRoom,
+  BrawlbackRoomPlayable,
   BrawlbackState,
   BrawlbackStatus,
 } from "./types";
@@ -65,13 +79,25 @@ export function ourSearchOf(state: Pick<SocialState, "queue">, gameOpen: boolean
 /** Brawlback's own default for the highest ping a match may have. */
 export const MAX_MATCH_PING_MS = 150;
 const RECONNECT_MS = [1000, 2000, 5000, 10_000];
+/** A search or a room list that starts this long after the last look for a newer Brawlback release looks again first. */
+export const UPDATE_CHECK_FRESH_MS = 30 * 60 * 1000;
+/** How often the room list is asked for while a page shows it. */
+const ROOMS_EVERY_MS = 5000;
+/** How long the server has to answer a join. */
+const JOIN_TIMEOUT_MS = 10_000;
 
 export type BrawlbackOptions = {
   /** `<netplay>/brawlback`. */
   root: string;
   platform?: NodeJS.Platform;
   arch?: string;
-  serverUrl: string;
+  /**
+   * Brawlback's server, when it is not the installed release's own (tests and staging: a stand-in).
+   * Otherwise the address the installed release's client is built with, else the one known here.
+   */
+  serverUrl?: string;
+  /** This launcher's version: the compatibility check is asked again after a launcher update. */
+  launcherVersion?: string;
   userAgent?: string;
   fetch?: typeof fetch;
   /** Opens the sign-in page in the player's browser. */
@@ -93,6 +119,8 @@ export type BrawlbackOptions = {
   closeOurGame: () => Promise<void>;
   /** Extra arguments for Brawlback's Dolphin (tests). */
   dolphinArgs?: readonly string[];
+  /** Dolphin.ini settings written over everything else before a match (tests and staging: no sound). */
+  dolphinIni?: Record<string, Record<string, string>>;
   /** A local release zip address instead of GitHub's latest (tests). */
   release?: BrawlbackRelease;
   /** Project+'s release zip from another address (tests). */
@@ -102,6 +130,9 @@ export type BrawlbackOptions = {
   log: (message: string) => void;
   onChange: (state: BrawlbackState) => void;
   // Test hooks.
+  releaseSettings?: typeof releaseSettings;
+  validateTicket?: typeof validateTicket;
+  now?: () => number;
   openSocket?: (url: string, handlers: WsHandlers) => Promise<WsConnection>;
   peerPing?: (request: PeerPingRequest, signal?: AbortSignal) => Promise<PeerPingResult>;
   startMatch?: typeof runMatch;
@@ -112,9 +143,10 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 
 export class Brawlback {
   readonly files: BrawlbackFiles;
-  private readonly api: BrawlbackServerApi;
   private readonly pkg: { asset: string; executable: string } | null;
-  private readonly card: CardImage;
+  private serverApi: BrawlbackServerApi | null = null;
+  /** When a newer release was last looked for (0: not since the launcher started). */
+  private lastUpdateCheck = 0;
 
   private session: BrawlbackSession | null = null;
   private loaded: Promise<void> | null = null;
@@ -148,14 +180,49 @@ export class Brawlback {
   private probe: AbortController | null = null;
   private match: BrawlbackMatch | null = null;
   private matchRun: MatchRun | null = null;
+  /** The installed game configs the launcher can start, by Brawlback's key. */
+  private games = new Map<string, InstalledGame>();
+  /** Whether each game's own SD card file (vanilla Brawl's) is there. */
+  private gameCards = new Map<string, boolean>();
+  private watchingRooms = false;
+  private rooms: LobbySummary[] | null = null;
+  private roomsTimer: ReturnType<typeof setInterval> | null = null;
+  private room: { lobby: LobbySummary; hostId: string; members: BrawlbackUser[] } | null = null;
+  /** A join waiting for the server's answer. */
+  private joining: { resolve: () => void; reject: (err: Error) => void } | null = null;
+  /** A game's download for a room. */
+  private gameJob: AbortController | null = null;
   private disposed = false;
 
   constructor(private readonly opts: BrawlbackOptions) {
     this.pkg = platformPackage(opts.platform ?? process.platform, opts.arch ?? process.arch);
     this.files = new BrawlbackFiles(opts.root, this.pkg?.executable ?? "Dolphin");
-    this.api = new BrawlbackServerApi(opts.serverUrl, opts.fetch ?? fetch, opts.userAgent);
-    this.card = opts.card ?? BRAWLBACK_PPLUS_CARD;
     this.cardBytes = this.card.bytes;
+  }
+
+  /**
+   * The Project+ card Brawlback's players use: the one the installed release's client requires,
+   * when that could be read, else the one known here.
+   */
+  private get card(): CardImage {
+    return this.opts.card ?? this.install.settings?.card ?? BRAWLBACK_PPLUS_CARD;
+  }
+
+  /** Brawlback's server, as the installed release's client is built to find it. */
+  private get api(): BrawlbackServerApi {
+    const url = this.opts.serverUrl ?? this.install.settings?.serverUrl ?? BRAWLBACK_SERVER;
+    if (this.serverApi?.serverUrl !== url) {
+      this.serverApi = new BrawlbackServerApi(url, this.opts.fetch ?? fetch, this.opts.userAgent);
+    }
+    return this.serverApi;
+  }
+
+  private now(): number {
+    return this.opts.now?.() ?? Date.now();
+  }
+
+  private launcherVersion(): string {
+    return this.opts.launcherVersion ?? "dev";
   }
 
   // ---- state ----
@@ -172,6 +239,10 @@ export class Brawlback {
     }
     if (!this.install.dolphin || !this.dolphinComplete) {
       return "needsDolphin";
+    }
+    const compat = this.install.dolphin.compat;
+    if (compat && !compat.ok && compat.launcher === this.launcherVersion()) {
+      return "outdated";
     }
     if (!this.cardIsReady) {
       return "needsCard";
@@ -203,7 +274,24 @@ export class Brawlback {
       online: this.online,
       queue: this.queue,
       match: this.match ? { ...this.match, opponents: [...this.match.opponents] } : null,
-      error: this.error,
+      rooms: this.rooms ? this.rooms.map((lobby) => this.roomOf(lobby)) : null,
+      room: this.room ? this.joinedRoom(this.room) : null,
+      // What its Dolphin said when it refused our tickets stays with the `outdated` state.
+      error: this.error ?? (this.status() === "outdated" ? this.install.dolphin?.compat?.reason || null : null),
+    };
+  }
+
+  private joinedRoom(room: NonNullable<Brawlback["room"]>): BrawlbackJoinedRoom {
+    const me = this.session?.account.id;
+    return {
+      ...this.roomOf(room.lobby),
+      players: Math.max(room.lobby.players, room.members.length),
+      members: room.members.map((member) => ({
+        id: member.id,
+        name: member.display_name,
+        host: member.id === room.hostId,
+        me: member.id === me,
+      })),
     };
   }
 
@@ -238,6 +326,17 @@ export class Brawlback {
       } catch (err) {
         this.opts.log(`Brawlback's game config can't be read: ${messageOf(err)}`);
         this.dolphinComplete = false;
+      }
+    }
+    this.games = this.dolphinComplete ? await this.files.readGames() : new Map();
+    this.gameCards = new Map();
+    for (const [key, game] of this.games) {
+      if (game.config.card?.kind === "file") {
+        const stat = await fs.promises.stat(path.join(game.folder, game.config.card.file)).catch(() => null);
+        this.gameCards.set(
+          key,
+          stat?.isFile() === true && !fs.existsSync(`${path.join(game.folder, game.config.card.file)}.part`),
+        );
       }
     }
     this.readCachedDisc();
@@ -320,6 +419,7 @@ export class Brawlback {
           mode,
           openUrl: this.opts.openUrl,
           signal: abort.signal,
+          ...(this.install.settings?.workosClientId ? { clientId: this.install.settings.workosClientId } : {}),
         });
         session = await this.api.createSession(answer.code, answer.codeVerifier);
       }
@@ -407,6 +507,7 @@ export class Brawlback {
 
     // 1. Brawlback's Dolphin. Never replaced under a match.
     if ((!this.dolphinComplete || checkLatest) && !this.matchRun) {
+      this.lastUpdateCheck = this.now();
       let release: BrawlbackRelease | null = this.opts.release ?? null;
       if (!release) {
         try {
@@ -439,6 +540,7 @@ export class Brawlback {
         }
       }
       await this.readDisk();
+      await this.followRelease();
       this.changed();
     }
     signal.throwIfAborted();
@@ -471,6 +573,108 @@ export class Brawlback {
 
     // 3. The disc.
     await this.checkDisc(signal);
+  }
+
+  /**
+   * After an install or an update, and after a launcher update: what the installed release's own
+   * client is built with (its server, its sign-in client id, the Project+ card it requires), read
+   * from its source at the release's tag; and whether its Dolphin takes this launcher's tickets,
+   * asked of that Dolphin. So a Brawlback release that moves its server or its card is followed by
+   * itself, and one that changes its tickets turns crossplay off with its reason (`outdated`)
+   * instead of failing matches.
+   */
+  private async followRelease(): Promise<void> {
+    const installed = this.install.dolphin;
+    if (!installed || !this.dolphinComplete) {
+      return;
+    }
+    if (this.install.settings?.version !== installed.version) {
+      // A release from a file (tests, staging) has no tag to read from.
+      const read = this.opts.releaseSettings ?? (this.opts.release ? null : releaseSettings);
+      if (read) {
+        const settings = await read(installed.version, this.opts.fetch ?? fetch);
+        const before = this.card;
+        this.install = await this.files.update((state) => {
+          state.settings = { ...settings, version: installed.version };
+        });
+        this.opts.log(
+          `Brawlback ${installed.version}: server ${settings.serverUrl ?? "(as known)"}, card ${
+            settings.card?.sha256.slice(0, 12) ?? "(as known)"
+          }`,
+        );
+        if (this.card.sha256 !== before.sha256 || this.card.bytes !== before.bytes) {
+          this.opts.log("Brawlback requires another Project+ card now: getting it");
+        }
+        await this.readDisk();
+      }
+    }
+    const asked = this.install.dolphin?.compat;
+    if (!asked || asked.launcher !== this.launcherVersion()) {
+      let answer: { ok: boolean; reason: string };
+      try {
+        const sample = launchTicket({
+          match: {
+            type: "match_found",
+            contract_version: 1,
+            match_id: "compatibility-check",
+            player_id: "one",
+            seat: 1,
+            players: ["one", "two"].map((id, index) => ({
+              player_id: id,
+              display_name: id,
+              seat: index + 1,
+              controller_type: "gamecube" as const,
+              controller_tag: "",
+              controller_profile: "",
+            })),
+            rendezvous_addr: "127.0.0.1:9",
+            rendezvous_token: "check",
+            expires_at: new Date(this.now() + 60_000).toISOString(),
+            test_solo: false,
+            game: BRAWLBACK_PPLUS_GAME,
+            input_delay_mode: "safe",
+            frame_boundary: this.frameBoundary,
+          },
+          paths: {
+            geckoCodes: "",
+            card: this.files.card,
+            launcher: this.files.launcher,
+            disc: this.disc.path ?? "",
+            nand: this.files.nand,
+            status: `${this.files.tickets}/compatibility-check.status.json`,
+            replays: this.files.replays,
+          },
+          video: {
+            backend: process.platform === "win32" ? "D3D" : "Vulkan",
+            internalResolution: 1,
+            aspectRatio: 5,
+            fullscreen: false,
+          },
+          geckoCodes: null,
+          saveReplays: false,
+          game: (await pplusMatchGame(this.files)).ticket,
+        });
+        answer = await (this.opts.validateTicket ?? validateTicket)(this.files, sample);
+      } catch (err) {
+        // The check itself could not run: nothing is known, so nothing is turned off.
+        this.opts.log(`Brawlback's Dolphin could not be asked about tickets: ${messageOf(err)}`);
+        return;
+      }
+      const launcher = this.launcherVersion();
+      this.install = await this.files.update((state) => {
+        if (state.dolphin) {
+          state.dolphin.compat = { launcher, ok: answer.ok, reason: answer.reason };
+        }
+      });
+      if (answer.ok) {
+        this.opts.log(`Brawlback's Dolphin ${installed.version} takes this launcher's tickets`);
+      } else {
+        this.error = answer.reason;
+        this.opts.log(
+          `Brawlback's Dolphin ${installed.version} does not take this launcher's tickets (${answer.reason}): crossplay is off until the launcher follows`,
+        );
+      }
+    }
   }
 
   private async checkDisc(signal: AbortSignal): Promise<void> {
@@ -515,8 +719,14 @@ export class Brawlback {
     this.reconcile();
   }
 
+  /** Resolves once no set-up is running (a cancelled one has let go of its files). */
+  async settled(): Promise<void> {
+    await this.setUpRun?.done;
+  }
+
   cancelJob(): void {
     this.setUpRun?.abort.abort();
+    this.gameJob?.abort();
   }
 
   /** Deletes Brawlback's Dolphin and the card. Not during a match. */
@@ -534,15 +744,37 @@ export class Brawlback {
     this.changed();
   }
 
+  /**
+   * A search or a room list is about to use Brawlback's server: when the last look for a newer
+   * release is not recent, look again first (its players are on the newest by then, and Dolphins
+   * of two releases do not play each other). The search waits for an update that is found.
+   */
+  private lookForUpdateFirst(): void {
+    if (this.lastUpdateCheck !== 0 && this.now() - this.lastUpdateCheck < UPDATE_CHECK_FRESH_MS) {
+      return;
+    }
+    if (this.session && this.dolphinComplete && !this.setUpRun && !this.matchRun && !this.room && !this.gameJob) {
+      this.lastUpdateCheck = this.now();
+      void this.setUp({ checkLatest: true });
+    }
+  }
+
   /** A newer release, looked up now and then (and installed when nothing is being played). */
   async checkForUpdate(): Promise<void> {
     await this.load();
-    if (this.session && this.dolphinComplete && !this.matchRun && this.queue === "idle") {
+    if (
+      this.session &&
+      this.dolphinComplete &&
+      !this.matchRun &&
+      this.queue === "idle" &&
+      !this.room &&
+      !this.gameJob
+    ) {
       await this.setUp({ checkLatest: true });
     }
   }
 
-  // ---- the two searches ----
+  // ---- the link: the search beside ours, and Brawlback's rooms ----
 
   /** True while Brawlback's Dolphin runs a match (or our game is closing for one). */
   inMatch(): boolean {
@@ -558,27 +790,92 @@ export class Brawlback {
   }
 
   /** Whether Brawlback's queue should be searched right now. */
-  private wanted(): boolean {
+  private searchWanted(): boolean {
     return this.status() === "ready" && this.ourSearch === "searching" && !this.match && !this.setUpRun;
   }
 
-  /** Brings the link and the queue in line with `wanted()`. */
+  /** Whether the link is needed for Brawlback's rooms: a page lists them, or the player is in one. */
+  private roomsWanted(): boolean {
+    return (
+      this.session !== null && this.pkg !== null && (this.watchingRooms || this.room !== null || this.joining !== null)
+    );
+  }
+
+  private linkWanted(): boolean {
+    return this.searchWanted() || this.roomsWanted() || this.match !== null;
+  }
+
+  /** Opens or closes the link as needed, and brings the queue and the room list in line. */
   private reconcile(): void {
-    if (this.disposed || this.match) {
+    if (this.disposed) {
       return;
     }
-    if (this.wanted()) {
+    if (this.linkWanted()) {
       if (!this.socket && this.connection === "off") {
+        this.lookForUpdateFirst();
         void this.openLink();
+      } else if (this.socket && this.connection === "online") {
+        this.syncLink();
       }
     } else if (this.socket || this.connection !== "off") {
-      this.dropLink("no search");
+      this.dropLink("nothing to do there");
+      this.changed();
+    }
+  }
+
+  /** On an open link: join or leave the queue, and list the rooms while a page shows them. */
+  private syncLink(): void {
+    if (this.searchWanted()) {
+      void this.joinQueue();
+    } else if (this.queue !== "idle") {
+      this.probe?.abort();
+      this.probe = null;
+      this.send({ action: "queue_leave" });
+      this.queue = "idle";
+      this.changed();
+    }
+    if (this.watchingRooms) {
+      if (!this.roomsTimer) {
+        this.requestRooms();
+        this.roomsTimer = setInterval(() => this.requestRooms(), ROOMS_EVERY_MS);
+      }
+    } else {
+      this.stopListingRooms();
+    }
+  }
+
+  private requestRooms(): void {
+    this.send({ action: "game_lobbies_list", query: "" });
+  }
+
+  private stopListingRooms(): void {
+    if (this.roomsTimer) {
+      clearInterval(this.roomsTimer);
+      this.roomsTimer = null;
+    }
+    if (this.rooms !== null) {
+      this.rooms = null;
       this.changed();
     }
   }
 
   private send(message: object): boolean {
     return this.socket?.send(JSON.stringify(message)) ?? false;
+  }
+
+  /** What a lost or closed link takes with it. */
+  private linkGone(why: string): void {
+    this.probe?.abort();
+    this.probe = null;
+    if (this.roomsTimer) {
+      clearInterval(this.roomsTimer);
+      this.roomsTimer = null;
+    }
+    this.queue = "idle";
+    this.rooms = null;
+    // The server takes a player who is gone out of their room.
+    this.room = null;
+    this.joining?.reject(new Error(why));
   }
 
   /** Leaves the queue and closes the link, for good (no reconnect). */
@@ -588,18 +885,19 @@ export class Brawlback {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    this.probe?.abort();
-    this.probe = null;
     if (this.socket) {
       if (this.queue !== "idle") {
         this.send({ action: "queue_leave" });
+      }
+      if (this.room) {
+        this.send({ action: "game_lobby_leave" });
       }
       this.opts.log(`Leaving Brawlback's server (${why})`);
       this.socket.close();
       this.socket = null;
     }
+    this.linkGone("Brawlback's server did not answer.");
     this.connection = "off";
-    this.queue = "idle";
     this.online = null;
     this.reconnects = 0;
   }
@@ -648,14 +946,12 @@ export class Brawlback {
     }
   }
 
-  /** The link went away by itself: try again while it is still wanted (or a match needs it). */
+  /** The link went away by itself: try again while something still needs it. */
   private onLinkLost(reason: string): void {
     this.opts.log(`The link to Brawlback's server was lost: ${reason}`);
     this.socket = null;
-    this.queue = "idle";
-    this.probe?.abort();
-    this.probe = null;
-    if (this.disposed || !(this.wanted() || this.match)) {
+    this.linkGone("Brawlback's server did not answer.");
+    if (this.disposed || !this.linkWanted()) {
       this.connection = "off";
       this.changed();
       return;
@@ -667,7 +963,7 @@ export class Brawlback {
     const id = this.linkId;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (id === this.linkId && (this.wanted() || this.match)) {
+      if (id === this.linkId && this.linkWanted()) {
         void this.openLink();
       } else if (id === this.linkId) {
         this.connection = "off";
@@ -692,7 +988,7 @@ export class Brawlback {
         // Do Not Disturb: the launcher shows none of Brawlback's challenges or invites.
         this.send({ action: "availability_update", availability: "away" });
         this.changed();
-        void this.joinQueue();
+        this.syncLink();
         break;
       case "presence_summary":
         this.online = event.online_count;
@@ -711,6 +1007,30 @@ export class Brawlback {
       case "match_cancelled":
         this.onMatchCancelled(event.match_id, event.reason);
         break;
+      case "game_lobby_list":
+        if (this.watchingRooms) {
+          this.rooms = event.lobbies;
+          this.changed();
+        }
+        break;
+      case "game_lobby_snapshot":
+        this.room = { lobby: event.lobby, hostId: event.hostId, members: event.members };
+        this.joining?.resolve();
+        this.changed();
+        break;
+      case "game_lobby_left":
+        this.room = null;
+        this.changed();
+        this.reconcile();
+        break;
+      case "game_lobby_closed":
+        if (!this.room || this.room.lobby.id === event.lobbyId || !event.lobbyId) {
+          this.room = null;
+          this.error = event.reason || null;
+          this.changed();
+          this.reconcile();
+        }
+        break;
       case "moderation_notice":
         if (event.command === "ban") {
           this.error = `Brawlback: ${event.reason}`;
@@ -720,8 +1040,13 @@ export class Brawlback {
         break;
       case "error":
         this.opts.log(`Brawlback's server says: ${event.error}`);
-        this.error = event.error;
-        this.changed();
+        if (this.joining) {
+          // The answer to the join: whoever asked shows it.
+          this.joining.reject(new Error(event.error));
+        } else {
+          this.error = event.error;
+          this.changed();
+        }
         break;
       default:
         break;
@@ -729,7 +1054,7 @@ export class Brawlback {
   }
 
   private async joinQueue(): Promise<void> {
-    if (!this.wanted() || !this.socket || this.queue !== "idle" || !this.disc.md5) {
+    if (!this.searchWanted() || !this.socket || this.queue !== "idle" || !this.disc.md5) {
       return;
     }
     const id = this.linkId;
@@ -740,7 +1065,7 @@ export class Brawlback {
         discMd5: this.disc.md5,
         knownGoodDiscs: this.knownGoodDiscs,
       });
-      if (id !== this.linkId || !this.wanted() || !this.socket) {
+      if (id !== this.linkId || !this.searchWanted() || !this.socket || this.queue !== "idle") {
         return;
       }
       this.send(
@@ -782,7 +1107,7 @@ export class Brawlback {
       return;
     }
     this.probe = null;
-    const accepted = result.state === "complete" && result.pingMs <= MAX_MATCH_PING_MS && this.wanted();
+    const accepted = result.state === "complete" && result.pingMs <= MAX_MATCH_PING_MS && this.searchWanted();
     this.opts.log(
       `Brawlback connection check ${probe.candidate_id.slice(0, 8)}: ${
         result.state === "complete" ? `${result.pingMs} ms` : result.reason
@@ -798,22 +1123,220 @@ export class Brawlback {
     });
   }
 
-  /** Brawlback found the match first: our game closes, its Dolphin starts. */
+  // ---- rooms ----
+
+  /** Whether this launcher can play a room's game right now. */
+  private playable(game: string): BrawlbackRoomPlayable {
+    if (
+      !this.session ||
+      !this.dolphinComplete ||
+      this.disc.status === "none" ||
+      !this.disc.path ||
+      this.status() === "outdated"
+    ) {
+      return "setUp";
+    }
+    const installed = this.games.get(game);
+    if (!installed) {
+      return "no";
+    }
+    const card = installed.config.card;
+    if (card?.kind === "pplus") {
+      return this.cardIsReady ? "yes" : "setUp";
+    }
+    if (card?.kind === "file") {
+      return this.gameCards.get(game) ? "yes" : "download";
+    }
+    return "yes";
+  }
+
+  private roomOf(lobby: LobbySummary): BrawlbackRoom {
+    return {
+      id: lobby.id,
+      name: lobby.name,
+      game: lobby.game,
+      gameName: this.games.get(lobby.game)?.config.name ?? (lobby.gameName || lobby.game),
+      players: lobby.players,
+      maxPlayers: lobby.maxPlayers,
+      locked: lobby.locked,
+      playable: this.playable(lobby.game),
+    };
+  }
+
+  /** A game as a match starts it: its launcher, card, codes and NAND. */
+  private async matchGame(key: string): Promise<MatchGame> {
+    const installed = this.games.get(key);
+    if (!installed) {
+      throw new Error("This launcher can't start that game.");
+    }
+    const { config, folder } = installed;
+    let card = "";
+    let cardBytes: number | null = null;
+    let cardSha256: string | null = null;
+    if (config.card?.kind === "pplus") {
+      card = this.files.card;
+      cardBytes = this.card.bytes;
+      cardSha256 = this.card.sha256;
+    } else if (config.card?.kind === "file") {
+      card = path.join(folder, config.card.file);
+      cardBytes = (await fs.promises.stat(card)).size;
+    }
+    return {
+      ticket: { gameId: config.gameId, replayName: config.replayFolder, cardBytes, cardSha256 },
+      launcher: path.join(this.files.launchers, config.launcher),
+      card,
+      geckoCodesFile: config.geckoCodes ? path.join(folder, config.geckoCodes) : "",
+      nand: config.nand ? path.join(folder, config.nand) : this.files.gameNand(key),
+    };
+  }
+
+  /** A page that lists Brawlback's rooms opened (true) or closed (false). */
+  watchRooms(watching: boolean): void {
+    if (watching === this.watchingRooms) {
+      return;
+    }
+    this.watchingRooms = watching;
+    void this.load().then(() => {
+      this.reconcile();
+      this.changed();
+    });
+  }
+
+  /** A game's files that come only when a room needs them (vanilla Brawl's SD card). */
+  private async downloadGame(key: string): Promise<void> {
+    const installed = this.games.get(key);
+    if (!installed) {
+      return;
+    }
+    const abort = new AbortController();
+    this.gameJob = abort;
+    this.error = null;
+    const progress = throttleProgress((current, total) =>
+      this.setJob({ kind: "game", phase: this.job?.kind === "game" ? this.job.phase : "download", current, total }),
+    );
+    let phase: BrawlbackJob["phase"] = "download";
+    this.setJob({ kind: "game", phase, current: 0, total: 0 });
+    try {
+      this.opts.log(`Downloading ${installed.config.name}'s SD card from Brawlback's release`);
+      await ensureGameCard(this.files, installed, {
+        fetch: this.opts.fetch ?? fetch,
+        signal: abort.signal,
+        onProgress: (next, current, total) => {
+          if (next !== phase || this.job?.kind !== "game") {
+            phase = next;
+            this.setJob({ kind: "game", phase, current, total });
+          } else {
+            progress(current, total);
+          }
+        },
+      });
+      await this.readDisk();
+    } catch (err) {
+      if (abort.signal.aborted) {
+        throw new BrawlbackCancelled();
+      }
+      throw err;
+    } finally {
+      this.gameJob = null;
+      this.job = null;
+      this.changed();
+    }
+  }
+
+  /**
+   * Joins a room. Its game's missing files are downloaded first. Resolves once the server put the
+   * player in it; rejects with the server's reason, or when its game can't be played here.
+   */
+  async joinRoom(id: string, password = ""): Promise<void> {
+    await this.load();
+    if (this.match) {
+      throw new Error("A Brawlback match is being played");
+    }
+    if (this.room || this.joining || this.gameJob) {
+      throw new Error("Already in a Brawlback room.");
+    }
+    // An update of its Dolphin that is being installed finishes first: the match starts that Dolphin.
+    await this.setUpRun?.done;
+    const lobby = this.rooms?.find((candidate) => candidate.id === id);
+    if (!lobby) {
+      throw new Error("That room is gone.");
+    }
+    let playable = this.playable(lobby.game);
+    if (playable === "setUp") {
+      throw new Error("Brawlback is not set up yet.");
+    }
+    if (playable === "download") {
+      await this.downloadGame(lobby.game);
+      playable = this.playable(lobby.game);
+    }
+    const installed = this.games.get(lobby.game);
+    if (playable !== "yes" || !installed) {
+      throw new Error("This launcher can't start that game.");
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        this.joining = { resolve, reject };
+        timer = setTimeout(() => reject(new Error("Brawlback's server did not answer.")), JOIN_TIMEOUT_MS);
+        const ask = () =>
+          this.send({
+            action: "game_lobby_join",
+            lobby_id: id,
+            password,
+            input_delay_mode: "safe",
+            frame_boundary: installed.config.frameBoundary,
+            controller_type: "gamecube",
+          });
+        // The link is there while the list shows; without it, it opens for the join.
+        if (!ask()) {
+          this.reconcile();
+          const waited = setInterval(() => {
+            if (this.joining === null) {
+              clearInterval(waited);
+            } else if (this.connection === "online" && ask()) {
+              clearInterval(waited);
+            }
+          }, 100);
+        }
+      });
+      this.opts.log(`Joined the Brawlback room ${lobby.name || id} (${installed.config.name})`);
+    } finally {
+      clearTimeout(timer);
+      this.joining = null;
+      this.reconcile();
+    }
+  }
+
+  /** Leaves the room the player is in. */
+  leaveRoom(): void {
+    if (!this.room) {
+      return;
+    }
+    this.send({ action: "game_lobby_leave" });
+    this.room = null;
+    this.changed();
+    this.reconcile();
+  }
+
+  // ---- a match ----
+
+  /** A match from Brawlback's side (its queue, or a room's host starting): our game closes, its Dolphin starts. */
   private async onMatchFound(found: MatchFound): Promise<void> {
     const iso = this.disc.path;
-    if (this.match || this.ourSearch === "playing" || this.status() !== "ready" || !iso) {
+    const fromRoom = this.room !== null;
+    const tooLate = !fromRoom && (this.ourSearch === "playing" || this.status() !== "ready");
+    if (this.match || tooLate || !iso) {
       // Ours matched first (or the player turned this off) in the same moment: this one is given up.
       this.opts.log(`Brawlback match ${found.match_id} came too late: given up`);
       this.send({ action: "match_ended", match_id: found.match_id });
-      if (!this.match) {
-        this.dropLink("our match came first");
-        this.changed();
-      }
+      this.reconcile();
       return;
     }
     this.probe?.abort();
     this.probe = null;
     this.queue = "idle";
+    // The room has become the match.
+    this.room = null;
     this.error = null;
     const match: BrawlbackMatch = {
       id: found.match_id,
@@ -825,16 +1348,18 @@ export class Brawlback {
     this.opts.log(`Brawlback match ${found.match_id} against ${match.opponents.join(", ")}: closing our game`);
     let end: { result: string; reason: string; started: boolean } = { result: "error", reason: "", started: false };
     try {
+      const game = await this.matchGame(found.game);
       await this.opts.closeOurGame();
       if (this.match !== match) {
         return;
       }
       match.phase = "starting";
       this.changed();
-      const video = await carryOverSettings(this.opts.netplayUserFolder(), this.files.user);
+      const video = await carryOverSettings(this.opts.netplayUserFolder(), this.files.user, this.opts.dolphinIni);
       const run = await (this.opts.startMatch ?? runMatch)({
         files: this.files,
         match: found,
+        game,
         disc: iso,
         video,
         saveReplays: this.opts.saveReplays(),
@@ -868,9 +1393,9 @@ export class Brawlback {
       if (!end.started && end.result !== "stopped" && end.reason) {
         this.error = end.reason;
       }
-      // Our game is closed, so nothing searches: the link goes until the next search.
-      this.dropLink("match over");
       this.changed();
+      // The link stays only while a page still lists the rooms: our game is closed, nothing searches.
+      this.reconcile();
     }
   }
 

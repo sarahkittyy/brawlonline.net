@@ -4,8 +4,10 @@ import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
+import { clsx } from "clsx";
 
-import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
+import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
+import { BrawlbackQueueChoice } from "@/components/brawlback/brawlback_queue_choice";
 import { formatEta } from "@/lib/queue/queue_eta";
 
 import { PlayButtonsMessages as Messages } from "./play_buttons.messages";
@@ -21,10 +23,11 @@ export type PlayButtonsViewProps = {
   /** The queue being handed to the game (its button shows a spinner, both wait). */
   starting?: QueueTarget;
   /**
-   * Brawlback crossplay is ready (docs/design/brawlback-crossplay.md): Unranked also searches Brawlback's
-   * matchmaking, and its button carries Brawlback's mark.
+   * Brawlback's set-up is done (docs/design/brawlback-crossplay.md): where Unranked searches, under its button
+   * (`both`: ours and Brawlback's, Settings `brawlbackCrossplay`). `emissary`: Play Project+ with says EmissaryRecomp,
+   * which Brawlback's matches don't use.
    */
-  brawlback?: boolean;
+  queueChoice?: { both: boolean; emissary?: boolean; onChange: (both: boolean) => void };
   onPlay: (queue: QueueTarget) => void;
 };
 
@@ -32,16 +35,21 @@ export type PlayButtonsViewProps = {
  * Play's three buttons, stacked on the left of the ranked card (docs/design/launcher-redesign.md §8): each with its
  * status on its right. Unranked and Ranked show the stopwatch and the hour's ETA (players searching is 0-2 at most
  * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game").
+ *
+ * Brawlback crossplay (docs/design/brawlback-crossplay.md): once its set-up is done, the queue choice sits under the
+ * Unranked button, the row's own (Brawl Online, or Brawl Online + Brawlback): the one thing of Brawlback's here. It
+ * says where Unranked searches, so the button carries no mark of its own; a player without a Brawlback account, or
+ * during its set-up, sees the three buttons as they always were.
  */
 export const PlayButtonsView = ({
   twosQueue,
   twosPlaying,
   etas,
   starting,
-  brawlback,
+  queueChoice,
   onPlay,
 }: PlayButtonsViewProps) => (
-  <div className={styles.buttons}>
+  <div className={clsx(styles.buttons, queueChoice && styles.withChoice)}>
     <div className={styles.play}>
       <PlayButton
         label={Messages.playUnranked()}
@@ -50,10 +58,17 @@ export const PlayButtonsView = ({
         disabled={starting != null}
         onClick={() => onPlay(QUEUE_UNRANKED)}
         testId="play-unranked"
-        brawlback={brawlback}
       />
       <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
     </div>
+    {queueChoice && (
+      <div className={styles.choiceRow}>
+        <BrawlbackQueueChoice both={queueChoice.both} disabled={starting != null} onChange={queueChoice.onChange} />
+        {/* In full, under the choice it is about: with EmissaryRecomp picked the player must see that it is not what
+            plays a Brawlback match. */}
+        {queueChoice.emissary && queueChoice.both && <BrawlbackEmissaryNotice className={styles.choiceNotice} />}
+      </div>
+    )}
     <div className={styles.play}>
       <PlayButton
         label={Messages.playRanked()}
@@ -108,7 +123,6 @@ const PlayButton = ({
   disabled,
   onClick,
   testId,
-  brawlback,
 }: {
   label: string;
   tooltip: string;
@@ -116,7 +130,6 @@ const PlayButton = ({
   disabled: boolean;
   onClick: () => void;
   testId: string;
-  brawlback?: boolean;
 }) => (
   <Tooltip title={tooltip} placement="bottom" enterDelay={400} disableInteractive={true}>
     <span className={styles.buttonSlot}>
@@ -130,18 +143,7 @@ const PlayButton = ({
         className={styles.button}
       >
         {/* The spinner takes the label's place, so the button keeps its width. */}
-        <span
-          style={{
-            visibility: starting ? "hidden" : undefined,
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 7,
-          }}
-        >
-          {label}
-          {/* After the label, as part of it: the themed button's frame leaves no room for it in a corner. */}
-          {brawlback && <BrawlbackMark size={13} />}
-        </span>
+        <span style={{ visibility: starting ? "hidden" : undefined }}>{label}</span>
         {starting && <CircularProgress color="inherit" size={16} className={styles.spinner} />}
       </Button>
     </span>

@@ -433,6 +433,8 @@ export async function extractLargeEntry(
     fetch?: Fetch;
     signal?: AbortSignal;
     onProgress?: (phase: "download" | "unpack", current: number, total: number) => void;
+    /** Check the unpacked data against the archive's CRC-32 (for a file nothing else verifies). */
+    verifyCrc?: boolean;
   } = {},
 ): Promise<void> {
   const fetchFn = opts.fetch ?? fetch;
@@ -490,6 +492,7 @@ export async function extractLargeEntry(
   const source = fs.createReadStream(packedFile);
   const out = fs.createWriteStream(partial);
   let written = 0;
+  let crc = 0;
   try {
     await new Promise<void>((resolve, reject) => {
       const abort = () => source.destroy(new Error("Cancelled"));
@@ -497,6 +500,9 @@ export async function extractLargeEntry(
       const stage = entry.method === 8 ? source.pipe(zlib.createInflateRaw()) : source;
       stage.on("data", (piece: Buffer) => {
         written += piece.length;
+        if (opts.verifyCrc) {
+          crc = crc32(piece, crc);
+        }
         opts.onProgress?.("unpack", written, entry.size);
       });
       source.once("error", reject);
@@ -509,7 +515,7 @@ export async function extractLargeEntry(
       stage.pipe(out);
     });
     opts.signal?.throwIfAborted();
-    if (written !== entry.size) {
+    if (written !== entry.size || (opts.verifyCrc && crc !== entry.crc32)) {
       throw new Error(`${entry.name} did not arrive whole`);
     }
     await fs.promises.rename(partial, file);

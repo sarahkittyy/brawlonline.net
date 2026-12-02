@@ -6,7 +6,10 @@
 //
 //   node tools/staging/brawlback_peer.mjs --server ws://127.0.0.1:18590 --player 9
 //        --client "<folder Brawlback Client>" --card <sd.raw> --iso <Brawl disc image>
-//        --dir <scratch folder> [--x 760] [--once]
+//        --dir <scratch folder> [--x 760] [--once] [--room project-plus|brawl] [--password <pw>]
+//
+// Without --room it searches the Project+ queue. With --room it opens a room for that game
+// (Brawlback's "lobby") and starts it as soon as someone joins.
 //
 // `--card` is Project+ v3.2.1's unchanged sd.raw (this player gets a copy in --dir). Needs Node 22+
 // (its own WebSocket). Windows only, like the client it drives.
@@ -31,6 +34,8 @@ const card = arg("card");
 const iso = arg("iso");
 const dir = arg("dir");
 const once = flag("once");
+const room = arg("room");
+const password = arg("password");
 if (!client || !card || !iso || !dir) {
   console.error("usage: brawlback_peer.mjs --client <Brawlback Client folder> --card <sd.raw> --iso <disc> --dir <folder>");
   process.exit(2);
@@ -39,6 +44,19 @@ const http = server.replace(/^ws/, "http");
 const dolphin = path.join(client, "Dolphin", "Dolphin.exe");
 const launcher = path.join(client, "Dolphin", "User", "Launcher", "Project+ Netplay Launcher.dol");
 const config = JSON.parse(fs.readFileSync(path.join(client, "GameConfigs", "project-plus", "game.json"), "utf8"));
+/** The frame boundary a game's config names, as the number the server carries. */
+const boundaryOf = (game) => {
+  const folders = fs.readdirSync(path.join(client, "GameConfigs"), { withFileTypes: true }).filter((e) => e.isDirectory());
+  for (const folder of folders) {
+    try {
+      const found = JSON.parse(fs.readFileSync(path.join(client, "GameConfigs", folder.name, "game.json"), "utf8"));
+      if (found.key === game) return found.frame_boundary === undefined ? 5 : BOUNDARIES.indexOf(found.frame_boundary);
+    } catch {
+      // Not a game config.
+    }
+  }
+  return 5;
+};
 const CARD_SHA256 = "c0bb317ac40e50ab5fb30b0af42cfa292226088c7c8c016b330417dcf5c7043a";
 const BOUNDARIES = ["brawl_hook", "vi_begin_field", "vi_end_field", "vi_new_field", "vi_pre_new_field", "vi_pre_si_poll"];
 
@@ -175,7 +193,7 @@ function play(match) {
       latencyOverrideEnabled: false,
       latencyOverrideDelay: 1,
       baseDiscPath: iso,
-      projectPlusSdPath: ownCard,
+      projectPlusSdPath: match.game === "project-plus" ? ownCard : "",
       gamecubeMemoryCardPath: "",
       wiiNandPath: "",
       customGamePath: "",
@@ -187,8 +205,9 @@ function play(match) {
   // Brawlback's own client writes the ticket (and its session fingerprint).
   execFileSync(path.join(client, "Brawlback Client.exe"), ["--build-brawlback-ticket-from-launch-request", request, ticket]);
   const written = JSON.parse(fs.readFileSync(ticket, "utf8"));
-  // Its own NAND folder: the staging launcher's player may be on this PC too.
-  written.wii_nand_path = path.join(dir, "nand");
+  // Project+ plays from an empty NAND folder: this player's own, since the staging launcher's
+  // player may be on this PC too. Another game's NAND is its config's.
+  if (match.game === "project-plus") written.wii_nand_path = path.join(dir, "nand");
   fs.writeFileSync(ticket, JSON.stringify(written));
   say(`match ${match.match_id}: seat ${match.seat}, against ${match.players.filter((p) => p.player_id !== match.player_id).map((p) => p.display_name).join(", ")}`);
   child = spawn(dolphin, ["--user", path.join(dir, "User"), "--batch", "--brawlback-ticket", ticket], { stdio: "ignore" });
@@ -215,10 +234,34 @@ const join = () => {
   });
   say("searching");
 };
+const openRoom = () => {
+  send({
+    action: "game_lobby_create",
+    name: `${session.user.display_name}'s Lobby`,
+    game: room,
+    game_name: room === "project-plus" ? "Project+" : room === "brawl" ? "Super Smash Bros. Brawl" : room,
+    max_players: 2,
+    password,
+    input_delay_mode: "safe",
+    frame_boundary: boundaryOf(room),
+    controller_type: "gamecube",
+  });
+};
+let starting = false;
 socket.addEventListener("message", async (message) => {
   const event = JSON.parse(String(message.data));
   if (event.type === "hello") {
-    join();
+    if (room) openRoom();
+    else join();
+  } else if (event.type === "game_lobby_snapshot") {
+    say(`room "${event.lobby.name}" (${event.lobby.game}): ${event.members.map((m) => m.display_name).join(", ")}`);
+    if (event.members.length >= 2 && event.host_id === session.user.id && !starting) {
+      starting = true;
+      setTimeout(() => {
+        starting = false;
+        send({ action: "game_lobby_start" });
+      }, 2000);
+    }
   } else if (event.type === "match_probe") {
     const result = await peerPing(event);
     say(`connection check: ${result.accepted ? `${result.ping_ms} ms` : "no answer"}`);
@@ -231,7 +274,8 @@ socket.addEventListener("message", async (message) => {
       socket.close();
       process.exit(0);
     }
-    join();
+    if (room) openRoom();
+    else join();
   } else if (event.type === "error") {
     say(`server: ${event.error}`);
   }

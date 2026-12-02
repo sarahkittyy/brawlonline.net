@@ -125,6 +125,7 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
       <BrawlbackSettingView
         state={brawlback}
         crossplay={crossplay}
+        emissary={playWith === "emissary"}
         busy={brawlbackBusy}
         onConnect={() => void runBrawlback(connectBrawlback)}
         onCancelConnect={cancelBrawlbackConnect}

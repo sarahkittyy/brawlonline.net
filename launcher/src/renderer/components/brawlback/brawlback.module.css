@@ -1,0 +1,54 @@
+/* Brawlback crossplay's shared pieces (docs/design/brawlback-crossplay.md): Home's queue choice and the sentence that
+   EmissaryRecomp is not used for Brawlback's matches. */
+
+/* The queue choice: the launcher's two-sided bar (components/form/two_way_toggle.tsx: its pill, its fill, its dimmed
+   other side), with sides as wide as their own words and Home's 12 px, so it fits under the Play buttons. */
+.choice {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 35%);
+}
+
+.side {
+  all: unset;
+  box-sizing: border-box;
+  padding: 3px 11px;
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  opacity: 0.65;
+  cursor: pointer;
+  transition: color 180ms ease, opacity 180ms ease, background-color 180ms ease;
+}
+
+.side:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.side[aria-checked="true"] {
+  background-color: var(--choice-fill, var(--accent-primary));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  color: var(--choice-on, #fff);
+  opacity: 1;
+  cursor: default;
+}
+
+.side:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: 1px;
+}
+
+.side:disabled {
+  cursor: default;
+}
+
+/* The sentence, in the launcher's warning colour (as Other Games' controller note); its size is its place's. */
+.notice {
+  color: #f2b33d;
+  line-height: 1.4;
+}

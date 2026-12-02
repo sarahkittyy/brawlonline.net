@@ -1,5 +1,6 @@
-import type { BrawlbackMatch } from "@dolphin/brawlback/types";
+import type { BrawlbackJoinedRoom, BrawlbackMatch } from "@dolphin/brawlback/types";
 import { BRAWLBACK_NAME } from "@dolphin/brawlback/types";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
@@ -44,7 +45,8 @@ export function queueModeName(mode: QueueMode): string {
  *
  * Brawlback crossplay (docs/design/brawlback-crossplay.md): which matchmaking the player is on shows here. A search
  * that also runs on Brawlback has Brawlback's mark after its line; a match Brawlback made (our game is closed then,
- * so there is no search or match of ours) shows in the box instead, under Brawlback's mark and name.
+ * so there is no search or match of ours) shows in the box instead, under Brawlback's mark and name. A Brawlback room
+ * the player waits in (Other Games) shows the same way, with its name and players, until its host starts the game.
  */
 export const QueueBox = React.memo(function QueueBox({ folded = false }: { folded?: boolean }) {
   const queue = useSocial((s) => s.state.queue ?? null);
@@ -52,10 +54,13 @@ export const QueueBox = React.memo(function QueueBox({ folded = false }: { folde
   if (brawlback?.match) {
     return <BrawlbackMatchBox match={brawlback.match} folded={folded} />;
   }
-  if (!queue) {
-    return null;
+  if (queue) {
+    return <QueueBoxView queue={queue} folded={folded} brawlback={brawlback != null && brawlback.queue !== "idle"} />;
   }
-  return <QueueBoxView queue={queue} folded={folded} brawlback={brawlback != null && brawlback.queue !== "idle"} />;
+  if (brawlback?.room) {
+    return <BrawlbackRoomBox room={brawlback.room} folded={folded} />;
+  }
+  return null;
 });
 
 export const QueueBoxView = ({
@@ -223,6 +228,52 @@ export const BrawlbackMatchBox = ({ match, folded = false }: { match: BrawlbackM
   }
   return (
     <div className={className} data-testid="queue-box" data-state={look} data-matchmaking="brawlback">
+      {picture}
+      {text}
+    </div>
+  );
+};
+
+/**
+ * A Brawlback room the player is in (Home > Other Games), waiting for its host to start the game: Brawlback's mark and
+ * name as its match's box, the room's name and its players. Quiet: no ring, no playing frame. Folded: the mark over
+ * the players.
+ */
+export const BrawlbackRoomBox = ({ room, folded = false }: { room: BrawlbackJoinedRoom; folded?: boolean }) => {
+  const players = ModsMessages.roomPlayers(room.players, room.maxPlayers);
+  const text = (
+    <div className={styles.text}>
+      <div className={styles.mode}>{BRAWLBACK_NAME}</div>
+      <div className={clsx(styles.sub, styles.ellipsis)}>{room.name}</div>
+      <div className={clsx(styles.sub, styles.eta)}>
+        <PersonOutlineIcon className={styles.etaIcon} />
+        {players}
+      </div>
+    </div>
+  );
+  const size = folded ? 26 : 32;
+  const picture = (
+    <span className={styles.brawlback} style={{ width: size, height: size }}>
+      <BrawlbackMark size={size * 0.75} />
+    </span>
+  );
+  if (folded) {
+    return (
+      <Tooltip title={<div className={styles.tip}>{text}</div>} placement="right">
+        <div
+          className={clsx(styles.box, styles.folded)}
+          data-testid="queue-box"
+          data-state="room"
+          data-matchmaking="brawlback"
+        >
+          {picture}
+          <div className={styles.sub}>{players}</div>
+        </div>
+      </Tooltip>
+    );
+  }
+  return (
+    <div className={styles.box} data-testid="queue-box" data-state="room" data-matchmaking="brawlback">
       {picture}
       {text}
     </div>

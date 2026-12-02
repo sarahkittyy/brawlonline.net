@@ -1,7 +1,8 @@
 // Brawlback crossplay's state from main (dolphin/brawlback): Settings > Add-ons' card, the sidebar's search and
-// match box and Home's Unranked button read it. The sign-in, the set-up's downloads and the search go on in main
-// while a page is closed.
-import type { BrawlbackJob, BrawlbackMatch, BrawlbackState } from "@dolphin/brawlback/types";
+// match box, Home's Unranked button with its queue choice and Other Games' Brawlback rooms read it. The sign-in, the
+// set-up's downloads and the search go on in main while a page is closed.
+import { withoutIpcPrefix } from "@common/disk_space";
+import type { BrawlbackJob, BrawlbackMatch, BrawlbackRoom, BrawlbackState } from "@dolphin/brawlback/types";
 import log from "electron-log";
 import { useEffect } from "react";
 import { create } from "zustand";
@@ -76,15 +77,32 @@ export async function removeBrawlback(): Promise<void> {
   await refreshBrawlback();
 }
 
+/**
+ * A page that lists Brawlback's rooms is open (true) or closed (false): main keeps `rooms` fresh while one is.
+ * Nothing without main (Storybook, the mocked dev page).
+ */
+export const watchBrawlbackRooms = (watching: boolean) =>
+  void window.electron?.brawlback?.watchRooms(watching).catch(log.warn);
+
+/** Joins a room (`password` for a locked one); throws main's reason, as it is to be shown. */
+export async function joinBrawlbackRoom(id: string, password?: string): Promise<void> {
+  try {
+    await window.electron.brawlback.joinRoom(id, password);
+  } catch (err) {
+    throw new Error(withoutIpcPrefix(err instanceof Error ? err.message : String(err)));
+  }
+}
+
+export const leaveBrawlbackRoom = () => void window.electron.brawlback.leaveRoom().catch(log.warn);
+
 export const brawlbackJobPercent = (job: BrawlbackJob | null) =>
   job && job.total > 0 ? Math.min(100, (job.current / job.total) * 100) : 0;
 
-/** The set-up's steps, in the order they run: Brawlback's Dolphin, Project+'s unchanged card, the disc's check. */
-export const BRAWLBACK_STEPS = ["dolphin", "card", "disc"] as const;
-export type BrawlbackStep = (typeof BRAWLBACK_STEPS)[number];
-export type BrawlbackStepState = "pending" | "running" | "done" | "failed";
-
-/** The step a status waits on (the set-up's statuses), 3 once all are done, null before the sign-in. */
+/**
+ * The set-up's step a status waits on (0 Brawlback's Dolphin, 1 Project+'s unchanged card, 2 the disc's check), 3 once
+ * all are done, null before the sign-in. `outdated` has them all done: what it waits on is a launcher update, no step
+ * of the set-up.
+ */
 const waitsOn = (status: BrawlbackState["status"]): number | null => {
   switch (status) {
     case "needsDolphin":
@@ -94,6 +112,7 @@ const waitsOn = (status: BrawlbackState["status"]): number | null => {
     case "needsDisc":
     case "discUnlisted":
       return 2;
+    case "outdated":
     case "off":
     case "ready":
       return 3;
@@ -102,43 +121,82 @@ const waitsOn = (status: BrawlbackState["status"]): number | null => {
   }
 };
 
-/** Whether the card shows the set-up (its steps, then the job or what stopped it). */
+/** Whether the card shows the set-up (its job, or what stopped it). */
 export const brawlbackInSetUp = (state: BrawlbackState | null): boolean => {
   const at = state ? waitsOn(state.status) : null;
   return at != null && at < 3;
 };
 
+/** An account is connected, set up or not. */
+export const brawlbackConnected = (state: BrawlbackState | null): boolean =>
+  state != null && state.status !== "unsupported" && state.status !== "signedOut" && state.status !== "signingIn";
+
 /**
- * Where each set-up step stands. The step with the job runs. Steps before the one the status waits on are done; that
- * one failed when nothing runs and there is a reason (an error, no disc, a disc Brawlback doesn't pair), else it has
- * yet to run; later ones are done only when they are known to be (a card kept from before, a disc already read).
+ * Unranked also searches Brawlback, now or once the set-up is done: an account is connected, the player's switch is
+ * on and Brawlback has not changed under the launcher. While it is so and Play Project+ with says EmissaryRecomp, the
+ * card and Settings > Game say that Brawlback's matches don't use EmissaryRecomp (Home says it at its queue choice).
  */
-export function brawlbackSteps(state: BrawlbackState): Record<BrawlbackStep, BrawlbackStepState> {
-  const at = waitsOn(state.status);
-  const known: Record<BrawlbackStep, boolean> = {
-    dolphin: state.dolphin.installed != null,
-    card: state.cardReady,
-    disc: state.disc.status === "listed",
-  };
-  const stopped =
-    state.job == null && (state.error != null || state.disc.status === "none" || state.disc.status === "unlisted");
-  const of = (step: BrawlbackStep, i: number): BrawlbackStepState => {
-    if (state.job?.kind === step) {
-      return "running";
-    }
-    if (at == null) {
-      return known[step] ? "done" : "pending";
-    }
-    if (i < at) {
-      return "done";
-    }
-    if (i === at) {
-      return stopped ? "failed" : "pending";
-    }
-    return known[step] ? "done" : "pending";
-  };
-  return { dolphin: of("dolphin", 0), card: of("card", 1), disc: of("disc", 2) };
+export const brawlbackSearchesToo = (state: BrawlbackState | null): boolean =>
+  state != null && brawlbackConnected(state) && state.status !== "outdated" && state.status !== "off" && state.enabled;
+
+/** The set-up is done: Home's Unranked button has the queue choice, whichever way it stands. */
+export const brawlbackSetUpDone = (state: BrawlbackState | null): boolean =>
+  state?.status === "ready" || state?.status === "off";
+
+/**
+ * Brawlback's latest Dolphin does not take this launcher's tickets (Brawlback changed something): crossplay and the
+ * rooms are off until a launcher update follows. The card and Other Games' section say so; Home shows nothing of it.
+ */
+export const brawlbackOutdated = (state: BrawlbackState | null): boolean => state?.status === "outdated";
+
+/**
+ * What Other Games' Brawlback section shows under its title. `hidden`: no section (no release for this platform, or
+ * main has not answered). `signedOut`: Connect account, nothing else. `setUp`: the set-up's job, or what stopped it
+ * (the rooms under it once listed). `outdated`: that Brawlback changed, where the set-up would be (the rooms under it,
+ * none of them to join). Then the rooms: `loading` until Brawlback's server answered, `empty`, or the `list`.
+ */
+export type BrawlbackRoomsLook = "hidden" | "signedOut" | "setUp" | "outdated" | "loading" | "empty" | "list";
+
+export function brawlbackRoomsLook(state: BrawlbackState | null): BrawlbackRoomsLook {
+  if (!state || state.status === "unsupported") {
+    return "hidden";
+  }
+  if (!brawlbackConnected(state)) {
+    return "signedOut";
+  }
+  // Retry's download shows as the set-up does.
+  if (state.status === "outdated" && state.job == null) {
+    return "outdated";
+  }
+  // A room's game being downloaded is no set-up: its room shows it.
+  if (brawlbackInSetUp(state) || (state.job != null && state.job.kind !== "game")) {
+    return "setUp";
+  }
+  if (state.rooms == null) {
+    return "loading";
+  }
+  return state.rooms.length === 0 ? "empty" : "list";
 }
+
+/**
+ * What a listed room's row offers: `join`; `download` (Join gets the game's files first); `full`; `setUp` (Brawlback's
+ * set-up is not done) and `no` (a game this launcher can't start), where Join is off.
+ */
+export type BrawlbackRoomJoin = "join" | "download" | "full" | "setUp" | "no";
+
+export function brawlbackRoomJoin(room: BrawlbackRoom): BrawlbackRoomJoin {
+  if (room.playable === "no" || room.playable === "setUp") {
+    return room.playable;
+  }
+  if (room.players >= room.maxPlayers) {
+    return "full";
+  }
+  return room.playable === "download" ? "download" : "join";
+}
+
+/** The rooms to list under the one the player is in: the others. */
+export const brawlbackOtherRooms = (state: BrawlbackState): BrawlbackRoom[] =>
+  (state.rooms ?? []).filter((room) => room.id !== state.room?.id);
 
 /**
  * A Brawlback match in the sidebar's box: `starting` until the game runs (ours closing, Brawlback's Dolphin starting,

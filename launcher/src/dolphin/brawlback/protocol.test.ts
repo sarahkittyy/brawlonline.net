@@ -7,6 +7,7 @@ import {
   gameHashes,
   launchTicket,
   parseDolphinStatus,
+  parseGameConfig,
   parsePPlusGameConfig,
   parseServerEvent,
   queueJoinRequest,
@@ -269,5 +270,156 @@ describe("Brawlback's Project+ game config", () => {
     expect(() => parsePPlusGameConfig(JSON.stringify({ ...config, frame_boundary: "vi_mid_field" }))).toThrow(
       /frame boundary/,
     );
+  });
+});
+
+describe("vanilla Brawl, Brawlback's other bundled game", () => {
+  // GameConfigs/vbrawl of Brawlback's release v1.0.0, and the fingerprint its own client put in a
+  // ticket for the match at the top of this file with `game: "brawl"`.
+  const VBRAWL_CODES =
+    "[Gecko]\n$[vBrawl] Disable Challenger Approaches [ds22]\n046F5D58 930F0008\n\n$[Brawlback] Preserve Tags In Replays\n0404B140 38A00000\n";
+  const VBRAWL_CLIENT_FINGERPRINT = "a7321aec6f8581878ecb0dde3223cb8efe58997b995c2369d7075a8d2de7a857";
+  const VBRAWL_CONFIG = {
+    schema_version: 2,
+    type: "brawl_mod",
+    name: "Super Smash Bros. Brawl",
+    key: "brawl",
+    game_id: "ID-vBrawl Netplay Launcher",
+    revision: 0,
+    launcher: { bundled: "vBrawl Netplay Launcher.dol" },
+    offline_launcher: { bundled: "vBrawl Offline Launcher.dol" },
+    base_disc: ["RSBE01", "RSBP01", "RSBJ01", "RSBK01"],
+    frame_boundary: "vi_begin_field",
+    sd_card: "vBrawl_V4.raw",
+    gecko_codes: "codes.ini",
+    save: { type: "wii_nand", path: "nand" },
+    controller_tags: true,
+    known_good_hashes: ["d18726e6dfdc8bdbdad540b561051087"],
+    replay_folder: "Brawl",
+  };
+
+  it("is read from its game config: a launcher, an SD card and a NAND folder of its own", () => {
+    expect(parseGameConfig(JSON.stringify(VBRAWL_CONFIG))).toEqual({
+      key: "brawl",
+      name: "Super Smash Bros. Brawl",
+      gameId: "ID-vBrawl Netplay Launcher",
+      frameBoundary: 1,
+      launcher: "vBrawl Netplay Launcher.dol",
+      baseDiscs: ["RSBE01", "RSBP01", "RSBJ01", "RSBK01"],
+      card: { kind: "file", file: "vBrawl_V4.raw" },
+      geckoCodes: "codes.ini",
+      nand: "nand",
+      knownGoodDiscs: ["d18726e6dfdc8bdbdad540b561051087"],
+      replayFolder: "Brawl",
+    });
+  });
+
+  it("gets the session fingerprint Brawlback's own client computes: the card's size, not an exact image", () => {
+    const ticket = launchTicket({
+      match: { ...match, game: "brawl" },
+      paths,
+      video,
+      geckoCodes: Buffer.from(VBRAWL_CODES),
+      saveReplays: true,
+      game: { gameId: "ID-vBrawl Netplay Launcher", replayName: "Brawl", cardBytes: 702545920, cardSha256: null },
+    });
+    expect(ticket.session_fingerprint).toBe(VBRAWL_CLIENT_FINGERPRINT);
+    expect(ticket).toMatchObject({ game: "brawl", game_id: "ID-vBrawl Netplay Launcher", replay_game_name: "Brawl" });
+  });
+
+  it("reads Project+'s config the same way, and refuses what the launcher can't start", () => {
+    expect(
+      parseGameConfig(
+        JSON.stringify({
+          type: "brawl_mod",
+          name: "Project+",
+          key: "project-plus",
+          game_id: "ID-Project+ Netplay Launcher",
+          launcher: { bundled: "Project+ Netplay Launcher.dol" },
+          base_disc: ["RSBE01"],
+          frame_boundary: "vi_begin_field",
+          sd_card: { user_file: "project_plus_sd" },
+          gecko_codes: "codes.ini",
+          replay_folder: "Project+",
+        }),
+      ),
+    ).toMatchObject({ key: "project-plus", card: { kind: "pplus" }, nand: null, replayFolder: "Project+" });
+    const refused: Record<string, unknown>[] = [
+      // A plain disc's config.
+      { type: "game", name: "Naruto", game_id: "RNEPDA", revision: 0, frame_boundary: "vi_end_field" },
+      // A launcher of the player's own, files outside the config's folder, another kind of save.
+      { ...VBRAWL_CONFIG, launcher: { path: "C:\\mods\\launcher.dol" } },
+      { ...VBRAWL_CONFIG, launcher: { bundled: "..\\..\\evil.dol" } },
+      { ...VBRAWL_CONFIG, sd_card: "../../other.raw" },
+      { ...VBRAWL_CONFIG, sd_card: "C:\\other.raw" },
+      { ...VBRAWL_CONFIG, gecko_codes: "/etc/passwd" },
+      { ...VBRAWL_CONFIG, save: { type: "wii_data_bin", path: "save.bin" } },
+      { ...VBRAWL_CONFIG, game_id: "ID-Something Else" },
+      { ...VBRAWL_CONFIG, frame_boundary: "vi_mid_field" },
+    ];
+    for (const config of refused) {
+      expect(() => parseGameConfig(JSON.stringify(config))).toThrow();
+    }
+  });
+});
+
+describe("Brawlback's rooms, as its server lists them", () => {
+  it("are read with their game, their size and whether they ask for a password", () => {
+    const lobby = {
+      id: "l1",
+      name: "friendlies",
+      game: "project-plus",
+      game_name: "Project+",
+      players: 1,
+      max_players: 4,
+      password_protected: true,
+      members: [{ id: "u1", username: "host", display_name: "Host" }],
+    };
+    expect(parseServerEvent({ type: "game_lobby_list", query: "", lobbies: [lobby, { name: "no id" }, null] })).toEqual(
+      {
+        type: "game_lobby_list",
+        lobbies: [
+          {
+            id: "l1",
+            name: "friendlies",
+            game: "project-plus",
+            gameName: "Project+",
+            players: 1,
+            maxPlayers: 4,
+            locked: true,
+          },
+        ],
+      },
+    );
+    expect(parseServerEvent({ type: "game_lobby_list", lobbies: null })).toEqual({
+      type: "game_lobby_list",
+      lobbies: [],
+    });
+    expect(
+      parseServerEvent({
+        type: "game_lobby_snapshot",
+        lobby,
+        host_id: "u1",
+        members: [
+          { id: "u1", username: "host", display_name: "Host" },
+          { id: "u2", username: "me" },
+        ],
+      }),
+    ).toMatchObject({
+      type: "game_lobby_snapshot",
+      hostId: "u1",
+      members: [
+        { id: "u1", display_name: "Host" },
+        { id: "u2", display_name: "me" },
+      ],
+    });
+    expect(() => parseServerEvent({ type: "game_lobby_snapshot", lobby, members: [] })).toThrow();
+    expect(
+      parseServerEvent({ type: "game_lobby_closed", lobby_id: "l1", reason: "The host closed the lobby" }),
+    ).toEqual({
+      type: "game_lobby_closed",
+      lobbyId: "l1",
+      reason: "The host closed the lobby",
+    });
   });
 });

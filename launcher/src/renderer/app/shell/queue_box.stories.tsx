@@ -1,11 +1,11 @@
-import type { BrawlbackMatch } from "@dolphin/brawlback/types";
+import type { BrawlbackJoinedRoom, BrawlbackMatch } from "@dolphin/brawlback/types";
 import type { QueueState, SocialPlayer } from "@social/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
 
-import { BrawlbackMatchBox, QueueBoxView } from "./queue_box";
+import { BrawlbackMatchBox, BrawlbackRoomBox, QueueBoxView } from "./queue_box";
 
 const queryClient = new QueryClient();
 // The searching box reads the hour's ETA from the room list; the stories give it one, so nothing is fetched.
@@ -46,6 +46,21 @@ const match = (phase: BrawlbackMatch["phase"], opponents = ["Zigs"]): BrawlbackM
   id: "m1",
   opponents,
   phase,
+});
+
+const joinedRoom = (name = "friday friendlies"): BrawlbackJoinedRoom => ({
+  id: "r1",
+  name,
+  game: "project-plus",
+  gameName: "Project+",
+  players: 2,
+  maxPlayers: 4,
+  locked: false,
+  playable: "yes",
+  members: [
+    { id: "a", name: "Zigs", host: true, me: false },
+    { id: "b", name: "Sarah", host: false, me: true },
+  ],
 });
 
 /** The sidebar's width inside its padding (sidebar.module.css), open and folded, side by side. */
@@ -95,6 +110,16 @@ export const BrawlbackMatchLongName = () => (
   </Pair>
 );
 
+/** In a Brawlback room (Other Games), waiting for its host to start the game: its name and players. */
+export const BrawlbackRoom = () => <Pair>{(folded) => <BrawlbackRoomBox room={joinedRoom()} folded={folded} />}</Pair>;
+export const BrawlbackRoomLongName = () => (
+  <Pair>
+    {(folded) => (
+      <BrawlbackRoomBox room={joinedRoom("the longest room name Brawlback's server lets through")} folded={folded} />
+    )}
+  </Pair>
+);
+
 /** Every state in one column, for comparing them. */
 export const AllStates = () => (
   <div style={{ display: "flex", gap: 24, padding: 16 }}>
@@ -103,6 +128,7 @@ export const AllStates = () => (
         <QueueBoxView queue={searching(42)} eta={28} folded={folded} />
         <QueueBoxView queue={searching(42)} eta={28} folded={folded} brawlback={true} />
         <QueueBoxView queue={playing} folded={folded} />
+        <BrawlbackRoomBox room={joinedRoom()} folded={folded} />
         <BrawlbackMatchBox match={match("starting")} folded={folded} />
         <BrawlbackMatchBox match={match("connecting")} folded={folded} />
         <BrawlbackMatchBox match={match("playing")} folded={folded} />

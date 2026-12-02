@@ -60,6 +60,7 @@ export type FakeBrawlback = {
   rendezvousAddr: string;
   events: Record<string, unknown>[];
   players: () => { id: string; queue: "idle" | "searching" | "checking"; match: string | null; availability: string }[];
+  lobbies: () => { id: string; name: string; game: string; players: number; max_players: number }[];
   cancelMatch: (matchId: string, reason?: string) => void;
   close: () => Promise<void>;
 };

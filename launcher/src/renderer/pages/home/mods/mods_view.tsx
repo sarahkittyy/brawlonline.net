@@ -42,6 +42,8 @@ import { RoomNameField } from "@/components/room_name/room_name_field";
 import { UserName } from "@/components/user_name/user_name";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 
+import type { BrawlbackRoomsViewProps } from "./brawlback_rooms_view";
+import { BrawlbackRoomsView } from "./brawlback_rooms_view";
 import { CodesButton, CodesChip, hasRoomCodes } from "./codes_dialog";
 import { ControllerMenu } from "./controller_menu";
 import type { CardCheckState } from "./join_with_menu";
@@ -98,6 +100,8 @@ export type ModsViewProps = {
   onSetRoomGame?: (roomHash: string, buildId: string) => void;
   /** What joining a room whose card is `roomRoot` downloads with each game, by build id (logged in). */
   checkRoomCards?: (roomRoot: string, buildIds: string[]) => Promise<Record<string, ModSdCardCheck>>;
+  /** Brawlback's rooms, in their own section under ours (brawlback_rooms_view.tsx); absent: no section. */
+  brawlback?: BrawlbackRoomsViewProps;
 };
 
 const fileName = (p: string | null) => (p ? p.split(/[\\/]/).pop() ?? p : null);
@@ -209,6 +213,7 @@ export const ModsView = (props: ModsViewProps) => {
             onLogIn={props.onLogIn}
             onAdminRename={props.onAdminRenameRoom}
           />
+          {props.brawlback && <BrawlbackRoomsView {...props.brawlback} />}
         </div>
         <div className={styles.column}>
           <section className={styles.section}>

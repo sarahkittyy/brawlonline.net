@@ -25,13 +25,16 @@ import {
   ipc_brawlbackConnect,
   ipc_brawlbackDisconnect,
   ipc_brawlbackGetState,
+  ipc_brawlbackJoinRoom,
+  ipc_brawlbackLeaveRoom,
   ipc_brawlbackRemove,
   ipc_brawlbackSetUp,
   ipc_brawlbackState,
+  ipc_brawlbackWatchRooms,
 } from "./ipc";
 import { withLocalFiles } from "./local_fetch";
 import type { BrawlbackSession } from "./server_api";
-import { accountFrom, BRAWLBACK_SERVER } from "./server_api";
+import { accountFrom } from "./server_api";
 
 const log = electronLog.scope("dolphin/brawlback");
 
@@ -93,7 +96,7 @@ export default function setupBrawlbackIpc({
 
   // Test set-ups (staging, e2e): a Brawlback stand-in on this computer, its numbered test players,
   // release zips from files, and Dolphin's window placed and silent.
-  const serverUrl = env("PPO_BRAWLBACK_SERVER") ?? BRAWLBACK_SERVER;
+  const serverUrl = env("PPO_BRAWLBACK_SERVER");
   const testPlayer = Number(env("PPO_BRAWLBACK_TEST_PLAYER"));
   const zip = env("PPO_BRAWLBACK_ZIP");
   const localRelease: BrawlbackRelease | undefined = zip
@@ -109,7 +112,25 @@ export default function setupBrawlbackIpc({
   } catch {
     log.warn("PPO_BRAWLBACK_DOLPHIN_ARGS is not a JSON array of strings");
   }
-  if (serverUrl !== BRAWLBACK_SERVER) {
+  // Dolphin.ini settings for Brawlback's Dolphin, over everything else (staging: no sound; its
+  // Dolphin does not take them as arguments the way ours does).
+  let dolphinIni: Record<string, Record<string, string>> | undefined;
+  try {
+    const parsed: unknown = JSON.parse(env("PPO_BRAWLBACK_DOLPHIN_INI") ?? "null");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      dolphinIni = {};
+      for (const [section, values] of Object.entries(parsed as Record<string, unknown>)) {
+        if (values && typeof values === "object") {
+          dolphinIni[section] = Object.fromEntries(
+            Object.entries(values as Record<string, unknown>).map(([key, value]) => [key, String(value)]),
+          );
+        }
+      }
+    }
+  } catch {
+    log.warn("PPO_BRAWLBACK_DOLPHIN_INI is not a JSON object of sections");
+  }
+  if (serverUrl) {
     log.warn(`Brawlback's server is ${serverUrl} (PPO_BRAWLBACK_SERVER)`);
   }
   const fetchFn = withLocalFiles(fetch);
@@ -124,7 +145,8 @@ export default function setupBrawlbackIpc({
         root,
         // The x64 launcher under Rosetta or on an ARM PC still runs x64 programs.
         arch: process.arch,
-        serverUrl,
+        ...(serverUrl ? { serverUrl } : {}),
+        launcherVersion: appVersion,
         userAgent: `${PRODUCT_SLUG}-launcher/${appVersion}`,
         fetch: testing ? fetchFn : fetch,
         openUrl: (url) => shell.openExternal(url),
@@ -134,6 +156,7 @@ export default function setupBrawlbackIpc({
         ...(localRelease ? { release: localRelease } : {}),
         ...(pplusZip ? { pplusZipUrl: pathToFileURL(pplusZip).toString() } : {}),
         dolphinArgs,
+        ...(dolphinIni ? { dolphinIni } : {}),
         isoPath: () => settingsManager.get().settings.isoPath,
         netplayUserFolder: () => dolphinManager.netplayUserFolder(),
         localCard: () => dolphinManager.plainSdCardImage(),
@@ -200,6 +223,22 @@ export default function setupBrawlbackIpc({
   });
   ipc_brawlbackRemove.main!.handle(async () => {
     await brawlback().remove();
+    return { success: true };
+  });
+  ipc_brawlbackWatchRooms.main!.handle(async ({ watching }) => {
+    brawlback().watchRooms(watching);
+    return { success: true };
+  });
+  ipc_brawlbackJoinRoom.main!.handle(async ({ id, password }) => {
+    try {
+      await brawlback().joinRoom(id, password);
+      return { ok: true as const };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipc_brawlbackLeaveRoom.main!.handle(async () => {
+    brawlback().leaveRoom();
     return { success: true };
   });
 

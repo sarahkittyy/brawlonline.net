@@ -8,8 +8,8 @@ import fs from "fs";
 import path from "path";
 
 import type { BrawlbackFiles } from "./install";
-import type { DolphinStatus, LaunchTicket, MatchFound, TicketVideo } from "./protocol";
-import { launchTicket, parseDolphinStatus } from "./protocol";
+import type { DolphinStatus, LaunchTicket, MatchFound, TicketGame, TicketVideo } from "./protocol";
+import { launchTicket, parseDolphinStatus, PPLUS_TICKET_GAME } from "./protocol";
 
 /**
  * How a match's Dolphin ended. `failed`: it said why before the game started (`reason`: the other
@@ -97,7 +97,12 @@ const readText = (file: string) => fs.promises.readFile(file, "utf8").catch(() =
  * ports' devices of the netplay Dolphin's User folder are copied into its User folder before each
  * match. Returns the video settings the ticket carries, read from the same place.
  */
-export async function carryOverSettings(ourUser: string, theirUser: string): Promise<TicketVideo> {
+export async function carryOverSettings(
+  ourUser: string,
+  theirUser: string,
+  /** Settings written last, over everything else (tests and staging: no sound). */
+  overrides: Record<string, Record<string, string>> = {},
+): Promise<TicketVideo> {
   const ourConfig = path.join(ourUser, "Config");
   const theirConfig = path.join(theirUser, "Config");
   await fs.promises.mkdir(theirConfig, { recursive: true });
@@ -128,6 +133,9 @@ export async function carryOverSettings(ourUser: string, theirUser: string): Pro
   // The game closes when its window does, without asking; and no questions at the first start.
   carried.Interface.ConfirmStop = "False";
   carried.Analytics.PermissionAsked = "True";
+  for (const [section, values] of Object.entries(overrides)) {
+    carried[section] = { ...carried[section], ...values };
+  }
   const theirIni = path.join(theirConfig, "Dolphin.ini");
   await fs.promises.writeFile(theirIni, setIniValues(await readText(theirIni), carried));
 
@@ -142,6 +150,31 @@ export async function carryOverSettings(ourUser: string, theirUser: string): Pro
   };
 }
 
+/** The game a match plays: what its ticket names. */
+export type MatchGame = {
+  ticket: TicketGame;
+  /** The launcher DOL Dolphin boots. */
+  launcher: string;
+  /** Its SD card image, "" without one. */
+  card: string;
+  /** Its Gecko codes file, "" without one. */
+  geckoCodesFile: string;
+  /** Its Wii NAND folder. */
+  nand: string;
+};
+
+/** Project+, as the queue plays it. */
+export async function pplusMatchGame(files: BrawlbackFiles): Promise<MatchGame> {
+  const { geckoCodesFile } = await files.readGameConfig();
+  return {
+    ticket: PPLUS_TICKET_GAME,
+    launcher: files.launcher,
+    card: files.card,
+    geckoCodesFile,
+    nand: files.nand,
+  };
+}
+
 /**
  * Starts Brawlback's Dolphin on `match`. Resolves once the process is running; `done` settles
  * when it has exited. `onStatus` gets each new state Dolphin reports.
@@ -149,6 +182,8 @@ export async function carryOverSettings(ourUser: string, theirUser: string): Pro
 export async function runMatch(opts: {
   files: BrawlbackFiles;
   match: MatchFound;
+  /** The game it plays (Project+ when not given). */
+  game?: MatchGame;
   /** The Brawl disc image. */
   disc: string;
   video: TicketVideo;
@@ -162,9 +197,9 @@ export async function runMatch(opts: {
 }): Promise<MatchRun> {
   const { files, match } = opts;
   const log = opts.log ?? (() => undefined);
-  const { geckoCodesFile } = await files.readGameConfig();
-  const geckoCodes = await fs.promises.readFile(geckoCodesFile);
-  for (const folder of [files.tickets, files.replays, files.nand]) {
+  const game = opts.game ?? (await pplusMatchGame(files));
+  const geckoCodes = game.geckoCodesFile ? await fs.promises.readFile(game.geckoCodesFile) : null;
+  for (const folder of [files.tickets, files.replays, game.nand]) {
     await fs.promises.mkdir(folder, { recursive: true });
   }
   // One-use files, named so that two matches (or two players on one PC) never share one.
@@ -174,17 +209,18 @@ export async function runMatch(opts: {
   const ticket = launchTicket({
     match,
     paths: {
-      geckoCodes: geckoCodesFile,
-      card: files.card,
-      launcher: files.launcher,
+      geckoCodes: game.geckoCodesFile,
+      card: game.card,
+      launcher: game.launcher,
       disc: opts.disc,
-      nand: files.nand,
+      nand: game.nand,
       status: statusFile,
       replays: files.replays,
     },
     video: opts.video,
     geckoCodes,
     saveReplays: opts.saveReplays,
+    game: game.ticket,
   });
   await fs.promises.rm(statusFile, { force: true });
   await fs.promises.writeFile(ticketFile, JSON.stringify(ticket), { mode: 0o600 });

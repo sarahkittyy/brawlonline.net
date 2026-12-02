@@ -810,3 +810,44 @@ describe("ModsView", () => {
     expect(p.onLogIn).toHaveBeenCalled();
   });
 });
+
+describe("ModsView with Brawlback's rooms", () => {
+  afterEach(cleanup);
+
+  it("has Brawlback's section under our own public rooms, and none unless told", () => {
+    const brawlback = {
+      state: {
+        status: "signedOut",
+        folder: "",
+        account: null,
+        dolphin: { installed: null, latest: null },
+        cardReady: false,
+        cardBytes: 0,
+        disc: { status: "unknown", md5: null },
+        job: null,
+        enabled: true,
+        connection: "off",
+        online: null,
+        queue: "idle",
+        match: null,
+        rooms: null,
+        room: null,
+        error: null,
+      },
+      onConnect: vi.fn(),
+      onCancelConnect: vi.fn(),
+      onSetUp: vi.fn(),
+      onJoin: vi.fn(),
+      onLeave: vi.fn(),
+      onCancelJob: vi.fn(),
+    } as const;
+    const state = { builds: [minus], running: false, status: null };
+    const { getByTestId, getByText, container, rerender } = render(<ModsView {...props(state, { brawlback })} />);
+    const section = getByTestId("brawlback-rooms");
+    const ours = getByText(Messages.publicRooms()).closest("section")!;
+    expect(ours.parentElement).toBe(section.parentElement);
+    expect(ours.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    rerender(<ModsView {...props(state)} />);
+    expect(container.querySelector("[data-testid=brawlback-rooms]")).toBeNull();
+  });
+});

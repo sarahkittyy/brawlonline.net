@@ -9,7 +9,7 @@ import type { BrawlbackOptions, OurSearch } from "./brawlback";
 import { Brawlback } from "./brawlback";
 import type { CardImage } from "./install";
 import { withLocalFiles } from "./local_fetch";
-import type { MatchEnd, MatchRun } from "./match";
+import type { MatchEnd, MatchGame, MatchRun } from "./match";
 import type { PeerPingRequest } from "./peer_ping";
 import { runPeerPing } from "./peer_ping";
 import type { DolphinStatus, MatchFound } from "./protocol";
@@ -19,6 +19,8 @@ import { BrawlbackServerApi } from "./server_api";
 import type { FakeBrawlback } from "./testing";
 import { makeZip, startFakeBrawlback, until } from "./testing";
 import type { BrawlbackState } from "./types";
+import type { WsConnection } from "./ws_client";
+import { openWebSocket } from "./ws_client";
 
 const LISTED_DISC = "52ce7160ced2505ad5e397477d0ea4fe";
 const OTHER_LISTED_DISC = "d18726e6dfdc8bdbdad540b561051087";
@@ -29,11 +31,33 @@ const GAME_CONFIG = JSON.stringify({
   key: "project-plus",
   game_id: "ID-Project+ Netplay Launcher",
   revision: 0,
+  launcher: { bundled: "Project+ Netplay Launcher.dol" },
+  base_disc: ["RSBE01"],
   frame_boundary: "vi_begin_field",
+  sd_card: { user_file: "project_plus_sd" },
   gecko_codes: "codes.ini",
   known_good_hashes: [OTHER_LISTED_DISC, LISTED_DISC],
+  replay_folder: "Project+",
 });
 const CODES = "[Gecko]\r\n$Example\r\n04000000 60000000\r\n";
+// Vanilla Brawl, as Brawlback's release ships it: a launcher of its own, its own SD card and NAND.
+const VBRAWL_CONFIG = JSON.stringify({
+  schema_version: 2,
+  type: "brawl_mod",
+  name: "Super Smash Bros. Brawl",
+  key: "brawl",
+  game_id: "ID-vBrawl Netplay Launcher",
+  revision: 0,
+  launcher: { bundled: "vBrawl Netplay Launcher.dol" },
+  base_disc: ["RSBE01", "RSBP01"],
+  frame_boundary: "vi_begin_field",
+  sd_card: "vBrawl_V4.raw",
+  gecko_codes: "codes.ini",
+  save: { type: "wii_nand", path: "nand" },
+  known_good_hashes: [LISTED_DISC],
+  replay_folder: "Brawl",
+});
+const VBRAWL_CARD = Buffer.from("vanilla Brawl's card, much smaller here");
 const LAUNCHER = Buffer.from("launcher dol");
 const CARD_DATA = Buffer.from("a small stand-in for the card");
 const CARD: CardImage = { bytes: CARD_DATA.length, sha256: createHash("sha256").update(CARD_DATA).digest("hex") };
@@ -51,7 +75,11 @@ const releaseZip = () =>
     { name: "Brawlback Client/Dolphin/User/GameSettings/ID-Project+ Netplay Launcher.ini", data: Buffer.from("x") },
     { name: "Brawlback Client/GameConfigs/project-plus/game.json", data: Buffer.from(GAME_CONFIG) },
     { name: "Brawlback Client/GameConfigs/project-plus/codes.ini", data: Buffer.from(CODES) },
-    { name: "Brawlback Client/GameConfigs/vbrawl/vBrawl_V4.raw", data: Buffer.alloc(9000, 2), store: true },
+    { name: "Brawlback Client/GameConfigs/vbrawl/game.json", data: Buffer.from(VBRAWL_CONFIG) },
+    { name: "Brawlback Client/GameConfigs/vbrawl/codes.ini", data: Buffer.from(CODES) },
+    { name: "Brawlback Client/GameConfigs/vbrawl/nand/fst.bin", data: Buffer.from("fst") },
+    { name: "Brawlback Client/GameConfigs/vbrawl/vBrawl_V4.raw", data: VBRAWL_CARD },
+    { name: "Brawlback Client/GameConfigs/example/game.example.json", data: Buffer.from("{}") },
   ]);
 
 type Player = {
@@ -60,6 +88,8 @@ type Player = {
   logs: string[];
   closed: number;
   started: MatchFound[];
+  /** The game each started match was given. */
+  games: (MatchGame | undefined)[];
   /** What the stubbed Dolphin of the running match is told to do. */
   dolphin: { status: (state: DolphinStatus["state"], reason?: string) => void; exit: (end: MatchEnd) => void } | null;
   stopped: number;
@@ -74,17 +104,22 @@ describe("Brawlback crossplay", () => {
   let fake: FakeBrawlback;
   let dir: string;
   let players: Player[];
+  let others: WsConnection[];
 
   beforeEach(async () => {
     fake = await startFakeBrawlback();
     dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "brawlback-"));
     players = [];
+    others = [];
   });
 
   afterEach(async () => {
     players.forEach((player) => player.brawlback.dispose());
+    others.forEach((socket) => socket.close());
+    // A set-up in the background (the look for a newer release) has let go of its files by then.
+    await Promise.all(players.map((player) => player.brawlback.settled()));
     await fake.close();
-    await fs.promises.rm(dir, { recursive: true, force: true });
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   /**
@@ -113,6 +148,7 @@ describe("Brawlback crossplay", () => {
       logs: [],
       closed: 0,
       started: [],
+      games: [],
       dolphin: null,
       stopped: 0,
       enabled: true,
@@ -131,13 +167,19 @@ describe("Brawlback crossplay", () => {
       await write(`Dolphin/User/Launcher/${BRAWLBACK_PPLUS_LAUNCHER}`, LAUNCHER);
       await write("GameConfigs/project-plus/game.json", GAME_CONFIG);
       await write("GameConfigs/project-plus/codes.ini", CODES);
+      await write("GameConfigs/vbrawl/game.json", VBRAWL_CONFIG);
+      await write("GameConfigs/vbrawl/codes.ini", CODES);
+      await write("GameConfigs/vbrawl/nand/fst.bin", "fst");
+      // The release the install came from: a game's SD card is fetched from it later.
+      const zipFile = path.join(dir, `p${number}`, "Brawlback-Windows.zip");
+      await fs.promises.writeFile(zipFile, releaseZip());
       await fs.promises.writeFile(path.join(root, "sd.raw"), CARD_DATA);
       const card = await fs.promises.stat(path.join(root, "sd.raw"));
       const disc = await fs.promises.stat(iso);
       await fs.promises.writeFile(
         path.join(root, "state.json"),
         JSON.stringify({
-          dolphin: { version: "v1.0.0", bytes: 13 },
+          dolphin: { version: "v1.0.0", bytes: 13, url: pathToFileURL(zipFile).toString() },
           card: { size: card.size, mtimeMs: card.mtimeMs },
           discs: { [iso]: { size: disc.size, mtimeMs: disc.mtimeMs, md5: opts.discMd5 ?? LISTED_DISC } },
         }),
@@ -164,6 +206,14 @@ describe("Brawlback crossplay", () => {
         self.closed++;
       },
       card: CARD,
+      // The latest release is the installed one, from a file: nothing here asks GitHub.
+      release: {
+        version: "v1.0.0",
+        url: pathToFileURL(path.join(dir, `p${number}`, "Brawlback-Windows.zip")).toString(),
+        size: 0,
+      },
+      // The stand-in Dolphin of these tests is a text file: it is not asked about tickets.
+      validateTicket: async () => ({ ok: true, reason: "" }),
       log: (message) => {
         self.logs.push(message);
         if (process.env.BB_DBG) {
@@ -177,6 +227,7 @@ describe("Brawlback crossplay", () => {
       onChange: (state) => self.states.push(state),
       startMatch: async (run) => {
         self.started.push(run.match);
+        self.games.push(run.game);
         let sequence = 0;
         let exit!: (end: MatchEnd) => void;
         const done = new Promise<MatchEnd>((resolve) => (exit = resolve));
@@ -483,7 +534,9 @@ describe("Brawlback crossplay", () => {
     expect(fs.existsSync(path.join(client, "Dolphin", "Dolphin.pdb"))).toBe(false);
     expect(fs.existsSync(path.join(client, "Dolphin", "Updater.exe"))).toBe(false);
     expect(fs.existsSync(path.join(client, "Brawlback Client.exe"))).toBe(false);
-    expect(fs.existsSync(path.join(client, "GameConfigs", "vbrawl"))).toBe(false);
+    // The other games' configs come along, without their SD cards.
+    expect(fs.existsSync(path.join(client, "GameConfigs", "vbrawl", "game.json"))).toBe(true);
+    expect(fs.existsSync(path.join(client, "GameConfigs", "vbrawl", "vBrawl_V4.raw"))).toBe(false);
     expect(await fs.promises.readFile(path.join(client, "GameConfigs", "project-plus", "codes.ini"), "utf8")).toBe(
       CODES,
     );
@@ -544,5 +597,420 @@ describe("Brawlback crossplay", () => {
     a.brawlback.cancelConnect();
     await expect(connecting).rejects.toThrow();
     expect(a.brawlback.state().status).toBe("signedOut");
+  });
+  // ---- rooms ----
+
+  /** A player on Brawlback's own client: hosts rooms on the stand-in. */
+  async function otherPlayer(number: number) {
+    const api = new BrawlbackServerApi(fake.serverUrl);
+    const session = await api.createTestSession(number);
+    const events: Record<string, unknown>[] = [];
+    const socket = await openWebSocket(await api.socketUrl(session.token), {
+      onMessage: (text) => events.push(JSON.parse(text) as Record<string, unknown>),
+      onClose: () => undefined,
+    });
+    others.push(socket);
+    const send = (message: object) => socket.send(JSON.stringify(message));
+    return {
+      events,
+      send,
+      host: async (game: string, extra: Record<string, unknown> = {}) => {
+        const before = fake.lobbies().length;
+        send({
+          action: "game_lobby_create",
+          name: `Room ${number}`,
+          game,
+          game_name: game,
+          max_players: 2,
+          password: "",
+          input_delay_mode: "safe",
+          frame_boundary: 1,
+          controller_type: "gamecube",
+          ...extra,
+        });
+        await until(() => fake.lobbies().length === before + 1, "the room to open");
+        return fake.lobbies()[before].id;
+      },
+      start: () => send({ action: "game_lobby_start" }),
+      leave: () => send({ action: "game_lobby_leave" }),
+      close: () => socket.close(),
+    };
+  }
+
+  it("lists Brawlback's rooms while a page shows them, and says which it can play", async () => {
+    const a = await player(1);
+    const host = await otherPlayer(2);
+    const other = await otherPlayer(3);
+    const third = await otherPlayer(4);
+    await host.host("project-plus", { name: "P+ friendlies" });
+    await other.host("brawl", { name: "vanilla", password: "secret", max_players: 4 });
+    await third.host("dolphin:GALE01:2:0:0:1:1", { game_name: "Super Smash Bros. Melee" });
+    expect(a.brawlback.state().rooms).toBeNull();
+    expect(seen(a)).toBeUndefined();
+
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 3, "the list");
+    expect(a.brawlback.state().rooms).toEqual([
+      expect.objectContaining({
+        name: "P+ friendlies",
+        game: "project-plus",
+        gameName: "Project+",
+        players: 1,
+        maxPlayers: 2,
+        locked: false,
+        playable: "yes",
+      }),
+      // Vanilla Brawl's SD card comes with the join.
+      expect.objectContaining({
+        name: "vanilla",
+        gameName: "Super Smash Bros. Brawl",
+        maxPlayers: 4,
+        locked: true,
+        playable: "download",
+      }),
+      // A disc the launcher has no way to start: named as its host's client named it.
+      expect.objectContaining({ gameName: "Super Smash Bros. Melee", playable: "no" }),
+    ]);
+    // Listed as online there only for this, and not to be challenged.
+    expect(seen(a)?.availability).toBe("away");
+    expect(a.brawlback.state().connection).toBe("online");
+
+    // A room that closes leaves the list at the next look.
+    third.leave();
+    await until(() => a.brawlback.state().rooms?.length === 2, "the list to follow", 8000);
+
+    a.brawlback.watchRooms(false);
+    await until(() => seen(a) === undefined, "the link to close");
+    expect(a.brawlback.state()).toMatchObject({ rooms: null, connection: "off" });
+  }, 15_000);
+
+  it("lists rooms for a player who has not set up, as not playable yet", async () => {
+    const a = await player(1, { fresh: true });
+    const host = await otherPlayer(2);
+    await host.host("project-plus");
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    expect(a.brawlback.state().rooms?.[0].playable).toBe("setUp");
+    await expect(a.brawlback.joinRoom(a.brawlback.state().rooms![0].id)).rejects.toThrow(/not set up/);
+    // Signed out: nothing is listed and nothing connects.
+    const b = await player(5, { signedIn: false });
+    b.brawlback.watchRooms(true);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(b.brawlback.state().rooms).toBeNull();
+    expect(fake.players().some((p) => p.id === "test-player-5")).toBe(false);
+  });
+
+  it("joins a room, and plays when its host starts: our game closes, Brawlback's Dolphin starts", async () => {
+    const a = await player(1);
+    const host = await otherPlayer(2);
+    const id = await host.host("project-plus", { name: "P+ friendlies" });
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    await a.brawlback.joinRoom(id);
+    expect(a.brawlback.state().room).toMatchObject({
+      id,
+      name: "P+ friendlies",
+      gameName: "Project+",
+      players: 2,
+      members: [
+        { id: "test-player-2", name: "Player 2", host: true, me: false },
+        { id: "test-player-1", name: "Player 1", host: false, me: true },
+      ],
+    });
+    // One room at a time.
+    await expect(a.brawlback.joinRoom(id)).rejects.toThrow(/Already/);
+
+    host.start();
+    await until(() => a.started.length === 1, "Brawlback's Dolphin to start");
+    expect(a.closed).toBe(1);
+    expect(a.started[0]).toMatchObject({ game: "project-plus", seat: 2 });
+    expect(a.games[0]).toMatchObject({
+      ticket: {
+        gameId: "ID-Project+ Netplay Launcher",
+        replayName: "Project+",
+        cardBytes: CARD.bytes,
+        cardSha256: CARD.sha256,
+      },
+      card: path.join(a.root, "sd.raw"),
+      nand: path.join(a.root, "nand"),
+    });
+    expect(a.brawlback.state()).toMatchObject({ room: null, match: { opponents: ["Player 2"] } });
+    a.dolphin!.status("started");
+    a.dolphin!.exit({ result: "closed", started: true, reason: "", exitCode: 0 });
+    await until(() => a.brawlback.state().match === null, "the match to end");
+    // The page still lists the rooms: the link stays for that.
+    expect(seen(a)).toBeDefined();
+    expect(a.brawlback.state().connection).toBe("online");
+  });
+
+  it("plays a room's match whatever the Unranked switch says, and with our own search over", async () => {
+    const a = await player(1);
+    a.enabled = false;
+    const host = await otherPlayer(2);
+    const id = await host.host("project-plus");
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    await a.brawlback.joinRoom(id);
+    a.brawlback.watchRooms(false);
+    // In a room: the link stays without the page.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(seen(a)).toBeDefined();
+    host.start();
+    await until(() => a.started.length === 1, "Brawlback's Dolphin to start");
+    a.dolphin!.exit({ result: "closed", started: true, reason: "", exitCode: 0 });
+    await until(() => seen(a) === undefined, "the link to close");
+  });
+
+  it("shows the server's reason when a join is refused", async () => {
+    const a = await player(1);
+    const host = await otherPlayer(2);
+    const full = await otherPlayer(3);
+    const locked = await host.host("project-plus", { password: "secret" });
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    await expect(a.brawlback.joinRoom(locked, "wrong")).rejects.toThrow("Incorrect lobby password");
+    expect(a.brawlback.state()).toMatchObject({ room: null, error: null });
+    full.send({
+      action: "game_lobby_join",
+      lobby_id: locked,
+      password: "secret",
+      input_delay_mode: "safe",
+      frame_boundary: 1,
+    });
+    await until(() => fake.lobbies()[0].players === 2, "the room to fill");
+    await expect(a.brawlback.joinRoom(locked, "secret")).rejects.toThrow("Lobby is full");
+    await expect(a.brawlback.joinRoom("no-such-room")).rejects.toThrow(/gone/);
+  });
+
+  it("leaves a room, and is put out of one its host closes", async () => {
+    const a = await player(1);
+    const host = await otherPlayer(2);
+    const id = await host.host("project-plus");
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    await a.brawlback.joinRoom(id);
+    a.brawlback.leaveRoom();
+    expect(a.brawlback.state().room).toBeNull();
+    await until(() => fake.lobbies()[0].players === 1, "the server to know");
+
+    await a.brawlback.joinRoom(id);
+    host.leave();
+    await until(() => a.brawlback.state().room === null, "the room to close");
+    expect(a.brawlback.state().error).toBe("The host closed the lobby");
+  });
+
+  it("gets vanilla Brawl's SD card when a room needs it, then joins", async () => {
+    const a = await player(1);
+    const host = await otherPlayer(2);
+    const id = await host.host("brawl");
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    expect(a.brawlback.state().rooms![0].playable).toBe("download");
+    await a.brawlback.joinRoom(id);
+    const card = path.join(a.root, "client", "GameConfigs", "vbrawl", "vBrawl_V4.raw");
+    expect((await fs.promises.readFile(card)).equals(VBRAWL_CARD)).toBe(true);
+    expect(a.states.some((state) => state.job?.kind === "game")).toBe(true);
+    expect(a.brawlback.state()).toMatchObject({
+      job: null,
+      room: { gameName: "Super Smash Bros. Brawl", playable: "yes" },
+    });
+
+    host.start();
+    await until(() => a.started.length === 1, "Brawlback's Dolphin to start");
+    expect(a.started[0].game).toBe("brawl");
+    expect(a.games[0]).toEqual({
+      // Not Project+'s card: its size is what the players share, no exact image.
+      ticket: {
+        gameId: "ID-vBrawl Netplay Launcher",
+        replayName: "Brawl",
+        cardBytes: VBRAWL_CARD.length,
+        cardSha256: null,
+      },
+      launcher: path.join(a.root, "client", "Dolphin", "User", "Launcher", "vBrawl Netplay Launcher.dol"),
+      card,
+      geckoCodesFile: path.join(a.root, "client", "GameConfigs", "vbrawl", "codes.ini"),
+      nand: path.join(a.root, "client", "GameConfigs", "vbrawl", "nand"),
+    });
+  });
+
+  it("keeps the link for the room list when our search ends, and only leaves the queue", async () => {
+    const a = await player(1);
+    a.brawlback.watchRooms(true);
+    searching(a);
+    await until(() => seen(a)?.queue === "searching", "the queue join");
+    searching(a, "idle");
+    await until(() => seen(a)?.queue === "idle", "the queue leave");
+    expect(a.brawlback.state()).toMatchObject({ connection: "online", queue: "idle", rooms: [] });
+    a.brawlback.watchRooms(false);
+    await until(() => seen(a) === undefined, "the link to close");
+  });
+  // ---- Brawlback's own updates ----
+
+  /**
+   * GitHub as the launcher asks it: the latest release (a zip on this computer), and the release's
+   * source files at its tag.
+   */
+  function github(latest: { version: string; zip: string; source?: Record<string, string> }) {
+    const local = withLocalFiles(fetch);
+    const asked: string[] = [];
+    const fetchFn = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith("https://api.github.com/")) {
+        asked.push("latest");
+        return new Response(
+          JSON.stringify({
+            tag_name: latest.version,
+            assets: [
+              {
+                name: "Brawlback-Windows.zip",
+                size: 1,
+                browser_download_url: `https://github.com/Brawlback-Team/brawlback-client/releases/download/${latest.version}/Brawlback-Windows.zip`,
+              },
+            ],
+          }),
+        );
+      }
+      if (url.startsWith("https://github.com/")) {
+        return local(pathToFileURL(latest.zip).toString(), init);
+      }
+      if (url.startsWith("https://raw.githubusercontent.com/")) {
+        const file = url.split(`/${latest.version}/`)[1] ?? "";
+        asked.push(file);
+        const text = latest.source?.[file];
+        return text === undefined ? new Response("", { status: 404 }) : new Response(text);
+      }
+      return local(input, init);
+    }) as typeof fetch;
+    return { fetchFn, asked, latest };
+  }
+
+  it("looks for a newer Brawlback release before a search, installs it, then searches", async () => {
+    const newer = path.join(dir, "v2.zip");
+    await fs.promises.writeFile(
+      newer,
+      makeZip([
+        { name: `Brawlback Client/Dolphin/${EXECUTABLE}`, data: Buffer.from("their dolphin, version two") },
+        { name: `Brawlback Client/Dolphin/User/Launcher/${BRAWLBACK_PPLUS_LAUNCHER}`, data: LAUNCHER, store: true },
+        { name: "Brawlback Client/GameConfigs/project-plus/game.json", data: Buffer.from(GAME_CONFIG) },
+        { name: "Brawlback Client/GameConfigs/project-plus/codes.ini", data: Buffer.from(CODES) },
+      ]),
+    );
+    const hub = github({ version: "v2.0.0", zip: newer });
+    let now = 1_000_000;
+    // No fixed release for this player: GitHub (the stand-in above) says what the latest is.
+    const a = await player(1, { options: { release: undefined, fetch: hub.fetchFn, now: () => now } });
+    searching(a);
+    await until(() => seen(a)?.queue === "searching", "the queue join", 10_000);
+    expect(hub.asked.filter((what) => what === "latest")).toHaveLength(1);
+    expect(a.brawlback.state().dolphin).toEqual({
+      installed: expect.objectContaining({ version: "v2.0.0" }),
+      latest: expect.objectContaining({ version: "v2.0.0" }),
+    });
+    expect(await fs.promises.readFile(path.join(a.root, "client", "Dolphin", EXECUTABLE), "utf8")).toBe(
+      "their dolphin, version two",
+    );
+    // The update came before the queue: nobody searched on the old Dolphin.
+    const installed = a.logs.findIndex((line) => /v2\.0\.0 is installed/.test(line));
+    const joined = a.logs.findIndex((line) => /Searching Brawlback's queue/.test(line));
+    expect(installed).toBeGreaterThanOrEqual(0);
+    expect(joined).toBeGreaterThan(installed);
+
+    // A second search soon after does not ask again; one much later does.
+    searching(a, "idle");
+    await until(() => seen(a) === undefined, "the link to close");
+    now += 60_000;
+    searching(a);
+    await until(() => seen(a)?.queue === "searching", "the queue join");
+    expect(hub.asked.filter((what) => what === "latest")).toHaveLength(1);
+    searching(a, "idle");
+    await until(() => seen(a) === undefined, "the link to close");
+    now += 31 * 60_000;
+    searching(a);
+    await until(() => seen(a)?.queue === "searching", "the queue join");
+    expect(hub.asked.filter((what) => what === "latest")).toHaveLength(2);
+  }, 20_000);
+
+  it("turns crossplay off, with Dolphin's reason, when an update's Dolphin refuses this launcher's tickets", async () => {
+    let takes = false;
+    let launcherVersion = "0.3.0";
+    const zipFile = path.join(dir, "Brawlback-Windows.zip");
+    await fs.promises.writeFile(zipFile, releaseZip());
+    const options = (): Partial<BrawlbackOptions> => ({
+      release: { version: "v1.0.0", url: pathToFileURL(zipFile).toString(), size: 0 },
+      launcherVersion,
+      validateTicket: async (_files, ticket) => {
+        expect(ticket).toMatchObject({ schema_version: 1, mode: "netplay", game: "project-plus" });
+        return takes ? { ok: true, reason: "" } : { ok: false, reason: "Unknown managed launch field 'x'" };
+      },
+    });
+    const a = await player(1, { options: options() });
+    await a.brawlback.setUp({ checkLatest: true });
+    expect(a.brawlback.state()).toMatchObject({ status: "outdated", error: "Unknown managed launch field 'x'" });
+    searching(a);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(fake.players()).toEqual([]);
+    // Retry asks nothing new of the same Dolphin, and its words stay.
+    await a.brawlback.setUp({ checkLatest: true });
+    expect(a.brawlback.state()).toMatchObject({ status: "outdated", error: "Unknown managed launch field 'x'" });
+    // Its rooms can be looked at, not joined.
+    const host = await otherPlayer(2);
+    const id = await host.host("project-plus");
+    a.brawlback.watchRooms(true);
+    await until(() => a.brawlback.state().rooms?.length === 1, "the list");
+    expect(a.brawlback.state().rooms![0].playable).toBe("setUp");
+    await expect(a.brawlback.joinRoom(id)).rejects.toThrow(/not set up/);
+    a.brawlback.dispose();
+
+    // The answer is kept: the next start does not ask the same Dolphin again with the same launcher.
+    takes = true;
+    const again = new Brawlback({ ...optionsOf(a), ...options() });
+    await again.setUp({ checkLatest: true });
+    expect(again.state().status).toBe("outdated");
+    again.dispose();
+
+    // A launcher update asks again.
+    launcherVersion = "0.3.1";
+    const updated = new Brawlback({ ...optionsOf(a), ...options() });
+    await updated.setUp({ checkLatest: true });
+    expect(updated.state().status).toBe("ready");
+    updated.dispose();
+  });
+
+  it("follows a release that requires another Project+ card", async () => {
+    const zipFile = path.join(dir, "Brawlback-Windows.zip");
+    await fs.promises.writeFile(zipFile, releaseZip());
+    const nextCard = Buffer.from("the card of Project+'s next release");
+    const next = { bytes: nextCard.length, sha256: createHash("sha256").update(nextCard).digest("hex") };
+    const latestCard = path.join(dir, "latest-sd.raw");
+    await fs.promises.writeFile(latestCard, nextCard);
+    const local = withLocalFiles(fetch);
+    const a = await player(1, {
+      options: {
+        // No fixed card: the release's own requirement decides.
+        card: undefined,
+        release: { version: "v1.1.0", url: pathToFileURL(zipFile).toString(), size: 0 },
+        releaseSettings: async (version) => {
+          expect(version).toBe("v1.1.0");
+          return { serverUrl: null, workosClientId: null, card: next };
+        },
+        // Project+'s pinned release has the old card; its current one is the new.
+        pplusZipUrl: pathToFileURL(path.join(dir, "no-such.zip")).toString(),
+        fetch: ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
+          String(input).includes("/PPlusReleases/")
+            ? local(pathToFileURL(latestCard).toString(), init)
+            : local(input, init)) as typeof fetch,
+      },
+    });
+    await a.brawlback.setUp({ checkLatest: true });
+    expect((await fs.promises.readFile(path.join(a.root, "sd.raw"))).equals(nextCard)).toBe(true);
+    expect(a.brawlback.state()).toMatchObject({ status: "ready", cardReady: true });
+    expect(a.logs.some((line) => /requires another Project\+ card/.test(line))).toBe(true);
+    // The queue's game hash is salted with the card the release requires.
+    searching(a);
+    await until(() => seen(a)?.queue === "searching", "the queue join");
+    const join = fake.events.find((event) => event.event === "queue_join")!;
+    expect(join.game_hash).toBe(
+      gameHashes({ launcher: LAUNCHER, cardSha256: next.sha256, discMd5: LISTED_DISC, knownGoodDiscs: [] }).gameHash,
+    );
   });
 });

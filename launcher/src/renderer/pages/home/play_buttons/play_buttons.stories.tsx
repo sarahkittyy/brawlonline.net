@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { Tabs } from "../tabs/tabs";
 import { PlayButtonsView } from "./play_buttons_view";
 
@@ -15,10 +17,41 @@ export const Etas = () => (
   <PlayButtonsView etas={{ unranked: 28, ranked: null }} twosQueue={2} twosPlaying={8} onPlay={noop} />
 );
 
-/** Brawlback crossplay is ready: Unranked also searches Brawlback's matchmaking, its button carries Brawlback's mark. */
-export const UnrankedAlsoSearchesBrawlback = () => (
-  <PlayButtonsView etas={{ unranked: 28, ranked: null }} twosQueue={2} twosPlaying={8} brawlback={true} onPlay={noop} />
+const withChoice = (both: boolean, emissary = false) => (
+  <PlayButtonsView
+    etas={{ unranked: 28, ranked: null }}
+    twosQueue={2}
+    twosPlaying={8}
+    queueChoice={{ both, emissary, onChange: noop }}
+    onPlay={noop}
+  />
 );
+
+/**
+ * Brawlback's set-up is done: where Unranked searches, under its button. Both matchmakings (the switch on). Without a
+ * Brawlback account, and during its set-up, Home is `Etas` above: nothing of Brawlback.
+ */
+export const QueueChoiceBoth = () => withChoice(true);
+/** Brawl Online only (the switch off). */
+export const QueueChoiceBrawlOnlineOnly = () => withChoice(false);
+/** Play Project+ with says EmissaryRecomp: the sentence under the choice, in full. */
+export const QueueChoiceBothWithEmissaryRecomp = () => withChoice(true, true);
+/** Brawl Online only: EmissaryRecomp plays every match, so no sentence. */
+export const QueueChoiceBrawlOnlineOnlyWithEmissaryRecomp = () => withChoice(false, true);
+
+/** The choice changes as it is clicked. */
+export const QueueChoiceLive = () => {
+  const [both, setBoth] = useState(true);
+  return (
+    <PlayButtonsView
+      etas={{ unranked: 28, ranked: null }}
+      twosQueue={2}
+      twosPlaying={8}
+      queueChoice={{ both, emissary: true, onChange: setBoth }}
+      onPlay={noop}
+    />
+  );
+};
 
 /** Three-digit counts: the widest they get in practice. */
 export const BigCounts = () => <PlayButtonsView twosQueue={23} twosPlaying={148} onPlay={noop} />;

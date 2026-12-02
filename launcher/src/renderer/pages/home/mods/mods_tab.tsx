@@ -17,7 +17,18 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
+import {
+  brawlbackConnected,
+  cancelBrawlbackConnect,
+  cancelBrawlbackJob,
+  connectBrawlback,
+  joinBrawlbackRoom,
+  leaveBrawlbackRoom,
+  useBrawlbackState,
+  watchBrawlbackRooms,
+} from "@/lib/brawlback/use_brawlback";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { usePlayDialogs } from "@/lib/dolphin/use_play";
 import { useAccount, useIsAdmin } from "@/lib/hooks/use_account";
@@ -26,6 +37,7 @@ import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
+import { ADDONS_SETTINGS_PATH } from "@/pages/settings/addons_settings/paths";
 import { useServices } from "@/services";
 
 import type { AddBuildInitial, SaveSectionProps } from "./add_build_dialog";
@@ -104,6 +116,24 @@ export const ModsTab = React.memo(function ModsTab() {
   const [databaseCodes, setDatabaseCodes] = useState<DatabaseCodes>({ kind: "idle" });
   const codesForRef = useRef<string | null>(null);
   const openLogin = useLoginModal((s) => s.openModal);
+  // Brawlback's rooms, in their own section under ours (docs/design/brawlback-crossplay.md): main lists them while
+  // this page is open, and again once an account is connected from here.
+  const brawlback = useBrawlbackState();
+  const brawlbackSignedIn = brawlbackConnected(brawlback);
+  const [brawlbackBusy, setBrawlbackBusy] = useState(false);
+  const [brawlbackJoining, setBrawlbackJoining] = useState<string | null>(null);
+  // Cancel was clicked on the download a join waits for: that join's refusal is no error to show.
+  const brawlbackCancelled = useRef(false);
+  const navigate = useNavigate();
+  useEffect(() => {
+    watchBrawlbackRooms(true);
+    return () => watchBrawlbackRooms(false);
+  }, []);
+  useEffect(() => {
+    if (brawlbackSignedIn) {
+      watchBrawlbackRooms(true);
+    }
+  }, [brawlbackSignedIn]);
   const outdated = query.isError && Date.now() - query.dataUpdatedAt > STALE_AFTER_MS;
   let publicRooms: ModsPublicRooms;
   if (!uid) {
@@ -447,6 +477,30 @@ export const ModsTab = React.memo(function ModsTab() {
         onAdminRenameRoom={isAdmin ? adminRenameRoom : undefined}
         onCopyCode={(code) => {
           void navigator.clipboard.writeText(code).then(() => showSuccess(Messages.copied()));
+        }}
+        brawlback={{
+          state: brawlback,
+          joiningId: brawlbackJoining,
+          busy: brawlbackBusy,
+          onConnect: () => {
+            setBrawlbackBusy(true);
+            void connectBrawlback().finally(() => setBrawlbackBusy(false));
+          },
+          onCancelConnect: cancelBrawlbackConnect,
+          onSetUp: () => navigate(ADDONS_SETTINGS_PATH),
+          // Main's reason (full, a wrong password, gone, a game that can't be played here), as it gives it.
+          onJoin: (room, password) => {
+            setBrawlbackJoining(room.id);
+            brawlbackCancelled.current = false;
+            joinBrawlbackRoom(room.id, password)
+              .catch((err) => !brawlbackCancelled.current && showError(err))
+              .finally(() => setBrawlbackJoining((id) => (id === room.id ? null : id)));
+          },
+          onLeave: leaveBrawlbackRoom,
+          onCancelJob: () => {
+            brawlbackCancelled.current = true;
+            cancelBrawlbackJob();
+          },
         }}
       />
       <CodesDialog

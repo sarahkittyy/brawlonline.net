@@ -243,23 +243,28 @@ player on Brawlback's own client. Staging has a stand-in for both, all on this P
 python tools/staging/staging.py brawlback up        # the stand-in server (tools/staging/fake_brawlback.mjs)
 python tools/staging/staging.py win run --brawlback # a launcher pointed at it
 python tools/staging/staging.py brawlback peer      # a player on Brawlback's own client, searching
+python tools/staging/staging.py brawlback peer --room project-plus   # ...or hosting a room (also: brawl)
 python tools/staging/staging.py brawlback down
 ```
 
 - **The stand-in** speaks what Brawlback's client v1.0.0 speaks: the session and WebSocket
-  endpoints, the Project+ queue, the connection check, `match_found`, and the UDP rendezvous
-  Brawlback's Dolphin registers with. It pairs two players whose game hashes accept each other.
+  endpoints, the Project+ queue, the connection check, rooms (its "lobbies"), `match_found`, and
+  the UDP rendezvous Brawlback's Dolphin registers with. It pairs two players whose game hashes accept each other.
   Port 18590 (config.json `brawlback_port`), log `logs/brawlback.log`, one JSON line per event.
 - **`win run --brawlback`** gives the launcher `PPO_BRAWLBACK_SERVER` (the stand-in),
   `PPO_BRAWLBACK_TEST_PLAYER` (profile a is the stand-in's test player 1, b is 2, ...: Settings >
   Add-ons > Brawlback > Connect account signs in as that player, no browser), `PPO_BRAWLBACK_ZIP`
   and `PPO_BRAWLBACK_PPLUS_ZIP` (Brawlback's release and Project+'s from the kept zips, no
-  download) and `PPO_BRAWLBACK_DOLPHIN_ARGS` (Brawlback's Dolphin silent). Without the flag a
-  staging launcher talks to Brawlback's real server, as a released one does.
+  download) and `PPO_BRAWLBACK_DOLPHIN_INI` (Brawlback's Dolphin without sound: it takes that from
+  its Dolphin.ini, `[DSP] Backend = No Audio Output`, not from arguments as ours does). Without the
+  flag a staging launcher talks to Brawlback's real server, as a released one does.
 - **`brawlback peer`** signs in as test player 9, joins the queue and, on a match, has Brawlback's
   own client program write the launch ticket and starts Brawlback's Dolphin on it. Search Unranked
   in the staging launcher's game and the two are matched: the launcher closes its game and opens
   Brawlback's Dolphin. `--once` leaves after one match; closing either Dolphin ends the match.
+  With `--room project-plus` or `--room brawl` (vanilla Brawl; `--password` to lock it) it opens a
+  room instead, which shows in the staging launcher's Home > Other Games under Brawlback; it starts
+  the game two seconds after someone joins. The peer's Dolphin has no sound either.
 - Brawlback's release (~600 MB, downloaded once) and Project+'s unchanged card are kept in
   `run/staging/brawlback/` for every stage; the peer's own files in `<stage>/brawlback/peer-9/`.
 - Brawlback's Dolphin opens its window where it last was, whatever the launcher asks: move it if it

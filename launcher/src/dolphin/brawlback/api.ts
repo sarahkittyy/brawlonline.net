@@ -5,9 +5,12 @@ import {
   ipc_brawlbackConnect,
   ipc_brawlbackDisconnect,
   ipc_brawlbackGetState,
+  ipc_brawlbackJoinRoom,
+  ipc_brawlbackLeaveRoom,
   ipc_brawlbackRemove,
   ipc_brawlbackSetUp,
   ipc_brawlbackState,
+  ipc_brawlbackWatchRooms,
 } from "./ipc";
 import type { BrawlbackService } from "./types";
 
@@ -39,6 +42,18 @@ const brawlbackApi: BrawlbackService = {
   },
   async remove() {
     await ipc_brawlbackRemove.renderer!.trigger({});
+  },
+  async watchRooms(watching) {
+    await ipc_brawlbackWatchRooms.renderer!.trigger({ watching });
+  },
+  async joinRoom(id, password = "") {
+    const { result } = await ipc_brawlbackJoinRoom.renderer!.trigger({ id, password });
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+  },
+  async leaveRoom() {
+    await ipc_brawlbackLeaveRoom.renderer!.trigger({});
   },
   onState(handle) {
     const { destroy } = ipc_brawlbackState.renderer!.handle(async (state) => handle(state));

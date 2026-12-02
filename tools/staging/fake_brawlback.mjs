@@ -8,6 +8,8 @@
 //          POST /v1/ws-ticket                     -> {ticket}
 //   WS     /v1/ws?ticket=   hello, queue, match_probe, match_found, match_cancelled
 //          actions queue_join, queue_leave, match_probe_result, match_ended, availability_update
+//          rooms: game_lobbies_list, game_lobby_create / join / leave / kick / start ->
+//          game_lobby_list, game_lobby_snapshot, game_lobby_left, game_lobby_closed, match_found
 //   UDP    the rendezvous: {"type":"register", match_id, player_id, token, local_endpoint}
 //          answered with {"type":"manifest", match_id, players:[{player_id, seat, endpoint}]}
 //          once every player of that match (or connection check) has registered.
@@ -92,6 +94,8 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
   const online = new Map();
   /** rendezvous id (a match's or a connection check's) -> {players: Map<player_id, {token, seat}>, registered: Map} */
   const rendezvous = new Map();
+  /** room id -> {id, name, game, gameName, maxPlayers, password, members: [{client, proposal}]} (the first hosts) */
+  const lobbies = new Map();
   /** candidate id -> {a, b, answers: Map<user id, boolean>} */
   const candidates = new Map();
   /** pairs that declined each other: not proposed again for a while. "a|b" -> until (ms) */
@@ -227,28 +231,30 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
       propose();
       return;
     }
+    startMatch(
+      [a, b].map((client) => ({ client, proposal: client.queue })),
+      a.queue.game,
+    );
+  };
+  /** Sends `match_found` to `seats` (the first one hosts): a queue's pair, or a room's members. */
+  const startMatch = (seats, game) => {
     const matchId = id();
     const expires = new Date(Date.now() + matchSeconds * 1000).toISOString();
-    const seats = [a, b];
-    const roster = seats.map((client, index) => ({
+    const roster = seats.map(({ client, proposal }, index) => ({
       player_id: client.user.id,
       display_name: client.user.display_name,
       seat: index + 1,
-      controller_type: client.queue.controller_type === "wiimote" ? "wiimote" : "gamecube",
-      controller_tag: client.queue.controller_tag ?? "",
-      controller_profile: client.queue.controller_profile ?? "",
+      controller_type: proposal.controller_type === "wiimote" ? "wiimote" : "gamecube",
+      controller_tag: proposal.controller_tag ?? "",
+      controller_profile: proposal.controller_profile ?? "",
     }));
     const meeting = { players: new Map(), registered: new Map() };
     rendezvous.set(matchId, meeting);
-    // The host's frame boundary is every peer's; the more careful of the two delay modes.
-    const frameBoundary = a.queue.frame_boundary;
-    const delayMode = [a, b].some((client) => client.queue.input_delay_mode === "safe")
-      ? "safe"
-      : [a, b].some((client) => client.queue.input_delay_mode === "normal")
-        ? "normal"
-        : "aggressive";
-    const game = a.queue.game;
-    seats.forEach((client, index) => {
+    // The host's frame boundary is every peer's; the most careful of the delay modes.
+    const frameBoundary = seats[0].proposal.frame_boundary;
+    const modes = seats.map(({ proposal }) => proposal.input_delay_mode);
+    const delayMode = modes.includes("safe") ? "safe" : modes.includes("normal") ? "normal" : "aggressive";
+    seats.forEach(({ client }, index) => {
       const token = id();
       meeting.players.set(client.user.id, { token, seat: index + 1 });
       client.queue = null;
@@ -270,8 +276,66 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
         frame_boundary: frameBoundary,
       });
     });
-    note({ event: "match_found", match: matchId, players: roster.map((player) => player.player_id) });
+    note({ event: "match_found", match: matchId, game, players: roster.map((player) => player.player_id) });
   };
+
+  // ---- rooms ("game lobbies") ----
+  const lobbySummary = (lobby) => ({
+    id: lobby.id,
+    name: lobby.name,
+    game: lobby.game,
+    game_name: lobby.gameName,
+    players: lobby.members.length,
+    max_players: lobby.maxPlayers,
+    password_protected: lobby.password !== "",
+    members: lobby.members.map((member) => member.client.user),
+  });
+  const sendLobbies = (client, query = "") => {
+    const wanted = query.trim().toLowerCase();
+    client.send({
+      type: "game_lobby_list",
+      query,
+      lobbies: [...lobbies.values()]
+        .filter((lobby) => !wanted || lobby.name.toLowerCase().includes(wanted))
+        .map(lobbySummary),
+    });
+  };
+  const sendSnapshot = (lobby) => {
+    for (const member of lobby.members) {
+      member.client.send({
+        type: "game_lobby_snapshot",
+        lobby: lobbySummary(lobby),
+        host_id: lobby.members[0].client.user.id,
+        members: lobby.members.map((other) => other.client.user),
+      });
+    }
+  };
+  const lobbyOf = (client) => [...lobbies.values()].find((lobby) => lobby.members.some((m) => m.client === client));
+  /** Takes a player out of their room; the host leaving closes it. */
+  const leaveLobby = (client, tell) => {
+    const lobby = lobbyOf(client);
+    if (!lobby) return;
+    const wasHost = lobby.members[0].client === client;
+    lobby.members = lobby.members.filter((member) => member.client !== client);
+    if (tell) client.send({ type: "game_lobby_left" });
+    note({ event: "game_lobby_leave", player: client.user.id, lobby: lobby.id });
+    if (wasHost || lobby.members.length === 0) {
+      lobbies.delete(lobby.id);
+      for (const member of lobby.members) {
+        member.client.send({ type: "game_lobby_closed", lobby_id: lobby.id, reason: "The host closed the lobby" });
+      }
+      note({ event: "game_lobby_closed", lobby: lobby.id });
+    } else {
+      sendSnapshot(lobby);
+    }
+  };
+  const proposalOf = (message) => ({
+    input_delay_mode: message.input_delay_mode,
+    frame_boundary: message.frame_boundary,
+    controller_type: message.controller_type,
+    controller_tag: message.controller_tag,
+    controller_profile: message.controller_profile,
+  });
   const leaveQueue = (client, tell) => {
     if (!client.queue) return;
     const candidateId = client.queue.candidate;
@@ -331,6 +395,65 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
         if (client.match === message.match_id) client.match = null;
         note({ event: "match_ended", player: client.user.id, match: message.match_id });
         return;
+      case "game_lobbies_list":
+        sendLobbies(client, typeof message.query === "string" ? message.query : "");
+        return;
+      case "game_lobby_create": {
+        if (lobbyOf(client)) return client.send({ type: "error", error: "You are already in a lobby" });
+        const maxPlayers = [2, 3, 4].includes(message.max_players) ? message.max_players : 2;
+        if (typeof message.game !== "string" || !message.game) {
+          return client.send({ type: "error", error: "Invalid game" });
+        }
+        leaveQueue(client, true);
+        const lobby = {
+          id: id(),
+          name: String(message.name ?? "").slice(0, 32) || `${client.user.display_name}'s Lobby`,
+          game: message.game,
+          gameName: String(message.game_name ?? message.game),
+          maxPlayers,
+          password: String(message.password ?? ""),
+          members: [{ client, proposal: proposalOf(message) }],
+        };
+        lobbies.set(lobby.id, lobby);
+        note({ event: "game_lobby_create", player: client.user.id, lobby: lobby.id, game: lobby.game });
+        sendSnapshot(lobby);
+        return;
+      }
+      case "game_lobby_join": {
+        const lobby = lobbies.get(message.lobby_id);
+        if (!lobby) return client.send({ type: "error", error: "Lobby not found" });
+        if (lobbyOf(client)) return client.send({ type: "error", error: "You are already in a lobby" });
+        if (lobby.password !== "" && lobby.password !== String(message.password ?? "")) {
+          return client.send({ type: "error", error: "Incorrect lobby password" });
+        }
+        if (lobby.members.length >= lobby.maxPlayers) return client.send({ type: "error", error: "Lobby is full" });
+        leaveQueue(client, true);
+        lobby.members.push({ client, proposal: proposalOf(message) });
+        note({ event: "game_lobby_join", player: client.user.id, lobby: lobby.id });
+        sendSnapshot(lobby);
+        return;
+      }
+      case "game_lobby_leave":
+        leaveLobby(client, true);
+        return;
+      case "game_lobby_kick": {
+        const lobby = lobbyOf(client);
+        const target = lobby?.members.find((member) => member.client.user.id === message.player_id);
+        if (!lobby || lobby.members[0].client !== client || !target || target.client === client) return;
+        leaveLobby(target.client, true);
+        return;
+      }
+      case "game_lobby_start": {
+        const lobby = lobbyOf(client);
+        if (!lobby || lobby.members[0].client !== client) {
+          return client.send({ type: "error", error: "Only the host can start the lobby" });
+        }
+        if (lobby.members.length < 2) return client.send({ type: "error", error: "The lobby needs another player" });
+        lobbies.delete(lobby.id);
+        note({ event: "game_lobby_start", lobby: lobby.id, game: lobby.game });
+        startMatch(lobby.members, lobby.game);
+        return;
+      }
       case "availability_update":
         client.availability = message.availability === "away" ? "away" : "online";
         note({ event: "availability", player: client.user.id, availability: client.availability });
@@ -419,6 +542,7 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
     const previous = online.get(user.id);
     if (previous) {
       leaveQueue(previous, false);
+      leaveLobby(previous, false);
       previous.socket.destroy();
     }
     online.set(user.id, client);
@@ -438,6 +562,7 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
     const gone = () => {
       if (online.get(user.id) !== client) return;
       leaveQueue(client, false);
+      leaveLobby(client, false);
       online.delete(user.id);
       note({ event: "disconnected", player: user.id });
     };
@@ -502,6 +627,8 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
         match: client.match,
         availability: client.availability,
       })),
+    /** The rooms open right now. */
+    lobbies: () => [...lobbies.values()].map(lobbySummary),
     /** Ends a match from the server's side, as when the other player never shows up. */
     cancelMatch: (matchId, reason = "The match was cancelled") => {
       for (const client of online.values()) {

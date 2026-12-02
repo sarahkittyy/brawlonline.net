@@ -47,3 +47,65 @@ describe("PlayButtonsView", () => {
     expect((getByTestId("play-twos") as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("PlayButtonsView with Brawlback crossplay", () => {
+  afterEach(cleanup);
+
+  it("shows nothing of Brawlback unless told: no choice, no mark, no words", () => {
+    const { container } = render(<PlayButtonsView etas={{ unranked: 28, ranked: null }} onPlay={vi.fn()} />);
+    expect(container.querySelector("[data-testid=brawlback-queue-choice]")).toBeNull();
+    expect(container.querySelector("[data-testid=brawlback-mark]")).toBeNull();
+    expect(container.textContent).not.toContain("Brawlback");
+  });
+
+  it("shows where Unranked searches by the two names, the chosen side checked", () => {
+    const onChange = vi.fn();
+    const { container, getByTestId, rerender } = render(
+      <PlayButtonsView queueChoice={{ both: true, onChange }} onPlay={vi.fn()} />,
+    );
+    expect(getByTestId("brawlback-queue-choice").getAttribute("data-choice")).toBe("both");
+    // Ours on the left, both on the right (the add-on's side, as EmissaryRecomp's bar): the names and nothing else.
+    expect(getByTestId("brawlback-queue-choice").textContent).toBe("Brawl OnlineBrawl Online + Brawlback");
+    expect(getByTestId("brawlback-queue-both").textContent).toBe("Brawl Online + Brawlback");
+    expect(getByTestId("brawlback-queue-ours").textContent).toBe("Brawl Online");
+    expect(getByTestId("brawlback-queue-choice").querySelector("svg, img")).toBeNull();
+    // The choice says it: the Unranked button itself carries no mark.
+    expect(container.querySelector("[data-testid=brawlback-mark]")).toBeNull();
+    expect(getByTestId("play-unranked").textContent).toBe("Play unranked");
+    expect(getByTestId("brawlback-queue-both").getAttribute("aria-checked")).toBe("true");
+    expect(getByTestId("brawlback-queue-ours").getAttribute("aria-checked")).toBe("false");
+    // The chosen side does nothing; the other one changes the setting.
+    fireEvent.click(getByTestId("brawlback-queue-both"));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(getByTestId("brawlback-queue-ours"));
+    expect(onChange).toHaveBeenCalledWith(false);
+
+    rerender(<PlayButtonsView queueChoice={{ both: false, onChange }} onPlay={vi.fn()} />);
+    expect(getByTestId("brawlback-queue-choice").getAttribute("data-choice")).toBe("ours");
+    expect(getByTestId("brawlback-queue-ours").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(getByTestId("brawlback-queue-both"));
+    expect(onChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("says that EmissaryRecomp is not used only while the choice is both", () => {
+    const choice = (both: boolean, emissary: boolean) => ({ both, emissary, onChange: vi.fn() });
+    const { container, rerender } = render(<PlayButtonsView queueChoice={choice(true, true)} onPlay={vi.fn()} />);
+    const notice = () => container.querySelector("[data-testid=brawlback-emissary-notice]");
+    // In full, not in a tooltip, and the sentence alone (no sign before it).
+    expect(notice()?.textContent).toBe("Brawlback matches are played in Brawlback's Dolphin, not EmissaryRecomp.");
+    expect(notice()?.querySelector("svg")).toBeNull();
+    // Brawl Online only: nothing of it.
+    rerender(<PlayButtonsView queueChoice={choice(false, true)} onPlay={vi.fn()} />);
+    expect(notice()).toBeNull();
+    rerender(<PlayButtonsView queueChoice={choice(true, false)} onPlay={vi.fn()} />);
+    expect(notice()).toBeNull();
+  });
+
+  it("can't be changed while a Play is handed to the game", () => {
+    const onChange = vi.fn();
+    const { getByTestId } = render(
+      <PlayButtonsView starting="ranked" queueChoice={{ both: true, onChange }} onPlay={vi.fn()} />,
+    );
+    expect((getByTestId("brawlback-queue-ours") as HTMLButtonElement).disabled).toBe(true);
+  });
+});

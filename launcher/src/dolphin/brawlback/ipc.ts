@@ -25,6 +25,20 @@ export const ipc_brawlbackCancelJob = makeEndpoint.main("brawlback_cancelJob", <
 
 export const ipc_brawlbackRemove = makeEndpoint.main("brawlback_remove", <EmptyPayload>_, <SuccessPayload>_);
 
+export const ipc_brawlbackWatchRooms = makeEndpoint.main(
+  "brawlback_watchRooms",
+  <{ watching: boolean }>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_brawlbackJoinRoom = makeEndpoint.main(
+  "brawlback_joinRoom",
+  <{ id: string; password: string }>_,
+  <{ ok: true } | { ok: false; message: string }>_,
+);
+
+export const ipc_brawlbackLeaveRoom = makeEndpoint.main("brawlback_leaveRoom", <EmptyPayload>_, <SuccessPayload>_);
+
 // Events
 
 export const ipc_brawlbackState = makeEndpoint.renderer("brawlback_state", <BrawlbackState>_);

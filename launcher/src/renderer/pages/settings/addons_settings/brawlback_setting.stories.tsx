@@ -1,5 +1,6 @@
 import type { BrawlbackState } from "@dolphin/brawlback/types";
 
+import { PlayProjectPlusWithView } from "../game_settings/play_project_plus_with_view";
 import { BrawlbackSettingView } from "./brawlback_setting_view";
 
 export default {
@@ -29,6 +30,8 @@ const base: BrawlbackState = {
   online: null,
   queue: "idle",
   match: null,
+  rooms: null,
+  room: null,
   error: null,
 };
 
@@ -47,7 +50,7 @@ const done: BrawlbackState = {
 export const states: Record<string, BrawlbackState> = {
   unsupported: { ...base, status: "unsupported", dolphin: { installed: null, latest: null } },
   signedOut: base,
-  // Disconnect keeps what was downloaded: Remove is still there.
+  // Disconnect keeps what was downloaded: Remove shows now.
   signedOutAfterDisconnect: { ...base, dolphin: { installed, latest }, cardReady: true, cardBytes: 0 },
   signedOutError: { ...base, error: "Brawlback's sign-in did not answer (HTTP 503)." },
   signingIn: { ...base, status: "signingIn" },
@@ -76,9 +79,8 @@ export const states: Record<string, BrawlbackState> = {
     disc: { status: "unlisted", md5: "52ce7160ced2505ad5e397477d0ea4fe" },
   },
   ready: done,
-  readyConnecting: { ...done, connection: "connecting", online: null },
+  // A search whose link to Brawlback's server dropped: its words show as an error.
   readyRetrying: { ...done, connection: "retrying", online: null, error: "Lost the connection to Brawlback's server." },
-  readyNoCount: { ...done, online: null },
   readyAvatarLongName: {
     ...done,
     account: {
@@ -91,27 +93,38 @@ export const states: Record<string, BrawlbackState> = {
     online: 1204,
   },
   off: { ...done, status: "off", enabled: false, connection: "off", online: null },
+  // Brawlback's latest Dolphin is installed and refuses this launcher's tickets: its own words are the error.
+  outdated: {
+    ...done,
+    status: "outdated",
+    connection: "off",
+    online: null,
+    error: "Unsupported launch ticket version 1 (this build reads version 2).",
+  },
 };
 
-const card = (state: BrawlbackState) => () =>
-  (
-    <div style={{ width: 640, padding: 16 }}>
-      <BrawlbackSettingView
-        state={state}
-        crossplay={state.enabled}
-        onConnect={noop}
-        onCancelConnect={noop}
-        onDisconnect={noop}
-        onRetry={noop}
-        onCancelJob={noop}
-        onRemove={noop}
-        onOpenFolder={noop}
-        onOpenSite={noop}
-        onChooseDisc={noop}
-        onCrossplay={noop}
-      />
-    </div>
-  );
+const card =
+  (state: BrawlbackState, emissary = false) =>
+  () =>
+    (
+      <div style={{ width: 640, padding: 16 }}>
+        <BrawlbackSettingView
+          state={state}
+          crossplay={state.enabled}
+          emissary={emissary}
+          onConnect={noop}
+          onCancelConnect={noop}
+          onDisconnect={noop}
+          onRetry={noop}
+          onCancelJob={noop}
+          onRemove={noop}
+          onOpenFolder={noop}
+          onOpenSite={noop}
+          onChooseDisc={noop}
+          onCrossplay={noop}
+        />
+      </div>
+    );
 
 /** This platform has no Brawlback release: no card at all. */
 export const Unsupported = card(states.unsupported);
@@ -131,9 +144,32 @@ export const SetUpDiscChecking = card(states.discChecking);
 export const SetUpDiscError = card(states.discError);
 export const NeedsDisc = card(states.needsDisc);
 export const DiscUnlisted = card(states.discUnlisted);
+/** Set up: the account with Disconnect, what is installed, the switch and Open folder. */
 export const Ready = card(states.ready);
-export const ReadyConnecting = card(states.readyConnecting);
-export const ReadyRetrying = card(states.readyRetrying);
-export const ReadyOnlineWithoutCount = card(states.readyNoCount);
+export const ReadyServerError = card(states.readyRetrying);
 export const ReadyAvatarAndLongName = card(states.readyAvatarLongName);
 export const Off = card(states.off);
+/** Brawlback changed and the launcher has not followed yet: no switch; Retry looks again. */
+export const Outdated = card(states.outdated);
+/** With EmissaryRecomp picked too: only that Brawlback changed (none of its matches is played then). */
+export const OutdatedWithEmissaryRecomp = card(states.outdated, true);
+
+/** Play Project+ with says EmissaryRecomp: under the switch, that Brawlback's matches don't use it. */
+export const ReadyWithEmissaryRecomp = card(states.ready, true);
+/** The switch is off: EmissaryRecomp plays every match, so nothing about it. */
+export const OffWithEmissaryRecomp = card(states.off, true);
+export const SetUpWithEmissaryRecomp = card(states.cardDownloading, true);
+/** No account connected: nothing about EmissaryRecomp. */
+export const SignedOutWithEmissaryRecomp = card(states.signedOut, true);
+
+const picker = (value: "dolphin" | "emissary", brawlback: boolean) => () =>
+  (
+    <div style={{ width: 640, padding: 16 }}>
+      <PlayProjectPlusWithView value={value} emissary={null} brawlback={brawlback} onChange={noop} onSetUp={noop} />
+    </div>
+  );
+
+/** Settings > Game's picker while Unranked also searches Brawlback: the same sentence under EmissaryRecomp. */
+export const PickerEmissaryRecompPicked = picker("emissary", true);
+/** Dolphin is the pick: nothing of Brawlback. */
+export const PickerDolphinPicked = picker("dolphin", true);

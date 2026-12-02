@@ -85,6 +85,10 @@ export type ServerEvent =
   | MatchFound
   | { type: "match_cancelled"; match_id: string; reason: string }
   | { type: "moderation_notice"; command: "mute" | "ban"; reason: string; expires_at?: string }
+  | { type: "game_lobby_list"; lobbies: LobbySummary[] }
+  | { type: "game_lobby_snapshot"; lobby: LobbySummary; hostId: string; members: BrawlbackUser[] }
+  | { type: "game_lobby_left" }
+  | { type: "game_lobby_closed"; lobbyId: string; reason: string }
   | { type: "error"; error: string }
   | { type: "other"; name: string };
 
@@ -226,6 +230,33 @@ export function parseServerEvent(value: unknown): ServerEvent {
         reason: String(value.reason ?? ""),
         ...(isText(value.expires_at) ? { expires_at: value.expires_at } : {}),
       };
+    case "game_lobby_list": {
+      const lobbies = Array.isArray(value.lobbies) ? value.lobbies : [];
+      return {
+        type: "game_lobby_list",
+        lobbies: lobbies.slice(0, 500).flatMap((lobby) => parseLobby(lobby) ?? []),
+      };
+    }
+    case "game_lobby_snapshot": {
+      const lobby = parseLobby(value.lobby);
+      if (!lobby || !isText(value.host_id) || !Array.isArray(value.members)) {
+        throw new Error("Brawlback's server sent an invalid room");
+      }
+      return {
+        type: "game_lobby_snapshot",
+        lobby,
+        hostId: value.host_id,
+        members: value.members.slice(0, 4).map(parseUser),
+      };
+    }
+    case "game_lobby_left":
+      return { type: "game_lobby_left" };
+    case "game_lobby_closed":
+      return {
+        type: "game_lobby_closed",
+        lobbyId: String(value.lobby_id ?? ""),
+        reason: String(value.reason ?? ""),
+      };
     case "error":
       return { type: "error", error: String(value.error ?? "") };
     default:
@@ -338,8 +369,10 @@ export function sessionFingerprint(opts: {
   rollbackWindowOverride: number | undefined;
   frameBoundary: number;
   geckoCodes: Buffer | null;
-  cardBytes: number;
-  cardSha256: string;
+  /** The SD card's size, null for a game without one. */
+  cardBytes: number | null;
+  /** Project+'s card only (the one image every player must have): its SHA-256. Null for others. */
+  cardSha256: string | null;
 }): string {
   const shared = {
     contract: 1,
@@ -392,13 +425,33 @@ export type TicketVideo = {
 };
 
 /** A match's launch ticket for Project+ (lib.rs prepare_managed_launch_ticket). */
+/** What of a ticket is the game's: Project+'s when not given. */
+export type TicketGame = {
+  /** Dolphin's ID for the launcher DOL. */
+  gameId: string;
+  /** The folder its in-game replays are saved under. */
+  replayName: string;
+  cardBytes: number | null;
+  cardSha256: string | null;
+};
+
+export const PPLUS_TICKET_GAME: TicketGame = {
+  gameId: BRAWLBACK_PPLUS_GAME_ID,
+  replayName: "Project+",
+  cardBytes: BRAWLBACK_PPLUS_CARD.bytes,
+  cardSha256: BRAWLBACK_PPLUS_CARD.sha256,
+};
+
 export function launchTicket(opts: {
   match: MatchFound;
   paths: TicketPaths;
   video: TicketVideo;
-  geckoCodes: Buffer;
+  /** The game's Gecko codes file (`paths.geckoCodes`), null without one. */
+  geckoCodes: Buffer | null;
   saveReplays: boolean;
+  game?: TicketGame;
 }): LaunchTicket {
+  const game = opts.game ?? PPLUS_TICKET_GAME;
   const { match, paths, video } = opts;
   const ticket: LaunchTicket = {
     schema_version: 1,
@@ -438,7 +491,7 @@ export function launchTicket(opts: {
     project_plus_sd_path: "",
     sd_card_path: paths.card,
     game_path: paths.launcher,
-    game_id: BRAWLBACK_PPLUS_GAME_ID,
+    game_id: game.gameId,
     game_revision: 0,
     game_platform: 2,
     status_path: paths.status,
@@ -448,7 +501,7 @@ export function launchTicket(opts: {
     gamecube_memory_card_path: "",
     wii_nand_path: paths.nand,
     base_disc_path: paths.disc,
-    replay_game_name: "Project+",
+    replay_game_name: game.replayName,
     session_fingerprint: "",
   };
   ticket.session_fingerprint = sessionFingerprint({
@@ -461,8 +514,8 @@ export function launchTicket(opts: {
     rollbackWindowOverride: ticket.rollback_window_override,
     frameBoundary: ticket.frame_boundary,
     geckoCodes: opts.geckoCodes,
-    cardBytes: BRAWLBACK_PPLUS_CARD.bytes,
-    cardSha256: BRAWLBACK_PPLUS_CARD.sha256,
+    cardBytes: game.cardBytes,
+    cardSha256: game.cardSha256,
   });
   return ticket;
 }
@@ -524,5 +577,122 @@ export function parsePPlusGameConfig(text: string): PPlusGameConfig {
     frameBoundary: value.frame_boundary === undefined ? 5 : boundary,
     knownGoodDiscs: discs.filter((hash): hash is string => typeof hash === "string" && /^[0-9a-f]{32}$/.test(hash)),
     geckoCodes: typeof value.gecko_codes === "string" ? value.gecko_codes : "",
+  };
+}
+
+/**
+ * One of Brawlback's game configs the launcher can start: a "Brawl mod" that boots a launcher DOL
+ * shipped with its Dolphin (Project+, vanilla Brawl). Its rooms can be joined.
+ */
+export type GameConfig = {
+  /** The matchmaking key rooms and the queue name the game by. */
+  key: string;
+  name: string;
+  gameId: string;
+  frameBoundary: number;
+  /** The launcher DOL's file name in Dolphin's User/Launcher. */
+  launcher: string;
+  /** Disc IDs the launcher boots (the Brawl disc). */
+  baseDiscs: string[];
+  /** Its SD card: Project+'s (the player's own copy, one exact image), or a file of the config's folder. */
+  card: { kind: "pplus" } | { kind: "file"; file: string } | null;
+  /** Its Gecko codes file in the config's folder, "" without one. */
+  geckoCodes: string;
+  /** A Wii NAND folder of the config's own, or null: an empty one of the game's. */
+  nand: string | null;
+  knownGoodDiscs: string[];
+  replayFolder: string;
+};
+
+/** A file of a config's own folder: a plain relative path, never out of it. */
+const insideConfig = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  !/^([A-Za-z]:|[\\/])/.test(value) &&
+  !value.split(/[\\/]/).some((part) => part === ".." || part === "");
+
+/**
+ * Reads a `GameConfigs/<folder>/game.json`. Throws for what the launcher does not start: a plain
+ * disc's config, a launcher of the player's own, a save other than a NAND folder.
+ */
+export function parseGameConfig(text: string): GameConfig {
+  const value: unknown = JSON.parse(text);
+  if (!isRecord(value) || value.type !== "brawl_mod" || !isText(value.key) || !isText(value.game_id)) {
+    throw new Error("not a launcher game config");
+  }
+  const launcher = isRecord(value.launcher) ? value.launcher.bundled : undefined;
+  if (!insideConfig(launcher) || launcher.includes("/") || launcher.includes("\\")) {
+    throw new Error("its launcher is not one Brawlback ships");
+  }
+  if (value.game_id !== `ID-${launcher.replace(/\.[^.]+$/, "")}`) {
+    throw new Error("its game ID is not its launcher's");
+  }
+  const boundary = FRAME_BOUNDARIES.indexOf(value.frame_boundary as (typeof FRAME_BOUNDARIES)[number]);
+  if (value.frame_boundary !== undefined && boundary < 0) {
+    throw new Error(`unknown frame boundary: ${String(value.frame_boundary)}`);
+  }
+  let card: GameConfig["card"] = null;
+  if (isRecord(value.sd_card) && value.sd_card.user_file === "project_plus_sd") {
+    card = { kind: "pplus" };
+  } else if (insideConfig(value.sd_card)) {
+    card = { kind: "file", file: value.sd_card };
+  } else if (value.sd_card !== undefined) {
+    throw new Error("its SD card is not a file of the config");
+  }
+  let nand: string | null = null;
+  if (isRecord(value.save)) {
+    if (value.save.type !== "wii_nand" || !insideConfig(value.save.path)) {
+      throw new Error("its save is not a NAND folder of the config");
+    }
+    nand = value.save.path;
+  } else if (value.save !== undefined) {
+    throw new Error("its save is not a NAND folder of the config");
+  }
+  if (value.gecko_codes !== undefined && !insideConfig(value.gecko_codes)) {
+    throw new Error("its Gecko codes are not a file of the config");
+  }
+  const discs = Array.isArray(value.known_good_hashes) ? value.known_good_hashes : [];
+  const bases = Array.isArray(value.base_disc) ? value.base_disc : [];
+  const name = isText(value.name) ? value.name : value.key;
+  return {
+    key: value.key,
+    name,
+    gameId: value.game_id,
+    // No frame_boundary in a config means vi_pre_si_poll (Brawlback's game-configs README).
+    frameBoundary: value.frame_boundary === undefined ? 5 : boundary,
+    launcher,
+    baseDiscs: bases.filter((id): id is string => typeof id === "string" && /^[A-Z0-9]{6}$/.test(id)),
+    card,
+    geckoCodes: typeof value.gecko_codes === "string" ? value.gecko_codes : "",
+    nand,
+    knownGoodDiscs: discs.filter((hash): hash is string => typeof hash === "string" && /^[0-9a-f]{32}$/.test(hash)),
+    replayFolder: isText(value.replay_folder) ? value.replay_folder : name,
+  };
+}
+
+/** A room as Brawlback's server lists it (`game_lobby_list`, `game_lobby_snapshot`). */
+export type LobbySummary = {
+  id: string;
+  name: string;
+  game: string;
+  gameName: string;
+  players: number;
+  maxPlayers: number;
+  locked: boolean;
+};
+
+export function parseLobby(value: unknown): LobbySummary | null {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.game)) {
+    return null;
+  }
+  const max = isInt(value.max_players, 2, 4) ? value.max_players : 2;
+  return {
+    id: value.id,
+    name: typeof value.name === "string" ? value.name.slice(0, 64) : "",
+    game: value.game,
+    gameName: typeof value.game_name === "string" ? value.game_name.slice(0, 120) : "",
+    players: isInt(value.players, 0, 4) ? value.players : 0,
+    maxPlayers: max,
+    locked: value.password_protected === true,
   };
 }

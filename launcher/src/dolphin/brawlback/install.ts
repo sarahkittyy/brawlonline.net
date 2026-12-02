@@ -15,8 +15,8 @@ import path from "path";
 import { copyFileWithProgress, hashFileWithProgress } from "utils/copy_file";
 import { removeTree } from "utils/remove_tree";
 
-import type { PPlusGameConfig } from "./protocol";
-import { BRAWLBACK_PPLUS_CARD, BRAWLBACK_PPLUS_LAUNCHER, parsePPlusGameConfig } from "./protocol";
+import type { GameConfig, PPlusGameConfig } from "./protocol";
+import { BRAWLBACK_PPLUS_CARD, BRAWLBACK_PPLUS_LAUNCHER, parseGameConfig, parsePPlusGameConfig } from "./protocol";
 import type { ExtractItem, RemoteZip } from "./remote_zip";
 import { downloadBytes, extractLargeEntry, extractRemoteEntries, openRemoteZip } from "./remote_zip";
 import { BRAWLBACK_REPO } from "./types";
@@ -33,11 +33,25 @@ export class BrawlbackCancelled extends Error {
 /** A Brawlback release's download for this platform. */
 export type BrawlbackRelease = { version: string; url: string; size: number };
 
+/** A game config as installed: where its folder is. */
+export type InstalledGame = { config: GameConfig; folder: string };
+
+/** A config's SD card image comes only when a room needs it (vanilla Brawl's is 700 MB). */
+export const CONFIG_CARD_FILE = /\.(raw|img)$/i;
+
 export type InstallState = {
-  /** The installed Dolphin: its release, and what it takes on disk. */
-  dolphin: { version: string; bytes: number } | null;
-  /** The card's size and time when its SHA-256 was last checked: unchanged since means still good. */
-  card: { size: number; mtimeMs: number } | null;
+  /**
+   * The installed Dolphin: its release, what it takes on disk, and where the release's zip is
+   * (a game's large files are fetched from the same one later).
+   */
+  dolphin: { version: string; bytes: number; url?: string; compat?: Compatibility } | null;
+  /**
+   * The card's size and time when its SHA-256 was last checked, and that SHA-256: unchanged since
+   * means still that image.
+   */
+  card: { size: number; mtimeMs: number; sha256?: string } | null;
+  /** What the installed release's own client is set up with (`releaseSettings`), when it could be read. */
+  settings?: ReleaseSettings & { version: string };
   /** Disc images read so far, by path. */
   discs: Record<string, { size: number; mtimeMs: number; md5: string }>;
 };
@@ -58,6 +72,118 @@ export function platformPackage(platform: NodeJS.Platform, arch: string): { asse
 
 /** Files of the release's Dolphin folder the launcher has no use for. */
 const SKIPPED = /\.pdb$|(^|\/)(Updater|DolphinTool|brawlback-dolphin-nogui)(\.exe)?$/i;
+
+/**
+ * Whether this launcher's tickets are ones the installed Dolphin takes: asked of that Dolphin
+ * itself after each install, and again after a launcher update (`launcher` is the version asked with).
+ */
+export type Compatibility = { launcher: string; ok: boolean; reason: string };
+
+/**
+ * What a Brawlback release's own client is built with, read from its source at the release's tag:
+ * its server, its sign-in client id, and the Project+ card it requires. Null where it could not
+ * be read (the launcher's own values stand then).
+ */
+export type ReleaseSettings = {
+  serverUrl: string | null;
+  workosClientId: string | null;
+  card: CardImage | null;
+};
+
+/** Settings as read (from the web, or from state.json): only well-formed values are kept. */
+export function checkedSettings(value: Partial<ReleaseSettings>): ReleaseSettings {
+  let serverUrl: string | null = null;
+  try {
+    const url = new URL(String(value.serverUrl ?? ""));
+    serverUrl = url.protocol === "wss:" && !url.username && !url.password ? url.toString().replace(/\/$/, "") : null;
+  } catch {
+    serverUrl = null;
+  }
+  const id = typeof value.workosClientId === "string" ? value.workosClientId : "";
+  const card = value.card;
+  return {
+    serverUrl,
+    workosClientId: /^client_[0-9A-Za-z]{10,64}$/.test(id) ? id : null,
+    card:
+      card &&
+      Number.isSafeInteger(card.bytes) &&
+      card.bytes > 0 &&
+      typeof card.sha256 === "string" &&
+      /^[0-9a-f]{64}$/.test(card.sha256)
+        ? { bytes: card.bytes, sha256: card.sha256 }
+        : null,
+  };
+}
+
+const RAW_SOURCE = `https://raw.githubusercontent.com/${BRAWLBACK_REPO}`;
+
+/**
+ * Reads `version`'s settings out of Brawlback's client source at that tag: the three files that
+ * hold them in v1.0.0. Whatever can't be read or has moved comes back null.
+ */
+export async function releaseSettings(version: string, fetchFn: Fetch = fetch): Promise<ReleaseSettings> {
+  const read = async (file: string): Promise<string> => {
+    try {
+      const response = await fetchFn(`${RAW_SOURCE}/${encodeURIComponent(version)}/${file}`);
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        return "";
+      }
+      return (await response.text()).slice(0, 2 * 1024 * 1024);
+    } catch {
+      return "";
+    }
+  };
+  const [cardJson, model, native] = await Promise.all([
+    read("src-tauri/resources/project-plus-sd.json"),
+    read("src/app-model.ts"),
+    read("src-tauri/src/lib.rs"),
+  ]);
+  let card: Partial<CardImage> | null = null;
+  try {
+    const parsed = JSON.parse(cardJson) as { size_bytes?: unknown; sha256?: unknown };
+    card = { bytes: Number(parsed.size_bytes), sha256: String(parsed.sha256 ?? "").toLowerCase() };
+  } catch {
+    card = null;
+  }
+  return checkedSettings({
+    serverUrl: /serverUrl:[^\n]*?"(wss:\/\/[^"\s]+)"/.exec(model)?.[1] ?? null,
+    workosClientId: /"(client_[0-9A-Za-z]{10,64})"/.exec(native)?.[1] ?? null,
+    card: card as CardImage | null,
+  });
+}
+
+/**
+ * Asks the installed Dolphin whether it takes `ticket` (`--validate-brawlback-ticket`: it reads
+ * the ticket as a match would and exits). False with its own words when it does not.
+ */
+export async function validateTicket(files: BrawlbackFiles, ticket: object): Promise<{ ok: boolean; reason: string }> {
+  const file = path.join(os.tmpdir(), `brawlback-ticket-check-${process.pid}-${Date.now()}.json`);
+  await fs.promises.writeFile(file, JSON.stringify(ticket));
+  try {
+    return await new Promise((resolve) => {
+      execFile(
+        files.dolphin,
+        ["--user", files.user, "--validate-brawlback-ticket", file],
+        {
+          windowsHide: true,
+          timeout: 60_000,
+          env: { ...process.env, ...(process.platform === "linux" ? { APPIMAGE_EXTRACT_AND_RUN: "1" } : {}) },
+        },
+        (err, stdout, stderr) => {
+          if (!err) {
+            resolve({ ok: true, reason: "" });
+          } else {
+            const said = `${stderr}\n${stdout}`.trim().split(/\r?\n/).filter(Boolean);
+            resolve({ ok: false, reason: (said[0] ?? err.message).slice(0, 300) });
+          }
+        },
+      );
+    });
+  } finally {
+    await fs.promises.rm(file, { force: true }).catch(() => undefined);
+  }
+}
 
 export class BrawlbackFiles {
   constructor(readonly root: string, private readonly executable: string) {}
@@ -102,10 +228,20 @@ export class BrawlbackFiles {
       return {
         dolphin:
           value.dolphin && typeof value.dolphin.version === "string"
-            ? { version: value.dolphin.version, bytes: Number(value.dolphin.bytes) || 0 }
+            ? {
+                version: value.dolphin.version,
+                bytes: Number(value.dolphin.bytes) || 0,
+                ...(typeof value.dolphin.url === "string" ? { url: value.dolphin.url } : {}),
+                ...(value.dolphin.compat && typeof value.dolphin.compat.ok === "boolean"
+                  ? { compat: value.dolphin.compat }
+                  : {}),
+              }
             : null,
         card: value.card && Number.isFinite(value.card.size) ? value.card : null,
         discs: value.discs && typeof value.discs === "object" ? value.discs : {},
+        ...(value.settings && typeof value.settings.version === "string"
+          ? { settings: { ...checkedSettings(value.settings), version: value.settings.version } }
+          : {}),
       };
     } catch {
       return { ...EMPTY_STATE, discs: {} };
@@ -135,6 +271,38 @@ export class BrawlbackFiles {
     return { config, geckoCodesFile: path.join(path.dirname(this.gameConfig), config.geckoCodes) };
   }
 
+  /** The folder of launcher DOLs Brawlback's Dolphin ships. */
+  get launchers() {
+    return path.join(this.user, "Launcher");
+  }
+
+  /** A NAND folder of a game's own, empty: every player then starts from Dolphin's bundled save. */
+  gameNand(key: string) {
+    return key === "project-plus" ? this.nand : path.join(this.root, "nands", key.replace(/[^A-Za-z0-9._-]/g, "_"));
+  }
+
+  /** The installed game configs the launcher can start, by matchmaking key. */
+  async readGames(): Promise<Map<string, InstalledGame>> {
+    const games = new Map<string, InstalledGame>();
+    const root = path.join(this.client, "GameConfigs");
+    const folders = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => []);
+    for (const entry of folders) {
+      if (!entry.isDirectory()) {
+        continue;
+      }
+      const folder = path.join(root, entry.name);
+      try {
+        const config = parseGameConfig(await fs.promises.readFile(path.join(folder, "game.json"), "utf8"));
+        if (!games.has(config.key)) {
+          games.set(config.key, { config, folder });
+        }
+      } catch {
+        // A disc's config, an example, or one this launcher does not start: not a game of ours.
+      }
+    }
+    return games;
+  }
+
   /** Dolphin's program, the launcher DOL and the game config are all there. */
   async dolphinComplete(): Promise<boolean> {
     const exists = (file: string) =>
@@ -153,7 +321,19 @@ export async function latestRelease(asset: string, fetchFn: Fetch = fetch): Prom
   });
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
-    throw new Error(`Could not look up Brawlback's latest release: HTTP ${response.status}`);
+    // GitHub's API answers only so many times an hour per address; its release page has no such limit.
+    const page = await fetchFn(`https://github.com/${BRAWLBACK_REPO}/releases/latest`, { redirect: "manual" });
+    await page.body?.cancel().catch(() => undefined);
+    const tag = /\/releases\/tag\/([^/?#]+)$/.exec(page.headers.get("location") ?? "")?.[1];
+    if (!tag) {
+      throw new Error(`Could not look up Brawlback's latest release: HTTP ${response.status}`);
+    }
+    const version = decodeURIComponent(tag);
+    return {
+      version,
+      url: `https://github.com/${BRAWLBACK_REPO}/releases/download/${encodeURIComponent(version)}/${asset}`,
+      size: 0,
+    };
   }
   const release = (await response.json()) as {
     tag_name?: unknown;
@@ -190,8 +370,11 @@ export function installItems(zip: RemoteZip, files: BrawlbackFiles, executable: 
       continue;
     }
     const relative = entry.name.slice(top.length);
+    // Every game config comes along, without its SD card image: Project+'s card is the player's
+    // own, the others' (vanilla Brawl) come when a room plays them.
     const wanted =
-      (relative.startsWith("Dolphin/") && !SKIPPED.test(relative)) || relative.startsWith("GameConfigs/project-plus/");
+      (relative.startsWith("Dolphin/") && !SKIPPED.test(relative)) ||
+      (relative.startsWith("GameConfigs/") && !CONFIG_CARD_FILE.test(relative));
     // Names come from the archive: none may leave the install folder.
     const parts = relative.split("/");
     if (!wanted || parts.some((part) => part === "" || part === "." || part === ".." || part.includes("\\"))) {
@@ -239,8 +422,43 @@ export async function installDolphin(
   await files.readGameConfig();
   const bytes = items.reduce((sum, item) => sum + item.entry.size, 0);
   return await files.update((state) => {
-    state.dolphin = { version: release.version, bytes };
+    state.dolphin = { version: release.version, bytes, url: release.url };
   });
+}
+
+/**
+ * A config's SD card that did not come with the install (CONFIG_CARD_FILE): fetched out of
+ * the installed release's zip into the config's folder, continued where a broken download
+ * stopped, checked against the archive's CRC.
+ */
+export async function ensureGameCard(
+  files: BrawlbackFiles,
+  game: InstalledGame,
+  opts: {
+    fetch?: Fetch;
+    signal?: AbortSignal;
+    onProgress?: (phase: "download" | "unpack", current: number, total: number) => void;
+  } = {},
+): Promise<void> {
+  if (game.config.card?.kind !== "file") {
+    return;
+  }
+  const file = path.join(game.folder, game.config.card.file);
+  const url = (await files.readState()).dolphin?.url;
+  if (!url) {
+    throw new Error("Brawlback's Dolphin is not installed");
+  }
+  const zip = await openRemoteZip(url, { fetch: opts.fetch, signal: opts.signal });
+  const wanted = `/GameConfigs/${path.basename(game.folder)}/${game.config.card.file.replace(/\\/g, "/")}`;
+  const entry = zip.entries.find((candidate) => candidate.name.endsWith(wanted));
+  if (!entry) {
+    throw new Error(`Brawlback's release has no ${game.config.card.file} for ${game.config.name}`);
+  }
+  const have = await fs.promises.stat(file).catch(() => null);
+  if (have?.isFile() && have.size === entry.size) {
+    return;
+  }
+  await extractLargeEntry(zip, entry, file, `${file}.packed`, { ...opts, verifyCrc: true });
 }
 
 const aborting =
@@ -272,8 +490,56 @@ export async function cardReady(
     state.card !== null &&
     stamp.size === card.bytes &&
     stamp.size === state.card.size &&
-    stamp.mtimeMs === state.card.mtimeMs
+    stamp.mtimeMs === state.card.mtimeMs &&
+    // A card checked against another image (Brawlback moved to another Project+ release) is not this one.
+    (state.card.sha256 === undefined || state.card.sha256 === card.sha256)
   );
+}
+
+/** Project+'s current card by itself, as Brawlback's own FAQ points players to it. */
+export const PPLUS_LATEST_CARD_URL =
+  "https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/latest/sd.raw";
+
+/** Downloads `url` to `file`, continuing what an earlier try left there. */
+async function downloadResumable(
+  url: string,
+  file: string,
+  opts: { fetch?: Fetch; signal?: AbortSignal; onProgress?: Progress },
+): Promise<void> {
+  const fetchFn = opts.fetch ?? fetch;
+  let have = await fs.promises.stat(file).then(
+    (stat) => stat.size,
+    () => 0,
+  );
+  const response = await fetchFn(url, {
+    signal: opts.signal,
+    ...(have > 0 ? { headers: { Range: `bytes=${have}-` } } : {}),
+  });
+  if (response.status === 416) {
+    await response.body?.cancel().catch(() => undefined);
+    return;
+  }
+  if (!response.ok || !response.body) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error(`Could not download ${url}: HTTP ${response.status}`);
+  }
+  if (response.status !== 206) {
+    have = 0;
+  }
+  const total = have + Number(response.headers.get("content-length") ?? 0);
+  const out = fs.createWriteStream(file, { flags: have > 0 ? "a" : "w" });
+  try {
+    for await (const piece of response.body as unknown as AsyncIterable<Uint8Array>) {
+      opts.signal?.throwIfAborted();
+      if (!out.write(piece)) {
+        await new Promise<void>((resolve) => out.once("drain", () => resolve()));
+      }
+      have += piece.length;
+      opts.onProgress?.(have, Math.max(total, have));
+    }
+  } finally {
+    await new Promise<void>((resolve) => out.end(() => resolve()));
+  }
 }
 
 export type CardProgress = (phase: "verify" | "copy" | "download" | "unpack", current: number, total: number) => void;
@@ -291,6 +557,8 @@ export async function ensureCard(
     signal?: AbortSignal;
     onProgress?: CardProgress;
     pplusZipUrl?: string;
+    /** Project+'s current card by itself (PPLUS_LATEST_CARD_URL). */
+    latestCardUrl?: string;
     card?: CardImage;
   } = {},
 ): Promise<InstallState> {
@@ -310,7 +578,7 @@ export async function ensureCard(
   const accept = async () => {
     const stamp = await cardStamp(files.card);
     return await files.update((state) => {
-      state.card = stamp;
+      state.card = stamp ? { ...stamp, sha256: card.sha256 } : null;
     });
   };
   await fs.promises.mkdir(files.root, { recursive: true });
@@ -330,20 +598,40 @@ export async function ensureCard(
       await fs.promises.rm(partial, { force: true }).catch(() => undefined);
     }
   }
-  const zip = await openRemoteZip(opts.pplusZipUrl ?? PPLUS_RELEASE.url, { fetch: opts.fetch, signal: opts.signal });
-  const entry = zip.entries.find((candidate) => candidate.name === PPLUS_SD_CARD_ENTRY);
-  if (!entry || entry.size !== card.bytes) {
-    throw new Error("Project+'s release has no SD card of the expected size");
-  }
-  await extractLargeEntry(zip, entry, files.card, `${files.card}.packed`, {
+  // The Project+ release this launcher installs from: its zip holds the card Brawlback wants today.
+  const zip = await openRemoteZip(opts.pplusZipUrl ?? PPLUS_RELEASE.url, {
     fetch: opts.fetch,
     signal: opts.signal,
-    onProgress: (phase, current, total) => opts.onProgress?.(phase, current, total),
+  }).catch((err: unknown) => {
+    opts.signal?.throwIfAborted();
+    return err instanceof Error ? err : new Error(String(err));
   });
-  if (!(await isRelease(files.card))) {
+  const entry =
+    zip instanceof Error ? undefined : zip.entries.find((candidate) => candidate.name === PPLUS_SD_CARD_ENTRY);
+  if (!(zip instanceof Error) && entry && entry.size === card.bytes) {
+    await extractLargeEntry(zip, entry, files.card, `${files.card}.packed`, {
+      fetch: opts.fetch,
+      signal: opts.signal,
+      onProgress: (phase, current, total) => opts.onProgress?.(phase, current, total),
+    });
+    if (await isRelease(files.card)) {
+      return await accept();
+    }
     await fs.promises.rm(files.card, { force: true });
-    throw new Error("The downloaded Project+ SD card is not the release's");
   }
+  // Brawlback has moved to a Project+ release this launcher does not install from yet: Project+'s
+  // current card by itself, where Brawlback's own FAQ sends its players.
+  const whole = `${files.card}.download`;
+  await downloadResumable(opts.latestCardUrl ?? PPLUS_LATEST_CARD_URL, whole, {
+    fetch: opts.fetch,
+    signal: opts.signal,
+    onProgress: report("download"),
+  });
+  if (!(await isRelease(whole))) {
+    await fs.promises.rm(whole, { force: true });
+    throw new Error("Project+'s SD card download is not the one Brawlback's players use");
+  }
+  await fs.promises.rename(whole, files.card);
   return await accept();
 }
 

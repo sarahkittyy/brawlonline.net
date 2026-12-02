@@ -16,7 +16,7 @@
   opacity: 0.75;
 }
 
-/* The connected account: its picture and name, the link to Brawlback's server, Disconnect at the right. */
+/* The connected account: its picture and name, Disconnect at the right. */
 .account {
   display: flex;
   align-items: center;
@@ -42,24 +42,6 @@
   font-weight: 600;
 }
 
-.connection {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  margin-left: 8px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.onlineDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: #5fd38d;
-}
-
 /* A label and its value, as the rows of EmissaryRecomp's card (Installed, Latest). */
 .row {
   display: flex;
@@ -75,56 +57,14 @@
   opacity: 0.6;
 }
 
-.right {
-  margin-left: auto !important;
-  flex: none;
-}
-
-/* The set-up's three steps on one row: each its state's icon and its name, a line between them. */
-.steps {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  font-size: 14px;
-}
-
-.step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.step[data-state="pending"] {
-  opacity: 0.5;
-}
-
-.step[data-state="running"] {
+/* The installed release, as EmissaryRecomp's. */
+.rowValue {
   font-weight: 600;
 }
 
-.step[data-state="failed"] {
-  color: #f48a8a;
-}
-
-.stepIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-}
-
-.stepIcon svg {
-  font-size: 18px;
-}
-
-.stepLine {
-  flex: 0 1 40px;
-  height: 1px;
-  background-color: currentcolor;
-  opacity: 0.25;
+.right {
+  margin-left: auto !important;
+  flex: none;
 }
 
 .note {
@@ -176,4 +116,11 @@
   margin-top: 12px;
   flex-wrap: wrap;
   align-items: center;
+}
+
+/* EmissaryRecomp is not used for Brawlback's matches (while Play Project+ with says EmissaryRecomp): under the
+   switch, in the notes' size. */
+.emissary {
+  margin-top: 6px;
+  font-size: 13px;
 }
