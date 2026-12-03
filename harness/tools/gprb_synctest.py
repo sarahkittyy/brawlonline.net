@@ -297,7 +297,7 @@ def run_scenario(name: str, args: argparse.Namespace) -> Dict[str, Any]:
         rep["pass_log"] = str(tag) + ".synctest.m0"
     try:
         with G.instances([(f"{args.name_prefix}-st-{name}",
-                           dict(cpu_thread=args.cpu == "dc", controllers=sc.controllers))]) as (inst,):
+                           dict(cpu_thread=args.cpu == "dc", controllers=sc.controllers, video=args.video))]) as (inst,):
             c = inst.client
             setup_match_n(c, sc)
             st = c.call("gprb_synctest", distance=args.distance, region_set=args.region_set,
@@ -417,6 +417,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--start-frame", type=int, default=120)
     ap.add_argument("--cpu", default="sc", choices=("sc", "dc"))
     ap.add_argument("--no-hash", action="store_true")
+    ap.add_argument("--video", default="Null", help="video backend (D3D11 renders, headless: no window)")
     ap.add_argument("--suppress-resim-sounds", action="store_true")
     ap.add_argument("--dedupe-resim-sounds", action="store_true")
     ap.add_argument("--unthrottled", action="store_true")

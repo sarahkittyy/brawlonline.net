@@ -28,11 +28,13 @@
 #include "Common/Swap.h"
 #include "Core/HW/Memmap.h"
 
+#include "Core/Core.h"
 #include "Core/CoreTiming.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/InputTrace.h"
 #include "Core/Rollback/MachineSession.h"
 #include "Core/System.h"
+#include "VideoCommon/Fifo.h"
 #include "VideoCommon/VideoConfig.h"
 
 namespace Rollback::PresentStats
@@ -864,7 +866,28 @@ namespace
 {
 std::atomic<bool> s_copies_leave_guest_ram{false};
 std::atomic<bool> s_session_efb_copies_to_ram{false};
+std::atomic<bool> s_resim_render_skip{false};
 }  // namespace
+
+void SetResimRenderSkip(bool on)
+{
+  if (on && (g_ActiveConfig.bEFBAccessEnable || g_ActiveConfig.bBBoxEnable ||
+             g_ActiveConfig.bPerfQueriesEnable || SessionEFBCopiesToRAM()))
+  {
+    on = false;
+  }
+  if (s_resim_render_skip.load(std::memory_order_relaxed) == on)
+    return;
+  auto& system = Core::System::GetInstance();
+  if (system.IsDualCoreMode() && Core::IsCPUThread())
+    system.GetFifo().SyncGPU(Fifo::SyncGPUReason::Other);
+  s_resim_render_skip.store(on, std::memory_order_relaxed);
+}
+
+bool ResimRenderSkip()
+{
+  return s_resim_render_skip.load(std::memory_order_relaxed);
+}
 
 void SetCopiesLeaveGuestRAM(bool on)
 {

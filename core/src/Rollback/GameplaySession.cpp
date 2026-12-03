@@ -4930,6 +4930,7 @@ void EndRunning(Core::System& system, const std::string& reason)
   s.watch_armed.store(false);
   Rollback::InputTrace::Flush();
   ResimHide::Restore(system);
+  BrawlOnline::GetEngine().SetResimRenderSkip(false);
   EiReleaseBatch();
   CostSessionEnd();
   PassLogClose();
@@ -8805,6 +8806,19 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
   // Only another re-run pass follows this one: nobody sees its picture (ResimHide).
   if (s.mode != Mode::Playback && s.resim_pass && i + 2 < s.ops.adv_count && ResimHide::Enabled())
     ResimHide::Hide(system);
+  {
+    // PPR_GPRB_RESIM_SKIP_RENDER=1: the same passes draw nothing on the host GPU either
+    // (Engine::SetResimRenderSkip); copies the game writes to RAM still run. Off: measured
+    // 2026-12-02 (bbvs bench, 120/180 ms, delay 1), rollbacks cost 0.5-0.7 ms more with it (these
+    // passes draw little once ResimHide is on, and switching waits for the GPU thread) and a
+    // one-core PC's presents were less even; 0 desyncs either way.
+    static const bool skip_on = [] {
+      const char* e = std::getenv("PPR_GPRB_RESIM_SKIP_RENDER");
+      return e && *e == '1';
+    }();
+    BrawlOnline::GetEngine().SetResimRenderSkip(skip_on && s.mode != Mode::Playback &&
+                                                s.resim_pass && i + 2 < s.ops.adv_count);
+  }
   SetLoopDefault();
   SetWhere("guest");
   s.watch_passes.fetch_add(1, std::memory_order_relaxed);

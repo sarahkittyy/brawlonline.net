@@ -553,8 +553,8 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
       }
     }
 
-    // Clear the rectangular region after copying it.
-    if (PE_copy.clear)
+    // Clear the rectangular region after copying it (not in a re-run nobody sees).
+    if (PE_copy.clear && !Rollback::PresentStats::ResimRenderSkip())
     {
       const bool color_enable = bpmem.blendmode.color_update != 0;
       const bool alpha_enable = bpmem.blendmode.alpha_update != 0;

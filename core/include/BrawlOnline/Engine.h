@@ -217,6 +217,10 @@ public:
   // thread preprocessed, at its sync slots; the loop top's preprocessing moves when the game's GPU
   // interrupts come in emulated time, which is why a frame-end session is a new SIM_VERSION.
   virtual void FlushGpuAtLoopTop() {}
+  // At a pass's start: whether it draws nothing on the host GPU (a re-run nobody sees). The game's
+  // own code runs as it would; only the host's draws, clears and VRAM copies are left out. An engine
+  // that renders otherwise (or always) leaves this out.
+  virtual void SetResimRenderSkip(bool /*on*/) {}
   // At a frame-end session's loop top, outside re-runs, before the local controllers are read:
   // the frame's pacing wait (to the loop top's due time, less a coming rollback's lead). Returns
   // whether it paced there (the session then reads the local controller again after it); false for
