@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (Brawl Online): the emulation screen can be started over adb, with the
+     game's path in the SelectedGames string-array extra, for tests on a phone without root.
+     Release builds keep it private. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity
+            android:name="org.dolphinemu.dolphinemu.activities.EmulationActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>
