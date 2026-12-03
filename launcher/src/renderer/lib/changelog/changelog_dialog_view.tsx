@@ -3,8 +3,7 @@
 // top edge stays put (the popup grows down to the window's bottom margin, then scrolls); the wheel
 // scrolls it anywhere over the window, and the next changelogs are asked for only as its end comes
 // into sight. The X stays in the popup's top right corner, above the feed, which never runs under
-// it. In the launcher it hangs from the sidebar's logo (its top left corner at the logo's bottom
-// right) and stops short of the players rail, so it never covers the chat at the rail's bottom. The X (or Esc) closes it; a click beside it doesn't (a click in the launcher as it opens would
+// it. The X (or Esc) closes it; a click beside it doesn't (a click in the launcher as it opens would
 // lose it).
 // The text's rules are also the board's preview's (agent-board lib/patchnotes, .cl-body): change both.
 import styled from "@emotion/styled";
@@ -36,43 +35,6 @@ const NO_MENTIONS = {};
 
 /** How far below the feed's end may be (px) before the next changelogs are asked for. */
 const LOAD_AHEAD = 300;
-/** Between the popup and the players rail (px). */
-const RAIL_GAP = 16;
-/** Narrower than this between the logo and the rail (px): centred over the window, as before. */
-const MIN_WIDTH = 360;
-
-type Anchor = { top: number; left: number; width: number };
-
-// Under the logo's bottom right corner, as wide as fits before the rail. Null without the shell
-// (Storybook) or with no room for it: centred.
-const measureAnchor = (): Anchor | null => {
-  const logo = document.querySelector('[data-testid="sidebar-logo"]');
-  if (!logo) {
-    return null;
-  }
-  const at = logo.getBoundingClientRect();
-  const rail = document.querySelector('[data-testid="players-rail"], [data-testid="players-rail-folded"]');
-  const right = (rail ? rail.getBoundingClientRect().left : window.innerWidth) - RAIL_GAP;
-  const width = Math.min(600, right - at.right);
-  return width < MIN_WIDTH
-    ? null
-    : { top: Math.round(at.bottom), left: Math.round(at.right), width: Math.floor(width) };
-};
-
-const useAnchor = (open: boolean) => {
-  const [anchor, setAnchor] = React.useState<Anchor | null>(null);
-  React.useLayoutEffect(() => {
-    if (!open) {
-      return;
-    }
-    const update = () => setAnchor(measureAnchor());
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [open]);
-  return anchor;
-};
-
 /** A wheel's line, for a wheel that counts in lines. */
 const LINE_PX = 40;
 
@@ -91,7 +53,6 @@ const stillLoading = (box: HTMLElement) =>
 
 export const ChangelogDialogView = ({ open, entries, hasMore, onLoadMore, onClose }: ChangelogDialogViewProps) => {
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
-  const anchor = useAnchor(open);
 
   // More only once the feed's end is in sight with everything above it loaded.
   const check = React.useCallback(() => {
@@ -155,20 +116,9 @@ export const ChangelogDialogView = ({ open, entries, hasMore, onLoadMore, onClos
       onKeyDown={onKeyDown}
       fullWidth={true}
       scroll="paper"
-      // The top edge stays put; it grows downwards only, to the window's bottom margin.
-      sx={{
-        "& .MuiDialog-container": { alignItems: "flex-start", justifyContent: anchor ? "flex-start" : undefined },
-      }}
-      PaperProps={{
-        style: anchor
-          ? {
-              margin: `${anchor.top}px 0 32px ${anchor.left}px`,
-              width: anchor.width,
-              maxWidth: "none",
-              maxHeight: `calc(100% - ${anchor.top + 32}px)`,
-            }
-          : { maxWidth: 600 },
-      }}
+      // The top edge where a tall popup's always was; it grows downwards only.
+      sx={{ "& .MuiDialog-container": { alignItems: "flex-start" } }}
+      PaperProps={{ style: { maxWidth: 600 } }}
     >
       <IconButton
         aria-label={Messages.close()}
