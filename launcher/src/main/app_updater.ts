@@ -6,13 +6,14 @@ import type { SettingsManager } from "@settings/settings_manager";
 import { app, session } from "electron";
 import log from "electron-log";
 import type { ProgressInfo, UpdateInfo } from "electron-updater";
-import { AppImageUpdater, autoUpdater } from "electron-updater";
-import { readFileSync, statSync } from "node:fs";
+import { AppImageUpdater, autoUpdater, NsisUpdater } from "electron-updater";
+import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "os";
 import path from "path";
 
 import { keepAppImageName } from "./appimage_name";
 import { ipc_launcherUpdateFailedEvent } from "./ipc";
+import { verifyUpdateSignature } from "./update_signature";
 
 export type UpdateState = {
   status: "succeeded" | "failed";
@@ -55,6 +56,15 @@ export const DOWNLOAD_RETRY_DELAYS_MS = [5 * 1000, 30 * 1000, 2 * 60 * 1000];
 export const INSTALLER_LOG_FILE = `${PRODUCT_NAME} update.log`;
 /** The folder of the running launcher, for the Windows installer of its update (installer.nsh UPDATE_DIR_ENV). */
 export const UPDATE_DIR_ENV = "BRAWL_ONLINE_UPDATE_DIR";
+/**
+ * Written in the launcher's data folder just before electron-updater runs the installer (Install
+ * update, the install by itself, the install on quit): the version it installs. A start on another
+ * version than pendingUpdateVersion is a failed update only if this names it. pendingUpdateVersion is
+ * written when the download is done, so a launcher closed or ended after that and opened again,
+ * with no install tried, was taken for one, and the bar then offered only the website's installer
+ * (bug report #434: 3.5 s after "downloaded", with the installer's log still from the update before).
+ */
+export const INSTALL_STARTED_FILE = "launcher-update-installing";
 /** At most this much of its end goes into main.log (a launcher that would not close logs about 4000: #357). */
 const INSTALLER_LOG_MAX_CHARS = 8000;
 
@@ -123,7 +133,17 @@ export class AppUpdater {
   /** "download" on macOS while the build cannot update itself (MAC_SELF_UPDATE in @common/product). */
   readonly mode: LauncherUpdateMode = getLauncherUpdateMode(process.platform);
 
-  constructor(private readonly settingsManager: SettingsManager) {
+  /** INSTALL_STARTED_FILE's path. */
+  private readonly installStartedFile: string;
+  /**
+   * Whether installs write INSTALL_STARTED_FILE: not on macOS, where Squirrel.Mac installs (on quit
+   * too) without electron-updater's install(), so any other version there still counts as failed.
+   */
+  private readonly marksInstalls: boolean;
+
+  /** `stateDir`: where INSTALL_STARTED_FILE goes (the launcher's data folder). */
+  constructor(private readonly settingsManager: SettingsManager, stateDir: string = app.getPath("userData")) {
+    this.installStartedFile = path.join(stateDir, INSTALL_STARTED_FILE);
     autoUpdater.logger = {
       info: (message?: unknown) =>
         typeof message === "string" && INSTALL_LINE.test(message) ? log.warn(message) : log.info(message),
@@ -162,6 +182,25 @@ export class AppUpdater {
     // this, and updates the folder of the launcher that runs instead (installer.nsh UPDATE_DIR_ENV).
     if (process.platform === "win32" && app.isPackaged) {
       process.env[UPDATE_DIR_ENV] = path.dirname(process.execPath);
+    }
+
+    // Every install goes through install(): marked first (INSTALL_STARTED_FILE), synchronously, as the
+    // install on quit runs in the app's quit event.
+    const updater = autoUpdater as unknown as { install?: (isSilent?: boolean, isForceRunAfter?: boolean) => boolean };
+    const install = updater.install;
+    this.marksInstalls = typeof install === "function";
+    if (typeof install === "function") {
+      updater.install = (isSilent?: boolean, isForceRunAfter?: boolean) => {
+        this.markInstallStarted();
+        return install.call(autoUpdater, isSilent, isForceRunAfter);
+      };
+    }
+
+    // The installer's signature check without electron-updater's 20 s limit and its PowerShell test
+    // that blocks the launcher (update_signature.ts, bug report #434).
+    if (autoUpdater instanceof NsisUpdater) {
+      autoUpdater.verifyUpdateCodeSignature = (publisherNames, file) =>
+        verifyUpdateSignature(publisherNames, file, { info: (m) => log.info(m), warn: (m) => log.warn(m) });
     }
 
     // An AppImage update replaces the file in place instead of saving it under the new version's name.
@@ -403,9 +442,36 @@ export class AppUpdater {
     attempt();
   }
 
+  /** Writes INSTALL_STARTED_FILE (the version downloaded); never throws, as it runs in electron-updater's install. */
+  private markInstallStarted(): void {
+    const version = this.settingsManager.get().pendingUpdateVersion ?? this.loggedDownloaded;
+    try {
+      writeFileSync(this.installStartedFile, version ?? "");
+    } catch (err) {
+      log.warn(`Could not write ${this.installStartedFile}:`, err);
+    }
+  }
+
+  /** The version INSTALL_STARTED_FILE names (removing it), or undefined when no install was started. */
+  private takeInstallStarted(): string | undefined {
+    let version: string | undefined;
+    try {
+      version = readFileSync(this.installStartedFile, "utf8").trim();
+    } catch {
+      return undefined;
+    }
+    try {
+      rmSync(this.installStartedFile, { force: true });
+    } catch (err) {
+      log.warn(`Could not remove ${this.installStartedFile}:`, err);
+    }
+    return version;
+  }
+
   async verifyPendingUpdate(): Promise<void> {
     const currentVersion = app.getVersion();
     const pendingVersion = this.settingsManager.get().pendingUpdateVersion;
+    const installStarted = this.takeInstallStarted();
 
     if (!pendingVersion) {
       return;
@@ -414,6 +480,13 @@ export class AppUpdater {
     if (currentVersion === pendingVersion) {
       log.info(`Auto-update succeeded: version ${currentVersion}`);
       this.updateState = { status: "succeeded", version: currentVersion };
+    } else if (this.marksInstalls && installStarted === undefined) {
+      // Downloaded, then the launcher closed (or was ended) before installing it: nothing failed. The
+      // start's check finds the download again, and Install update (or the install by itself) runs it.
+      log.warn(
+        `Launcher update ${pendingVersion} was downloaded but not installed before the launcher closed: ` +
+          `running ${currentVersion} (${process.execPath})`,
+      );
     } else {
       // Where it runs from tells a launcher opened during the update (the install folder) from an
       // old copy somewhere else (bug report #219).

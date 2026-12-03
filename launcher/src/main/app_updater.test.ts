@@ -1,5 +1,5 @@
 import type { EventEmitter } from "events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "os";
 import path from "path";
 import type { Mock } from "vitest";
@@ -14,7 +14,11 @@ const { failedEvent, closeAllConnections, fromPartition } = vi.hoisted(() => {
   };
 });
 
-vi.mock("electron", () => ({ app: { getVersion: () => "0.1.0", isPackaged: true }, session: { fromPartition } }));
+// getPath: the launcher's data folder (INSTALL_STARTED_FILE), one that does not exist unless a test gives its own.
+vi.mock("electron", () => ({
+  app: { getVersion: () => "0.1.0", isPackaged: true, getPath: () => "/nonexistent/app-updater-test" },
+  session: { fromPartition },
+}));
 vi.mock("electron-log", () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 // electron-updater's autoUpdater, as an emitter whose checks the tests answer.
 vi.mock("electron-updater", async () => {
@@ -24,8 +28,10 @@ vi.mock("electron-updater", async () => {
     checkForUpdatesAndNotify: vi.fn(),
     setFeedURL: vi.fn(),
     quitAndInstall: vi.fn(),
+    // electron-updater's install(), which its quitAndInstall and its install on quit both call.
+    install: vi.fn(() => true),
   });
-  return { autoUpdater, AppImageUpdater: class AppImageUpdater {} };
+  return { autoUpdater, AppImageUpdater: class AppImageUpdater {}, NsisUpdater: class NsisUpdater {} };
 });
 vi.mock("@accounts/config", () => ({
   resolveServiceUrls: () => ({ launcherUpdates: "https://example.test/updates" }),
@@ -41,6 +47,7 @@ import {
   DOWNLOAD_RETRY_DELAYS_MS,
   DOWNLOAD_STALL_MS,
   INSTALL_IDLE_POLL_MS,
+  INSTALL_STARTED_FILE,
   INSTALLER_LOG_FILE,
   LauncherUpdateRequiredError,
   UPDATE_CHECK_INTERVAL_MS,
@@ -50,6 +57,7 @@ import {
 const autoUpdater = realAutoUpdater as unknown as EventEmitter & {
   checkForUpdates: Mock;
   quitAndInstall: Mock;
+  install: (isSilent?: boolean, isForceRunAfter?: boolean) => boolean;
 };
 
 const settingsManager = { get: () => ({ settings: { autoUpdateLauncher: true } }) } as any;
@@ -283,14 +291,19 @@ describe("AppUpdater installing a downloaded update by itself", () => {
     } as any;
   }
 
+  let stateDir: string;
   beforeEach(() => {
     vi.useFakeTimers();
     autoUpdater.removeAllListeners();
     autoUpdater.quitAndInstall.mockReset();
+    // Each AppUpdater wraps install(): a fresh one per test.
+    autoUpdater.install = vi.fn(() => true);
+    stateDir = mkdtempSync(path.join(os.tmpdir(), "app-updater-state-"));
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    rmSync(stateDir, { recursive: true, force: true });
   });
 
   it("installs and restarts as soon as it is downloaded while nothing runs", () => {
@@ -349,10 +362,15 @@ describe("AppUpdater installing a downloaded update by itself", () => {
   });
 
   it("does not install a version by itself again after it failed to install", async () => {
-    // Started on 0.1.0 though 0.2.0 was to be installed: that install failed.
+    // The installer of 0.2.0 was started (electron-updater's install), and the next start is on 0.1.0:
+    // that install failed.
     const settings = settingsWith(true);
-    const updater = new AppUpdater(settings);
+    new AppUpdater(settings, stateDir);
+    expect(autoUpdater.install(false, true)).toBe(true);
+    expect(readFileSync(path.join(stateDir, INSTALL_STARTED_FILE), "utf8")).toBe("0.2.0");
+    const updater = new AppUpdater(settings, stateDir);
     await updater.verifyPendingUpdate();
+    expect(existsSync(path.join(stateDir, INSTALL_STARTED_FILE))).toBe(false);
     expect(updater.getUpdateState()).toEqual({ status: "failed", version: "0.2.0" });
 
     // The start's check finds the same download: no restart (it could fail at every start).
@@ -362,6 +380,37 @@ describe("AppUpdater installing a downloaded update by itself", () => {
     // A newer one is installed by itself.
     updater.installWhenIdle("0.3.0");
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not take a launcher closed before installing for a failed install (bug report #434)", async () => {
+    // 0.2.0 downloaded (pendingUpdateVersion), then the launcher was closed and opened again on 0.1.0
+    // without any install started.
+    const settings = settingsWith(false);
+    const updater = new AppUpdater(settings, stateDir);
+    await updater.verifyPendingUpdate();
+    expect(updater.getUpdateState()).toBeUndefined();
+    expect(settings.state.pendingUpdateVersion).toBeUndefined();
+
+    // The start's check finds the download again: installed by itself as usual.
+    settings.state.settings.autoUpdateLauncher = true;
+    await settings.updateSetting("pendingUpdateVersion", "0.2.0");
+    updater.installWhenIdle("0.2.0");
+    expect(autoUpdater.quitAndInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the install on quit too, and clears the mark once the new version runs", async () => {
+    const settings = settingsWith(true);
+    new AppUpdater(settings, stateDir);
+    // electron-updater's quit handler: install(true, false).
+    autoUpdater.install(true, false);
+    expect(readFileSync(path.join(stateDir, INSTALL_STARTED_FILE), "utf8")).toBe("0.2.0");
+
+    // The next start runs the new version.
+    settings.state.pendingUpdateVersion = "0.1.0";
+    const updater = new AppUpdater(settings, stateDir);
+    await updater.verifyPendingUpdate();
+    expect(updater.getUpdateState()).toEqual({ status: "succeeded", version: "0.1.0" });
+    expect(existsSync(path.join(stateDir, INSTALL_STARTED_FILE))).toBe(false);
   });
 });
 
