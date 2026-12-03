@@ -117,7 +117,7 @@ pub enum SampleCmd {
         #[arg(value_parser = ["flag", "pass"])]
         expect: String,
         text: String,
-        #[arg(long, default_value = "name", value_parser = ["name", "code", "room", "social"])]
+        #[arg(long, default_value = "name", value_parser = ["name", "code", "room", "social", "chat"])]
         what: String,
         #[arg(long, default_value = "")]
         note: String,
@@ -529,6 +529,7 @@ async fn corpus(pool: &PgPool) -> anyhow::Result<Vec<Entry>> {
         let (what, text) = match action.as_str() {
             "user.set_code" => (What::CodeStart, from.split_once('#').map_or(from.as_str(), |(p, _)| p)),
             "user.room-name" => (What::RoomName, from.as_str()),
+            "chat.filtered" => (What::ChatMessage, from.as_str()),
             _ => (What::DisplayName, from.as_str()),
         };
         if let Some(e) = put(&mut by_key, what, text, None) {

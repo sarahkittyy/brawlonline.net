@@ -114,7 +114,8 @@ pub struct SlurReplacement {
     /// `slur-filter` (sign-up, rename, code pick, room name, or its late re-check) or the admin
     /// who ran `slur-scan --apply`.
     pub actor: String,
-    /// `user.signup_name`, `user.rename`, `user.set_code` or `user.room-name`.
+    /// `user.signup_name`, `user.rename`, `user.set_code`, `user.room-name` or `chat.filtered` (a global
+    /// chat line, removed: no `to`).
     pub action: String,
     pub target: Option<String>,
     pub from_text: Option<String>,

@@ -83,10 +83,13 @@ pub enum What {
     RoomName,
     /// A social media username on a profile (`PUT /v1/me/profile`): refused, not replaced.
     SocialHandle,
+    /// A line in the launchers' global chat (`POST /v1/social/chat`): removed, not replaced.
+    ChatMessage,
 }
 
 impl What {
-    pub const ALL: [What; 4] = [What::DisplayName, What::CodeStart, What::RoomName, What::SocialHandle];
+    pub const ALL: [What; 5] =
+        [What::DisplayName, What::CodeStart, What::RoomName, What::SocialHandle, What::ChatMessage];
 
     /// What the model is told it is reading.
     pub fn label(self) -> &'static str {
@@ -95,6 +98,7 @@ impl What {
             What::CodeStart => "connect code start",
             What::RoomName => "room name",
             What::SocialHandle => "social media username",
+            What::ChatMessage => "chat message",
         }
     }
 
@@ -105,6 +109,7 @@ impl What {
             What::CodeStart => "code",
             What::RoomName => "room",
             What::SocialHandle => "social",
+            What::ChatMessage => "chat",
         }
     }
 
@@ -554,7 +559,7 @@ impl SlurFilter {
         match self.is_slur(what, text).await {
             Ok(false) => Screened::Clean,
             Ok(true) => Screened::Replace(match what {
-                What::DisplayName | What::RoomName | What::SocialHandle => kind_name(),
+                What::DisplayName | What::RoomName | What::SocialHandle | What::ChatMessage => kind_name(),
                 What::CodeStart => kind_prefix(),
             }),
             Err(e) => {

@@ -31,7 +31,7 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 
 | Event | Fields |
 |---|---|
-| `welcome` | `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `queue` (the receiver's search or match or null; absent from an older server). Always first. |
+| `welcome` | `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `queue` (the receiver's search or match or null; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
 | `online` | `member`: a player came online, or came back with a new session key. |
 | `offline` | `uid` |
 | `dm` | `from`, `kx` (the sender's session key the box was sealed with), `box` (hex) |
@@ -43,6 +43,8 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `account` | an admin renamed the account (`pp-admin user rename`): read `/v1/me` again; the others got its `online` again with the new name |
 | `banned` | the account was banned (`pp-admin user ban`): the stream ends and its session is gone; the others get its `offline` |
 | `friends` | `change`: `request` (`player` asked the receiver to be friends), `accepted` (`player` accepted the receiver's request) or `changed` (a friend or a request is gone); read `GET /v1/friends` again (§7) |
+| `chat` | `line`: a global chat line (§9), to everyone, its author too |
+| `chat-delete` | `id`: a global chat line is gone (an admin deleted it, or the name filter flagged it late) |
 
 A member is `{uid, displayName, connectCode, idKey, kx, kxSig}`. A room is `{code, players, openSlots, mode, status, joinable}` (`status` `waiting`, `starting` or `in-game`; `joinable`: an open slot is empty).
 
@@ -64,6 +66,9 @@ All session auth, JSON bodies.
 | `POST /v1/social/dm {to, box}` | 204 | 409 `not_connected` (no stream), 404 `offline`, 400 `invalid` (a box outside 114..512 bytes, not hex, a bad uid, oneself), 429 over 5 in 5 s or 30 a minute |
 | `POST /v1/social/invite {to}` | 200 `{kind}` | 409 `not_connected`, 404 `offline`, 409 `room_full` (in a room with no empty open slot), 409 `already_in_room`, 429 over one to the same player per 5 s, 10 a minute or 60 an hour, 503 `mm_unavailable` |
 | `POST /v1/social/invite/answer {from, accept}` | 204 | 404 `no_invite` (none pending from that player, or older than 120 s), 409 `not_connected` |
+| `POST /v1/social/chat {text}` | 200 `{line}` | 409 `not_connected`, 400 `invalid` (nothing left once cleaned), 422 `filtered` (the name filter flagged it: the launcher drops the line it showed), 429 over 5 in 5 s or 30 a minute |
+| `GET /v1/social/chat?before=<id>&limit=` | 200 `{lines, more}` | 401 |
+| `DELETE /v1/admin/chat/{id}` | 204 | 403 `not_admin`, 404 `not_found` |
 
 An invite from a player in a room is to that room (`kind: room`); from a player in none, to a **Direct 1v1** (`kind: direct`).
 
@@ -95,3 +100,15 @@ _2026-11-27, Sarah's board card: "some sort of local cache of chat messages for 
 - **Listing:** `social_conversations` answers every conversation of the account, the one with the newest line first (at most 200): the player and the newest line. Only each conversation's newest chunk is read (which one is known from the folder scan without reading), so the list costs one chunk per conversation.
 - **Reading:** `social_history {uid, before}` answers a page of up to 50 lines, oldest first, and the cursor of the next older page (`<chunk>:<line>`, null at the start). The first page (`before` null) leaves out the lines the conversation already has this launch, so the window never shows one twice. Reads and writes go one at a time, in order, so a page sees every line appended before it. A line that doesn't parse or whose text doesn't survive the chat cleaner is skipped; a chunk over 256 KiB isn't read.
 - **The window** (`chat_dock.tsx`, `useHistory`) asks for the first page when it opens, and for the next whenever the view is within 200 px of its top (and again while a page doesn't fill it), keeping the view on the same lines as a page goes in above them. A new line scrolls to the bottom only when the view was at the bottom or the line is the player's own, so reading back isn't interrupted. Lines this launch drops from the conversation (it keeps 200) stay in an open window.
+
+## 9. Global chat
+
+_2026-12-02, Sarah's board; design and her calls in `docs/design/global-chat.md`. Server: `accounts/src/global_chat.rs` (the hub's part in `social.rs`), `migrations/0052_global_chat.sql`. Launcher: `social_client.ts` (`sendGlobal`, `loadOlderGlobal`, `deleteGlobal`), `renderer/components/social/global_chat.tsx` under the online list in `app/shell/players_rail.tsx`._
+
+One chat for every launcher, under the online list. **Not end-to-end encrypted**: accounts reads every line, as for spectator chat. A line is `{id, uid, displayName, connectCode, country?, main?, mainIcon?, mainIconLabel?, badges?, text, at}` (the author as the online list shows them; `at` RFC 3339). The text is cleaned as a DM's is (`common::chat::clean_text`, 100 code points); the launcher shows it as plain text, links included (not clickable).
+
+- **Sending**: the launcher shows the player's line at once (dimmed), sends `POST /v1/social/chat`, and puts the server's line in its place (from the answer or from the `chat` event, whichever comes first; the event's copy replaces the first pending line with the same text). A refused line goes again, with the server's reason as a toast; a `filtered` one goes without a word.
+- **The name filter** (`slur_filter`, `What::ChatMessage`, key `chat`) checks every line before anyone sees it, for at most 1.5 s. Flagged: stored as `flagged`, audit `chat.filtered` (actor `slur-filter`, reason `slur`: `pp-admin user slur-log` lists it), 422. No answer in time (or a failure): the line goes out; if the late answer flags it, it is deleted for everyone (`chat-delete`). Nobody is ever muted for it.
+- **Muted** accounts (`chat_muted_at`) are shadow-muted: their line goes to their own stream only and is not kept for `welcome`.
+- **Admin delete**: `DELETE /v1/admin/chat/{id}` marks the row deleted (by `launcher:<uid>`), audit `chat.delete`, and sends `chat-delete` to everyone.
+- **History**: the hub keeps the last 50 lines (read back from `global_chat_lines` at a restart); scrolling up reads `GET /v1/social/chat?before=` 50 at a time (deleted, filtered, muted and banned players' lines left out). `global_chat_lines` keeps a week (Sarah: "we should not store endless chat history, but we should store maybe the last week"); `pp-admin chat log [PLAYER] [--limit N]` lists it with what was deleted, filtered or muted. The launcher keeps at most 1000 lines.

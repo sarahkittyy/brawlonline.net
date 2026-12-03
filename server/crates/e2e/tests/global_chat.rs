@@ -1,0 +1,227 @@
+//! End-to-end: the launchers' global chat (`docs/design/global-chat.md`). Postgres + accounts
+//! (HTTP, the social stream) + a stand-in for DeepInfra, with launchers made of reqwest.
+
+use std::time::{Duration, Instant};
+
+use common::chat::{identity_public, kx_public, random_secret, sign_kx};
+use e2e::{Stack, StackOptions, UserJson};
+use serde_json::{json, Value};
+
+const WAIT: Duration = Duration::from_secs(8);
+
+struct Launcher {
+    resp: reqwest::Response,
+    buf: String,
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+async fn connect(stack: &Stack, session: &str, user: &UserJson) -> Launcher {
+    let id_seed = random_secret();
+    let kx = kx_public(&random_secret());
+    let sig = sign_kx(&id_seed, &format!("dm-{}", user.uid), &kx);
+    let resp = stack
+        .http
+        .get(stack.url("/v1/social/stream"))
+        .bearer_auth(session)
+        .header("x-chat-key", hex(&identity_public(&id_seed)))
+        .header("x-chat-kx", hex(&kx))
+        .header("x-chat-kx-sig", hex(&sig))
+        .send()
+        .await
+        .expect("stream");
+    assert_eq!(resp.status(), 200);
+    Launcher { resp, buf: String::new() }
+}
+
+impl Launcher {
+    /// The next event within `wait` (keep-alive comments skipped), or none.
+    async fn next_within(&mut self, wait: Duration) -> Option<Value> {
+        let deadline = Instant::now() + wait;
+        loop {
+            if let Some(end) = self.buf.find("\n\n") {
+                let block: String = self.buf.drain(..end + 2).collect();
+                let data: String = block.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim_start).collect();
+                if !data.is_empty() {
+                    return Some(serde_json::from_str(&data).unwrap());
+                }
+                continue;
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            let chunk = tokio::time::timeout(left, self.resp.chunk()).await.ok()?.unwrap();
+            self.buf.push_str(std::str::from_utf8(&chunk.expect("stream still open")).unwrap());
+        }
+    }
+
+    /// The next chat event (`chat` or `chat-delete`), other events skipped.
+    async fn next_chat(&mut self) -> Value {
+        self.next_chat_within(WAIT).await.expect("a chat event in time")
+    }
+
+    async fn next_chat_within(&mut self, wait: Duration) -> Option<Value> {
+        let deadline = Instant::now() + wait;
+        loop {
+            let ev = self.next_within(deadline.saturating_duration_since(Instant::now())).await?;
+            if ev["type"] == "chat" || ev["type"] == "chat-delete" {
+                return Some(ev);
+            }
+        }
+    }
+}
+
+/// A stand-in for DeepInfra: YES for texts with "badword", after 3 s for ones with "slowbad"
+/// (the line goes out unchecked and is deleted when the answer comes), NO otherwise.
+async fn fake_deepinfra() -> String {
+    use axum::{routing::post, Json, Router};
+    async fn chat(Json(body): Json<Value>) -> Json<Value> {
+        let text = body["messages"][1]["content"].as_str().unwrap_or_default().to_string();
+        assert!(text.starts_with("chat message: "), "{text}");
+        if text.contains("slowbad") {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+        }
+        let word = if text.contains("badword") || text.contains("slowbad") { "YES" } else { "NO" };
+        Json(json!({"choices": [{"message": {"role": "assistant", "content": word}}]}))
+    }
+    let app = Router::new().route("/chat", post(chat));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{addr}/chat")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn global_chat_lines_filter_mute_and_admin_delete() {
+    let url = fake_deepinfra().await;
+    let stack = Stack::start(StackOptions { slur_filter_url: Some(url), ..Default::default() }).await.unwrap();
+    let (sa, alice) = stack.create_player("alice@example.test", "alice", "alic").await;
+    let (sb, bob) = stack.create_player("bob@example.test", "bob", "bo").await;
+    let (sc, carol) = stack.create_player("carol@example.test", "carol", "car").await;
+
+    // Only a launcher with its stream open may chat.
+    let (st, body) = stack.post("/v1/social/chat", Some(&sa), json!({"text": "hi"})).await;
+    assert_eq!((st, body["error"]["code"].as_str()), (409, Some("not_connected")), "{body}");
+
+    let mut a = connect(&stack, &sa, &alice).await;
+    assert_eq!(a.next_within(WAIT).await.unwrap()["chat"], json!([]));
+    let mut b = connect(&stack, &sb, &bob).await;
+
+    // A line reaches everyone, its author too, named as the online list names them.
+    let (st, body) = stack.post("/v1/social/chat", Some(&sa), json!({"text": "  hello\u{200b} everyone "})).await;
+    assert_eq!(st, 200, "{body}");
+    let hello = body["line"]["id"].as_i64().unwrap();
+    assert_eq!(body["line"]["text"], "hello everyone");
+    for l in [&mut a, &mut b] {
+        let ev = l.next_chat().await;
+        assert_eq!(ev["line"]["id"].as_i64(), Some(hello));
+        assert_eq!(ev["line"]["displayName"], "alice");
+        assert_eq!(ev["line"]["connectCode"], alice.connect_code.as_str());
+        assert_eq!(ev["line"]["uid"], alice.uid.as_str());
+    }
+
+    // A flagged line goes nowhere: the author's launcher is told to drop it.
+    let (st, body) = stack.post("/v1/social/chat", Some(&sb), json!({"text": "you badword"})).await;
+    assert_eq!((st, body["error"]["code"].as_str()), (422, Some("filtered")), "{body}");
+
+    // A muted author's line reaches only them.
+    sqlx::query("UPDATE users SET chat_muted_at = now() WHERE uid = $1::uuid")
+        .bind(&bob.uid)
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    let (st, body) = stack.post("/v1/social/chat", Some(&sb), json!({"text": "psst"})).await;
+    assert_eq!(st, 200, "{body}");
+    assert_eq!(b.next_chat().await["line"]["text"], "psst");
+    assert!(a.next_chat_within(Duration::from_millis(500)).await.is_none(), "alice must not get bob's muted line");
+
+    // The model is slow: the line goes out, then is deleted for everyone when it says YES.
+    let started = Instant::now();
+    let (st, body) = stack.post("/v1/social/chat", Some(&sa), json!({"text": "a slowbad one"})).await;
+    assert_eq!(st, 200, "{body}");
+    assert!(started.elapsed() < Duration::from_millis(2500), "the line waited {:?}", started.elapsed());
+    let slow = body["line"]["id"].as_i64().unwrap();
+    assert_eq!(a.next_chat().await["line"]["id"].as_i64(), Some(slow));
+    assert_eq!(b.next_chat().await["line"]["id"].as_i64(), Some(slow));
+    for l in [&mut a, &mut b] {
+        assert_eq!(l.next_chat().await, json!({"type": "chat-delete", "id": slow}));
+    }
+
+    // An admin deletes a line for everyone; nobody else may.
+    let (st, _) = stack.delete(&format!("/v1/admin/chat/{hello}"), Some(&sb)).await;
+    assert_eq!(st, 403);
+    sqlx::query("UPDATE users SET role = 'admin' WHERE email = 'alice@example.test'")
+        .execute(&stack.pool)
+        .await
+        .unwrap();
+    let (st, body) = stack.delete(&format!("/v1/admin/chat/{hello}"), Some(&sa)).await;
+    assert_eq!(st, 204, "{body}");
+    for l in [&mut a, &mut b] {
+        assert_eq!(l.next_chat().await, json!({"type": "chat-delete", "id": hello}));
+    }
+    let (st, _) = stack.delete("/v1/admin/chat/999999", Some(&sa)).await;
+    assert_eq!(st, 404);
+
+    // A new launcher's welcome has only what everyone still sees.
+    let (st, _) = stack.post("/v1/social/chat", Some(&sa), json!({"text": "still here"})).await;
+    assert_eq!(st, 200);
+    let mut c = connect(&stack, &sc, &carol).await;
+    let w = c.next_within(WAIT).await.unwrap();
+    let texts: Vec<&str> = w["chat"].as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["still here"]);
+
+    // Scrolling up reads older lines a page at a time: only what everyone saw.
+    for i in 0..3 {
+        let (st, _) = stack.post("/v1/social/chat", Some(&sc), json!({"text": format!("carol {i}")})).await;
+        assert_eq!(st, 200);
+    }
+    let (st, p1) = stack.get("/v1/social/chat?limit=2", Some(&sb)).await;
+    assert_eq!(st, 200, "{p1}");
+    let texts = |p: &Value| {
+        p["lines"].as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!((texts(&p1), p1["more"].as_bool()), (vec!["carol 1".to_string(), "carol 2".to_string()], Some(true)));
+    let first = p1["lines"][0]["id"].as_i64().unwrap();
+    let (_, p2) = stack.get(&format!("/v1/social/chat?before={first}&limit=2"), Some(&sb)).await;
+    assert_eq!(
+        (texts(&p2), p2["more"].as_bool()),
+        (vec!["still here".to_string(), "carol 0".to_string()], Some(false))
+    );
+    let (st, _) = stack.get("/v1/social/chat", None).await;
+    assert_eq!(st, 401);
+
+    // Everything is kept for moderation, with the filter's and the admin's audit rows.
+    let rows: Vec<(String, bool, bool, Option<String>)> =
+        sqlx::query_as("SELECT text, muted, flagged, deleted_by FROM global_chat_lines ORDER BY id")
+            .fetch_all(&stack.pool)
+            .await
+            .unwrap();
+    let admin = format!("launcher:{}", alice.uid);
+    assert_eq!(
+        rows,
+        [
+            ("hello everyone".to_string(), false, false, Some(admin.clone())),
+            ("you badword".to_string(), false, true, Some("slur-filter".to_string())),
+            ("psst".to_string(), true, false, None),
+            ("a slowbad one".to_string(), false, true, Some("slur-filter".to_string())),
+            ("still here".to_string(), false, false, None),
+            ("carol 0".to_string(), false, false, None),
+            ("carol 1".to_string(), false, false, None),
+            ("carol 2".to_string(), false, false, None),
+        ]
+    );
+    let audit: Vec<(String, String)> =
+        sqlx::query_as("SELECT actor, action FROM audit_log WHERE action LIKE 'chat.%' ORDER BY id")
+            .fetch_all(&stack.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        audit,
+        [
+            ("slur-filter".to_string(), "chat.filtered".to_string()),
+            ("slur-filter".to_string(), "chat.filtered".to_string()),
+            (admin, "chat.delete".to_string()),
+        ]
+    );
+    stack.shutdown().await;
+}

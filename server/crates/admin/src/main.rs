@@ -90,6 +90,10 @@ enum Cmd {
     /// Unranked's hidden rating, which only matchmaking reads (common::unranked).
     #[command(subcommand)]
     Unranked(UnrankedCmd),
+    /// The launchers' global chat (docs/design/global-chat.md). Deleting is the launcher's (an
+    /// admin account's trash button), which tells every launcher.
+    #[command(subcommand)]
+    Chat(ChatCmd),
     /// Published rulesets (docs/rulesets-protocol.md). CODE is a ruleset code (one version).
     #[command(subcommand)]
     Ruleset(RulesetCmd),
@@ -235,6 +239,18 @@ enum RankedCmd {
         /// Why (the audit row).
         #[arg(long)]
         reason: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum ChatCmd {
+    /// The newest lines (kept a week), newest last: deleted ones (by whom), filtered ones
+    /// (slur-filter) and lines sent while muted (only the author saw them) are marked.
+    Log {
+        /// Only this player's (uid, email, name or connect code).
+        ident: Option<String>,
+        #[arg(long, default_value_t = 50)]
+        limit: i64,
     },
 }
 
@@ -689,6 +705,43 @@ async fn main() -> anyhow::Result<()> {
                 );
             }
             println!("{} set(s)", rows.len());
+        }
+        Cmd::Chat(ChatCmd::Log { ident, limit }) => {
+            let uid = match ident {
+                Some(i) => Some(find(&pool, &i).await?.uid),
+                None => None,
+            };
+            type Line = (i64, chrono::DateTime<Utc>, Option<String>, String, String, bool, bool, Option<String>);
+            let mut rows: Vec<Line> = sqlx::query_as(
+                "SELECT l.id, l.created_at, u.connect_code, u.display_name, l.text, l.muted, l.flagged, l.deleted_by
+                   FROM global_chat_lines l JOIN users u USING (uid)
+                  WHERE $1::uuid IS NULL OR l.uid = $1
+                  ORDER BY l.id DESC LIMIT $2",
+            )
+            .bind(uid)
+            .bind(limit.clamp(1, 10_000))
+            .fetch_all(&pool)
+            .await?;
+            rows.reverse();
+            for (id, at, code, name, text, muted, flagged, deleted_by) in &rows {
+                let mut marks = Vec::new();
+                if *flagged {
+                    marks.push("filtered".to_string());
+                }
+                if let Some(by) = deleted_by.as_deref().filter(|_| !*flagged) {
+                    marks.push(format!("deleted by {by}"));
+                }
+                if *muted {
+                    marks.push("muted".to_string());
+                }
+                println!(
+                    "#{id:<7} {} {:<10} {name}: {text}{}",
+                    at.format("%Y-%m-%d %H:%M:%S"),
+                    code.as_deref().unwrap_or("-"),
+                    if marks.is_empty() { String::new() } else { format!("  [{}]", marks.join(", ")) },
+                );
+            }
+            println!("{} line(s)", rows.len());
         }
         Cmd::Cooldown(CooldownCmd::List { ident, ended }) => {
             let uid = match ident {
@@ -1375,8 +1428,9 @@ async fn slur_scan(
             What::DisplayName => ("name", if apply { rename_slur(pool, actor, u).await? } else { None }),
             What::CodeStart => ("code", if apply { recode_slur(pool, actor, u).await? } else { None }),
             // Room names and social media usernames are checked when they are set
-            // (`PUT /v1/me/room-name`, `PUT /v1/me/profile`), never asked here.
-            What::RoomName | What::SocialHandle => continue,
+            // (`PUT /v1/me/room-name`, `PUT /v1/me/profile`), chat lines when they are sent
+            // (`POST /v1/social/chat`); never asked here.
+            What::RoomName | What::SocialHandle | What::ChatMessage => continue,
         };
         match change {
             Some(to) => println!("{uid} {code:<10} {kind} {text:?} -> {to:?}"),

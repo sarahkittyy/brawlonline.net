@@ -16,7 +16,7 @@
 //! Events are queued per stream, bounded: a launcher that stops reading is dropped (its stream
 //! ends, it reconnects) instead of the queue growing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::convert::Infallible;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -37,6 +37,7 @@ use tokio::sync::mpsc;
 
 use crate::api::{current_user, me};
 use crate::error::{ApiError, ApiResult};
+use crate::global_chat::{GlobalLine, CHAT_HISTORY, CHAT_WINDOWS};
 use crate::AppState;
 
 /// Events waiting for one launcher. A launcher reads them as they come; one that falls this far
@@ -256,6 +257,9 @@ struct Hub {
     queues: HashMap<String, QueueState>,
     /// Invites waiting for an answer, by (inviter, invitee).
     pending: HashMap<(String, String), Pending>,
+    /// The global chat's last lines, oldest first (`welcome` sends them).
+    chat: VecDeque<GlobalLine>,
+    chat_rate: RateLimiter<String>,
 }
 
 /// What an invite asks the invitee to join.
@@ -334,6 +338,8 @@ impl SocialHub {
                 rooms: HashMap::new(),
                 queues: HashMap::new(),
                 pending: HashMap::new(),
+                chat: VecDeque::new(),
+                chat_rate: RateLimiter::new(&CHAT_WINDOWS),
             }),
             limits,
         }
@@ -369,8 +375,12 @@ impl SocialHub {
         let mut online: Vec<&Member> = hub.clients.values().map(|c| &c.member).collect();
         online.extend(fakes.iter().filter(|m| m.uid != member.uid && !hub.clients.contains_key(&m.uid)));
         online.sort_by(|a, b| a.display_name.to_lowercase().cmp(&b.display_name.to_lowercase()));
-        let welcome =
-            json!({"type": "welcome", "you": member.uid, "online": online, "room": room, "queue": queue}).to_string();
+        let welcome = json!({
+            "type": "welcome", "you": member.uid, "online": online, "room": room, "queue": queue, "chat": hub.chat,
+            // The player as the others see them (their own global chat lines show so at once).
+            "self": member,
+        })
+        .to_string();
         tx.try_send(welcome).expect("a new queue has room");
         let joined = json!({"type": "online", "member": member}).to_string();
         let uid = member.uid.clone();
@@ -416,6 +426,47 @@ impl SocialHub {
             return false;
         }
         true
+    }
+
+    /// The launcher of a global chat line's author, if it is connected: who they are as the
+    /// online list shows them. Checks the author's chat rate too.
+    pub fn chat_author(&self, uid: &str, now: Instant) -> Result<Member, SocialError> {
+        let mut hub = self.hub.lock().unwrap();
+        let member = hub.clients.get(uid).ok_or(SocialError::NotConnected)?.member.clone();
+        if self.limits {
+            hub.chat_rate.check(&uid.to_string(), now).map_err(SocialError::TooFast)?;
+        }
+        Ok(member)
+    }
+
+    /// Sends a global chat line to every launcher and keeps it for `welcome`. A `muted` author's
+    /// line (a shadow mute) goes only to their own launcher and is not kept.
+    pub fn chat_send(&self, line: &GlobalLine, muted: bool) {
+        let mut hub = self.hub.lock().unwrap();
+        let event = json!({"type": "chat", "line": line}).to_string();
+        if muted {
+            Self::send_to(&mut hub, &line.uid, event);
+            return;
+        }
+        if hub.chat.len() >= CHAT_HISTORY {
+            hub.chat.pop_front();
+        }
+        hub.chat.push_back(line.clone());
+        Self::broadcast(&mut hub, "", &event);
+    }
+
+    /// Removes a global chat line for everyone (an admin's delete, or the filter's late answer).
+    pub fn chat_delete(&self, id: i64) {
+        let mut hub = self.hub.lock().unwrap();
+        hub.chat.retain(|l| l.id != id);
+        Self::broadcast(&mut hub, "", &json!({"type": "chat-delete", "id": id}).to_string());
+    }
+
+    /// The global chat's last lines at start-up (read from the database), oldest first.
+    pub fn chat_restore(&self, lines: Vec<GlobalLine>) {
+        let mut hub = self.hub.lock().unwrap();
+        let skip = lines.len().saturating_sub(CHAT_HISTORY);
+        hub.chat = lines.into_iter().skip(skip).collect();
     }
 
     /// Relays a DM box from `from` (connected) to `to` (online): `dm {from, kx, box}`, with the
@@ -878,6 +929,91 @@ mod tests {
             ranked_cooldown_until: None,
             ranked_cooldown_reason: None,
         }
+    }
+
+    fn line(id: i64, by: &Member, text: &str) -> GlobalLine {
+        GlobalLine {
+            id,
+            uid: by.uid.clone(),
+            display_name: by.display_name.clone(),
+            connect_code: by.connect_code.clone(),
+            tag: Default::default(),
+            text: text.into(),
+            at: "2026-12-02T20:00:00Z".into(),
+        }
+    }
+
+    /// A global chat line reaches every launcher, its author's too, and a new stream's `welcome`
+    /// has the last ones; a delete reaches everyone and leaves `welcome`.
+    #[test]
+    fn global_chat_reaches_everyone_and_deletes_go_too() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let (a, b) = (member(1), member(2));
+        let (_, mut ra) = hub.connect(a.clone(), now).unwrap();
+        let (_, mut rb) = hub.connect(b.clone(), now).unwrap();
+        assert_eq!(next(&mut ra)["chat"], json!([]));
+        next(&mut ra); // b online
+        next(&mut rb);
+        assert_eq!(hub.chat_author(&a.uid, now).unwrap().display_name, "p1");
+        hub.chat_send(&line(7, &a, "hi all"), false);
+        for rx in [&mut ra, &mut rb] {
+            let ev = next(rx);
+            assert_eq!((ev["type"].as_str(), ev["line"]["id"].as_i64()), (Some("chat"), Some(7)));
+            assert_eq!((ev["line"]["displayName"].as_str(), ev["line"]["text"].as_str()), (Some("p1"), Some("hi all")));
+        }
+        hub.chat_send(&line(8, &b, "hey"), false);
+        next(&mut ra);
+        next(&mut rb);
+        hub.chat_delete(7);
+        for rx in [&mut ra, &mut rb] {
+            assert_eq!(next(rx), json!({"type": "chat-delete", "id": 7}));
+        }
+        let (_, mut rc) = hub.connect(member(3), now).unwrap();
+        let w = next(&mut rc);
+        assert_eq!(w["chat"].as_array().unwrap().iter().map(|l| l["id"].as_i64().unwrap()).collect::<Vec<_>>(), [8]);
+    }
+
+    /// A muted author's line goes to their own launcher only and is not kept.
+    #[test]
+    fn a_muted_authors_global_line_reaches_only_them() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let (a, b) = (member(1), member(2));
+        let (_, mut ra) = hub.connect(a.clone(), now).unwrap();
+        let (_, mut rb) = hub.connect(b.clone(), now).unwrap();
+        next(&mut ra);
+        next(&mut ra);
+        next(&mut rb);
+        hub.chat_send(&line(1, &a, "psst"), true);
+        assert_eq!(next(&mut ra)["line"]["text"], "psst");
+        assert!(rb.try_recv().is_err());
+        let (_, mut rc) = hub.connect(member(3), now).unwrap();
+        assert_eq!(next(&mut rc)["chat"], json!([]));
+    }
+
+    /// Only a connected launcher's account may chat, at the DMs' rate; the hub keeps the last
+    /// [`CHAT_HISTORY`] lines.
+    #[test]
+    fn global_chat_needs_a_stream_and_keeps_the_last_lines() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let a = member(1);
+        assert_eq!(hub.chat_author(&a.uid, now), Err(SocialError::NotConnected));
+        let _ra = hub.connect(a.clone(), now).unwrap();
+        for _ in 0..5 {
+            hub.chat_author(&a.uid, now).unwrap();
+        }
+        assert!(matches!(hub.chat_author(&a.uid, now), Err(SocialError::TooFast(_))));
+        assert!(hub.chat_author(&a.uid, now + Duration::from_secs(6)).is_ok());
+        hub.chat_restore((0..60).map(|i| line(i, &a, "x")).collect());
+        for i in 60..65 {
+            hub.chat_send(&line(i, &a, "y"), false);
+        }
+        let (_, mut rb) = hub.connect(member(2), now).unwrap();
+        let ids: Vec<i64> =
+            next(&mut rb)["chat"].as_array().unwrap().iter().map(|l| l["id"].as_i64().unwrap()).collect();
+        assert_eq!(ids, (15..65).collect::<Vec<_>>());
     }
 
     /// A rename is listed to the others and tells the renamed launcher to read its account again;

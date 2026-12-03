@@ -31,28 +31,36 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 
 ## 2. Moderation
 
-**Server.** A `global_chat` hub in accounts, built like spectator chat (`accounts/src/live.rs`): plaintext, not end-to-end encrypted. Lines go out on the launcher's existing social stream (`docs/social-protocol.md` §3) as `chat` / `chat_delete` events. Posting is `POST /v1/chat`.
+**Server.** The hub's part lives in the social hub (`accounts/src/social.rs`), the endpoints in `accounts/src/global_chat.rs`. Like spectator chat, it's plaintext, not end-to-end encrypted. Lines go out on the launcher's existing social stream as `chat` / `chat-delete` events, and posting is `POST /v1/social/chat`. The protocol is in `docs/social-protocol.md` §9.
 
-- **Who can post.** The social stream already requires online play to be set up (a verified email and a connect code) and refuses banned accounts. Text is cleaned and capped the way spectator chat does it (`common::chat::clean_text`, 100 characters). Rate limits use the same windows (5 per 5 s, 30 per minute), and slow mode turns on when many people are chatting.
-- **Muted** (`chat_muted_at`, the launcher's Mute or `pp-admin mute`) is a shadow mute, as in spectator chat: the author sees their own line and nobody else does.
-- **History.** New launchers get the last 50 lines on connect. Lines are stored in a `global_chat_lines` table (uid, text, time, deleted_at, flagged) so deletions and filter hits can be audited. Keep them for 30 days.
+- **Who can post.** Only a launcher with its social stream open can post. The stream already requires online play to be set up (a verified email and a connect code) and refuses banned accounts. Text is cleaned and capped as DMs are (`common::chat::clean_text`, 100 characters), with the DMs' rate limits (5 per 5 s, 30 per minute). No slow mode was built.
+- **Muted** (`chat_muted_at`: the launcher's Mute or `pp-admin mute`) is a shadow mute, as in spectator chat. The author sees their own line and nobody else does.
+- **History.** New launchers get the last 50 lines on connect. Scrolling up reads older ones 50 at a time (`GET /v1/social/chat?before=`). Lines are stored in `global_chat_lines` for **a week** (Sarah: "we should not store endless chat history, but we should store maybe the last week"), with muted, flagged and deleted marks. `pp-admin chat log` lists them.
 
-**Automatic slur filter.** Use the name filter (`accounts/src/slur_filter.rs`) with a new `What::ChatMessage` ("chat message"):
+**Automatic slur filter.** This uses the name filter (`accounts/src/slur_filter.rs`) with a new `What::ChatMessage` ("chat message"):
 
 1. The word, regex and allow rules run first. They're instant.
-2. Then the AI rule. The line is held until the model answers, for at most about 1.5 s; Mistral-Small usually answers well under that. If the model fails or times out, the line goes out anyway and is checked afterwards. If the late check flags it, it's deleted exactly like an admin delete.
-3. A flagged line is shadowed, like a muted author's: the author sees it, nobody else does. It gets an audit_log row (actor `slur-filter`), so `pp-admin user slur-log` lists it. The author is **never** muted or locked automatically, matching the rule for names.
-4. Scope stays the same as for names: racial slurs and the rape/pedo words, not general profanity. The current prompt is tuned for names, though. Before it runs on chat, test it on sample sentences (`pp-admin filter test`), probably with a separate AI rule for chat. Chat lines rarely repeat, so the answer cache won't save much; at about US$0.20 per 9k texts, 1000 lines a day costs about 2 cents.
+2. Then the AI rule. The line waits for the model, for at most 1.5 s (Sarah: "the chat message can wait on the filter, as long as it's fast"). Meanwhile the author's launcher already shows it, dimmed ("we should show immediate client-side feedback that it sent"). If the model fails or takes longer, the line goes out. If the late answer flags it, it's deleted for everyone.
+3. A flagged line is **removed, the author's copy too** (Sarah: "line should be removed if it breaks the filter, including on the client side"). The server answers 422 `filtered` and the launcher drops it without a message. The line is kept as `flagged`, with an audit_log row (actor `slur-filter`, reason `slur`), so `pp-admin user slur-log` lists it. The author is **never** muted (Sarah: "never mute automatically").
+4. The scope is the same as for names: racial slurs and the rape/pedo words, not general profanity. **The current prompt and word rules were tuned for names.** A word rule matches anywhere in the folded text (spaces dropped), so across a whole sentence it can match across word boundaries. Check them on chat sentences before relying on them: `pp-admin filter sample add flag|pass TEXT --what chat`, then `pp-admin filter test`. A separate chat rule may be needed. Chat lines rarely repeat, so the answer cache won't save much. At about US$0.20 per 9k texts, 1000 lines a day costs about 2 cents.
 
-**Admin delete (Sarah).** On an admin account, every line shows a trash button on hover (`a3.png`). It calls `DELETE /v1/admin/chat/<id>` (`require_admin`, `admin.rs`), and the server sends `chat_delete` so the line disappears for everyone, with no placeholder. The row keeps the text with `deleted_at` set, and the audit action is `chat.delete` with actor `launcher:<uid>`. The player menu's Mute and Ban already work from a chat name (`a4.png`). A `pp-admin chat log|delete` mirrors this for the terminal.
+**Admin delete (Sarah).** On an admin account, every sent line shows a red trash button on hover. It calls `DELETE /v1/admin/chat/<id>`, and the line disappears for everyone, with no placeholder. The row keeps the text, with `deleted_by` set to `launcher:<uid>`, and the audit action is `chat.delete`. The player menu's Mute, Rename and Ban work from a chat name. Deleting from pp-admin wasn't built: only the launcher's delete tells the launchers.
 
-## 3. Questions for Sarah
+## 3. Sarah's answers (2026-12-02)
 
-1. ~~A (rail bottom) or B (chat-bar tab)?~~ A, open by default (2026-12-02).
-2. Should a name click open the player menu (proposed), or a DM like a click in the Online list?
-3. For the AI check: hold the line about 1.5 s until it's checked (proposed), or show it at once and delete it if flagged?
-4. A flagged line: shadow it (proposed), or refuse it with a message to the author?
-5. Should links be clickable? Proposed: no, plain text only, against phishing.
-6. A Report item on lines, like spectator chat's? Proposed: not at first, since you delete directly.
+1. A, the bottom of the rail, open by default.
+2. A name click opens the player menu, not a DM. The player's own name opens nothing.
+3. The line waits for the filter, as long as it's fast (1.5 s at most). The author sees it at once.
+4. A flagged line is removed, the author's copy included. Nobody is muted automatically.
+5. Links aren't clickable.
+6. No Report option.
+7. History is kept a week. Scrolling up loads older lines. While the view is scrolled up, "Back to bottom" shows (her words), and the view follows new lines only while it is at the bottom.
 
-New strings for review: "Chat" (the section title) and "Delete" (the admin tooltip; the word already exists in other pages' messages). The fold arrow reuses "Minimize".
+New strings for review: "Chat" (the section title, and the folded rail button's tooltip) and "Delete" (the admin tooltip). "Back to bottom" is hers. The fold arrow reuses "Minimize".
+
+## 4. Built (2026-12-02)
+
+Shots of the real components in the window: `run/design/global-chat/built-1-open.png`, `built-2-admin-hover.png`, `built-3-folded.png` (2 unread), `built-4-few-lines.png`, `built-5-rail-folded.png`, `built-6-scrolled-up.png`.
+
+- Launcher: `components/social/global_chat.tsx` (+ `.module.css`, `.test.tsx`) under `OnlinePlayers` in `app/shell/players_rail.tsx`, shown once the social stream is set up. The folded rail has a chat button with the unread count. `lib/social/global_chat_seen.ts` holds the unread count. The height is a share of the rail, dragged on the line above the chat (`GLOBAL_CHAT_HEIGHT`), and the fold is remembered (`GLOBAL_CHAT_FOLDED`).
+- It needs a server deploy (migration 0052) and a launcher release. An old launcher ignores the new events and welcome fields; a new launcher on an old server shows an empty chat whose sends fail.

@@ -11,6 +11,7 @@ pub mod config;
 pub mod cursor;
 pub mod error;
 pub mod friends;
+pub mod global_chat;
 pub mod history;
 pub mod icons;
 pub mod launcher;
@@ -275,6 +276,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/admin/users/{uid}/banned", put(admin::set_banned))
         .route("/v1/admin/codes", get(admin::code_owner))
         .route("/v1/admin/rooms/{code}/name", put(admin::rename_room))
+        .route("/v1/admin/chat/{id}", delete(global_chat::delete))
         .route("/v1/rulesets", get(rulesets::browse).post(rulesets::publish))
         .route("/v1/rulesets/{code}", get(rulesets::lookup))
         .route("/v1/rulesets/{code}/preview", get(rulesets::preview))
@@ -289,6 +291,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/ruleset", get(rulesets::remembered).put(rulesets::set_remembered))
         .route("/v1/social/stream", get(social::stream))
         .route("/v1/social/dm", post(social::dm))
+        .route("/v1/social/chat", get(global_chat::history).post(global_chat::send))
         .route("/v1/social/invite", post(social::invite))
         .route("/v1/social/invite/answer", post(social::answer))
         .route("/v1/me/twitch", get(twitch::me).delete(twitch::disconnect))
@@ -325,6 +328,8 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
         state.cfg.ranked_timing(),
         std::time::Duration::from_secs(state.cfg.ranked_sweep_secs),
     );
+    global_chat::restore(&state).await;
+    let chat_pruner = global_chat::pruner(state.pool.clone());
     let room_watcher = social::room_watcher(state.clone());
     let account_watcher = social::account_watcher(state.clone());
     let live_ticker = live::ticker(state.live.clone());
@@ -339,6 +344,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
         () = live_ticker => {}
         () = eta_watcher => {}
         () = twitch_poller => {}
+        () = chat_pruner => {}
     }
     Ok(())
 }
