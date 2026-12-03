@@ -60,7 +60,9 @@ public:
   // its pacing wait, CoreTiming::PaceLoopTop): the GameCube controllers read again into the channels
   // the last poll filled, so that the game's next read of them takes them as they are now, not as
   // they were before the wait. Host input only: no device change, no harness poll. CPU thread.
-  void RelatchInputs();
+  // `read_host` false: the devices' data as they have it, without reading the host's controllers
+  // first (a whole-machine session's pass start: the pads are the session's frame input).
+  void RelatchInputs(bool read_host = true);
   u32 GetInLength() const { return m_com_csr.INLNGTH; }
 
   void RemoveDevice(int device_number);

@@ -572,11 +572,14 @@ void SerialInterfaceManager::UpdateDevices()
   NetPlay::SetSIPollBatching(false);
 }
 
-void SerialInterfaceManager::RelatchInputs()
+void SerialInterfaceManager::RelatchInputs(bool read_host)
 {
-  g_controller_interface.SetCurrentInputChannel(ciface::InputChannel::SerialInterface);
-  g_controller_interface.UpdateInput();
-  Rollback::PresentStats::FrameEndTrace('S', 1);
+  if (read_host)
+  {
+    g_controller_interface.SetCurrentInputChannel(ciface::InputChannel::SerialInterface);
+    g_controller_interface.UpdateInput();
+    Rollback::PresentStats::FrameEndTrace('S', 1);
+  }
   bool any = false;
   for (u32 i = 0; i != MAX_SI_CHANNELS; ++i)
   {
