@@ -46,6 +46,8 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 
 **Admin delete (Sarah).** On an admin account, every sent line shows a red trash button on hover. It calls `DELETE /v1/admin/chat/<id>`, and the line disappears for everyone, with no placeholder. The row keeps the text, with `deleted_by` set to `launcher:<uid>`, and the audit action is `chat.delete`. The player menu's Mute, Rename and Ban work from a chat name. Deleting from pp-admin wasn't built: only the launcher's delete tells the launchers.
 
+**Discord log (2026-12-03, Sarah: "make the brawlonline bot log all messages sent in brawl online global chat to the #logs channel").** The brawlonline-bot reads `GET /v1/bot/chat?after=<id>&deletedSince=<time>` every 5 s with `BOT_FEED_TOKEN` (404 without it) and posts each line in #logs: the muted and filtered lines too, marked, and each later deletion with who made it (the admin's name, or the filter). A line is in the feed once it is 2 s old, so the bot's id cursor never skips a line whose insert committed late.
+
 ## 3. Sarah's answers (2026-12-02)
 
 1. A, the bottom of the rail, open by default.

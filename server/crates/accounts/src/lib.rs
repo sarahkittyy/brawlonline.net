@@ -277,6 +277,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/admin/codes", get(admin::code_owner))
         .route("/v1/admin/rooms/{code}/name", put(admin::rename_room))
         .route("/v1/admin/chat/{id}", delete(global_chat::delete))
+        .route("/v1/bot/chat", get(global_chat::bot_feed))
         .route("/v1/rulesets", get(rulesets::browse).post(rulesets::publish))
         .route("/v1/rulesets/{code}", get(rulesets::lookup))
         .route("/v1/rulesets/{code}/preview", get(rulesets::preview))

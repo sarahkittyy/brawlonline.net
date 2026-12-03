@@ -223,5 +223,43 @@ async fn global_chat_lines_filter_mute_and_admin_delete() {
             (admin, "chat.delete".to_string()),
         ]
     );
+
+    // The Discord bot's feed: every line, the muted and filtered ones too, and the deletions with
+    // who made them. Only with its key; anyone else gets 404.
+    let (st, _) = stack.get("/v1/bot/chat?after=0", Some(&sa)).await;
+    assert_eq!(st, 404);
+    let (st, _) = stack.get("/v1/bot/chat?after=0", Some("wrong")).await;
+    assert_eq!(st, 404);
+    // A line is in the feed once it's 2 s old (so the bot's cursor never skips one).
+    tokio::time::sleep(Duration::from_millis(2100)).await;
+    let (st, first) = stack.get("/v1/bot/chat", Some(e2e::BOT_FEED_TOKEN)).await;
+    assert_eq!(st, 200, "{first}");
+    assert_eq!((first["lines"].as_array().unwrap().len(), first["deleted"].as_array().unwrap().len()), (0, 0));
+    let last = first["lastId"].as_i64().unwrap();
+    let (_, feed) =
+        stack.get("/v1/bot/chat?after=0&deletedSince=2000-01-01T00:00:00Z", Some(e2e::BOT_FEED_TOKEN)).await;
+    let lines = feed["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 8, "{feed}");
+    assert_eq!(lines.last().unwrap()["id"].as_i64(), Some(last));
+    let marks = |l: &Value| {
+        (
+            l["text"].as_str().unwrap().to_string(),
+            l["muted"].as_bool().unwrap(),
+            l["flagged"].as_bool().unwrap(),
+            l["deletedBy"].as_str().map(str::to_string),
+        )
+    };
+    assert_eq!(marks(&lines[0]), ("hello everyone".into(), false, false, Some("alice".into())));
+    assert_eq!(lines[0]["displayName"], "alice");
+    assert_eq!(lines[0]["connectCode"], alice.connect_code.as_str());
+    assert_eq!(marks(&lines[1]), ("you badword".into(), false, true, Some("slur-filter".into())));
+    assert_eq!(marks(&lines[2]), ("psst".into(), true, false, None));
+    let deleted: Vec<&str> = feed["deleted"].as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap()).collect();
+    assert_eq!(deleted, ["you badword", "a slowbad one", "hello everyone"]);
+    let (_, feed) = stack.get(&format!("/v1/bot/chat?after={}", last - 2), Some(e2e::BOT_FEED_TOKEN)).await;
+    let texts: Vec<&str> = feed["lines"].as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["carol 1", "carol 2"]);
+    let (_, feed) = stack.get(&format!("/v1/bot/chat?after={last}"), Some(e2e::BOT_FEED_TOKEN)).await;
+    assert_eq!(feed["lines"], json!([]));
     stack.shutdown().await;
 }
