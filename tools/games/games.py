@@ -352,7 +352,8 @@ def fetch(source: str, folder: Path, launcher: str | None = None, card: str | No
         shutil.copyfile(src / card_entry[2:], folder / "sd.raw")
     else:
         zip7 = seven_zip()
-        listing = subprocess.run([zip7, "l", "-slt", "-ba", str(src)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        # -scc/-scs UTF-8: names as they are (REX's "0½"), not in the console's code page.
+        listing = subprocess.run([zip7, "l", "-sccUTF-8", "-slt", "-ba", str(src)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if listing.returncode != 0:
             raise SystemExit(f"7-Zip could not read {src.name}: {listing.stderr.strip() or listing.stdout.strip()[-300:]}")
         names = [line[7:] for line in listing.stdout.splitlines() if line.startswith("Path = ")]
@@ -360,7 +361,7 @@ def fetch(source: str, folder: Path, launcher: str | None = None, card: str | No
         work = folder / "unpack"
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir()
-        done = subprocess.run([zip7, "e", "-y", "-bso0", "-bsp0", f"-o{work}", str(src), launcher_entry, card_entry])
+        done = subprocess.run([zip7, "e", "-y", "-sccUTF-8", "-bso0", "-bsp0", f"-o{work}", str(src), launcher_entry, card_entry])
         if done.returncode != 0:
             raise SystemExit("7-Zip could not unpack the launcher file and the card")
         (work / Path(launcher_entry).name).replace(folder / "launcher.bin")
