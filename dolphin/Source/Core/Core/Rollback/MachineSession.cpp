@@ -186,9 +186,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // chunks are hashed with BLAKE2b (a build before says nothing: 1), 3 since a Brawl session's
 // checksums leave out the disc revision (BRAWL_DISC_REVISION), 4 since a machine image carries
 // what only drawing uses (image version 4), 5 since the JITs no longer merge two time base reads
-// (Jit64::mfspr: the second read is a cycle later). Players of different versions refuse each
+// (Jit64::mfspr: the second read is a cycle later), 6 since each pass puts its GameCube pads into
+// the SI's channels at its start (RelatchAtPassStart). Players of different versions refuse each
 // other's joins.
-constexpr int PROTOCOL_VERSION = 5;
+constexpr int PROTOCOL_VERSION = 6;
 // The disc revision a Brawl disc leaves in RAM: the only bytes a Rev 1 and a Rev 2 disc leave
 // different (both booted to the same frame and diffed, docs/design/disc-images.md): the disc ID's
 // revision in low memory, in the DVD library's copy and in the game's, and the operand of
@@ -8326,7 +8327,7 @@ void LatOnForwardPass(s64 frame)
     auto& memory = Core::System::GetInstance().GetMemory();
     std::fprintf(f, "P %lld", static_cast<long long>(frame));
     for (u32 p = 0; p < 4; ++p)
-      std::fprintf(f, " %04x", memory.Read_U16(0x805BAD00 + p * 0x40));
+      std::fprintf(f, " %04x", memory.Read_U32(0x805BAD00 + p * 0x40) & 0xFFFF);
     for (int p = 0; p < 4; ++p)
       std::fprintf(f, " %04x", DecodePad(s.latched[p]).button);
     std::fprintf(f, "\n");
@@ -8411,6 +8412,23 @@ void SyncLocalMotor(Core::System& system)
   SetLocalMotor(c.parameter1 == 1);
 }
 
+// The pass's GameCube pads into the SI's channels at its start, as a finished poll leaves them
+// (SerialInterfaceManager::RelatchInputs: the channels' data, the RDST bits, the SI interrupt).
+// Without it a frame's input reached the game only at the SI's next poll; Brawl reads its pads
+// from the poll just before its loop top (the boundary), so it played each input a frame later
+// than the session gave it, a frame more of input delay than the setting (Brawlback's Dolphin
+// relatches at its boundary for the same reason, GekkoRollback.cpp's ProcessFrameBoundary). The
+// same in every pass, re-runs too, on every machine: a guest-visible change (PROTOCOL_VERSION 6).
+// PPR_MACHINE_RELATCH=0: off (A/B runs; every machine of a session must agree).
+bool RelatchAtPassStart()
+{
+  static const bool on = [] {
+    const char* e = std::getenv("PPR_MACHINE_RELATCH");
+    return !(e && *e == '0');
+  }();
+  return on;
+}
+
 void BeginPass(Core::System& system)
 {
   // The inputs this pass runs with, for the SI (GetPad) and the Wii Remotes (GetWiimote).
@@ -8446,6 +8464,10 @@ void BeginPass(Core::System& system)
     SyncLocalMotor(system);
   }
   SyncWiimotes(system);
+  // The late-input prototype (PPR_MACHINE_LATE_INPUT=1) reads the local controller at the game's
+  // first read of a frame, which this would make the pass's start.
+  if (RelatchAtPassStart() && !s.late_input)
+    system.GetSerialInterface().RelatchInputs(false);
   PlanEpoch(s.current_frame);
   CheckLoadedTime(system);
   RecordHistory(s.current_frame, s.latched, 0);
