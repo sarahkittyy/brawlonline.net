@@ -4,7 +4,7 @@ _2026-12-02, design pass from Sarah's board ("where could we put a global chat o
 
 ## 1. Where it goes
 
-**A (recommended, Sarah's idea): the bottom of the players rail, under the Online / Friends list.** The rail is on every page (it's the shell's right column, `app/shell/players_rail.tsx`), so the chat is always in view while the player browses rooms, replays or settings, and it costs the page no width.
+**A (CHOSEN 2026-12-02, Sarah: "i like it in the bottom right, uncollapsed by default"): the bottom of the players rail, under the Online / Friends list.** The rail is on every page (it's the shell's right column, `app/shell/players_rail.tsx`), so the chat is always in view while the player browses rooms, replays or settings, and it costs the page no width.
 
 | Shot | What it shows |
 | --- | --- |
@@ -22,7 +22,7 @@ How it works:
 - **A name is clickable**, as the card asks. A click opens the player menu (Message, View Profile, Invite to game, Add friend, Ignore user, and the admin items for Sarah). It's a menu rather than a DM so a stray click in a busy chat doesn't open a tab. A right click does the same.
 - **Ignored players' lines are not shown at all.** This differs from DMs, which use the spoiler box. In a room-wide chat, a "Click to show" box for every line would be noise.
 - **The box** is the chat window's own input with the placeholder "Message". Enter sends.
-- **Fold**: the arrow in the header folds the chat to its title bar, the same pattern as the in-game chat (`docs/design/chat.md`, the fold to the top). The fold is remembered. Unread lines count only while the chat is folded or the rail is folded.
+- **Fold**: the chat starts open (Sarah: "uncollapsed by default"). The arrow in the header folds it to its title bar, the same pattern as the in-game chat (`docs/design/chat.md`, the fold to the top). The fold is remembered. Unread lines count only while the chat is folded or the rail is folded.
 - **Height**: 45% of the rail by default. The chat is at least 120 px tall, and the list keeps at least 3 rows.
 
 **B (the alternative): a pinned "Chat" tab in the chat bar,** beside the messages button at the bottom left (`b1.png` open, `b2.png` closed with unread). Its window is the DM window's size and opens over the page. It takes no space when closed, but the chat is hidden behind a click, so it never feels alive. A global chat works when people see it moving, which is why A is better.
@@ -48,7 +48,7 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 
 ## 3. Questions for Sarah
 
-1. A (rail bottom) or B (chat-bar tab)?
+1. ~~A (rail bottom) or B (chat-bar tab)?~~ A, open by default (2026-12-02).
 2. Should a name click open the player menu (proposed), or a DM like a click in the Online list?
 3. For the AI check: hold the line about 1.5 s until it's checked (proposed), or show it at once and delete it if flagged?
 4. A flagged line: shadow it (proposed), or refuse it with a message to the author?
