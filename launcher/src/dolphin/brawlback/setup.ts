@@ -33,7 +33,7 @@ import {
   ipc_brawlbackWatchRooms,
 } from "./ipc";
 import { withLocalFiles } from "./local_fetch";
-import { qtGeometryRect, readQtGeometry } from "./qt_geometry";
+import { ourGameGeometry, qtGeometryRect } from "./qt_geometry";
 import type { BrawlbackSession } from "./server_api";
 import { accountFrom } from "./server_api";
 import { TransitionWindow } from "./transition_window";
@@ -145,8 +145,15 @@ export default function setupBrawlbackIpc({
     near: () => {
       // The middle of our game's window as our Dolphin last saved it (qt_geometry.ts).
       try {
-        const qt = fs.readFileSync(path.join(dolphinManager.netplayUserFolder(), "Config", "Qt.ini"), "utf8");
-        const raw = readQtGeometry(qt, "mainwindow") ?? readQtGeometry(qt, "renderwidget");
+        const config = path.join(dolphinManager.netplayUserFolder(), "Config");
+        const read = (name: string) => {
+          try {
+            return fs.readFileSync(path.join(config, name), "utf8");
+          } catch {
+            return "";
+          }
+        };
+        const raw = ourGameGeometry(read("Qt.ini"), read("Dolphin.ini"));
         const rect = raw === null ? null : qtGeometryRect(raw);
         return rect ? { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) } : null;
       } catch {

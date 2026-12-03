@@ -19,7 +19,7 @@ import type {
   TicketVideo,
 } from "./protocol";
 import { launchTicket, parseDolphinStatus, PPLUS_TICKET_GAME } from "./protocol";
-import { readQtGeometry, writeQtGeometry } from "./qt_geometry";
+import { ourGameGeometry, writeQtGeometry } from "./qt_geometry";
 
 export { readIniValue, setIniValues } from "./ini_text";
 
@@ -80,10 +80,10 @@ export async function carryOverSettings(
   if (volume !== null) {
     carried.DSP.Volume = volume;
   }
-  // Its window opens where our game's was, at its size (qt_geometry.ts): the player's eyes stay
-  // where they were. Without it Brawlback's Dolphin picks a screen itself, not always the game's.
-  const ourQt = await readText(path.join(ourConfig, "Qt.ini"));
-  const geometry = readQtGeometry(ourQt, "mainwindow") ?? readQtGeometry(ourQt, "renderwidget");
+  // Its window opens where our game's was, at its size, and its fullscreen on that screen
+  // (qt_geometry.ts): the player's eyes stay where they were. Without it Brawlback's Dolphin picks
+  // a screen itself, not always the game's.
+  const geometry = ourGameGeometry(await readText(path.join(ourConfig, "Qt.ini")), ours);
   if (geometry !== null) {
     const theirQt = path.join(theirConfig, "Qt.ini");
     await fs.promises.writeFile(theirQt, writeQtGeometry(await readText(theirQt), "renderwidget", geometry));

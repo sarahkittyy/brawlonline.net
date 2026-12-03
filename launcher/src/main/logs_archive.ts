@@ -9,8 +9,11 @@ export const MAX_ARCHIVED_FILE_BYTES = 50 * 1024 * 1024;
 /** The same for a bug report's zip, which is uploaded (the server takes at most 32 MiB in all). */
 export const BUG_REPORT_MAX_FILE_BYTES = 8 * 1024 * 1024;
 
-/** Dolphin config files worth sending. Not RetroAchievements.ini (an API token) or Online/user.json (the play key). */
-const DOLPHIN_CONFIG_FILES = ["Dolphin.ini", "GFX.ini", "Logger.ini", "GCPadNew.ini"];
+/**
+ * Dolphin config files worth sending. Not RetroAchievements.ini (an API token) or Online/user.json (the play key).
+ * Qt.ini: where the windows are (bug report #442: which screen a Brawlback match opened on).
+ */
+const DOLPHIN_CONFIG_FILES = ["Dolphin.ini", "GFX.ini", "Logger.ini", "GCPadNew.ini", "Qt.ini"];
 
 export type ArchiveFile = {
   /** Path inside the zip, with forward slashes. */

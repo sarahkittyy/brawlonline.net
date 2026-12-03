@@ -1,9 +1,14 @@
 // Where a Dolphin's window is, as Dolphin keeps it: `geometry` of a section of its User folder's
-// Config/Qt.ini (Qt's saveGeometry, written by QSettings). Our game is our Dolphin's main window
-// (`[mainwindow]`); Brawlback's Dolphin plays in a window of its own (`[renderwidget]`) and puts it
-// in the middle of some screen when it has no geometry kept. So ours is handed to it before a
-// match: its window opens where our game's was, at its size, and the hand-over window sits there
-// too.
+// Config/Qt.ini (Qt's saveGeometry, written by QSettings). Our game plays in our Dolphin's render
+// window (`[renderwidget]`, kept as it was before any fullscreen), or in its main window
+// (`[mainwindow]`) only with Graphics > Render to Main Window on; the main window is otherwise the
+// game list, wherever the player last left it (bug report #442: a second screen). Brawlback's
+// Dolphin plays in a render window of its own (`[renderwidget]`) and puts it in the middle of some
+// screen when it has no geometry kept. So ours is handed to it before a match: its window opens
+// where our game's was, at its size, and fullscreen goes to that screen; the hand-over window sits
+// there too.
+
+import { readIniValue } from "./ini_text";
 
 /** The raw `geometry=` value of `[section]` as the file has it (with its quotes, if any), or null. */
 export function readQtGeometry(qtIni: string, section: string): string | null {
@@ -101,4 +106,15 @@ export function qtGeometryRect(raw: string): { x: number; y: number; width: numb
   const width = right - left + 1;
   const height = bottom - top + 1;
   return width > 0 && height > 0 ? { x: left, y: top, width, height } : null;
+}
+
+/**
+ * The geometry of the window our Dolphin played its game in (see the top of this file), from its
+ * Qt.ini and Dolphin.ini; null when it has kept none with a size (Brawlback's Dolphin then keeps
+ * its own).
+ */
+export function ourGameGeometry(qtIni: string, dolphinIni: string): string | null {
+  const renderToMain = (readIniValue(dolphinIni, "Display", "RenderToMain") ?? "").toLowerCase() === "true";
+  const raw = readQtGeometry(qtIni, renderToMain ? "mainwindow" : "renderwidget");
+  return raw !== null && qtGeometryRect(raw) !== null ? raw : null;
 }

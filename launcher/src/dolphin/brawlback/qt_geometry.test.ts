@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { qtGeometryRect, readQtGeometry, writeQtGeometry } from "./qt_geometry";
+import { ourGameGeometry, qtGeometryRect, readQtGeometry, writeQtGeometry } from "./qt_geometry";
 
 // Our Dolphin's own Qt.ini, as QSettings wrote it: the main window at 960,460, 800 by 600.
 const MAIN =
@@ -51,5 +51,20 @@ describe("a Dolphin window's kept geometry", () => {
     );
     expect(writeQtGeometry("", "renderwidget", MAIN)).toBe(`[renderwidget]\ngeometry=${MAIN}\n`);
     expect(readQtGeometry(writeQtGeometry(QT_INI, "renderwidget", MAIN), "renderwidget")).toBe(MAIN);
+  });
+
+  it("of our game is the render window's, the main window's only when the game renders to it", () => {
+    // Bug report #442: the main window (the game list) kept on a second screen sent Brawlback's
+    // Dolphin there, fullscreen, while our game played on the first.
+    const render = readQtGeometry(QT_INI, "renderwidget");
+    expect(ourGameGeometry(QT_INI, "")).toBe(render);
+    expect(ourGameGeometry(QT_INI, "[Display]\nFullscreen = True\nRenderToMain = False\n")).toBe(render);
+    expect(ourGameGeometry(QT_INI, "[Display]\r\nRenderToMain = True\r\n")).toBe(MAIN);
+    // None kept (or one without a size): nothing to hand over, not the main window's.
+    const noRender = QT_INI.replace(/\[renderwidget\]\r\ngeometry=[^\r]*/, "[renderwidget]\r\ngeometry=@ByteArray()");
+    expect(noRender).not.toBe(QT_INI);
+    expect(ourGameGeometry(noRender, "")).toBeNull();
+    expect(ourGameGeometry(`[mainwindow]\ngeometry=${MAIN}\n`, "")).toBeNull();
+    expect(ourGameGeometry("", "")).toBeNull();
   });
 });

@@ -398,9 +398,12 @@ seconds with every step of both Dolphins slow, while this PC was busy with other
   is during an update. It takes no focus, is in no taskbar, stays over a game that fills the
   screen, and is a page with nothing to load, so it is up 0.15 s after the match.
 - *The same place.* Brawlback's Dolphin opens its window in the middle of a screen of its own
-  choosing (on this PC: another monitor than the game's). Our Dolphin's kept window geometry
-  (`Config/Qt.ini`, `[mainwindow]`) is written into Brawlback's as its game window's
-  (`[renderwidget]`, `qt_geometry.ts`), so its window opens exactly where ours was, at its size.
+  choosing (on this PC: another monitor than the game's). Our Dolphin's kept geometry of the
+  window the game played in (`Config/Qt.ini`: `[renderwidget]`, or `[mainwindow]` only with
+  Dolphin.ini `[Display] RenderToMain = True`; otherwise the main window is the game list, which
+  bug report #442 had on a second screen) is written into Brawlback's as its game window's
+  (`[renderwidget]`, `qt_geometry.ts`), so its window opens exactly where ours was, at its size,
+  and its fullscreen goes to that screen. None kept: Brawlback's own stays.
   Brawlback's Dolphin does not read a window's place from Dolphin.ini's `[Display]` (tried).
 
 So the desktop is never bare without a word: our game's window stays until Brawlback's is up (a
