@@ -75,7 +75,7 @@ const Viewers = ({ viewers }: { viewers: number }) => (
 
 /**
  * A player's stream in their hover card (`mini`) and their profile (`big`): the picture, the Twitch name, the title and
- * Twitch's category. The profile's opens the stream; the hover card can't be clicked.
+ * Twitch's category. Both open the stream.
  */
 export const TwitchStreamPanel = ({ stream, size }: { stream: TwitchStream; size: "mini" | "big" }) => {
   const body = (
@@ -94,17 +94,11 @@ export const TwitchStreamPanel = ({ stream, size }: { stream: TwitchStream; size
       </span>
     </>
   );
-  if (size === "mini") {
-    return (
-      <div className={clsx(styles.panel, styles.mini)} data-testid="twitch-panel">
-        {body}
-      </div>
-    );
-  }
+  // Both open the stream: the hover card's too, now that the cursor can reach it (Sarah's board, 2026-12-03).
   return (
     <button
       type="button"
-      className={clsx(styles.panel, styles.big)}
+      className={clsx(styles.panel, size === "mini" ? styles.mini : styles.big)}
       onClick={() => openTwitch(stream.login)}
       aria-label={Messages.account(stream.login)}
       data-testid="twitch-panel"
