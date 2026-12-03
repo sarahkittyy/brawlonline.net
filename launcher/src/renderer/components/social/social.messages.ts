@@ -28,6 +28,11 @@ export const SocialMessages = {
   // The chat bar's messages list (new words, for Sarah's review).
   messages: () => "Messages",
   searchMessages: () => "Search messages",
+  // The global chat under the online list (docs/design/global-chat.md): "Chat" and "Delete" new here, for Sarah's
+  // review; "Back to bottom" is hers.
+  globalChat: () => "Chat",
+  deleteMessage: () => "Delete",
+  backToBottom: () => "Back to bottom",
   invitedYouRoom: (name: string) => `${name} invited you to their room.`,
   invitedYouTwos: (name: string) => `${name} invited you to their 2v2.`,
   invitedYouDirect: (name: string) => `${name} invited you to a Direct 1v1.`,

@@ -84,3 +84,21 @@ export const ipc_socialIgnoredPlayers = makeEndpoint.main(
 export const ipc_socialStateChangedEvent = makeEndpoint.renderer("social_stateChanged", <{ state: SocialState }>_);
 
 export const ipc_socialEvent = makeEndpoint.renderer("social_event", <{ event: SocialEvent }>_);
+
+export const ipc_socialSendGlobal = makeEndpoint.main(
+  "social_sendGlobal",
+  <{ text: string }>_,
+  <{ result: SendResult }>_,
+);
+
+export const ipc_socialLoadOlderGlobal = makeEndpoint.main(
+  "social_loadOlderGlobal",
+  <EmptyPayload>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_socialDeleteGlobal = makeEndpoint.main(
+  "social_deleteGlobal",
+  <{ id: number }>_,
+  <{ result: SendResult }>_,
+);

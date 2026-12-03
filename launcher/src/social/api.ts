@@ -3,6 +3,7 @@ import {
   ipc_socialAnswerInvite,
   ipc_socialConnect,
   ipc_socialConversations,
+  ipc_socialDeleteGlobal,
   ipc_socialDisconnect,
   ipc_socialDismissInvite,
   ipc_socialDismissRequestPopup,
@@ -12,8 +13,10 @@ import {
   ipc_socialHistory,
   ipc_socialIgnoredPlayers,
   ipc_socialInvite,
+  ipc_socialLoadOlderGlobal,
   ipc_socialMarkRead,
   ipc_socialSendFriendRequest,
+  ipc_socialSendGlobal,
   ipc_socialSendMessage,
   ipc_socialSetIgnored,
   ipc_socialStateChangedEvent,
@@ -86,6 +89,17 @@ const socialApi: SocialApi = {
   async ignoredPlayers() {
     const { result } = await ipc_socialIgnoredPlayers.renderer!.trigger({});
     return result.players;
+  },
+  async sendGlobal(text) {
+    const { result } = await ipc_socialSendGlobal.renderer!.trigger({ text });
+    return result.result;
+  },
+  async loadOlderGlobal() {
+    await ipc_socialLoadOlderGlobal.renderer!.trigger({});
+  },
+  async deleteGlobal(id) {
+    const { result } = await ipc_socialDeleteGlobal.renderer!.trigger({ id });
+    return result.result;
   },
   onStateChange(handle) {
     const { destroy } = ipc_socialStateChangedEvent.renderer!.handle(async ({ state }) => {

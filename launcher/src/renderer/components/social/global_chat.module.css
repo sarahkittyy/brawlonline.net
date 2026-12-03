@@ -1,0 +1,225 @@
+/*
+ * The global chat at the bottom of the players rail (docs/design/global-chat.md): its height is a share of the rail's
+ * that the player drags, never under 120 px and leaving the online list a header and three rows.
+ */
+.chat {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  max-height: calc(100% - 160px);
+  border-top: 1px solid var(--line-soft);
+}
+
+.chat.folded {
+  height: 36px;
+  min-height: 36px;
+}
+
+/* The line above it: drag to resize. 8 px tall over the border, the grip shows on hover. */
+.resize {
+  position: absolute;
+  z-index: 2;
+  top: -5px;
+  left: 0;
+  right: 0;
+  height: 9px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.resize::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  box-sizing: border-box;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 3px;
+  background-color: var(--line-soft);
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.resize:hover::after,
+.resize:active::after {
+  opacity: 1;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.folded .header {
+  cursor: pointer;
+}
+
+.headerIcon {
+  font-size: 16px !important;
+  color: var(--accent-primary-bright);
+}
+
+.title {
+  color: var(--accent-primary-bright);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.foldButton {
+  color: var(--text-dim) !important;
+}
+
+.foldButton:hover {
+  color: var(--off-white) !important;
+}
+
+.viewWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lines {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px 4px;
+  overflow: hidden auto;
+  user-select: text;
+}
+
+/* The first line sits at the bottom while there are few. */
+.lines > :first-child {
+  margin-top: auto;
+}
+
+/* Twitch-style: the author, then the text after them, wrapping under the icon. */
+.line {
+  position: relative;
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.line:hover {
+  background-color: var(--raised);
+}
+
+.pending {
+  opacity: 0.55;
+}
+
+.author {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-right: 6px;
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.author.own {
+  cursor: default;
+}
+
+.author:focus-visible {
+  outline: 2px solid var(--accent-primary-dark);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.author:not(.own):hover .name {
+  text-decoration: underline;
+}
+
+.own .name {
+  color: var(--accent-primary-bright);
+}
+
+.text {
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+/* An admin's delete button, on the hovered line's top right. */
+.delete {
+  position: absolute !important;
+  top: 1px;
+  right: 2px;
+  width: 24px;
+  height: 24px;
+  color: #e57373 !important;
+  background-color: var(--raised) !important;
+  opacity: 0;
+}
+
+.line:hover .delete,
+.delete:focus-visible {
+  opacity: 1;
+}
+
+.toBottom {
+  all: unset;
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 10px 3px 6px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 12px;
+  background-color: var(--surface-gray);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  color: var(--text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toBottom:hover {
+  background-color: var(--raised);
+}
+
+.toBottom:focus-visible {
+  outline: 2px solid var(--accent-primary-dark);
+}
+
+.inputRow {
+  flex: none;
+  padding: 6px 8px 8px;
+}

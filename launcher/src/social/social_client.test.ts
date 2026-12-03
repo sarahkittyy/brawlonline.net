@@ -98,7 +98,12 @@ function fakeServer() {
     calls.push({ method, path: u.pathname, body });
     const route = routes[`${method} ${u.pathname}`];
     if (route) {
-      return new Response(JSON.stringify(route(body)), { status: 200 });
+      // A route may answer with another status: `{ status, body }` under `__reply`.
+      const out: any = route(body);
+      if (out?.__reply) {
+        return new Response(JSON.stringify(out.__reply.body), { status: out.__reply.status });
+      }
+      return new Response(JSON.stringify(out), { status: 200 });
     }
     if (method !== "POST") {
       return new Response(JSON.stringify({ error: { code: "not_found", message: "Not found" } }), { status: 404 });
@@ -174,6 +179,107 @@ describe("social client", () => {
     client.disconnect();
     await history.flush();
     await rm(dir, { recursive: true, force: true });
+  });
+
+  describe("global chat", () => {
+    const line = (id: number, uid: string, name: string, text: string) => ({
+      id,
+      uid,
+      displayName: name,
+      connectCode: name === "me" ? "ME#1" : "BO#7",
+      main: "fox",
+      text,
+      at: "2026-12-02T20:00:00Z",
+    });
+    const texts = () => (client.getState().globalChat?.lines ?? []).map((l) => `${l.text}${l.pending ? "?" : ""}`);
+
+    async function welcome(chat: unknown[], shown = chat.length) {
+      server.send({
+        type: "welcome",
+        you: ME,
+        online: [bob.member],
+        room: null,
+        chat,
+        self: { uid: ME, displayName: "me", connectCode: "ME#1", main: "marth" },
+      });
+      await until(() => client.getState().globalChat?.lines.length === shown);
+    }
+
+    it("keeps the welcome's lines, adds new ones and drops deleted ones", async () => {
+      await welcome([line(1, BOB, "bob", "first"), { id: 2, text: "no author" }], 1);
+      expect(texts()).toEqual(["first"]);
+      expect(client.getState().globalChat?.lines[0].author).toMatchObject({ displayName: "bob", main: "fox" });
+      server.send({ type: "chat", line: line(3, BOB, "bob", "second") });
+      server.send({ type: "chat", line: line(3, BOB, "bob", "second") });
+      await until(() => texts().length === 2);
+      server.send({ type: "chat-delete", id: 1 });
+      await until(() => texts().length === 1);
+      expect(texts()).toEqual(["second"]);
+    });
+
+    it("shows the player's own line at once, then the server's in its place", async () => {
+      await welcome([]);
+      server.routes["POST /v1/social/chat"] = () => ({ line: line(9, ME, "me", "hi all") });
+      const sent = client.sendGlobal("  hi   all ");
+      expect(texts()).toEqual(["hi all?"]);
+      expect(client.getState().globalChat?.lines[0].author.main).toBe("marth");
+      expect(await sent).toEqual({ ok: true });
+      expect(texts()).toEqual(["hi all"]);
+      expect(server.calls.at(-1)).toMatchObject({ method: "POST", path: "/v1/social/chat", body: { text: "hi all" } });
+      // The event for it comes too: it isn't shown twice.
+      server.send({ type: "chat", line: line(9, ME, "me", "hi all") });
+      await tick();
+      expect(texts()).toEqual(["hi all"]);
+    });
+
+    it("lets the stream's copy of the player's own line take the pending one's place", async () => {
+      await welcome([]);
+      server.routes["POST /v1/social/chat"] = () => {
+        server.send({ type: "chat", line: line(4, ME, "me", "quick") });
+        return { line: line(4, ME, "me", "quick") };
+      };
+      await client.sendGlobal("quick");
+      await tick();
+      expect(texts()).toEqual(["quick"]);
+    });
+
+    it("drops a line the filter flags without a word, and one the server refuses with its reason", async () => {
+      await welcome([line(1, BOB, "bob", "first")]);
+      server.routes["POST /v1/social/chat"] = () => ({
+        __reply: { status: 422, body: { error: { code: "filtered", message: "Message not sent." } } },
+      });
+      expect(await client.sendGlobal("something bad")).toEqual({ ok: true });
+      expect(texts()).toEqual(["first"]);
+      server.routes["POST /v1/social/chat"] = () => ({
+        __reply: {
+          status: 429,
+          body: { error: { code: "rate_limited", message: "You're sending messages too fast." } },
+        },
+      });
+      expect(await client.sendGlobal("again")).toEqual({ ok: false, message: "You're sending messages too fast." });
+      expect(texts()).toEqual(["first"]);
+    });
+
+    it("reads older pages before the first line while the server has more", async () => {
+      await welcome([line(10, BOB, "bob", "ten")]);
+      server.routes["GET /v1/social/chat"] = () => ({
+        lines: [line(8, BOB, "bob", "eight"), line(9, BOB, "bob", "nine"), line(10, BOB, "bob", "ten")],
+        more: false,
+      });
+      await client.loadOlderGlobal();
+      expect(texts()).toEqual(["eight", "nine", "ten"]);
+      expect(client.getState().globalChat?.more).toBe(false);
+      const reads = server.calls.filter((c) => c.path === "/v1/social/chat" && c.method === "GET").length;
+      await client.loadOlderGlobal();
+      expect(server.calls.filter((c) => c.path === "/v1/social/chat" && c.method === "GET").length).toBe(reads);
+    });
+
+    it("deletes a line for an admin", async () => {
+      await welcome([line(1, BOB, "bob", "first"), line(2, BOB, "bob", "second")]);
+      server.routes["DELETE /v1/admin/chat/1"] = () => null;
+      expect(await client.deleteGlobal(1)).toEqual({ ok: true });
+      expect(texts()).toEqual(["second"]);
+    });
   });
 
   /** A DM from `peer`, sealed to the client's session key. */

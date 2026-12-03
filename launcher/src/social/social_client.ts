@@ -57,6 +57,8 @@ import type {
   Friend,
   FriendRequestResult,
   FriendsState,
+  GlobalChatLine,
+  GlobalChatState,
   HistoryPage,
   Invite,
   InviteResult,
@@ -173,6 +175,41 @@ function parsePlayer(v: any): SocialPlayer | undefined {
     ...(mainIconLabel && { mainIconLabel }),
     ...(badges && { badges }),
   };
+}
+
+/** Global chat lines kept in memory: scrolling up reads older ones until this many. */
+export const MAX_GLOBAL_LINES = 1000;
+/** Lines a page of `GET /v1/social/chat` (or a welcome) has at most. */
+const GLOBAL_PAGE = 50;
+
+/** A global chat line from the server (`chat {line}`, a welcome's `chat`, a history page). */
+function parseGlobalLine(v: any): GlobalChatLine | undefined {
+  if (!v || typeof v !== "object" || !Number.isSafeInteger(v.id) || v.id <= 0) {
+    return undefined;
+  }
+  const author = parsePlayer(v);
+  const text = typeof v.text === "string" ? cleanText(v.text.slice(0, 2000)) : undefined;
+  const at = typeof v.at === "string" && v.at.length <= 40 ? Date.parse(v.at) : NaN;
+  if (!author || !text || isNaN(at)) {
+    return undefined;
+  }
+  return { key: `g${v.id}`, id: v.id, author, text, at };
+}
+
+function parseGlobalLines(v: any): GlobalChatLine[] {
+  if (!Array.isArray(v)) {
+    return [];
+  }
+  const seen = new Set<number>();
+  const lines: GlobalChatLine[] = [];
+  for (const item of v.slice(0, GLOBAL_PAGE * 2)) {
+    const line = parseGlobalLine(item);
+    if (line && !seen.has(line.id)) {
+      seen.add(line.id);
+      lines.push(line);
+    }
+  }
+  return lines;
 }
 
 function parseFriend(v: any): Friend | undefined {
@@ -329,6 +366,9 @@ export class SocialClient {
   private stateListeners = new Set<(s: SocialState) => void>();
   private eventListeners = new Set<(e: SocialEvent) => void>();
   private emitQueued = false;
+  /** The player as the others see them (the welcome's `self`): their own global chat lines' author. */
+  private self?: SocialPlayer;
+  private pendingSeq = 0;
   /**
    * The ignore list as the account has it, once read this connection (docs/design/friends.md):
    * until then (or without the server) the game's file is the list, and its changes wait.
@@ -421,6 +461,7 @@ export class SocialClient {
     this.sendSeq.clear();
     this.recvSeq.clear();
     this.accountIgnores = undefined;
+    this.self = undefined;
     this.update(emptyState());
   }
 
@@ -608,6 +649,16 @@ export class SocialClient {
         throw new StreamEnd(true, "This account is banned.");
       case "friends":
         return this.onFriendsEvent(ev);
+      case "chat":
+        return this.onGlobalLine(ev);
+      case "chat-delete":
+        if (Number.isSafeInteger(ev.id)) {
+          const g = this.global();
+          if (g.lines.some((l) => l.id === ev.id)) {
+            this.setGlobal({ lines: g.lines.filter((l) => l.id !== ev.id) });
+          }
+        }
+        return;
     }
   }
 
@@ -625,7 +676,19 @@ export class SocialClient {
     }
     const room = parseRoom(ev.room);
     const queue = parseQueue(ev.queue);
-    this.update({ status: "online", message: undefined, you: this.uid, room: room ?? null, queue: queue ?? null });
+    const self = parsePlayer(ev.self);
+    this.self = self?.uid === this.uid ? self : undefined;
+    // The server's last lines, then the player's own still on their way.
+    const lines = parseGlobalLines(ev.chat);
+    const pending = (this.state.globalChat?.lines ?? []).filter((l) => l.pending);
+    this.update({
+      status: "online",
+      message: undefined,
+      you: this.uid,
+      room: room ?? null,
+      queue: queue ?? null,
+      globalChat: { lines: [...lines, ...pending], more: lines.length > 0, loadingOlder: false },
+    });
     this.syncOnline();
     void this.loadFriends();
     void this.queueIgnoreWork(() => this.syncIgnores());
@@ -1162,6 +1225,106 @@ export class SocialClient {
     return this.uid === me ? out : [];
   }
 
+  // ---------------------------------------------------------------- global chat
+
+  private global(): GlobalChatState {
+    return this.state.globalChat ?? { lines: [], more: false, loadingOlder: false };
+  }
+
+  private setGlobal(patch: Partial<GlobalChatState>) {
+    const next = { ...this.global(), ...patch };
+    if (next.lines.length > MAX_GLOBAL_LINES) {
+      // The oldest go; the server still has them.
+      next.lines = next.lines.slice(next.lines.length - MAX_GLOBAL_LINES);
+      next.more = true;
+    }
+    this.update({ globalChat: next });
+  }
+
+  private onGlobalLine(ev: any) {
+    const line = parseGlobalLine(ev.line);
+    const lines = this.global().lines;
+    if (!line || lines.some((l) => l.id === line.id)) {
+      return;
+    }
+    // The player's own line, back before the answer to their request: it takes the pending one's place.
+    const pending = line.author.uid === this.uid ? lines.findIndex((l) => l.pending && l.text === line.text) : -1;
+    if (pending >= 0) {
+      this.setGlobal({ lines: lines.map((l, i) => (i === pending ? line : l)) });
+      return;
+    }
+    this.setGlobal({ lines: [...lines, line] });
+  }
+
+  /**
+   * A line to the global chat (`POST /v1/social/chat`): shown at once as pending, then the server's line in its place.
+   * A line the server refuses goes again; one the name filter flags goes without a word (Sarah: "line should be
+   * removed if it breaks the filter, including on the client side").
+   */
+  async sendGlobal(typed: string): Promise<SendResult> {
+    const me = this.uid;
+    if (!me || this.state.status !== "online") {
+      return { ok: false, message: "You're not connected." };
+    }
+    const text = cleanText(typeof typed === "string" ? typed : "");
+    if (!text) {
+      return { ok: false, message: "Nothing to send." };
+    }
+    const key = `p${++this.pendingSeq}`;
+    const author = this.self ?? { uid: me, displayName: "", connectCode: "" };
+    this.setGlobal({ lines: [...this.global().lines, { key, id: 0, author, text, at: this.now(), pending: true }] });
+    const res = await this.request("POST", "/v1/social/chat", { text });
+    const lines = this.global().lines;
+    const line = res.ok ? parseGlobalLine(res.json?.line) : undefined;
+    if (!line || lines.some((l) => l.id === line.id)) {
+      this.setGlobal({ lines: lines.filter((l) => l.key !== key) });
+    } else {
+      this.setGlobal({ lines: lines.map((l) => (l.key === key ? line : l)) });
+    }
+    if (!res.ok) {
+      return res.code === "filtered" ? { ok: true } : { ok: false, message: res.message };
+    }
+    return { ok: true };
+  }
+
+  /** Reads the page of lines before the oldest one shown (`GET /v1/social/chat?before=`), as the player scrolls up. */
+  async loadOlderGlobal(): Promise<void> {
+    const g = this.global();
+    if (!this.uid || this.state.status !== "online" || g.loadingOlder || !g.more) {
+      return;
+    }
+    const first = g.lines.find((l) => !l.pending);
+    this.setGlobal({ loadingOlder: true });
+    const res = await this.call("GET", `/v1/social/chat?limit=${GLOBAL_PAGE}${first ? `&before=${first.id}` : ""}`);
+    const now = this.global();
+    if (!res.ok) {
+      this.setGlobal({ loadingOlder: false });
+      return;
+    }
+    const known = new Set(now.lines.map((l) => l.id));
+    const room = Math.max(0, MAX_GLOBAL_LINES - now.lines.length);
+    const older = parseGlobalLines(res.json?.lines).filter((l) => !known.has(l.id));
+    const kept = room > 0 ? older.slice(Math.max(0, older.length - room)) : [];
+    const lines = [...kept, ...now.lines];
+    this.update({
+      globalChat: { lines, more: res.json?.more === true && lines.length < MAX_GLOBAL_LINES, loadingOlder: false },
+    });
+  }
+
+  /** An admin removes a line for everyone (`DELETE /v1/admin/chat/<id>`); every launcher gets `chat-delete`. */
+  async deleteGlobal(id: number): Promise<SendResult> {
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return { ok: false, message: "Invalid message." };
+    }
+    const res = await this.call("DELETE", `/v1/admin/chat/${id}`);
+    if (!res.ok) {
+      return res;
+    }
+    const lines = this.global().lines;
+    this.setGlobal({ lines: lines.filter((l) => l.id !== id) });
+    return { ok: true };
+  }
+
   // ---------------------------------------------------------------- sending
 
   private post(path: string, body: unknown): Promise<{ ok: true; json: any } | { ok: false; message: string }> {
@@ -1173,6 +1336,16 @@ export class SocialClient {
     path: string,
     body?: unknown,
   ): Promise<{ ok: true; json: any } | { ok: false; message: string }> {
+    const res = await this.request(method, path, body);
+    return res.ok ? res : { ok: false, message: res.message };
+  }
+
+  /** A request with the session; a refusal keeps the server's error code too. */
+  private async request(
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    body?: unknown,
+  ): Promise<{ ok: true; json: any } | { ok: false; message: string; code?: string }> {
     const uid = this.uid;
     const token = uid && (await this.deps.getToken(uid));
     if (!token) {
@@ -1191,7 +1364,8 @@ export class SocialClient {
       });
       const json = await resp.json().catch(() => null);
       if (!resp.ok) {
-        return { ok: false, message: json?.error?.message ?? `Something went wrong (HTTP ${resp.status}).` };
+        const code = typeof json?.error?.code === "string" ? json.error.code : undefined;
+        return { ok: false, message: json?.error?.message ?? `Something went wrong (HTTP ${resp.status}).`, code };
       }
       return { ok: true, json };
     } catch {

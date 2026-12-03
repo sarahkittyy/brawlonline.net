@@ -10,6 +10,7 @@ import {
   ipc_socialAnswerInvite,
   ipc_socialConnect,
   ipc_socialConversations,
+  ipc_socialDeleteGlobal,
   ipc_socialDisconnect,
   ipc_socialDismissInvite,
   ipc_socialDismissRequestPopup,
@@ -19,8 +20,10 @@ import {
   ipc_socialHistory,
   ipc_socialIgnoredPlayers,
   ipc_socialInvite,
+  ipc_socialLoadOlderGlobal,
   ipc_socialMarkRead,
   ipc_socialSendFriendRequest,
+  ipc_socialSendGlobal,
   ipc_socialSendMessage,
   ipc_socialSetIgnored,
   ipc_socialStateChangedEvent,
@@ -92,5 +95,11 @@ export default function setupSocialIpc({
   ipc_socialHistory.main!.handle(async ({ uid, before }) => ({ page: await client.history(uid, before) }));
   ipc_socialConversations.main!.handle(async () => ({ conversations: await client.conversations() }));
   ipc_socialIgnoredPlayers.main!.handle(async () => ({ players: await client.ignoredPlayers() }));
+  ipc_socialSendGlobal.main!.handle(async ({ text }) => ({ result: await client.sendGlobal(text) }));
+  ipc_socialLoadOlderGlobal.main!.handle(async () => {
+    await client.loadOlderGlobal();
+    return { success: true };
+  });
+  ipc_socialDeleteGlobal.main!.handle(async ({ id }) => ({ result: await client.deleteGlobal(id) }));
   return client;
 }

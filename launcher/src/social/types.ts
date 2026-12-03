@@ -39,6 +39,32 @@ export type SocialPlayer = {
   badges?: NameBadge[];
 };
 
+/**
+ * A line of the launchers' global chat (docs/design/global-chat.md): its author as the online list shows them, then
+ * the text. Not end-to-end encrypted.
+ */
+export type GlobalChatLine = {
+  /** React key: `g<id>` once the server has it, `p<n>` while the player's own line is on its way. */
+  key: string;
+  /** The server's id (0 while pending). */
+  id: number;
+  author: SocialPlayer;
+  text: string;
+  /** Unix ms. */
+  at: number;
+  /** The player's own line, shown before the server answered (dropped if it refuses it). */
+  pending?: boolean;
+};
+
+export type GlobalChatState = {
+  /** Oldest first. */
+  lines: GlobalChatLine[];
+  /** The server keeps older lines than the first (scrolling up reads them). */
+  more: boolean;
+  /** Older lines are being read. */
+  loadingOlder: boolean;
+};
+
 export type ChatLine = {
   id: string;
   /** Sent by this launcher (else by the conversation's other player). */
@@ -151,6 +177,8 @@ export type SocialState = {
    * closed (they don't time out; a closed one stays in Friends > Requests).
    */
   requestPopups: Friend[];
+  /** The global chat under the online list (absent before the first welcome). */
+  globalChat?: GlobalChatState;
 };
 
 /** Something the renderer may want to make a sound or a toast for. */
@@ -212,6 +240,12 @@ export interface SocialApi {
   conversations(): Promise<ConversationSummary[]>;
   /** The ignored players, named (the account's list; the most recently ignored first). */
   ignoredPlayers(): Promise<SocialPlayer[]>;
+  /** A line to the global chat: shown at once, dropped again if the server refuses it. */
+  sendGlobal(text: string): Promise<SendResult>;
+  /** Reads the global chat's next older page (scrolling up). */
+  loadOlderGlobal(): Promise<void>;
+  /** An admin removes a global chat line for everyone. */
+  deleteGlobal(id: number): Promise<SendResult>;
   onStateChange(handle: (state: SocialState) => void): () => void;
   onEvent(handle: (event: SocialEvent) => void): () => void;
 }

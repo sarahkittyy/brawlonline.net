@@ -1,0 +1,312 @@
+import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
+import KeyboardArrowUpRoundedIcon from "@mui/icons-material/KeyboardArrowUpRounded";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import type { GlobalChatLine } from "@social/types";
+import { clsx } from "clsx";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { useIsAdmin } from "@/lib/hooks/use_account";
+import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import { useToasts } from "@/lib/hooks/use_toasts";
+import { useGlobalChatSeen, useGlobalUnread, useNewestGlobalId } from "@/lib/social/global_chat_seen";
+import { useSocial } from "@/lib/social/use_social";
+import { MainSlot } from "@/pages/home/overview/online_players/main_slot";
+import onlineStyles from "@/pages/home/overview/online_players/online_players.module.css";
+
+import { deleteWordBefore } from "./chat_dock";
+import styles from "./global_chat.module.css";
+import type { PlayerMenuTarget } from "./player_menu";
+import { PlayerMenu } from "./player_menu";
+import { SocialMessages as Messages } from "./social.messages";
+import socialStyles from "./social.module.css";
+
+/** Folded to its header, remembered on this computer (open by default: Sarah, "uncollapsed by default"). */
+export const GLOBAL_CHAT_FOLDED_KEY = "GLOBAL_CHAT_FOLDED";
+/** Its share of the rail's height, as the player dragged it. */
+const HEIGHT_KEY = "GLOBAL_CHAT_HEIGHT";
+const DEFAULT_SHARE = 0.45;
+/** Longest message, in code points (the cleaner's limit). */
+const MAX_INPUT = 100;
+/** Older lines are read once the view is this close to their top. */
+const LOAD_OLDER_PX = 120;
+/** A view this close to the bottom follows new lines. */
+const STICK_PX = 24;
+
+const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/**
+ * The launchers' global chat under the online list (docs/design/global-chat.md). Each line is its author's main, name
+ * (a click or a right click opens the player's menu) and the text, as plain text (links aren't clickable). The
+ * player's own line shows at once, dimmed until the server has it. Ignored players' lines don't show. On an admin
+ * account a hovered line has a delete button. Scrolling up reads older lines; the view follows new lines only while
+ * it is at the bottom, and "Back to bottom" shows while it isn't. The line above it drags its height; the arrow folds
+ * it to its header, where lines that came meanwhile count.
+ */
+export const GlobalChat = React.memo(function GlobalChat() {
+  const [folded, setFolded] = useLocalStorage<boolean>(GLOBAL_CHAT_FOLDED_KEY, false);
+  const [share, setShare] = useLocalStorage<number>(HEIGHT_KEY, DEFAULT_SHARE);
+  const unread = useGlobalUnread();
+  const sectionRef = useRef<HTMLElement>(null);
+
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const section = sectionRef.current;
+    const rail = section?.parentElement;
+    if (!section || !rail || folded) {
+      return;
+    }
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const startY = e.clientY;
+    const startHeight = section.getBoundingClientRect().height;
+    const railHeight = rail.getBoundingClientRect().height;
+    const move = (ev: PointerEvent) => {
+      const height = startHeight - (ev.clientY - startY);
+      setShare(Math.min(0.9, Math.max(0.1, height / railHeight)));
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
+
+  const heightShare = Number.isFinite(share) ? share : DEFAULT_SHARE;
+  return (
+    <section
+      ref={sectionRef}
+      className={clsx(styles.chat, folded && styles.folded)}
+      style={folded ? undefined : { height: `${heightShare * 100}%` }}
+      data-testid="global-chat"
+    >
+      {!folded && <div className={styles.resize} onPointerDown={startDrag} data-testid="global-chat-resize" />}
+      <div
+        className={styles.header}
+        onClick={() => folded && setFolded(false)}
+        role={folded ? "button" : undefined}
+        data-testid="global-chat-header"
+      >
+        <ChatBubbleOutlineRoundedIcon className={styles.headerIcon} />
+        <span className={styles.title}>{Messages.globalChat()}</span>
+        {folded && unread > 0 && (
+          <span className={onlineStyles.badge} data-testid="global-chat-unread">
+            {unread}
+          </span>
+        )}
+        <span className={styles.spacer} />
+        <Tooltip title={folded ? Messages.globalChat() : Messages.minimize()} placement="top" disableInteractive={true}>
+          <IconButton
+            size="small"
+            className={styles.foldButton}
+            aria-label={folded ? Messages.globalChat() : Messages.minimize()}
+            data-testid="global-chat-fold"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFolded(!folded);
+            }}
+          >
+            {folded ? (
+              <KeyboardArrowUpRoundedIcon fontSize="small" />
+            ) : (
+              <KeyboardArrowDownRoundedIcon fontSize="small" />
+            )}
+          </IconButton>
+        </Tooltip>
+      </div>
+      {!folded && <ChatBody />}
+    </section>
+  );
+});
+
+const ChatBody = () => {
+  const chat = useSocial((s) => s.state.globalChat);
+  const ignored = useSocial((s) => s.state.ignored);
+  const you = useSocial((s) => s.state.you);
+  const online = useSocial((s) => s.state.status === "online");
+  const admin = useIsAdmin();
+  const { showError } = useToasts();
+  const [menu, setMenu] = useState<PlayerMenuTarget | null>(null);
+  const [draft, setDraft] = useState("");
+  const viewRef = useRef<HTMLDivElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const stuck = useRef(true);
+  /** The view's distance from its bottom at the last scroll (kept when older lines go in above). */
+  const fromBottom = useRef(0);
+  const firstKey = useRef<string | undefined>(undefined);
+  const newest = useNewestGlobalId();
+
+  const lines = useMemo(() => {
+    const hidden = new Set(ignored);
+    return (chat?.lines ?? []).filter((l) => !hidden.has(l.author.uid));
+  }, [chat?.lines, ignored]);
+
+  // In view: everything up to the newest line is seen.
+  useEffect(() => {
+    if (newest > 0) {
+      useGlobalChatSeen.getState().see(newest);
+    }
+  }, [newest]);
+
+  const more = chat?.more === true;
+  const loadingOlder = chat?.loadingOlder === true;
+  const loadOlder = useCallback(() => {
+    if (more && !loadingOlder) {
+      void window.electron.social.loadOlderGlobal();
+    }
+  }, [more, loadingOlder]);
+
+  // New lines: the view follows them at the bottom; older ones put in above keep what was in view where it was.
+  useLayoutEffect(() => {
+    const el = viewRef.current;
+    if (!el) {
+      return;
+    }
+    const first = lines[0]?.key;
+    const prepended = firstKey.current !== undefined && first !== firstKey.current;
+    firstKey.current = first;
+    if (stuck.current) {
+      el.scrollTop = el.scrollHeight;
+    } else if (prepended) {
+      el.scrollTop = el.scrollHeight - fromBottom.current;
+    }
+    fromBottom.current = el.scrollHeight - el.scrollTop;
+    // A view not yet full reads more.
+    if (el.scrollTop < LOAD_OLDER_PX) {
+      loadOlder();
+    }
+  }, [lines, loadOlder]);
+
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_PX;
+    stuck.current = bottom;
+    setAtBottom(bottom);
+    fromBottom.current = el.scrollHeight - el.scrollTop;
+    if (el.scrollTop < LOAD_OLDER_PX) {
+      loadOlder();
+    }
+  };
+
+  const toBottom = () => {
+    const el = viewRef.current;
+    stuck.current = true;
+    setAtBottom(true);
+    if (el?.scrollTo) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  };
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || !online) {
+      return;
+    }
+    setDraft("");
+    // The player's own line: the view goes to it.
+    stuck.current = true;
+    setAtBottom(true);
+    const result = await window.electron.social.sendGlobal(text);
+    if (!result.ok) {
+      showError(result.message);
+    }
+  };
+
+  const remove = async (line: GlobalChatLine) => {
+    const result = await window.electron.social.deleteGlobal(line.id);
+    if (!result.ok) {
+      showError(result.message);
+    }
+  };
+
+  const openMenu = (line: GlobalChatLine, e: React.MouseEvent) => {
+    e.preventDefault();
+    if (line.author.uid !== you) {
+      setMenu({ player: line.author, x: e.clientX, y: e.clientY });
+    }
+  };
+
+  return (
+    <>
+      <div className={styles.viewWrap}>
+        <div className={styles.lines} ref={viewRef} onScroll={onScroll} data-testid="global-chat-lines">
+          {lines.map((line) => {
+            const own = line.author.uid === you;
+            return (
+              <div
+                key={line.key}
+                className={clsx(styles.line, line.pending && styles.pending)}
+                title={timeOf(line.at)}
+                data-testid="global-chat-line"
+              >
+                <button
+                  type="button"
+                  className={clsx(styles.author, own && styles.own)}
+                  onClick={(e) => openMenu(line, e)}
+                  onContextMenu={(e) => openMenu(line, e)}
+                  data-testid="global-chat-author"
+                >
+                  <MainSlot main={line.author.main} icon={line.author.mainIcon} iconLabel={line.author.mainIconLabel} />
+                  <span className={styles.name}>{line.author.displayName}</span>
+                </button>
+                <span className={styles.text}>{line.text}</span>
+                {admin && !line.pending && (
+                  <Tooltip title={Messages.deleteMessage()} placement="top" disableInteractive={true}>
+                    <IconButton
+                      size="small"
+                      className={styles.delete}
+                      aria-label={Messages.deleteMessage()}
+                      data-testid="global-chat-delete"
+                      onClick={() => void remove(line)}
+                    >
+                      <DeleteOutlineRoundedIcon style={{ fontSize: 16 }} />
+                    </IconButton>
+                  </Tooltip>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {!atBottom && (
+          <button type="button" className={styles.toBottom} onClick={toBottom} data-testid="global-chat-to-bottom">
+            <KeyboardArrowDownRoundedIcon style={{ fontSize: 16 }} />
+            {Messages.backToBottom()}
+          </button>
+        )}
+      </div>
+      <div className={clsx(socialStyles.inputRow, styles.inputRow)}>
+        <input
+          className={socialStyles.input}
+          value={draft}
+          maxLength={MAX_INPUT * 2}
+          placeholder={Messages.typeMessage()}
+          disabled={!online}
+          spellCheck={true}
+          data-testid="global-chat-input"
+          onChange={(e) => setDraft(Array.from(e.target.value).slice(0, MAX_INPUT).join(""))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void send();
+            } else if ((e.key === "w" || e.key === "W") && e.ctrlKey && !e.altKey && !e.shiftKey) {
+              e.preventDefault();
+              const el = e.currentTarget;
+              const caret = el.selectionStart ?? draft.length;
+              const next = deleteWordBefore(draft, caret);
+              setDraft(next.text);
+              requestAnimationFrame(() => el.setSelectionRange(next.caret, next.caret));
+            }
+          }}
+        />
+      </div>
+      <PlayerMenu target={menu} onClose={() => setMenu(null)} />
+    </>
+  );
+};

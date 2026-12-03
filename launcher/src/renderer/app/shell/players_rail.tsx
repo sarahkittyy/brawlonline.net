@@ -1,3 +1,4 @@
+import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import KeyboardDoubleArrowRightRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowRightRounded";
 import IconButton from "@mui/material/IconButton";
@@ -9,9 +10,11 @@ import React, { useMemo } from "react";
 import { MainPicture } from "@/components/main_picture/main_picture";
 import { useMainPictureUrl } from "@/components/profile/character_icon";
 import { FriendsIcon } from "@/components/social/friend_icons";
+import { GLOBAL_CHAT_FOLDED_KEY, GlobalChat } from "@/components/social/global_chat";
 import { SocialMessages } from "@/components/social/social.messages";
 import { TwitchGlyph } from "@/components/twitch/twitch";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import { useGlobalUnread } from "@/lib/social/global_chat_seen";
 import { useFriendUids } from "@/lib/social/use_friends";
 import { useSocial } from "@/lib/social/use_social";
 import { useTwitchStream } from "@/lib/twitch/use_twitch";
@@ -38,6 +41,8 @@ export const PlayersRail = React.memo(function PlayersRail() {
   const [choice, setChoice] = useLocalStorage<RailChoice>(RAIL_KEY, "auto");
   const narrow = useMediaQuery(NARROW);
   const folded = choice === "folded" || (choice === "auto" && narrow);
+  // The global chat under the list (docs/design/global-chat.md), once the social stream is set up.
+  const chatOn = useSocial((s) => s.state.status !== "off");
   // The panel reads its tab from this computer's storage when it mounts, which opening the rail does.
   const openOn = (tab: PanelTab) => {
     try {
@@ -48,7 +53,24 @@ export const PlayersRail = React.memo(function PlayersRail() {
     setChoice("open");
   };
   if (folded) {
-    return <FoldedRail onOpen={() => setChoice("open")} onOpenFriends={() => openOn("friends")} />;
+    return (
+      <FoldedRail
+        onOpen={() => setChoice("open")}
+        onOpenFriends={() => openOn("friends")}
+        onOpenChat={
+          chatOn
+            ? () => {
+                try {
+                  localStorage.setItem(GLOBAL_CHAT_FOLDED_KEY, JSON.stringify(false));
+                } catch {
+                  // Opens folded as it was.
+                }
+                setChoice("open");
+              }
+            : undefined
+        }
+      />
+    );
   }
   return (
     <aside className={styles.rail} data-testid="players-rail">
@@ -68,19 +90,30 @@ export const PlayersRail = React.memo(function PlayersRail() {
           </Tooltip>
         }
       />
+      {chatOn && <GlobalChat />}
       {/* Over the top of the tabs, above their names; the icons start lower. */}
       <WindowDragStrip height={12} />
     </aside>
   );
 });
 
-const FoldedRail = ({ onOpen, onOpenFriends }: { onOpen: () => void; onOpenFriends: () => void }) => {
+const FoldedRail = ({
+  onOpen,
+  onOpenFriends,
+  onOpenChat,
+}: {
+  onOpen: () => void;
+  onOpenFriends: () => void;
+  /** Opens the rail with the global chat unfolded (none while the chat isn't there). */
+  onOpenChat?: () => void;
+}) => {
   const online = useSocial((s) => s.state.online);
   const conversations = useSocial((s) => s.state.conversations);
   const openTab = useSocial((s) => s.openTab);
   const friendUids = useFriendUids();
   const friendsOnline = useMemo(() => online.filter((p) => friendUids.has(p.uid)), [online, friendUids]);
   const unread = Object.values(conversations).reduce((n, c) => n + c.unread, 0);
+  const chatUnread = useGlobalUnread();
   return (
     <aside className={styles.folded} data-testid="players-rail-folded">
       <Tooltip title={Messages.showPlayers()} placement="left">
@@ -106,6 +139,20 @@ const FoldedRail = ({ onOpen, onOpenFriends }: { onOpen: () => void; onOpenFrien
           <FriendsIcon fontSize="small" />
         </IconButton>
       </Tooltip>
+      {onOpenChat && (
+        <Tooltip title={SocialMessages.globalChat()} placement="left">
+          <IconButton
+            size="small"
+            className={styles.foldButton}
+            aria-label={SocialMessages.globalChat()}
+            data-testid="rail-open-chat"
+            onClick={onOpenChat}
+          >
+            <ChatBubbleOutlineRoundedIcon fontSize="small" />
+            {chatUnread > 0 && <span className={styles.unread}>{chatUnread}</span>}
+          </IconButton>
+        </Tooltip>
+      )}
       {friendsOnline.map((p) => (
         <FriendPicture key={p.uid} player={p} onClick={() => openTab(p.uid, true)} />
       ))}
