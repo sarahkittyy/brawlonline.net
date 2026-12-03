@@ -70,28 +70,12 @@ u64 Timer::ElapsedMs() const
 u64 Timer::GetLocalTimeSinceJan1970()
 {
 #ifdef _MSC_VER
-  // std::chrono's time zones need icu.dll, which Windows has from 10 1903 on: before it,
-  // current_zone() throws, and every boot ended in std::terminate (exit c0000409) at
-  // ExpansionInterface::Init (a player on 10 1809, 2026-10-13). Looked up once; without it, the
-  // offset Windows applies to the current time.
-  static const std::chrono::time_zone* const zone = []() -> const std::chrono::time_zone* {
-    try
-    {
-      return std::chrono::current_zone();
-    }
-    catch (const std::exception& e)
-    {
-      WARN_LOG_FMT(COMMON, "No time zone database ({}): local time from FileTimeToLocalFileTime",
-                   e.what());
-      return nullptr;
-    }
-  }();
-  if (zone)
-  {
-    std::chrono::zoned_seconds seconds(
-        zone, std::chrono::time_point_cast<std::chrono::seconds>(std::chrono::system_clock::now()));
-    return seconds.get_local_time().time_since_epoch().count();
-  }
+  // The offset Windows itself applies to the current time, not std::chrono's time zones: those
+  // go through icu.dll, and threw (std::terminate, exit c0000409, at ExpansionInterface::Init) on
+  // Windows 10 before 1903, which has no icu.dll (a player on 10 1809, 2026-10-13), and for
+  // players in British Columbia once its year-round Pacific time began (Brawlback's Dolphin
+  // abbe8f0, 2026-12-03, the same upstream code; catching current_zone() alone did not cover
+  // the conversion's own lookups).
   FILETIME utc, local;
   GetSystemTimeAsFileTime(&utc);
   FileTimeToLocalFileTime(&utc, &local);
