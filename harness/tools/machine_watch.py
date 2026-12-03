@@ -69,12 +69,8 @@ def read_frames(path: Path) -> dict[int, bytes]:
         first = int.from_bytes(raw[0:4], "little")
         count = int.from_bytes(raw[4:6], "little")
         size = 6 + 4 * 48
-        prev = bytes(4 * 48)
         for k in range(count):
-            rec = raw[8 + k * size:8 + (k + 1) * size]
-            inputs = bytes(a ^ b for a, b in zip(rec[6:], prev))
-            prev = inputs
-            frames[first + k] = rec[:6] + inputs
+            frames[first + k] = raw[8 + k * size:8 + (k + 1) * size]
     return frames
 
 
