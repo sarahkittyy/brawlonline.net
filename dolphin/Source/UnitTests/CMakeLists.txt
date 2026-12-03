@@ -22,4 +22,5 @@ endmacro()
 
 add_subdirectory(Common)
 add_subdirectory(Core)
+add_subdirectory(InputCommon)
 add_subdirectory(VideoCommon)

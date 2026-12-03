@@ -396,10 +396,11 @@ def test_launcher_comm_file_ignores_the_players_controller(backend: OnlineBacken
     now read neutral (only the replay plays it), so the same setting on port 1 boots through the
     title and menus as usual and the replay plays to its end. (Always Connected: the harness's pads
     have no device, so without it the pad reads unplugged and its triggers are never read; no
-    pad_set, whose override would replace the setting's L and R.)"""
+    pad_set, whose override would replace the setting's L and R.) Since bug #441 a threshold of 0
+    no longer holds them (MixedTriggers.cpp), so port 1 binds L and R to the literal 1 instead."""
     fa, out = _recorded_direct_game(backend, dolphin, gpu_backend, "comm-pad", ("rhea", "theo"))
     v, inst, file_status = _comm_viewer(backend, dolphin, gpu_backend, fa, out,
-                                        gcpad_ini={"GCPad1": {"Triggers/Threshold": "0.",
+                                        gcpad_ini={"GCPad1": {"Triggers/L": "1", "Triggers/R": "1",
                                                               "Options/Always Connected": True}})
     _comm_replay_plays(v, fa, file_status)
     log = inst.log.read()

@@ -15,6 +15,15 @@
 
 namespace ControllerEmu
 {
+// A digital button at or past the threshold presses the trigger. A threshold of 0 (below the
+// setting's minimum of 1, but saved by older Dolphins and shipped in Sys/Profiles/GCPad/B0XX_PM.ini)
+// means any press: older Dolphins tested `>` the threshold, so at 0 a released button (0) stayed
+// released. With `>=` alone it held L and R on every frame (bug reports #59, #441).
+static bool IsTriggerPressed(ControlState button_value, ControlState threshold)
+{
+  return button_value > 0 && button_value >= threshold;
+}
+
 MixedTriggers::MixedTriggers(const std::string& name_)
     : ControlGroup(name_, GroupType::MixedTriggers)
 {
@@ -49,7 +58,7 @@ void MixedTriggers::GetState(u16* const digital, const u16* bitmasks, ControlSta
         std::min(ApplyDeadzone(controls[trigger_count + i]->GetState(), deadzone), 1.0);
 
     // Apply threshold:
-    if (button_value >= threshold)
+    if (IsTriggerPressed(button_value, threshold))
     {
       // Fully activate analog:
       analog_value = 1.0;
@@ -85,7 +94,7 @@ void MixedTriggers::GetState(u16* digital, const u16* bitmasks, ControlState* an
     ControlState analog_value = ApplyDeadzone(controls[trigger_count + i]->GetState(), deadzone);
 
     // Apply threshold:
-    if (button_value >= threshold)
+    if (IsTriggerPressed(button_value, threshold))
     {
       analog_value = 1.0;
       button_bool = true;

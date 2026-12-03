@@ -1356,7 +1356,7 @@ def test_create_room_from_a_closed_game_with_l_and_r_held_at_boot(
     never happened (they wait for the menus). P+'s Boot Directly to CSS boots to Training when a
     pad holds L or R at that moment (players with springless triggers hold R while the controller
     connects, at Dolphin's start). Now the plugin takes that case to the ONLINE page like the
-    default one (boot_menu.cpp). Port 2 holds L and R on every frame (Triggers/Threshold 0, Always
+    default one (boot_menu.cpp). Port 2 holds L and R on every frame (Triggers/L and R bound to 1, Always
     Connected, as test_replay's bug #59 test); Create room with the game closed lands in the new
     room as its host."""
     import json
@@ -1371,7 +1371,7 @@ def test_create_room_from_a_closed_game_with_l_and_r_held_at_boot(
             {"version": 1, "id": rid, "kind": "create", "createdAt": created}))
 
     g = _boot(dolphin, "held-boot", backend, u, gpu_backend, "held-lr-boot", "gameplay", artifacts=ART,
-              gcpad_ini={"GCPad2": {"Triggers/Threshold": "0.", "Options/Always Connected": True}},
+              gcpad_ini={"GCPad2": {"Triggers/L": "1", "Triggers/R": "1", "Options/Always Connected": True}},
               before_launch=put)
     assert launcher_answer(g, rid)["result"] == "accepted"
     g.c.wait_state("running", timeout=120)
