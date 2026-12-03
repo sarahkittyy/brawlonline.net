@@ -138,3 +138,53 @@ def test_tags_over_the_fighters(backend: OnlineBackend, dolphin: Callable[..., D
         g.shot("01-match")
     for g in (a, b):
         g.c.mm_cancel()
+
+
+def test_tag_kept_through_an_unplug(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                    gpu_backend: str) -> None:
+    """Bug report #452 ("it de-selected my tag when the game started and just put me as P1"):
+    P+'s "Reset Tag when Unplugged" sets the panel's tag to none every frame its controller is
+    away while the plate goes on showing it, and EmissaryRecomp hands P1 to another controller a
+    few seconds into its first CSS. Launcher Play from a closed game with last-tag.json: the
+    Direct CSS has the tag; P1's controller unplugged and plugged in again, the panel still has it
+    and the search's lock-in carries it (the plugin before: none, "tag no")."""
+    import uuid
+    from datetime import datetime, timezone
+    from test_rooms_game import launcher_answer, until_view
+    from test_rooms_game import ppom
+    u = backend.create_user("tagplug", "TGPL")
+    rid = str(uuid.uuid4())
+
+    def put(user_dir: Path) -> None:
+        on = Path(user_dir) / "Online"
+        on.mkdir(parents=True, exist_ok=True)
+        (on / "last-tag.json").write_text(json.dumps({"tag": NOTAP}), encoding="utf-8")
+        created = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        (on / "join-room.json").write_text(json.dumps(
+            {"version": 1, "id": rid, "kind": "direct", "connectCode": "ABCD#123", "createdAt": created}))
+
+    g = _boot(dolphin, "tags-plug", backend, u, gpu_backend, "unplug", "gameplay", artifacts=ART,
+              before_launch=put)
+    g.pad = 0
+    g.c.pad_set(0)
+    assert launcher_answer(g, rid, timeout=120)["result"] == "accepted"
+    g.c.wait_state("running", timeout=120)
+    _wait(lambda: g.scene() == CSS, 120, "the CSS")
+    until_view(g, lambda v: v["screen"] == ppom.SCREENS["online-css"], "on the online CSS", timeout=60)
+    g.steps("wait 60")
+    assert g.tag() == 0, g.tag()
+    g.c.pad_clear(0)   # the harness's pad reads as unplugged until set
+    g.steps("wait 30")
+    assert g.tag() == -1, g.tag()   # P+'s code, while it is away
+    g.c.pad_set(0)
+    g.steps("wait 60")
+    g.shot("01-plugged-in-again")
+    assert g.tag() == 0, g.tag()
+    pick(g)
+    n = g.finds()
+    g.press_until("START", lambda: g.finds() > n, "FIND_OPPONENT")
+    _wait(lambda: g.lock_in()["ready"], 5, "the lock-in")
+    log = (Path(g.inst.user_dir) / "Logs" / "dolphin.log").read_text(encoding="utf-8", errors="replace")
+    locks = [line for line in log.splitlines() if "local lock-in ready" in line]
+    assert locks and "tag yes" in locks[-1], locks
+    g.c.mm_cancel()

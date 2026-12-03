@@ -1147,6 +1147,33 @@ namespace OnlineMenu {
         return pad >= 0 && pad < PADS ? pad : -1;
     }
 
+    // P+'s "Reset Tag when Unplugged" (standardtoaster, HOOK @ $80695264) sets the panel's tag
+    // (+0x1C8) to -1 every frame its controller is unplugged, and the plate goes on printing the
+    // tag. Plugged in again, the panel showed the tag and the match had none: a recomp's P1 goes
+    // to another controller a few seconds into its first CSS (its GameCube controller after a
+    // pad found first), and that player's set started without the tag on the plate (bug report
+    // #452). Online the tag stays: while the local panel's controller is away the tag noted is
+    // kept, and once it is back (a few frames, until P+'s code has stopped) the panel gets it
+    // again unless the player picked another. True while it does: not the player's choice.
+    static const int TAG_REPLUG_FRAMES = 10;
+    static int s_tagReplug = 0;
+    static bool keepTagThroughUnplug()
+    {
+        u8* area = playerArea();
+        const int pad = panelPad(area);
+        u8* ps = padSystem();
+        if (pad < 0 || !ps) return false;
+        if (*(volatile s8*)(ps + 0x244 + 0x40 * pad + 0x38) == -1) {
+            s_tagReplug = TAG_REPLUG_FRAMES;
+            return true;
+        }
+        if (s_tagReplug <= 0) return false;
+        s_tagReplug--;
+        int* tag = (int*)(area + 0x1C8);
+        if (*tag < 0 && tagRecord(s.lastTag)) *tag = s.lastTag;
+        return true;
+    }
+
     static void rememberPanel(u8* area, int slot, int alt)
     {
         int pad = panelPad(area);
@@ -4696,6 +4723,7 @@ namespace OnlineMenu {
         if (!onCss) {
             s.cssSeen = false;
             s.startOnLanding = false;
+            s_tagReplug = 0;
             PPOM::g_block.debug.scratch[1] = 0;
             return;
         }
@@ -4705,7 +4733,7 @@ namespace OnlineMenu {
         hideHeaderArt();
         // The panel's tag, for the next online CSS (and Dolphin's, with the lock-in). Once the
         // CSS has printed its rule line its panel has the tag restoreTag gave it.
-        if (s.cssMsg) {
+        if (s.cssMsg && !keepTagThroughUnplug()) {
             s.lastTag = selectedTag();
             s.tagChosen = true;
         }
