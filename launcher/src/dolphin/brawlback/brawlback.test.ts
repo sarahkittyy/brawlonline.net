@@ -9,6 +9,7 @@ import type { BrawlbackOptions, OurSearch } from "./brawlback";
 import { Brawlback } from "./brawlback";
 import { readIniValue } from "./ini_text";
 import type { CardImage } from "./install";
+import { ensureGameCard } from "./install";
 import { withLocalFiles } from "./local_fetch";
 import type { MatchEnd, MatchGame, MatchRun } from "./match";
 import type { PeerPingRequest } from "./peer_ping";
@@ -603,7 +604,7 @@ describe("Brawlback crossplay", () => {
       signedIn: false,
       options: {
         testPlayer: 7,
-        release: { version: "v9.9.9", url: pathToFileURL(zipFile).toString(), size: 0 },
+        release: { version: "v1.0.0", url: pathToFileURL(zipFile).toString(), size: 0 },
         pplusZipUrl: pathToFileURL(pplusZip).toString(),
       },
     });
@@ -612,7 +613,8 @@ describe("Brawlback crossplay", () => {
     expect(state.account).toMatchObject({ id: "test-player-7", displayName: "Player 7" });
     expect(a.saved[a.saved.length - 1]?.account.id).toBe("test-player-7");
 
-    // The disc is read by Brawlback's Dolphin, which this test has none of: the set-up gets that far.
+    // v1.0.0 pairs by the disc's MD5, read by Brawlback's Dolphin, which this test has none of:
+    // the set-up gets that far.
     await a.brawlback.setUp();
     const client = path.join(a.root, "client");
     expect(await fs.promises.readFile(path.join(client, "Dolphin", EXECUTABLE), "utf8")).toBe("their dolphin");
@@ -628,7 +630,7 @@ describe("Brawlback crossplay", () => {
     expect((await fs.promises.readFile(path.join(a.root, "sd.raw"))).equals(CARD_DATA)).toBe(true);
     expect(a.brawlback.state()).toMatchObject({
       status: "needsDisc",
-      dolphin: { installed: { version: "v9.9.9" }, latest: { version: "v9.9.9" } },
+      dolphin: { installed: { version: "v1.0.0" }, latest: { version: "v1.0.0" } },
       cardReady: true,
       job: null,
     });
@@ -924,6 +926,27 @@ describe("Brawlback crossplay", () => {
       geckoCodesFile: path.join(a.root, "client", "GameConfigs", "vbrawl", "codes.ini"),
       nand: path.join(a.root, "client", "GameConfigs", "vbrawl", "nand"),
     });
+  });
+
+  it("takes a room game's SD card from v1.0.0's zip when the installed release has none (v1.0.1's)", async () => {
+    const a = await player(1);
+    await fs.promises.writeFile(
+      path.join(dir, "p1", "Brawlback-Windows.zip"),
+      makeZip([{ name: "Brawlback Client/GameConfigs/vbrawl/game.json", data: Buffer.from(VBRAWL_CONFIG) }]),
+    );
+    const earlier = path.join(dir, "earlier.zip");
+    await fs.promises.writeFile(earlier, releaseZip());
+    const game = (await a.brawlback.files.readGames()).get("brawl")!;
+    const card = path.join(game.folder, "vBrawl_V4.raw");
+    const fetchFn = withLocalFiles(fetch);
+    await expect(ensureGameCard(a.brawlback.files, game, { fetch: fetchFn, earlierZips: [] })).rejects.toThrow(
+      "Brawlback's release has no vBrawl_V4.raw for Super Smash Bros. Brawl",
+    );
+    await ensureGameCard(a.brawlback.files, game, { fetch: fetchFn, earlierZips: [pathToFileURL(earlier).toString()] });
+    expect((await fs.promises.readFile(card)).equals(VBRAWL_CARD)).toBe(true);
+    // Once there, it stays in use though no release has it.
+    await ensureGameCard(a.brawlback.files, game, { fetch: fetchFn, earlierZips: [] });
+    expect((await fs.promises.readFile(card)).equals(VBRAWL_CARD)).toBe(true);
   });
 
   it("keeps the link for the room list when our search ends, and only leaves the queue", async () => {
@@ -1232,7 +1255,27 @@ describe("Brawlback crossplay", () => {
     await until(() => seen(a)?.queue === "searching", "the queue join");
     const join = fake.events.find((event) => event.event === "queue_join")!;
     expect(join.game_hash).toBe(
-      gameHashes({ launcher: LAUNCHER, cardSha256: next.sha256, discMd5: LISTED_DISC, knownGoodDiscs: [] }).gameHash,
+      gameHashes({ launcher: LAUNCHER, cardSha256: next.sha256, discMd5: null, knownGoodDiscs: [] }).gameHash,
     );
+  });
+
+  it("since v1.0.1, pairs any disc by the launcher and its card alone, without reading the disc", async () => {
+    const zipFile = path.join(dir, "Brawlback-Windows.zip");
+    await fs.promises.writeFile(zipFile, releaseZip());
+    const a = await player(1, {
+      discMd5: "0".repeat(32),
+      options: { release: { version: "v1.0.1", url: pathToFileURL(zipFile).toString(), size: 0 } },
+    });
+    expect(a.brawlback.state().status).toBe("discUnlisted");
+    await a.brawlback.setUp({ checkLatest: true });
+    expect(a.brawlback.state()).toMatchObject({ status: "ready", dolphin: { installed: { version: "v1.0.1" } } });
+    expect(a.states.some((s) => s.job?.kind === "disc")).toBe(false);
+    searching(a);
+    await until(() => seen(a)?.queue === "searching", "the queue join");
+    const join = fake.events.find((event) => event.event === "queue_join")!;
+    expect(join.game_hash).toBe(
+      gameHashes({ launcher: LAUNCHER, cardSha256: CARD.sha256, discMd5: null, knownGoodDiscs: [] }).gameHash,
+    );
+    expect(join.accepted).toBe(0);
   });
 });

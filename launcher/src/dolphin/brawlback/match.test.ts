@@ -297,7 +297,11 @@ describe("what of a Brawlback release is installed", () => {
   });
 
   it("knows which platforms Brawlback has a download for", () => {
-    expect(platformPackage("win32", "x64")).toEqual({ asset: "Brawlback-Windows.zip", executable: "Dolphin.exe" });
+    expect(platformPackage("win32", "x64")).toEqual({
+      asset: "Brawlback-Windows.zip",
+      platform: "windows",
+      executable: "Dolphin.exe",
+    });
     expect(platformPackage("linux", "x64")?.asset).toBe("Brawlback-Linux.zip");
     expect(platformPackage("darwin", "arm64")).toBeNull();
     expect(platformPackage("linux", "arm64")).toBeNull();

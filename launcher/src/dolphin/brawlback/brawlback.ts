@@ -19,7 +19,7 @@ import { throttleProgress } from "utils/copy_file";
 
 import { SignInCancelled, SignInListener, signInWithBrowser } from "./auth";
 import { controllerIsHeldByOurGame, NO_TAG, ourPad, ourTag } from "./controls";
-import type { BrawlbackRelease, CardImage, InstalledGame, InstallState } from "./install";
+import type { BrawlbackRelease, CardImage, InstalledGame, InstallState, PlatformPackage } from "./install";
 import {
   BrawlbackCancelled,
   BrawlbackFiles,
@@ -51,6 +51,7 @@ import type {
 import {
   BRAWLBACK_PPLUS_CARD,
   BRAWLBACK_PPLUS_GAME,
+  discInGameHash,
   gameHashes,
   launchTicket,
   parseServerEvent,
@@ -169,7 +170,7 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 
 export class Brawlback {
   readonly files: BrawlbackFiles;
-  private readonly pkg: { asset: string; executable: string } | null;
+  private readonly pkg: PlatformPackage | null;
   private serverApi: BrawlbackServerApi | null = null;
   /** Brawlback's latest release as last looked up, and when. */
   private latestSeen: { version: string; at: number } | null = null;
@@ -281,10 +282,13 @@ export class Brawlback {
     if (!this.cardIsReady) {
       return "needsCard";
     }
-    if (this.disc.status === "unlisted") {
+    if (!this.discMd5Needed()) {
+      if (this.disc.status === "none") {
+        return "needsDisc";
+      }
+    } else if (this.disc.status === "unlisted") {
       return "discUnlisted";
-    }
-    if (this.disc.status !== "listed") {
+    } else if (this.disc.status !== "listed") {
       return "needsDisc";
     }
     return this.opts.enabled() ? "ready" : "off";
@@ -564,7 +568,7 @@ export class Brawlback {
     this.error = null;
     this.changed();
     const fetchFn = this.opts.fetch ?? fetch;
-    const { executable, asset } = this.pkg;
+    const { executable } = this.pkg;
 
     // 1. Brawlback's Dolphin. Never replaced under a match.
     if ((!this.dolphinComplete || checkLatest) && !this.matchRun) {
@@ -572,7 +576,7 @@ export class Brawlback {
       let release: BrawlbackRelease | null = this.opts.release ?? null;
       if (!release) {
         try {
-          release = await latestRelease(asset, fetchFn);
+          release = await latestRelease(this.pkg, fetchFn);
         } catch (err) {
           this.latestFailedAt = this.now();
           if (!this.dolphinComplete) {
@@ -748,10 +752,18 @@ export class Brawlback {
     }
   }
 
+  /**
+   * Whether the installed release pairs players by their disc's MD5 (`discInGameHash`): then the
+   * disc is read, and only the ones its config lists play. Later ones take any Brawl disc.
+   */
+  private discMd5Needed(): boolean {
+    return discInGameHash(this.install.dolphin?.version);
+  }
+
   private async checkDisc(signal: AbortSignal): Promise<void> {
     this.readCachedDisc();
     const iso = this.disc.path;
-    if (this.disc.status !== "unknown" || !iso || !this.dolphinComplete) {
+    if (this.disc.status !== "unknown" || !iso || !this.dolphinComplete || !this.discMd5Needed()) {
       this.changed();
       return;
     }
@@ -778,7 +790,7 @@ export class Brawlback {
       this.readCachedDisc();
       this.changed();
       this.reconcile();
-      if (this.session && this.dolphinComplete && this.disc.status === "unknown") {
+      if (this.session && this.dolphinComplete && this.disc.status === "unknown" && this.discMd5Needed()) {
         void this.setUp();
       }
     });
@@ -1175,7 +1187,13 @@ export class Brawlback {
   }
 
   private async joinQueue(): Promise<void> {
-    if (!this.searchWanted() || !this.socket || this.queue !== "idle" || !this.disc.md5) {
+    const discMd5 = this.discMd5Needed() ? this.disc.md5 : null;
+    if (
+      !this.searchWanted() ||
+      !this.socket ||
+      this.queue !== "idle" ||
+      (this.discMd5Needed() ? !discMd5 : !this.disc.path || this.disc.status === "none")
+    ) {
       return;
     }
     if (!this.latestIsFresh()) {
@@ -1188,7 +1206,7 @@ export class Brawlback {
       const hashes = gameHashes({
         launcher: await fs.promises.readFile(this.files.launcher),
         cardSha256: this.card.sha256,
-        discMd5: this.disc.md5,
+        discMd5,
         knownGoodDiscs: this.knownGoodDiscs,
       });
       if (id !== this.linkId || !this.searchWanted() || !this.socket || this.queue !== "idle") {

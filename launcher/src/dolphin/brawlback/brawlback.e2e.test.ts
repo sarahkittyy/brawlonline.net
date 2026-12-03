@@ -8,6 +8,7 @@
 // To run it:
 //   BRAWLBACK_E2E=1
 //   BRAWLBACK_E2E_ZIP=<Brawlback-Windows.zip>          the release download
+//   BRAWLBACK_E2E_VERSION=<its tag>                    optional (v1.0.0)
 //   BRAWLBACK_E2E_CLIENT=<folder "Brawlback Client">   the same release, unpacked whole
 //   BRAWLBACK_E2E_CARD=<Project+ v3.2.1 sd.raw>        unchanged; two more copies are made
 //   BRAWLBACK_E2E_ISO=<Brawl disc image>
@@ -30,7 +31,14 @@ import { readIniSection, readIniValue } from "./ini_text";
 import { withLocalFiles } from "./local_fetch";
 import { runPeerPing } from "./peer_ping";
 import type { MatchFound, MatchProbe } from "./protocol";
-import { BRAWLBACK_PPLUS_CARD, gameHashes, parseDolphinStatus, parseServerEvent, queueJoinRequest } from "./protocol";
+import {
+  BRAWLBACK_PPLUS_CARD,
+  discInGameHash,
+  gameHashes,
+  parseDolphinStatus,
+  parseServerEvent,
+  queueJoinRequest,
+} from "./protocol";
 import { BrawlbackServerApi } from "./server_api";
 import type { FakeBrawlback } from "./testing";
 import { saveWithTags, startFakeBrawlback, until } from "./testing";
@@ -80,6 +88,7 @@ describe.skipIf(!enabled)("real Brawlback matches on this computer", () => {
   const card = env("BRAWLBACK_E2E_CARD");
   const iso = env("BRAWLBACK_E2E_ISO");
   const dir = env("BRAWLBACK_E2E_DIR");
+  const version = env("BRAWLBACK_E2E_VERSION") || "v1.0.0";
   const logFile = path.join(dir, "e2e.log");
   const log = (who: string, message: string) =>
     fs.appendFileSync(logFile, `${new Date().toISOString().slice(11, 23)} ${who}: ${message}\n`);
@@ -106,7 +115,7 @@ describe.skipIf(!enabled)("real Brawlback matches on this computer", () => {
       loadSession: async () => null,
       saveSession: async () => undefined,
       testPlayer: 1,
-      release: { version: "v1.0.0", url: pathToFileURL(zip).toString(), size: 0 },
+      release: { version, url: pathToFileURL(zip).toString(), size: 0 },
       isoPath: () => iso,
       netplayUserFolder: () => netplayUser,
       localCard: () => card,
@@ -124,9 +133,9 @@ describe.skipIf(!enabled)("real Brawlback matches on this computer", () => {
     // Its real Dolphin was asked whether it takes our tickets, and it does.
     expect(ours.state()).toMatchObject({
       status: "ready",
-      dolphin: { installed: { version: "v1.0.0" } },
+      dolphin: { installed: { version } },
       cardReady: true,
-      disc: { status: "listed" },
+      ...(discInGameHash(version) ? { disc: { status: "listed" } } : {}),
       error: null,
     });
     // What Dolphin plays with, as the launcher wrote it.
@@ -164,7 +173,7 @@ describe.skipIf(!enabled)("real Brawlback matches on this computer", () => {
         path.join(theirClient, "Dolphin", "User", "Launcher", "Project+ Netplay Launcher.dol"),
       ),
       cardSha256: BRAWLBACK_PPLUS_CARD.sha256,
-      discMd5: ours.state().disc.md5!,
+      discMd5: discInGameHash(version) ? ours.state().disc.md5! : null,
       knownGoodDiscs: config.config.knownGoodDiscs,
     });
     const side = {

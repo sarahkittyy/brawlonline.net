@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkedSettings, latestRelease, releaseSettings } from "./install";
+import { checkedSettings, isReleaseAsset, latestRelease, platformPackage, releaseSettings } from "./install";
 
 describe("what a Brawlback release's own client is built with", () => {
   const source: Record<string, string> = {
@@ -52,22 +52,73 @@ describe("what a Brawlback release's own client is built with", () => {
 });
 
 describe("Brawlback's latest release", () => {
-  it("is found on its release page when GitHub's API has answered too often", async () => {
-    const fetchFn = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+  const windows = platformPackage("win32", "x64")!;
+  const linux = platformPackage("linux", "x64")!;
+  const download = "https://github.com/Brawlback-Team/brawlback-client/releases/download";
+
+  it("knows each release's download by its name (v1.0.0's, and v1.0.1's on)", () => {
+    expect(isReleaseAsset(windows, "Brawlback-Windows.zip")).toBe(true);
+    expect(isReleaseAsset(windows, "Brawlback-1.0.1-windows-x86_64-portable.zip")).toBe(true);
+    expect(isReleaseAsset(windows, "Brawlback-1.0.1-linux-x86_64-portable.zip")).toBe(false);
+    expect(isReleaseAsset(windows, "Brawlback-1.0.1-macos-x86_64-portable.zip")).toBe(false);
+    expect(isReleaseAsset(windows, "SHA256SUMS")).toBe(false);
+    expect(isReleaseAsset(linux, "Brawlback-Linux.zip")).toBe(true);
+    expect(isReleaseAsset(linux, "Brawlback-1.0.1-linux-x86_64-portable.zip")).toBe(true);
+  });
+
+  it("is v1.0.1's download for this computer as GitHub's API lists it", async () => {
+    const assets = ["windows", "linux", "macos"].map((platform, index) => ({
+      name: `Brawlback-1.0.1-${platform}-x86_64-portable.zip`,
+      size: 100 + index,
+      browser_download_url: `${download}/v1.0.1/Brawlback-1.0.1-${platform}-x86_64-portable.zip`,
+    }));
+    const fetchFn = (async () =>
+      new Response(
+        JSON.stringify({ tag_name: "v1.0.1", assets: [...assets, { name: "SHA256SUMS", size: 326 }] }),
+      )) as unknown as typeof fetch;
+    expect(await latestRelease(linux, fetchFn)).toEqual({
+      version: "v1.0.1",
+      url: `${download}/v1.0.1/Brawlback-1.0.1-linux-x86_64-portable.zip`,
+      size: 101,
+    });
+  });
+
+  /** GitHub with its API refusing: the release page says the tag, `sums` is the release's SHA256SUMS. */
+  const rateLimited = (tag: string, sums: string | null) =>
+    (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
       const url = String(input);
       if (url.startsWith("https://api.github.com/")) {
         return new Response("rate limited", { status: 403 });
       }
+      if (url === `${download}/${tag}/SHA256SUMS`) {
+        return sums === null ? new Response("Not Found", { status: 404 }) : new Response(sums);
+      }
       expect(init?.redirect).toBe("manual");
       return new Response(null, {
         status: 302,
-        headers: { location: "https://github.com/Brawlback-Team/brawlback-client/releases/tag/v1.0.1" },
+        headers: { location: `https://github.com/Brawlback-Team/brawlback-client/releases/tag/${tag}` },
       });
     }) as typeof fetch;
-    expect(await latestRelease("Brawlback-Windows.zip", fetchFn)).toEqual({
-      version: "v1.0.1",
-      url: "https://github.com/Brawlback-Team/brawlback-client/releases/download/v1.0.1/Brawlback-Windows.zip",
+
+  it("is found on its release page and in its SHA256SUMS when GitHub's API has answered too often", async () => {
+    const sums = [
+      "967ac2aefb77031a6ad8cfdd42a57ba2103e687b11da6686f19270d1733b8724  Brawlback-1.0.2-windows-x86_64-portable.zip",
+      "c7725b9a919efc648b5c5a0fab9625f514b6985ed4d0eaff3b2cb51ffb7940d4  Brawlback-1.0.2-linux-x86_64-portable.zip",
+      "",
+    ].join("\n");
+    expect(await latestRelease(windows, rateLimited("v1.0.2", sums))).toEqual({
+      version: "v1.0.2",
+      url: `${download}/v1.0.2/Brawlback-1.0.2-windows-x86_64-portable.zip`,
       size: 0,
     });
+  });
+
+  it("has its download's name guessed when the release has no SHA256SUMS", async () => {
+    expect((await latestRelease(windows, rateLimited("v1.0.1", null))).url).toBe(
+      `${download}/v1.0.1/Brawlback-1.0.1-windows-x86_64-portable.zip`,
+    );
+    expect((await latestRelease(windows, rateLimited("v1.0.0", null))).url).toBe(
+      `${download}/v1.0.0/Brawlback-Windows.zip`,
+    );
   });
 });

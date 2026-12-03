@@ -61,16 +61,38 @@ export type InstallState = {
 
 const EMPTY_STATE: InstallState = { dolphin: null, card: null, discs: {} };
 
-/** What differs per platform: the release's download, and Dolphin's program in it. */
-export function platformPackage(platform: NodeJS.Platform, arch: string): { asset: string; executable: string } | null {
+/**
+ * What differs per platform: the release's download (its name in v1.0.0, and the platform's word
+ * in the names since), and Dolphin's program in it.
+ */
+export type PlatformPackage = { asset: string; platform: "windows" | "linux"; executable: string };
+
+export function platformPackage(platform: NodeJS.Platform, arch: string): PlatformPackage | null {
   if (platform === "win32" && arch === "x64") {
-    return { asset: "Brawlback-Windows.zip", executable: "Dolphin.exe" };
+    return { asset: "Brawlback-Windows.zip", platform: "windows", executable: "Dolphin.exe" };
   }
   if (platform === "linux" && arch === "x64") {
-    return { asset: "Brawlback-Linux.zip", executable: "Dolphin.AppImage" };
+    return { asset: "Brawlback-Linux.zip", platform: "linux", executable: "Dolphin.AppImage" };
   }
   // macOS: its Dolphin.app needs links and file modes a plain file copy does not keep.
   return null;
+}
+
+/**
+ * Whether `name` is the release's download for `pkg`: v1.0.0's Brawlback-Windows.zip, or since
+ * v1.0.1 Brawlback-<version>-windows-x86_64-portable.zip (their scripts/updater-release.cjs).
+ */
+export function isReleaseAsset(pkg: PlatformPackage, name: string): boolean {
+  return (
+    name === pkg.asset || new RegExp(`^Brawlback-[0-9A-Za-z.+-]+-${pkg.platform}-x86_64(-portable)?\\.zip$`).test(name)
+  );
+}
+
+/** The download's name in `version` when nothing lists it: as v1.0.1 names it. */
+export function releaseAssetName(pkg: PlatformPackage, version: string): string {
+  return /^v?1\.0\.0$/.test(version)
+    ? pkg.asset
+    : `Brawlback-${version.replace(/^v/, "")}-${pkg.platform}-x86_64-portable.zip`;
 }
 
 /** Files of the release's Dolphin folder the launcher has no use for. */
@@ -318,7 +340,7 @@ export class BrawlbackFiles {
 }
 
 /** GitHub's latest Brawlback release for this platform. */
-export async function latestRelease(asset: string, fetchFn: Fetch = fetch): Promise<BrawlbackRelease> {
+export async function latestRelease(pkg: PlatformPackage, fetchFn: Fetch = fetch): Promise<BrawlbackRelease> {
   const response = await fetchFn(`https://api.github.com/repos/${BRAWLBACK_REPO}/releases/latest`, {
     headers: { accept: "application/vnd.github+json" },
   });
@@ -332,17 +354,31 @@ export async function latestRelease(asset: string, fetchFn: Fetch = fetch): Prom
       throw new Error(`Could not look up Brawlback's latest release: HTTP ${response.status}`);
     }
     const version = decodeURIComponent(tag);
-    return {
-      version,
-      url: `https://github.com/${BRAWLBACK_REPO}/releases/download/${encodeURIComponent(version)}/${asset}`,
-      size: 0,
-    };
+    const download = `https://github.com/${BRAWLBACK_REPO}/releases/download/${encodeURIComponent(version)}`;
+    // The release's SHA256SUMS lists its downloads (since v1.0.1); without it, the name is guessed.
+    let listed: string | undefined;
+    try {
+      const sums = await fetchFn(`${download}/SHA256SUMS`);
+      const text = sums.ok ? (await sums.text()).slice(0, 64 * 1024) : "";
+      if (!sums.ok) {
+        await sums.body?.cancel().catch(() => undefined);
+      }
+      listed = text
+        .split(/\r?\n/)
+        .map((line) => /^[0-9a-fA-F]{64}\s+\*?(\S+)\s*$/.exec(line)?.[1] ?? "")
+        .find((name) => isReleaseAsset(pkg, name));
+    } catch {
+      listed = undefined;
+    }
+    return { version, url: `${download}/${encodeURIComponent(listed ?? releaseAssetName(pkg, version))}`, size: 0 };
   }
   const release = (await response.json()) as {
     tag_name?: unknown;
     assets?: { name?: unknown; size?: unknown; browser_download_url?: unknown }[];
   };
-  const found = (release.assets ?? []).find((candidate) => candidate.name === asset);
+  const found = (release.assets ?? []).find(
+    (candidate) => typeof candidate.name === "string" && isReleaseAsset(pkg, candidate.name),
+  );
   if (
     typeof release.tag_name !== "string" ||
     !found ||
@@ -430,9 +466,19 @@ export async function installDolphin(
 }
 
 /**
+ * Earlier release zips a config's SD card is also looked for in: v1.0.1's zips carry no SD card
+ * (its scripts/updater-release.cjs leaves every config's out, vBrawl_V4.raw included), v1.0.0's
+ * has vanilla Brawl's. Its Windows zip serves every system: the card is the same file.
+ */
+export const EARLIER_RELEASE_ZIPS = [
+  `https://github.com/${BRAWLBACK_REPO}/releases/download/v1.0.0/Brawlback-Windows.zip`,
+];
+
+/**
  * A config's SD card that did not come with the install (CONFIG_CARD_FILE): fetched out of
- * the installed release's zip into the config's folder, continued where a broken download
- * stopped, checked against the archive's CRC.
+ * the installed release's zip (or the latest earlier one that has it) into the config's folder,
+ * continued where a broken download stopped, checked against the archive's CRC. A card already
+ * there whole is kept when no release has it any more.
  */
 export async function ensureGameCard(
   files: BrawlbackFiles,
@@ -441,6 +487,7 @@ export async function ensureGameCard(
     fetch?: Fetch;
     signal?: AbortSignal;
     onProgress?: (phase: "download" | "unpack", current: number, total: number) => void;
+    earlierZips?: readonly string[];
   } = {},
 ): Promise<void> {
   if (game.config.card?.kind !== "file") {
@@ -451,17 +498,36 @@ export async function ensureGameCard(
   if (!url) {
     throw new Error("Brawlback's Dolphin is not installed");
   }
-  const zip = await openRemoteZip(url, { fetch: opts.fetch, signal: opts.signal });
   const wanted = `/GameConfigs/${path.basename(game.folder)}/${game.config.card.file.replace(/\\/g, "/")}`;
-  const entry = zip.entries.find((candidate) => candidate.name.endsWith(wanted));
-  if (!entry) {
-    throw new Error(`Brawlback's release has no ${game.config.card.file} for ${game.config.name}`);
-  }
   const have = await fs.promises.stat(file).catch(() => null);
-  if (have?.isFile() && have.size === entry.size) {
+  // An unpacked card is renamed into place only once whole (extractLargeEntry).
+  const whole = have?.isFile() === true;
+  let failure: unknown = null;
+  for (const source of [url, ...(opts.earlierZips ?? EARLIER_RELEASE_ZIPS).filter((earlier) => earlier !== url)]) {
+    let zip: RemoteZip;
+    try {
+      zip = await openRemoteZip(source, { fetch: opts.fetch, signal: opts.signal });
+    } catch (err) {
+      opts.signal?.throwIfAborted();
+      failure ??= err;
+      continue;
+    }
+    const entry = zip.entries.find((candidate) => candidate.name.endsWith(wanted));
+    if (!entry) {
+      continue;
+    }
+    if (have?.isFile() && have.size === entry.size) {
+      return;
+    }
+    await extractLargeEntry(zip, entry, file, `${file}.packed`, { ...opts, verifyCrc: true });
     return;
   }
-  await extractLargeEntry(zip, entry, file, `${file}.packed`, { ...opts, verifyCrc: true });
+  if (whole) {
+    return;
+  }
+  throw failure instanceof Error
+    ? failure
+    : new Error(`Brawlback's release has no ${game.config.card.file} for ${game.config.name}`);
 }
 
 const aborting =

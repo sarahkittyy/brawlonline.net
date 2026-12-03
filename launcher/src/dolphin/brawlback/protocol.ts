@@ -269,25 +269,42 @@ export type GameHashes = { gameHash: string; acceptedGameHashes: string[] };
 
 /**
  * Brawlback's matchmaking identity of a launcher game (lib.rs game_hashes): SHA-256 over the
- * launcher's digest (the SHA-256 of the DOL with its SD card's SHA-256 in front as a salt) and the
- * disc's MD5. Two players pair when each one's accepted hashes include the other's game hash.
+ * launcher's digest (the SHA-256 of the DOL with its SD card's SHA-256 in front as a salt) and,
+ * in v1.0.0 only (`discInGameHash`), the disc's MD5. Two players pair when each one's accepted
+ * hashes include the other's game hash. `discMd5` null: the launcher alone, nothing else accepted.
  */
 export function gameHashes(opts: {
   launcher: Buffer;
   cardSha256: string;
-  discMd5: string;
+  discMd5: string | null;
   knownGoodDiscs: readonly string[];
 }): GameHashes {
   const launcherDigest = createHash("sha256")
     .update(Buffer.from(opts.cardSha256, "hex"))
     .update(opts.launcher)
     .digest();
-  const combined = (md5: string) =>
-    createHash("sha256").update(launcherDigest).update(Buffer.from(md5, "hex")).digest("hex");
+  const combined = (md5: string | null) =>
+    createHash("sha256")
+      .update(launcherDigest)
+      .update(md5 === null ? Buffer.alloc(0) : Buffer.from(md5, "hex"))
+      .digest("hex");
+  if (opts.discMd5 === null) {
+    return { gameHash: combined(null), acceptedGameHashes: [] };
+  }
   return {
     gameHash: combined(opts.discMd5),
     acceptedGameHashes: opts.knownGoodDiscs.map(combined),
   };
+}
+
+/**
+ * Whether Brawlback's own client in `release` (its tag) puts the disc's MD5 into a launcher game's
+ * queue identity, so only the discs its config lists pair: v1.0.0 only. Since v1.0.1 (client
+ * a80087a, "Fixed matchmaking not finding games due to separating queues based on the brawl .iso
+ * hash") the launcher and its card alone are hashed, and any dump of the config's base disc plays.
+ */
+export function discInGameHash(release: string | undefined): boolean {
+  return /^v?1\.0\.0$/.test(release ?? "");
 }
 
 /** What the player proposes for a session; the server settles the match's values. */

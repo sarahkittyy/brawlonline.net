@@ -5,6 +5,7 @@ import type { MatchFound } from "./protocol";
 import {
   BRAWLBACK_PPLUS_CARD,
   codesHashing,
+  discInGameHash,
   gameHashes,
   launchTicket,
   parseDolphinStatus,
@@ -231,6 +232,20 @@ describe("the game hash", () => {
       sha256(launcherOnly, Buffer.from(other, "hex")).toString("hex"),
       hashes.gameHash,
     ]);
+  });
+
+  it("is the launcher and its SD card alone since v1.0.1, any disc (lib.rs any_validated_brawl_iso_matches...)", () => {
+    const launcher = Buffer.from("launcher code");
+    const cardSha256 = sha256(Buffer.from("first sd")).toString("hex");
+    const launcherOnly = sha256(sha256(Buffer.from("first sd")), launcher);
+    expect(gameHashes({ launcher, cardSha256, discMd5: null, knownGoodDiscs: ["00".repeat(16)] })).toEqual({
+      gameHash: sha256(launcherOnly).toString("hex"),
+      acceptedGameHashes: [],
+    });
+    expect(discInGameHash("v1.0.0")).toBe(true);
+    expect(discInGameHash("v1.0.1")).toBe(false);
+    expect(discInGameHash("v1.1.0")).toBe(false);
+    expect(discInGameHash(undefined)).toBe(false);
   });
 
   it("goes into queue_join as Brawlback's client sends it", () => {
