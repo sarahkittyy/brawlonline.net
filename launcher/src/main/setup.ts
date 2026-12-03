@@ -17,6 +17,7 @@ import os from "os";
 import path from "path";
 
 import type { AppUpdater } from "./app_updater";
+import { INSTALLER_LOG_FILE } from "./app_updater";
 import { getAppBootstrap } from "./bootstrap";
 import type { BrowserWindowManager } from "./browser_window_manager";
 import { checkIso, isoGameDataReader } from "./check_iso";
@@ -249,6 +250,9 @@ async function logFiles(
   // Whether the graphics driver reset (bug report #364: EmissaryRecomp closed on a lost Vulkan device).
   if (process.platform === "win32") {
     files.push({ name: "gpu-driver-events.txt", source: { text: await driverEventsText() } });
+    // The last update's installer log, also when the update came up on the new version (bug report
+    // #448: an update that left the old Dolphin.exe in the bundle). None when there is none.
+    files.push({ name: "launcher/update.log", source: { path: path.join(os.tmpdir(), INSTALLER_LOG_FILE) } });
   }
   // And on Linux, which program's GPU work hung the GPU (bug report #412: Mesa closed Dolphin, "context is lost").
   if (process.platform === "linux") {

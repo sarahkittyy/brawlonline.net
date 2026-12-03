@@ -17,7 +17,9 @@
 // 1069 of 1070 files, short by Dolphin.exe's 24.8 MB, and installing the launcher again did not help):
 // the error says so instead of only telling the player to reinstall. A bundle of another version
 // than the launcher's is refused too (bug report #326: launcher 0.2.8 installed in a OneDrive
-// folder kept the bundle of 0.1.129, whose Dolphin the matchmaking server turns away).
+// folder kept the bundle of 0.1.129, whose Dolphin the matchmaking server turns away). The manifest
+// can be new while Dolphin.exe is not (bug report #448), which only the executable's own
+// `--version` tells: the launcher checks it after the set-up (isOtherReleaseDolphin).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -187,6 +189,35 @@ function incompleteBundleMessage(files: number, manifest: DolphinBundleManifest)
 /** "0.2.8" of "0.2.8" and of "0.2.8-staging.abc" (a staging build's Dolphin, tools/staging). */
 function releaseOf(version: string): string {
   return version.trim().split(/[-+]/)[0];
+}
+
+/**
+ * Whether the installed Dolphin's own version (LocalInstallation.getDolphinVersion, `--version`'s
+ * semver) is another release than the launcher's. The manifest's version cannot tell: an update
+ * whose installer could not replace a file in use falls back to an extract that ignores errors
+ * (electron-builder's extractUsing7za), so the bundle can hold the new dolphin.json beside the old
+ * Dolphin.exe (bug report #448: launcher 0.2.30 whose Dolphin printed 0.2.26, and every search
+ * ended in "Close Dolphin and update to 0.2.30"). Only a semver is judged (a local build prints a
+ * commit).
+ */
+export function isOtherReleaseDolphin(dolphinVersion: string | undefined, launcherVersion: string): boolean {
+  const semver = dolphinVersion?.match(/\d+\.\d+\.\d+/)?.[0];
+  return semver != null && semver !== releaseOf(launcherVersion);
+}
+
+/** Why Play does not start a bundled Dolphin of another release than the launcher (bug report #448). */
+export function otherReleaseDolphinMessage(sourceDir: string, dolphinVersion: string, launcherVersion: string): string {
+  // <install folder>/resources/dolphin
+  const installFolder = path.dirname(path.dirname(sourceDir));
+  const oneDrive = inOneDriveFolder(sourceDir)
+    ? ` Choose a folder outside OneDrive: ${installFolder} is in one, and OneDrive can keep old files there.`
+    : "";
+  return (
+    `${PRODUCT_NAME}'s Dolphin is still version ${dolphinVersion}, not ${releaseOf(launcherVersion)}: the ` +
+    `launcher's last update could not replace it, so the server turns it away. Restart your computer, then ` +
+    `download ${PRODUCT_NAME} again from https://${BASE_DOMAIN} and install it over this one ` +
+    `(${installFolder}); your settings, games and save are kept.${oneDrive}`
+  );
 }
 
 /** Whether `dir` is in a folder OneDrive syncs ("OneDrive", or "OneDrive - <organization>"). */

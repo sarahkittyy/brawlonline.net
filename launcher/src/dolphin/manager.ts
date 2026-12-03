@@ -16,7 +16,7 @@ import type { MessageBoxOptions } from "electron";
 import { app, BrowserWindow, dialog } from "electron";
 import electronLog from "electron-log";
 import { existsSync } from "fs";
-import { mkdir, readdir, rename, rmdir, writeFile } from "fs/promises";
+import { mkdir, readdir, rename, rm, rmdir, writeFile } from "fs/promises";
 import { Observable, Subject } from "observable-fns";
 import path from "path";
 import { fileExists } from "utils/file_exists";
@@ -33,7 +33,13 @@ import { configIniOverrides, prepareEmissaryLaunch, seedPlaybackUserData } from 
 import type { EmissaryFallback, EmissaryJob } from "./emissary/types";
 import { clearInputDelayRequest, writeInputDelayRequest } from "./input_delay_handoff";
 import { brawlSaveDir, ensureBrawlSave, isUsableBrawlSave, listBrawlSaveFiles } from "./install/brawl_save";
-import { bundledDolphinSource, installBundledDolphin } from "./install/bundled_dolphin";
+import {
+  bundledDolphinSource,
+  DOLPHIN_MANIFEST_NAME,
+  installBundledDolphin,
+  isOtherReleaseDolphin,
+  otherReleaseDolphinMessage,
+} from "./install/bundled_dolphin";
 import { asDiskSpaceError, DiskSpaceError, isDiskFull } from "./install/disk_space";
 import { fetchLatestVersion } from "./install/fetch_latest_version";
 import { LocalDolphinInstallation } from "./install/local_installation";
@@ -187,9 +193,13 @@ export class DolphinManager {
   /** The Play start that is running, per boot choice: Play pressed again waits for it (repeat_play.ts). */
   private netplayStarts = new SharedStart<boolean, NetplayLaunchResult>();
   private versionCache = new Map<string, string>();
+  /** The `--version` runs the set-up started, per executable, while they run (versionCache after). */
+  private versionProbes = new Map<string, Promise<string | undefined>>();
   private bundledInstall: Promise<void> | null = null;
   /** Whether bundledInstall finished: one that did is redone when the executable has gone since. */
   private bundledInstallDone = false;
+  /** Whether the bundled Dolphin of another release (_otherReleaseBundledDolphin) was logged. */
+  private otherReleaseLogged = false;
   private projectPlusInstall: Promise<void> | null = null;
   /** True while Settings moves the game files (moveGameFiles): nothing may start Dolphin. */
   private movingGameFiles = false;
@@ -660,11 +670,23 @@ export class DolphinManager {
     const exePath = this.getDolphinExecutablePath(dolphinType);
     this._onComplete(dolphinType, this._cachedVersion(dolphinType));
     if (!this.versionCache.has(exePath)) {
-      void dolphinInstall.getDolphinVersion().then((version) => {
-        if (version) {
-          this.versionCache.set(exePath, version);
-        }
+      // The netplay and playback set-ups share the executable, and its one `--version` run.
+      let probe = this.versionProbes.get(exePath);
+      if (!probe) {
+        probe = dolphinInstall.getDolphinVersion().then((version) => {
+          this.versionProbes.delete(exePath);
+          if (version) {
+            this.versionCache.set(exePath, version);
+          }
+          return version;
+        });
+        this.versionProbes.set(exePath, probe);
+      }
+      void probe.then(async (version) => {
         this._onComplete(dolphinType, version);
+        if (dolphinType === DolphinLaunchType.NETPLAY) {
+          await this._otherReleaseBundledDolphin(version);
+        }
       });
     }
   }
@@ -1049,7 +1071,8 @@ export class DolphinManager {
     const netplayInstallation = this.getInstallation(DolphinLaunchType.NETPLAY);
     await this._repairBundledDolphin();
     const dolphinPath = await netplayInstallation.findDolphinExecutable();
-    await this._assertBrawlOnlineDolphin(DolphinLaunchType.NETPLAY);
+    // Dolphin without a game (its settings) opens on an old bundled build too.
+    await this._assertBrawlOnlineDolphin(DolphinLaunchType.NETPLAY, { forGame: launchGameOnPlay });
     await netplayInstallation.ensureUserFolder();
     await this._updateDolphinSettings(DolphinLaunchType.NETPLAY);
 
@@ -1929,13 +1952,28 @@ export class DolphinManager {
    * Refuses a Dolphin Settings name that is not Brawl Online's (Project+'s own, Slippi's, a mod's):
    * it boots the game and our online menus, but never answers their requests, so nothing connects
    * (bug report #15; the card "Brawl Online accepts the P+ netplay build off the website without
-   * errors"). The bundled build is ours. A version `--version` could not give is not judged.
+   * errors"). The bundled build is ours, but a game does not start on one of another release than
+   * the launcher (_otherReleaseBundledDolphin, bug report #448). A version `--version` could not
+   * give is not judged.
    */
-  private async _assertBrawlOnlineDolphin(dolphinType: DolphinLaunchType): Promise<void> {
+  private async _assertBrawlOnlineDolphin(
+    dolphinType: DolphinLaunchType,
+    { forGame = true }: { forGame?: boolean } = {},
+  ): Promise<void> {
+    const exePath = this.getDolphinExecutablePath(dolphinType);
     if (this.settingsManager.getDolphinPath(dolphinType) == null) {
+      // The bundled build: the version the set-up's `--version` printed, once it has. Replays
+      // still play on it (no server) and its settings open; online games cannot start.
+      if (dolphinType !== DolphinLaunchType.NETPLAY || !forGame) {
+        return;
+      }
+      const version = this.versionCache.get(exePath) ?? (await this.versionProbes.get(exePath));
+      const stale = await this._otherReleaseBundledDolphin(version);
+      if (stale) {
+        throw new Error(stale);
+      }
       return;
     }
-    const exePath = this.getDolphinExecutablePath(dolphinType);
     let version = this.versionCache.get(exePath);
     if (version == null) {
       version = await this.getInstallation(dolphinType).getDolphinVersion();
@@ -1947,6 +1985,45 @@ export class DolphinManager {
       log.warn(`Not starting ${exePath}: not Brawl Online's Dolphin (version: ${version})`);
       throw new Error(notBrawlOnlineDolphinMessage(exePath, version));
     }
+  }
+
+  /**
+   * Whether the installed bundled Dolphin (its `--version`) is another release than the launcher
+   * (bug report #448: an update left the old Dolphin.exe beside the new dolphin.json): the reason
+   * Play gives, else null. The install's dolphin.json goes, so the next start copies the bundle
+   * again (once the player installed the launcher over it, the bundle is whole, but the copy has
+   * the manifest of that version and may have the old executable's size).
+   */
+  private async _otherReleaseBundledDolphin(version: string | undefined): Promise<string | null> {
+    const source = bundledDolphinSource({
+      env: process.env,
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+    });
+    // A bundle given by hand (PPO_BUNDLED_DOLPHIN) may be any version; development installs none,
+    // and a Dolphin set in Settings > Dolphin is not the bundle's.
+    if (
+      !source ||
+      !app.isPackaged ||
+      process.env.PPO_BUNDLED_DOLPHIN?.trim() ||
+      this.settingsManager.getDolphinPath(DolphinLaunchType.NETPLAY) != null
+    ) {
+      return null;
+    }
+    if (!version || !isOtherReleaseDolphin(version, app.getVersion())) {
+      return null;
+    }
+    if (!this.otherReleaseLogged) {
+      this.otherReleaseLogged = true;
+      log.warn(
+        `The installed Dolphin prints version ${version}, not the launcher's ${app.getVersion()}: ` +
+          `the launcher's update left an old Dolphin in ${source}; installing it again on the next start`,
+      );
+    }
+    await rm(path.join(this.netplayFolder(), DOLPHIN_MANIFEST_NAME), { force: true }).catch((err) =>
+      log.warn(`Could not remove the installed Dolphin's ${DOLPHIN_MANIFEST_NAME}: ${err}`),
+    );
+    return otherReleaseDolphinMessage(source, version, app.getVersion());
   }
 
   /**
@@ -1992,6 +2069,10 @@ export class DolphinManager {
       })
         .then(({ action, manifest }) => {
           log.info(`Bundled Dolphin ${manifest.version}: ${action}`);
+          if (action === "installed") {
+            // A new copy prints its own version (_otherReleaseBundledDolphin judges it).
+            this.versionCache.delete(exe);
+          }
           this.bundledInstallDone = true;
         })
         .catch((err) => {

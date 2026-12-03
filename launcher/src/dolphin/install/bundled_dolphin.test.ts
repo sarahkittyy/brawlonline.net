@@ -9,6 +9,8 @@ import {
   bundleTotals,
   inOneDriveFolder,
   installBundledDolphin,
+  isOtherReleaseDolphin,
+  otherReleaseDolphinMessage,
   PROGRESS_BYTES_PER_FILE,
   readDolphinManifest,
 } from "./bundled_dolphin";
@@ -334,5 +336,28 @@ describe("bundledDolphinSource", () => {
     );
     expect(bundledDolphinSource({ env: {}, isPackaged: false, resourcesPath })).toBeNull();
     expect(bundledDolphinSource({ env: { PPO_BUNDLED_DOLPHIN: " /b " }, isPackaged: false, resourcesPath })).toBe("/b");
+  });
+});
+
+describe("isOtherReleaseDolphin", () => {
+  // Bug report #448: launcher 0.2.30 whose update left the Dolphin of 0.2.26 in its bundle.
+  it("judges the semver --version printed against the launcher's release", () => {
+    expect(isOtherReleaseDolphin("0.2.26", "0.2.30")).toBe(true);
+    expect(isOtherReleaseDolphin("0.2.30", "0.2.30")).toBe(false);
+    expect(isOtherReleaseDolphin("0.2.30", "0.2.30-staging.abc")).toBe(false);
+    expect(isOtherReleaseDolphin("0.2.31", "0.2.30")).toBe(true);
+  });
+
+  it("does not judge a version without a semver, or none", () => {
+    expect(isOtherReleaseDolphin("Project+ Dolphin 2332460493", "0.2.30")).toBe(false);
+    expect(isOtherReleaseDolphin(undefined, "0.2.30")).toBe(false);
+  });
+
+  it("tells the player to install the launcher over the folder it is in", () => {
+    const source = path.join(path.resolve("/games/Brawl Online"), "resources", "dolphin");
+    const message = otherReleaseDolphinMessage(source, "0.2.26", "0.2.30");
+    expect(message).toContain("version 0.2.26, not 0.2.30");
+    expect(message).toContain(path.resolve("/games/Brawl Online"));
+    expect(message).not.toContain("OneDrive");
   });
 });
