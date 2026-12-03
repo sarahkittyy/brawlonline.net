@@ -842,6 +842,68 @@ describe("Brawl Online's own Project+", () => {
     expect(m.builds().length).toBe(2);
   });
 
+  it("start their save from the catalog's, once, over a save their rooms made before it (items on)", async () => {
+    // Sarah's board, 2026-12-03: "the built in brawl mods don't use the default save on first boot, so people get
+    // items on and stuff".
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "netplay", "games", "rex");
+    const launcherPath = path.join(folder, "launcher", "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    const saveDir = path.join(folder, "save", "data");
+    await mkdir(path.dirname(launcherPath), { recursive: true });
+    await mkdir(saveDir, { recursive: true });
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card");
+    await writeFile(path.join(saveDir, "autosv0.bin"), "items off");
+    await writeFile(path.join(saveDir, "banner.bin"), "banner");
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "1", launcherPath, sdPath, saveDir }]);
+    const rex = () => m.builds().find((b) => b.catalogId === "rex")!;
+    await vi.waitFor(() => expect(rex().hash).toBeTruthy());
+    const user = path.join(tmp, "netplay", "User");
+    const data = titleDataDir(saveStoreDir(user, rex().hash!), "0001000052534245");
+    // A launcher from before saves: its rooms made the game's own save.
+    await mkdir(data, { recursive: true });
+    await writeFile(path.join(data, "autosv0.bin"), "items on");
+    await m.mods.playOffline(rex().id);
+    await m.closeAll();
+    expect(await readFile(path.join(data, "autosv0.bin"), "utf8")).toBe("items off");
+    expect(await readFile(path.join(data, "banner.bin"), "utf8")).toBe("banner");
+    const [backup] = await readdir(path.join(user, "SaveBackups", rex().hash!.slice(0, 16)));
+    expect(
+      await readFile(path.join(user, "SaveBackups", rex().hash!.slice(0, 16), backup, "data", "autosv0.bin"), "utf8"),
+    ).toBe("items on");
+    // What the game writes from then on is the player's: never replaced again.
+    await writeFile(path.join(data, "autosv0.bin"), "the player's rules");
+    await m.mods.playOffline(rex().id);
+    await m.closeAll();
+    expect(await readFile(path.join(data, "autosv0.bin"), "utf8")).toBe("the player's rules");
+  });
+
+  it("keep the save of the player's own copy of a catalog game, and give one only when it has none", async () => {
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "my REX");
+    const saveDir = path.join(tmp, "netplay", "games", "rex", "save", "data");
+    await mkdir(folder, { recursive: true });
+    await mkdir(saveDir, { recursive: true });
+    const launcherPath = path.join(folder, "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card");
+    await writeFile(path.join(saveDir, "autosv0.bin"), "items off");
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    const own = { id: "rex", name: "REX", release: "1", launcherPath, sdPath, saveDir, own: true };
+    await m.mods.setCatalogGames([own]);
+    const rex = () => m.builds().find((b) => b.catalogId === "rex")!;
+    await vi.waitFor(() => expect(rex().hash).toBeTruthy());
+    const data = titleDataDir(saveStoreDir(path.join(tmp, "netplay", "User"), rex().hash!), "0001000052534245");
+    await mkdir(data, { recursive: true });
+    await writeFile(path.join(data, "autosv0.bin"), "from their own Dolphin");
+    await m.mods.playOffline(rex().id);
+    await m.closeAll();
+    expect(await readFile(path.join(data, "autosv0.bin"), "utf8")).toBe("from their own Dolphin");
+  });
+
   it("makes a game the player added that is a catalog game file for file that game, its codes kept", async () => {
     const iso = await installPPlus();
     const folder = path.join(tmp, "my REX");

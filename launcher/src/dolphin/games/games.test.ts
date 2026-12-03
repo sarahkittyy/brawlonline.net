@@ -272,6 +272,35 @@ describe("the catalog", () => {
     expect(read([{ ...game, sources: [{ ...source, kind: "rar" }, source] }])[0].sources).toEqual([parsed]);
   });
 
+  it("reads a game's save, and leaves out one whose file names or sizes are not safe (the game stays)", () => {
+    const save = {
+      file: "rex/save-1.bin",
+      bytes: 10,
+      sha256: "d".repeat(64),
+      files: [
+        { name: "autosv0.bin", bytes: 4 },
+        { name: "banner.bin", bytes: 6 },
+      ],
+    };
+    expect(read([{ ...game, save }])[0].save).toEqual({
+      ...save,
+      file: undefined,
+      url: "https://host/games/rex/save-1.bin",
+    });
+    for (const bad of [
+      { ...save, files: [...save.files, { name: "../fst.bin", bytes: 1 }] },
+      { ...save, files: [...save.files, { name: "Banner.bin", bytes: 1 }] },
+      { ...save, files: [save.files[0]] },
+      { ...save, files: [...save.files, save.files[0]] },
+      { ...save, files: [...save.files, { name: "x.bin", bytes: 2 ** 40 }] },
+      { ...save, sha256: "nope" },
+    ]) {
+      const [rex] = read([{ ...game, save: bad }]);
+      expect(rex.id).toBe("rex");
+      expect(rex.save).toBeUndefined();
+    }
+  });
+
   it("throws on what is no catalog", () => {
     expect(() => parseCatalog("<html>", "https://host/")).toThrow();
     expect(() => parseCatalog("{}", "https://host/")).toThrow();
@@ -321,8 +350,8 @@ describe("the games on this computer", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  /** A store with one game, and a Games over it. */
-  function setUp(card: Buffer, release: string) {
+  /** A store with one game, and a Games over it; `save`: the game's save, its files by name. */
+  function setUp(card: Buffer, release: string, save?: Record<string, Buffer>) {
     const launcher = Buffer.from(`launcher of ${release}`);
     const pack = makePack(card);
     const base = "https://store.test/";
@@ -331,6 +360,10 @@ describe("the games on this computer", () => {
       [`${base}rex/card.index`]: pack.index,
       [`${base}rex/card.pack.000`]: pack.parts[0],
     };
+    const savePacked = save ? zlib.deflateRawSync(Buffer.concat(Object.values(save))) : null;
+    if (savePacked) {
+      files[`${base}rex/save.bin`] = savePacked;
+    }
     const catalog = {
       format: 1,
       games: [
@@ -351,6 +384,16 @@ describe("the games on this computer", () => {
             index: { file: "rex/card.index", bytes: pack.index.length, sha256: sha(pack.index) },
             parts: [{ file: "rex/card.pack.000", bytes: pack.parts[0].length }],
           },
+          ...(save && savePacked
+            ? {
+                save: {
+                  file: "rex/save.bin",
+                  bytes: savePacked.length,
+                  sha256: sha(savePacked),
+                  files: Object.entries(save).map(([name, data]) => ({ name, bytes: data.length })),
+                },
+              }
+            : {}),
         },
       ],
     };
@@ -400,6 +443,45 @@ describe("the games on this computer", () => {
     await two.games.remove("rex");
     expect(await two.games.installed()).toEqual([]);
     expect((await two.games.state()).games[0].status).toBe("notInstalled");
+  });
+
+  it("gets the game's save with it, and a save the catalog gained after the game was installed", async () => {
+    const card = makeCard(8, 3);
+    const save = { "autosv0.bin": Buffer.from("rules: items off"), "banner.bin": Buffer.alloc(0x72a0, 7) };
+    const one = setUp(card, "1", save);
+    await one.games.install("rex");
+    const [installed] = await one.games.installed();
+    expect(installed.saveDir).toBe(path.join(dir, "games", "rex", "save", "data"));
+    expect((await readdir(installed.saveDir!)).sort()).toEqual(["autosv0.bin", "banner.bin"]);
+    expect((await readFile(path.join(installed.saveDir!, "autosv0.bin"))).equals(save["autosv0.bin"])).toBe(true);
+    // Once there, not fetched again.
+    const asked = one.store.asked["https://store.test/rex/save.bin"];
+    await one.games.fetchSaves();
+    expect(one.store.asked["https://store.test/rex/save.bin"]).toBe(asked);
+
+    // Installed by a launcher from before saves: the save comes at the next start, the card is not touched.
+    await rm(path.join(dir, "games", "rex", "save"), { recursive: true });
+    const record = JSON.parse(await readFile(path.join(dir, "games", "rex", "installed.json"), "utf8"));
+    delete record.save;
+    await writeFile(path.join(dir, "games", "rex", "installed.json"), JSON.stringify(record));
+    expect((await one.games.installed())[0].saveDir).toBeUndefined();
+    const newer = { ...save, "autosv0.bin": Buffer.from("rules: stock") };
+    const two = setUp(card, "1", newer);
+    installedSeen = [];
+    await two.games.fetchSaves();
+    expect(two.store.asked["https://store.test/rex/card.pack.000"]).toBeUndefined();
+    expect(installedSeen[0][0].saveDir).toBe(installed.saveDir);
+    expect((await readFile(path.join(installed.saveDir!, "autosv0.bin"))).toString()).toBe("rules: stock");
+  });
+
+  it("installs a game whose save is not what the catalog says, without the save", async () => {
+    const card = makeCard(8, 4);
+    const { games, state } = setUp(card, "1", { "banner.bin": Buffer.alloc(16, 1) });
+    state.files["https://store.test/rex/save.bin"] = zlib.deflateRawSync(Buffer.alloc(16, 2));
+    await games.install("rex");
+    const [installed] = await games.installed();
+    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
+    expect(installed.saveDir).toBeUndefined();
   });
 
   it("does not list a game whose download stopped, and goes on with it the next time", async () => {

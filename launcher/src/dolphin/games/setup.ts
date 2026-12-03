@@ -68,6 +68,11 @@ export default function setupGamesIpc({
     void games()
       .adoptOwnCopies()
       .catch((err) => log.warn(`the player's own copies of games could not be checked: ${err}`));
+  // Games installed before the catalog had their save get it (the games manager starts their saves from it).
+  const fetchSaves = () =>
+    void games()
+      .fetchSaves()
+      .catch((err) => log.warn(`the games' saves could not be downloaded: ${err}`));
   mods.onEvent((event) => {
     if (event.type !== "state") {
       return;
@@ -88,6 +93,7 @@ export default function setupGamesIpc({
     try {
       await mods.setCatalogGames(await games().installed());
       adoptOwnCopies();
+      fetchSaves();
     } catch (err) {
       log.warn(`the downloaded games could not be listed: ${err}`);
     }

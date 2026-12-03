@@ -180,6 +180,12 @@ async function isFile(file: string): Promise<boolean> {
   return !!(await stat(file).catch(() => null))?.isFile();
 }
 
+/**
+ * In a build's save store (`<User>/Saves/<16 hex>/`, beside its `title` folder) once it has started from its catalog
+ * game's save (`seedCatalogSave`): the game's id. Dolphin copies only the title's save out of a store.
+ */
+export const CATALOG_SAVE_MARK = ".catalog-save";
+
 /** The same file (Windows and macOS do not tell "User" from "user"). */
 function samePath(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) {
@@ -1619,6 +1625,44 @@ export class ModsManager {
     log.warn(`${build.name} starts from the save in its Dolphin folder: ${source} (${result.save.files} files)`);
   }
 
+  /**
+   * A catalog game's save store starts from the catalog's save of it, its makers' own (their rules: items off), once
+   * (`CATALOG_SAVE_MARK`). Before the catalog had saves a game's first room made a new save with Brawl's own rules
+   * (Sarah's board, 2026-12-03: "the built in brawl mods don't use the default save on first boot, so people get
+   * items on and stuff"), so a store's save from before is replaced too, once, and kept in SaveBackups. The player's
+   * own copy of a game (`own`) keeps the save it came with (`importSaveNearBuild`); the catalog's goes in only when
+   * its store has none.
+   */
+  private async seedCatalogSave(build: ModBuild): Promise<void> {
+    const game = build.catalogId ? this.catalogGames?.find((g) => g.id === build.catalogId) : undefined;
+    if (!game?.saveDir || !build.hash || !build.titleId || build.platform !== "wii") {
+      return;
+    }
+    const userFolder = this.dolphin.netplayUserFolder();
+    const store = saveStoreDir(userFolder, build.hash);
+    const mark = path.join(store, CATALOG_SAVE_MARK);
+    if (await isFile(mark)) {
+      return;
+    }
+    const current = await summarizeSave(titleDataDir(store, build.titleId));
+    if (game.own && current.files > 0) {
+      log.info(`${build.name} keeps the save of the player's own copy (${current.files} files)`);
+    } else {
+      const result = await importSave({
+        source: game.saveDir,
+        titleId: build.titleId,
+        userFolder,
+        buildHash: build.hash,
+      });
+      log.warn(
+        `${build.name} starts from its catalog's save (${result.save.files} files)` +
+          (result.backup ? `; the save it had is in ${result.backup}` : ""),
+      );
+    }
+    await mkdir(store, { recursive: true });
+    await writeFile(mark, `${game.id}\n`, "utf8");
+  }
+
   /** The save in the Dolphin folder the build's launcher or SD card is in (`findDolphinSaveNear`),
    * null for none. Not P+'s own save (a card in the netplay User folder): no build starts from it
    * (template_saves.ts). */
@@ -1657,6 +1701,9 @@ export class ModsManager {
     if (this.dolphin.isNetplayRunning() && !(await this.dolphin.closeNetplayForOtherGame())) {
       throw new Error(this.dolphin.netplayOpenMessage());
     }
+    await this.seedCatalogSave(build).catch((err) =>
+      log.warn(`starting ${build.name}'s save from its catalog's: ${err}`),
+    );
     await this.dolphin.launchModsDolphin(build, room, () => this.onDolphinClosed(), offline);
     this.running = true;
     this.offline = room === null;

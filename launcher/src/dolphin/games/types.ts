@@ -58,7 +58,16 @@ export type CatalogGame = {
   };
   /** Its makers' downloads, tried before our store (absent: our store only). */
   sources?: CatalogSource[];
+  /** The save the game starts from, its makers' own (their rules: items off), from our store. */
+  save?: CatalogSave;
 };
+
+/**
+ * A game's save as its makers ship it in their Dolphin (Sys/NetplaySave): without it a game's first room made a new
+ * save, with Brawl's own rules (items on). One file in our store, the save's files one after another, deflated (raw);
+ * `files` says where each ends. Its files go into the title's `data` folder.
+ */
+export type CatalogSave = StoreFile & { sha256: string; files: { name: string; bytes: number }[] };
 
 /** What a first install of `game` downloads: from its makers' first download, else from our store. */
 export function gameDownloadBytes(game: CatalogGame): number {
@@ -89,6 +98,8 @@ export type InstalledGame = {
   missing?: boolean;
   /** A download of it that did not finish (cancelled, failed, or running): not a game to play. */
   partial?: boolean;
+  /** The catalog's save of it (`CatalogSave`), as files: a NAND title's `data` folder. */
+  saveDir?: string;
 };
 
 /**

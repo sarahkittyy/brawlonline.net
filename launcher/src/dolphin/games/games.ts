@@ -2,7 +2,7 @@
 // download that gets a game or brings it up to date.
 //
 // A game lives in `<games>/<id>/`: `installed.json` (what release its files are), `launcher/<the launcher's own
-// name>` and `sd.raw`. `installed.json` is written with `complete: false` before its files are touched and
+// name>`, `sd.raw`, and `save/data/` (the catalog's save of it, its makers' own, when the catalog has one). `installed.json` is written with `complete: false` before its files are touched and
 // `complete: true` after, so a download that stopped (a cancel, a crash, the power) is seen as one and carried on.
 // A game the player added themselves that is a catalog game file for file is that game, used where its files are
 // (`own` in `installed.json`): nothing is downloaded or copied (Sarah's board, 2026-12-02: "if a player adds a mod
@@ -13,6 +13,7 @@
 import { createHash } from "crypto";
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "fs/promises";
 import path from "path";
+import zlib from "zlib";
 
 import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod } from "../brawlback/remote_zip";
 import { parseCatalog, parseCatalogIcons } from "./catalog";
@@ -22,6 +23,7 @@ import type { CatalogGame, CatalogIcon, CatalogSource, GameEntry, GameJob, Games
 
 export const GAMES_FOLDER = "games";
 const INSTALLED_NAME = "installed.json";
+const SAVE_FOLDER = "save";
 const CATALOG_CACHE_NAME = "catalog.json";
 /** A catalog read less than this long ago is not read again by a plain look. */
 const CATALOG_FRESH_MS = 60_000;
@@ -44,6 +46,11 @@ const describeRoute = (route: Route) => (route.kind === "store" ? "our store" : 
 const isFile = (file: string) =>
   stat(file).then(
     (s) => s.isFile(),
+    () => false,
+  );
+const isDirectory = (dir: string) =>
+  stat(dir).then(
+    (s) => s.isDirectory(),
     () => false,
   );
 
@@ -73,6 +80,8 @@ type InstalledRecord = {
   complete: boolean;
   /** The player's own copy of the game, used where it is: its two files. */
   own?: { launcherPath: string; sdPath: string };
+  /** The SHA-256 of the catalog's save whose files are in `save/data/`. */
+  save?: string;
 };
 
 export type GamesOptions = {
@@ -181,6 +190,11 @@ export class Games {
     return (await isFile(files.launcherPath)) && (await isFile(files.sdPath));
   }
 
+  /** The catalog's save of the game, as a NAND title's `data` folder. */
+  private saveDir(id: string): string {
+    return path.join(this.folder(id), SAVE_FOLDER, "data");
+  }
+
   private paths(id: string, launcherName: string): { launcherPath: string; sdPath: string } {
     return {
       launcherPath: path.join(this.folder(id), "launcher", launcherName),
@@ -210,6 +224,7 @@ export class Games {
           ...this.filesOf(id, record),
           ...(record.cardRoot ? { cardRoot: record.cardRoot } : {}),
           ...(record.own ? { own: true } : {}),
+          ...(record.save && (await isDirectory(this.saveDir(id))) ? { saveDir: this.saveDir(id) } : {}),
           ...((await this.filesHere(id, record)) ? {} : { missing: true }),
         });
       } else if (record) {
@@ -284,6 +299,10 @@ export class Games {
     const record = await this.record(id);
     const here = !!record?.complete && (await this.filesHere(id, record));
     if (here && record!.release === game.release) {
+      // Installed by a launcher from before saves (or before the catalog had this one).
+      if (await this.fetchSave(game)) {
+        await this.options.onInstalled?.(await this.installed());
+      }
       return this.state();
     }
     // The player's own copy of this very release: the game, where it is.
@@ -361,6 +380,7 @@ export class Games {
         await rm(leftover, { force: true });
       }
       await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify({ ...next, complete: true }, null, 2));
+      await this.fetchSave(game, signal);
     } catch (err) {
       const cancelled = signal.aborted;
       this.error = cancelled ? null : { id, message: err instanceof Error ? err.message : String(err) };
@@ -411,6 +431,7 @@ export class Games {
     };
     await mkdir(this.folder(game.id), { recursive: true });
     await writeFile(path.join(this.folder(game.id), INSTALLED_NAME), JSON.stringify(record, null, 2));
+    await this.fetchSave(game);
     this.error = null;
     this.log(`${game.name} ${game.release} is the player's own copy at ${copy.sdPath}: used where it is`);
     await this.options.onInstalled?.(await this.installed());
@@ -433,6 +454,73 @@ export class Games {
     });
     this.running = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * The catalog's saves of the games on this computer that do not have theirs (installed by a launcher from before
+   * saves, or before the catalog had one). Runs between downloads.
+   */
+  fetchSaves(): Promise<void> {
+    const run = this.running.then(async () => {
+      let fetched = false;
+      for (const game of await this.readCatalog(false)) {
+        fetched = (await this.fetchSave(game)) || fetched;
+      }
+      if (fetched) {
+        await this.options.onInstalled?.(await this.installed());
+      }
+    });
+    this.running = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * The catalog's save of an installed game (`CatalogSave`) into `save/data/`, unless the one there is it; true when
+   * it was fetched. One that can't be had is logged and left out: the game plays without it (its rooms' first save is
+   * then the game's own), and the next start tries again. Only a cancel throws.
+   */
+  private async fetchSave(game: CatalogGame, signal?: AbortSignal): Promise<boolean> {
+    const save = game.save;
+    const record = await this.record(game.id);
+    const dir = this.saveDir(game.id);
+    if (!save || !record?.complete || (record.save === save.sha256 && (await isDirectory(dir)))) {
+      return false;
+    }
+    const staging = `${dir}.part`;
+    try {
+      const fetchRange = this.options.fetchRange ?? httpRangeFetch(this.fetchFn);
+      const packed = await fetchRange(save.url, 0, save.bytes - 1, signal);
+      if (createHash("sha256").update(packed).digest("hex") !== save.sha256) {
+        throw new GamesError("the save is not what the list of games says");
+      }
+      const total = save.files.reduce((n, f) => n + f.bytes, 0);
+      const raw = zlib.inflateRawSync(packed, { maxOutputLength: Math.max(1, total) });
+      if (raw.length !== total) {
+        throw new GamesError("the save is not what the list of games says");
+      }
+      await rm(staging, { recursive: true, force: true });
+      await mkdir(staging, { recursive: true });
+      let at = 0;
+      for (const file of save.files) {
+        await writeFile(path.join(staging, file.name), raw.subarray(at, at + file.bytes));
+        at += file.bytes;
+      }
+      await rm(dir, { recursive: true, force: true });
+      await rename(staging, dir);
+      await writeFile(
+        path.join(this.folder(game.id), INSTALLED_NAME),
+        JSON.stringify({ ...record, save: save.sha256 }, null, 2),
+      );
+      this.log(`${game.name} ${game.release}: its save (${save.files.length} files) is in ${dir}`);
+      return true;
+    } catch (err) {
+      await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+      if (signal?.aborted) {
+        throw err;
+      }
+      this.log(`${game.name} ${game.release}: its save could not be downloaded (${err})`);
+      return false;
+    }
   }
 
   /** An update of a game that was the player's own copy: their card copied in as the one the new release's
