@@ -193,7 +193,12 @@ A match's Dolphin is started as Brawlback's client starts it: `--user <User> --b
 launcher DOL, the card, the disc, an empty NAND folder of its own (every player starts from
 Dolphin's bundled save) and the **session fingerprint**: a SHA-256 over what both players must
 share. Brawlback's Dolphin refuses a peer whose fingerprint differs, so ours must be exactly what
-Brawlback's client computes; `protocol.test.ts` holds a ticket that client wrote.
+Brawlback's client computes; `protocol.test.ts` holds a ticket that client wrote. The Gecko codes
+file goes in as Brawlback's client in the installed release hashes it (`codesHashing`): v1.0.0
+hashes the file as it lies and ships Project+'s with CRLF on Windows, LF on Linux, so Windows and
+Linux players never matched ("This player is not part of the managed match roster.", bug #435);
+ours hash the Windows file on every system with v1.0.0, and every CRLF as LF after it, as their
+client c29ed8f does.
 
 Before each match the player's controls are copied from the netplay Dolphin's User folder (§11);
 the volume too, and the video backend, internal resolution and fullscreen go into the ticket.

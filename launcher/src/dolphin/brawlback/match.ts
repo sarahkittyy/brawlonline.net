@@ -18,7 +18,7 @@ import type {
   TicketGame,
   TicketVideo,
 } from "./protocol";
-import { launchTicket, parseDolphinStatus, PPLUS_TICKET_GAME } from "./protocol";
+import { codesHashing, launchTicket, parseDolphinStatus, PPLUS_TICKET_GAME } from "./protocol";
 import { ourGameGeometry, writeQtGeometry } from "./qt_geometry";
 
 export { readIniValue, setIniValues } from "./ini_text";
@@ -171,6 +171,8 @@ export async function runMatch(opts: {
   saveReplays: boolean;
   /** The launcher's Music setting (on when not given). */
   music?: boolean;
+  /** The installed Brawlback release (its tag): how its client fingerprints the codes file. */
+  release?: string;
   /** Extra Dolphin arguments (tests: window place, sound off). */
   extraArgs?: readonly string[];
   onStatus?: (status: DolphinStatus) => void;
@@ -202,6 +204,7 @@ export async function runMatch(opts: {
     },
     video: opts.video,
     geckoCodes,
+    codesHashing: codesHashing(opts.release),
     saveReplays: opts.saveReplays,
     music: opts.music,
     game: game.ticket,

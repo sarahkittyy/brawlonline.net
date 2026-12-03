@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { MatchFound } from "./protocol";
 import {
   BRAWLBACK_PPLUS_CARD,
+  codesHashing,
   gameHashes,
   launchTicket,
   parseDolphinStatus,
@@ -15,7 +16,7 @@ import {
 } from "./protocol";
 
 // A ticket Brawlback's own client v1.0.0 wrote for this match (its headless
-// `--build-brawlback-ticket-from-launch-request`), with the project-plus codes.ini it ships:
+// `--build-brawlback-ticket-from-launch-request`), with the project-plus codes.ini its Windows zip ships:
 // its session_fingerprint is what ours must be, or its Dolphin refuses ours as a peer.
 const CODES = "[Gecko]\r\n$[Brawlback] Preserve Tags In Replays\r\n0404B140 38A00000\r\n";
 const CLIENT_FINGERPRINT = "65ff80861f37a1dde01784d57db9e2e7fecc252713a2f79676febe009a707da2";
@@ -65,13 +66,35 @@ const video = { backend: "D3D" as const, internalResolution: 1, aspectRatio: 5, 
 
 describe("the launch ticket", () => {
   it("has the session fingerprint Brawlback's own client computes", () => {
-    const ticket = launchTicket({ match, paths, video, geckoCodes: Buffer.from(CODES), saveReplays: true });
+    const ticket = launchTicket({
+      match,
+      paths,
+      video,
+      geckoCodes: Buffer.from(CODES),
+      codesHashing: "windows-1.0.0",
+      saveReplays: true,
+    });
     expect(ticket.session_fingerprint).toBe(CLIENT_FINGERPRINT);
   });
 
   it("turns their Dolphin's music off for this player only when the launcher's Music is off", () => {
-    const on = launchTicket({ match, paths, video, geckoCodes: Buffer.from(CODES), saveReplays: true });
-    const off = launchTicket({ match, paths, video, geckoCodes: Buffer.from(CODES), saveReplays: true, music: false });
+    const on = launchTicket({
+      match,
+      paths,
+      video,
+      geckoCodes: Buffer.from(CODES),
+      codesHashing: "windows-1.0.0",
+      saveReplays: true,
+    });
+    const off = launchTicket({
+      match,
+      paths,
+      video,
+      geckoCodes: Buffer.from(CODES),
+      codesHashing: "windows-1.0.0",
+      saveReplays: true,
+      music: false,
+    });
     expect(on.disable_project_plus_music).toBe(false);
     expect(off.disable_project_plus_music).toBe(true);
     // A player's own: a peer with the other Music setting still plays with them.
@@ -79,7 +102,14 @@ describe("the launch ticket", () => {
   });
 
   it("carries the match, the files and no fields of its own", () => {
-    const ticket = launchTicket({ match, paths, video, geckoCodes: Buffer.from(CODES), saveReplays: true });
+    const ticket = launchTicket({
+      match,
+      paths,
+      video,
+      geckoCodes: Buffer.from(CODES),
+      codesHashing: "windows-1.0.0",
+      saveReplays: true,
+    });
     expect(ticket).toMatchObject({
       schema_version: 1,
       mode: "netplay",
@@ -110,6 +140,7 @@ describe("the launch ticket", () => {
           paths,
           video,
           geckoCodes: Buffer.from(CODES),
+          codesHashing: "windows-1.0.0",
           saveReplays: true,
         }),
       ),
@@ -127,6 +158,7 @@ describe("the launch ticket", () => {
       rollbackWindowOverride: undefined,
       frameBoundary: 1,
       geckoCodes: Buffer.from(CODES),
+      codesHashing: "windows-1.0.0" as const,
       cardBytes: BRAWLBACK_PPLUS_CARD.bytes,
       cardSha256: BRAWLBACK_PPLUS_CARD.sha256,
     };
@@ -146,9 +178,37 @@ describe("the launch ticket", () => {
       paths: { ...paths, card: "E:\\other\\sd.raw", nand: "E:\\other\\nand" },
       video: { ...video, backend: "Vulkan", fullscreen: true },
       geckoCodes: Buffer.from(CODES),
+      codesHashing: "windows-1.0.0",
       saveReplays: false,
     });
     expect(second.session_fingerprint).toBe(CLIENT_FINGERPRINT);
+  });
+});
+
+describe("the Gecko codes in the fingerprint (bug #435)", () => {
+  // Brawlback v1.0.0's Linux zip has the same codes.ini with LF line ends.
+  const LINUX_CODES = CODES.replace(/\r\n/g, "\n");
+  const OTHER_CODES = "[Gecko]\n$Other\n04000000 60000000\n";
+  const ticket = (codes: string, hashing: "windows-1.0.0" | "lf") =>
+    launchTicket({ match, paths, video, geckoCodes: Buffer.from(codes), codesHashing: hashing, saveReplays: true });
+
+  it("are hashed as v1.0.0's Windows zip has them on every system, with that release", () => {
+    expect(codesHashing("v1.0.0")).toBe("windows-1.0.0");
+    expect(ticket(LINUX_CODES, "windows-1.0.0").session_fingerprint).toBe(CLIENT_FINGERPRINT);
+    // A file v1.0.0 ships with the same line ends everywhere (vBrawl's) is hashed as it lies.
+    expect(ticket(OTHER_CODES, "windows-1.0.0").session_fingerprint).toBe(
+      ticket(OTHER_CODES, "lf").session_fingerprint,
+    );
+  });
+
+  it("are hashed with every CRLF as LF by later releases, as their client does", () => {
+    expect(codesHashing("v1.0.1")).toBe("lf");
+    expect(codesHashing("v1.1.0")).toBe("lf");
+    expect(codesHashing(undefined)).toBe("lf");
+    const lf = ticket(LINUX_CODES, "lf").session_fingerprint;
+    expect(ticket(CODES, "lf").session_fingerprint).toBe(lf);
+    expect(lf).not.toBe(CLIENT_FINGERPRINT);
+    expect(ticket(LINUX_CODES.replace("38A00000", "38A00001"), "lf").session_fingerprint).not.toBe(lf);
   });
 });
 
@@ -330,6 +390,7 @@ describe("vanilla Brawl, Brawlback's other bundled game", () => {
       paths,
       video,
       geckoCodes: Buffer.from(VBRAWL_CODES),
+      codesHashing: "windows-1.0.0",
       saveReplays: true,
       game: { gameId: "ID-vBrawl Netplay Launcher", replayName: "Brawl", cardBytes: 702545920, cardSha256: null },
     });

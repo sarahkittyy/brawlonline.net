@@ -721,6 +721,7 @@ export class Brawlback {
             fullscreen: false,
           },
           geckoCodes: null,
+          codesHashing: "lf",
           saveReplays: false,
           game: (await pplusMatchGame(this.files)).ticket,
         });
@@ -1540,6 +1541,7 @@ export class Brawlback {
         video,
         saveReplays: this.opts.saveReplays(),
         music: this.opts.music?.() ?? true,
+        release: this.install.dolphin?.version,
         extraArgs: this.opts.dolphinArgs,
         log: this.opts.log,
         onStatus: (status) => {

@@ -358,6 +358,43 @@ export type LaunchTicket = {
 };
 
 /**
+ * How a game's Gecko codes file goes into the session fingerprint (`codesHashing`): as v1.0.0's
+ * Windows zip has it, or with every CRLF as LF.
+ */
+export type CodesHashing = "windows-1.0.0" | "lf";
+
+/**
+ * Brawlback v1.0.0's Windows zip ships Project+'s codes.ini with CRLF line ends, its Linux zip the
+ * same lines with LF (vBrawl's is LF in both), and v1.0.0's client hashes the file as it lies:
+ * this is the Windows one's SHA-256, by its LF form's.
+ */
+const V1_0_0_WINDOWS_CODES = new Map([
+  [
+    "0c81dc78e161849f66ec74353b4b6c1f7be4a75c693917e6e2dc31d9d6871280",
+    "0a188972ed39ed5bf8df22ebf20cc531e95dc51bfdb94864aff2db08570cb43c",
+  ],
+]);
+
+/**
+ * How Brawlback's own client in `release` (its tag) hashes the codes file. v1.0.0's tickets
+ * differ between Windows and Linux players (the joining one's Dolphin is refused with "This
+ * player is not part of the managed match roster.", bug #435), so ours hash the Windows zip's
+ * file on every system: a Linux player here plays Brawlback's Windows players (most of them) and
+ * every player of ours. Later releases hash every CRLF as LF (client c29ed8f, "Fix for line
+ * endings causing missmatches on linux vs win", in 1.0.1), and so do ours with them.
+ */
+export function codesHashing(release: string | undefined): CodesHashing {
+  return /^v?1\.0\.0$/.test(release ?? "") ? "windows-1.0.0" : "lf";
+}
+
+function codesSha256(codes: Buffer, hashing: CodesHashing): string {
+  const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
+  // Only CRLF pairs become LF; a lone CR stays, as in their client.
+  const lf = sha256(Buffer.from(codes.toString("latin1").replace(/\r\n/g, "\n"), "latin1"));
+  return hashing === "lf" ? lf : V1_0_0_WINDOWS_CODES.get(lf) ?? sha256(codes);
+}
+
+/**
  * What both players' tickets must agree on (lib.rs managed_session_fingerprint): Dolphin refuses
  * a peer whose fingerprint differs. Brawlback's client hashes a serde_json object, whose keys
  * come out sorted, so the keys here are in that order and must stay so.
@@ -372,6 +409,8 @@ export function sessionFingerprint(opts: {
   rollbackWindowOverride: number | undefined;
   frameBoundary: number;
   geckoCodes: Buffer | null;
+  /** How they are hashed (`codesHashing`). */
+  codesHashing: CodesHashing;
   /** The SD card's size, null for a game without one. */
   cardBytes: number | null;
   /** Project+'s card only (the one image every player must have): its SHA-256. Null for others. */
@@ -384,7 +423,7 @@ export function sessionFingerprint(opts: {
     game_id: opts.gameId,
     game_platform: opts.gamePlatform,
     game_revision: opts.gameRevision,
-    gecko_codes_sha256: opts.geckoCodes ? createHash("sha256").update(opts.geckoCodes).digest("hex") : null,
+    gecko_codes_sha256: opts.geckoCodes ? codesSha256(opts.geckoCodes, opts.codesHashing) : null,
     input_delay_mode: opts.inputDelayMode,
     players: opts.players.map((player) => ({
       controller_profile: player.controller_profile,
@@ -451,6 +490,8 @@ export function launchTicket(opts: {
   video: TicketVideo;
   /** The game's Gecko codes file (`paths.geckoCodes`), null without one. */
   geckoCodes: Buffer | null;
+  /** The installed Brawlback release's way of hashing them (`codesHashing`). */
+  codesHashing: CodesHashing;
   saveReplays: boolean;
   /** The launcher's Music setting: off turns on their Dolphin's own music-off (only this player's). */
   music?: boolean;
@@ -519,6 +560,7 @@ export function launchTicket(opts: {
     rollbackWindowOverride: ticket.rollback_window_override,
     frameBoundary: ticket.frame_boundary,
     geckoCodes: opts.geckoCodes,
+    codesHashing: opts.codesHashing,
     cardBytes: game.cardBytes,
     cardSha256: game.cardSha256,
   });
