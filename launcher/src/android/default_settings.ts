@@ -21,6 +21,9 @@ export function androidDefaultSettings(paths: { replays: string; disc?: string }
       launchGameOnPlay: true,
       playProjectPlusWith: "emissary",
       emissaryAutoUpdate: false,
+      // Brawlback's Dolphin is a desktop program: no crossplay search and no Brawlback button on a phone.
+      brawlbackCrossplay: false,
+      hideBrawlbackOnHome: true,
       // 3 frames, fixed: a phone's re-run frames cost more, so fewer rollbacks (EmissaryRecomp docs/android.md).
       inputDelay: 3,
       matchMobile: true,
@@ -28,6 +31,8 @@ export function androidDefaultSettings(paths: { replays: string; disc?: string }
       disableChat: false,
       quickChat: [...DEFAULT_QUICK_CHAT],
       potatoMode: false,
+      disableScreenShake: false,
+      redFlashLCancel: false,
       enableStreamGames: true,
       netplayNetwork: "",
       closeDolphinAfterSpectating: true,
