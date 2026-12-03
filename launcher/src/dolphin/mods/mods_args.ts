@@ -29,13 +29,20 @@ export type ModsRoomArg =
       sd_listing?: string;
     };
 
+/** Where a game played offline keeps its save: the store a room's session starts from and writes back to
+ * (`<User>/Saves/<16 hex>`, save_import.ts), so offline and rooms play the same save. A Wii game's store is laid out
+ * as a NAND (`title/<hi>/<lo>/data`) and is its NAND; a GameCube game's memory card is the store's `GC` folder. */
+export type ModsOfflineSaves = { wiiNand: string } | { gcCard: string };
+
 export type ModsArgsInput = {
   /** Arguments selecting the User folder (`-u <User>`), shared with Play (the login, the settings). */
   userArgs: string[];
   build: Pick<ModBuild, "discPath" | "launcherPath" | "sdPath">;
   /** The mod's own Dolphin folder's HD textures (mod_textures.ts), or null for the User folder's. */
   textures?: ModTextures | null;
-  room: ModsRoomArg;
+  /** The room to open or join; null: the game alone, offline (Other Games' "Play offline"), on `offline`'s save. */
+  room: ModsRoomArg | null;
+  offline?: ModsOfflineSaves;
   testMode: Pick<TestModeOptions, "active" | "harnessPort" | "dolphinExtraArgs">;
 };
 
@@ -53,6 +60,7 @@ function configPath(file: string, what: string): string {
  * `Load` folder with custom textures on when it has a pack for the game, the disc as the default
  * ISO (a launcher `.dol` boots it), the launcher or the disc itself as what to boot, and the room.
  * Settings go in Dolphin's command-line config layer (`-C`), not its ini files, so Play keeps P+'s.
+ * Offline (no room): the game's own save store instead of the User folder's NAND, whose Brawl save is P+'s.
  */
 export function buildModsDolphinArgs(input: ModsArgsInput): string[] {
   const { build } = input;
@@ -77,7 +85,19 @@ export function buildModsDolphinArgs(input: ModsArgsInput): string[] {
   const disc = configPath(build.discPath, "disc");
   args.push("-C", `Dolphin.Core.DefaultISO=${disc}`);
   args.push("-e", build.launcherPath ? path.resolve(build.launcherPath) : disc);
-  args.push("--mods-room", JSON.stringify(input.room));
+  if (input.room) {
+    args.push("--mods-room", JSON.stringify(input.room));
+  } else if (input.offline && "wiiNand" in input.offline) {
+    args.push("-C", `Dolphin.General.NANDRootPath=${configPath(input.offline.wiiNand, "save")}`);
+  } else if (input.offline) {
+    // The override is the card's folder as it is (GCIFolderAPath would get a region folder added): a GCI folder card.
+    args.push(
+      "-C",
+      "Dolphin.Core.SlotA=8",
+      "-C",
+      `Dolphin.Core.GCIFolderAPathOverride=${configPath(input.offline.gcCard, "save")}`,
+    );
+  }
   if (input.testMode.active) {
     if (input.testMode.harnessPort !== null) {
       args.push("--harness-port", String(input.testMode.harnessPort));

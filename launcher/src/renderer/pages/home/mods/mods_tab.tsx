@@ -35,7 +35,7 @@ import {
   watchBrawlbackRooms,
 } from "@/lib/brawlback/use_brawlback";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
-import { usePlayDialogs } from "@/lib/dolphin/use_play";
+import { usePlay, usePlayDialogs } from "@/lib/dolphin/use_play";
 import { cancelGameDownload, installGame, refreshGames, removeGame, useGames, watchGames } from "@/lib/games/use_games";
 import { useAccount, useIsAdmin } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
@@ -91,6 +91,7 @@ export const ModsTab = React.memo(function ModsTab() {
   const currentUser = useAccount((store) => store.user);
   const userData = useAccount((store) => store.userData);
   const { setActivateOnlineOpen } = usePlayDialogs();
+  const play = usePlay();
   const { showError, showSuccess } = useToasts();
   const isoPath = useSettings((store) => store.settings.isoPath);
   const [state, setState] = useState<ModsState | null>(null);
@@ -156,7 +157,7 @@ export const ModsTab = React.memo(function ModsTab() {
     watchGames();
     void refreshGames(true);
   }, []);
-  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" } | null>(null);
+  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" | "offline" } | null>(null);
   const initialGame = (useLocation().state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
     if (brawlbackSignedIn) {
@@ -356,6 +357,45 @@ export const ModsTab = React.memo(function ModsTab() {
       await start(build, () =>
         waiting ? joinRoom(build.id, waiting.code, undefined, undefined, true).catch(host) : host(),
       );
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  /**
+   * "Play offline" (the games sidebar's right click; Sarah's board, 2026-12-02): the game alone, nothing online, so no
+   * login. Project+ is the Play offline of the sidebar's Play (P+'s own card and save); any other game plays on its
+   * rooms' save (mods_manager.ts playOffline), what is here as it is, a catalog game not here downloaded first.
+   */
+  const playOffline = async (item: GameItem) => {
+    if (starting) {
+      return;
+    }
+    setError(null);
+    if (item.pplus) {
+      await play({ offlineOnly: true, bootGame: true });
+      return;
+    }
+    setStarting({ key: item.key, action: "offline" });
+    try {
+      const build = item.build && !item.missing ? item.build : await readyBuild(item.entry, item.build);
+      if (!build || !mounted.current) {
+        return;
+      }
+      // A file the player picked that is gone: its edit window, as for a room.
+      const files = build.builtIn ? null : await checkFiles(build);
+      if (files && files.missing.length > 0) {
+        openEdit(files.build, undefined, files.missing);
+        return;
+      }
+      setStartingBuildId(build.id);
+      try {
+        await modsService.playOffline(build.id);
+      } finally {
+        setStartingBuildId(null);
+      }
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -650,6 +690,7 @@ export const ModsTab = React.memo(function ModsTab() {
         initialGame={initialGame}
         starting={starting}
         onPlay={(item) => void playGame(item, "play", true)}
+        onPlayOffline={(item) => void playOffline(item)}
         onCreate={(item, isPublic) => void playGame(item, "create", isPublic)}
         onCancelDownload={cancelGameDownload}
         onDeleteGame={(item) => {

@@ -116,9 +116,11 @@ export type ModsViewProps = {
   /** The game Home's tile picked (a GameItem key), until the player picks another. */
   initialGame?: string | null;
   /** The game whose Play or Create room is starting. */
-  starting?: { key: string; action: "play" | "create" } | null;
+  starting?: { key: string; action: "play" | "create" | "offline" } | null;
   /** Play on the picked game: its search, after its download if it needs one. */
   onPlay?: (item: GameItem) => void;
+  /** "Play offline" (the games sidebar's right click): the game alone, no room, after its download if it needs one. */
+  onPlayOffline?: (item: GameItem) => void;
   /** Create room on the picked game, after its download if it needs one. */
   onCreate?: (item: GameItem, isPublic: boolean) => void;
   onCancelDownload?: () => void;
@@ -362,7 +364,11 @@ export const ModsView = (props: ModsViewProps) => {
             job={pickedJob}
             error={pickedError}
             hashProgress={picked?.build ? props.hashProgress[picked.build.id] : undefined}
-            starting={props.starting && picked && props.starting.key === picked.key ? props.starting.action : null}
+            starting={
+              props.starting && picked && props.starting.key === picked.key && props.starting.action !== "offline"
+                ? props.starting.action
+                : null
+            }
             disabled={busy || (job !== null && !pickedJob)}
             onPlay={() => {
               if (picked) {
@@ -375,7 +381,7 @@ export const ModsView = (props: ModsViewProps) => {
             onEdit={picked?.build ? () => props.onEditBuild(picked.build!) : undefined}
             onCodes={picked?.build && props.onCodes ? () => props.onCodes?.(picked.build!) : undefined}
           />
-          {state?.running && (
+          {state?.running && !state.offline && (
             <RoomPanel
               status={status}
               onRequest={(request) => {
@@ -460,6 +466,11 @@ export const ModsView = (props: ModsViewProps) => {
             setFloating(false);
           }}
           onStar={toggleStar}
+          onPlayOffline={(item) => {
+            played(item);
+            props.onPlayOffline?.(item);
+          }}
+          offlineDisabled={(item) => busy || (job !== null && (!item.build || job.id === item.entry?.game.id))}
           onOpenFolder={(item) => props.onOpenGameFolder?.(item)}
           onDelete={setDeleting}
           onRemove={(item) => item.build && props.onRemoveBuild(item.build)}

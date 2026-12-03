@@ -21,6 +21,7 @@ import {
   ipc_modsJoin,
   ipc_modsJoinByCode,
   ipc_modsOpenSaveFolder,
+  ipc_modsPlayOffline,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
   ipc_modsRequest,
@@ -114,6 +115,10 @@ export default function setupModsIpc({
   ipc_modsInspectFolder.main!.handle(async ({ folder }) => ({ parts: await mods.inspectFolder(folder) }));
   ipc_modsHost.main!.handle(async (options) => {
     await mods.host(options);
+    return { success: true };
+  });
+  ipc_modsPlayOffline.main!.handle(async ({ buildId }) => {
+    await mods.playOffline(buildId);
     return { success: true };
   });
   ipc_modsJoin.main!.handle(async (options) => await mods.join(options));

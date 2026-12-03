@@ -309,6 +309,46 @@ describe("ModsView", () => {
     expect(p.onRemoveBuild).toHaveBeenCalledWith(nsmbw);
   });
 
+  it("plays any game offline from its right click, a catalog game not downloaded too, and not while one runs", () => {
+    const entry = {
+      game: {
+        id: "rex",
+        name: "REX",
+        release: "0.5",
+        disc: "RSBE01",
+        launcher: { name: "REX.elf", url: "https://s/l", bytes: 1, sha256: "a".repeat(64) },
+        card: {
+          bytes: 1,
+          packedBytes: 1,
+          index: { url: "https://s/i", bytes: 1, sha256: "b".repeat(64) },
+          parts: [{ url: "https://s/p", bytes: 1 }],
+        },
+      },
+      status: "notInstalled" as const,
+    };
+    const p = props(
+      { builds: [nsmbw], running: false, status: null },
+      {
+        games: { catalog: "ready", coversUrl: "https://s/covers/", games: [entry], job: null, error: null },
+        onPlayOffline: vi.fn(),
+      },
+    );
+    const { getByTestId, queryByTestId, rerender } = render(<ModsView {...p} />);
+    const row = (key: string) => getByTestId("games-rail").querySelector(`[data-game="${key}"]`) as HTMLElement;
+    fireEvent.contextMenu(row("game:nsmbw"));
+    fireEvent.click(getByTestId("game-play-offline"));
+    expect(p.onPlayOffline).toHaveBeenCalledWith(expect.objectContaining({ build: nsmbw }));
+    fireEvent.contextMenu(row("catalog:rex"));
+    fireEvent.click(getByTestId("game-play-offline"));
+    expect(p.onPlayOffline).toHaveBeenLastCalledWith(expect.objectContaining({ key: "catalog:rex" }));
+    // A game running (a room, or one offline): the item is there, greyed.
+    rerender(<ModsView {...p} state={{ ...p.state!, running: true, offline: true, runningBuildId: nsmbw.id }} />);
+    fireEvent.contextMenu(row("game:nsmbw"));
+    expect(getByTestId("game-play-offline").getAttribute("aria-disabled")).toBe("true");
+    // Offline there is no room to show.
+    expect(queryByTestId("mods-room-panel")).toBeNull();
+  });
+
   it("folds the sidebar to the games' pictures, with how many play each", () => {
     const rooms = [
       { code: "MMMM", build: { hash: minus.hash!, name: minus.name }, hostName: "Dee", players: 2, open: 4 },

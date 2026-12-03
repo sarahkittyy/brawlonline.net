@@ -195,6 +195,10 @@ class MockModsClient implements ModsService {
     this.open(build, "KFQB", true, this.controller);
   }
 
+  async playOffline(buildId: string) {
+    await this.hashBuild(buildId);
+  }
+
   async join(options: ModsJoinOptions): Promise<ModsJoinResult> {
     const build = await this.hashBuild(options.buildId);
     const code = options.code.toUpperCase();

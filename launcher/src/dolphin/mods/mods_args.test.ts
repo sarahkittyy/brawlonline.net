@@ -43,6 +43,36 @@ describe("buildModsDolphinArgs", () => {
     ]);
   });
 
+  it("plays a Wii game offline on its store as the NAND, a GameCube game on its store's card, no room", () => {
+    const store = path.resolve("/data/netplay/User/Saves/3f9a1c0700000000");
+    const wii = buildModsDolphinArgs({
+      userArgs,
+      build: { discPath: disc, launcherPath: dol, sdPath: sd },
+      room: null,
+      offline: { wiiNand: store },
+      testMode: INACTIVE_TEST_MODE,
+    });
+    expect(wii).not.toContain("--mods-room");
+    expect(wii.slice(-4)).toEqual(["-e", dol, "-C", `Dolphin.General.NANDRootPath=${store}`]);
+    const card = path.join(store, "GC");
+    const gc = buildModsDolphinArgs({
+      userArgs,
+      build: { discPath: disc, launcherPath: null, sdPath: null },
+      room: null,
+      offline: { gcCard: card },
+      testMode: INACTIVE_TEST_MODE,
+    });
+    expect(gc).not.toContain("--mods-room");
+    expect(gc.slice(-6)).toEqual([
+      "-e",
+      disc,
+      "-C",
+      "Dolphin.Core.SlotA=8",
+      "-C",
+      `Dolphin.Core.GCIFolderAPathOverride=${card}`,
+    ]);
+  });
+
   it("boots the disc itself without an SD card for a vanilla build, and joins by code", () => {
     const room = { join: "KFQB", build: { hash, name: "Brawl" }, controller: "wiimote" as const };
     const args = buildModsDolphinArgs({

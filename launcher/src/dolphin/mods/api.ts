@@ -16,6 +16,7 @@ import {
   ipc_modsJoin,
   ipc_modsJoinByCode,
   ipc_modsOpenSaveFolder,
+  ipc_modsPlayOffline,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
   ipc_modsRequest,
@@ -52,6 +53,9 @@ const modsApi: ModsService = {
   },
   async host(options) {
     await ipc_modsHost.renderer!.trigger(options);
+  },
+  async playOffline(buildId) {
+    await ipc_modsPlayOffline.renderer!.trigger({ buildId });
   },
   async join(options) {
     const { result } = await ipc_modsJoin.renderer!.trigger(options);

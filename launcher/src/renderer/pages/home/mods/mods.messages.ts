@@ -54,6 +54,7 @@ export const ModsMessages = {
     [disc, launcher, sd].filter((p): p is string => !!p).join(" · "),
 
   // The games sidebar and the picked game's panel (docs/design/play-anything.md; Sarah's board, 2026-12-02).
+  playOffline: () => "Play offline",
   openGameFolder: () => "Open game folder",
   deleteLocally: () => "Delete locally",
   deleteGameTitle: (name: string) => `Delete ${name}?`,

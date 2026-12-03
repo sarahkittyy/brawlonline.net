@@ -25,7 +25,7 @@ import type { SettingsManager } from "@settings/settings_manager";
 
 import type { DolphinManager } from "../manager";
 import { BUILD_HASH_VERSION, buildHashKey, combineBuildHash } from "./build_hash";
-import type { ModsRoomArg } from "./mods_args";
+import type { ModsOfflineSaves, ModsRoomArg } from "./mods_args";
 import { ModsManager } from "./mods_manager";
 import { matchRoom } from "./room_match";
 import { saveStoreDir, titleDataDir } from "./save_import";
@@ -86,6 +86,8 @@ function manager(
   builds: () => ModBuild[];
   settings: Record<string, unknown>;
   launches: ModsRoomArg[];
+  /** The games played offline (no room), with their saves. */
+  offline: { build: ModBuild; saves?: ModsOfflineSaves }[];
   /** Closes the Dolphins launched (their rooms' polls stop). */
   closeAll: () => Promise<void>;
 } {
@@ -96,13 +98,23 @@ function manager(
     },
   } as unknown as SettingsManager;
   const launches: ModsRoomArg[] = [];
+  const offline: { build: ModBuild; saves?: ModsOfflineSaves }[] = [];
   const closers: Array<() => void | Promise<void>> = [];
   const dolphin = {
     netplayUserFolder: () => path.join(tmp, "netplay", "User"),
     netplayOnlineDir: () => path.join(tmp, "netplay", "User", "Online"),
     isNetplayRunning: () => netplayRunning,
-    launchModsDolphin: async (_build: ModBuild, arg: ModsRoomArg, onClose: () => void | Promise<void>) => {
-      launches.push(arg);
+    launchModsDolphin: async (
+      launched: ModBuild,
+      arg: ModsRoomArg | null,
+      onClose: () => void | Promise<void>,
+      saves?: ModsOfflineSaves,
+    ) => {
+      if (arg) {
+        launches.push(arg);
+      } else {
+        offline.push({ build: launched, saves });
+      }
       closers.push(onClose);
     },
   } as unknown as DolphinManager;
@@ -122,8 +134,36 @@ function manager(
     () => [path.join(tmp, "own Dolphin")],
     codeDatabase,
   );
-  return { mods, builds: () => settings.modBuilds as ModBuild[], settings, launches, closeAll };
+  return { mods, builds: () => settings.modBuilds as ModBuild[], settings, launches, offline, closeAll };
 }
+
+describe("playOffline", () => {
+  it("plays the game alone on its rooms' save: a Wii game's store as its NAND, a GameCube game's card", async () => {
+    // Sarah's board, 2026-12-02: "you should be able to right click any game in the "other games" tab and click
+    // "Play Offline"". Never the User folder's NAND: its Brawl save is P+'s.
+    const wii = await oldBuild("rex");
+    wii.hashKey = await buildHashKey(wii);
+    const gc = await oldBuild("melee", { platform: "gamecube", gameId: "GALE01" });
+    gc.hashKey = await buildHashKey(gc);
+    const m = manager([wii, gc]);
+    const user = path.join(tmp, "netplay", "User");
+    await m.mods.playOffline("rex");
+    expect(m.launches).toEqual([]);
+    expect(m.offline).toEqual([
+      { build: expect.objectContaining({ id: "rex" }), saves: { wiiNand: saveStoreDir(user, wii.hash!) } },
+    ]);
+    expect(m.mods.getState()).toMatchObject({ running: true, offline: true, runningBuildId: "rex" });
+    // One Dolphin at a time.
+    await expect(m.mods.playOffline("melee")).rejects.toThrow(/already open/);
+    await m.closeAll();
+    expect(m.mods.getState()).toMatchObject({ running: false, offline: false });
+    await m.mods.playOffline("melee");
+    const card = path.join(saveStoreDir(user, gc.hash!), "GC");
+    expect(m.offline[1]).toEqual({ build: expect.objectContaining({ id: "melee" }), saves: { gcCard: card } });
+    expect(await readdir(card)).toEqual([]);
+    await m.closeAll();
+  });
+});
 
 describe("rehashChanged", () => {
   it("hashes again a game an older launcher hashed, so rooms of its disc match it", async () => {

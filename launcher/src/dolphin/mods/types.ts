@@ -268,6 +268,8 @@ export type ModsState = {
   roomGames?: Record<string, string>;
   /** The running room is one Play opened for a search (a room for two that another search may join). */
   search?: boolean;
+  /** The running Dolphin plays its game offline ("Play offline"): no room. */
+  offline?: boolean;
 };
 
 export type ModsEvent =
@@ -372,6 +374,8 @@ export interface ModsService {
   /** Hashes the build's parts (when they changed since): progress comes as events. */
   hashBuild(id: string): Promise<ModBuild>;
   host(options: ModsHostOptions): Promise<void>;
+  /** Plays the game offline: no room, its rooms' save. */
+  playOffline(buildId: string): Promise<void>;
   join(options: ModsJoinOptions): Promise<ModsJoinResult>;
   /** Joins the room with this code with the game whose hash it needs, if the player has it. */
   joinByCode(options: ModsJoinByCodeOptions): Promise<ModsJoinByCodeResult>;

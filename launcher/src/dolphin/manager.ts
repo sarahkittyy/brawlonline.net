@@ -95,7 +95,7 @@ import {
 import { installPluginOnSdCard, loadPlugin, SdCardInUseError } from "./install/sd_card";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
 import { findModTextures } from "./mods/mod_textures";
-import type { ModsRoomArg } from "./mods/mods_args";
+import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
 import { clearModRoomFiles } from "./mods/room_files";
 import { clearTemplateSeededSaves } from "./mods/template_saves";
@@ -1352,9 +1352,14 @@ export class DolphinManager {
    * Starts our Dolphin for a Brawl Mods room (docs/design/brawl-mods.md §3): the build instead of
    * P+ (no P+ files, no online plugin on its SD card), and the room to open or join. It is the
    * netplay Dolphin (its User folder, the login): Play and a mod room do not run at once.
-   * `onClose` runs when it exits.
+   * `onClose` runs when it exits. A null `room` plays the game offline, on `offline`'s save (mods_args.ts).
    */
-  async launchModsDolphin(build: ModBuild, room: ModsRoomArg, onClose?: () => void | Promise<void>) {
+  async launchModsDolphin(
+    build: ModBuild,
+    room: ModsRoomArg | null,
+    onClose?: () => void | Promise<void>,
+    offline?: ModsOfflineSaves,
+  ) {
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
     this._assertNoBrawlbackMatch();
     await this.launchGate();
@@ -1381,9 +1386,14 @@ export class DolphinManager {
       build,
       textures,
       room,
+      offline,
       testMode: readTestMode(process.env, app.isPackaged),
     });
-    log.info(`Launching dolphin for a Brawl Mods room at path: ${dolphinPath} ${params.join(" ")}`);
+    log.info(
+      `Launching dolphin for ${
+        room ? "a Brawl Mods room" : "an Other Games game offline"
+      } at path: ${dolphinPath} ${params.join(" ")}`,
+    );
     const dolphinInstance = new DolphinInstance(dolphinPath, params);
     dolphinInstance.on("close", async (exitCode: number | null, signal: string | null) => {
       this.netplayDolphinInstance = null;

@@ -30,7 +30,7 @@ import { discIdentity, isBrawlGameId, readDiscInfo } from "./disc_info";
 import { findModParts } from "./folder_import";
 import { gcSaveDir, importGcSave, summarizeGcSave } from "./gc_save";
 import { knownDiscName, knownModName } from "./known_builds";
-import type { ModsRoomArg } from "./mods_args";
+import type { ModsOfflineSaves, ModsRoomArg } from "./mods_args";
 import { readModRoomStatus, writeModRoomRequest } from "./room_files";
 import { discLabel, matchRoom } from "./room_match";
 import {
@@ -254,6 +254,8 @@ export class ModsManager {
   private readonly removedCatalog = new Set<string>();
   /** The game the running room plays. */
   private runningBuildId: string | null = null;
+  /** The running Dolphin plays its game offline (`playOffline`), not a room. */
+  private offline = false;
   /** The running room is Play's own (a search): `closing` while its other slots are being closed, one at a time
    * (Dolphin reads a single request file: two written at once left one open). */
   private search: {
@@ -382,6 +384,7 @@ export class ModsManager {
       controllers: this.controllers,
       hashing: Object.fromEntries(this.hashProgress),
       runningBuildId: this.running ? this.runningBuildId : null,
+      offline: this.running && this.offline,
       discAlone: Object.fromEntries(
         this.builds().flatMap((b) => (b.parts ? [[b.parts.disc, discAloneHash(b.parts.disc)]] : [])),
       ),
@@ -1187,6 +1190,24 @@ export class ModsManager {
     return { outcome: "joining" };
   }
 
+  /**
+   * "Play offline" (Other Games' right-click menu; Sarah's board, 2026-12-02: "you should be able to right click any
+   * game in the "other games" tab and click "Play Offline""): the game alone in the netplay Dolphin, no room, nothing
+   * online. It plays the save its rooms play (the build's store, as `saveDataDir`): a Wii game's store is its NAND,
+   * so it never writes the User folder's NAND, whose Brawl save is P+'s; a GameCube game's card is the store's `GC`.
+   */
+  async playOffline(id: string): Promise<void> {
+    await this.hashBuild(id);
+    // Reads the disc's platform for a game added before the launcher kept it.
+    const data = await this.saveDataDir(id);
+    const build = this.findBuild(id);
+    const store = saveStoreDir(this.dolphin.netplayUserFolder(), build.hash!);
+    const offline: ModsOfflineSaves = build.platform === "gamecube" ? { gcCard: data } : { wiiNand: store };
+    await mkdir("gcCard" in offline ? offline.gcCard : offline.wiiNand, { recursive: true });
+    log.info(`${build.name} offline, its save in ${store}`);
+    await this.launch(build, null, offline);
+  }
+
   /** The player's game of `sourceId`'s disc alone, no launcher and no SD card, for a room of the
    * plain disc (room_match.ts `discOnly`): added to the list the first time, with the disc's hash
    * the source already has (the disc is not read again). */
@@ -1628,7 +1649,7 @@ export class ModsManager {
     return root;
   }
 
-  private async launch(build: ModBuild, room: ModsRoomArg): Promise<void> {
+  private async launch(build: ModBuild, room: ModsRoomArg | null, offline?: ModsOfflineSaves): Promise<void> {
     if (this.running) {
       throw new Error("Dolphin is already open. Close it first.");
     }
@@ -1636,14 +1657,18 @@ export class ModsManager {
     if (this.dolphin.isNetplayRunning() && !(await this.dolphin.closeNetplayForOtherGame())) {
       throw new Error(this.dolphin.netplayOpenMessage());
     }
-    await this.dolphin.launchModsDolphin(build, room, () => this.onDolphinClosed());
+    await this.dolphin.launchModsDolphin(build, room, () => this.onDolphinClosed(), offline);
     this.running = true;
+    this.offline = room === null;
     this.runningBuildId = build.id;
     this.search = null;
     this.lastError = null;
     this.status = null;
     this.statusText = "";
-    this.startPolling();
+    // Offline there is no room file to read.
+    if (room) {
+      this.startPolling();
+    }
     this.emitState();
   }
 
@@ -1654,6 +1679,7 @@ export class ModsManager {
     const status = last ?? this.status;
     this.lastError = status?.error || (status?.session?.phase === "error" ? status.session.error : "") || null;
     this.running = false;
+    this.offline = false;
     this.status = null;
     this.statusText = "";
     this.search = null;

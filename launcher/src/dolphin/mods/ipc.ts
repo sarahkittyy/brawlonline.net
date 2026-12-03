@@ -46,6 +46,8 @@ export const ipc_modsInspectFolder = makeEndpoint.main(
 
 export const ipc_modsHost = makeEndpoint.main("mods_host", <ModsHostOptions>_, <SuccessPayload>_);
 
+export const ipc_modsPlayOffline = makeEndpoint.main("mods_playOffline", <{ buildId: string }>_, <SuccessPayload>_);
+
 export const ipc_modsJoin = makeEndpoint.main("mods_join", <ModsJoinOptions>_, <ModsJoinResult>_);
 
 export const ipc_modsJoinByCode = makeEndpoint.main(

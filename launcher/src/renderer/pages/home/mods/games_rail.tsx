@@ -41,6 +41,10 @@ export type GamesRailProps = {
   onToggle: () => void;
   onPick: (item: GameItem) => void;
   onStar: (item: GameItem) => void;
+  /** "Play offline": the game alone, no room (after its download, for a catalog game not on this computer). */
+  onPlayOffline: (item: GameItem) => void;
+  /** Play offline is not available for the game now (a game already running; a download, for one not here). */
+  offlineDisabled?: (item: GameItem) => boolean;
   /** The game's files in the file manager (a game on this computer). */
   onOpenFolder: (item: GameItem) => void;
   /** "Delete locally": a downloaded game of the catalog. */
@@ -63,8 +67,9 @@ const ORDERS: { order: GameOrder; label: () => string; icon: ReactNode }[] = [
  * count, a-z, and most recent ... buttons at the bottom of the sidebar should have text ... should also show player
  * count even when you don't have it downloaded ... deleting them just in a right click menu"). Closed it is the
  * games' pictures, each with how many play it in the corner; open it is their names. A click picks a game for the
- * panel; the star on its picture's top left corner (hollow, while the row is hovered) pins it to the top; a right click has its
- * folder and, for a downloaded game, Delete locally.
+ * panel; the star on its picture's top left corner (hollow, while the row is hovered) pins it to the top; a right click has
+ * Play offline (Sarah's board, 2026-12-02: "you should be able to right click any game in the "other games" tab and
+ * click "Play Offline""), its folder and, for a downloaded game, Delete locally.
  */
 export const GamesRail = (props: GamesRailProps) => {
   const { items, open } = props;
@@ -246,6 +251,18 @@ export const GamesRail = (props: GamesRailProps) => {
         anchorReference="anchorPosition"
         anchorPosition={menu ? { top: menu.y, left: menu.x } : undefined}
       >
+        {menu && (
+          <MenuItem
+            disabled={props.offlineDisabled?.(menu.item)}
+            onClick={() => {
+              close();
+              props.onPlayOffline(menu.item);
+            }}
+            data-testid="game-play-offline"
+          >
+            {Messages.playOffline()}
+          </MenuItem>
+        )}
         {menu?.item.build && (
           <MenuItem
             onClick={() => {
