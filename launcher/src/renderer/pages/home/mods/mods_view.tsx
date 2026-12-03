@@ -1275,11 +1275,27 @@ const SlotRow = ({
   const draggable = isHost && !!p;
   const target = isHost && dragging !== null && dragging !== slot.slot;
   const [over, setOver] = useState(false);
+  // Open/Close shows at the click, like the public switch: the room file says it only after
+  // Dolphin and the server have. Back to the room's value once it agrees, or when it never does.
+  const [openClicked, setOpenClicked] = useState<boolean | null>(null);
+  const roomOpen = slot.open;
+  useEffect(() => {
+    if (openClicked === null) {
+      return;
+    }
+    if (roomOpen === openClicked) {
+      setOpenClicked(null);
+      return;
+    }
+    const timer = setTimeout(() => setOpenClicked(null), PUBLIC_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [openClicked, roomOpen]);
+  const open = openClicked ?? slot.open;
   return (
     <div
       className={clsx(
         styles.slot,
-        !slot.open && styles.closed,
+        !open && styles.closed,
         draggable && styles.draggable,
         target && over && styles.dropTarget,
       )}
@@ -1331,7 +1347,7 @@ const SlotRow = ({
           {rttMs !== undefined && rttMs >= 0 && !isYou && <span className={styles.ping}>{Messages.ping(rttMs)}</span>}
         </span>
       ) : (
-        <span className={styles.emptySlot}>{slot.open ? Messages.openSlot() : Messages.closedSlot()}</span>
+        <span className={styles.emptySlot}>{open ? Messages.openSlot() : Messages.closedSlot()}</span>
       )}
       {isHost && !isYou && (
         <span className={styles.slotActions}>
@@ -1350,9 +1366,12 @@ const SlotRow = ({
             <Button
               size="small"
               sx={{ py: 0 }}
-              onClick={() => onRequest({ op: "slot", slot: slot.slot, open: !slot.open })}
+              onClick={() => {
+                setOpenClicked(!open);
+                onRequest({ op: "slot", slot: slot.slot, open: !open });
+              }}
             >
-              {slot.open ? Messages.closeSlot() : Messages.openSlotAction()}
+              {open ? Messages.closeSlot() : Messages.openSlotAction()}
             </Button>
           )}
         </span>

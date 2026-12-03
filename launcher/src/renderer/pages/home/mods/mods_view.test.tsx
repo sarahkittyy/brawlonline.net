@@ -461,6 +461,35 @@ describe("ModsView", () => {
     }
   });
 
+  it("opens and closes a slot at the click, before the room file says it", () => {
+    vi.useFakeTimers();
+    try {
+      const p = props({ builds: [minus], running: true, status: room(1) });
+      const { container, rerender } = render(<ModsView {...p} />);
+      const slot = (n: number) => container.querySelector(`[data-slot="${n}"]`)!;
+      // Slot 3 is open, slot 4 closed: Close on 3 says "Closed" at once.
+      fireEvent.click(slot(3).querySelector("button")!);
+      expect(p.onRequest).toHaveBeenCalledWith({ op: "slot", slot: 3, open: false });
+      expect(slot(3).textContent).toContain(Messages.closedSlot());
+      expect(slot(3).textContent).toContain(Messages.openSlotAction());
+      // The room file agrees: it is the room's value from then on.
+      const closed = room(1);
+      closed.room!.slots[2].open = false;
+      rerender(<ModsView {...p} state={{ ...p.state!, status: closed }} />);
+      expect(slot(3).textContent).toContain(Messages.closedSlot());
+      // Open on 4, which the room never takes: back to Closed after a while.
+      fireEvent.click(slot(4).querySelector("button")!);
+      expect(p.onRequest).toHaveBeenCalledWith({ op: "slot", slot: 4, open: true });
+      expect(slot(4).textContent).toContain(Messages.closeSlot());
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(slot(4).textContent).toContain(Messages.closedSlot());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives a member no host controls", () => {
     const p = props({ builds: [minus], running: true, status: room(2) });
     const { queryByText } = render(<ModsView {...p} />);
