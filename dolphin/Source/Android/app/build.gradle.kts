@@ -46,6 +46,8 @@ android {
 
         buildConfigField("String", "GIT_HASH", "\"${getGitHash()}\"")
         buildConfigField("String", "BRANCH", "\"${getBranch()}\"")
+        // Brawl Online: the native library's name (jni/CMakeLists.txt DOLPHIN_ANDROID_LIBRARY_NAME).
+        buildConfigField("String", "NATIVE_LIBRARY", "\"main\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

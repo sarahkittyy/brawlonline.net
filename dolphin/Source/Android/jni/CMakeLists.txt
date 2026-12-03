@@ -39,6 +39,12 @@ add_library(main SHARED
   WiiUtils.cpp
 )
 
+# Brawl Online: the library's file name (lib<name>.so). Dolphin's own app loads libmain.so; an app that
+# embeds Dolphin beside a native library of its own of that name (the Brawl Online app: EmissaryRecomp's
+# SDL libmain.so) builds it under another (app/library.gradle.kts: dolphin).
+set(DOLPHIN_ANDROID_LIBRARY_NAME "main" CACHE STRING "File name of Dolphin's Android library (lib<name>.so)")
+set_target_properties(main PROPERTIES OUTPUT_NAME "${DOLPHIN_ANDROID_LIBRARY_NAME}")
+
 target_link_libraries(main
 PRIVATE
   androidcommon
