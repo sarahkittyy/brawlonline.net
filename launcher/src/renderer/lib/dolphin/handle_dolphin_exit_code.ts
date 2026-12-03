@@ -7,6 +7,11 @@ import { HandleDolphinExitCodeMessages as Messages } from "./handle_dolphin_exit
 // recomp's aurora_events.h kExitGraphicsDeviceLost.
 const EMISSARY_GRAPHICS_DEVICE_LOST = 0x4c;
 
+// EmissaryRecomp could not start any graphics API it draws with (Vulkan or Direct3D 12 on Windows, Vulkan on Linux):
+// a GPU or driver without them, such as Intel's first HD Graphics (bug report #449). The recomp's aurora_events.h
+// kExitNoGraphicsApi.
+const EMISSARY_NO_GRAPHICS_API = 0x4d;
+
 export const handleDolphinExitCode = (exitCode: number | null): string | undefined => {
   if (exitCode == null || exitCode === 0) {
     return undefined;
@@ -49,6 +54,9 @@ const handleWindowsExitCode = (exitCode: number): string | undefined => {
     case EMISSARY_GRAPHICS_DEVICE_LOST: {
       return Messages.emissaryGraphicsDeviceLost();
     }
+    case EMISSARY_NO_GRAPHICS_API: {
+      return Messages.emissaryNoGraphicsApi("Vulkan or Direct3D 12");
+    }
     default: {
       const errorCode = `0x${exitCode.toString(16)}`;
       return Messages.dolphinExitedWithErrorCode(errorCode);
@@ -63,6 +71,9 @@ const handleLinuxExitCode = (exitCode: number): string => {
     }
     case EMISSARY_GRAPHICS_DEVICE_LOST: {
       return Messages.emissaryGraphicsDeviceLost();
+    }
+    case EMISSARY_NO_GRAPHICS_API: {
+      return Messages.emissaryNoGraphicsApi("Vulkan");
     }
     default: {
       const errorCode = `0x${exitCode.toString(16)}`;

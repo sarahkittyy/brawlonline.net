@@ -868,3 +868,21 @@ player's address). With the fix the fight played to the game-over screen. `mkw_m
 relocation, hooks, appended code, and functions rewritten longer, shorter or gone. Not checked: the Subspace Emissary
 levels and Classic themselves. Still open: `sora_melee` also has three data references into `sora_adv_stage`'s bss, and
 those still read the home's copy.
+
+## 32. No Vulkan and no Direct3D 12 on the PC (bug report #449, 2026-12-02)
+
+A Dell Inspiron N4030 (Core i3 M 380, Intel HD Graphics of 2010, device 0x0046, driver 8.15.10.2900) has Direct3D
+10.1 and OpenGL 2.1 only. SDL_GPU, which the recomp draws with, has Vulkan, Direct3D 12 and Metal backends and nothing
+older, so both tries failed (`SDL_HINT_GPU_DRIVER vulkan unsupported!`, then the same for direct3d12). The start threw
+that as a runtime error: the fatal dialog with the first try's message, a crash log with empty guest registers and a
+memory snapshot, exit code 1, and the launcher's "Dolphin exited with error code: 0x1". The player tried five times.
+
+The game still can't run on such a GPU. It now says so: recomp windows-build 588392f exits with code 0x4d
+(`aurora_events.h` `kExitNoGraphicsApi`) and logs "no graphics API started on this computer: it needs Vulkan or
+Direct3D 12, ...". There is no crash log, and the dialog is only shown when it started without the launcher. The
+launcher (`handle_dolphin_exit_code.ts`) turns 0x4d into "EmissaryRecomp can't start on this computer: it needs Vulkan
+or Direct3D 12, which the graphics card or its driver doesn't have. Play with Dolphin instead (Settings > Add-ons)."
+(Vulkan alone on Linux). That string is new and needs review.
+
+Checked: main.cpp compiled with the build's flags, plus tsc and eslint on the launcher files. Not checked: a built exe
+on a GPU without either API, since none is here.

@@ -22,6 +22,9 @@ export const HandleDolphinExitCodeMessages = {
     "Dolphin couldn't start: the {0} it found is not 64-bit. Repair the Microsoft Visual C++ Redistributable (x64) (Settings > Help has the link), or remove that file if something else put it there.",
   emissaryGraphicsDeviceLost: () =>
     "EmissaryRecomp closed because the graphics driver kept resetting. Updating the graphics driver, or closing overlays and capture programs (OBS, Overwolf, RivaTuner, Medal), can help.",
+  // EmissaryRecomp found no graphics API it draws with ({0}: "Vulkan or Direct3D 12" on Windows, "Vulkan" on Linux).
+  emissaryNoGraphicsApi: (api: string) =>
+    "EmissaryRecomp can't start on this computer: it needs {0}, which the graphics card or its driver doesn't have. Play with Dolphin instead (Settings > Add-ons).",
   requiredLibrariesMissing: () =>
     "Required libraries for launching Dolphin may be missing. Check the Help section in the settings page for guidance.",
 };
