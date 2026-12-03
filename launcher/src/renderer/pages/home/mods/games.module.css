@@ -345,7 +345,6 @@
   flex-direction: column;
   gap: 2px;
   padding: 4px 6px;
-  scrollbar-width: thin;
 }
 
 .railRow {

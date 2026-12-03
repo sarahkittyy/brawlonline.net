@@ -606,7 +606,6 @@
   overflow-x: auto;
   padding: 3px 3px 4px;
   margin: -3px -3px 0;
-  scrollbar-width: thin;
 }
 
 /* Twitch's logo after a live player's name (it opens the stream). 1.5 px lower than the name's line box centre, where
