@@ -48,14 +48,15 @@ pub const EMISSARY_RELEASE_URL: &str = "https://api.github.com/repos/kalomaze/Em
 
 /// A recomp release's downloads per platform, as the launcher picks them (`assetPattern`). None
 /// for `linux-arm64`: its launcher would take the x86_64 download, which its core cannot be.
-/// `android` is the recomp's Android app (an APK, no launcher: the app is the whole client), which
-/// reports that platform (core/include/BrawlOnline/Online/User.h); no Dolphin of ours runs there,
-/// so until a release has an APK it is held as any platform without a feed.
+/// `android` is the recomp's Android pack (EmissaryRecomp-<tag>-Android-arm64.zip, which the BrawlOnline app
+/// downloads beside the Dolphin it carries), whose builds report that platform
+/// (core/include/BrawlOnline/Online/User.h); until a release has the pack, an Android recomp is held as
+/// any platform without a feed.
 const EMISSARY_ASSETS: [(&str, &str); 4] = [
     ("win", "-Windows.zip"),
     ("linux", "-Linux.tar.gz"),
     ("mac", "-macOS.tar.gz"),
-    ("android", "-Android.apk"),
+    ("android", "-Android-arm64.zip"),
 ];
 
 /// From GitHub's description of a release (`/releases/latest`): its `manifest.json`'s download
@@ -346,7 +347,7 @@ mod tests {
         let release = serde_json::json!({
             "assets": [
                 {"name": "EmissaryRecomp-v0.7.5-Windows.zip", "browser_download_url": "https://x/w.zip"},
-                {"name": "EmissaryRecomp-v0.7.5-Android.apk", "browser_download_url": "https://x/a.apk"},
+                {"name": "EmissaryRecomp-v0.7.5-Android-arm64.zip", "browser_download_url": "https://x/a.zip"},
                 {"name": "manifest.json", "browser_download_url": "https://x/manifest.json"},
             ],
         });
