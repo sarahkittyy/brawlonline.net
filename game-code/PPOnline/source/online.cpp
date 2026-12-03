@@ -114,11 +114,36 @@ namespace Online {
         return s_origPrintIndex(self, window, line, msbin);
     }
 
+    // The player's own song odds (bug report #443, 2026-12-02: "plz let me change the stage music
+    // odds"). P+'s My Music (sora_menu_main.rel, also reached from the stage select) saves a stage's
+    // odds to /sound/tracklist/<stage>.tlst, but the netplay codeset (NETBOOST.GCT,
+    // Net-StageFiles.asm's FileNameLocation3) reads every tracklist, My Music's own list included,
+    // from /sound/netplaylist/, so online a change was written and never read: the menu showed the
+    // old odds again and the stages drew from them. The folder's name is a string in the codeset's
+    // copy in RAM, pointed to by 0x8053CFF8 (the code handler stores that pointer every frame, the
+    // string is never written again): it now says /sound/tracklist/, as offline P+ (BOOST.GCT) has
+    // it. The two folders are the same on a stock card. Netplay used its own list so lockstep
+    // players draw the same song; here each player's song is their own (one-song tracklists
+    // against stock ones played without a checksum mismatch, docs/gameplay-rollback-status.md
+    // Phase 20), the RNG is seeded again at the stage's construction, and the codeset's RAM is
+    // outside the rollback set. In an Other Games room every player has the host's card.
+    static void useOwnTracklists()
+    {
+        static const char NETPLAY_FOLDER[] = "/sound/netplaylist/";
+        static const char OWN_FOLDER[] = "/sound/tracklist/";
+        const u32 p = *(u32*)0x8053CFF8;
+        if (!isPtr(p) || !isPtr(p + sizeof(NETPLAY_FOLDER))) return;
+        char* folder = (char*)p;
+        if (strcmp(folder, NETPLAY_FOLDER) == 0)
+            memcpy(folder, OWN_FOLDER, sizeof(OWN_FOLDER));
+    }
+
     // gfPadSystem::updateSystem runs once per game frame on the main thread: our tick.
     static void hkPadUpdate(void* padSystem)
     {
         s_origPadUpdate(padSystem);
         PPOM::g_block.debug.frames++;
+        useOwnTracklists();
         OnlineMenu::tick();
         StageLegal::tick();
         SssPortraits::tick();
