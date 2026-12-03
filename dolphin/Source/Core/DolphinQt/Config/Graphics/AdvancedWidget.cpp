@@ -398,7 +398,7 @@ void AdvancedWidget::AddDescriptions()
       "using exclusive mode. Allows for faster transitions between fullscreen and windowed mode, "
       "but slightly increases input latency, makes movement less smooth and slightly decreases "
       "performance.<br><br><dolphin_emphasis>If unsure, leave this "
-      "unchecked.</dolphin_emphasis>");
+      "checked.</dolphin_emphasis>");
 #endif
 
   // Crop.

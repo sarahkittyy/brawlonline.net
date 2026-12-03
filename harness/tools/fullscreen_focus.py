@@ -1,6 +1,6 @@
 """A focus change in exclusive fullscreen during a gameplay rollback session (Windows, D3D11).
 
-The host is Dolphin.exe (Qt) in fullscreen with D3D11 (exclusive fullscreen, Dolphin's default)
+The host is Dolphin.exe (Qt) in fullscreen with D3D11 (exclusive fullscreen: Borderless Fullscreen off, which is not our default)
 and dual core, the joiner DolphinNoGUI; they play a match as gprb_session.py does. Once the
 host's session runs, this takes the foreground from the host's render window to its main window
 and back, ``--cycles`` times, and after each switch asks the render window for a WM_NULL with
@@ -256,7 +256,8 @@ def solo(a: argparse.Namespace, rep: Dict[str, Any]) -> None:
     name = f"ffocus-solo-{a.solo_at}-{a.solo_gpu}{'-machine' if a.solo_machine else ''}{'-stop' if a.stop else ''}"
     # Logs.VIDEO: FifoManager's "deterministic GPU thread true/false" line, read back below.
     inst = G.make_instance(name, cpu_thread=True, video="D3D11", gpu_determinism=a.solo_gpu,
-                           config=["Dolphin.Display.Fullscreen=True", "Logger.Logs.VIDEO=True"])
+                           config=["Dolphin.Display.Fullscreen=True", "GFX.Settings.BorderlessFullscreen=False",
+                                   "Logger.Logs.VIDEO=True"])
     if a.solo_gpu == "unset":
         # make_instance only edits the launcher's and RSBE01's INIs; the template's others (e.g.
         # 00000000.ini, a DOL boot's) still say fake-completion. Installs set it in none of them.
@@ -381,7 +382,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             inst.client_timeout = a.client_timeout_s
             return inst
         kw["video"] = "D3D11"
-        kw["config"] = [*kw.get("config", ()), "Dolphin.Display.Fullscreen=True"]
+        kw["config"] = [*kw.get("config", ()), "Dolphin.Display.Fullscreen=True",
+                        "GFX.Settings.BorderlessFullscreen=False"]
         inst = orig(name, **kw)
         # The same instance directory, set up by make_instance; Dolphin.exe runs it.
         inst.__class__ = QtInstance
