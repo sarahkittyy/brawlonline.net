@@ -830,6 +830,17 @@ endif()
 ########################################
 # Process Dolphin source now that all setup is complete
 #
+# Brawl Online's release of this build (Online::APP_VERSION, the appVersion mm holds builds to).
+# CI stamps it into core's User.h (.github/scripts/stamp-version.sh); a build outside that CI, such
+# as Android's gradle build (-PbrawlOnlineVersion), passes it here instead.
+set(BRAWL_ONLINE_APP_VERSION "" CACHE STRING "The Brawl Online release of this build (appVersion)")
+if(BRAWL_ONLINE_APP_VERSION)
+  if(NOT BRAWL_ONLINE_APP_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "BRAWL_ONLINE_APP_VERSION must be major.minor.patch, not ${BRAWL_ONLINE_APP_VERSION}")
+  endif()
+  add_compile_definitions(BRAWL_ONLINE_APP_VERSION="${BRAWL_ONLINE_APP_VERSION}")
+endif()
+
 add_subdirectory(Source)
 
 ########################################

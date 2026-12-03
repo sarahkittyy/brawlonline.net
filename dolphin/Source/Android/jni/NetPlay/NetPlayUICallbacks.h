@@ -39,7 +39,12 @@ public:
   void OnMsgPowerButton() override;
   void OnPlayerConnect(const std::string& player) override;
   void OnPlayerDisconnect(const std::string& player) override;
-  void OnPadBufferChanged(u32 buffer) override;
+  // Project+'s netplay: the minimum buffer is the one the Android UI shows; the player's own
+  // buffer and rollback mode have no UI here.
+  void OnMinimumPadBufferChanged(u32 buffer) override;
+  void OnPlayerPadBufferChanged(u32 buffer) override {}
+  void OnRollbackModeChanged(bool enabled) override {}
+  bool IsSpectator() override { return false; }
   void OnHostInputAuthorityChanged(bool enabled) override;
   void OnDesync(u32 frame, const std::string& player) override;
   void OnConnectionLost() override;

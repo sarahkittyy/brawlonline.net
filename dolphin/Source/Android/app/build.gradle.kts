@@ -81,6 +81,13 @@ android {
         // Signed by debug key disallowing distribution on Play Store.
         // Attaches "debug" suffix to version and package name, allowing installation alongside the release build.
         debug {
+            // Brawl Online: the test harness, started by a system property (jni/MainAndroid.cpp).
+            externalNativeBuild {
+                cmake {
+                    cFlags("-DBRAWL_ONLINE_ANDROID_HARNESS")
+                    cppFlags("-DBRAWL_ONLINE_ANDROID_HARNESS")
+                }
+            }
             resValue("string", "app_name_suffixed", "Dolphin Debug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
@@ -102,10 +109,16 @@ android {
                 arguments(
                     "-DANDROID_STL=c++_static",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-                    "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+                    "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+                    // Brawl Online: no C++ unit tests in the app's build (some don't build for Android).
+                    "-DENABLE_TESTS=OFF",
+                    // Brawl Online's release this build reports to matchmaking (-PbrawlOnlineVersion=0.2.31;
+                    // without it the core's unstamped default, which mm refuses as out of date).
+                    "-DBRAWL_ONLINE_APP_VERSION=" + ((project.findProperty("brawlOnlineVersion") as String?) ?: "")
                     // , "-DENABLE_GENERIC=ON"
                 )
-                abiFilters("arm64-v8a", "x86_64") //, "armeabi-v7a", "x86"
+                // -Pabis=x86_64 (the emulator) or arm64-v8a builds one; default both.
+                abiFilters(*((project.findProperty("abis") as String?) ?: "arm64-v8a,x86_64").split(",").toTypedArray())
 
                 // Uncomment the line below if you don't want to build the C++ unit tests
                 //targets("main", "hook_impl", "main_hook", "gsl_alloc_hook", "file_redirect_hook")

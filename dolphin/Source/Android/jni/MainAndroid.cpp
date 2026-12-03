@@ -14,6 +14,7 @@
 
 #include <EGL/egl.h>
 #include <android/log.h>
+#include <sys/system_properties.h>
 #include <android/native_window_jni.h>
 #include <fmt/format.h>
 #include <jni.h>
@@ -44,12 +45,16 @@
 #include "Core/HW/DVD/DVDInterface.h"
 #include "Core/HW/Wiimote.h"
 #include "Core/HW/WiimoteReal/WiimoteReal.h"
+#include "Core/Harness/Harness.h"
 #include "Core/Host.h"
 #include "Core/PowerPC/JitInterface.h"
 #include "Core/PowerPC/PowerPC.h"
+#include "Core/Rollback/GameplayOnlineBackend.h"
 #include "Core/State.h"
 #include "Core/System.h"
 #include "jni/NetPlay/NetPlayUICallbacks.h"
+
+#include "BrawlOnline/Online/OnlineSession.h"
 
 #include "DiscIO/Blob.h"
 #include "DiscIO/Enums.h"
@@ -523,6 +528,33 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_Initialize(J
   UICommon::InitControllers(WindowSystemInfo(WindowSystemType::Android, nullptr, nullptr, nullptr));
 
   AchievementManager::GetInstance().Init(nullptr);
+
+  // Brawl Online: a match found from the game's own online menus is handed to the session
+  // backend ([Online] SessionBackend), as DolphinQt's MainWindow and DolphinNoGUI set it up. The
+  // gameplay session (the default) needs nothing more from the frontend.
+  Gprb::RegisterOnlineBackend();
+  Online::Session::SelectConfigured();
+
+  // The test harness (docs/harness-protocol.md), in debug builds only (BRAWL_ONLINE_ANDROID_HARNESS,
+  // app/build.gradle.kts): `adb shell setprop debug.brawlonline.harness_port <port>` before the
+  // app starts, then `adb forward tcp:<port> tcp:<port>`. It listens on the device's 127.0.0.1.
+  // Android has no command line for --harness-port, and a release build never listens.
+#ifdef BRAWL_ONLINE_ANDROID_HARNESS
+  {
+    char value[PROP_VALUE_MAX] = {};
+    __system_property_get("debug.brawlonline.harness_port", value);
+    if (const std::optional<u16> port = Harness::ResolvePort(value))
+    {
+      Harness::HostCallbacks callbacks;
+      callbacks.frontend_name = "DolphinAndroid";
+      callbacks.request_quit = [] { Core::QueueHostJob(&Core::Stop); };
+      if (!Harness::Start(*port, std::move(callbacks)))
+        __android_log_print(ANDROID_LOG_ERROR, DOLPHIN_TAG, "harness: port %u failed", *port);
+      else
+        __android_log_print(ANDROID_LOG_INFO, DOLPHIN_TAG, "harness: listening on %u", *port);
+    }
+  }
+#endif
 }
 
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_ReportStartToAnalytics(JNIEnv*,
