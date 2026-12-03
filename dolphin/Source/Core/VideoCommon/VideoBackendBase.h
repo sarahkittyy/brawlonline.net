@@ -64,6 +64,10 @@ public:
   // Fills the backend_info fields with the capabilities of the selected backend/device.
   static void PopulateBackendInfo(const WindowSystemInfo& wsi);
 
+  // The selected backend failed to start: selects the platform's default one, with its backend
+  // info, for this game. False when the failed one was the default already (nothing else to try).
+  static bool ActivateDefaultBackendAfterFailure(const WindowSystemInfo& wsi);
+
   // Wrapper function which pushes the event to the GPU thread.
   void DoState(PointerWrap& p);
 

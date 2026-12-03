@@ -24,6 +24,7 @@
 #include "BrawlOnline/Online/OnlineClient.h"
 #include "BrawlOnline/Rollback/GameplayRollback.h"
 #include "Core/System.h"
+#include "VideoCommon/VideoBackendBase.h"
 
 namespace Online::SpeedCheck
 {
@@ -73,11 +74,14 @@ void Report(Room& r)
     sum += fps;
   }
   const double fps = sum / static_cast<double>(r.windows.size());
+  // The backend that runs: one that failed to start fell back to the default (bug report #446).
+  const std::string backend =
+      g_video_backend ? g_video_backend->GetConfigName() : Config::Get(Config::MAIN_GFX_BACKEND);
   picojson::object o{{"type", picojson::value("speed-check")},
                      {"mode", picojson::value(Matchmaking::ModeName(r.mode))},
                      {"windows", picojson::value(std::move(windows))},
                      {"gaps", picojson::value(static_cast<double>(r.gaps))},
-                     {"backend", picojson::value(Config::Get(Config::MAIN_GFX_BACKEND))}};
+                     {"backend", picojson::value(backend)}};
   INFO_LOG_FMT(NETPLAY, "Speed check ({}): {:.2f} frames a second over {} windows ({:.2f}), {} gaps",
                Matchmaking::ModeName(r.mode), fps, r.windows.size(), fmt::join(r.windows, ", "),
                r.gaps);

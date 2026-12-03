@@ -279,6 +279,24 @@ void VideoBackendBase::PopulateBackendInfo(const WindowSystemInfo& wsi)
   g_Config.VerifyValidity();
 }
 
+bool VideoBackendBase::ActivateDefaultBackendAfterFailure(const WindowSystemInfo& wsi)
+{
+  VideoBackendBase* const fallback = GetDefaultVideoBackend();
+  if (!fallback || fallback == g_video_backend)
+    return false;
+
+  // Bug report #446 (Linux, NVIDIA + Intel laptop): Vulkan, picked in Graphics, found no devices,
+  // and every game ended on a black window that closed. The setting stays as the player left it.
+  WARN_LOG_FMT(CORE, "Video: {} did not start, so this game uses {}",
+               g_video_backend->GetDisplayName(), fallback->GetDisplayName());
+  g_video_backend = fallback;
+  g_backend_info = {};
+  g_backend_info.DisplayName = g_video_backend->GetDisplayName();
+  g_video_backend->InitBackendInfo(wsi);
+  g_Config.VerifyValidity();
+  return true;
+}
+
 void VideoBackendBase::DoState(PointerWrap& p)
 {
   auto& system = Core::System::GetInstance();

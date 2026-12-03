@@ -482,7 +482,13 @@ static void FifoPlayerThread(Core::System& system, const std::optional<std::stri
     AsyncRequests::GetInstance()->SetPassthrough(!system.IsDualCoreMode());
 
     // Must happen on the proper thread for some video backends, e.g. OpenGL.
-    return g_video_backend->Initialize(wsi);
+    if (g_video_backend->Initialize(wsi))
+      return true;
+
+    // A backend picked in Graphics that can't start on this PC (Vulkan with no devices) no longer
+    // ends every game on a black window: the default backend gets its turn (bug report #446).
+    return VideoBackendBase::ActivateDefaultBackendAfterFailure(wsi) &&
+           g_video_backend->Initialize(wsi);
   };
 
   const auto deinit_video = [] {
