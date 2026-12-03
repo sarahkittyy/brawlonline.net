@@ -828,3 +828,43 @@ device losses, section 20), so later starts never reach the failing swapchain. T
 `AURORA_TEST_VULKAN_SWAPCHAIN_FAILS=1` answers every Vulkan swapchain with that error. With it, the build before the
 fix logged the Vulkan device twice and "Graphics initialization failed"; with the fix the second device is Direct3D 12,
 the game runs, and the next start logs "Direct3D 12 first". Not checked: the player's own layers.
+
+## 31. A mod's module reached at its home ran the disc's code (bug report #440, 2026-12-02)
+
+BLUE#727 on v0.7.10 with Project+: "nearly every single bit of subspace emissary in emissary except the first ever fight
+crashes instantly when loading, that includes the master hand fight after the intro in classic mode, and the boss rush
+mode". The log's last fight loaded `sora_enemy.rel` (enemies and bosses) and died at once: 0xc0000005 in host code, guest
+`lr` 0x9419EB10, inside `sora_enemy`'s translated home.
+
+The translation holds every module at a home of its own; a mod's module is linked in place by the game's own Link and
+runs in the interpreter. `sora_melee` (resident, translated) imports twelve `sora_enemy` functions and calls them at the
+home. `RedirectHome` sends calls into a home to the in-place copy, but only when the code section's size was the disc's.
+Project+'s `sora_enemy` is the disc's text with six words turned into branches to 0x158 bytes of hooks appended to the
+section, so its home calls ran the disc's code at the home, whose bss never saw the module's prolog. Every Subspace
+Emissary level after the first fight (no enemies), Classic's Master Hand and Boss Battles load `sora_enemy`. A second
+limit: redirect slots (16) were freed only by a link at the home, never under Project+, and the reporter's session had
+run out of them by its first Subspace Emissary level.
+
+Fixed in recomp windows-build 473fd47 (`runtime/include/module_function_match.h`, `hle/brawl_modules.cpp`,
+`guest_code_patch.cpp`): each home function is looked for in the in-place section by the shape of its first eight words,
+which relocation leaves alone wherever either copy was linked (a branch's displacement and other words' low half left
+out, a mod's plain branch taken as a hook). The search tries the function's own offset first, then nearby, following the
+shift so far and keeping the functions' order. A function that moved runs where it is now. One not found runs the
+disc's code at the home, as all did before. Fewer than half found: no redirect. A module linked in place frees the
+redirects into the memory it took, and there are 32 slots. Project+'s modules against the disc's:
+
+| module | at their offset | moved | not found |
+|---|---|---|---|
+| sora_enemy | 1711 | 0 | 0 |
+| sora_adv_stage | 709 | 58 | 18 |
+| sora_adv_menu_visual | 3 | 18 | 2 |
+| ft_koopa | 185 | 293 | 2 |
+
+`sora_adv_menu_visual` had been redirected by size alone, so most of its functions landed in other code.
+
+Checked through the harness with Brawl Online's plugin on the template's Project+ card: Solo > Stadium > Boss Battles,
+Link against Ridley. A windows-build from before crashed as the fight started (0xc0000005, guest `lr` 0x9419EB10, the
+player's address). With the fix the fight played to the game-over screen. `mkw_module_function_match_tests` covers
+relocation, hooks, appended code, and functions rewritten longer, shorter or gone. Not checked: the Subspace Emissary
+levels and Classic themselves. Still open: `sora_melee` also has three data references into `sora_adv_stage`'s bss, and
+those still read the home's copy.
