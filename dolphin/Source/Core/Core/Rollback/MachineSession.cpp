@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -3529,9 +3530,33 @@ void DestroyGekko()
   s.local_handle = -1;
 }
 
+// The split-screen racing games: Sonic Riders (GXE), Sonic Riders Tournament Edition (GXSR; Sonic
+// Adventure DX is GXSE/GXSP/GXSJ), Mario Kart: Double Dash!! (GM4) and Mario Kart Wii (RMC).
+bool IsSplitScreenRacerGameId(std::string_view game_id)
+{
+  return game_id.starts_with("GXE") || game_id.starts_with("GXSR") || game_id.starts_with("GM4") ||
+         game_id.starts_with("RMC");
+}
+
+// On automatic delay, a split-screen racing game with 3 or 4 players in the session takes a frame
+// more than the profile's (bug report #455). Through 0.2.30 a frame's input reached the game a
+// frame after the session gave it, so automatic delay played a frame more than it picked; since the
+// pass-start relatch (0.2.31, RelatchAtPassStart) it plays what it picks, and in a 4-player Sonic
+// Riders TE race the other 3 players' mispredictions showed a frame sooner in every player's view:
+// "more lag" in those rooms. These games mind a frame of input delay less than the rollbacks.
+// Picked with the delay, so it changes only when an epoch starts (a join); a player leaving keeps
+// it until then.
+constexpr const char* RACE_FRAME_NOTE = ", a frame more for a 3-4 player split-screen race";
+bool SplitScreenRaceExtraFrame()
+{
+  return s.opts.delay < 0 && std::popcount(s.players.load()) >= 3 &&
+         IsSplitScreenRacerGameId(SConfig::GetInstance().GetGameID());
+}
+
 // This player's input delay for the GekkoNet session starting now: the set value, else from the
 // round trip to the furthest player in it, by the player's profile as P+ picks it
-// (Gprb::Session::ProfileInputDelay, without P+'s agreement between players); none
+// (Gprb::Session::ProfileInputDelay, without P+'s agreement between players), a frame more in a
+// 3-4 player split-screen race once a round trip is measured (SplitScreenRaceExtraFrame); none
 // measured (no other player yet): P+'s default. Each connection's lowest round trip: a join's
 // machine image has just been sent when an epoch starts, and the inputs waiting behind it are still
 // in ENet's mean round trip.
@@ -3548,8 +3573,12 @@ int PickInputDelay(double* rtt_ms)
         *rtt_ms = std::max(*rtt_ms, p.min_rtt_ms);
     }
   }
-  return Gprb::Session::ProfileInputDelay(AutoDelayLevel(s.opts.delay),
-                                          Gprb::Session::GameRoundTrip(*rtt_ms));
+  const int delay = Gprb::Session::ProfileInputDelay(AutoDelayLevel(s.opts.delay),
+                                                     Gprb::Session::GameRoundTrip(*rtt_ms));
+  // Not on the default (no round trip yet), which is already above a near game's.
+  return *rtt_ms >= 0 && SplitScreenRaceExtraFrame() ?
+             std::min(delay + 1, Gprb::Session::MAX_INPUT_DELAY) :
+             delay;
 }
 
 // A Wii Remote at rest, no extension (the struct has no assignment).
@@ -3680,7 +3709,8 @@ bool CreateGekko()
     AddLog(
         s.opts.delay >= 0 ? fmt::format("input delay {} (set)", s.input_delay) :
         rtt < 0           ? fmt::format("input delay {} (auto, no round trip yet)", s.input_delay) :
-                  fmt::format("input delay {} (auto, round trip {:.0f} ms)", s.input_delay, rtt));
+                  fmt::format("input delay {} (auto, round trip {:.0f} ms{})", s.input_delay, rtt,
+                              SplitScreenRaceExtraFrame() ? RACE_FRAME_NOTE : ""));
     gekko_set_disconnect_timeout(s.gekko, DISCONNECT_TIMEOUT_MS);
     static const Input unplugged{};
     gekko_set_disconnected_input(s.gekko, unplugged.data());
@@ -4558,8 +4588,8 @@ void ApplyRequestedDelay()
   AddLog(requested >= 0 ? fmt::format("input delay {} -> {} (set)", s.input_delay, delay) :
          rtt < 0 ? fmt::format("input delay {} -> {} (auto, no round trip yet)", s.input_delay,
                                delay) :
-                   fmt::format("input delay {} -> {} (auto, round trip {:.0f} ms)", s.input_delay,
-                               delay, rtt));
+                   fmt::format("input delay {} -> {} (auto, round trip {:.0f} ms{})", s.input_delay,
+                               delay, rtt, SplitScreenRaceExtraFrame() ? RACE_FRAME_NOTE : ""));
   s.input_delay = delay;
   gekko_set_local_delay(s.gekko, s.local_handle, static_cast<unsigned char>(GekkoDelayFor(delay)));
 }
