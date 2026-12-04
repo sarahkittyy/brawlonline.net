@@ -886,3 +886,25 @@ or Direct3D 12, which the graphics card or its driver doesn't have. Play with Do
 
 Checked: main.cpp compiled with the build's flags, plus tsc and eslint on the launcher files. Not checked: a built exe
 on a GPU without either API, since none is here.
+
+## 33. 180 on a 144 Hz screen fell back to 120 online (bug report #465, 2026-12-03)
+
+SRLO#707 (v0.7.11, GTX 1660 Ti, 2560x1440 at 144 Hz, Exclusive, V-Sync on, Predict at 180): "stuck on 120 fps". In
+every online match the console log went `interpolation slots reduced to 1: 15-34/60 frames could not show their
+inserted frames on time (... inserted frame late N ...)`, then `restored to 2 after 2-32 clean seconds`, and down again:
+66 times in three sessions. The matches' `recomp display:` lines: 118-170 presents a second, 117-138 shown.
+
+V-Sync on is Mailbox, so §14's cap (Fifo and macOS only) doesn't apply and 180 on 144 Hz sends three pictures a game
+frame, 5.6 ms apart, faster than the 6.9 ms refresh (`PresentationJob::spaced` false). In exclusive fullscreen such a
+present can wait in its swapchain acquire for the next refresh (the image a newer present replaced comes back then),
+and the online slot controller (§23) counted every inserted frame presented over 2 ms past its time as a miss. At one
+inserted frame (120) the slots are a refresh apart, nothing waited, the controller restored two, and so on.
+
+Recomp windows-build d4148d3: an inserted frame of a frame whose slots come faster than the refresh is late only
+past its time plus a refresh plus 2 ms; the screen's own pace is not a machine behind. A GPU that can't keep up holds
+the acquire longer than that and still counts, as do the other reasons (a late frame image after an encode wait,
+inserted frames dropped for a newer frame, a full queue). Spaced slots (120 on 144 Hz, 240 on 240 Hz) are unchanged.
+`late inserted` in `recomp display:` follows the same rule.
+
+Checked: aurora.cpp compiled with the build's flags. Not checked: a match on a fixed 144 Hz screen in exclusive
+fullscreen, which this PC can't do (its screens are G-Sync), so the acquire wait is inferred from the log, not seen.
