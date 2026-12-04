@@ -8946,6 +8946,8 @@ bool Arm(const Options& options, std::string* error)
     link.host = p.host;
     link.port = p.port;
     link.late = p.late;
+    link.code = p.code;
+    link.name = p.name;
     link.ips = ResolveIps({&p.host});
     if (!p.late && !options.join)
       s.players |= 1u << p.slot;
@@ -9091,6 +9093,11 @@ void RecheckEnvironment()
 bool JoinsRunningSession()
 {
   return IsArmed() && s.opts.join;
+}
+
+bool StartsBlank()
+{
+  return IsArmed() && s.opts.fresh_saves;
 }
 
 bool IsArmed()
@@ -9257,6 +9264,17 @@ void SetRoom(int local_slot, const std::vector<RoomMember>& members)
       // leaving, the one left to decide in its place would have).
       const bool joiner_keeps =
           s.opts.join && !LocalPlays() && p.peer && p.hello && !p.late && !p.left;
+      // A lobby's starter (docs/design/room-lobby.md) that left the room before its game ever
+      // said hello: the others' session starts without it instead of waiting for it until it
+      // gives up on everyone.
+      if (p.slot >= 0 && Plays(slot) && !p.hello && s.phase == Phase::Connecting)
+      {
+        AddLog(fmt::format("room: player {} ({}) left before its game connected; starting without it",
+                           slot + 1, p.code));
+        s.players &= ~(1u << slot);
+        ForgetLink(p);
+        continue;
+      }
       if (p.slot >= 0 && !Plays(slot) && joiner_keeps && !p.room_gone)
       {
         p.room_gone = true;

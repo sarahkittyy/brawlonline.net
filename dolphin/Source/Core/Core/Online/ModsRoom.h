@@ -44,6 +44,18 @@ std::optional<Machine::Options> FromEnvironment(std::string* error);
 // The --mods-room command line option (the same JSON), taken instead of PPR_MODS_ROOM. Before boot.
 void SetCommandLine(std::string json);
 
+// A lobby (docs/design/room-lobby.md): `"lobby": true` in a host's room makes its game wait for
+// the host's Start, and a joiner's `"starter": true` (with `"codes"`: the room's codes from its own
+// launcher's lists) says it can boot with the host then; the host's `"codeKeys"` (one per code)
+// let joiners find the codes in their lists.
+// Before boot, once the frontend's window exists (UI thread): whether the game waits to boot: a
+// lobby's host until its start, a joiner until mm says whether the room's game runs (a lobby's
+// starter then boots with the others; anyone else joins the running game). The online
+// connection, which a boot starts otherwise, starts now.
+bool DefersBoot();
+// UI thread: the boot that waited is due (the session is armed). True once.
+bool TakeBootRequest();
+
 // UI thread: the launcher asked for Dolphin's Controllers settings (a "configure" request);
 // true once per request.
 bool TakeConfigureRequest();
@@ -74,7 +86,7 @@ void Files(const std::string& dir);
 
 // Harness (`mods_status`, `mods_request`): the room as mm shows it, and the host's and member's
 // requests: {"op": "leave"}, {"op": "kick", "slot": 1-4}, {"op": "slot", "slot", "open"},
-// {"op": "public", "public"}.
+// {"op": "public", "public"}, {"op": "start"} (a lobby's host).
 picojson::object Status();
 std::optional<std::string> Request(const picojson::object& args);
 }  // namespace Online::ModsRoom

@@ -558,6 +558,53 @@ const SdSyncDialog = ({
   );
 };
 
+/** Joining loads the host's game (docs/design/room-lobby.md): the room's game has started, or this player's game
+ * cannot start a lobby with the others (another card, codes its own lists do not have). Which of the player's games
+ * joins and the room's, the room's codes, the warning, No / Yes. */
+export const JoinWarningDialog = ({
+  open,
+  hostName,
+  gameName,
+  roomName,
+  codes,
+  onAnswer,
+}: {
+  open: boolean;
+  hostName: string;
+  gameName: string;
+  roomName?: string;
+  codes: string[];
+  onAnswer: (yes: boolean) => void;
+}) => (
+  <Dialog open={open} maxWidth="sm" fullWidth={true}>
+    <DialogTitle>{Messages.joinWarningTitle(hostName)}</DialogTitle>
+    <DialogContent>
+      <p className={styles.sdSyncBody}>{Messages.sdSyncGames(gameName, roomName)}</p>
+      {codes.length > 0 && (
+        <>
+          <p className={styles.sdSyncBody}>
+            <CodesChip names={codes} />
+          </p>
+          <div className={styles.sdSyncFiles}>
+            <ul>
+              {codes.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+      <p className={styles.sdSyncWarning}>{Messages.joinWarning()}</p>
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={() => onAnswer(false)}>{Messages.sdSyncNo()}</Button>
+      <Button variant="contained" onClick={() => onAnswer(true)}>
+        {Messages.sdSyncYes()}
+      </Button>
+    </DialogActions>
+  </Dialog>
+);
+
 /** The SD card question (a room's card that differs from the player's): which of the player's
  * games joins and the room's, how much differs, the warning, the largest files that differ, and
  * No / Yes / Yes, and overwrite <the game>'s card. Brawl Online's own P+ has no overwrite (its card
@@ -1117,6 +1164,8 @@ export const RoomPanel = ({
   const [publicClicked, setPublicClicked] = useState<boolean | null>(null);
   const room = status?.room ?? null;
   const isHost = !!room && room.host === room.you;
+  // A lobby before its start (docs/design/room-lobby.md): the host starts it.
+  const lobby = !!room?.lobby && room.started === false;
   const roomPublic = room?.public;
   useEffect(() => {
     if (publicClicked === null) {
@@ -1192,6 +1241,11 @@ export const RoomPanel = ({
                 </label>
               </Tooltip>
             )}
+            {isHost && lobby && (
+              <Button size="small" variant="contained" onClick={() => onRequest({ op: "start" })}>
+                {Messages.start()}
+              </Button>
+            )}
             <Tooltip title={Messages.leaveTooltip()}>
               <Button size="small" variant="outlined" color="inherit" onClick={() => onRequest({ op: "leave" })}>
                 {Messages.leave()}
@@ -1230,11 +1284,13 @@ export const RoomPanel = ({
                 <CodesChip names={room.build.codes} onClick={isHost ? onCodes : undefined} />
               )}
             </div>
+            {lobby && !isHost && <p className={styles.empty}>{Messages.lobbyWaiting()}</p>}
             <div className={styles.slots}>
               {room.slots.map((slot) => (
                 <SlotRow
                   key={slot.slot}
                   slot={slot}
+                  lobby={lobby}
                   isHost={isHost}
                   dragging={dragFrom}
                   onDragFrom={setDragFrom}
@@ -1254,6 +1310,7 @@ export const RoomPanel = ({
 
 const SlotRow = ({
   slot,
+  lobby,
   isHost,
   isYou,
   isRoomHost,
@@ -1263,6 +1320,8 @@ const SlotRow = ({
   onRequest,
 }: {
   slot: ModRoomSlot;
+  /** A lobby before its start: nobody's game runs yet, so nobody is joining it. */
+  lobby: boolean;
   isHost: boolean;
   isYou: boolean;
   isRoomHost: boolean;
@@ -1346,7 +1405,7 @@ const SlotRow = ({
           </span>
           {isRoomHost && <span className={styles.badge}>{Messages.hostLabel()}</span>}
           {isYou && <span className={styles.badge}>{Messages.you()}</span>}
-          {!p.connected && <span className={styles.badge}>{Messages.joiningPlayer()}</span>}
+          {!p.connected && !lobby && <span className={styles.badge}>{Messages.joiningPlayer()}</span>}
           {rttMs !== undefined && rttMs >= 0 && !isYou && <span className={styles.ping}>{Messages.ping(rttMs)}</span>}
         </span>
       ) : (

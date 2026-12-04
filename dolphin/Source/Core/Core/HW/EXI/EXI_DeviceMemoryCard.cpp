@@ -193,7 +193,14 @@ void CEXIMemoryCard::SetupGciFolder(const Memcard::HeaderData& header_data)
     const std::string hash = Online::ModsRoom::BuildHash();
     std::string session_dir;
     bool write_back = false;
-    if (const char* test_dir = std::getenv("PPR_MACHINE_CARD_DIR"); test_dir && *test_dir)
+    if (Machine::StartsBlank())
+    {
+      // A lobby's start (docs/design/room-lobby.md): an empty card on every player's machine,
+      // never written back.
+      session_dir = File::GetUserPath(D_GCUSER_IDX) + "Session" DIR_SEP;
+      File::DeleteDirRecursively(session_dir);
+    }
+    else if (const char* test_dir = std::getenv("PPR_MACHINE_CARD_DIR"); test_dir && *test_dir)
     {
       // Tests: that folder plays as the build's store.
       session_dir = std::string(test_dir) + DIR_SEP;

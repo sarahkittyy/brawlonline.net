@@ -25,6 +25,7 @@ import type { SettingsManager } from "@settings/settings_manager";
 
 import type { DolphinManager } from "../manager";
 import { BUILD_HASH_VERSION, buildHashKey, combineBuildHash } from "./build_hash";
+import { codeKey } from "./code_keys";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods_args";
 import { ModsManager } from "./mods_manager";
 import { matchRoom } from "./room_match";
@@ -659,6 +660,7 @@ describe("Brawl Online's own Project+", () => {
       hostName: "ANGE",
       players: 1,
       open: 4,
+      started: false,
     };
     const m = manager([], { modBuilds: [], settings: { isoPath: iso } }, room);
     const [, brawl] = await refreshed(m);
@@ -666,7 +668,9 @@ describe("Brawl Online's own Project+", () => {
     discIdentity.mockClear();
     expect(await m.mods.joinByCode({ uid: "u", code: "BKSD" })).toEqual({ outcome: "joining" });
     expect(m.builds()).toHaveLength(2);
-    expect(m.launches).toEqual([expect.objectContaining({ join: "BKSD", build: expect.objectContaining({ hash }) })]);
+    expect(m.launches).toEqual([
+      expect.objectContaining({ join: "BKSD", build: expect.objectContaining({ hash }), starter: true }),
+    ]);
     expect(discIdentity).not.toHaveBeenCalled();
     await m.closeAll();
   });
@@ -710,6 +714,75 @@ describe("Brawl Online's own Project+", () => {
     await m.mods.host({ buildId: pplus.id, public: true });
     expect(m.launches[1]).not.toHaveProperty("codes");
     await m.closeAll();
+  });
+
+  it("hosts a lobby, with each code's key for its members (docs/design/room-lobby.md)", async () => {
+    const iso = await installPPlus();
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    const [, brawl] = await refreshed(m);
+    await m.mods.host({ buildId: brawl.id, public: true });
+    const arg = hostArg(m.launches[0]);
+    expect(arg.lobby).toBe(true);
+    expect(arg.codes!.length).toBeGreaterThan(0);
+    expect(arg.codeKeys).toEqual(arg.codes!.map(codeKey));
+    await m.closeAll();
+  });
+
+  it("starts a lobby's game with the others on codes from its own lists, else asks first", async () => {
+    // Sarah's board, 2026-12-04: joining a room that has not started is safe (nothing of the host's comes to the
+    // player's machine); joining one that has, or that this player cannot boot as the room does, loads the host's
+    // game, and the player is asked first.
+    const iso = await installPPlus();
+    const hash = combineBuildHash({ disc: BRAWL_NTSC_U_DISC, launcher: null, sd: false });
+    const room: PublicModRoom = {
+      code: "LBBY",
+      build: { hash, name: "Super Smash Bros. Brawl", disc: BRAWL_NTSC_U_DISC, discLabel: "RSBE01", sd: "" },
+      hostName: "ANGE",
+      players: 1,
+      open: 4,
+      started: false,
+    };
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } }, room);
+    const [, brawl] = await refreshed(m);
+    const recommended = (await m.mods.codeLists(brawl.id)).lists.recommended.slice(0, 2);
+    room.build.codes = ["Host's first", "Host's second"];
+    room.build.codeKeys = recommended.map(codeKey);
+    expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u" })).toEqual({ outcome: "joining" });
+    expect(m.launches[0]).toMatchObject({
+      join: "LBBY",
+      starter: true,
+      // The room's names, this player's own lines.
+      codes: recommended.map((c, i) => ({ name: room.build.codes![i], kind: c.kind, lines: c.lines })),
+    });
+    await m.closeAll();
+
+    // A code this player does not have: asked, then joins after the start (no codes of its own).
+    room.build.codeKeys = [codeKey(recommended[0]), codeKey({ kind: "gecko", lines: ["04000000 DEADBEEF"] })];
+    expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u" })).toEqual({
+      outcome: "warning",
+      buildId: brawl.id,
+      code: "LBBY",
+      hostName: "ANGE",
+      codes: room.build.codes,
+      roomName: "Super Smash Bros. Brawl",
+      gameName: brawl.name,
+    });
+    expect(m.launches).toHaveLength(1);
+    expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u", trustHost: true })).toEqual({
+      outcome: "joining",
+    });
+    expect(m.launches[1]).toMatchObject({ join: "LBBY" });
+    expect(m.launches[1]).not.toHaveProperty("starter");
+    expect(m.launches[1]).not.toHaveProperty("codes");
+    await m.closeAll();
+
+    // A room whose game runs (or a server too old to say): asked.
+    room.build.codeKeys = recommended.map(codeKey);
+    for (const started of [true, undefined]) {
+      room.started = started;
+      expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u" })).toMatchObject({ outcome: "warning" });
+    }
+    expect(m.launches).toHaveLength(2);
   });
 
   it("leaves another game's overwrite as the player chose", async () => {
@@ -1119,6 +1192,25 @@ describe("Play's search room", () => {
       slot?: number;
     };
 
+  it("starts its lobby once a second player is in it (docs/design/room-lobby.md)", async () => {
+    const m = manager([await oldBuild("mp6")]);
+    await m.mods.host({ buildId: "mp6", public: true, uid: "u", search: true });
+    const lobby = async (players: number[], started: boolean) => {
+      await roomFile("BBBB", players, [3, 4]);
+      const file = path.join(online(), "mods-room.json");
+      const status = JSON.parse(await readFile(file, "utf8"));
+      status.room = { ...status.room, lobby: true, started };
+      await writeFile(file, JSON.stringify(status));
+    };
+    await lobby([1], false);
+    await vi.waitFor(() => expect(m.mods.getState().status?.room?.code).toBe("BBBB"), { timeout: 3000 });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect((await request()).op).not.toBe("start");
+    await lobby([1, 2], false);
+    await vi.waitFor(() => expect(request()).resolves.toMatchObject({ op: "start" }), { timeout: 3000 });
+    await m.closeAll();
+  });
+
   it("closes its slots one at a time once it is open, then lets the host open them again", async () => {
     const m = manager([await oldBuild("mp6")]);
     await m.mods.host({ buildId: "mp6", public: true, search: true });
@@ -1155,7 +1247,14 @@ describe("Play's search room", () => {
   });
 
   it("finds another search's room of its game in the public rooms by itself, and the later code moves", async () => {
-    const other: PublicModRoom = { code: "AAAA", build: { hash: "", name: "x" }, hostName: "h", players: 1, open: 2 };
+    const other: PublicModRoom = {
+      code: "AAAA",
+      build: { hash: "", name: "x" },
+      hostName: "h",
+      players: 1,
+      open: 2,
+      started: false,
+    };
     const m = manager([await oldBuild("mp6")], undefined, other);
     const listed: PublicModRoom[] = [];
     let reads = 0;
@@ -1188,7 +1287,14 @@ describe("Play's search room", () => {
   }, 40_000);
 
   it("moves to another search's room of the same game, and opens its own again when that join fails", async () => {
-    const other: PublicModRoom = { code: "AAAA", build: { hash: "", name: "x" }, hostName: "h", players: 1, open: 2 };
+    const other: PublicModRoom = {
+      code: "AAAA",
+      build: { hash: "", name: "x" },
+      hostName: "h",
+      players: 1,
+      open: 2,
+      started: false,
+    };
     const m = manager([await oldBuild("mp6")], undefined, other);
     await m.mods.host({ buildId: "mp6", public: true, uid: "u", search: true });
     const built = m.builds()[0];

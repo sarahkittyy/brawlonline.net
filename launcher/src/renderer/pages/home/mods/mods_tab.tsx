@@ -13,6 +13,7 @@ import type {
   ModSaveInfo,
   ModSdCardCheck,
   ModsJoinByCodeResult,
+  ModsJoinResult,
   ModsSdChoice,
   ModsState,
 } from "@dolphin/mods/types";
@@ -54,7 +55,7 @@ import type { GameItem } from "./game_items";
 import { roomToJoin } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
-import { ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
+import { JoinWarningDialog, ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
 
 /** What Home's tile hands the page: the game to pick (a GameItem key). */
 export type OtherGamesLocationState = { game?: string } | null;
@@ -131,6 +132,10 @@ export const ModsTab = React.memo(function ModsTab() {
     check: ModSdCardCheck;
     roomName?: string;
   } | null>(null);
+  // Joining loads the host's game (docs/design/room-lobby.md): asked before Dolphin starts.
+  const [warnAsk, setWarnAsk] = useState<
+    (Extract<ModsJoinResult, { outcome: "warning" }> & { search?: boolean }) | null
+  >(null);
   // The Codes dialog (docs/design/room-codes.md): the game, its codes as last kept, its lists.
   const [codesFor, setCodesFor] = useState<string | null>(null);
   const [codes, setCodes] = useState<ModBuildCodes>({ on: [], yours: [] });
@@ -273,6 +278,7 @@ export const ModsTab = React.memo(function ModsTab() {
     sdSync?: ModsSdChoice,
     discOnly?: boolean,
     search?: boolean,
+    trustHost?: boolean,
   ) => {
     const result = await modsService.join({
       buildId,
@@ -281,9 +287,12 @@ export const ModsTab = React.memo(function ModsTab() {
       sdSync,
       discOnly,
       ...(search ? { search: true } : {}),
+      ...(trustHost ? { trustHost: true } : {}),
     });
     if (result.outcome === "sd-card") {
       setSdAsk({ buildId: result.buildId, code: result.code, check: result.check, roomName: result.roomName });
+    } else if (result.outcome === "warning") {
+      setWarnAsk({ ...result, ...(search ? { search: true } : {}) });
     }
   };
 
@@ -300,6 +309,8 @@ export const ModsTab = React.memo(function ModsTab() {
         setMissing(result);
       } else if (result.outcome === "sd-card") {
         setSdAsk({ buildId: result.buildId, code: result.code, check: result.check, roomName: result.roomName });
+      } else if (result.outcome === "warning") {
+        setWarnAsk(result);
       }
     } catch (err) {
       setError(errorText(err));
@@ -466,6 +477,16 @@ export const ModsTab = React.memo(function ModsTab() {
       return;
     }
     void start(build, () => joinRoom(ask.buildId, ask.code, choice));
+  };
+
+  const onWarnAnswer = (yes: boolean) => {
+    const ask = warnAsk;
+    setWarnAsk(null);
+    const build = ask && state?.builds.find((b) => b.id === ask.buildId);
+    if (!ask || !build || !yes) {
+      return;
+    }
+    void start(build, () => joinRoom(ask.buildId, ask.code, undefined, false, ask.search, true));
   };
 
   const onAdd = async (input: ModBuildInput) => {
@@ -804,6 +825,14 @@ export const ModsTab = React.memo(function ModsTab() {
         build={sdAsk ? state?.builds.find((b) => b.id === sdAsk.buildId) : null}
         roomName={sdAsk?.roomName}
         onAnswer={onSdAnswer}
+      />
+      <JoinWarningDialog
+        open={warnAsk !== null}
+        hostName={warnAsk?.hostName ?? ""}
+        gameName={warnAsk?.gameName ?? ""}
+        roomName={warnAsk?.roomName}
+        codes={warnAsk?.codes ?? []}
+        onAnswer={onWarnAnswer}
       />
       <Dialog open={missing !== null} onClose={() => setMissing(null)} maxWidth="xs" fullWidth={true}>
         <DialogTitle>{missingGame ? Messages.gameDiffersTitle() : Messages.noMatchingGameTitle()}</DialogTitle>

@@ -92,6 +92,15 @@ export const ModsMessages = {
   closeSlot: () => "Close slot",
   openSlotAction: () => "Open slot",
   leave: () => "Leave",
+  // A lobby (docs/design/room-lobby.md; Sarah's board, 2026-12-04). New, for Sarah's review: the host's Start, and
+  // what the others see until it.
+  start: () => "Start",
+  lobbyWaiting: () => "Waiting for the host to start the game.",
+  // Joining loads the host's game: a game that has started, or a lobby this player's game cannot start with. New,
+  // for Sarah's review (built on her SD card warning, sdSyncWarning).
+  joinWarningTitle: (host: string) => (host ? `Join ${host}'s room?` : "Join this room?"),
+  joinWarning: () =>
+    "(!) Joining loads the host's game and codes on your Wii. Only join a friend you trust, never a stranger.",
   leaveTooltip: () => "Leave the room. Dolphin keeps running; close it to stop.",
   left: () => "You left the room.",
   sessionError: (why: string) => `The session ended: ${why}`,

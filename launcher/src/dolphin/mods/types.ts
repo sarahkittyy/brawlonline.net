@@ -124,6 +124,8 @@ export type ModRoomPlayer = {
   controller: ModsController | string;
   /** Its session reported where its peers reach it. */
   connected: boolean;
+  /** In a lobby that has not started: it boots with the others at the start (docs/design/room-lobby.md). */
+  starter?: boolean;
 };
 
 export type ModRoomSlot = {
@@ -143,6 +145,9 @@ export type ModRoomBuild = {
   sd?: string;
   /** The names of the codes the host's game runs (room-codes.md); absent: none, or an older host. */
   codes?: string[];
+  /** Each code's key (`codeKey`), in the same order: a lobby's member finds the codes in its own lists by them
+   * (docs/design/room-lobby.md). Absent: none, or an older host. */
+  codeKeys?: string[];
 };
 
 export type ModRoom = {
@@ -154,6 +159,10 @@ export type ModRoom = {
   /** This player's slot (1-4). */
   you: number;
   slots: ModRoomSlot[];
+  /** A lobby (docs/design/room-lobby.md): its game waits for the host's Start. Absent: an older Dolphin. */
+  lobby?: boolean;
+  /** Its game runs (a lobby's from its start; any other room's from its creation). Absent: an older Dolphin. */
+  started?: boolean;
 };
 
 export type ModSessionPeer = { slot: number; connected: boolean; rttMs: number };
@@ -236,7 +245,9 @@ export type ModRoomRequest =
   /** Opens Dolphin's Controllers settings over the game. */
   | { op: "configure" }
   /** A joiner's answer to the SD card's dialog (session.sd_sync.step "ask"). */
-  | { op: "sd-sync"; choice: "yes" | "overwrite" | "no" };
+  | { op: "sd-sync"; choice: "yes" | "overwrite" | "no" }
+  /** The host: the lobby's game starts (docs/design/room-lobby.md). */
+  | { op: "start" };
 
 /** Hashing a build: the share done (0-1), or null while the step running reports none
  * (DolphinTool hashing a compressed disc image). */
@@ -340,9 +351,23 @@ export type ModsJoinOptions = {
   /** Play's join of a player waiting: when the room is gone by the time Dolphin joins, the player's own search
    * room opens instead. */
   search?: boolean;
+  /** The player said Yes to the warning (`outcome: "warning"`): this game loads the host's. */
+  trustHost?: boolean;
 };
 export type ModsJoinResult =
   | { outcome: "joining" }
+  /** Joining would load the host's game (docs/design/room-lobby.md): its game has started, or this player cannot
+   * boot it with the others (another game or card, or codes its own lists do not have). Ask the player, then join
+   * again with `trustHost`. `codes`: the names of the room's codes. */
+  | {
+      outcome: "warning";
+      buildId: string;
+      code: string;
+      hostName: string;
+      codes: string[];
+      roomName?: string;
+      gameName: string;
+    }
   /** The room's SD card differs: ask the player, then join again with `sdSync`. `roomName`: the
    * room's game, as its host named it. */
   | { outcome: "sd-card"; buildId: string; code: string; check: ModSdCardCheck; roomName?: string };

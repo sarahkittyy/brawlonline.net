@@ -674,6 +674,72 @@ GC_DISC = Path(os.environ.get("PPHARNESS_GC_DISC", r"D:\Roms\GCN\Mario Party 6 (
 GC_CONFIG = ["Dolphin.Core.WiiSDCard=False"]
 
 
+def _room_log(inst: DolphinInstance) -> list[str]:
+    return list(inst.client.call("mods_status").get("log") or [])
+
+
+def test_a_lobby_boots_its_players_together(backend: OnlineBackend,
+                                            dolphin: Callable[..., DolphinInstance]) -> None:
+    """docs/design/room-lobby.md: a lobby's game waits for its host's Start, nobody's Dolphin
+    boots before it; then the host and the member who said it can start boot the game together,
+    with no saves, and only inputs go between them: no machine image, no join."""
+    host_user = backend.create_user("lobbyh", "LBYH")
+    join_user = backend.create_user("lobbyj", "LBYJ")
+    host = _boot(dolphin, backend, "mods-lobby-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    st = host.client.call("mods_status")
+    assert st["room"]["lobby"] and not st["room"]["started"], st
+    assert st["deferred"] and not st["armed"], st
+    joiner = _boot(dolphin, backend, "mods-lobby-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    time.sleep(3)
+    for inst in (host, joiner):
+        assert "Booting from" not in _log(inst), _log(inst)[-2000:]
+    # Only the host starts it.
+    with pytest.raises(Exception, match="only the room's host"):
+        joiner.client.call("mods_request", op="start")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    for inst in (host, joiner):
+        log = _log(inst)
+        assert "the lobby started: booting with 1 other player(s)" in _room_log(inst), _room_log(inst)
+        assert "Wii Save Init: a lobby's start, no save of" in log, log[-3000:]
+        assert "asked to join" not in log and "player 2 asks to join" not in log, log[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+        assert status.get("players") == 3, status
+    assert host.client.call("mods_status")["room"]["start"] == [1, 2]
+
+
+def test_a_lobby_member_who_cannot_start_joins_after_the_start(backend: OnlineBackend,
+                                                               dolphin: Callable[..., DolphinInstance]) -> None:
+    """docs/design/room-lobby.md: a member whose join did not say it can start (another card, codes
+    it does not have) waits in the lobby with the others, and joins the running game after the
+    start, from the players' machine, as any joiner of a running game."""
+    host_user = backend.create_user("lobbyh2", "LBYK")
+    join_user = backend.create_user("lobbyj2", "LBYL")
+    host = _boot(dolphin, backend, "mods-lobby2-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-lobby2-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes"})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("name"), 60,
+          "the member in the lobby")
+    assert not host.client.call("mods_status")["room"]["slots"][1].get("starter")
+    host.client.call("mods_request", op="start")
+    _wait(lambda: "machine: running" in _log(joiner), 150, "the joiner's session running", interval=1)
+    assert host.client.call("mods_status")["room"]["start"] == [1]
+    assert "the room's game runs: joining it" in _room_log(joiner), _room_log(joiner)
+    assert "asked to join" in _log(joiner)
+    assert "Wii Save Init: a lobby's start" in _log(host)
+    assert joiner.client.call("machine_status").get("players") == 3
+
+
 def test_host_codes_run_on_every_machine(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
     """docs/design/room-codes.md: the host's Gecko and Action Replay codes run on the host and, from
     the machine image, on the joiner, and the room lists their names. Marker codes write words
@@ -725,8 +791,10 @@ def test_a_refused_join_leaves_the_players_nand_alone(backend: OnlineBackend,
     before the game's saves are set up (on the reporter's PC mm answered about 2 s before that)
     stops the session while the game still boots on the session's temporary NAND, and the cleanup
     took that NAND for a TAS movie's and copied every save in it over the player's own (bug #175's
-    log: "Wii FS Cleanup: Copying 0001000052534245"). Here the game boots 3 s late
-    (PPR_TEST_BOOT_DELAY_MS), after the refusal, and the player's own save stays byte for byte."""
+    log: "Wii FS Cleanup: Copying 0001000052534245"). Since docs/design/room-lobby.md a joiner's
+    game boots only once the room says how it plays, so a refused join never boots at all (the
+    3 s boot delay, PPR_TEST_BOOT_DELAY_MS, stays from the earlier form of this test); the
+    player's own save stays byte for byte."""
     user = backend.create_user("refused", "RFSD")
     if backend.mm_host.startswith("127."):
         ini = {"Online": {"UseDevServer": True, "MatchmakingPort": backend.mm_port,
@@ -760,10 +828,9 @@ def test_a_refused_join_leaves_the_players_nand_alone(backend: OnlineBackend,
     if inst.is_running():
         inst.stop()
     log = log_text()
-    assert "PPR_TEST_BOOT_DELAY_MS" in log and "Room not found" in log, log[-3000:]
-    assert log.index("Room not found") < log.index("Booting from"), log[-3000:]
+    assert "Room not found" in log, log[-3000:]
+    assert "Booting from" not in log, log[-3000:]
     assert "Copying from temporary FS" not in log, log[-3000:]
-    assert "a machine session's NAND, thrown away" in log, log[-3000:]
     after = {p.name: p.read_bytes() for p in save.iterdir()}
     assert sorted(after) == sorted(mine)
     assert all(after[n] == mine[n] for n in mine), [n for n in mine if after[n] != mine[n]]

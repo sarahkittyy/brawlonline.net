@@ -139,6 +139,10 @@ struct Peer
   // Not in the session at its start: a player who joins later (connected to, admitted at an
   // epoch when it asks).
   bool late = false;
+  // A room's member: its connect code and name (a lobby's starters, docs/design/room-lobby.md:
+  // the room's state then gives its address, SetRoom).
+  std::string code;
+  std::string name;
 };
 
 struct Options
@@ -185,6 +189,10 @@ struct Options
   // image. Empty: no codes.
   std::vector<Gecko::GeckoCode> gecko_codes;
   std::vector<ActionReplay::ARCode> ar_codes;
+  // A lobby's start (docs/design/room-lobby.md): every player boots the game with no save (the
+  // Wii's NAND save and Mii data, a GameCube game's memory card), the same on every machine, and
+  // nothing is written back to the player's own.
+  bool fresh_saves = false;
 };
 
 // A Brawl Mods room's member (Online/ModsRoom.h).
@@ -239,6 +247,8 @@ void Stop();
 bool IsArmed();
 // The session was armed to join a running one (its machine comes from another player's image).
 bool JoinsRunningSession();
+// The session's game starts with no save and keeps none (Options::fresh_saves).
+bool StartsBlank();
 // The session is past its start barrier (GekkoNet runs).
 bool IsRunning();
 // The session runs and paces each frame at its boundary (the throttle's reserve and the boundary

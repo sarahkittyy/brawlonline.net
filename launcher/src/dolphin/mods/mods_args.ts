@@ -15,6 +15,10 @@ export type ModsRoomArg =
       controller: ModsController;
       /** The codes every machine of the room runs (docs/design/room-codes.md); absent: none. */
       codes?: { name: string; kind: "gecko" | "ar"; lines: string[] }[];
+      /** Each code's key (code_keys.ts), for joiners to find them in their own lists. */
+      codeKeys?: string[];
+      /** The game waits for the host's Start (docs/design/room-lobby.md). */
+      lobby?: boolean;
     }
   /** `sd_sync`: the player's answer to the SD card question, asked before Dolphin started (Dolphin
    * asks through the room's status when it is left out: a card that only turned out different
@@ -27,6 +31,10 @@ export type ModsRoomArg =
       /** A file with the room card's listing the launcher fetched for the question: Dolphin uses
        * it instead of asking the players for the same list (MachineSession's SDSyncStep). */
       sd_listing?: string;
+      /** It boots with a lobby's players at its start (docs/design/room-lobby.md), on these codes: the room's, from
+       * this player's own lists. */
+      starter?: boolean;
+      codes?: { name: string; kind: "gecko" | "ar"; lines: string[] }[];
     };
 
 /** Where a game played offline keeps its save: the store a room's session starts from and writes back to

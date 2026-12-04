@@ -4,9 +4,11 @@
 #include "DolphinNoGUI/Platform.h"
 
 #include <OptionParser.h>
+#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifndef _WIN32
@@ -343,6 +345,24 @@ int main(const int argc, char* argv[])
 #endif
 
   DolphinAnalytics::Instance().ReportDolphinStart("nogui");
+
+  // An Other Games room whose game waits for its start (Online::ModsRoom::DefersBoot,
+  // docs/design/room-lobby.md: a lobby, or a joiner until the room says whether its game runs).
+  if (boot && Online::ModsRoom::DefersBoot())
+  {
+    while (!Online::ModsRoom::TakeBootRequest())
+    {
+      if (Online::ModsRoom::TakeQuitRequest() || !s_platform->IsRunning())
+      {
+        Harness::Shutdown();
+        Core::Shutdown(Core::System::GetInstance());
+        s_platform.reset();
+        return 0;
+      }
+      Core::HostDispatchJobs(Core::System::GetInstance());
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+  }
 
   if (boot && !BootManager::BootCore(Core::System::GetInstance(), std::move(boot), wsi))
   {

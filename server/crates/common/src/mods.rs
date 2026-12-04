@@ -1,8 +1,13 @@
 //! Brawl Mods rooms (`docs/design/brawl-mods.md` §5): rooms for whole-machine rollback sessions
-//! of any Brawl build. A mod room has no rules, sets or start: its host's session runs from the
-//! moment the room is made and members plug in (their Dolphins join the session P2P). mm only
-//! keeps the members, the build they all have, and each member's public P2P endpoint, which it
-//! learns from a probe the member's session sends from its own UDP socket (`mods-endpoint`).
+//! of any Brawl build. A mod room has no rules or sets. An older launcher's room has no start
+//! either: its host's session runs from the moment the room is made and members plug in (their
+//! Dolphins join the session P2P, loading the host's machine). A **lobby** (`"lobby": true` in the
+//! create, `docs/design/room-lobby.md`) waits for its host's `mods-start`: then every member who
+//! said it can start (`"starter": true` in its join: the same build and card, and the room's codes
+//! from its own launcher's lists) boots the game at once and only inputs go between them; the rest
+//! join the running game as before. mm only keeps the members, the build they all have, and each
+//! member's public P2P endpoint, which it learns from a probe the member's session sends from its
+//! own UDP socket (`mods-endpoint`).
 //!
 //! Requests come on the online connection after `hello`; every member gets `mods-state` after
 //! every change.
@@ -17,6 +22,8 @@ pub const MODS_KICK: &str = "mods-kick";
 pub const MODS_PUBLIC: &str = "mods-public";
 pub const MODS_CONTROLLER: &str = "mods-controller";
 pub const MODS_MOVE: &str = "mods-move";
+/// Host: a lobby's game starts (`docs/design/room-lobby.md`).
+pub const MODS_START: &str = "mods-start";
 pub const MODS_STATE: &str = "mods-state";
 pub const MODS_LEFT: &str = "mods-left";
 pub const MODS_ERROR: &str = "mods-error";
@@ -53,6 +60,11 @@ pub struct Build {
     /// The names of the codes the host's game runs (an older launcher sends none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub codes: Vec<String>,
+    /// Each of `codes`' key, in the same order (`docs/design/room-lobby.md`: SHA-256 of the code's
+    /// kind and lines, 64 hex digits): a lobby's member runs the room's codes only from its own
+    /// launcher's lists, found by these. Empty: none sent (an older launcher, or not one per code).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub code_keys: Vec<String>,
 }
 
 /// A joiner's build as a join compares it.
@@ -107,12 +119,14 @@ pub enum Controller {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModsRequest {
-    /// A new room, the sender its host in slot 1.
-    Create { build: Build, public: bool, controller: Controller },
+    /// A new room, the sender its host in slot 1. `lobby`: its game waits for the host's Start.
+    Create { build: Build, public: bool, controller: Controller, lobby: bool },
     /// The lowest open, empty slot of the room with this code, if the build is the same; `slot`
     /// first if it is open and empty (a member back after its connection to mm dropped, whose
-    /// session still plays in that slot).
-    Join { code: String, build: BuildKey, controller: Controller, slot: Option<u8> },
+    /// session still plays in that slot). `starter`: in a lobby, this member boots with the others
+    /// when it starts (it has the room's build, card and codes); otherwise it joins the running
+    /// game after the start.
+    Join { code: String, build: BuildKey, controller: Controller, slot: Option<u8>, starter: bool },
     Leave,
     /// Host: opens or closes a slot (closing an occupied one removes its player).
     Slot { slot: u8, open: bool },
@@ -125,6 +139,8 @@ pub enum ModsRequest {
     /// Host: two slots swap players (either may be empty, but not closed and empty). Sent once the
     /// players' sessions made the swap (at an epoch, the same frame on every machine).
     Move { from: u8, to: u8 },
+    /// Host: the lobby's game starts.
+    Start,
 }
 
 fn valid_hash(h: &str) -> bool {
@@ -179,6 +195,19 @@ fn parse_codes(kind: &str, b: &serde_json::Value) -> Result<Vec<String>, String>
     Ok(names)
 }
 
+/// The code keys of a create's `build.codeKeys`: one per code name, each 64 lowercase hex digits;
+/// anything else (another count, a bad key) is no keys at all, so a lobby's members cannot match
+/// the room's codes and join its game after the start instead.
+fn parse_code_keys(b: &serde_json::Value, names: usize) -> Vec<String> {
+    let Some(serde_json::Value::Array(list)) = b.get("codeKeys") else { return Vec::new() };
+    let keys: Vec<String> = list.iter().filter_map(|v| v.as_str()).filter(|k| hex_of_len(k, 64)).map(str::to_string).collect();
+    if keys.len() == list.len() && keys.len() == names {
+        keys
+    } else {
+        Vec::new()
+    }
+}
+
 /// A build's display name: printable, at most [`MAX_BUILD_NAME`] characters.
 fn clean_name(name: &str) -> String {
     name.chars().filter(|c| !c.is_control()).take(MAX_BUILD_NAME).collect::<String>().trim().to_string()
@@ -217,10 +246,14 @@ impl ModsRequest {
                 let name = b.get("name").and_then(|n| n.as_str()).unwrap_or("");
                 let (disc, disc_label, sd) = parse_parts(kind, b)?;
                 let codes = parse_codes(kind, b)?;
+                // Keys only for a list that was kept whole (parse_codes leaves blank names out).
+                let raw_names = b.get("codes").and_then(|c| c.as_array()).map_or(0, Vec::len);
+                let code_keys = if raw_names == codes.len() { parse_code_keys(b, codes.len()) } else { Vec::new() };
                 ModsRequest::Create {
-                    build: Build { hash: hash.to_string(), name: clean_name(name), disc, disc_label, sd, codes },
+                    build: Build { hash: hash.to_string(), name: clean_name(name), disc, disc_label, sd, codes, code_keys },
                     public: flag("public", Some(true))?,
                     controller: controller()?,
+                    lobby: flag("lobby", Some(false))?,
                 }
             }
             MODS_JOIN => {
@@ -240,6 +273,7 @@ impl ModsRequest {
                         None | Some(serde_json::Value::Null) => None,
                         Some(_) => Some(slot()?),
                     },
+                    starter: flag("starter", Some(false))?,
                 }
             }
             MODS_LEAVE => ModsRequest::Leave,
@@ -260,6 +294,7 @@ impl ModsRequest {
                 }
                 ModsRequest::Move { from, to }
             }
+            MODS_START => ModsRequest::Start,
             _ => return Err(format!("unknown request `{kind}`")),
         })
     }
@@ -297,6 +332,21 @@ pub struct ModsPlayer {
     /// it sent one: peers with IPv6 try it beside `endpoint`, IPv4 first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint6: Option<Endpoint>,
+    /// In a lobby that has not started: it boots with the others at the start (its join said it
+    /// can). Absent: false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub starter: bool,
+}
+
+/// A lobby's start (`mods-start`), in every `mods-state` after it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModsStart {
+    /// The slots (1-4) whose players booted together: the host's and its starters'.
+    pub slots: Vec<u8>,
+}
+
+fn started_default() -> bool {
+    true
 }
 
 /// `mods-state`, to every member after every change (personalised by `you` and `token`).
@@ -315,6 +365,15 @@ pub struct ModsState {
     /// The receiver's endpoint token: its session sends it in `mods-endpoint` from its P2P socket.
     pub token: String,
     pub slots: Vec<ModsSlot>,
+    /// A lobby (its game waits for the host's Start). Absent (an older mm): false.
+    #[serde(default)]
+    pub lobby: bool,
+    /// Its game runs: always, but for a lobby before its start. Absent (an older mm): true.
+    #[serde(default = "started_default")]
+    pub started: bool,
+    /// A lobby's start, once it started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<ModsStart>,
 }
 
 /// `mods-endpoint`, from the member's P2P socket.
@@ -361,6 +420,10 @@ pub struct PublicModRoom {
     /// Absent from an older mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Its game runs (joining it loads the host's); false: a lobby waiting for its Start. Absent
+    /// (an older mm): true.
+    #[serde(default = "started_default")]
+    pub started: bool,
 }
 
 #[cfg(test)]
@@ -421,7 +484,14 @@ mod tests {
 
     #[test]
     fn a_join_compares_the_disc_and_whether_there_is_a_card() {
-        let room = Build { hash: HASH.into(), name: "REX".into(), disc: Some(DISC.into()), disc_label: Some("RSBE01 Rev 1".into()), sd: Some(CARD.into()), codes: Vec::new() };
+        let room = Build {
+            hash: HASH.into(),
+            name: "REX".into(),
+            disc: Some(DISC.into()),
+            disc_label: Some("RSBE01 Rev 1".into()),
+            sd: Some(CARD.into()),
+            ..Default::default()
+        };
         let other_card = "1".repeat(64);
         // Another card (synced before the join), even another build hash: joins.
         let ok = BuildKey { hash: "0".repeat(64), disc: Some(DISC.into()), sd: Some(other_card) };
@@ -446,12 +516,16 @@ mod tests {
             ModsRequest::Create {
                 build: Build { hash: HASH.into(), name: "Brawl Minus 5.1".into(), ..Default::default() },
                 public: true,
-                controller: Controller::Gc
+                controller: Controller::Gc,
+                lobby: false,
             }
         );
         let r = ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "controller": "wiimote"}))
             .unwrap();
-        assert_eq!(r, ModsRequest::Join { code: "KFQB".into(), build: key(HASH), controller: Controller::Wiimote, slot: None });
+        assert_eq!(
+            r,
+            ModsRequest::Join { code: "KFQB".into(), build: key(HASH), controller: Controller::Wiimote, slot: None, starter: false }
+        );
         let r = ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "slot": 3})).unwrap();
         assert!(matches!(r, ModsRequest::Join { slot: Some(3), .. }));
         assert!(ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "slot": 0})).is_err());
@@ -466,7 +540,44 @@ mod tests {
         assert!(ModsRequest::parse(MODS_SLOT, &json!({"slot": 5, "open": true})).is_err());
         assert!(ModsRequest::parse(MODS_SLOT, &json!({"slot": 2})).is_err());
         assert!(ModsRequest::parse(MODS_CREATE, &json!({"build": {"hash": HASH}, "controller": "keyboard"})).is_err());
-        assert!(ModsRequest::parse("mods-start", &json!({})).is_err());
+        assert!(ModsRequest::parse("mods-begin", &json!({})).is_err());
+    }
+
+    #[test]
+    fn lobbies_starters_and_code_keys_are_parsed() {
+        let k1 = "a".repeat(64);
+        let k2 = "b".repeat(64);
+        let r = ModsRequest::parse(
+            MODS_CREATE,
+            &json!({"build": {"hash": HASH, "codes": ["one", "two"], "codeKeys": [k1, k2]}, "lobby": true}),
+        )
+        .unwrap();
+        let ModsRequest::Create { build, lobby, .. } = r else { panic!() };
+        assert!(lobby);
+        assert_eq!(build.code_keys, vec![k1.clone(), k2.clone()]);
+        assert_eq!(serde_json::to_value(&build).unwrap()["codeKeys"], json!([k1, k2]));
+        // A key per name or none: another count, a bad key, a blank name left out.
+        for keys in [json!([k1]), json!([k1, "nothex"]), json!("x")] {
+            let r = ModsRequest::parse(MODS_CREATE, &json!({"build": {"hash": HASH, "codes": ["one", "two"], "codeKeys": keys}}))
+                .unwrap();
+            let ModsRequest::Create { build, lobby, .. } = r else { panic!() };
+            assert!(build.code_keys.is_empty() && !lobby);
+        }
+        let r = ModsRequest::parse(MODS_CREATE, &json!({"build": {"hash": HASH, "codes": ["one", " "], "codeKeys": [k1, k2]}}))
+            .unwrap();
+        let ModsRequest::Create { build, .. } = r else { panic!() };
+        assert_eq!(build.codes, vec!["one"]);
+        assert!(build.code_keys.is_empty());
+        let r = ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "starter": true})).unwrap();
+        assert!(matches!(r, ModsRequest::Join { starter: true, .. }));
+        assert!(ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "starter": 1})).is_err());
+        assert_eq!(ModsRequest::parse(MODS_START, &json!({})).unwrap(), ModsRequest::Start);
+        // An older mm's state and list: started.
+        let st: PublicModRoom = serde_json::from_value(
+            json!({"code": "KFQB", "build": {"hash": HASH}, "hostName": "a", "players": 1, "open": 4}),
+        )
+        .unwrap();
+        assert!(st.started);
     }
 
     #[test]

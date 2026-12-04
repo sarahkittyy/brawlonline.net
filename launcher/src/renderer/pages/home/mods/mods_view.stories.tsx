@@ -6,7 +6,7 @@ import { DEV_BADGE, TROPHY_BADGE } from "@/components/name_badges/story_badges";
 import { roomStates } from "./brawlback_rooms.stories";
 import type { BrawlbackRoomsViewProps } from "./brawlback_rooms_view";
 import type { ModsViewProps } from "./mods_view";
-import { ModsView } from "./mods_view";
+import { JoinWarningDialog, ModsView } from "./mods_view";
 
 export default {
   title: "pages/Home/BrawlMods",
@@ -202,6 +202,38 @@ export const HostingNamed = () => (
 );
 
 export const Member = () => <Frame state={{ builds, running: true, status: room(2) }} />;
+
+/** A lobby (docs/design/room-lobby.md) before its start: nobody's game runs yet; the host starts it. */
+const lobby = (you: number): ModRoomStatus => {
+  const r = room(you, { session: { phase: "idle" } });
+  return {
+    ...r,
+    room: {
+      ...r.room!,
+      lobby: true,
+      started: false,
+      slots: r.room!.slots.map((s) => (s.player ? { ...s, player: { ...s.player, connected: false } } : s)),
+    },
+  };
+};
+
+export const LobbyHost = () => <Frame state={{ builds, running: true, status: lobby(1) }} />;
+
+export const LobbyMember = () => <Frame state={{ builds, running: true, status: lobby(2) }} />;
+
+/** Joining loads the host's game: asked first. */
+export const JoinWarning = () => (
+  <div style={{ width: 900, height: 640 }}>
+    <JoinWarningDialog
+      open={true}
+      hostName="Keiko"
+      gameName="Brawl (vanilla)"
+      roomName="Brawl (vanilla)"
+      codes={["Global Brawl Netplay Settings V1", "Disable Challenger Approaches", "Tags in replays"]}
+      onAnswer={noop}
+    />
+  </div>
+);
 
 export const Starting = () => <Frame state={{ builds, running: true, status: null }} />;
 

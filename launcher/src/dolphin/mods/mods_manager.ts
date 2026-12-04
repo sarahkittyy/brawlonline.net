@@ -14,6 +14,8 @@ import { PPLUS_RELEASE } from "../install/pplus_release";
 import type { DolphinManager } from "../manager";
 import { DolphinLaunchType } from "../types";
 import { BUILD_HASH_VERSION, buildHashKey, combineBuildHash, computeBuildParts, sdHashKey } from "./build_hash";
+import type { RoomCode } from "./code_keys";
+import { codeKey, roomCodesFromLists } from "./code_keys";
 import { roomCodes } from "./code_rules";
 import {
   cleanCodes,
@@ -275,6 +277,8 @@ export class ModsManager {
     /** Another search's room it is about to move to, and since when it was listed. */
     seen: { code: string; since: number } | null;
     moving: boolean;
+    /** When this search's lobby was last asked to start (a second player came; docs/design/room-lobby.md). */
+    startAt?: number;
   } | null = null;
   /** The public Other Games rooms (`GET /v1/rooms`) as the account `uid` sees them: read by the main process, which
    * keeps reading while the launcher's window is hidden behind Dolphin's (the page's list stops then). */
@@ -1038,12 +1042,16 @@ export class ModsManager {
     if (codes.length > 0) {
       log.info(`${build.name}'s room runs ${codes.length} code(s): ${codes.map((c) => c.name).join(", ")}`);
     }
+    // A lobby (Sarah's board, 2026-12-04, docs/design/room-lobby.md): its game waits for the host's Start, and the
+    // members who can boot it start with the host, on inputs only. The codes' keys let them find the codes in their
+    // own lists.
     await this.launch(build, {
       host: true,
       build: roomBuild(build),
       public: options.public,
       controller: await this.launchController(),
-      ...(codes.length > 0 ? { codes } : {}),
+      lobby: true,
+      ...(codes.length > 0 ? { codes, codeKeys: codes.map(codeKey) } : {}),
     });
     if (options.search) {
       this.search = {
@@ -1182,6 +1190,27 @@ export class ModsManager {
     }
     // Brawl Online's own P+ card is never written over: a room's card is for that room only.
     const sdSync = options.sdSync === "overwrite" && build.builtIn ? "yes" : options.sdSync;
+    // A lobby this player can boot with the others: nothing of the host's comes to its machine. Anything else loads
+    // the host's game (docs/design/room-lobby.md): the player is asked first, unless they just said yes to the
+    // host's SD card, whose question says as much.
+    const room = options.uid ? await this.lookupRoom(options.uid, code).catch(() => null) : null;
+    const start = sdSync ? null : await this.lobbyStart(build, room);
+    if (!start && !options.trustHost && !sdSync) {
+      log.info(
+        `room ${code}: joining would load the host's game (${
+          room?.started === false ? "a lobby this game cannot start" : "its game runs"
+        }): asking`,
+      );
+      return {
+        outcome: "warning",
+        buildId: build.id,
+        code,
+        hostName: room?.hostName ?? "",
+        codes: room?.build.codes ?? [],
+        ...(room?.build.name ? { roomName: room.build.name } : {}),
+        gameName: build.name,
+      };
+    }
     const sdListing = sdSync ? await this.writeRoomListing(build, code, options.uid) : null;
     await this.launch(build, {
       join: code,
@@ -1189,11 +1218,44 @@ export class ModsManager {
       controller: await this.launchController(),
       ...(sdSync ? { sd_sync: sdSync } : {}),
       ...(sdListing ? { sd_listing: sdListing } : {}),
+      ...(start ? { starter: true, ...(start.codes.length > 0 ? { codes: start.codes } : {}) } : {}),
     });
     if (options.search && options.uid) {
       this.moveBack = { buildId: build.id, uid: options.uid, at: Date.now() };
     }
     return { outcome: "joining" };
+  }
+
+  /**
+   * What this player boots a lobby's game with, when it can boot it with the others (docs/design/room-lobby.md): the
+   * room is a lobby that has not started, plays exactly this game (its build and SD card), and every one of its
+   * codes is in this player's own lists (the game's codes, the Codes dialog's lists, then the code database), found
+   * by its key. Null: it cannot, and joining loads the host's game after the start.
+   */
+  private async lobbyStart(build: ModBuild, room: PublicModRoom | null): Promise<{ codes: RoomCode[] } | null> {
+    if (!room || room.started !== false || !build.hash) {
+      return null;
+    }
+    const own = roomBuild(build);
+    if (room.build.hash !== build.hash || own.sd === undefined || room.build.sd !== own.sd) {
+      return null;
+    }
+    const names = room.build.codes ?? [];
+    if (names.length === 0) {
+      return { codes: [] };
+    }
+    const { codes, lists } = await this.codeLists(build.id);
+    const local = [...codes.on, ...codes.yours, ...lists.own, ...lists.recommended, ...lists.dolphin];
+    const found =
+      roomCodesFromLists(names, room.build.codeKeys, local) ??
+      roomCodesFromLists(names, room.build.codeKeys, [
+        ...local,
+        ...(await this.databaseCodes(build.id).catch(() => [])),
+      ]);
+    if (!found) {
+      log.info(`room ${room.code}'s codes are not all in this player's lists: it joins after the start`);
+    }
+    return found ? { codes: found } : null;
   }
 
   /**
@@ -1771,7 +1833,9 @@ export class ModsManager {
     ) {
       return;
     }
-    if (!this.running || !this.search) {
+    // Only into a lobby it boots with the other player (docs/design/room-lobby.md): a move asks nothing.
+    const start = await this.lobbyStart(build, room);
+    if (!start || !this.running || !this.search) {
       return;
     }
     log.info(`the search's room ${this.status?.room?.code ?? "?"} moves to ${room.code}, another search's`);
@@ -1785,7 +1849,13 @@ export class ModsManager {
       throw new Error("Dolphin did not close.");
     }
     this.moveBack = { buildId: build.id, uid: options.uid, at: Date.now() };
-    await this.launch(build, { join: room.code, build: roomBuild(build), controller: await this.launchController() });
+    await this.launch(build, {
+      join: room.code,
+      build: roomBuild(build),
+      controller: await this.launchController(),
+      starter: true,
+      ...(start.codes.length > 0 ? { codes: start.codes } : {}),
+    });
   }
 
   /** Where the public rooms are read from (dolphin/mods/setup.ts: the accounts server). */
@@ -1860,6 +1930,25 @@ export class ModsManager {
       });
   }
 
+  /** A search's lobby starts once a second player is in it (docs/design/room-lobby.md): asked again every few
+   * seconds until the room says it started. */
+  private startSearchLobby(): void {
+    const room = this.status?.room;
+    const search = this.search;
+    if (!search || !room || room.you !== room.host || !room.lobby || room.started !== false) {
+      return;
+    }
+    const now = Date.now();
+    if (room.slots.filter((s) => s.player).length < 2 || now - (search.startAt ?? 0) < SEARCH_SLOT_RETRY_MS) {
+      return;
+    }
+    search.startAt = now;
+    log.info(`the search's lobby ${room.code} has two players: starting it`);
+    void writeModRoomRequest(this.dolphin.netplayOnlineDir(), { op: "start" }).catch((err) =>
+      log.warn(`starting the search's lobby: ${err}`),
+    );
+  }
+
   /** A search's room: its next slot to close, asked once the last one shows closed (or after a while). */
   private closeSearchSlots(): void {
     const room = this.status?.room;
@@ -1905,6 +1994,7 @@ export class ModsManager {
             this.emitState();
           }
           this.closeSearchSlots();
+          this.startSearchLobby();
           this.findSearchToJoin();
         })
         .catch((err) => log.warn(`reading the room file: ${err}`));

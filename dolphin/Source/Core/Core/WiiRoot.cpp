@@ -213,14 +213,18 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     }
     s_machine_session_nand = true;
     s_store_title = save_title;
-    s_store_write_back = !Machine::JoinsRunningSession();
+    // A lobby's start (docs/design/room-lobby.md): every player boots with no save of the game and
+    // no Mii data (each player's own would make their machines differ), and the player's store
+    // is left as it is.
+    const bool blank = Machine::StartsBlank();
+    s_store_write_back = !Machine::JoinsRunningSession() && !blank;
     const std::string hash = Online::ModsRoom::BuildHash();
     s_store_root = hash.size() >= 16 ?
                        File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) + DIR_SEP :
                        std::string{};
     const std::string data = Common::GetTitleDataPath(save_title);
     bool from_store = false;
-    if (save_title != 0 && !s_store_root.empty())
+    if (save_title != 0 && !s_store_root.empty() && !blank)
     {
       FS::HostFileSystem store(s_store_root);
       const auto files = store.ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
@@ -237,7 +241,7 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     // A session outside a room (PPR_MACHINE_SESSION, tests) has no store and keeps the save its
     // NAND started with: with none, buttons pressed at Brawl's boot message about it could leave
     // the game stopped there for good.
-    if (save_title != 0 && !from_store && !s_store_root.empty())
+    if (save_title != 0 && !from_store && (!s_store_root.empty() || blank))
     {
       // No save of this build yet: the game makes its own. The session's NAND was seeded with P+'s
       // template save (InitializeWiiRoot), and every Brawl mod uses Brawl's title, so a Brawl build
@@ -247,12 +251,15 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
       const auto files = session_fs->ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
       for (const std::string& name : files ? *files : std::vector<std::string>{})
         session_fs->Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/' + name);
-      INFO_LOG_FMT(CORE, "Wii Save Init: machine session, no save of {0:016x} in {1} yet{2}",
-                   save_title, s_store_root,
-                   files && !files->empty() ? " (P+'s template save left out)" : "");
+      const char* left_out = files && !files->empty() ? " (P+'s template save left out)" : "";
+      if (blank)
+        INFO_LOG_FMT(CORE, "Wii Save Init: a lobby's start, no save of {0:016x}{1}", save_title, left_out);
+      else
+        INFO_LOG_FMT(CORE, "Wii Save Init: machine session, no save of {0:016x} in {1} yet{2}",
+                     save_title, s_store_root, left_out);
     }
-    if (!CopyNandFile(configured_fs.get(), Common::GetMiiDatabasePath(), session_fs,
-                      Common::GetMiiDatabasePath()))
+    if (!blank && !CopyNandFile(configured_fs.get(), Common::GetMiiDatabasePath(), session_fs,
+                                Common::GetMiiDatabasePath()))
     {
       WARN_LOG_FMT(CORE, "Failed to copy Mii database to the NAND");
     }
