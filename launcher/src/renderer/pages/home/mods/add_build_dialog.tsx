@@ -39,7 +39,8 @@ export type AddBuildInitial = {
   /** The game plays on the Brawl disc set in Settings (a Brawl mod; `followBrawlDisc` in mods_manager.ts): its disc
    * is not shown, unless it is missing. */
   settingsDisc?: boolean;
-  /** The Brawl disc set in Settings: a new game's disc once a mod launcher is picked without one. */
+  /** The Brawl disc set in Settings: a new game's disc until another is selected (most games added here are Brawl
+   * mods). */
   brawlDisc?: string | null;
   /** A built-in game being edited (Brawl Online's own P+, or Brawl): its files are not the player's
    * to change, only its save. */
@@ -145,7 +146,7 @@ export const AddBuildDialog = ({
   useEffect(() => {
     if (initial) {
       setName(initial.name);
-      setDiscPath(initial.discPath);
+      setDiscPath(initial.discPath ?? (initial.kind === "game" ? initial.brawlDisc ?? null : null));
       setLauncherPath(initial.launcherPath);
       setSdPath(initial.sdPath);
       setAdding(false);
@@ -249,11 +250,7 @@ export const AddBuildDialog = ({
           <PathInput
             value={launcherPath ?? ""}
             placeholder={Messages.launcherHelp()}
-            onSelect={(file) => {
-              setLauncherPath(file);
-              // A mod's launcher: it plays on the Brawl disc set in Settings unless another disc is picked.
-              setDiscPath((disc) => disc ?? initial?.brawlDisc ?? null);
-            }}
+            onSelect={setLauncherPath}
             options={{ filters: DOL_FILTERS }}
             endAdornment={clearButton(launcherPath, () => setLauncherPath(null))}
             error={missing("launcher", launcherPath)}

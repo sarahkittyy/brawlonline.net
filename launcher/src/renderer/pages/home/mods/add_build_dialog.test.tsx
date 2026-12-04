@@ -47,11 +47,11 @@ describe("AddBuildDialog", () => {
     expect(gone.getByText(Messages.disc()).parentElement!.hidden).toBe(false);
   });
 
-  it("puts a new mod on the Brawl disc set in Settings once its launcher is picked", async () => {
+  it("starts a new game on the Brawl disc set in Settings, so a mod needs only its launcher", async () => {
     const showOpenDialog = vi.fn(async () => ({ canceled: false, filePaths: ["D:/Mods/boot.elf"] }));
     (window as any).electron = { common: { showOpenDialog } };
     const onAdd = vi.fn(async () => undefined);
-    const { getAllByText, getByText } = render(
+    const { getAllByText, getByText, getByDisplayValue } = render(
       <AddBuildDialog
         initial={{
           kind: "game",
@@ -65,11 +65,11 @@ describe("AddBuildDialog", () => {
         onAdd={onAdd}
       />,
     );
+    expect(getByDisplayValue("E:/Brawl.iso")).toBeTruthy();
     // The launcher's Select (the second of the three).
     fireEvent.click(getAllByText("Select")[1]);
-    await vi.waitFor(() =>
-      expect((getByText(Messages.add()) as HTMLButtonElement).closest("button")!.disabled).toBe(false),
-    );
+    await vi.waitFor(() => expect(getByDisplayValue("D:/Mods/boot.elf")).toBeTruthy());
+    expect((getByText(Messages.add()) as HTMLButtonElement).closest("button")!.disabled).toBe(false);
     fireEvent.click(getByText(Messages.add()));
     await vi.waitFor(() =>
       expect(onAdd).toHaveBeenCalledWith(

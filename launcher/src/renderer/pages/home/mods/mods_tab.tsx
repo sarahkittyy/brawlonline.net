@@ -559,7 +559,6 @@ export const ModsTab = React.memo(function ModsTab() {
       missing,
       settingsDisc:
         !build.builtIn && !!isoPath && build.discPath === isoPath && build.parts?.disc === BRAWL_NTSC_U_DISC,
-      brawlDisc: isoPath,
     });
     saveFor.current = build.id;
     setSaveInfo("loading");
