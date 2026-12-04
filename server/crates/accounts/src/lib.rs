@@ -274,6 +274,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/admin/users/{uid}", get(admin::user).put(admin::update_user))
         .route("/v1/admin/users/{uid}/muted", put(admin::set_muted))
         .route("/v1/admin/users/{uid}/banned", put(admin::set_banned))
+        .route("/v1/admin/users/{uid}/chat", get(global_chat::user_lines))
         .route("/v1/admin/codes", get(admin::code_owner))
         .route("/v1/admin/rooms/{code}/name", put(admin::rename_room))
         .route("/v1/admin/chat/{id}", delete(global_chat::delete))

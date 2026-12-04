@@ -1,8 +1,9 @@
 //! The launcher's admin tools (`/v1/admin/...`): the same changes `pp-admin` makes (mute, rename,
 //! connect code, name lock, socials lock and clear, ban, room names), for an account with
-//! `users.role = 'admin'` only. Every change is audit-logged with the admin as the actor
-//! (`launcher:<their uid>`). mm and the social hub see them as they see `pp-admin`'s: with their
-//! next look at the changed accounts.
+//! `users.role = 'admin'` only, and for the Discord bot's mod commands (its `BOT_FEED_TOKEN`, with
+//! the Discord moderator's name in `X-Moderator`). Every change is audit-logged with who made it as
+//! the actor (`launcher:<their uid>`, `discord:<their Discord username>`). mm and the social hub see
+//! them as they see `pp-admin`'s: with their next look at the changed accounts.
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -34,6 +35,22 @@ pub async fn require_admin(state: &AppState, headers: &HeaderMap) -> ApiResult<U
 
 fn actor(admin: &UserRow) -> String {
     format!("launcher:{}", admin.uid)
+}
+
+/// The audit actor of a moderator's change: an admin's launcher ([`require_admin`]), or the Discord
+/// bot with its key, acting for the moderator named in `X-Moderator` (`discord:<name>`; 400
+/// without one). 403 `not_admin` for anyone else.
+pub async fn require_moderator(state: &AppState, headers: &HeaderMap) -> ApiResult<String> {
+    if crate::global_chat::is_bot(state, headers) {
+        let name = headers
+            .get("x-moderator")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|n| !n.is_empty() && n.chars().count() <= 64)
+            .ok_or_else(|| ApiError::bad_request("invalid", "Who is this for? (X-Moderator)"))?;
+        return Ok(format!("discord:{name}"));
+    }
+    Ok(actor(&require_admin(state, headers).await?))
 }
 
 /// A player in the admin's list (the online list's offline part).
@@ -75,7 +92,7 @@ pub async fn players(
     headers: HeaderMap,
     Query(query): Query<PlayersQuery>,
 ) -> ApiResult<Json<AdminPlayers>> {
-    require_admin(&state, &headers).await?;
+    require_moderator(&state, &headers).await?;
     let needle = query.q.as_deref().map(str::trim).unwrap_or_default();
     if needle.chars().count() > 64 {
         return Err(ApiError::bad_request("invalid", "The search is too long."));
@@ -197,7 +214,7 @@ pub async fn user(
     headers: HeaderMap,
     Path(uid): Path<String>,
 ) -> ApiResult<Json<AdminUser>> {
-    require_admin(&state, &headers).await?;
+    require_moderator(&state, &headers).await?;
     AdminUser::now(&state, &uid).await
 }
 
@@ -215,14 +232,14 @@ pub async fn set_muted(
     Path(uid): Path<String>,
     Json(req): Json<MutedReq>,
 ) -> ApiResult<Json<AdminUser>> {
-    let admin = require_admin(&state, &headers).await?;
+    let actor = require_moderator(&state, &headers).await?;
     let u = target(&state, &uid).await?;
     if req.muted {
         not_an_admin(&u)?;
     }
     store::set_muted(&state.pool, u.uid, req.muted).await?;
     let action = if req.muted { "user.mute" } else { "user.unmute" };
-    store::audit(&state.pool, &actor(&admin), action, Some(&u.uid.to_string()), serde_json::json!({})).await?;
+    store::audit(&state.pool, &actor, action, Some(&u.uid.to_string()), serde_json::json!({})).await?;
     AdminUser::now(&state, &uid).await
 }
 
@@ -241,7 +258,7 @@ pub async fn set_banned(
     Path(uid): Path<String>,
     Json(req): Json<BannedReq>,
 ) -> ApiResult<Json<AdminUser>> {
-    let admin = require_admin(&state, &headers).await?;
+    let actor = require_moderator(&state, &headers).await?;
     let u = target(&state, &uid).await?;
     if req.banned {
         not_an_admin(&u)?;
@@ -249,7 +266,7 @@ pub async fn set_banned(
         store::set_ban(&state.pool, u.uid, Some(until), None).await?;
         store::audit(
             &state.pool,
-            &actor(&admin),
+            &actor,
             "user.ban",
             Some(&u.uid.to_string()),
             serde_json::json!({"until": until, "reason": null}),
@@ -257,8 +274,7 @@ pub async fn set_banned(
         .await?;
     } else {
         store::set_ban(&state.pool, u.uid, None, None).await?;
-        store::audit(&state.pool, &actor(&admin), "user.unban", Some(&u.uid.to_string()), serde_json::json!({}))
-            .await?;
+        store::audit(&state.pool, &actor, "user.unban", Some(&u.uid.to_string()), serde_json::json!({})).await?;
     }
     AdminUser::now(&state, &uid).await
 }
@@ -291,7 +307,7 @@ pub async fn update_user(
     Path(uid): Path<String>,
     Json(req): Json<UpdateUserReq>,
 ) -> ApiResult<Json<AdminUser>> {
-    let admin = require_admin(&state, &headers).await?;
+    let actor = require_moderator(&state, &headers).await?;
     let u = target(&state, &uid).await?;
     let name = req.display_name.filter(|n| *n != u.display_name);
     if let Some(n) = &name {
@@ -360,7 +376,6 @@ pub async fn update_user(
         true => Some(crate::profile::clear_socials(&mut tx, u.uid).await?),
         false => None,
     };
-    let actor = actor(&admin);
     let target_uid = u.uid.to_string();
     let audit = |action: &'static str, detail: serde_json::Value| {
         sqlx::query("INSERT INTO audit_log (actor, action, target, detail) VALUES ($1, $2, $3, $4)")
