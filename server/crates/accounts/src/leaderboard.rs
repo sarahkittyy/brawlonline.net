@@ -129,20 +129,28 @@ fn page_sql() -> String {
     format!(
         "SELECT r.uid, u.display_name, u.connect_code, r.rating, r.sets_played, r.wins, r.losses, r.rank, r.rd
            FROM ratings r JOIN users u ON u.uid = r.uid
-          WHERE r.sets_played >= {PLACED}"
+          WHERE r.sets_played >= {PLACED} AND r.game = $2"
     )
 }
 
-/// One page of `limit` rows after `after` (from the top without it); with `search`, only the
-/// players whose display name or connect code contains it, ignoring case.
-pub async fn page(pool: &PgPool, after: Option<Key>, limit: u32, search: Option<&str>) -> sqlx::Result<Page> {
-    page_of(pool, after, limit, search, None).await
+/// One page of `game`'s leaderboard ([`crate::ranked::PPLUS`] or a mod's id): `limit` rows after
+/// `after` (from the top without it); with `search`, only the players whose display name or
+/// connect code contains it, ignoring case.
+pub async fn page(
+    pool: &PgPool,
+    game: &str,
+    after: Option<Key>,
+    limit: u32,
+    search: Option<&str>,
+) -> sqlx::Result<Page> {
+    page_of(pool, game, after, limit, search, None).await
 }
 
 /// [`page`], with `only`: only these players' rows (each with its position on the whole
 /// leaderboard).
 async fn page_of(
     pool: &PgPool,
+    game: &str,
     after: Option<Key>,
     limit: u32,
     search: Option<&str>,
@@ -155,10 +163,10 @@ async fn page_of(
     // The cursor's condition only with a cursor, so a deep page stays an index range scan, and
     // the search with strpos rather than LIKE, so `%` and `_` in it are just characters.
     let mut sql = page_sql();
-    let mut n = 1;
+    let mut n = 2;
     if after.is_some() {
-        sql.push_str(" AND (r.rating < $2 OR (r.rating = $2 AND r.uid > $3))");
-        n = 3;
+        sql.push_str(" AND (r.rating < $3 OR (r.rating = $3 AND r.uid > $4))");
+        n = 4;
     }
     if search.is_some() {
         n += 1;
@@ -172,7 +180,7 @@ async fn page_of(
         sql.push_str(&format!(" AND r.uid = ANY(${n})"));
     }
     sql.push_str(" ORDER BY r.rating DESC, r.uid LIMIT $1");
-    let mut query = sqlx::query_as(&sql).bind(limit + 1);
+    let mut query = sqlx::query_as(&sql).bind(limit + 1).bind(game);
     if let Some(k) = after {
         query = query.bind(k.rating).bind(k.uid);
     }
@@ -186,10 +194,11 @@ async fn page_of(
     // Rows up to and including the cursor's (none without one), and everyone.
     let (ahead, total): (i64, i64) = sqlx::query_as(&format!(
         "SELECT count(*) FILTER (WHERE rating > $1 OR (rating = $1 AND uid <= $2)), count(*)
-           FROM ratings WHERE sets_played >= {PLACED}"
+           FROM ratings WHERE sets_played >= {PLACED} AND game = $3"
     ))
     .bind(after.map(|k| k.rating))
     .bind(after.map(|k| k.uid))
+    .bind(game)
     .fetch_one(&mut *tx)
     .await?;
     let page_uids: Vec<Uuid> = rows.iter().take(limit as usize).map(|r| r.uid).collect();
@@ -199,10 +208,11 @@ async fn page_of(
         sqlx::query_as::<_, (Uuid, i64)>(&format!(
             "SELECT uid, pos FROM (
                  SELECT uid, row_number() OVER (ORDER BY rating DESC, uid) AS pos
-                   FROM ratings WHERE sets_played >= {PLACED}) board
+                   FROM ratings WHERE sets_played >= {PLACED} AND game = $2) board
               WHERE uid = ANY($1)"
         ))
         .bind(&page_uids)
+        .bind(game)
         .fetch_all(&mut *tx)
         .await?
         .into_iter()
@@ -214,12 +224,13 @@ async fn page_of(
         "SELECT uid, pos FROM (
              SELECT uid, row_number() OVER (ORDER BY rating DESC, uid) AS pos FROM (
                  SELECT DISTINCT ON (uid) uid, rating_after AS rating, sets_before + 1 AS sets
-                   FROM rating_events WHERE created_at <= now() - interval '{CHANGE_WINDOW}'
+                   FROM rating_events WHERE created_at <= now() - interval '{CHANGE_WINDOW}' AND game = $2
                   ORDER BY uid, created_at DESC, id DESC) last
               WHERE sets >= {PLACED}) board
           WHERE uid = ANY($1)"
     ))
     .bind(&page_uids)
+    .bind(game)
     .fetch_all(&mut *tx)
     .await?
     .into_iter()
@@ -259,15 +270,16 @@ async fn page_of(
     Ok(Page { entries, next, total: total.max(0) as u64 })
 }
 
-/// A player's leaderboard position (`None` while placing) and the number of players on the
-/// leaderboard.
-pub async fn placement(pool: &PgPool, uid: Uuid, standing: Standing) -> sqlx::Result<(Option<u64>, u64)> {
+/// A player's position on `game`'s leaderboard (`None` while placing) and the number of players
+/// on it.
+pub async fn placement(pool: &PgPool, uid: Uuid, game: &str, standing: Standing) -> sqlx::Result<(Option<u64>, u64)> {
     let (ahead, total): (i64, i64) = sqlx::query_as(&format!(
         "SELECT count(*) FILTER (WHERE rating > $1 OR (rating = $1 AND uid < $2)), count(*)
-           FROM ratings WHERE sets_played >= {PLACED}"
+           FROM ratings WHERE sets_played >= {PLACED} AND game = $3"
     ))
     .bind(standing.rating)
     .bind(uid)
+    .bind(game)
     .fetch_one(pool)
     .await?;
     let position = ranked::placed(standing.sets_played).then_some(ahead.max(0) as u64 + 1);
@@ -280,9 +292,11 @@ pub struct LeaderboardQuery {
     pub after: Option<String>,
     /// Search text (trimmed, at most [`MAX_QUERY_CHARS`]); empty is no search.
     pub q: Option<String>,
+    /// The game ([`crate::ranked::GameQuery`]); P+'s without it.
+    pub game: Option<String>,
 }
 
-/// `GET /v1/ranked/leaderboard?limit=&after=&q=`. Public; limited per client IP
+/// `GET /v1/ranked/leaderboard?limit=&after=&q=&game=`. Public; limited per client IP
 /// ([`common::ratelimit::LEADERBOARD_IP_WINDOWS`]), searches included.
 pub async fn leaderboard(
     State(state): State<AppState>,
@@ -301,14 +315,20 @@ pub async fn leaderboard(
     };
     let n = cursor::page_limit(q.limit, DEFAULT_LIMIT, MAX_LIMIT);
     let search = search_text(q.q.as_deref());
-    Ok(Json(page(&state.pool, after, n, search.as_deref()).await?))
+    let game = crate::ranked::game_param(q.game.as_deref())?;
+    Ok(Json(page(&state.pool, &game, after, n, search.as_deref()).await?))
 }
 
 /// `GET /v1/me/friends/leaderboard`: the caller's and their friends' rows of the leaderboard
 /// (positions on the whole leaderboard), best first, as one page (`next` null, `total` the rows).
 /// Only those placed: a friend still placing is not on the leaderboard. Session auth; limited per
 /// account as the match history ([`common::ratelimit::HISTORY_WINDOWS`]).
-pub async fn friends_leaderboard(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Page>> {
+pub async fn friends_leaderboard(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<crate::ranked::GameQuery>,
+) -> ApiResult<Json<Page>> {
+    let game = crate::ranked::game_param(q.game.as_deref())?;
     let user = crate::api::current_user(&state, &headers).await?;
     limit(&state, |l, now| l.history.check(&user.uid, now)).map_err(|wait| {
         ApiError::rate_limited(wait)
@@ -317,12 +337,12 @@ pub async fn friends_leaderboard(State(state): State<AppState>, headers: HeaderM
     let friends = state.friend_cache.get(&state.pool, user.uid).await?;
     let mut uids: Vec<Uuid> = friends.iter().copied().collect();
     uids.push(user.uid);
-    Ok(Json(friends_page(&state.pool, &uids).await?))
+    Ok(Json(friends_page(&state.pool, &game, &uids).await?))
 }
 
-/// The rows of `uids` that are on the leaderboard, as [`friends_leaderboard`] serves them.
-pub async fn friends_page(pool: &PgPool, uids: &[Uuid]) -> sqlx::Result<Page> {
-    let mut page = page_of(pool, None, uids.len().min(u32::MAX as usize) as u32, None, Some(uids)).await?;
+/// The rows of `uids` that are on `game`'s leaderboard, as [`friends_leaderboard`] serves them.
+pub async fn friends_page(pool: &PgPool, game: &str, uids: &[Uuid]) -> sqlx::Result<Page> {
+    let mut page = page_of(pool, game, None, uids.len().min(u32::MAX as usize) as u32, None, Some(uids)).await?;
     page.next = None;
     page.total = page.entries.len() as u64;
     Ok(page)

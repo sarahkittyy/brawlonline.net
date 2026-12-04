@@ -5,6 +5,10 @@ export const HeaderMessages = {
   failedToGetUpdates: () => "Failed to get updates",
   noUpdateAvailable: () => "No update available",
   noMeleeIsoFile: () => "No Brawl disc image set. Choose one in Settings > Game.",
+  // Play of a mod the client is switched to (the logo's game menu; new words, for Sarah's review): {0} is the
+  // build's name ("Cobalt 1.34").
+  modNotSetUp: (name: string) => "Add {0} in Other Games to play it online.",
+  modNotSupported: (name: string) => "That version of {0} can't play online here yet.",
   isoWillNotWork: (productName: string) =>
     "Your disc image will not work with {0}. Please choose an unmodified NTSC-U Brawl disc image (revision 1 or 2) in Settings > Game.",
   settings: () => "Settings",

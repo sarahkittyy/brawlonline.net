@@ -14,6 +14,7 @@ import { SocialRoot } from "@/components/social/social_root";
 import { ChangelogDialog } from "@/lib/changelog/changelog_dialog";
 import { CooldownNoticeDialog } from "@/lib/cooldown/cooldown_notice_dialog";
 import { EmissaryDialog } from "@/lib/emissary/emissary_dialog";
+import { OnlineGameSync } from "@/lib/hooks/online_game_sync";
 import { installPPlusBuildDialogPreview, PPlusBuildDialog } from "@/lib/pplus/pplus_build_dialog";
 import { installReplayVersionDialogPreview, ReplayVersionDialog } from "@/lib/pplus/replay_version_dialog";
 import { refreshPPlusVersions } from "@/lib/pplus/use_pplus_versions";
@@ -56,6 +57,7 @@ export const App = React.memo(({ menuItems }: { menuItems: readonly MainMenuItem
         width: "100%",
       }}
     >
+      <OnlineGameSync />
       <Sidebar items={menuItems.filter((item) => !item.hidden)} />
       {/* The page, with the chat bar under it (its windows open over the page, never over the sidebar or rail). */}
       <div

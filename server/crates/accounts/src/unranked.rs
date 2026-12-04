@@ -33,7 +33,7 @@ pub async fn rate_game(
     sorted.sort();
     sqlx::query(
         "INSERT INTO unranked_ratings (uid, rating)
-         SELECT u, COALESCE(r.rating, $2) FROM unnest($1::uuid[]) AS u LEFT JOIN ratings r ON r.uid = u
+         SELECT u, COALESCE(r.rating, $2) FROM unnest($1::uuid[]) AS u LEFT JOIN ratings r ON r.uid = u AND r.game = ''
          ORDER BY u ON CONFLICT (uid) DO NOTHING",
     )
     .bind(&sorted[..])
@@ -115,8 +115,11 @@ pub async fn rebuild(pool: &PgPool) -> sqlx::Result<Rebuilt> {
         .await?;
     let games = reported_games(&mut tx).await?;
     let ranked = ranked_history(&mut tx).await?;
-    let current: HashMap<Uuid, f64> =
-        sqlx::query_as("SELECT uid, rating FROM ratings").fetch_all(&mut *tx).await?.into_iter().collect();
+    let current: HashMap<Uuid, f64> = sqlx::query_as("SELECT uid, rating FROM ratings WHERE game = ''")
+        .fetch_all(&mut *tx)
+        .await?
+        .into_iter()
+        .collect();
     let (changes, now) = unranked::replay(&games, |uid, at| ranked_at(&ranked, &current, uid, at));
 
     sqlx::query("DELETE FROM unranked_rated_games").execute(&mut *tx).await?;
@@ -183,10 +186,11 @@ async fn reported_games(conn: &mut PgConnection) -> sqlx::Result<Vec<Game>> {
 
 /// Each player's Ranked rating after each rated set, in order.
 async fn ranked_history(conn: &mut PgConnection) -> sqlx::Result<HashMap<Uuid, Vec<(DateTime<Utc>, f64)>>> {
-    let rows: Vec<(Uuid, DateTime<Utc>, f64)> =
-        sqlx::query_as("SELECT uid, created_at, rating_after FROM rating_events ORDER BY created_at, id")
-            .fetch_all(&mut *conn)
-            .await?;
+    let rows: Vec<(Uuid, DateTime<Utc>, f64)> = sqlx::query_as(
+        "SELECT uid, created_at, rating_after FROM rating_events WHERE game = '' ORDER BY created_at, id",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
     let mut by_uid: HashMap<Uuid, Vec<(DateTime<Utc>, f64)>> = HashMap::new();
     for (uid, at, rating) in rows {
         by_uid.entry(uid).or_default().push((at, rating));

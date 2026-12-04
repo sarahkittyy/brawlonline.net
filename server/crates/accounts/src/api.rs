@@ -4,7 +4,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::time::Instant;
 
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use chrono::Duration;
@@ -642,13 +642,20 @@ pub struct PublicUser {
 /// before the first set) and `ratingUpdateCount` the rated sets. There are no daily placements;
 /// `position` and `rankedPlayers` place the player on the leaderboard, `tier` and `setsToPlace`
 /// give the rank badge (docs/design/ranked-tiers.md), and `wins` and `losses` the set record.
-pub async fn public_user(State(state): State<AppState>, Path(uid): Path<String>) -> ApiResult<Json<PublicUser>> {
+/// `game` (our own, not Slippi's): the rank of that game's Ranked, by mm's id (a mod of P+); P+'s
+/// without it.
+pub async fn public_user(
+    State(state): State<AppState>,
+    Path(uid): Path<String>,
+    Query(q): Query<crate::ranked::GameQuery>,
+) -> ApiResult<Json<PublicUser>> {
+    let game = crate::ranked::game_param(q.game.as_deref())?;
     let uid = Uuid::parse_str(&uid).map_err(|_| ApiError::not_found())?;
     let user = store::user_by_uid(&state.pool, uid).await?.ok_or_else(ApiError::not_found)?;
-    let standing = crate::ranked::standing(&state.pool, uid).await?;
-    let (position, ranked_players) = crate::leaderboard::placement(&state.pool, uid, standing).await?;
-    let tier = crate::ranked::tier_state(&state.pool, uid).await?;
-    let (wins, losses) = crate::ranked::record(&state.pool, uid).await?;
+    let standing = crate::ranked::standing(&state.pool, uid, &game).await?;
+    let (position, ranked_players) = crate::leaderboard::placement(&state.pool, uid, &game, standing).await?;
+    let tier = crate::ranked::tier_state(&state.pool, uid, &game).await?;
+    let (wins, losses) = crate::ranked::record(&state.pool, uid, &game).await?;
     Ok(Json(PublicUser {
         uid: user.uid,
         display_name: user.display_name,

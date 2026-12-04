@@ -2,6 +2,7 @@ import type { ClipResolution } from "@common/clip_resolution";
 import { clipResolution } from "@common/clip_resolution";
 import type { InputDisplaySettings } from "@common/input_display";
 import { INPUT_DISPLAY_REQUEST_FILE } from "@common/input_display";
+import { onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import { pplusReleaseLabel } from "@common/pplus_releases";
 import { Preconditions } from "@common/preconditions";
 import { DOLPHIN_ONLINE_DIR, PPLUS_OFFLINE_LAUNCHER_DOL, PRODUCT_NAME } from "@common/product";
@@ -74,6 +75,7 @@ import {
   patchedSdCardFolder,
   projectPlusStoreFolder,
 } from "./install/paths";
+import { installProjectPlusBootFiles, missingProjectPlusBootFiles } from "./install/pplus_boot_files";
 import { otherProjectPlusBuild } from "./install/pplus_builds";
 import type { PPlusProgress, PPlusRelease, PPlusTarget } from "./install/pplus_release";
 import {
@@ -205,6 +207,9 @@ export class DolphinManager {
    * so a room click is not handed to it (bug report #281).
    */
   private netplayOtherGame: string | null = null;
+  /** The mod of Project+ the netplay instance plays in P+'s online flow (launchPlusFamilyDolphin, in Dolphin
+   * or EmissaryRecomp): mm's id; null for P+ itself or another game. It takes P+'s hand-offs. */
+  private netplayPlusFamily: string | null = null;
   /** The catalog game id (`ModBuild.catalogId`) the open netplay instance plays online, if any. */
   private netplayCatalogId: string | null = null;
   /** The Play start that is running, per boot choice: Play pressed again waits for it (repeat_play.ts). */
@@ -220,6 +225,8 @@ export class DolphinManager {
   /** Whether the bundled Dolphin of another release (_otherReleaseBundledDolphin) was logged. */
   private otherReleaseLogged = false;
   private projectPlusInstall: Promise<void> | null = null;
+  /** Switched to a mod: the share of P+'s files a mod needs, while it comes down (_ensureModBootFiles). */
+  private modBootInstall: Promise<void> | null = null;
   /** True while Settings moves the game files (moveGameFiles): nothing may start Dolphin. */
   private movingGameFiles = false;
   /** Points the replay database's rows at moved folders (setReplayPathRebaser). */
@@ -377,6 +384,26 @@ export class DolphinManager {
     return this.netplayDolphinInstance != null ? this.netplayOtherGame : null;
   }
 
+  /**
+   * The game that keeps a room, Direct or queue from being handed to the open netplay instance, by its name, or
+   * null: a game without P+'s online plugin (runningOtherGame), or a game of P+'s online flow other than the one
+   * the client is switched to (Settings `onlineGame`, the logo's menu: a Cobalt game would search Cobalt's
+   * queue for a click made in Project+'s client).
+   */
+  handOffRefusedBy(): string | null {
+    if (this.netplayDolphinInstance == null) {
+      return null;
+    }
+    const want = onlineGame(this.settingsManager.get().settings.onlineGame);
+    if (this.netplayPlusFamily != null) {
+      return this.netplayPlusFamily === want.id ? null : onlineGame(this.netplayPlusFamily).name;
+    }
+    if (this.netplayOtherGame != null) {
+      return this.netplayOtherGame;
+    }
+    return want.id === PPLUS_ONLINE_GAME ? null : onlineGame(PPLUS_ONLINE_GAME).name;
+  }
+
   /** The catalog game id the open netplay instance plays in P+'s online flow, or null. */
   runningCatalogId(): string | null {
     return this.netplayDolphinInstance != null ? this.netplayCatalogId : null;
@@ -396,6 +423,7 @@ export class DolphinManager {
       this.playbackDolphinInstances.size > 0 ||
       (this.bundledInstall != null && !this.bundledInstallDone) ||
       this.projectPlusInstall != null ||
+      this.modBootInstall != null ||
       this.movingGameFiles ||
       this.installFolderRescue != null ||
       rendering === true
@@ -665,7 +693,11 @@ export class DolphinManager {
       await this._installBundledDolphin();
       if (dolphinType === DolphinLaunchType.NETPLAY) {
         await this.ensureNetplayUserFolder();
-        await this._ensureProjectPlusFiles(dolphinInstall);
+        // Switched to a mod (the logo's menu): only what a mod needs of P+'s files; P+'s card when it is switched back
+        // (the page asks for this set-up again then), or when something of Project+'s own needs it.
+        await (this._switchedToMod()
+          ? this._ensureModBootFiles(dolphinInstall)
+          : this._ensureProjectPlusFiles(dolphinInstall));
       }
       await dolphinInstall.validate({
         onStart: () => this._onStart(dolphinType),
@@ -1335,6 +1367,8 @@ export class DolphinManager {
       folder?: string;
       name?: string;
       catalogId?: string;
+      /** mm's id of the mod of Project+ it is (netplayPlusFamily). */
+      plusFamily?: string;
       onClose?: () => void | Promise<void>;
     } = {},
   ): Promise<NetplayLaunchResult | { fallback: EmissaryFallback }> {
@@ -1401,6 +1435,7 @@ export class DolphinManager {
         this.netplayDolphinInstance = null;
         this.netplayIsEmissary = false;
         this.netplayOtherGame = null;
+        this.netplayPlusFamily = null;
         this.netplayCatalogId = null;
         this.netplayStart = null;
       }
@@ -1423,6 +1458,7 @@ export class DolphinManager {
     this.netplayDolphinInstance = instance;
     this.netplayIsEmissary = true;
     this.netplayOtherGame = game.name ?? null;
+    this.netplayPlusFamily = game.plusFamily ?? null;
     this.netplayCatalogId = game.catalogId ?? null;
     this.netplayStart = { bootsGame: true, at: Date.now() };
     return { status: "started" };
@@ -1468,6 +1504,7 @@ export class DolphinManager {
     dolphinInstance.on("close", async (exitCode: number | null, signal: string | null) => {
       this.netplayDolphinInstance = null;
       this.netplayOtherGame = null;
+      this.netplayPlusFamily = null;
       this.eventSubject.next({ type: DolphinEventType.CLOSED, dolphinType: DolphinLaunchType.NETPLAY, exitCode });
       log.warn(`Dolphin (Brawl Mods) exit code: ${exitCode?.toString(16)}, signal: ${signal}`);
       // The room file's last words first (why a join failed), then it goes.
@@ -1553,6 +1590,7 @@ export class DolphinManager {
       }
       this.netplayDolphinInstance = null;
       this.netplayOtherGame = null;
+      this.netplayPlusFamily = null;
       this.eventSubject.next({ type: DolphinEventType.CLOSED, dolphinType: DolphinLaunchType.NETPLAY, exitCode });
       log.warn(`Dolphin (Project Punch) exit code: ${exitCode?.toString(16)}, signal: ${signal}`);
       await Promise.resolve(onClose?.()).catch((err) => log.error(err));
@@ -1630,10 +1668,11 @@ export class DolphinManager {
     // P+'s Netplay Launcher boots a P+Ex build (they ship P+'s own launcher files), the game's own
     // launcher a build with its own (REX): the key mm knows the build by is of that boot file.
     const pplusBoot = installation.netplayLauncherDol;
-    const card = await identifyPlusFamilyCard(build, pplusBoot);
-    if (!card && !(await fileExists(pplusBoot))) {
-      throw new Error("Project+'s game files are missing. Start Project+ once from Play, then try again.");
+    // P+'s launcher files, which a P+Ex build boots from: a player who only plays mods has no Project+ install.
+    if (!(await fileExists(pplusBoot))) {
+      await this._ensureModBootFiles(installation);
     }
+    const card = await identifyPlusFamilyCard(build, pplusBoot);
     if (!card || !build.sdPath) {
       log.warn(`Not starting ${build.name} for online play: its SD card is not a supported release`);
       return { status: "unsupported" };
@@ -1664,6 +1703,7 @@ export class DolphinManager {
         folder: card.build.folder,
         name: card.build.name,
         catalogId: build.catalogId,
+        plusFamily: card.build.id,
         onClose,
       });
       if ("status" in started) {
@@ -1696,6 +1736,7 @@ export class DolphinManager {
       }
       this.netplayDolphinInstance = null;
       this.netplayOtherGame = null;
+      this.netplayPlusFamily = null;
       this.netplayCatalogId = null;
       this.netplayStart = null;
       this.eventSubject.next({
@@ -1729,6 +1770,7 @@ export class DolphinManager {
     }
     this.netplayDolphinInstance = dolphinInstance;
     this.netplayOtherGame = card.build.name;
+    this.netplayPlusFamily = card.build.id;
     this.netplayCatalogId = build.catalogId ?? null;
     return { status: "started", id: card.build.id, name: card.build.name };
   }
@@ -1871,7 +1913,7 @@ export class DolphinManager {
     if (this.netplayDolphinInstance || this.playbackDolphinInstances.size > 0) {
       throw new GameFilesMoveError("Close Dolphin first.");
     }
-    if (this.projectPlusInstall) {
+    if (this.projectPlusInstall || this.modBootInstall) {
       throw new GameFilesMoveError("Wait for the Project+ download to finish first.");
     }
   }
@@ -2359,6 +2401,9 @@ export class DolphinManager {
    */
   private _ensureProjectPlusFiles(installation: LocalDolphinInstallation): Promise<void> {
     if (!this.projectPlusInstall) {
+      // Switched back to Project+ while a mod's share of its files came down: that finishes first (both write the
+      // launcher files, the save template and the marker).
+      const before = this.modBootInstall?.catch(() => undefined) ?? Promise.resolve();
       const storeDir = projectPlusStoreFolder(this.netplayFolder());
       const target: PPlusTarget = {
         userFolder: installation.userFolder,
@@ -2369,6 +2414,7 @@ export class DolphinManager {
       };
       const release = this._pplusRelease();
       this.projectPlusInstall = (async () => {
+        await before;
         let missing = await missingProjectPlusFiles(target, release);
         // A development build may carry its own template in Sys (Dolphin falls back to it).
         if (missing.includes(NETPLAY_SAVE_DIR) && existsSync(path.join(installation.sysFolder, NETPLAY_SAVE_DIR))) {
@@ -2396,6 +2442,49 @@ export class DolphinManager {
       });
     }
     return this.projectPlusInstall;
+  }
+
+  /** The client is switched to a mod of Project+ (Settings `onlineGame`, the logo's menu). */
+  private _switchedToMod(): boolean {
+    return onlineGame(this.settingsManager.get().settings.onlineGame).id !== PPLUS_ONLINE_GAME;
+  }
+
+  /**
+   * Switched to a mod (docs/design/pplus-mods.md §8): of Project+'s release only what a mod needs, its launcher
+   * files (Cobalt boots from P+'s Netplay Launcher) and the Brawl save template, about 17 MB read out of its zip
+   * (pplus_boot_files.ts), not its 2 GB card. The mod itself comes from Other Games' catalog (the page asks).
+   */
+  private _ensureModBootFiles(installation: LocalDolphinInstallation): Promise<void> {
+    if (!this.modBootInstall) {
+      const storeDir = projectPlusStoreFolder(this.netplayFolder());
+      const target: PPlusTarget = {
+        userFolder: installation.userFolder,
+        storeDir,
+        downloadDir: path.join(storeDir, "downloads"),
+      };
+      const release = this._pplusRelease();
+      this.modBootInstall = (async () => {
+        if ((await missingProjectPlusBootFiles(target, release)).length > 0) {
+          let started = false;
+          await installProjectPlusBootFiles({
+            target,
+            release,
+            onProgress: (current, total) => {
+              if (!started) {
+                started = true;
+                this._onStart(DolphinLaunchType.NETPLAY);
+              }
+              this._onProgress(DolphinLaunchType.NETPLAY, current, total, "downloadGameFiles");
+            },
+            log: (message) => log.info(message),
+          });
+        }
+        await ensureNetplaySave(storeDir, installation.userFolder);
+      })().finally(() => {
+        this.modBootInstall = null;
+      });
+    }
+    return this.modBootInstall;
   }
 
   /** The Project+ release Play uses (a test may pin another). */

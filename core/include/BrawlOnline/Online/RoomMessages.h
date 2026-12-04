@@ -252,6 +252,8 @@ struct Message
   bool game_alive = false;     // HelloResp: this mm takes `game-alive` (Online/GameAlive.h)
   GameBuild::Layout layout;    // HelloResp: the build's places on its screens (`layout`, mm's
                                // games table; Online/GameBuild.h), `set` 0 from an mm with none
+  std::string game;            // HelloResp: mm's id of the build (`game`), "" for P+ (and an
+                               // mm before it, or an id that is not one)
   std::string op;          // RoomError
   std::string code;        // RoomLeft / RoomStart
   std::string reason;      // RoomLeft

@@ -412,38 +412,47 @@ pub async fn matches(
             .bind(&ids)
             .fetch_all(&mut *tx)
             .await?;
-    // Each player's rank as the match was made: their last rating change before it.
-    let (mut seat_matches, mut seat_uids, mut seat_times) = (vec![], vec![], vec![]);
+    // Each player's rank as the match was made: their last rating change before it, in the
+    // match's game (a mod's Ranked has ranks of its own).
+    let (mut seat_matches, mut seat_uids, mut seat_times, mut seat_games) = (vec![], vec![], vec![], vec![]);
     for r in &rows {
         for p in &r.players {
             seat_matches.push(r.match_id.clone());
             seat_uids.push(*p);
             seat_times.push(r.created_at);
+            seat_games.push(r.game.clone());
         }
     }
     let ranks: Vec<(String, Uuid, Option<i16>)> = sqlx::query_as(
         "SELECT s.match_id, s.uid, e.rank_after
-           FROM unnest($1::text[], $2::uuid[], $3::timestamptz[]) AS s (match_id, uid, at)
+           FROM unnest($1::text[], $2::uuid[], $3::timestamptz[], $4::text[]) AS s (match_id, uid, at, game)
            JOIN LATERAL (SELECT rank_after FROM rating_events
-                          WHERE uid = s.uid AND created_at < s.at
+                          WHERE uid = s.uid AND game = s.game AND created_at < s.at
                           ORDER BY created_at DESC LIMIT 1) e ON true",
     )
     .bind(&seat_matches)
     .bind(&seat_uids)
     .bind(&seat_times)
+    .bind(&seat_games)
     .fetch_all(&mut *tx)
     .await?;
     let mut uids: Vec<Uuid> = rows.iter().flat_map(|r| r.players.iter().copied()).collect();
     uids.sort();
     uids.dedup();
-    let users: Vec<(Uuid, String, Option<String>, i32)> = sqlx::query_as(
-        "SELECT u.uid, u.display_name, u.connect_code, coalesce(r.sets_played, 0)
-           FROM users u LEFT JOIN ratings r ON r.uid = u.uid
-          WHERE u.uid = ANY($1)",
-    )
-    .bind(&uids)
-    .fetch_all(&mut *tx)
-    .await?;
+    let users: Vec<(Uuid, String, Option<String>)> =
+        sqlx::query_as("SELECT uid, display_name, connect_code FROM users WHERE uid = ANY($1)")
+            .bind(&uids)
+            .fetch_all(&mut *tx)
+            .await?;
+    // Rated sets by player and game: a rating change shows once its player placed in that game.
+    let sets: HashMap<(Uuid, String), i32> =
+        sqlx::query_as::<_, (Uuid, String, i32)>("SELECT uid, game, sets_played FROM ratings WHERE uid = ANY($1)")
+            .bind(&uids)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .map(|(u, g, n)| ((u, g), n))
+            .collect();
     tx.commit().await?;
 
     let mut games: HashMap<String, Vec<GameReport>> = HashMap::new();
@@ -461,8 +470,8 @@ pub async fn matches(
     let ranks: HashMap<(String, Uuid), Option<i16>> = ranks.into_iter().map(|(m, u, r)| ((m, u), r)).collect();
     let events: HashMap<(String, Uuid), (f64, f64)> =
         events.into_iter().map(|(id, u, before, after)| ((id, u), (before, after))).collect();
-    let users: HashMap<Uuid, (String, Option<String>, bool)> =
-        users.into_iter().map(|(u, name, code, sets)| (u, (name, code, ranked::placed(sets.max(0) as u32)))).collect();
+    let users: HashMap<Uuid, (String, Option<String>)> =
+        users.into_iter().map(|(u, name, code)| (u, (name, code))).collect();
 
     let matches = rows
         .into_iter()
@@ -498,7 +507,13 @@ pub async fn matches(
                 .enumerate()
                 .map(|(i, (p, wins))| {
                     // A deleted account keeps its rating changes, as before.
-                    let (name, code, placed) = users.get(p).cloned().unwrap_or((String::new(), None, true));
+                    let (name, code, placed) = match users.get(p) {
+                        Some((name, code)) => {
+                            let n = sets.get(&(*p, r.game.clone())).copied().unwrap_or(0);
+                            (name.clone(), code.clone(), ranked::placed(n.max(0) as u32))
+                        }
+                        None => (String::new(), None, true),
+                    };
                     let rated = events.get(&(r.match_id.clone(), *p)).copied();
                     let event = rated.filter(|_| placed);
                     MatchPlayer {

@@ -25,6 +25,7 @@ import { UserName } from "@/components/user_name/user_name";
 import { useAccount } from "@/lib/hooks/use_account";
 import type { CursorPage } from "@/lib/hooks/use_cursor_pages";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useSearchText } from "@/lib/hooks/use_search_text";
 import { formatRating, formatRecord, RATING_DOWN_COLOR, RATING_UP_COLOR } from "@/lib/ranked_format";
 import { MatchHistoryPageMessages as MatchHistoryMessages } from "@/pages/match_history/match_history_page.messages";
@@ -63,20 +64,25 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
   const { backendService } = useServices();
   const myUid = useAccount((s) => s.user?.uid);
   const myCode = useAccount((s) => s.userData?.playKey?.connectCode);
+  // The leaderboard of the game the client is switched to (the logo's menu): a mod's own Ranked.
+  const {
+    ranked: game,
+    game: { name: gameName },
+  } = useOnlineGame();
   const [text, setText] = useState("");
   const search = useSearchText(text);
   // All, or the player and their friends (docs/design/launcher-redesign.md §7).
   const [scope, setScope] = useState<"all" | "friends">("all");
   const friendsBoard = useQuery({
-    queryKey: ["friendsLeaderboard", myUid],
-    queryFn: () => backendService.fetchFriendsLeaderboard(),
+    queryKey: ["friendsLeaderboard", myUid, game],
+    queryFn: () => backendService.fetchFriendsLeaderboard(game),
     enabled: scope === "friends" && myUid != null,
   });
   // The player's own row, pinned under the list: their code searched (positions are the whole board's).
   const myRow = useQuery({
-    queryKey: ["leaderboardMe", myCode],
+    queryKey: ["leaderboardMe", myCode, game],
     queryFn: async () => {
-      const page = await backendService.fetchLeaderboard(undefined, myCode);
+      const page = await backendService.fetchLeaderboard(undefined, myCode, game);
       return page.entries.find((e) => e.uid === myUid) ?? null;
     },
     enabled: myCode != null && myUid != null,
@@ -85,13 +91,13 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
 
   const fetchPage = useCallback(
     async (after: string | undefined): Promise<LeaderboardPageData> => {
-      const page = await backendService.fetchLeaderboard(after, search || undefined);
+      const page = await backendService.fetchLeaderboard(after, search || undefined, game);
       return { items: page.entries, next: page.next, total: page.total };
     },
-    [backendService, search],
+    [backendService, search, game],
   );
   const pages = useCursorPages<LeaderboardEntry>({
-    queryKey: ["leaderboard", search],
+    queryKey: ["leaderboard", search, game],
     fetchPage,
     keepPrevious: true,
     staleTime: SEARCH_STALE_MS,
@@ -155,7 +161,15 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
       <div className={styles.head}>
         <div className={styles.titleBlock}>
           <h1 className={styles.title}>{Messages.leaderboard()}</h1>
-          {total != null && <div className={styles.count}>{Messages.rankedPlayers(total)}</div>}
+          {/* A mod's leaderboard says whose under the title ("Cobalt 1.34 · 11 ranked players"): beside it, the
+              name ran into the All / Friends switch. */}
+          {(game != null || total != null) && (
+            <div className={styles.count} data-testid="leaderboard-subtitle">
+              {game != null && <span className={styles.titleGame}>{gameName}</span>}
+              {game != null && total != null && " · "}
+              {total != null && Messages.rankedPlayers(total)}
+            </div>
+          )}
         </div>
         {myUid && (
           <div className={styles.seg} role="tablist">

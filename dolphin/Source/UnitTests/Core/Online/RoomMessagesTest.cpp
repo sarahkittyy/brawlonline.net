@@ -570,6 +570,11 @@ TEST(RoomMessages, OtherMessages)
   EXPECT_FALSE(m.game_alive) << "an older mm: no game-alive";
   EXPECT_TRUE(Parse(R"({"type": "hello-resp", "gameAlive": true})").game_alive);
   EXPECT_FALSE(Parse(R"({"type": "hello-resp", "gameAlive": 1})").game_alive);
+  // mm's id of the build, for its Ranked rank: P+ (none) unless it is an id.
+  EXPECT_EQ(Parse(R"({"type": "hello-resp"})").game, "");
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "game": "cobalt-1.34"})").game, "cobalt-1.34");
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "game": "a&b=c"})").game, "");
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "game": 5})").game, "");
   // The build's places on its screens (mm's games table, `layout`): each group that is there
   // with its own count of numbers; absent or anything else leaves the group to the plugin.
   using L = Online::GameBuild::Layout;

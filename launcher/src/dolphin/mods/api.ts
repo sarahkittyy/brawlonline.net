@@ -10,6 +10,7 @@ import {
   ipc_modsEvent,
   ipc_modsGetState,
   ipc_modsHashBuild,
+  ipc_modsHasOnlineGame,
   ipc_modsHost,
   ipc_modsImportSave,
   ipc_modsInspectFolder,
@@ -18,6 +19,7 @@ import {
   ipc_modsOnlineBuildOf,
   ipc_modsOpenSaveFolder,
   ipc_modsPlayOnline,
+  ipc_modsPlayOnlineGame,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
   ipc_modsRequest,
@@ -62,6 +64,14 @@ const modsApi: ModsService = {
   async playOnline(id) {
     const { result } = await ipc_modsPlayOnline.renderer!.trigger({ id });
     return result;
+  },
+  async playOnlineGame(gameId) {
+    const { result } = await ipc_modsPlayOnlineGame.renderer!.trigger({ gameId });
+    return result;
+  },
+  async hasOnlineGame(gameId) {
+    const { result } = await ipc_modsHasOnlineGame.renderer!.trigger({ gameId });
+    return result.has;
   },
   async join(options) {
     const { result } = await ipc_modsJoin.renderer!.trigger(options);

@@ -113,6 +113,10 @@ public:
   void OverwriteLatestVersion(const std::string& version);
   // A ranked set's result carries the new rating (Online/Ranked.h).
   void SetRankedRating(float rating, int sets_played);
+  // The game whose Ranked the rank is of: mm's id of the running build (hello-resp `game`;
+  // docs/design/pplus-mods.md section 8), "" for P+. A change fetches the rank again (in the
+  // background), as `/user/{uid}?game=`.
+  void SetRankedGame(const std::string& game);
 
   UserInfo GetUserInfo() const;
   bool IsLoggedIn() const;
@@ -136,5 +140,7 @@ private:
   std::atomic<UserFetchStatus> m_fetch_status{UserFetchStatus::NotFetched};
   std::atomic<bool> m_watching{false};
   std::thread m_watcher;
+  std::string m_ranked_game;  // (under m_mutex) SetRankedGame
+  std::thread m_refetch;      // SetRankedGame's fetch
 };
 }  // namespace Online

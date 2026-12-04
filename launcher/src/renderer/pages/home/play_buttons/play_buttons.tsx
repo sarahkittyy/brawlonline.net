@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useBrawlbackCrossplay, useHideBrawlbackOnHome } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useHandOff } from "@/lib/social/use_hand_off";
@@ -22,6 +23,8 @@ import { PlayButtonsView } from "./play_buttons_view";
  * (Sarah's board, 2026-12-02: "if you don't have it linked, it opens settings > addons and gives a little glow flash
  * to the brawlback add-on."). Nothing where Brawlback can't be used (macOS), before main has said which, or with
  * Settings > Add-ons' "Hide Brawlback on homepage" on (`hideBrawlbackOnHome`).
+ * Nor while the client is switched to a mod (that crossplay is Project+'s only). A game without the 2v2 queue (Cobalt,
+ * REX) has no Play 2v2.
  */
 export const PlayButtons = React.memo(function PlayButtons() {
   const { uid, query } = useRoomList();
@@ -32,6 +35,7 @@ export const PlayButtons = React.memo(function PlayButtons() {
   const [hidden] = useHideBrawlbackOnHome();
   const { showError } = useToasts();
   const navigate = useNavigate();
+  const { game, ranked } = useOnlineGame();
 
   const play = async (queue: QueueTarget) => {
     setStarting(queue);
@@ -47,13 +51,15 @@ export const PlayButtons = React.memo(function PlayButtons() {
   const playing = known ? query.data?.playing : undefined;
   return (
     <PlayButtonsView
+      twos={game.twos}
       // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown.
       twosQueue={queues ? queues.twos ?? 0 : undefined}
       twosPlaying={playing?.twos}
       etas={known ? query.data?.queueEta : undefined}
       starting={starting}
       brawlback={
-        hidden
+        // That crossplay is Project+'s only: no button while switched to a mod.
+        hidden || ranked != null
           ? undefined
           : brawlbackSetUpDone(brawlback)
           ? {

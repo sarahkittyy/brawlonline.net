@@ -944,6 +944,11 @@ pub struct HelloResp {
     /// `layout`): left out for a build with P+'s menu art, and Dolphin passes it on to the game.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<Layout>,
+    /// mm's id of the client's build (`cobalt-1.34`; mm's games table), left out for Project+:
+    /// the game asks accounts for its player's rank in that game's Ranked (`/user/{uid}?game=`,
+    /// docs/design/pplus-mods.md §8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game: Option<String>,
 }
 
 /// A build's places on its screens, for a build whose menu art is not P+'s

@@ -838,20 +838,15 @@ pub struct Engine {
 }
 
 /// `layout`: the client's build's places on its screens (games.json `layout`), if its art is not P+'s.
-fn hello_ok(layout: Option<common::rooms::Layout>) -> HelloResp {
-    HelloResp {
-        kind: common::rooms::HELLO_RESP.into(),
-        error: None,
-        latest_version: None,
-        game_alive: true,
-        layout,
-    }
+fn hello_ok((layout, game): (Option<common::rooms::Layout>, Option<String>)) -> HelloResp {
+    HelloResp { kind: common::rooms::HELLO_RESP.into(), error: None, latest_version: None, game_alive: true, layout, game }
 }
 
-/// The rating a queue pairs by: the Ranked rating in Ranked, the hidden Unranked one in Unranked.
+/// The rating a queue pairs by: the Ranked rating of the ticket's game in Ranked, the hidden
+/// Unranked one in Unranked.
 fn queue_rating(ranked: bool, w: &Waiting) -> f64 {
     if ranked {
-        w.user.rating
+        w.user.ranked_standing(&w.game).0
     } else {
         w.user.unranked_rating
     }
@@ -2054,10 +2049,14 @@ impl Engine {
 
     /// An online connection's build's places on its screens (games.json `layout`, for its
     /// `hello-resp`); none for P+'s art and for a connection that is not online.
-    fn layout_of(&self, conn: ConnId) -> Option<common::rooms::Layout> {
+    /// The connection's build's layout and its id ([`HelloResp::layout`], [`HelloResp::game`]).
+    fn layout_of(&self, conn: ConnId) -> (Option<common::rooms::Layout>, Option<String>) {
         match self.conns.get(&conn) {
-            Some(Conn { state: State::Online(o), .. }) => self.cfg.games.get(&o.client.game).layout.clone(),
-            _ => None,
+            Some(Conn { state: State::Online(o), .. }) => (
+                self.cfg.games.get(&o.client.game).layout.clone(),
+                (!o.client.game.is_empty()).then(|| o.client.game.clone()),
+            ),
+            _ => (None, None),
         }
     }
 
@@ -2073,6 +2072,7 @@ impl Engine {
                 latest_version: latest,
                 game_alive: false,
                 layout: None,
+                game: None,
             },
         );
         self.finish(out, conn);
@@ -2335,7 +2335,7 @@ impl Engine {
                 self.ranked_ping_declined(now, uid, *other, after.as_deref());
             }
             let rating = self.conns.get(&conn).and_then(|c| match &c.state {
-                State::Waiting(w) => Some(w.user.rating),
+                State::Waiting(w) => Some(w.user.ranked_standing(&w.game).0),
                 _ => None,
             });
             tracing::info!(conn, %code, %region, ?loc, ?rating, queued = self.ranked.len() + 1, "ranked ticket waiting");
@@ -2980,11 +2980,9 @@ impl Engine {
                     .map(common::probe6::endpoint_text),
                 chat_messages: common::DEFAULT_CHAT_MESSAGES.iter().map(|s| s.to_string()).collect(),
                 // Slippi sends each player's rank with a ranked match; the rating is all we have.
-                rank: (mode == Mode::Ranked).then(|| Rank {
-                    rating: w.user.rating as f32,
-                    update_count: w.user.ranked_sets.max(0) as u32,
-                    global_placement: 0,
-                    regional_placement: 0,
+                rank: (mode == Mode::Ranked).then(|| {
+                    let (rating, sets) = w.user.ranked_standing(&w.game);
+                    Rank { rating: rating as f32, update_count: sets.max(0) as u32, global_placement: 0, regional_placement: 0 }
                 }),
                 is_bot: false,
             })
@@ -3318,6 +3316,7 @@ mod tests {
             mods_room_name: None,
             ranked_cooldown_until: None,
             ranked_cooldown_reason: None,
+            mod_ratings: Default::default(),
         }
     }
 
@@ -7109,9 +7108,9 @@ mod tests {
             assert!(disconnected(&out, conn + 3));
         }
         assert_eq!((h.e.waiting_count(), h.e.online_count()), (0, 0));
-        // Ranked and the 2v2 queue are P+'s.
-        let out = h.ticket_of(7, &u[0], "", 0, COBALT);
-        assert_eq!(sent(&out, 7)[0]["error"], "Ranked isn't on Cobalt 1.34 yet.");
+        // Ranked is P+'s and the mods' that list it (not P+Ex's); the 2v2 queue is P+'s.
+        let out = h.ticket_of(7, &u[0], "", 0, PEX);
+        assert_eq!(sent(&out, 7)[0]["error"], "Ranked isn't on Project+ Ex 1.8 yet.");
         let out = h.ticket_of(8, &u[1], "", 5, PEX);
         assert_eq!(sent(&out, 8)[0]["error"], "2v2 isn't on Project+ Ex 1.8 yet.");
         assert_eq!(h.e.waiting_count(), 0);
@@ -7121,6 +7120,36 @@ mod tests {
         v["game"] = json!({"id": 5});
         let out = h.raw(9, v.to_string().as_bytes());
         assert_eq!(sent(&out, 9), vec![json!({"type": "create-ticket-resp"})]);
+    }
+
+    #[test]
+    fn a_mods_ranked_pairs_and_ranks_by_its_own_rating() {
+        let mut h = Harness::new(default_rules());
+        // P+ ratings 1400 and 1900 (500 apart: never paired in P+'s Ranked), Cobalt ratings 1600
+        // and 1650: paired in Cobalt's, each sent with their Cobalt rating and sets.
+        let u = h.rated(&[1400.0, 1900.0]);
+        let mut cob = u.clone();
+        for (x, r) in cob.iter_mut().zip([1600.0, 1650.0]) {
+            x.mod_ratings.0.insert("cobalt-1.34".into(), (r, 7));
+            h.add(x);
+        }
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        assert!(matches(&h.ticket_of(1, &cob[0], "", 0, COBALT)).is_empty());
+        let out = h.ticket_of(2, &cob[1], "", 0, COBALT);
+        let m = matches(&out);
+        assert_eq!((m.len(), m[0].mode, m[0].game.as_str()), (1, Mode::Ranked, "cobalt-1.34"));
+        let g = &sent(&out, 2)[1];
+        assert_eq!(g["starters"], json!([1, 46, 33, 25, 74]));
+        for p in g["players"].as_array().unwrap() {
+            let want = if p["uid"] == cob[0].uid.to_string() { 1600.0 } else { 1650.0 };
+            assert_eq!(p["rank"]["rating"].as_f64().unwrap(), want);
+            assert_eq!(p["rank"]["updateCount"], 7);
+        }
+        // A P+ ticket of the same player is held to the P+ rating; a game not played yet to the
+        // default.
+        assert_eq!(cob[0].ranked_standing(""), (1400.0, 12));
+        assert_eq!(cob[0].ranked_standing("rex-0.5"), (common::ranked::DEFAULT_RATING, 0));
     }
 
     #[test]
@@ -7162,11 +7191,12 @@ mod tests {
         // A Cobalt game is told where its stage select has room for the turn line; P+'s is not
         // told anything (its own place).
         let out = h.hello_of(1, &a, COBALT);
-        // (Cobalt's own places on its screens, as numbers: games.json `layout`)
+        // (Cobalt's own places on its screens, as numbers: games.json `layout`; and its id, which
+        // the game asks accounts for its player's Cobalt rank by)
         assert_eq!(
             sent(&out, 1)[0],
-            json!({"type": "hello-resp", "gameAlive": true, "layout": {
-                "sssLine": [726.0, -191.0, 1046.0, -231.0, 0.8], "cardPlates": [-22.6, 14.5, 4.3]}})
+            json!({"type": "hello-resp", "gameAlive": true, "game": "cobalt-1.34", "layout": {
+                "sssLine": [220.0, -137.0, 540.0, -177.0, 0.8], "cardPlates": [-22.6, 14.5, 4.3]}})
         );
         let out = h.hello_of(2, &b, "");
         assert_eq!(sent(&out, 2)[0], json!({"type": "hello-resp", "gameAlive": true}));

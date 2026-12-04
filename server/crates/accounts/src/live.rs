@@ -542,12 +542,13 @@ async fn placed_ratings(pool: &sqlx::PgPool, games: &[LiveEntry]) -> sqlx::Resul
     if uids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<(Uuid, f64, Option<i16>, Option<f64>)> =
-        sqlx::query_as("SELECT uid, rating, rank, rd FROM ratings WHERE uid = ANY($1) AND sets_played >= $2")
-            .bind(&uids)
-            .bind(common::ranked::PLACEMENT_SETS as i32)
-            .fetch_all(pool)
-            .await?;
+    let rows: Vec<(Uuid, f64, Option<i16>, Option<f64>)> = sqlx::query_as(
+        "SELECT uid, rating, rank, rd FROM ratings WHERE uid = ANY($1) AND sets_played >= $2 AND game = ''",
+    )
+    .bind(&uids)
+    .bind(common::ranked::PLACEMENT_SETS as i32)
+    .fetch_all(pool)
+    .await?;
     Ok(rows
         .into_iter()
         .map(|(uid, rating, rank, rd)| {

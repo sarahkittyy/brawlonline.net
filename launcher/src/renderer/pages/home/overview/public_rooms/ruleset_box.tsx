@@ -8,6 +8,7 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import React, { useEffect, useState } from "react";
 
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { rulesetTitle, useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
 import { RulesetPreviewDialog } from "@/pages/rulesets/ruleset_preview_dialog";
 
@@ -25,6 +26,8 @@ export type RulesetBoxViewProps = {
   onClear: () => void;
   /** Shows the remembered ruleset's rules (a click on its name). */
   onDetails?: () => void;
+  /** Whose default rules a room starts with without a ruleset: "P+" (default), or the switched-to mod's name. */
+  gameName?: string;
 };
 
 /**
@@ -32,7 +35,15 @@ export type RulesetBoxViewProps = {
  * rooms start with, its name beside it. Six valid letters are taken as soon as they are typed; X
  * goes back to P+ default.
  */
-export const RulesetBoxView = ({ ruleset, busy, error, onSubmit, onClear, onDetails }: RulesetBoxViewProps) => {
+export const RulesetBoxView = ({
+  ruleset,
+  busy,
+  error,
+  onSubmit,
+  onClear,
+  onDetails,
+  gameName = "P+",
+}: RulesetBoxViewProps) => {
   const [text, setText] = useState(ruleset?.code ?? "");
   const [typo, setTypo] = useState(false);
   useEffect(() => {
@@ -71,7 +82,7 @@ export const RulesetBoxView = ({ ruleset, busy, error, onSubmit, onClear, onDeta
             rulesetTitle(ruleset)
           )
         ) : (
-          <span className={styles.rulesetDefault}>{Messages.pplusDefault()}</span>
+          <span className={styles.rulesetDefault}>{Messages.defaultRules(gameName)}</span>
         )}
       </span>
       <Tooltip title={Messages.tooltip()} placement="top" enterDelay={600} disableInteractive={true}>
@@ -128,11 +139,11 @@ export const RulesetBoxView = ({ ruleset, busy, error, onSubmit, onClear, onDeta
                   <CircularProgress color="inherit" size={14} />
                 ) : (
                   (ruleset || text) && (
-                    <Tooltip title={Messages.clear()} disableInteractive={true}>
+                    <Tooltip title={Messages.clear(gameName)} disableInteractive={true}>
                       <IconButton
                         size="small"
                         edge="end"
-                        aria-label={Messages.clear()}
+                        aria-label={Messages.clear(gameName)}
                         data-testid="ruleset-clear"
                         onClick={() => {
                           setText("");
@@ -159,6 +170,7 @@ export const RulesetBoxView = ({ ruleset, busy, error, onSubmit, onClear, onDeta
 /** The box, reading and saving the account's remembered ruleset. */
 export const RulesetBox = React.memo(function RulesetBox() {
   const { ruleset, isLoading, setRemembered, saving } = useRememberedRuleset();
+  const { game, ranked } = useOnlineGame();
   const [error, setError] = useState<string>();
   const [details, setDetails] = useState(false);
   const set = (code: string | null) => {
@@ -177,6 +189,7 @@ export const RulesetBox = React.memo(function RulesetBox() {
         onSubmit={(code) => set(code)}
         onClear={() => set(null)}
         onDetails={() => setDetails(true)}
+        gameName={ranked != null ? game.name : undefined}
       />
       <RulesetPreviewDialog open={details && ruleset !== null} view={ruleset} onClose={() => setDetails(false)} />
     </>

@@ -16,6 +16,7 @@ use mmclient::{SearchOptions, SearchResult, Status};
 use serde_json::{json, Value};
 
 const COBALT: &str = "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f";
+const PEX: &str = "P+Ex:812d2df3a26681ce57c335c54e675a8a";
 /// Cobalt 1.34's stages (`config/games.json`): its five starters, their partners, its counterpicks.
 const COBALT_STAGES: [u16; 15] = [1, 46, 33, 25, 74, 19, 42, 7, 4, 2, 76, 12, 35, 68, 30];
 const WAIT: Duration = Duration::from_secs(5);
@@ -110,15 +111,115 @@ async fn a_mod_meets_only_its_own_build_in_unranked() {
         (Some(match_id.as_str()), Some("unranked"), Some("cobalt-1.34"))
     );
 
-    // A build mm does not know, and Ranked on a mod: refused with what to do.
+    // A build mm does not know, and Ranked on a mod that does not list it: refused with what to do.
     let other = search(unranked(&stack, &u[1].1, "Cobalt:00000000000000000000000000000000", 3)).await;
     assert_eq!(other.status, Status::CreateError, "{other:?}");
     assert_eq!(other.error.as_deref(), Some("This version of Cobalt\ncan't play online here yet."));
-    let mut ranked = unranked(&stack, &u[1].1, COBALT, 3);
+    let mut ranked = unranked(&stack, &u[1].1, PEX, 3);
     ranked.mode = 0;
     let r = search(ranked).await;
     assert_eq!(r.status, Status::CreateError, "{r:?}");
-    assert_eq!(r.error.as_deref(), Some("Ranked isn't on Cobalt 1.34 yet."));
+    assert_eq!(r.error.as_deref(), Some("Ranked isn't on Project+ Ex 1.8 yet."));
+    stack.shutdown().await;
+}
+
+async fn report(stack: &Stack, by: &UserJson, id: &str, game: u32, winner: &UserJson) -> Value {
+    let (st, body) = stack
+        .post(
+            "/v1/ranked/report-game",
+            None,
+            json!({
+                "uid": by.uid, "playKey": by.play_key, "matchId": id, "gameIndex": game,
+                "winner": winner.uid, "stageId": 1, "durationFrames": 9000,
+                "players": [{"uid": by.uid, "characterId": 9, "stocksRemaining": 2, "damage": 40.5}],
+            }),
+        )
+        .await;
+    assert_eq!(st, 200, "{body}");
+    body
+}
+
+/// Cobalt's Ranked (docs/design/pplus-mods.md §8): a set rates the players' Cobalt ratings, which
+/// are on Cobalt's leaderboard and profile rank only; P+'s stay where they were.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mods_ranked_set_rates_its_own_leaderboard() {
+    let stack = Stack::start(StackOptions { engine: engine(), ..Default::default() }).await.unwrap();
+    let u = players(&stack, &["dora", "emil"]).await;
+    let (a, b) = (&u[0].1, &u[1].1);
+    let ranked = |x: &UserJson| {
+        let mut o = unranked(&stack, x, COBALT, 20);
+        o.mode = 0;
+        o
+    };
+    let (ra, rb) = tokio::join!(search(ranked(a)), search(ranked(b)));
+    assert_eq!(ra.status, Status::Matched, "{ra:?}");
+    assert_eq!(rb.status, Status::Matched, "{rb:?}");
+    let t = ra.ticket_response.as_ref().unwrap();
+    let id = t.match_id.clone().unwrap();
+    assert!(id.starts_with("mode.ranked-"), "{id}");
+    assert_eq!(t.starters.as_deref(), Some(&[1, 46, 33, 25, 74][..]), "Cobalt's starters");
+    let mut recorded = false;
+    for _ in 0..50 {
+        let game: Option<String> = sqlx::query_scalar("SELECT game FROM mm_matches WHERE match_id = $1")
+            .bind(&id)
+            .fetch_optional(&stack.pool)
+            .await
+            .unwrap();
+        if let Some(game) = game {
+            assert_eq!(game, "cobalt-1.34");
+            recorded = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(recorded, "match {id} was not recorded");
+    for g in 1..=2 {
+        report(&stack, a, &id, g, a).await;
+        let s = report(&stack, b, &id, g, a).await;
+        if g == 2 {
+            assert_eq!(s["status"], "COMPLETE", "{s}");
+        }
+    }
+
+    // Cobalt's rating moved, P+'s did not.
+    let rank = |game: &'static str, x: &UserJson| {
+        let path = format!("/user/{}?additionalFields=rank{game}", x.uid);
+        let stack = &stack;
+        async move {
+            let (st, body) = stack.get(&path, None).await;
+            assert_eq!(st, 200, "{body}");
+            (body["rank"]["ratingOrdinal"].as_f64().unwrap(), body["rank"]["ratingUpdateCount"].as_u64().unwrap())
+        }
+    };
+    let (cobalt_a, sets_a) = rank("&game=cobalt-1.34", a).await;
+    assert!(cobalt_a > common::ranked::DEFAULT_RATING && sets_a == 1, "{cobalt_a} {sets_a}");
+    assert_eq!(rank("", a).await, (common::ranked::DEFAULT_RATING, 0));
+    let mod_rows: i64 = sqlx::query_scalar("SELECT count(*) FROM rating_events WHERE match_id = $1 AND game = 'cobalt-1.34'")
+        .bind(&id)
+        .fetch_one(&stack.pool)
+        .await
+        .unwrap();
+    assert_eq!(mod_rows, 2);
+
+    // Both still placing: on neither leaderboard yet, Cobalt's counts nobody either; the profile
+    // asked for Cobalt has the set, P+'s none. A bad game id is a 400.
+    let (st, board) = stack.get("/v1/ranked/leaderboard?game=cobalt-1.34", None).await;
+    assert_eq!((st, board["total"].as_u64()), (200, Some(0)), "{board}");
+    let (st, prof) = stack.get(&format!("/v1/profiles/{}?game=cobalt-1.34", a.uid), None).await;
+    assert_eq!(st, 200, "{prof}");
+    assert_eq!((prof["ranked"]["setsPlayed"].as_u64(), prof["ranked"]["wins"].as_u64()), (Some(1), Some(1)));
+    let (_, prof) = stack.get(&format!("/v1/profiles/{}", a.uid), None).await;
+    assert_eq!(prof["ranked"]["setsPlayed"].as_u64(), Some(0));
+    let (st, _) = stack.get("/v1/ranked/leaderboard?game=Bad%20Game", None).await;
+    assert_eq!(st, 400);
+
+    // Placed in Cobalt (rows as five sets would leave them): on Cobalt's leaderboard, not P+'s.
+    sqlx::query("UPDATE ratings SET sets_played = 5 WHERE game = 'cobalt-1.34'").execute(&stack.pool).await.unwrap();
+    let (_, board) = stack.get("/v1/ranked/leaderboard?game=cobalt-1.34", None).await;
+    assert_eq!(board["total"].as_u64(), Some(2), "{board}");
+    assert_eq!(board["entries"][0]["uid"], json!(a.uid));
+    let (_, board) = stack.get("/v1/ranked/leaderboard", None).await;
+    assert_eq!(board["total"].as_u64(), Some(0), "{board}");
     stack.shutdown().await;
 }
 
@@ -135,7 +236,7 @@ async fn a_room_takes_only_its_own_build() {
     assert_eq!(hello["type"], "hello-resp");
     assert_eq!(hello["gameAlive"], true);
     // Cobalt's own places: the turn line under the legend, Brawl's own cards.
-    assert_eq!(hello["layout"]["sssLine"][0], 726.0);
+    assert_eq!(hello["layout"]["sssLine"][0], 220.0);
     assert_eq!(hello["layout"]["cardPlates"].as_array().map(Vec::len), Some(3));
     assert!(hello["layout"].get("cssBar").is_none());
     let (mut b, hello) = OnlineClient::connect(stack.mm_addr, &creds(&u[1].1), "0.1.0").unwrap();

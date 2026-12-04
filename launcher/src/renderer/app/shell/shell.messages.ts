@@ -12,4 +12,7 @@ export const ShellMessages = {
   openSidebar: () => "Expand",
   // The folded sidebar's tools in a short window (new word, for Sarah's review).
   toolsMenu: () => "Menu",
+  // The logo's game menu (docs/design/pplus-mods.md §8; new words, for Sarah's review): the games the
+  // whole client switches to.
+  switchGame: () => "Switch game",
 };

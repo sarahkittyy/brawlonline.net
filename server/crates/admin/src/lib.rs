@@ -214,12 +214,13 @@ pub async fn void_ranked_set(
     // EXCLUSIVE, not recompute's SHARE ROW EXCLUSIVE: a settle's `SELECT ... FOR UPDATE` on two
     // rows waits here too, so it cannot hold a row this rewrites.
     sqlx::query("LOCK TABLE ratings IN EXCLUSIVE MODE").execute(&mut *tx).await?;
-    let row: Option<(i16, String, Option<Uuid>, Option<String>)> =
-        sqlx::query_as("SELECT mode, status, winner, end_reason FROM mm_matches WHERE match_id = $1 FOR UPDATE")
+    // (`game`: a set re-rates only the later sets of its own game's Ranked.)
+    let row: Option<(i16, String, Option<Uuid>, Option<String>, String)> =
+        sqlx::query_as("SELECT mode, status, winner, end_reason, game FROM mm_matches WHERE match_id = $1 FOR UPDATE")
             .bind(match_id)
             .fetch_optional(&mut *tx)
             .await?;
-    let Some((mode, status, winner, end_reason)) = row else { anyhow::bail!("no match {match_id:?}") };
+    let Some((mode, status, winner, end_reason, game)) = row else { anyhow::bail!("no match {match_id:?}") };
     anyhow::ensure!(mode == accounts::ranked::MODE_RANKED, "{match_id} is not a ranked set");
     anyhow::ensure!(
         status == "COMPLETE" || status == "ABANDONED",
@@ -232,10 +233,11 @@ pub async fn void_ranked_set(
             "SELECT id, uid, match_id, opponent, score, rating_before, rating_after, opponent_rating, k,
                     sets_before, created_at
                FROM rating_events
-              WHERE created_at >= (SELECT min(created_at) FROM rating_events WHERE match_id = $1)
+              WHERE created_at >= (SELECT min(created_at) FROM rating_events WHERE match_id = $1) AND game = $2
               ORDER BY created_at, id",
         )
         .bind(match_id)
+        .bind(&game)
         .fetch_all(&mut *tx)
         .await?;
     let window: Vec<StoredChange> = rows
@@ -287,8 +289,9 @@ pub async fn void_ranked_set(
     }
     let uids: Vec<Uuid> = last.keys().copied().collect();
     let stored: Vec<(Uuid, f64, i32)> =
-        sqlx::query_as("SELECT uid, rating, sets_played FROM ratings WHERE uid = ANY($1)")
+        sqlx::query_as("SELECT uid, rating, sets_played FROM ratings WHERE uid = ANY($1) AND game = $2")
             .bind(&uids)
+            .bind(&game)
             .fetch_all(&mut *tx)
             .await?;
     for (uid, rating, n) in &stored {
@@ -331,13 +334,14 @@ pub async fn void_ranked_set(
         let s = score.get(uid);
         sqlx::query(
             "UPDATE ratings SET rating = $2, sets_played = $3, wins = wins - $4, losses = losses - $5
-              WHERE uid = $1",
+              WHERE uid = $1 AND game = $6",
         )
         .bind(uid)
         .bind(after.rating)
         .bind(after.sets_played as i32)
         .bind(i32::from(s.is_some_and(|&s| s > 0.5)))
         .bind(i32::from(s.is_some_and(|&s| s < 0.5)))
+        .bind(&game)
         .execute(&mut *tx)
         .await?;
         if after.rating != before {

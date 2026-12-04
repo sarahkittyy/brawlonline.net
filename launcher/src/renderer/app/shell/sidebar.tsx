@@ -1,5 +1,8 @@
-import { DISCORD_INVITE_URL, PRODUCT_NAME } from "@common/product";
+import { ONLINE_GAMES } from "@common/online_games";
+import { DISCORD_INVITE_URL } from "@common/product";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import KeyboardDoubleArrowRightRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowRightRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
@@ -9,7 +12,12 @@ import NotificationsOutlinedIcon from "@mui/icons-material/NotificationsOutlined
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
+import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Popover from "@mui/material/Popover";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
@@ -23,6 +31,7 @@ import { BugReportButton } from "@/app/header/bug_report/bug_report_button";
 import { HeaderMessages } from "@/app/header/header.messages";
 import { useLauncherUpdate } from "@/app/header/play_button/launcher_update";
 import { LauncherUpdateButton, UpdatingButton } from "@/app/header/play_button/play_button";
+import { PlayButtonMessages } from "@/app/header/play_button/play_button.messages";
 import { StartGameOfflineDialog } from "@/app/header/start_game_offline_dialog";
 import { UserMenu } from "@/app/header/user_menu/user_menu";
 import { DiscordIcon } from "@/components/discord_icon";
@@ -34,10 +43,12 @@ import hintStyles from "@/lib/emissary/emissary_hint.module.css";
 import { useEmissary } from "@/lib/emissary/use_emissary";
 import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
 import { useEmissaryUpdate } from "@/lib/emissary/use_emissary_update";
+import { useGames } from "@/lib/games/use_games";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useAppUpdate } from "@/lib/hooks/use_app_update";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useRouteMemory } from "@/lib/hooks/use_route_memory";
 import { useNotificationSounds, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
@@ -384,6 +395,7 @@ const SetupStatus = ({ onClick, folded }: { onClick: () => void; folded: boolean
     return 0;
   }, [installProgress]);
   const settingUp = installStatus === DolphinStatus.DOWNLOADING && installProgress?.phase !== undefined;
+  const gameJob = useSwitchedGameDownload();
   if (launcherUpdate && !settingUp) {
     return (
       <div className={styles.status}>
@@ -396,6 +408,17 @@ const SetupStatus = ({ onClick, folded }: { onClick: () => void; folded: boolean
     return (
       <div className={styles.status} data-testid="emissary-update-status">
         {folded ? <LauncherUpdateRing update={emissaryUpdate} /> : <LauncherUpdateButton {...emissaryUpdate} />}
+      </div>
+    );
+  }
+  if (gameJob && !settingUp) {
+    return (
+      <div className={styles.status} data-testid="game-download-status">
+        {folded ? (
+          <SetupRing phase={undefined} fillPercent={gameJob.fill} name={gameJob.label} />
+        ) : (
+          <UpdatingButton onClick={onClick} fillPercent={gameJob.fill} label={gameJob.label} />
+        )}
       </div>
     );
   }
@@ -412,6 +435,25 @@ const SetupStatus = ({ onClick, folded }: { onClick: () => void; folded: boolean
     </div>
   );
 };
+
+/**
+ * The download of the mod the client is switched to, from Other Games' catalog (online_game_sync.tsx): its label
+ * ("Downloading Cobalt 1.34") and how full; null while none runs.
+ */
+function useSwitchedGameDownload(): { label: string; fill: number } | null {
+  const { game } = useOnlineGame();
+  const job = useGames((s) => s.state?.job ?? null);
+  if (!game.catalogId || !job || job.id !== game.catalogId) {
+    return null;
+  }
+  const label =
+    job.phase === "check"
+      ? PlayButtonMessages.checkingGame(game.name)
+      : job.phase === "unpack"
+      ? PlayButtonMessages.unpackingGame(game.name)
+      : PlayButtonMessages.downloadingGame(game.name);
+  return { label, fill: job.total > 0 ? Math.min(1, job.done / job.total) : 0 };
+}
 
 /**
  * EmissaryRecomp's download or its game files' extraction while Play plays with it (Settings > Game), as P+'s first
@@ -440,8 +482,60 @@ const EmissarySetupStatus = ({ folded }: { folded: boolean }) => {
   );
 };
 
-/** The product name (folded: the app icon's ball): it checks for launcher and Dolphin updates, as Slippi's logo does. */
+/**
+ * The game the client is switched to, "Brawl Online" for Project+ or a mod's own ("Cobalt Online"; folded: the
+ * app icon's ball). It opens the game menu (docs/design/pplus-mods.md §8): the games, and the launcher and
+ * Dolphin update check the logo did before, as Slippi's logo does.
+ */
+/** The title font's size, and the smallest a long game name is made to fit the sidebar. */
+const LOGO_FONT_PX = 19;
+const LOGO_MIN_FONT_PX = 13;
+
+/**
+ * The game's name in the title font, as large as fits beside the menu's arrow: "Brawl Online" at the full size, a
+ * longer name ("Cobalt Online") a little smaller rather than cut off. Measured whenever the text's or the box's width
+ * changes, so also once the title font has come from the disc (after the first screen).
+ */
+const FittedName = ({ text }: { text: string }) => {
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState(LOGO_FONT_PX);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const inner = textRef.current;
+    if (!box || !inner) {
+      return;
+    }
+    const fit = () => {
+      const current = parseFloat(getComputedStyle(inner).fontSize) || LOGO_FONT_PX;
+      // The text's width at the full size (it scales with the font size), against the room there is.
+      const full = (inner.offsetWidth * LOGO_FONT_PX) / current;
+      const room = box.clientWidth;
+      if (full <= 0 || room <= 0) {
+        return;
+      }
+      const next =
+        full <= room ? LOGO_FONT_PX : Math.max(LOGO_MIN_FONT_PX, Math.floor((LOGO_FONT_PX * room * 4) / full) / 4);
+      setSize((prev) => (prev === next ? prev : next));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <span ref={boxRef} className={styles.logoName}>
+      <span ref={textRef} className={styles.logoText} style={{ fontSize: size }}>
+        {text}
+      </span>
+    </span>
+  );
+};
+
 const LogoButton = ({ folded }: { folded: boolean }) => {
+  const { game, setGame } = useOnlineGame();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { dolphinService } = useServices();
   const { updateDolphin } = useDolphinActions(dolphinService);
   const { checkForAppUpdates } = useAppUpdate();
@@ -468,20 +562,69 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
   }, [checkForAppUpdates, updateDolphin, showInfo, showError]);
 
   return (
-    <Tooltip
-      title={checking ? HeaderMessages.checkingForUpdates() : HeaderMessages.checkForUpdates()}
-      placement={folded ? "right" : "bottom"}
-    >
-      <ButtonBase
-        className={clsx(styles.logo, folded && styles.logoIcon)}
-        onClick={check}
-        disabled={checking}
-        aria-label={folded ? PRODUCT_NAME : undefined}
-        data-testid="sidebar-logo"
+    <>
+      <Tooltip title={Messages.switchGame()} placement="right">
+        <ButtonBase
+          className={clsx(styles.logo, folded && styles.logoIcon)}
+          onClick={(event) => setAnchor(event.currentTarget)}
+          aria-label={folded ? game.onlineName : undefined}
+          aria-haspopup="menu"
+          aria-expanded={anchor != null}
+          data-testid="sidebar-logo"
+        >
+          {folded ? (
+            <>
+              <img src={logo} alt="" width={32} height={32} draggable={false} />
+              <span className={styles.logoBadge} aria-hidden={true}>
+                <ExpandMoreRoundedIcon fontSize="inherit" />
+              </span>
+            </>
+          ) : (
+            <>
+              <FittedName text={game.onlineName} />
+              <span className={styles.logoArrow} aria-hidden={true}>
+                <ExpandMoreRoundedIcon fontSize="small" />
+              </span>
+            </>
+          )}
+        </ButtonBase>
+      </Tooltip>
+      <Menu
+        anchorEl={anchor}
+        open={anchor != null}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={folded ? { vertical: "top", horizontal: "right" } : { vertical: "bottom", horizontal: "left" }}
+        data-testid="sidebar-game-menu"
       >
-        {folded ? <img src={logo} alt="" width={32} height={32} draggable={false} /> : PRODUCT_NAME}
-      </ButtonBase>
-    </Tooltip>
+        {ONLINE_GAMES.map((g) => (
+          <MenuItem
+            key={g.id}
+            selected={g.id === game.id}
+            onClick={() => {
+              setAnchor(null);
+              void setGame(g.id);
+            }}
+            data-testid={`sidebar-game-${g.id}`}
+          >
+            <ListItemIcon>{g.id === game.id && <CheckRoundedIcon fontSize="small" />}</ListItemIcon>
+            <ListItemText>{g.onlineName}</ListItemText>
+          </MenuItem>
+        ))}
+        <Divider />
+        <MenuItem
+          disabled={checking}
+          onClick={() => {
+            setAnchor(null);
+            void check();
+          }}
+        >
+          <ListItemIcon />
+          <ListItemText>
+            {checking ? HeaderMessages.checkingForUpdates() : HeaderMessages.checkForUpdates()}
+          </ListItemText>
+        </MenuItem>
+      </Menu>
+    </>
   );
 };
 

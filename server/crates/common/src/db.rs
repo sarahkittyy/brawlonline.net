@@ -40,11 +40,24 @@ pub struct MmUser {
     /// Which of those it is: the row's reason ([`crate::cooldown::REASON_DESYNC`],
     /// [`crate::cooldown::REASON_ADMIN`]) or [`crate::cooldown::REASON_FAULTS`].
     pub ranked_cooldown_reason: Option<String>,
+    /// The Ranked rating and rated sets of each mod of P+ the player has played Ranked in, by
+    /// mm's id of it (`ratings.game`, migrations/0055); [`Self::rating`] and
+    /// [`Self::ranked_sets`] are P+'s. See [`Self::ranked_standing`].
+    pub mod_ratings: sqlx::types::Json<std::collections::BTreeMap<String, (f64, i32)>>,
 }
 
 impl MmUser {
     pub fn is_banned(&self, now: DateTime<Utc>) -> bool {
         self.banned_until.is_some_and(|t| t > now)
+    }
+
+    /// The Ranked rating and rated sets in `game` (`""`: P+), the default rating and none for a
+    /// game not played yet.
+    pub fn ranked_standing(&self, game: &str) -> (f64, i32) {
+        if game.is_empty() {
+            return (self.rating, self.ranked_sets);
+        }
+        self.mod_ratings.get(game).copied().unwrap_or((crate::ranked::DEFAULT_RATING, 0))
     }
 
     /// The Ranked cooldown left at `now`, if any.
@@ -63,8 +76,10 @@ const MM_USER_SELECT: &str = "SELECT u.uid, u.display_name, u.connect_code, u.pl
         u.chat_muted_at IS NOT NULL AS chat_muted, u.room_name, u.mods_room_name,
         GREATEST(f.until, c.ends_at) AS ranked_cooldown_until,
         CASE WHEN c.ends_at IS NOT NULL AND (f.until IS NULL OR c.ends_at >= f.until) THEN c.reason
-             WHEN f.until IS NOT NULL THEN 'faults' END AS ranked_cooldown_reason
-   FROM users u LEFT JOIN ratings r ON r.uid = u.uid
+             WHEN f.until IS NOT NULL THEN 'faults' END AS ranked_cooldown_reason,
+        COALESCE((SELECT jsonb_object_agg(g.game, jsonb_build_array(g.rating, g.sets_played))
+                    FROM ratings g WHERE g.uid = u.uid AND g.game <> ''), '{}'::jsonb) AS mod_ratings
+   FROM users u LEFT JOIN ratings r ON r.uid = u.uid AND r.game = ''
    LEFT JOIN unranked_ratings ur ON ur.uid = u.uid
    LEFT JOIN twos_ratings tr ON tr.uid = u.uid
    LEFT JOIN LATERAL (SELECT CASE WHEN count(*) >= $4 THEN max(m.ended_at) + make_interval(secs => $5) END AS until

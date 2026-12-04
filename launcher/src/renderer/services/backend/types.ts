@@ -95,9 +95,10 @@ export interface BackendService {
   validateUserId(userId: string): Promise<{ displayName: string; connectCode: string }>;
   /** `account`: the record the start's session restore just got (takeRestoredUser), not asked for again. */
   fetchUserData(options?: { account?: AccountsMe }): Promise<UserData | undefined>;
-  fetchRankedNetplayProfile(userId: string): Promise<RankedProfile | undefined>;
+  /** `game`: a mod's Ranked (mm's id; common/online_games.ts), P+'s without it (also below). */
+  fetchRankedNetplayProfile(userId: string, game?: string): Promise<RankedProfile | undefined>;
   /** A player's public profile (docs/design/profiles.md) by uid or connect code; anyone's, no login needed. */
-  fetchProfile(id: string): Promise<PlayerProfile>;
+  fetchProfile(id: string, game?: string): Promise<PlayerProfile>;
   /** Changes the logged-in player's mains, country and social media accounts (docs/design/profiles.md). */
   updateProfile(update: ProfileUpdate): Promise<PlayerProfile>;
   /** The page the header's gold trophy opens, or null for no trophy: the server's `TOURNAMENTS_URL`
@@ -119,7 +120,7 @@ export interface BackendService {
    * One leaderboard page; `after` is the previous page's `next`. With `search`, only the players whose
    * name or connect code contains it.
    */
-  fetchLeaderboard(after?: string, search?: string): Promise<LeaderboardPage>;
+  fetchLeaderboard(after?: string, search?: string, game?: string): Promise<LeaderboardPage>;
   /** One page of the logged-in player's matches, newest first; `before` is the previous page's `next`. */
   fetchMatchHistory(
     mode: MatchHistoryFilter,
@@ -129,7 +130,7 @@ export interface BackendService {
   /** Players the logged-in player has played with whose name or code contains `q` (Match history's filter). */
   fetchOpponents(q: string): Promise<MatchOpponent[]>;
   /** The logged-in player's and their friends' leaderboard rows (the leaderboard's Friends filter). */
-  fetchFriendsLeaderboard(): Promise<LeaderboardPage>;
+  fetchFriendsLeaderboard(game?: string): Promise<LeaderboardPage>;
   /** Players online and the public rooms (Home > Overview); needs a login. */
   fetchRooms(): Promise<RoomList>;
   /** Names the rooms of this kind the player hosts, the one they host now too (null: no name;

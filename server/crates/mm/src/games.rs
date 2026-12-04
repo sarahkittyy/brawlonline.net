@@ -90,6 +90,19 @@ pub struct Game {
     /// mm does not use it; a build with the wrong one has its online modes locked by the plugin.
     #[serde(default)]
     pub plugin: Option<String>,
+    /// The launcher's: the game is in the launcher's game menu (its logo), under this name
+    /// ("Cobalt Online"), and the whole client switches to it there (docs/design/pplus-mods.md
+    /// §8). mm does not use it.
+    #[serde(default)]
+    pub online_name: Option<String>,
+    /// The launcher's colour while switched to it (`#rrggbb`, in place of the default one; a
+    /// colour the player chose in Settings stays). mm does not use it.
+    #[serde(default)]
+    pub theme_color: Option<String>,
+    /// Its id in Other Games' catalog (`cobalt-x`): the launcher downloads it from there while
+    /// switched to it. mm does not use it.
+    #[serde(default)]
+    pub catalog_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -265,7 +278,7 @@ mod tests {
         // Cobalt's stage select has its header taken (the turn line under the button legend) and
         // Brawl's own cards (the pencil at the plate's right end); P+ Ex's art is P+'s.
         let cobalt = g.get("cobalt-1.34").layout.clone().unwrap();
-        assert_eq!(cobalt.sss_line, Some([726.0, -191.0, 1046.0, -231.0, 0.8]));
+        assert_eq!(cobalt.sss_line, Some([220.0, -137.0, 540.0, -177.0, 0.8]));
         assert_eq!(cobalt.card_plates, Some([-22.6, 14.5, 4.3]));
         assert!(cobalt.css_bar.is_none() && cobalt.css_buttons.is_none());
         assert!(g.get("pex-1.8").layout.is_none() && g.get("").layout.is_none());
@@ -299,13 +312,20 @@ mod tests {
     #[test]
     fn mods_play_direct_unranked_and_rooms() {
         let g = Games::default();
-        let (pplus, cobalt, pex) = (g.get("pplus"), g.get("cobalt-1.34"), g.get("pex-1.8"));
+        let (pplus, pex) = (g.get("pplus"), g.get("pex-1.8"));
+        let (cobalt, rex) = (g.get("cobalt-1.34"), g.get("rex-0.5"));
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
             assert!(g.plays(pplus, mode), "{mode:?}");
             let mods = matches!(mode, Mode::Unranked | Mode::Direct | Mode::Teams);
-            assert_eq!(g.plays(cobalt, mode), mods, "{mode:?}");
             assert_eq!(g.plays(pex, mode), mods, "{mode:?}");
+            // Cobalt and REX list Ranked too (docs/design/pplus-mods.md §8); 2v2 stays P+'s.
+            assert_eq!(g.plays(cobalt, mode), mods || mode == Mode::Ranked, "{mode:?}");
+            assert_eq!(g.plays(rex, mode), mods || mode == Mode::Ranked, "{mode:?}");
         }
+        // Their Ranked plays their own stages, never P+'s ids.
+        let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
+        assert_eq!(g.rules(cobalt, Mode::Ranked, &shared).starters, vec![1, 46, 33, 25, 74]);
+        assert_eq!(g.rules(rex, Mode::Ranked, &shared).starters, vec![1, 4, 41, 33, 46]);
         let all = Games::parse(
             r#"{"games": [{"id": "a", "name": "A", "folder": "A"},
                            {"id": "b", "name": "B", "folder": "B", "codes": ["00000000000000000000000000000000"],

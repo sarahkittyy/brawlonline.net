@@ -160,3 +160,9 @@
   overflow-y: hidden;
   scrollbar-gutter: stable;
 }
+
+/* A mod's own leaderboard (the client switched to it in the logo's menu): its name after the title. */
+.titleGame {
+  color: var(--text-secondary);
+  font-weight: 600;
+}

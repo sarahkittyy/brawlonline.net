@@ -796,9 +796,12 @@ def test_rematch_hold_crossplay(variant: str, hold_backend: OnlineBackend, dolph
 @pytest.mark.mods_only
 def test_a_mods_ranked_search_is_refused_by_name(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                                  gpu_backend: str) -> None:
-    """Ranked is Project+'s alone (docs/design/pplus-mods.md section 3). A mod's game has P+'s
-    menus, so its Ranked button is there: the search ends at once with mm's line, which names the
-    build, shown on the CSS as any search error, and B clears it."""
+    """Ranked is Project+'s and the mods' whose entry of mm's games table lists it (Cobalt, REX:
+    docs/design/pplus-mods.md section 8). Another mod's game has P+'s menus, so its Ranked button
+    is there: the search ends at once with mm's line, which names the build, shown on the CSS as
+    any search error, and B clears it."""
+    if "ranked" in mod_adapt.game_modes():
+        pytest.skip(f"{mod_adapt.game_name()} plays Ranked")
     test = "waiting-room-mod-ranked"
     u = backend.create_user("rafa", "RAFA")
     g = _boot(dolphin, "wr-mr", backend, u, gpu_backend, test, "record")

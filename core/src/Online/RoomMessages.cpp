@@ -682,6 +682,15 @@ Message Parse(const std::string& packet)
     m.latest_version = Str(o, "latestVersion", 32).value_or("");
     m.game_alive = Bool(o, "gameAlive").value_or(false);
     m.layout = ParseLayout(o);
+    // mm's id of the build, for its Ranked rank (accounts' `/user/{uid}?game=`): its form only,
+    // lowercase letters, digits, '.' and '-'.
+    m.game = Str(o, "game", 40).value_or("");
+    if (!std::all_of(m.game.begin(), m.game.end(), [](char c) {
+          return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+        }))
+    {
+      m.game.clear();
+    }
   }
   else if (m.type == "room-state")
   {

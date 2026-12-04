@@ -100,6 +100,8 @@ User::User(std::string user_json_path, std::string accounts_url)
 User::~User()
 {
   StopWatcher();
+  if (m_refetch.joinable())
+    m_refetch.join();
 }
 
 std::vector<std::string> User::GetDefaultChatMessages()
@@ -150,8 +152,16 @@ void User::FetchFromServer(const std::string& uid)
 
   m_fetch_status = UserFetchStatus::Fetching;
   Common::HttpRequest request(std::chrono::seconds(5));
-  const std::string url = fmt::format("{}/user/{}?additionalFields=chatMessages,rank",
-                                      m_accounts_url, request.EscapeComponent(uid));
+  std::string game;
+  {
+    std::lock_guard lk(m_mutex);
+    game = m_ranked_game;
+  }
+  // A mod's Ranked has a rank of its own (`game`, ours, not Slippi's): P+'s without it.
+  const std::string url =
+      fmt::format("{}/user/{}?additionalFields=chatMessages,rank{}", m_accounts_url,
+                  request.EscapeComponent(uid),
+                  game.empty() ? std::string() : "&game=" + request.EscapeComponent(game));
   const auto response = request.Get(url);
   picojson::value root;
   const std::string body = response ? std::string(response->begin(), response->end()) : "";
@@ -241,6 +251,26 @@ void User::OverwriteLatestVersion(const std::string& version)
 {
   std::lock_guard lk(m_mutex);
   m_info.latest_version = version;
+}
+
+void User::SetRankedGame(const std::string& game)
+{
+  std::string uid;
+  {
+    std::lock_guard lk(m_mutex);
+    if (m_ranked_game == game)
+      return;
+    m_ranked_game = game;
+    uid = m_info.uid;
+  }
+  if (uid.empty())
+    return;  // the login fetches it with the game
+  if (m_refetch.joinable())
+    m_refetch.join();
+  m_refetch = std::thread([this, uid] {
+    Common::SetCurrentThreadName("Online rank fetch");
+    FetchFromServer(uid);
+  });
 }
 
 void User::SetRankedRating(float rating, int sets_played)

@@ -1,7 +1,7 @@
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { PlusFamilyLaunchResult } from "../types";
+import type { OnlineGameLaunchResult, PlusFamilyLaunchResult } from "../types";
 import type {
   ModBuild,
   ModBuildCodes,
@@ -62,6 +62,22 @@ export const ipc_modsOnlineBuildOf = makeEndpoint.main(
 );
 
 export const ipc_modsPlayOnline = makeEndpoint.main("mods_playOnline", <{ id: string }>_, <PlusFamilyLaunchResult>_);
+
+/** Play of the game the client is switched to, by mm's id (`cobalt-1.34`): the player's game of
+ * it in Other Games, started as `mods_playOnline` starts one. */
+export const ipc_modsPlayOnlineGame = makeEndpoint.main(
+  "mods_playOnlineGame",
+  <{ gameId: string }>_,
+  <OnlineGameLaunchResult>_,
+);
+
+/** Whether one of the player's games is a supported release of the game the client is switched to (mm's id):
+ * Play would start it. */
+export const ipc_modsHasOnlineGame = makeEndpoint.main(
+  "mods_hasOnlineGame",
+  <{ gameId: string }>_,
+  <{ has: boolean }>_,
+);
 
 export const ipc_modsJoinByCode = makeEndpoint.main(
   "mods_joinByCode",

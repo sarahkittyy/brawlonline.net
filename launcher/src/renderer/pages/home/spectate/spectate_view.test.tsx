@@ -550,7 +550,7 @@ describe("SpectateView", () => {
     const card = await v.findByTestId("mini-profile", undefined, { timeout: 3000 });
     expect(card.textContent).toContain("BOB#2");
     expect(card.textContent).toContain("Sweden");
-    expect(fetchProfile).toHaveBeenCalledWith("aaaaaaaaaaaa-b");
+    expect(fetchProfile).toHaveBeenCalledWith("aaaaaaaaaaaa-b", undefined);
   });
 
   it("shows a player's flag before their name, and none for a player without one", () => {

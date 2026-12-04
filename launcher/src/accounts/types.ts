@@ -590,9 +590,10 @@ export interface AccountsApi {
   requestPasswordReset(email: string): Promise<void>;
   initNetplay(uid: string, codeStart: string): Promise<AccountsMe>;
   rename(uid: string, displayName: string): Promise<AccountsMe>;
-  publicUser(uid: string): Promise<AccountsPublicUser>;
+  /** `game`: a mod's Ranked (mm's id), P+'s without it; also on profile and the leaderboards. */
+  publicUser(uid: string, game?: string): Promise<AccountsPublicUser>;
   /** A player's public profile by uid or connect code. */
-  profile(id: string): Promise<PlayerProfile>;
+  profile(id: string, game?: string): Promise<PlayerProfile>;
   /** Changes this account's mains, country and social media accounts; resolves to the new profile. */
   updateProfile(uid: string, update: ProfileUpdate): Promise<PlayerProfile>;
   /** Settings from the server (public): whether the header shows the tournaments trophy. */
@@ -610,11 +611,11 @@ export interface AccountsApi {
   /** The live streams of players playing Brawl Online, most viewers first. */
   twitchStreams(uid: string): Promise<TwitchStream[]>;
   /** One leaderboard page (public); `q` searches names and connect codes. */
-  leaderboard(query: { limit?: number; after?: string; q?: string }): Promise<LeaderboardPage>;
+  leaderboard(query: { limit?: number; after?: string; q?: string; game?: string }): Promise<LeaderboardPage>;
   /** Players this account has played with whose name or code contains `q` (Match history's player filter). */
   opponents(uid: string, q: string): Promise<MatchOpponent[]>;
   /** The leaderboard rows of this account and its friends (positions on the whole leaderboard), best first. */
-  friendsLeaderboard(uid: string): Promise<LeaderboardPage>;
+  friendsLeaderboard(uid: string, game?: string): Promise<LeaderboardPage>;
   /** One page of this account's match history; `opponent` (comma-separated uids): only the matches all of them played
    * in. */
   matchHistory(

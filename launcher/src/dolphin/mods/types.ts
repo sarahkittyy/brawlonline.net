@@ -6,7 +6,7 @@
  * file Dolphin writes (`mods-room.json`).
  */
 
-import type { PlusFamilyLaunchResult } from "../types";
+import type { OnlineGameLaunchResult, PlusFamilyLaunchResult } from "../types";
 
 /** What a player plays with (design §6.2): a GameCube controller or a Wii Remote. Dolphin plays
  * the first one of the kind plugged in, of the ones set up in its Controllers settings. */
@@ -379,6 +379,11 @@ export interface ModsService {
   onlineBuildOf(id: string): Promise<{ id: string; name: string } | null>;
   /** Starts the game in the P+ online flow: matchmaking and rooms with players of its build. */
   playOnline(id: string): Promise<PlusFamilyLaunchResult>;
+  /** Play of the game the client is switched to (mm's id; the logo's menu): the player's game of it,
+   * started as `playOnline` starts one, or `notSetUp` when none of their games is one. */
+  playOnlineGame(gameId: string): Promise<OnlineGameLaunchResult>;
+  /** Whether one of the player's games is a supported release of that game (Play would start it). */
+  hasOnlineGame(gameId: string): Promise<boolean>;
   join(options: ModsJoinOptions): Promise<ModsJoinResult>;
   /** Joins the room with this code with the game whose hash it needs, if the player has it. */
   joinByCode(options: ModsJoinByCodeOptions): Promise<ModsJoinByCodeResult>;

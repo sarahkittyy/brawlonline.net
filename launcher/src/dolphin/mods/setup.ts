@@ -15,6 +15,7 @@ import {
   ipc_modsEvent,
   ipc_modsGetState,
   ipc_modsHashBuild,
+  ipc_modsHasOnlineGame,
   ipc_modsHost,
   ipc_modsImportSave,
   ipc_modsInspectFolder,
@@ -23,6 +24,7 @@ import {
   ipc_modsOnlineBuildOf,
   ipc_modsOpenSaveFolder,
   ipc_modsPlayOnline,
+  ipc_modsPlayOnlineGame,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
   ipc_modsRequest,
@@ -139,6 +141,25 @@ export default function setupModsIpc({
     return { build: card ? { id: card.build.id, name: card.build.name } : null };
   });
   ipc_modsPlayOnline.main!.handle(async ({ id }) => await dolphinManager.launchPlusFamilyDolphin(buildOf(id)));
+  // The game the client is switched to (the logo's menu): the first of the player's games whose card
+  // is a supported release of it.
+  const onlineGameBuild = async (gameId: string) => {
+    for (const build of mods.builds()) {
+      if (build.missing) {
+        continue;
+      }
+      const card = await identifyPlusFamilyCard(build, dolphinManager.netplayLauncherDol());
+      if (card?.build.id === gameId) {
+        return build;
+      }
+    }
+    return null;
+  };
+  ipc_modsPlayOnlineGame.main!.handle(async ({ gameId }) => {
+    const build = await onlineGameBuild(gameId);
+    return build ? await dolphinManager.launchPlusFamilyDolphin(build) : { status: "notSetUp" as const };
+  });
+  ipc_modsHasOnlineGame.main!.handle(async ({ gameId }) => ({ has: (await onlineGameBuild(gameId)) != null }));
   ipc_modsJoinByCode.main!.handle(async (options) => await mods.joinByCode(options));
   ipc_modsSetRoomGame.main!.handle(async ({ roomHash, buildId }) => {
     await mods.setRoomGame(roomHash, buildId);

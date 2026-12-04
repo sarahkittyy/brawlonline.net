@@ -7,7 +7,8 @@ room (`brawl-mods.md`: the whole machine rolled back, the launcher holding the r
 the way to play every other build.
 
 Scope (the user's, 2026-11-14 and 15): Cobalt 1.34 and Project+ Ex 1.8; 1v1 matchmaking (Unranked,
-Direct) and rooms. Ranked, the 2v2 queue and potato mode are P+'s alone. REX 0½ Hotfix 1 joined on
+Direct) and rooms. The 2v2 queue and potato mode are P+'s alone; Ranked came to Cobalt and REX on
+2026-12-04 with a rating and leaderboard of their own (section 8). REX 0½ Hotfix 1 joined on
 2026-11-16 ("Use the P+ legal stage list. Bring this all the way to parity."), with the Network heap
 in memory IOS keeps (Dolphin only) and the MMU off for it; what it needed is `docs/game-code.md`
 section 11, "REX 0½ Hotfix 1 on the plugin".
@@ -146,7 +147,7 @@ launcher never starts a mod in one (section 4).
   {"id": "pplus", "name": "Project+", "folder": "Project+"},
   {"id": "pex-1.8", "name": "Project+ Ex 1.8", "folder": "P+Ex", "codes": ["812d…", "1107…"]},
   {"id": "cobalt-1.34", "name": "Cobalt 1.34", "folder": "Cobalt", "codes": ["fe22…", "ee8a…"],
-   "layout": {"sssLine": [726, -191, 1046, -231, 0.8], "cardPlates": [-22.6, 14.5, 4.3]},
+   "layout": {"sssLine": [220, -137, 540, -177, 0.8], "cardPlates": [-22.6, 14.5, 4.3]},
    "starters": [1, 46, 33, 25, 74], "counterpicks": [19, 42, 7, 4, 2, 76, 12, 35, 68, 30],
    "rulesets": {"direct": {…}, "unranked": {…}}},
   {"id": "rex-0.5", "name": "REX 0.5", "folder": "rex_", "codes": ["747b…", "2ca7…"],
@@ -168,8 +169,9 @@ launcher never starts a mod in one (section 4).
 - **Pairing.** A ticket keeps its game's id. Unranked pairs only equal ids; Direct between two
   builds tells both ("BB#22 is playing Project+."); a room keeps its creator's id, refuses a join
   from another ("That room plays another game."), and refuses a game ticket from another.
-- **Modes.** A mod plays Direct, Unranked and rooms unless its entry lists `modes`. Ranked and
-  the 2v2 queue answer "Ranked isn't on Cobalt 1.34 yet."
+- **Modes.** A mod plays Direct, Unranked and rooms unless its entry lists `modes` (Cobalt and
+  REX list `ranked` too, section 8). A mode it does not play answers "Ranked isn't on Project+ Ex
+  1.8 yet."; the 2v2 queue is P+'s alone.
 - **Stages.** A mod's `rulesets` entries replace `config/rulesets.json`'s per mode; a mode without
   one plays the shared entry. `starters` and `counterpicks` are the stages of a room's default
   ruleset. P+ Ex's stage select is P+'s, so it has neither.
@@ -201,9 +203,10 @@ launcher never starts a mod in one (section 4).
   - `sssLine` (x1, y1, x2, y2, scale): the stage select's turn line ("ANYONE: Everyone picks at
     once", a set's strikes and picks). P+'s is the header strip, on the "STAGE SELECT" line.
     Cobalt's stage select draws the name of the stage under the cursor there (its own menu art,
-    not one of the stage select's 29 message windows), so its line is under the button legend
-    right of the preview; REX's is the strip along the top between BACK and "STAGE SELECT".
-    Ranked's player cards stand where Cobalt's line is: a mod that gets Ranked needs another.
+    not one of the stage select's 29 message windows), so its line is under the Cobalt logo,
+    between the two players' cards Ranked shows (until 2026-12-04 it was under the button legend
+    right of the preview, where Ranked's second card stands); REX's is the strip along the top
+    between BACK and "STAGE SELECT".
   - `cardPlates` (P1's plate's middle, the step to the next card's, half its width): on a room's
     character select, A on a card's name plate sits that player out, and the pencil beside it
     opens the name tags. P+'s card has the pencil in a strip left of the plate; Brawl's own card,
@@ -317,8 +320,9 @@ is running.
   them; `harness/tools/mod_template.py` writes it), so `PPHARNESS_TEMPLATE` alone names the build
   to the harness, its tools and `mod_suite.py`; results per build are in `docs/game-code.md`
   section 11. Tests of files a build may not have (alt costumes) are marked
-  `needs_files` and skip on a card without them. Tests of Ranked and the 2v2 queue are marked
-  `pplus_only` and skipped on a mod, where one test checks that the search is refused by name;
+  `needs_files` and skip on a card without them. Tests of the 2v2 queue are marked `pplus_only`
+  and skipped on a mod; Ranked's (`test_online_ranked.py`) run on a mod that lists Ranked, with its
+  own starters and rating, and on another one test checks that the search is refused by name;
   the others read what differs between builds from the running game, so the same tests pass on
   P+ and on a mod.
 
@@ -384,3 +388,68 @@ is running.
   REX and desyncs, as an edited file under `pf/` does on every build.
 - **Not checked:** Windows and macOS, two PCs over a real network. The launcher has no screens
   for this yet.
+
+## 8. Ranked per game and the game switcher (2026-12-04)
+
+The user's request: "the Brawl Online logo at the top left, instead of having it be clicked to
+update, clicking it makes a dropdown where you can pick different games. So instead there will be
+Cobalt Online or there will be Rex Online. And clicking it switches the client to be in Cobalt mode
+or Rex mode ... I think we should be turning ranked on and having a ranked leaderboard there."
+Their picks: a follow-up to the PR of sections 0-7, a separate rating per game, Ranked for Cobalt
+and REX (not Project+ Ex), and Project+, Cobalt and REX in the menu.
+
+**Ranked per game (server).** A mod's Ranked is P+'s Ranked with a game: `ratings` and
+`rating_events` have a `game` column (migrations/0055; `''` is P+, so P+'s rows are what they were)
+and `ratings`' key is (player, game). A set is rated in its match's game (mm_matches.game); ranks
+and RDs are replayed per game (`ranked::replay_games`), so a mod's sets never move a P+ rank, and a
+void re-rates only its own game's later sets (pp-admin). Unranked's and 2v2's hidden ratings start
+from the P+ rating as before. mm reads each mod's rating with the account (`MmUser::mod_ratings`),
+and a Ranked ticket is paired and ranked by the rating of its game (`ranked_standing`); the Ranked
+queue already paired only one build. Cooldowns (faults, desyncs, pp-admin) stay the account's, in
+every game. Each mod's entry lists `modes` with `ranked` and its own `rulesets.ranked` (five
+starters among its stages, counterpicks first as P+'s Ranked page has them): Cobalt's 15 stages of
+Direct, REX's nine with Rumble Falls' hazards off.
+
+**Reading it.** `GET /v1/ranked/leaderboard`, `/v1/me/friends/leaderboard`, `/v1/profiles/{id}`
+and `/user/{uid}` take `?game=<mm's id>` (none: P+; checked for its form only, so an unknown game
+reads as nobody's). The game asks for its player's rank in its own game: mm names the build in
+`hello-resp` (`game`, its id; absent for P+) and the core fetches `/user/{uid}?game=` again when it
+changes (`User::SetRankedGame`). The match history keeps every game's sets together (each with its
+`game`), and a match's ranks are of its own game.
+
+**The switcher (launcher).** The logo is the menu (`sidebar.tsx LogoButton`): Brawl Online
+(Project+) and each game of mm's table with an `onlineName` ("Cobalt Online", "REX Online";
+`common/online_games.ts`), then "Check for updates", what a click on the logo did before. The pick
+is Settings `onlineGame` (mm's id; `pplus`), and the logo shows its name. In a mod: Play and the
+queues and room clicks that start the game start the player's game of it in Other Games
+(`mods_playOnlineGame`: the first whose card is a supported release, in EmissaryRecomp when Project+
+plays there; "Add Cobalt 1.34 in Other Games to play it online." without one), and a click is handed
+to a running game only when it is the game the client is switched to (`handOffRefusedBy`); the
+leaderboard (named after the game), the Ranked card on Play and the profiles' ranks are that game's.
+
+Each mod has a colour of its own in mm's table (`themeColor`, which mm does not use): the launcher
+takes it while switched to that game in place of the default (PM's blue), and a colour the player
+chose in Settings > Appearance still wins (`useDefaultThemeColor`). Cobalt's is `#058eaf` and
+REX's `#7b55bc`, the hues of their menus' backgrounds (OKLCH 222 and 298) at the default's
+lightness. Play has no 2v2 for a game without mm's `twos` mode (Cobalt and REX: too few players for
+a doubles queue; mm already refused it) and no crossplay button beside Unranked in a mod (that
+crossplay is Project+'s only). Play's own words name the mod, not Project+: "Launch Cobalt 1.34", and
+"Cobalt 1.34 default rules" by Create room (mm starts a mod's room with its own rules); Project
+Punch's button, Project+'s own, is not there.
+
+**A mod's files.** Switched to a mod, the launcher gets that mod, not Project+. The netplay set-up
+takes only what a mod needs of P+'s release: its two launcher DOLs (Cobalt, a P+Ex build, boots
+from P+'s Netplay Launcher) and the Brawl save template, read out of the pinned release zip by
+Range requests (about 17 MB of its 1.85 GB; `install/pplus_boot_files.ts`, each file checked
+against a SHA-256 pinned there, since the zip's own can't be checked without all of it). Then the
+mod comes from Other Games' catalog (mm's table names its entry, `catalogId`: `cobalt-x`, `rex`),
+as soon as it is picked (or the launcher starts in it), unless one of the player's games already is
+a supported release of it (`mods_hasOnlineGame`); the sidebar shows "Downloading Cobalt 1.34".
+Play while it comes down waits for it. Switching back to Project+ gets P+'s card, and anything of
+Project+'s own (its Play, its replays) still gets the whole release. A catalog entry is not updated
+by the switch: mm's table names the release that plays, so a newer one is published there first.
+
+**Not yet.** The room list, the online count and the queue counts are every game's together (mm
+counts a connection's game but the lists do not say it), and the Ranked card's rating line and the
+match history are not split by game. REX's Ranked was checked on Dolphin only (it plays nowhere
+else, section 7).

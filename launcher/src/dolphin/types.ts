@@ -365,7 +365,9 @@ export type DolphinDownloadStartEvent = {
  * - `downloadProjectPlus`, `verifyProjectPlus`, `extractProjectPlus`: P+'s release zip (bytes);
  * - `updateProjectPlus`: an installed SD card brought to a newer P+ release (bytes);
  * - `prepareSdCard`: the first Play's copy of the 2 GB SD card (bytes);
- * - `moveGameFiles`: Settings moving the netplay folder to another drive (bytes; nothing on one drive).
+ * - `moveGameFiles`: Settings moving the netplay folder to another drive (bytes; nothing on one drive);
+ * - `downloadGameFiles`: switched to a mod (the logo's menu), only P+'s launcher files and save template out of
+ *   P+'s release zip (packed bytes; pplus_boot_files.ts).
  */
 export type DolphinSetupPhase =
   | "installDolphin"
@@ -376,6 +378,7 @@ export type DolphinSetupPhase =
   | "updateProjectPlus"
   | "prepareSdCard"
   | "moveGameFiles"
+  | "downloadGameFiles"
   /** EmissaryRecomp's update, downloaded before it plays (the sidebar says "Updating Emissary"). */
   | "updateEmissary";
 
@@ -448,6 +451,12 @@ export type NetplayLaunchResult =
  * a release mm lets play (mods/plus_family.ts).
  */
 export type PlusFamilyLaunchResult = { status: "started"; id: string; name: string } | { status: "unsupported" };
+
+/**
+ * Play of a mod the client is switched to (mods_playOnlineGame, the logo's game menu): started, or
+ * `notSetUp` when none of the player's games in Other Games is a supported release of it.
+ */
+export type OnlineGameLaunchResult = PlusFamilyLaunchResult | { status: "notSetUp" };
 
 /**
  * Settings > Dolphin's Brawl Online folder move (DolphinManager.moveMainFolder): where everything
