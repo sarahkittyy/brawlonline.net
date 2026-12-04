@@ -33,7 +33,7 @@ import { activityOf } from "@/lib/social/friend_activity";
 import { joinRoomByCode } from "@/lib/social/join_room";
 import { useFriendActions, useFriendRelation } from "@/lib/social/use_friends";
 import { usePlayerMenu } from "@/lib/social/use_player_menu";
-import { inviteBlocked, useSocial, waitsForRoom } from "@/lib/social/use_social";
+import { inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
 import { useServices } from "@/services";
 import type { AdminUser } from "@/services/backend/types";
@@ -120,6 +120,7 @@ export const PlayerMenu = ({
   showMessage?: boolean;
 }) => {
   const room = useSocial((s) => s.state.room);
+  const modsRoom = useSocial((s) => modsRoomInvite(s.state));
   const waiting = useSocial((s) => waitsForRoom(s.pendingRoom, s.state.room));
   const ignored = useSocial((s) => (target ? s.state.ignored.includes(target.player.uid) : false));
   const online = useSocial((s) => (target ? s.state.online.some((p) => p.uid === target.player.uid) : false));
@@ -136,7 +137,7 @@ export const PlayerMenu = ({
   const joinable = activity?.kind === "room" && !activity.yours && activity.room.joinable ? activity.room : undefined;
   const openProfile = useProfileView((s) => s.open);
   const isAdmin = useIsAdmin();
-  const blocked = waiting ? undefined : inviteBlocked(room);
+  const blocked = waiting ? undefined : inviteBlocked(room, modsRoom);
   const player = target?.player;
   const [renaming, setRenaming] = useState<SocialPlayer | null>(null);
   const [banning, setBanning] = useState<SocialPlayer | null>(null);

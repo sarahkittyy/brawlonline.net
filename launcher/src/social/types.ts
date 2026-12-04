@@ -22,6 +22,21 @@ export type SocialRoom = {
   twos?: boolean;
 };
 
+/**
+ * The player's own Other Games room (from mm, through accounts), or the inviter's in an invite to one (bug report
+ * #470): the envelope says "Invite to <game>".
+ */
+export type SocialModsRoom = {
+  code: string;
+  /** The room's game, as its host's launcher names it. */
+  game: string;
+  players: number;
+  /** Its open seats. */
+  open: number;
+  /** An open seat is empty. */
+  joinable: boolean;
+};
+
 export type SocialPlayer = {
   uid: string;
   displayName: string;
@@ -91,12 +106,17 @@ export type Conversation = {
   online: boolean;
 };
 
+/** A P+ room, an Other Games room, or a Direct 1v1. */
+export type InviteKind = "room" | "mods" | "direct";
+
 export type Invite = {
   id: string;
   from: SocialPlayer;
-  kind: "room" | "direct";
+  kind: InviteKind;
   /** `kind: "room"`: the room to join. */
   room?: SocialRoom;
+  /** `kind: "mods"`: the Other Games room to join. */
+  modsRoom?: SocialModsRoom;
   /** Unix ms. */
   receivedAt: number;
 };
@@ -164,6 +184,8 @@ export type SocialState = {
   /** Online players, the player excluded, by name. */
   online: SocialPlayer[];
   room: SocialRoom | null;
+  /** The player's own Other Games room (null when none, or from an older server). */
+  modsRoom?: SocialModsRoom | null;
   /** The player's own search or match; null when neither (absent from an older server). */
   queue?: QueueState | null;
   /** Ignored uids (shared with the game's chat: `<User>/Online/chat-hidden.json`). */
@@ -185,7 +207,7 @@ export type SocialState = {
 export type SocialEvent =
   | { type: "message"; uid: string }
   | { type: "invite"; invite: Invite }
-  | { type: "invite-answer"; player: SocialPlayer; kind: "room" | "direct"; accept: boolean }
+  | { type: "invite-answer"; player: SocialPlayer; kind: InviteKind; accept: boolean }
   | { type: "replaced" }
   /** The account changed on the server (an admin rename): read it again. */
   | { type: "account" }
@@ -206,7 +228,7 @@ export type FriendRequestResult =
   | { ok: true; status: "sent" | "friends"; player: Friend }
   | { ok: false; message: string };
 
-export type InviteResult = { ok: true; kind: "room" | "direct" } | { ok: false; message: string };
+export type InviteResult = { ok: true; kind: InviteKind } | { ok: false; message: string };
 
 export interface SocialApi {
   /** Connects for this account (the active one); a different uid replaces the connection. */

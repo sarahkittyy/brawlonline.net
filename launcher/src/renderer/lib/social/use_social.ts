@@ -1,4 +1,4 @@
-import type { SocialPlayer, SocialRoom, SocialState } from "@social/types";
+import type { SocialModsRoom, SocialPlayer, SocialRoom, SocialState } from "@social/types";
 import { create } from "zustand";
 import { combine } from "zustand/middleware";
 
@@ -107,9 +107,16 @@ export function waitsForRoom(pending: PendingRoom | null, room: SocialRoom | nul
   return pending != null && arrivedRoom(pending, room) == null;
 }
 
-/** Why "Invite to game" is greyed out, or undefined when it can be used. */
-export function inviteBlocked(room: SocialRoom | null): "full" | undefined {
-  return room && !room.joinable ? "full" : undefined;
+/** Why "Invite to game" is greyed out, or undefined when it can be used: the room an invite is to (the P+ room,
+ * else the Other Games room) has no empty open slot. */
+export function inviteBlocked(room: SocialRoom | null, modsRoom?: SocialModsRoom | null): "full" | undefined {
+  const to = room ?? modsRoom;
+  return to && !to.joinable ? "full" : undefined;
+}
+
+/** The Other Games room an invite is to now: the player's, when they are in no P+ room (bug report #470). */
+export function modsRoomInvite(state: SocialState): SocialModsRoom | null {
+  return state.room ? null : state.modsRoom ?? null;
 }
 
 /** A player by uid: the online list first, then the conversations (players who left). */

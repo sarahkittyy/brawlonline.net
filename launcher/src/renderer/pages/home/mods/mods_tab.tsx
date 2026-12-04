@@ -52,13 +52,14 @@ import { AddBuildDialog, formatSaveSummary } from "./add_build_dialog";
 import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
 import type { GameItem } from "./game_items";
-import { roomToJoin } from "./game_items";
+import { roomMod, roomToJoin } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
 import { JoinWarningDialog, ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
 
-/** What Home's tile hands the page: the game to pick (a GameItem key). */
-export type OtherGamesLocationState = { game?: string } | null;
+/** What Home's tile hands the page: the game to pick (a GameItem key); an accepted invite: the room to join by its
+ * code (bug report #470). */
+export type OtherGamesLocationState = { game?: string; join?: string } | null;
 
 /** How long a list stays shown while polls fail (as Home > Overview). */
 const STALE_AFTER_MS = 15_000;
@@ -165,7 +166,8 @@ export const ModsTab = React.memo(function ModsTab() {
   const [starting, setStarting] = useState<{ key: string; action: "play" | "create" | "offline" | "download" } | null>(
     null,
   );
-  const initialGame = (useLocation().state as OtherGamesLocationState)?.game ?? null;
+  const location = useLocation();
+  const initialGame = (location.state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
     if (brawlbackSignedIn) {
       watchBrawlbackRooms(true);
@@ -187,6 +189,8 @@ export const ModsTab = React.memo(function ModsTab() {
   // The rooms as they are now, for a Play that waited for a download (its own render's list is old by then).
   const latestRooms = useRef(publicRooms);
   latestRooms.current = publicRooms;
+  // The disc the catalog's mods are on (Brawl Online's own Brawl), as the room list matches them.
+  const catalogDisc = state?.builds.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null;
 
   useEffect(() => {
     let alive = true;
@@ -306,7 +310,21 @@ export const ModsTab = React.memo(function ModsTab() {
       }
       const result = await modsService.joinByCode({ uid, code });
       if (result.outcome === "no-game") {
-        setMissing(result);
+        // A catalog game the player does not have, or has a release behind: its download, then the join, as the room
+        // list's Join does.
+        // The catalog as main has it now (an invite's join runs as the page opens, maybe before it was read).
+        if (result.room && !useGames.getState().state) {
+          await refreshGames(false);
+        }
+        const catalog = useGames.getState().state;
+        const entry = result.room
+          ? roomMod(result.room, catalog?.games ?? [], catalog?.icons, catalogDisc)?.entry
+          : null;
+        if (result.room && entry && entry.status !== "installed") {
+          await installAndJoin(result.room, entry);
+        } else {
+          setMissing(result);
+        }
       } else if (result.outcome === "sd-card") {
         setSdAsk({ buildId: result.buildId, code: result.code, check: result.check, roomName: result.roomName });
       } else if (result.outcome === "warning") {
@@ -453,6 +471,20 @@ export const ModsTab = React.memo(function ModsTab() {
       setStarting(null);
     }
   };
+
+  // An invite accepted (invite_notifications.tsx): the room joins as a code typed here, once per arrival.
+  const joinAsked = useRef<string | null>(null);
+  useEffect(() => {
+    const join = (location.state as OtherGamesLocationState)?.join;
+    if (!join || joinAsked.current === location.key) {
+      return;
+    }
+    joinAsked.current = location.key;
+    // Off the address, so going back here does not join again.
+    navigate(location.pathname, { replace: true, state: null });
+    void joinCode(join);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   const openGameFolder = (item: GameItem) => {
     const file = item.build?.sdPath ?? item.build?.launcherPath ?? item.build?.discPath;

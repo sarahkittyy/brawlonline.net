@@ -5,7 +5,7 @@ import type { SocialPlayer } from "@social/types";
 import { clsx } from "clsx";
 
 import { UserName } from "@/components/user_name/user_name";
-import { inviteBlocked, useSocial, waitsForRoom } from "@/lib/social/use_social";
+import { inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
 
 import { SocialMessages as Messages } from "./social.messages";
@@ -13,15 +13,17 @@ import styles from "./social.module.css";
 
 /**
  * The small envelope button: invites the player to the room the player is in (it needs an open
- * slot; a 2v2 party: "Invite to your 2v2"), or to a Direct 1v1 when not in a room.
+ * slot; a 2v2 party: "Invite to your 2v2"; an Other Games room: "Invite to <its game>"), or to a Direct 1v1 when not
+ * in a room.
  */
 export const InviteButton = ({ player, className }: { player: SocialPlayer; className?: string }) => {
   const room = useSocial((s) => s.state.room);
+  const modsRoom = useSocial((s) => modsRoomInvite(s.state));
   const waiting = useSocial((s) => waitsForRoom(s.pendingRoom, s.state.room));
   const online = useSocial((s) => s.state.online.some((p) => p.uid === player.uid));
   const { invite } = useSocialActions();
   // While a room the player asked for is opening, an invite is to that room.
-  const full = !waiting && inviteBlocked(room) != null;
+  const full = !waiting && inviteBlocked(room, modsRoom) != null;
   const blocked = full || !online;
   const tip = full
     ? Messages.roomFull()
@@ -29,6 +31,8 @@ export const InviteButton = ({ player, className }: { player: SocialPlayer; clas
     ? Messages.inviteToTwos()
     : waiting || room
     ? Messages.inviteToRoom()
+    : modsRoom
+    ? Messages.inviteToModsGame(modsRoom.game)
     : Messages.inviteToDirect();
   return (
     <Tooltip title={online ? tip : ""} placement="top" disableInteractive={true}>

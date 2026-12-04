@@ -393,6 +393,8 @@ describe("joinByCode", () => {
       hash: brawlRoom().build.hash,
       discLabel: "RSBE01",
       closest: { buildId: "rex", part: "sd", roomHasCard: true },
+      // For a catalog game's download (an invite's join, bug report #470).
+      room: brawlRoom({ name: "REX", sd: "card" }),
     });
     expect(join).not.toHaveBeenCalled();
   });
@@ -453,7 +455,13 @@ describe("joinByCode", () => {
   it("says there is no game when the player has none of the room's, without reading other games", async () => {
     const { mods } = manager([await unchecked("mkwii", { gameId: "RMCE01" })], undefined, brawlRoom());
     const result = await mods.joinByCode({ uid: "u", code: "BKSD" });
-    expect(result).toEqual({ outcome: "no-game", name: "Brawl", hash: brawlRoom().build.hash, discLabel: "RSBE01" });
+    expect(result).toEqual({
+      outcome: "no-game",
+      name: "Brawl",
+      hash: brawlRoom().build.hash,
+      discLabel: "RSBE01",
+      room: brawlRoom(),
+    });
     expect(discIdentity).not.toHaveBeenCalled();
   });
 });

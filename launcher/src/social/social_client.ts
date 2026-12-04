@@ -65,6 +65,7 @@ import type {
   QueueState,
   SendResult,
   SocialEvent,
+  SocialModsRoom,
   SocialPlayer,
   SocialRoom,
   SocialState,
@@ -141,6 +142,7 @@ function emptyState(): SocialState {
     status: "off",
     online: [],
     room: null,
+    modsRoom: null,
     queue: null,
     ignored: [],
     conversations: {},
@@ -299,6 +301,39 @@ function parseRoom(v: any): SocialRoom | null | undefined {
     ...(v.twos === true ? { twos: true } : {}),
   };
 }
+
+/** Longest game name shown (the server's `MAX_BUILD_NAME`). */
+const MAX_GAME_NAME_CODE_POINTS = 64;
+
+/** An Other Games room (`modsRoom`, `mods-room`, a `mods` invite); null: none; undefined: not one. */
+export function parseModsRoom(v: any): SocialModsRoom | null | undefined {
+  if (v === null) {
+    return null;
+  }
+  if (
+    !v ||
+    typeof v !== "object" ||
+    typeof v.code !== "string" ||
+    !/^[BCDFGHJKLMNPQRSTVWXZ]{4}$/.test(v.code) ||
+    typeof v.game !== "string" ||
+    !Number.isInteger(v.players) ||
+    !Number.isInteger(v.open) ||
+    v.players < 0 ||
+    v.players > 4 ||
+    v.open < 0 ||
+    v.open > 4 ||
+    typeof v.joinable !== "boolean"
+  ) {
+    return undefined;
+  }
+  const game = cleanText(v.game.slice(0, 1024), MAX_GAME_NAME_CODE_POINTS);
+  if (!game) {
+    return undefined;
+  }
+  return { code: v.code, game, players: v.players, open: v.open, joinable: v.joinable };
+}
+
+const INVITE_KINDS = new Set(["room", "mods", "direct"]);
 
 const QUEUE_MODES = new Set(["unranked", "ranked", "twos", "direct"]);
 const isCount = (n: unknown, max: number): n is number =>
@@ -484,7 +519,7 @@ export class SocialClient {
         if (err instanceof StreamEnd && err.fatal) {
           log.info(`social stream stopped: ${err.message}`);
           this.peers.clear();
-          this.update({ status: "off", message: err.message, online: [], room: null, queue: null });
+          this.update({ status: "off", message: err.message, online: [], room: null, modsRoom: null, queue: null });
           this.markAllOffline();
           this.run?.abort();
           return;
@@ -631,6 +666,13 @@ export class SocialClient {
         }
         return;
       }
+      case "mods-room": {
+        const modsRoom = parseModsRoom(ev.room);
+        if (modsRoom !== undefined) {
+          this.update({ modsRoom });
+        }
+        return;
+      }
       case "queue": {
         const queue = parseQueue(ev.queue);
         if (queue !== undefined) {
@@ -675,6 +717,8 @@ export class SocialClient {
       }
     }
     const room = parseRoom(ev.room);
+    // Absent from an older server: none.
+    const modsRoom = ev.modsRoom === undefined ? null : parseModsRoom(ev.modsRoom);
     const queue = parseQueue(ev.queue);
     const self = parsePlayer(ev.self);
     this.self = self?.uid === this.uid ? self : undefined;
@@ -686,6 +730,7 @@ export class SocialClient {
       message: undefined,
       you: this.uid,
       room: room ?? null,
+      modsRoom: modsRoom ?? null,
       queue: queue ?? null,
       globalChat: { lines: [...lines, ...pending], more: lines.length > 0, loadingOlder: false },
     });
@@ -806,6 +851,12 @@ export class SocialClient {
         return;
       }
       invite = { id: randomUUID(), from: peer.player, kind: "room", room, receivedAt: this.now() };
+    } else if (ev.kind === "mods") {
+      const modsRoom = parseModsRoom(ev.room);
+      if (!modsRoom) {
+        return;
+      }
+      invite = { id: randomUUID(), from: peer.player, kind: "mods", modsRoom, receivedAt: this.now() };
     } else if (ev.kind === "direct") {
       if (ev.connectCode !== peer.player.connectCode || !peer.player.connectCode) {
         return;
@@ -821,7 +872,7 @@ export class SocialClient {
 
   private onInviteAnswer(ev: any) {
     const peer = isUid(ev.by) ? this.peers.get(ev.by) : undefined;
-    if (!peer || (ev.kind !== "room" && ev.kind !== "direct") || typeof ev.accept !== "boolean") {
+    if (!peer || !INVITE_KINDS.has(ev.kind) || typeof ev.accept !== "boolean") {
       return;
     }
     if (ev.connectCode !== peer.player.connectCode) {
@@ -1412,7 +1463,8 @@ export class SocialClient {
     if (!res.ok) {
       return res;
     }
-    return { ok: true, kind: res.json?.kind === "room" ? "room" : "direct" };
+    const kind = res.json?.kind;
+    return { ok: true, kind: kind === "room" || kind === "mods" ? kind : "direct" };
   }
 
   async answerInvite(id: string, accept: boolean): Promise<SendResult> {

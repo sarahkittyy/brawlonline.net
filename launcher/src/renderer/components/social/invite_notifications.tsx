@@ -2,11 +2,14 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import type { Friend, Invite } from "@social/types";
 import { clsx } from "clsx";
 import React from "react";
+import { useNavigate } from "react-router-dom";
 
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useFriendActions } from "@/lib/social/use_friends";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useSocial } from "@/lib/social/use_social";
+import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
+import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
 
 import { SocialMessages as Messages } from "./social.messages";
 import styles from "./social.module.css";
@@ -69,7 +72,9 @@ const RequestCard = ({ player }: { player: Friend }) => {
 const InviteCard = ({ invite }: { invite: Invite }) => {
   const { showError } = useToasts();
   const handOff = useHandOff();
+  const navigate = useNavigate();
   const name = invite.from.displayName;
+  const modsRoom = invite.kind === "mods" ? invite.modsRoom : undefined;
 
   const answer = async (accept: boolean) => {
     const result = await window.electron.social.answerInvite(invite.id, accept);
@@ -77,7 +82,11 @@ const InviteCard = ({ invite }: { invite: Invite }) => {
       showError(result.message);
       return;
     }
-    if (accept) {
+    if (accept && modsRoom) {
+      // An Other Games room (bug report #470): that page joins it by its code, as a code typed there.
+      const state: OtherGamesLocationState = { join: modsRoom.code };
+      navigate(OTHER_GAMES_PATH, { state });
+    } else if (accept) {
       await handOff(invite.kind === "room" && invite.room ? invite.room.code : invite.from.connectCode);
     }
   };
@@ -85,14 +94,16 @@ const InviteCard = ({ invite }: { invite: Invite }) => {
   return (
     <div className={styles.invite} role="alertdialog" data-testid={`invite-${invite.from.uid}`}>
       <div>
-        {invite.kind !== "room"
+        {invite.kind === "direct"
           ? Messages.invitedYouDirect(name)
           : invite.room?.twos
           ? Messages.invitedYouTwos(name)
           : Messages.invitedYouRoom(name)}
       </div>
       <div className={styles.inviteDetail}>
-        {invite.room
+        {modsRoom
+          ? `${modsRoom.game} · ${modsRoom.players}/${modsRoom.open}`
+          : invite.room
           ? `${invite.room.twos ? "2v2" : modeLabel[invite.room.mode]} · ${invite.room.players}/${
               invite.room.openSlots
             }`

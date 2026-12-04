@@ -369,6 +369,7 @@ export class ModsManager {
         hash: room.build.hash,
         discLabel: room.build.discLabel,
         closest,
+        room,
       };
     }
     return await this.join({

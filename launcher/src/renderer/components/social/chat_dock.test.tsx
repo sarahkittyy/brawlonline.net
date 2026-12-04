@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arrivedRoom, frontTab, inviteBlocked, useSocial, waitsForRoom } from "@/lib/social/use_social";
+import { arrivedRoom, frontTab, inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { volumeOf } from "@/lib/social/volume";
 
 import { chatSegments, deleteWordBefore } from "./chat_dock";
@@ -42,6 +42,20 @@ describe("chat box", () => {
     expect(inviteBlocked(null)).toBeUndefined();
     expect(inviteBlocked({ ...room, joinable: true })).toBeUndefined();
     expect(inviteBlocked({ ...room, joinable: false })).toBe("full");
+    // An Other Games room's (bug report #470), unless a P+ room is the one invited to.
+    const mods = { code: "PXPH", game: "REX Raturdays TE", players: 2, open: 2, joinable: false };
+    expect(inviteBlocked(null, mods)).toBe("full");
+    expect(inviteBlocked(null, { ...mods, joinable: true })).toBeUndefined();
+    expect(inviteBlocked({ ...room, joinable: true }, mods)).toBeUndefined();
+  });
+
+  it("invites go to the Other Games room only when the player is in no P+ room", () => {
+    const mods = { code: "PXPH", game: "REX Raturdays TE", players: 1, open: 2, joinable: true };
+    const room = { code: "KFQB", players: 1, openSlots: 2, mode: "1v1" as const, status: "waiting" as const };
+    const state = useSocial.getState().state;
+    expect(modsRoomInvite({ ...state, modsRoom: mods })).toEqual(mods);
+    expect(modsRoomInvite({ ...state, room: { ...room, joinable: true }, modsRoom: mods })).toBeNull();
+    expect(modsRoomInvite({ ...state })).toBeNull();
   });
 
   it("notification volume: 0-100 % from the setting, 15 % without one", () => {

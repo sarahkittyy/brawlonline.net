@@ -6,11 +6,11 @@ import { useGames, watchGames } from "@/lib/games/use_games";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { buildGameItems } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
+import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
 import { useServices } from "@/services";
 
 import { OtherGamesBlockView } from "./other_games_block_view";
 
-const OTHER_GAMES_PATH = "/main/other-games";
 /** The games the player starred in the sidebar of Other Games (mods_view.tsx): first here too. */
 const STARRED_KEY = "OTHER_GAMES_STARRED";
 

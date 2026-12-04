@@ -31,13 +31,14 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 
 | Event | Fields |
 |---|---|
-| `welcome` | `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `queue` (the receiver's search or match or null; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
+| `welcome` | `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `modsRoom` (the receiver's Other Games room or null; absent from an older server), `queue` (the receiver's search or match or null; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
 | `online` | `member`: a player came online, or came back with a new session key. |
 | `offline` | `uid` |
 | `dm` | `from`, `kx` (the sender's session key the box was sealed with), `box` (hex) |
-| `invite` | `from`, `kind`: `room` with `room`, or `direct` with `connectCode` (the inviter's) |
+| `invite` | `from`, `kind`: `room` with `room`, `mods` with `room` (an Other Games room), or `direct` with `connectCode` (the inviter's). A launcher drops a kind it doesn't know. |
 | `invite-answer` | `by`, `kind`, `accept`, `connectCode` (the invitee's) |
 | `room` | `room`: the receiver's room changed (joined, left, slots, status) or null |
+| `mods-room` | `room`: the receiver's Other Games room changed (joined, left, seats) or null |
 | `queue` | `queue`: the receiver's own search or match changed (the sidebar's queue box, `docs/design/launcher-redesign.md` §7), or null: neither |
 | `replaced` | another launcher took over the account |
 | `account` | an admin renamed the account (`pp-admin user rename`): read `/v1/me` again; the others got its `online` again with the new name |
@@ -46,9 +47,9 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `chat` | `line`: a global chat line (§9), to everyone, its author too |
 | `chat-delete` | `id`: a global chat line is gone (an admin deleted it, or the name filter flagged it late) |
 
-A member is `{uid, displayName, connectCode, idKey, kx, kxSig}`. A room is `{code, players, openSlots, mode, status, joinable}` (`status` `waiting`, `starting` or `in-game`; `joinable`: an open slot is empty).
+A member is `{uid, displayName, connectCode, idKey, kx, kxSig}`. A room is `{code, players, openSlots, mode, status, joinable}` (`status` `waiting`, `starting` or `in-game`; `joinable`: an open slot is empty). An Other Games room is `{code, game, players, open, joinable}` (`game`: the host's name for the room's game; `open`: its open seats).
 
-Rooms live in mm. mm's status snapshot (`GET /status` on its local listener) carries `members`, every room player's room by uid, public and private rooms alike. accounts reads it at most once a second, only while launchers are connected, to send `room` events and to check invites; `GET /v1/rooms` never includes it.
+Rooms live in mm. mm's status snapshot (`GET /status` on its local listener) carries `members`, every room player's room by uid, public and private rooms alike, and `mod_members` with `mod_room_index` for Other Games rooms. accounts reads it at most once a second, only while launchers are connected, to send `room` and `mods-room` events and to check invites; `GET /v1/rooms` never includes it.
 
 A queue is one of:
 
@@ -70,13 +71,14 @@ All session auth, JSON bodies.
 | `GET /v1/social/chat?before=<id>&limit=` | 200 `{lines, more}` | 401 |
 | `DELETE /v1/admin/chat/{id}` | 204 | 403 `not_admin`, 404 `not_found` |
 
-An invite from a player in a room is to that room (`kind: room`); from a player in none, to a **Direct 1v1** (`kind: direct`).
+An invite from a player in a room is to that room (`kind: room`); from a player in an Other Games room, to that room (`kind: mods`, 2026-12-04, bug report #470; `room_full` and `already_in_room` as for a room); from a player in neither, to a **Direct 1v1** (`kind: direct`). The envelope says "Invite to <the room's game>" then.
 
 ## 5. Joining
 
 The launcher hands the game a code the way clicking a public room does (`docs/rooms-protocol.md` §5, `join-room.json`): a running game gets it at once, else the launcher leaves it for the game and starts it like Play.
 
 - **Room invite, accepted:** the invitee's game joins the room by its code. The inviter is told ("bob is joining your room.").
+- **Other Games invite, accepted:** the invitee's launcher opens Other Games and joins the room by its code, as a code typed there (`docs/design/brawl-mods.md`): the player's game of the room's, the SD card and host's-game questions, the "no game" popup; a catalog game the player does not have (or has a release behind) downloads first, as the room list's Join does.
 - **Direct invite, accepted:** both games get a Direct request (`{"kind": "direct", "connectCode": …}`) naming the other player's code: the invitee's from the invite, the inviter's from `invite-answer`. Each goes to Direct 1v1's character select with the code filled in and searches it on START, so mm pairs them as an ordinary Direct match.
 - **No / declined:** the inviter gets a toast. The X answers nothing.
 

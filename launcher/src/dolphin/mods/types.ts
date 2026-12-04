@@ -6,6 +6,8 @@
  * file Dolphin writes (`mods-room.json`).
  */
 
+import type { PublicModRoom } from "@accounts/types";
+
 /** What a player plays with (design §6.2): a GameCube controller or a Wii Remote. Dolphin plays
  * the first one of the kind plugged in, of the ones set up in its Controllers settings. */
 export type ModsController = "gc" | "wiimote";
@@ -390,6 +392,8 @@ export type ModsJoinByCodeResult =
       hash: string;
       discLabel?: string;
       closest?: { buildId: string; part: "disc" | "sd"; roomHasCard: boolean };
+      /** The room, for a catalog game the player does not have: its download, then the join (an invite's). */
+      room?: PublicModRoom;
     };
 
 export interface ModsService {

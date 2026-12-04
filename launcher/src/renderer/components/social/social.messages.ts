@@ -12,6 +12,8 @@ export const SocialMessages = {
   inviteToRoom: () => "Invite to your room",
   inviteToTwos: () => "Invite to your 2v2",
   inviteToDirect: () => "Invite to a Direct 1v1",
+  // Sarah's board, 2026-12-04 (bug report #470): "'Invite to [Game Name]' as the tooltip".
+  inviteToModsGame: (game: string) => `Invite to ${game}`,
   roomFull: () => "Your room has no open slot.",
   message: () => "Message",
   viewProfile: () => "View Profile",

@@ -538,6 +538,33 @@ describe("social client", () => {
     expect(await client.invite(BOB)).toEqual({ ok: true, kind: "direct" });
   });
 
+  it("keeps the player's Other Games room and takes invites to one (bug report #470)", async () => {
+    const pxph = { code: "PXPH", game: "REX Raturdays TE", players: 1, open: 2, joinable: true };
+    expect(client.getState().modsRoom).toBeNull();
+    server.send({ type: "mods-room", room: pxph });
+    await until(() => client.getState().modsRoom != null);
+    expect(client.getState().modsRoom).toEqual(pxph);
+    // One that isn't a room changes nothing; null is none.
+    server.send({ type: "mods-room", room: { ...pxph, code: "AAAA" } });
+    server.send({ type: "mods-room", room: { ...pxph, players: 2, joinable: false } });
+    await until(() => client.getState().modsRoom?.joinable === false);
+    expect(client.getState().modsRoom?.code).toBe("PXPH");
+    server.send({ type: "mods-room", room: null });
+    await until(() => client.getState().modsRoom === null);
+
+    server.send({ type: "invite", from: BOB, kind: "mods", room: { ...pxph, game: "" } });
+    server.send({ type: "invite", from: BOB, kind: "mods", room: { ...pxph, game: "REX\u0007 Raturdays TE" } });
+    await until(() => client.getState().invites.length === 1);
+    expect(client.getState().invites[0]).toMatchObject({ kind: "mods", from: { uid: BOB }, modsRoom: pxph });
+    expect(client.getState().invites[0].room).toBeUndefined();
+
+    server.send({ type: "invite-answer", by: BOB, kind: "mods", accept: true, connectCode: "BO#7" });
+    await until(() => events.some((e) => e.type === "invite-answer"));
+    expect(events.find((e) => e.type === "invite-answer")).toMatchObject({ kind: "mods", accept: true });
+    server.routes["POST /v1/social/invite"] = () => ({ kind: "mods" });
+    expect(await client.invite(BOB)).toEqual({ ok: true, kind: "mods" });
+  });
+
   it("stops when another launcher takes over, reconnects after a drop", async () => {
     server.close();
     await until(() => client.getState().status === "connecting" || client.getState().status === "reconnecting");
