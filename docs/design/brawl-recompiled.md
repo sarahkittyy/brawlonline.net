@@ -949,3 +949,24 @@ once the device is gone. That is the report's order of events.
 
 **Not checked:** a real driver reset, an online match through one, the release build (the exe was relinked from
 the dev build with one changed object).
+
+## 35. Spectating rumbled the controllers (Sarah's board, 2026-12-04)
+
+"my controller rumbles when i spectate a game through emissary". Brawl rumbles a controller through the SDK's
+`PADControlMotor(chan, command)` (0x802162A4), with the in-game port as the channel. Our P+ plugin replaces that
+function (PPOnline `online.cpp`, `hkPadControlMotor`): online only this player's own port rumbles, on the
+controller they locked in with, and in a replay or a watched game nothing does. In the recomp, 0x802162A4 is a
+native override (`PAD__ControlMotor_HLE`, `hle/input/pad.cpp`). The translator skips that address and a native has
+no patch guard, so the plugin's patch never runs. Each hit of a recorded player rumbled the controller in the same
+port. Dolphin's playback also drops every motor command itself (`SI_DeviceGCController.cpp`, while it follows a
+comm file).
+
+**Fixed (recomp windows-build 7c029a6):** while the core's playback is armed or plays (`Gprb::Session::IsPlayback`:
+a replay, a spectated game, a room's game watched), a rumble command becomes a stop. Stops still go out, so a motor
+already running stops.
+
+**Checked:** `pad.cpp` and `brawl_online_core.cpp` compile with the build's flags. The exe was not built or run.
+
+**Not fixed, same cause:** in an online match the plugin's other rule (only this player's port, sent to their
+controller) does not run in the recomp either. So a recomp player at P2 whose controller is in port 1 likely feels
+P1's rumble, and none of their own (the 2026-10-20 report `test_online_rumble.py` covers in Dolphin). Not tested.
