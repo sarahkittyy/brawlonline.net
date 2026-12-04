@@ -187,9 +187,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // checksums leave out the disc revision (BRAWL_DISC_REVISION), 4 since a machine image carries
 // what only drawing uses (image version 4), 5 since the JITs no longer merge two time base reads
 // (Jit64::mfspr: the second read is a cycle later), 6 since each pass puts its GameCube pads into
-// the SI's channels at its start (RelatchAtPassStart). Players of different versions refuse each
-// other's joins.
-constexpr int PROTOCOL_VERSION = 6;
+// the SI's channels at its start (RelatchAtPassStart), 7 since a Wii Remote nobody plays does not
+// answer the game's page (WiimoteAnswers). Players of different versions refuse each other's
+// joins.
+constexpr int PROTOCOL_VERSION = 7;
 // The disc revision a Brawl disc leaves in RAM: the only bytes a Rev 1 and a Rev 2 disc leave
 // different (both booted to the same frame and diffed, docs/design/disc-images.md): the disc ID's
 // revision in low memory, in the DVD library's copy and in the game's, and the operand of
@@ -9908,6 +9909,19 @@ void MotorCommand(int port, u32 type)
   if (port != s.opts.local_slot || IsResimulationPass())
     return;
   SetLocalMotor(type == 1);
+}
+
+// A Wii Remote that is off does not answer the console's page: the connection times out. Before
+// (bug report #472, 2026-12-04, Wii Party in a room), every emulated Wii Remote answered, so a game
+// that pages its paired remotes connected one nobody played (yet), and the next pass's
+// SyncWiimotes unplugged it again: "Wii Remote 2 connected from emulated software" and "Wii Remote
+// 2 disconnected" over and over on screen. The same frame on every machine, re-runs too (the
+// latched input); a guest-visible change (PROTOCOL_VERSION 7).
+bool WiimoteAnswers(int index)
+{
+  if (!IsArmed() || index < 0 || index >= MAX_PLAYERS)
+    return true;
+  return (s.latched[index][0] & INPUT_WIIMOTE_CONNECTED) != 0;
 }
 
 bool GetWiimote(int index, WiimoteEmu::DesiredWiimoteState* state)

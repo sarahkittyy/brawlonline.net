@@ -338,6 +338,10 @@ void MotorCommand(int port, u32 type);
 // Remote `index`'s state for the frame running now. False when the session is not armed or no
 // player plays that Wii Remote.
 bool GetWiimote(int index, WiimoteEmu::DesiredWiimoteState* state);
+// CPU thread, from the emulated Bluetooth stack: whether Wii Remote `index` answers the console
+// (a page or an inquiry). While armed, only while its player's input says it is on; otherwise
+// (not armed, or no player's Wii Remote) true.
+bool WiimoteAnswers(int index);
 
 // CPU thread: the pads the input display shows (Core/HW/InputDisplayFeed.h; a bit each, 0-3 the
 // GameCube ports, 4-7 the Wii Remotes): this player's controller, and with [Online]

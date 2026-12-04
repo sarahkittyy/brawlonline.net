@@ -136,14 +136,16 @@ u32 WiimoteDevice::GetNumber() const
 bool WiimoteDevice::IsInquiryScanEnabled() const
 {
   // Our Wii Remote is conveniently discoverable as long as it's enabled and doesn't have a
-  // baseband connection.
-  return !IsConnected() && IsSourceValid();
+  // baseband connection. In a whole-machine session, only while its player's input says it is on.
+  return !IsConnected() && IsSourceValid() && Machine::WiimoteAnswers(GetNumber());
 }
 
 bool WiimoteDevice::IsPageScanEnabled() const
 {
-  // Our Wii Remote will accept a connection as long as it isn't currently connected.
-  return !IsConnected() && IsSourceValid();
+  // Our Wii Remote will accept a connection as long as it isn't currently connected. In a
+  // whole-machine session, only while its player's input says it is on: a Wii Remote that is off
+  // never answers the console's page (bug report #472).
+  return !IsConnected() && IsSourceValid() && Machine::WiimoteAnswers(GetNumber());
 }
 
 void WiimoteDevice::SetBasebandState(BasebandState new_state)
