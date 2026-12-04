@@ -12,7 +12,7 @@ import type { CardImage } from "./install";
 import { ensureGameCard } from "./install";
 import { withLocalFiles } from "./local_fetch";
 import type { MatchEnd, MatchGame, MatchRun } from "./match";
-import type { PeerPingRequest } from "./peer_ping";
+import type { PeerPingRequest, PeerPingResult } from "./peer_ping";
 import { runPeerPing } from "./peer_ping";
 import type { DolphinStatus, MatchFound } from "./protocol";
 import { BRAWLBACK_PPLUS_LAUNCHER, gameHashes } from "./protocol";
@@ -93,6 +93,8 @@ type Player = {
   started: MatchFound[];
   /** The game each started match was given. */
   games: (MatchGame | undefined)[];
+  /** The input delay each started match was given (Settings `brawlbackDelay`). */
+  delays: (number | null | undefined)[];
   /** What the stubbed Dolphin of the running match is told to do. */
   dolphin: { status: (state: DolphinStatus["state"], reason?: string) => void; exit: (end: MatchEnd) => void } | null;
   stopped: number;
@@ -152,6 +154,7 @@ describe("Brawlback crossplay", () => {
       closed: 0,
       started: [],
       games: [],
+      delays: [],
       dolphin: null,
       stopped: 0,
       enabled: true,
@@ -233,6 +236,7 @@ describe("Brawlback crossplay", () => {
       startMatch: async (run) => {
         self.started.push(run.match);
         self.games.push(run.game);
+        self.delays.push(run.delay);
         let sequence = 0;
         let exit!: (end: MatchEnd) => void;
         const done = new Promise<MatchEnd>((resolve) => (exit = resolve));
@@ -563,6 +567,56 @@ describe("Brawlback crossplay", () => {
     expect(b.started).toHaveLength(0);
     await until(() => seen(b)?.queue === "searching", "the other player to search on");
   });
+
+  it("plays with the player's Delay and Buffer frames, as Brawlback's client does", async () => {
+    // Player 1 picked both; player 2 left them to Brawlback's Dolphin.
+    const a = await player(1, { options: { latency: () => ({ delay: 3, buffer: 7, maxPing: 150 }) } });
+    const b = await player(2, { discMd5: OTHER_LISTED_DISC });
+    searching(a);
+    searching(b);
+    await until(() => a.started.length === 1 && b.started.length === 1, "both Dolphins to start", 15_000);
+    const joins = fake.events.filter((event) => event.event === "queue_join");
+    expect(joins.find((event) => event.player === "test-player-1")?.rollback_window_override).toBe(7);
+    expect(joins.find((event) => event.player === "test-player-2")?.rollback_window_override).toBeNull();
+    // The buffer is the match's (the server settles one for everyone: it is fingerprinted); the delay each player's.
+    expect(a.started[0].rollback_window_override).toBe(7);
+    expect(b.started[0].rollback_window_override).toBe(7);
+    expect(a.delays).toEqual([3]);
+    expect(b.delays).toEqual([null]);
+  });
+
+  it("declines a candidate whose ping is above the player's Max ping", async () => {
+    const pingOf =
+      (pingMs: number) =>
+      async (request: PeerPingRequest, signal?: AbortSignal): Promise<PeerPingResult> => {
+        const result = await runPeerPing(request, signal);
+        return result.state === "complete" ? { ...result, pingMs } : result;
+      };
+    const strict = await player(1, { options: { peerPing: pingOf(160) } });
+    const other = await player(2, { options: { peerPing: pingOf(160) } });
+    searching(strict);
+    searching(other);
+    // Brawlback's default limit (150 ms) for both: 160 ms is too far.
+    await until(() => fake.events.some((event) => event.event === "match_declined"), "the decline", 15_000);
+    expect(strict.started).toHaveLength(0);
+    expect(strict.logs.some((line) => /160 ms \(limit 150 ms\), declined/.test(line))).toBe(true);
+    searching(strict, "idle");
+    searching(other, "idle");
+    await until(() => seen(strict) === undefined && seen(other) === undefined, "both links to close");
+
+    // Both allow 200 ms: the same connection plays.
+    const a = await player(3, {
+      options: { peerPing: pingOf(160), latency: () => ({ delay: null, buffer: null, maxPing: 200 }) },
+    });
+    const b = await player(4, {
+      options: { peerPing: pingOf(160), latency: () => ({ delay: null, buffer: null, maxPing: 200 }) },
+    });
+    searching(a);
+    searching(b);
+    await until(() => a.started.length === 1 && b.started.length === 1, "both Dolphins to start", 15_000);
+    expect(a.started[0].rollback_window_override).toBeUndefined();
+    // Two real connection checks of ~2.2 s each.
+  }, 40_000);
 
   it("ends a match the server cancels before the game started", async () => {
     const a = await player(1);

@@ -29,7 +29,10 @@ import {
 } from "@/lib/emissary/use_emissary";
 import { useEmissaryHint } from "@/lib/emissary/use_emissary_hint";
 import {
+  useBrawlbackBuffer,
   useBrawlbackCrossplay,
+  useBrawlbackDelay,
+  useBrawlbackMaxPing,
   useEmissaryAutoUpdate,
   useHideBrawlbackOnHome,
   usePlayProjectPlusWith,
@@ -63,6 +66,9 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
   const brawlback = useBrawlbackState();
   const [crossplay, setCrossplay] = useBrawlbackCrossplay();
   const [hideOnHome, setHideOnHome] = useHideBrawlbackOnHome();
+  const [brawlbackDelay, setBrawlbackDelay] = useBrawlbackDelay();
+  const [brawlbackBuffer, setBrawlbackBuffer] = useBrawlbackBuffer();
+  const [brawlbackMaxPing, setBrawlbackMaxPing] = useBrawlbackMaxPing();
   const [brawlbackBusy, setBrawlbackBusy] = useState(false);
   const [confirmRemoveBrawlback, setConfirmRemoveBrawlback] = useState(false);
   const [brawlbackFlash, setBrawlbackFlash] = useState(false);
@@ -161,6 +167,19 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
         onCrossplay={(value) => void setCrossplay(value).catch(showError)}
         hideOnHome={hideOnHome}
         onHideOnHome={(value) => void setHideOnHome(value).catch(showError)}
+        latency={{ delay: brawlbackDelay, buffer: brawlbackBuffer, maxPing: brawlbackMaxPing }}
+        onLatency={(value) => {
+          // One setting changes at a time; only that one is written.
+          if (value.delay !== brawlbackDelay) {
+            void setBrawlbackDelay(value.delay).catch(showError);
+          }
+          if (value.buffer !== brawlbackBuffer) {
+            void setBrawlbackBuffer(value.buffer).catch(showError);
+          }
+          if (value.maxPing !== brawlbackMaxPing) {
+            void setBrawlbackMaxPing(value.maxPing).catch(showError);
+          }
+        }}
         flash={brawlbackFlash}
       />
       {/* Remove asks first, as EmissaryRecomp's: what goes is named by its folder and its size (no new words). */}

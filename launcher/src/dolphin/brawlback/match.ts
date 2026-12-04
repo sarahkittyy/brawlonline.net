@@ -171,6 +171,8 @@ export async function runMatch(opts: {
   saveReplays: boolean;
   /** The launcher's Music setting (on when not given). */
   music?: boolean;
+  /** Settings `brawlbackDelay` (their Dolphin's own when null or not given). */
+  delay?: number | null;
   /** The installed Brawlback release (its tag): how its client fingerprints the codes file. */
   release?: string;
   /** Extra Dolphin arguments (tests: window place, sound off). */
@@ -207,6 +209,7 @@ export async function runMatch(opts: {
     codesHashing: codesHashing(opts.release),
     saveReplays: opts.saveReplays,
     music: opts.music,
+    delay: opts.delay,
     game: game.ticket,
   });
   await fs.promises.rm(statusFile, { force: true });

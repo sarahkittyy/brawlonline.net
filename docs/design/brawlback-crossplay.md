@@ -47,6 +47,18 @@ its client's source (`protocol.ts` names the files) and checked against its rele
    card's last switch, in every state, "Hide Brawlback on homepage" (setting `hideBrawlbackOnHome`,
    off by default; Sarah, 2026-12-02), takes the button and the lines under Unranked's row off Home;
    Unranked's search still follows the switch above it.
+   Once set up, the card's right side, under Disconnect, has the match settings of Brawlback's own
+   client ("Advanced settings" there): Delay, Buffer frames and Max ping (Sarah, 2026-12-04: "let's
+   add the delay, buffer frames, and max ping from the original brawlback launcher here, on the
+   right, under disconnect."). Their choices are its client's: Delay 0-10 frames and Buffer frames
+   1-10 (its "Rollback"), both also "Automatic" (the default: their Dolphin picks them from the
+   ping); Max ping 75-300 ms, 150 by default. Their client has one "Override" switch for delay and
+   rollback together; here each has its own "Automatic". Delay is the ticket's
+   `input_delay_override`, this player's own (not in the session fingerprint). Buffer frames go to
+   the server with each search and room join as `rollback_window_override`; the server settles one
+   value for the match (it is fingerprinted), and their Dolphin still widens it when the ping needs
+   more. Max ping is the connection check's limit (§2). Settings `brawlbackDelay`,
+   `brawlbackBuffer`, `brawlbackMaxPing`.
 4. **Whichever finds a match first wins.**
    - Ours: nothing changes; the launcher leaves Brawlback's queue.
    - Brawlback's: our game closes, Brawlback's Dolphin opens on the match, and the sidebar's box
@@ -118,7 +130,7 @@ search that matches or ends within the head start never joins Brawlback's queue;
 
 | Brawlback's side | What the launcher does |
 |---|---|
-| `match_probe` (a candidate) | pings them over UDP as its client does; accepts under 150 ms (its default) and only while our search still runs |
+| `match_probe` (a candidate) | pings them over UDP as its client does; accepts at or under the card's Max ping (150 ms, its default, unless the player picked another) and only while our search still runs |
 | `match_found` | closes our game (`DolphinManager.closeNetplayForBrawlback`: asked to quit, so its search is cancelled and its connection to our matchmaking drops; ended if it does not), copies the player's controller settings over, writes the launch ticket, starts Brawlback's Dolphin |
 | `match_found` after ours matched in the same moment | gives it up (`match_ended`); the other player's Dolphin times out waiting |
 | `match_cancelled` before the game runs | ends Brawlback's Dolphin |
@@ -308,6 +320,8 @@ that is no longer WorkOS, and source files that move (then the three settings ab
   "Emissary does not support Brawlback. Dolphin will be used." (Sarah's own; also under
   EmissaryRecomp in Settings > Game),
   "Updating Brawlback" (Sarah's own; an update's progress line, and under Home's Unranked row).
+- Card, at its right (Sarah's words, 2026-12-04): "Delay", "Buffer frames", "Max ping"; their
+  choices reuse Settings > Game's "Automatic" and "N frames", and "150 ms".
 - A join that can't be made, said by the launcher itself (the server's own reasons are shown as
   they come): "Brawlback is not set up yet.", "This launcher can't start that game.",
   "That room is gone.", "Already in a Brawlback room.", "Brawlback's server did not answer.",

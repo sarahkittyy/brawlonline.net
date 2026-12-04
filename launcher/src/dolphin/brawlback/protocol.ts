@@ -310,6 +310,8 @@ export function discInGameHash(release: string | undefined): boolean {
 /** What the player proposes for a session; the server settles the match's values. */
 export type SessionProposal = {
   input_delay_mode: BrawlbackDelayMode;
+  /** The player's buffer frames (1-10), when they picked some; the server settles the match's. */
+  rollback_window_override?: number;
   frame_boundary: number;
   controller_type: BrawlbackControllerType;
   /** The player's name tag and its controls (controls.ts), for a game that takes them; "" for none. */
@@ -344,6 +346,8 @@ export type LaunchTicket = {
   test_solo: boolean;
   game: string;
   input_delay_mode: BrawlbackDelayMode;
+  /** The player's own input delay (0-10 frames) instead of their Dolphin's pick from the ping. Not fingerprinted. */
+  input_delay_override?: number;
   rollback_window_override?: number;
   enable_deep_logging: boolean;
   enable_netplay_replays: boolean;
@@ -512,6 +516,8 @@ export function launchTicket(opts: {
   saveReplays: boolean;
   /** The launcher's Music setting: off turns on their Dolphin's own music-off (only this player's). */
   music?: boolean;
+  /** Settings `brawlbackDelay`: this player's input delay; null or not given = their Dolphin's own. */
+  delay?: number | null;
   game?: TicketGame;
 }): LaunchTicket {
   const game = opts.game ?? PPLUS_TICKET_GAME;
@@ -536,6 +542,7 @@ export function launchTicket(opts: {
     test_solo: match.test_solo,
     game: match.game,
     input_delay_mode: match.input_delay_mode,
+    ...(opts.delay != null ? { input_delay_override: opts.delay } : {}),
     ...(match.rollback_window_override !== undefined
       ? { rollback_window_override: match.rollback_window_override }
       : {}),

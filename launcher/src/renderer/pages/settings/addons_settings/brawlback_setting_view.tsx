@@ -7,10 +7,17 @@
 // disconnected (what was downloaded stays then). While Play Project+ with says EmissaryRecomp and the switch is on, the card says that
 // Brawlback's matches don't use it. "outdated" (Brawlback's latest Dolphin refuses this launcher's tickets) is a state
 // of its own: the account, that Dolphin's own words, and Retry; no switch. A newer Brawlback release installing
-// itself is "Updating Brawlback" and its bar. A pure view of BrawlbackState.
+// itself is "Updating Brawlback" and its bar. Once set up, the match settings of Brawlback's own client (Delay, Buffer
+// frames, Max ping) stand in a column at the right, under Disconnect. A pure view of BrawlbackState.
 import { formatBytes } from "@common/disk_space";
-import type { BrawlbackJob, BrawlbackState } from "@dolphin/brawlback/types";
-import { BRAWLBACK_NAME, BRAWLBACK_SITE_URL } from "@dolphin/brawlback/types";
+import type { BrawlbackJob, BrawlbackLatency, BrawlbackState } from "@dolphin/brawlback/types";
+import {
+  BRAWLBACK_BUFFER_CHOICES,
+  BRAWLBACK_DELAY_CHOICES,
+  BRAWLBACK_MAX_PING_CHOICES,
+  BRAWLBACK_NAME,
+  BRAWLBACK_SITE_URL,
+} from "@dolphin/brawlback/types";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import FolderOpenRoundedIcon from "@mui/icons-material/FolderOpenRounded";
 import Button from "@mui/material/Button";
@@ -23,6 +30,7 @@ import { useEffect, useRef, useState } from "react";
 import { PlayButtonMessages } from "@/app/header/play_button/play_button.messages";
 import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
 import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
+import { Dropdown } from "@/components/form/dropdown";
 import { Toggle } from "@/components/form/toggle";
 import { PagedListStatusMessages } from "@/components/paged_list_status/paged_list_status.messages";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
@@ -57,9 +65,20 @@ export type BrawlbackSettingViewProps = {
   /** Settings `hideBrawlbackOnHome`: Home shows nothing of Brawlback. */
   hideOnHome: boolean;
   onHideOnHome: (value: boolean) => void;
+  /** Settings `brawlbackDelay`, `brawlbackBuffer`, `brawlbackMaxPing`: shown once set up, under Disconnect. */
+  latency: BrawlbackLatency;
+  onLatency: (value: BrawlbackLatency) => void;
   /** Home's Brawlback button brought the player here: the card is scrolled to and flashes (while true). */
   flash?: boolean;
 };
+
+// Brawlback's own client's choices (types.ts); "Automatic" = their Dolphin's own pick from the ping. Built at render:
+// messages are not there yet at module load in release builds.
+const framesOptions = (choices: readonly number[]): { value: number | null; label: string }[] => [
+  { value: null, label: GameSettingsMessages.inputDelayAutomatic() },
+  ...choices.map((frames) => ({ value: frames, label: GameSettingsMessages.inputDelayFrames(frames) })),
+];
+const MAX_PING_OPTIONS = BRAWLBACK_MAX_PING_CHOICES.map((ms) => ({ value: ms, label: `${ms} ms` }));
 
 /**
  * What the running job does, in the launcher's words for it; nothing where it has none.
@@ -129,6 +148,8 @@ export const BrawlbackSettingView = ({
   onCrossplay,
   hideOnHome,
   onHideOnHome,
+  latency,
+  onLatency,
   flash = false,
 }: BrawlbackSettingViewProps) => {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -182,12 +203,6 @@ export const BrawlbackSettingView = ({
                 {TwitchMessages.disconnect()}
               </Button>
             </div>
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>{AddonsSettingsMessages.installed()}</span>
-              <span className={installed ? styles.rowValue : undefined} data-testid="brawlback-installed">
-                {installed ? installed.version : AddonsSettingsMessages.notInstalled()}
-              </span>
-            </div>
           </>
         ) : (
           <div className={styles.description}>
@@ -204,43 +219,86 @@ export const BrawlbackSettingView = ({
           </div>
         )}
 
-        {!job && status === "needsDisc" && state.disc.status === "none" && (
-          <div className={styles.note} data-testid="brawlback-note">
-            {AddonsSettingsMessages.statusText("needsDisc")}
-          </div>
-        )}
-        {!job && status === "discUnlisted" && (
-          <div className={styles.note} data-testid="brawlback-note">
-            {Messages.discUnlisted()}
-            {state.disc.md5 && <div className={styles.md5}>{state.disc.md5}</div>}
-          </div>
-        )}
-        {!job && outdated && state.error && (
-          <div className={styles.note} data-testid="brawlback-note">
-            {state.error}
-          </div>
-        )}
-        {state.error && !job && !outdated && (
-          <div className={styles.error} data-testid="brawlback-error">
-            {state.error}
-          </div>
-        )}
+        {/* The card's own settings at the left; the match settings in a column at the right, under Disconnect
+            (Sarah's board, 2026-12-04: "let's add the delay, buffer frames, and max ping from the original brawlback
+            launcher here, on the right, under disconnect."). */}
+        <div className={styles.body}>
+          <div className={styles.main}>
+            {signedIn && (
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>{AddonsSettingsMessages.installed()}</span>
+                <span className={installed ? styles.rowValue : undefined} data-testid="brawlback-installed">
+                  {installed ? installed.version : AddonsSettingsMessages.notInstalled()}
+                </span>
+              </div>
+            )}
+            {!job && status === "needsDisc" && state.disc.status === "none" && (
+              <div className={styles.note} data-testid="brawlback-note">
+                {AddonsSettingsMessages.statusText("needsDisc")}
+              </div>
+            )}
+            {!job && status === "discUnlisted" && (
+              <div className={styles.note} data-testid="brawlback-note">
+                {Messages.discUnlisted()}
+                {state.disc.md5 && <div className={styles.md5}>{state.disc.md5}</div>}
+              </div>
+            )}
+            {!job && outdated && state.error && (
+              <div className={styles.note} data-testid="brawlback-note">
+                {state.error}
+              </div>
+            )}
+            {state.error && !job && !outdated && (
+              <div className={styles.error} data-testid="brawlback-error">
+                {state.error}
+              </div>
+            )}
 
-        {/* The card's switches together, above its buttons (Sarah's board, 2026-12-02: "put these switches next to
+            {/* The card's switches together, above its buttons (Sarah's board, 2026-12-02: "put these switches next to
             eachother instead of the button being in the middle"). */}
-        {done && (
-          <div className={styles.toggle} data-testid="brawlback-crossplay">
-            <Toggle value={crossplay} onChange={onCrossplay} label={Messages.crossplay()} />
-          </div>
-        )}
-        {/* In every state: Home's button shows before an account is connected too (Sarah's board, 2026-12-02: "add a
+            {done && (
+              <div className={styles.toggle} data-testid="brawlback-crossplay">
+                <Toggle value={crossplay} onChange={onCrossplay} label={Messages.crossplay()} />
+              </div>
+            )}
+            {/* In every state: Home's button shows before an account is connected too (Sarah's board, 2026-12-02: "add a
             switch on the addons to hide the brawlback button. "Hide Brawlback on homepage.", default off."). */}
-        <div className={styles.toggle} data-testid="brawlback-hide-home">
-          <Toggle value={hideOnHome} onChange={onHideOnHome} label={Messages.hideOnHome()} />
-        </div>
-        {/* Under the switches, and only while Unranked also searches Brawlback (and not while outdated): no match of
+            <div className={styles.toggle} data-testid="brawlback-hide-home">
+              <Toggle value={hideOnHome} onChange={onHideOnHome} label={Messages.hideOnHome()} />
+            </div>
+            {/* Under the switches, and only while Unranked also searches Brawlback (and not while outdated): no match of
             Brawlback's is played otherwise. */}
-        {emissary && brawlbackSearchesToo(state) && <BrawlbackEmissaryNotice className={styles.emissary} />}
+            {emissary && brawlbackSearchesToo(state) && <BrawlbackEmissaryNotice className={styles.emissary} />}
+          </div>
+          {signedIn && done && (
+            <div className={styles.latency} data-testid="brawlback-latency">
+              <label className={styles.latencyRow}>
+                <span>{Messages.delay()}</span>
+                <Dropdown
+                  value={latency.delay}
+                  options={framesOptions(BRAWLBACK_DELAY_CHOICES)}
+                  onChange={(delay) => onLatency({ ...latency, delay })}
+                />
+              </label>
+              <label className={styles.latencyRow}>
+                <span>{Messages.buffer()}</span>
+                <Dropdown
+                  value={latency.buffer}
+                  options={framesOptions(BRAWLBACK_BUFFER_CHOICES)}
+                  onChange={(buffer) => onLatency({ ...latency, buffer })}
+                />
+              </label>
+              <label className={styles.latencyRow}>
+                <span>{Messages.maxPing()}</span>
+                <Dropdown
+                  value={latency.maxPing}
+                  options={MAX_PING_OPTIONS}
+                  onChange={(maxPing) => onLatency({ ...latency, maxPing })}
+                />
+              </label>
+            </div>
+          )}
+        </div>
 
         {job ? (
           <div className={styles.job} data-testid="brawlback-job">
