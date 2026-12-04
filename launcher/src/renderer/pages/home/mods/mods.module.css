@@ -179,6 +179,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The names over a public room's count, one a line. */
+.roomPlayerNames {
+  white-space: nowrap;
+}
+
 .roomAction {
   flex: none;
   display: flex;

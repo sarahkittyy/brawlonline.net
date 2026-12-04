@@ -592,6 +592,34 @@ describe("ModsView", () => {
     expect(getByText(Messages.roomPlayers(3, 4))).toBeTruthy();
   });
 
+  it("names a room's players over its count", async () => {
+    // Sarah's board, 2026-12-04: "let me hover this to see the names of the people in the room".
+    const p = props(
+      { builds: [minus], running: false, status: null },
+      {
+        publicRooms: {
+          kind: "ready",
+          rooms: [
+            {
+              code: "PLNX",
+              build: { hash: minus.hash!, name: "Brawl Minus" },
+              hostName: "Keiko",
+              players: 2,
+              open: 4,
+              playerNames: ["Dee", "Keiko"],
+            },
+          ],
+        },
+      },
+    );
+    const { getAllByTestId, findByRole } = render(<ModsView {...p} />);
+    const count = getAllByTestId("room-players").find((e) => e.textContent === Messages.roomPlayers(2, 4))!;
+    fireEvent.mouseOver(count);
+    const tip = await findByRole("tooltip", {}, { timeout: 2000 });
+    expect(tip.textContent).toContain("Dee");
+    expect(tip.textContent).toContain("♛ Keiko");
+  });
+
   it("shows a room's disc and SD card, and joins when only the card differs", () => {
     const disc = "d".repeat(40);
     const rex: ModBuild = {

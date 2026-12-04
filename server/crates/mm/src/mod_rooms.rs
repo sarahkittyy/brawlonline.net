@@ -177,6 +177,7 @@ impl Room {
             host_badges: Vec::new(),
             players: self.members().count() as u8,
             open: self.open.iter().filter(|&&o| o).count() as u8,
+            player_names: self.members().map(|(_, m)| m.info.display_name.clone()).collect(),
             name: self.name.clone(),
             started: self.started,
         }
@@ -753,6 +754,18 @@ mod tests {
 
     fn join(b: &mut ModRoomBook, conn: ConnId, code: &str) -> Vec<Output> {
         req(b, conn, conn as u8, ModsRequest::Join { code: code.into(), build: key(HASH), controller: Controller::Wiimote, slot: None, starter: false })
+    }
+
+    #[test]
+    fn the_list_names_its_players() {
+        // The launcher shows them over a public room's count (Sarah's board, 2026-12-04).
+        let mut b = ModRoomBook::new(ModRoomsConfig::default());
+        let code = create(&mut b, 1);
+        join(&mut b, 2, &code);
+        join(&mut b, 3, &code);
+        assert_eq!(b.public_rooms(10)[0].player_names, vec!["player1", "player2", "player3"]);
+        req(&mut b, 2, 2, ModsRequest::Leave);
+        assert_eq!(b.public_rooms(10)[0].player_names, vec!["player1", "player3"]);
     }
 
     #[test]

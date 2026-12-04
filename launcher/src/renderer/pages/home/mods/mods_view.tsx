@@ -673,6 +673,39 @@ export const SdCardDialog = ({
   );
 };
 
+/**
+ * A public room's "2/4": hovering it lists its players, the host crowned (Sarah's board, 2026-12-04). Under the row's
+ * own tooltip, as the part chips are. No list from an older server: the count alone.
+ */
+const RoomPlayersCount = ({ room }: { room: PublicModRoom }) => {
+  const count = (
+    <span className={styles.roomPlayers} data-testid="room-players">
+      <PersonOutlineIcon style={{ fontSize: 16 }} />
+      {Messages.roomPlayers(room.players, room.open)}
+    </span>
+  );
+  const names = room.playerNames ?? [];
+  if (names.length === 0) {
+    return count;
+  }
+  const hostAt = names.indexOf(room.hostName);
+  const list = (
+    <div className={styles.roomPlayerNames}>
+      {names.map((n, i) => (
+        <div key={i}>
+          {i === hostAt && <span className={styles.crown}>{"♛ "}</span>}
+          {n}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <Tooltip title={list} disableInteractive={true}>
+      {count}
+    </Tooltip>
+  );
+};
+
 /** One part of a game as rooms compare it ("Brawl: 3f9a1c"), with how the player's compares. */
 export const PartChip = ({
   label,
@@ -941,10 +974,7 @@ const PublicRoomsBlock = ({
                           {room.name ?? Messages.roomHost(room.hostName)}
                         </div>
                       )}
-                      <span className={styles.roomPlayers}>
-                        <PersonOutlineIcon style={{ fontSize: 16 }} />
-                        {Messages.roomPlayers(room.players, room.open)}
-                      </span>
+                      <RoomPlayersCount room={room} />
                       <span className={styles.roomAction}>
                         {own ? (
                           Messages.yourRoomLabel()

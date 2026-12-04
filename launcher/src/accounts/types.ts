@@ -480,6 +480,8 @@ export type PublicModRoom = {
   players: number;
   /** Open slots (the room's size). */
   open: number;
+  /** Its players' names in slot order, the host's among them. Absent from an older server. */
+  playerNames?: string[];
   /** The name its host gave it; absent: none. */
   name?: string | null;
   /** Its game runs (joining loads the host's); false: a lobby waiting for its start. Absent: an older server. */

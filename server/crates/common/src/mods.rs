@@ -423,6 +423,10 @@ pub struct PublicModRoom {
     pub host_badges: Vec<crate::badges::NameBadge>,
     pub players: u8,
     pub open: u8,
+    /// Its players' names in slot order, the host's among them: the launcher shows them over the
+    /// room's count. Absent from an older mm.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub player_names: Vec<String>,
     /// The host's name for it (`users.mods_room_name`); `None`: the launcher shows "alice's room".
     /// Absent from an older mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
