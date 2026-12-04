@@ -368,6 +368,13 @@ export type EmissaryFeatures = {
    * no extracted copy of the game. Absent in records from before it was read.
    */
   discImages?: boolean;
+  /**
+   * Its core names a mod of Project+ to mm as Dolphin does (BRAWL_ONLINE_BOOT_FILE: the file the
+   * netplay Dolphin would boot, docs/design/pplus-mods.md §2). A core before it says nothing of
+   * the build, which mm takes as Project+: a mod is never started in it. Absent in records from
+   * before it was read.
+   */
+  plusFamily?: boolean;
 };
 
 const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
@@ -375,6 +382,7 @@ const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
   core: "BRAWL_ONLINE_CORE",
   playback: "BRAWL_ONLINE_REPLAY_COMM",
   discImages: "--probe-disc",
+  plusFamily: "BRAWL_ONLINE_BOOT_FILE",
 };
 
 /** Whether `file` holds each of `markers` (read in chunks: the program is about 240 MB). */
@@ -402,7 +410,13 @@ async function fileHolds(file: string, markers: string[]): Promise<boolean[]> {
 
 /** Scans the program's files (CI's WiiCompiled, v0.6.0's engine DLLs or Linux program) for the feature switches' names. */
 export async function releaseFeatures(programDir: string): Promise<EmissaryFeatures> {
-  const found: Required<EmissaryFeatures> = { readOnlyCard: false, core: false, playback: false, discImages: false };
+  const found: Required<EmissaryFeatures> = {
+    readOnlyCard: false,
+    core: false,
+    playback: false,
+    discImages: false,
+    plusFamily: false,
+  };
   const names = await fs.promises.readdir(programDir).catch(() => [] as string[]);
   const targets = names.filter((n) =>
     // Emissary: the macOS program, in Emissary.app/Contents/MacOS.
@@ -514,6 +528,8 @@ export class EmissaryRecomp {
   private readonly discImagesFeature = new Map<string, boolean>();
   /** Images a program refused (`--probe-disc`): program, image, its size and time; not asked again. */
   private readonly probeRefused = new Set<string>();
+  /** Whether a version plays mods of Project+, for records from before current.json said (prepareForPlay). */
+  private readonly plusFamilyFeature = new Map<string, boolean>();
   /**
    * The engine this computer's loader names (missingEngine), asked once while the launcher runs:
    * never written down, so an install moved to another computer is asked again there.
@@ -796,10 +812,13 @@ export class EmissaryRecomp {
    * a release downloaded while the game ran is switched to, and a newer one is downloaded now
    * (`onJob`: its progress, for the Play button) before the game starts. Only ever before a start:
    * a running game is never stopped for an update (it is staged and played next time, setup.ts).
-   * Resolves to the program to start, or to why Dolphin plays instead.
+   * Resolves to the program to start, or to why Dolphin plays instead. `opts.plusFamily`: the game
+   * is a mod of Project+ (launchPlusFamilyDolphin), which only a release whose core names its build
+   * plays (EmissaryFeatures.plusFamily).
    */
   async prepareForPlay(
     onJob?: (job: EmissaryJob) => void,
+    opts: { plusFamily?: boolean } = {},
   ): Promise<{ exe: string; version: string } | { fallback: EmissaryFallback }> {
     if (!this.supported) {
       return { fallback: { reason: "status", status: "unavailable" } };
@@ -864,10 +883,26 @@ export class EmissaryRecomp {
       if (!s.installed.playsOnline) {
         return { fallback: { reason: "noOnline" } };
       }
+      if (opts.plusFamily && !(await this.playsPlusFamily(s.installed.version, exe))) {
+        this.log(`EmissaryRecomp ${s.installed.version}: its core can't name a mod's build to mm, Dolphin plays`);
+        return { fallback: { reason: "noMods" } };
+      }
       return { exe: await this.programToStart(exe, this.file(EMISSARY_PROGRAM_FOLDER)), version: s.installed.version };
     } finally {
       this.onJob = null;
     }
+  }
+
+  /** Whether the installed `version` (its program `exe`) plays mods of Project+: its record, else read once. */
+  private async playsPlusFamily(version: string, exe: string): Promise<boolean> {
+    const current = await this.readJson<Current>("current.json");
+    let plays = current?.version === version ? current.features?.plusFamily : undefined;
+    plays ??= this.plusFamilyFeature.get(version);
+    if (plays === undefined) {
+      plays = (await releaseFeatures(path.dirname(exe))).plusFamily === true;
+      this.plusFamilyFeature.set(version, plays);
+    }
+    return plays;
   }
 
   /** The playback program's portable root (EMISSARY_PLAYBACK_FOLDER). */
@@ -892,7 +927,9 @@ export class EmissaryRecomp {
    * Play's game is open: it runs from `playback/` (hard links of that version's files, with a
    * portable root of its own), so two of them never share a UserData.
    */
-  async prepareForPlayback(): Promise<{ exe: string; version: string } | { why: string }> {
+  async prepareForPlayback(
+    opts: { plusFamily?: boolean } = {},
+  ): Promise<{ exe: string; version: string } | { why: string }> {
     if (!this.supported) {
       return { why: "it isn't made for this computer" };
     }
@@ -919,6 +956,9 @@ export class EmissaryRecomp {
     }
     if (!playback) {
       return { why: `${current.version} can't play replays` };
+    }
+    if (opts.plusFamily && !(await this.playsPlusFamily(current.version, exe))) {
+      return { why: `${current.version} can't play mods of Project+` };
     }
     const versionDir = this.versionDir(current.version);
     const program = path.relative(versionDir, exe);
@@ -1293,7 +1333,8 @@ export class EmissaryRecomp {
     };
     this.log(
       `EmissaryRecomp ${release.version}: ${program}, read-only card ${record.features?.readOnlyCard}, ` +
-        `Brawl Online core ${record.features?.core}, playback ${record.features?.playback}` +
+        `Brawl Online core ${record.features?.core}, playback ${record.features?.playback}, ` +
+        `mods of Project+ ${record.features?.plusFamily}` +
         (release.manifest
           ? `, built from Brawl Online ${release.manifest.brawlOnline}, protocol ${release.manifest.protocol}`
           : ", no manifest"),

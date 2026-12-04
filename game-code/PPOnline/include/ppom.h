@@ -85,6 +85,7 @@ namespace PPOM {
         CMD_ROOM = 0xD0,          // rooms: RoomRequest, answered with RoomStatus
         CMD_RULESETS = 0xD1,      // v6: the Ruleset line's list, answered with RulesetList
         CMD_SPECIAL_ASSETS = 0xD2,  // v9: the Special Versus box's models, SpecialAssetsRequest
+        CMD_MENU_ARCHIVE = 0xD3,    // the rules menu's archive (room_rules.cpp), SpecialAssetsRequest
     };
 
     // CMD_SPECIAL_ASSETS (v9, docs/design/special-rules.md §5): the game's buffer for the box's
@@ -583,6 +584,7 @@ namespace PPOM {
         CssPick cssPicks[CSS_PADS];   // v14: seeded by the core on boot, updated by local human panels
     };                    // 0x1A0
 
+
     // ---- SESSION ----
 
     const int SESSION_PLAYERS = 4;   // by in-game port; 2 to 4 present, gaps allowed (P1, P3)
@@ -899,6 +901,46 @@ namespace PPOM {
                                   // Versus match (a sync test)
     };
 
+    // ---- BUILD ----
+    // What this build of the game can produce (build.cpp), game-written: P+, a mod of it with
+    // more characters, Brawl. Dolphin lets through only these when another machine or a file names
+    // a character (GameBridge / PeerData ValidCharKind); without it (seq 0, or a plugin from before
+    // 2026-11-14, whose header has zeroes where buildOff is) Dolphin takes P+ v3.2's own list.
+    // Named by the header's buildOff / buildSize, which were reserved: no version change, and no
+    // size or offset of the other sections changed. stageKinds came later (2026-11-16, REX's
+    // stage kinds reach 0x8A): Dolphin reads it only from a BUILD of 0x48 bytes or more, and
+    // checks stages by its own range without it.
+    struct Build {
+        u32 seq;              // bumped after each write, never 0 once written
+        u8 charKinds[32];     // bit (kind & 7) of byte (kind >> 3): a gmCharacterKind the character
+                              // select can lock in
+        u16 slots;            // the character select's slots (MuSelchkind ids below this; up
+                              // to 0x100)
+        u8 _pad[2];
+        u8 stageKinds[32];    // +0x28, same bits: a srStageKind on a page of the stage select
+                              // (Build::stagePageCount..); all 0 when no page has one
+        u32 profile;          // +0x48, Build::profile (build.h): what the build has of P+'s
+                              // codes and what the contract misses (bits 8-15; 0: it plays
+                              // online). Dolphin reads it from a BUILD of 0x4C bytes or more.
+    };                        // 0x4C
+
+    // LAYOUT (2026-11-16): where the plugin's own things go on this build's screens (layout.h).
+    // The plugin puts P+'s places there when it is loaded; for a build whose menu art is not
+    // P+'s, Dolphin writes the build's own over them, on the menus, from the `layout` of mm's
+    // hello-resp (the build's entry of mm's games table): only the groups the entry has (`set`
+    // says which; the others stay P+'s), then `seq` (0 while Dolphin has written none). Named by the header's layoutOff /
+    // layoutSize, which were reserved, and the block's last section: no version change, and no
+    // size or offset of the other sections changed.
+    enum { LAYOUT_SSS_LINE = 1, LAYOUT_CARD_PLATES = 2, LAYOUT_CSS_BAR = 4, LAYOUT_CSS_BUTTONS = 8 };
+    struct Layout {
+        u32 seq;
+        u32 set;                  // LAYOUT_* bits
+        f32 sssLine[5];           // +0x08
+        f32 cardPlates[3];        // +0x1C
+        f32 cssBar[14];           // +0x28
+        f32 cssButtons[4][7];     // +0x60
+    };                            // 0xD0
+
     // Offsets are from the header's own address.
     struct Header {
         u32 magic;
@@ -908,7 +950,9 @@ namespace PPOM {
         u16 sessionOff, sessionSize;
         u16 localOff, localSize;
         u16 debugOff, debugSize;
-        u32 _reserved[3];
+        u16 buildOff, buildSize;   // BUILD (0 in a plugin without it); these were reserved
+        u16 layoutOff, layoutSize; // LAYOUT (0 in a plugin without it); these were reserved
+        u32 _reserved;
     };                        // 0x24
 
     struct Block {
@@ -920,6 +964,8 @@ namespace PPOM {
         Local local;          // must follow the mailbox (one range excluded from rollback)
         Session session;
         Debug debug;
+        Build build;
+        Layout layout;
     };
 
     // The lock-in (LOCAL): write it and bump its sequence.

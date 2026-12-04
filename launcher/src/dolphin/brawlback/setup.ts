@@ -198,22 +198,22 @@ export default function setupBrawlbackIpc({
           void ipc_brawlbackState.main!.trigger(state).catch(log.error);
         },
       });
-      store.setOurSearch(ourSearchOf(socialClient.getState(), dolphinManager.isNetplayRunning()));
+      const isPPlusRunning = () => dolphinManager.isNetplayRunning() && dolphinManager.runningOtherGame() == null;
+      store.setOurSearch(ourSearchOf(socialClient.getState(), isPPlusRunning()));
     }
     return store;
   };
 
+  const isPPlusRunning = () => dolphinManager.isNetplayRunning() && dolphinManager.runningOtherGame() == null;
   dolphinManager.setBrawlbackMatch(() => store?.inMatch() ?? false);
   socialClient.onState((state) => {
-    brawlback().setOurSearch(ourSearchOf(state, dolphinManager.isNetplayRunning()));
+    brawlback().setOurSearch(ourSearchOf(state, isPPlusRunning()));
   });
   // A closed game searches nothing, whatever the social link last said.
   dolphinManager.events.subscribe((event) => {
     if (event.type === DolphinEventType.CLOSED && event.dolphinType === DolphinLaunchType.NETPLAY) {
       // The manager clears its instance right after it sends the event.
-      setImmediate(() =>
-        brawlback().setOurSearch(ourSearchOf(socialClient.getState(), dolphinManager.isNetplayRunning())),
-      );
+      setImmediate(() => brawlback().setOurSearch(ourSearchOf(socialClient.getState(), isPPlusRunning())));
     }
   });
   settingsManager.onSettingChange("isoPath", () => brawlback().discChanged());

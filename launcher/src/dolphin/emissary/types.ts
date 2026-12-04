@@ -57,6 +57,8 @@ export type EmissaryRelease = EmissaryAsset & {
 export type EmissaryFallback =
   | { reason: "status"; status: EmissaryStatus }
   | { reason: "noOnline" }
+  /** A mod of Project+ (mods/plus_family.ts), and the release's core can't name its build to mm. */
+  | { reason: "noMods" }
   | { reason: "updateFailed"; message: string };
 
 export type EmissaryJob = {

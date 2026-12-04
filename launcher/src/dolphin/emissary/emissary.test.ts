@@ -65,11 +65,14 @@ const releaseZip = (marker: string, online = true) =>
 // A release from EmissaryRecomp's CI: WiiCompiled.exe with Brawl Online's core, its DLLs, Sys/,
 // wii_bootstrap/ and a portable.txt + UserData of its own, in one top folder. `split`: a release
 // since the older CPUs' engine has a download of its own (its loader answers --engine).
-const ciZip = (marker: string, { core = true, playback = true, split = false, images = false } = {}) =>
+const ciZip = (
+  marker: string,
+  { core = true, playback = true, split = false, images = false, plusFamily = false } = {},
+) =>
   zipOf({
     "EmissaryRecomp/WiiCompiled.exe": `exe ${marker} BRAWL_SD_VOLATILE_WRITES${core ? " BRAWL_ONLINE_CORE" : ""}${
       core && playback ? " BRAWL_ONLINE_REPLAY_COMM" : ""
-    }${split ? " --engine" : ""}${images ? " --probe-disc" : ""}`,
+    }${core && plusFamily ? " BRAWL_ONLINE_BOOT_FILE" : ""}${split ? " --engine" : ""}${images ? " --probe-disc" : ""}`,
     ...(split ? { "EmissaryRecomp/engine_usa.dll": `v3 ${marker}` } : {}),
     "EmissaryRecomp/SDL3.dll": "sdl",
     "EmissaryRecomp/Sys/files.txt": "sys",
@@ -616,6 +619,19 @@ describe("EmissaryRecomp", () => {
     await expect(em.engineForPlay()).rejects.toThrow(/can't play online yet/);
   });
 
+  it("plays a mod of Project+ only on a release whose core names its build", async () => {
+    latest = { tag: "v0.7.0", zip: await ciZip("0.7.0") };
+    const em = make();
+    await em.install();
+    expect(await em.prepareForPlay()).toMatchObject({ version: "v0.7.0" });
+    expect(await em.prepareForPlay(undefined, { plusFamily: true })).toEqual({ fallback: { reason: "noMods" } });
+
+    latest = { tag: "v0.7.1", zip: await ciZip("0.7.1", { plusFamily: true }) };
+    await em.remove();
+    await em.install();
+    expect(await em.prepareForPlay(undefined, { plusFamily: true })).toMatchObject({ version: "v0.7.1" });
+  });
+
   it("keeps the release that plays when the latest is for another launcher protocol", async () => {
     const fits = { version: "v0.7.0", brawlOnline: "x", protocol: EMISSARY_PROTOCOL };
     latest = { tag: "v0.7.0", zip: await ciZip("0.7.0"), manifest: fits };
@@ -810,6 +826,12 @@ describe("EmissaryRecomp", () => {
     latest = { tag: "v0.7.1", zip: await ciZip("0.7.1", { core: false }) };
     await em.install();
     expect(await em.prepareForPlayback()).toEqual({ why: "v0.7.1 can't play online" });
+    latest = { tag: "v0.7.2", zip: await ciZip("0.7.2") };
+    await em.install();
+    expect(await em.prepareForPlayback({ plusFamily: true })).toEqual({ why: "v0.7.2 can't play mods of Project+" });
+    latest = { tag: "v0.7.3", zip: await ciZip("0.7.3", { plusFamily: true }) };
+    await em.install();
+    expect(await em.prepareForPlayback({ plusFamily: true })).toMatchObject({ version: "v0.7.3" });
   });
 
   it("reads whether a release plays replays when its record is from before", async () => {
@@ -1036,6 +1058,7 @@ describe("release manifest and features", () => {
         core: true,
         playback: false,
         discImages: false,
+        plusFamily: false,
       });
       await fs.promises.writeFile(path.join(dir, "WiiCompiled.exe"), "BRAWL_ONLINE_IPC BRAWL_SD_VOLATILE_WRITES");
       expect(await releaseFeatures(dir)).toEqual({
@@ -1043,13 +1066,29 @@ describe("release manifest and features", () => {
         core: false,
         playback: false,
         discImages: false,
+        plusFamily: false,
       });
       // The switch may be in a DLL (CI's engine_usa.dll has the core).
       await fs.promises.writeFile(
         path.join(dir, "engine_usa.dll"),
         "BRAWL_ONLINE_CORE BRAWL_ONLINE_REPLAY_COMM --probe-disc",
       );
-      expect(await releaseFeatures(dir)).toEqual({ readOnlyCard: true, core: true, playback: true, discImages: true });
+      expect(await releaseFeatures(dir)).toEqual({
+        readOnlyCard: true,
+        core: true,
+        playback: true,
+        discImages: true,
+        plusFamily: false,
+      });
+      // A core that names a mod's build (BRAWL_ONLINE_BOOT_FILE) plays mods of Project+.
+      await fs.promises.writeFile(path.join(dir, "engine_usa.dll"), "BRAWL_ONLINE_CORE BRAWL_ONLINE_BOOT_FILE");
+      expect(await releaseFeatures(dir)).toEqual({
+        readOnlyCard: true,
+        core: true,
+        playback: false,
+        discImages: false,
+        plusFamily: true,
+      });
       // macOS: Emissary.app/Contents/MacOS/Emissary.
       const macos = path.join(dir, "MacOS");
       await fs.promises.mkdir(macos);
@@ -1059,6 +1098,7 @@ describe("release manifest and features", () => {
         core: true,
         playback: false,
         discImages: false,
+        plusFamily: false,
       });
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true });

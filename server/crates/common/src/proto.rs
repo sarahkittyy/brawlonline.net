@@ -110,6 +110,15 @@ pub struct CreateTicket {
     /// the field ([`crate::client_engine::NETCODE_BEFORE_FIELD`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netcode: Option<u32>,
+    /// The build of the game the ticket's game runs (`<folder>:<hash>`, the core's
+    /// `Online/GameBuild.h`; `docs/design/pplus-mods.md` §2): mm pairs only tickets of one build.
+    /// Empty from builds older than the field: P+.
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "crate::rooms::string_or_empty"
+    )]
+    pub game: String,
     #[serde(default)]
     pub ip_address_lan: String,
     /// The token of the game's IPv6 probes (`common::probe6`): mm tells the match's players the

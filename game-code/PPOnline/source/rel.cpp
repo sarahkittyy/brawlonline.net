@@ -1,8 +1,122 @@
 // Syriinge 0.6.0 plugin entry (same convention as P+ v3.2's own plugins and
 // Brawlback-Online@project-plus-fork): _prolog(CoreApi*) runs the global constructors,
 // installs our hooks and returns the plugin metadata to sy_core.
+#include <OS/OSCache.h>
+#include <gf/gf_module.h>
 #include <sy_core.h>
 #include "online.h"
+
+// The fix of P+ 3.2.1's inline hook stubs for our hooks in modules (the loader's fixInlineStub
+// and fixStub, game-code/PPOnlineLoader/source/loader.cpp, say what it is). The loader makes it
+// for hooks in main.dol as it places them; a hook in a module is placed by sy_core each time the
+// module loads, so it is made here, in a module load callback that runs after sy_core's own (it
+// is subscribed after sy_core's syInit). Here and not in the loader: nothing of the loader runs
+// once its _prolog has returned (a build's waiting room may overwrite it).
+namespace RelStubs {
+    const u32 LWZ_R0_8 = 0x80010008;    // lwz r0,0x8(r1)
+    const u32 LWZ_R0_94 = 0x80010094;   // lwz r0,0x94(r1)
+    const int MAX = 64;
+
+    struct Hook {
+        u32 offset;
+        int moduleId;
+        u32 replacement;
+    };
+    static Hook s_hooks[MAX];
+    static int s_count = 0;
+    static CoreApi* s_api = 0;
+
+    // A branch's target (`b`/`bl`, relative), or 0.
+    static u32 branchTarget(u32 at, u32 link)
+    {
+        const u32 w = *(const u32*)at;
+        if ((w & 0xFC000003) != (0x48000000 | link)) return 0;
+        s32 disp = (s32)(w & 0x03FFFFFC);
+        if (disp & 0x02000000) disp -= 0x04000000;
+        return at + (u32)disp;
+    }
+
+    // `target` holds sy_core's "b stub"; the stub's bl, 0x18 bytes in, goes to the loader's thunk
+    // for `replacement` (lis r12 / ori r12 with its address). Anything else is left alone.
+    static void fix(u32 target, u32 replacement)
+    {
+        const u32 stub = branchTarget(target, 0);
+        if (!stub) return;
+        u32* bl = (u32*)(stub + 0x18);
+        const u32 thunk = branchTarget((u32)bl, 1);
+        if (!thunk) return;
+        const u32* t = (const u32*)thunk;
+        if (t[0] != (0x3D800000 | (replacement >> 16)) || t[1] != (0x618C0000 | (replacement & 0xFFFF)))
+            return;
+        if (bl[1] != LWZ_R0_8 || bl[3] != LWZ_R0_94) return;   // v3.2.0's order already
+        bl[1] = LWZ_R0_94;
+        bl[3] = LWZ_R0_8;
+        DCFlushRange(bl, 16);
+        ICInvalidateRange(bl, 16);
+    }
+
+    static void onModuleLoaded(gfModuleInfo* info)
+    {
+        gfModuleHeader* header = info->m_module->header;
+        const u32 text = header->getTextSectionAddr();
+        for (int i = 0; i < s_count; i++) {
+            if (s_hooks[i].moduleId == (int)header->id) fix(text + s_hooks[i].offset, s_hooks[i].replacement);
+        }
+    }
+
+    // The CoreApi the plugin's install sees: the loader's, with each module inline hook noted.
+    // Laid out as CoreApi (a class with the same virtual functions in the same order), as the
+    // loader's ThunkApi is.
+    // (Its functions are defined below the class, not in it: functions defined in a class are
+    // inline, and each inline one, the vtable and its RTTI would be a COMDAT group, which elf2rel
+    // makes a section of the REL. GameBridge takes a plugin of at most 32 sections.)
+    class Api {
+    public:
+        virtual void syInlineHook(const u32 address, const void* replacement);
+        virtual void syInlineHookRel(const u32 offset, const void* replacement, int moduleId);
+        virtual void sySimpleHook(const u32 address, const void* replacement);
+        virtual void sySimpleHookRel(const u32 offset, const void* replacement, int moduleId);
+        virtual void syReplaceFunc(const u32 address, const void* replacement, void** original);
+        virtual void syReplaceFuncRel(const u32 offset, const void* replacement, void** original, int moduleId);
+        virtual void moduleLoadEventSubscribe(SyringeCore::ModuleLoadCB cb);
+    };
+
+    void Api::syInlineHook(const u32 address, const void* replacement)
+    {
+        s_api->syInlineHook(address, replacement);
+    }
+    void Api::syInlineHookRel(const u32 offset, const void* replacement, int moduleId)
+    {
+        s_api->syInlineHookRel(offset, replacement, moduleId);
+        if (s_count < MAX) {
+            Hook& h = s_hooks[s_count++];
+            h.offset = offset;
+            h.moduleId = moduleId;
+            h.replacement = (u32)replacement;
+        }
+    }
+    void Api::sySimpleHook(const u32 address, const void* replacement)
+    {
+        s_api->sySimpleHook(address, replacement);
+    }
+    void Api::sySimpleHookRel(const u32 offset, const void* replacement, int moduleId)
+    {
+        s_api->sySimpleHookRel(offset, replacement, moduleId);
+    }
+    void Api::syReplaceFunc(const u32 address, const void* replacement, void** original)
+    {
+        s_api->syReplaceFunc(address, replacement, original);
+    }
+    void Api::syReplaceFuncRel(const u32 offset, const void* replacement, void** original, int moduleId)
+    {
+        s_api->syReplaceFuncRel(offset, replacement, original, moduleId);
+    }
+    void Api::moduleLoadEventSubscribe(SyringeCore::ModuleLoadCB cb)
+    {
+        s_api->moduleLoadEventSubscribe(cb);
+    }
+    static Api s_wrapped;
+}
 
 namespace Syringe {
     const PluginMeta META = {
@@ -26,7 +140,9 @@ namespace Syringe {
         for (PFN_voidfunc* ctor = _ctors; *ctor; ctor++) {
             (*ctor)();
         }
-        Online::install(api);
+        RelStubs::s_api = api;
+        Online::install((CoreApi*)&RelStubs::s_wrapped);
+        api->moduleLoadEventSubscribe(RelStubs::onModuleLoaded);
         return &META;
     }
 

@@ -673,6 +673,7 @@ mod tests {
             room_name: None,
             pair_room: false,
             netcode: common::client_engine::NETCODE,
+            game: String::new(),
         }
     }
 
