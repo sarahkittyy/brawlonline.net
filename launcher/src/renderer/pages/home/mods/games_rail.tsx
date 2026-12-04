@@ -11,6 +11,7 @@ import SortByAlphaRoundedIcon from "@mui/icons-material/SortByAlphaRounded";
 import StarBorderRoundedIcon from "@mui/icons-material/StarBorderRounded";
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
 import Button from "@mui/material/Button";
+import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -69,7 +70,9 @@ const ORDERS: { order: GameOrder; label: () => string; icon: ReactNode }[] = [
  * games' pictures, each with how many play it in the corner; open it is their names. A click picks a game for the
  * panel; the star on its picture's top left corner (hollow, while the row is hovered) pins it to the top; a right click has
  * Play offline (Sarah's board, 2026-12-02: "you should be able to right click any game in the "other games" tab and
- * click "Play Offline""), its folder and, for a downloaded game, Delete locally.
+ * click "Play Offline""), its folder and, for a downloaded game, Delete locally. Under them, a game on this computer
+ * shows its disc's hash in grey, as a room's row says it ("Brawl: 1a2b3c"), not a button (Sarah's board, 2026-12-04:
+ * "after all the options, a separator, and then the disk hash, grey so its not a button").
  */
 export const GamesRail = (props: GamesRailProps) => {
   const { items, open } = props;
@@ -298,6 +301,13 @@ export const GamesRail = (props: GamesRailProps) => {
             {Messages.megabytes(menu.item.entry ? gameDownloadBytes(menu.item.entry.game) : 0)}
           </MenuItem>
         )}
+        {menu?.item.build?.parts?.disc && [
+          <Divider key="hash-line" />,
+          // Not a MenuItem: no tabindex, so the arrow keys pass over it.
+          <li key="hash" className={styles.menuHash} data-testid="game-disc-hash">
+            {Messages.partHash(Messages.discPart(menu.item.build.gameId ?? undefined), menu.item.build.parts.disc)}
+          </li>,
+        ]}
       </Menu>
     </aside>
   );

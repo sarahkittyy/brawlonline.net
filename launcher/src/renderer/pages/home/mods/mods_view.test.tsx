@@ -314,6 +314,37 @@ describe("ModsView", () => {
     expect(p.onRemoveBuild).toHaveBeenCalledWith(nsmbw);
   });
 
+  it("ends a game's right click with its disc's hash, in grey and not an item", () => {
+    const disc = "1a2b3c4d" + "0".repeat(32);
+    const rex: ModBuild = {
+      ...minus,
+      id: "rex",
+      name: "REX",
+      gameId: "RSBE01",
+      parts: { disc, launcher: null, sd: true },
+    };
+    const mkw: ModBuild = { ...nsmbw, id: "mkw", parts: { disc: "9".repeat(40), launcher: null, sd: false } };
+    const { getByTestId, queryByTestId } = render(
+      <ModsView {...props({ builds: [rex, mkw, nsmbw], running: false, status: null })} />,
+    );
+    const row = (key: string) => getByTestId("games-rail").querySelector(`[data-game="${key}"]`) as HTMLElement;
+    fireEvent.contextMenu(row("game:rex"));
+    const hash = getByTestId("game-disc-hash");
+    // As the room's row says it, so the two can be compared.
+    expect(hash.textContent).toBe(Messages.partHash("Brawl", disc));
+    expect(hash.getAttribute("role")).toBeNull();
+    expect(hash.hasAttribute("tabindex")).toBe(false);
+    // After the items, a line between.
+    expect(hash.previousElementSibling?.tagName).toBe("HR");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.contextMenu(row("game:mkw"));
+    expect(getByTestId("game-disc-hash").textContent).toBe(Messages.partHash("Disc", "9".repeat(40)));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    // Not hashed yet: no hash, no line.
+    fireEvent.contextMenu(row("game:nsmbw"));
+    expect(queryByTestId("game-disc-hash")).toBeNull();
+  });
+
   it("plays any game offline from its right click, a catalog game not downloaded too, and not while one runs", () => {
     const entry = {
       game: {
