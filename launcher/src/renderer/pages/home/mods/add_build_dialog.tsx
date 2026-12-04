@@ -39,8 +39,7 @@ export type AddBuildInitial = {
   /** The game plays on the Brawl disc set in Settings (a Brawl mod; `followBrawlDisc` in mods_manager.ts): its disc
    * is not shown, unless it is missing. */
   settingsDisc?: boolean;
-  /** The Brawl disc set in Settings: a new game's disc until another is selected (most games added here are Brawl
-   * mods). */
+  /** The Brawl disc set in Settings: an empty disc box offers it ("Use my Brawl disc"), for a Brawl mod. */
   brawlDisc?: string | null;
   /** A built-in game being edited (Brawl Online's own P+, or Brawl): its files are not the player's
    * to change, only its save. */
@@ -146,7 +145,7 @@ export const AddBuildDialog = ({
   useEffect(() => {
     if (initial) {
       setName(initial.name);
-      setDiscPath(initial.discPath ?? (initial.kind === "game" ? initial.brawlDisc ?? null : null));
+      setDiscPath(initial.discPath);
       setLauncherPath(initial.launcherPath);
       setSdPath(initial.sdPath);
       setAdding(false);
@@ -241,6 +240,13 @@ export const AddBuildDialog = ({
             placeholder={Messages.discHelp()}
             onSelect={setDiscPath}
             options={{ filters: DISC_FILTERS }}
+            endAdornment={
+              !discPath && initial?.brawlDisc ? (
+                <Button size="small" onClick={() => setDiscPath(initial.brawlDisc ?? null)}>
+                  {Messages.myBrawlDisc()}
+                </Button>
+              ) : undefined
+            }
             error={missing("disc", discPath)}
           />
           {missingNote("disc", discPath, Messages.discMissing())}

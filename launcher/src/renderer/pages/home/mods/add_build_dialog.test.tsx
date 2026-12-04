@@ -47,11 +47,11 @@ describe("AddBuildDialog", () => {
     expect(gone.getByText(Messages.disc()).parentElement!.hidden).toBe(false);
   });
 
-  it("starts a new game on the Brawl disc set in Settings, so a mod needs only its launcher", async () => {
+  it("offers the Brawl disc set in Settings in an empty disc box, until a disc is in it", async () => {
     const showOpenDialog = vi.fn(async () => ({ canceled: false, filePaths: ["D:/Mods/boot.elf"] }));
     (window as any).electron = { common: { showOpenDialog } };
     const onAdd = vi.fn(async () => undefined);
-    const { getAllByText, getByText, getByDisplayValue } = render(
+    const { getAllByText, getByText, getByDisplayValue, queryByText } = render(
       <AddBuildDialog
         initial={{
           kind: "game",
@@ -65,17 +65,30 @@ describe("AddBuildDialog", () => {
         onAdd={onAdd}
       />,
     );
+    expect((getByText(Messages.add()) as HTMLButtonElement).closest("button")!.disabled).toBe(true);
+    fireEvent.click(getByText(Messages.myBrawlDisc()));
     expect(getByDisplayValue("E:/Brawl.iso")).toBeTruthy();
+    expect(queryByText(Messages.myBrawlDisc())).toBeNull();
     // The launcher's Select (the second of the three).
     fireEvent.click(getAllByText("Select")[1]);
     await vi.waitFor(() => expect(getByDisplayValue("D:/Mods/boot.elf")).toBeTruthy());
-    expect((getByText(Messages.add()) as HTMLButtonElement).closest("button")!.disabled).toBe(false);
     fireEvent.click(getByText(Messages.add()));
     await vi.waitFor(() =>
       expect(onAdd).toHaveBeenCalledWith(
         expect.objectContaining({ discPath: "E:/Brawl.iso", launcherPath: "D:/Mods/boot.elf" }),
       ),
     );
+  });
+
+  it("offers no Brawl disc when Settings has none", () => {
+    const { queryByText } = render(
+      <AddBuildDialog
+        initial={{ kind: "game", name: "", discPath: null, launcherPath: null, sdPath: null, brawlDisc: null }}
+        onClose={() => undefined}
+        onAdd={async () => undefined}
+      />,
+    );
+    expect(queryByText(Messages.myBrawlDisc())).toBeNull();
   });
 
   it("says nothing of a game whose files are all there", () => {

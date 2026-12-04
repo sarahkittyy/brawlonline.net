@@ -68,3 +68,19 @@ export const DiscMissing = () => (
     save={save({ folder, files: 0, bytes: 0, modified: null })}
   />
 );
+
+/** "Add game": the empty disc box offers the Brawl disc set in Settings. */
+export const AddGame = () => (
+  <AddBuildDialog
+    initial={{
+      kind: "game",
+      name: "",
+      discPath: null,
+      launcherPath: null,
+      sdPath: null,
+      brawlDisc: "C:/Users/me/Downloads/Super Smash Bros. Brawl (USA, Canada) (Rev 2).iso",
+    }}
+    onClose={noop}
+    onAdd={async () => undefined}
+  />
+);
