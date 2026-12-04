@@ -1,3 +1,4 @@
+import type { SendResult } from "@social/types";
 import type React from "react";
 import { create } from "zustand";
 import { combine } from "zustand/middleware";
@@ -10,7 +11,14 @@ import { useAccount } from "@/lib/hooks/use_account";
  */
 export type PlayerMenuName = { uid: string; displayName: string; connectCode?: string; country?: string | null };
 
-export type PlayerMenuRequest = { player: PlayerMenuName; x: number; y: number; showMessage: boolean };
+export type PlayerMenuRequest = {
+  player: PlayerMenuName;
+  x: number;
+  y: number;
+  showMessage: boolean;
+  /** Opened on a chat line or a chat's name: the menu offers Report message, which calls this. */
+  report?: () => Promise<SendResult>;
+};
 
 /**
  * The one player menu every hover-card name opens (the online list's own menu, from anywhere): the rooms' names,
@@ -29,7 +37,11 @@ export const usePlayerMenu = create(
  */
 export function usePlayerMenuOpener(
   player: { uid?: string; displayName: string; connectCode?: string; country?: string | null } | undefined,
-  { showMessage = true, enabled = true }: { showMessage?: boolean; enabled?: boolean } = {},
+  {
+    showMessage = true,
+    enabled = true,
+    report,
+  }: { showMessage?: boolean; enabled?: boolean; report?: () => Promise<SendResult> } = {},
 ): ((e: React.MouseEvent) => void) | undefined {
   const me = useAccount((s) => (s.user != null && s.userData?.playKey != null ? s.user.uid : undefined));
   const open = usePlayerMenu((s) => s.open);
@@ -45,6 +57,7 @@ export function usePlayerMenuOpener(
       x: e.clientX,
       y: e.clientY,
       showMessage,
+      report,
     });
   };
 }

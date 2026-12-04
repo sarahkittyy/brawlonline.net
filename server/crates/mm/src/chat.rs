@@ -252,11 +252,7 @@ impl ChatBook {
     /// two or more (a player whose opponent left is on the CSS alone until they search again or
     /// leave it). For the launcher's "X in game" under Play unranked / Play ranked.
     pub fn match_players(&self, mode: Mode) -> usize {
-        self.groups
-            .values()
-            .filter(|g| g.mode == Some(mode) && g.members.len() >= 2)
-            .map(|g| g.members.len())
-            .sum()
+        self.groups.values().filter(|g| g.mode == Some(mode) && g.members.len() >= 2).map(|g| g.members.len()).sum()
     }
 
     /// The match groups that still have two or more members (as [`Self::match_players`] counts
@@ -612,32 +608,7 @@ impl ChatBook {
 /// cleaned for reading (the signed text is kept as hex too, since it may hold anything, NUL
 /// included, that jsonb cannot), the reason cleaned.
 pub fn report_row(r: &ChatReportRecord, keys: &[[u8; 32]]) -> common::db::NewChatReport {
-    let from = r.reported.to_string();
-    let mut verified = 0;
-    let messages: Vec<serde_json::Value> = r
-        .messages
-        .iter()
-        .map(|m| {
-            let ok = keys.iter().any(|k| chat::verify_message(k, &r.group, &from, m.seq, m.text.as_bytes(), &m.sig));
-            verified += ok as i32;
-            serde_json::json!({
-                "seq": m.seq,
-                "text": chat::clean_text(m.text.as_bytes(), chat::MAX_TEXT_CODE_POINTS).unwrap_or_default(),
-                "raw": hex::encode(m.text.as_bytes()),
-                "sig": hex::encode(m.sig),
-                "verified": ok,
-            })
-        })
-        .collect();
-    common::db::NewChatReport {
-        reporter: r.reporter,
-        reported: r.reported,
-        group_id: r.group.clone(),
-        reason: chat::clean_text(r.reason.as_bytes(), chat::MAX_REASON_BYTES).unwrap_or_default(),
-        total: messages.len() as i32,
-        messages: serde_json::Value::Array(messages),
-        verified,
-    }
+    chat::signed_report_row(r.reporter, r.reported, &r.group, &r.reason, &r.messages, keys)
 }
 
 #[cfg(test)]

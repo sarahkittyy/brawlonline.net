@@ -65,6 +65,9 @@ const INVITE_WINDOWS: [Window; 2] =
 pub const INVITE_TTL: Duration = Duration::from_secs(120);
 /// Invites from one account to another.
 const INVITE_PAIR_WINDOWS: [Window; 1] = [Window::new(1, Duration::from_secs(5))];
+/// Chat reports per account (global chat lines and DMs together), as mm's `chat-report` and
+/// spectator chat allow.
+const REPORT_WINDOWS: [Window; 1] = [Window::new(5, Duration::from_secs(3600))];
 
 pub const HEADER_CHAT_KEY: &str = "x-chat-key";
 pub const HEADER_CHAT_KX: &str = "x-chat-kx";
@@ -297,6 +300,7 @@ struct Hub {
     /// The global chat's last lines, oldest first (`welcome` sends them).
     chat: VecDeque<GlobalLine>,
     chat_rate: RateLimiter<String>,
+    reports: RateLimiter<String>,
 }
 
 /// What an invite asks the invitee to join.
@@ -338,6 +342,7 @@ pub enum SocialError {
     RoomFull,
     AlreadyInRoom,
     NoInvite,
+    TooManyReports(Duration),
 }
 
 impl From<SocialError> for ApiError {
@@ -355,6 +360,7 @@ impl From<SocialError> for ApiError {
             SocialError::RoomFull => ApiError::conflict("room_full", "Your room has no open slot."),
             SocialError::AlreadyInRoom => ApiError::conflict("already_in_room", "That player is already in your room."),
             SocialError::NoInvite => ApiError::new(StatusCode::NOT_FOUND, "no_invite", "That invite has expired."),
+            SocialError::TooManyReports(w) => rate(w, "Too many reports. Try later."),
         }
     }
 }
@@ -382,6 +388,7 @@ impl SocialHub {
                 pending: HashMap::new(),
                 chat: VecDeque::new(),
                 chat_rate: RateLimiter::new(&CHAT_WINDOWS),
+                reports: RateLimiter::new(&REPORT_WINDOWS),
             }),
             limits,
         }
@@ -481,6 +488,14 @@ impl SocialHub {
             hub.chat_rate.check(&uid.to_string(), now).map_err(SocialError::TooFast)?;
         }
         Ok(member)
+    }
+
+    /// Counts a chat report (a global chat line's or a DM's) against `uid`'s report limit.
+    pub fn report_check(&self, uid: &str, now: Instant) -> Result<(), SocialError> {
+        if self.limits {
+            self.hub.lock().unwrap().reports.check(&uid.to_string(), now).map_err(SocialError::TooManyReports)?;
+        }
+        Ok(())
     }
 
     /// Sends a global chat line to every launcher and keeps it for `welcome`. A `muted` author's
@@ -833,6 +848,58 @@ pub async fn dm(State(state): State<AppState>, headers: HeaderMap, Json(body): J
         .filter(|b| b.len() >= MIN_BOX_BYTES)
         .ok_or_else(|| ApiError::bad_request("invalid", "Invalid message."))?;
     state.social.dm(&user.uid.to_string(), &body.to, &sealed, user.chat_muted_at.is_some(), Instant::now())?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /v1/social/dm/report {from, reason?, messages}` → 204: a player reports DMs `from` sent
+/// them (Sarah's board, 2026-12-04: "report message ... for global chat and in-launcher dms").
+/// `messages` is mm's `chat-report` list (`docs/chat-protocol.md` §3: `{seq, text, sig}`, at most
+/// 20, the text as it came out of the box) in the conversation's group, which accounts names
+/// itself (`dm-<lo>-<hi>`), so a report only ever proves lines of the reporter's own conversation.
+/// Each signature is checked against `from`'s identity keys and the report is stored in
+/// `chat_reports` like an in-game one (`admin chat-reports`, the board's Chat reports). Lines
+/// without a signature (history from before launchers kept them) aren't sent; a report with none
+/// is still stored.
+pub async fn report_dm(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(mut body): Json<serde_json::Value>,
+) -> ApiResult<StatusCode> {
+    let user = current_user(&state, &headers).await?;
+    let me = user.uid.to_string();
+    let invalid = || ApiError::bad_request("invalid", "Invalid message.");
+    let from = body.get("from").and_then(|f| f.as_str()).filter(|f| is_uid(f)).ok_or_else(invalid)?.to_string();
+    if from == me {
+        return Err(SocialError::ToSelf.into());
+    }
+    let group = dm_group(&me, &from);
+    body["group"] = serde_json::Value::String(group.clone());
+    let common::chat::ChatRequest::Report { reason, messages, .. } =
+        common::chat::ChatRequest::parse(common::chat::CHAT_REPORT, &body).map_err(|_| invalid())?
+    else {
+        return Err(invalid());
+    };
+    let reported = uuid::Uuid::parse_str(&from).map_err(|_| invalid())?;
+    state.social.report_check(&me, Instant::now())?;
+    let keys = common::db::fetch_chat_keys(&state.pool, reported).await.unwrap_or_else(|e| {
+        // Stored anyway, with nothing verified: the report is not lost.
+        tracing::error!(%reported, "reading chat keys failed: {e}");
+        Vec::new()
+    });
+    let reporter = user.uid;
+    let row = tokio::task::spawn_blocking(move || {
+        common::chat::signed_report_row(reporter, reported, &group, &reason, &messages, &keys)
+    })
+    .await
+    .map_err(|e| {
+        tracing::error!("checking a DM report failed: {e}");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "Couldn't send the report. Try again later.")
+    })?;
+    common::db::insert_chat_report(&state.pool, &row).await.map_err(|e| {
+        tracing::error!("storing a DM report failed: {e}");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "Couldn't send the report. Try again later.")
+    })?;
+    tracing::info!(%reporter, %reported, verified = row.verified, total = row.total, "DM report stored");
     Ok(StatusCode::NO_CONTENT)
 }
 

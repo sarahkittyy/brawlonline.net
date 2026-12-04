@@ -87,7 +87,15 @@ export type ChatLine = {
   text: string;
   /** Unix ms. */
   at: number;
+  /** A received line's signature, kept so the line can be reported (absent on lines saved before it was kept). */
+  proof?: ChatProof;
 };
+
+/**
+ * What proves who sent a DM line (docs/chat-protocol.md §4): its sequence number (decimal), the sender's signature
+ * (hex) and, when the cleaner changed the text, the text as it was signed.
+ */
+export type ChatProof = { seq: string; sig: string; raw?: string };
 
 /**
  * Older lines of a conversation, from the history on disk (docs/social-protocol.md §8), oldest
@@ -268,6 +276,10 @@ export interface SocialApi {
   loadOlderGlobal(): Promise<void>;
   /** An admin removes a global chat line for everyone. */
   deleteGlobal(id: number): Promise<SendResult>;
+  /** Reports a global chat line (it goes to the server's chat reports, with the lines before it). */
+  reportGlobal(id: number): Promise<SendResult>;
+  /** Reports `uid`'s DMs: the newest signed lines they sent among `lines` (up to the reported one), at most 20. */
+  reportDm(uid: string, lines: ChatLine[]): Promise<SendResult>;
   onStateChange(handle: (state: SocialState) => void): () => void;
   onEvent(handle: (event: SocialEvent) => void): () => void;
 }

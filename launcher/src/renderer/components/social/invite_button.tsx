@@ -1,7 +1,7 @@
 import type { BadgePlace } from "@common/badges";
 import MailOutlinedIcon from "@mui/icons-material/MailOutlined";
 import Tooltip from "@mui/material/Tooltip";
-import type { SocialPlayer } from "@social/types";
+import type { SendResult, SocialPlayer } from "@social/types";
 import { clsx } from "clsx";
 
 import { UserName } from "@/components/user_name/user_name";
@@ -66,12 +66,15 @@ export const PlayerName = ({
   profileLink = false,
   showFlag = false,
   titleMenu = false,
+  titleReport,
   badgePlace,
 }: {
   player: SocialPlayer;
   profileLink?: boolean;
   showFlag?: boolean;
   titleMenu?: boolean;
+  /** With `titleMenu`: the menu offers Report message, which calls this. */
+  titleReport?: () => Promise<SendResult>;
   /** The badges for this place before the name (docs/design/profiles.md §10). */
   badgePlace?: BadgePlace;
 }) => (
@@ -82,6 +85,7 @@ export const PlayerName = ({
     badgePlace={badgePlace}
     playerMenu={titleMenu}
     menuMessage={false}
+    menuReport={titleReport}
     className={styles.playerName}
     classes={{ name: styles.displayName, code: styles.tag }}
   />

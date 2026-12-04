@@ -39,7 +39,8 @@ const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: "nume
 
 /**
  * The launchers' global chat under the online list (docs/design/global-chat.md). Each line is its author's main, name
- * (a click or a right click opens the player's menu) and the text, as plain text (links aren't clickable). The
+ * (a click or a right click opens the player's menu, with Report message for that line; so does a right click on the
+ * text) and the text, as plain text (links aren't clickable). The
  * player's own line shows at once, dimmed until the server has it. Ignored players' lines don't show. On an admin
  * account a hovered line has a delete button. Scrolling up reads older lines; the view follows new lines only while
  * it is at the bottom, and "Back to bottom" shows while it isn't. The line above it drags its height; the arrow folds
@@ -229,7 +230,8 @@ const ChatBody = () => {
   const openMenu = (line: GlobalChatLine, e: React.MouseEvent) => {
     e.preventDefault();
     if (line.author.uid !== you) {
-      setMenu({ player: line.author, x: e.clientX, y: e.clientY });
+      const report = () => window.electron.social.reportGlobal(line.id);
+      setMenu({ player: line.author, x: e.clientX, y: e.clientY, ...(!line.pending && { report }) });
     }
   };
 
@@ -256,7 +258,9 @@ const ChatBody = () => {
                   <MainSlot main={line.author.main} icon={line.author.mainIcon} iconLabel={line.author.mainIconLabel} />
                   <span className={styles.name}>{line.author.displayName}</span>
                 </button>
-                <span className={styles.text}>{line.text}</span>
+                <span className={styles.text} onContextMenu={(e) => openMenu(line, e)}>
+                  {line.text}
+                </span>
                 {admin && !line.pending && (
                   <Tooltip title={Messages.deleteMessage()} placement="top" disableInteractive={true}>
                     <IconButton

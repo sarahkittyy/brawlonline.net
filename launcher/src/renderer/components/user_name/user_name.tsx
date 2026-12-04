@@ -1,5 +1,6 @@
 import type { BadgePlace, NameBadge } from "@common/badges";
 import { countryName } from "@common/profile";
+import type { SendResult } from "@social/types";
 import { clsx } from "clsx";
 
 import { Flag } from "@/components/flag/flag";
@@ -49,6 +50,7 @@ export const UserName = ({
   hoverCard = true,
   playerMenu = true,
   menuMessage = true,
+  menuReport,
   className,
   classes,
 }: {
@@ -72,12 +74,18 @@ export const UserName = ({
   playerMenu?: boolean;
   /** The menu offers Message (not in that player's own chat window). */
   menuMessage?: boolean;
+  /** The menu offers Report message, which calls this (a chat's name). */
+  menuReport?: () => Promise<SendResult>;
   className?: string;
   classes?: { name?: string; code?: string };
 }) => {
   const openProfile = useProfileView((s) => s.open);
   const uid = user.uid;
-  const onContextMenu = usePlayerMenuOpener(user, { showMessage: menuMessage, enabled: hoverCard && playerMenu });
+  const onContextMenu = usePlayerMenuOpener(user, {
+    showMessage: menuMessage,
+    enabled: hoverCard && playerMenu,
+    report: menuReport,
+  });
   let name = (
     <span className={clsx(styles.name, classes?.name)} onContextMenu={onContextMenu}>
       {user.displayName}

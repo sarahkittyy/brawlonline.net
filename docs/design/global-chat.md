@@ -57,7 +57,7 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 3. The line waits for the filter, as long as it's fast (1.5 s at most). The author sees it at once.
 4. A flagged line is removed, the author's copy included. Nobody is muted automatically.
 5. Links aren't clickable.
-6. No Report option.
+6. No Report option. _Changed 2026-12-04 (Sarah's board: "we should have a report button for regular users-- for global chat and in-launcher dms. goes to chat reports in the kanban board", then "instead of a button like that, just have it show up if you right click a name OR message"): the player menu opened on a line's name or text has **Report message**, see `docs/social-protocol.md` §10._
 7. History is kept a week. Scrolling up loads older lines. While the view is scrolled up, "Back to bottom" shows (her words), and the view follows new lines only while it is at the bottom.
 
 New strings for review: "Chat" (the section title, and the folded rail button's tooltip) and "Delete" (the admin tooltip). "Back to bottom" is hers. The fold arrow reuses "Minimize".

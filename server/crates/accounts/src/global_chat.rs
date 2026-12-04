@@ -225,6 +225,82 @@ pub async fn delete(State(state): State<AppState>, headers: HeaderMap, Path(id):
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Debug, Deserialize)]
+pub struct ReportBody {
+    #[serde(default)]
+    pub reason: String,
+}
+
+/// `POST /v1/social/chat/{id}/report {reason?}` → 204: a player reports a line (Sarah's board,
+/// 2026-12-04: "report message ... for global chat and in-launcher dms. goes to chat reports").
+/// Stored in `chat_reports` as group `global-chat`, the line with up to
+/// [`crate::live::REPORT_CONTEXT`] lines everyone saw before it, from accounts' own copy (so every
+/// line counts as verified, as for spectator chat), named "name (code): text"; `admin
+/// chat-reports` and the board's Chat reports list it. 404 `not_found` for a line that isn't kept
+/// or that only its author saw (muted, filtered); 400 for the player's own line.
+pub async fn report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(body): Json<ReportBody>,
+) -> ApiResult<StatusCode> {
+    let user = current_user(&state, &headers).await?;
+    let gone = || ApiError::new(StatusCode::NOT_FOUND, "not_found", "That message is gone.");
+    let author: Option<Uuid> = sqlx::query_scalar(
+        "SELECT uid FROM global_chat_lines
+          WHERE id = $1 AND NOT muted AND NOT flagged AND created_at > now() - make_interval(days => $2)",
+    )
+    .bind(id)
+    .bind(KEEP_DAYS)
+    .fetch_optional(&state.pool)
+    .await?;
+    let author = author.ok_or_else(gone)?;
+    if author == user.uid {
+        return Err(crate::social::SocialError::ToSelf.into());
+    }
+    state.social.report_check(&user.uid.to_string(), Instant::now())?;
+    let mut lines: Vec<(i64, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT l.id, l.text, u.display_name, u.connect_code
+           FROM global_chat_lines l JOIN users u USING (uid)
+          WHERE l.id <= $1 AND NOT l.muted AND NOT l.flagged AND l.created_at > now() - make_interval(days => $2)
+          ORDER BY l.id DESC LIMIT $3",
+    )
+    .bind(id)
+    .bind(KEEP_DAYS)
+    .bind(crate::live::REPORT_CONTEXT as i64 + 1)
+    .fetch_all(&state.pool)
+    .await?;
+    lines.reverse();
+    let messages: Vec<serde_json::Value> = lines
+        .iter()
+        .map(|(line, text, name, code)| {
+            serde_json::json!({
+                "seq": line,
+                "text": format!("{name} ({}): {text}", code.as_deref().unwrap_or("-")),
+                "raw": hex::encode(text.as_bytes()),
+                "sig": "",
+                "verified": true,
+            })
+        })
+        .collect();
+    let n = messages.len() as i32;
+    let row = common::db::NewChatReport {
+        reporter: user.uid,
+        reported: author,
+        group_id: "global-chat".into(),
+        reason: common::chat::clean_text(body.reason.as_bytes(), common::chat::MAX_REASON_BYTES).unwrap_or_default(),
+        messages: serde_json::Value::Array(messages),
+        verified: n,
+        total: n,
+    };
+    common::db::insert_chat_report(&state.pool, &row).await.map_err(|e| {
+        tracing::error!("storing a global chat report failed: {e}");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "Couldn't send the report. Try again later.")
+    })?;
+    tracing::info!(reporter = %user.uid, reported = %author, line = id, "global chat report stored");
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Up to `limit` lines everyone saw and nobody deleted, older than line `before` (none: the
 /// newest), oldest first, each author named as they are now. Banned players' lines are left out.
 pub async fn page(pool: &PgPool, before: Option<i64>, limit: i64) -> sqlx::Result<Vec<GlobalLine>> {

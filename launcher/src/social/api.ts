@@ -15,6 +15,8 @@ import {
   ipc_socialInvite,
   ipc_socialLoadOlderGlobal,
   ipc_socialMarkRead,
+  ipc_socialReportDm,
+  ipc_socialReportGlobal,
   ipc_socialSendFriendRequest,
   ipc_socialSendGlobal,
   ipc_socialSendMessage,
@@ -99,6 +101,14 @@ const socialApi: SocialApi = {
   },
   async deleteGlobal(id) {
     const { result } = await ipc_socialDeleteGlobal.renderer!.trigger({ id });
+    return result.result;
+  },
+  async reportGlobal(id) {
+    const { result } = await ipc_socialReportGlobal.renderer!.trigger({ id });
+    return result.result;
+  },
+  async reportDm(uid, lines) {
+    const { result } = await ipc_socialReportDm.renderer!.trigger({ uid, lines });
     return result.result;
   },
   onStateChange(handle) {

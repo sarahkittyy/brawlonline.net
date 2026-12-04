@@ -16,7 +16,7 @@ import { randomUUID } from "crypto";
 import electronLog from "electron-log";
 
 import type { ChatHistory } from "./chat_history";
-import { MAX_CONVERSATIONS } from "./chat_history";
+import { MAX_CONVERSATIONS, MAX_SIGNED_TEXT_BYTES, parseProof } from "./chat_history";
 import { cleanBytes, cleanText, MAX_NAME_CODE_POINTS } from "./chat_text";
 import {
   boxAd,
@@ -52,6 +52,7 @@ import {
 } from "./shared_files";
 import type {
   ChatLine,
+  ChatProof,
   Conversation,
   ConversationSummary,
   Friend,
@@ -90,6 +91,23 @@ export const MAX_PLAYER_LOOKUPS = 10;
 /** Ignore list changes sent to the server in one go (the rest wait for the next look). */
 const MAX_IGNORE_CALLS = 100;
 const MAX_EVENT_BYTES = 64 * 1024;
+/** Messages in a DM report at most (the server's, as mm's `chat-report`). */
+export const MAX_REPORT_MESSAGES = 20;
+
+/** A received DM's signature, kept for a report; `raw` only when the cleaner changed the signed text. */
+function proofOf(seq: bigint, sig: Uint8Array, signed: Uint8Array, cleaned: string): ChatProof | undefined {
+  let raw: string;
+  try {
+    raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(signed);
+  } catch {
+    return undefined;
+  }
+  // A text JSON can't carry as signed (the server reads it as a string) can't be proven.
+  if (Buffer.byteLength(raw, "utf8") !== signed.length) {
+    return undefined;
+  }
+  return { seq: seq.toString(), sig: toHex(sig), ...(raw !== cleaned && { raw }) };
+}
 const MAX_WELCOME_BYTES = 4 * 1024 * 1024;
 const BACKOFF_MS = [1000, 2000, 5000, 10_000, 20_000, 30_000];
 
@@ -817,7 +835,12 @@ export class SocialClient {
       return;
     }
     const ignored = this.state.ignored.includes(from);
-    this.addLine(peer.player, { id: randomUUID(), own: false, text, at: this.now() }, !ignored);
+    const proof = proofOf(parsed.seq, parsed.sig, parsed.text, text);
+    this.addLine(
+      peer.player,
+      { id: randomUUID(), own: false, text, at: this.now(), ...(proof && { proof }) },
+      !ignored,
+    );
     if (!ignored) {
       this.emit({ type: "message", uid: from });
     }
@@ -1374,6 +1397,39 @@ export class SocialClient {
     const lines = this.global().lines;
     this.setGlobal({ lines: lines.filter((l) => l.id !== id) });
     return { ok: true };
+  }
+
+  /**
+   * Reports a global chat line (`POST /v1/social/chat/<id>/report`): the server stores it with the lines before it in
+   * its chat reports (Sarah's board, 2026-12-04: "report message ... goes to chat reports").
+   */
+  async reportGlobal(id: number): Promise<SendResult> {
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return { ok: false, message: "Invalid message." };
+    }
+    const res = await this.call("POST", `/v1/social/chat/${id}/report`, {});
+    return res.ok ? { ok: true } : res;
+  }
+
+  /**
+   * Reports `uid`'s DMs (`POST /v1/social/dm/report`): the newest MAX_REPORT_MESSAGES of `lines` they sent that kept
+   * their signature, which the server checks against their identity keys (docs/chat-protocol.md §3's `chat-report`).
+   * Lines saved before signatures were kept are left out; the report goes even with none.
+   */
+  async reportDm(uid: string, lines: ChatLine[]): Promise<SendResult> {
+    if (!isUid(uid) || uid === this.uid || !Array.isArray(lines)) {
+      return { ok: false, message: "Invalid message." };
+    }
+    const messages = lines
+      .flatMap((l) => {
+        const p = l && !l.own && l.proof ? parseProof(l.proof.seq, l.proof.sig, l.proof.raw) : undefined;
+        const text = p?.raw ?? (typeof l?.text === "string" ? l.text : "");
+        const bytes = Buffer.byteLength(text, "utf8");
+        return p && bytes >= 1 && bytes <= MAX_SIGNED_TEXT_BYTES ? [{ seq: Number(p.seq), text, sig: p.sig }] : [];
+      })
+      .slice(-MAX_REPORT_MESSAGES);
+    const res = await this.call("POST", "/v1/social/dm/report", { from: uid, messages });
+    return res.ok ? { ok: true } : res;
   }
 
   // ---------------------------------------------------------------- sending
