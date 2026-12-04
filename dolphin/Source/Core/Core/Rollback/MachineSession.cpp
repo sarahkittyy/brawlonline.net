@@ -326,6 +326,9 @@ struct PeerLink
   Clock::time_point hello_at{};
   bool link_lost = false;
   Clock::time_point last_connect{};
+  // The endpoint ("host:port") our router was opened toward and when (MayConnect).
+  std::string opened_to;
+  Clock::time_point opened_at{};
   ENetPeer* connecting = nullptr;  // this side's latest connection attempt
   double rtt_ms = -1;
   double min_rtt_ms = -1;  // the lowest rtt_ms of this connection (PickInputDelay)
@@ -551,6 +554,7 @@ struct State
     ENetPeer* peer = nullptr;
     Clock::time_point last{};
     int attempts = 0;
+    Clock::time_point answered{};  // its first answer (MayConnect)
   } probe;
   // Where mm saw this player's probe come from (SetRoom logs it once per change).
   std::string seen_endpoint;
@@ -2049,6 +2053,7 @@ void OnProbeAnswer(ENetPeer* peer, const u8* data, size_t size)
   else if (s.probe.state != "done")
   {
     s.probe.state = "done";
+    s.probe.answered = Clock::now();
     AddLog(fmt::format("endpoint probe answered (attempt {})", s.probe.attempts));
   }
   enet_peer_disconnect(peer, 0);
@@ -2796,6 +2801,55 @@ void SendQueuedSuggestions()
   }
 }
 
+// Who sends first. A Linux-style router (conntrack and masquerade: it keeps the port and lets in
+// only the exact port it sent to) that gets a peer's packet before it has sent anything to that
+// peer leaves an unreplied entry, so its own player's packets to that peer go out from another
+// port, which the peer's router drops; each resend from the peer keeps the entry, so nothing gets
+// through either way for as long as both try (bug report #325, P+ connects; Common::ENet::
+// OpenOurRouter). A joiner learns the room's members at once, but they learn its endpoint only
+// when mm has its probe, about a second later, so its connects always came first and such a host
+// never linked with a joiner behind a router that lets in only the exact port (bug report #473,
+// CASH#795 and DERP#390, 2026-12-04: "no link ... 30 attempts ... 0 hellos" in every Other Games
+// room either of them hosted for the other, while they played P+ rooms together, whose players
+// start at the same time, and Dolphin's own netplay, whose host sends first). Reproduced with two
+// such routers in network namespaces: the old order 0 of 9, this one 9 of 9.
+// Now this side opens its router toward a peer as soon as it has the peer's endpoint (a TTL-2
+// datagram that dies past it), and connects only once the peer can have done the same: a newcomer
+// (the peer known before mm had our endpoint) NEWCOMER_CONNECT_AFTER past the probe's answer, when
+// mm also passes our endpoint to the room; a member who learns of a newcomer
+// MEMBER_CONNECT_AFTER past its open, so the newcomer's own connect, which passes every NAT on its
+// side, goes first. A NAT past this player's router (a carrier-grade NAT) is not opened by the
+// TTL-2 datagram: a member behind one that shuts as above still never links with such a joiner.
+constexpr auto NEWCOMER_CONNECT_AFTER = std::chrono::milliseconds(250);
+constexpr auto MEMBER_CONNECT_AFTER = std::chrono::milliseconds(750);
+
+// Net thread, under net_mutex: opens our router toward a peer whose endpoint is new (once per
+// endpoint), and whether this side may connect to it yet.
+bool MayConnect(PeerLink& p, Clock::time_point now)
+{
+  const std::string to = fmt::format("{}:{}", p.host, p.port);
+  if (p.opened_to != to)
+  {
+    p.opened_to = to;
+    p.opened_at = now;
+    ENetAddress addr{};
+    // Not to a LAN or chosen-network address, nor to this machine (the tests).
+    if (p.internet && enet_address_set_host(&addr, p.host.c_str()) == 0 &&
+        reinterpret_cast<const u8*>(&addr.host)[0] != 127)
+    {
+      addr.port = p.port;
+      Common::ENet::OpenOurRouter(s.host->socket, addr);
+      AddLog(fmt::format("opened our router toward player {} before connecting", p.slot + 1));
+    }
+  }
+  // Until mm has our endpoint, the peer cannot open its router toward us.
+  if (s.probe.state == "probing")
+    return false;
+  if (s.probe.answered != Clock::time_point{} && p.opened_at <= s.probe.answered)
+    return now >= s.probe.answered + NEWCOMER_CONNECT_AFTER;
+  return now >= p.opened_at + MEMBER_CONNECT_AFTER;
+}
+
 // Net thread, under net_mutex: a room member still without a link 10 s and 30 s after it came,
 // once each, with how far this side got, so a joiner that never connects says why in its log
 // (bug report #133: three REX joins with no "peer connected" and nothing else).
@@ -2988,8 +3042,11 @@ void NetThread()
     StepProbe(now);
     for (PeerLink& p : s.peers)
     {
-      if (p.slot < 0 || p.hello || p.host.empty() || now - p.last_connect < std::chrono::seconds(1))
+      if (p.slot < 0 || p.hello || p.host.empty() || !MayConnect(p, now) ||
+          now - p.last_connect < std::chrono::seconds(1))
+      {
         continue;
+      }
       p.last_connect = now;
       // One attempt at a time: a peer that is not there yet (a joiner that has not started)
       // would otherwise collect an attempt a second until the host has no peers left.
