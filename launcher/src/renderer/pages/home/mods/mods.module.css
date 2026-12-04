@@ -971,12 +971,21 @@
   border: none;
 }
 
+/* Just wide enough for a room code (Sarah's board, 2026-12-04: "it doesnt need to be that big"). */
 .codeBox > div {
-  width: 120px;
+  width: 76px;
 }
 
 .codeBox input {
+  padding-left: 10px !important;
+  padding-right: 2px !important;
   letter-spacing: 0.08em;
+}
+
+/* The placeholder plain and smaller, so "Room code" fits the narrow box. */
+.codeBox input::placeholder {
+  font-size: 12px;
+  letter-spacing: normal;
 }
 
 .grow {
@@ -1160,6 +1169,8 @@
 }
 
 .codeBox button {
+  min-width: 0;
+  padding: 4px 8px;
   text-transform: none;
 }
 

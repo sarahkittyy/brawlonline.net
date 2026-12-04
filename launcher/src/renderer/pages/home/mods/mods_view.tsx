@@ -420,32 +420,51 @@ export const ModsView = (props: ModsViewProps) => {
             roomArt={roomArt}
             create={
               picked && (
-                <Tooltip title={Messages.hostTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
-                  <span>
-                    <Button
-                      variant="outlined"
-                      color="inherit"
-                      className={games.create}
-                      startIcon={
-                        props.starting?.key === picked.key && props.starting.action === "create" ? (
-                          <CircularProgress color="inherit" size={14} />
-                        ) : (
-                          <AddRoundedIcon />
-                        )
-                      }
-                      disabled={
-                        busy || job !== null || (!!picked.build && props.hashProgress[picked.build.id] !== undefined)
-                      }
-                      onClick={() => {
-                        played(picked);
-                        props.onCreate?.(picked, hostPublic);
-                      }}
-                      data-testid="game-create"
-                    >
-                      {PublicRoomsMessages.createRoom()}
-                    </Button>
-                  </span>
-                </Tooltip>
+                <>
+                  {/* Public / Private for Create room alone (Sarah's board, 2026-12-04): Play's rooms stay public. */}
+                  <Tooltip
+                    title={Messages.publicRoomTooltip()}
+                    placement="top"
+                    enterDelay={400}
+                    disableInteractive={true}
+                  >
+                    <label className={clsx(styles.toggle, games.createToggle)}>
+                      <Switch
+                        size="small"
+                        checked={hostPublic}
+                        onChange={(e) => setHostPublic(e.target.checked)}
+                        data-testid="create-public"
+                      />
+                      <PublicLabel isPublic={hostPublic} />
+                    </label>
+                  </Tooltip>
+                  <Tooltip title={Messages.hostTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
+                    <span>
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        className={games.create}
+                        startIcon={
+                          props.starting?.key === picked.key && props.starting.action === "create" ? (
+                            <CircularProgress color="inherit" size={14} />
+                          ) : (
+                            <AddRoundedIcon />
+                          )
+                        }
+                        disabled={
+                          busy || job !== null || (!!picked.build && props.hashProgress[picked.build.id] !== undefined)
+                        }
+                        onClick={() => {
+                          played(picked);
+                          props.onCreate?.(picked, hostPublic);
+                        }}
+                        data-testid="game-create"
+                      >
+                        {PublicRoomsMessages.createRoom()}
+                      </Button>
+                    </span>
+                  </Tooltip>
+                </>
               )
             }
           />
@@ -1100,7 +1119,7 @@ const PublicRoomsBlock = ({
       <div className={styles.bar}>
         <h2 className={styles.heading}>{Messages.publicRooms()}</h2>
         {rooms.kind !== "logged-out" && (
-          <div className={clsx(styles.codeBox, games.codeNarrow)}>
+          <div className={styles.codeBox}>
             <TextField
               size="small"
               variant="outlined"

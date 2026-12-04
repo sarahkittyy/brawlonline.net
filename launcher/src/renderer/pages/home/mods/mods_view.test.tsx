@@ -132,6 +132,23 @@ describe("ModsView", () => {
     expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ build: minus }), false);
   });
 
+  it("sets Create room public or private with the switch in the rooms' bar, and Play does not read it", () => {
+    localStorage.setItem("MODS_HOST_PUBLIC", "true");
+    const p = props({ builds: [minus], running: false, status: null }, { onCreate: vi.fn(), onPlay: vi.fn() });
+    const { getByTestId, getByText } = render(<ModsView {...p} />);
+    expect(getByText(Messages.publicRooms())).toBeTruthy();
+    const toggle = getByTestId("create-public").querySelector("input") as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(localStorage.getItem("MODS_HOST_PUBLIC")).toBe("false");
+    fireEvent.click(getByTestId("game-create"));
+    expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ build: minus }), false);
+    fireEvent.click(getByTestId("game-play"));
+    expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ build: minus }));
+    expect((p.onPlay as ReturnType<typeof vi.fn>).mock.calls[0]).toHaveLength(1);
+  });
+
   it("picks a game from the sidebar, and remembers the pick", () => {
     const p = props({ builds: [minus, nsmbw], running: false, status: null });
     const first = render(<ModsView {...p} />);

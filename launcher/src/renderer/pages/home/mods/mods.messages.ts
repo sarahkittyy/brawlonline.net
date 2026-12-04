@@ -166,7 +166,7 @@ export const ModsMessages = {
   saveImported: () => "Save imported. Rooms you host will use it.",
 
   // Public rooms.
-  publicRooms: () => "Public rooms",
+  publicRooms: () => "Rooms",
   publicRoomsLoggedOut: () => "Log in to see the public rooms.",
   logIn: () => "Log in",
   publicRoomsLoading: () => "Loading rooms…",
