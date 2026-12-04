@@ -36,6 +36,8 @@ import { knownDiscName, knownModName } from "./known_builds";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods_args";
 import { readModRoomStatus, writeModRoomRequest } from "./room_files";
 import { discLabel, matchRoom } from "./room_match";
+import type { RoomSaveStore } from "./room_save";
+import { clearStartSaves, emptyCollectVff, isBrawlTitle, noRoomSaves, packRoomSave, writeStartSave } from "./room_save";
 import {
   findDolphinSaveNear,
   findOwnDolphinSave,
@@ -54,8 +56,6 @@ import type { SdListingStore } from "./sd_listing";
 import { checkRoomCard, compareSdListing, noListings, readSdListing } from "./sd_listing";
 import type { SearchRoom } from "./search_room";
 import { searchMoveTarget, searchRoomSlotsToClose } from "./search_room";
-import type { StartSave } from "./start_save";
-import { startSave } from "./start_save";
 import type {
   DolphinControllers,
   ModBuild,
@@ -228,8 +228,8 @@ export function roomBuild(build: ModBuild): ModRoomBuild {
 }
 
 /** What a lobby's starter boots its game with (docs/design/room-lobby.md): the room's codes from its own lists, and
- * the save the game starts from (start_save.ts), null for none. */
-type LobbyStart = { codes: RoomCode[]; save: StartSave | null };
+ * the folder of the save the game starts from (room_save.ts: the host's, from the room), null for none. */
+type LobbyStart = { codes: RoomCode[]; save: { dir: string } | null };
 
 /** A lobby starter's part of the room argument. */
 function starterArgs(start: LobbyStart): Partial<Extract<ModsRoomArg, { join: string }>> {
@@ -324,6 +324,10 @@ export class ModsManager {
     /** A game's codes in the code database (room-codes.md), null when it has none. */
     private readonly codeDatabase: (gameId: string) => Promise<string | null> = (gameId) =>
       fetchCodeDatabase(path.join(this.dolphin.netplayUserFolder(), "Cache", "CodeDatabase"), gameId),
+    /** Lobbies' saves on the accounts server (room_save.ts). */
+    private readonly roomSaves: RoomSaveStore = noRoomSaves,
+    /** P+'s empty collect.vff every lobby's save gets (room_save.ts), null when this computer's is not it. */
+    private readonly collectVff: (userFolder: string) => Promise<string | null> = emptyCollectVff,
   ) {}
 
   async joinByCode(options: ModsJoinByCodeOptions): Promise<ModsJoinByCodeResult> {
@@ -1061,8 +1065,11 @@ export class ModsManager {
     // A lobby (Sarah's board, 2026-12-04, docs/design/room-lobby.md): its game waits for the host's Start, and the
     // members who can boot it start with the host, on inputs only. The codes' keys let them find the codes in their
     // own lists.
-    // The save its game starts from (start_save.ts; bug report #461): the room lists its key.
-    const save = await this.startSave(build);
+    // The save its game starts from, the host's (room_save.ts; bug report #461): the room lists its key.
+    const save = await this.hostSave(build, options.uid ?? null).catch((err) => {
+      log.warn(`${build.name}'s room starts with no save: ${err}`);
+      return null;
+    });
     await this.launch(build, {
       host: true,
       build: { ...roomBuild(build), ...(save ? { save: save.key } : {}) },
@@ -1213,7 +1220,7 @@ export class ModsManager {
     // the host's game (docs/design/room-lobby.md): the player is asked first, unless they just said yes to the
     // host's SD card, whose question says as much.
     const room = options.uid ? await this.lookupRoom(options.uid, code).catch(() => null) : null;
-    const start = sdSync ? null : await this.lobbyStart(build, room);
+    const start = sdSync ? null : await this.lobbyStart(build, room, options.uid);
     if (!start && !options.trustHost && !sdSync) {
       log.info(
         `room ${code}: joining would load the host's game (${
@@ -1249,10 +1256,14 @@ export class ModsManager {
    * What this player boots a lobby's game with, when it can boot it with the others (docs/design/room-lobby.md): the
    * room is a lobby that has not started, plays exactly this game (its build and SD card), and every one of its
    * codes is in this player's own lists (the game's codes, the Codes dialog's lists, then the code database), found
-   * by its key. A room whose game starts from a save (`build.save`, start_save.ts) needs this player's to be the
-   * very same. Null: it cannot, and joining loads the host's game after the start.
+   * by its key. A room whose game starts from the host's save (`build.save`, room_save.ts) needs that save from the
+   * server and P+'s empty collect.vff here. Null: it cannot, and joining loads the host's game after the start.
    */
-  private async lobbyStart(build: ModBuild, room: PublicModRoom | null): Promise<LobbyStart | null> {
+  private async lobbyStart(
+    build: ModBuild,
+    room: PublicModRoom | null,
+    uid: string | undefined,
+  ): Promise<LobbyStart | null> {
     if (!room || room.started !== false || !build.hash) {
       return null;
     }
@@ -1260,15 +1271,9 @@ export class ModsManager {
     if (room.build.hash !== build.hash || own.sd === undefined || room.build.sd !== own.sd) {
       return null;
     }
-    // Without a save on the room the game starts with none, as the host's does.
-    const save = room.build.save ? await this.startSave(build) : null;
-    if (room.build.save && save?.key !== room.build.save) {
-      log.info(`room ${room.code}'s game starts from another save than this player's: it joins after the start`);
-      return null;
-    }
     const names = room.build.codes ?? [];
     if (names.length === 0) {
-      return { codes: [], save };
+      return this.withRoomSave(room, uid, []);
     }
     const { codes, lists } = await this.codeLists(build.id);
     const local = [...codes.on, ...codes.yours, ...lists.own, ...lists.recommended, ...lists.dolphin];
@@ -1281,29 +1286,77 @@ export class ModsManager {
     if (!found) {
       log.info(`room ${room.code}'s codes are not all in this player's lists: it joins after the start`);
     }
-    return found ? { codes: found, save } : null;
+    return found ? this.withRoomSave(room, uid, found) : null;
+  }
+
+  /** A lobby start on `codes`, with the room's save (`build.save`) unpacked here; without one the game starts with
+   * none, as the host's does. Null when the save can't be had. */
+  private async withRoomSave(
+    room: PublicModRoom,
+    uid: string | undefined,
+    codes: RoomCode[],
+  ): Promise<LobbyStart | null> {
+    const key = room.build.save;
+    if (!key) {
+      return { codes, save: null };
+    }
+    try {
+      if (!uid) {
+        throw new Error("not signed in");
+      }
+      const user = this.dolphin.netplayUserFolder();
+      const vff = await this.collectVff(user);
+      if (!vff) {
+        throw new Error("P+'s empty collect.vff is not in NetplaySave");
+      }
+      const pack = await this.roomSaves.fetch(uid, key);
+      if (!pack) {
+        throw new Error("the server does not have it");
+      }
+      return { codes, save: { dir: await writeStartSave(user, pack, key, vff) } };
+    } catch (err) {
+      log.warn(`room ${room.code}'s save: ${err}: it joins after the start`);
+      return null;
+    }
   }
 
   /**
-   * The save this game's lobbies start from (start_save.ts), null for none (the game makes its own, Brawl's rules): a
-   * catalog game's makers' save from our store, or for the built-in P+ the save P+'s release ships (`NetplaySave`),
-   * the one P+'s own online games start from. Vanilla Brawl and a player's own games start without one.
+   * The save the host's lobby starts from (room_save.ts), put on the server for its starters and unpacked here; null
+   * for none (the game makes its own). A Brawl game's: the host's own save of it (its store, which a catalog game's
+   * makers' save starts once), else the catalog's, else for the built-in P+ P+'s own (`NetplaySave`); without
+   * collect.vff, for which every machine adds P+'s empty one. Other games start with none.
    */
-  private async startSave(build: ModBuild): Promise<StartSave | null> {
-    if (build.platform === "gamecube") {
+  private async hostSave(build: ModBuild, uid: string | null): Promise<{ key: string; dir: string } | null> {
+    if (!uid || !build.hash || build.platform === "gamecube" || !isBrawlTitle(build.titleId)) {
       return null;
     }
+    await this.seedCatalogSave(build).catch((err) =>
+      log.warn(`starting ${build.name}'s save from its catalog's: ${err}`),
+    );
+    const user = this.dolphin.netplayUserFolder();
     const game = build.catalogId ? this.catalogGames?.find((g) => g.id === build.catalogId) : undefined;
-    const dir =
-      game?.saveDir ??
-      (builtInGame(build) === "pplus"
-        ? path.join(this.dolphin.netplayUserFolder(), NETPLAY_SAVE_DIR, ...BRAWL_SAVE_DIR)
-        : null);
-    const save = await startSave(dir).catch(() => null);
-    if (dir) {
-      log.info(`${build.name}'s lobbies start from ${save ? `the save in ${dir}` : `no save (none in ${dir})`}`);
+    const sources = [
+      titleDataDir(saveStoreDir(user, build.hash), build.titleId!),
+      game?.saveDir,
+      builtInGame(build) === "pplus" ? path.join(user, NETPLAY_SAVE_DIR, ...BRAWL_SAVE_DIR) : undefined,
+    ];
+    for (const source of sources) {
+      const packed = source ? await packRoomSave(source) : null;
+      if (!packed) {
+        continue;
+      }
+      const vff = await this.collectVff(user);
+      if (!vff) {
+        log.warn(`${build.name}'s room starts with no save: P+'s empty collect.vff is not in NetplaySave`);
+        return null;
+      }
+      await this.roomSaves.upload(uid, packed.key, new Uint8Array(packed.pack));
+      const dir = await writeStartSave(user, packed.pack, packed.key, vff);
+      log.info(`${build.name}'s room starts from the save in ${source} (${packed.pack.length} bytes packed)`);
+      return { key: packed.key, dir };
     }
-    return save;
+    log.info(`${build.name}'s room starts with no save (none yet)`);
+    return null;
   }
 
   /**
@@ -1814,6 +1867,8 @@ export class ModsManager {
     await this.seedCatalogSave(build).catch((err) =>
       log.warn(`starting ${build.name}'s save from its catalog's: ${err}`),
     );
+    // Lobbies' start saves from before (no Dolphin of this launcher runs now).
+    await clearStartSaves(this.dolphin.netplayUserFolder(), room?.start_save ?? null).catch(() => undefined);
     await this.dolphin.launchModsDolphin(build, room, () => this.onDolphinClosed(), offline);
     this.running = true;
     this.offline = room === null;
@@ -1882,7 +1937,7 @@ export class ModsManager {
       return;
     }
     // Only into a lobby it boots with the other player (docs/design/room-lobby.md): a move asks nothing.
-    const start = await this.lobbyStart(build, room);
+    const start = await this.lobbyStart(build, room, options.uid);
     if (!start || !this.running || !this.search) {
       return;
     }

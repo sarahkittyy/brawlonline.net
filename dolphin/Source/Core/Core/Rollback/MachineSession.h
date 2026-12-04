@@ -194,9 +194,13 @@ struct Options
   // nothing is written back to the player's own.
   bool fresh_saves = false;
   // With fresh_saves: a folder of the game's Wii save files (a title's `data` folder) that the
-  // game's save starts from instead of none: a catalog game's makers' save (their rules, items
-  // off) or P+'s, the very same on every starter (the room's save key, room-lobby.md). Empty: none.
+  // game's save starts from instead of none: the room host's save, the very same files on every
+  // starter (the launcher's, from the room's `build.save`; room-lobby.md). Empty: none.
   std::string start_save;
+  // With start_save: the host's own lobby, whose save is the host's: it goes back to the host's
+  // store at the end, as a room's did before lobbies, without collect.vff (the host's own
+  // Stage Builder stages, replays and snapshots stay as they were; the session had an empty one).
+  bool keep_save = false;
 };
 
 // A Brawl Mods room's member (Online/ModsRoom.h).
@@ -256,6 +260,8 @@ bool StartsBlank();
 // With StartsBlank: the folder of save files the game's save starts from (Options::start_save),
 // empty for none.
 std::string BlankStartSave();
+// With BlankStartSave: the save goes back to the player's store at the end (Options::keep_save).
+bool KeepsStartSave();
 // The session is past its start barrier (GekkoNet runs).
 bool IsRunning();
 // The session runs and paces each frame at its boundary (the throttle's reserve and the boundary

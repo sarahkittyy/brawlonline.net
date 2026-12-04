@@ -55,6 +55,9 @@ static bool s_machine_session_nand = false;
 static std::string s_store_root;
 static u64 s_store_title = 0;
 static bool s_store_write_back = false;
+// The store's collect.vff stays (a lobby's host, Machine::KeepsStartSave): the session started
+// from an empty one, and the host's Stage Builder stages, replays and snapshots are its own.
+static bool s_store_keeps_vff = false;
 static std::vector<IOS::HLE::FS::NandRedirect> s_nand_redirects;
 
 // When Temp NAND + Redirects are both active, we need to keep track of where each redirect path
@@ -254,7 +257,10 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     // no Mii data (each player's own would make their machines differ), and the player's store
     // is left as it is.
     const bool blank = Machine::StartsBlank();
-    s_store_write_back = !Machine::JoinsRunningSession() && !blank;
+    // A lobby's host keeps what its game wrote in the room (name tags, rules), as a room's host did
+    // before lobbies; other starters do not (the save was the host's).
+    s_store_write_back = !Machine::JoinsRunningSession() && (!blank || Machine::KeepsStartSave());
+    s_store_keeps_vff = blank;
     const std::string hash = Online::ModsRoom::BuildHash();
     s_store_root = hash.size() >= 16 ?
                        File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) + DIR_SEP :
@@ -289,10 +295,10 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
       for (const std::string& name : files ? *files : std::vector<std::string>{})
         session_fs->Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/' + name);
       const char* left_out = files && !files->empty() ? " (P+'s template save left out)" : "";
-      // A lobby's start from the game's own save (Machine::BlankStartSave, room-lobby.md): the
-      // makers' save of a catalog game, with their rules (bug report #461: with no save, Brawl's
-      // own rules turned items on in every room), the same on every starter. It is not the
-      // player's own, and nothing goes back to it.
+      // A lobby's start from the host's save (Machine::BlankStartSave, room-lobby.md; bug report
+      // #461: with no save, Brawl's own rules turned items on in every room): the launcher's
+      // folder of the room's save, the same files on every starter, with an empty collect.vff.
+      // Only the host's goes back to its store (Machine::KeepsStartSave).
       const std::string start_save = blank ? Machine::BlankStartSave() : std::string{};
       if (!start_save.empty())
       {
@@ -624,7 +630,29 @@ void CleanUpWiiFileSystemContents(const BootSessionData& boot_session_data)
       IOS::HLE::EmulationKernel* ios = Core::System::GetInstance().GetIOS();
       const std::string data = Common::GetTitleDataPath(s_store_title);
       const auto files = ios->GetFS()->ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
-      if (files && !files->empty())
+      if (files && !files->empty() && s_store_keeps_vff)
+      {
+        // File by file, the store's collect.vff left as it was (one the store lacks goes in).
+        File::CreateFullPath(s_store_root);
+        FS::HostFileSystem store(s_store_root);
+        const FS::Modes rw{FS::Mode::ReadWrite, FS::Mode::ReadWrite, FS::Mode::ReadWrite};
+        store.CreateFullPath(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/', 0, rw);
+        bool ok = true;
+        for (const std::string& name : *files)
+        {
+          const std::string file = data + '/' + name;
+          const auto meta = ios->GetFS()->GetMetadata(IOS::PID_KERNEL, IOS::PID_KERNEL, file);
+          if (!meta || !meta->is_file)
+            continue;
+          if (name == "collect.vff" && store.GetMetadata(IOS::PID_KERNEL, IOS::PID_KERNEL, file))
+            continue;
+          store.Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, file);
+          ok &= CopyNandFile(ios->GetFS().get(), file, &store, file);
+        }
+        INFO_LOG_FMT(CORE, "Wii FS Cleanup: {0:016x} kept in the build's save {1}, its collect.vff as it was{2}",
+                     s_store_title, s_store_root, ok ? "" : " (incomplete)");
+      }
+      else if (files && !files->empty())
       {
         File::CreateFullPath(s_store_root);
         FS::HostFileSystem store(s_store_root);

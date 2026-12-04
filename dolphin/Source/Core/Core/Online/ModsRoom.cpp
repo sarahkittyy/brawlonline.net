@@ -437,7 +437,7 @@ std::optional<Machine::Options> ArmNowLocked()
       opts.peers.push_back(std::move(p));
     }
     Log(fmt::format("the lobby started: booting with {} other player(s), {}", opts.peers.size(),
-                    opts.start_save.empty() ? "no save" : "from the game's own save"));
+                    opts.start_save.empty() ? "no save" : "from the host's save"));
   }
   else
   {
@@ -448,6 +448,7 @@ std::optional<Machine::Options> ArmNowLocked()
     opts.ar_codes.clear();
     opts.fresh_saves = false;
     opts.start_save.clear();
+    opts.keep_save = false;
     opts.peers.clear();
     Log("the room's game runs: joining it");
   }
@@ -562,13 +563,15 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
   opts.room = true;
   opts.join = !host;
   opts.sd_sync = *sd_sync;
-  // The save a lobby's game starts from on this machine (room-lobby.md): the launcher gives the
-  // folder of its files, and the host its key for the room's listing. Only a lobby's start uses it
-  // (fresh_saves): a game joined while it runs has the host's machine.
+  // The save a lobby's game starts from on this machine (room-lobby.md): the host's, the launcher
+  // gives the folder of its files, and the host its key for the room's listing (the starters'
+  // launchers fetch it by that). Only a lobby's start uses it (fresh_saves): a game joined while it
+  // runs has the host's machine.
   std::string build_save;
   if (host || starter)
   {
     opts.start_save = Str(o, "start_save", 4096);
+    opts.keep_save = host && !opts.start_save.empty();
     build_save = build ? Str(*build, "save", BUILD_HASH_LEN + 1) : "";
     if (!ValidHash(build_save) || opts.start_save.empty())
       build_save.clear();

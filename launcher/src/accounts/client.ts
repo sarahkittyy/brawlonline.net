@@ -332,6 +332,25 @@ export class AccountsHttpClient {
     });
   }
 
+  /** A lobby's save (accounts `room_saves.rs`, dolphin/mods/room_save.ts): the host's launcher, when it hosts a
+   * Brawl game, so the lobby's starters start from it. */
+  async uploadRoomSave(token: string, key: string, pack: Uint8Array<ArrayBuffer>): Promise<void> {
+    await this._request("PUT", `/v1/room-saves/${encodeURIComponent(key)}`, {
+      token,
+      raw: { data: pack, contentType: "application/octet-stream" },
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+    });
+  }
+
+  /** The lobby save `key` (a 404 `AccountsHttpError` when the server has none). */
+  roomSave(token: string, key: string): Promise<Uint8Array> {
+    return this._request("GET", `/v1/room-saves/${encodeURIComponent(key)}`, {
+      token,
+      binary: true,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+    });
+  }
+
   private async _request<T>(
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,

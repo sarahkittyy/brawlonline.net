@@ -9105,6 +9105,11 @@ std::string BlankStartSave()
   return StartsBlank() ? s.opts.start_save : std::string{};
 }
 
+bool KeepsStartSave()
+{
+  return !BlankStartSave().empty() && s.opts.keep_save;
+}
+
 bool IsArmed()
 {
   if (!s.env_checked)

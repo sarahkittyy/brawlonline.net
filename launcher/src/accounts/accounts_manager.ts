@@ -266,6 +266,16 @@ export class AccountsManager {
     return this._withSession(uid, (token) => this.client.sdListing(token, root));
   }
 
+  /** A lobby's save, put on the server by its host (dolphin/mods/room_save.ts). */
+  uploadRoomSave(uid: string, key: string, pack: Uint8Array<ArrayBuffer>): Promise<AccountsResult<void>> {
+    return this._withSession(uid, (token) => this.client.uploadRoomSave(token, key, pack));
+  }
+
+  /** A lobby's save; an error with status 404 when the server has none. */
+  roomSave(uid: string, key: string): Promise<AccountsResult<Uint8Array>> {
+    return this._withSession(uid, (token) => this.client.roomSave(token, key));
+  }
+
   ruleset(code: string): Promise<AccountsResult<RulesetView>> {
     return wrap(() => this.client.ruleset(code));
   }

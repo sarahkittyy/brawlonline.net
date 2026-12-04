@@ -81,6 +81,27 @@ export default function setupModsIpc({
         throw new Error(result.error.message);
       },
     },
+    undefined,
+    undefined,
+    // Lobbies' saves (room_save.ts).
+    {
+      upload: async (uid, key, pack) => {
+        const result = await accountsManager.uploadRoomSave(uid, key, pack);
+        if (!result.ok) {
+          throw new Error(result.error.message);
+        }
+      },
+      fetch: async (uid, key) => {
+        const result = await accountsManager.roomSave(uid, key);
+        if (result.ok) {
+          return result.value;
+        }
+        if (result.error.status === 404) {
+          return null;
+        }
+        throw new Error(result.error.message);
+      },
+    },
   );
   // A search waiting alone reads the public rooms itself (mods_manager.ts findSearchToJoin).
   mods.setRoomList(async (uid) => {
