@@ -263,3 +263,80 @@ async fn global_chat_lines_filter_mute_and_admin_delete() {
     assert_eq!(feed["lines"], json!([]));
     stack.shutdown().await;
 }
+
+/// The Discord bot's mod tools (Sarah's board, 2026-12-04): with its key and a moderator's name it
+/// uses the admin endpoints (looks players up, reads their last lines, mutes, renames, locks, bans
+/// and deletes lines), each change audit-logged as `discord:<name>`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn discord_bot_moderates() {
+    let stack = Stack::start(StackOptions::default()).await.unwrap();
+    let (sa, alice) = stack.create_player("alice@example.test", "alice", "alic").await;
+    let mut a = connect(&stack, &sa, &alice).await;
+    assert_eq!(a.next_within(WAIT).await.unwrap()["chat"], json!([]));
+    let mut ids = Vec::new();
+    for i in 0..3 {
+        let (st, body) = stack.post("/v1/social/chat", Some(&sa), json!({"text": format!("line {i}")})).await;
+        assert_eq!(st, 200, "{body}");
+        ids.push(body["line"]["id"].as_i64().unwrap());
+        a.next_chat().await;
+    }
+    let bot = |req: reqwest::RequestBuilder| req.bearer_auth(e2e::BOT_FEED_TOKEN).header("x-moderator", "modder");
+    let send = |req: reqwest::RequestBuilder| async move {
+        let resp = req.send().await.unwrap();
+        let st = resp.status().as_u16();
+        (st, resp.json::<Value>().await.unwrap_or(Value::Null))
+    };
+
+    // The key alone isn't enough: the bot says which moderator it acts for.
+    let (st, _) = stack.get("/v1/admin/players?q=ALIC", Some(e2e::BOT_FEED_TOKEN)).await;
+    assert_eq!(st, 400);
+    // A search by code or name.
+    let (st, body) = send(bot(stack.http.get(stack.url("/v1/admin/players?q=alic%23")))).await;
+    assert_eq!(st, 200, "{body}");
+    assert_eq!(body["players"][0]["uid"], alice.uid.as_str());
+    let user = |path: &str| stack.url(&format!("/v1/admin/users/{}{path}", alice.uid));
+    let (_, lines) = send(bot(stack.http.get(user("/chat?limit=2")))).await;
+    let texts: Vec<&str> = lines["lines"].as_array().unwrap().iter().map(|l| l["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["line 2", "line 1"]);
+
+    // Toggles, and a rename with the name locked.
+    let (st, u) = send(bot(stack.http.put(user("/muted"))).json(&json!({"muted": true}))).await;
+    assert_eq!((st, u["muted"].as_bool()), (200, Some(true)), "{u}");
+    let (st, u) =
+        send(bot(stack.http.put(user(""))).json(&json!({"displayName": "renamed", "nameLocked": true}))).await;
+    assert_eq!((st, u["displayName"].as_str(), u["nameLocked"].as_bool()), (200, Some("renamed"), Some(true)), "{u}");
+    let (st, u) = send(bot(stack.http.put(user(""))).json(&json!({"socialsLocked": true, "clearSocials": true}))).await;
+    assert_eq!((st, u["socialsLocked"].as_bool()), (200, Some(true)), "{u}");
+
+    // A line deleted in #logs goes for everyone.
+    let (st, _) = send(bot(stack.http.delete(stack.url(&format!("/v1/admin/chat/{}", ids[0]))))).await;
+    assert_eq!(st, 204);
+    assert_eq!(a.next_chat().await, json!({"type": "chat-delete", "id": ids[0]}));
+    let (_, lines) = send(bot(stack.http.get(user("/chat")))).await;
+    assert_eq!(lines["lines"][2]["deletedBy"], "discord:modder");
+
+    let (st, u) = send(bot(stack.http.put(user("/banned"))).json(&json!({"banned": true}))).await;
+    assert_eq!((st, u["banned"].as_bool()), (200, Some(true)), "{u}");
+
+    let audit: Vec<(String, String)> =
+        sqlx::query_as("SELECT actor, action FROM audit_log WHERE target = $1 OR action = 'chat.delete' ORDER BY id")
+            .bind(&alice.uid)
+            .fetch_all(&stack.pool)
+            .await
+            .unwrap();
+    let actions: Vec<&str> = audit.iter().map(|(_, a)| a.as_str()).collect();
+    assert_eq!(
+        actions,
+        [
+            "user.mute",
+            "user.rename",
+            "user.lock_name",
+            "user.lock_socials",
+            "user.clear_socials",
+            "chat.delete",
+            "user.ban"
+        ]
+    );
+    assert!(audit.iter().all(|(actor, _)| actor == "discord:modder"), "{audit:?}");
+    stack.shutdown().await;
+}

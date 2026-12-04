@@ -15,7 +15,9 @@
 //!   muted for it.
 //! - A muted author (`pp-admin mute`, the launcher's Mute) is shadow-muted: only their own
 //!   launcher gets their lines.
-//! - An admin deletes any line (`DELETE /v1/admin/chat/{id}`): it disappears for everyone.
+//! - An admin deletes any line (`DELETE /v1/admin/chat/{id}`): it disappears for everyone. So does
+//!   a Discord moderator, by deleting the line's message in #logs (the bot calls the same endpoint,
+//!   Sarah's board, 2026-12-04).
 
 use std::time::{Duration, Instant};
 
@@ -27,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::admin::require_admin;
+use crate::admin::require_moderator;
 use crate::api::current_user;
 use crate::error::{ApiError, ApiResult};
 use crate::slur_filter::What;
@@ -195,11 +197,11 @@ pub async fn send(
     Ok(Json(ChatSent { line }))
 }
 
-/// `DELETE /v1/admin/chat/{id}` → 204: removes a global chat line for everyone (an admin only).
-/// 404 `not_found` for a line that isn't kept (older than a week, or never sent).
+/// `DELETE /v1/admin/chat/{id}` → 204: removes a global chat line for everyone (an admin, or the
+/// Discord bot for a moderator). 404 `not_found` for a line that isn't kept (older than a week, or
+/// never sent).
 pub async fn delete(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> ApiResult<StatusCode> {
-    let admin = require_admin(&state, &headers).await?;
-    let actor = format!("launcher:{}", admin.uid);
+    let actor = require_moderator(&state, &headers).await?;
     let row: Option<(Uuid, String)> = sqlx::query_as(
         "UPDATE global_chat_lines SET deleted_at = COALESCE(deleted_at, now()), deleted_by = COALESCE(deleted_by, $2)
           WHERE id = $1 RETURNING uid, text",
@@ -339,7 +341,8 @@ pub struct BotLine {
     pub muted: bool,
     pub flagged: bool,
     pub deleted_at: Option<String>,
-    /// `slur-filter`, or the admin's display name (`launcher:<uid>` when that account is gone).
+    /// `slur-filter`, the admin's display name (`launcher:<uid>` when that account is gone), or
+    /// `discord:<username>` for a Discord moderator.
     pub deleted_by: Option<String>,
 }
 
@@ -397,7 +400,7 @@ fn bot_line(r: BotRow) -> BotLine {
 }
 
 /// Whether `headers` carry the bot's key (`Authorization: Bearer <BOT_FEED_TOKEN>`).
-fn is_bot(state: &AppState, headers: &HeaderMap) -> bool {
+pub(crate) fn is_bot(state: &AppState, headers: &HeaderMap) -> bool {
     use subtle::ConstantTimeEq;
     let Some(key) = state.cfg.bot_feed_token.as_ref().filter(|k| !k.is_empty()) else {
         return false;
@@ -457,4 +460,38 @@ pub async fn bot_feed(
         last_id,
         now: rfc3339(now),
     }))
+}
+
+/// Lines per `GET /v1/admin/users/{uid}/chat` at most.
+const USER_LINES_MAX: i64 = 50;
+
+#[derive(Debug, Deserialize)]
+pub struct UserLinesQuery {
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserLines {
+    /// Newest first.
+    pub lines: Vec<BotLine>,
+}
+
+/// `GET /v1/admin/users/{uid}/chat?limit=10` → `{lines}`: the account's last global chat lines
+/// (kept a week), newest first, the muted, filtered and deleted ones too, as the bot's feed has
+/// them (the Discord bot's `/lookup`; an admin or the bot). 404 for a uid that isn't one.
+pub async fn user_lines(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(uid): Path<String>,
+    Query(q): Query<UserLinesQuery>,
+) -> ApiResult<Json<UserLines>> {
+    require_moderator(&state, &headers).await?;
+    let uid = Uuid::parse_str(&uid).map_err(|_| ApiError::not_found())?;
+    let limit = q.limit.unwrap_or(10).clamp(1, USER_LINES_MAX);
+    let rows: Vec<BotRow> = sqlx::query_as(&format!("{BOT_SELECT} WHERE l.uid = $1 ORDER BY l.id DESC LIMIT $2"))
+        .bind(uid)
+        .bind(limit)
+        .fetch_all(&state.pool)
+        .await?;
+    Ok(Json(UserLines { lines: rows.into_iter().map(bot_line).collect() }))
 }
