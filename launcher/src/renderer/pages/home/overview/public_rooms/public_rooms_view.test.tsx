@@ -234,40 +234,6 @@ describe("PublicRoomsView", () => {
     expect(view({ kind: "unreachable" }).getByText(Messages.retry())).toBeTruthy();
   });
 
-  it("flips Create room between public and private with the switch left of it", () => {
-    const onCreatePublicChange = vi.fn();
-    const { getByTestId, getByText, rerender } = render(
-      <PublicRoomsView
-        state={{ kind: "ready", online: 1, rooms }}
-        onJoin={vi.fn()}
-        onRetry={vi.fn()}
-        onLogIn={vi.fn()}
-        onCreate={vi.fn()}
-        createPublic={true}
-        onCreatePublicChange={onCreatePublicChange}
-      />,
-    );
-    expect(getByText(Messages.publicRooms())).toBeTruthy();
-    const input = getByTestId("create-public").querySelector("input") as HTMLInputElement;
-    expect(input.checked).toBe(true);
-    expect(getByText(Messages.publicRoom()).getAttribute("aria-hidden")).toBe("false");
-    fireEvent.click(input);
-    expect(onCreatePublicChange).toHaveBeenCalledWith(false);
-    rerender(
-      <PublicRoomsView
-        state={{ kind: "ready", online: 1, rooms }}
-        onJoin={vi.fn()}
-        onRetry={vi.fn()}
-        onLogIn={vi.fn()}
-        onCreate={vi.fn()}
-        createPublic={false}
-        onCreatePublicChange={onCreatePublicChange}
-      />,
-    );
-    expect(input.checked).toBe(false);
-    expect(getByText(Messages.privateRoom()).getAttribute("aria-hidden")).toBe("false");
-  });
-
   const codeView = (onJoinCode: (code: string) => Promise<boolean> | void, state?: PublicRoomsState) =>
     render(
       <PublicRoomsView

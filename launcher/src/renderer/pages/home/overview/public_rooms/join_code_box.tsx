@@ -84,14 +84,11 @@ export const JoinCodeBox = ({ onJoin, joining, disabled }: JoinCodeBoxProps) => 
             }
           }}
           sx={{
-            // Just wide enough for four letters and the placeholder (Sarah's board: it didn't need to be that big).
-            width: 76,
+            width: 112,
             "& input": {
               fontFamily: "monospace",
               letterSpacing: "0.15em",
               py: "5px",
-              pl: "10px",
-              pr: "4px",
             },
             // As the ruleset box: the placeholder plain and smaller, the box's height from the input's own font.
             "& input::placeholder": {
@@ -110,7 +107,7 @@ export const JoinCodeBox = ({ onJoin, joining, disabled }: JoinCodeBoxProps) => 
         onClick={join}
         data-testid="join-code"
         startIcon={joining ? <CircularProgress color="inherit" size={14} /> : undefined}
-        sx={{ textTransform: "none", fontWeight: 600, borderRadius: "8px", px: 1, whiteSpace: "nowrap" }}
+        sx={{ textTransform: "none", fontWeight: 600, borderRadius: "8px", px: 1.5, whiteSpace: "nowrap" }}
       >
         {Messages.joinCode()}
       </Button>

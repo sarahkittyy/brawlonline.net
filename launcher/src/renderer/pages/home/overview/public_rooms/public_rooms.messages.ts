@@ -1,9 +1,5 @@
 export const PublicRoomsMessages = {
-  publicRooms: () => "Rooms",
-  // As Other Games' room switch (mods.messages.ts).
-  publicRoom: () => "Public",
-  privateRoom: () => "Private",
-  publicRoomTooltip: () => "Public rooms are listed for everyone. Private rooms need the code.",
+  publicRooms: () => "Public rooms",
   customRuleset: () => "Custom",
   rulesetTooltip: (name: string, version: number, by: string) =>
     `${name} v${version} by ${by}. Click to see the rules.`,

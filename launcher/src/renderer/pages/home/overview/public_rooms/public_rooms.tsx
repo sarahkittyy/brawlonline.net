@@ -21,9 +21,6 @@ import { useJoinRoom } from "./use_join_room";
 const STALE_AFTER_MS = 15_000;
 /** Set once the player clicks "Create room"; until then the button glows. */
 const CREATED_ROOM_STORAGE_KEY = "HAS_CREATED_ROOM";
-/** The switch left of Create room: its rooms public (true) or private. Only Create room reads it: Play and the
- *  game's own Online > With Friends > Create Room are untouched. */
-const CREATE_PUBLIC_STORAGE_KEY = "CREATE_ROOM_PUBLIC";
 
 /** Players online and the public rooms, polled every few seconds while Home > Overview is open. */
 export const PublicRooms = React.memo(function PublicRooms() {
@@ -41,11 +38,10 @@ export const PublicRooms = React.memo(function PublicRooms() {
   /** The join in progress came from the room code box. */
   const [joiningByCode, setJoiningByCode] = useState(false);
   const [hasCreatedRoom, setHasCreatedRoom] = useLocalStorage(CREATED_ROOM_STORAGE_KEY, false);
-  const [createPublic, setCreatePublic] = useLocalStorage(CREATE_PUBLIC_STORAGE_KEY, true);
   // The room starts with the ruleset in the box (docs/rulesets-protocol.md §4).
   const create = () => {
     setHasCreatedRoom(true);
-    void createRoom(ruleset?.code, !createPublic);
+    void createRoom(ruleset?.code);
   };
 
   // A failed poll keeps the last list for a little while (the next poll usually replaces it);
@@ -92,8 +88,6 @@ export const PublicRooms = React.memo(function PublicRooms() {
         onLogIn={openLogin}
         onCreate={create}
         creating={creating}
-        createPublic={createPublic}
-        onCreatePublicChange={setCreatePublic}
         rulesetBox={<RulesetChip />}
         highlightCreate={!hasCreatedRoom}
         onShowRuleset={(room) => {

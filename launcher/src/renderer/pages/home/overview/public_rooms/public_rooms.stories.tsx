@@ -129,26 +129,20 @@ const showRuleset = (room: PublicRoom) => console.log("show ruleset", room.rules
 const Frame = ({
   width = 1100,
   ...props
-}: Partial<PublicRoomsViewProps> & { state: PublicRoomsState; width?: number }) => {
-  // Create room's Public / Private switch flips here as on the Play page.
-  const [createPublic, setCreatePublic] = React.useState(props.createPublic ?? true);
-  return (
-    <div style={{ width, height: 560, display: "flex", background: "var(--theme-page-background)" }}>
-      <div className={playStyles.page}>
-        <PublicRoomsView
-          onJoin={noop}
-          onJoinCode={noop}
-          onRetry={noop}
-          onLogIn={noop}
-          onShowRuleset={showRuleset}
-          {...props}
-          createPublic={createPublic}
-          onCreatePublicChange={setCreatePublic}
-        />
-      </div>
+}: Partial<PublicRoomsViewProps> & { state: PublicRoomsState; width?: number }) => (
+  <div style={{ width, height: 560, display: "flex", background: "var(--theme-page-background)" }}>
+    <div className={playStyles.page}>
+      <PublicRoomsView
+        onJoin={noop}
+        onJoinCode={noop}
+        onRetry={noop}
+        onLogIn={noop}
+        onShowRuleset={showRuleset}
+        {...props}
+      />
     </div>
-  );
-};
+  </div>
+);
 
 export const SeveralRooms = () => <Frame state={{ kind: "ready", online: 128, rooms: mockRooms }} />;
 
@@ -187,11 +181,6 @@ export const Empty = () => <Frame state={{ kind: "ready", online: 12, rooms: [] 
 /** A player who has never created a room: "Create room" glows. */
 export const FirstRoom = () => (
   <Frame state={{ kind: "ready", online: 12, rooms: [] }} onCreate={noop} highlightCreate={true} />
-);
-
-/** Create room's switch off: the rooms it creates are private. */
-export const CreatePrivate = () => (
-  <Frame state={{ kind: "ready", online: 12, rooms: mockRooms }} onCreate={noop} createPublic={false} />
 );
 
 /** The ruleset code box beside Create room: empty (its placeholder), and with a ruleset. */
