@@ -167,7 +167,7 @@ describe("ModsView", () => {
     expect(names()).toEqual(["game:z", "game:minus", "game:a"]);
   });
 
-  it("lists a catalog game that is not here with its players and its download, and Play asks for it", () => {
+  it("lists a catalog game that is not here with its players and its download, and Download asks for it", () => {
     const entry = {
       game: {
         id: "rex",
@@ -200,18 +200,23 @@ describe("ModsView", () => {
         games: { catalog: "ready", coversUrl: "https://s/covers/", games: [entry], job: null, error: null },
         publicRooms: { kind: "ready", rooms },
         onPlay: vi.fn(),
+        onDownload: vi.fn(),
         onInstallAndJoin: vi.fn(),
       },
     );
-    const { getByTestId, getByText } = render(<ModsView {...p} />);
+    const { getByTestId, getByText, queryByTestId } = render(<ModsView {...p} />);
     const row = getByTestId("games-rail").querySelector('[data-game="catalog:rex"]') as HTMLElement;
     // How many play it shows though it is not downloaded, and what the download is.
     expect(within(row).getByTestId("game-count").textContent).toBe("2");
     expect(within(row).getByText("2.0 GB")).toBeTruthy();
     fireEvent.click(row);
     expect(getByTestId("game-status").textContent).toBe("2.0 GB");
-    fireEvent.click(getByTestId("game-play"));
-    expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ key: "catalog:rex", entry }));
+    // Download in Play's place: the download alone, no search.
+    expect(queryByTestId("game-play")).toBeNull();
+    expect(getByTestId("game-download-button").textContent).toBe(Messages.download());
+    fireEvent.click(getByTestId("game-download-button"));
+    expect(p.onDownload).toHaveBeenCalledWith(expect.objectContaining({ key: "catalog:rex", entry }));
+    expect(p.onPlay).not.toHaveBeenCalled();
     // Its room is not greyed out: Join downloads the game first.
     fireEvent.click(getByText("Dee's room"));
     expect(p.onInstallAndJoin).toHaveBeenCalledWith(rooms[0], entry);
@@ -242,7 +247,7 @@ describe("ModsView", () => {
     expect(q.onJoin).not.toHaveBeenCalled();
   });
 
-  it("shows a download in the panel, with Cancel, and keeps Play off meanwhile", () => {
+  it("shows a download in the panel, with Cancel, and keeps Download off meanwhile", () => {
     const entry = {
       game: {
         id: "rex",
@@ -269,7 +274,7 @@ describe("ModsView", () => {
     );
     const { getByTestId } = render(<ModsView {...p} />);
     expect(within(getByTestId("game-download")).getByText(Messages.downloadingGame("512 MB", "2.0 GB"))).toBeTruthy();
-    expect((getByTestId("game-play") as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId("game-download-button") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(getByTestId("game-download")).getByText(Messages.cancel()));
     expect(p.onCancelDownload).toHaveBeenCalled();
   });

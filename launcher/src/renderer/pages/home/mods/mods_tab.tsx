@@ -157,7 +157,9 @@ export const ModsTab = React.memo(function ModsTab() {
     watchGames();
     void refreshGames(true);
   }, []);
-  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" | "offline" } | null>(null);
+  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" | "offline" | "download" } | null>(
+    null,
+  );
   const initialGame = (useLocation().state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
     if (brawlbackSignedIn) {
@@ -357,6 +359,22 @@ export const ModsTab = React.memo(function ModsTab() {
       await start(build, () =>
         waiting ? joinRoom(build.id, waiting.code, undefined, undefined, true).catch(host) : host(),
       );
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  /** Download (the panel's button for a catalog game not on this computer): the download alone, Play after it. */
+  const downloadGame = async (item: GameItem) => {
+    if (starting) {
+      return;
+    }
+    setError(null);
+    setStarting({ key: item.key, action: "download" });
+    try {
+      await readyBuild(item.entry, item.build);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -691,6 +709,7 @@ export const ModsTab = React.memo(function ModsTab() {
         starting={starting}
         onPlay={(item) => void playGame(item, "play", true)}
         onPlayOffline={(item) => void playOffline(item)}
+        onDownload={(item) => void downloadGame(item)}
         onCreate={(item, isPublic) => void playGame(item, "create", isPublic)}
         onCancelDownload={cancelGameDownload}
         onDeleteGame={(item) => {

@@ -116,11 +116,13 @@ export type ModsViewProps = {
   /** The game Home's tile picked (a GameItem key), until the player picks another. */
   initialGame?: string | null;
   /** The game whose Play or Create room is starting. */
-  starting?: { key: string; action: "play" | "create" | "offline" } | null;
+  starting?: { key: string; action: "play" | "create" | "offline" | "download" } | null;
   /** Play on the picked game: its search, after its download if it needs one. */
   onPlay?: (item: GameItem) => void;
   /** "Play offline" (the games sidebar's right click): the game alone, no room, after its download if it needs one. */
   onPlayOffline?: (item: GameItem) => void;
+  /** Download: a catalog game's download alone (the panel's button for a game not on this computer). */
+  onDownload?: (item: GameItem) => void;
   /** Create room on the picked game, after its download if it needs one. */
   onCreate?: (item: GameItem, isPublic: boolean) => void;
   onCancelDownload?: () => void;
@@ -376,6 +378,7 @@ export const ModsView = (props: ModsViewProps) => {
                 props.onPlay?.(picked);
               }
             }}
+            onDownload={() => picked && props.onDownload?.(picked)}
             onCancelDownload={() => props.onCancelDownload?.()}
             onStar={() => picked && toggleStar(picked)}
             onEdit={picked?.build ? () => props.onEditBuild(picked.build!) : undefined}
