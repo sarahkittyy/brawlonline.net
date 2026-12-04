@@ -3,6 +3,7 @@
 
 #include "Core/WiiRoot.h"
 
+#include <algorithm>
 #include <utility>
 
 #include <optional>
@@ -177,6 +178,42 @@ static bool CopyNandTree(FS::FileSystem* source, FS::FileSystem* dest, const std
   return ok;
 }
 
+// The files of a host folder (a title's `data` folder: a lobby's start save, room-lobby.md) into
+// the NAND directory `nand_dir`, in name order; folders in it are left out. The number of files
+// copied, or nullopt when one could not be.
+static std::optional<size_t> CopyHostFilesToNand(const std::string& folder, FS::FileSystem* dest,
+                                                 const std::string& nand_dir)
+{
+  // A Wii title's save is at most 16 MB (its NAND quota): anything near twice that is no save.
+  constexpr u64 MAX_SAVE_BYTES = 32ull << 20;
+  const File::FSTEntry tree = File::ScanDirectoryTree(folder, false);
+  std::vector<const File::FSTEntry*> files;
+  u64 total = 0;
+  for (const File::FSTEntry& e : tree.children)
+  {
+    if (e.isDirectory)
+      continue;
+    files.push_back(&e);
+    total += e.size;
+  }
+  if (files.empty() || total > MAX_SAVE_BYTES)
+    return std::nullopt;
+  std::ranges::sort(files, {}, &File::FSTEntry::virtualName);
+  const FS::Modes rw{FS::Mode::ReadWrite, FS::Mode::ReadWrite, FS::Mode::ReadWrite};
+  dest->CreateFullPath(IOS::PID_KERNEL, IOS::PID_KERNEL, nand_dir + '/', 0, rw);
+  for (const File::FSTEntry* e : files)
+  {
+    std::string bytes;
+    if (!File::ReadFileToString(e->physicalName, bytes))
+      return std::nullopt;
+    const auto file = dest->CreateAndOpenFile(IOS::PID_KERNEL, IOS::PID_KERNEL,
+                                              nand_dir + '/' + e->virtualName, rw);
+    if (!file || !file->Write(reinterpret_cast<const u8*>(bytes.data()), bytes.size()))
+      return std::nullopt;
+  }
+  return files.size();
+}
+
 static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
                                             const BootSessionData& boot_session_data)
 {
@@ -252,7 +289,29 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
       for (const std::string& name : files ? *files : std::vector<std::string>{})
         session_fs->Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/' + name);
       const char* left_out = files && !files->empty() ? " (P+'s template save left out)" : "";
-      if (blank)
+      // A lobby's start from the game's own save (Machine::BlankStartSave, room-lobby.md): the
+      // makers' save of a catalog game, with their rules (bug report #461: with no save, Brawl's
+      // own rules turned items on in every room), the same on every starter. It is not the
+      // player's own, and nothing goes back to it.
+      const std::string start_save = blank ? Machine::BlankStartSave() : std::string{};
+      if (!start_save.empty())
+      {
+        const auto copied = CopyHostFilesToNand(start_save, session_fs, data);
+        if (copied)
+        {
+          INFO_LOG_FMT(CORE, "Wii Save Init: a lobby's start, {0:016x} from the game's save {1} ({2} files)",
+                       save_title, start_save, *copied);
+        }
+        else
+        {
+          WARN_LOG_FMT(CORE, "Wii Save Init: a lobby's start, the game's save {} could not be read: none",
+                       start_save);
+          const auto partial = session_fs->ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
+          for (const std::string& name : partial ? *partial : std::vector<std::string>{})
+            session_fs->Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/' + name);
+        }
+      }
+      else if (blank)
         INFO_LOG_FMT(CORE, "Wii Save Init: a lobby's start, no save of {0:016x}{1}", save_title, left_out);
       else
         INFO_LOG_FMT(CORE, "Wii Save Init: machine session, no save of {0:016x} in {1} yet{2}",

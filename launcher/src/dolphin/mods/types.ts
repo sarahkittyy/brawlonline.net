@@ -148,6 +148,9 @@ export type ModRoomBuild = {
   /** Each code's key (`codeKey`), in the same order: a lobby's member finds the codes in its own lists by them
    * (docs/design/room-lobby.md). Absent: none, or an older host. */
   codeKeys?: string[];
+  /** The key of the save a lobby's game starts from (start_save.ts): a member starts with the host only with the
+   * same one. Absent: the game starts with no save. */
+  save?: string;
 };
 
 export type ModRoom = {

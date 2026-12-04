@@ -193,6 +193,10 @@ struct Options
   // Wii's NAND save and Mii data, a GameCube game's memory card), the same on every machine, and
   // nothing is written back to the player's own.
   bool fresh_saves = false;
+  // With fresh_saves: a folder of the game's Wii save files (a title's `data` folder) that the
+  // game's save starts from instead of none: a catalog game's makers' save (their rules, items
+  // off) or P+'s, the very same on every starter (the room's save key, room-lobby.md). Empty: none.
+  std::string start_save;
 };
 
 // A Brawl Mods room's member (Online/ModsRoom.h).
@@ -249,6 +253,9 @@ bool IsArmed();
 bool JoinsRunningSession();
 // The session's game starts with no save and keeps none (Options::fresh_saves).
 bool StartsBlank();
+// With StartsBlank: the folder of save files the game's save starts from (Options::start_save),
+// empty for none.
+std::string BlankStartSave();
 // The session is past its start barrier (GekkoNet runs).
 bool IsRunning();
 // The session runs and paces each frame at its boundary (the throttle's reserve and the boundary

@@ -707,13 +707,52 @@ def test_a_lobby_boots_its_players_together(backend: OnlineBackend,
     time.sleep(10)
     for inst in (host, joiner):
         log = _log(inst)
-        assert "the lobby started: booting with 1 other player(s)" in _room_log(inst), _room_log(inst)
+        assert "the lobby started: booting with 1 other player(s), no save" in _room_log(inst), _room_log(inst)
         assert "Wii Save Init: a lobby's start, no save of" in log, log[-3000:]
         assert "asked to join" not in log and "player 2 asks to join" not in log, log[-3000:]
         status = inst.client.call("machine_status")
         assert status.get("desyncs") == 0, status
         assert status.get("players") == 3, status
     assert host.client.call("mods_status")["room"]["start"] == [1, 2]
+
+
+def test_a_lobby_starts_from_the_games_own_save(backend: OnlineBackend,
+                                               dolphin: Callable[..., DolphinInstance]) -> None:
+    """docs/design/room-lobby.md, bug report #461 ("Still forced to toggle items off every time I
+    boot up a room"): a lobby whose game has a save of its own (a catalog game's makers' save, P+'s)
+    starts from it on every starter, not from none (Brawl's own rules, items on). The room lists
+    the save's key; the launcher gives each starter the folder of its files. Here that is the
+    template's own Brawl save, the same files on both machines: 0 desyncs."""
+    save = paths.template_user_dir() / "Wii" / "title" / "00010000" / "52534245" / "data"
+    if not (save / "autosv0.bin").is_file():
+        pytest.skip(f"no Brawl save in the template at {save}")
+    build = {**BUILD, "save": "5a" * 32}
+    host_user = backend.create_user("lobbysh", "LBSH")
+    join_user = backend.create_user("lobbysj", "LBSJ")
+    host = _boot(dolphin, backend, "mods-lobbysave-host", host_user,
+                 {"host": True, "lobby": True, "build": build, "public": False, "controller": "gc",
+                  "start_save": str(save)})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-lobbysave-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True,
+                    "start_save": str(save)})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    files = len([p for p in save.iterdir() if p.is_file()])
+    for inst in (host, joiner):
+        log = _log(inst)
+        assert "the lobby started: booting with 1 other player(s), from the game's own save" in _room_log(inst), \
+            _room_log(inst)
+        assert f"Wii Save Init: a lobby's start, 0001000052534245 from the game's save {save} ({files} files)" \
+            in log, log[-3000:]
+        assert "no save of 0001000052534245" not in log, log[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+        assert status.get("players") == 3, status
 
 
 def test_a_lobby_member_who_cannot_start_joins_after_the_start(backend: OnlineBackend,

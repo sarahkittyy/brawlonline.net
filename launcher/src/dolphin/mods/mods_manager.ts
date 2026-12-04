@@ -10,7 +10,8 @@ import { throttleProgress } from "utils/copy_file";
 
 import { BRAWL_NTSC_U_DISC } from "../brawl_disc";
 import type { InstalledGame } from "../games/types";
-import { PPLUS_RELEASE } from "../install/pplus_release";
+import { BRAWL_SAVE_DIR } from "../install/brawl_save";
+import { NETPLAY_SAVE_DIR, PPLUS_RELEASE } from "../install/pplus_release";
 import type { DolphinManager } from "../manager";
 import { DolphinLaunchType } from "../types";
 import { BUILD_HASH_VERSION, buildHashKey, combineBuildHash, computeBuildParts, sdHashKey } from "./build_hash";
@@ -53,6 +54,8 @@ import type { SdListingStore } from "./sd_listing";
 import { checkRoomCard, compareSdListing, noListings, readSdListing } from "./sd_listing";
 import type { SearchRoom } from "./search_room";
 import { searchMoveTarget, searchRoomSlotsToClose } from "./search_room";
+import type { StartSave } from "./start_save";
+import { startSave } from "./start_save";
 import type {
   DolphinControllers,
   ModBuild,
@@ -222,6 +225,19 @@ export function roomBuild(build: ModBuild): ModRoomBuild {
     out.sd = build.sdPath ? parts.sdCard! : "";
   }
   return out;
+}
+
+/** What a lobby's starter boots its game with (docs/design/room-lobby.md): the room's codes from its own lists, and
+ * the save the game starts from (start_save.ts), null for none. */
+type LobbyStart = { codes: RoomCode[]; save: StartSave | null };
+
+/** A lobby starter's part of the room argument. */
+function starterArgs(start: LobbyStart): Partial<Extract<ModsRoomArg, { join: string }>> {
+  return {
+    starter: true,
+    ...(start.codes.length > 0 ? { codes: start.codes } : {}),
+    ...(start.save ? { start_save: start.save.dir } : {}),
+  };
 }
 
 /** Which built-in game a build is (`ModBuild.builtInGame`; absent on P+, the first one), or null. */
@@ -1045,13 +1061,16 @@ export class ModsManager {
     // A lobby (Sarah's board, 2026-12-04, docs/design/room-lobby.md): its game waits for the host's Start, and the
     // members who can boot it start with the host, on inputs only. The codes' keys let them find the codes in their
     // own lists.
+    // The save its game starts from (start_save.ts; bug report #461): the room lists its key.
+    const save = await this.startSave(build);
     await this.launch(build, {
       host: true,
-      build: roomBuild(build),
+      build: { ...roomBuild(build), ...(save ? { save: save.key } : {}) },
       public: options.public,
       controller: await this.launchController(),
       lobby: true,
       ...(codes.length > 0 ? { codes, codeKeys: codes.map(codeKey) } : {}),
+      ...(save ? { start_save: save.dir } : {}),
     });
     if (options.search) {
       this.search = {
@@ -1218,7 +1237,7 @@ export class ModsManager {
       controller: await this.launchController(),
       ...(sdSync ? { sd_sync: sdSync } : {}),
       ...(sdListing ? { sd_listing: sdListing } : {}),
-      ...(start ? { starter: true, ...(start.codes.length > 0 ? { codes: start.codes } : {}) } : {}),
+      ...(start ? starterArgs(start) : {}),
     });
     if (options.search && options.uid) {
       this.moveBack = { buildId: build.id, uid: options.uid, at: Date.now() };
@@ -1230,9 +1249,10 @@ export class ModsManager {
    * What this player boots a lobby's game with, when it can boot it with the others (docs/design/room-lobby.md): the
    * room is a lobby that has not started, plays exactly this game (its build and SD card), and every one of its
    * codes is in this player's own lists (the game's codes, the Codes dialog's lists, then the code database), found
-   * by its key. Null: it cannot, and joining loads the host's game after the start.
+   * by its key. A room whose game starts from a save (`build.save`, start_save.ts) needs this player's to be the
+   * very same. Null: it cannot, and joining loads the host's game after the start.
    */
-  private async lobbyStart(build: ModBuild, room: PublicModRoom | null): Promise<{ codes: RoomCode[] } | null> {
+  private async lobbyStart(build: ModBuild, room: PublicModRoom | null): Promise<LobbyStart | null> {
     if (!room || room.started !== false || !build.hash) {
       return null;
     }
@@ -1240,9 +1260,15 @@ export class ModsManager {
     if (room.build.hash !== build.hash || own.sd === undefined || room.build.sd !== own.sd) {
       return null;
     }
+    // Without a save on the room the game starts with none, as the host's does.
+    const save = room.build.save ? await this.startSave(build) : null;
+    if (room.build.save && save?.key !== room.build.save) {
+      log.info(`room ${room.code}'s game starts from another save than this player's: it joins after the start`);
+      return null;
+    }
     const names = room.build.codes ?? [];
     if (names.length === 0) {
-      return { codes: [] };
+      return { codes: [], save };
     }
     const { codes, lists } = await this.codeLists(build.id);
     const local = [...codes.on, ...codes.yours, ...lists.own, ...lists.recommended, ...lists.dolphin];
@@ -1255,7 +1281,29 @@ export class ModsManager {
     if (!found) {
       log.info(`room ${room.code}'s codes are not all in this player's lists: it joins after the start`);
     }
-    return found ? { codes: found } : null;
+    return found ? { codes: found, save } : null;
+  }
+
+  /**
+   * The save this game's lobbies start from (start_save.ts), null for none (the game makes its own, Brawl's rules): a
+   * catalog game's makers' save from our store, or for the built-in P+ the save P+'s release ships (`NetplaySave`),
+   * the one P+'s own online games start from. Vanilla Brawl and a player's own games start without one.
+   */
+  private async startSave(build: ModBuild): Promise<StartSave | null> {
+    if (build.platform === "gamecube") {
+      return null;
+    }
+    const game = build.catalogId ? this.catalogGames?.find((g) => g.id === build.catalogId) : undefined;
+    const dir =
+      game?.saveDir ??
+      (builtInGame(build) === "pplus"
+        ? path.join(this.dolphin.netplayUserFolder(), NETPLAY_SAVE_DIR, ...BRAWL_SAVE_DIR)
+        : null);
+    const save = await startSave(dir).catch(() => null);
+    if (dir) {
+      log.info(`${build.name}'s lobbies start from ${save ? `the save in ${dir}` : `no save (none in ${dir})`}`);
+    }
+    return save;
   }
 
   /**
@@ -1853,8 +1901,7 @@ export class ModsManager {
       join: room.code,
       build: roomBuild(build),
       controller: await this.launchController(),
-      starter: true,
-      ...(start.codes.length > 0 ? { codes: start.codes } : {}),
+      ...starterArgs(start),
     });
   }
 

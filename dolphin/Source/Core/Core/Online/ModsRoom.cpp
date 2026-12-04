@@ -94,6 +94,9 @@ struct Room
   // their keys (docs/design/room-lobby.md; the launcher's).
   std::vector<std::string> code_names;
   std::vector<std::string> code_keys;
+  // The key of the save a lobby's game starts from (the launcher's, room-lobby.md), for the room's
+  // listing: members start with the host only with the same one. Empty: no save.
+  std::string build_save;
   // docs/design/room-lobby.md. A lobby's host; a joiner that can boot with a lobby's players.
   bool lobby = false;
   bool starter = false;
@@ -365,6 +368,8 @@ std::string CreateJson()
       build["codeKeys"] = picojson::value(keys);
     }
   }
+  if (!s.build_save.empty())
+    build["save"] = picojson::value(s.build_save);
   picojson::object m;
   m["type"] = picojson::value("mods-create");
   m["build"] = picojson::value(build);
@@ -431,7 +436,8 @@ std::optional<Machine::Options> ArmNowLocked()
                                                   Machine::Controller::GameCube;
       opts.peers.push_back(std::move(p));
     }
-    Log(fmt::format("the lobby started: booting with {} other player(s)", opts.peers.size()));
+    Log(fmt::format("the lobby started: booting with {} other player(s), {}", opts.peers.size(),
+                    opts.start_save.empty() ? "no save" : "from the game's own save"));
   }
   else
   {
@@ -441,6 +447,7 @@ std::optional<Machine::Options> ArmNowLocked()
     opts.gecko_codes.clear();
     opts.ar_codes.clear();
     opts.fresh_saves = false;
+    opts.start_save.clear();
     opts.peers.clear();
     Log("the room's game runs: joining it");
   }
@@ -555,6 +562,17 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
   opts.room = true;
   opts.join = !host;
   opts.sd_sync = *sd_sync;
+  // The save a lobby's game starts from on this machine (room-lobby.md): the launcher gives the
+  // folder of its files, and the host its key for the room's listing. Only a lobby's start uses it
+  // (fresh_saves): a game joined while it runs has the host's machine.
+  std::string build_save;
+  if (host || starter)
+  {
+    opts.start_save = Str(o, "start_save", 4096);
+    build_save = build ? Str(*build, "save", BUILD_HASH_LEN + 1) : "";
+    if (!ValidHash(build_save) || opts.start_save.empty())
+      build_save.clear();
+  }
   // The room card's listing the launcher fetched for its question (a file it writes for each
   // join): the session checks it against the room's root before it uses it. One that cannot be
   // read only costs the wait for the players' list.
@@ -619,6 +637,8 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
     // Keys in the codes' order (Gecko, then AR, as the names), all or none.
     if (code_keys.size() == s.code_names.size())
       s.code_keys = std::move(code_keys);
+    if (host)
+      s.build_save = std::move(build_save);
     s.join_code = join;
     s.is_public = Flag(o, "public", true);
     s.controller = controller;

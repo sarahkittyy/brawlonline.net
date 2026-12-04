@@ -19,6 +19,8 @@ export type ModsRoomArg =
       codeKeys?: string[];
       /** The game waits for the host's Start (docs/design/room-lobby.md). */
       lobby?: boolean;
+      /** The folder of the save files the lobby's game starts from (start_save.ts; `build.save` is their key). */
+      start_save?: string;
     }
   /** `sd_sync`: the player's answer to the SD card question, asked before Dolphin started (Dolphin
    * asks through the room's status when it is left out: a card that only turned out different
@@ -35,6 +37,8 @@ export type ModsRoomArg =
        * this player's own lists. */
       starter?: boolean;
       codes?: { name: string; kind: "gecko" | "ar"; lines: string[] }[];
+      /** A starter's: the folder of the save files the lobby's game starts from, the room's (`build.save`). */
+      start_save?: string;
     };
 
 /** Where a game played offline keeps its save: the store a room's session starts from and writes back to

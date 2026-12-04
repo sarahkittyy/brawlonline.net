@@ -467,6 +467,8 @@ export type PublicModRoom = {
     codes?: string[];
     /** Each code's key (docs/design/room-lobby.md). */
     codeKeys?: string[];
+    /** The key of the save a lobby's game starts from (dolphin/mods/start_save.ts); absent: none. */
+    save?: string;
   };
   hostName: string;
   /** The host's account; absent from an older server. */

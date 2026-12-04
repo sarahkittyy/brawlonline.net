@@ -65,6 +65,11 @@ pub struct Build {
     /// launcher's lists, found by these. Empty: none sent (an older launcher, or not one per code).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub code_keys: Vec<String>,
+    /// The key of the save a lobby's game starts from on every starter (`docs/design/room-lobby.md`:
+    /// SHA-256 of the save's files, 64 hex digits; a catalog game's makers' save, or P+'s): a member
+    /// starts with the host only with the very same save. `None`: the game starts with no save.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub save: Option<String>,
 }
 
 /// A joiner's build as a join compares it.
@@ -249,8 +254,10 @@ impl ModsRequest {
                 // Keys only for a list that was kept whole (parse_codes leaves blank names out).
                 let raw_names = b.get("codes").and_then(|c| c.as_array()).map_or(0, Vec::len);
                 let code_keys = if raw_names == codes.len() { parse_code_keys(b, codes.len()) } else { Vec::new() };
+                // A key that is not 64 lowercase hex digits is none: the lobby starts without a save.
+                let save = b.get("save").and_then(|k| k.as_str()).filter(|k| hex_of_len(k, 64)).map(str::to_string);
                 ModsRequest::Create {
-                    build: Build { hash: hash.to_string(), name: clean_name(name), disc, disc_label, sd, codes, code_keys },
+                    build: Build { hash: hash.to_string(), name: clean_name(name), disc, disc_label, sd, codes, code_keys, save },
                     public: flag("public", Some(true))?,
                     controller: controller()?,
                     lobby: flag("lobby", Some(false))?,
@@ -460,6 +467,21 @@ mod tests {
         assert_eq!(build, key(HASH));
         assert!(ModsRequest::parse(MODS_CREATE, &json!({"build": {"hash": HASH, "disc": "nothex", "sd": ""}})).is_err());
         assert!(ModsRequest::parse(MODS_CREATE, &json!({"build": {"hash": HASH, "disc": DISC, "sd": "abc"}})).is_err());
+    }
+
+    #[test]
+    fn a_lobby_save_key_is_kept_only_when_well_formed() {
+        let key = "ab".repeat(32);
+        let r = ModsRequest::parse(MODS_CREATE, &json!({"build": {"hash": HASH, "save": key}})).unwrap();
+        let ModsRequest::Create { build, .. } = r else { panic!() };
+        assert_eq!(build.save.as_deref(), Some(key.as_str()));
+        assert_eq!(serde_json::to_value(&build).unwrap()["save"], json!(key));
+        for bad in [json!("AB".repeat(32)), json!("ab"), json!(7)] {
+            let r = ModsRequest::parse(MODS_CREATE, &json!({"build": {"hash": HASH, "save": bad}})).unwrap();
+            let ModsRequest::Create { build, .. } = r else { panic!() };
+            assert_eq!(build.save, None);
+            assert!(serde_json::to_value(&build).unwrap().get("save").is_none());
+        }
     }
 
     #[test]

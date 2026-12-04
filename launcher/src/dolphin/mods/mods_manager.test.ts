@@ -31,6 +31,7 @@ import { ModsManager } from "./mods_manager";
 import { matchRoom } from "./room_match";
 import { saveStoreDir, titleDataDir } from "./save_import";
 import type { SdListingStore } from "./sd_listing";
+import { startSaveKey } from "./start_save";
 import type { ModBuild } from "./types";
 
 let tmp: string;
@@ -975,6 +976,58 @@ describe("Brawl Online's own Project+", () => {
     await m.mods.playOffline(rex().id);
     await m.closeAll();
     expect(await readFile(path.join(data, "autosv0.bin"), "utf8")).toBe("from their own Dolphin");
+  });
+
+  it("start their lobbies from the catalog's save, with players who have the very same save", async () => {
+    // Bug report #461 (TREV#867): "Still forced to toggle items off every time I boot up a room". A lobby's game
+    // started with no save, so with Brawl's own rules (items on); it starts from the makers' save instead.
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "netplay", "games", "rex");
+    const launcherPath = path.join(folder, "launcher", "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    const saveDir = path.join(folder, "save", "data");
+    await mkdir(path.dirname(launcherPath), { recursive: true });
+    await mkdir(saveDir, { recursive: true });
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card");
+    await writeFile(path.join(saveDir, "autosv0.bin"), "items off");
+    const room: PublicModRoom = {
+      code: "LBBY",
+      build: { hash: "", name: "REX" },
+      hostName: "ANGE",
+      players: 1,
+      open: 4,
+    };
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } }, room);
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "1", launcherPath, sdPath, saveDir }]);
+    const rex = () => m.builds().find((b) => b.catalogId === "rex")!;
+    await vi.waitFor(() => expect(rex().parts).toBeTruthy());
+    const key = await startSaveKey(saveDir);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+
+    await m.mods.host({ buildId: rex().id, public: true });
+    const arg = hostArg(m.launches[0]);
+    expect(arg).toMatchObject({ lobby: true, start_save: saveDir, build: { save: key } });
+    await m.closeAll();
+
+    // A member with the same save starts with the host, from it.
+    room.build = { ...arg.build };
+    room.started = false;
+    expect(await m.mods.join({ buildId: rex().id, code: "LBBY", uid: "u" })).toEqual({ outcome: "joining" });
+    expect(m.launches[1]).toMatchObject({ join: "LBBY", starter: true, start_save: saveDir });
+    await m.closeAll();
+
+    // Another save (another release of it, or none): asked, then the host's game after the start.
+    room.build.save = "0".repeat(64);
+    expect(await m.mods.join({ buildId: rex().id, code: "LBBY", uid: "u" })).toMatchObject({ outcome: "warning" });
+    expect(m.launches).toHaveLength(2);
+
+    // A room without one (an older host): the game starts with no save, as the host's.
+    delete room.build.save;
+    expect(await m.mods.join({ buildId: rex().id, code: "LBBY", uid: "u" })).toEqual({ outcome: "joining" });
+    expect(m.launches[2]).toMatchObject({ starter: true });
+    expect(m.launches[2]).not.toHaveProperty("start_save");
+    await m.closeAll();
   });
 
   it("makes a game the player added that is a catalog game file for file that game, its codes kept", async () => {
