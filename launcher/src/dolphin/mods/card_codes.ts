@@ -8,6 +8,7 @@ import { FatImage } from "@brawl_assets/fat32";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 
+import { cardCodesPart } from "./build_hash_text";
 import type { CardCodeset, ModBuild } from "./types";
 
 /** The games whose codes a card can hold (Dolphin finds any game's hook; only Brawl's are tested). */
@@ -31,7 +32,7 @@ export function activeCardCodes(build: Pick<ModBuild, "launcherPath" | "sdPath" 
 /** The codeset's part of the build hash (build_hash_text.ts), null for none. */
 export function cardCodesKey(build: Pick<ModBuild, "launcherPath" | "sdPath" | "cardCodes">): string | null {
   const codes = activeCardCodes(build);
-  return codes ? `${codes.gct}|${codes.config ?? "-"}` : null;
+  return codes ? cardCodesPart(codes) : null;
 }
 
 export function sameCardCodeset(a: CardCodeset | null | undefined, b: CardCodeset | null | undefined): boolean {

@@ -82,6 +82,40 @@ def extract(img: Fat32, codeset: Codeset, out_dir: Path) -> tuple[Path, Path | N
     return gct, config
 
 
+HOMEBREW = ("apps", "boot.elf", "boot.dol")
+
+
+def _erase(img: Fat32, entry) -> int:
+    """Frees an entry's clusters (a folder's contents first) with zeros written over them; its bytes freed."""
+    freed = 0
+    if entry.is_dir:
+        for child in img.list_dir(entry.first_cluster):
+            if child.name not in (".", ".."):
+                freed += _erase(img, child)
+    if entry.first_cluster >= 2:
+        zero = bytes(img.cluster_size)
+        for c in img.chain(entry.first_cluster):
+            img._write(img.cluster_offset(c), zero)
+            freed += img.cluster_size
+        img._free_chain(entry.first_cluster)
+    for off in entry.slot_offsets:
+        img._write(off, b"\xe5")
+    return freed
+
+
+def strip_homebrew(img: Fat32) -> list[str]:
+    """Takes the Homebrew Channel's apps (`/apps`: Gecko OS, USB Loader GX, a launcher's boot.elf) and a root
+    boot.elf / boot.dol (Gecko OS's) off a card the catalog publishes (docs/design/sd-only-mods.md): the game runs
+    without them, and we don't redistribute them. Their clusters are zeroed, so the pack holds none of their bytes."""
+    gone = []
+    for e in img.list_dir(img.root_cluster):
+        if e.name.lower() in HOMEBREW:
+            freed = _erase(img, e)
+            gone.append(f"/{e.name} ({freed / 1e6:.1f} MB)")
+    img.flush()
+    return gone
+
+
 def dolphin_config_args(gct: Path, config: Path | None) -> list[str]:
     out = [f"Dolphin.Core.CardCodes={gct}"]
     if config:

@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { CardCodeset } from "../mods/types";
+
 /** A file of the store, as the catalog names it (its address made absolute). */
 export type StoreFile = { url: string; bytes: number };
 
@@ -43,8 +45,11 @@ export type CatalogGame = {
   disc: string;
   /** Its picture; `cover`: box art, shown whole, else a logo on a dark tile. */
   art?: { url: string; cover: boolean };
-  /** `url`: our store's copy, when it has one. */
-  launcher: { name: string; bytes: number; sha256: string; url?: string };
+  /** `url`: our store's copy, when it has one. Absent: a mod that is only an SD card, served by our store alone, its
+   * codes from its card (`cardCodes`, docs/design/sd-only-mods.md). */
+  launcher?: { name: string; bytes: number; sha256: string; url?: string };
+  /** Without a launcher: the card's codes Dolphin installs at boot. */
+  cardCodes?: CardCodeset;
   card: {
     bytes: number;
     /** The card's root as rooms compare it (DolphinTool sdhash); absent from a catalog made without DolphinTool. */
@@ -88,10 +93,13 @@ export type InstalledGame = {
   id: string;
   name: string;
   release: string;
-  launcherPath: string;
+  /** null: a mod that is only an SD card (`cardCodes`). */
+  launcherPath: string | null;
   sdPath: string;
   /** The catalog's root of the card it holds, when the catalog gave one. */
   cardRoot?: string;
+  /** A card-only game's codes on its card. */
+  cardCodes?: CardCodeset;
   /** Its files are the player's own copy of the game, used where they are (not under `<games>/<id>/`). */
   own?: boolean;
   /** Its launcher file or its card is gone (deleted outside the launcher): it is downloaded again. */

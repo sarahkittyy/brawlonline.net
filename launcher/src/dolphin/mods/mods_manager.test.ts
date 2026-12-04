@@ -869,6 +869,25 @@ describe("Brawl Online's own Project+", () => {
     await m.closeAll();
   });
 
+  it("boots a game of the list that is only an SD card with its codes, in its hash", async () => {
+    const iso = await installPPlus();
+    const sdPath = path.join(tmp, "netplay", "games", "universe", "sd.raw");
+    await mkdir(path.dirname(sdPath), { recursive: true });
+    await writeFile(sdPath, "card");
+    const cardCodes = { gct: "/codes/RSBE01.gct", config: "/gameconfig.txt" };
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    await m.mods.setCatalogGames([
+      { id: "universe", name: "Universe", release: "3.0", launcherPath: null, sdPath, cardCodes },
+    ]);
+    const universe = () => m.builds().find((b) => b.catalogId === "universe")!;
+    expect(universe()).toMatchObject({ launcherPath: null, sdPath, cardCodes });
+    await vi.waitFor(() => expect(universe().parts).toBeTruthy());
+    expect(universe().parts!.codes).toBe("/codes/RSBE01.gct|/gameconfig.txt");
+    expect(universe().hash).toBe(combineBuildHash(universe().parts!));
+    expect(universe().hash).not.toBe(combineBuildHash({ ...universe().parts!, codes: null }));
+    await m.closeAll();
+  });
+
   it("are games of the list on the Settings disc, follow a new release, and leave when deleted", async () => {
     const iso = await installPPlus();
     const folder = path.join(tmp, "netplay", "games", "rex");

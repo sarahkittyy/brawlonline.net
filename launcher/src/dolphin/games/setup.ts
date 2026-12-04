@@ -56,7 +56,7 @@ export default function setupGamesIpc({
           void ipc_gamesState.main!.trigger(state).catch(log.error);
         },
         onInstalled: (list, removed) => mods.setCatalogGames(list, removed),
-        ownCopy: (game) => mods.ownCopyOf({ cardRoot: game.card.root, launcherSha256: game.launcher.sha256 }),
+        ownCopy: (game) => mods.ownCopyOf({ cardRoot: game.card.root, launcherSha256: game.launcher?.sha256 ?? null }),
       });
     }
     return store;

@@ -115,7 +115,7 @@ describe("the games of the page", () => {
       game: {
         ...e.game,
         art: { url: `https://s/art/${file}`, cover: false },
-        launcher: { ...e.game.launcher, sha256: launcher },
+        launcher: { ...e.game.launcher!, sha256: launcher },
       },
     });
     const raturdays = build("raturdays", {
@@ -253,7 +253,7 @@ describe("the games of the page", () => {
     const art = (name: string) => ({ url: `https://s/art/${name}.png`, cover: false });
     const withLauncher = (e: GameEntry, launcher: string, file: string): GameEntry => ({
       ...e,
-      game: { ...e.game, launcher: { ...e.game.launcher, sha256: launcher }, art: art(file) },
+      game: { ...e.game, launcher: { ...e.game.launcher!, sha256: launcher }, art: art(file) },
     });
     const cobalt = withLauncher(entry("cobalt", "notInstalled"), sha("c"), "cobalt");
     // REX Raturdays TE boots with REX's offline launcher.
@@ -312,7 +312,7 @@ describe("the games of the page", () => {
     // REX Raturdays TE boots with REX's offline launcher: their rooms have the same build hash, not the same card.
     const sha = (c: string) => c.repeat(64);
     const raturdays = entry("raturdays", "installed", "raturdays-card");
-    raturdays.game.launcher = { ...raturdays.game.launcher, sha256: sha("5") };
+    raturdays.game.launcher = { ...raturdays.game.launcher!, sha256: sha("5") };
     const hash = combineBuildHash({ disc: DISC, launcher: sha("5"), sd: true });
     const mine = build("raturdays", {
       catalogId: "raturdays",
@@ -410,7 +410,7 @@ describe("the games of the page", () => {
     const raturdays: GameEntry = {
       ...entry("raturdays", "notInstalled", "raturdays-card"),
     };
-    raturdays.game.launcher = { ...raturdays.game.launcher, sha256: sha("5") };
+    raturdays.game.launcher = { ...raturdays.game.launcher!, sha256: sha("5") };
     // Added before the catalog had it: the catalog's card and launcher (its files moved since).
     const copy = build("copy", {
       name: "Rex Raturdays TE 1.1.1",

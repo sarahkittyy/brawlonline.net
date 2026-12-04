@@ -4,6 +4,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { CardCodeset } from "../mods/types";
 import type { CatalogGame, CatalogIcon, CatalogSave, CatalogSource } from "./types";
 
 /** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
@@ -94,9 +95,40 @@ function parseSave(v: unknown, base: string): CatalogSave | null {
   return { url, bytes, sha256, files };
 }
 
-/** One game of the catalog, or null when a part of it is missing or out of bounds (the game is left out). */
+/** A card-only game's codes on its card (`cardCodes`: paths in the card), or null. */
+function parseCardCodes(v: unknown): CardCodeset | null {
+  if (!isObject(v)) {
+    return null;
+  }
+  const inCard = (p: string | null) => !!p && p.startsWith("/") && !p.split("/").includes("..");
+  const gct = text(v.gct, 200);
+  const config = v.config === undefined || v.config === null ? null : text(v.config, 200);
+  if (!inCard(gct) || (v.config !== undefined && v.config !== null && !inCard(config))) {
+    return null;
+  }
+  return { gct: gct!, config };
+}
+
+/** What a card-only game's entry is read with in place of a launcher (it is taken out again). */
+const CARD_ONLY = { name: "card-only.dol", bytes: 0, sha256: "0".repeat(64), file: "card-only.dol" };
+
+/** One game of the catalog, or null when a part of it is missing or out of bounds (the game is left out). A game
+ * without a launcher is a mod that is only an SD card (docs/design/sd-only-mods.md): its codes from its card, our
+ * store's pack its only download. */
 function parseGame(v: unknown, base: string): CatalogGame | null {
-  if (!isObject(v) || !isObject(v.launcher) || !isObject(v.card) || !isObject(v.card.index)) {
+  if (!isObject(v) || !isObject(v.card) || !isObject(v.card.index)) {
+    return null;
+  }
+  if (v.launcher === undefined) {
+    const cardCodes = parseCardCodes(v.cardCodes);
+    const game = cardCodes ? parseGame({ ...v, launcher: CARD_ONLY, sources: undefined }, base) : null;
+    if (!game || game.card.parts.length === 0) {
+      return null;
+    }
+    const { launcher: _none, ...rest } = game;
+    return { ...rest, cardCodes: cardCodes! };
+  }
+  if (!isObject(v.launcher)) {
     return null;
   }
   // The id names a folder on the player's disk.

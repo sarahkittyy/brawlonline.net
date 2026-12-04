@@ -215,9 +215,31 @@ describe("the catalog", () => {
 
   it("makes its files' addresses whole, beside the catalog", () => {
     const [rex] = read([game]);
-    expect(rex.launcher.url).toBe("https://host/games/rex/1/launcher.bin");
+    expect(rex.launcher!.url).toBe("https://host/games/rex/1/launcher.bin");
     expect(rex.card.parts[0].url).toBe("https://host/games/rex/1/card.pack.000");
     expect(rex.art).toEqual({ url: "https://host/games/art/rex.png", cover: false });
+  });
+
+  it("reads a game that is only an SD card: its codes on its card, our store its only download", () => {
+    const { launcher: _launcher, ...cardOnly } = game;
+    const codes = { gct: "/codes/RSBE01.gct", config: "/gameconfig.txt" };
+    const official = [
+      { kind: "zip", url: "https://x/a.zip", bytes: 9, launcher: "a.elf", card: "sd.raw", downloadBytes: 9 },
+    ];
+    const [universe] = read([{ ...cardOnly, cardCodes: codes, sources: official }]);
+    expect(universe.launcher).toBeUndefined();
+    expect(universe.cardCodes).toEqual(codes);
+    expect(universe.sources).toBeUndefined();
+    expect(universe.card.parts[0].url).toBe("https://host/games/rex/1/card.pack.000");
+    expect(read([{ ...cardOnly, cardCodes: { gct: "/codes/RSBE01.gct", config: null } }])[0].cardCodes).toEqual({
+      gct: "/codes/RSBE01.gct",
+      config: null,
+    });
+    // Without codes, a path out of the card, or our store's pack: left out.
+    expect(read([cardOnly])).toEqual([]);
+    expect(read([{ ...cardOnly, cardCodes: { gct: "/../../x.gct", config: null } }])).toEqual([]);
+    expect(read([{ ...cardOnly, cardCodes: { gct: "codes/RSBE01.gct", config: null } }])).toEqual([]);
+    expect(read([{ ...cardOnly, cardCodes: codes, card: { ...game.card, parts: [], packedBytes: 0 } }])).toEqual([]);
   });
 
   it("leaves out a game whose id, launcher name, sizes or addresses are not safe", () => {
@@ -250,13 +272,13 @@ describe("the catalog", () => {
     // Our store as the backup.
     const [backed] = read([{ ...game, sources: [source] }]);
     expect(backed.sources).toEqual([parsed]);
-    expect(backed.launcher.url).toBe("https://host/games/rex/1/launcher.bin");
+    expect(backed.launcher!.url).toBe("https://host/games/rex/1/launcher.bin");
     expect(gameDownloadBytes(backed)).toBe(900);
     // Not on our store at all: no launcher file, no pack.
     const { file: _file, ...launcher } = game.launcher;
     const { parts: _parts, packedBytes: _packed, ...card } = game.card;
     const [official] = read([{ ...game, launcher, card, sources: [source] }]);
-    expect(official.launcher.url).toBeUndefined();
+    expect(official.launcher!.url).toBeUndefined();
     expect(official.card.parts).toEqual([]);
     expect(official.sources).toEqual([parsed]);
     // Our store only, as before.
@@ -351,7 +373,7 @@ describe("the games on this computer", () => {
   });
 
   /** A store with one game, and a Games over it; `save`: the game's save, its files by name. */
-  function setUp(card: Buffer, release: string, save?: Record<string, Buffer>) {
+  function setUp(card: Buffer, release: string, save?: Record<string, Buffer>, cardOnly = false) {
     const launcher = Buffer.from(`launcher of ${release}`);
     const pack = makePack(card);
     const base = "https://store.test/";
@@ -372,12 +394,17 @@ describe("the games on this computer", () => {
           name: "REX",
           release,
           disc: "RSBE01",
-          launcher: {
-            name: "REX Launcher.elf",
-            file: "rex/launcher.bin",
-            bytes: launcher.length,
-            sha256: sha(launcher),
-          },
+          // A card-only game (docs/design/sd-only-mods.md): its codes on its card instead.
+          ...(cardOnly
+            ? { cardCodes: { gct: "/codes/RSBE01.gct", config: "/gameconfig.txt" } }
+            : {
+                launcher: {
+                  name: "REX Launcher.elf",
+                  file: "rex/launcher.bin",
+                  bytes: launcher.length,
+                  sha256: sha(launcher),
+                },
+              }),
           card: {
             bytes: card.length,
             packedBytes: pack.parts[0].length,
@@ -424,9 +451,9 @@ describe("the games on this computer", () => {
     expect(after.games[0].status).toBe("installed");
     const [installed] = await one.games.installed();
     expect(installed.release).toBe("1");
-    expect(path.basename(installed.launcherPath)).toBe("REX Launcher.elf");
+    expect(path.basename(installed.launcherPath!)).toBe("REX Launcher.elf");
     expect((await readFile(installed.sdPath)).equals(v1)).toBe(true);
-    expect((await readFile(installed.launcherPath)).equals(one.launcher)).toBe(true);
+    expect((await readFile(installed.launcherPath!)).equals(one.launcher)).toBe(true);
     expect(installedSeen[installedSeen.length - 1].map((g) => g.id)).toEqual(["rex"]);
 
     // A new release in the catalog: the same folder, read by a launcher started again.
@@ -443,6 +470,20 @@ describe("the games on this computer", () => {
     await two.games.remove("rex");
     expect(await two.games.installed()).toEqual([]);
     expect((await two.games.state()).games[0].status).toBe("notInstalled");
+  });
+
+  it("installs a game that is only an SD card: its card, no launcher file, and its codes", async () => {
+    const card = makeCard(16, 3);
+    const one = setUp(card, "1", undefined, true);
+    expect((await one.games.install("rex")).games[0].status).toBe("installed");
+    const [installed] = await one.games.installed();
+    expect(installed.launcherPath).toBeNull();
+    expect(installed.cardCodes).toEqual({ gct: "/codes/RSBE01.gct", config: "/gameconfig.txt" });
+    expect(installed.missing).toBeUndefined();
+    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
+    expect(one.store.asked["https://store.test/rex/launcher.bin"]).toBeUndefined();
+    await one.games.remove("rex");
+    expect(await one.games.installed()).toEqual([]);
   });
 
   it("gets the game's save with it, and a save the catalog gained after the game was installed", async () => {
@@ -727,7 +768,7 @@ describe("a game from its makers' download", () => {
     await games.install("rex");
     const [installed] = await games.installed();
     expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
-    expect((await readFile(installed.launcherPath)).equals(launcher)).toBe(true);
+    expect((await readFile(installed.launcherPath!)).equals(launcher)).toBe(true);
     // The Dolphin beside them is not downloaded; nothing of a pack is (there is none).
     expect(server.asked).toBeLessThan(zip.length);
     expect(packAsked(store)).toBe(0);

@@ -576,30 +576,31 @@ export class ModsManager {
    * catalog's, as last checked, and neither changed since), with both files still where they were picked: it is
    * that game (games.ts adopt).
    */
-  async ownCopyOf(game: { cardRoot?: string; launcherSha256: string }): Promise<{
-    launcherPath: string;
+  async ownCopyOf(game: { cardRoot?: string; launcherSha256: string | null }): Promise<{
+    launcherPath: string | null;
     sdPath: string;
   } | null> {
     for (const b of this.builds()) {
+      // A card-only game (launcherSha256 null): one of the player's games of that card alone.
       if (
         b.builtIn ||
         b.catalogId ||
-        !b.launcherPath ||
+        !!b.launcherPath !== !!game.launcherSha256 ||
         !b.sdPath ||
         !game.cardRoot ||
         b.parts?.sdCard !== game.cardRoot ||
-        b.parts.launcher !== game.launcherSha256
+        (b.parts.launcher ?? null) !== game.launcherSha256
       ) {
         continue;
       }
-      if (this.hashing.has(b.id) || !(await isFile(b.launcherPath)) || !(await isFile(b.sdPath))) {
+      if (this.hashing.has(b.id) || (b.launcherPath && !(await isFile(b.launcherPath))) || !(await isFile(b.sdPath))) {
         continue;
       }
       // Written to since it was checked (a mod's settings, played offline): not the catalog's card any more.
       if (b.sdHashKey !== (await sdHashKey(b)) || b.hashKey !== (await buildHashKey(b))) {
         continue;
       }
-      return { launcherPath: b.launcherPath, sdPath: b.sdPath };
+      return { launcherPath: b.launcherPath ?? null, sdPath: b.sdPath };
     }
     return null;
   }
@@ -692,6 +693,8 @@ export class ModsManager {
         discPath: discPath!,
         launcherPath: game.launcherPath,
         sdPath: game.sdPath,
+        // A card-only game: the catalog's codes on its card (docs/design/sd-only-mods.md).
+        ...(game.launcherPath ? {} : { cardCodes: game.cardCodes ?? null }),
       };
       if (filesChanged) {
         build = { ...build, hash: null, parts: null, hashKey: null, sdHashKey: null };
