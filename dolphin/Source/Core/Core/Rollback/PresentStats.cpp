@@ -64,6 +64,8 @@ struct CopyDecision
   TimePoint due;  // paced: the copy's due time on the throttle's clock
   DT slack{};     // paced: the throttle's sleep since the previous presented copy
   bool redraw = false;  // not presented: the last frame shown again (a replay's seek)
+  bool shows = false;   // a picture shown: an XFB copy or an end-of-render token
+  TimePoint made = Clock::now();  // when the CPU thread made it (SkipBackloggedPresent)
 };
 std::mutex s_copy_decisions_mutex;
 std::deque<CopyDecision> s_copy_decisions;
@@ -72,6 +74,7 @@ CopyDecision s_gpu_copy{};
 bool s_gpu_copy_pending = false;
 double s_last_hold_ms = 0;  // video thread: the hold of the frame being presented
 std::atomic<u64> s_copy_decision_misses{0};
+std::atomic<u64> s_backlog_skipped{0};  // SkipBackloggedPresent
 // Video thread: the deadline of the latest Present()'s present hold (0 before the first). The CPU
 // thread checks it so PacedSleepLead does not wake early into a LoadFrame wait behind that hold.
 std::atomic<s64> s_gpu_present_hold_until_ns{0};
@@ -211,6 +214,7 @@ CpuStamp TakeCpuStamp()
 CopyDecision TokenDecision(bool present)
 {
   CopyDecision decision{present, false, {}};
+  decision.shows = present;
   if (!present)
     return decision;
   auto& core_timing = Core::System::GetInstance().GetCoreTiming();
@@ -380,6 +384,7 @@ void OnEFBCopyPreprocess(bool to_xfb)
     s_cpu_stamps.push_back(stamp);
   }
   CopyDecision decision{present, false, {}};
+  decision.shows = to_xfb && present;
   decision.redraw = to_xfb && !shown_pass && Gprb::Session::RedrawUnshownFrameDue();
   if (to_xfb && present)
   {
@@ -709,6 +714,76 @@ TimePoint PresentHoldUntil(TimePoint now)
   return until;
 }
 
+namespace
+{
+// SkipBackloggedPresent: the video thread's backlog behind the game in the current run of skipped
+// pictures, and how many runs were logged.
+u32 s_backlog_skips = 0;
+double s_backlog_max_ms = 0;
+int s_backlog_logs = 0;
+constexpr int BACKLOG_LOGS_MAX = 50;
+
+// PPR_PRESENT_BACKLOG_SKIP_MS=<ms> (A/B runs): the backlog from which pictures are skipped
+// instead of BACKLOG_SKIP_MS; 0 skips none, as before bug report #469.
+double BacklogSkipMs()
+{
+  static const double value = [] {
+    const char* env = std::getenv("PPR_PRESENT_BACKLOG_SKIP_MS");
+    return env && *env ? std::atof(env) : BACKLOG_SKIP_MS;
+  }();
+  return value;
+}
+
+void EndBacklogRun()
+{
+  if (s_backlog_skips == 0)
+    return;
+  if (s_backlog_logs < BACKLOG_LOGS_MAX)
+  {
+    ++s_backlog_logs;
+    NOTICE_LOG_FMT(CORE,
+                   "Present: the video thread was up to {:.0f} ms behind the game; skipped {} "
+                   "pictures to catch up",
+                   s_backlog_max_ms, s_backlog_skips);
+  }
+  s_backlog_skips = 0;
+  s_backlog_max_ms = 0;
+}
+}  // namespace
+
+bool SkipBackloggedPresent()
+{
+  const double skip_ms = BacklogSkipMs();
+  if (skip_ms <= 0 || !s_gpu_copy_pending || !s_gpu_copy.paced || Machine::PacedAtBoundary())
+  {
+    EndBacklogRun();
+    return false;
+  }
+  const double behind_ms =
+      std::chrono::duration<double, std::milli>(Clock::now() - s_gpu_copy.made).count();
+  if (behind_ms < skip_ms)
+  {
+    EndBacklogRun();
+    return false;
+  }
+  {
+    // Only with a newer picture on its way: the newest one is always shown.
+    std::lock_guard lk(s_copy_decisions_mutex);
+    const auto shows = [](const CopyDecision& d) { return d.shows; };
+    if (std::ranges::none_of(s_copy_decisions, shows) &&
+        std::ranges::none_of(s_token_decisions, shows))
+    {
+      EndBacklogRun();
+      return false;
+    }
+  }
+  s_gpu_copy_pending = false;
+  ++s_backlog_skips;
+  s_backlog_max_ms = std::max(s_backlog_max_ms, behind_ms);
+  s_backlog_skipped.fetch_add(1, std::memory_order_relaxed);
+  return true;
+}
+
 void TestGpuStall()
 {
   struct Config
@@ -743,6 +818,43 @@ void TestGpuStall()
         Clock::now() + std::chrono::duration_cast<Clock::duration>(
                            std::chrono::duration<double, std::milli>(ms)));
   }
+}
+
+void TestPresentVblank()
+{
+  struct Config
+  {
+    bool on = false;
+    Clock::duration period{};
+    int queue = 2;
+    TimePoint epoch{}, last_scanout{};
+  };
+  static Config config = [] {
+    Config c;
+    const char* env = std::getenv("PPR_TEST_PRESENT_HZ");
+    double hz = 0;
+    int queue = 2;
+    if (env && std::sscanf(env, "%lf,%d", &hz, &queue) >= 1 && hz > 0)
+    {
+      c.on = true;
+      c.period =
+          std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / hz));
+      c.queue = std::max(queue, 1);
+      c.epoch = Clock::now();
+    }
+    return c;
+  }();
+  if (!config.on)
+    return;
+  const TimePoint now = Clock::now();
+  // This picture is scanned out at the first refresh after now that is free.
+  const auto refreshes = (now - config.epoch) / config.period + 1;
+  const TimePoint next_refresh = config.epoch + refreshes * config.period;
+  config.last_scanout = std::max(next_refresh, config.last_scanout + config.period);
+  // The swap returns once the queue has room: the picture `queue` before this one is out.
+  const TimePoint room = config.last_scanout - config.queue * config.period;
+  if (room > now)
+    Core::System::GetInstance().GetCoreTiming().SleepUntil(room);
 }
 
 bool PresentTraceEnabled()
@@ -824,6 +936,7 @@ Stats Get()
   stats.xfb_copies = s_xfb_copies.load(std::memory_order_relaxed);
   stats.xfb_copies_skipped = s_xfb_copies_skipped.load(std::memory_order_relaxed);
   stats.copy_decision_misses = s_copy_decision_misses.load(std::memory_order_relaxed);
+  stats.backlog_skipped = s_backlog_skipped.load(std::memory_order_relaxed);
   stats.presents = s_presents.load(std::memory_order_relaxed);
   stats.duplicate_presents = s_duplicate_presents.load(std::memory_order_relaxed);
   stats.frame_end_presents = s_frame_end_presents.load(std::memory_order_relaxed);
@@ -1022,6 +1135,7 @@ void Reset()
   s_xfb_copies = 0;
   s_xfb_copies_skipped = 0;
   s_copy_decision_misses = 0;
+  s_backlog_skipped = 0;
   s_presents = 0;
   s_duplicate_presents = 0;
   s_displayed_frames = 0;
