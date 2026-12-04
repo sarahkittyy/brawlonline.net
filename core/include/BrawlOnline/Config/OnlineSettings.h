@@ -96,6 +96,10 @@ extern const Info<bool> ONLINE_DISABLE_CHAT;
 // The launcher's "Show Ranking" (Settings > Appearance): off, GET_RANK answers no rating, so the
 // Ranked CSS shows none at the top (the launcher hides it on its home page too).
 extern const Info<bool> ONLINE_SHOW_RANK;
+// The launcher's Manual Clip Hotkey (Settings > Clips): its GameCube buttons (PAD_BUTTON_* bits,
+// all held together), 0 when off. A recorded game says "Clip Saved" when the player presses them
+// (ReplayRecorder.cpp ClipWatch); the clip itself is found by the launcher, after the game.
+extern const Info<int> ONLINE_CLIP_HOTKEY;
 
 // The input display (core/ui InputDisplayUI, the launcher's Settings > Game > Input Display): the
 // controller drawn over the game with what it holds. Off by default. Where: the box's top-left

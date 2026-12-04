@@ -571,6 +571,19 @@ export class DolphinManager {
     await rename(tmp, file);
   }
 
+  /** Manual Clip Hotkey changed while the game runs: its "Clip Saved" goes by it from the next game. */
+  async sendClipHotkeyToGame(buttons: number): Promise<void> {
+    if (!this.netplayDolphinInstance) {
+      return;
+    }
+    const dir = this.netplayOnlineDir();
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, "clip-hotkey.json");
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    await writeFile(tmp, JSON.stringify({ version: 1, buttons }));
+    await rename(tmp, file);
+  }
+
   async sendChatSettingsToGame(disableChat: boolean): Promise<void> {
     const dir = this.netplayOnlineDir();
     await mkdir(dir, { recursive: true });
@@ -2582,6 +2595,7 @@ export class DolphinManager {
       pplusRelease: this.pplusVersions().currentRelease,
       inputDisplay: this.settingsManager.getInputDisplay(),
       showRank: this.settingsManager.get().settings.enableRankDisplay,
+      clipHotkey: this.settingsManager.getClipHotkeyButtons(),
     });
     if (launchType === DolphinLaunchType.NETPLAY && !this.netplayDolphinInstance) {
       // A change the last Dolphin never took is in Dolphin.ini now.

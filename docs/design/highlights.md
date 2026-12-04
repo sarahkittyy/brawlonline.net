@@ -90,6 +90,16 @@ before stay. The controller and the icons are Zacksly's "GameCube Button Icons a
 its drawing, L, R and Z their icons above the shoulders. Wii Remote and Classic Controller hotkeys
 don't exist yet.
 
+A press says "Clip Saved" in the game, Dolphin's OSD message at the top left (Sarah's board,
+2026-12-04: "the clip hotkey should show a little dolphin toast in the top left, like 'Clip
+Saved'"). The launcher writes the hotkey to Dolphin.ini `[Online] ClipHotkey` (its buttons, 0 when
+Enable is off) and, changed while the game runs, to `clip-hotkey.json` in the online folder (from
+the next game: a game goes by the hotkey of its start, as here). The recorder
+(`ReplayRecorder.cpp` ClipWatch) watches the recording player's buttons in the frames it records
+and says it on the presses `lrz_clips.ts` makes clips of: the first frame all of them are down, at
+most one every 5 s, and once in the window after the end. Saved games only (no file, no clip). The
+clip itself is still found after the game, in the file.
+
 ## 3. Playing (comm file `highlights`)
 
 The launcher writes `{"mode": "highlights", "commandId", "queue": [{"path", "startFrame",

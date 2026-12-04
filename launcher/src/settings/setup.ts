@@ -131,6 +131,15 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
     await dolphinManager.sendInputDisplayToGame(inputDisplay);
   });
 
+  // Manual Clip Hotkey: the game's "Clip Saved" (a running one takes it within a second, from its next game).
+  const syncClipHotkey = async () => {
+    const clipHotkey = settingsManager.getClipHotkeyButtons();
+    await dolphinManager.getInstallation(DolphinLaunchType.NETPLAY).updateSettings({ clipHotkey });
+    await dolphinManager.sendClipHotkeyToGame(clipHotkey);
+  };
+  settingsManager.onSettingChange("clipOnLrz", syncClipHotkey);
+  settingsManager.onSettingChange("clipHotkeys", syncClipHotkey);
+
   // Quick chat: a running game re-reads the file within a second.
   settingsManager.onSettingChange("quickChat", async () => {
     await dolphinManager.writeQuickChat();

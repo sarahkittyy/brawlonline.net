@@ -1,3 +1,4 @@
+import { currentClipButtons } from "@common/clip_hotkey";
 import { normalizeInputDelay } from "@common/input_delay";
 import type { InputDisplaySettings } from "@common/input_display";
 import { normalizeInputDisplay } from "@common/input_display";
@@ -152,6 +153,12 @@ export class SettingsManager extends EventEmitter {
 
   getInputDisplay(): InputDisplaySettings {
     return normalizeInputDisplay(this.get().settings.inputDisplay);
+  }
+
+  /** Manual Clip Hotkey's buttons now (@common/clip_hotkey), 0 when it is off. */
+  getClipHotkeyButtons(): number {
+    const { clipOnLrz, clipHotkeys } = this.get().settings;
+    return clipOnLrz ? currentClipButtons(clipHotkeys) : 0;
   }
 
   getPotatoMode(): boolean {
