@@ -908,3 +908,44 @@ inserted frames dropped for a newer frame, a full queue). Spaced slots (120 on 1
 
 Checked: aurora.cpp compiled with the build's flags. Not checked: a match on a fixed 144 Hz screen in exclusive
 fullscreen, which this PC can't do (its screens are G-Sync), so the acquire wait is inferred from the log, not seen.
+
+## 34. A driver reset on Direct3D 12 still crashed, in the descriptor heaps (bug report #467, 2026-12-04)
+
+JSUS#200 (v0.7.11, GTX 1650, driver 610.88, Graphics API set to Direct3D 12): "i had this error in emissary", and
+"sometimes i get 'restarting graphic driver'". Their System log has NVIDIA resets (nvlddmkm 153, then Display 4101)
+on 11-25, 11-27 (twice), 11-29 and twice on 12-04. The 12-04 03:30 one closed the game with exit code 1. A 158 ms
+present came first, then `exception 0xc0000005 ... (read 0x0)` on the frame worker in SDL3.dll's
+`D3D12_INTERNAL_BindGraphicsResources`, from `D3D12_DrawPrimitives` in aurora's `gfx::clear::render`. The resets
+themselves are the driver's. The crash after one was ours.
+
+**Why.** It's the same family as §21, but a part §21 didn't cover. A command buffer's first bind takes two
+shader-visible descriptor heaps from a pool (`D3D12_INTERNAL_SetGPUDescriptorHeaps`). When the pool is empty it
+makes a new heap, which happens when more command buffers are in flight than ever before, as after a long present.
+On a removed device `CreateDescriptorHeap` fails, the acquire returns NULL, and the bind reads `->handle` through it.
+§21's test hook removes the device inside a submit, so aurora sees the loss before it records another draw, and
+this path never ran.
+
+**Fixed (SDL patches, recomp windows-build b6dfb47):** a failed heap leaves the command buffer with none. Writing
+descriptors then does nothing. The bind returns with its flags still set, and a draw or dispatch without heaps is not
+recorded. The failed creation already sets the `[DXGI_ERROR_DEVICE_REMOVED]` error, and the next submit fails, so
+§20's recovery makes a new device.
+
+**Found while testing it (aurora imgui.cpp, same commit):** a removal early in the start, while the runtime was adding its
+ImGui images, crashed right after "New graphics device on Vulkan ... the game goes on", in
+`VULKAN_BindFragmentSamplers` (read 0x28) from `ImGui_ImplSDLGPU3_RenderDrawData`. `add_texture` returned ID 0 when
+its texture failed and dropped the entry, the runtime kept that 0 for good, and ImGui drew the image with a NULL
+texture on the new device. `add_texture` now keeps the entry (`restore_device_objects` makes its texture on the new
+device), and an image draw with ID 0 is skipped.
+
+**Checked** on an RTX 4070 (v0.7.11's SDL patches vs. these, both built alone from SDL 3.4.4 with llvm-mingw; the
+Dec 2 dev build's WiiCompiled.exe vs. the same exe relinked with the new imgui.cpp; vanilla disc, Direct3D 12). A
+scratch-only SDL hook, not committed, removes the device at the Nth descriptor-heap acquire and skips the pool
+once the device is gone. That is the report's order of events.
+- v0.7.11's SDL: exit 1, `D3D12_INTERNAL_BindGraphicsResources` read 0x0 (lldb), as in the report.
+- New SDL: "New graphics device on D3D12 in 529 ms; the game goes on", still running 40 s later.
+- §21's hook at submit 40 (during the start): the old exe crashed in `VULKAN_BindFragmentSamplers` (2 of 2). The
+  new one went on to Vulkan and kept running (3 of 3).
+- Without any removal, the new exe and SDL run as before.
+
+**Not checked:** a real driver reset, an online match through one, the release build (the exe was relinked from
+the dev build with one changed object).
