@@ -4583,6 +4583,58 @@ namespace OnlineMenu {
 
     void pingPopupDrawn() { g_pingPopup.drawn++; }
 
+    // The CSS's hand follows the controller the player uses (bug report #462, SRLO#707 on
+    // EmissaryRecomp: "cant swap characters in unranked after playing - analog stick doesnt move
+    // the hand"). The Wi-Fi CSS plays one pad, the panel's (area+0x1DC, from gmSetRule+0x24: see
+    // pickCssPad), while START, which locks in, is read from every controller. With an Xbox pad
+    // in port 1 and a GameCube controller in port 2, a launcher Play kept port 1's pad, so START
+    // on the GameCube controller searched and played (the lock-in's pad, the match's controller)
+    // while its stick and A did nothing on the CSS: the character could never be changed. Brawl's
+    // own menus follow the last controller pressed; here a press of a button, or a stick tilted
+    // past STICK_SIDE (a fresh tilt: a stick that rests tilted takes nothing), on another
+    // controller while the panel's is still makes that one the panel's, and the menus' (the next
+    // CSS, after a match, is built for it). Only with the hand free (mode 0: not the tag list 7,
+    // the stock picker 5 or the keypad 8, which hold a pad of their own).
+    static const u32 CSS_PAD_BUTTONS = 0x1F7F;   // D-pad, Z, R, L, A, B, X, Y, START
+    static const u32 HAND_MODE = 0xA4;           // muSelCharHand::m_mode, 0 = the hand is free
+    static u8 s_padTilted;                       // bit p: pad p's stick was tilted last frame
+    static bool s_padTiltKnown;                  // s_padTilted is the last frame's (on this CSS)
+
+    static bool padTilted(const u8* status)
+    {
+        const s8 x = *(volatile const s8*)(status + 0x30), y = *(volatile const s8*)(status + 0x31);
+        return x <= -STICK_SIDE || x >= STICK_SIDE || y <= -STICK_SIDE || y >= STICK_SIDE;
+    }
+
+    static void followUsedPad()
+    {
+        u8* ps = padSystem();
+        if (!ps) return;
+        u8 tilted = 0;
+        for (int p = 0; p < PADS; p++) {
+            if (padTilted(ps + 0x244 + 0x40 * p)) tilted |= (u8)(1 << p);
+        }
+        const u8 fresh = s_padTiltKnown ? (u8)(tilted & ~s_padTilted) : 0;
+        s_padTilted = tilted;
+        s_padTiltKnown = true;
+        u8* area = playerArea();
+        const int pad = panelPad(area);
+        if (pad < 0 || s.playback || CodeEntry::active() || pingPopupStep()) return;
+        u8* hand = *(u8**)(area + 0x1A8);
+        if (!isPtr((u32)hand) || *(int*)(hand + HAND_MODE) != 0) return;
+        const u8* own = ps + 0x244 + 0x40 * pad;
+        if ((*(volatile const u32*)(own + 0xC) & CSS_PAD_BUTTONS) || (tilted & (1 << pad))) return;
+        for (int p = 0; p < PADS; p++) {
+            const u8* st = ps + 0x244 + 0x40 * p;
+            if (p == pad || *(volatile const s8*)(st + 0x38) == -1) continue;
+            if (!(*(volatile const u32*)(st + 0xC) & CSS_PAD_BUTTONS) && !(fresh & (1 << p))) continue;
+            *(int*)(area + 0x1DC) = p;
+            u8* rule = setRule();
+            if (rule) *(s32*)(rule + 0x24) = p;
+            return;
+        }
+    }
+
     bool pingPopup(PingPopup* out)
     {
         if (!s.pingUp || !pingPopupStep() || !g_onlineCss) return false;
@@ -4731,6 +4783,7 @@ namespace OnlineMenu {
             s.cssSeen = false;
             s.startOnLanding = false;
             s_tagReplug = 0;
+            s_padTiltKnown = false;
             PPOM::g_block.debug.scratch[1] = 0;
             return;
         }
@@ -4770,6 +4823,7 @@ namespace OnlineMenu {
                 s.startAlt = alt ? alt : s_coinAlt[LOCAL_PORT];
             }
         }
+        followUsedPad();
         maskStart();
         // Ranked's ping check: its popup takes the controllers while it is up.
         if (tickPingPopup()) {

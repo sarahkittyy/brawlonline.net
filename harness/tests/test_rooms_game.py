@@ -1349,6 +1349,67 @@ def test_play_from_a_closed_game_with_the_controller_in_port_2(
     g.c.mm_cancel()
 
 
+def test_css_hand_follows_the_controller_used(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #462 (SRLO#707 on EmissaryRecomp: "cant swap characters in unranked after
+    playing - analog stick doesnt move the hand"): an Xbox pad in port 1 and their GameCube
+    controller in port 2. Play from a closed game kept the Wi-Fi CSS on port 1 (a controller is
+    there), and START, read from every controller, locked in and played from port 2, so the
+    character on the CSS could never be changed. Now a press or a stick tilt on another controller
+    gives it the hand (and the menus' pad, gmSetRule+0x24, which the CSS after a match is built
+    for); a press on port 1 takes it back."""
+    import json
+    import uuid
+    from datetime import datetime, timezone
+    u = backend.create_user("twopads", "TWOP")
+    rid = str(uuid.uuid4())
+
+    def put(user_dir: Path) -> None:
+        created = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        (Path(user_dir) / "Online" / "join-room.json").write_text(json.dumps(
+            {"version": 1, "id": rid, "kind": "queue", "queue": "unranked", "createdAt": created}))
+
+    def panel_pad() -> int:
+        area = _u32(g, _u32(g, _u32(g, _u32(g, 0x805A0060) + 4) + 0x400) + 0x44)
+        return _u32(g, area + 0x1DC)
+
+    def menu_pad() -> int:
+        return _u32(g, _u32(g, _u32(g, 0x805A00E0) + 0x1C) + 0x24)
+
+    g = _boot(dolphin, "two-pads", backend, u, gpu_backend, "css-hand-follows", "record", artifacts=ART,
+              standard_controllers=(0, 1), before_launch=put)
+    g.c.pad_set(0)
+    g.c.pad_set(1)
+    assert launcher_answer(g, rid)["result"] == "accepted"
+    g.c.wait_state("running", timeout=120)
+    _wait(lambda: g.scene() == CSS, 120, "the CSS")
+    until_view(g, lambda v: v["screen"] == ppom.SCREENS["online-css"], "on the online CSS", timeout=60)
+    _wait(lambda: menu_state(g) == 2, 10, "the CSS is Unranked's")
+    g.steps("wait 60")
+    assert panel_pad() == 0, "the CSS starts on port 1's controller (pickCssPad keeps it)"
+    g.pad = 1
+    pick(g)
+    css = g.css()
+    assert panel_pad() == 1 and menu_pad() == 1, (panel_pad(), menu_pad())
+    assert css["char"] == 0x7 and css["hand_coin"] == 0, css   # Fox, the coin placed with port 2
+    g.shot("01-picked-with-port-2")
+    n = g.finds()
+    g.press_until("START", lambda: g.finds() > n, "FIND_OPPONENT")
+    _wait(lambda: g.lock_in()["ready"], 5, "the lock-in")
+    assert g.lock_in()["pad"] == 1, g.lock_in()
+    # The search went to the waiting room; cancelled, the CSS built again is port 2's.
+    g.c.mm_cancel()
+    _wait(lambda: g.scene() == CSS and not g.locked(), 60, "back on the CSS, unlocked")
+    g.steps("wait 60")
+    css = g.css()
+    assert panel_pad() == 1 and css["char"] == 0x7 and css["hand_coin"] == 0, (panel_pad(), css)
+    # Port 1 takes the hand back: B there takes the coin back.
+    g.pad = 0
+    g.press_until("B", lambda: g.css()["hand_coin"] != 0, "B on port 1 to take the coin back")
+    assert panel_pad() == 0 and menu_pad() == 0, (panel_pad(), menu_pad())
+    g.shot("02-port-1-took-it-back")
+
+
 def test_create_room_from_a_closed_game_with_l_and_r_held_at_boot(
         backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
     """Bug report #381 (BUHG#786, launcher 0.2.14: "GAME NOT LAUNCHING ONLINE, CONSTATLY GOING TO
