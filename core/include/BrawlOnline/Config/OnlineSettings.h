@@ -93,6 +93,9 @@ extern const Info<std::string> ONLINE_CHAT_KEY;
 // The launcher's "Disable Chat": no chat window anywhere (rooms, menus, matches), and the chat
 // hotkey opens nothing.
 extern const Info<bool> ONLINE_DISABLE_CHAT;
+// The launcher's "Show Ranking" (Settings > Appearance): off, GET_RANK answers no rating, so the
+// Ranked CSS shows none at the top (the launcher hides it on its home page too).
+extern const Info<bool> ONLINE_SHOW_RANK;
 
 // The input display (core/ui InputDisplayUI, the launcher's Settings > Game > Input Display): the
 // controller drawn over the game with what it holds. Off by default. Where: the box's top-left

@@ -143,6 +143,13 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
     await dolphinManager.sendChatSettingsToGame(disableChat);
   });
 
+  // Show Ranking: the Ranked CSS's rating too; a running game takes it within a second.
+  settingsManager.onSettingChange("enableRankDisplay", async (showRank) => {
+    const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
+    await installation.updateSettings({ showRank });
+    await dolphinManager.sendRankDisplayToGame(showRank);
+  });
+
   settingsManager.onSettingChange("enableStreamGames", async (enableStreamGames) => {
     const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
     await installation.updateSettings({ enableStreamGames });

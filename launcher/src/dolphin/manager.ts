@@ -557,6 +557,19 @@ export class DolphinManager {
    * and deletes. Its Dolphin.ini has it already. Written when nothing runs too: the next game reads
    * the same value from Dolphin.ini anyway.
    */
+  /** Settings > Appearance > Show Ranking for a running game (core: Online/Ranked.h PollLauncherFile). */
+  async sendRankDisplayToGame(shown: boolean): Promise<void> {
+    if (!this.netplayDolphinInstance) {
+      return;
+    }
+    const dir = this.netplayOnlineDir();
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, "rank-display.json");
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    await writeFile(tmp, JSON.stringify({ version: 1, shown }));
+    await rename(tmp, file);
+  }
+
   async sendChatSettingsToGame(disableChat: boolean): Promise<void> {
     const dir = this.netplayOnlineDir();
     await mkdir(dir, { recursive: true });
@@ -2558,6 +2571,7 @@ export class DolphinManager {
       netplayNetwork: this.settingsManager.getNetplayNetwork(),
       pplusRelease: this.pplusVersions().currentRelease,
       inputDisplay: this.settingsManager.getInputDisplay(),
+      showRank: this.settingsManager.get().settings.enableRankDisplay,
     });
     if (launchType === DolphinLaunchType.NETPLAY && !this.netplayDolphinInstance) {
       // A change the last Dolphin never took is in Dolphin.ini now.

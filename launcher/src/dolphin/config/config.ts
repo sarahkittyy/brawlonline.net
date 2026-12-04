@@ -34,6 +34,8 @@ export type SyncedDolphinSettings = {
   pplusRelease?: string;
   /** The input display (`[Online] InputDisplay`, `InputDisplayX/Y/Width`; common/input_display.ts). Written only. */
   inputDisplay?: InputDisplaySettings;
+  /** "Show Ranking": off, the Ranked CSS shows no rating at the top (`[Online] ShowRank`). Written only. */
+  showRank?: boolean;
 };
 
 export async function addGamePath(iniFile: IniFile, gameDir: string): Promise<void> {
@@ -98,6 +100,9 @@ export async function setOnlineSettings(iniFile: IniFile, options: Partial<Synce
     section.set("InputDisplayX", String(options.inputDisplay.x));
     section.set("InputDisplayY", String(options.inputDisplay.y));
     section.set("InputDisplayWidth", String(options.inputDisplay.width));
+  }
+  if (options.showRank !== undefined) {
+    section.set("ShowRank", convertBooleanToIniVal(options.showRank));
   }
   if (options.netplayNetwork) {
     section.set("ForceLanIP", "True");

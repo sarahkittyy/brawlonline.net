@@ -87,6 +87,17 @@ describe("online settings: disable screen shake", () => {
   });
 });
 
+describe("online settings: show ranking", () => {
+  it("writes [Online] ShowRank", async () => {
+    const ini = await IniFile.init(iniPath);
+    await setOnlineSettings(ini, { showRank: false });
+    expect(await fs.promises.readFile(iniPath, "utf8")).toMatch(/\[Online\][^[]*ShowRank = False/);
+
+    await setOnlineSettings(ini, { showRank: true });
+    expect(await fs.promises.readFile(iniPath, "utf8")).toMatch(/\[Online\][^[]*ShowRank = True/);
+  });
+});
+
 describe("online settings: red flash on L-cancel failure", () => {
   it("is off in a Dolphin.ini without the key", async () => {
     const ini = await IniFile.init(iniPath);

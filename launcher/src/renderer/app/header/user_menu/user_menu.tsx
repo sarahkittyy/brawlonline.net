@@ -63,7 +63,7 @@ export const UserMenu = ({
   const openProfile = useProfileView((store) => store.open);
   const ownProfileOpened = useOwnProfileHint((store) => store.opened);
   const rankedProfile = useAccount((store) => store.userData?.rankedNetplayProfile);
-  // Settings > Appearance's "Show Ranking on Home Page" hides this badge too (Sarah's board).
+  // Settings > Appearance's "Show Ranking" hides this badge too (Sarah's board).
   const [showRank] = useEnableRankDisplay();
   const accountDialog = useAccountDialogs((store) => store.open);
   const closeAccountDialog = useAccountDialogs((store) => store.close);
