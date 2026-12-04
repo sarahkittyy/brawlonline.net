@@ -90,10 +90,23 @@ object DirectoryInitialization {
         return File(externalPath, "dolphin-emu")
     }
 
+    /**
+     * The user folder an app that embeds Dolphin gives it (Brawl Online: the launcher's User folder,
+     * as the desktop launcher starts Dolphin with -u). Null: Dolphin's own choice below.
+     */
+    @JvmStatic
+    var userDirectoryOverride: File? = null
+
     @JvmStatic
     fun getUserDirectoryPath(context: Context?): File? {
         if (context == null) {
             return null
+        }
+
+        userDirectoryOverride?.let {
+            usingLegacyUserDirectory = false
+            it.mkdirs()
+            return it
         }
 
         if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {

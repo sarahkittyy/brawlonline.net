@@ -48,6 +48,7 @@ export const defaultAppSettings: AppSettings = {
     brawlbackCrossplay: true,
     hideBrawlbackOnHome: false,
     inputDelay: INPUT_DELAY_NORMAL,
+    matchMobile: true,
     enableMusic: true,
     disableChat: false,
     quickChat: [...DEFAULT_QUICK_CHAT],

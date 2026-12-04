@@ -20,6 +20,7 @@ node_modules
 
 release/app/dist
 release/build
+release/android
 # Game plugin staged for packaging (npm run stage:plugin)
 release/plugins
 # Our Dolphin build staged for packaging (CI: .github/scripts/build-dolphin-*.sh/ps1)

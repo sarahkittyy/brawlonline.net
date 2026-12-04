@@ -566,6 +566,20 @@ export class DolphinManager {
     await rename(tmp, file);
   }
 
+  /**
+   * "Match with mobile players" changed: matchmaking-settings.json in the netplay online folder,
+   * which a running game (Dolphin or EmissaryRecomp) takes within a second for its next search
+   * (Online::Rooms' PollMatchmakingSettings) and deletes. Its Dolphin.ini has it already.
+   */
+  async sendMatchmakingSettingsToGame(matchMobile: boolean): Promise<void> {
+    const dir = this.netplayOnlineDir();
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, "matchmaking-settings.json");
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    await writeFile(tmp, JSON.stringify({ version: 1, matchMobile }));
+    await rename(tmp, file);
+  }
+
   /** The netplay User folder (its `Config` has the controller settings). */
   netplayUserFolder(): string {
     return this.getInstallation(DolphinLaunchType.NETPLAY).userFolder;
@@ -2537,6 +2551,7 @@ export class DolphinManager {
       enableNetplayReplays: this.settingsManager.getEnableNetplayReplays(),
       enableMonthlySubfolders: this.settingsManager.getEnableMonthlySubfolders(),
       inputDelay: this.settingsManager.getInputDelay(),
+      matchMobile: this.settingsManager.getMatchMobile(),
       enableMusic: this.settingsManager.getEnableMusic(),
       disableChat: this.settingsManager.getDisableChat(),
       // Only the games this PC plays: replays, spectated games and clips draw the whole stage.

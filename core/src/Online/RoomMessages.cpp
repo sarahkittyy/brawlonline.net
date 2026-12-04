@@ -763,7 +763,7 @@ Message Parse(const std::string& packet)
 std::string HelloJson(const std::string& uid, const std::string& play_key,
                       const std::string& app_version, const std::string& platform,
                       const std::string& chat_key, const std::string& engine,
-                      const std::string& engine_version)
+                      const std::string& engine_version, const std::string& device)
 {
   picojson::object user;
   user["uid"] = picojson::value(uid);
@@ -781,6 +781,8 @@ std::string HelloJson(const std::string& uid, const std::string& play_key,
     o["engineVersion"] = picojson::value(engine_version);
   // Who this build can play: a room starts only with players of the same one.
   o["netcode"] = picojson::value(static_cast<double>(BrawlOnline::NETCODE_VERSION));
+  if (!device.empty())
+    o["device"] = picojson::value(device);
   // This build sends `game-alive` while its emulation runs (Online/GameAlive.h).
   o["gameAlive"] = picojson::value(true);
   // ... and plays a 2v2 party's pair room (docs/design/2v2.md, "The pair room").

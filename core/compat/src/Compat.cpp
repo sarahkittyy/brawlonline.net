@@ -111,6 +111,13 @@ private:
 
 void InitCompat(const std::string& user_dir)
 {
+#ifdef ANDROID
+  // Dolphin's Common finds Sys/ (Rollback's data, the UI's fonts and art) beside the executable
+  // everywhere but on Android, where it must be told. EmissaryRecomp's app unpacks Sys/ from its APK
+  // and names it in BRAWL_ONLINE_SYS_DIR.
+  if (const char* sys = std::getenv("BRAWL_ONLINE_SYS_DIR"); sys && *sys)
+    File::SetSysDirectory(sys);
+#endif
   File::SetUserPath(D_USER_IDX, user_dir);
   File::CreateFullPath(File::GetUserPath(D_CONFIG_IDX));
   File::CreateFullPath(File::GetUserPath(D_LOGS_IDX));

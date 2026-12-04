@@ -128,6 +128,10 @@ pub struct Hello {
     /// None from builds older than the field ([`crate::client_engine::NETCODE_BEFORE_FIELD`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub netcode: Option<u32>,
+    /// The device class (`desktop`, `mobile`; [`crate::client_device`]): chat shows a phone by a
+    /// mobile player's name. Empty from builds older than the field (their `platform` says it).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub device: String,
     /// The install's chat identity key (64 hex digits, Ed25519; `docs/chat-protocol.md` §1). Empty
     /// from builds older than chat: such a connection can't chat. Anything but a string reads as
     /// empty (a malformed key is ignored, never a reason to refuse the `hello`).
@@ -1431,6 +1435,7 @@ mod tests {
             engine: String::new(),
             engine_version: String::new(),
             netcode: None,
+            device: String::new(),
             chat_key: String::new(),
             game_alive: false,
             pair_room: false,
@@ -1444,6 +1449,11 @@ mod tests {
         let h: Hello = serde_json::from_value(v).unwrap();
         assert_eq!((h.engine.as_str(), h.engine_version.as_str()), ("emissary", "0.7.0"));
         assert_eq!(serde_json::from_value::<Hello>(base.clone()).unwrap().engine, "");
+        // The device class (absent from builds before the field: their platform says it).
+        assert!(serde_json::to_value(&hello).unwrap().get("device").is_none());
+        let mut v = base.clone();
+        v["device"] = json!("mobile");
+        assert_eq!(serde_json::from_value::<Hello>(v).unwrap().device, "mobile");
         assert!(serde_json::to_value(&hello).unwrap().get("gameAlive").is_none());
         let mut v = base.clone();
         v["gameAlive"] = json!(true);

@@ -168,17 +168,28 @@ const Info<std::string> MAIN_MODEM_TAPSERVER_DESTINATION{
     {System::Main, "Core", "MODEM_TAPSERVER_DESTINATION"}, "/tmp/dolphin-modem-tap"};
 const Info<std::string> MAIN_BBA_BUILTIN_IP{{System::Main, "Core", "BBA_BUILTIN_IP"}, ""};
 
+// Project+'s default is a GameCube adapter on every port. On Android the default is upstream's, which
+// Android's settings screen also shows (IntSetting MAIN_SI_DEVICE_0..3): a standard controller on
+// port 1, the one the touch controls drive, and nothing on the others. With an adapter default, a
+// player who never opened the controller settings had touch controls that reached no port.
+#ifdef ANDROID
+static constexpr SerialInterface::SIDevices DEFAULT_SI_DEVICE_0 = SerialInterface::SIDEVICE_GC_CONTROLLER;
+static constexpr SerialInterface::SIDevices DEFAULT_SI_DEVICE_OTHERS = SerialInterface::SIDEVICE_NONE;
+#else
+static constexpr SerialInterface::SIDevices DEFAULT_SI_DEVICE_0 = SerialInterface::SIDEVICE_WIIU_ADAPTER;
+static constexpr SerialInterface::SIDevices DEFAULT_SI_DEVICE_OTHERS = SerialInterface::SIDEVICE_WIIU_ADAPTER;
+#endif
+
 const Info<SerialInterface::SIDevices>& GetInfoForSIDevice(int channel)
 {
   static const std::array<const Info<SerialInterface::SIDevices>, 4> infos{
-      Info<SerialInterface::SIDevices>{{System::Main, "Core", "SIDevice0"},
-                                       SerialInterface::SIDEVICE_WIIU_ADAPTER},
+      Info<SerialInterface::SIDevices>{{System::Main, "Core", "SIDevice0"}, DEFAULT_SI_DEVICE_0},
       Info<SerialInterface::SIDevices>{{System::Main, "Core", "SIDevice1"},
-                                       SerialInterface::SIDEVICE_WIIU_ADAPTER},
+                                       DEFAULT_SI_DEVICE_OTHERS},
       Info<SerialInterface::SIDevices>{{System::Main, "Core", "SIDevice2"},
-                                       SerialInterface::SIDEVICE_WIIU_ADAPTER},
+                                       DEFAULT_SI_DEVICE_OTHERS},
       Info<SerialInterface::SIDevices>{{System::Main, "Core", "SIDevice3"},
-                                       SerialInterface::SIDEVICE_WIIU_ADAPTER},
+                                       DEFAULT_SI_DEVICE_OTHERS},
   };
   return infos[channel];
 }

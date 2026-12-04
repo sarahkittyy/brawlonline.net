@@ -445,6 +445,37 @@ void NameButton(std::string_view text, ImU32 color, const std::string& uid, bool
   }
 }
 
+// A phone drawn from shapes (no icon font) before a mobile player's name (Chat::Member::mobile), in
+// the name's colour, `y_offset` down as NameButton's; hovering it says what it means.
+void PhoneIcon(const std::string& uid, ImU32 color, float y_offset = 0.0f)
+{
+  const float h = ImGui::GetTextLineHeight();
+  const float w = 0.55f * h;
+  const ImVec2 item = ImGui::GetCursorScreenPos();
+  ImGui::InvisibleButton("##phone", ImVec2(w, h + y_offset));
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::BeginTooltip();
+    ImGui::TextUnformatted("Playing on a mobile device.");
+    ImGui::EndTooltip();
+  }
+  if (s_recording)
+    s_frame.phones.push_back(uid);
+  const ImU32 col = ImGui::GetColorU32(color);
+  ImDrawList* draw = ImGui::GetWindowDrawList();
+  // The body (0.8 of the line, centred), its screen, and the button under it.
+  const float body_h = 0.8f * h;
+  const float x0 = std::round(item.x);
+  const float y0 = std::round(item.y + y_offset + 0.5f * (h - body_h));
+  const float x1 = x0 + std::round(w);
+  const float y1 = y0 + std::round(body_h);
+  const float thick = std::max(1.0f, std::round(0.08f * h));
+  draw->AddRect({x0, y0}, {x1, y1}, col, 0.18f * w, ImDrawFlags_None, thick);
+  draw->AddRectFilled({x0 + 2.0f * thick, y0 + 2.5f * thick}, {x1 - 2.0f * thick, y1 - 4.0f * thick},
+                      col, 0.0f);
+  draw->AddCircleFilled({0.5f * (x0 + x1), y1 - 2.2f * thick}, 0.7f * thick, col);
+}
+
 void DrawText(const std::string& text, ImU32 color)
 {
   ImGui::PushStyleColor(ImGuiCol_Text, color);
@@ -463,11 +494,16 @@ void DrawLine(const Line& line, float scale)
   }
   ImGui::PushID(static_cast<int>(line.id));
   const bool own = line.kind == Line::Kind::Own;
+  // A sender who has left the group is no member any more: ask Chat (rare).
+  const Online::Chat::Member* m = FindMember(line.uid);
+  if (m && m->mobile)
+  {
+    PhoneIcon(line.uid, ColorOf(line.color));
+    ImGui::SameLine(0.0f, 0.25f * ImGui::CalcTextSize(" ").x);
+  }
   NameButton(line.name + ":", ColorOf(line.color), line.uid, !own);
   ImGui::SameLine(0.0f, ImGui::CalcTextSize(" ").x);
 
-  // A sender who has left the group is no member any more: ask Chat (rare).
-  const Online::Chat::Member* m = FindMember(line.uid);
   const bool ignored = !own && (m ? m->hidden : Online::Chat::IsHidden(line.uid)) &&
                        !s.revealed.contains(line.id);
   if (ignored)
@@ -795,6 +831,8 @@ void DrawMenuBarPlayers(float scale)
     anyone = true;
     ImGui::PushID(m.uid.c_str());
     // On the menu bar's text line (Options' label sits FramePadding.y below the item's top).
+    if (m.mobile)
+      PhoneIcon(m.uid, ColorOf(m.color), ImGui::GetStyle().FramePadding.y);
     NameButton(m.name, ColorOf(m.color), m.uid, true, ImGui::GetStyle().FramePadding.y);
     if (m.hidden || !m.has_key)
     {

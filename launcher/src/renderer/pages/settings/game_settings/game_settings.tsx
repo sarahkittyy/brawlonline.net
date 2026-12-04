@@ -17,6 +17,7 @@ import {
   useEnableMusic,
   useEnableStreamGames,
   useIsoPath,
+  useMatchMobile,
   usePotatoMode,
 } from "@/lib/hooks/use_settings";
 
@@ -68,6 +69,7 @@ export const GameSettings = React.memo(() => {
   const verifyFraction = useIsoVerificationFraction(verifying ? isoPath : null);
   const [enableMusic, setEnableMusic] = useEnableMusic();
   const [potatoMode, setPotatoMode] = usePotatoMode();
+  const [matchMobile, setMatchMobile] = useMatchMobile();
   const [enableStreamGames, setEnableStreamGames] = useEnableStreamGames();
   const [closeAfterSpectating, setCloseAfterSpectating] = useCloseDolphinAfterSpectating();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
@@ -118,6 +120,15 @@ export const GameSettings = React.memo(() => {
       {/* High on the page, in view without scrolling (Sarah's board, 2026-11-30). */}
       <GeckoCodesSetting />
       <InputDelaySetting />
+      {/* Changes a running game's next search too (matchmaking-settings.json). */}
+      <SettingItem>
+        <Toggle
+          value={matchMobile}
+          onChange={(checked) => setMatchMobile(checked)}
+          label={Messages.matchMobile()}
+          description={Messages.matchMobileDescription()}
+        />
+      </SettingItem>
       <SettingItem>
         <Tooltip title={netplayDolphinOpen ? Messages.closeDolphinToChange() : ""} placement="bottom-start">
           <div>

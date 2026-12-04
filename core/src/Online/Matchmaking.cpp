@@ -927,6 +927,11 @@ void Matchmaking::StartMatchmaking()
   request["search"] = picojson::value(std::move(search));
   request["appVersion"] = picojson::value(APP_VERSION);
   request["platform"] = picojson::value(APP_PLATFORM);
+  // Phone or computer (User.h, APP_DEVICE), and whether this player plays phones in the queues
+  // (the launcher's "Match with mobile players"; left out when on, as builds before it).
+  request["device"] = picojson::value(APP_DEVICE);
+  if (!Config::Get(Config::ONLINE_MATCH_MOBILE))
+    request["matchMobile"] = picojson::value(false);
   // Which engine runs the game (Dolphin or EmissaryRecomp), for mm's logs and numbers.
   const BrawlOnline::EngineIdentity engine = BrawlOnline::ThisEngine();
   request["engine"] = picojson::value(engine.name);

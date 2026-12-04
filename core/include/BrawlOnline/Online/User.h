@@ -40,15 +40,34 @@ constexpr char APP_VERSION[] = "0.1.0";
 
 // The platform this build is published for, sent as `platform` with APP_VERSION: the mm server
 // holds each platform to its own update feed's newest build (the macOS one goes live later, and
-// so can the arm64 Linux one: its own build and feed, latest-linux-arm64.yml).
+// so can the arm64 Linux one: its own build and feed, latest-linux-arm64.yml). Android is
+// EmissaryRecomp's app only (no Dolphin of ours runs there): mm holds it to the recomp release that
+// has an Android download (server/crates/mm/src/versions.rs).
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 #if defined(_WIN32)
 constexpr char APP_PLATFORM[] = "win";
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+constexpr char APP_PLATFORM[] = "ios";
 #elif defined(__APPLE__)
 constexpr char APP_PLATFORM[] = "mac";
+#elif defined(__ANDROID__)
+constexpr char APP_PLATFORM[] = "android";
 #elif defined(__aarch64__)
 constexpr char APP_PLATFORM[] = "linux-arm64";
 #else
 constexpr char APP_PLATFORM[] = "linux";
+#endif
+
+// The kind of device this build runs on, sent as `device` in mm's hello and tickets
+// (server/crates/common/src/client_device.rs): a player who turned off "Match with mobile players"
+// gets no mobile player in the queues (Unranked, Ranked, 2v2), and chat shows a phone by a mobile
+// player's name. Direct and rooms pair anyone.
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+constexpr char APP_DEVICE[] = "mobile";
+#else
+constexpr char APP_DEVICE[] = "desktop";
 #endif
 
 // Compares two "major.minor.patch[-pre]" versions like Slippi's semver check: -1, 0 or 1.

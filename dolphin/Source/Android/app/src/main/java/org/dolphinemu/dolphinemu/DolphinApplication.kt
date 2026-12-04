@@ -11,14 +11,24 @@ import org.dolphinemu.dolphinemu.utils.DirectoryInitialization
 import org.dolphinemu.dolphinemu.utils.GCAdapter
 import org.dolphinemu.dolphinemu.utils.WiimoteAdapter
 
-class DolphinApplication : Application() {
+/**
+ * Open (Brawl Online) for an app that embeds Dolphin: it can keep Dolphin out of its own processes
+ * ([startsDolphin]) and give Dolphin its user folder ([DirectoryInitialization.userDirectoryOverride]).
+ */
+open class DolphinApplication : Application() {
     private val activityTracker = ActivityTracker()
+
+    /** Whether this process runs Dolphin (Dolphin's own app: always). */
+    protected open fun startsDolphin(): Boolean = true
 
     override fun onCreate() {
         super.onCreate()
         instance = this
+        if (!startsDolphin()) {
+            return
+        }
         registerActivityLifecycleCallbacks(activityTracker)
-        System.loadLibrary("main")
+        System.loadLibrary(BuildConfig.NATIVE_LIBRARY)
 
         val usbManager = getSystemService(USB_SERVICE) as UsbManager
         GCAdapter.manager = usbManager

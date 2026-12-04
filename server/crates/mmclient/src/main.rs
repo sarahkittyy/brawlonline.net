@@ -91,6 +91,15 @@ enum Cmd {
         /// (Slippi's 1v1 behaviour).
         #[arg(long, default_value_t = 0)]
         requeue: u32,
+        /// The ticket's `platform` (`win`, `android`, ...; empty like builds older than the field).
+        #[arg(long, default_value = "")]
+        platform: String,
+        /// The ticket's `device` (`desktop`, `mobile`; empty: the platform says it).
+        #[arg(long, default_value = "")]
+        device: String,
+        /// The ticket's `matchMobile` (false: "Match with mobile players" off; left out without it).
+        #[arg(long)]
+        match_mobile: Option<bool>,
     },
     /// Keep an online connection open (`hello`), as a running, logged-in game does.
     Online {
@@ -130,6 +139,9 @@ struct Who {
     play_key: Option<String>,
     #[arg(long, default_value = "0.1.0")]
     app_version: String,
+    /// The `hello`'s `platform` (`android`, `ios`: a mobile player, as chat shows them).
+    #[arg(long, default_value = "")]
+    platform: String,
 }
 
 impl Who {
@@ -249,7 +261,7 @@ impl ChatDriver {
 fn connect_online(who: &Who, chat: Option<&ChatDriver>) -> anyhow::Result<(OnlineClient, Value)> {
     let server = mmclient::resolve(&who.server)?;
     let key = chat.map(|c| c.session.identity().public_hex()).unwrap_or_default();
-    OnlineClient::connect_with_chat(server, &who.creds()?, &who.app_version, "", &key)
+    OnlineClient::connect_with_chat(server, &who.creds()?, &who.app_version, &who.platform, &key)
 }
 
 #[derive(Args)]
@@ -479,6 +491,9 @@ fn run() -> anyhow::Result<i32> {
             timeout_secs,
             punch,
             requeue,
+            platform,
+            device,
+            match_mobile,
         } => {
             let creds = load_creds(user_json, uid, play_key)?;
             let mode = mode_number.unwrap_or(match mode {
@@ -498,10 +513,12 @@ fn run() -> anyhow::Result<i32> {
                     EncodingArg::Ascii => CodeEncoding::Ascii,
                 },
                 app_version,
-                platform: String::new(),
+                platform,
                 engine: String::new(),
                 engine_version: String::new(),
                 netcode: Some(common::client_engine::NETCODE),
+                device,
+                match_mobile,
                 local_port: port,
                 lan_ip,
                 match_timeout: (timeout_secs > 0).then(|| Duration::from_secs(timeout_secs)),

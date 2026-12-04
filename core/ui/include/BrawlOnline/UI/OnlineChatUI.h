@@ -77,6 +77,7 @@ struct TestFrame
   int mouse_down = 0;  // bit 0 left, 1 right, 2 middle
   bool shown = false;  // the window was drawn
   std::vector<Name> names;  // the clickable names
+  std::vector<std::string> phones;  // whose names a phone was drawn by (mobile players), in order
   bool member_menu_open = false;
   std::string menu_uid;
   std::array<float, 4> ignore_item{};  // the menu's Ignore / Unignore item (x0, y0, x1, y1)

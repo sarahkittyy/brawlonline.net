@@ -17,6 +17,12 @@
 #include <malloc.h>
 #define JOB_ALIGNED_ALLOC(align, size) _aligned_malloc((size), (align))
 #define JOB_ALIGNED_FREE(ptr) _aligned_free(ptr)
+#elif defined(__ANDROID__) && __ANDROID_API__ < 28
+/* Bionic has aligned_alloc from API 28 only; Dolphin's Android build targets API 24. memalign is
+ * in every version and its blocks are freed with free(). */
+#include <malloc.h>
+#define JOB_ALIGNED_ALLOC(align, size) ::memalign((align), (size))
+#define JOB_ALIGNED_FREE(ptr) ::free(ptr)
 #else
 /* C11 aligned_alloc wants size to be a multiple of the alignment (macOS enforces it). */
 #define JOB_ALIGNED_ALLOC(align, size)                                                           \

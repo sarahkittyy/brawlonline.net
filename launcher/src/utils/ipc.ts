@@ -247,7 +247,20 @@ export const makeEndpoint: EndpointMaker = {
             return result;
           },
         },
-      };
+        // The Android app (ANDROID.md) runs main-process modules in the page itself: their handlers register with
+        // src/android/electron_shim.ts's ipcMain, which answers the renderer's invoke before asking the app.
+        ...(process.env.ANDROID_LAUNCHER === "1"
+          ? {
+              main: {
+                handle: (handler: MainHandler<I, O>): BoundHandler => {
+                  ipcMain.handle(name, async (_: unknown, payload: I) => ({ result: await handler(payload), payloadHash: "" }));
+                  return { destroy: () => ipcMain.removeHandler(name) };
+                },
+              },
+            }
+          : {}),
+        // (Both sides in one page on Android: the type has one or the other.)
+      } as unknown as MainEndpoint<I, O>;
     }
     throw new Error("Unsupported process type");
   },
@@ -264,8 +277,12 @@ export const makeEndpoint: EndpointMaker = {
 
     if (process.type === "renderer") {
       return {
+        // Android: a main-process module in the page (see makeEndpoint.main) notifies the page's own listeners.
+        ...(process.env.ANDROID_LAUNCHER === "1"
+          ? { main: { trigger: async (payload: I) => (ipcRenderer as any).emitLocal(name, payload) } }
+          : {}),
         renderer: {
-          handle: (handler) => {
+          handle: (handler: RendererHandler<I>) => {
             async function _handler(_: IpcRendererEvent, payload: I): Promise<void> {
               await handler(payload);
             }
@@ -279,7 +296,7 @@ export const makeEndpoint: EndpointMaker = {
             };
           },
         },
-      };
+      } as unknown as RendererEndpoint<I>;
     }
     if (process.type === "browser") {
       return {

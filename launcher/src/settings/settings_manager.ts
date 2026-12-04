@@ -154,6 +154,10 @@ export class SettingsManager extends EventEmitter {
     return normalizeInputDisplay(this.get().settings.inputDisplay);
   }
 
+  getMatchMobile(): boolean {
+    return this.get().settings.matchMobile ?? true;
+  }
+
   getPotatoMode(): boolean {
     return this.get().settings.potatoMode;
   }

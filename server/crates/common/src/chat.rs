@@ -326,6 +326,10 @@ pub struct ChatMember {
     pub kx: Option<String>,
     #[serde(default)]
     pub kx_sig: Option<String>,
+    /// The member plays on a phone or tablet ([`crate::client_device`]): the game shows a phone by
+    /// their name. Left out for a computer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mobile: bool,
 }
 
 /// `chat-group`, server → every member after every change; `group: null` (and nothing else) to a
@@ -956,13 +960,21 @@ mod tests {
                 id_key: "00".repeat(32),
                 kx: None,
                 kx_sig: None,
+                mobile: false,
             }]),
         };
         let v = serde_json::to_value(&g).unwrap();
         assert_eq!(v["kind"], "room");
         assert_eq!(v["members"][0]["idKey"], "00".repeat(32));
         assert!(v["members"][0]["kx"].is_null() && v["members"][0].get("kxSig").is_some());
+        // A computer's member says nothing of its device; a phone's says `mobile`.
+        assert!(v["members"][0].get("mobile").is_none());
         assert_eq!(serde_json::from_value::<ChatGroup>(v).unwrap(), g);
+        let mut phone = g.clone();
+        phone.members.as_mut().unwrap()[0].mobile = true;
+        let v = serde_json::to_value(&phone).unwrap();
+        assert_eq!(v["members"][0]["mobile"], true);
+        assert_eq!(serde_json::from_value::<ChatGroup>(v).unwrap(), phone);
         let m = ChatMsg { kind: CHAT_MSG.into(), group: GROUP.into(), from: SENDER.into(), sealed: "ab".into() };
         assert_eq!(
             serde_json::to_value(m).unwrap(),

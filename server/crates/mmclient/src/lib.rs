@@ -86,6 +86,10 @@ pub struct SearchOptions {
     /// `netcode`: today's games' ([`common::client_engine::NETCODE`]); None like builds older than
     /// the field.
     pub netcode: Option<u32>,
+    /// `device` (`desktop`, `mobile`; empty like builds older than the field: `platform` says it).
+    pub device: String,
+    /// `matchMobile` ("Match with mobile players"); None like builds older than the field (true).
+    pub match_mobile: Option<bool>,
     /// Forced local port ("Force Netplay Port"); random 41000-50999 otherwise.
     pub local_port: Option<u16>,
     /// Forced LAN IP ("Force LAN IP").
@@ -113,6 +117,8 @@ impl SearchOptions {
             engine: String::new(),
             engine_version: String::new(),
             netcode: Some(common::client_engine::NETCODE),
+            device: String::new(),
+            match_mobile: None,
             local_port: None,
             lan_ip: None,
             match_timeout: Some(Duration::from_secs(30)),
@@ -411,6 +417,8 @@ fn search_once(opts: &SearchOptions) -> anyhow::Result<SearchResult> {
         engine: opts.engine.clone(),
         engine_version: opts.engine_version.clone(),
         netcode: opts.netcode,
+        device: opts.device.clone(),
+        match_mobile: opts.match_mobile,
         ip_address_lan: lan_address,
         ipv6_token: None,
     };
@@ -526,6 +534,8 @@ pub fn search_and_linger(
         engine: opts.engine.clone(),
         engine_version: opts.engine_version.clone(),
         netcode: opts.netcode,
+        device: opts.device.clone(),
+        match_mobile: opts.match_mobile,
         ip_address_lan: format!("127.0.0.1:{local_port}"),
         ipv6_token: None,
     };
