@@ -4,7 +4,8 @@
 -- packed (room_save.ts: the files' names and sizes, then their bytes deflated; collect.vff, the
 -- Stage Builder stages, replays and snapshots, left out), under the SHA-256 of the pack, which the
 -- server checks. Every starter's launcher fetches it by the room's `build.save` before Dolphin
--- starts, so every machine boots from the same files. Deleted when unused for 30 days.
+-- starts, so every machine boots from the same files. Deleted when unused for a day; its rows are
+-- not backed up (pp-backup.sh).
 CREATE TABLE room_saves (
     key          text        PRIMARY KEY CHECK (key ~ '^[0-9a-f]{64}$'),
     pack         bytea       NOT NULL,

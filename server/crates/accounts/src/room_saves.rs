@@ -12,7 +12,8 @@
 //! [`MAX_FILES`]), then per file a name length (1 to 12), the name (lowercase letters, digits,
 //! `.`, `_`, `-`; never `collect.vff`) and its size (u32 LE), then the files' bytes one after
 //! another, raw-deflated. The server never inflates it; the launcher inflates at most the sizes
-//! the header gives. Packs unused for 30 days are deleted at the next upload.
+//! the header gives. A pack is needed only while its room is open: packs unused for a day are
+//! deleted at the next upload, and the table's rows are left out of the backups (pp-backup.sh).
 
 use std::collections::HashSet;
 
@@ -30,15 +31,15 @@ use crate::AppState;
 /// The largest pack one upload may send. A Brawl save without collect.vff is about 2 MB, a few
 /// hundred KB deflated.
 pub const MAX_PACK_BYTES: usize = 4 * 1024 * 1024;
-/// All packs together. Past it new packs are refused (507) until unused ones are deleted; the
-/// host's room then starts with no save.
-const MAX_TOTAL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// All packs together (prod's disk was 95% full on 2026-12-04). Past it new packs are refused
+/// (507) until unused ones are deleted; the host's room then starts with no save.
+const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_FILES: u8 = 32;
 /// A NAND file name is at most 12 characters.
 const MAX_NAME: u8 = 12;
 /// A Wii title's save is at most 16 MB; the header's sizes together at most twice that.
 const MAX_TOTAL_SIZE: u64 = 32 * 1024 * 1024;
-const UNUSED_DAYS: i32 = 30;
+const UNUSED_DAYS: i32 = 1;
 /// Stage Builder stages, replays and snapshots: never sent (a crafted stage runs code, Smash Stack).
 const LEFT_OUT: &str = "collect.vff";
 
