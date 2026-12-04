@@ -210,7 +210,7 @@ namespace OnlineMenu {
     // 2v2 (docs/design/2v2.md), below
     static bool twosParty();
     static void twosSearchStatus(char* buf);
-    static void twosConnectedStatus(char* buf);
+    static void twosConnectedStatus(char* buf, int size);
     static void twosEnded(u8 kind, const char* text);
     static bool roomStockControl();
     static u8 s_headerPress = 0;   // the game's press on ITEM (0x19) / STAGE (0x1A) on a room's CSS
@@ -1622,7 +1622,7 @@ namespace OnlineMenu {
             return;
         case PH_CONNECTED:
             if (s.mode == PPOM::MODE_TWOS) {
-                twosConnectedStatus(buf);
+                twosConnectedStatus(buf, sizeof(buf));
                 setStatus(buf, false);
                 return;
             }
@@ -2887,12 +2887,15 @@ namespace OnlineMenu {
     }
 
     // "ann & bob vs cat & dan", this player's team first: the next game's teams once it is set up.
-    static void twosVsLine(char* buf)
+    // At most `size` bytes (the nul included), cut at a whole character: four names of 15
+    // characters outside ASCII (up to 45 bytes each) do not fit the status line's 128.
+    static void twosVsLine(char* buf, int size)
     {
         const PPOM::Session& se = PPOM::g_block.session;
         const u8 me = PPOM::g_block.local.localPort;
         const u8 mine = me < PPOM::SESSION_PLAYERS ? se.players[me].team : 0;
-        char side[2][2 * RoomCss::NAME_SIZE + 4];
+        // Room for all four names on one side, should the teams not be two and two.
+        char side[2][PPOM::SESSION_PLAYERS * (RoomCss::NAME_SIZE + 3)];
         side[0][0] = side[1][0] = 0;
         for (int i = 0; i < PPOM::SESSION_PLAYERS; i++) {
             if (!se.players[i].present) continue;
@@ -2902,12 +2905,16 @@ namespace OnlineMenu {
             char* end = out + strlen(out);
             sprintf(end, "%s%s", out[0] ? " & " : "", name);
         }
-        sprintf(buf, "%s vs %s", side[0], side[1]);
+        char line[2 * sizeof(side[0]) + 8];
+        int n = sprintf(line, "%s vs %s", side[0], side[1]);
+        if (n > size - 1) n = PPOM::utf8Fit(line, size - 1);
+        memcpy(buf, line, n);
+        buf[n] = 0;
     }
 
     // The 2v2 session's line between games (and in the waiting room before game 1): ready up with
     // the seconds left, who is not ready yet, then the teams.
-    static void twosConnectedStatus(char* buf)
+    static void twosConnectedStatus(char* buf, int size)
     {
         const PPOM::Session& se = PPOM::g_block.session;
         const PPOM::Local& lo = PPOM::g_block.local;
@@ -2918,7 +2925,7 @@ namespace OnlineMenu {
             return;
         }
         if (se.state == PPOM::SS_MATCH_READY && se.game == s.lockedGame) {
-            twosVsLine(buf);
+            twosVsLine(buf, size);
             return;
         }
         int n = sprintf(buf, "Waiting on: ");
