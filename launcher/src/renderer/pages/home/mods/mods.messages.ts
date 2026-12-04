@@ -125,6 +125,8 @@ export const ModsMessages = {
   discMissing: () => "ISO is missing. Select a new one.",
   launcherMissing: () => "Launcher is missing. Select a new one.",
   sdCardMissing: () => "SD card is missing. Select a new one.",
+  // The SD card has no codes for the game (Add a game's codes line, docs/design/sd-only-mods.md).
+  cardCodesNone: () => "None",
   clear: () => "Clear",
   cancel: () => "Cancel",
   add: () => "Add",

@@ -15,6 +15,7 @@ import { NETPLAY_SAVE_DIR, PPLUS_RELEASE } from "../install/pplus_release";
 import type { DolphinManager } from "../manager";
 import { DolphinLaunchType } from "../types";
 import { BUILD_HASH_VERSION, buildHashKey, combineBuildHash, computeBuildParts, sdHashKey } from "./build_hash";
+import { cardCodesKey, isCardCodesGame, readCardCodesets, sameCardCodeset } from "./card_codes";
 import type { RoomCode } from "./code_keys";
 import { codeKey, roomCodesFromLists } from "./code_keys";
 import { roomCodes } from "./code_rules";
@@ -57,6 +58,7 @@ import { checkRoomCard, compareSdListing, noListings, readSdListing } from "./sd
 import type { SearchRoom } from "./search_room";
 import { searchMoveTarget, searchRoomSlotsToClose } from "./search_room";
 import type {
+  CardCodeset,
   DolphinControllers,
   ModBuild,
   ModBuildCodes,
@@ -214,6 +216,24 @@ async function assertFile(file: string | null, what: string): Promise<void> {
  * The Brawl Mods tab's state in the main process (docs/design/brawl-mods.md §3, §4, §8): the
  * player's builds (settings `modBuilds`), their hashes, and the room our Dolphin runs.
  */
+/** The build with `cardCodes` as its card's codes: its hash follows at once when its files are hashed (the
+ * codeset is not a file: the disc is not read again). */
+export function withCardCodes(build: ModBuild, cardCodes: ModBuild["cardCodes"]): ModBuild {
+  const next: ModBuild = { ...build, cardCodes };
+  if (next.parts) {
+    const parts = { ...next.parts };
+    const codes = cardCodesKey(next);
+    if (codes) {
+      parts.codes = codes;
+    } else {
+      delete parts.codes;
+    }
+    next.parts = parts;
+    next.hash = combineBuildHash(parts);
+  }
+  return next;
+}
+
 /** A build as a room shows it: its hash and name, and the parts rooms compare (docs/design/
  * brawl-mods.md §6.5), when it has them all: the disc, and the SD card's root ("" for none). */
 export function roomBuild(build: ModBuild): ModRoomBuild {
@@ -898,6 +918,8 @@ export class ModsManager {
       revision: info.revision,
       platform: info.platform,
       titleId: info.titleId,
+      // The codeset the player picked on the card; absent: the card's first, found when it is hashed.
+      ...(input.cardCodes !== undefined ? { cardCodes: input.cardCodes } : {}),
       hash: null,
       hashKey: null,
     };
@@ -974,6 +996,14 @@ export class ModsManager {
       next.autoName = !named;
     } else if (next.autoName) {
       next.name = autoName(next);
+    }
+    // The card's codes: the player's pick, or looked for again on other files (hashBuild).
+    if (input.cardCodes !== undefined) {
+      if (!sameCardCodeset(input.cardCodes, current.cardCodes)) {
+        Object.assign(next, withCardCodes(next, input.cardCodes));
+      }
+    } else if (filesChanged) {
+      delete next.cardCodes;
     }
     await this.saveBuilds(this.builds().map((b) => (b.id === id ? next : b)));
     if (filesChanged) {
@@ -1536,6 +1566,13 @@ export class ModsManager {
 
   /** The game's save in rooms: null for a game not hashed yet (its store is named by its hash). A
    * GameCube game's is its memory card's saves (`gc_save.ts`). */
+  /** The codesets on an SD card for the game on `discPath` (the Add a game dialog's codes line). */
+  async cardCodesets(sdPath: string, discPath: string): Promise<CardCodeset[]> {
+    const known = this.builds().find((b) => samePath(b.discPath, discPath) && b.gameId);
+    const gameId = known ? known.gameId : (await readDiscInfo(await this.toolPath(), discPath)).gameId;
+    return readCardCodesets(sdPath, gameId);
+  }
+
   async saveInfo(id: string): Promise<ModSaveInfo | null> {
     const build = this.findBuild(id);
     if (!build.hash) {
@@ -1644,6 +1681,18 @@ export class ModsManager {
       build = { ...this.findBuild(id), revision: info.revision };
       await this.saveBuilds(this.builds().map((b) => (b.id === id ? build : b)));
     }
+    if (build.cardCodes === undefined && build.sdPath && !build.launcherPath && isCardCodesGame(build.gameId)) {
+      // A mod that is only an SD card: the codes on it, the first codeset (docs/design/sd-only-mods.md).
+      const sets = await readCardCodesets(build.sdPath, build.gameId).catch((err) => {
+        log.warn(`looking for codes on ${build.name}'s SD card: ${err}`);
+        return null;
+      });
+      if (sets) {
+        log.info(`${build.name}'s SD card: ${sets.length ? sets.map((s) => s.gct).join(", ") : "no codes"}`);
+        build = withCardCodes(this.findBuild(id), sets[0] ?? null);
+        await this.saveBuilds(this.builds().map((b) => (b.id === id ? build : b)));
+      }
+    }
     const key = await buildHashKey(build);
     const sdKey = await sdHashKey(build);
     const sdCurrent = !build.sdPath || (build.parts?.sdCard != null && build.sdHashKey === sdKey);
@@ -1715,6 +1764,11 @@ export class ModsManager {
         8,
       )}, launcher ${parts.launcher?.slice(0, 8) ?? "-"}, SD card ${parts.sdCard?.slice(0, 8) ?? "-"}`,
     );
+    // The card's codes are the build's latest pick (not a file: the pick may change without a hash).
+    const codes = cardCodesKey(this.findBuild(id));
+    if (codes) {
+      parts.codes = codes;
+    }
     const hash = combineBuildHash(parts);
     // The build may have been edited meanwhile: keep the newest, with this hash if its parts are the same.
     const latest = this.findBuild(id);

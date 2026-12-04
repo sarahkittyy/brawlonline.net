@@ -106,6 +106,33 @@ describe("buildModsDolphinArgs", () => {
     expect(JSON.parse(args[args.length - 1]).sd_sync).toBe("overwrite");
   });
 
+  it("boots the disc with the SD card's codes for Dolphin to install, never with a launcher", () => {
+    const cardCodes = {
+      gct: path.resolve("/User/CardCodes/card.gct"),
+      config: path.resolve("/User/CardCodes/card-config.txt"),
+    };
+    const args = buildModsDolphinArgs({
+      userArgs,
+      build: { discPath: disc, launcherPath: null, sdPath: sd },
+      cardCodes,
+      room: null,
+      testMode: INACTIVE_TEST_MODE,
+    });
+    const at = args.indexOf(`Dolphin.Core.CardCodes=${cardCodes.gct}`);
+    expect(at).toBeGreaterThan(0);
+    expect(args[at - 1]).toBe("-C");
+    expect(args.slice(at + 1, at + 3)).toEqual(["-C", `Dolphin.Core.CardCodesConfig=${cardCodes.config}`]);
+    expect(args.slice(-2)).toEqual(["-e", disc]);
+    const launcher = buildModsDolphinArgs({
+      userArgs,
+      build: { discPath: disc, launcherPath: dol, sdPath: sd },
+      cardCodes,
+      room: null,
+      testMode: INACTIVE_TEST_MODE,
+    });
+    expect(launcher.some((a) => a.startsWith("Dolphin.Core.CardCodes"))).toBe(false);
+  });
+
   it("refuses a path Dolphin would cut at its '='", () => {
     expect(() =>
       buildModsDolphinArgs({

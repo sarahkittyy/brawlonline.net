@@ -1,6 +1,7 @@
 /* eslint-disable import/no-default-export */
 import {
   ipc_modsAddBuild,
+  ipc_modsCardCodesets,
   ipc_modsCheckFiles,
   ipc_modsCheckRoomCards,
   ipc_modsCodeLists,
@@ -90,6 +91,10 @@ const modsApi: ModsService = {
   async checkFiles(id) {
     const { result } = await ipc_modsCheckFiles.renderer!.trigger({ id });
     return result;
+  },
+  async cardCodesets(sdPath, discPath) {
+    const { result } = await ipc_modsCardCodesets.renderer!.trigger({ sdPath, discPath });
+    return result.sets;
   },
   async saveInfo(id) {
     const { result } = await ipc_modsSaveInfo.renderer!.trigger({ id });

@@ -6,6 +6,7 @@ import electronLog from "electron-log";
 import type { DolphinManager } from "../manager";
 import {
   ipc_modsAddBuild,
+  ipc_modsCardCodesets,
   ipc_modsCheckFiles,
   ipc_modsCheckRoomCards,
   ipc_modsCodeLists,
@@ -171,6 +172,9 @@ export default function setupModsIpc({
   });
   ipc_modsCheckFiles.main!.handle(async ({ id }) => await mods.checkFiles(id));
   ipc_modsSaveInfo.main!.handle(async ({ id }) => ({ save: await mods.saveInfo(id) }));
+  ipc_modsCardCodesets.main!.handle(async ({ sdPath, discPath }) => ({
+    sets: await mods.cardCodesets(sdPath, discPath),
+  }));
   ipc_modsCodeLists.main!.handle(async ({ id }) => await mods.codeLists(id));
   ipc_modsSetCodes.main!.handle(async ({ id, codes }) => ({ codes: await mods.setCodes(id, codes) }));
   ipc_modsDatabaseCodes.main!.handle(async ({ id }) => ({ codes: await mods.databaseCodes(id) }));

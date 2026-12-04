@@ -94,6 +94,7 @@ import {
 } from "./install/pplus_versions";
 import { installPluginOnSdCard, loadPlugin, SdCardInUseError } from "./install/sd_card";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
+import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
 import { findModTextures } from "./mods/mod_textures";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
@@ -1394,10 +1395,19 @@ export class DolphinManager {
     if (textures) {
       log.info(`HD textures from the mod's own Dolphin folder: ${textures.loadPath}`);
     }
+    // A mod that is only an SD card: its codes out of the card, for Dolphin to install (docs/design/sd-only-mods.md).
+    const codes = activeCardCodes(build);
+    const cardCodes = codes
+      ? await extractCardCodes(build.sdPath!, codes, path.join(installation.userFolder, "CardCodes"))
+      : null;
+    if (codes) {
+      log.info(`The SD card's codes: ${codes.gct}${codes.config ? ` with ${codes.config}` : ""}`);
+    }
     const params = buildModsDolphinArgs({
       userArgs: installation.userArgs(),
       build,
       textures,
+      cardCodes,
       room,
       offline,
       testMode: readTestMode(process.env, app.isPackaged),

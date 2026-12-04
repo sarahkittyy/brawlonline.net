@@ -521,6 +521,12 @@ export const ModsTab = React.memo(function ModsTab() {
     void start(build, () => joinRoom(ask.buildId, ask.code, undefined, false, ask.search, true));
   };
 
+  // The Add a game dialog's codes line: the codesets on a mod's SD card (stable, so the dialog looks once a card).
+  const findCardCodes = useCallback(
+    (sdPath: string, discPath: string) => modsService.cardCodesets(sdPath, discPath),
+    [modsService],
+  );
+
   const onAdd = async (input: ModBuildInput) => {
     try {
       if (editingId) {
@@ -587,6 +593,7 @@ export const ModsTab = React.memo(function ModsTab() {
       discPath: build.discPath,
       launcherPath: build.launcherPath ?? null,
       sdPath: build.sdPath ?? null,
+      cardCodes: build.cardCodes ?? null,
       highlight,
       missing,
       settingsDisc:
@@ -815,6 +822,7 @@ export const ModsTab = React.memo(function ModsTab() {
         initial={adding}
         onClose={() => setAdding(null)}
         onAdd={onAdd}
+        findCardCodes={findCardCodes}
         save={
           saveInfo && editingId
             ? {

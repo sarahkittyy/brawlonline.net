@@ -15,6 +15,7 @@
 #include "Common/SettingsHandler.h"
 
 #include "Core/Boot/Boot.h"
+#include "Core/CardCodes.h"
 #include "Core/CommonTitles.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
@@ -32,6 +33,7 @@
 #include "Core/IOS/IOS.h"
 #include "Core/IOS/IOSC.h"
 #include "Core/IOS/Uids.h"
+#include "Core/IOS/VersionInfo.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/System.h"
@@ -577,7 +579,15 @@ bool CBoot::EmulatedBS2_Wii(Core::System& system, const Core::CPUThreadGuard& gu
   memory.Write_U32(0, 0x3194);
   memory.Write_U32(static_cast<u32>(data_partition.offset >> 2), 0x3198);
 
-  const s32 ios_override = Config::Get(Config::MAIN_OVERRIDE_BOOT_IOS);
+  s32 ios_override = Config::Get(Config::MAIN_OVERRIDE_BOOT_IOS);
+  // A codeset from the SD card (CardCodes.cpp) runs as under Gecko OS and the mod launchers, which
+  // never reload the disc's IOS: they stay on the homebrew one and only tell the game its IOS
+  // (below). Dolphin gives an SD card over 2 GB only to an IOS with SDv2, and Brawl's (36) has none.
+  const u16 game_ios = static_cast<u16>(tmd.GetIOSId());
+  const bool card_codes_ios = ios_override < 0 && CardCodes::IsConfigured() &&
+                              !IOS::HLE::HasFeature(game_ios, IOS::HLE::Feature::SDv2);
+  if (card_codes_ios)
+    ios_override = 58;
   const u64 ios = ios_override >= 0 ? Titles::IOS(static_cast<u32>(ios_override)) : tmd.GetIOSId();
 
   const auto console_type = volume.GetTicket(data_partition).GetConsoleType();
@@ -615,6 +625,9 @@ bool CBoot::EmulatedBS2_Wii(Core::System& system, const Core::CPUThreadGuard& gu
 
   // The Apploader probably just overwrote values needed for RAM Override.  Run this again!
   IOS::HLE::RAMOverrideForIOSMemoryValues(memory, IOS::HLE::MemorySetupType::IOSReload);
+  // The game's own IOS, as the loaders write it (version, revision 0xFFFF; a real IOS36 reads 3608).
+  if (card_codes_ios)
+    memory.Write_U32(static_cast<u32>(game_ios) << 16 | 0xFFFF, 0x00003140);
 
   // Warning: This call will set incorrect running game metadata if our volume parameter
   // doesn't point to the same disc as the one that's inserted in the emulated disc drive!

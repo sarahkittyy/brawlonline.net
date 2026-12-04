@@ -30,6 +30,7 @@
 #include "Core/AchievementManager.h"
 #include "Core/Boot/DolReader.h"
 #include "Core/Boot/ElfReader.h"
+#include "Core/CardCodes.h"
 #include "Core/CommonTitles.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/SYSCONFSettings.h"
@@ -505,6 +506,7 @@ bool CBoot::BootUp(Core::System& system, const Core::CPUThreadGuard& guard,
                    std::unique_ptr<BootParameters> boot)
 {
   SConfig& config = SConfig::GetInstance();
+  CardCodes::Reset();
 
   // Triforce systems are region free and always must use the NTSC video mode
   if (system.IsTriforce())
@@ -538,6 +540,9 @@ bool CBoot::BootUp(Core::System& system, const Core::CPUThreadGuard& guard,
         return false;
 
       SConfig::OnTitleDirectlyBooted(guard);
+      // A codeset from the SD card, as Gecko OS installed it (docs/design/sd-only-mods.md).
+      if (system.IsWii())
+        CardCodes::InstallAtBoot(guard, volume->GetGameID());
       return true;
     }
 

@@ -264,6 +264,10 @@ const Info<u32> MAIN_ARAM_EXPANSION_SIZE{{System::Main, "Core", "ARAMExpansionSi
 const Info<std::string> MAIN_GPU_DETERMINISM_MODE{{System::Main, "Core", "GPUDeterminismMode"},
                                                   "auto"};
 const Info<s32> MAIN_OVERRIDE_BOOT_IOS{{System::Main, "Core", "OverrideBootIOS"}, -1};
+// A Gecko codeset from the game's SD card, installed at boot as Gecko OS did (CardCodes.cpp): the .gct
+// and its gc.txt / gameconfig.txt, as files on this computer (the launcher copies them out of the card).
+const Info<std::string> MAIN_CARD_CODES{{System::Main, "Core", "CardCodes"}, ""};
+const Info<std::string> MAIN_CARD_CODES_CONFIG{{System::Main, "Core", "CardCodesConfig"}, ""};
 
 GPUDeterminismMode GetGPUDeterminismMode()
 {

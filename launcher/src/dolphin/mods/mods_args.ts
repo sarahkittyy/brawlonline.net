@@ -2,6 +2,7 @@ import type { TestModeOptions } from "@common/test_mode";
 import path from "path";
 
 import { LOGGING_CONFIG_ARGS } from "../netplay_args";
+import type { CardCodesFiles } from "./card_codes";
 import type { ModTextures } from "./mod_textures";
 import type { ModBuild, ModRoomBuild, ModsController, ModsSdChoice } from "./types";
 
@@ -52,6 +53,8 @@ export type ModsArgsInput = {
   build: Pick<ModBuild, "discPath" | "launcherPath" | "sdPath">;
   /** The mod's own Dolphin folder's HD textures (mod_textures.ts), or null for the User folder's. */
   textures?: ModTextures | null;
+  /** The card's codes copied out of it (card_codes.ts), for a build that boots with them; null for none. */
+  cardCodes?: CardCodesFiles | null;
   /** The room to open or join; null: the game alone, offline (Other Games' "Play offline"), on `offline`'s save. */
   room: ModsRoomArg | null;
   offline?: ModsOfflineSaves;
@@ -93,6 +96,13 @@ export function buildModsDolphinArgs(input: ModsArgsInput): string[] {
   const load = input.textures ? path.resolve(input.textures.loadPath) : null;
   if (load && !load.includes("=")) {
     args.push("-C", `Dolphin.General.LoadPath=${load}`, "-C", "Graphics.Settings.HiresTextures=True");
+  }
+  // The card's codes, installed at boot as Gecko OS did (Dolphin's CardCodes.cpp): only for the disc, not a launcher.
+  if (input.cardCodes && !build.launcherPath) {
+    args.push("-C", `Dolphin.Core.CardCodes=${configPath(input.cardCodes.gct, "codes")}`);
+    if (input.cardCodes.config) {
+      args.push("-C", `Dolphin.Core.CardCodesConfig=${configPath(input.cardCodes.config, "codes")}`);
+    }
   }
   const disc = configPath(build.discPath, "disc");
   args.push("-C", `Dolphin.Core.DefaultISO=${disc}`);

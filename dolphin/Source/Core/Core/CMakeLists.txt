@@ -126,6 +126,8 @@ add_library(core
   FifoPlayer/FifoRecorder.h
   FreeLookManager.cpp
   FreeLookManager.h
+  CardCodes.cpp
+  CardCodes.h
   GeckoCode.cpp
   GeckoCode.h
   GeckoCodeConfig.cpp

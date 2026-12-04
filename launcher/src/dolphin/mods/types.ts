@@ -34,7 +34,18 @@ export type DiscPlatform = "wii" | "gamecube";
  * whether there is an SD card (its contents are the room host's: not part of the build hash).
  * `sdCard` is the card's root (DolphinTool sdhash: BLAKE2b-256 of its manifest), which rooms
  * compare (docs/design/brawl-mods.md §6.5); null for no card, absent until it was hashed. */
-export type ModBuildParts = { disc: string; launcher: string | null; sd: boolean; sdCard?: string | null };
+/** `codes`: the card's codeset the build boots with (card_codes.ts cardCodesKey), absent for none. */
+export type ModBuildParts = {
+  disc: string;
+  launcher: string | null;
+  sd: boolean;
+  sdCard?: string | null;
+  codes?: string | null;
+};
+
+/** A Gecko codeset on a game's SD card (card_codes.ts, docs/design/sd-only-mods.md): its .gct and its gc.txt /
+ * gameconfig.txt, as paths in the card. */
+export type CardCodeset = { gct: string; config: string | null };
 
 /** A game or mod the player added in the tab (design §4). */
 export type ModBuild = {
@@ -49,6 +60,9 @@ export type ModBuild = {
   launcherPath: string | null;
   /** The SD card image the build reads, or null. */
   sdPath: string | null;
+  /** Without a launcher, the card's codes Dolphin installs at boot (card_codes.ts): null for none on the card,
+   * absent until the card was looked at. */
+  cardCodes?: CardCodeset | null;
   /** From the disc's header (DolphinTool), null until read. */
   gameId?: string | null;
   /** The disc's revision (Brawl: 0, 1 or 2), from its header; absent from older settings. */
@@ -104,7 +118,10 @@ export type ModBuildCodes = { on: ModOnCode[]; yours: ModCode[]; changed?: boole
  * `ownFiles`: the ini files Your Dolphin's came from. */
 export type ModCodeLists = { own: ModCode[]; ownFiles: string[]; recommended: ModCode[]; dolphin: ModCode[] };
 
-export type ModBuildInput = Pick<ModBuild, "name" | "discPath" | "launcherPath" | "sdPath">;
+/** `cardCodes`: the codeset the player picked (absent: the card's first). */
+export type ModBuildInput = Pick<ModBuild, "name" | "discPath" | "launcherPath" | "sdPath"> & {
+  cardCodes?: CardCodeset | null;
+};
 
 /** What a game is made for: a Wii game a Wii Remote (Brawl and its mods take either: a GameCube
  * controller first), a GameCube game a GameCube controller. */
@@ -414,6 +431,8 @@ export interface ModsService {
   /** Joins rooms of the mod whose build hash is `roomHash` with this game from now on (null: the
    * launcher's own pick again). */
   setRoomGame(roomHash: string, buildId: string | null): Promise<void>;
+  /** The codesets on an SD card for a game on this disc (card_codes.ts); none for a game whose codes no card holds. */
+  cardCodesets(sdPath: string, discPath: string): Promise<CardCodeset[]>;
   /** What joining the room with each game would download of its SD card, by build id. */
   checkRoomCards(options: ModsRoomCardsOptions): Promise<Record<string, ModSdCardCheck>>;
   request(request: ModRoomRequest): Promise<void>;

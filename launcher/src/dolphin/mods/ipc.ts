@@ -2,6 +2,7 @@ import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
+  CardCodeset,
   ModBuild,
   ModBuildCodes,
   ModBuildFiles,
@@ -91,6 +92,12 @@ export const ipc_modsConfigureControllers = makeEndpoint.main(
 );
 
 export const ipc_modsCheckFiles = makeEndpoint.main("mods_checkFiles", <{ id: string }>_, <ModBuildFiles>_);
+
+export const ipc_modsCardCodesets = makeEndpoint.main(
+  "mods_cardCodesets",
+  <{ sdPath: string; discPath: string }>_,
+  <{ sets: CardCodeset[] }>_,
+);
 
 export const ipc_modsSaveInfo = makeEndpoint.main("mods_saveInfo", <{ id: string }>_, <{ save: ModSaveInfo | null }>_);
 
