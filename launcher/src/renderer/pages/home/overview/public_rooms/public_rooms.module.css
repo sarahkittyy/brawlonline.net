@@ -464,6 +464,29 @@
   flex: none;
 }
 
+/* Public / Private for Create room, in the space the smaller room code box left (Sarah's board). */
+.publicToggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toggleText {
+  display: inline-grid;
+}
+
+.toggleText > span {
+  grid-area: 1 / 1;
+}
+
+.toggleTextOff {
+  visibility: hidden;
+}
+
 .mains {
   display: inline-flex;
   margin-right: 4px;
@@ -477,6 +500,7 @@
 .bar .joinCode {
   display: inline-flex;
   align-items: center;
+  gap: 0;
   flex: 0 1 auto;
   min-width: 0;
   height: 34px;
@@ -491,8 +515,8 @@
 }
 
 .bar .joinCode > div {
-  min-width: 70px;
-  flex: 0 1 112px;
+  min-width: 60px;
+  flex: 0 1 76px;
 }
 
 .bar .joinCode button {

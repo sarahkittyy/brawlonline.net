@@ -6,6 +6,7 @@ import MeetingRoomOutlinedIcon from "@mui/icons-material/MeetingRoomOutlined";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
+import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import React from "react";
@@ -22,6 +23,19 @@ import { JoinCodeBox } from "./join_code_box";
 import { PublicRoomsMessages as Messages } from "./public_rooms.messages";
 import styles from "./public_rooms.module.css";
 import { roomCustomRuleset } from "./room_ruleset";
+
+/** The switch's label: "Public" on, "Private" off. Both words share one grid cell, the other one hidden, so the
+ *  label is as wide as the longer word and Create room doesn't move when it flips (as Other Games' room switch). */
+const PublicLabel = ({ isPublic }: { isPublic: boolean }) => (
+  <span className={styles.toggleText}>
+    <span className={clsx(!isPublic && styles.toggleTextOff)} aria-hidden={!isPublic}>
+      {Messages.publicRoom()}
+    </span>
+    <span className={clsx(isPublic && styles.toggleTextOff)} aria-hidden={isPublic}>
+      {Messages.privateRoom()}
+    </span>
+  </span>
+);
 
 /** What the block shows. */
 export type PublicRoomsState =
@@ -45,6 +59,10 @@ export type PublicRoomsViewProps = {
   onCreate?: () => void;
   /** A create is being handed to the game. */
   creating?: boolean;
+  /** Create room makes a public room (the switch left of it); false: a private one. */
+  createPublic?: boolean;
+  /** The switch was flipped. Without it there is no switch. */
+  onCreatePublicChange?: (isPublic: boolean) => void;
   /** Shown left of Create room: the ruleset box (ruleset_box.tsx). */
   rulesetBox?: React.ReactNode;
   /** The player has never created a room from here: "Create room" glows until they do. */
@@ -80,6 +98,8 @@ export const PublicRoomsView = ({
   onLogIn,
   onCreate,
   creating = false,
+  createPublic = true,
+  onCreatePublicChange,
   rulesetBox,
   highlightCreate = false,
   onShowRuleset,
@@ -104,6 +124,25 @@ export const PublicRoomsView = ({
             )}
             {onCreate && (
               <>
+                {onCreatePublicChange && (
+                  <Tooltip
+                    title={Messages.publicRoomTooltip()}
+                    placement="top"
+                    enterDelay={400}
+                    disableInteractive={true}
+                  >
+                    <label className={styles.publicToggle}>
+                      <Switch
+                        size="small"
+                        checked={createPublic}
+                        onChange={(e) => onCreatePublicChange(e.target.checked)}
+                        inputProps={{ "aria-label": Messages.publicRoom() }}
+                        data-testid="create-public"
+                      />
+                      <PublicLabel isPublic={createPublic} />
+                    </label>
+                  </Tooltip>
+                )}
                 {rulesetBox}
                 <Tooltip
                   title={Messages.createRoomTooltip()}
