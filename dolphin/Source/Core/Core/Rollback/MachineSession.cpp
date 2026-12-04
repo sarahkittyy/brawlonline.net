@@ -7427,8 +7427,8 @@ std::string JoinNoLinkStep(Clock::time_point now, std::vector<std::string>* noti
   if (given_up.empty() && !unlinked.empty())
   {
     const auto left = std::chrono::ceil<std::chrono::seconds>(NO_LINK_LIMIT - longest);
-    *waiting = fmt::format("Can't connect to {} yet. Joining waits for it: {} s left.",
-                           fmt::join(unlinked, ", "), left.count());
+    *waiting = fmt::format("Can't connect to {} yet: {} s left.", fmt::join(unlinked, ", "),
+                           left.count());
   }
   if (!given_up.empty())
   {
@@ -7440,10 +7440,10 @@ std::string JoinNoLinkStep(Clock::time_point now, std::vector<std::string>* noti
   {
     const auto choice = static_cast<SDSyncChoice>(s.sd_sync.choice.load());
     notices->push_back(fmt::format(
-        "Can't connect to {} yet. {}", fmt::join(shown, ", "),
+        "Can't connect to {} yet.{}", fmt::join(shown, ", "),
         choice == SDSyncChoice::Yes || choice == SDSyncChoice::Overwrite ?
-            "The SD card download starts once connected." :
-            "Joining waits for it."));
+            " The SD card download starts once connected." :
+            ""));
   }
   return "";
 }

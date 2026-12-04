@@ -107,18 +107,18 @@ def test_joiner_says_who_it_cannot_reach(backend: OnlineBackend, dolphin: Callab
             seen.setdefault(f"error: {st['error']}", time.monotonic() - t0)
         time.sleep(0.5)
     print({k: round(v, 1) for k, v in seen.items()})
-    then = ("The SD card download starts once connected." if sd_sync == "yes" else "Joining waits for it.")
-    notice = f"chat: Can't connect to hosty yet. {then}"
+    then = (" The SD card download starts once connected." if sd_sync == "yes" else "")
+    notice = f"chat: Can't connect to hosty yet.{then}"
     assert notice in seen, seen
     assert 8 <= seen[notice] <= 20, seen
     # On screen too, whatever the chat window shows (bug report #175: folded, it showed nothing),
     # with the seconds left, and not twice (the notice itself stays in the chat).
-    countdown = {k: v for k, v in seen.items() if k.startswith("osd: Can't connect to hosty yet. Joining waits for it: ")}
+    countdown = {k: v for k, v in seen.items() if k.startswith("osd: Can't connect to hosty yet: ")}
     assert len(countdown) >= 20, seen
     assert 8 <= min(countdown.values()) <= 20, seen
-    assert "osd: Can't connect to hosty yet. Joining waits for it: 50 s left." in countdown, seen
-    assert any(f"for it: {n} s left." in k for k in countdown for n in range(1, 10)), seen
-    assert f"osd: Can't connect to hosty yet. {then}" not in seen, seen
+    assert "osd: Can't connect to hosty yet: 50 s left." in countdown, seen
+    assert any(f"yet: {n} s left." in k for k in countdown for n in range(1, 10)), seen
+    assert f"osd: Can't connect to hosty yet.{then}" not in seen, seen
     err = ("error: Could not join the game: no connection to hosty after 60 s: your network or theirs "
            "blocks a direct connection between you")
     assert err in seen, seen
