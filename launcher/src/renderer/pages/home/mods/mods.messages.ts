@@ -114,7 +114,7 @@ export const ModsMessages = {
   name: () => "Name",
   namePlaceholder: () => "Leave empty to use the game's name",
   disc: () => "Disc image",
-  discHelp: () => "The game's disc image (for a Brawl mod: your Brawl disc).",
+  discHelp: () => "The game's disc image.",
   // Sarah's words (board, 2026-12-04): fills the empty disc box with the Brawl disc of Settings.
   myBrawlDisc: () => "Use my Brawl disc",
   launcher: () => "Mod launcher (optional)",
