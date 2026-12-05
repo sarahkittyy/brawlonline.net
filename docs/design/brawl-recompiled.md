@@ -970,3 +970,31 @@ already running stops.
 **Not fixed, same cause:** in an online match the plugin's other rule (only this player's port, sent to their
 controller) does not run in the recomp either. So a recomp player at P2 whose controller is in port 1 likely feels
 P1's rumble, and none of their own (the 2026-10-20 report `test_online_rumble.py` covers in Dolphin). Not tested.
+
+## 36. First time settings (Sarah's board, 2026-12-04)
+
+"the first time someone opens emissary, we should prompt with some basic settings ... fps, resolution, fullscreen
+(windowed vs bordered vs exclusive) ... header of the popup is "First time settings" ... "OK" button at the bottom,
+but closing the menu in any way saves these settings. you stay on the emissary logo screen while this popup is up. it
+only appears once, for every player after this update rolls out, and then never again."
+
+**Built (recomp windows-build 4a08f0f):** a box over the Emissary title card (`settings_menu.inc`
+`DrawFirstTimeSettings`, drawn from `settings_overlay.cpp` `Draw` after the card) with the Graphics tab's own
+Display, Resolution and Frame rate rows. Each row applies and saves as it is changed, as in the options menu, and
+the box shows the focused row's hint, "Press ESC to edit these settings later." and OK. OK, Escape, B or START
+closes it and writes `[video] first_time_settings_shown = true` to Config.toml (the launcher keeps that file across
+versions and passes unknown keys through). The card waits for it: `NotifyStrapInputAccepted` holds a lift (boot
+shaders ready, a press) until the box closes. The box takes a controller, the keyboard and the mouse like the
+options menu; F10 does not open the menu over it.
+
+Never shown for the playback program (`BRAWL_ONLINE_REPLAY_COMM`: replays and spectating copy Play's Config.toml
+each time and keep no change), under the harness (`BRAWL_ONLINE_HARNESS_PORT`) or in scripted runs
+(`BRAWL_PAD_SCRIPT`, `NSMBW_INPUT_SCRIPT`, `BRAWL_OPTIONS_TAB`, `BRAWL_VIDEO_SWEEP`, `BRAWL_TITLE_HOLD`).
+`BRAWL_FIRST_TIME_SETTINGS=1` shows it anyway (screenshots), `=0` never. Core build only.
+
+**Checked:** built in a private build directory and run windowed. The box showed on the first start; Down then Right
+set 3x (1440p) and saved it; Enter on OK and, in another start, Escape closed it and wrote the key; the game went on
+past the card; the next start had no box. Keys were posted to the window after a posted WM_ACTIVATE/WM_SETFOCUS
+(without them SDL drops keys for an unfocused window). Screenshots: `run/artifacts/emissary-first-time/`.
+
+Display uses the menu's own values WINDOW / BORDERLESS / FULLSCREEN (FULLSCREEN is exclusive).
