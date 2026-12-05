@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -3530,36 +3529,177 @@ void DestroyGekko()
   s.local_handle = -1;
 }
 
-// The split-screen racing games: Sonic Riders (GXE), Sonic Riders Tournament Edition (GXSR; Sonic
-// Adventure DX is GXSE/GXSP/GXSJ), Mario Kart: Double Dash!! (GM4) and Mario Kart Wii (RMC).
-bool IsSplitScreenRacerGameId(std::string_view game_id)
+// Adaptive delay (bug report #455; Sarah's board, 2026-12-04): on automatic delay, a PC whose
+// frames come late because of its rollbacks plays up to ADAPTIVE_MAX_EXTRA frames more than the
+// profile picks, and plays them off again once its frames would keep their time with a frame less.
+// A player's own delay takes frames off their own rollbacks (5be143055: time sync runs a player
+// with more delay that many frames behind), so it needs nothing from the other players and changes
+// nothing on their screens. 4-player Sonic Riders TE races re-run a frame in 6-7 ms on a fast PC,
+// against ~2 ms for Brawl, and a slower PC's frames came late on the heaviest tracks ("the 4 player
+// lag on metal city and splash canyon").
+// - A displayed frame counts as late when the rollback before it ended over ADAPTIVE_LATE_MS past
+//   the frame's boundary (BoundarySleep's `due`): the frame then starts, and shows, that late.
+//   Frames late for other reasons (a PC behind without rollbacks, a wait for inputs, a rollback
+//   begun after the boundary) don't count: more delay would not help them.
+// - Raise: ADAPTIVE_RAISE_LATE of ADAPTIVE_RAISE_WINDOW displayed frames late (5% of ~5 s).
+// - Lower: ADAPTIVE_LOWER_WINDOW displayed frames (~30 s) with at most ADAPTIVE_LOWER_LATE late,
+//   and the time before the boundary on 95% of them (the boundary sleep, where a rollback runs)
+//   enough for a rollback a frame deeper than the window's average (none: 1 frame) at the
+//   session's time per frame back (burst_ms_per_frame), and a millisecond. Not the session's
+//   average rollback a frame deeper: with the extra frames rollbacks are few and shallow, and the
+//   average still held the deep ones that raised the delay (a 4-player race whose slow player
+//   recovered: 0 late frames, 8.5 ms before the boundary, and 6 + 3 + 1 ms "needed" kept it up).
+// - After a change, and at an epoch, ADAPTIVE_SETTLE displayed frames go uncounted while time sync
+//   moves this machine to its new frame gap.
+// The extra frames stay across epochs (they are this PC's) and go at the session's start.
+// PPR_MACHINE_ADAPTIVE_DELAY=0: off (A/B).
+constexpr int ADAPTIVE_MAX_EXTRA = 2;
+constexpr double ADAPTIVE_LATE_MS = 4.0;
+constexpr u32 ADAPTIVE_RAISE_WINDOW = 300;
+constexpr u32 ADAPTIVE_RAISE_LATE = 15;
+constexpr u32 ADAPTIVE_LOWER_WINDOW = 1800;
+constexpr u32 ADAPTIVE_LOWER_LATE = 9;
+constexpr u32 ADAPTIVE_SETTLE = 600;
+// The time before the boundary in 0.5 ms bins, the last one 20 ms and over.
+constexpr size_t ADAPTIVE_SLACK_BINS = 41;
+
+struct AdaptiveDelay
 {
-  return game_id.starts_with("GXE") || game_id.starts_with("GXSR") || game_id.starts_with("GM4") ||
-         game_id.starts_with("RMC");
+  int extra = 0;
+  int pending = 0;  // +1 or -1, applied at the next Update (ApplyAdaptiveDelay)
+  std::string reason;
+  u32 settle = 0;
+  // The boundary the last wait for frames came to, and the time before it then (negative: behind).
+  bool have_due = false;
+  Clock::time_point due{};
+  double slack_ms = 0;
+  u32 frames = 0, late = 0;    // the raise window
+  u32 lframes = 0, llate = 0;  // the lower window
+  u32 lrollbacks = 0, ldepth = 0;  // its rollbacks and their frames back
+  std::array<u32, ADAPTIVE_SLACK_BINS> slack{};
+};
+AdaptiveDelay s_adaptive;
+
+bool AdaptiveDelayOn()
+{
+  static const bool on = [] {
+    const char* e = std::getenv("PPR_MACHINE_ADAPTIVE_DELAY");
+    return !(e && *e == '0');
+  }();
+  return on;
 }
 
-// On automatic delay, a split-screen racing game with 3 or 4 players in the session takes a frame
-// more than the profile's (bug report #455). Through 0.2.30 a frame's input reached the game a
-// frame after the session gave it, so automatic delay played a frame more than it picked; since the
-// pass-start relatch (0.2.31, RelatchAtPassStart) it plays what it picks, and in a 4-player Sonic
-// Riders TE race the other 3 players' mispredictions showed a frame sooner in every player's view:
-// "more lag" in those rooms. These games mind a frame of input delay less than the rollbacks.
-// Picked with the delay, so it changes only when an epoch starts (a join); a player leaving keeps
-// it until then.
-constexpr const char* RACE_FRAME_NOTE = ", a frame more for a 3-4 player split-screen race";
-bool SplitScreenRaceExtraFrame()
+void ResetAdaptiveWindows(u32 settle)
 {
-  return s.opts.delay < 0 && std::popcount(s.players.load()) >= 3 &&
-         IsSplitScreenRacerGameId(SConfig::GetInstance().GetGameID());
+  s_adaptive.settle = settle;
+  s_adaptive.frames = s_adaptive.late = s_adaptive.lframes = s_adaptive.llate = 0;
+  s_adaptive.lrollbacks = s_adaptive.ldepth = 0;
+  s_adaptive.slack.fill(0);
+}
+
+// The time before the boundary that `share` of the lower window's frames had at least, in ms.
+double AdaptiveSlackAtLeast(double share)
+{
+  const u32 total = s_adaptive.lframes;
+  if (total == 0)
+    return 0;
+  u32 below = 0;
+  for (size_t i = 0; i < ADAPTIVE_SLACK_BINS; ++i)
+  {
+    below += s_adaptive.slack[i];
+    if (below > (1.0 - share) * total)
+      return i * 0.5;
+  }
+  return (ADAPTIVE_SLACK_BINS - 1) * 0.5;
+}
+
+// At the start of each displayed frame's pass (BeginPass), before the sleep that keeps a frame
+// after a rollback on its schedule; `rollback_frames`: the frames back of the rollback whose
+// re-runs came just before it (0: none), its load from `burst_start`. A rollback that began after the boundary (an input that came late)
+// makes the frame late by more than its own time: only one begun before it counts.
+void AdaptiveDelayFrame(int rollback_frames, Clock::time_point burst_start)
+{
+  const bool after_rollback = rollback_frames > 0;
+  AdaptiveDelay& a = s_adaptive;
+  const bool had_due = std::exchange(a.have_due, false);
+  if (!AdaptiveDelayOn() || s.opts.delay >= 0 || s.opts.synctest > 0 || !had_due ||
+      s.phase != Phase::Running || a.pending != 0)
+  {
+    return;
+  }
+  if (a.settle > 0)
+  {
+    a.settle--;
+    return;
+  }
+  const double late_ms =
+      after_rollback && burst_start <= a.due ?
+          std::chrono::duration<double, std::milli>(Clock::now() - a.due).count() :
+          0;
+  const bool late = late_ms > ADAPTIVE_LATE_MS;
+  a.frames++;
+  a.lframes++;
+  a.late += late;
+  a.llate += late;
+  if (after_rollback)
+  {
+    a.lrollbacks++;
+    a.ldepth += static_cast<u32>(rollback_frames);
+  }
+  a.slack[std::min<size_t>(static_cast<size_t>(std::max(a.slack_ms, 0.0) / 0.5),
+                           ADAPTIVE_SLACK_BINS - 1)]++;
+  if (a.frames >= ADAPTIVE_RAISE_WINDOW)
+  {
+    // PPR_MACHINE_ADAPTIVE_LOG=1: each raise window's count (tests).
+    static const bool log_windows = [] {
+      const char* e = std::getenv("PPR_MACHINE_ADAPTIVE_LOG");
+      return e && *e == '1';
+    }();
+    if (log_windows)
+    {
+      INFO_LOG_FMT(BRAWLBACK,
+                   "machine: adaptive delay: {} of {} frames late after a rollback, {:.1f} ms a "
+                   "rollback, {:.1f} ms a frame back, {:.1f} ms before the boundary on 95% of {}, "
+                   "{} rollbacks {:.2f} deep",
+                   a.late, a.frames, s.burst_ms, s.burst_ms_per_frame, AdaptiveSlackAtLeast(0.95),
+                   a.lframes, a.lrollbacks,
+                   a.lrollbacks ? static_cast<double>(a.ldepth) / a.lrollbacks : 0.0);
+    }
+    if (a.late >= ADAPTIVE_RAISE_LATE && a.extra < ADAPTIVE_MAX_EXTRA)
+    {
+      a.pending = 1;
+      a.reason = fmt::format("{} of {} frames late after a rollback, {:.1f} ms a rollback", a.late,
+                             a.frames, s.burst_ms);
+      ResetAdaptiveWindows(ADAPTIVE_SETTLE);
+      return;
+    }
+    a.frames = a.late = 0;
+  }
+  if (a.lframes >= ADAPTIVE_LOWER_WINDOW)
+  {
+    const double slack95 = AdaptiveSlackAtLeast(0.95);
+    const double depth = a.lrollbacks ? static_cast<double>(a.ldepth) / a.lrollbacks : 0.0;
+    const double needed = (depth + 1) * s.burst_ms_per_frame + 1.0;
+    if (a.extra > 0 && a.llate <= ADAPTIVE_LOWER_LATE && slack95 >= needed)
+    {
+      a.pending = -1;
+      a.reason = fmt::format("{} of {} frames late after a rollback; {:.1f} ms before the boundary "
+                             "on 95%, a rollback {:.1f} frames deep {:.1f} ms",
+                             a.llate, a.lframes, slack95, depth + 1, needed);
+      ResetAdaptiveWindows(ADAPTIVE_SETTLE);
+      return;
+    }
+    a.lframes = a.llate = a.lrollbacks = a.ldepth = 0;
+    a.slack.fill(0);
+  }
 }
 
 // This player's input delay for the GekkoNet session starting now: the set value, else from the
 // round trip to the furthest player in it, by the player's profile as P+ picks it
-// (Gprb::Session::ProfileInputDelay, without P+'s agreement between players), a frame more in a
-// 3-4 player split-screen race once a round trip is measured (SplitScreenRaceExtraFrame); none
-// measured (no other player yet): P+'s default. Each connection's lowest round trip: a join's
-// machine image has just been sent when an epoch starts, and the inputs waiting behind it are still
-// in ENet's mean round trip.
+// (Gprb::Session::ProfileInputDelay, without P+'s agreement between players), and the adaptive
+// delay's extra frames (AdaptiveDelayFrame); none measured (no other player yet): P+'s default.
+// Each connection's lowest round trip: a join's machine image has just been sent when an epoch
+// starts, and the inputs waiting behind it are still in ENet's mean round trip.
 int PickInputDelay(double* rtt_ms)
 {
   *rtt_ms = -1;
@@ -3575,10 +3715,14 @@ int PickInputDelay(double* rtt_ms)
   }
   const int delay = Gprb::Session::ProfileInputDelay(AutoDelayLevel(s.opts.delay),
                                                      Gprb::Session::GameRoundTrip(*rtt_ms));
-  // Not on the default (no round trip yet), which is already above a near game's.
-  return *rtt_ms >= 0 && SplitScreenRaceExtraFrame() ?
-             std::min(delay + 1, Gprb::Session::MAX_INPUT_DELAY) :
-             delay;
+  return std::min(delay + s_adaptive.extra, Gprb::Session::MAX_INPUT_DELAY);
+}
+
+// The log line's note for the adaptive delay's extra frames.
+std::string AdaptiveNote()
+{
+  return s_adaptive.extra > 0 ? fmt::format(", {} more for this PC's rollbacks", s_adaptive.extra) :
+                                std::string{};
 }
 
 // A Wii Remote at rest, no extension (the struct has no assignment).
@@ -3695,6 +3839,8 @@ bool CreateGekko()
     }
     double rtt = -1;
     s.input_delay = PickInputDelay(&rtt);
+    // A new GekkoNet session (the start, an epoch): time sync settles before frames count again.
+    ResetAdaptiveWindows(ADAPTIVE_SETTLE);
     {
       const char* env = std::getenv("PPR_MACHINE_LATE_INPUT");
       s.late_input = env && env[0] == '1';  // off unless PPR_MACHINE_LATE_INPUT=1 (the boundary sleep took its place)
@@ -3710,7 +3856,7 @@ bool CreateGekko()
         s.opts.delay >= 0 ? fmt::format("input delay {} (set)", s.input_delay) :
         rtt < 0           ? fmt::format("input delay {} (auto, no round trip yet)", s.input_delay) :
                   fmt::format("input delay {} (auto, round trip {:.0f} ms{})", s.input_delay, rtt,
-                              SplitScreenRaceExtraFrame() ? RACE_FRAME_NOTE : ""));
+                              AdaptiveNote()));
     gekko_set_disconnect_timeout(s.gekko, DISCONNECT_TIMEOUT_MS);
     static const Input unplugged{};
     gekko_set_disconnected_input(s.gekko, unplugged.data());
@@ -4589,7 +4735,25 @@ void ApplyRequestedDelay()
          rtt < 0 ? fmt::format("input delay {} -> {} (auto, no round trip yet)", s.input_delay,
                                delay) :
                    fmt::format("input delay {} -> {} (auto, round trip {:.0f} ms{})", s.input_delay,
-                               delay, rtt, SplitScreenRaceExtraFrame() ? RACE_FRAME_NOTE : ""));
+                               delay, rtt, AdaptiveNote()));
+  s.input_delay = delay;
+  gekko_set_local_delay(s.gekko, s.local_handle, static_cast<unsigned char>(GekkoDelayFor(delay)));
+}
+
+// The adaptive delay's decision (AdaptiveDelayFrame), applied as a requested delay is.
+void ApplyAdaptiveDelay()
+{
+  const int step = std::exchange(s_adaptive.pending, 0);
+  if (step == 0 || s.opts.delay >= 0 || !s.gekko || s.opts.synctest > 0 || s.local_handle < 0)
+    return;
+  s_adaptive.extra = std::clamp(s_adaptive.extra + step, 0, ADAPTIVE_MAX_EXTRA);
+  double rtt = -1;
+  const int delay = PickInputDelay(&rtt);
+  if (delay == s.input_delay)
+    return;
+  AddLog(fmt::format("input delay {} -> {} (auto, {} for this PC's rollbacks: {})", s.input_delay,
+                     delay, s_adaptive.extra > 0 ? fmt::format("{} more", s_adaptive.extra) : "none more",
+                     s_adaptive.reason));
   s.input_delay = delay;
   gekko_set_local_delay(s.gekko, s.local_handle, static_cast<unsigned char>(GekkoDelayFor(delay)));
 }
@@ -4603,6 +4767,7 @@ void Update(Core::System& system)
   TakeSuggestions();
   gekko_network_poll(s.gekko);
   ApplyRequestedDelay();
+  ApplyAdaptiveDelay();
   {
     const int target = gekko_current_frame(s.gekko) + GekkoDelayFor(s.input_delay);
     if (s.late_input && gekko_local_input_frame(s.gekko, s.local_handle) >= target)
@@ -8077,6 +8242,9 @@ Wait WaitForFrames(Core::System& system)
     if (const auto due = ct.ScheduledHostTime())
     {
       const Clock::time_point now = Clock::now();
+      s_adaptive.have_due = true;
+      s_adaptive.due = *due;
+      s_adaptive.slack_ms = std::chrono::duration<double, std::milli>(*due - now).count();
       if (*due > now)
       {
         s.boundary_due = *due;
@@ -8536,6 +8704,7 @@ void BeginPass(Core::System& system)
     }
   }
   const bool after_rollback = !s.resim && s.burst_frames > 0;
+  const int rollback_frames = after_rollback ? s.burst_frames : 0;
   if (after_rollback)
   {
     const double ms =
@@ -8544,6 +8713,8 @@ void BeginPass(Core::System& system)
     s.burst_ms += (ms - s.burst_ms) * BURST_AVERAGE_WEIGHT;
     s.burst_frames = 0;
   }
+  if (!s.resim)
+    AdaptiveDelayFrame(rollback_frames, s.burst_start);
   if (!s.resim)
   {
     LatOnForwardPass(s.current_frame);
@@ -9085,6 +9256,7 @@ bool Arm(const Options& options, std::string* error)
   s.burst_frames = 0;
   s.burst_ms_per_frame = BURST_MS_PER_FRAME_START;
   s.burst_ms = BURST_MS_START;
+  s_adaptive = {};
   s.load_mismatches = 0;
   s.desyncs = s.saves = 0;
   s.last_desync_frame = -1;
