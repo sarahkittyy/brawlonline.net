@@ -139,6 +139,10 @@ void TestGpuStall();
 // queue is full, as a driver's VSync, or the compositor of a window that is not shown on its own,
 // holds the swap. Video thread, just before the swap.
 void TestPresentVblank();
+// Tests: PPR_TEST_GPU_DRAW=<ms>[,<on s>,<off s>] makes every picture cost the video thread that
+// many ms before the skip decision, as a GPU slow to draw the game's pictures does (bug report
+// #482): a skip does not save it. With on/off, only during <on s> of every <on s + off s>.
+void TestGpuDraw();
 
 // Video thread, as Present() starts: whether to skip this picture, drawing and swapping nothing.
 // A paced picture (CoreTiming's present pacing) the video thread comes to BACKLOG_SKIP_MS or more
@@ -150,9 +154,11 @@ void TestPresentVblank();
 // ms for it and the controller was read that far in the past (the frames came that late against
 // the throttle's schedule) for the rest of the game, 1.5-2 minutes. Such a picture would be shown
 // a field or more late, a repeated field either way; skipped, the video thread is back with the
-// game within a few pictures. Never two in a row: a GPU slower than a field a picture keeps the
-// video thread behind however many are skipped, and skipping them all froze the screen for up to
-// half a second (bug report #482).
+// game within a few pictures. Only while skipping catches it up: a GPU slower than a field a
+// picture keeps the video thread behind however many are skipped, and skipping them all froze the
+// screen for up to half a second (bug report #482). When the picture after a skip takes half a
+// field or more to reach, skips pause for 2 s and every picture is shown, late (the .cpp).
+// PPR_PRESENT_SKIP_PAUSE=0 (A/B): never pause, as 0.2.32.
 bool SkipBackloggedPresent();
 static constexpr double BACKLOG_SKIP_MS = HOLD_STALL_MS;
 

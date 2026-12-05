@@ -8,13 +8,16 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <fmt/format.h>
@@ -75,6 +78,9 @@ bool s_gpu_copy_pending = false;
 double s_last_hold_ms = 0;  // video thread: the hold of the frame being presented
 std::atomic<u64> s_copy_decision_misses{0};
 std::atomic<u64> s_backlog_skipped{0};  // SkipBackloggedPresent
+// Video thread: SkipBackloggedPresent skipped the picture of the Present() in progress, so
+// OnPresent counts it as skipped, not shown (Stats::presents, the cadence's intervals and hitches).
+bool s_present_skipped = false;
 // Video thread: the deadline of the latest Present()'s present hold (0 before the first). The CPU
 // thread checks it so PacedSleepLead does not wake early into a LoadFrame wait behind that hold.
 std::atomic<s64> s_gpu_present_hold_until_ns{0};
@@ -717,19 +723,25 @@ TimePoint PresentHoldUntil(TimePoint now)
 namespace
 {
 // SkipBackloggedPresent: the video thread's backlog behind the game in the current run of skipped
-// pictures, the pictures shown between them, and how many runs were logged.
+// pictures, the pauses in it, and how many runs were logged.
 u32 s_backlog_skips = 0;
-u32 s_backlog_shown = 0;
+u32 s_backlog_pauses = 0;
 double s_backlog_max_ms = 0;
 int s_backlog_logs = 0;
-// The previous Present() skipped its picture: this one is shown, whatever its backlog (bug report
-// #482). A video thread behind the game because the GPU takes longer than a field a picture
-// (heavy effects at a high internal resolution and MSAA: hits, KOs) stays behind while it skips,
-// as skipping saves only the swap; skipping every picture of such a stretch left the screen on
-// one picture for up to half a second while the game ran on. One skip between two shown pictures
-// still catches up a held swap's backlog (bug report #469) at a picture a refresh.
-bool s_skipped_previous = false;
 constexpr int BACKLOG_LOGS_MAX = 50;
+// Skips pay off only when the swap is what holds the video thread up (a held swap, bug report
+// #469): skipped, the next picture is reached at once. A GPU that takes longer than a field to
+// draw a picture (heavy effects at a high internal resolution and MSAA: hits, KOs) holds it up
+// in the game's draws, which a skip does not save, so it stayed behind however many it skipped,
+// and 0.2.32 skipped every picture of such a stretch: the screen stood still for up to half a
+// second while the game ran on (bug report #482). So after a skip, the time the video thread
+// takes to reach the next picture is checked: SKIP_PAUSE_DRAW_MS or more, and skips pause for
+// SKIP_PAUSE (every picture shown, late, as before #469), then the next backlog tries again.
+constexpr double SKIP_PAUSE_DRAW_MS = HOLD_STALL_MS / 2;
+constexpr auto SKIP_PAUSE = std::chrono::seconds(2);
+// When the previous Present() skipped its picture (none: it did not), and until when skips pause.
+std::optional<TimePoint> s_skipped_at;
+TimePoint s_skip_paused_until{};
 
 // PPR_PRESENT_BACKLOG_SKIP_MS=<ms> (A/B runs): the backlog from which pictures are skipped
 // instead of BACKLOG_SKIP_MS; 0 skips none, as before bug report #469.
@@ -742,21 +754,42 @@ double BacklogSkipMs()
   return value;
 }
 
+// PPR_PRESENT_SKIP_PAUSE=0 (A/B runs): skips never pause, as in 0.2.32 (bug report #482).
+bool SkipPauseOn()
+{
+  static const bool on = [] {
+    const char* env = std::getenv("PPR_PRESENT_SKIP_PAUSE");
+    return !(env && std::string_view(env) == "0");
+  }();
+  return on;
+}
+
 void EndBacklogRun()
 {
-  s_skipped_previous = false;
+  s_skipped_at.reset();
   if (s_backlog_skips == 0)
     return;
   if (s_backlog_logs < BACKLOG_LOGS_MAX)
   {
     ++s_backlog_logs;
-    NOTICE_LOG_FMT(CORE,
-                   "Present: the video thread was up to {:.0f} ms behind the game; skipped {} "
-                   "pictures to catch up ({} shown between them)",
-                   s_backlog_max_ms, s_backlog_skips, s_backlog_shown);
+    if (s_backlog_pauses == 0)
+    {
+      NOTICE_LOG_FMT(CORE,
+                     "Present: the video thread was up to {:.0f} ms behind the game; skipped {} "
+                     "pictures to catch up",
+                     s_backlog_max_ms, s_backlog_skips);
+    }
+    else
+    {
+      NOTICE_LOG_FMT(CORE,
+                     "Present: the video thread was up to {:.0f} ms behind the game; skipped {} "
+                     "pictures, then showed the rest late: a skip did not bring the next picture "
+                     "sooner (the GPU is slow to draw them)",
+                     s_backlog_max_ms, s_backlog_skips);
+    }
   }
   s_backlog_skips = 0;
-  s_backlog_shown = 0;
+  s_backlog_pauses = 0;
   s_backlog_max_ms = 0;
 }
 }  // namespace
@@ -769,8 +802,9 @@ bool SkipBackloggedPresent()
     EndBacklogRun();
     return false;
   }
+  const TimePoint now = Clock::now();
   const double behind_ms =
-      std::chrono::duration<double, std::milli>(Clock::now() - s_gpu_copy.made).count();
+      std::chrono::duration<double, std::milli>(now - s_gpu_copy.made).count();
   if (behind_ms < skip_ms)
   {
     EndBacklogRun();
@@ -788,18 +822,56 @@ bool SkipBackloggedPresent()
     }
   }
   s_backlog_max_ms = std::max(s_backlog_max_ms, behind_ms);
-  if (s_skipped_previous)
+  if (s_skipped_at)
   {
-    // Never two skipped in a row (s_skipped_previous): still behind, this one is shown.
-    s_skipped_previous = false;
-    ++s_backlog_shown;
-    return false;
+    // The previous picture was skipped: did that bring this one sooner?
+    const double draw_ms = std::chrono::duration<double, std::milli>(now - *s_skipped_at).count();
+    s_skipped_at.reset();
+    if (draw_ms >= SKIP_PAUSE_DRAW_MS && SkipPauseOn())
+    {
+      s_skip_paused_until = now + SKIP_PAUSE;
+      ++s_backlog_pauses;
+    }
   }
-  s_skipped_previous = true;
+  if (now < s_skip_paused_until)
+    return false;
+  s_skipped_at = now;
   s_gpu_copy_pending = false;
+  s_present_skipped = true;
   ++s_backlog_skips;
   s_backlog_skipped.fetch_add(1, std::memory_order_relaxed);
   return true;
+}
+
+void TestGpuDraw()
+{
+  struct Config
+  {
+    bool on = false;
+    double ms = 0, on_s = 0, off_s = 0;
+    TimePoint epoch{};
+  };
+  static Config config = [] {
+    Config c;
+    const char* env = std::getenv("PPR_TEST_GPU_DRAW");
+    if (env && std::sscanf(env, "%lf,%lf,%lf", &c.ms, &c.on_s, &c.off_s) >= 1 && c.ms > 0)
+    {
+      c.on = true;
+      c.epoch = Clock::now();
+    }
+    return c;
+  }();
+  if (!config.on)
+    return;
+  if (config.on_s > 0)
+  {
+    const double t = std::chrono::duration<double>(Clock::now() - config.epoch).count();
+    if (std::fmod(t, config.on_s + config.off_s) >= config.on_s)
+      return;
+  }
+  Core::System::GetInstance().GetCoreTiming().SleepUntil(
+      Clock::now() + std::chrono::duration_cast<Clock::duration>(
+                         std::chrono::duration<double, std::milli>(config.ms)));
 }
 
 void TestGpuStall()
@@ -926,6 +998,8 @@ void TracePresentTarget(TimePoint intended, TimePoint target)
 
 void OnPresent(bool duplicate)
 {
+  if (std::exchange(s_present_skipped, false))
+    return;  // not shown: counted in backlog_skipped
   s_presents.fetch_add(1, std::memory_order_relaxed);
   if (duplicate)
     s_duplicate_presents.fetch_add(1, std::memory_order_relaxed);

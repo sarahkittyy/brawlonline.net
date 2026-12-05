@@ -1031,6 +1031,7 @@ void Presenter::Present(PresentInfo* present_info)
   // A picture the video thread comes to a field or more after the game made it, with a newer one
   // already on its way: nothing is drawn or swapped, so it catches up (bug report #469). Before
   // any drawing: a backend that takes the swap chain's next image to draw (Vulkan) keeps none.
+  Rollback::PresentStats::TestGpuDraw();
   if (Rollback::PresentStats::SkipBackloggedPresent())
     return;
 
