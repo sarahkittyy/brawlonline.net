@@ -112,9 +112,11 @@ export async function carryOverSettings(
 /**
  * The log categories Brawlback's Dolphin writes to User/Logs/dolphin.log in a match: the ticket,
  * its rendezvous and the game's start and end (bug report #427: a match that never connected left
- * no trace, their release ships with WriteToFile off). Info, not Debug: no per-frame lines.
+ * no trace, their release ships with WriteToFile off). Info, not Debug: no per-frame lines. "CI" is
+ * the controllers' ("Added device: SDL/0/..."): whether it found the device its port 1 names
+ * (bug report #484).
  */
-export const MATCH_LOG_CATEGORIES = ["NETPLAY", "CORE", "BOOT", "COMMON", "Brawlback", "Rollback", "GekkoNet"];
+export const MATCH_LOG_CATEGORIES = ["NETPLAY", "CORE", "BOOT", "COMMON", "CI", "Brawlback", "Rollback", "GekkoNet"];
 
 /** Turns on that log and keeps the last match's as dolphin.prev.log (the bug report sends both). */
 async function keepMatchLog(theirUser: string): Promise<void> {
