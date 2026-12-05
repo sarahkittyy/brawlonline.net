@@ -16,6 +16,7 @@
 #include "Core/Core.h"
 #include "Core/GeckoCode.h"
 #include "Core/HLE/HLE_BrawlReverb.h"
+#include "Core/HLE/HLE_RidersSkin.h"
 #include "Core/HLE/HLE_Misc.h"
 #include "Core/HLE/HLE_OS.h"
 #include "Core/HW/Memmap.h"
@@ -32,7 +33,7 @@ namespace HLE
 static std::map<u32, u32> s_hooked_addresses;
 
 // clang-format off
-constexpr std::array<Hook, 52> os_patches{{
+constexpr std::array<Hook, 54> os_patches{{
     // Placeholder, os_patches[0] is the "non-existent function" index
     {"FAKE_TO_SKIP_0",               HLE_Misc::UnimplementedFunction,       HookType::Replace, HookFlag::Generic},
 
@@ -93,7 +94,9 @@ constexpr std::array<Hook, 52> os_patches{{
     {"BrawlTagRenderHook", HLE_Misc::BrawlTagRenderHook, HookType::Start, HookFlag::Fixed},
     {"BrawlTagCopyTexHook", HLE_Misc::BrawlTagCopyTexHook, HookType::Start, HookFlag::Fixed},
     {"BrawlReverbHiHook", HLE_BrawlReverb::ReverbHiHook, HookType::Replace, HookFlag::Fixed},
-    {"BrawlReverbHiReturnHook", HLE_BrawlReverb::ReverbHiReturnHook, HookType::Start, HookFlag::Fixed}
+    {"BrawlReverbHiReturnHook", HLE_BrawlReverb::ReverbHiReturnHook, HookType::Start, HookFlag::Fixed},
+    {"RidersSkinLoopHook", HLE_RidersSkin::SkinLoopHook, HookType::Replace, HookFlag::Fixed},
+    {"RidersSkinLoopEndHook", HLE_RidersSkin::SkinLoopEndHook, HookType::Start, HookFlag::Fixed}
   }};
 // clang-format on
 
@@ -143,6 +146,16 @@ void PatchFixedFunctions(Core::System& system)
   // A Brawl build's boot runs unthrottled until its first menu (Online/LoadFastForward.h); every
   // boot tells it, so a later game in the same process is not taken for Brawl.
   Online::LoadFastForward::OnBoot(system);
+
+  // Sonic Riders Tournament Edition's CPU skinning loop in C++ (HLE_RidersSkin.cpp), in
+  // whole-machine sessions too: every machine of a session runs it (PROTOCOL_VERSION 8).
+  if (SConfig::GetInstance().GetGameID() == HLE_RidersSkin::GAME_ID)
+  {
+    Patch(system, HLE_RidersSkin::LoopAddress(), "RidersSkinLoopHook");
+    if (HLE_RidersSkin::CheckMode())
+      Patch(system, HLE_RidersSkin::LoopEndAddress(), "RidersSkinLoopEndHook");
+    return;
+  }
 
   // Brawl's hooks below sit at fixed addresses in Brawl's main.dol (and its RELs): any other
   // game has its own code there.

@@ -360,11 +360,24 @@ void CommandProcessorManager::GatherPipeBursted()
     return;
   }
 
+  // With the deterministic GPU thread (every rollback session) or in single core, only this thread
+  // writes the FIFO's pointers, so they move by plain stores: a locked add here, once per 32 bytes,
+  // waits for the store buffer the gather pipe's writes just filled (~4% of a Sonic Riders
+  // 4-player session's CPU thread). A non-deterministic GPU thread moves them too.
+  const bool cpu_owns_fifo =
+      !m_system.IsDualCoreMode() || m_system.GetFifo().UseDeterministicGPUThread();
+
   // update the fifo pointer
   if (m_fifo.CPWritePointer.load(std::memory_order_relaxed) ==
       m_fifo.CPEnd.load(std::memory_order_relaxed))
   {
     m_fifo.CPWritePointer.store(m_fifo.CPBase, std::memory_order_relaxed);
+  }
+  else if (cpu_owns_fifo)
+  {
+    m_fifo.CPWritePointer.store(
+        m_fifo.CPWritePointer.load(std::memory_order_relaxed) + GPFifo::GATHER_PIPE_SIZE,
+        std::memory_order_relaxed);
   }
   else
   {
@@ -383,7 +396,16 @@ void CommandProcessorManager::GatherPipeBursted()
   if (m_fifo.bFF_HiWatermark.load(std::memory_order_relaxed) != 0)
     m_system.GetCoreTiming().ForceExceptionCheck(0);
 
-  m_fifo.CPReadWriteDistance.fetch_add(GPFifo::GATHER_PIPE_SIZE, std::memory_order_seq_cst);
+  if (cpu_owns_fifo)
+  {
+    m_fifo.CPReadWriteDistance.store(
+        m_fifo.CPReadWriteDistance.load(std::memory_order_relaxed) + GPFifo::GATHER_PIPE_SIZE,
+        std::memory_order_relaxed);
+  }
+  else
+  {
+    m_fifo.CPReadWriteDistance.fetch_add(GPFifo::GATHER_PIPE_SIZE, std::memory_order_seq_cst);
+  }
 
   m_system.GetFifo().RunGpu();
 
