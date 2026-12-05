@@ -717,10 +717,18 @@ TimePoint PresentHoldUntil(TimePoint now)
 namespace
 {
 // SkipBackloggedPresent: the video thread's backlog behind the game in the current run of skipped
-// pictures, and how many runs were logged.
+// pictures, the pictures shown between them, and how many runs were logged.
 u32 s_backlog_skips = 0;
+u32 s_backlog_shown = 0;
 double s_backlog_max_ms = 0;
 int s_backlog_logs = 0;
+// The previous Present() skipped its picture: this one is shown, whatever its backlog (bug report
+// #482). A video thread behind the game because the GPU takes longer than a field a picture
+// (heavy effects at a high internal resolution and MSAA: hits, KOs) stays behind while it skips,
+// as skipping saves only the swap; skipping every picture of such a stretch left the screen on
+// one picture for up to half a second while the game ran on. One skip between two shown pictures
+// still catches up a held swap's backlog (bug report #469) at a picture a refresh.
+bool s_skipped_previous = false;
 constexpr int BACKLOG_LOGS_MAX = 50;
 
 // PPR_PRESENT_BACKLOG_SKIP_MS=<ms> (A/B runs): the backlog from which pictures are skipped
@@ -736,6 +744,7 @@ double BacklogSkipMs()
 
 void EndBacklogRun()
 {
+  s_skipped_previous = false;
   if (s_backlog_skips == 0)
     return;
   if (s_backlog_logs < BACKLOG_LOGS_MAX)
@@ -743,10 +752,11 @@ void EndBacklogRun()
     ++s_backlog_logs;
     NOTICE_LOG_FMT(CORE,
                    "Present: the video thread was up to {:.0f} ms behind the game; skipped {} "
-                   "pictures to catch up",
-                   s_backlog_max_ms, s_backlog_skips);
+                   "pictures to catch up ({} shown between them)",
+                   s_backlog_max_ms, s_backlog_skips, s_backlog_shown);
   }
   s_backlog_skips = 0;
+  s_backlog_shown = 0;
   s_backlog_max_ms = 0;
 }
 }  // namespace
@@ -777,9 +787,17 @@ bool SkipBackloggedPresent()
       return false;
     }
   }
+  s_backlog_max_ms = std::max(s_backlog_max_ms, behind_ms);
+  if (s_skipped_previous)
+  {
+    // Never two skipped in a row (s_skipped_previous): still behind, this one is shown.
+    s_skipped_previous = false;
+    ++s_backlog_shown;
+    return false;
+  }
+  s_skipped_previous = true;
   s_gpu_copy_pending = false;
   ++s_backlog_skips;
-  s_backlog_max_ms = std::max(s_backlog_max_ms, behind_ms);
   s_backlog_skipped.fetch_add(1, std::memory_order_relaxed);
   return true;
 }

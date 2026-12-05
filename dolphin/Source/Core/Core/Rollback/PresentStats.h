@@ -150,7 +150,9 @@ void TestPresentVblank();
 // ms for it and the controller was read that far in the past (the frames came that late against
 // the throttle's schedule) for the rest of the game, 1.5-2 minutes. Such a picture would be shown
 // a field or more late, a repeated field either way; skipped, the video thread is back with the
-// game within a few pictures.
+// game within a few pictures. Never two in a row: a GPU slower than a field a picture keeps the
+// video thread behind however many are skipped, and skipping them all froze the screen for up to
+// half a second (bug report #482).
 bool SkipBackloggedPresent();
 static constexpr double BACKLOG_SKIP_MS = HOLD_STALL_MS;
 
