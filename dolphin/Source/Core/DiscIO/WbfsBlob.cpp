@@ -25,13 +25,27 @@ static constexpr u64 WII_SECTOR_COUNT = 143432 * 2;
 static constexpr u64 WII_DISC_HEADER_SIZE = 256;
 
 WbfsFileReader::WbfsFileReader(File::DirectIOFile file, const std::string& path)
-    : m_size(0), m_good(false)
 {
   if (!AddFileToList(std::move(file)))
     return;
   if (!path.empty())
     OpenAdditionalFiles(path);
-  if (!ReadHeader())
+  Initialize();
+}
+
+WbfsFileReader::WbfsFileReader(const std::vector<FileEntry>& files)
+{
+  for (const FileEntry& entry : files)
+  {
+    if (!AddFileToList(entry.file))
+      return;
+  }
+  Initialize();
+}
+
+void WbfsFileReader::Initialize()
+{
+  if (m_files.empty() || !ReadHeader())
     return;
   m_good = true;
 
@@ -48,10 +62,9 @@ WbfsFileReader::~WbfsFileReader() = default;
 
 std::unique_ptr<BlobReader> WbfsFileReader::CopyReader() const
 {
-  auto retval = std::unique_ptr<WbfsFileReader>(new WbfsFileReader(m_files[0].file));
-  for (size_t ix = 1; ix < m_files.size(); ix++)
-    retval->AddFileToList(m_files[ix].file);
-  return retval;
+  // All the parts at once: a copy that read the header with the first part alone failed its size
+  // check on a split image and read nothing (bug #478).
+  return std::unique_ptr<WbfsFileReader>(new WbfsFileReader(m_files));
 }
 
 u64 WbfsFileReader::GetDataSize() const
