@@ -399,9 +399,10 @@ std::string JoinJson(const std::string& code, int slot)
 
 // docs/design/room-lobby.md. The options to arm this player's session with now that the room says
 // how it plays, if it waited (DefersBoot) and the room says so: none while a lobby waits for its
-// start. A lobby's starter boots with the start's other players, with no saves, on its own codes
-// (the host's are its own; a joiner's came from its own launcher's lists); anyone else joins the
-// running game (its machine, codes included, from the players' image).
+// start. A lobby's starter boots with the start's other players, with no saves (Brawl: the host's
+// save; a host alone: its own), on its own codes (the host's are its own; a joiner's came from its
+// own launcher's lists); anyone else joins the running game (its machine, codes included, from the
+// players' image).
 std::optional<Machine::Options> ArmNowLocked()
 {
   if (!s.deferred || s.armed || s.done || s.leaving || !s.view || !s.pending)
@@ -416,7 +417,13 @@ std::optional<Machine::Options> ArmNowLocked()
   {
     opts.join = false;
     opts.local_slot = v.you - 1;
-    opts.fresh_saves = true;
+    // A host who starts alone with no save to start from (every game but Brawl, whose lobbies
+    // start from the host's save): no other machine boots with this one, so its game plays the
+    // build's own saves (Wii save, Mii data, memory card) and keeps what it writes, as a room's
+    // host did before lobbies (bug report #485: "save files in other games are being ignored").
+    // Anyone who joins after the start loads this machine, as a joiner of any started game.
+    const bool host_alone = s.kind == Kind::Host && v.start->size() == 1;
+    opts.fresh_saves = !(host_alone && opts.start_save.empty());
     if (s.kind != Kind::Host)
     {
       opts.gecko_codes = s.starter_gecko;
@@ -437,7 +444,9 @@ std::optional<Machine::Options> ArmNowLocked()
       opts.peers.push_back(std::move(p));
     }
     Log(fmt::format("the lobby started: booting with {} other player(s), {}", opts.peers.size(),
-                    opts.start_save.empty() ? "no save" : "from the host's save"));
+                    !opts.fresh_saves      ? "from its own saves" :
+                    opts.start_save.empty() ? "no save" :
+                                              "from the host's save"));
   }
   else
   {

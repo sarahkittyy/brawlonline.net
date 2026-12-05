@@ -787,8 +787,44 @@ def test_a_lobby_member_who_cannot_start_joins_after_the_start(backend: OnlineBa
     assert host.client.call("mods_status")["room"]["start"] == [1]
     assert "the room's game runs: joining it" in _room_log(joiner), _room_log(joiner)
     assert "asked to join" in _log(joiner)
-    assert "Wii Save Init: a lobby's start" in _log(host)
+    # The host started alone: its own saves (bug report #485), which the joiner plays from its machine.
+    assert "the lobby started: booting with 0 other player(s), from its own saves" in _room_log(host),         _room_log(host)
+    assert "Wii Save Init: a lobby's start" not in _log(host)
     assert joiner.client.call("machine_status").get("players") == 3
+
+
+def test_a_host_alone_plays_its_own_saves(backend: OnlineBackend,
+                                         dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #485 (TAY#4, launcher 0.2.32: "save files in other games are being ignored"): a
+    host who starts its lobby alone, with no save from the launcher to start from (every game but
+    Brawl), plays the build's own save, as a room's host did before lobbies, and keeps what its
+    game wrote. 0.2.32 started it with no save and threw the game's away."""
+    save = paths.template_user_dir() / "Wii" / "title" / "00010000" / "52534245" / "data"
+    if not (save / "autosv0.bin").is_file():
+        pytest.skip(f"no Brawl save in the template at {save}")
+    store = Path("Saves") / BUILD["hash"][:16] / "title" / "00010000" / "52534245" / "data"
+
+    def own_save(user_dir: Path) -> None:
+        shutil.copytree(save, user_dir / store, dirs_exist_ok=True)
+
+    host_user = backend.create_user("lobbyah", "LBAH")
+    host = _boot(dolphin, backend, "mods-lobbyalone-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"},
+                 prepare=own_save)
+    _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    assert "Booting from" not in _log(host), _log(host)[-2000:]
+    host.client.call("mods_request", op="start")
+    _wait(lambda: "machine: running" in _log(host), 120, "the host's session running", interval=1)
+    time.sleep(5)
+    assert "the lobby started: booting with 0 other player(s), from its own saves" in _room_log(host),         _room_log(host)
+    log = _log(host)
+    assert "Wii Save Init: machine session, 0001000052534245 from the build's save in" in log, log[-3000:]
+    assert "Wii Save Init: a lobby's start" not in log, log[-3000:]
+    assert host.client.call("mods_status")["room"]["start"] == [1]
+    host.stop(timeout=60)
+    log = _log(host)
+    assert "Wii FS Cleanup: 0001000052534245 kept in the build's save" in log, log[-3000:]
+    assert (host.user_dir / store / "autosv0.bin").is_file()
 
 
 def test_host_codes_run_on_every_machine(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
