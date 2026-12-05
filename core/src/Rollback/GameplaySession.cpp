@@ -275,6 +275,11 @@ struct PeerView
   bool hold_valid = false;
   std::array<u16, MAX_LOBBY_PLAYERS> holds{};
   bool holds_valid = false;
+  // Its build keeps the holds into the first game frames after the countdown (its state's
+  // "hold_after", with "hold"), and the host's last game frame for them ("holds_until", with
+  // "holds"; 0 = none: an older build somewhere in the session). See HoldsAfterCountdown.
+  bool hold_after = false;
+  u32 holds_until = 0;
   u32 session_seed = 0;
   u32 match_index = 0;
   // The host's gmGlobalModeMelee init block (stage, rules, stage variant) for match init_match.
@@ -509,6 +514,9 @@ struct State
   u16 hold = 0;
   std::array<u16, MAX_LOBBY_PLAYERS> holds{};
   bool holds_valid = false;
+  // The game frames up to which the holds still count after the countdown (HoldsAfterCountdown;
+  // 0 = they end with it), fixed by the host with them.
+  u32 holds_until = 0;
   // This player's input delay for the current game, picked when its GekkoNet session is created
   // and changed mid-game by the player's setting (ApplyLiveDelay).
   int input_delay = DEFAULT_INPUT_DELAY;
@@ -1075,6 +1083,7 @@ namespace
 {
 bool Twos();
 void KeepPortType(u8* rec, int port);  // below, with the countdown's holds
+void HoldsAfterCountdown(u8* rec, int port, s64 frame);
 // Sound bookkeeping (defined with OnSoundAlloc below).
 bool RunSoundStops(const Core::CPUThreadGuard& guard);
 void CommitSoundPass();
@@ -2877,7 +2886,10 @@ void SendState(bool tick = false)
     o["go"] = picojson::value(s.go);
     o["setup"] = picojson::value(fmt::format("{:016x}", s.setup_hash));
     if (s.at_s)
+    {
       o["hold"] = picojson::value(static_cast<double>(s.hold));
+      o["hold_after"] = picojson::value(true);
+    }
     // The setup hash's bytes while at the barrier (about 0.9 KB), so that a peer whose hash
     // differs logs which fields do (bug report #40: only the hashes were known).
     if (s.at_s && s.phase == Phase::Barrier && !s.setup_key.empty())
@@ -2951,6 +2963,8 @@ void SendState(bool tick = false)
         for (const u16 h : s.holds)
           holds.emplace_back(static_cast<double>(h));
         o["holds"] = picojson::value(holds);
+        if (s.holds_until)
+          o["holds_until"] = picojson::value(static_cast<double>(s.holds_until));
       }
     }
   }
@@ -3412,6 +3426,8 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
   {
     p.hold = static_cast<u16>(*n);
     p.hold_valid = true;
+    const auto* after = get("hold_after");
+    p.hold_after = after && after->is<bool>() && after->get<bool>();
   }
   if (const auto* x = get("init"); x && x->is<std::string>())
   {
@@ -3590,6 +3606,8 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
     {
       p.holds = holds;
       p.holds_valid = true;
+      // An older host sends none: the holds end with the countdown, as on its machine.
+      p.holds_until = static_cast<u32>(PeerData::JsonUInt(get("holds_until"), 0xFFFF).value_or(0));
     }
   }
   if (first)
@@ -5143,6 +5161,8 @@ void EndRunning(Core::System& system, const std::string& reason)
       p.task_order_valid = false;
       p.match_ports = 0;
       p.hold_valid = p.holds_valid = false;
+      p.hold_after = false;
+      p.holds_until = 0;
     });
     s.phase = seen && !s.peer_left ? Phase::Connected : Phase::Ended;
     // 2v2 (docs/design/2v2.md): a player who left during the match broke the group up: the others
@@ -5164,6 +5184,7 @@ void EndRunning(Core::System& system, const std::string& reason)
     }
     s.at_s = s.applied = s.at_start = s.go = false;
     s.holds_valid = false;
+    s.holds_until = 0;
     s.did_frame0 = false;
     s.sync = {};
     s.start_at.reset();
@@ -6583,6 +6604,7 @@ bool ProcessGekkoUpdate(Core::System& system, GekkoGameEvent** events, int count
               // is sanitised the same way on both machines before it reaches the pad slots.
               PeerData::SanitizePad(slots.data() + port * INPUT_SIZE);
               KeepPortType(slots.data() + port * INPUT_SIZE, port);
+              HoldsAfterCountdown(slots.data() + port * INPUT_SIZE, port, e.data.adv.frame);
             }
           }
         }
@@ -7578,6 +7600,42 @@ u16 SampleHold()
   if (pad[0x38] != 0)  // gfPadError: no controller (or not ready)
     return type;
   return static_cast<u16>(((pad[2] << 8 | pad[3]) & HOLD_BUTTONS) | type);
+}
+
+// The holds after the countdown (bug report #486: "i cant change to ice mode at start of game
+// during ranked"). The fighters enter one after another, and in a 1v1 the second one's entry
+// reads its hotkeys at about game frame 117-124 (Samus's ice mode, P+ v3.2.1, offline: held only
+// in frames 101-116 fire, 117-124 ice; in a 4-player game the last one reads them before 120).
+// Online that is the countdown's last frames and the first ones of the match, and from
+// start_frame on each port has its player's GekkoNet input, whose first frames (the input delay's,
+// nobody sent them) are neutral: P2 never got ice mode, whatever was held. So each port's hold is
+// still held, with whatever its player presses, up to game frame HOLDS_AFTER_UNTIL, well before
+// GO (game frame 214 in a 1v1), so no taunt comes out of it. Every machine does the same on the
+// inputs GekkoNet gives it, the replay records the result, and the host fixes the frame with the
+// holds only when every player's build does this ("hold_after"): an older build in the session
+// keeps 0, the countdown's end, as before.
+constexpr u32 HOLDS_AFTER_UNTIL = 140;
+constexpr u32 HOLDS_AFTER_MAX = 180;  // a host's "holds_until" is taken up to here
+
+std::string HoldsUntilText()
+{
+  return s.holds_until ? fmt::format(", kept until game frame {}", s.holds_until) : std::string();
+}
+
+// `frame`: the GekkoNet frame of the input (game frame StartFrame() + frame).
+void HoldsAfterCountdown(u8* rec, int port, s64 frame)
+{
+  if (!s.holds_valid || !s.holds_until || port < 0 || port >= MAX_LOBBY_PLAYERS ||
+      static_cast<s64>(StartFrame()) + frame >= static_cast<s64>(s.holds_until))
+  {
+    return;
+  }
+  const u16 hold = static_cast<u16>(s.holds[port] & HOLD_BUTTONS);
+  for (u32 off : {0x0u, 0x4u})  // as CountdownSlots: current buttons, and its copy
+  {
+    rec[off + 2] |= static_cast<u8>(hold >> 8);
+    rec[off + 3] |= static_cast<u8>(hold);
+  }
 }
 
 // A Wii Remote player's input is a Wii Remote's on every frame: the input GekkoNet has for frames
@@ -11469,6 +11527,7 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     if (fc < 1 || pc <= fc || fc + 1 >= s.st_opts.start_frame)
       return false;
     s.holds_valid = false;  // neutral countdown
+    s.holds_until = 0;
     s.phase = Phase::Countdown;
     PadsSetCurrent(0xF, CountdownSlots());
     PadsOnLoopTop(system);
@@ -11590,6 +11649,7 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
       s.sync = ReadSyncBlock(system);
     s.hold = SampleHold();
     s.holds_valid = false;
+    s.holds_until = 0;
     s.at_s = true;
     s.applied = IsHost();
     s.barrier_host = HostSlot();
@@ -11662,12 +11722,14 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     if (IsHost() && !s.holds_valid)
     {
       bool all_holds = true;
+      bool all_after = true;
       std::array<u16, MAX_LOBBY_PLAYERS> holds{};
       holds[s.local_slot] = s.hold;
       ForEachPeer([&](int slot, const PeerView& p) {
         if (p.left)
           return;
         all_holds = all_holds && p.at_s && p.hold_valid;
+        all_after = all_after && p.hold_after;
         holds[slot] = p.hold;
       });
       if (all_holds)
@@ -11675,8 +11737,10 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
         for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
           s.holds[port] = (s.match_ports >> port) & 1 ? holds[port] & HOLD_MASK : 0;
         s.holds_valid = true;
-        INFO_LOG_FMT(BRAWLBACK, "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x}",
-                     s.holds[0], s.holds[1], s.holds[2], s.holds[3]);
+        // Only if every player's build keeps them too (an older one would desync).
+        s.holds_until = all_after ? HOLDS_AFTER_UNTIL : 0;
+        INFO_LOG_FMT(BRAWLBACK, "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x}{}",
+                     s.holds[0], s.holds[1], s.holds[2], s.holds[3], HoldsUntilText());
         SendState();
       }
     }
@@ -11687,9 +11751,10 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
       for (u16& h : s.holds)
         h &= HOLD_MASK;
       s.holds_valid = true;
+      s.holds_until = std::min(hp->holds_until, HOLDS_AFTER_MAX);
       INFO_LOG_FMT(BRAWLBACK,
-                   "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x} (the host's)",
-                   s.holds[0], s.holds[1], s.holds[2], s.holds[3]);
+                   "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x}{} (the host's)",
+                   s.holds[0], s.holds[1], s.holds[2], s.holds[3], HoldsUntilText());
       WriteSyncBlock(system, hp->sync);
       int relinked = 0;
       if (s.net_opts.sync_task_order)
