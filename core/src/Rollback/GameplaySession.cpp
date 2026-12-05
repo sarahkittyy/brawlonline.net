@@ -4937,6 +4937,13 @@ void EndRunning(Core::System& system, const std::string& reason)
   DestroyGekko();
   BrawlOnline::GetEngine().EndRegionMode();
   PadsClearCurrent();
+  // A game set ends the session while "GAME!" still plays in slow motion, and the fighters still
+  // take input there: this player's controller keeps playing this player's fighter, not the
+  // fighter of the port its controller is plugged into (bug report #487: "cant hit during slomo",
+  // a joiner on controller port 1 drove P1 on their own screen). From here each machine shows
+  // only its own player moving; the result is already final.
+  if (s.mode == Mode::Network && reason == "game set" && s.local_slot >= 0 && s.local_slot < 4)
+    PadsKeepLocalAfterEnd(s.local_pad, s.local_slot);
   ClearHostPadPlaysPort();
   SetHostPadsScheduled(false);
   auto& ct = BrawlOnline::GetEngine();
@@ -11162,10 +11169,14 @@ void KeepButtonsAfterEnd(Core::System& system, int pad)
     Replay::EndAfter();
     return;
   }
+  // The controller's own pad (the pad thread's newest): the game's pad of that port is another
+  // player's after a game set (PadsKeepLocalAfterEnd puts this controller in this player's port).
   const auto counter = g.U32(Addr::GAME_FRAME + 0x14);
-  const auto buttons = g.U32(Addr::PAD_STATUS + static_cast<u32>(pad) * Addr::PAD_STRIDE);
-  if (counter && buttons)
-    Replay::OnAfterEnd(*counter, static_cast<u16>(*buttons & 0xFFFF));
+  const RawPads raw = PadsLatestRaw();
+  const u8* p = raw.data() + static_cast<size_t>(pad) * Addr::PAD_STRIDE;
+  const u32 buttons = (u32{p[0]} << 24) | (u32{p[1]} << 16) | (u32{p[2]} << 8) | p[3];
+  if (counter)
+    Replay::OnAfterEnd(*counter, static_cast<u16>(buttons & 0xFFFF));
 }
 
 bool OnLoopTop(const Core::CPUThreadGuard& guard)
