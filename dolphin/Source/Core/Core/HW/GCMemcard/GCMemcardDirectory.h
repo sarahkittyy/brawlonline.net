@@ -25,9 +25,11 @@ public:
   // A whole-machine session's card (`session`, docs/design/brawl-mods.md §6.5) is written to
   // `directory` only when the session ends, and only with `write_back` (the player who booted the
   // game); nothing is written while the game runs, since rollbacks rewrite the card's past.
+  // `write_back_directory`: the write-back goes there instead, each save to the file of its name in
+  // it (a lobby's host whose card started from a copy of its store's files, room-lobby.md).
   GCMemcardDirectory(std::string directory, ExpansionInterface::Slot slot,
                      const Memcard::HeaderData& header_data, u32 game_id, bool session = false,
-                     bool write_back = false);
+                     bool write_back = false, std::string write_back_directory = {});
   ~GCMemcardDirectory() override;
 
   GCMemcardDirectory(const GCMemcardDirectory&) = delete;
@@ -67,6 +69,7 @@ private:
   std::string m_save_directory;
   bool m_session = false;
   bool m_session_write_back = false;
+  std::string m_write_back_directory;
   // A session's card: the file each save at that index was loaded from. The saves themselves hold
   // no paths while the session runs, so its state is the same bytes on every player's machine
   // (the image digest the players vouch with, bug report #128) and a path a peer sent is never

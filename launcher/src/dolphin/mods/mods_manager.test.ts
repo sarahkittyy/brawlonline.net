@@ -172,6 +172,104 @@ describe("playOffline", () => {
   });
 });
 
+describe("lobby saves of every game", () => {
+  // Bug report #485 (TAY#4, launcher 0.2.32: "save files in other games are being ignored"); Sarah's board,
+  // 2026-12-05: "games other than brawl should also send the save to everyone. like, nsmbwii and stuff."
+  function saveServer(): { store: RoomSaveStore; server: Map<string, Uint8Array> } {
+    const server = new Map<string, Uint8Array>();
+    return {
+      server,
+      store: {
+        upload: async (_uid, key, pack) => void server.set(key, pack),
+        fetch: async (_uid, key) => server.get(key) ?? null,
+      },
+    };
+  }
+
+  async function lobbyOf(build: ModBuild, files: Record<string, string>, folder: (hash: string) => string) {
+    build.hashKey = await buildHashKey(build);
+    const { store, server } = saveServer();
+    const room: PublicModRoom = {
+      code: "SAVE",
+      build: { hash: "", name: build.name },
+      hostName: "ANGE",
+      players: 1,
+      open: 4,
+    };
+    // No P+ NetplaySave: only a Brawl game needs its empty collect.vff.
+    const m = manager([build], undefined, room, undefined, undefined, undefined, {
+      store,
+      collectVff: async () => null,
+    });
+    const dir = folder(build.hash!);
+    for (const [name, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
+      await writeFile(path.join(dir, name), text);
+    }
+    await m.mods.host({ buildId: build.id, public: true, uid: "host" });
+    const host = hostArg(m.launches[0]);
+    await m.closeAll();
+    room.build = { ...host.build };
+    room.started = false;
+    expect(await m.mods.join({ buildId: build.id, code: "SAVE", uid: "starter" })).toEqual({ outcome: "joining" });
+    const starter = m.launches[1] as Extract<ModsRoomArg, { join: string }>;
+    await m.closeAll();
+    return { host, starter, server, dir };
+  }
+
+  const list = async (dir: string): Promise<string[]> =>
+    (await readdir(dir, { recursive: true })).map((f) => f.split(path.sep).join("/")).sort();
+
+  it("send a Wii game's whole save, sub-folders too, and no collect.vff", async () => {
+    const NSMBW = "00010000534d4e45";
+    const user = path.join(tmp, "netplay", "User");
+    const { host, starter, server } = await lobbyOf(
+      await oldBuild("nsmbw", { gameId: "SMNE01", titleId: NSMBW }),
+      { "nsmb.dat": "world 9 open", "Banner.bin": "banner", "sub/a.dat": "deeper" },
+      (hash) => titleDataDir(saveStoreDir(user, hash), NSMBW),
+    );
+    expect(host).toMatchObject({ lobby: true, start_save: expect.any(String), start_save_is_store: true });
+    expect(unpackRoomSave(server.get(host.build.save!)!, host.build.save!).map((f) => f.name)).toEqual([
+      "Banner.bin",
+      "nsmb.dat",
+      "sub/a.dat",
+    ]);
+    expect(starter).toMatchObject({ starter: true, start_save: expect.any(String) });
+    for (const dir of [host.start_save!, starter.start_save!]) {
+      expect(await list(dir)).toEqual(["Banner.bin", "nsmb.dat", "sub", "sub/a.dat"]);
+      expect(await readFile(path.join(dir, "nsmb.dat"), "utf8")).toBe("world 9 open");
+    }
+  });
+
+  it("send a GameCube game's memory card saves", async () => {
+    const user = path.join(tmp, "netplay", "User");
+    const { host, starter } = await lobbyOf(
+      await oldBuild("melee", { platform: "gamecube", gameId: "GALE01" }),
+      { "01-GALE-SuperSmashBros0110290334.gci": "everything unlocked", MC_SYSTEM_AREA: "the card's header" },
+      (hash) => path.join(saveStoreDir(user, hash), "GC"),
+    );
+    expect(host).toMatchObject({ start_save_is_store: true });
+    for (const dir of [host.start_save!, starter.start_save!]) {
+      expect(await list(dir)).toEqual(["01-GALE-SuperSmashBros0110290334.gci"]);
+    }
+  });
+
+  it("start with none when the save cannot go whole", async () => {
+    const TVC = "0001000053544b45";
+    const user = path.join(tmp, "netplay", "User");
+    const many: Record<string, string> = {};
+    for (let i = 0; i < 129; i++) {
+      many[`File${i}.bin`] = "x";
+    }
+    const { host, starter } = await lobbyOf(await oldBuild("tvc", { gameId: "STKE08", titleId: TVC }), many, (hash) =>
+      titleDataDir(saveStoreDir(user, hash), TVC),
+    );
+    expect(host).not.toHaveProperty("start_save");
+    expect(host.build).not.toHaveProperty("save");
+    expect(starter).not.toHaveProperty("start_save");
+  });
+});
+
 describe("rehashChanged", () => {
   it("hashes again a game an older launcher hashed, so rooms of its disc match it", async () => {
     const { mods, builds } = manager([await oldBuild("pplus")]);

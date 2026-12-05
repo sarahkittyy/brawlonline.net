@@ -181,40 +181,65 @@ static bool CopyNandTree(FS::FileSystem* source, FS::FileSystem* dest, const std
   return ok;
 }
 
-// The files of a host folder (a title's `data` folder: a lobby's start save, room-lobby.md) into
-// the NAND directory `nand_dir`, in name order; folders in it are left out. The number of files
+// A host folder (a title's `data` folder: a lobby's start save, room-lobby.md) into the NAND
+// directory `nand_dir`, its sub-folders too, in name order at each level; names are Dolphin's
+// escaped host names (Common::EscapeFileName), as the build's store has them. The number of files
 // copied, or nullopt when one could not be.
+static bool CopyHostTreeToNand(const File::FSTEntry& folder, FS::FileSystem* dest,
+                               const std::string& nand_dir, size_t* files)
+{
+  const FS::Modes rw{FS::Mode::ReadWrite, FS::Mode::ReadWrite, FS::Mode::ReadWrite};
+  std::vector<const File::FSTEntry*> children;
+  for (const File::FSTEntry& e : folder.children)
+    children.push_back(&e);
+  std::ranges::sort(children, {}, &File::FSTEntry::virtualName);
+  for (const File::FSTEntry* e : children)
+  {
+    const std::string name = Common::UnescapeFileName(e->virtualName);
+    if (name.empty() || name.size() > 12 || name.find('/') != std::string::npos || name == "." ||
+        name == "..")
+      return false;
+    const std::string path = nand_dir + '/' + name;
+    if (e->isDirectory)
+    {
+      if (dest->CreateDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, path, 0, rw) !=
+              FS::ResultCode::Success ||
+          !CopyHostTreeToNand(*e, dest, path, files))
+        return false;
+      continue;
+    }
+    std::string bytes;
+    if (!File::ReadFileToString(e->physicalName, bytes))
+      return false;
+    const auto file = dest->CreateAndOpenFile(IOS::PID_KERNEL, IOS::PID_KERNEL, path, rw);
+    if (!file || !file->Write(reinterpret_cast<const u8*>(bytes.data()), bytes.size()))
+      return false;
+    ++*files;
+  }
+  return true;
+}
+
 static std::optional<size_t> CopyHostFilesToNand(const std::string& folder, FS::FileSystem* dest,
                                                  const std::string& nand_dir)
 {
   // A Wii title's save is at most 16 MB (its NAND quota): anything near twice that is no save.
   constexpr u64 MAX_SAVE_BYTES = 32ull << 20;
-  const File::FSTEntry tree = File::ScanDirectoryTree(folder, false);
-  std::vector<const File::FSTEntry*> files;
-  u64 total = 0;
-  for (const File::FSTEntry& e : tree.children)
-  {
-    if (e.isDirectory)
-      continue;
-    files.push_back(&e);
-    total += e.size;
-  }
-  if (files.empty() || total > MAX_SAVE_BYTES)
+  const File::FSTEntry tree = File::ScanDirectoryTree(folder, true);
+  // A folder's FSTEntry size counts its entries, not their bytes.
+  const auto bytes = [](const auto& self, const File::FSTEntry& e) -> u64 {
+    u64 n = e.isDirectory ? 0 : e.size;
+    for (const File::FSTEntry& child : e.children)
+      n += self(self, child);
+    return n;
+  };
+  if (tree.children.empty() || bytes(bytes, tree) > MAX_SAVE_BYTES)
     return std::nullopt;
-  std::ranges::sort(files, {}, &File::FSTEntry::virtualName);
   const FS::Modes rw{FS::Mode::ReadWrite, FS::Mode::ReadWrite, FS::Mode::ReadWrite};
   dest->CreateFullPath(IOS::PID_KERNEL, IOS::PID_KERNEL, nand_dir + '/', 0, rw);
-  for (const File::FSTEntry* e : files)
-  {
-    std::string bytes;
-    if (!File::ReadFileToString(e->physicalName, bytes))
-      return std::nullopt;
-    const auto file = dest->CreateAndOpenFile(IOS::PID_KERNEL, IOS::PID_KERNEL,
-                                              nand_dir + '/' + e->virtualName, rw);
-    if (!file || !file->Write(reinterpret_cast<const u8*>(bytes.data()), bytes.size()))
-      return std::nullopt;
-  }
-  return files.size();
+  size_t files = 0;
+  if (!CopyHostTreeToNand(tree, dest, nand_dir, &files) || files == 0)
+    return std::nullopt;
+  return files;
 }
 
 static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
@@ -260,7 +285,9 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     // A lobby's host keeps what its game wrote in the room (name tags, rules), as a room's host did
     // before lobbies; other starters do not (the save was the host's).
     s_store_write_back = !Machine::JoinsRunningSession() && (!blank || Machine::KeepsStartSave());
-    s_store_keeps_vff = blank;
+    // Brawl's collect.vff (Stage Builder stages, replays, snapshots) never went with the start
+    // save: the host's store keeps its own. Every other game's start save was the store's whole.
+    s_store_keeps_vff = blank && (save_title >> 8) == 0x00010000'5253'42ULL;
     const std::string hash = Online::ModsRoom::BuildHash();
     s_store_root = hash.size() >= 16 ?
                        File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) + DIR_SEP :

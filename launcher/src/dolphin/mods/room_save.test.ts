@@ -25,8 +25,8 @@ afterEach(async () => {
   await rm(tmp, { recursive: true, force: true });
 });
 
-async function saveFolder(files: Record<string, string>): Promise<string> {
-  const dir = path.join(tmp, "save");
+async function saveFolder(files: Record<string, string>, name = "save"): Promise<string> {
+  const dir = path.join(tmp, name);
   await mkdir(dir, { recursive: true });
   for (const [name, text] of Object.entries(files)) {
     await writeFile(path.join(dir, name), text);
@@ -35,14 +35,12 @@ async function saveFolder(files: Record<string, string>): Promise<string> {
 }
 
 describe("packRoomSave", () => {
-  it("packs the save's files in name order, collect.vff and other names left out", async () => {
+  it("packs a Brawl save's files in name order, collect.vff left out, as a version 1 pack", async () => {
     const dir = await saveFolder({
       "banner.bin": "banner",
       "autosv0.bin": "items off",
       [COLLECT_VFF]: "stages",
-      "Upper.BIN": "not a name the game writes",
     });
-    await mkdir(path.join(dir, "folder"));
     const packed = (await packRoomSave(dir))!;
     expect(packed.key).toBe(createHash("sha256").update(packed.pack).digest("hex"));
     expect(packed.pack.subarray(0, 6)).toEqual(Buffer.from([0x42, 0x4f, 0x53, 0x56, 1, 2]));
@@ -53,6 +51,48 @@ describe("packRoomSave", () => {
     ]);
     // The same files: the same pack and key.
     expect((await packRoomSave(dir))!.key).toBe(packed.key);
+  });
+
+  it("packs any Wii game's whole save, upper case, sub-folders and empty folders, as a version 2 pack", async () => {
+    // Bug report #485 (TAY#4: "save files in other games are being ignored"); Sarah's board, 2026-12-05: "games
+    // other than brawl should also send the save to everyone. like, nsmbwii and stuff."
+    const dir = await saveFolder({ "GameData.bin": "stars", "banner.bin": "banner", __3a__x: "escaped" });
+    await mkdir(path.join(dir, "sub", "empty"), { recursive: true });
+    await writeFile(path.join(dir, "sub", "a.dat"), "deeper");
+    const packed = (await packRoomSave(dir))!;
+    expect(packed.pack[4]).toBe(2);
+    expect(unpackRoomSave(packed.pack, packed.key).map((f) => [f.name, f.bytes.toString(), !!f.dir])).toEqual([
+      ["GameData.bin", "stars", false],
+      ["__3a__x", "escaped", false],
+      ["banner.bin", "banner", false],
+      ["sub/a.dat", "deeper", false],
+      ["sub/empty", "", true],
+    ]);
+  });
+
+  it("packs a GameCube card's .gci files only", async () => {
+    const dir = await saveFolder({
+      "01-GALE-SuperSmashBros0110290334.gci": "melee",
+      MC_SYSTEM_AREA: "the card's header",
+      "notes.txt": "not on the card",
+    });
+    const packed = (await packRoomSave(dir, "gamecube"))!;
+    expect(unpackRoomSave(packed.pack, packed.key).map((f) => f.name)).toEqual([
+      "01-GALE-SuperSmashBros0110290334.gci",
+    ]);
+    expect(await packRoomSave(await saveFolder({ MC_SYSTEM_AREA: "header" }, "empty card"), "gamecube")).toBeNull();
+  });
+
+  it("refuses a save that cannot go whole", async () => {
+    // A name that is not ASCII (a save copied in by hand), or more files than a pack holds.
+    await expect(packRoomSave(await saveFolder({ "a.bin": "a", "café.bin": "b" }, "accent"))).rejects.toThrow(
+      RoomSaveError,
+    );
+    const many: Record<string, string> = {};
+    for (let i = 0; i < 129; i++) {
+      many[`File${i}.bin`] = "x";
+    }
+    await expect(packRoomSave(await saveFolder(many, "many"))).rejects.toThrow(RoomSaveError);
   });
 
   it("is none without save files", async () => {
@@ -69,14 +109,25 @@ describe("unpackRoomSave", () => {
     tampered[7] = "x".charCodeAt(0);
     const key = createHash("sha256").update(tampered).digest("hex");
     expect(() => unpackRoomSave(tampered, key)).not.toThrow();
-    // A header naming collect.vff, or a path.
-    for (const name of [COLLECT_VFF, "../a.bin"]) {
-      const bad = Buffer.concat([
-        Buffer.from("BOSV\x01\x01", "latin1"),
-        Buffer.from([name.length]),
-        Buffer.from(name),
-        Buffer.from([1, 0, 0, 0, 0x03, 0x00]),
+    // A header naming collect.vff, or a path out of the folder, or one file twice on Windows.
+    const header = (version: number, names: string[]) =>
+      Buffer.concat([
+        Buffer.from([0x42, 0x4f, 0x53, 0x56, version, names.length]),
+        ...names.map((name) =>
+          Buffer.concat([Buffer.from([name.length]), Buffer.from(name), Buffer.from([1, 0, 0, 0])]),
+        ),
+        Buffer.from([0x03, 0x00]),
       ]);
+    for (const bad of [
+      header(1, [COLLECT_VFF]),
+      header(1, ["../a.bin"]),
+      header(2, [COLLECT_VFF]),
+      header(2, ["../a.bin"]),
+      header(2, ["a/../../b"]),
+      header(2, ["/abs"]),
+      header(2, ["c:x"]),
+      header(2, ["A.bin", "a.bin"]),
+    ]) {
       expect(() => unpackRoomSave(bad, createHash("sha256").update(bad).digest("hex"))).toThrow(RoomSaveError);
     }
   });
@@ -107,6 +158,18 @@ describe("writeStartSave", () => {
     await mkdir(old);
     await clearStartSaves(user, dir);
     expect(await readdir(path.dirname(dir))).toEqual([path.basename(dir)]);
+  });
+});
+
+describe("writeStartSave without collect.vff", () => {
+  it("unpacks another game's save with its folders", async () => {
+    const source = await saveFolder({ "GameData.bin": "stars" });
+    await mkdir(path.join(source, "sub"));
+    await writeFile(path.join(source, "sub", "a.dat"), "deeper");
+    const packed = (await packRoomSave(source))!;
+    const dir = await writeStartSave(path.join(tmp, "User"), packed.pack, packed.key, null);
+    expect((await readdir(dir)).sort()).toEqual(["GameData.bin", "sub"]);
+    expect(await readFile(path.join(dir, "sub", "a.dat"), "utf8")).toBe("deeper");
   });
 });
 

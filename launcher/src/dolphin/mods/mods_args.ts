@@ -20,8 +20,11 @@ export type ModsRoomArg =
       codeKeys?: string[];
       /** The game waits for the host's Start (docs/design/room-lobby.md). */
       lobby?: boolean;
-      /** The folder of the save files the lobby's game starts from (start_save.ts; `build.save` is their key). */
+      /** The folder of the save files the lobby's game starts from (room_save.ts; `build.save` is their key). */
       start_save?: string;
+      /** `start_save` is the host's store as it is: a host who starts the lobby alone plays the store itself (its
+       * Mii data and Brawl's collect.vff too). */
+      start_save_is_store?: boolean;
     }
   /** `sd_sync`: the player's answer to the SD card question, asked before Dolphin started (Dolphin
    * asks through the room's status when it is left out: a card that only turned out different

@@ -97,6 +97,9 @@ struct Room
   // The key of the save a lobby's game starts from (the launcher's, room-lobby.md), for the room's
   // listing: members start with the host only with the same one. Empty: no save.
   std::string build_save;
+  // The host's start save is its store's as it is (the launcher's start_save_is_store): a host who
+  // starts alone plays the store itself (bug report #485).
+  bool start_save_is_store = false;
   // docs/design/room-lobby.md. A lobby's host; a joiner that can boot with a lobby's players.
   bool lobby = false;
   bool starter = false;
@@ -399,8 +402,8 @@ std::string JoinJson(const std::string& code, int slot)
 
 // docs/design/room-lobby.md. The options to arm this player's session with now that the room says
 // how it plays, if it waited (DefersBoot) and the room says so: none while a lobby waits for its
-// start. A lobby's starter boots with the start's other players, with no saves (Brawl: the host's
-// save; a host alone: its own), on its own codes (the host's are its own; a joiner's came from its
+// start. A lobby's starter boots with the start's other players, from the host's save (a host
+// alone: its own), on its own codes (the host's are its own; a joiner's came from its
 // own launcher's lists); anyone else joins the running game (its machine, codes included, from the
 // players' image).
 std::optional<Machine::Options> ArmNowLocked()
@@ -417,13 +420,15 @@ std::optional<Machine::Options> ArmNowLocked()
   {
     opts.join = false;
     opts.local_slot = v.you - 1;
-    // A host who starts alone with no save to start from (every game but Brawl, whose lobbies
-    // start from the host's save): no other machine boots with this one, so its game plays the
-    // build's own saves (Wii save, Mii data, memory card) and keeps what it writes, as a room's
-    // host did before lobbies (bug report #485: "save files in other games are being ignored").
-    // Anyone who joins after the start loads this machine, as a joiner of any started game.
+    // A host who starts alone with no save to start from, or with its store's as it is: no other
+    // machine boots with this one, so its game plays the build's own saves (Wii save, Mii data,
+    // memory card, Brawl's collect.vff) and keeps what it writes, as a room's host did before
+    // lobbies (bug report #485: "save files in other games are being ignored"). Anyone who joins
+    // after the start loads this machine, as a joiner of any started game. A start save that is not
+    // the store's (a Brawl game's catalog or P+ save, the store having none) is played as with
+    // others.
     const bool host_alone = s.kind == Kind::Host && v.start->size() == 1;
-    opts.fresh_saves = !(host_alone && opts.start_save.empty());
+    opts.fresh_saves = !(host_alone && (opts.start_save.empty() || s.start_save_is_store));
     if (s.kind != Kind::Host)
     {
       opts.gecko_codes = s.starter_gecko;
@@ -651,6 +656,7 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
       s.code_keys = std::move(code_keys);
     if (host)
       s.build_save = std::move(build_save);
+    s.start_save_is_store = host && Flag(o, "start_save_is_store", false);
     s.join_code = join;
     s.is_public = Flag(o, "public", true);
     s.controller = controller;

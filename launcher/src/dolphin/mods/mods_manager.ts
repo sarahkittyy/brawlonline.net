@@ -1099,7 +1099,7 @@ export class ModsManager {
     // A lobby (Sarah's board, 2026-12-04, docs/design/room-lobby.md): its game waits for the host's Start, and the
     // members who can boot it start with the host, on inputs only. The codes' keys let them find the codes in their
     // own lists.
-    // The save its game starts from, the host's (room_save.ts; bug report #461): the room lists its key.
+    // The save its game starts from, the host's (room_save.ts; bug reports #461, #485): the room lists its key.
     const save = await this.hostSave(build, options.uid ?? null).catch((err) => {
       log.warn(`${build.name}'s room starts with no save: ${err}`);
       return null;
@@ -1111,7 +1111,7 @@ export class ModsManager {
       controller: await this.launchController(),
       lobby: true,
       ...(codes.length > 0 ? { codes, codeKeys: codes.map(codeKey) } : {}),
-      ...(save ? { start_save: save.dir } : {}),
+      ...(save ? { start_save: save.dir, ...(save.store ? { start_save_is_store: true } : {}) } : {}),
     });
     if (options.search) {
       this.search = {
@@ -1291,7 +1291,7 @@ export class ModsManager {
    * room is a lobby that has not started, plays exactly this game (its build and SD card), and every one of its
    * codes is in this player's own lists (the game's codes, the Codes dialog's lists, then the code database), found
    * by its key. A room whose game starts from the host's save (`build.save`, room_save.ts) needs that save from the
-   * server and P+'s empty collect.vff here. Null: it cannot, and joining loads the host's game after the start.
+   * server, and for a Brawl game P+'s empty collect.vff here. Null: it cannot, and joining loads the host's game after the start.
    */
   private async lobbyStart(
     build: ModBuild,
@@ -1307,7 +1307,7 @@ export class ModsManager {
     }
     const names = room.build.codes ?? [];
     if (names.length === 0) {
-      return this.withRoomSave(room, uid, []);
+      return this.withRoomSave(build, room, uid, []);
     }
     const { codes, lists } = await this.codeLists(build.id);
     const local = [...codes.on, ...codes.yours, ...lists.own, ...lists.recommended, ...lists.dolphin];
@@ -1320,12 +1320,13 @@ export class ModsManager {
     if (!found) {
       log.info(`room ${room.code}'s codes are not all in this player's lists: it joins after the start`);
     }
-    return found ? this.withRoomSave(room, uid, found) : null;
+    return found ? this.withRoomSave(build, room, uid, found) : null;
   }
 
   /** A lobby start on `codes`, with the room's save (`build.save`) unpacked here; without one the game starts with
    * none, as the host's does. Null when the save can't be had. */
   private async withRoomSave(
+    build: ModBuild,
     room: PublicModRoom,
     uid: string | undefined,
     codes: RoomCode[],
@@ -1339,8 +1340,9 @@ export class ModsManager {
         throw new Error("not signed in");
       }
       const user = this.dolphin.netplayUserFolder();
-      const vff = await this.collectVff(user);
-      if (!vff) {
+      const brawl = build.platform !== "gamecube" && isBrawlTitle(build.titleId);
+      const vff = brawl ? await this.collectVff(user) : null;
+      if (brawl && !vff) {
         throw new Error("P+'s empty collect.vff is not in NetplaySave");
       }
       const pack = await this.roomSaves.fetch(uid, key);
@@ -1356,38 +1358,50 @@ export class ModsManager {
 
   /**
    * The save the host's lobby starts from (room_save.ts), put on the server for its starters and unpacked here; null
-   * for none (the game makes its own). A Brawl game's: the host's own save of it (its store, which a catalog game's
-   * makers' save starts once), else the catalog's, else for the built-in P+ P+'s own (`NetplaySave`); without
-   * collect.vff, for which every machine adds P+'s empty one. Other games start with none.
+   * for none (the game makes its own). The host's own save of the game: its store (a Wii game's title folder, a
+   * GameCube game's memory card), which a catalog game's makers' save starts once; for a Brawl game with none yet, the
+   * catalog's, else for the built-in P+ P+'s own (`NetplaySave`), without collect.vff, for which every machine adds
+   * P+'s empty one. `store`: the save is the store's as it is (a host who starts alone plays the store itself).
    */
-  private async hostSave(build: ModBuild, uid: string | null): Promise<{ key: string; dir: string } | null> {
-    if (!uid || !build.hash || build.platform === "gamecube" || !isBrawlTitle(build.titleId)) {
+  private async hostSave(
+    build: ModBuild,
+    uid: string | null,
+  ): Promise<{ key: string; dir: string; store: boolean } | null> {
+    if (!uid || !build.hash) {
       return null;
     }
-    await this.seedCatalogSave(build).catch((err) =>
-      log.warn(`starting ${build.name}'s save from its catalog's: ${err}`),
-    );
+    // Reads the disc for a game added before the launcher kept its title.
+    const own = await this.saveDataDir(build.id);
+    const gamecube = this.findBuild(build.id).platform === "gamecube";
+    const brawl = !gamecube && isBrawlTitle(this.findBuild(build.id).titleId);
+    if (brawl) {
+      await this.seedCatalogSave(build).catch((err) =>
+        log.warn(`starting ${build.name}'s save from its catalog's: ${err}`),
+      );
+    }
     const user = this.dolphin.netplayUserFolder();
     const game = build.catalogId ? this.catalogGames?.find((g) => g.id === build.catalogId) : undefined;
-    const sources = [
-      titleDataDir(saveStoreDir(user, build.hash), build.titleId!),
-      game?.saveDir,
-      builtInGame(build) === "pplus" ? path.join(user, NETPLAY_SAVE_DIR, ...BRAWL_SAVE_DIR) : undefined,
-    ];
+    const sources = brawl
+      ? [
+          own,
+          game?.saveDir,
+          builtInGame(build) === "pplus" ? path.join(user, NETPLAY_SAVE_DIR, ...BRAWL_SAVE_DIR) : undefined,
+        ]
+      : [own];
     for (const source of sources) {
-      const packed = source ? await packRoomSave(source) : null;
+      const packed = source ? await packRoomSave(source, gamecube ? "gamecube" : "wii") : null;
       if (!packed) {
         continue;
       }
-      const vff = await this.collectVff(user);
-      if (!vff) {
+      const vff = brawl ? await this.collectVff(user) : null;
+      if (brawl && !vff) {
         log.warn(`${build.name}'s room starts with no save: P+'s empty collect.vff is not in NetplaySave`);
         return null;
       }
       await this.roomSaves.upload(uid, packed.key, new Uint8Array(packed.pack));
       const dir = await writeStartSave(user, packed.pack, packed.key, vff);
       log.info(`${build.name}'s room starts from the save in ${source} (${packed.pack.length} bytes packed)`);
-      return { key: packed.key, dir };
+      return { key: packed.key, dir, store: source === own };
     }
     log.info(`${build.name}'s room starts with no save (none yet)`);
     return null;
