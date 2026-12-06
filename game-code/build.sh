@@ -3,7 +3,7 @@
 # installed by tools/gamecode/setup_toolchain.py into ../toolchains.
 # PPOnline.rel is packed: the loader (PPOnlineLoader, what sy_core loads into P+'s Syringe heap)
 # followed by the plugin (PPOnline/PPOnlineMain.rel, REL id 20560), which the loader links into
-# the Network heap (docs/game-code.md section 2, "Heap budget").
+# its own pool in IOS-reserved MEM2 (PPOnlineLoader pluginHeap; docs/design/plugin-every-build.md).
 #   ./build.sh            the plugins only (PPOnline.rel, PPOnline-pex.rel, PPOnline-rex.rel)
 #   ./build.sh all        a clean build of everything, also the upstream Brawlback-Online.rel +
 #                         sy_core.rel
@@ -46,15 +46,18 @@ for v in $VARIANTS; do
   # the plugin (it runs from MEM2, out of their range). The ELFs name the symbol and its user.
   "$PY" ../tools/gamecode/reltool.py check PPOnline/PPOnline$sfx.rel \
     --elf loader=PPOnlineLoader/PPOnlineLoader.elf --elf main=PPOnline/PPOnlineMain$sfx.elf
-  size=$("$LLVMDIR/bin/llvm-size$EXE" PPOnline/PPOnlineMain$sfx.elf | tail -1 | awk '{print $1 + $2 + $3}')
+  # What gfModule::create asks of the pool for it (REL header: fixSize + .bss + 0xCC), the units the
+  # pool and the Network heap are measured in (llvm-size's text+data+bss is ~10 KB less, and our
+  # Windows toolchain has no llvm-size).
+  size=$("$PY" ../tools/gamecode/plugin_asks.py --plugin-asks PPOnline/PPOnline$sfx.rel)
   b=$(budget $v)
   if [ "$b" = 0 ]; then
-    echo "PPOnline$sfx.rel: $size bytes in memory (no budget: its own pool)"
+    echo "PPOnline$sfx.rel: asks $size bytes (no budget: its own pool)"
   elif [ "$size" -gt "$b" ]; then
-    echo "PPOnline$sfx.rel: $size bytes in memory, $((size - b)) OVER its budget of $b (build.sh)" >&2
+    echo "PPOnline$sfx.rel: asks $size bytes, $((size - b)) OVER its budget of $b (build.sh)" >&2
     over=1
   else
-    echo "PPOnline$sfx.rel: $size bytes in memory, $((b - size)) under its budget of $b"
+    echo "PPOnline$sfx.rel: asks $size bytes, $((b - size)) under its budget of $b"
   fi
 done
 ls -l PPOnline/PPOnline*.rel
