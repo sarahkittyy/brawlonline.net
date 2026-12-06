@@ -188,9 +188,9 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // what only drawing uses (image version 4), 5 since the JITs no longer merge two time base reads
 // (Jit64::mfspr: the second read is a cycle later), 6 since each pass puts its GameCube pads into
 // the SI's channels at its start (RelatchAtPassStart), 7 since a Wii Remote nobody plays does not
-// answer the game's page (WiimoteAnswers). Players of different versions refuse each other's
-// joins.
-constexpr int PROTOCOL_VERSION = 7;
+// answer the game's page (WiimoteAnswers), 8 since Sonic Riders Tournament Edition's skinning loop
+// runs in C++ (HLE_RidersSkin). Players of different versions refuse each other's joins.
+constexpr int PROTOCOL_VERSION = 8;
 // The disc revision a Brawl disc leaves in RAM: the only bytes a Rev 1 and a Rev 2 disc leave
 // different (both booted to the same frame and diffed, docs/design/disc-images.md): the disc ID's
 // revision in low memory, in the DVD library's copy and in the game's, and the operand of

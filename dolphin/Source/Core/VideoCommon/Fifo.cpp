@@ -880,7 +880,10 @@ int FifoManager::RunGpuOnCpu(int ticks)
       const u32 next_read_ptr =
           (aligned_to_end && max_bytes == to_wrap) ? cp_base : read_ptr + max_bytes;
       fifo.CPReadPointer.store(next_read_ptr, std::memory_order_relaxed);
-      fifo.CPReadWriteDistance.fetch_sub(max_bytes, std::memory_order_relaxed);
+      // Only this thread moves the pointers here (CommandProcessorManager::GatherPipeBursted).
+      fifo.CPReadWriteDistance.store(
+          fifo.CPReadWriteDistance.load(std::memory_order_relaxed) - max_bytes,
+          std::memory_order_relaxed);
       fifo.SafeCPReadPointer.store(next_read_ptr, std::memory_order_relaxed);
       pushed_any = true;
       if (m_sync_after_preprocess)
