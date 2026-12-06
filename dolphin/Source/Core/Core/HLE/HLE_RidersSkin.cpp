@@ -239,10 +239,16 @@ bool SafeCarried(double d, bool ftz)
          SafeBits(std::bit_cast<u32>(f), ftz ? ANY_BIT : MIN_BIT_CARRIED, MAX_EXP_CARRIED);
 }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#define RIDERS_SKIN_NOINLINE __declspec(noinline)
+#else
+#define RIDERS_SKIN_NOINLINE [[gnu::noinline]]
+#endif
+
 // s, the double sum p + b (p exact in double), when it is halfway between two singles: moved one
 // double ulp toward the exact sum (s plus the error 2Sum gives), so that the host's rounding to
 // single goes the exact sum's way (Interpreter_FPUtils.h's NI_madd_msub does the same).
-[[gnu::noinline]] double BreakTie(double p, double b, double s)
+RIDERS_SKIN_NOINLINE double BreakTie(double p, double b, double s)
 {
   const double bb = s - p;
   const double e = (p - (s - bb)) + (b - bb);
