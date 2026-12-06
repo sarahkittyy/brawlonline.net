@@ -998,3 +998,28 @@ past the card; the next start had no box. Keys were posted to the window after a
 (without them SDL drops keys for an unfocused window). Screenshots: `run/artifacts/emissary-first-time/`.
 
 Display uses the menu's own values WINDOW / BORDERLESS / FULLSCREEN (FULLSCREEN is exclusive).
+
+## 37. A Linux processor without AVX2 (bug report #489, 2026-12-05)
+
+HELL#862 (launcher 0.2.33, v0.7.12, Linux 7.0, Xeon X5675, GTX 1660 SUPER): "emissary recomp crashes on start up for
+me using vulkan. i dont have D3D12 in backend settings". Every start ended with exit code 1 about 0.1 s after it
+began, and so did `--probe-disc`. There was no console.log, and the kept `emissary-<time>.log` files were Dolphin's
+earlier log (the core never started). The X5675 is a Westmere (2010): x86-64-v2, no AVX. The Linux release has one
+build, for x86-64-v3, and its `host_cpu_baseline.cpp` writes "This build needs a processor that supports AVX2 ..." to
+stderr and `_exit(1)`s before anything else runs. The launcher starts the recomp with no pipes, so the player only saw
+"Dolphin exited with error code: 0x1". Windows has the v2 engine (§26), and an engine that refuses the processor
+shows that message in a box of its own. The graphics API had nothing to do with it.
+
+The launcher now reads `/proc/cpuinfo`'s flags on x64 Linux (`host_cpu.ts`). It checks the recomp's
+`host_isa_features.h` list under the kernel's names (LZCNT is `abm`; OSXSAVE isn't listed, and the kernel drops `avx`
+when AVX state is off). With any of them missing, the add-on is `needsNewerCpu`, `supported` is false, and so:
+nothing to download, "Play Project+ with" EmissaryRecomp can't be chosen, Play and replays use Dolphin and say why,
+and an installed copy can still be removed. main.log says "this computer's processor lacks ..." once a start. The
+status line "Can't run on this computer's processor: it needs one with AVX2 (Intel from 2013 on, AMD from 2015 on)."
+is new and needs review.
+
+Not done: a Linux x86-64-v2 build. Linux has no loader to pick an engine, so it would need a second program in the
+release (or a loader), a CI job and a `linux-oldcpu` asset for the launcher.
+
+Checked: vitest src/dolphin/emissary (host_cpu.test.ts with a Westmere Xeon's flags, the report's CPU, and a Haswell's; the add-on with
+missing features on Linux), tsc, eslint. Not checked: a launcher on a Linux PC without AVX2.

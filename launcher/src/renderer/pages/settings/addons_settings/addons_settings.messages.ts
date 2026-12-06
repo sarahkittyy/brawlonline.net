@@ -41,6 +41,9 @@ export const AddonsSettingsMessages = {
     switch (status) {
       case "unavailable":
         return "Not available on this computer yet (Windows and Linux only).";
+      // A Linux processor without AVX2 (bug report #489): the recomp's own message names the same years.
+      case "needsNewerCpu":
+        return "Can't run on this computer's processor: it needs one with AVX2 (Intel from 2013 on, AMD from 2015 on).";
       case "needsDisc":
         return "Needs your Brawl disc image: choose it in Settings > Game first.";
       case "notInstalled":
