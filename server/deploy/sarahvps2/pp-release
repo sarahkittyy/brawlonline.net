@@ -297,6 +297,8 @@ publish_client() { # dir
     install -m 0644 "$f" "$upd/.$n.tmp"
     mv -f "$upd/.$n.tmp" "$upd/$n"
   done
+  # On the CDN before any feed names them, so the release's rush downloads from Cloudflare.
+  cdn_sync
   for f in "$STAGE"/latest*.yml; do
     n=$(basename "$f")
     install -m 0644 "$f" "$upd/.$n.tmp"
@@ -308,7 +310,15 @@ publish_client() { # dir
   link_stable "$upd" "$dl" latest-linux-arm64.yml '*-arm64.AppImage' BrawlOnline-arm64.AppImage
   link_stable "$upd" "$dl" latest-mac.yml '*.dmg' BrawlOnline.dmg
   prune_client "$upd"
+  cdn_sync # the stable names now link the new version; old versions leave the bucket
   echo "published $count files from $src"
+}
+
+# pp-cdn-sync (installed with /etc/pp-cdn/r2.env) copies the new files to the R2 bucket behind
+# cdn.brawlonline.net and redirects them there. A failure only means this server serves them.
+cdn_sync() {
+  [ -x /usr/local/sbin/pp-cdn-sync ] || return 0
+  /usr/local/sbin/pp-cdn-sync --fast || echo "pp-release: pp-cdn-sync failed; this server serves the files" >&2
 }
 
 link_stable() { # updir dldir feed glob stable

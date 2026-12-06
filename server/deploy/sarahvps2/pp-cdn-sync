@@ -1,0 +1,174 @@
+#!/bin/bash
+# pp-cdn-sync: copy the site's big downloads to the Cloudflare R2 bucket behind cdn.brawlonline.net
+# and point nginx at them, so players download installers and Other Games packs from Cloudflare
+# instead of this server's 1 Gbit link (Sarah's board, 2026-12-06: "i think we are saturating the
+# vps's upload on every update"). Installed to /usr/local/sbin/pp-cdn-sync (root:root 0755); run by
+# pp-cdn-sync.timer every 5 minutes and by pp-release client while it publishes.
+#
+#   sudo pp-cdn-sync            upload, rewrite the redirect map, reload nginx, delete stale objects
+#   sudo pp-cdn-sync --fast     the same without the upload bandwidth limit (pp-release)
+#   sudo pp-cdn-sync --off      empty the redirect map (everything is served by this server again)
+#   sudo pp-cdn-sync --dry-run  print what would be uploaded and the map it would write; no changes
+#
+# What goes to the bucket: every file of 1 MiB or more under updates/launcher/, updates/pplus/ and
+# downloads/games/, by the same path (the launcher installers, Other Games packs and launcher
+# files, Project+ replay blobs). Feeds and catalogs (*.yml, *.json) and small files stay here.
+# Every path in those folders is a versioned name, so the bucket's objects never change in place.
+# The website's stable names (downloads/BrawlOnline-Setup.exe and the like, hard links into
+# updates/launcher/) redirect to the versioned object they are linked to.
+#
+# nginx: /etc/nginx/pp-cdn.map (included by the site's `map $uri $brawl_cdn_url`) lists each path
+# with its CDN address; the site answers those paths with a 302 there. A file is listed only when
+# the bucket holds it at the right size and (for a new entry) the public CDN answers 200 with that
+# size, so a file still uploading, or a bucket/domain that is not set up, keeps coming from here.
+# The address carries ?v=<mtime> so a file published again under the same name is a new cache key.
+# Launchers follow the redirect: electron-updater, and Node's fetch for game packs (Range kept).
+#
+# Credentials: /etc/pp-cdn/r2.env (root 0600): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
+# R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on the bucket), R2_BUCKET,
+# CDN_BASE (https://cdn.brawlonline.net). Without the file the script does nothing.
+set -euo pipefail
+umask 022
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+WWW=/var/www/brawlonline
+ENV=/etc/pp-cdn/r2.env
+MAP=/etc/nginx/pp-cdn.map
+LOCK=/run/pp-cdn-sync.lock
+MIN_BYTES=$((1 << 20))
+BWLIMIT=40M # the timer's uploads leave most of the link to players; --fast lifts it
+
+die() { echo "pp-cdn-sync: $*" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || die "run with sudo"
+
+mode=sync
+case "${1:-}" in
+  "") ;;
+  --fast) BWLIMIT=0 ;;
+  --off) mode=off ;;
+  --dry-run) mode=dry ;;
+  *) sed -n '7,11p' "$0"; exit 2 ;;
+esac
+
+exec 9>"$LOCK"
+flock 9
+
+reload_nginx() { # new map file: install it, test, reload; put the old one back if nginx refuses it
+  local new="$1"
+  if [ -f "$MAP" ] && cmp -s "$new" "$MAP"; then rm -f "$new"; return 0; fi
+  [ -f "$MAP" ] && cp -p "$MAP" "$MAP.prev"
+  mv -f "$new" "$MAP"
+  if ! nginx -t -q 2>/dev/null; then
+    if [ -f "$MAP.prev" ]; then mv -f "$MAP.prev" "$MAP"; else : >"$MAP"; fi
+    die "nginx -t failed with the new map; the previous one is back"
+  fi
+  systemctl reload nginx
+  echo "nginx reloaded: $(grep -c '^"' "$MAP" || true) paths served by the CDN"
+}
+
+if [ "$mode" = off ]; then
+  tmp=$(mktemp "$MAP.XXXXXX")
+  echo "# pp-cdn-sync --off $(date -u +%FT%TZ): nothing is redirected" >"$tmp"
+  chmod 0644 "$tmp"
+  reload_nginx "$tmp"
+  exit 0
+fi
+
+if [ -f "$ENV" ]; then
+  # shellcheck disable=SC1090
+  . "$ENV"
+elif [ "$mode" = dry ]; then
+  R2_ACCOUNT_ID=- R2_ACCESS_KEY_ID=- R2_SECRET_ACCESS_KEY=- R2_BUCKET=- CDN_BASE=https://cdn.brawlonline.net
+else
+  echo "pp-cdn-sync: no $ENV, nothing to do"; exit 0
+fi
+: "${R2_ACCOUNT_ID:?} ${R2_ACCESS_KEY_ID:?} ${R2_SECRET_ACCESS_KEY:?} ${R2_BUCKET:?} ${CDN_BASE:?}"
+if [ "$mode" != dry ] && grep -q CHANGE_ME "$ENV" 2>/dev/null; then echo "pp-cdn-sync: $ENV is not filled in, nothing to do"; exit 0; fi
+CDN_BASE=${CDN_BASE%/}
+export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONFIG_R2_ACL=private
+export RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+export RCLONE_CONFIG_R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+export RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true # a token for one bucket may not create or list buckets
+RCLONE=(rclone --config /dev/null --stats 0 --retries 3)
+
+work=$(mktemp -d /var/tmp/pp-cdn-sync.XXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+
+# Local files: "path size mtime inode" (path relative to $WWW). Only plain names, so a path needs
+# no escaping in the map or the URL.
+(cd "$WWW" && find updates/launcher updates/pplus downloads/games -type f -size +$((MIN_BYTES - 1))c \
+  ! -name '.*' ! -name '*.yml' ! -name '*.json' -printf '%p %s %T@ %i\n' 2>/dev/null) |
+  awk '$1 ~ /^[A-Za-z0-9._\/-]+$/ { split($3, t, "."); print $1, $2, t[1], $4 }' | sort >"$work/local"
+cut -d' ' -f1 "$work/local" >"$work/upload"
+
+if [ "$mode" = dry ]; then
+  echo "would upload ($(wc -l <"$work/upload") files, $(awk '{s+=$2} END {printf "%.1f GB", s/1e9}' "$work/local")):"
+  cat "$work/upload"
+else
+  bw=()
+  [ "$BWLIMIT" != 0 ] && bw=(--bwlimit "$BWLIMIT")
+  "${RCLONE[@]}" copy "${bw[@]}" --files-from-raw "$work/upload" --header-upload \
+    "Cache-Control: public, max-age=31536000, immutable" "$WWW" "r2:$R2_BUCKET" ||
+    echo "pp-cdn-sync: some uploads failed; those files stay on this server" >&2
+fi
+
+# What the bucket holds: "path size".
+if [ "$mode" = dry ]; then
+  awk '{print $1, $2}' "$work/local" >"$work/remote"
+else
+  "${RCLONE[@]}" lsf -R --files-only --format ps --separator ' ' "r2:$R2_BUCKET" | sort >"$work/remote"
+fi
+
+old_targets=""
+[ -f "$MAP" ] && old_targets=$(sed -n 's/^"[^"]*" "\([^"]*\)";$/\1/p' "$MAP")
+
+# A new address is checked through the public CDN before nginx sends anyone there.
+cdn_ok() { # url size
+  local got
+  [ "$mode" = dry ] && return 0
+  grep -qxF -- "$1" <<<"$old_targets" && return 0
+  got=$(curl -fsSI --max-time 20 -o /dev/null -w '%{http_code} %header{content-length}' -- "$1" 2>/dev/null) || return 1
+  [ "$got" = "200 $2" ]
+}
+
+tmp=$(mktemp "$MAP.XXXXXX")
+chmod 0644 "$tmp"
+echo "# pp-cdn-sync $(date -u +%FT%TZ): paths served by $CDN_BASE (r2:$R2_BUCKET)" >"$tmp"
+declare -A target_of_inode=()
+skipped=0
+while read -r path size mtime inode; do
+  grep -qxF -- "$path $size" "$work/remote" || { skipped=$((skipped + 1)); continue; }
+  url="$CDN_BASE/$path?v=$mtime"
+  if ! cdn_ok "$url" "$size"; then
+    echo "pp-cdn-sync: $url does not answer 200 with $size bytes; served here" >&2
+    skipped=$((skipped + 1))
+    continue
+  fi
+  printf '"/%s" "%s";\n' "$path" "$url" >>"$tmp"
+  target_of_inode[$inode]=$url
+done <"$work/local"
+# The website's stable names: the versioned object they are a hard link of.
+for f in "$WWW"/downloads/*; do
+  [ -f "$f" ] || continue
+  n=$(basename "$f")
+  [[ "$n" =~ ^[A-Za-z0-9._-]+$ ]] || continue
+  inode=$(stat -c %i "$f")
+  [ -n "${target_of_inode[$inode]:-}" ] && printf '"/downloads/%s" "%s";\n' "$n" "${target_of_inode[$inode]}" >>"$tmp"
+done
+[ "$skipped" -gt 0 ] && echo "pp-cdn-sync: $skipped files not in the bucket yet; served here" >&2
+
+if [ "$mode" = dry ]; then
+  echo "map:"; cat "$tmp"; rm -f "$tmp"; exit 0
+fi
+reload_nginx "$tmp"
+
+# Objects no file here has any more (old launcher versions pruned by pp-release, old game
+# releases removed): deleted after nginx stopped sending anyone to them.
+[ -s "$work/upload" ] || die "no local files listed; not deleting anything from the bucket"
+cut -d' ' -f1 "$work/remote" | grep -E '^(updates/launcher|updates/pplus|downloads/games)/' |
+  grep -vxF -f "$work/upload" >"$work/stale" || true
+if [ -s "$work/stale" ]; then
+  echo "deleting $(wc -l <"$work/stale") old objects from the bucket"
+  "${RCLONE[@]}" delete --files-from-raw "$work/stale" "r2:$R2_BUCKET" ||
+    echo "pp-cdn-sync: deleting old objects failed; next run tries again" >&2
+fi

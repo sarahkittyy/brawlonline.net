@@ -1,0 +1,16 @@
+# Copies the site's big downloads to the R2 bucket behind cdn.brawlonline.net and rewrites nginx's
+# redirect map (/usr/local/sbin/pp-cdn-sync). Started by pp-cdn-sync.timer; pp-release client runs
+# the same script itself while it publishes. Root: it writes /etc/nginx/pp-cdn.map and reloads nginx.
+[Unit]
+Description=Brawl Online downloads to the CDN (R2)
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pp-cdn-sync
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h
+PrivateTmp=yes
+ProtectHome=yes
