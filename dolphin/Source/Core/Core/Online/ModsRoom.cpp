@@ -692,15 +692,18 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
   return opts;
 }
 
-bool DefersBoot()
+bool BootWaits()
 {
   // Reads the room's options (Machine's environment check) if nothing did yet.
   Machine::IsArmed();
-  {
-    std::lock_guard lk(s.mutex);
-    if (!s.deferred || s.armed)
-      return false;
-  }
+  std::lock_guard lk(s.mutex);
+  return s.deferred && !s.armed;
+}
+
+bool DefersBoot()
+{
+  if (!BootWaits())
+    return false;
   // The online connection a boot starts otherwise (GameBridge::Reset): the room opens now.
   Client::GetUser();
   Rooms::Start();

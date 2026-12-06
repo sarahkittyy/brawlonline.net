@@ -51,8 +51,13 @@ void SetCommandLine(std::string json);
 // Before boot, once the frontend's window exists (UI thread): whether the game waits to boot: a
 // lobby's host until its start, a joiner until mm says whether the room's game runs (a lobby's
 // starter then boots with the others; anyone else joins the running game). The online
-// connection, which a boot starts otherwise, starts now.
+// connection, which a boot starts otherwise, starts now: only once the controllers exist
+// (UICommon::InitControllers), as a joiner of a running game arms its session as soon as mm
+// answers, and the session reads the controller settings on the rooms thread (bug report #494).
 bool DefersBoot();
+// DefersBoot's answer without starting the online connection (the window's show() needs it
+// before the controllers start).
+bool BootWaits();
 // UI thread: the boot that waited is due (the session is armed). True once.
 bool TakeBootRequest();
 
