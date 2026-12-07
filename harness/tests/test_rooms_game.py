@@ -1877,6 +1877,94 @@ def test_room_pair_that_cannot_connect(backend: OnlineBackend, dolphin: Callable
         g.shot("02-back-in-the-room")
 
 
+def test_room_pair_whose_session_never_connects(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                                gpu_backend: str) -> None:
+    """Prod, 2026-12-07 (room WZBV, a 2v2 of four): every player's connect worked, but the
+    sessions of P2 and P4 never heard each other. After 20 s each gave up ("Could not connect to
+    players"), back on the room's CSS, while P1 and P3, who heard everyone, played the match on
+    without them ("we got into separate lobbies"). Here four games, P2 and P4 dropping each other's
+    session datagrams only (PPR_GPRB_TEST_BLOCK_PORTS): no one plays the match (P2 and P4 never
+    leave the CSS: one of them used to play it alone, unsynced), everyone is back on the room's CSS
+    with the room waiting, P2 and P4 told whom they could not reach."""
+    test = "pair-session-never-connects"
+    import secrets
+    users = [backend.create_user(f"rs{'abcd'[k]}", f"RS{'ABCD'[k]}N",
+                                 email=f"roomsn{k}-{secrets.token_hex(4)}@example.test")
+             for k in range(4)]
+    envs = [{}, {"PPR_GPRB_TEST_BLOCK_PORTS": "4"}, {}, {"PPR_GPRB_TEST_BLOCK_PORTS": "2"}]
+    gs = [_boot(dolphin, f"roomsn-{x}", backend, u, gpu_backend, test, "gameplay", artifacts=ART, env=e)
+          for x, u, e in zip("abcd", users, envs)]
+    a = gs[0]
+    _all(*[g.to_main_menu for g in gs])
+    _all(*[g.to_online_page for g in gs])
+    code = create_room(a)
+    pick(a)
+    for slot in (2, 3):
+        hand_to(a, PANEL_X[slot], -10.0)
+        a.steps("tap A 8", "wait 30")
+        until_view(a, lambda v, s=slot: v["slots"][s]["bits"] & ppom.SLOT_OPEN, f"slot {slot + 1} open")
+    hand_to(a, -23.0, 10.5)
+    _all(*[lambda g=g: to_join_room(g) for g in gs[1:]])
+    for k, g in enumerate(gs[1:], 1):
+        pick(g, right=2 * k)
+    for g in gs:
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    for k, g in enumerate(gs[1:], 1):
+        type_room_code(g, code)
+        until_view(g, lambda v: v["flags"] & ppom.RF_IN, f"player {k + 1} in the room")
+    until_view(a, lambda v: all(v["slots"][p]["bits"] & ppom.SLOT_TAKEN for p in range(4)), "all players")
+    game = room_view(a)["game"]
+    for g in gs:
+        g.steps("wait 60")
+        g.steps("tap START 8", "wait 10")
+    _wait(lambda: all(g.c.call("rooms_status")["room_game"]["active"] for g in gs), 30, "the room's game started")
+
+    # Until every game is back from the room's game: no session ever runs the match.
+    phases: list[set[str]] = [set() for _ in gs]
+    errors: list[str] = ["" for _ in gs]
+    lines: list[set[str]] = [set() for _ in gs]
+    seen: list[set[str]] = [set() for _ in gs]
+
+    def over() -> bool:
+        for k, g in enumerate(gs):
+            st = online_set.gstatus(g.c)
+            phases[k].add(st.get("phase", "?"))
+            if st.get("error"):
+                errors[k] = st["error"]
+            lines[k].add(status_line(g))
+            seen[k].add(g.scene())
+        return all(not g.c.call("rooms_status")["room_game"]["active"] for g in gs)
+
+    _wait(over, 120, "the room's game over everywhere", interval=0.2)
+    print(f"{test}: phases {phases}; errors {errors}; lines {lines}; scenes {seen}")
+    assert not any("running" in p for p in phases), phases
+    # P2 and P4 never start loading the match: with the host's setup but not every player heard, a
+    # game went into it and played it alone once its session gave up (the prod game's "one guy").
+    assert "scMelee" not in seen[1] and "scMelee" not in seen[3], seen
+    # P2 and P4 gave up on each other; P1 and P3 ended on their word.
+    assert "never heard from P4" in errors[1] and "never heard from P2" in errors[3], errors
+    assert all("left before the match: peer gave up: " in e for e in (errors[0], errors[2])), errors
+    assert "Could not connect to players: rsd" in lines[1] and "Could not connect to players: rsb" in lines[3], lines
+    for g in gs:
+        until_view(g, lambda v: v["flags"] & ppom.RF_IN and v["status"] == 0 and v["game"] == game + 1,
+                   "the room waiting for its next game", timeout=60)
+    scenes: dict[str, str] = {}
+
+    def on_css() -> bool:
+        scenes.update({g.name: g.scene() for g in gs})
+        return all(s == CSS for s in scenes.values())
+
+    try:
+        _wait(on_css, 60, "all on the room's CSS")
+    except AssertionError as e:
+        raise AssertionError(f"{e}: {scenes}") from None
+    finally:
+        for g in gs:
+            g.shot("01-back-in-the-room")
+    print(f"{test}: scenes {scenes}")
+
+
 @pytest.mark.parametrize("ports", [(0, 1, 2), (0, 1, 2, 3)], ids=["three", "four"])
 def test_room_player_quits_while_the_match_loads(backend: OnlineBackend,
                                                  dolphin: Callable[..., DolphinInstance],

@@ -2646,7 +2646,11 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   std::vector<u8> session(SessionSize(loc.version), 0);
   if (lobby.active)
   {
-    session[S_STATE] = lobby.setup_ready ? 2 : 1;
+    // The match starts loading only once this player has heard every other one: a joiner that has
+    // the host's setup but never heard another player (its connect to them failed) went into the
+    // match with its session still connecting, and played it alone, unsynced, when the session gave
+    // up (prod 2026-12-07, room WZBV: "we all left but one guy was still in there").
+    session[S_STATE] = lobby.setup_ready && lobby.connected ? 2 : 1;
     session[S_MODE] = lobby.pair_room ? MODE_PAIR : s_search_mode;
     session[S_GAME] = static_cast<u8>(lobby.game);
     session[S_LAST_WINNER] = lobby.last_winner;

@@ -413,6 +413,9 @@ struct State
   // because none of them was ever heard (Online::PEER_NEVER_HEARD_TIMEOUT_MS; Lobby::unheard).
   Clock::time_point connecting_since{};
   u8 unheard_ports = 0;
+  // Another player's session gave up on a player it never heard from before the first game
+  // started (OnPeerLeft): why this session ends too ("" while it does not).
+  std::string start_abort;
   // 2v2 (ConnectOptions::twos_splits): the end of the ready-up for the next game (from the
   // connection for game 1, from the last game's end for the others), and how the session ended
   // (TakeTwosEnd; kept until taken or the next session).
@@ -1829,9 +1832,41 @@ bool TestIpv4Dropped()
   return exists.load();
 }
 
+// Tests: PPR_GPRB_TEST_BLOCK_PORTS=<in-game ports 1-4, e.g. "4" or "2,4">: nothing the session
+// sends reaches those players, though the matchmaking connect before it did (set on both of a
+// pair: their sessions never hear each other, as P2 and P4 of room WZBV on prod, 2026-12-07).
+bool TestPortBlocked(const sf::IpAddress& to, u16 port)
+{
+  static const u8 blocked = [] {
+    u8 bits = 0;
+    if (const char* v = std::getenv("PPR_GPRB_TEST_BLOCK_PORTS"))
+    {
+      for (const char* c = v; *c; ++c)
+      {
+        if (*c >= '1' && *c < '1' + MAX_LOBBY_PLAYERS)
+          bits |= static_cast<u8>(1u << (*c - '1'));
+      }
+    }
+    return bits;
+  }();
+  if (blocked == 0)
+    return false;
+  bool hit = false;
+  ForEachPeer([&](int slot, const PeerView& p) {
+    if (((blocked >> slot) & 1) && ((p.ip && *p.ip == to && p.port == port) ||
+                                    (p.ip6 && *p.ip6 == to && p.port6 == port)))
+    {
+      hit = true;
+    }
+  });
+  return hit;
+}
+
 // A datagram to `to:port` from the socket of its family.
 sf::Socket::Status SendTo(const void* data, std::size_t size, const sf::IpAddress& to, u16 port)
 {
+  if (TestPortBlocked(to, port))
+    return sf::Socket::Status::Done;
   if (IsIpv6Handle(to))
     return s.socket6 ? s.socket6->Send(data, size, to, port) : sf::Socket::Status::Error;
   if (!s.socket)
@@ -3086,6 +3121,9 @@ bool Twos()
 // broke up (it ends because another player left: the others hear it from that player too).
 constexpr char TWOS_READY_TIMEOUT[] = "2v2 ready timeout";
 constexpr char TWOS_GROUP_ENDED[] = "2v2 group ended";
+// The error (and so the leave reason) of a session that gave up on players it never heard from:
+// its connect to them failed. Another session ending on it passes the words on in its own.
+constexpr char NEVER_HEARD_FROM[] = "never heard from ";
 
 // A player as a 2v2 notice names them: their display name (their state messages'), else "P<n>".
 std::string PeerName(int slot)
@@ -3149,6 +3187,29 @@ void OnPeerLeft(int slot, const std::string& reason)
     // ones ready, as between games).
     const bool search = NextGame() <= 1 || LockedFor(s.local_lock, NextGame());
     EndTwos(search ? TwosEndKind::Search : TwosEndKind::Idle, std::move(text));
+  }
+  // A match of 3-4 whose first game has not started: the player left because its connect to
+  // another one failed (its session never heard from that player). The players who heard
+  // everyone played on without the two (prod 2026-12-07, room WZBV: P2 and P4 never heard each
+  // other and were back on the room's CSS, "Could not connect", while P1 and P3 played the 2v2 as
+  // a 1v1). They play together or not at all, as when the connect fails before the session
+  // (Rooms' room-unreachable): this session ends too, and tells the others. A player who quits
+  // while the match loads still leaves the others to play (test_room_player_quits_while_the_match_loads).
+  int session_players = 1;
+  ForEachPeer([&](int, const PeerView&) { ++session_players; });
+  if (!Twos() && session_players >= 3 && s.match_index == 0 && s.start_abort.empty() &&
+      reason.find(NEVER_HEARD_FROM) != std::string::npos &&
+      (s.phase == Phase::Connecting || s.phase == Phase::Connected || s.phase == Phase::Barrier))
+  {
+    s.start_abort = PeerData::LeaveReason(
+        fmt::format("P{} left before the match: {}", slot + 1, reason));
+    WARN_LOG_FMT(BRAWLBACK, "gprb: {}: the match does not start without them", s.start_abort);
+    // At the barrier the game's thread ends it (OnLoopTop); before, the network thread does.
+    if (s.phase != Phase::Barrier)
+    {
+      s.error = s.start_abort;
+      s.phase = Phase::Error;
+    }
   }
 }
 
@@ -4089,8 +4150,12 @@ void NetThread()
           WARN_LOG_FMT(BRAWLBACK, "gprb: nothing from {} in {} ms since the session began",
                        list, Online::PEER_NEVER_HEARD_TIMEOUT_MS);
           s.unheard_ports = unheard;
-          s.error = "never heard from " + list;
+          s.error = NEVER_HEARD_FROM + list;
           s.phase = Phase::Error;
+          // The others hear why at once: a room's game of 3-4 ends on it (OnPeerLeft). Waiting for
+          // the tick below, the room had often stopped the session first (Stop's leave: no reason),
+          // and the others played on (prod 2026-12-07: P2's leave came without one).
+          SendLeave(s.error);
         }
       }
       if (s.peer_left && (s.phase == Phase::Connected || s.phase == Phase::Connecting))
@@ -9134,6 +9199,7 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   s.recovery = {};
   s.quit_left = false;
   s.unheard_ports = 0;
+  s.start_abort.clear();
   s.twos_ready_until.reset();
   s.twos_end = {};
   auto socket4 = std::make_unique<MarkableUdpSocket>();
@@ -9484,8 +9550,9 @@ void Stop()
     // backend's stops leave it. StopPlayback ends it.
     if (s.mode == Mode::Playback)
       return;
-    // Leaving tells the peer at once, so it does not wait for the 7.2 s silence timeout.
-    SendLeave("");
+    // Leaving tells the peer at once, so it does not wait for the 7.2 s silence timeout; a session
+    // that gave up says why (OnPeerLeft reads it).
+    SendLeave(s.phase == Phase::Error ? std::string_view(s.error) : std::string_view());
     s.quit_left = false;
     if (InMatchPhase())
     {
@@ -11716,6 +11783,9 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     PeerView* hp = HostPeer();
     if (differs.empty() && HostSlot() != s.barrier_host)
       differs = "the host left before the match started";
+    // A player could not connect to another (OnPeerLeft): no one plays this match.
+    if (differs.empty() && !s.start_abort.empty())
+      differs = s.start_abort;
     // Tests (PPR_GPRB_TEST_GIVE_UP=<port 1-4>): that player's barrier gives up as a failed check
     // would, so the others' reaction can be seen: once every other player is at the barrier too,
     // as a setup check can only fail then (the others wait there when it does).
