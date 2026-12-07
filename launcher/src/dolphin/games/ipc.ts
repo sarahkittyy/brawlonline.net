@@ -11,6 +11,12 @@ export const ipc_gamesInstall = makeEndpoint.main(
   <{ ok: true; state: GamesState } | { ok: false; cancelled: boolean; message: string }>_,
 );
 
+export const ipc_gamesInstallRelease = makeEndpoint.main(
+  "games_installRelease",
+  <{ id: string; release: string }>_,
+  <{ ok: true; state: GamesState } | { ok: false; cancelled: boolean; message: string }>_,
+);
+
 export const ipc_gamesCancel = makeEndpoint.main("games_cancel", <EmptyPayload>_, <SuccessPayload>_);
 
 export const ipc_gamesRemove = makeEndpoint.main("games_remove", <{ id: string }>_, <SuccessPayload>_);

@@ -52,6 +52,26 @@ export async function installGame(id: string): Promise<boolean> {
   }
 }
 
+/**
+ * Downloads an older release of a catalog game beside it, for a replay played on it (the newest is `installGame`).
+ * Resolves to whether it is here; a failure is shown as `installGame`'s are.
+ */
+export async function installGameRelease(id: string, release: string): Promise<boolean> {
+  try {
+    useGames.setState({ state: await window.electron.games.installRelease(id, release) });
+    return true;
+  } catch (err) {
+    if (!(err as { cancelled?: boolean }).cancelled) {
+      log.warn(err);
+      const name = useGames.getState().state?.games.find((e) => e.game.id === id)?.game.name;
+      const message = err instanceof Error ? err.message : String(err);
+      createNotificationClient().showError(name ? `${name} ${release}: ${message}` : message);
+    }
+    await refreshGames(false);
+    return false;
+  }
+}
+
 export const cancelGameDownload = () => void window.electron.games.cancel().catch(log.warn);
 
 export async function removeGame(id: string): Promise<void> {

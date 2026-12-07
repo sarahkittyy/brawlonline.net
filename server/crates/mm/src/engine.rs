@@ -429,6 +429,9 @@ pub struct MatchRecord {
     pub room: Option<common::db::MatchRoom>,
     /// The build of the game it is played on (`crate::games`): empty for P+.
     pub game: String,
+    /// Its Ranked ladder (`Games::ladder`, `mm_matches.ladder`): the game's, or an older release's
+    /// that a new release carries on; empty for P+.
+    pub ladder: String,
     /// 2v2: each player's pair (`mm_matches.pairs`), in `players` order: 0 searched alone, else the
     /// same number for two who queued together. Zeros in every other mode.
     pub pairs: [u8; 4],
@@ -624,6 +627,8 @@ struct Waiting {
     addr6: Option<SocketAddrV6>,
     /// The build of the game ([`ClientBuild::game`]): only tickets of one build are paired.
     game: String,
+    /// Its Ranked ladder ([`crate::games::Games::ladder`]): the key of the player's rating of it.
+    ladder: String,
 }
 
 /// An online connection: a running, logged-in game (rooms, the online count).
@@ -853,7 +858,7 @@ fn hello_ok((layout, game): (Option<common::rooms::Layout>, Option<String>)) -> 
 /// Unranked one in Unranked.
 fn queue_rating(ranked: bool, w: &Waiting) -> f64 {
     if ranked {
-        w.user.ranked_standing(&w.game).0
+        w.user.ranked_standing(&w.ladder).0
     } else {
         w.user.unranked_rating
     }
@@ -2411,6 +2416,7 @@ impl Engine {
             requeue: p.twos.as_ref().is_some_and(|t| t.requeue),
             addr6: self.ipv6_seen.get(p.ipv6_token.as_deref().unwrap_or_default()).map(|(a, _)| *a),
             ipv6_token: p.ipv6_token.clone(),
+            ladder: self.cfg.games.ladder(&p.client.game),
             game: p.client.game.clone(),
         });
         self.fail_room_tickets(out);
@@ -2443,7 +2449,7 @@ impl Engine {
                 self.ranked_ping_declined(now, uid, *other, after.as_deref());
             }
             let rating = self.conns.get(&conn).and_then(|c| match &c.state {
-                State::Waiting(w) => Some(w.user.ranked_standing(&w.game).0),
+                State::Waiting(w) => Some(w.user.ranked_standing(&w.ladder).0),
                 _ => None,
             });
             tracing::info!(conn, %code, %region, ?loc, ?rating, queued = self.ranked.len() + 1, "ranked ticket waiting");
@@ -2556,6 +2562,7 @@ impl Engine {
                 mode: Mode::Teams,
                 target: party.clone(),
                 started: wall,
+                ladder: self.cfg.games.ladder(&p.client.game),
                 game: p.client.game.clone(),
                 lan: p.lan,
                 region,
@@ -2610,6 +2617,7 @@ impl Engine {
                 mode: Mode::Teams,
                 target: room.clone(),
                 started: wall,
+                ladder: self.cfg.games.ladder(&p.client.game),
                 game: p.client.game.clone(),
                 lan: p.lan,
                 region,
@@ -2660,6 +2668,7 @@ impl Engine {
                 stages: rec.stages,
                 region: regions.join("+"),
                 room: Some(rec.room),
+                ladder: self.cfg.games.ladder(&rec.game),
                 game: rec.game,
                 pairs: [0; 4],
             }));
@@ -3194,7 +3203,7 @@ impl Engine {
                 chat_messages: common::DEFAULT_CHAT_MESSAGES.iter().map(|s| s.to_string()).collect(),
                 // Slippi sends each player's rank with a ranked match; the rating is all we have.
                 rank: (mode == Mode::Ranked).then(|| {
-                    let (rating, sets) = w.user.ranked_standing(&w.game);
+                    let (rating, sets) = w.user.ranked_standing(&w.ladder);
                     Rank { rating: rating as f32, update_count: sets.max(0) as u32, global_placement: 0, regional_placement: 0 }
                 }),
                 is_bot: false,
@@ -3298,6 +3307,7 @@ impl Engine {
             stages: rules.stages.clone(),
             region,
             room: None,
+            ladder: self.cfg.games.ladder(&game),
             game,
             pairs,
         }));

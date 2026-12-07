@@ -30,6 +30,12 @@ export type PlusFamilyBuild = {
    * plays online with Dolphin's MMU emulation off, whatever its own game settings say (REX ships
    * them on; docs/design/pplus-mods.md §3). */
   ownLauncher?: true;
+  /** Its game in Other Games' catalog (`rex-raturdays-te`), and the catalog's release it is ("1.1.1"; none: the
+   * catalog's newest). A replay of a release the catalog has as an older one gets that release for it. */
+  catalogId?: string;
+  catalogRelease?: string;
+  /** An older release kept for its replays: mm plays it no more. */
+  retired?: true;
 };
 
 /**
@@ -45,6 +51,9 @@ export const PLUS_FAMILY_BUILDS: readonly PlusFamilyBuild[] = (
     folder: string;
     codes?: string[];
     ownLauncher?: boolean;
+    catalogId?: string;
+    catalogRelease?: string;
+    retired?: boolean;
   }[]
 )
   .slice(1)
@@ -54,7 +63,12 @@ export const PLUS_FAMILY_BUILDS: readonly PlusFamilyBuild[] = (
     folder: g.folder,
     codes: g.codes ?? [],
     ...(g.ownLauncher ? { ownLauncher: true as const } : {}),
-  }));
+    ...(g.catalogId ? { catalogId: g.catalogId } : {}),
+    ...(g.catalogRelease ? { catalogRelease: g.catalogRelease } : {}),
+    ...(g.retired ? { retired: true as const } : {}),
+  }))
+  // A retired release may have the codes of the release after it: that one is the card's build.
+  .sort((a, b) => Number(!!a.retired) - Number(!!b.retired));
 
 /** The codesets of a build's folder, in the key's order. */
 export const CODESETS = ["NETPLAY.GCT", "NETBOOST.GCT", "RSBE01.GCT", "BOOST.GCT"] as const;

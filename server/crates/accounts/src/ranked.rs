@@ -281,11 +281,14 @@ struct MatchRow {
     end_reason: Option<String>,
     /// The build of the game it was played on: empty for P+ (`migrations/0054_match_game.sql`).
     game: String,
+    /// The Ranked ladder it counts on: the game's, or an older release's (`migrations/0059_match_ladder.sql`;
+    /// empty: the game's).
+    ladder: String,
 }
 
 async fn match_row(pool: &PgPool, match_id: &str) -> sqlx::Result<Option<MatchRow>> {
     sqlx::query_as(
-        "SELECT mode, players, created_at, status, winner, end_reason, game FROM mm_matches WHERE match_id = $1",
+        "SELECT mode, players, created_at, status, winner, end_reason, game, ladder FROM mm_matches WHERE match_id = $1",
     )
     .bind(match_id)
     .fetch_optional(pool)
@@ -380,7 +383,7 @@ pub async fn settle(
 ) -> sqlx::Result<Option<Outcome>> {
     let mut tx = pool.begin().await?;
     let row: Option<MatchRow> = sqlx::query_as(
-        "SELECT mode, players, created_at, status, winner, end_reason, game FROM mm_matches WHERE match_id = $1 FOR UPDATE",
+        "SELECT mode, players, created_at, status, winner, end_reason, game, ladder FROM mm_matches WHERE match_id = $1 FOR UPDATE",
     )
     .bind(match_id)
     .fetch_optional(&mut *tx)
@@ -403,9 +406,10 @@ pub async fn settle(
 
     let scores = ranked::scores(players, &outcome);
     if scores.iter().any(Option::is_some) {
-        // The set's game: its own ratings (P+'s are ''). Rows for first-timers, then both rows
-        // locked in uid order (no deadlock between two sets that share a player).
-        let game = row.game.as_str();
+        // The set's game: its own ratings (P+'s are ''), on its ladder (a new release of a mod carries on its
+        // older release's). Rows for first-timers, then both rows locked in uid order (no deadlock between two
+        // sets that share a player).
+        let game = if row.ladder.is_empty() { row.game.as_str() } else { row.ladder.as_str() };
         let mut sorted = players;
         sorted.sort();
         sqlx::query(

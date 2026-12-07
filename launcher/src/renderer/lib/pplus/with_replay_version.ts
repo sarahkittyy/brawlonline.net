@@ -2,11 +2,11 @@
 // main says what a request needs (ReplayPlayResult); this asks the player, shows the download and
 // the card being made, and plays. Rendering goes through `withRenderVersion` the same way (with no
 // "anyway": a clip is rendered on its own release or not at all).
-import { ONLINE_GAMES } from "@common/online_games";
+import { buildCatalogRelease } from "@common/online_games";
 import { pplusReleaseLabel } from "@common/pplus_releases";
 import type { RenderJobInfo, RenderResult, ReplayPlayChoice, ReplayPlayResult } from "@dolphin/types";
 
-import { installGame } from "@/lib/games/use_games";
+import { installGame, installGameRelease, useGames } from "@/lib/games/use_games";
 
 import type { AskAnswer, VersionPurpose } from "./replay_version_dialog";
 import {
@@ -23,7 +23,17 @@ type NeedsFiles = Extract<ReplayPlayResult, { status: "needs-files" }>;
 
 /** The catalog's id of an unplayable replay's mod (Other Games has it to download), or null. */
 const modCatalogId = (r: Extract<ReplayPlayResult, { status: "unplayable" }>): string | null =>
-  (r.mod && r.game && ONLINE_GAMES.find((g) => g.id === r.game)?.catalogId) || null;
+  (r.mod && r.game && buildCatalogRelease(r.game)?.catalogId) || null;
+
+/**
+ * Gets the mod an unplayable replay was played on: the catalog's release of it the replay names (an older one is
+ * kept beside the game, for its replays), else the catalog's newest.
+ */
+async function downloadReplayMod(r: Extract<ReplayPlayResult, { status: "unplayable" }>, catalogId: string) {
+  const release = r.game ? buildCatalogRelease(r.game)?.release ?? null : null;
+  const newest = useGames.getState().state?.games.find((e) => e.game.id === catalogId)?.game.release;
+  return release && release !== newest ? installGameRelease(catalogId, release) : installGame(catalogId);
+}
 
 /**
  * Gets `need.release` ready (asks first). Resolves to `ready`, `current`
@@ -101,7 +111,7 @@ export async function withReplayVersion(
       // A mod the catalog has: its download (the sidebar shows it), then the replay on it.
       if (next === "download" && catalogId) {
         downloaded = true;
-        if (!(await installGame(catalogId))) {
+        if (!(await downloadReplayMod(result, catalogId))) {
           return null; // installGame said why
         }
         result = await call("auto");
@@ -148,7 +158,7 @@ export async function withRenderVersion(
       });
       closeReleaseDialog();
       downloaded ||= next === "download";
-      if (next === "download" && catalogId && (await installGame(catalogId))) {
+      if (next === "download" && catalogId && (await downloadReplayMod(result, catalogId))) {
         result = await call("auto");
         continue;
       }

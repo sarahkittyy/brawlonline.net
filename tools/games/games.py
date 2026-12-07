@@ -10,11 +10,15 @@ here, and the launcher only ever reads one thing: a *store*, a folder of plain f
       <id>/<release>/launcher.bin       the launcher file
       <id>/<release>/card.index         the card's chunks: a hash, and where each is in the pack
       <id>/<release>/card.pack.000 ..   the chunks, each deflated on its own, in parts a host can take
+      <id>/<release>/card.files         the card as its files: pieces by hash, where each goes, which pack has it
+      <id>/<release>/files.pack.000 ..  the pieces no earlier release of the game has (docs/design/mod-releases.md)
       <id>/save-<hash>.bin              the save the game starts from (its makers' own), its files deflated as one
 
-The card is cut into 64 KiB chunks. A launcher that has an older release of the card keeps the chunks that did not
-change and fetches the others by Range requests, so an update costs what changed and no launcher release is needed
-for it: publishing writes a new release beside the old one and points catalog.json at it.
+The card is cut into 64 KiB chunks (card.index), and also into its files (card.files). A launcher that has an older
+release of the card keeps what did not change and fetches the rest by Range requests, so an update costs what
+changed and no launcher release is needed for it: publishing writes a new release beside the old one and points
+catalog.json at it. The release it replaces stays in the catalog's `releases` (its card.files; its chunks' pack is
+deleted), for the replays played on it.
 
 Where players download a game from is the catalog's to say, game by game (docs/design/play-anything.md section 0.3):
 its makers' own downloads (`sources`: a zip, of which the launcher fetches only the two files by Range requests, or
@@ -35,6 +39,9 @@ catalog: then only card.index (to check the download against) is ours to serve; 
     python tools/games/games.py save --store <dir> --id rex <link, archive or folder>
                                                                         the save the game starts from, out of its makers'
                                                                         download (their rules: items off)
+    python tools/games/games.py files --store <dir> --id rex [--card sd.raw]
+                                                                        the newest release's card.files, if it has none
+                                                                        (publish makes it, and keeps older releases)
     python tools/games/games.py check --store <dir> [--id rex]          rebuild each card from the store and compare
     python tools/games/games.py covers --store <dir> RSBE01 RMCE01      discs' box art for the list, by game ID
     python tools/games/games.py art --store <dir> --id rex --art x.png  change a game's picture
@@ -257,6 +264,365 @@ def card_chunks(folder: Path):
     finally:
         for h in handles:
             h.close()
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The card as its files (card.files): what releases share
+# ---------------------------------------------------------------------------------------------------------------
+#
+# card.index cuts the card into 64 KiB chunks from its first byte, and no two releases of a mod share one: a card
+# made again starts its files elsewhere (Raturdays 1.1.1 and 1.2.0 BETA: 0 of 76,788 chunks). So a release is also
+# described by its files (Sarah's board, 2026-12-07: "could we diff by files on the sd card or something, rather than
+# blocks in a specific order?"). Each file of the card is cut into 1 MiB pieces from its own first byte, wherever it
+# is on the card; whatever no file holds (the FAT, the folders, free space, the ends of files' last clusters) is cut
+# along the card's 64 KiB boundaries. A piece is named by the hash of its bytes, and is where the card has it (its
+# runs; a file in clusters here and there is several). Between those two releases 9,377 of 10,461 files are the
+# same: the new release costs 1.38 GB packed instead of 3.99.
+#
+# Pieces are stored once per game: a release's own folder packs only the pieces no earlier release has
+# (files.pack.NNN, a piece never split between two), and its card.files names the packs of every piece it needs. So
+# every release of a game stays (replays play on the release they were played on), each costing what it changed.
+#
+# card.files, zlib: head (FILES_HEAD), then each piece (PIECE_HEAD) and its places: a count of runs, then the runs
+# (RUN: offset on the card, length). The places of all pieces cover the card exactly once.
+
+FILES_MAGIC = b"BOGF"
+FILES_VERSION = 1
+FILE_PIECE = 1024 * 1024
+REST_PIECE = 64 * 1024
+FILES_HEAD = struct.Struct("<4sIQIIII")  # magic, version, card bytes, packs, pieces, file piece bytes, rest piece bytes
+PIECE_HEAD = struct.Struct("<16sIHHIQI")  # hash, bytes, pack, flags, packed length, offset in the pack, places
+RUN = struct.Struct("<QI")  # offset on the card, length
+NO_PACK = 0xFFFF  # an all-zero piece: in no pack
+PIECE_STORED = 1  # the piece is in its pack as it is (deflating it saved nothing)
+
+
+def _fat_image(card: Path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdcard"))
+    import fat32  # noqa: E402 (tools/sdcard)
+
+    return fat32, fat32.Fat32(open(card, "rb"))
+
+
+def card_layout(card: Path) -> tuple[int, list[list[tuple[int, int]]]]:
+    """The card cut into pieces (see above): (card bytes, each piece's runs on the card). A file the FAT does not
+    hold whole (a chain shorter than the file, clusters another file has too) is left to the rest."""
+    size = card.stat().st_size
+    fat32, img = _fat_image(card)
+    try:
+        cs = img.cluster_size
+        used = bytearray(img.cluster_count + 2)
+        pieces: list[list[tuple[int, int]]] = []
+        covered: list[tuple[int, int]] = []
+        dirs, seen = [img.root_cluster], {img.root_cluster}
+        while dirs:
+            for entry in img.list_dir(dirs.pop()):
+                first = entry.first_cluster
+                if entry.is_dir:
+                    if first >= 2 and first not in seen:
+                        seen.add(first)
+                        dirs.append(first)
+                    continue
+                if entry.size == 0:
+                    continue
+                try:
+                    chain = img.chain(first)
+                except fat32.FatError:
+                    continue
+                need = (entry.size + cs - 1) // cs
+                if len(chain) < need or any(used[c] for c in chain[:need]):
+                    continue
+                runs: list[tuple[int, int]] = []
+                for c in chain[:need]:
+                    used[c] = 1
+                    offset = img.cluster_offset(c)
+                    if runs and runs[-1][0] + runs[-1][1] == offset:
+                        runs[-1] = (runs[-1][0], runs[-1][1] + cs)
+                    else:
+                        runs.append((offset, cs))
+                extra = need * cs - entry.size
+                runs[-1] = (runs[-1][0], runs[-1][1] - extra)
+                if runs[-1][0] + runs[-1][1] > size:
+                    continue
+                covered.extend(runs)
+                # The file's bytes in FILE_PIECE pieces from its own start.
+                piece: list[tuple[int, int]] = []
+                room = FILE_PIECE
+                for offset, length in runs:
+                    while length:
+                        take = min(room, length)
+                        if piece and piece[-1][0] + piece[-1][1] == offset:
+                            piece[-1] = (piece[-1][0], piece[-1][1] + take)
+                        else:
+                            piece.append((offset, take))
+                        offset, length, room = offset + take, length - take, room - take
+                        if room == 0:
+                            pieces.append(piece)
+                            piece, room = [], FILE_PIECE
+                if piece:
+                    pieces.append(piece)
+    finally:
+        img.f.close()
+    # The rest of the card, along its REST_PIECE boundaries.
+    covered.sort()
+    gaps: list[tuple[int, int]] = []
+    at = 0
+    for offset, length in covered:
+        if offset > at:
+            gaps.append((at, offset - at))
+        at = max(at, offset + length)
+    if at < size:
+        gaps.append((at, size - at))
+    window, rest = -1, None
+    for offset, length in gaps:
+        while length:
+            w = offset // REST_PIECE
+            take = min(length, (w + 1) * REST_PIECE - offset)
+            if w != window:
+                window, rest = w, []
+                pieces.append(rest)
+            rest.append((offset, take))
+            offset, length = offset + take, length - take
+    pieces.sort(key=lambda p: p[0][0])
+    return size, pieces
+
+
+def read_files(raw: bytes) -> tuple[int, int, list[tuple[bytes, int, int, int, int, int, list[list[tuple[int, int]]]]]]:
+    """A card.files: (card bytes, packs, [(hash, bytes, pack, flags, packed length, offset, places)])."""
+    data = zlib.decompress(raw)
+    magic, version, size, packs, count, file_piece, rest_piece = FILES_HEAD.unpack_from(data, 0)
+    if magic != FILES_MAGIC or version != FILES_VERSION:
+        raise SystemExit("not a card.files this tool reads")
+    at = FILES_HEAD.size
+    pieces = []
+    for _ in range(count):
+        digest, length, pack, flags, packed, offset, places = PIECE_HEAD.unpack_from(data, at)
+        at += PIECE_HEAD.size
+        runs_of = []
+        for _ in range(places):
+            (n,) = struct.unpack_from("<I", data, at)
+            at += 4
+            runs_of.append([RUN.unpack_from(data, at + i * RUN.size) for i in range(n)])
+            at += n * RUN.size
+        pieces.append((digest, length, pack, flags, packed, offset, runs_of))
+    if at != len(data):
+        raise SystemExit("a card.files with bytes after its last piece")
+    return size, packs, pieces
+
+
+def known_pieces(store: Path, entries: list[dict]) -> dict[bytes, tuple[str, int, int, int]]:
+    """The pieces of releases already in the store (their card.files): hash -> (pack file, offset, packed length,
+    flags)."""
+    known: dict[bytes, tuple[str, int, int, int]] = {}
+    for entry in entries:
+        card = entry.get("card", {})
+        if "files" not in card:
+            continue
+        packs = [p["file"] for p in card.get("packs", [])]
+        _, count, pieces = read_files((store / card["files"]["file"]).read_bytes())
+        if count != len(packs):
+            raise SystemExit(f"{card['files']['file']}: its packs are not the catalog's")
+        for digest, _, pack, flags, packed, offset, _ in pieces:
+            if pack != NO_PACK and digest not in known:
+                known[digest] = (packs[pack], offset, packed, flags)
+    return known
+
+
+class PiecePacks:
+    """A release's own packs (files.pack.NNN): parts of at most `part_bytes`, no piece split between two."""
+
+    def __init__(self, store: Path, base: str, part_bytes: int):
+        self.store, self.base, self.part_bytes = store, base, part_bytes
+        self.parts: list[str] = []
+        self.file = None
+        self.written = 0
+
+    def write(self, data: bytes) -> tuple[str, int]:
+        if self.file is None or (self.file.tell() > 0 and self.file.tell() + len(data) > self.part_bytes):
+            if self.file:
+                self.file.close()
+            self.parts.append(f"{self.base}files.pack.{len(self.parts):03d}")
+            self.file = open(self.store / self.parts[-1], "wb")
+        offset = self.file.tell()
+        self.file.write(data)
+        self.written += len(data)
+        return self.parts[-1], offset
+
+    def close(self) -> None:
+        if self.file:
+            self.file.close()
+            self.file = None
+
+
+def _hash_piece(view, runs, known) -> tuple[bytes, int, bytes | None, bool]:
+    """(hash, bytes, bytes for a pack or None, stored as it is); None for an all-zero piece or one already packed."""
+    data = b"".join(view[o:o + n] for o, n in runs)
+    digest = chunk_hash(data)
+    if not any(data):
+        return digest, len(data), None, False
+    if digest in known:
+        return digest, len(data), None, False
+    deflater = zlib.compressobj(6, zlib.DEFLATED, -15)
+    packed = deflater.compress(data) + deflater.flush()
+    if len(packed) >= len(data):
+        return digest, len(data), data, True
+    return digest, len(data), packed, False
+
+
+def pack_files(card: Path, store: Path, base: str, known: dict, part_bytes: int = PART_BYTES, progress=None) -> dict:
+    """The card's card.files into `store/base`, and the pieces no earlier release has into its packs; what the
+    catalog says of them (`files`, `packs`: every pack a piece is in, `download`: what a first install fetches)."""
+    import mmap
+
+    started = time.time()
+    size, layout = card_layout(card)
+    known = dict(known)
+    pieces: dict[bytes, list] = {}  # hash -> [bytes, pack file or None, offset, packed, flags, places]
+    packs = PiecePacks(store, base, part_bytes)
+    total = sum(n for runs in layout for _, n in runs)
+    if total != size:
+        raise SystemExit(f"the pieces of {card} cover {total} bytes of {size}")
+    with open(card, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as view:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as pool:
+            pending: list[tuple[list, concurrent.futures.Future]] = []
+            done = 0
+
+            def drain(keep: int) -> None:
+                nonlocal done
+                while len(pending) > keep:
+                    runs, future = pending.pop(0)
+                    digest, length, packed, stored = future.result()
+                    piece = pieces.get(digest)
+                    if piece is None:
+                        if digest in known:
+                            pack, offset, plen, flags = known[digest]
+                            piece = [length, pack, offset, plen, flags, []]
+                        elif packed is None:
+                            piece = [length, None, 0, 0, 0, []]
+                        else:
+                            pack, offset = packs.write(packed)
+                            piece = [length, pack, offset, len(packed), PIECE_STORED if stored else 0, []]
+                            known[digest] = (pack, offset, len(packed), piece[4])
+                        pieces[digest] = piece
+                    piece[5].append(runs)
+                    done += length
+                    if progress and done * 20 // size != (done - length) * 20 // size:
+                        progress(done, size)
+
+            for runs in layout:
+                pending.append((runs, pool.submit(_hash_piece, view, runs, known)))
+                drain(512)
+            drain(0)
+    packs.close()
+    # Every pack a piece is in, in the order first met.
+    pack_files_list: list[str] = []
+    for piece in pieces.values():
+        if piece[1] is not None and piece[1] not in pack_files_list:
+            pack_files_list.append(piece[1])
+    number = {p: i for i, p in enumerate(pack_files_list)}
+    out = bytearray(FILES_HEAD.pack(FILES_MAGIC, FILES_VERSION, size, len(pack_files_list), len(pieces), FILE_PIECE, REST_PIECE))
+    download = 0
+    for digest, (length, pack, offset, plen, flags, places) in pieces.items():
+        out += PIECE_HEAD.pack(digest, length, NO_PACK if pack is None else number[pack], flags, plen, offset, len(places))
+        download += plen
+        for runs in places:
+            out += struct.pack("<I", len(runs))
+            for o, n in runs:
+                out += RUN.pack(o, n)
+    path = store / base / "card.files"
+    path.write_bytes(zlib.compress(bytes(out), 9))
+    return {
+        "files": {"file": base + "card.files", "bytes": path.stat().st_size, "sha256": sha256_file(path)},
+        "packs": [{"file": p, "bytes": (store / p).stat().st_size} for p in pack_files_list],
+        "download": download,
+        "newBytes": packs.written,
+        "seconds": round(time.time() - started, 1),
+    }
+
+
+def unpack_files(store: Path, card_entry: dict, out: Path) -> None:
+    """The card a card.files names, made from the store's packs, each piece checked against its hash."""
+    size, count, pieces = read_files((store / card_entry["files"]["file"]).read_bytes())
+    packs = [store / p["file"] for p in card_entry["packs"]]
+    if count != len(packs) or size != card_entry["bytes"]:
+        raise SystemExit(f"{card_entry['files']['file']} is not what the catalog says")
+    handles = [open(p, "rb") for p in packs]
+    try:
+        with open(out, "wb") as f:
+            f.truncate(size)
+            for digest, length, pack, flags, packed, offset, places in pieces:
+                if pack == NO_PACK:
+                    data = bytes(length)
+                else:
+                    handles[pack].seek(offset)
+                    raw = handles[pack].read(packed)
+                    data = raw if flags & PIECE_STORED else zlib.decompress(raw, -15)
+                if len(data) != length or chunk_hash(data) != digest:
+                    raise SystemExit(f"a piece of {card_entry['files']['file']} is not what its hash says")
+                for runs in places:
+                    at = 0
+                    for o, n in runs:
+                        f.seek(o)
+                        f.write(data[at:at + n])
+                        at += n
+    finally:
+        for h in handles:
+            h.close()
+
+
+def release_entry(game: dict) -> dict:
+    """What `releases` keeps of a game's release: what the launcher needs to get it again for a replay."""
+    card = game["card"]
+    return {
+        "release": game["release"],
+        **({"launcher": game["launcher"]} if "launcher" in game else {"cardCodes": game["cardCodes"]}),
+        "card": {
+            **{k: card[k] for k in ("bytes", "root", "files", "download") if k in card},
+            # An older release is always our store's to serve: its makers keep only their newest.
+            "packs": card.get("packs", card.get("unservedPacks", [])),
+        },
+    }
+
+
+def ensure_files(store: Path, game: dict, older: list[dict], card: Path | None = None, part_bytes: int = PART_BYTES) -> None:
+    """Gives a catalog game's release its card.files (made from `card`, or from its card.index pack) when it has
+    none. `older`: the releases whose pieces it shares."""
+    if "files" in game["card"]:
+        return
+    base = str(Path(game["card"]["index"]["file"]).parent).replace("\\", "/") + "/"
+    work = None
+    if card is None:
+        work = store / ".work" / f"{game['id']}.raw"
+        work.parent.mkdir(parents=True, exist_ok=True)
+        print(f"{game['id']} {game['release']}: unpacking its card to list its files", flush=True)
+        unpack_card((store / game["card"]["index"]["file"]).parent, work)
+        card = work
+    try:
+        made = pack_files(card, store, base, known_pieces(store, older), part_bytes)
+    finally:
+        if work:
+            work.unlink(missing_ok=True)
+    game["card"]["files"], game["card"]["packs"], game["card"]["download"] = made["files"], made["packs"], made["download"]
+    print(
+        f"{game['id']} {game['release']}: card.files, {made['newBytes'] / 1e9:.2f} GB of new pieces, "
+        f"{made['download'] / 1e9:.2f} GB for a first install, {made['seconds']} s",
+        flush=True,
+    )
+
+
+def set_files(args) -> None:
+    """A game's release in the store gets its card.files (made from its pack or from `--card`), sharing the pieces of
+    its older releases."""
+    store = Path(args.store)
+    catalog = read_catalog(store)
+    game = next((g for g in catalog["games"] if g["id"] == args.id), None)
+    if not game:
+        raise SystemExit(f"no game {args.id} in {store / 'catalog.json'}")
+    if args.again:
+        for k in ("files", "packs", "download"):
+            game["card"].pop(k, None)
+    ensure_files(store, game, game.get("releases", []), Path(args.card) if args.card else None, args.part_bytes)
+    write_catalog(store, catalog)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -539,23 +905,47 @@ def publish(args) -> None:
     }
     if args.dolphin_tool:
         entry["card"]["root"] = card_root(args.dolphin_tool, card, store / ".sdhash")
+    catalog = read_catalog(store)
+    previous = next((g for g in catalog["games"] if g["id"] == args.id), None)
+    # Every older release stays (`releases`, newest first), for the replays played on it: the release this one
+    # replaces goes there, with its card.files (made now when it has none), and this one shares their pieces.
+    older: list[dict] = []
+    if previous:
+        older = list(previous.get("releases", []))
+        if previous["release"] != args.release:
+            ensure_files(store, previous, older, part_bytes=args.part_bytes)
+            older = [release_entry(previous)] + [r for r in older if r["release"] != previous["release"]]
+        older = [r for r in older if r["release"] != args.release]
+    files = pack_files(card, store, base, known_pieces(store, older), args.part_bytes)
+    entry["card"].update(files=files["files"], packs=files["packs"], download=files["download"])
+    if older:
+        entry["releases"] = older
     if not launcher:
         card.unlink()
     if args.art:
         entry["art"] = store_art(store, args.id, args.art, args.cover)
     if args.tagline:
         entry["tagline"] = args.tagline
-    catalog = read_catalog(store)
-    previous = next((g for g in catalog["games"] if g["id"] == args.id), None)
     if previous and "art" in previous and "art" not in entry:
         entry["art"] = previous["art"]
     games = [g for g in catalog["games"] if g["id"] != args.id]
     position = catalog["games"].index(previous) if previous else len(games)
     games.insert(position, entry)
     write_catalog(store, {**catalog, "games": games})
+    # The replaced release's card.index pack: only launchers from before card.files read it, and they only ever get
+    # the newest release.
+    if previous and previous["release"] != args.release and "index" in previous["card"]:
+        old_dir = (store / previous["card"]["index"]["file"]).parent
+        freed = 0
+        for f in [*old_dir.glob("card.pack.*"), old_dir / "card.index"]:
+            if f.exists():
+                freed += f.stat().st_size
+                f.unlink()
+        print(f"{previous['release']}: its card.index pack deleted ({freed / 1e9:.2f} GB); kept as card.files", flush=True)
     print(
         f"published {args.name} {args.release}: card {packed['bytes'] / 1e9:.2f} GB -> {packed['packedBytes'] / 1e9:.2f} GB "
-        f"in {len(packed['parts'])} part(s), {packed['seconds']} s",
+        f"in {len(packed['parts'])} part(s), {packed['seconds']} s; card.files: {files['newBytes'] / 1e9:.2f} GB of "
+        f"new pieces ({files['download'] / 1e9:.2f} GB for a first install), {files['seconds']} s",
         flush=True,
     )
 
@@ -692,7 +1082,13 @@ def set_source(args) -> None:
             game["launcher"].pop("file", None)
         game["card"].pop("parts", None)
         game["card"].pop("packedBytes", None)
+        # Its card.files stays (a makers' card file is fetched piece by piece against it); its packs are kept aside,
+        # for when the store serves the game again and for the release's place in `releases` once it is replaced.
+        if "packs" in game["card"]:
+            game["card"]["unservedPacks"] = game["card"].pop("packs")
     else:
+        if "unservedPacks" in game["card"]:
+            game["card"]["packs"] = game["card"].pop("unservedPacks")
         # The store's files, as publish wrote them (also after a `none` took them out of the catalog).
         parts = sorted(release_dir.glob("card.pack.*"))
         if not parts or not (release_dir / "launcher.bin").exists():
@@ -1004,19 +1400,30 @@ def covers(args) -> None:
 
 
 def check(args) -> None:
-    """Every game's card rebuilt from its pack and hashed: the proof a published release is whole."""
+    """Every game's card rebuilt from its pack and hashed, and every release's card from its card.files: the proof a
+    published release is whole (the two of the newest release are the same card)."""
     store = Path(args.store)
     for game in read_catalog(store)["games"]:
         if args.id and game["id"] != args.id:
             continue
-        folder = (store / game["card"]["index"]["file"]).parent
         out = store / ".check.raw"
-        unpack_card(folder, out)
-        size = out.stat().st_size
-        digest = sha256_file(out)
-        out.unlink()
-        ok = size == game["card"]["bytes"]
-        print(f"{game['id']} {game['release']}: {size:,} bytes, sha256 {digest}{'' if ok else '  SIZE DIFFERS'}", flush=True)
+        digests = []
+        if "index" in game["card"] and game["card"].get("parts"):
+            unpack_card((store / game["card"]["index"]["file"]).parent, out)
+            digests.append(("card.index", out.stat().st_size, sha256_file(out)))
+        for release in [game, *game.get("releases", [])]:
+            card = {**release["card"], "packs": release["card"].get("packs", release["card"].get("unservedPacks", []))}
+            if "files" not in card:
+                continue
+            unpack_files(store, card, out)
+            digests.append((f"{release['release']} card.files", out.stat().st_size, sha256_file(out)))
+        out.unlink(missing_ok=True)
+        for what, size, digest in digests:
+            note = "" if size == game["card"]["bytes"] or "card.files" in what and not what.startswith(game["release"]) else "  SIZE DIFFERS"
+            print(f"{game['id']} {what}: {size:,} bytes, sha256 {digest}{note}", flush=True)
+        newest = [d for w, _, d in digests if w == "card.index" or w == f"{game['release']} card.files"]
+        if len(newest) == 2 and newest[0] != newest[1]:
+            print(f"{game['id']} {game['release']}: card.index and card.files make DIFFERENT cards", flush=True)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1138,6 +1545,13 @@ def main() -> None:
     w.add_argument("--id", required=True)
     w.add_argument("source", help="a link to its makers' zip, an archive here, or their Dolphin's folder")
 
+    n = sub.add_parser("files", help="a release's card.files (its card as files, sharing its older releases' pieces)")
+    n.add_argument("--store", required=True)
+    n.add_argument("--id", required=True)
+    n.add_argument("--card", help="the card itself (else it is unpacked from the store's pack)")
+    n.add_argument("--again", action="store_true", help="make it again (the newest release only: later ones share it)")
+    n.add_argument("--part-bytes", type=int, default=PART_BYTES)
+
     c = sub.add_parser("check", help="rebuild every card from its pack and hash it")
     c.add_argument("--store", required=True)
     c.add_argument("--id")
@@ -1176,6 +1590,8 @@ def main() -> None:
         mirror(args)
     elif args.command == "save":
         set_save(args)
+    elif args.command == "files":
+        set_files(args)
     elif args.command == "check":
         check(args)
     elif args.command == "art":

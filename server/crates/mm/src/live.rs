@@ -2172,6 +2172,7 @@ mod tests {
                 region: String::new(),
                 room: None,
                 game: String::new(),
+                ladder: String::new(),
                 pairs: [0; 4],
             };
             let names = HashMap::from([(a, ("alice".into(), "ALI#1".into())), (b, ("bob".into(), "BOB#2".into()))]);
@@ -2377,6 +2378,7 @@ mod tests {
                     region: String::new(),
                     room: None,
                     game: "cobalt-1.34".into(),
+                    ladder: "cobalt-1.34".into(),
                     pairs: [0; 4],
                 };
                 book.register_match(now, &rec, names(), &mut vec![]);
@@ -2441,6 +2443,7 @@ mod tests {
             region: String::new(),
             room: None,
             game: String::new(),
+            ladder: String::new(),
             pairs: [0; 4],
         };
         // Only A has an online connection when the set is made.
@@ -3466,6 +3469,7 @@ mod tests {
             stages: vec![],
             region: String::new(),
             game: String::new(),
+            ladder: String::new(),
             room: Some(common::db::MatchRoom {
                 code: "TLSZ".into(),
                 mode: "1v1".into(),

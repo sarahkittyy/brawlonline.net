@@ -74,11 +74,38 @@ export type CatalogGame = {
     index: StoreFile & { sha256: string };
     /** Our store's pack, in parts; none when the store does not serve the game. */
     parts: StoreFile[];
+    /** The card as its files (card_files.ts): what a download is made from where the catalog has it, so an update
+     * fetches the files that changed wherever they are on the card. */
+    files?: StoreFile & { sha256: string };
+    /** Our store's packs of its pieces (also older releases' packs: releases share them); absent when the store
+     * does not serve it. */
+    packs?: StoreFile[];
+    /** What a first install fetches from `packs`. */
+    download?: number;
   };
   /** Its makers' downloads, tried before our store (absent: our store only). */
   sources?: CatalogSource[];
   /** The save the game starts from, its makers' own (their rules: items off), from our store. */
   save?: CatalogSave;
+  /** Its older releases, newest first: kept in our store for the replays played on them. */
+  releases?: CatalogRelease[];
+};
+
+/**
+ * An older release of a catalog game: its launcher file (our store's) and its card as its files. Replays play on the
+ * release they were played on, so the launcher gets an older one beside the game when a replay needs it.
+ */
+export type CatalogRelease = {
+  release: string;
+  launcher?: { name: string; bytes: number; sha256: string; url: string };
+  cardCodes?: CardCodeset;
+  card: {
+    bytes: number;
+    root?: string;
+    files: StoreFile & { sha256: string };
+    packs: StoreFile[];
+    download: number;
+  };
 };
 
 /**
@@ -90,7 +117,7 @@ export type CatalogSave = StoreFile & { sha256: string; files: { name: string; b
 
 /** What a first install of `game` downloads: from its makers' first download, else from our store. */
 export function gameDownloadBytes(game: CatalogGame): number {
-  return game.sources?.[0]?.downloadBytes ?? game.card.packedBytes;
+  return game.sources?.[0]?.downloadBytes ?? (game.card.packs ? game.card.download ?? 0 : game.card.packedBytes);
 }
 
 /**
@@ -122,6 +149,20 @@ export type InstalledGame = {
   partial?: boolean;
   /** The catalog's save of it (`CatalogSave`), as files: a NAND title's `data` folder. */
   saveDir?: string;
+};
+
+/**
+ * An older release of a catalog game on this computer (`<games>/<id>/releases/<release>/`), got for the replays
+ * played on it; not a game of the list.
+ */
+export type KeptRelease = {
+  id: string;
+  release: string;
+  /** null: a mod that is only an SD card (`cardCodes`). */
+  launcherPath: string | null;
+  sdPath: string;
+  cardRoot?: string;
+  cardCodes?: CardCodeset;
 };
 
 /**
@@ -157,6 +198,8 @@ export type GamesService = {
   getState(refresh?: boolean): Promise<GamesState>;
   /** Downloads the game, or updates it; resolves when it is whole. Rejects with `cancelled` on a cancel. */
   install(id: string): Promise<GamesState>;
+  /** Downloads an older release of the game beside it (for its replays); the newest is `install`. */
+  installRelease(id: string, release: string): Promise<GamesState>;
   cancel(): Promise<void>;
   /** Deletes the game's files from this computer. */
   remove(id: string): Promise<void>;

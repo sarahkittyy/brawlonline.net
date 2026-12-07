@@ -174,7 +174,10 @@ reports. No document decides against them; they just aren't built. What it would
   - The launcher keeps old blobs and per-release cards (`<netplay>/pplus-versions/`) and asks before downloading
     (`pplus-versions.md`).
   - Playable releases: v3.2.0 and v3.2.1.
-- **Catalog mods: not solved.**
+- **Catalog mods: built 2026-12-07** (`mod-releases.md`): cards as their files (`card.files`), every release kept
+  in the catalog's `releases` and got beside the game for its replays, retired entries and shared Ranked ladders in
+  mm's table. What follows is the state before it.
+- **Catalog mods (before): not solved.**
   - An update rewrites `sd.raw` in place and deletes the old launcher file (`dolphin/games/games.ts:339-342`).
   - The catalog has one entry per game, with no field for older releases, although the store already keeps every
     `<id>/<release>/` folder.

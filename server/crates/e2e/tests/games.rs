@@ -219,6 +219,66 @@ async fn a_mods_ranked_set_rates_its_own_leaderboard() {
     stack.shutdown().await;
 }
 
+/// A new release of Cobalt (`cobalt-1.35`, its own key) on 1.34's ladder, 1.34 kept retired for its replays.
+const COBALT_NEXT: &str = "Cobalt:0123456789abcdef0123456789abcdef";
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_new_release_of_a_mod_rates_on_its_older_releases_ladder() {
+    let mut table: Value = serde_json::from_str(mm::games::DEFAULT_GAMES).unwrap();
+    let games = table["games"].as_array_mut().unwrap();
+    let at = games.iter().position(|g| g["id"] == "cobalt-1.34").unwrap();
+    let mut next = games[at].clone();
+    next["id"] = json!("cobalt-1.35");
+    next["name"] = json!("Cobalt 1.35");
+    next["codes"] = json!([COBALT_NEXT.split_once(':').unwrap().1]);
+    next["ladder"] = json!("cobalt-1.34");
+    games[at]["retired"] = json!(true);
+    games.insert(at + 1, next);
+    let engine = EngineConfig { games: mm::games::Games::parse(&table.to_string()).unwrap(), ..engine() };
+    let stack = Stack::start(StackOptions { engine, ..Default::default() }).await.unwrap();
+    let u = players(&stack, &["fern", "gus"]).await;
+    let (a, b) = (&u[0].1, &u[1].1);
+    let ranked = |x: &UserJson, game: &str| {
+        let mut o = unranked(&stack, x, game, 20);
+        o.mode = 0;
+        o
+    };
+    // The retired release no longer plays.
+    let old = search(ranked(a, COBALT)).await;
+    assert_ne!(old.status, Status::Matched, "{old:?}");
+    let (ra, rb) = tokio::join!(search(ranked(a, COBALT_NEXT)), search(ranked(b, COBALT_NEXT)));
+    assert_eq!(ra.status, Status::Matched, "{ra:?}");
+    assert_eq!(rb.status, Status::Matched, "{rb:?}");
+    let id = ra.ticket_response.as_ref().unwrap().match_id.clone().unwrap();
+    let mut recorded = None;
+    for _ in 0..50 {
+        recorded = sqlx::query_as::<_, (String, String)>("SELECT game, ladder FROM mm_matches WHERE match_id = $1")
+            .bind(&id)
+            .fetch_optional(&stack.pool)
+            .await
+            .unwrap();
+        if recorded.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(recorded, Some(("cobalt-1.35".into(), "cobalt-1.34".into())));
+    for g in 1..=2 {
+        report(&stack, a, &id, g, a).await;
+        report(&stack, b, &id, g, a).await;
+    }
+    // The set moved 1.34's ratings (its ladder), and made none of 1.35's own.
+    let ladders: Vec<String> = sqlx::query_scalar("SELECT DISTINCT game FROM ratings WHERE uid::text = ANY($1)")
+        .bind(vec![a.uid.clone(), b.uid.clone()])
+        .fetch_all(&stack.pool)
+        .await
+        .unwrap();
+    assert_eq!(ladders, vec!["cobalt-1.34".to_string()]);
+    let (st, prof) = stack.get(&format!("/v1/profiles/{}?game=cobalt-1.34", a.uid), None).await;
+    assert_eq!((st, prof["ranked"]["wins"].as_u64()), (200, Some(1)), "{prof}");
+    stack.shutdown().await;
+}
+
 fn room_state(c: &mut OnlineClient) -> Value {
     c.wait_for(WAIT, |m| m["type"] == "room-state").expect("room-state")
 }

@@ -32,6 +32,7 @@ import { closeEmissary, emissaryIdle } from "./emissary/close";
 import type { EmissaryRecomp } from "./emissary/emissary";
 import { configIniOverrides, prepareEmissaryLaunch, seedPlaybackUserData } from "./emissary/launch";
 import type { EmissaryFallback, EmissaryJob } from "./emissary/types";
+import type { KeptRelease } from "./games/types";
 import { clearInputDelayRequest, writeInputDelayRequest } from "./input_delay_handoff";
 import { brawlSaveDir, ensureBrawlSave, isUsableBrawlSave, listBrawlSaveFiles } from "./install/brawl_save";
 import {
@@ -191,6 +192,8 @@ export class DolphinManager {
   replayMarks: ((paths: string[]) => Promise<PlaybackMark[]>) | null = null;
   /** Configured Brawl Mods builds (mods/setup.ts), for finding a mod's card when playing its replays. */
   modBuilds: (() => ModBuild[]) | null = null;
+  /** Older releases of catalog games kept for replays (games/setup.ts): a replay of one plays on it. */
+  gameReleases: (() => Promise<KeptRelease[]>) | null = null;
   private pplusVersionStore: PPlusVersions | null = null;
   private netplayDolphinInstance: DolphinInstance | null = null;
   private emissary: (() => EmissaryRecomp) | null = null;
@@ -2740,6 +2743,27 @@ export class DolphinManager {
       if (mod.missing || !mod.sdPath || !(await fileExists(mod.sdPath))) {
         continue;
       }
+      const card = await identifyPlusFamilyCard(mod, pplusBoot);
+      if (card && card.build.id === buildId) {
+        return { mod, card };
+      }
+    }
+    // An older release of a catalog game, kept beside it for its replays: played as that game, on its own files.
+    for (const kept of (await this.gameReleases?.().catch(() => [])) ?? []) {
+      const game = builds.find((b) => b.catalogId === kept.id);
+      if (!game || (target.catalogId && target.catalogId !== kept.id)) {
+        continue;
+      }
+      const mod: ModBuild = {
+        ...game,
+        id: `${game.id}@${kept.release}`,
+        catalogRelease: kept.release,
+        launcherPath: kept.launcherPath,
+        sdPath: kept.sdPath,
+        hash: null,
+        parts: null,
+        hashKey: null,
+      };
       const card = await identifyPlusFamilyCard(mod, pplusBoot);
       if (card && card.build.id === buildId) {
         return { mod, card };

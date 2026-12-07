@@ -169,11 +169,12 @@ pub async fn insert_match(
     region: &str,
     room: Option<&MatchRoom>,
 ) -> sqlx::Result<()> {
-    insert_match_of(pool, match_id, mode, players, is_host, stages, region, room, "").await
+    insert_match_of(pool, match_id, mode, players, is_host, stages, region, room, "", "").await
 }
 
 /// [`insert_match`] of a match played on the build `game` of the game (mm's id of a mod of P+,
-/// `migrations/0054_match_game.sql`; empty for P+).
+/// `migrations/0054_match_game.sql`; empty for P+), counting on the Ranked ladder `ladder`
+/// (`migrations/0059_match_ladder.sql`: the game's own id, or an older release's).
 #[allow(clippy::too_many_arguments)]
 pub async fn insert_match_of(
     pool: &sqlx::PgPool,
@@ -185,11 +186,13 @@ pub async fn insert_match_of(
     region: &str,
     room: Option<&MatchRoom>,
     game: &str,
+    ladder: &str,
 ) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO mm_matches (match_id, mode, players, is_host, stages, region, room_code, room_mode, ports, teams,
-                                 ruleset_code, ruleset_name, ruleset_version, ruleset_hash, room_set_id, room_set_best_of, game)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+                                 ruleset_code, ruleset_name, ruleset_version, ruleset_hash, room_set_id, room_set_best_of, game,
+                                 ladder)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          ON CONFLICT (match_id) DO NOTHING",
     )
     .bind(match_id)
@@ -209,6 +212,7 @@ pub async fn insert_match_of(
     .bind(room.and_then(|r| r.set.as_ref()).map(|s| s.id.as_str()))
     .bind(room.and_then(|r| r.set.as_ref()).map(|s| s.best_of))
     .bind(game)
+    .bind(ladder)
     .execute(pool)
     .await
     .map(|_| ())

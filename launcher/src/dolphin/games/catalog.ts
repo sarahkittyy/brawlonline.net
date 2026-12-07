@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { CardCodeset } from "../mods/types";
-import type { CatalogGame, CatalogIcon, CatalogSave, CatalogSource } from "./types";
+import type { CatalogGame, CatalogIcon, CatalogRelease, CatalogSave, CatalogSource, StoreFile } from "./types";
 
 /** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
 export const CATALOG_FORMAT = 1;
@@ -16,6 +16,8 @@ const MAX_PARTS = 256;
 const MAX_ICONS = 500;
 const MAX_SOURCES = 8;
 const MAX_ARCHIVE_BYTES = 128 * 1024 ** 3;
+const MAX_RELEASES = 64;
+const MAX_LIST_BYTES = 256 * 1024 ** 2;
 /** A Wii game's save is at most 16 MiB of NAND; a catalog's is never near these. */
 const MAX_SAVE_FILES = 64;
 const MAX_SAVE_BYTES = 64 * 1024 ** 2;
@@ -116,6 +118,96 @@ function parseCardCodes(v: unknown): CardCodeset | null {
   return { gct: gct!, config };
 }
 
+/** A card's list of files (`card.files`) and its packs (`card.packs`), or null when it has none or they are out of
+ * bounds. `packs` absent: the store does not serve the pieces (the list alone checks a download). */
+function parseFiles(
+  card: Record<string, unknown>,
+  base: string,
+): { files: StoreFile & { sha256: string }; packs?: StoreFile[]; download?: number } | null {
+  if (!isObject(card.files)) {
+    return null;
+  }
+  const url = fileUrl(card.files, base);
+  const bytes = count(card.files.bytes, MAX_LIST_BYTES);
+  const sha256 = hex(card.files.sha256, 64);
+  if (!url || !bytes || !sha256) {
+    return null;
+  }
+  const files = { url, bytes, sha256 };
+  if (card.packs === undefined) {
+    return { files };
+  }
+  if (!Array.isArray(card.packs) || card.packs.length > MAX_PARTS) {
+    return null;
+  }
+  const packs: StoreFile[] = [];
+  for (const pack of card.packs) {
+    const packUrl = isObject(pack) ? fileUrl(pack, base) : null;
+    const packBytes = isObject(pack) ? count(pack.bytes, MAX_CARD_BYTES) : null;
+    if (!packUrl || packBytes === null) {
+      return null;
+    }
+    packs.push({ url: packUrl, bytes: packBytes });
+  }
+  const download = count(card.download, MAX_CARD_BYTES);
+  return { files, packs, ...(download !== null ? { download } : {}) };
+}
+
+/** A game's older releases (`releases`, newest first): one out of bounds is left out, the others stay. */
+function parseReleases(v: unknown, base: string, current: string): CatalogRelease[] {
+  if (!Array.isArray(v)) {
+    return [];
+  }
+  const releases: CatalogRelease[] = [];
+  for (const entry of v.slice(0, MAX_RELEASES)) {
+    if (!isObject(entry) || !isObject(entry.card)) {
+      continue;
+    }
+    const release = text(entry.release, 60);
+    const cardBytes = count(entry.card.bytes, MAX_CARD_BYTES);
+    const listed = parseFiles(entry.card, base);
+    const root = hex(entry.card.root, 64);
+    if (
+      !release ||
+      release === current ||
+      releases.some((r) => r.release === release) ||
+      !cardBytes ||
+      !listed?.packs
+    ) {
+      continue;
+    }
+    let launcher: CatalogRelease["launcher"];
+    let cardCodes: CatalogRelease["cardCodes"];
+    if (isObject(entry.launcher)) {
+      const name = text(entry.launcher.name, 120);
+      const url = fileUrl(entry.launcher, base);
+      const bytes = count(entry.launcher.bytes, MAX_LAUNCHER_BYTES);
+      const sha256 = hex(entry.launcher.sha256, 64);
+      if (!name || /[\\/:*?"<>|]/.test(name) || !/\.(elf|dol)$/i.test(name) || !url || bytes === null || !sha256) {
+        continue;
+      }
+      launcher = { name, url, bytes, sha256 };
+    } else {
+      cardCodes = parseCardCodes(entry.cardCodes) ?? undefined;
+      if (!cardCodes) {
+        continue;
+      }
+    }
+    releases.push({
+      release,
+      ...(launcher ? { launcher } : { cardCodes }),
+      card: {
+        bytes: cardBytes,
+        ...(root ? { root } : {}),
+        files: listed.files,
+        packs: listed.packs,
+        download: listed.download ?? listed.packs.reduce((n, p) => n + p.bytes, 0),
+      },
+    });
+  }
+  return releases;
+}
+
 /** What a card-only game's entry is read with in place of a launcher (it is taken out again). */
 const CARD_ONLY = { name: "card-only.dol", bytes: 0, sha256: "0".repeat(64), file: "card-only.dol" };
 
@@ -129,7 +221,7 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
   if (v.launcher === undefined) {
     const cardCodes = parseCardCodes(v.cardCodes);
     const game = cardCodes ? parseGame({ ...v, launcher: CARD_ONLY, sources: undefined }, base) : null;
-    if (!game || game.card.parts.length === 0) {
+    if (!game || (game.card.parts.length === 0 && !game.card.packs?.length)) {
       return null;
     }
     const { launcher: _none, ...rest } = game;
@@ -194,10 +286,13 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
   if (parts.reduce((n, p) => n + p.bytes, 0) !== packedBytes) {
     return null;
   }
+  // Its card as its files: a list that is not right is left out (the game is got from its pack, as before).
+  const listed = parseFiles(v.card, base);
+  const packs = listed?.packs ?? [];
   // Somewhere to get it from: its makers' download, or our store's launcher file and pack (both, or it is half
   // there; our launcher file alone goes with its makers' card file).
-  const stored = launcherUrl !== null && parts.length > 0;
-  const launcherOnly = launcherUrl !== null && parts.length === 0;
+  const stored = launcherUrl !== null && (parts.length > 0 || packs.length > 0);
+  const launcherOnly = launcherUrl !== null && parts.length === 0 && packs.length === 0;
   if (
     (parts.length > 0 && launcherUrl === null) ||
     (launcherOnly && !sources.some((s) => s.kind === "card")) ||
@@ -209,6 +304,7 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
   const tagline = text(v.tagline, 60);
   const root = hex(v.card.root, 64);
   const save = v.save === undefined ? null : parseSave(v.save, base);
+  const releases = parseReleases(v.releases, base, release);
   return {
     id,
     name,
@@ -228,9 +324,14 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
       packedBytes,
       index: { url: indexUrl, bytes: indexBytes, sha256: indexSha },
       parts,
+      ...(listed ? { files: listed.files } : {}),
+      ...(listed?.packs
+        ? { packs: listed.packs, download: listed.download ?? listed.packs.reduce((n, p) => n + p.bytes, 0) }
+        : {}),
     },
     ...(sources.length > 0 ? { sources } : {}),
     ...(save ? { save } : {}),
+    ...(releases.length > 0 ? { releases } : {}),
   };
 }
 

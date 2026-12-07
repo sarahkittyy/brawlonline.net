@@ -1,3 +1,5 @@
+import type { Node } from "@brawl_assets/testing/fat_image";
+import { buildFat, pattern } from "@brawl_assets/testing/fat_image";
 import { createHash } from "crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
@@ -8,6 +10,7 @@ import zlib from "zlib";
 import { inflate64Sync } from "../brawlback/inflate64";
 import type { ZipSource } from "../brawlback/testing";
 import { makeZip } from "../brawlback/testing";
+import { knownOf, makeList } from "./card_files_testing";
 import { parseCatalog, parseCatalogIcons } from "./catalog";
 import { Games, GamesCancelled } from "./games";
 import type { RangeFetch } from "./pack";
@@ -975,5 +978,198 @@ describe("a game from its makers' card file", () => {
     await games.install("vbrawl");
     expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
     expect(logs.some((l) => /github\.test.*failed.*trying our store/.test(l))).toBe(true);
+  });
+});
+
+describe("a game listed by its files (card.files)", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "games-files-test-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const piece = (n: number, seed: number) => pattern(n, seed);
+  /** Release 1, and release 2: a file first (every file after it moves), one file changed, one new. */
+  const tree1: Node[] = [
+    {
+      name: "rex_",
+      children: [
+        { name: "a.pac", data: piece(300_000, 1) },
+        { name: "b.pac", data: piece(90_000, 2) },
+      ],
+    },
+    { name: "song.brstm", data: piece(1_500_000, 3) },
+  ];
+  const tree2: Node[] = [
+    { name: "new.brstm", data: piece(200_000, 9) },
+    {
+      name: "rex_",
+      children: [
+        { name: "a.pac", data: piece(300_000, 1) },
+        { name: "b.pac", data: piece(90_000, 22) },
+      ],
+    },
+    { name: "song.brstm", data: piece(1_500_000, 3) },
+  ];
+
+  /** A store whose newest release is `newest` ("1" or "2"); release 2 keeps release 1 in `releases`. */
+  async function setUp(newest: "1" | "2", { badList = false } = {}) {
+    const card1 = buildFat({ fat: 16, partitioned: false, tree: tree1 });
+    const card2 = buildFat({ fat: 16, partitioned: false, tree: tree2 });
+    const list1 = await makeList(card1);
+    const list2 = await makeList(card2, knownOf(list1.list));
+    const card = newest === "1" ? card1 : card2;
+    const list = newest === "1" ? list1 : list2;
+    const pack = makePack(card);
+    const launcher1 = Buffer.from("launcher of 1");
+    const launcher2 = Buffer.from("launcher of 2");
+    const launcher = newest === "1" ? launcher1 : launcher2;
+    const base = "https://store.test/";
+    const files: Record<string, Buffer> = {
+      [`${base}rex/1/launcher.bin`]: launcher1,
+      [`${base}rex/2/launcher.bin`]: launcher2,
+      [`${base}rex/${newest}/card.index`]: pack.index,
+      [`${base}rex/${newest}/card.pack.000`]: pack.parts[0],
+      [`${base}rex/1/card.files`]: list1.list,
+      [`${base}rex/2/card.files`]: list2.list,
+      [`${base}rex/1/files.pack.000`]: list1.pack,
+      [`${base}rex/2/files.pack.000`]: list2.pack,
+    };
+    // Pack 0 of a list is release 1's, pack 1 its own (makeList).
+    const packsOf = (r: "1" | "2") =>
+      r === "1"
+        ? [
+            { file: "rex/1/files.pack.000", bytes: 0 },
+            { file: "rex/1/files.pack.000", bytes: list1.pack.length },
+          ]
+        : [
+            { file: "rex/1/files.pack.000", bytes: list1.pack.length },
+            { file: "rex/2/files.pack.000", bytes: list2.pack.length },
+          ];
+    const listFile = (r: "1" | "2", l: Buffer) => ({
+      file: `rex/${r}/card.files`,
+      bytes: l.length,
+      sha256: badList ? "0".repeat(64) : sha(l),
+    });
+    const catalog = {
+      format: 1,
+      games: [
+        {
+          id: "rex",
+          name: "REX",
+          release: newest,
+          disc: "RSBE01",
+          launcher: {
+            name: "REX Launcher.elf",
+            file: `rex/${newest}/launcher.bin`,
+            bytes: launcher.length,
+            sha256: sha(launcher),
+          },
+          card: {
+            bytes: card.length,
+            packedBytes: pack.parts[0].length,
+            index: { file: `rex/${newest}/card.index`, bytes: pack.index.length, sha256: sha(pack.index) },
+            parts: [{ file: `rex/${newest}/card.pack.000`, bytes: pack.parts[0].length }],
+            files: listFile(newest, list.list),
+            packs: packsOf(newest),
+            download: 1,
+          },
+          ...(newest === "2"
+            ? {
+                releases: [
+                  {
+                    release: "1",
+                    launcher: {
+                      name: "REX Launcher.elf",
+                      file: "rex/1/launcher.bin",
+                      bytes: launcher1.length,
+                      sha256: sha(launcher1),
+                    },
+                    card: {
+                      bytes: card1.length,
+                      files: listFile("1", list1.list),
+                      packs: packsOf("1"),
+                      download: list1.pack.length,
+                    },
+                  },
+                ],
+              }
+            : {}),
+        },
+      ],
+    };
+    const store = fakeStore(files);
+    const games = new Games({
+      root: () => path.join(dir, "games"),
+      catalogUrl: `${base}catalog.json`,
+      fetch: (async () => new Response(JSON.stringify(catalog), { status: 200 })) as typeof fetch,
+      fetchRange: store.fetchRange,
+    });
+    return { games, store, card1, card2, list1, list2, pack };
+  }
+
+  it("reads a game's list of files, its packs and its older releases", async () => {
+    const { games } = await setUp("2");
+    const [entry] = (await games.state()).games;
+    expect(entry.game.card.files?.url).toBe("https://store.test/rex/2/card.files");
+    expect(entry.game.card.packs).toHaveLength(2);
+    expect(entry.game.releases?.map((r) => r.release)).toEqual(["1"]);
+    expect(entry.game.releases?.[0].launcher?.url).toBe("https://store.test/rex/1/launcher.bin");
+  });
+
+  it("installs from the packs, not the chunks", async () => {
+    const { games, store, card2 } = await setUp("2");
+    await games.install("rex");
+    const [installed] = await games.installed();
+    expect((await readFile(installed.sdPath)).equals(card2)).toBe(true);
+    expect(store.asked["https://store.test/rex/2/card.pack.000"]).toBeUndefined();
+    expect(await readdir(path.dirname(installed.sdPath))).not.toContain("sd.raw.next");
+  });
+
+  it("updates from the release before where its files moved, fetching only the files that changed", async () => {
+    const one = await setUp("1");
+    await one.games.install("rex");
+    const two = await setUp("2");
+    expect((await two.games.state()).games[0]).toMatchObject({ status: "update", installedRelease: "1" });
+    await two.games.install("rex");
+    const [installed] = await two.games.installed();
+    expect(installed.release).toBe("2");
+    expect((await readFile(installed.sdPath)).equals(two.card2)).toBe(true);
+    // Nothing of release 1's pack (the moved files came from the card here); release 2's pack is only its new
+    // pieces (the new and the changed file, the card's own FAT and folders), all of them fetched.
+    expect(two.store.asked["https://store.test/rex/1/files.pack.000"]).toBeUndefined();
+    expect(two.store.asked["https://store.test/rex/2/files.pack.000"]).toBe(two.list2.pack.length);
+    expect(two.list2.pack.length).toBeLessThan(two.list1.pack.length / 3);
+    expect(two.store.asked["https://store.test/rex/2/card.pack.000"]).toBeUndefined();
+  });
+
+  it("gets an older release beside the game for its replays, from the game's card and the packs", async () => {
+    const { games, store, card1 } = await setUp("2");
+    await games.install("rex");
+    const before = store.asked["https://store.test/rex/1/files.pack.000"] ?? 0;
+    await games.installRelease("rex", "1");
+    const kept = await games.releases("rex");
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ id: "rex", release: "1" });
+    expect((await readFile(kept[0].sdPath)).equals(card1)).toBe(true);
+    expect(path.basename(kept[0].launcherPath!)).toBe("REX Launcher.elf");
+    // a.pac and song.brstm came from the game's card: release 1's pack gave its b.pac and its FAT and folders.
+    expect((store.asked["https://store.test/rex/1/files.pack.000"] ?? 0) - before).toBeLessThan(150_000);
+    // The game is still release 2, and a second ask downloads nothing.
+    expect((await games.installed())[0].release).toBe("2");
+    const asked = { ...store.asked };
+    await games.installRelease("rex", "1");
+    expect(store.asked).toEqual(asked);
+    await expect(games.installRelease("rex", "0.9")).rejects.toThrow("not in the list of games");
+  });
+
+  it("installs from the chunks when its list of files is not what the catalog says", async () => {
+    const { games, store, card2 } = await setUp("2", { badList: true });
+    await games.install("rex");
+    const [installed] = await games.installed();
+    expect((await readFile(installed.sdPath)).equals(card2)).toBe(true);
+    expect(store.asked["https://store.test/rex/2/card.pack.000"]).toBeGreaterThan(0);
   });
 });

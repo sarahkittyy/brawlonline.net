@@ -533,6 +533,7 @@ async fn record_match(pool: PgPool, m: MatchRecord) {
         &m.region,
         m.room.as_ref(),
         &m.game,
+        &m.ladder,
     )
     .await
     {

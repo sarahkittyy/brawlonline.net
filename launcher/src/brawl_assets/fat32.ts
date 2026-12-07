@@ -262,6 +262,57 @@ export class FatImage {
     return (await this.stat(path)) !== null;
   }
 
+  /**
+   * Every file of the image (not empty) with where its bytes are on the image: runs of `[offset, length]`, in the
+   * file's order. A file whose cluster chain is shorter than the file, or has clusters another file has, is left
+   * out. Folders are walked by their clusters (each once).
+   */
+  async files(): Promise<{ size: number; runs: [number, number][] }[]> {
+    const out: { size: number; runs: [number, number][] }[] = [];
+    const used = new Uint8Array(this.clusterCount + 2);
+    const seen = new Set<number>([0]);
+    const dirs = [0];
+    while (dirs.length > 0) {
+      for (const e of parseDir(await this.readDirRaw(dirs.pop()!))) {
+        if (e.isDirectory) {
+          if (e.firstCluster >= 2 && !seen.has(e.firstCluster)) {
+            seen.add(e.firstCluster);
+            dirs.push(e.firstCluster);
+          }
+          continue;
+        }
+        if (e.size === 0) {
+          continue;
+        }
+        const need = Math.ceil(e.size / this.clusterSize);
+        const runs: [number, number][] = [];
+        let have = 0;
+        let clash = false;
+        for (const r of await this.chain(e.firstCluster)) {
+          const count = Math.min(r.count, need - have);
+          for (let c = r.start; c < r.start + count; c++) {
+            clash ||= used[c] === 1;
+          }
+          runs.push([this.clusterOffset(r.start), count * this.clusterSize]);
+          have += count;
+          if (have === need) {
+            break;
+          }
+        }
+        if (have < need || clash) {
+          continue;
+        }
+        for (const [offset, length] of runs) {
+          const first = (offset - this.dataStart) / this.clusterSize + 2;
+          used.fill(1, first, first + length / this.clusterSize);
+        }
+        runs[runs.length - 1][1] -= need * this.clusterSize - e.size;
+        out.push({ size: e.size, runs });
+      }
+    }
+    return out;
+  }
+
   async readFile(path: string): Promise<Buffer> {
     const e = await this.stat(path);
     if (!e) {

@@ -17,6 +17,8 @@ import zlib from "zlib";
 
 import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod } from "../brawlback/remote_zip";
 import type { CardCodeset } from "../mods/types";
+import type { AssembleSource, CardFiles } from "./card_files";
+import { assembleFromFiles, parseCardFiles } from "./card_files";
 import { parseCatalog, parseCatalogIcons } from "./catalog";
 import type { PackIndex, PackProgress, RangeFetch } from "./pack";
 import { assembleCard, httpRangeFetch, parseIndex, plainCardIndex } from "./pack";
@@ -28,12 +30,22 @@ import type {
   GameJob,
   GamesState,
   InstalledGame,
+  KeptRelease,
   StoreFile,
 } from "./types";
 
 export const GAMES_FOLDER = "games";
 const INSTALLED_NAME = "installed.json";
 const SAVE_FOLDER = "save";
+/** A game's older releases, kept for replays: `releases/<release's folder>/`. */
+const RELEASES_FOLDER = "releases";
+
+/** A release's folder name: its name in lowercase letters, digits and dots (games.py's `slug`). */
+export const releaseFolder = (release: string) =>
+  release
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "release";
 const CATALOG_CACHE_NAME = "catalog.json";
 /** A catalog read less than this long ago is not read again by a plain look. */
 const CATALOG_FRESH_MS = 60_000;
@@ -305,6 +317,133 @@ export class Games {
     return run;
   }
 
+  /**
+   * Gets an older release of the game beside it (`releases/<release>/`), for the replays played on it: its launcher
+   * file and its card, made from the cards here (the game's own, other releases kept) and our store's packs. One
+   * download at a time, as `install`; the newest release is `install`'s.
+   */
+  installRelease(id: string, release: string): Promise<GamesState> {
+    const run = this.running.then(
+      () => this.doInstallRelease(id, release),
+      () => this.doInstallRelease(id, release),
+    );
+    this.running = run.catch(() => undefined);
+    return run;
+  }
+
+  /** The older releases of a game (of every game without `id`) whose files are whole on this computer. */
+  async releases(id?: string): Promise<KeptRelease[]> {
+    const ids = id
+      ? [id]
+      : await readdir(this.options.root(), { withFileTypes: true }).then(
+          (all) => all.filter((d) => d.isDirectory()).map((d) => d.name),
+          () => [] as string[],
+        );
+    const out: KeptRelease[] = [];
+    for (const gameId of ids) {
+      const dir = path.join(this.folder(gameId), RELEASES_FOLDER);
+      const names = await readdir(dir, { withFileTypes: true }).then(
+        (all) => all.filter((d) => d.isDirectory()).map((d) => d.name),
+        () => [] as string[],
+      );
+      for (const name of names.sort()) {
+        const folder = path.join(dir, name);
+        let record: InstalledRecord;
+        try {
+          record = JSON.parse(await readFile(path.join(folder, INSTALLED_NAME), "utf8")) as InstalledRecord;
+        } catch {
+          continue;
+        }
+        if (!record.complete || typeof record.release !== "string") {
+          continue;
+        }
+        const launcherPath = record.launcherName ? path.join(folder, "launcher", record.launcherName) : null;
+        const sdPath = path.join(folder, "sd.raw");
+        if (!(await isFile(sdPath)) || (launcherPath && !(await isFile(launcherPath)))) {
+          continue;
+        }
+        out.push({
+          id: gameId,
+          release: record.release,
+          launcherPath,
+          sdPath,
+          ...(record.cardRoot ? { cardRoot: record.cardRoot } : {}),
+          ...(record.cardCodes ? { cardCodes: record.cardCodes } : {}),
+        });
+      }
+    }
+    return out;
+  }
+
+  private async doInstallRelease(id: string, release: string): Promise<GamesState> {
+    const catalog = await this.readCatalog(true);
+    const game = catalog.find((g) => g.id === id);
+    if (!game) {
+      throw new GamesError("This game is not in the list of games any more.");
+    }
+    if (game.release === release) {
+      return this.doInstall(id);
+    }
+    const old = game.releases?.find((r) => r.release === release);
+    if (!old) {
+      throw new GamesError(`${game.name} ${release} is not in the list of games.`);
+    }
+    if ((await this.releases(id)).some((r) => r.release === release)) {
+      return this.state();
+    }
+    this.abort = new AbortController();
+    const signal = this.abort.signal;
+    this.error = null;
+    this.job = { id, phase: "check", done: 0, total: old.card.bytes };
+    await this.emit();
+    const started = this.now();
+    try {
+      const folder = path.join(this.folder(id), RELEASES_FOLDER, releaseFolder(release));
+      const launcherName = old.launcher?.name ?? null;
+      const launcherPath = launcherName ? path.join(folder, "launcher", launcherName) : null;
+      const sdPath = path.join(folder, "sd.raw");
+      await mkdir(path.dirname(launcherPath ?? sdPath), { recursive: true });
+      const next: InstalledRecord = {
+        id,
+        name: game.name,
+        release,
+        launcherName,
+        ...(old.card.root ? { cardRoot: old.card.root } : {}),
+        ...(old.cardCodes ? { cardCodes: old.cardCodes } : {}),
+        complete: false,
+      };
+      await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify(next, null, 2));
+      const fetchRange = this.options.fetchRange ?? httpRangeFetch(this.fetchFn);
+      const list = await this.fetchList(old.card, fetchRange, signal);
+      const record = await this.record(id);
+      const current = record?.complete ? this.filesOf(id, record).sdPath : null;
+      const local = await this.localCards(id, current ? [current] : []);
+      const fetched = await this.fromList(
+        { id, name: game.name, release, launcher: old.launcher, card: old.card },
+        list!,
+        { kind: "packs", packs: old.card.packs },
+        { launcherPath, sdPath, local, fetchRange, signal },
+      );
+      await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify({ ...next, complete: true }, null, 2));
+      this.log(
+        `${game.name} ${release} (an older release, for replays) is here: ${fetched} bytes downloaded, ` +
+          `${Math.round((this.now() - started) / 1000)} s`,
+      );
+    } catch (err) {
+      const cancelled = signal.aborted;
+      this.error = cancelled ? null : { id, message: err instanceof Error ? err.message : String(err) };
+      this.log(`${game.name} ${release}: the download ${cancelled ? "was cancelled" : `failed: ${err}`}`);
+      this.job = null;
+      this.abort = null;
+      await this.emit();
+      throw cancelled ? new GamesCancelled() : err instanceof Error ? err : new GamesError(String(err));
+    }
+    this.job = null;
+    this.abort = null;
+    await this.emit();
+    return this.state();
+  }
+
   private async doInstall(id: string): Promise<GamesState> {
     const catalog = await this.readCatalog(true);
     const game = catalog.find((g) => g.id === id);
@@ -350,47 +489,93 @@ export class Games {
         await rm(path.join(folder, "launcher", record.launcherName), { force: true });
       }
       const fetchRange = this.options.fetchRange ?? httpRangeFetch(this.fetchFn);
-      const indexFile = await fetchRange(game.card.index.url, 0, game.card.index.bytes - 1, signal);
-      if (createHash("sha256").update(indexFile).digest("hex") !== game.card.index.sha256) {
-        throw new GamesError("The game's file list is not what the list of games says.");
+      // The card as its files, when the catalog has it: the files that changed are fetched wherever they are on
+      // the card (card_files.ts); a list that can't be read leaves the card's chunks (card.index) to do it.
+      const list = await this.fetchList(game.card, fetchRange, signal).catch((err) => {
+        if (signal.aborted) {
+          throw err;
+        }
+        this.log(`${game.name} ${game.release}: its list of files could not be read (${err}); using its chunks`);
+        return null;
+      });
+      let index: PackIndex | null = null;
+      const getIndex = async (): Promise<PackIndex> => {
+        if (!index) {
+          const indexFile = await fetchRange(game.card.index.url, 0, game.card.index.bytes - 1, signal);
+          if (createHash("sha256").update(indexFile).digest("hex") !== game.card.index.sha256) {
+            throw new GamesError("The game's file list is not what the list of games says.");
+          }
+          index = parseIndex(indexFile);
+          if (index.cardBytes !== game.card.bytes) {
+            throw new GamesError("The game's file list is not what the list of games says.");
+          }
+        }
+        return index;
+      };
+      // The cards here a list's pieces are copied from: the release before (the player's own copy, if it was
+      // theirs), and the game's older releases kept for replays.
+      const local = list
+        ? await this.localCards(id, [sdPath, ...(record?.own?.sdPath ? [record.own.sdPath] : [])])
+        : [];
+      if (!list) {
+        // An older release that was the player's own copy: its card is where this one starts from (copied in;
+        // their files are left as they are).
+        await this.seedFromOwn(game, record, sdPath);
       }
-      const index = parseIndex(indexFile);
-      if (index.cardBytes !== game.card.bytes) {
-        throw new GamesError("The game's file list is not what the list of games says.");
-      }
-      // An older release that was the player's own copy: its card is where this one starts from (copied in; their
-      // files are left as they are).
-      await this.seedFromOwn(game, record, sdPath);
       // A card here already (an older release, or a download that stopped): our store first, which fetches only the
       // chunks that differ (Sarah's board, 2026-12-02: "definitely need to download card diffs"), where a makers'
       // download is the whole card again. Else its makers' downloads first, our store last. A failure goes on to
       // the next one; only the last one's reaches the player.
       const store: Route[] =
-        (!game.launcher || game.launcher.url) && game.card.parts.length > 0 ? [{ kind: "store" }] : [];
+        (!game.launcher || game.launcher.url) && (game.card.parts.length > 0 || (list && game.card.packs?.length))
+          ? [{ kind: "store" }]
+          : [];
       const sources = (game.sources ?? []).map((source): Route => ({ kind: "source", source }));
       // A makers' card file is fetched chunk by chunk as our pack is, so it goes first either way.
-      const routes: Route[] = (await isFile(sdPath))
-        ? [
-            ...sources.filter((r) => r.kind === "source" && r.source.kind === "card"),
-            ...store,
-            ...sources.filter((r) => r.kind === "source" && r.source.kind !== "card"),
-          ]
-        : [...sources, ...store];
+      const routes: Route[] =
+        (await isFile(sdPath)) || local.length > 0
+          ? [
+              ...sources.filter((r) => r.kind === "source" && r.source.kind === "card"),
+              ...store,
+              ...sources.filter((r) => r.kind === "source" && r.source.kind !== "card"),
+            ]
+          : [...sources, ...store];
       const sameRelease = record?.release === game.release;
       for (let i = 0; i < routes.length; i++) {
         const route = routes[i];
         try {
+          const listFrom: AssembleSource | null = !list
+            ? null
+            : route.kind === "store"
+            ? game.card.packs?.length
+              ? { kind: "packs", packs: game.card.packs }
+              : null
+            : route.source.kind === "card"
+            ? { kind: "plain", url: route.source.url }
+            : null;
           const fetched =
-            route.kind === "store"
-              ? await this.fromStore(game, index, game.card.parts, { launcherPath, sdPath, fetchRange, signal })
-              : route.source.kind === "card"
-              ? await this.fromStore(game, plainCardIndex(index), [route.source], {
+            list && listFrom
+              ? await this.fromList(game, list, listFrom, { launcherPath, sdPath, local, fetchRange, signal })
+              : route.kind === "store"
+              ? await this.fromStore(game, await getIndex(), game.card.parts, {
                   launcherPath,
                   sdPath,
                   fetchRange,
                   signal,
                 })
-              : await this.fromSource(game, route.source, index, { launcherPath, sdPath, sameRelease, signal });
+              : route.source.kind === "card"
+              ? await this.fromStore(game, plainCardIndex(await getIndex()), [route.source], {
+                  launcherPath,
+                  sdPath,
+                  fetchRange,
+                  signal,
+                })
+              : await this.fromSource(game, route.source, await getIndex(), {
+                  launcherPath,
+                  sdPath,
+                  sameRelease,
+                  signal,
+                });
           this.log(
             `${game.name} ${game.release} is ${record?.complete ? `updated from ${record.release}` : "installed"} ` +
               `from ${describeRoute(route)}: ${fetched} bytes downloaded, ` +
@@ -411,6 +596,7 @@ export class Games {
       for (const leftover of [
         `${sdPath}.packed`,
         `${sdPath}.part`,
+        `${sdPath}.next`,
         ...(launcherPath ? [`${launcherPath}.part`] : []),
       ]) {
         await rm(leftover, { force: true });
@@ -617,6 +803,94 @@ export class Games {
       signal,
       onProgress: (p) => this.setJob(game.id, p),
     });
+    return fetched + result.fetchedBytes;
+  }
+
+  /** A card's list of files (`card.files`), checked against the catalog; null when the catalog has none. */
+  private async fetchList(
+    card: { bytes: number; files?: StoreFile & { sha256: string } },
+    fetchRange: RangeFetch,
+    signal: AbortSignal,
+  ): Promise<CardFiles | null> {
+    if (!card.files) {
+      return null;
+    }
+    const file = await fetchRange(card.files.url, 0, card.files.bytes - 1, signal);
+    if (createHash("sha256").update(file).digest("hex") !== card.files.sha256) {
+      throw new GamesError("The game's list of files is not what the list of games says.");
+    }
+    const list = parseCardFiles(file);
+    if (list.cardBytes !== card.bytes) {
+      throw new GamesError("The game's list of files is not what the list of games says.");
+    }
+    return list;
+  }
+
+  /** The cards on this computer a game's download can copy pieces from: `first` (where they are files), then the
+   * game's older releases kept for replays. */
+  private async localCards(id: string, first: string[]): Promise<string[]> {
+    const cards: string[] = [];
+    for (const card of [...first, ...(await this.releases(id)).map((r) => r.sdPath)]) {
+      if ((await isFile(card)) && !cards.some((c) => path.resolve(c) === path.resolve(card))) {
+        cards.push(card);
+      }
+    }
+    return cards;
+  }
+
+  /**
+   * The game's files from its list of files: the launcher file (our store's), then the card made beside the one
+   * here (`<sd>.next`, so the release before stays whole until the new one is) from the pieces the cards here have
+   * and the rest from `from`, and put in its place. Resolves with the bytes downloaded.
+   */
+  private async fromList(
+    game: { id: string; name: string; release: string; launcher?: CatalogGame["launcher"]; card: { bytes: number } },
+    list: CardFiles,
+    from: AssembleSource,
+    opts: { launcherPath: string | null; sdPath: string; local: string[]; fetchRange: RangeFetch; signal: AbortSignal },
+  ): Promise<number> {
+    const { launcherPath, sdPath, local, fetchRange, signal } = opts;
+    const next = `${sdPath}.next`;
+    const have = await stat(next).then(
+      (s) => s.size,
+      () => 0,
+    );
+    await this.ensureSpace(path.dirname(sdPath), Math.max(0, game.card.bytes - have), game as CatalogGame);
+    let fetched = 0;
+    if (game.launcher && launcherPath && (await sha256File(launcherPath)) !== game.launcher.sha256) {
+      if (!game.launcher.url) {
+        throw new GamesError("The game's launcher file is not in the list of games.");
+      }
+      const launcher = await fetchRange(game.launcher.url, 0, game.launcher.bytes - 1, signal);
+      if (createHash("sha256").update(launcher).digest("hex") !== game.launcher.sha256) {
+        throw new GamesError("The game's launcher file is not what the list of games says.");
+      }
+      await writeFile(launcherPath, launcher);
+      fetched += launcher.length;
+    }
+    // The card here already the new release's (an install that stopped after its card was whole) is the start.
+    const sources = local.filter((c) => path.resolve(c) !== path.resolve(next));
+    const result = await assembleFromFiles({
+      file: next,
+      list,
+      local: sources,
+      from,
+      fetchRange,
+      signal,
+      onProgress: (p) => this.setJob(game.id, p),
+    });
+    try {
+      await rename(next, sdPath);
+    } catch (err) {
+      throw new GamesError(
+        `${game.name}'s SD card could not be replaced (${err instanceof Error ? err.message : err}). ` +
+          "Close the game if it is open, then try again.",
+      );
+    }
+    this.log(
+      `${game.name} ${game.release}: card made from its list of files: ${result.copiedBytes} bytes copied from ` +
+        `the cards here, ${result.keptBytes} kept, ${result.fetchedBytes} downloaded`,
+    );
     return fetched + result.fetchedBytes;
   }
 

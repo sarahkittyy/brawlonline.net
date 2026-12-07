@@ -23,6 +23,9 @@ export type OnlineGame = {
   twos: boolean;
   /** It has Ranked (mm's `ranked` mode), and so a ladder of its own. */
   ranked: boolean;
+  /** The Ranked ladder it plays on, when it is an older release's (mm's `ladder`: a new release of a mod keeps its
+   * ratings and leaderboard). */
+  ladder?: string;
 };
 
 export const PPLUS_ONLINE_GAME = "pplus";
@@ -35,12 +38,15 @@ type CatalogGame = {
   themeColor?: string;
   catalogId?: string;
   modes?: string[];
+  ladder?: string;
+  /** An older release kept for its replays: not a game to switch to. */
+  retired?: boolean;
 };
 
 export const ONLINE_GAMES: readonly OnlineGame[] = [
   { id: PPLUS_ONLINE_GAME, onlineName: PRODUCT_NAME, name: "Project+", twos: true, ranked: true },
   ...(catalog.games as CatalogGame[])
-    .filter((g) => g.id !== PPLUS_ONLINE_GAME && g.onlineName)
+    .filter((g) => g.id !== PPLUS_ONLINE_GAME && g.onlineName && !g.retired)
     .map((g) => ({
       id: g.id,
       onlineName: g.onlineName!,
@@ -49,6 +55,7 @@ export const ONLINE_GAMES: readonly OnlineGame[] = [
       catalogId: g.catalogId,
       twos: g.modes?.includes("twos") ?? false,
       ranked: g.modes?.includes("ranked") ?? false,
+      ...(g.ladder ? { ladder: g.ladder } : {}),
     })),
 ];
 
@@ -57,10 +64,20 @@ export function onlineGame(id: string | null | undefined): OnlineGame {
   return ONLINE_GAMES.find((g) => g.id === id) ?? ONLINE_GAMES[0];
 }
 
-/** The `game` the servers take for it (`?game=` on the Ranked endpoints): none for Project+. */
+/** The `game` the servers take for it (`?game=` on the Ranked endpoints): its ladder (mm's `ladder`, else its id);
+ * none for Project+. */
 export function rankedGameParam(id: string | null | undefined): string | undefined {
   const g = onlineGame(id);
-  return g.id === PPLUS_ONLINE_GAME ? undefined : g.id;
+  return g.id === PPLUS_ONLINE_GAME ? undefined : g.ladder ?? g.id;
+}
+
+/**
+ * Where a build of mm's games table comes from in Other Games' catalog: its game there and the catalog's release it
+ * is (none: whichever is the catalog's newest). Null for a build the catalog has not (Project+, P+ Ex).
+ */
+export function buildCatalogRelease(id: string): { catalogId: string; release: string | null } | null {
+  const g = (catalog.games as (CatalogGame & { catalogRelease?: string })[]).find((x) => x.id === id);
+  return g?.catalogId ? { catalogId: g.catalogId, release: g.catalogRelease ?? null } : null;
 }
 
 /** The name of a build of mm's games table by its id ("Project+ Ex 1.8"), whether or not the client can switch to it;

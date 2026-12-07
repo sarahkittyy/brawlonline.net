@@ -15,6 +15,7 @@ import {
   ipc_gamesCancel,
   ipc_gamesGetState,
   ipc_gamesInstall,
+  ipc_gamesInstallRelease,
   ipc_gamesOpenFolder,
   ipc_gamesRemove,
   ipc_gamesState,
@@ -61,6 +62,8 @@ export default function setupGamesIpc({
     }
     return store;
   };
+  // Replays of an older release play on it where it is kept (games.ts `releases`).
+  dolphinManager.gameReleases = () => games().releases();
   // A game the player adds that is a catalog game file for file becomes that game: looked for whenever the games'
   // files or hashes change (a game added, or checked).
   let ownCopiesKey = "";
@@ -118,6 +121,18 @@ export default function setupGamesIpc({
         throw new Error("Close the game first.");
       }
       return { ok: true as const, state: await games().install(id) };
+    } catch (err) {
+      return {
+        ok: false as const,
+        cancelled: err instanceof GamesCancelled,
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  });
+
+  ipc_gamesInstallRelease.main!.handle(async ({ id, release }) => {
+    try {
+      return { ok: true as const, state: await games().installRelease(id, release) };
     } catch (err) {
       return {
         ok: false as const,

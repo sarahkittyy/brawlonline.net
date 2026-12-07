@@ -3,6 +3,7 @@ import {
   ipc_gamesCancel,
   ipc_gamesGetState,
   ipc_gamesInstall,
+  ipc_gamesInstallRelease,
   ipc_gamesOpenFolder,
   ipc_gamesRemove,
   ipc_gamesState,
@@ -16,6 +17,15 @@ const gamesApi: GamesService = {
   },
   async install(id) {
     const { result } = await ipc_gamesInstall.renderer!.trigger({ id });
+    if (!result.ok) {
+      const err = new Error(result.message);
+      (err as Error & { cancelled?: boolean }).cancelled = result.cancelled;
+      throw err;
+    }
+    return result.state;
+  },
+  async installRelease(id, release) {
+    const { result } = await ipc_gamesInstallRelease.renderer!.trigger({ id, release });
     if (!result.ok) {
       const err = new Error(result.message);
       (err as Error & { cancelled?: boolean }).cancelled = result.cancelled;

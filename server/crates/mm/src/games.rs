@@ -33,6 +33,10 @@
 //! - `starters`, `counterpicks`: the stages of a room's default ruleset, in place of P+'s.
 //! - `layout`: where the game code's own things go on a build whose menu art is not P+'s.
 //! - `ownLauncher`: for the launcher, which reads this table too.
+//! - `retired`: an older release, kept so its replays are known (with `catalogRelease`, the
+//!   catalog's release the launcher gets for them); mm plays it no more.
+//! - `ladder`: the Ranked ladder of a new release of a mod: the id of its first release, so its
+//!   ratings and leaderboard carry on (`mm_matches.ladder`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -108,6 +112,19 @@ pub struct Game {
     /// switched to it. mm does not use it.
     #[serde(default)]
     pub catalog_id: Option<String>,
+    /// The release of the catalog game it is ("1.1.1"), when the catalog has newer ones: a replay of it
+    /// gets that release (the catalog keeps every release, `tools/games/games.py`). mm does not use it.
+    #[serde(default)]
+    pub catalog_release: Option<String>,
+    /// An older release kept in the table for its replays (the launcher reads its codes to know a
+    /// replay's build): mm plays it no more. A `hello` or ticket of it is an unknown build's, and it
+    /// plays no mode.
+    #[serde(default)]
+    pub retired: bool,
+    /// The Ranked ladder it plays on: an older release's id, so a new release of a mod keeps its
+    /// ratings, tiers and leaderboard (`mm_matches.ladder`, `ratings.game`). None: its own id.
+    #[serde(default)]
+    pub ladder: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -147,10 +164,23 @@ impl Games {
             anyhow::ensure!(!g.folder.is_empty() && !g.folder.contains(':'), "{}: a folder", g.id);
             anyhow::ensure!(i == 0 || !g.codes.is_empty(), "{}: a mod needs its codes", g.id);
             anyhow::ensure!(i == 0 || g.folder != file.games[0].folder, "{}: the default game's folder", g.id);
+            anyhow::ensure!(i > 0 || (!g.retired && g.ladder.is_none()), "{}: the default game is P+'s own", g.id);
+            if let Some(l) = &g.ladder {
+                let ok = !l.is_empty()
+                    && l.len() <= 32
+                    && l.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-.".contains(&b));
+                anyhow::ensure!(ok, "{}: ladder {l:?}: 1-32 of a-z, 0-9, '-', '.'", g.id);
+            }
             for c in &g.codes {
                 let hex = c.len() == CODE_LEN && c.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
                 anyhow::ensure!(hex, "{}: code {c:?} is not {CODE_LEN} lowercase hex digits", g.id);
-                anyhow::ensure!(keys.insert((g.folder.as_str(), c.as_str())), "{}: code {c} listed twice", g.id);
+                // A retired release may share its codes with the one after it (a release that changed only the
+                // card's files): mm never plays it, so a key is still one build to mm.
+                anyhow::ensure!(
+                    keys.insert((g.retired, g.folder.as_str(), c.as_str())),
+                    "{}: code {c} listed twice",
+                    g.id
+                );
             }
             for m in &g.modes {
                 anyhow::ensure!(MODE_NAMES.contains(&m.as_str()), "{}: unknown mode {m:?}", g.id);
@@ -276,8 +306,17 @@ impl Games {
         }
         self.games[1..]
             .iter()
-            .find(|g| g.folder == folder && g.codes.iter().any(|c| c == code))
+            .find(|g| !g.retired && g.folder == folder && g.codes.iter().any(|c| c == code))
             .ok_or_else(|| UnknownGame(folder.chars().filter(|c| !c.is_control()).collect()))
+    }
+
+    /// The Ranked ladder of a record's id (`record_id`): its entry's `ladder`, else the id itself
+    /// (empty for P+). The key of `ratings.game` and `mm_matches.ladder`.
+    pub fn ladder(&self, id: &str) -> String {
+        if self.is_default(id) {
+            return String::new();
+        }
+        self.games.iter().find(|g| g.id == id).and_then(|g| g.ladder.clone()).unwrap_or_else(|| id.to_string())
     }
 
     /// The id a match record and a room keep: empty for P+ (every row before the column).
@@ -290,6 +329,9 @@ impl Games {
     }
 
     pub fn plays(&self, game: &Game, mode: Mode) -> bool {
+        if game.retired {
+            return false;
+        }
         if self.is_default(&game.id) && game.modes.is_empty() {
             return true;
         }
@@ -541,6 +583,40 @@ mod tests {
         assert!(Games::parse(&entry_of("[0, 1]", direct)).is_err());
         assert!(Games::parse(&entry_of("[1, 1]", direct)).is_err());
         assert!(Games::parse(&entry_of("[1]", direct)).is_ok());
+    }
+
+    #[test]
+    fn a_retired_release_plays_no_more_and_a_new_one_keeps_its_ladder() {
+        let code = "00000000000000000000000000000001";
+        let json = r#"{"games": [
+            {"id": "pplus", "name": "Project+", "folder": "Project+"},
+            {"id": "rex-1.1", "name": "REX 1.1", "folder": "rex_", "codes": ["CODE"], "retired": true,
+             "catalogId": "rex", "catalogRelease": "1.1"},
+            {"id": "rex-1.2", "name": "REX 1.2", "folder": "rex_", "codes": ["CODE"], "ladder": "rex-1.1",
+             "modes": ["ranked", "direct"]}
+        ]}"#
+        .replace("CODE", code);
+        let games = Games::parse(&json).unwrap();
+        // The key is the new release's (the retired one's is the same, and mm never plays it).
+        assert_eq!(games.resolve(&format!("rex_:{code}")).unwrap().id, "rex-1.2");
+        let old = games.get("rex-1.1");
+        assert!(!games.plays(old, Mode::Direct) && games.mode_names(old).is_empty());
+        assert_eq!(games.ladder("rex-1.2"), "rex-1.1");
+        assert_eq!(games.ladder("rex-1.1"), "rex-1.1");
+        assert_eq!(games.ladder(""), "");
+        // Retired alone: an unknown build to mm.
+        let alone = r#"{"games": [{"id": "pplus", "name": "P", "folder": "Project+"},
+            {"id": "rex-1.1", "name": "REX", "folder": "rex_", "codes": ["CODE"], "retired": true}]}"#
+            .replace("CODE", code);
+        assert!(Games::parse(&alone).unwrap().resolve(&format!("rex_:{code}")).is_err());
+        // Two current entries with one key, a bad ladder, a retired P+: refused.
+        for bad in [
+            json.replace(r#""retired": true"#, r#""retired": false"#),
+            json.replace(r#""ladder": "rex-1.1""#, r#""ladder": "REX 1.1""#),
+            json.replace(r#""folder": "Project+"}"#, r#""folder": "Project+", "retired": true}"#),
+        ] {
+            assert!(Games::parse(&bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
