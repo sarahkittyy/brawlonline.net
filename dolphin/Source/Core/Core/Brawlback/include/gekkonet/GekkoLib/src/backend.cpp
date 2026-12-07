@@ -4,6 +4,7 @@
 #include <climits>
 #include <cstring>
 #include <exception>
+#include <random>
 
 #include "zpp/zpp_bits.h"
 
@@ -16,9 +17,15 @@ Gekko::MessageSystem::MessageSystem()
     _last_sent_network_check = 0;
     _disconnect_timeout = NetStats::DISCONNECT_TIMEOUT;
 
-	// gen magic for session
-	std::srand((unsigned int)std::time(nullptr));
-	_session_magic = std::rand();
+	// The session's magic: the other players address this session's packets with it. It must
+	// never be 0, which means "none": no sync response or disconnect is sent to magic 0, and a
+	// sync request (header magic 0) would be taken for one of this session's own messages and
+	// dropped, so neither side ever synced. It came from srand(time in seconds) + rand(); on
+	// Windows the first rand() after srand(t) is 0 for about 3 seconds a day, and a game whose
+	// session was made in one of them stood at the start barrier until it timed out (bug #507).
+	std::random_device rd;
+	std::uniform_int_distribution<unsigned int> magic(1, 0xFFFF);
+	_session_magic = static_cast<u16>(magic(rd));
 
     session_events = SessionEventSystem();
 }
