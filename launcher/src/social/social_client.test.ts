@@ -682,6 +682,21 @@ describe("social client", () => {
     expect(client.getState().queue).toBeNull();
   });
 
+  it("passes a launcher search's match and its end on (every-game.md §6)", async () => {
+    const opponent = { uid: BOB, displayName: "bob", connectCode: "BO#7" };
+    // Nonsense first: no game, an unknown mode, no opponent.
+    server.send({ type: "search-found", mode: "unranked", game: "", opponent });
+    server.send({ type: "search-found", mode: "twos", game: "rex-0.5", opponent });
+    server.send({ type: "search-found", mode: "ranked", game: "rex-0.5" });
+    server.send({ type: "search-found", mode: "ranked", game: "rex-0.5", opponent: { ...opponent, extra: 1 } });
+    await until(() => events.some((e) => e.type === "search-found"));
+    expect(events.filter((e) => e.type === "search-found")).toEqual([
+      { type: "search-found", mode: "ranked", game: "rex-0.5", opponent },
+    ]);
+    server.send({ type: "search-ended" });
+    await until(() => events.some((e) => e.type === "search-ended"));
+  });
+
   it("passes an account change on, and stops for good on a ban", async () => {
     server.send({ type: "account" });
     await until(() => events.some((e) => e.type === "account"));

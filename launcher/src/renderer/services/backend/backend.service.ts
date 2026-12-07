@@ -199,6 +199,14 @@ class AccountsBackendClient implements BackendService {
     return await this._api.rooms(this._activeUid());
   }
 
+  async startSearch(mode: "unranked" | "ranked", games: string[]): Promise<void> {
+    await this._api.startSearch(this._activeUid(), mode, games);
+  }
+
+  async cancelSearch(): Promise<void> {
+    await this._api.cancelSearch(this._activeUid());
+  }
+
   async setRoomName(kind: RoomKind, name: string | null): Promise<string | null> {
     return await this._api.setRoomName(this._activeUid(), kind, name);
   }

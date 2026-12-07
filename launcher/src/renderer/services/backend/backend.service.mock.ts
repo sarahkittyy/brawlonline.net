@@ -588,6 +588,14 @@ class MockBackendClient implements BackendService {
     return mockRoomList();
   }
 
+  async startSearch(_mode: "unranked" | "ranked", _games: string[]): Promise<void> {
+    return;
+  }
+
+  async cancelSearch(): Promise<void> {
+    return;
+  }
+
   @delayAndMaybeError(SHOULD_ERROR)
   async setRoomName(_kind: RoomKind, name: string | null): Promise<string | null> {
     return name?.trim() || null;

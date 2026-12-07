@@ -224,7 +224,17 @@ export type SocialEvent =
   /** Someone asked the player to be friends (also in `requestPopups`). */
   | { type: "friend-request"; player: Friend }
   /** Someone accepted the player's friend request. */
-  | { type: "friend-accepted"; player: Friend };
+  | { type: "friend-accepted"; player: Friend }
+  /**
+   * The player's search of several games from the launcher found someone (docs/design/every-game.md §6): `game` is
+   * the game both play (mm's id, `pplus` for Project+); the launcher sends its game to that mode's character select.
+   */
+  | { type: "search-found"; mode: "unranked" | "ranked"; game: string; opponent: SearchOpponent }
+  /** The player's search of several games ended without a match (it waited too long). */
+  | { type: "search-ended" };
+
+/** Who a launcher search found. */
+export type SearchOpponent = { uid: string; displayName: string; connectCode: string };
 
 export type SendResult = { ok: true } | { ok: false; message: string };
 

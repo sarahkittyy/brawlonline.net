@@ -229,6 +229,14 @@ export class AccountsManager {
     return this._withSession(uid, (token) => this.client.rooms(token));
   }
 
+  startSearch(uid: string, mode: "unranked" | "ranked", games: string[]): Promise<AccountsResult<void>> {
+    return this._withSession(uid, (token) => this.client.startSearch(token, mode, games));
+  }
+
+  cancelSearch(uid: string): Promise<AccountsResult<void>> {
+    return this._withSession(uid, (token) => this.client.cancelSearch(token));
+  }
+
   setRoomName(uid: string, kind: RoomKind, name: string | null): Promise<AccountsResult<string | null>> {
     return this._withSession(uid, (token) => this.client.setRoomName(token, kind, name));
   }

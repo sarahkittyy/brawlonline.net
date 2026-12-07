@@ -136,6 +136,9 @@ export interface BackendService {
   /** Names the rooms of this kind the player hosts, the one they host now too (null: no name;
    * docs/design/rooms.md §1.4). Resolves to what was stored: a slur comes back as a kind name. */
   setRoomName(kind: RoomKind, name: string | null): Promise<string | null>;
+  /** A search of several games from the launcher (docs/design/every-game.md): `games` are mm's ids. */
+  startSearch(mode: "unranked" | "ranked", games: string[]): Promise<void>;
+  cancelSearch(): Promise<void>;
   /** Admin accounts only (the server refuses anyone else): accounts with a connect code, the most recently seen
    * or those whose name or code contains `q`. */
   adminPlayers(q?: string): Promise<AdminPlayer[]>;

@@ -1,11 +1,14 @@
 import type { BrawlbackJoinedRoom, BrawlbackMatch } from "@dolphin/brawlback/types";
 import { BRAWLBACK_NAME } from "@dolphin/brawlback/types";
+import CloseIcon from "@mui/icons-material/Close";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
 import CircularProgress from "@mui/material/CircularProgress";
+import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import type { QueueMode, QueueState, SocialPlayer } from "@social/types";
 import { clsx } from "clsx";
+import log from "electron-log";
 import React from "react";
 
 import { BrawlbackMark } from "@/components/brawlback/brawlback_mark";
@@ -15,11 +18,15 @@ import { SocialMessages } from "@/components/social/social.messages";
 import { brawlbackMatchLook, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
 import { QueueMessages } from "@/lib/queue/queue.messages";
 import { formatClock, formatEta } from "@/lib/queue/queue_eta";
+import type { LauncherSearch } from "@/lib/queue/use_launcher_search";
+import { useLauncherSearch } from "@/lib/queue/use_launcher_search";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useSocial } from "@/lib/social/use_social";
 import { useNow } from "@/lib/spectate/use_spectate";
+import { GameArt } from "@/pages/home/mods/game_art";
 import { ModsMessages } from "@/pages/home/mods/mods.messages";
 import { SpectateMessages } from "@/pages/home/spectate/spectate.messages";
+import { useServices } from "@/services";
 
 import styles from "./queue_box.module.css";
 
@@ -50,6 +57,7 @@ export function queueModeName(mode: QueueMode): string {
  */
 export const QueueBox = React.memo(function QueueBox({ folded = false }: { folded?: boolean }) {
   const queue = useSocial((s) => s.state.queue ?? null);
+  const launcherSearch = useLauncherSearch((s) => s.search);
   const brawlback = useBrawlbackState();
   if (brawlback?.match) {
     return <BrawlbackMatchBox match={brawlback.match} folded={folded} />;
@@ -57,11 +65,83 @@ export const QueueBox = React.memo(function QueueBox({ folded = false }: { folde
   if (queue) {
     return <QueueBoxView queue={queue} folded={folded} brawlback={brawlback != null && brawlback.queue !== "idle"} />;
   }
+  if (launcherSearch) {
+    return <LauncherSearchBox search={launcherSearch} folded={folded} />;
+  }
   if (brawlback?.room) {
     return <BrawlbackRoomBox room={brawlback.room} folded={folded} />;
   }
   return null;
 });
+
+/**
+ * A search of several games from the launcher (docs/design/every-game.md §6): the search's box with the games'
+ * pictures where a 2v2 search has the partner, and a cancel. Its match sends the game to that mode's character select.
+ */
+const LauncherSearchBox = ({ search, folded }: { search: LauncherSearch; folded: boolean }) => {
+  const { backendService } = useServices();
+  const cancel = () => {
+    useLauncherSearch.getState().set(null);
+    void backendService.cancelSearch().catch((e) => log.warn("Ending the launcher search failed", e));
+  };
+  return <LauncherSearchBoxView search={search} folded={folded} onCancel={cancel} />;
+};
+
+export const LauncherSearchBoxView = ({
+  search,
+  folded = false,
+  onCancel,
+}: {
+  search: LauncherSearch;
+  folded?: boolean;
+  onCancel: () => void;
+}) => {
+  const now = useNow(1000);
+  const elapsed = Math.max(0, (now - search.since) / 1000);
+  const games = (
+    <div className={clsx(styles.sub, styles.partner)}>
+      {search.games.map((g) => (
+        <GameArt key={g.item.key} item={g.item} coversUrl={search.coversUrl} size={18} />
+      ))}
+    </div>
+  );
+  const text = (
+    <div className={styles.text}>
+      <div className={styles.mode}>{queueModeName(search.mode)}</div>
+      <div className={styles.sub}>{QueueMessages.searching(formatClock(elapsed))}</div>
+      {games}
+    </div>
+  );
+  const close = (
+    <Tooltip title={SocialMessages.cancel()}>
+      <IconButton size="small" className={styles.cancel} onClick={onCancel} data-testid="launcher-search-cancel">
+        <CloseIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  );
+  if (folded) {
+    return (
+      <Tooltip title={<div className={styles.tip}>{text}</div>} placement="right">
+        <div
+          className={clsx(styles.box, styles.folded)}
+          data-testid="queue-box"
+          data-state="searching"
+          data-matchmaking="launcher"
+        >
+          <span className={styles.pulse} aria-hidden={true} />
+          <div className={styles.sub}>{formatClock(elapsed)}</div>
+        </div>
+      </Tooltip>
+    );
+  }
+  return (
+    <div className={styles.box} data-testid="queue-box" data-state="searching" data-matchmaking="launcher">
+      <span className={styles.pulse} aria-hidden={true} />
+      {text}
+      {close}
+    </div>
+  );
+};
 
 export const QueueBoxView = ({
   queue,

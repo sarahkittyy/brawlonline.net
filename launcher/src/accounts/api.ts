@@ -8,6 +8,7 @@ import {
   ipc_accountsAdminUpdateUser,
   ipc_accountsAdminUser,
   ipc_accountsBrowseRulesets,
+  ipc_accountsCancelSearch,
   ipc_accountsChangeEmail,
   ipc_accountsChangelogs,
   ipc_accountsCooldownNotice,
@@ -41,6 +42,7 @@ import {
   ipc_accountsSetRoomName,
   ipc_accountsSetRulesetHidden,
   ipc_accountsSignUp,
+  ipc_accountsStartSearch,
   ipc_accountsTwitchConnect,
   ipc_accountsTwitchDisconnect,
   ipc_accountsTwitchLink,
@@ -134,6 +136,12 @@ const accountsApi: AccountsApi = {
   },
   async rooms(uid) {
     return unwrap(await ipc_accountsRooms.renderer!.trigger({ uid }));
+  },
+  async startSearch(uid, mode, games) {
+    return unwrap(await ipc_accountsStartSearch.renderer!.trigger({ uid, mode, games }));
+  },
+  async cancelSearch(uid) {
+    return unwrap(await ipc_accountsCancelSearch.renderer!.trigger({ uid }));
   },
   async setRoomName(uid, kind, name) {
     return unwrap(await ipc_accountsSetRoomName.renderer!.trigger({ uid, kind, name }));

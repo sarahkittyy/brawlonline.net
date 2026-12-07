@@ -162,6 +162,14 @@ export const ipc_accountsMatchHistory = makeEndpoint.main(
 
 export const ipc_accountsRooms = makeEndpoint.main("accounts_rooms", <{ uid: string }>_, <R<RoomList>>_);
 
+export const ipc_accountsStartSearch = makeEndpoint.main(
+  "accounts_startSearch",
+  <{ uid: string; mode: "unranked" | "ranked"; games: string[] }>_,
+  <R<void>>_,
+);
+
+export const ipc_accountsCancelSearch = makeEndpoint.main("accounts_cancelSearch", <{ uid: string }>_, <R<void>>_);
+
 export const ipc_accountsSetRoomName = makeEndpoint.main(
   "accounts_setRoomName",
   <{ uid: string; kind: RoomKind; name: string | null }>_,

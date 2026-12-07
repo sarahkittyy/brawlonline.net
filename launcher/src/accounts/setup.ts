@@ -16,6 +16,7 @@ import {
   ipc_accountsAdminUpdateUser,
   ipc_accountsAdminUser,
   ipc_accountsBrowseRulesets,
+  ipc_accountsCancelSearch,
   ipc_accountsChangeEmail,
   ipc_accountsChangelogs,
   ipc_accountsCooldownNotice,
@@ -49,6 +50,7 @@ import {
   ipc_accountsSetRoomName,
   ipc_accountsSetRulesetHidden,
   ipc_accountsSignUp,
+  ipc_accountsStartSearch,
   ipc_accountsTwitchConnect,
   ipc_accountsTwitchDisconnect,
   ipc_accountsTwitchLink,
@@ -107,6 +109,8 @@ export default function setupAccountsIpc() {
   ipc_accountsOpponents.main!.handle(async ({ uid, q }) => await manager.opponents(uid, q));
   ipc_accountsRooms.main!.handle(async ({ uid }) => await manager.rooms(uid));
   ipc_accountsSetRoomName.main!.handle(async ({ uid, kind, name }) => await manager.setRoomName(uid, kind, name));
+  ipc_accountsStartSearch.main!.handle(async ({ uid, mode, games }) => await manager.startSearch(uid, mode, games));
+  ipc_accountsCancelSearch.main!.handle(async ({ uid }) => await manager.cancelSearch(uid));
   ipc_accountsAdminPlayers.main!.handle(async ({ uid, q }) => await manager.adminPlayers(uid, q));
   ipc_accountsAdminUser.main!.handle(async ({ uid, target }) => await manager.adminUser(uid, target));
   ipc_accountsAdminSetMuted.main!.handle(

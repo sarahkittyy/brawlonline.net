@@ -814,3 +814,44 @@ pub async fn browse_rulesets(
 pub async fn count_ruleset_game(pool: &sqlx::PgPool, code: &str) -> sqlx::Result<()> {
     sqlx::query("UPDATE ruleset_plays SET games = games + 1 WHERE code = $1").bind(code).execute(pool).await.map(|_| ())
 }
+
+/// A pair of launcher searches accounts made (`migrations/0057_search_pairs.sql`): mm pairs their games'
+/// searches with each other first.
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
+pub struct SearchPair {
+    pub id: i64,
+    pub uid_a: uuid::Uuid,
+    pub uid_b: uuid::Uuid,
+    /// `unranked` or `ranked`.
+    pub mode: String,
+    /// mm's id of the build, empty for Project+.
+    pub game: String,
+}
+
+/// accounts: records a pair of launcher searches.
+pub async fn insert_search_pair(
+    pool: &sqlx::PgPool,
+    uid_a: uuid::Uuid,
+    uid_b: uuid::Uuid,
+    mode: &str,
+    game: &str,
+) -> sqlx::Result<i64> {
+    sqlx::query_scalar("INSERT INTO search_pairs (uid_a, uid_b, mode, game) VALUES ($1, $2, $3, $4) RETURNING id")
+        .bind(uid_a)
+        .bind(uid_b)
+        .bind(mode)
+        .bind(game)
+        .fetch_one(pool)
+        .await
+}
+
+/// mm: the pairs made after `after` (an id) in the last ten minutes, oldest first.
+pub async fn search_pairs_after(pool: &sqlx::PgPool, after: i64) -> sqlx::Result<Vec<SearchPair>> {
+    sqlx::query_as::<_, SearchPair>(
+        "SELECT id, uid_a, uid_b, mode, game FROM search_pairs \
+         WHERE id > $1 AND created_at > now() - interval '10 minutes' ORDER BY id",
+    )
+    .bind(after)
+    .fetch_all(pool)
+    .await
+}

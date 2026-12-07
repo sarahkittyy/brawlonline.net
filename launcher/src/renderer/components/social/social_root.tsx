@@ -1,11 +1,16 @@
+import { QUEUE_RANKED, QUEUE_UNRANKED } from "@dolphin/hand_off_target";
+import log from "electron-log";
 import React, { useEffect } from "react";
 
 import { useAccount } from "@/lib/hooks/use_account";
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { useLauncherSearch } from "@/lib/queue/use_launcher_search";
 import { setRoomJoiner } from "@/lib/social/join_room";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { arrivedRoom, PENDING_ROOM_MS, useSocial } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
+import { useServices } from "@/services";
 
 import { ChatDock } from "./chat_dock";
 import { InviteNotifications } from "./invite_notifications";
@@ -24,6 +29,10 @@ export const SocialRoot = React.memo(function SocialRoot() {
   const { invite } = useSocialActions();
   const pendingRoom = useSocial((s) => s.pendingRoom);
   const newRoom = useSocial((s) => arrivedRoom(s.pendingRoom, s.state.room));
+  const { setGame } = useOnlineGame();
+  const { backendService } = useServices();
+  const launcherSearch = useLauncherSearch((s) => s.search != null);
+  const gameQueue = useSocial((s) => s.state.queue != null);
 
   // A friend's JOIN and the menus' "Join their room" go through the hand-off here.
   useEffect(() => {
@@ -69,6 +78,20 @@ export const SocialRoot = React.memo(function SocialRoot() {
           showInfo(Messages.acceptedDirect(name));
           void handOff(event.player.connectCode);
         }
+      } else if (event.type === "search-found") {
+        // The search of several games found someone: that game, on that mode's character select, where the player
+        // picks and searches; mm pairs the two first (docs/design/every-game.md §6).
+        useLauncherSearch.getState().set(null);
+        void (async () => {
+          try {
+            await setGame(event.game);
+          } catch (e) {
+            log.warn(`Switching to ${event.game} for a launcher search failed`, e);
+          }
+          await handOff(event.mode === "ranked" ? QUEUE_RANKED : QUEUE_UNRANKED);
+        })();
+      } else if (event.type === "search-ended") {
+        useLauncherSearch.getState().set(null);
       } else if (event.type === "friend-accepted") {
         // A toast, so it goes away by itself (the request's own pop-up doesn't).
         showSuccess(Messages.acceptedYourRequest(event.player.displayName));
@@ -78,7 +101,15 @@ export const SocialRoot = React.memo(function SocialRoot() {
         showWarning(Messages.banned());
       }
     });
-  }, [handOff, showInfo, showSuccess, showWarning]);
+  }, [handOff, setGame, showInfo, showSuccess, showWarning]);
+
+  // A search the game started (its own UI), or signing out, ends the launcher's: one search at a time.
+  useEffect(() => {
+    if (launcherSearch && (gameQueue || !loggedIn)) {
+      useLauncherSearch.getState().set(null);
+      void backendService.cancelSearch().catch((e) => log.warn("Ending the launcher search failed", e));
+    }
+  }, [launcherSearch, gameQueue, loggedIn, backendService]);
 
   if (!loggedIn) {
     return null;

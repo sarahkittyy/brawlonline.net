@@ -663,6 +663,9 @@ export interface AccountsApi {
   /** Names the rooms of this kind the player hosts (null: no name); what was stored comes back
    * (a slur is replaced by a kind name). */
   setRoomName(uid: string, kind: RoomKind, name: string | null): Promise<string | null>;
+  /** A search of several games from the launcher (docs/design/every-game.md): `games` are mm's ids. */
+  startSearch(uid: string, mode: "unranked" | "ranked", games: string[]): Promise<void>;
+  cancelSearch(uid: string): Promise<void>;
   /** Admin accounts only (`/v1/admin/...`; anyone else gets 403 `not_admin`). Accounts with a code: the
    * most recently seen, or those whose name or code contains `q`. */
   adminPlayers(uid: string, q?: string): Promise<AdminPlayer[]>;

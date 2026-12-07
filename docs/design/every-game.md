@@ -97,18 +97,38 @@ Tested (2026-12-06/07, this branch's DolphinNoGUI `run/bin/eg`, the one plugin):
 - Linux (WSL Arch): launcher tsc + vitest 1897/1898 (the one reads .github, not in the copy). The server's tests
   need a newer cargo there (1.78 lacks edition 2024).
 
-## 6. Open
+## 6. Several games in one search (Sarah, 2026-12-07: option A)
 
-- **Several games in one search** (mockup a3). Built today: with several ticked, a click on a row that more than
-  one of them has asks which game (a menu), then searches that one as before. One search in several games at once
-  needs mm's ticket to name several games and a game switch on a match, because a player waits for Unranked
-  inside the game (Brawl's waiting room, `project-waiting-room`), and the game is one build. Two ways:
-  - **A. Wait in the launcher**: with several ticked, Play unranked searches from the launcher (the sidebar's queue
-    box); on a match both players' launchers start that game straight into the match (Direct with each other's
-    code, rated as Unranked). Fair (both load at once), no restart; no waiting room for a search of several games.
-    One game ticked keeps today's waiting room.
-  - **B. Wait in the first game**: the waiting room of the first ticked game; a match in another game restarts the
-    player's game into it while the opponent waits (big mod cards take 30-60 s to boot).
-  Recommendation: A.
+"i like (a), where you just wait in the launcher and you're brought into the first game that succeeds. if you
+queue just one game, or if you're just queuing from the in-game UI, nothing changes." And for Unranked: "maybe
+you're sent into the game on the css and then you can lock in".
+
+- **When**: Play unranked / Play ranked on Home with two or more ticked plugin games that have that search (and no
+  machine game among them; a row with a machine game keeps the pick menu). 2v2 keeps the pick menu. One game
+  ticked, and every search from the game's own menus, is the search as before.
+- **Waiting**: the launcher asks accounts (`POST /v1/me/search {mode, games}`; `DELETE` cancels) and the player waits
+  in the launcher: the sidebar's queue box shows the mode, "Searching · time", the games' pictures and a cancel (X).
+  A search started in the game, or signing out, ends it. accounts keeps the searches in memory (`search.rs`
+  `SearchBook`) and pairs every second: oldest first, the first game of the older search's list the other has,
+  Ranked within Ranked's band (150 points, 50 more every 10 s). A search ends after 15 minutes or when its
+  launcher's social stream is gone (`search-ended`).
+- **Found**: the pair goes into `search_pairs` (migration 0057) and both launchers get `search-found {mode, game,
+  opponent}`. Each switches to that game (Settings `onlineGame`) and sends it to that mode's character select (the
+  `queue` hand-off, started first if closed): the player picks a character there and searches, as Ranked's
+  character select already does. mm reads `search_pairs` every second and holds the two for each other for 180 s
+  (`engine.rs` `reserved`): they are paired with each other first and with nobody else meanwhile.
+- **Tested**: mm `a_launcher_search_pair_is_paired_first_and_with_nobody_else`; accounts `search.rs` (pairing order,
+  Ranked band, sweep); launcher social client and queue box tests; e2e `launcher_search.rs` (two launchers meet in
+  their shared game, a third player searching first is not paired with them) on the Mac.
+- **Not built**: a search of several games from the game's own menus; the opponent's name in the box before the
+  game opens.
+
+## 7. Open
+
 - Spectating a plugin game other than P+: the spectator's Dolphin must run that build.
 - What "Match offline" matches (our Dolphin offline, the official P+ Dolphin, console).
+- Match Offline in machine games: plugin games (P+, Cobalt, REX, P+ Ex, vBrawl) play through the plugin's own
+  frame pipeline, so Fixed 2 means there what it means in P+. Machine games are whole-machine rollback; since the
+  relatch (`project-machine-relatch`, 34d9e6e08) a frame's pads reach the game in that frame, so a delay of N there is
+  no longer N+1. Whether Fixed 2 matches offline in a machine game was not measured; the button sets Fixed 2 for
+  every game until it is.

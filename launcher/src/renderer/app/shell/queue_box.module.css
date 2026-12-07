@@ -135,6 +135,13 @@
   gap: 6px;
 }
 
+.cancel {
+  flex: none;
+  align-self: flex-start;
+  margin: -4px -6px 0 0 !important;
+  color: var(--text-secondary) !important;
+}
+
 .foldedMark {
   color: var(--text-secondary);
   margin-top: -2px;

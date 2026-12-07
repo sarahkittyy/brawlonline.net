@@ -389,6 +389,9 @@ pub enum Input {
     /// Accounts whose row changed in the database (`common::db::changed_users`): a ban ends
     /// everything the account has on mm, a rename and a mute apply to its connections at once.
     AccountsChanged(Vec<MmUser>),
+    /// Pairs of launcher searches accounts made (`migrations/0057_search_pairs.sql`,
+    /// docs/design/every-game.md): each is the two players' reserved pair for a while.
+    SearchPairs(Vec<common::db::SearchPair>),
     /// The matches made in the last `LiveConfig::match_ttl`, read back from the database once
     /// when mm starts (`common::db::recent_matches`): the sets under way go on being streamed.
     MatchesRestored(Vec<common::db::RecentMatch>),
@@ -805,6 +808,10 @@ pub struct Engine {
     /// Unranked and Ranked: pairs of players (sorted uids) whose connect failed
     /// `max_connect_failures` times in a row, and when the last one failed.
     unconnectable: HashMap<(Uuid, Uuid), Instant>,
+    /// Launcher searches accounts paired (`Input::SearchPairs`): each player's reserved partner, mode
+    /// and game until a while after; their searches of that game pair with each other first and with
+    /// nobody else meanwhile.
+    reserved: HashMap<Uuid, Reserved>,
     /// 2v2 matches made lately: their players and when, for `twos-off` (a player's connect failed).
     twos_matches: HashMap<String, (Vec<Uuid>, Instant)>,
     /// Recently matched pairs (sorted uids), to space out re-pairing after a
@@ -881,6 +888,20 @@ fn wait_for(excess: f64, step: f64, interval: Duration) -> f64 {
         return 0.0;
     }
     (excess / step).ceil() * interval.as_secs_f64()
+}
+
+/// How long a launcher search's reserved pair holds (`Input::SearchPairs`): both games boot and their players pick
+/// a character in that time; after it they search as anyone does.
+const SEARCH_PAIR_HOLD: Duration = Duration::from_secs(180);
+
+/// A player's reserved partner of a launcher search (`Engine::reserved`).
+#[derive(Debug, Clone)]
+struct Reserved {
+    partner: Uuid,
+    mode: Mode,
+    /// mm's id of the build, empty for P+ (as `Waiting::game`).
+    game: String,
+    until: Instant,
 }
 
 fn pair_key(a: Uuid, b: Uuid) -> (Uuid, Uuid) {
@@ -972,6 +993,7 @@ impl Engine {
             twos_avoid: HashMap::new(),
             ranked_avoid: HashMap::new(),
             unconnectable: HashMap::new(),
+            reserved: HashMap::new(),
             twos_matches: HashMap::new(),
             history: HashMap::new(),
             last_opponent: HashMap::new(),
@@ -1407,6 +1429,23 @@ impl Engine {
             Input::AccountsChanged(users) => {
                 for u in users {
                     self.on_account_changed(now, wall, u, &mut out);
+                }
+            }
+            Input::SearchPairs(pairs) => {
+                for p in pairs {
+                    let mode = match p.mode.as_str() {
+                        "unranked" => Mode::Unranked,
+                        "ranked" => Mode::Ranked,
+                        _ => continue,
+                    };
+                    let game = if p.game == "pplus" { String::new() } else { p.game.clone() };
+                    let until = now + SEARCH_PAIR_HOLD;
+                    for (x, y) in [(p.uid_a, p.uid_b), (p.uid_b, p.uid_a)] {
+                        self.reserved.insert(x, Reserved { partner: y, mode, game: game.clone(), until });
+                    }
+                    tracing::info!(a = %p.uid_a, b = %p.uid_b, mode = mode.name(), game = %p.game, "launcher search pair reserved");
+                    // Both may be searching already.
+                    self.pair_queue(mode, now, wall, &mut out);
                 }
             }
             Input::MatchesRestored(rows) => self.on_matches_restored(now, rows, &mut out),
@@ -2737,6 +2776,12 @@ impl Engine {
             if self.queue(mode).len() == before {
                 break; // make_match refused; never loop forever
             }
+            // A launcher search's reserved pair is made: it holds no more.
+            for x in [ua, ub] {
+                if self.reserved.get(&x).is_some_and(|r| r.partner == if x == ua { ub } else { ua }) {
+                    self.reserved.remove(&x);
+                }
+            }
             let in_a_row = self.in_a_row(now, ua, ub) + 1;
             for (x, y) in [(ua, ub), (ub, ua)] {
                 let before = self.last_opponent.get(&x).map(|l| (l.opponent, l.at, l.in_a_row));
@@ -2883,12 +2928,34 @@ impl Engine {
             .collect();
         let waited = |w: &Waiting| now.saturating_duration_since(w.since);
         let widened = |w: &Waiting| waited(w) >= self.cfg.region_widen;
+        // A reserved pair (a launcher search accounts paired) that are both searching that game: each other
+        // first, whatever their region, ping or ratings (their search already matched them).
+        let reserved = |w: &Waiting| self.reserved.get(&w.user.uid).filter(|r| r.until > now);
         for (i, (a, wa)) in queue.iter().enumerate() {
+            let Some(r) = reserved(wa) else { continue };
+            if r.mode != mode || r.game != wa.game {
+                continue;
+            }
+            if let Some((b, _)) = queue[i + 1..]
+                .iter()
+                .find(|(_, wb)| wb.user.uid == r.partner && wb.game == wa.game && wb.client.netcode == wa.client.netcode)
+            {
+                return Some((*a, *b, 0));
+            }
+        }
+        for (i, (a, wa)) in queue.iter().enumerate() {
+            // A reserved player waits for their partner (until the reservation ends).
+            if reserved(wa).is_some() {
+                continue;
+            }
             // (ticket, how good the pair is: lower is better); the first of equals wins.
             let mut fresh: Option<(ConnId, (f64, f64))> = None;
             let mut retry: Option<(ConnId, u32, (f64, f64))> = None;
             for (b, wb) in &queue[i + 1..] {
                 if wa.user.uid == wb.user.uid {
+                    continue;
+                }
+                if reserved(wb).is_some() {
                     continue;
                 }
                 // Games that cannot play each other (`ClientBuild::netcode`) wait for their own.
@@ -5001,6 +5068,32 @@ mod tests {
                 })
                 .collect()
         }
+    }
+
+    /// A launcher search of several games (docs/design/every-game.md): accounts paired two players, so their
+    /// Ranked searches of that game pair with each other at once, 500 apart and with a closer opponent waiting,
+    /// and that closer one is never given a reserved player.
+    #[test]
+    fn a_launcher_search_pair_is_paired_first_and_with_nobody_else() {
+        let mut h = Harness::new(default_rules());
+        let u = h.rated(&[1400.0, 1900.0, 1420.0]);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        h.input(Input::SearchPairs(vec![common::db::SearchPair {
+            id: 1,
+            uid_a: u[0].uid,
+            uid_b: u[1].uid,
+            mode: "ranked".into(),
+            game: "pplus".into(),
+        }]));
+        assert!(matches(&h.ranked(1, &u[0])).is_empty());
+        // 20 apart, but u[0] waits for its partner.
+        assert!(matches(&h.ranked(3, &u[2])).is_empty());
+        let m = matches(&h.ranked(2, &u[1]));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
+        assert!(h.e.reserved.is_empty(), "made: it holds no more");
     }
 
     #[test]

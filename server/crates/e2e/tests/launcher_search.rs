@@ -1,0 +1,133 @@
+//! End-to-end: a search of several games from the launcher (docs/design/every-game.md §6). Postgres + accounts
+//! (`POST /v1/me/search`, the social stream's `search-found`) + mm (its reserved pair from `search_pairs`), with
+//! launchers made of reqwest and games made of `mmclient`.
+
+use std::time::{Duration, Instant};
+
+use common::chat::{identity_public, kx_public, random_secret, sign_kx};
+use e2e::{creds, Stack, StackOptions, UserJson};
+use serde_json::{json, Value};
+
+const WAIT: Duration = Duration::from_secs(8);
+
+/// A launcher's social stream.
+struct Launcher {
+    resp: reqwest::Response,
+    buf: String,
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// The launcher's stream, with the chat keys it sends (`docs/social-protocol.md`).
+async fn connect(stack: &Stack, session: &str, user: &UserJson) -> Launcher {
+    let (id_seed, kx_secret) = (random_secret(), random_secret());
+    let kx = kx_public(&kx_secret);
+    let sig = sign_kx(&id_seed, &format!("dm-{}", user.uid), &kx);
+    let resp = stack
+        .http
+        .get(stack.url("/v1/social/stream"))
+        .bearer_auth(session)
+        .header("x-chat-key", hex(&identity_public(&id_seed)))
+        .header("x-chat-kx", hex(&kx))
+        .header("x-chat-kx-sig", hex(&sig))
+        .send()
+        .await
+        .expect("stream");
+    assert_eq!(resp.status(), 200);
+    Launcher { resp, buf: String::new() }
+}
+
+impl Launcher {
+    async fn next_of(&mut self, kind: &str) -> Value {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            if let Some(end) = self.buf.find("\n\n") {
+                let block: String = self.buf.drain(..end + 2).collect();
+                let data: String = block.lines().filter_map(|l| l.strip_prefix("data:")).map(str::trim_start).collect();
+                if !data.is_empty() {
+                    let ev: Value = serde_json::from_str(&data).unwrap();
+                    if ev["type"] == kind {
+                        return ev;
+                    }
+                }
+                continue;
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            let chunk = tokio::time::timeout(left, self.resp.chunk()).await.expect("an event in time").unwrap();
+            self.buf.push_str(std::str::from_utf8(&chunk.expect("stream still open")).unwrap());
+        }
+    }
+}
+
+fn unranked(
+    stack: &Stack,
+    u: &UserJson,
+    wait: Duration,
+) -> tokio::task::JoinHandle<anyhow::Result<mmclient::SearchResult>> {
+    let mut opts = mmclient::SearchOptions::unranked(stack.mm_addr, creds(u));
+    opts.match_timeout = Some(wait);
+    tokio::task::spawn_blocking(move || mmclient::search(&opts))
+}
+
+fn opponent(r: &mmclient::SearchResult) -> String {
+    let t = r.ticket_response.as_ref().expect("a ticket response");
+    t.players.as_ref().unwrap().iter().find(|p| !p.is_local_player).unwrap().uid.clone()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_launcher_searches_meet_in_their_shared_game_and_mm_pairs_them_first() {
+    let engine =
+        mm::engine::EngineConfig { rulesets: mm::ruleset::Rulesets::load(None).unwrap(), ..Default::default() };
+    let stack = Stack::start(StackOptions { engine, ..Default::default() }).await.unwrap();
+    let (sa, anna) = stack.create_player("anna@example.test", "anna", "an").await;
+    let (sb, boris) = stack.create_player("boris@example.test", "boris", "bo").await;
+    let (_, carla) = stack.create_player("carla@example.test", "carla", "ca").await;
+    let mut la = connect(&stack, &sa, &anna).await;
+    let mut lb = connect(&stack, &sb, &boris).await;
+
+    // Refused: another mode, no game.
+    let (status, _) = stack.post("/v1/me/search", Some(&sa), json!({"mode": "twos", "games": ["pplus"]})).await;
+    assert_eq!(status, 400);
+    let (status, _) = stack.post("/v1/me/search", Some(&sa), json!({"mode": "unranked", "games": []})).await;
+    assert_eq!(status, 400);
+
+    // Anna searches REX and Project+, boris Project+ alone: they meet in Project+.
+    let (status, body) =
+        stack.post("/v1/me/search", Some(&sa), json!({"mode": "unranked", "games": ["rex-0.5", "pplus"]})).await;
+    assert_eq!(status, 200, "{body}");
+    let (status, body) = stack.post("/v1/me/search", Some(&sb), json!({"mode": "unranked", "games": ["pplus"]})).await;
+    assert_eq!(status, 200, "{body}");
+    for (l, other) in [(&mut la, &boris), (&mut lb, &anna)] {
+        let ev = l.next_of("search-found").await;
+        assert_eq!(
+            ev,
+            json!({"type": "search-found", "mode": "unranked", "game": "pplus",
+                   "opponent": {"uid": other.uid, "displayName": other.display_name, "connectCode": other.connect_code}})
+        );
+    }
+    let (mode, game): (String, String) = sqlx::query_as("SELECT mode, game FROM search_pairs ORDER BY id DESC LIMIT 1")
+        .fetch_one(&stack.pool)
+        .await
+        .unwrap();
+    assert_eq!((mode.as_str(), game.as_str()), ("unranked", ""));
+    // Paired searches are over: a cancel finds none.
+    let (status, body) = stack.delete("/v1/me/search", Some(&sa)).await;
+    assert_eq!((status, &body["cancelled"]), (200, &json!(false)));
+
+    // mm reads the pair (it polls every second).
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    // Carla searches Project+ first, then anna: mm holds anna for boris, so carla is not paired with her.
+    let carla_search = unranked(&stack, &carla, Duration::from_secs(6));
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    let anna_search = unranked(&stack, &anna, Duration::from_secs(20));
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let boris_search = unranked(&stack, &boris, Duration::from_secs(20));
+    let (ra, rb) = (anna_search.await.unwrap().unwrap(), boris_search.await.unwrap().unwrap());
+    assert!(ra.status == mmclient::Status::Matched && rb.status == mmclient::Status::Matched, "{ra:?} {rb:?}");
+    assert_eq!((opponent(&ra), opponent(&rb)), (boris.uid.clone(), anna.uid.clone()));
+    let rc = carla_search.await.unwrap();
+    assert!(rc.as_ref().map(|r| r.status != mmclient::Status::Matched).unwrap_or(true), "{rc:?}");
+    stack.shutdown().await;
+}

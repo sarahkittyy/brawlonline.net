@@ -12,10 +12,12 @@ import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useBrawlbackCrossplay, useHideBrawlbackOnHome } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { searchableGames, useLauncherSearch } from "@/lib/queue/use_launcher_search";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { GameArt } from "@/pages/home/mods/game_art";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
+import { useServices } from "@/services";
 
 import styles from "./play_buttons.module.css";
 import { PlayButtonsView } from "./play_buttons_view";
@@ -58,6 +60,7 @@ export const PlayButtons = React.memo(function PlayButtons({
   const { showError } = useToasts();
   const navigate = useNavigate();
   const { game, ranked, setGame } = useOnlineGame();
+  const { backendService } = useServices();
   /** The pick of the game, when a row's search is in several ticked games. */
   const [pick, setPick] = useState<{ anchor: HTMLElement; queue: QueueTarget; games: readonly HomeGame[] } | null>(
     null,
@@ -85,6 +88,25 @@ export const PlayButtons = React.memo(function PlayButtons({
       await setGame(g.caps.online.id);
     }
     await play(queue);
+  };
+  /**
+   * Unranked or Ranked in several plugin games: one search of them all from the launcher (docs/design/every-game.md
+   * §6); the player waits in the launcher and is brought into the first game that finds someone.
+   */
+  const searchMany = async (queue: QueueTarget, list: readonly HomeGame[]) => {
+    const mode = queue === QUEUE_RANKED ? "ranked" : "unranked";
+    setStarting(queue);
+    try {
+      await backendService.startSearch(
+        mode,
+        list.map((g) => g.caps.online!.id),
+      );
+      useLauncherSearch.getState().set({ mode, games: list, since: Date.now(), coversUrl });
+    } catch (e) {
+      showError(e);
+    } finally {
+      setStarting(undefined);
+    }
   };
   const several = games != null && games.length > 1;
   // A row's players as one number for any game but Project+ alone (its queues are small): each of the row's games'
@@ -154,7 +176,10 @@ export const PlayButtons = React.memo(function PlayButtons({
             return;
           }
           const list = of(q);
-          if (list.length === 1) {
+          const searchable = searchableGames(list);
+          if (q !== QUEUE_TWOS && searchable.length > 1 && searchable.length === list.length) {
+            void searchMany(q, searchable);
+          } else if (list.length === 1) {
             void playIn(list[0], q);
           } else if (list.length > 1) {
             setPick({ anchor, queue: q, games: list });

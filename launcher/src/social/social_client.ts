@@ -707,6 +707,29 @@ export class SocialClient {
       case "banned":
         this.emit({ type: "banned" });
         throw new StreamEnd(true, "This account is banned.");
+      case "search-found": {
+        const o = ev.opponent;
+        if (
+          (ev.mode === "unranked" || ev.mode === "ranked") &&
+          typeof ev.game === "string" &&
+          ev.game !== "" &&
+          o &&
+          typeof o.uid === "string" &&
+          typeof o.displayName === "string" &&
+          typeof o.connectCode === "string"
+        ) {
+          this.emit({
+            type: "search-found",
+            mode: ev.mode,
+            game: ev.game,
+            opponent: { uid: o.uid, displayName: o.displayName, connectCode: o.connectCode },
+          });
+        }
+        return;
+      }
+      case "search-ended":
+        this.emit({ type: "search-ended" });
+        return;
       case "friends":
         return this.onFriendsEvent(ev);
       case "chat":

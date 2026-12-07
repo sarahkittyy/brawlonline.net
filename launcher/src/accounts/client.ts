@@ -188,6 +188,16 @@ export class AccountsHttpClient {
     return this._request("GET", "/v1/rooms", { token });
   }
 
+  /** `POST /v1/me/search`: a search of several games from the launcher (docs/design/every-game.md). */
+  async startSearch(token: string, mode: "unranked" | "ranked", games: string[]): Promise<void> {
+    await this._request("POST", "/v1/me/search", { token, body: { mode, games } });
+  }
+
+  /** `DELETE /v1/me/search`. */
+  async cancelSearch(token: string): Promise<void> {
+    await this._request("DELETE", "/v1/me/search", { token });
+  }
+
   /** `PUT /v1/me/room-name`: what was stored. */
   async setRoomName(token: string, kind: RoomKind, name: string | null): Promise<string | null> {
     const res = await this._request<{ kind: RoomKind; name: string | null }>("PUT", "/v1/me/room-name", {

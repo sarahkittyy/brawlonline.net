@@ -28,6 +28,7 @@ pub mod rooms;
 pub mod rulesets;
 pub mod room_saves;
 pub mod sd_cards;
+pub mod search;
 pub mod slur_filter;
 pub mod social;
 pub mod staging_fake;
@@ -79,6 +80,8 @@ pub struct AppState {
     pub queue_eta: Arc<queue_stats::EtaCache>,
     /// Twitch connects and the live streams (`/v1/twitch/streams`), refreshed by [`twitch::poller`].
     pub twitch: Arc<twitch::TwitchHub>,
+    /// The launchers' searches of several games (`/v1/me/search`, docs/design/every-game.md).
+    pub search: Arc<search::SearchBook>,
 }
 
 impl AppState {
@@ -100,6 +103,7 @@ impl AppState {
             slur_filter,
             queue_eta: Arc::new(queue_stats::EtaCache::default()),
             twitch: Arc::new(twitch::TwitchHub::default()),
+            search: Arc::new(search::SearchBook::default()),
             cfg: Arc::new(cfg),
         })
     }
@@ -271,6 +275,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/ranked/leaderboard", get(leaderboard::leaderboard))
         .route("/v1/me/friends/leaderboard", get(leaderboard::friends_leaderboard))
         .route("/v1/rooms", get(rooms::rooms))
+        .route("/v1/me/search", post(search::start).delete(search::cancel))
         .route("/v1/mod-rooms/{code}", get(rooms::mod_room))
         .route("/v1/me/room-name", put(rooms::set_room_name))
         .route("/v1/friends", get(friends::list))
@@ -352,6 +357,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
     let live_ticker = live::ticker(state.live.clone());
     let eta_watcher = queue_stats::eta_watcher(state.pool.clone(), state.queue_eta.clone());
     let twitch_poller = twitch::poller(state.clone());
+    let search_ticker = search::ticker(state.clone());
     let app = router(state).into_make_service_with_connect_info::<SocketAddr>();
     tokio::select! {
         r = axum::serve(listener, app) => r?,
@@ -361,6 +367,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: AppState) -> anyhow
         () = live_ticker => {}
         () = eta_watcher => {}
         () = twitch_poller => {}
+        () = search_ticker => {}
         () = chat_pruner => {}
     }
     Ok(())
