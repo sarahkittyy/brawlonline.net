@@ -100,6 +100,7 @@ export const useOnlineGameSetting = () => useSetting("onlineGame");
 export const useEmissaryAutoUpdate = () => useSetting("emissaryAutoUpdate");
 export const useBrawlbackCrossplay = () => useSetting("brawlbackCrossplay");
 export const useHideBrawlbackOnHome = () => useSetting("hideBrawlbackOnHome");
+export const useHowToPlayAsked = () => useSetting("howToPlayAsked");
 export const useBrawlbackDelay = () => useSetting("brawlbackDelay");
 export const useBrawlbackBuffer = () => useSetting("brawlbackBuffer");
 export const useBrawlbackMaxPing = () => useSetting("brawlbackMaxPing");

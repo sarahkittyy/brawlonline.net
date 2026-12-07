@@ -16,6 +16,14 @@ export const INPUT_DELAY_AGGRESSIVE = -1;
 export const INPUT_DELAY_SMOOTH = -2;
 export const INPUT_DELAY_ZERO_FRAMES = -3;
 
+/**
+ * "Match Offline" (docs/design/every-game.md §4; Sarah's board, 2026-12-06): a fixed delay that makes an online game
+ * feel like offline, as Settings > Game's button and the first start's question set it. 2 frames: what the players
+ * who fix their delay pick most (96 of 268 Fixed players with 10+ games, 2026-11-20; GitHub #72's 2-3 frames for
+ * console parity). "Lowest Input Delay Possible" is Automatic, Normal (the default).
+ */
+export const MATCH_OFFLINE_FRAMES = 2;
+
 /** The profiles, as the setting lists them: least delay first. */
 export const INPUT_DELAY_PROFILES: readonly number[] = [INPUT_DELAY_AGGRESSIVE, INPUT_DELAY_NORMAL, INPUT_DELAY_SMOOTH];
 

@@ -48,6 +48,7 @@ export const defaultAppSettings: AppSettings = {
     emissaryAutoUpdate: true,
     brawlbackCrossplay: true,
     hideBrawlbackOnHome: false,
+    howToPlayAsked: false,
     brawlbackDelay: null,
     brawlbackBuffer: null,
     brawlbackMaxPing: 150,

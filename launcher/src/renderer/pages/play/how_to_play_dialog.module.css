@@ -1,0 +1,68 @@
+/* "How do you want to play?" (how_to_play_dialog.tsx; mockup run/design/game-chips/p1.png). */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-color: var(--raised);
+  font-size: 15px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.choice:hover {
+  background-color: var(--raised-hover);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: 2px;
+}
+
+.on {
+  border-color: var(--accent-primary);
+  background-color: var(--raised-hover);
+  color: var(--text-primary);
+}
+
+.radio {
+  color: var(--text-very-dim);
+}
+
+.radioOn {
+  color: var(--accent-primary);
+}
+
+.label {
+  flex: 1;
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: var(--text-primary);
+  background-color: var(--accent-primary-darker);
+  white-space: nowrap;
+}
+
+.actions {
+  padding: 8px 24px 18px !important;
+  gap: 12px;
+}
+
+.later {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-dim);
+}

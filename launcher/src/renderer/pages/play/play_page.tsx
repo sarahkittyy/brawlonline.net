@@ -37,6 +37,7 @@ import { useServices } from "@/services";
 import type { RankedProfile } from "@/services/backend/types";
 
 import { GameChips } from "./game_chips/game_chips";
+import { HowToPlayDialog } from "./how_to_play_dialog";
 import { LobbyGamePanel } from "./lobby_game_panel";
 import { PlayPageMessages as MyRankingMessages } from "./play_page.messages";
 import styles from "./play_page.module.css";
@@ -103,6 +104,7 @@ export const PlayPage = React.memo(function PlayPage() {
           </div>
         )}
       </section>
+      <HowToPlayDialog />
       <PublicRooms home={known ? home : undefined} onCreateLobby={(g) => playLobbyGame(g, "create")} />
     </div>
   );

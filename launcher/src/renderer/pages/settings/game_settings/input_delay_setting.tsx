@@ -7,6 +7,7 @@ import {
   inputDelayFrames,
   inputDelayFromFrames,
   isInputDelayProfile,
+  MATCH_OFFLINE_FRAMES,
   normalizeInputDelay,
 } from "@common/input_delay";
 import { css } from "@emotion/react";
@@ -112,8 +113,31 @@ export const InputDelaySetting = () => {
     }
   };
 
+  // The two ways to play (Sarah's board, 2026-12-06: "the buttons in settings should update the slider below them"):
+  // Lowest is Automatic, Normal; Match Offline is Fixed at MATCH_OFFLINE_FRAMES. A slider moved anywhere else is the
+  // player's own: neither lit.
+  const offline = inputDelayFromFrames(MATCH_OFFLINE_FRAMES);
   return (
     <SettingItem name={Messages.inputDelay()} description={Messages.inputDelayDescription()}>
+      <div
+        css={css`
+          display: flex;
+          gap: 10px;
+          margin: 4px 0 12px;
+        `}
+      >
+        <WayButton
+          on={value === INPUT_DELAY_NORMAL}
+          tag={Messages.howToPlayRecommended()}
+          onClick={() => commit(INPUT_DELAY_NORMAL)}
+          testId="input-delay-lowest"
+        >
+          {Messages.inputDelayLowest()}
+        </WayButton>
+        <WayButton on={value === offline} onClick={() => commit(offline)} testId="input-delay-offline">
+          {Messages.inputDelayMatchOffline()}
+        </WayButton>
+      </div>
       <div
         css={css`
           display: flex;
@@ -152,3 +176,63 @@ export const InputDelaySetting = () => {
     </SettingItem>
   );
 };
+
+/** One of the two ways to play: a big toggle, lit when the setting is that way. */
+export const WayButton = ({
+  on,
+  tag,
+  onClick,
+  testId,
+  children,
+}: {
+  on: boolean;
+  /** A small tag after the label ("Recommended"). */
+  tag?: string;
+  onClick: () => void;
+  testId?: string;
+  children: React.ReactNode;
+}) => (
+  <button
+    type="button"
+    aria-pressed={on}
+    onClick={onClick}
+    data-testid={testId}
+    css={css`
+      all: unset;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 2px solid ${on ? "var(--accent-primary)" : "transparent"};
+      background-color: ${on ? "var(--raised-hover)" : "var(--raised)"};
+      color: ${on ? "var(--text-primary)" : "var(--text-secondary)"};
+      font-size: 15px;
+      cursor: pointer;
+      &:hover {
+        background-color: var(--raised-hover);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--accent-primary-bright);
+        outline-offset: 2px;
+      }
+    `}
+  >
+    {children}
+    {tag && (
+      <span
+        css={css`
+          padding: 2px 8px;
+          border-radius: 10px;
+          font-size: 11px;
+          color: var(--text-primary);
+          background-color: var(--accent-primary-darker);
+          white-space: nowrap;
+        `}
+      >
+        {tag}
+      </span>
+    )}
+  </button>
+);
