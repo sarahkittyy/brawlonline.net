@@ -85,6 +85,22 @@ export function parseIndex(file: Uint8Array): PackIndex {
 const chunkSize = (index: PackIndex, i: number) => Math.min(CHUNK_BYTES, index.cardBytes - i * CHUNK_BYTES);
 const hashAt = (index: PackIndex, i: number) => index.hashes.subarray(i * HASH_BYTES, (i + 1) * HASH_BYTES);
 
+/**
+ * The index of the card itself as the "pack": each chunk where it is on the card, as it is (not deflated). With it,
+ * `assembleCard` makes the card from a plain copy of it on a web host (a makers' card file, `CatalogSource` kind
+ * `card`) the way it does from our pack: the chunks the file here lacks only, each checked against its hash.
+ */
+export function plainCardIndex(index: PackIndex): PackIndex {
+  const lengths = new Uint32Array(index.chunks);
+  const offsets = new Float64Array(index.chunks);
+  for (let i = 0; i < index.chunks; i++) {
+    // An all-zero chunk is written here, not fetched.
+    lengths[i] = index.lengths[i] === 0 ? 0 : (chunkSize(index, i) | STORED) >>> 0;
+    offsets[i] = i * CHUNK_BYTES;
+  }
+  return { ...index, lengths, offsets };
+}
+
 /** One request: a stretch of the pack, and the chunks cut from it (each with the card's chunks it fills). */
 type Run = {
   first: number;

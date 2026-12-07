@@ -136,7 +136,7 @@
       "themeColor": "#b8343a",
       "catalogId": "vbrawl",
       "folder": "vBrawl",
-      "codes": ["0e607171156a63ed32aa96fc3cbbf56c", "4e5d9791511d961420e08a787fc59b48"],
+      "codes": ["674a794ad300efdf60d8ee38928479a0", "296052b5635553021f3a666c5370d826"],
       "ownLauncher": true,
       "modes": ["direct", "unranked", "teams", "twos"],
       "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
@@ -147,22 +147,22 @@
           "stages": [19, 25, 3, 14, 12, 1, 2, 33, 13, 46],
           "starters": [1, 2, 33, 13, 46],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
         },
         "direct": {
           "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "normal", "hazards": false}
         },
         "unranked": {
           "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
         },
         "twos": {
           "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
         }
       }
     }

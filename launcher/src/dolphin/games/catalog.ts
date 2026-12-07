@@ -54,11 +54,18 @@ function parseSources(v: unknown): CatalogSource[] {
   }
   const sources: CatalogSource[] = [];
   for (const entry of v.slice(0, MAX_SOURCES)) {
-    if (!isObject(entry) || entry.kind !== "zip") {
+    if (!isObject(entry) || (entry.kind !== "zip" && entry.kind !== "card")) {
       continue;
     }
     const url = fileUrl({ url: entry.url }, "https://invalid/");
     const bytes = count(entry.bytes, MAX_ARCHIVE_BYTES);
+    if (entry.kind === "card") {
+      // The card as a plain file: its size is checked against the game's card where the game is read.
+      if (url && bytes) {
+        sources.push({ kind: "card", url, bytes, downloadBytes: bytes });
+      }
+      continue;
+    }
     const launcherEntry = text(entry.launcher, 500);
     const cardEntry = text(entry.card, 500);
     const downloadBytes = count(entry.downloadBytes, MAX_ARCHIVE_BYTES);
@@ -140,10 +147,13 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
   // Our store's copy: absent when the store does not serve the game.
   const launcherUrl = v.launcher.file === undefined && v.launcher.url === undefined ? null : fileUrl(v.launcher, base);
   const storeParts: unknown = v.card.parts === undefined ? [] : v.card.parts;
-  const sources = parseSources(v.sources);
   const launcherBytes = count(v.launcher.bytes, MAX_LAUNCHER_BYTES);
   const launcherSha = hex(v.launcher.sha256, 64);
   const cardBytes = count(v.card.bytes, MAX_CARD_BYTES);
+  // A card's own file is that card (its size), and its launcher file is our store's.
+  const sources = parseSources(v.sources).filter(
+    (s) => s.kind !== "card" || (s.bytes === cardBytes && launcherUrl !== null),
+  );
   const packedBytes = v.card.packedBytes === undefined ? 0 : count(v.card.packedBytes, MAX_CARD_BYTES);
   const indexUrl = fileUrl(v.card.index, base);
   const indexBytes = count(v.card.index.bytes, 64 * 1024 ** 2);
@@ -185,9 +195,14 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
     return null;
   }
   // Somewhere to get it from: its makers' download, or our store's launcher file and pack (both, or it is half
-  // there).
+  // there; our launcher file alone goes with its makers' card file).
   const stored = launcherUrl !== null && parts.length > 0;
-  if ((launcherUrl !== null) !== parts.length > 0 || (!stored && sources.length === 0)) {
+  const launcherOnly = launcherUrl !== null && parts.length === 0;
+  if (
+    (parts.length > 0 && launcherUrl === null) ||
+    (launcherOnly && !sources.some((s) => s.kind === "card")) ||
+    (!stored && sources.length === 0)
+  ) {
     return null;
   }
   const artUrl = isObject(v.art) ? fileUrl(v.art, base) : null;

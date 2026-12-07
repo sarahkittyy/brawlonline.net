@@ -84,6 +84,27 @@ Halberd, Frigate Orpheon; Direct and 2v2 those ten; Unranked those and Pokémon 
 modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard switch most likely does
 nothing there: hazards play as in vanilla. Ranked is off on vBrawl and P+ Ex until it is played there.
 
+**vBrawl's releases** (2026-12-07, from card 1294: "can we pull from a public link?"): vBrawl has its own repo,
+github.com/djpvstv/vBrawl (no license file), and Brawlback's client takes its card from there. Its releases are
+tagged `v0.0.N`; each has `vBrawl_V4.raw` (the card), `Launcher.7z` (the two launcher DOLs, "vBrawl Netplay
+Launcher.dol" and "vBrawl Offline Launcher.dol") and `gameconfig.7z` (Brawlback's GameConfig: the card, codes.ini
+and a NAND with vBrawl's save). Asset names have changed between tags, so the catalog names a tag's own address
+(`releases/download/v0.0.7/vBrawl_V4.raw`), not `latest/download`. The card first published (Brawlback client
+v1.0.0's) was 0.0.6; Brawlback 1.0.2's zips no longer carry the card.
+- 0.0.7 (2026-12-02): "Camera speed was reduced to Brawl levels from P+ levels". On the card only the
+  "Universal Stage Camera Speed: 2.0" code is gone (`Source/Netplay/Net-StageFiles.asm`,
+  `Source/Project+/StageFiles.asm`; NETBOOST.GCT and BOOST.GCT); NETPLAY.GCT, the launchers and the stage select
+  are 0.0.6's. New keys: netplay `674a794ad300efdf60d8ee38928479a0`, offline `296052b5635553021f3a666c5370d826`
+  (0.0.6's `0e607171...` and `4e5d9791...` are gone from the table: no launcher ever shipped them, so no replay or
+  ladder has them). The id stays `vbrawl-v4` (the card's line; its stage table in the launcher is by id).
+- Staging store: `vbrawl` release "V4 (0.0.7)", the card from the GitHub asset (source kind `card`,
+  play-anything.md section 0.3) with our store as the backup, the launcher file ours, vBrawl's own save from
+  `gameconfig.7z` (`games.py save` reads a GameConfig's `nand/`).
+- A new release: fetch the tag's assets, diff the card (`tools/sdcard/fat32.py`), take the keys with
+  `tools/gamecode/game_key.py` and both DOLs, re-read `SwitchFF.rss` if the stage select changed, `games.py publish`
+  + `source --official <the tag's raw>`, and swap the codes in games.json. The launcher reads the table at build
+  time, so new codes need a launcher release as well as mm's.
+
 ## 4. Delay: "How do you want to play?"
 
 Sarah's design and words (rounds 2-3): a popup once (first install, and everyone once after the update)
@@ -103,7 +124,7 @@ the slider, a slider moved by hand lights neither.
 | chips round 2 | Leaderboard pick, plain sidebar logo, machine game Create room |
 | delay choice | "How do you want to play?" once, Settings' two buttons over the slider |
 | spectating mods | mm lists a mod's game with its build; playback on its card; Spectate names the game |
-| vBrawl V4 | games.json `vbrawl-v4` (Direct, Unranked, rooms, 2v2; Ranked off until played: card 1297); vanilla stage lists from its own stage select; staging store `vbrawl` from Brawlback's v1.0.0 zip |
+| vBrawl V4 | games.json `vbrawl-v4` (Direct, Unranked, rooms, 2v2; Ranked off until played: card 1297); vanilla stage lists from its own stage select; 3 stocks / 8 min (vanilla's competitive rules and vBrawl's own defaults); release 0.0.7 from vBrawl's own repo (below) |
 
 Seen in the dev launcher against staging (profile Teal): Project+ alone, the + panel, Project+ + Cobalt X +
 Brawl Minus, Cobalt X alone ("Cobalt Online"), Brawl Minus alone, vBrawl alone ("vBrawl Online": Play unranked

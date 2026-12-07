@@ -19,8 +19,17 @@ import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod 
 import type { CardCodeset } from "../mods/types";
 import { parseCatalog, parseCatalogIcons } from "./catalog";
 import type { PackIndex, PackProgress, RangeFetch } from "./pack";
-import { assembleCard, httpRangeFetch, parseIndex } from "./pack";
-import type { CatalogGame, CatalogIcon, CatalogSource, GameEntry, GameJob, GamesState, InstalledGame } from "./types";
+import { assembleCard, httpRangeFetch, parseIndex, plainCardIndex } from "./pack";
+import type {
+  CatalogGame,
+  CatalogIcon,
+  CatalogSource,
+  GameEntry,
+  GameJob,
+  GamesState,
+  InstalledGame,
+  StoreFile,
+} from "./types";
 
 export const GAMES_FOLDER = "games";
 const INSTALLED_NAME = "installed.json";
@@ -359,14 +368,28 @@ export class Games {
       const store: Route[] =
         (!game.launcher || game.launcher.url) && game.card.parts.length > 0 ? [{ kind: "store" }] : [];
       const sources = (game.sources ?? []).map((source): Route => ({ kind: "source", source }));
-      const routes: Route[] = (await isFile(sdPath)) ? [...store, ...sources] : [...sources, ...store];
+      // A makers' card file is fetched chunk by chunk as our pack is, so it goes first either way.
+      const routes: Route[] = (await isFile(sdPath))
+        ? [
+            ...sources.filter((r) => r.kind === "source" && r.source.kind === "card"),
+            ...store,
+            ...sources.filter((r) => r.kind === "source" && r.source.kind !== "card"),
+          ]
+        : [...sources, ...store];
       const sameRelease = record?.release === game.release;
       for (let i = 0; i < routes.length; i++) {
         const route = routes[i];
         try {
           const fetched =
             route.kind === "store"
-              ? await this.fromStore(game, index, { launcherPath, sdPath, fetchRange, signal })
+              ? await this.fromStore(game, index, game.card.parts, { launcherPath, sdPath, fetchRange, signal })
+              : route.source.kind === "card"
+              ? await this.fromStore(game, plainCardIndex(index), [route.source], {
+                  launcherPath,
+                  sdPath,
+                  fetchRange,
+                  signal,
+                })
               : await this.fromSource(game, route.source, index, { launcherPath, sdPath, sameRelease, signal });
           this.log(
             `${game.name} ${game.release} is ${record?.complete ? `updated from ${record.release}` : "installed"} ` +
@@ -566,6 +589,7 @@ export class Games {
   private async fromStore(
     game: CatalogGame,
     index: PackIndex,
+    parts: readonly StoreFile[],
     opts: { launcherPath: string | null; sdPath: string; fetchRange: RangeFetch; signal: AbortSignal },
   ): Promise<number> {
     const { launcherPath, sdPath, fetchRange, signal } = opts;
@@ -588,7 +612,7 @@ export class Games {
     const result = await assembleCard({
       file: sdPath,
       index,
-      parts: game.card.parts,
+      parts,
       fetchRange,
       signal,
       onProgress: (p) => this.setJob(game.id, p),
@@ -602,7 +626,7 @@ export class Games {
    */
   private async fromSource(
     game: CatalogGame,
-    source: CatalogSource,
+    source: Extract<CatalogSource, { kind: "zip" }>,
     index: PackIndex,
     opts: { launcherPath: string | null; sdPath: string; sameRelease: boolean; signal: AbortSignal },
   ): Promise<number> {

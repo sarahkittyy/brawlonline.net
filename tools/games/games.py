@@ -17,8 +17,8 @@ change and fetches the others by Range requests, so an update costs what changed
 for it: publishing writes a new release beside the old one and points catalog.json at it.
 
 Where players download a game from is the catalog's to say, game by game (docs/design/play-anything.md section 0.3):
-its makers' own downloads (`sources`: a zip, of which the launcher fetches only the two files by Range requests),
-tried first, and our store's pack as the backup or alone. `source --host none` takes the store's files out of the
+its makers' own downloads (`sources`: a zip, of which the launcher fetches only the two files by Range requests, or
+the card itself as a plain file, fetched chunk by chunk with our store's launcher file), tried first, and our store's pack as the backup or alone. `source --host none` takes the store's files out of the
 catalog: then only card.index (to check the download against) is ours to serve; the pack stays in the local store.
 
     python tools/games/games.py fetch <link or file> <folder>           get a build and unpack its two files
@@ -648,6 +648,14 @@ def set_source(args) -> None:
     launcher_crc = card_crc = None
     for link in args.official or []:
         url = direct_url(link)
+        size, _ = range_get(url, 0, 0)
+        if size == game["card"]["bytes"] and not url.lower().split("?")[0].endswith(".zip"):
+            # The card itself as a plain file (vBrawl's release asset): the launcher fetches it chunk by chunk, and
+            # its launcher file from our store.
+            check_card_file(url, release_dir)
+            sources.append({"kind": "card", "url": url, "bytes": size})
+            print(f"{host_of(url)}: the card, {size / 1e9:.2f} GB", flush=True)
+            continue
         size, entries = remote_zip(url)
         launcher_entry, card_entry = pick_entries(list(entries), args.launcher_entry, args.card_entry)
         le, ce = entries[launcher_entry], entries[card_entry]
@@ -674,7 +682,14 @@ def set_source(args) -> None:
         )
         print(f"{host_of(url)}: {launcher_entry} and {card_entry}, {(le['packed'] + ce['packed']) / 1e9:.2f} GB", flush=True)
     if args.host == "none":
-        game["launcher"].pop("file", None)
+        if any(s["kind"] == "card" for s in sources):
+            # A makers' card file has no launcher file beside it: ours stays. Launchers from before `card` sources
+            # leave such a game out (half a store to them).
+            if not (release_dir / "launcher.bin").exists():
+                raise SystemExit(f"{release_dir} has no launcher.bin: publish the game again first")
+            game["launcher"]["file"] = base + "launcher.bin"
+        else:
+            game["launcher"].pop("file", None)
         game["card"].pop("parts", None)
         game["card"].pop("packedBytes", None)
     else:
@@ -692,6 +707,31 @@ def set_source(args) -> None:
     write_catalog(store, catalog)
     served = {"none": "not served by our store", "backup": "our store as the backup", "always": "our store only"}[args.host]
     print(f"{game['name']} {game['release']}: {len(game.get('sources', []))} official download(s), {served}", flush=True)
+
+
+def check_card_file(url: str, release_dir: Path) -> None:
+    """The card file at `url` is the published card, chunk by chunk against its index (downloaded whole once)."""
+    size, records = read_index((release_dir / "card.index").read_bytes())
+    print(f"checking {host_of(url)}'s card against the index ({size / 1e9:.2f} GB)...", flush=True)
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        if "text/html" in (r.headers.get("Content-Type") or ""):
+            raise SystemExit(f"{url} answers with a page, not the card")
+        buffer = b""
+        i = 0
+        while i < len(records):
+            want = min(CHUNK, size - i * CHUNK)
+            while len(buffer) < want:
+                piece = r.read(4 * 1024 * 1024)
+                if not piece:
+                    raise SystemExit(f"{url} ends at chunk {i} of {len(records)}")
+                buffer += piece
+            if chunk_hash(buffer[:want]) != records[i][0]:
+                raise SystemExit(f"{url}: chunk {i} is not the published card's")
+            buffer = buffer[want:]
+            i += 1
+        if buffer or r.read(1):
+            raise SystemExit(f"{url} is longer than the card")
 
 
 def host_of(url: str) -> str:
@@ -804,7 +844,7 @@ def mirror(args) -> None:
 
 # Where a mod's Dolphin keeps the save its game starts from, best first: the one Dolphin's netplay copies into every
 # session (Sys/NetplaySave), the one it copies into the NAND at boot (Sys/Wii), and the User folder's NAND.
-SAVE_ROOTS = ("sys/netplaysave/", "sys/wii/", "user/wii/", "wii/")
+SAVE_ROOTS = ("sys/netplaysave/", "sys/wii/", "user/wii/", "wii/", "nand/")  # nand/: a Brawlback GameConfig
 SAVE_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 MAX_SAVE_FILES = 64
 MAX_SAVE_BYTES = 64 * 1024 * 1024
@@ -1074,7 +1114,11 @@ def main() -> None:
     o = sub.add_parser("source", help="a game's makers' downloads, and whether our store serves it")
     o.add_argument("--store", required=True)
     o.add_argument("--id", required=True)
-    o.add_argument("--official", action="append", help="a zip of its makers (GitHub asset, Google Drive file); tried in order")
+    o.add_argument(
+        "--official",
+        action="append",
+        help="a zip of its makers (GitHub asset, Google Drive file), or their card itself as a plain file; tried in order",
+    )
     o.add_argument("--launcher-entry", help="the launcher file's path in the zip (a pattern)")
     o.add_argument("--card-entry", help="the card's path in the zip (a pattern)")
     o.add_argument(

@@ -294,6 +294,31 @@ describe("the catalog", () => {
     expect(read([{ ...game, sources: [{ ...source, kind: "rar" }, source] }])[0].sources).toEqual([parsed]);
   });
 
+  it("reads a makers' card file, its launcher file from our store", () => {
+    const url = "https://github.com/djpvstv/vBrawl/releases/download/v0.0.7/vBrawl_V4.raw";
+    const source = { kind: "card", url, bytes: game.card.bytes };
+    const parsed = { kind: "card", url, bytes: game.card.bytes, downloadBytes: game.card.bytes };
+    // Our store as the backup.
+    const [backed] = read([{ ...game, sources: [source] }]);
+    expect(backed.sources).toEqual([parsed]);
+    expect(gameDownloadBytes(backed)).toBe(game.card.bytes);
+    // Our launcher file alone, the card from its makers.
+    const { parts: _parts, packedBytes: _packed, ...card } = game.card;
+    const [official] = read([{ ...game, card, sources: [source] }]);
+    expect(official.launcher!.url).toBe("https://host/games/rex/1/launcher.bin");
+    expect(official.card.parts).toEqual([]);
+    expect(official.sources).toEqual([parsed]);
+    // A card file of another size, or one with no launcher file to go with it: left out (and the game with it when
+    // nothing else is left).
+    expect(read([{ ...game, card, sources: [{ ...source, bytes: 65535 }] }])).toEqual([]);
+    expect(read([{ ...game, sources: [{ ...source, bytes: 65535 }] }])[0].sources).toBeUndefined();
+    const { file: _file, ...launcher } = game.launcher;
+    expect(read([{ ...game, launcher, card, sources: [source] }])).toEqual([]);
+    // Our launcher file alone without a card file: half a store.
+    const zip = { kind: "zip", url: "https://x/a.zip", bytes: 9, launcher: "a.elf", card: "sd.raw", downloadBytes: 9 };
+    expect(read([{ ...game, card, sources: [zip] }])).toEqual([]);
+  });
+
   it("reads a game's save, and leaves out one whose file names or sizes are not safe (the game stays)", () => {
     const save = {
       file: "rex/save-1.bin",
@@ -843,5 +868,112 @@ describe("a game from its makers' download", () => {
     expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
     expect(server.asked).toBe(0);
     expect(packAsked(store)).toBeLessThanOrEqual(CHUNK_BYTES);
+  });
+});
+
+describe("a game from its makers' card file", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), "games-test-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const CARD_URL = "https://github.test/vbrawl/releases/download/v0.0.7/vBrawl_V4.raw";
+
+  /** vBrawl: its makers publish the card as a plain file; our store has its launcher file (`pack`: and the card). */
+  function setUp(card: Buffer, opts: { pack: boolean; served?: Buffer }) {
+    const launcher = Buffer.from("vBrawl Netplay Launcher");
+    const pack = makePack(card);
+    const base = "https://store.test/";
+    const store = fakeStore({
+      [`${base}vbrawl/card.index`]: pack.index,
+      [`${base}vbrawl/launcher.bin`]: launcher,
+      [CARD_URL]: opts.served ?? card,
+      ...(opts.pack ? { [`${base}vbrawl/card.pack.000`]: pack.parts[0] } : {}),
+    });
+    const catalog = {
+      format: 1,
+      games: [
+        {
+          id: "vbrawl",
+          name: "vBrawl",
+          release: "V4 (0.0.7)",
+          disc: "RSBE01",
+          launcher: {
+            name: "vBrawl Netplay Launcher.dol",
+            bytes: launcher.length,
+            sha256: sha(launcher),
+            file: "vbrawl/launcher.bin",
+          },
+          card: {
+            bytes: card.length,
+            index: { file: "vbrawl/card.index", bytes: pack.index.length, sha256: sha(pack.index) },
+            ...(opts.pack
+              ? {
+                  packedBytes: pack.parts[0].length,
+                  parts: [{ file: "vbrawl/card.pack.000", bytes: pack.parts[0].length }],
+                }
+              : {}),
+          },
+          sources: [{ kind: "card", url: CARD_URL, bytes: card.length }],
+        },
+      ],
+    };
+    const logs: string[] = [];
+    const games = new Games({
+      root: () => path.join(dir, "games"),
+      catalogUrl: `${base}catalog.json`,
+      fetch: (async () => new Response(JSON.stringify(catalog), { status: 200 })) as unknown as typeof fetch,
+      fetchRange: store.fetchRange,
+      log: (message) => logs.push(message),
+    });
+    return { games, store, launcher, logs };
+  }
+
+  it("installs the card from its makers' file and the launcher file from our store, skipping zero chunks", async () => {
+    const card = makeCard(24, 31, 300);
+    const { games, store, launcher } = setUp(card, { pack: false });
+    await games.install("vbrawl");
+    const [installed] = await games.installed();
+    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
+    expect((await readFile(installed.launcherPath!)).equals(launcher)).toBe(true);
+    // A quarter of makeCard's chunks are zeros: not fetched.
+    expect(store.asked[CARD_URL]).toBeLessThan(card.length - 5 * CHUNK_BYTES);
+  });
+
+  it("updates from its makers' file first, fetching only the chunks that differ", async () => {
+    const card = makeCard(32, 32);
+    const { games, store } = setUp(card, { pack: true });
+    const folder = path.join(dir, "games", "vbrawl");
+    await mkdir(folder, { recursive: true });
+    const old = Buffer.from(card);
+    old.fill("0.0.6 ", 5 * CHUNK_BYTES, 6 * CHUNK_BYTES);
+    await writeFile(path.join(folder, "sd.raw"), old);
+    await writeFile(
+      path.join(folder, "installed.json"),
+      JSON.stringify({
+        id: "vbrawl",
+        name: "vBrawl",
+        release: "V4",
+        launcherName: "vBrawl Netplay Launcher.dol",
+        complete: true,
+      }),
+    );
+    await games.install("vbrawl");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+    expect(store.asked[CARD_URL]).toBe(CHUNK_BYTES);
+    expect(store.asked["https://store.test/vbrawl/card.pack.000"]).toBeUndefined();
+  });
+
+  it("goes on to our store when the makers' file is not the card the catalog names", async () => {
+    const card = makeCard(16, 33);
+    const served = Buffer.from(card);
+    served.fill("camera 2.0 ", 2 * CHUNK_BYTES, 3 * CHUNK_BYTES);
+    const { games, logs } = setUp(card, { pack: true, served });
+    await games.install("vbrawl");
+    expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
+    expect(logs.some((l) => /github\.test.*failed.*trying our store/.test(l))).toBe(true);
   });
 });

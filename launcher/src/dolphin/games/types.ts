@@ -8,20 +8,33 @@ import type { CardCodeset } from "../mods/types";
 export type StoreFile = { url: string; bytes: number };
 
 /**
- * A game's official download: an archive its makers publish (a GitHub release asset, a shared Google Drive file)
- * that holds its launcher file and its card. Only those two entries are fetched, by Range requests.
+ * A game's official download:
+ * - `zip`: an archive its makers publish (a GitHub release asset, a shared Google Drive file) that holds its launcher
+ *   file and its card. Only those two entries are fetched, by Range requests.
+ * - `card`: the card itself, a plain file its makers publish (vBrawl's `vBrawl_V4.raw` release asset). It is fetched
+ *   by Range requests chunk by chunk, the chunks the player's card lacks only, each checked against the index; the
+ *   launcher file comes from our store (`launcher.url`), so a game with one has it.
  */
-export type CatalogSource = {
-  kind: "zip";
-  url: string;
-  /** The archive's size: an archive of another size has changed since it was published, and is not used. */
-  bytes: number;
-  /** The launcher file's and the card's paths in the archive. */
-  launcherEntry: string;
-  cardEntry: string;
-  /** What an install fetches from it: the two entries, packed. */
-  downloadBytes: number;
-};
+export type CatalogSource =
+  | {
+      kind: "zip";
+      url: string;
+      /** The archive's size: an archive of another size has changed since it was published, and is not used. */
+      bytes: number;
+      /** The launcher file's and the card's paths in the archive. */
+      launcherEntry: string;
+      cardEntry: string;
+      /** What an install fetches from it: the two entries, packed. */
+      downloadBytes: number;
+    }
+  | {
+      kind: "card";
+      url: string;
+      /** The card's size (the game's `card.bytes`). */
+      bytes: number;
+      /** What a first install fetches from it: the whole card. */
+      downloadBytes: number;
+    };
 
 /**
  * One game of the catalog: a launcher file and an SD card image, played on the player's own disc. The catalog is a
@@ -29,7 +42,8 @@ export type CatalogSource = {
  * so a new game or a new release needs no launcher release.
  *
  * Where its files come from is the catalog's to say, game by game (docs/design/play-anything.md section 0.3):
- * - its makers' downloads only: `sources`, and no `launcher.url` or `card.parts`;
+ * - its makers' downloads only: `sources`, and no `launcher.url` or `card.parts` (with a `card` source: the launcher
+ *   file from our store, `launcher.url` and no `card.parts`);
  * - its makers' downloads, our store as the backup: `sources`, `launcher.url` and `card.parts`;
  * - our store only: no `sources`.
  * The makers' downloads are tried first, in order, and our store last; a failure goes on to the next one.
