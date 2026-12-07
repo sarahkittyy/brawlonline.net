@@ -289,6 +289,19 @@ InputBackend::InputBackend(ControllerInterface* controller_interface)
   //  and ControllerInterface isn't prepared for SDL to spontaneously re-initialize itself.
   SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_GAMECUBE, is_gc_adapter_configured ? "0" : "1");
 
+#ifdef _WIN32
+  // No sensor fusion: SDL gives the ROG Ally's built-in controller (an Xbox 360 controller to
+  // Windows) the PC's own accelerometer and gyro through Windows' Sensor API. Those COM objects
+  // live in the apartment of the thread that opened the controller, our hotplug thread, which never
+  // pumps COM messages. Closing the controller anywhere else (the UI thread, when the Controllers
+  // window's changes refresh the devices) takes SDL's joystick lock and then waits for that thread
+  // to take down the Sensor Manager, while the hotplug thread waits for the joystick lock: Dolphin
+  // and the game froze for good (bug #506, a ROG Ally). Wii motion from the Ally's own gyro goes;
+  // a controller's own sensors (DualSense, Switch) are not fusion and stay. [SDL_Hints] may turn it
+  // back on.
+  SDL_SetHint(SDL_HINT_GAMECONTROLLER_SENSOR_FUSION, "0");
+#endif
+
   // Load all the hints from the config file
   std::shared_ptr<Config::Layer> layer = Config::GetLayer(Config::LayerType::Base);
   const Config::Section& section = layer->GetSection(Config::System::Main, "SDL_Hints");
