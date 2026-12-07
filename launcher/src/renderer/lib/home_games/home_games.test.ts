@@ -58,10 +58,16 @@ describe("what a game can do", () => {
       twos: false,
     });
 
-    // A game no build of mm's table is: whole-machine lobbies and Play's search only.
+    // A REX the player added that no catalog game took in: REX by its card (ModBuild.plusFamily), its colour too.
+    const ownRex = item("own-rex", { name: "REX", build: { plusFamily: "rex-0.5" } as GameItem["build"] });
+    expect(onlineGameOf(ownRex)?.id).toBe("rex-0.5");
+    expect(onlineGameOf(ownRex)?.themeColor).toBe("#7b55bc");
+    expect(onlineGameOf(item("own-other", { build: { plusFamily: null } as GameItem["build"] }))).toBeNull();
+
+    // A game no build of mm's table is: whole-machine lobbies only, no search (Sarah's board, 2026-12-07).
     expect(gameCaps(catalog("brawl-minus"))).toEqual({
       online: null,
-      unranked: true,
+      unranked: false,
       ranked: false,
       twos: false,
       rooms: "lobby",

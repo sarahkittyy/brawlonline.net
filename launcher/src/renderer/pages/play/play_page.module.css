@@ -274,3 +274,19 @@
   overflow: hidden;
   flex: none;
 }
+
+/* Several machine games ticked: a panel each, one under the other. */
+.lobbyGames {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: none;
+}
+
+.lobbyName {
+  min-width: 120px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

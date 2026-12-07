@@ -122,6 +122,8 @@ export default function setupModsIpc({
   });
   // Games hashed by an older launcher, or whose files changed: hashed again for the room list.
   void mods.rehashChanged();
+  // Games added before the launcher told plugin games by their card: which one each is (Home's colour and queues).
+  void mods.identifyPlusFamilies().catch((err) => log.warn(`identifying the plugin games: ${err}`));
   void mods.refreshBuiltIn();
   // Games added before room codes start with the ones on in the player's own Dolphin.
   void mods.seedCodes();

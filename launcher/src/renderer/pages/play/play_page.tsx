@@ -57,12 +57,16 @@ export const PlayPage = React.memo(function PlayPage() {
   const navigate = useNavigate();
   const known = home.chips.length > 0;
   const focus = home.focus;
-  /** Play or Launch of a machine game: the Games page's own Play, with its download and its search. */
-  const playLobbyGame = (g: HomeGame, play: "play" | "create" | "offline" = "play") => {
+  /** Create room or Launch of a machine game: on the Games page, with its download. */
+  const playLobbyGame = (g: HomeGame, play: "create" | "offline") => {
     const state: OtherGamesLocationState = { game: g.item.key, play };
     navigate(OTHER_GAMES_PATH, { state });
   };
   const lobbyFocus = focus && !focus.caps.online ? focus : null;
+  // Only machine games ticked: rooms only (Sarah's board, 2026-12-07: "i'd drop the play. just rooms only for other
+  // games"), a panel with Create room for each instead of the Play rows.
+  const lobbyGames =
+    known && home.tickedGames.length > 0 && home.tickedGames.every((g) => !g.caps.online) ? home.tickedGames : null;
   const hasRanked = !known || home.tickedGames.some((g) => g.caps.ranked);
   return (
     <div className={styles.page}>
@@ -85,17 +89,23 @@ export const PlayPage = React.memo(function PlayPage() {
       {known && <GameChips home={home} />}
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}
       <section className={styles.panel}>
-        {lobbyFocus ? (
-          <LobbyGamePanel
-            game={lobbyFocus}
-            coversUrl={home.library.coversUrl}
-            onPlay={() => playLobbyGame(lobbyFocus)}
-          />
+        {lobbyGames ? (
+          <div className={styles.lobbyGames}>
+            {lobbyGames.map((g) => (
+              <LobbyGamePanel
+                key={g.item.key}
+                game={g}
+                coversUrl={home.library.coversUrl}
+                named={lobbyGames.length > 1}
+                onCreate={() => playLobbyGame(g, "create")}
+              />
+            ))}
+          </div>
         ) : (
           <PlayButtons
             games={known ? home.tickedGames : undefined}
             coversUrl={home.library.coversUrl}
-            onPlayLobbyGame={(g) => playLobbyGame(g)}
+            onPlayLobbyGame={(g) => playLobbyGame(g, "create")}
           />
         )}
         {hasRanked && (

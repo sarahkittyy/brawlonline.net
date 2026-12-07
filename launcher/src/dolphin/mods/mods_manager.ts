@@ -35,6 +35,7 @@ import { findModParts } from "./folder_import";
 import { gcSaveDir, importGcSave, summarizeGcSave } from "./gc_save";
 import { knownDiscName, knownModName } from "./known_builds";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods_args";
+import { identifyPlusFamilyCard } from "./plus_family";
 import { readModRoomStatus, writeModRoomRequest } from "./room_files";
 import { discLabel, matchRoom } from "./room_match";
 import type { RoomSaveStore } from "./room_save";
@@ -1071,6 +1072,43 @@ export class ModsManager {
     return this.rehashing;
   }
 
+  /**
+   * The build of mm's games table a game is, by its card and boot file (plus_family.ts): how the launcher knows a game
+   * the player added is REX or Cobalt, a plugin game (its colour, its queues), though no catalog game took it in.
+   */
+  private async plusFamilyOf(build: ModBuild): Promise<string | null> {
+    if (!build.sdPath) {
+      return null;
+    }
+    try {
+      const pplusBoot = this.dolphin.getInstallation(DolphinLaunchType.NETPLAY).netplayLauncherDol;
+      return (await identifyPlusFamilyCard(build, pplusBoot))?.build.id ?? null;
+    } catch (err) {
+      // Never in the way of the hash: the game is then a machine game, as before this check.
+      log.warn(`which plugin game ${build.name} is: ${err}`);
+      return null;
+    }
+  }
+
+  /** Once at start, after the games hashed again: which plugin game each game hashed by an older launcher is. */
+  async identifyPlusFamilies(): Promise<void> {
+    await this.rehashing;
+    for (const build of this.builds()) {
+      if (build.plusFamily !== undefined || !build.hash || build.missing) {
+        continue;
+      }
+      const plusFamily = await this.plusFamilyOf(build).catch(() => null);
+      if (plusFamily) {
+        log.info(`${build.name} is ${plusFamily} of the games table`);
+      }
+      const latest = this.builds().find((b) => b.id === build.id);
+      if (latest && latest.plusFamily === undefined) {
+        await this.saveBuilds(this.builds().map((b) => (b.id === build.id ? { ...b, plusFamily } : b)));
+      }
+    }
+    this.emitState();
+  }
+
   /** The player's games in the log at start, with their parts: which game a room picked, or why
    * a folder went as a duplicate, can be read from a bug report (Sarah's board, 2026-11-01: a REX
    * room offered to a REX player as "Start Dolphin with Project+ v3.2.1"; "would logs help?"). */
@@ -1815,7 +1853,7 @@ export class ModsManager {
         this.emit({ type: "duplicate", name: twin.name });
         throw new Error(`You already have this game: ${twin.name}.`);
       }
-      updated = { ...latest, hash, parts, hashKey: key, sdHashKey: sdKey };
+      updated = { ...latest, hash, parts, hashKey: key, sdHashKey: sdKey, plusFamily: await this.plusFamilyOf(latest) };
       if (updated.autoName) {
         updated.name = autoName(updated);
       }

@@ -93,6 +93,10 @@ export type ModBuild = {
   catalogId?: string;
   /** The catalog's release its files are. */
   catalogRelease?: string;
+  /** The build of mm's games table its card and boot file are (plus_family.ts identifyPlusFamilyCard, `rex-0.5`):
+   * a game the player added that is a plugin game though no catalog game took it in. Null: none; absent: not
+   * checked yet (ModsManager checks it with each hash, and once at start). */
+  plusFamily?: string | null;
   /** A catalog game whose files were on this computer and are gone (deleted outside the launcher): Play downloads
    * it again. */
   missing?: boolean;

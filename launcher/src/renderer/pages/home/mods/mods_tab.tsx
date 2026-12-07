@@ -52,7 +52,7 @@ import { AddBuildDialog, formatSaveSummary } from "./add_build_dialog";
 import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
 import type { GameItem } from "./game_items";
-import { buildGameItems, roomMod, roomToJoin } from "./game_items";
+import { buildGameItems, roomMod } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
 import { JoinWarningDialog, ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
@@ -65,9 +65,8 @@ export type OtherGamesLocationState = {
   game?: string;
   join?: string;
   add?: "game" | "folder";
-  /** With `game`: Play it (Home's Play of a machine game), open a room of it (Home's Create room) or play it offline
-   * (Home's Launch). */
-  play?: "play" | "create" | "offline";
+  /** With `game`: open a room of it (Home's Create room) or play it offline (Home's Launch). */
+  play?: "create" | "offline";
 } | null;
 
 /** How long a list stays shown while polls fail (as Home > Overview). */
@@ -143,9 +142,7 @@ export const ModsTab = React.memo(function ModsTab() {
     roomName?: string;
   } | null>(null);
   // Joining loads the host's game (docs/design/room-lobby.md): asked before Dolphin starts.
-  const [warnAsk, setWarnAsk] = useState<
-    (Extract<ModsJoinResult, { outcome: "warning" }> & { search?: boolean }) | null
-  >(null);
+  const [warnAsk, setWarnAsk] = useState<Extract<ModsJoinResult, { outcome: "warning" }> | null>(null);
   // The Codes dialog (docs/design/room-codes.md): the game, its codes as last kept, its lists.
   const [codesFor, setCodesFor] = useState<string | null>(null);
   const [codes, setCodes] = useState<ModBuildCodes>({ on: [], yours: [] });
@@ -172,9 +169,7 @@ export const ModsTab = React.memo(function ModsTab() {
     watchGames();
     void refreshGames(true);
   }, []);
-  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" | "offline" | "download" } | null>(
-    null,
-  );
+  const [starting, setStarting] = useState<{ key: string; action: "create" | "offline" | "download" } | null>(null);
   const location = useLocation();
   const initialGame = (location.state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
@@ -196,8 +191,6 @@ export const ModsTab = React.memo(function ModsTab() {
     publicRooms = { kind: "loading" };
   }
   // The rooms as they are now, for a Play that waited for a download (its own render's list is old by then).
-  const latestRooms = useRef(publicRooms);
-  latestRooms.current = publicRooms;
   // The disc the catalog's mods are on (Brawl Online's own Brawl), as the room list matches them.
   const catalogDisc = state?.builds.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null;
   // The list as the page shows it, for a Play another page asked for (Home's chips).
@@ -301,13 +294,11 @@ export const ModsTab = React.memo(function ModsTab() {
   );
 
   // Joins a room; one whose SD card differs comes back to ask first (Dolphin starts on Yes).
-  // `search`: Play's join of a player waiting; a room gone by then opens the player's own search room instead.
   const joinRoom = async (
     buildId: string,
     code: string,
     sdSync?: ModsSdChoice,
     discOnly?: boolean,
-    search?: boolean,
     trustHost?: boolean,
   ) => {
     const result = await modsService.join({
@@ -316,13 +307,12 @@ export const ModsTab = React.memo(function ModsTab() {
       uid: uid ?? undefined,
       sdSync,
       discOnly,
-      ...(search ? { search: true } : {}),
       ...(trustHost ? { trustHost: true } : {}),
     });
     if (result.outcome === "sd-card") {
       setSdAsk({ buildId: result.buildId, code: result.code, check: result.check, roomName: result.roomName });
     } else if (result.outcome === "warning") {
-      setWarnAsk({ ...result, ...(search ? { search: true } : {}) });
+      setWarnAsk(result);
     }
   };
 
@@ -381,39 +371,21 @@ export const ModsTab = React.memo(function ModsTab() {
   };
 
   /**
-   * Play: a search made of rooms (docs/design/play-anything.md section 5), Project+'s too: not Unranked, only its
-   * whole-machine rooms (Sarah's board, 2026-12-02: "this shouldn't queue you into unranked"). It joins the public
-   * room of the game where a player waits, else opens a public room and waits in the game. Create room opens the
-   * player's own.
+   * Create room: the player's own room of the game, after its download if it needs one. Other games are rooms only
+   * (Sarah's board, 2026-12-07: "i'd drop the play. just rooms only for other games"): no search of rooms any more.
    */
-  const playGame = async (item: GameItem, action: "play" | "create", isPublic: boolean) => {
+  const createRoom = async (item: GameItem, isPublic: boolean) => {
     if (starting) {
       return;
     }
     setError(null);
-    setStarting({ key: item.key, action });
+    setStarting({ key: item.key, action: "create" });
     try {
       const build = await readyBuild(item.entry, item.build);
       if (!build || !mounted.current) {
         return;
       }
-      const rooms = latestRooms.current;
-      const waiting =
-        action === "play" && rooms.kind === "ready"
-          ? roomToJoin({ ...item, build }, rooms.rooms, state?.status?.room?.code ?? null, uid)
-          : null;
-      // A search that opens its own room: a room for two (main closes its other slots once it is open).
-      const host = () =>
-        modsService.host({
-          buildId: build.id,
-          public: action === "play" ? true : isPublic,
-          uid: uid ?? undefined,
-          ...(action === "play" ? { search: true } : {}),
-        });
-      // The player waiting there left before the join (the room is gone): the search goes on in a room of its own.
-      await start(build, () =>
-        waiting ? joinRoom(build.id, waiting.code, undefined, undefined, true).catch(host) : host(),
-      );
+      await start(build, () => modsService.host({ buildId: build.id, public: isPublic, uid: uid ?? undefined }));
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -476,16 +448,13 @@ export const ModsTab = React.memo(function ModsTab() {
     }
   };
 
-  // Two searches waiting alone in their own rooms of the same game become one room: main does it
-  // (mods_manager.ts findSearchToJoin), as the launcher's window is behind Dolphin's then.
-
   /** Join on a room of a catalog game the player does not have: its download, then the join. */
   const installAndJoin = async (room: PublicModRoom, entry: GameEntry) => {
     if (starting) {
       return;
     }
     setError(null);
-    setStarting({ key: `catalog:${entry.game.id}`, action: "play" });
+    setStarting({ key: `catalog:${entry.game.id}`, action: "download" });
     try {
       const build = await readyBuild(entry, undefined);
       if (build && mounted.current) {
@@ -530,8 +499,8 @@ export const ModsTab = React.memo(function ModsTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
-  // Home's Play or Launch of a machine game (docs/design/every-game.md): that game's Play here, once per arrival,
-  // when the list has it.
+  // Home's Create room or Launch of a machine game (docs/design/every-game.md): done here, once per arrival, when the
+  // list has it.
   const playAsked = useRef<string | null>(null);
   const playWanted = (location.state as OtherGamesLocationState)?.play;
   const playKey = (location.state as OtherGamesLocationState)?.game;
@@ -548,7 +517,7 @@ export const ModsTab = React.memo(function ModsTab() {
     if (playWanted === "offline") {
       void playOffline(item);
     } else {
-      void playGame(item, playWanted, true);
+      void createRoom(item, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, listItems]);
@@ -585,7 +554,7 @@ export const ModsTab = React.memo(function ModsTab() {
     if (!ask || !build || !yes) {
       return;
     }
-    void start(build, () => joinRoom(ask.buildId, ask.code, undefined, false, ask.search, true));
+    void start(build, () => joinRoom(ask.buildId, ask.code, undefined, false, true));
   };
 
   // The Add a game dialog's codes line: the codesets on a mod's SD card (stable, so the dialog looks once a card).
@@ -833,10 +802,9 @@ export const ModsTab = React.memo(function ModsTab() {
         games={games}
         initialGame={initialGame}
         starting={starting}
-        onPlay={(item) => void playGame(item, "play", true)}
         onPlayOffline={(item) => void playOffline(item)}
         onDownload={(item) => void downloadGame(item)}
-        onCreate={(item, isPublic) => void playGame(item, "create", isPublic)}
+        onCreate={(item, isPublic) => void createRoom(item, isPublic)}
         onCancelDownload={cancelGameDownload}
         onDeleteGame={(item) => {
           if (item.build?.catalogId) {

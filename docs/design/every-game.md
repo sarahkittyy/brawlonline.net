@@ -44,7 +44,7 @@ Syringe, no P+ codes) is a machine game.
 
 | | Project+ | Cobalt X 1.34, REX 0½ HF1, REX Raturdays TE 1.2.0, P+ Ex 1.8, vBrawl V4 | machine games |
 |---|---|---|---|
-| Unranked | yes | yes | Play (client search) |
+| Unranked | yes | yes | no: rooms only (Sarah, 2026-12-07: "i'd drop the play. just rooms only for other games") |
 | Ranked + leaderboard | yes | yes (each game its own ladder); REX Raturdays off, see below | no |
 | 2v2 queue | yes | yes | no |
 | Direct (connect code) | yes | yes | no |

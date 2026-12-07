@@ -11,6 +11,8 @@ import type { GameItem } from "@/pages/home/mods/game_items";
 export type GameCaps = {
   /** A plugin game: P+'s online flow (the game's own online menus, mm's queues and rooms). */
   online: OnlineGame | null;
+  /** Unranked's search. Never a machine game's: its rooms alone (Sarah's board, 2026-12-07: "i'd drop the play. just
+   * rooms only for other games"). */
   unranked: boolean;
   ranked: boolean;
   twos: boolean;
@@ -18,13 +20,18 @@ export type GameCaps = {
   rooms: "pplus" | "lobby";
 };
 
-/** The plugin game a library game is: Project+, or the build of mm's games table the catalog game is. */
+/**
+ * The plugin game a library game is: Project+, the build of mm's games table the catalog game is, or the one a game the
+ * player added is by its card and boot file (`ModBuild.plusFamily`: their own REX, which no catalog game took in).
+ */
 export function onlineGameOf(item: GameItem): OnlineGame | null {
   if (item.pplus) {
     return ONLINE_GAMES.find((g) => g.id === PPLUS_ONLINE_GAME) ?? null;
   }
   const catalogId = item.entry?.game.id ?? item.build?.catalogId;
-  return catalogId ? ONLINE_GAMES.find((g) => g.catalogId === catalogId) ?? null : null;
+  const byCatalog = catalogId ? ONLINE_GAMES.find((g) => g.catalogId === catalogId) : undefined;
+  const plusFamily = item.build?.plusFamily;
+  return byCatalog ?? (plusFamily ? ONLINE_GAMES.find((g) => g.id === plusFamily) ?? null : null);
 }
 
 /**
@@ -34,8 +41,8 @@ export function onlineGameOf(item: GameItem): OnlineGame | null {
 export function gameCaps(item: GameItem, serverModes?: Readonly<Record<string, readonly string[]>>): GameCaps {
   const online = onlineGameOf(item);
   if (!online) {
-    // A machine game: Play is the search of its lobbies (docs/design/play-anything.md).
-    return { online: null, unranked: true, ranked: false, twos: false, rooms: "lobby" };
+    // A machine game: its lobbies alone, no search.
+    return { online: null, unranked: false, ranked: false, twos: false, rooms: "lobby" };
   }
   const modes = serverModes?.[online.id];
   if (modes) {
