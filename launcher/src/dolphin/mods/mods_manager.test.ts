@@ -888,11 +888,20 @@ describe("Brawl Online's own Project+", () => {
     expect(m.launches[1]).not.toHaveProperty("codes");
     await m.closeAll();
 
-    // A room whose game runs (or a server too old to say): asked.
+    // Play's join (a stranger's room) never asks: it fails, and Play opens the player's own search room.
+    await expect(m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u", search: true })).rejects.toThrow(
+      "Room not found.",
+    );
+    expect(m.launches).toHaveLength(2);
+
+    // A room whose game runs (or a server too old to say): asked; Play's join fails.
     room.build.codeKeys = recommended.map(codeKey);
     for (const started of [true, undefined]) {
       room.started = started;
       expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u" })).toMatchObject({ outcome: "warning" });
+      await expect(m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u", search: true })).rejects.toThrow(
+        "Room not found.",
+      );
     }
     expect(m.launches).toHaveLength(2);
   });
