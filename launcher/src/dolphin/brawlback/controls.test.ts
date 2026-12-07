@@ -98,6 +98,52 @@ describe("the player's controls for Brawlback's Dolphin", () => {
     await expect(their("WiimoteNew.ini")).rejects.toThrow();
   });
 
+  it("a controller read through SDL: moved to evdev for Brawlback's Dolphin v1.0.2, which has no SDL (bug #502)", async () => {
+    const sys = path.join(dir, "sys");
+    const node = path.join(sys, "event11", "device");
+    await fs.promises.mkdir(path.join(node, "capabilities"), { recursive: true });
+    await fs.promises.mkdir(path.join(node, "id"), { recursive: true });
+    await fs.promises.writeFile(path.join(node, "name"), "Microsoft Xbox Series S|X Controller\n");
+    await fs.promises.writeFile(path.join(node, "id", "vendor"), "045e\n");
+    await fs.promises.writeFile(path.join(node, "capabilities", "key"), "7cdb000000000000 0 8000000000 0 0\n");
+    await fs.promises.writeFile(path.join(node, "capabilities", "abs"), "3003f\n");
+    const pads =
+      "[GCPad1]\nDevice = SDL/0/Xbox Series X Controller\nButtons/A = `Button S`\nMain Stick/Up = `Left Y+`\n" +
+      "[GCPad2]\nDevice = XInput2/0/Virtual core pointer\n";
+    await config("Dolphin.ini", "[Core]\nSIDevice0 = 6\n");
+    await config("GCPadNew.ini", pads);
+    const linux = { platform: "linux" as const, sysInput: sys };
+
+    const carried = await carryOverControls(ours, theirs, undefined, { release: "v1.0.2", ...linux });
+    expect(readIniSection(await their("GCPadNew.ini"), "GCPad1")).toEqual([
+      "Device = evdev/0/Microsoft Xbox Series S|X Controller",
+      "Buttons/A = `SOUTH`",
+      "Main Stick/Up = `Axis 1-`",
+    ]);
+    expect(readIniSection(await their("GCPadNew.ini"), "GCPad2")).toEqual(["Device = XInput2/0/Virtual core pointer"]);
+    expect(carried.summary).toBe(
+      "GameCube port 1 (evdev/0/Microsoft Xbox Series S|X Controller) as Brawlback's port 1 " +
+        "(moved from SDL/0/Xbox Series X Controller: Brawlback's Dolphin has no SDL)",
+    );
+
+    // A release with SDL, or the adapter's port: as it is.
+    await carryOverControls(ours, theirs, undefined, { release: "v1.0.3", ...linux });
+    expect(await their("GCPadNew.ini")).toBe(pads);
+    await config("Dolphin.ini", "[Core]\nSIDevice0 = 12\n");
+    await carryOverControls(ours, theirs, undefined, { release: "v1.0.2", ...linux });
+    expect(await their("GCPadNew.ini")).toBe(pads);
+
+    // No such pad to be found: as it is, and the log says so.
+    await config("Dolphin.ini", "[Core]\nSIDevice0 = 6\n");
+    const lost = await carryOverControls(ours, theirs, undefined, {
+      release: "v1.0.2",
+      platform: "linux",
+      sysInput: path.join(dir, "none"),
+    });
+    expect(await their("GCPadNew.ini")).toBe(pads);
+    expect(lost.summary).toMatch(/has no SDL and this controller is not one it reads another way$/);
+  });
+
   it("a port that is unplugged in the settings since: the first one that is set up", async () => {
     await config("Dolphin.ini", "[Core]\nSIDevice0 = 0\nSIDevice1 = 0\nSIDevice2 = 6\nSIDevice3 = 0\n");
     await config("GCPadNew.ini", "[GCPad3]\nDevice = XInput/1/Gamepad\n");

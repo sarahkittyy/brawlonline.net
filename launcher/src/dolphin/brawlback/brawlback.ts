@@ -1571,6 +1571,7 @@ export class Brawlback {
       const video = await carryOverSettings(this.opts.netplayUserFolder(), this.files.user, this.opts.dolphinIni, {
         kind,
         log: this.opts.log,
+        release: this.install.dolphin?.version,
       });
       const run = await (this.opts.startMatch ?? runMatch)({
         files: this.files,

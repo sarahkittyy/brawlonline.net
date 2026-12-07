@@ -8,6 +8,7 @@ import fs from "fs";
 import path from "path";
 
 import { isAbnormalExit, keepCrashLog } from "../crash_log";
+import type { CarryOptions } from "./controls";
 import { carryOverControls } from "./controls";
 import { readIniValue, setIniValues } from "./ini_text";
 import type { BrawlbackFiles } from "./install";
@@ -64,11 +65,11 @@ export async function carryOverSettings(
     /** The controller kind the match was made with (the roster's), when known. */
     kind?: BrawlbackControllerType;
     log?: (message: string) => void;
-  } = {},
+  } & CarryOptions = {},
 ): Promise<TicketVideo> {
   const ourConfig = path.join(ourUser, "Config");
   const theirConfig = path.join(theirUser, "Config");
-  const carriedControls = await carryOverControls(ourUser, theirUser, controls.kind);
+  const carriedControls = await carryOverControls(ourUser, theirUser, controls.kind, controls);
   controls.log?.(`Controls: ${carriedControls.summary}`);
   const ours = await readText(path.join(ourConfig, "Dolphin.ini"));
   const carried: Record<string, Record<string, string>> = {

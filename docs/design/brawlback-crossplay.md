@@ -348,8 +348,19 @@ they play ours with is what plays there (`controls.ts`).
 - **Its mapping.** `GCPadNew.ini` and `WiimoteNew.ini` are our Dolphin's, with that controller's
   section as the first one; the adapter's rumble, background input, Wii Remote scanning and
   Bluetooth passthrough settings go along where ours has them set. Brawlback's Dolphin read a
-  keyboard (DInput) mapping written that way and played with it; its program has the same input
-  backends as ours (XInput, DInput, WGInput, SDL), but a controller's mapping was not tried.
+  keyboard (DInput) mapping written that way and played with it. Its input backends are NOT all
+  ours: Brawlback's Dolphin v1.0.0 to v1.0.2 has no SDL (Brawlback-Dolphin defines `HAVE_SDL3`
+  only since e4f25d9, 2026-12-04; v1.0.2's zips carry a Dolphin of 12-02), so a controller our
+  Dolphin reads as `SDL/0/...` did nothing there (bug reports #484, #502, both Linux; about one
+  bug-report player in six maps port 1 through SDL, on Windows too). For those releases the SDL
+  section is moved (`sdl_mapping.ts`): on Linux to evdev, the pad found in `/sys/class/input`
+  (its codes and axes as Dolphin's evdev backend numbers them, each SDL control as SDL's own
+  guess for a kernel-gamepad-API pad takes it: Xbox X/Y = BTN_X/BTN_Y, Sony and Nintendo by
+  position, triggers as the axis's full range); on Windows an Xbox or XInput pad becomes
+  `XInput/<n>/Gamepad` (SDL's names are XInput's but the face buttons). Other pads (Switch Pro and
+  PlayStation on Windows, generic HID joysticks on Linux) stay as they are, and the `Controls:`
+  log line says so. Not tried on a real Linux pad (none here). When Brawlback ships a release
+  with SDL, `brawlbackReadsSdl` passes it and the mapping goes 1-1 again.
 - **The in-game controls.** In Project+ they are the name tag's (tap jump, the buttons' actions),
   and Brawlback carries a tag with the match ("controller tag": a name and the tag's four
   controller layouts, as hex). The tag of the player's last lock-in in our game (`Online/

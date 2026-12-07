@@ -18,6 +18,7 @@ import { BRAWL_SAVE_DIR, nandRootFor } from "../install/brawl_save";
 import { defaultControllerKind, readDolphinControllers } from "../mods/controllers";
 import { readIniSection, readIniValue, setIniSection } from "./ini_text";
 import type { BrawlbackControllerType } from "./protocol";
+import { brawlbackReadsSdl, moveSdlDevice, moveSectionLines } from "./sdl_mapping";
 
 /** A controller of our Dolphin's Controllers settings: GameCube port or Wii Remote `index` + 1. */
 export type OurPad = { kind: BrawlbackControllerType; index: number };
@@ -233,15 +234,26 @@ export type CarriedControls = {
   summary: string;
 };
 
+/** Where Brawlback's Dolphin is, for what it can read (sdl_mapping.ts). */
+export type CarryOptions = {
+  /** The installed Brawlback release (its tag). */
+  release?: string;
+  /** Tests: another system, and a stand-in for /sys/class/input. */
+  platform?: NodeJS.Platform;
+  sysInput?: string;
+};
+
 /**
  * Copies the player's controller set-up from our Dolphin's User folder into Brawlback's: the
  * mapping files, and the player's controller (`ourPad`) as port 1 or Wii Remote 1. Returns what its
- * Dolphin.ini gets; every port is written, set here or not.
+ * Dolphin.ini gets; every port is written, set here or not. A controller our Dolphin reads through
+ * SDL moves to a backend Brawlback's Dolphin has when it has no SDL (bug #502, sdl_mapping.ts).
  */
 export async function carryOverControls(
   ourUser: string,
   theirUser: string,
   kind?: BrawlbackControllerType,
+  opts: CarryOptions = {},
 ): Promise<CarriedControls> {
   const ourConfig = path.join(ourUser, "Config");
   const theirConfig = path.join(theirUser, "Config");
@@ -261,11 +273,38 @@ export async function carryOverControls(
   if (pad.kind === "gamecube" && pad.index > 0) {
     gcPads = setIniSection(gcPads, "GCPad1", readIniSection(gcPads, `GCPad${pad.index + 1}`));
   }
-  await put("GCPadNew.ini", gcPads);
   let wiimotes = await readText(path.join(ourConfig, "WiimoteNew.ini"));
   if (pad.kind === "wiimote" && pad.index > 0) {
     wiimotes = setIniSection(wiimotes, "Wiimote1", readIniSection(wiimotes, `Wiimote${pad.index + 1}`));
   }
+
+  // The player's controller read through SDL, where Brawlback's Dolphin has none: a standard
+  // controller's port 1 or an emulated Wii Remote 1 (the adapter and real Wii Remotes map nothing).
+  let sdlNote = "";
+  const mapped =
+    pad.kind === "gamecube"
+      ? (readIniValue(dolphin, "Core", `SIDevice${pad.index}`) ?? OUR_SI_DEFAULT) === SI_STANDARD
+      : readIniValue(wiimotes, "Wiimote1", "Source") !== "2";
+  if (mapped && !brawlbackReadsSdl(opts.release)) {
+    const section = pad.kind === "gamecube" ? "GCPad1" : "Wiimote1";
+    const file = pad.kind === "gamecube" ? gcPads : wiimotes;
+    const device = readIniValue(file, section, "Device") ?? "";
+    if (device.startsWith("SDL/")) {
+      const moved = await moveSdlDevice(device, opts);
+      if (moved) {
+        const lines = moveSectionLines(readIniSection(file, section) ?? [], device, moved);
+        if (pad.kind === "gamecube") {
+          gcPads = setIniSection(gcPads, section, lines);
+        } else {
+          wiimotes = setIniSection(wiimotes, section, lines);
+        }
+        sdlNote = ` (moved from ${device}: Brawlback's Dolphin has no SDL)`;
+      } else {
+        sdlNote = `: Brawlback's Dolphin has no SDL and this controller is not one it reads another way`;
+      }
+    }
+  }
+  await put("GCPadNew.ini", gcPads);
   await put("WiimoteNew.ini", wiimotes);
 
   // The GameCube port that becomes port 1: the player's, or our port 1 beside a Wii Remote.
@@ -314,7 +353,7 @@ export async function carryOverControls(
   } else {
     summary = `GameCube port ${port + 1} has no controller (SIDevice ${si})`;
   }
-  return { pad, ini, summary };
+  return { pad, ini, summary: summary + sdlNote };
 }
 
 /**
