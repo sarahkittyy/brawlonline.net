@@ -244,7 +244,7 @@ render still going, deleting its file.
 the comm file's `height` says (Settings > Clips > Video Resolution: 854x480 at 5 Mbit/s, 1280x720 at
 12, the default, 1920x1080 at 20, 2560x1440 at 32), and AAC 48 kHz stereo (192 kbit/s) in MP4, written as `<name>.mp4.part` and named `<name>.mp4` once
 complete (a render cut short, e.g. the launcher closed, leaves no half-written video under the
-real name; Cancel deletes both). The session (`SetPlaybackClip`'s `record`) opens a
+real name; Cancel deletes both). The naming is tried again for about 10 s and then the file is copied, because on Windows an antivirus scanning the new file holds it and the rename fails (bug report #499). The launcher does the same for a combo movie's `.part` (`utils/move_tree.ts`). The session (`SetPlaybackClip`'s `record`) opens a
 segment when the clip's first frame runs after its fast-forward and marks its end, in emulated
 ticks, at the clip's pause (or the replay's last frame). The frame dumper reads back every field the
 game presents (repeated ones too), at the XFB's aspect-corrected size fitted into 1280x720, and the
