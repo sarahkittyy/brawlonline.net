@@ -18,7 +18,7 @@ import { BRAWL_SAVE_DIR, nandRootFor } from "../install/brawl_save";
 import { defaultControllerKind, readDolphinControllers } from "../mods/controllers";
 import { readIniSection, readIniValue, setIniSection } from "./ini_text";
 import type { BrawlbackControllerType } from "./protocol";
-import { brawlbackReadsSdl, moveSdlDevice, moveSectionLines } from "./sdl_mapping";
+import { brawlbackReadsSdl, isSwitchPro, moveSdlDevice, moveSectionLines, parseSdlDevice } from "./sdl_mapping";
 
 /** A controller of our Dolphin's Controllers settings: GameCube port or Wii Remote `index` + 1. */
 export type OurPad = { kind: BrawlbackControllerType; index: number };
@@ -354,6 +354,41 @@ export async function carryOverControls(
     summary = `GameCube port ${port + 1} has no controller (SIDevice ${si})`;
   }
   return { pad, ini, summary: summary + sdlNote };
+}
+
+/**
+ * Whether our game has to be let close by itself, not ended, for the player's controller to work in
+ * Brawlback's Dolphin: a Switch Pro Controller our Dolphin reads through SDL, where Brawlback's
+ * Dolphin has no SDL and reads it through DirectInput (bug report #508). SDL switches the pad to its
+ * full reports, and back to the simple ones Windows reads only when it lets the pad go; a Dolphin
+ * that is ended keeps the pad on full reports, and DirectInput reads nothing from it until it is
+ * paired again.
+ */
+export async function padNeedsOurGameToLetGo(
+  ourUser: string,
+  kind: BrawlbackControllerType | undefined,
+  release: string | undefined,
+  platform: NodeJS.Platform = process.platform,
+): Promise<boolean> {
+  if (platform !== "win32" || brawlbackReadsSdl(release)) {
+    return false;
+  }
+  const pad = await ourPad(ourUser, kind);
+  const config = path.join(ourUser, "Config");
+  let device: string | null;
+  if (pad.kind === "gamecube") {
+    const dolphin = await readText(path.join(config, "Dolphin.ini"));
+    if ((readIniValue(dolphin, "Core", `SIDevice${pad.index}`) ?? OUR_SI_DEFAULT) !== SI_STANDARD) {
+      return false;
+    }
+    device = readIniValue(await readText(path.join(config, "GCPadNew.ini")), `GCPad${pad.index + 1}`, "Device");
+  } else {
+    const wiimotes = await readText(path.join(config, "WiimoteNew.ini"));
+    const section = `Wiimote${pad.index + 1}`;
+    device = readIniValue(wiimotes, section, "Source") === "2" ? null : readIniValue(wiimotes, section, "Device");
+  }
+  const sdl = parseSdlDevice(device ?? "");
+  return sdl !== null && isSwitchPro(sdl.name);
 }
 
 /**

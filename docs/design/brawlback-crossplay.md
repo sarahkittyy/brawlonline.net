@@ -357,9 +357,18 @@ they play ours with is what plays there (`controls.ts`).
   (its codes and axes as Dolphin's evdev backend numbers them, each SDL control as SDL's own
   guess for a kernel-gamepad-API pad takes it: Xbox X/Y = BTN_X/BTN_Y, Sony and Nintendo by
   position, triggers as the axis's full range); on Windows an Xbox or XInput pad becomes
-  `XInput/<n>/Gamepad` (SDL's names are XInput's but the face buttons). Other pads (Switch Pro and
-  PlayStation on Windows, generic HID joysticks on Linux) stay as they are, and the `Controls:`
-  log line says so. Not tried on a real Linux pad (none here). When Brawlback ships a release
+  `XInput/<n>/Gamepad` (SDL's names are XInput's but the face buttons), and a Switch Pro
+  Controller becomes `DInput/<n>/Wireless Gamepad` (bug report #508: the name Windows gives it
+  paired by Bluetooth, and its only listing in Brawlback's log besides a WGInput "HID-compliant
+  game controller"). There the buttons and hat are SDL's own DirectInput mapping of the pad
+  (`SDL_gamepad_db.h`); its four axes are X, Y and Rx, Ry by Bluetooth (Z, Rz in its USB
+  descriptor), so the right stick reads either pair; Windows reads the pad's simple report, whose
+  sticks reach about half their range, so the sticks are read twice as far. SDL switches the pad
+  to its full reports and back only when it lets the pad go, so with this pad our game gets 8 s,
+  not 1.5, to close by itself before it is ended (`padNeedsOurGameToLetGo`; ended, the pad stays on
+  reports DirectInput reads nothing from until it is paired again). Other pads (PlayStation on
+  Windows, generic HID joysticks on Linux) stay as they are, and the `Controls:` log line says so.
+  The Switch Pro move is not tried with a real pad (none here). Not tried on a real Linux pad (none here). When Brawlback ships a release
   with SDL, `brawlbackReadsSdl` passes it and the mapping goes 1-1 again.
 - **The in-game controls.** In Project+ they are the name tag's (tap jump, the buttons' actions),
   and Brawlback carries a tag with the match ("controller tag": a name and the tag's four
@@ -418,7 +427,8 @@ seconds with every step of both Dolphins slow, while this PC was busy with other
   is plugged in anew) or a real Wii Remote (`controllerIsHeldByOurGame`). Then Brawlback's Dolphin
   still waits for ours to be gone, as before.
 - *Our game is ended sooner.* Once it has answered that it is closing (its game stopped, its
-  search cancelled, its save and card closed) it gets 1.5 s, not 4, before it is ended. Its
+  search cancelled, its save and card closed) it gets 1.5 s, not 4, before it is ended (8 s with a
+  Switch Pro Controller through SDL and a Brawlback without SDL, see the controls above). Its
   settings are written by rename, so an ended Dolphin leaves no half-written file; the place of
   its window in that session is not kept.
 - *The hand-over window* (`transition_window.ts`). From the moment of the match until Brawlback's

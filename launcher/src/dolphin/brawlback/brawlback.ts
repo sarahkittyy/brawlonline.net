@@ -18,7 +18,7 @@ import path from "path";
 import { throttleProgress } from "utils/copy_file";
 
 import { SignInCancelled, SignInListener, signInWithBrowser } from "./auth";
-import { controllerIsHeldByOurGame, NO_TAG, ourPad, ourTag } from "./controls";
+import { controllerIsHeldByOurGame, NO_TAG, ourPad, ourTag, padNeedsOurGameToLetGo } from "./controls";
 import type { BrawlbackRelease, CardImage, InstalledGame, InstallState, PlatformPackage } from "./install";
 import {
   BrawlbackCancelled,
@@ -144,8 +144,11 @@ export type BrawlbackOptions = {
   music?: () => boolean;
   /** Settings `brawlbackDelay`, `brawlbackBuffer`, `brawlbackMaxPing` (their Dolphin's own and 150 ms when not given). */
   latency?: () => BrawlbackLatency;
-  /** Closes our own game, whatever it is doing; resolves once it is gone. */
-  closeOurGame: () => Promise<void>;
+  /**
+   * Closes our own game, whatever it is doing; resolves once it is gone. `patient`: it gets several
+   * seconds to close by itself before it is ended, not a second and a half (padNeedsOurGameToLetGo).
+   */
+  closeOurGame: (opts?: { patient?: boolean }) => Promise<void>;
   /** Extra arguments for Brawlback's Dolphin (tests). */
   dolphinArgs?: readonly string[];
   /** Dolphin.ini settings written over everything else before a match (tests and staging: no sound). */
@@ -1555,7 +1558,15 @@ export class Brawlback {
       // Brawlback's Dolphin needs about as long to show its window, so the two run side by side
       // unless the player's controller is one only one program can hold (the GameCube adapter, a
       // real Wii Remote): then Brawlback's Dolphin waits for ours to be gone.
-      const closing = this.opts.closeOurGame();
+      const patient = await padNeedsOurGameToLetGo(
+        this.opts.netplayUserFolder(),
+        kind,
+        this.install.dolphin?.version,
+      ).catch(() => false);
+      if (patient) {
+        this.opts.log("Our game closes by itself: SDL gives the Switch Pro Controller back to Windows as it closes");
+      }
+      const closing = this.opts.closeOurGame({ patient });
       const held = await controllerIsHeldByOurGame(this.opts.netplayUserFolder(), kind).catch(() => true);
       if (held) {
         await closing;

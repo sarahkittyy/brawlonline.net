@@ -11,8 +11,11 @@
 //   libevdev), and each SDL control becomes the code SDL itself takes for it on a pad that follows
 //   the kernel's gamepad API (SDL's LINUX_JoystickGetGamepadMapping). Pads without BTN_GAMEPAD
 //   (generic HID joysticks, which SDL maps from its database) are left as they are.
-// - Windows: XInput, for the Xbox pads (and XInput ones) only: SDL's names are XInput's there but
-//   for the four face buttons. Other pads (Switch Pro, PlayStation) are left as they are.
+// - Windows: XInput, for the Xbox pads (and XInput ones): SDL's names are XInput's there but for
+//   the four face buttons. A Switch Pro Controller: DirectInput, where Windows lists it paired by
+//   Bluetooth as "Wireless Gamepad" (bug report #508, its log lists only `DInput/0/Wireless
+//   Gamepad` and a WGInput "HID-compliant game controller"). Other pads (PlayStation) are left as
+//   they are.
 
 import fs from "fs";
 import path from "path";
@@ -377,6 +380,69 @@ export function xinputControls(): Map<string, string> {
   return controls;
 }
 
+// ---- Windows: DirectInput, for a Switch Pro Controller ----
+
+/** SDL's name of a Switch Pro Controller (and the pads that pass for one: 057E:2009). */
+export const isSwitchPro = (sdlName: string) => /^Nintendo Switch Pro Controller$/i.test(sdlName.trim());
+
+/**
+ * Our SDL controls as Dolphin's DirectInput backend names them on a Switch Pro Controller paired
+ * by Bluetooth. Windows reads it from the pad's own simple report (0x3F): SDL's own DirectInput
+ * mapping of it (SDL_gamepad_db.h, 030000007e0500000920...) gives the buttons (0-3 B A Y X, i.e.
+ * south east west north; 4-5 L R; 6-7 ZL ZR, buttons there; 8-9 minus plus; 10-11 the sticks; 12
+ * home; 13 capture) and the hat as the D-pad. Its four axes are the sticks: X and Y, then Rx and
+ * Ry by Bluetooth (Z and Rz in its USB descriptor), so the right stick is read from either pair,
+ * only one of which the pad has. Y+ is down there (SDL's simple-mode reading does not invert it).
+ * The simple report's sticks reach about half of their range (SDL starts its own scaling of them at
+ * half, and players read it so through Windows), so the sticks are read twice as far.
+ */
+export function dinputSwitchProControls(): Map<string, string> {
+  const controls = new Map<string, string>();
+  const buttons: [string, number][] = [
+    ["Button S", 0],
+    ["Button E", 1],
+    ["Button W", 2],
+    ["Button N", 3],
+    ["Shoulder L", 4],
+    ["Shoulder R", 5],
+    ["Trigger L", 6],
+    ["Trigger R", 7],
+    ["Back", 8],
+    ["Start", 9],
+    ["Thumb L", 10],
+    ["Thumb R", 11],
+    ["Guide", 12],
+    ["Misc 1", 13],
+  ];
+  for (const [sdlName, index] of buttons) {
+    controls.set(sdlName, quoted(`Button ${index}`));
+  }
+  controls.set("Full Trigger L", quoted("Button 6"));
+  controls.set("Full Trigger R", quoted("Button 7"));
+  for (const direction of ["N", "E", "S", "W"]) {
+    controls.set(`Pad ${direction}`, quoted(`Hat 0 ${direction}`));
+  }
+  const far = (axes: string[]) => {
+    const either = axes.map(quoted).join(" | ");
+    return axes.length > 1 ? `(${either}) * 2` : `${either} * 2`;
+  };
+  const sticks: [string, string[], string[]][] = [
+    // SDL's control, then DirectInput's axes for its + and its - (Y flipped).
+    ["Left X", ["Axis X+"], ["Axis X-"]],
+    ["Left Y", ["Axis Y-"], ["Axis Y+"]],
+    ["Right X", ["Axis Xr+", "Axis Z+"], ["Axis Xr-", "Axis Z-"]],
+    ["Right Y", ["Axis Yr-", "Axis Zr-"], ["Axis Yr+", "Axis Zr+"]],
+  ];
+  for (const [sdlName, plus, minus] of sticks) {
+    controls.set(`${sdlName}+`, far(plus));
+    controls.set(`${sdlName}-`, far(minus));
+    // A whole axis as one input (released at its middle): not scaled, that would move its middle.
+    controls.set(`Full ${sdlName}+`, plus.map((axis) => quoted(`Full ${axis}`)).join(" | "));
+    controls.set(`Full ${sdlName}-`, minus.map((axis) => quoted(`Full ${axis}`)).join(" | "));
+  }
+  return controls;
+}
+
 // ---- the move ----
 
 /**
@@ -393,7 +459,13 @@ export async function moveSdlDevice(
   }
   const platform = opts.platform ?? process.platform;
   if (platform === "win32") {
-    return readsAsXInput(sdl.name) ? { device: `XInput/${sdl.id}/Gamepad`, controls: xinputControls() } : null;
+    if (readsAsXInput(sdl.name)) {
+      return { device: `XInput/${sdl.id}/Gamepad`, controls: xinputControls() };
+    }
+    if (isSwitchPro(sdl.name)) {
+      return { device: `DInput/${sdl.id}/Wireless Gamepad`, controls: dinputSwitchProControls() };
+    }
+    return null;
   }
   if (platform === "linux") {
     const nodes = await readEvdevNodes(opts.sysInput);
@@ -423,7 +495,7 @@ export function moveExpression(expression: string, from: string, moved: MovedDev
       return control && /^`[^`]*`$/.test(control) ? quoted(`${moved.device}:${control.slice(1, -1)}`) : null;
     }
     const control = moved.controls.get(name);
-    return control ? (control.includes(" | ") ? `(${control})` : control) : null;
+    return control ? (/^`[^`]*`$/.test(control) ? control : `(${control})`) : null;
   };
   // Quoted names, and bare ones (Dolphin writes `Start` unquoted); not $variables or functions.
   return expression.replace(/`([^`]*)`|(?<![\w$!])([A-Za-z][A-Za-z0-9_]*)(?![\w(])/g, (whole, inQuotes, bare) => {

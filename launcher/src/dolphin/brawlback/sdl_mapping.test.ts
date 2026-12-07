@@ -332,11 +332,69 @@ describe("an SDL controller in a Brawlback Dolphin without SDL (bug #502)", () =
       "Triggers/L = `Trigger L`",
     ]);
     expect((await moveSdlDevice("SDL/0/XInput Controller #1", { platform: "win32" }))?.device).toBe("XInput/0/Gamepad");
+    expect(await moveSdlDevice("SDL/0/PS4 Controller", { platform: "win32" })).toBeNull();
+  });
+
+  it("Windows: a Switch Pro Controller becomes DirectInput's Wireless Gamepad (bug #508)", async () => {
+    const from = "SDL/0/Nintendo Switch Pro Controller";
+    const moved = await moveSdlDevice(from, { platform: "win32" });
+    expect(moved?.device).toBe("DInput/0/Wireless Gamepad");
+    // The report's own GCPad1 (GIZ#791), less its calibration lines.
     expect(
-      await moveSdlDevice("SDL/0/Nintendo Switch Pro Controller", {
-        platform: "win32",
-      }),
-    ).toBeNull();
+      moveSectionLines(
+        [
+          "Device = SDL/0/Nintendo Switch Pro Controller",
+          "Buttons/A = `Button E`",
+          "Buttons/B = `Button S`",
+          "Buttons/X = `Button N`",
+          "Buttons/Y = `Button W`",
+          "Buttons/Z = `Shoulder R`",
+          "Buttons/Start = Start",
+          "Main Stick/Up = `Left Y+`",
+          "Main Stick/Down = `Left Y-`",
+          "Main Stick/Left = `Left X-`",
+          "Main Stick/Right = `Left X+`",
+          "Main Stick/Modifier = `Shift`",
+          "C-Stick/Up = `Right Y+`",
+          "C-Stick/Down = `Right Y-`",
+          "C-Stick/Left = `Right X-`",
+          "C-Stick/Right = `Right X+`",
+          "Triggers/L = `Trigger L`",
+          "Triggers/R = `Trigger R`",
+          "D-Pad/Up = `Pad N`",
+          "D-Pad/Right = `Pad E`",
+          "Triggers/L-Analog = `Trigger L`",
+        ],
+        from,
+        moved!,
+      ),
+    ).toEqual([
+      "Device = DInput/0/Wireless Gamepad",
+      "Buttons/A = `Button 1`",
+      "Buttons/B = `Button 0`",
+      "Buttons/X = `Button 3`",
+      "Buttons/Y = `Button 2`",
+      "Buttons/Z = `Button 5`",
+      "Buttons/Start = `Button 9`",
+      "Main Stick/Up = (`Axis Y-` * 2)",
+      "Main Stick/Down = (`Axis Y+` * 2)",
+      "Main Stick/Left = (`Axis X-` * 2)",
+      "Main Stick/Right = (`Axis X+` * 2)",
+      "Main Stick/Modifier = `Shift`",
+      "C-Stick/Up = ((`Axis Yr-` | `Axis Zr-`) * 2)",
+      "C-Stick/Down = ((`Axis Yr+` | `Axis Zr+`) * 2)",
+      "C-Stick/Left = ((`Axis Xr-` | `Axis Z-`) * 2)",
+      "C-Stick/Right = ((`Axis Xr+` | `Axis Z+`) * 2)",
+      "Triggers/L = `Button 6`",
+      "Triggers/R = `Button 7`",
+      "D-Pad/Up = `Hat 0 N`",
+      "D-Pad/Right = `Hat 0 E`",
+      "Triggers/L-Analog = `Button 6`",
+    ]);
+    expect(moveExpression("`Misc 1` | `Guide` & Back", from, moved!)).toBe("`Button 13` | `Button 12` & `Button 8`");
+    expect((await moveSdlDevice("SDL/1/Nintendo Switch Pro Controller", { platform: "win32" }))?.device).toBe(
+      "DInput/1/Wireless Gamepad",
+    );
   });
 
   it("renames inside expressions; other devices' controls, variables and functions stay", async () => {

@@ -3,7 +3,16 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { brawlbackLayout, carryOverControls, lastPad, NO_TAG, ourPad, ourTag, tagFromSave } from "./controls";
+import {
+  brawlbackLayout,
+  carryOverControls,
+  lastPad,
+  NO_TAG,
+  ourPad,
+  ourTag,
+  padNeedsOurGameToLetGo,
+  tagFromSave,
+} from "./controls";
 import { readIniSection, readIniValue, setIniSection } from "./ini_text";
 import { saveWithTags } from "./testing";
 
@@ -247,6 +256,32 @@ describe("the player's controls for Brawlback's Dolphin", () => {
     await fs.promises.writeFile(path.join(elsewhere, "autosv0.bin"), saveWithTags([{ name: "ＡＢ" }]));
     await config("Dolphin.ini", `[General]\nNANDRootPath = ${path.join(dir, "nand")}\n`);
     expect((await ourTag(ours)).controller_tag).toBe("ＡＢ");
+  });
+
+  it("a Switch Pro Controller through SDL on Windows: our game closes by itself first (bug #508)", async () => {
+    await config("Dolphin.ini", "[Core]\nSIDevice0 = 6\n");
+    await config("GCPadNew.ini", "[GCPad1]\nDevice = SDL/0/Nintendo Switch Pro Controller\nButtons/A = `Button E`\n");
+    expect(await padNeedsOurGameToLetGo(ours, "gamecube", "v1.0.2", "win32")).toBe(true);
+    const carried = await carryOverControls(ours, theirs, "gamecube", { release: "v1.0.2", platform: "win32" });
+    expect(readIniSection(await their("GCPadNew.ini"), "GCPad1")).toEqual([
+      "Device = DInput/0/Wireless Gamepad",
+      "Buttons/A = `Button 1`",
+    ]);
+    expect(carried.summary).toBe(
+      "GameCube port 1 (DInput/0/Wireless Gamepad) as Brawlback's port 1 " +
+        "(moved from SDL/0/Nintendo Switch Pro Controller: Brawlback's Dolphin has no SDL)",
+    );
+    // A release with SDL, another OS, another pad, the adapter: ended as before when it is slow.
+    expect(await padNeedsOurGameToLetGo(ours, "gamecube", "v1.0.3", "win32")).toBe(false);
+    expect(await padNeedsOurGameToLetGo(ours, "gamecube", "v1.0.2", "linux")).toBe(false);
+    await config("Dolphin.ini", "[Core]\nSIDevice0 = 12\n");
+    expect(await padNeedsOurGameToLetGo(ours, "gamecube", "v1.0.2", "win32")).toBe(false);
+    await config("Dolphin.ini", "[Core]\nSIDevice0 = 6\n");
+    await config("GCPadNew.ini", "[GCPad1]\nDevice = SDL/0/Xbox One Controller\n");
+    expect(await padNeedsOurGameToLetGo(ours, "gamecube", "v1.0.2", "win32")).toBe(false);
+    // An emulated Wii Remote on it.
+    await config("WiimoteNew.ini", "[Wiimote1]\nSource = 1\nDevice = SDL/0/Nintendo Switch Pro Controller\n");
+    expect(await padNeedsOurGameToLetGo(ours, "wiimote", "v1.0.2", "win32")).toBe(true);
   });
 });
 

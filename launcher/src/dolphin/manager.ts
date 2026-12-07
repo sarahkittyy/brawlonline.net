@@ -329,9 +329,10 @@ export class DolphinManager {
    * closes whatever it is doing, a search in the waiting room included. The match is played in
    * Brawlback's Dolphin, and one game at a time has the controller adapter. The game is asked
    * first, so it cancels its search and writes its saves as when its window is closed; one that
-   * has not closed by then is ended. Resolves once it is gone.
+   * has not closed by then (`closingTimeoutMs`, 1.5 s unless given) is ended. Resolves once it is
+   * gone.
    */
-  async closeNetplayForBrawlback(): Promise<void> {
+  async closeNetplayForBrawlback(closingTimeoutMs = 1500): Promise<void> {
     const instance = this.netplayDolphinInstance;
     if (!instance) {
       return;
@@ -347,10 +348,12 @@ export class DolphinManager {
       // The other player is waiting, and the player is looking at a desktop meanwhile. A game that
       // has answered has stopped its game within a tenth of a second (its search cancelled, its
       // save and card closed); what it does after that until it exits took 2 to 4 seconds when
-      // measured. It gets a second and a half of it, not the fifteen a quitting launcher gives.
+      // measured. It gets a second and a half of it, not the fifteen a quitting launcher gives
+      // (longer when the controller needs it to close by itself: brawlback/controls.ts
+      // padNeedsOurGameToLetGo).
       const closed = await closeIfIdle(dir, () => this.netplayDolphinInstance === instance, {
         force: true,
-        closingTimeoutMs: 1500,
+        closingTimeoutMs,
         pollMs: 50,
         log: (message) => log.info(message),
       });

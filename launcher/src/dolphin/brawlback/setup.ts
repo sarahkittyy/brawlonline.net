@@ -193,7 +193,7 @@ export default function setupBrawlbackIpc({
           const { brawlbackDelay, brawlbackBuffer, brawlbackMaxPing } = settingsManager.get().settings;
           return { delay: brawlbackDelay, buffer: brawlbackBuffer, maxPing: brawlbackMaxPing };
         },
-        closeOurGame: () => dolphinManager.closeNetplayForBrawlback(),
+        closeOurGame: (opts) => dolphinManager.closeNetplayForBrawlback(opts?.patient ? 8000 : undefined),
         // warn: main.log keeps warn and up in packaged builds; a match that did not start belongs in bug reports.
         log: (message) => log.warn(message),
         onChange: (state) => {
