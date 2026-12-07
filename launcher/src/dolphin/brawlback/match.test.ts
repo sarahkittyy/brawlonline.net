@@ -163,6 +163,31 @@ describe("a Brawlback match's Dolphin", () => {
     expect(seen).toEqual(["connecting", "started"]);
     expect(fs.existsSync(ticketFile)).toBe(false);
     expect(fs.readdirSync(files.tickets)).toEqual([]);
+    // A clean exit keeps no crash log.
+    expect(fs.existsSync(path.join(files.user, "Logs")) ? fs.readdirSync(path.join(files.user, "Logs")) : []).toEqual(
+      [],
+    );
+  });
+
+  it("keeps the log of a match that crashed (bug report #490)", async () => {
+    const logs = path.join(files.user, "Logs");
+    await fs.promises.mkdir(logs, { recursive: true });
+    await fs.promises.writeFile(path.join(logs, "dolphin.log"), "the crash\n");
+    const dolphin = fakeDolphin();
+    const run = await runMatch({
+      files,
+      match: found,
+      disc: "d",
+      video,
+      saveReplays: false,
+      spawnProcess: dolphin.spawnProcess,
+    });
+    await dolphin.say("started");
+    dolphin.child.emit("exit", 3221225477);
+    expect(await run.done).toMatchObject({ result: "closed", started: true, exitCode: 3221225477 });
+    const kept = fs.readdirSync(logs).filter((name) => name.startsWith("crash-"));
+    expect(kept).toHaveLength(1);
+    expect(await fs.promises.readFile(path.join(logs, kept[0]), "utf8")).toBe("the crash\n");
   });
 
   it("ends failed with Dolphin's own reason, read even when written right before it exits", async () => {
@@ -236,6 +261,9 @@ describe("a Brawlback match's Dolphin", () => {
     expect(readIniValue(theirs, "DSP", "Volume")).toBe("35");
     expect(readIniValue(theirs, "Interface", "ConfirmStop")).toBe("False");
     expect(readIniValue(theirs, "NetPlay", "EnableInGameChat")).toBe("True");
+    // Never exclusive fullscreen: their Dolphin crashes switching it (bug reports #442, #490).
+    const gfx = await fs.promises.readFile(path.join(files.user, "Config", "GFX.ini"), "utf8");
+    expect(readIniValue(gfx, "Settings", "BorderlessFullscreen")).toBe("True");
     expect(await fs.promises.readFile(path.join(files.user, "Config", "GCPadNew.ini"), "utf8")).toContain(
       "XInput/0/Gamepad",
     );

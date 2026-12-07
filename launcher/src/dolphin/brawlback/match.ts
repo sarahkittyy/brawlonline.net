@@ -7,6 +7,7 @@ import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 
+import { isAbnormalExit, keepCrashLog } from "../crash_log";
 import { carryOverControls } from "./controls";
 import { readIniValue, setIniValues } from "./ini_text";
 import type { BrawlbackFiles } from "./install";
@@ -96,6 +97,16 @@ export async function carryOverSettings(
   }
   const theirIni = path.join(theirConfig, "Dolphin.ini");
   await fs.promises.writeFile(theirIni, setIniValues(await readText(theirIni), carried));
+  // Its fullscreen is a borderless window, never exclusive fullscreen. Their Dolphin switches
+  // exclusive fullscreen on the UI thread (Gfx::SetFullscreen runs CheckForSwapChainChanges there,
+  // from Alt+Enter and from every focus change while fullscreen) while the video thread keeps
+  // presenting, and exits 0xC0000005 (bug reports #442, #490: Alt+Enter mid-match). Borderless,
+  // the window's resize reaches the swap chain on the video thread only.
+  const theirGfx = path.join(theirConfig, "GFX.ini");
+  await fs.promises.writeFile(
+    theirGfx,
+    setIniValues(await readText(theirGfx), { Settings: { BorderlessFullscreen: "True" } }),
+  );
   await keepMatchLog(theirUser);
 
   const backends: Record<string, TicketVideo["backend"]> = { D3D: "D3D", D3D12: "D3D12", Vulkan: "Vulkan", OGL: "OGL" };
@@ -240,12 +251,20 @@ export async function runMatch(opts: {
 
   const done = new Promise<MatchEnd>((resolve) => {
     let settled = false;
-    const finish = async (exitCode: number | null, failure: string | null) => {
+    const finish = async (exitCode: number | null, failure: string | null, signal: string | null = null) => {
       if (settled) {
         return;
       }
       settled = true;
       clearInterval(poll);
+      // A crash's log would be rotated away by the next two matches (bug report #490 lost the
+      // first of its two crashes): kept as crash-<time>.log, which the bug report sends.
+      if (!stopped && failure === null && isAbnormalExit(exitCode, signal)) {
+        const kept = await keepCrashLog(path.join(files.user, "Logs")).catch(() => null);
+        if (kept) {
+          log(`Brawlback match ${match.match_id}: kept its log as ${kept}`);
+        }
+      }
       // Dolphin can write its last word and exit between two polls.
       await readStatus();
       await fs.promises.rm(ticketFile, { force: true }).catch(() => undefined);
@@ -271,7 +290,7 @@ export async function runMatch(opts: {
       resolve(end);
     };
     child.once("error", (err) => void finish(null, err.message));
-    child.once("exit", (code) => void finish(code, null));
+    child.once("exit", (code, signal) => void finish(code, null, signal));
   });
 
   return {
