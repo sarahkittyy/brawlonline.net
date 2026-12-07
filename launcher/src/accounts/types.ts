@@ -322,6 +322,9 @@ export type MatchHistoryItem = {
   /** The set's winner (ranked only). */
   winner: string | null;
   /** For example `abandoned by <uid>`, or why a set was void. */
+  /** The build of the game it was played on when that is a mod of P+, mm's id (`cobalt-1.34`); absent for P+
+   * (docs/design/pplus-mods.md). */
+  game?: string;
   endReason: string | null;
   /** A room's game: the room's code and how it played; null for the other modes. */
   room?: {

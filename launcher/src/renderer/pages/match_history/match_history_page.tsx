@@ -1,3 +1,4 @@
+import { buildName } from "@common/online_games";
 import Button from "@mui/material/Button";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -271,7 +272,11 @@ export const MatchRow = React.memo(function MatchRow({
   return (
     <TableRow>
       <TableCell>
-        <div>{modeLabel(item.mode, item.room?.mode)}</div>
+        {/* A mod's match says which game (docs/design/every-game.md): its characters and stages are that build's. */}
+        <div>
+          {item.game ? `${buildName(item.game) ?? item.game} · ` : null}
+          {modeLabel(item.mode, item.room?.mode)}
+        </div>
         {note && (
           <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
             {note}

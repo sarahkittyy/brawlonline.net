@@ -62,7 +62,28 @@ always", "You can change this later in Settings > Game", "Ok". Settings > Game >
 buttons "Lowest Input Delay Possible" / "Match Offline" over today's Automatic/Fixed slider; a button moves
 the slider, a slider moved by hand lights neither.
 
-## 5. Open
+## 5. Built on this branch (2026-12-06)
+
+| Commit | What |
+|---|---|
+| merge of PR #87 (+#59) | unchanged; migrations renumbered 0054-0056 (main's 0053 is on prod) |
+| card 1267's two commits | plugin_asks.py, test_plugin_pool.py, plugin-every-build.md |
+| one plugin | PPOnline.rel with every switch; no `plugin` field anywhere |
+| game chips | Home's chips, + panel, per-game Play rows, rooms by game with pictures, lobbies in the list, machine game panel, "Games" |
+| chips round 2 | Leaderboard pick, plain sidebar logo, machine game Create room |
+| delay choice | "How do you want to play?" once, Settings' two buttons over the slider |
+| spectating mods | mm lists a mod's game with its build; playback on its card; Spectate names the game |
+| vBrawl V4 | games.json `vbrawl-v4` (Direct, Unranked, rooms); staging store `vbrawl` from Brawlback's v1.0.0 zip |
+
+Seen in the dev launcher against staging (profile Teal): Project+ alone, the + panel, Project+ + Cobalt X +
+Brawl Minus, Cobalt X alone ("Cobalt Online"), Brawl Minus alone, vBrawl alone ("vBrawl Online": Play unranked
+only, no rank card), the Leaderboard's pick, the question and Settings' buttons.
+
+Known gaps being worked: vBrawl's online character select has no bar of ours (Brawl's rule line shows);
+the harness suite on this branch's own Dolphin for P+, Cobalt, REX and vBrawl; staging stage `eg` (this
+branch's server) for per-game ladders and mod rooms end to end; the Mac and Linux.
+
+## 6. Open
 
 - Several games in one search (mockup a3): needs a server change and a game switch on a match; see the
   card's question.
