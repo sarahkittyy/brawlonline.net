@@ -194,3 +194,40 @@ export const GameChipsView = ({
 };
 
 export default React.memo(GameChipsView);
+
+/**
+ * The same chips as Home's, one picked at a time and no "+": a page about one game at once (the Leaderboard: each
+ * game with Ranked has a ladder of its own; docs/design/every-game.md §1).
+ */
+export const GameChipPick = ({
+  chips,
+  picked,
+  coversUrl,
+  onPick,
+}: {
+  chips: readonly ChipGame[];
+  picked: string;
+  coversUrl: string | null;
+  onPick: (key: string) => void;
+}) => (
+  <div className={styles.row} role="tablist" data-testid="game-chip-pick">
+    {chips.map(({ item, label, color }) => {
+      const on = item.key === picked;
+      return (
+        <button
+          key={item.key}
+          type="button"
+          role="tab"
+          aria-selected={on}
+          className={clsx(styles.chip, on && styles.on)}
+          style={on && color ? { backgroundColor: color, borderColor: color } : undefined}
+          onClick={() => onPick(item.key)}
+          data-testid={`game-chip-pick-${item.key}`}
+        >
+          <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
+          <span className={styles.label}>{label}</span>
+        </button>
+      );
+    })}
+  </div>
+);

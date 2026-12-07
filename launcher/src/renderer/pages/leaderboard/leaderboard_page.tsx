@@ -1,3 +1,4 @@
+import { onlineGame, rankedGameParam } from "@common/online_games";
 import { countryName } from "@common/profile";
 import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
@@ -22,6 +23,7 @@ import { CharacterIcon } from "@/components/profile/character_icon";
 import { RankBadge } from "@/components/rank_badge/rank_badge";
 import { SocialMessages } from "@/components/social/social.messages";
 import { UserName } from "@/components/user_name/user_name";
+import { useHomeGames } from "@/lib/home_games/use_home_games";
 import { useAccount } from "@/lib/hooks/use_account";
 import type { CursorPage } from "@/lib/hooks/use_cursor_pages";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
@@ -29,6 +31,7 @@ import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useSearchText } from "@/lib/hooks/use_search_text";
 import { formatRating, formatRecord, RATING_DOWN_COLOR, RATING_UP_COLOR } from "@/lib/ranked_format";
 import { MatchHistoryPageMessages as MatchHistoryMessages } from "@/pages/match_history/match_history_page.messages";
+import { GameChipPick } from "@/pages/play/game_chips/game_chips_view";
 import { useServices } from "@/services";
 import type { LeaderboardEntry } from "@/services/backend/types";
 
@@ -64,11 +67,19 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
   const { backendService } = useServices();
   const myUid = useAccount((s) => s.user?.uid);
   const myCode = useAccount((s) => s.userData?.playKey?.connectCode);
-  // The leaderboard of the game the client is switched to (the logo's menu): a mod's own Ranked.
-  const {
-    ranked: game,
-    game: { name: gameName },
-  } = useOnlineGame();
+  // One game's ladder at a time (docs/design/every-game.md §1): the starred games that have Ranked, as chips; first
+  // the client's game (Home's one ticked game), else Project+'s.
+  const { game: clientGame } = useOnlineGame();
+  const home = useHomeGames();
+  const rankedChips = home.chips.filter((c) => c.caps.ranked);
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const picked =
+    rankedChips.find((c) => c.item.key === pickedKey) ??
+    rankedChips.find((c) => c.caps.online?.id === clientGame.id) ??
+    rankedChips.find((c) => c.item.pplus);
+  const pickedGame = onlineGame(picked?.caps.online?.id ?? clientGame.id);
+  const game = rankedGameParam(pickedGame.id);
+  const gameName = pickedGame.name;
   const [text, setText] = useState("");
   const search = useSearchText(text);
   // All, or the player and their friends (docs/design/launcher-redesign.md §7).
@@ -226,6 +237,14 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
           className={styles.search}
         />
       </div>
+      {rankedChips.length > 1 && picked && (
+        <GameChipPick
+          chips={rankedChips}
+          picked={picked.item.key}
+          coversUrl={home.library.coversUrl}
+          onPick={setPickedKey}
+        />
+      )}
       <div className={styles.list} ref={listRef}>
         <InfiniteScrollContainer
           onLoadMore={pages.loadMore}

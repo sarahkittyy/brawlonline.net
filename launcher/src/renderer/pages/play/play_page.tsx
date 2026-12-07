@@ -57,7 +57,7 @@ export const PlayPage = React.memo(function PlayPage() {
   const known = home.chips.length > 0;
   const focus = home.focus;
   /** Play or Launch of a machine game: the Games page's own Play, with its download and its search. */
-  const playLobbyGame = (g: HomeGame, play: "play" | "offline" = "play") => {
+  const playLobbyGame = (g: HomeGame, play: "play" | "create" | "offline" = "play") => {
     const state: OtherGamesLocationState = { game: g.item.key, play };
     navigate(OTHER_GAMES_PATH, { state });
   };
@@ -103,7 +103,7 @@ export const PlayPage = React.memo(function PlayPage() {
           </div>
         )}
       </section>
-      <PublicRooms home={known ? home : undefined} onPlayLobbyGame={(g) => playLobbyGame(g)} />
+      <PublicRooms home={known ? home : undefined} onCreateLobby={(g) => playLobbyGame(g, "create")} />
     </div>
   );
 });

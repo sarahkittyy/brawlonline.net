@@ -33,6 +33,10 @@ export function useLibrary(): Library {
   const { uid, query } = useRoomList();
   const starred = useGameChips((s) => s.starred);
   useEffect(() => {
+    // (a page's tests and stories may give no library: no games then, Project+'s pages as before)
+    if (!modsService) {
+      return;
+    }
     watchGames();
     let alive = true;
     void modsService

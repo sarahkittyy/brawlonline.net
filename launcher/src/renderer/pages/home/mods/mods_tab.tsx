@@ -65,8 +65,9 @@ export type OtherGamesLocationState = {
   game?: string;
   join?: string;
   add?: "game" | "folder";
-  /** With `game`: Play it (Home's Play of a machine game) or play it offline (Home's Launch). */
-  play?: "play" | "offline";
+  /** With `game`: Play it (Home's Play of a machine game), open a room of it (Home's Create room) or play it offline
+   * (Home's Launch). */
+  play?: "play" | "create" | "offline";
 } | null;
 
 /** How long a list stays shown while polls fail (as Home > Overview). */
@@ -547,7 +548,7 @@ export const ModsTab = React.memo(function ModsTab() {
     if (playWanted === "offline") {
       void playOffline(item);
     } else {
-      void playGame(item, "play", true);
+      void playGame(item, playWanted, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, listItems]);

@@ -115,33 +115,24 @@
   margin-top: 2px;
 }
 
-/* The game menu (the logo's): a box across the sidebar, the game's name and the arrow in a well of its own at the
-   right, so it reads as a picker and the arrow is never cut off by a long name. Lighter on hover; the arrow turns
-   while the menu is open. */
+/* The logo: the client's game's name ("Brawl Online", "REX Online" with REX ticked alone on Home), a click checks for
+   updates. A longer name is set a little smaller rather than cut off (FittedName). */
 .logo {
-  width: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
+  max-width: 100%;
   box-sizing: border-box;
   font-family: var(--font-title, system-ui, sans-serif);
   font-size: 19px;
   white-space: nowrap;
   color: var(--off-white);
-  padding: 5px 5px 5px 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  background-color: color-mix(in oklab, var(--shell) 70%, var(--raised));
-  transition:
-    background-color 120ms,
-    border-color 120ms;
+  padding: 2px 10px;
+  border-radius: 6px;
   -webkit-app-region: no-drag;
 }
 
-.logo:hover,
-.logo[aria-expanded="true"] {
+.logo:hover {
   background-color: var(--raised);
-  border-color: var(--line);
 }
 
 .logo:focus-visible {
@@ -150,7 +141,6 @@
 }
 
 .logoName {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-align: left;
@@ -161,32 +151,6 @@
   vertical-align: middle;
 }
 
-/* The arrow's well. */
-.logoArrow {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  color: var(--text-secondary);
-  background-color: var(--raised);
-  transition:
-    transform 150ms,
-    color 120ms,
-    background-color 120ms;
-}
-
-.logo:hover .logoArrow {
-  color: var(--off-white);
-  background-color: var(--raised-hover);
-}
-
-.logo[aria-expanded="true"] .logoArrow {
-  transform: rotate(180deg);
-}
-
 /* Folded: the app icon's ball, in a box as wide as the pages' icons. */
 .logoIcon {
   position: relative;
@@ -195,27 +159,6 @@
   padding: 0;
   justify-content: center;
   border-radius: 8px;
-}
-
-/* Folded: the arrow as a small badge on the icon's corner. */
-.logoBadge {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  font-size: 14px;
-  color: var(--off-white);
-  background-color: var(--raised-hover);
-  border: 1px solid var(--shell);
-}
-
-.logo[aria-expanded="true"] .logoBadge {
-  transform: rotate(180deg);
 }
 
 .logoIcon img {

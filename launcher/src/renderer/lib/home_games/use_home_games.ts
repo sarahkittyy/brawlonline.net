@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import type { GameItem } from "@/pages/home/mods/game_items";
+import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
 import type { GameCaps } from "./home_game";
 import { chipLabel, gameCaps } from "./home_game";
@@ -35,12 +36,9 @@ export function useHomeGames(): HomeGames {
     () =>
       chipItems(library.items, starred).map((item): HomeGame => {
         const caps = gameCaps(item);
-        return {
-          item,
-          label: chipLabel(item),
-          caps,
-          ...(caps.online?.themeColor ? { color: caps.online.themeColor } : {}),
-        };
+        // Project+ has the launcher's own colour; a mod its games-table theme colour; other games the accent.
+        const color = item.pplus ? DEFAULT_THEME_COLOR : caps.online?.themeColor;
+        return { item, label: chipLabel(item), caps, ...(color ? { color } : {}) };
       }),
     [library.items, starred],
   );

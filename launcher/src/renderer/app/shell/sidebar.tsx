@@ -1,6 +1,5 @@
 import { DISCORD_INVITE_URL } from "@common/product";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
-import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import KeyboardDoubleArrowRightRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowRightRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
@@ -11,10 +10,6 @@ import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
 import IconButton from "@mui/material/IconButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import Popover from "@mui/material/Popover";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
@@ -538,7 +533,6 @@ const FittedName = ({ text }: { text: string }) => {
 
 const LogoButton = ({ folded }: { folded: boolean }) => {
   const { game } = useOnlineGame();
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { dolphinService } = useServices();
   const { updateDolphin } = useDolphinActions(dolphinService);
   const { checkForAppUpdates } = useAppUpdate();
@@ -565,55 +559,24 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
   }, [checkForAppUpdates, updateDolphin, showInfo, showError]);
 
   return (
-    <>
-      <Tooltip title={HeaderMessages.checkForUpdates()} placement="right">
-        <ButtonBase
-          className={clsx(styles.logo, folded && styles.logoIcon)}
-          onClick={(event) => setAnchor(event.currentTarget)}
-          aria-label={folded ? game.onlineName : undefined}
-          aria-haspopup="menu"
-          aria-expanded={anchor != null}
-          data-testid="sidebar-logo"
-        >
-          {folded ? (
-            <>
-              <img src={logo} alt="" width={32} height={32} draggable={false} />
-              <span className={styles.logoBadge} aria-hidden={true}>
-                <ExpandMoreRoundedIcon fontSize="inherit" />
-              </span>
-            </>
-          ) : (
-            <>
-              <FittedName text={game.onlineName} />
-              <span className={styles.logoArrow} aria-hidden={true}>
-                <ExpandMoreRoundedIcon fontSize="small" />
-              </span>
-            </>
-          )}
-        </ButtonBase>
-      </Tooltip>
-      <Menu
-        anchorEl={anchor}
-        open={anchor != null}
-        onClose={() => setAnchor(null)}
-        anchorOrigin={folded ? { vertical: "top", horizontal: "right" } : { vertical: "bottom", horizontal: "left" }}
-        data-testid="sidebar-game-menu"
+    <Tooltip
+      title={checking ? HeaderMessages.checkingForUpdates() : HeaderMessages.checkForUpdates()}
+      placement={folded ? "right" : "bottom"}
+    >
+      <ButtonBase
+        className={clsx(styles.logo, folded && styles.logoIcon)}
+        onClick={check}
+        disabled={checking}
+        aria-label={folded ? game.onlineName : undefined}
+        data-testid="sidebar-logo"
       >
-        {/* The game is picked with Home's chips (docs/design/every-game.md §1), not here (PR #87's switcher). */}
-        <MenuItem
-          disabled={checking}
-          onClick={() => {
-            setAnchor(null);
-            void check();
-          }}
-        >
-          <ListItemIcon />
-          <ListItemText>
-            {checking ? HeaderMessages.checkingForUpdates() : HeaderMessages.checkForUpdates()}
-          </ListItemText>
-        </MenuItem>
-      </Menu>
-    </>
+        {folded ? (
+          <img src={logo} alt="" width={32} height={32} draggable={false} />
+        ) : (
+          <FittedName text={game.onlineName} />
+        )}
+      </ButtonBase>
+    </Tooltip>
   );
 };
 

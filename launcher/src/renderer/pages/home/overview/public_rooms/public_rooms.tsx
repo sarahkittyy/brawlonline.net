@@ -58,9 +58,11 @@ function lobbyRow(room: PublicModRoom): PublicRoom {
  */
 export const PublicRooms = React.memo(function PublicRooms({
   home,
+  onCreateLobby,
 }: {
   home?: HomeGames;
-  onPlayLobbyGame?: (game: HomeGame) => void;
+  /** Create room with only machine games ticked: a lobby of the first, on the Games page. */
+  onCreateLobby?: (game: HomeGame) => void;
 } = {}) {
   const navigate = useNavigate();
   const { game: clientGame, setGame } = useOnlineGame();
@@ -139,6 +141,11 @@ export const PublicRooms = React.memo(function PublicRooms({
           rooms.push(lobbyRow(room));
         }
       }
+      // The rooms one can join first, every game's mixed, each kind in the server's order.
+      rooms = rooms
+        .map((room, at) => ({ room, at }))
+        .sort((x, y) => Number(x.room.status === "in-game") - Number(y.room.status === "in-game") || x.at - y.at)
+        .map((x) => x.room);
     }
     state = { kind: "ready", online: query.data.online, rooms };
   } else if (query.isError) {
@@ -187,7 +194,16 @@ export const PublicRooms = React.memo(function PublicRooms({
         joiningByCode={joiningByCode}
         onRetry={() => void query.refetch()}
         onLogIn={openLogin}
-        onCreate={!home || createIn ? create : undefined}
+        onCreate={
+          !home || createIn
+            ? create
+            : lobbyTicked[0] && onCreateLobby
+            ? () => {
+                setHasCreatedRoom(true);
+                onCreateLobby(lobbyTicked[0]);
+              }
+            : undefined
+        }
         creating={creating}
         rulesetBox={!home || pluginTicked.length === 1 ? <RulesetChip /> : undefined}
         highlightCreate={!hasCreatedRoom}
