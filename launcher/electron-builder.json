@@ -56,7 +56,7 @@
         "NSAllowsArbitraryLoads": true
       }
     },
-    "minimumSystemVersion": "10.13.6"
+    "minimumSystemVersion": "11.0"
   },
   "dmg": {
     "artifactName": "Brawl-Online-${version}-${arch}.${ext}",

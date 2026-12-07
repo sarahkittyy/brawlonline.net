@@ -23,9 +23,12 @@ src="$repo/dolphin"
 cache="${CI_CACHE:-$HOME/ci-cache}"
 build="$cache/dolphin-build-macos-$arch"
 jobs="${JOBS:-$(sysctl -n hw.ncpu)}"
-qt_version="${QT_VERSION:-6.8.3}"
+# Qt 6.6 is the last Qt whose frameworks run on macOS 11 (Big Sur); 6.7 and later need macOS 12.
+# Our Dolphin built with 6.8.3 died at load on an M1 on 11.7 (bug report #497: QtCore "built for
+# Mac OS X 12.0" imports kIOMainPortDefault). Dolphin itself supports 11.0.
+qt_version="${QT_VERSION:-6.6.3}"
 qt_dir="${QT_DIR:-$cache/qt/$qt_version/macos}"
-min_macos=12.0
+min_macos=11.0
 
 export CCACHE_DIR="${CCACHE_DIR:-$cache/ccache}"
 export CCACHE_BASEDIR="$repo"
@@ -50,7 +53,7 @@ fi
 
 # Vulkan (MoltenVK) is off for now: Metal and OpenGL remain. Dolphin's own code signing is off
 # because the bundle is changed below; it is signed once at the end.
-# Qt 6.8.3's FindWrapOpenGL.cmake links "-framework AGL" unless find_library finds it, and the
+# Qt's FindWrapOpenGL.cmake (6.6.3, 6.8.3) links "-framework AGL" unless find_library finds it, and the
 # macOS 26 SDK (Xcode 26) has no AGL: WrapOpenGL_AGL names OpenGL.framework (linked anyway)
 # instead, so find_library is skipped.
 # Libraries come from Externals, as in Dolphin's own BuildMacOSUniversalBinary.py: with the default
@@ -137,13 +140,15 @@ done < <(find "$app" -type f)
 # A weak import from libSystem is a function newer than $min_macos, picked up by a library's
 # configure check from a newer SDK: it is null on older macOS. libusb's pipe2 (macOS 27) from
 # Sarah's Mac crashed Dolphin at start on macOS 26 (bug report #366). futimens (macOS 10.13) is
-# weak in mGBA but on every macOS we support.
+# weak in mGBA but on every macOS we support. _availability_version_check is compiler-rt's for
+# @available / __builtin_available checks (there are some below macOS 12): when it is missing it
+# reads SystemVersion.plist instead.
 for exe in "$app/Contents/MacOS/"*; do
   while IFS= read -r sym; do
     echo "::error::${exe#"$app/"} weakly imports $sym from libSystem: it is newer than macOS $min_macos"
     bad=1
   done < <(nm -m "$exe" | awk '/\(undefined\) weak external/ && /\(from libSystem\)/ { print $(NF - 2) }' |
-      grep -vx '_futimens')
+      grep -vxE '_futimens|__availability_version_check')
 done
 [ "$bad" = 0 ] || exit 1
 
