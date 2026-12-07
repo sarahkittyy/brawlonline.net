@@ -10,12 +10,14 @@ const replayGamesOf = (games: readonly { caps: { online: { id: string } | null }
 
 /**
  * Replays follow Home's game chips (docs/design/every-game.md §1, "the game is a filter"): the ticked plugin games'
- * replays are listed, and the chips are over the list once there are several to pick from. With no plugin game
- * ticked (a machine game alone) every game's are.
+ * replays are listed, with the chips over the list, once there are several chips to pick from. With one chip, or no
+ * plugin game ticked (a machine game alone), every game's are.
  */
 export const ReplayGameChips = React.memo(function ReplayGameChips() {
   const home = useHomeGames();
-  const games = useMemo(() => replayGamesOf(home.tickedGames), [home.tickedGames]);
+  // (only with the chips there to change it: a player with one chip sees every game's replays)
+  const shown = home.chips.length >= 2;
+  const games = useMemo(() => (shown ? replayGamesOf(home.tickedGames) : []), [shown, home.tickedGames]);
   const setGames = useReplayFilter((s) => s.setGames);
   // (mm's ids have no commas)
   const key = games.join(",");
@@ -24,7 +26,7 @@ export const ReplayGameChips = React.memo(function ReplayGameChips() {
       setGames(key ? key.split(",") : []);
     }
   }, [key, setGames]);
-  if (home.chips.length < 2) {
+  if (!shown) {
     return null;
   }
   return <GameChips home={home} />;

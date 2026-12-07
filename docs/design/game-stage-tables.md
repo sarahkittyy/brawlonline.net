@@ -38,9 +38,9 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
 - `gameOfBuild` turns a build into mm's id: Project+ for none or P+'s folder, a listed build's game, another
   release of a mod whose folder is its own (for names), else unknown (no names: REX and Raturdays share `rex_`).
 - A mod's replay row shows the mod's name where an older P+ release's shows "Project+ vX".
-- **The Replays list follows Home's game chips:** the ticked plugin games' replays (the `game` filter,
-  `database/filters`), the chips above the list once there are several. A machine game alone ticked lists every
-  game's.
+- **The Replays list follows Home's game chips** once the player has several chips: the ticked plugin games'
+  replays (the `game` filter, `database/filters`), with the chips above the list. With one chip (no row to change
+  it), or a machine game alone ticked, every game's are listed.
 
 ## Rulesets of a mod
 
