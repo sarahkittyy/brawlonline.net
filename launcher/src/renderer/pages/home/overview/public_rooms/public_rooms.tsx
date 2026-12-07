@@ -81,7 +81,6 @@ export const PublicRooms = React.memo(function PublicRooms({
   /** The join in progress came from the room code box. */
   const [joiningByCode, setJoiningByCode] = useState(false);
   const [hasCreatedRoom, setHasCreatedRoom] = useLocalStorage(CREATED_ROOM_STORAGE_KEY, false);
-  // The room starts with the ruleset in the box (docs/rulesets-protocol.md §4).
   // The ticked games: plugin games by mm's id (P+'s rooms have none), machine games by the library's key.
   const ticked = home?.tickedGames ?? [];
   const pluginTicked = ticked.filter((g) => g.caps.online);
@@ -113,6 +112,7 @@ export const PublicRooms = React.memo(function PublicRooms({
   // A room is created in the client's game: with several plugin games ticked, the first of them unless the client
   // already plays one of them (the last Play's).
   const createIn = pluginTicked.find((g) => g.caps.online!.id === clientGame.id) ?? pluginTicked[0];
+  // The room starts with the ruleset in the box (docs/rulesets-protocol.md §4).
   const create = () => {
     setHasCreatedRoom(true);
     void (async () => {

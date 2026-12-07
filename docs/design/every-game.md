@@ -85,7 +85,16 @@ branch's server) for per-game ladders and mod rooms end to end; the Mac and Linu
 
 ## 6. Open
 
-- Several games in one search (mockup a3): needs a server change and a game switch on a match; see the
-  card's question.
+- **Several games in one search** (mockup a3). Built today: with several ticked, a click on a row that more than
+  one of them has asks which game (a menu), then searches that one as before. One search in several games at once
+  needs mm's ticket to name several games and a game switch on a match, because a player waits for Unranked
+  inside the game (Brawl's waiting room, `project-waiting-room`), and the game is one build. Two ways:
+  - **A. Wait in the launcher**: with several ticked, Play unranked searches from the launcher (the sidebar's queue
+    box); on a match both players' launchers start that game straight into the match (Direct with each other's
+    code, rated as Unranked). Fair (both load at once), no restart; no waiting room for a search of several games.
+    One game ticked keeps today's waiting room.
+  - **B. Wait in the first game**: the waiting room of the first ticked game; a match in another game restarts the
+    player's game into it while the opponent waits (big mod cards take 30-60 s to boot).
+  Recommendation: A.
 - Spectating a plugin game other than P+: the spectator's Dolphin must run that build.
 - What "Match offline" matches (our Dolphin offline, the official P+ Dolphin, console).
