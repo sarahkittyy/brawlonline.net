@@ -467,17 +467,28 @@ const playReplayAndShowStats = async (filePath: string, startFrame?: number) => 
   // Ensure playback dolphin is actually installed
   await dolphinManager.installDolphin(DolphinLaunchType.PLAYBACK);
 
-  // Launch the replay
-  await dolphinManager.launchPlaybackDolphin("playback", {
-    mode: "normal",
-    replay: filePath,
-    startFrame,
-  });
+  // On the Project+ release or the mod it was recorded on, as the Replays tab plays it (card 1298: a file opened
+  // from Explorer booted P+'s card whatever it was). When that release's files or the mod are not here, the
+  // renderer plays it as the tab does, asking first (with_replay_version.ts).
+  const d = await dolphinManager.decideReplayRelease([filePath], "auto");
+  const playing = d.result.status === "playing";
+  if (playing) {
+    await dolphinManager.launchPlaybackDolphin(
+      "playback",
+      {
+        mode: "normal",
+        replay: filePath,
+        startFrame,
+        playAnyway: d.playAnyway || undefined,
+      },
+      { pplusRelease: d.release },
+    );
+  }
 
   // Show the stats page
   await waitForMainWindow();
   if (mainWindow) {
-    await ipc_statsPageRequestedEvent.main!.trigger({ filePath });
+    await ipc_statsPageRequestedEvent.main!.trigger({ filePath, ...(playing ? {} : { play: true }) });
   }
 };
 

@@ -150,5 +150,6 @@ export interface ReplayService {
   getAllHighlights(): Promise<{ games: GameHighlights[]; pending: number; total: number }>;
   onAllHighlights(handle: (event: AllHighlightsEvent) => void): () => void;
   onReplayLoadProgressUpdate(handle: (progress: Progress) => void): () => void;
-  onStatsPageRequest(handle: (filePath: string) => void): () => void;
+  /** `play`: main left the replay for the renderer to play (with_replay_version.ts asks first). */
+  onStatsPageRequest(handle: (filePath: string, play?: boolean) => void): () => void;
 }

@@ -75,4 +75,8 @@ export const ipc_allHighlightsEvent = makeEndpoint.renderer("replays_allHighligh
 
 export const ipc_loadProgressUpdatedEvent = makeEndpoint.renderer("replays_loadProgressUpdated", <Progress>_);
 
-export const ipc_statsPageRequestedEvent = makeEndpoint.renderer("replays_showStatsPage", <{ filePath: string }>_);
+/** `play`: main didn't play it (its release's files or its mod are not here): the renderer plays it, asking first. */
+export const ipc_statsPageRequestedEvent = makeEndpoint.renderer(
+  "replays_showStatsPage",
+  <{ filePath: string; play?: boolean }>_,
+);

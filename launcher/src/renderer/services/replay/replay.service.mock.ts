@@ -113,7 +113,7 @@ class MockReplayClient implements ReplayService {
     return () => void 0;
   }
 
-  onStatsPageRequest(_handle: (filePath: string) => void): () => void {
+  onStatsPageRequest(_handle: (filePath: string, play?: boolean) => void): () => void {
     return () => void 0;
   }
 }

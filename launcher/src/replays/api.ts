@@ -74,9 +74,9 @@ const replayApi: ReplayService = {
     });
     return destroy;
   },
-  onStatsPageRequest(handle: (filePath: string) => void) {
-    const { destroy } = ipc_statsPageRequestedEvent.renderer!.handle(async ({ filePath }) => {
-      handle(filePath);
+  onStatsPageRequest(handle: (filePath: string, play?: boolean) => void) {
+    const { destroy } = ipc_statsPageRequestedEvent.renderer!.handle(async ({ filePath, play }) => {
+      handle(filePath, play);
     });
     return destroy;
   },

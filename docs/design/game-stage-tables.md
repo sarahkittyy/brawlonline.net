@@ -61,3 +61,6 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
 - **Spectate** (the Spectate tab, a friend's WATCH): a mod game the player hasn't is downloaded from the catalog
   first, as Play and switching the client to the game already do (the sidebar shows the download), then watched.
   A mod the catalog hasn't still says "Add X in Games".
+- **A `.brep` opened from Explorer** (or File > Open) plays on its own release or mod as the Replays tab plays it
+  (`decideReplayRelease`); when that needs files or the mod first, the renderer plays it the tab's way, asking.
+  It booted P+'s card whatever the replay was.
