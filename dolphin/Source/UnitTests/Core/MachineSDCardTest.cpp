@@ -818,6 +818,62 @@ TEST_F(MachineSDCardTest, OverwriteMakesTheCardTheSessions)
   EXPECT_EQ(ManifestRoot(*BuildManifest(Path("guest.raw"))), ManifestRoot(*manifest));
 }
 
+TEST_F(MachineSDCardTest, OverwriteWritesFromTheEndAndStops)
+{
+  // Bug report #498: the write is gigabytes when a card's files moved, so it says how far it is,
+  // and a write stopped partway changed only the card's end: its start (the FAT) is the
+  // player's own still. Written again, it finishes.
+  const std::vector<u8> host = PatternCard(12, 4);
+  std::vector<u8> guest = host;
+  for (const u32 c : {1u, 7u, 10u})
+    guest[c * CHUNK_SIZE + 3] ^= 0x08;
+  WriteFile(Path("host.raw"), host);
+  WriteFile(Path("guest.raw"), guest);
+  auto manifest = std::make_shared<const Manifest>(*BuildManifest(Path("host.raw")));
+  const auto own = HashImage(Path("guest.raw"));
+  ASSERT_TRUE(own);
+  auto fake = std::make_shared<FakeHost>();
+  fake->data = host;
+  fake->manifest = manifest;
+  auto card = SessionCard::CreateGuestCard(Path("guest.raw"), manifest, Path("cache"), fake, &*own);
+  fake->card = card;
+  ASSERT_EQ(card->MissingChunks(), std::vector<u32>({1, 7, 10}));
+  card->StartSync();
+  ASSERT_TRUE(WaitForSync(*card).finished);
+
+  std::atomic<bool> cancel{false};
+  u64 last_done = 0, last_total = 0;
+  std::string error;
+  EXPECT_FALSE(card->WriteFetchedToImage(*own, &error, &cancel, [&](u64 done, u64 total) {
+    last_done = done;
+    last_total = total;
+    cancel = true;  // after the first chunk
+  }));
+  EXPECT_EQ(error, "stopped");
+  EXPECT_EQ(last_done, CHUNK_SIZE);
+  EXPECT_EQ(last_total, 3 * CHUNK_SIZE);
+  {
+    const std::vector<u8> now = ReadFile(Path("guest.raw"));
+    const auto chunk = [&](const std::vector<u8>& v, u32 c) {
+      return std::vector<u8>(v.begin() + c * CHUNK_SIZE, v.begin() + (c + 1) * CHUNK_SIZE);
+    };
+    EXPECT_EQ(chunk(now, 10), chunk(host, 10)) << "the last chunk went first";
+    EXPECT_EQ(chunk(now, 7), chunk(guest, 7));
+    EXPECT_EQ(chunk(now, 1), chunk(guest, 1)) << "the card's start is the player's own still";
+  }
+
+  cancel = false;
+  error.clear();
+  ASSERT_TRUE(card->WriteFetchedToImage(*own, &error, &cancel, [&](u64 done, u64 total) {
+    last_done = done;
+    last_total = total;
+  })) << error;
+  EXPECT_EQ(last_done, last_total);
+  card->Detach();
+  card.reset();
+  EXPECT_EQ(ReadFile(Path("guest.raw")), host);
+}
+
 // ------------------------------------------------------------------------------ the card server
 
 std::unique_ptr<CardServer> ImageServer(const std::string& path,
@@ -1550,6 +1606,74 @@ TEST_F(MachineSDCardTest, ChunksElsewhereOnTheOwnCardAreNotFetched)
   card.reset();
   EXPECT_EQ(ReadFile(Path("guest.raw")), host.bytes);
   EXPECT_EQ(ManifestRoot(*BuildManifest(Path("guest.raw"))), ManifestRoot(*manifest));
+}
+
+TEST_F(MachineSDCardTest, AStoppedOverwriteLeavesTheOldFilesFindable)
+{
+  // Bug report #498: after an "overwrite local card" of a REX card whose files had moved, the
+  // next join's compare found 3.3 GB different where the first had found 325 MB. A write cut
+  // short had cut the card to the host's size first (a FAT whose volume is bigger than its image
+  // is none to FindMovedChunks) and put the host's FAT in next, so the player's old files, still
+  // on the card, could no longer be found. Written from the end and cut to size last, a write
+  // stopped halfway leaves the card's FAT and directory as they were, and the next compare finds
+  // its unchanged files where they still are. The two cards differ in size here.
+  ASSERT_TRUE(Common::SDCardCreate(64, Path("host-new.raw")));
+  ASSERT_TRUE(Common::SDCardCreate(66, Path("guest-new.raw")));
+  FolderCard host, guest;
+  host.Open(ReadFile(Path("host-new.raw")));
+  guest.Open(ReadFile(Path("guest-new.raw")));
+  guest.Add("README  TXT", FileContents(3000, 99));
+  const std::pair<const char*, size_t> entries[] = {
+      {"FIGHTER0PAC", 3 * MiB + 1000}, {"FIGHTER1PAC", 700 * 1024}, {"MOTION  PAC", 2 * MiB},
+      {"STAGE   PAC", 900 * 1024},     {"SOUND   BRS", 1 * MiB + 77}, {"MENU    PAC", 150 * 1024},
+  };
+  for (u8 i = 0; i < std::size(entries); ++i)
+  {
+    char name[12];
+    std::memcpy(name, entries[i].first, 12);
+    const bool changed = std::string(name) == "MOTION  PAC";
+    host.Add(name, FileContents(entries[i].second, changed ? 200 : i));
+    guest.Add(name, FileContents(entries[i].second, i));
+  }
+  WriteFile(Path("host.raw"), host.bytes);
+  WriteFile(Path("guest.raw"), guest.bytes);
+  auto manifest = std::make_shared<const Manifest>(*BuildManifest(Path("host.raw")));
+  File::IOFile host_image(Path("host.raw"), "rb");
+  const auto files = ListCardFiles(host_image, host.bytes.size());
+  ASSERT_TRUE(files);
+  const auto own = HashImage(Path("guest.raw"));
+  ASSERT_TRUE(own);
+  const CardDifference before = CompareWithManifest(*manifest, *own);
+  MovedChunks moved = FindMovedChunks(Path("guest.raw"), *own, *manifest, *files);
+  const CardDifference first = CompareWithManifest(*manifest, *own, &moved);
+  ASSERT_LT(first.bytes, before.bytes / 2);
+
+  auto fake = std::make_shared<FakeHost>();
+  fake->data = host.bytes;
+  fake->manifest = manifest;
+  auto card = SessionCard::CreateGuestCard(Path("guest.raw"), manifest, Path("cache"), fake,
+                                           &*own, &moved);
+  fake->card = card;
+  card->StartSync();
+  ASSERT_TRUE(WaitForSync(*card).finished);
+  std::atomic<bool> cancel{false};
+  std::string error;
+  EXPECT_FALSE(card->WriteFetchedToImage(*own, &error, &cancel, [&](u64 done, u64 total) {
+    if (done * 2 >= total)
+      cancel = true;
+  }));
+  EXPECT_EQ(error, "stopped");
+  card->Detach();
+  card.reset();
+
+  // The next join compares the card as the stopped write left it.
+  const auto own_now = HashImage(Path("guest.raw"));
+  ASSERT_TRUE(own_now);
+  const MovedChunks moved_now = FindMovedChunks(Path("guest.raw"), *own_now, *manifest, *files);
+  const CardDifference next = CompareWithManifest(*manifest, *own_now, &moved_now);
+  EXPECT_LT(next.bytes, before.bytes / 2) << "first " << first.bytes << ", before " << before.bytes;
+  // What the first compare found, and the chunk at the edge of what was written.
+  EXPECT_LE(next.bytes, first.bytes + 2 * CHUNK_SIZE);
 }
 
 TEST_F(MachineSDCardTest, AnotherCardWithTheSameNamesFindsNothing)

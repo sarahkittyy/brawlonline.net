@@ -201,9 +201,10 @@ export type ModLocalInput = {
 };
 
 /** A joiner's SD card before its join (Dolphin's SDSyncStep): checking the player's own card,
- * asking the player (the dialog), downloading the host's. */
+ * asking the player (the dialog), downloading the host's, writing it into the player's own
+ * ("overwrite local card"). */
 export type ModSdSync = {
-  step: "checking" | "ask" | "downloading" | "ready" | "failed";
+  step: "checking" | "ask" | "downloading" | "writing" | "ready" | "failed";
   /** The share of the player's own card checked (0-1). */
   checked: number;
   /** What differs from the host's card: bytes and files, and some of those files, the most changed first. */
@@ -213,7 +214,8 @@ export type ModSdSync = {
   /** Seconds the download should take (a guess from the link). */
   eta_s: number;
   /** While downloading: bytes done of the total, and the rate over the last few seconds (bytes a
-   * second; the players pace what they send so their game keeps its link). */
+   * second; the players pace what they send so their game keeps its link). While writing: bytes
+   * written of the total. */
   done?: number;
   total?: number;
   rate?: number;

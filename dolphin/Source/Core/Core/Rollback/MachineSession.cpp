@@ -641,6 +641,7 @@ struct State
       Matching,     // looking for the session's chunks at other places of its own card
       Asking,       // its player decides (the launcher's dialog)
       Downloading,  // the chunks it has not got coming in
+      Writing,      // "overwrite local card": the session's card going into its own image
       Ready,        // it has the whole card (or the session has none)
       Failed,
     } step = Step::Idle;
@@ -687,6 +688,13 @@ struct State
     // The download's pace: bytes done at times (the last few seconds), and the rate from them.
     std::deque<std::pair<Clock::time_point, u64>> progress;
     double rate_now = 0;
+    // Writing: SessionCard::WriteFetchedToImage on `hash_thread` (bug report #498: on the CPU
+    // thread, under `mutex`, it took mm's connection with it), its bytes written of the total,
+    // and why it failed (under `own_mutex`).
+    std::atomic<bool> write_finished{false};
+    std::atomic<u64> write_done{0}, write_total{0};
+    std::string write_error;
+    Clock::time_point write_since{};
   } sd_sync;
 
   // GekkoNet and the frame loop (CPU thread).
@@ -1837,6 +1845,10 @@ void ResetSD()
   y.match_done = 0;
   y.match_total = 0;
   y.moved.clear();
+  y.write_finished = false;
+  y.write_done = 0;
+  y.write_total = 0;
+  y.write_error.clear();
   y.card.reset();
   y.files_wire.clear();
   y.missing_bytes = 0;
@@ -7632,12 +7644,66 @@ bool SDSyncStep()
     }
     if (static_cast<SDSyncChoice>(y.choice.load()) == SDSyncChoice::Overwrite)
     {
-      std::string why;
-      std::lock_guard lk(y.own_mutex);
-      if (!y.card->WriteFetchedToImage(y.own ? *y.own : SDCard::ImageHashes{}, &why))
-        return fail("could not write the host's SD card into yours: " + why);
-      AddLog(fmt::format("SD card: wrote the host's card into {}", s.sd_path));
+      // Gigabytes when the card's files moved (bug report #498: a REX card, 325 MB fetched,
+      // and the game stood at 90% while mm took the player out of the room), so on a thread of
+      // its own, the game drawing its progress meanwhile.
+      if (y.hash_thread.joinable())
+        y.hash_thread.join();
+      SDCard::ImageHashes own;
+      {
+        std::lock_guard lk(y.own_mutex);
+        if (y.own)
+          own = *y.own;
+        y.write_error.clear();
+      }
+      y.write_finished = false;
+      y.write_done = 0;
+      y.write_total = 0;
+      y.write_since = now;
+      y.tenths_shown = -1;
+      y.step = Step::Writing;
+      y.hash_thread = std::thread([card = y.card, own = std::move(own)] {
+        State::SDSync& t = s.sd_sync;
+        std::string why;
+        const bool ok = card->WriteFetchedToImage(own, &why, &t.hash_cancel, [](u64 done, u64 total) {
+          s.sd_sync.write_done = done;
+          s.sd_sync.write_total = total;
+        });
+        {
+          std::lock_guard lk(t.own_mutex);
+          t.write_error = ok ? "" : (why.empty() ? "unknown error" : why);
+        }
+        t.write_finished = true;
+      });
+      return false;
     }
+    y.step = Step::Ready;
+    return true;
+  }
+
+  if (y.step == Step::Writing)
+  {
+    const u64 total = y.write_total.load();
+    const int tenths = total ? static_cast<int>(y.write_done.load() * 10 / total) : 0;
+    if (tenths > y.tenths_shown)
+    {
+      y.tenths_shown = tenths;
+      ShowNotice(fmt::format("Writing the host's SD card into yours: {}%", tenths * 10));
+    }
+    if (!y.write_finished)
+      return false;
+    if (y.hash_thread.joinable())
+      y.hash_thread.join();
+    std::string why;
+    {
+      std::lock_guard lk(y.own_mutex);
+      why = y.write_error;
+    }
+    if (!why.empty())
+      return fail("could not write the host's SD card into yours: " + why);
+    AddLog(fmt::format("SD card: wrote the host's card into {} ({:.1f} MB in {:.1f} s)", s.sd_path,
+                       y.write_total.load() / 1048576.0,
+                       std::chrono::duration<double>(now - y.write_since).count()));
     y.step = Step::Ready;
     return true;
   }
@@ -10267,7 +10333,12 @@ std::optional<std::string> RequestMove(int from, int to)
 
 std::optional<std::pair<int, int>> TakeMoveDone()
 {
-  std::lock_guard lk(s.mutex);
+  // Rooms' thread, every pass: never waits for the CPU thread, which may hold the lock for a
+  // while (bug report #498: a joiner's SD card write held it; this waited with it, mm heard
+  // nothing from the player and took them out of the room). A move done is taken next pass.
+  std::unique_lock lk(s.mutex, std::try_to_lock);
+  if (!lk.owns_lock())
+    return std::nullopt;
   return std::exchange(s.move_done, std::nullopt);
 }
 
@@ -10785,6 +10856,7 @@ picojson::value Status()
       const char* step = y.step == Step::Checking || y.step == Step::Matching ? "checking" :
                          y.step == Step::Asking      ? "ask" :
                          y.step == Step::Downloading ? "downloading" :
+                         y.step == Step::Writing     ? "writing" :
                          y.step == Step::Ready       ? "ready" :
                                                        "failed";
       sd["step"] = picojson::value(step);
@@ -10806,6 +10878,12 @@ picojson::value Status()
         sd["rate"] = picojson::value(y.rate_now);
         if (y.rate_now > 0)
           sd["eta_s"] = picojson::value((pr.total - pr.done) / y.rate_now);
+      }
+      else if (y.step == Step::Writing)
+      {
+        // The write's bytes (GetSyncProgress is the download's).
+        sd["done"] = picojson::value(static_cast<double>(y.write_done.load()));
+        sd["total"] = picojson::value(static_cast<double>(y.write_total.load()));
       }
       o["sd_sync"] = picojson::value(sd);
     }
