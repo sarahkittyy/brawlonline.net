@@ -14,6 +14,7 @@
 #include <fmt/ranges.h>
 
 #include "Common/Logging/Log.h"
+#include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "BrawlOnline/Rollback/PeerData.h"
 
@@ -795,10 +796,66 @@ const std::vector<u16>& DefaultStarters()
   return starters;
 }
 
+namespace
+{
+// Whether this is Project+ itself (or a build not known yet), whose stage numbers P+'s own lists
+// are. A mod's numbers are its own: P+'s starters are other stages there (vBrawl's 0x09 is
+// Pirate Ship), so a mod never falls back to them.
+bool PPlusStages()
+{
+  const std::string key = Online::GameBuild::Key();
+  return key.empty() || key.rfind("Project+:", 0) == 0;
+}
+
+// A mod's lists when the server's cannot be played as they are (fewer than five starters its
+// stage select has, too few counterpicks): its own stages, the starters first and topped up to
+// five from the counterpicks, every one of them to counterpick. nullopt: fewer than five stages.
+// mm checks every build's lists against its stage select (server/config/games.json
+// `stageSelect`), so this is only for a list with a stage the build has not.
+std::optional<Format> OwnFallback(const std::vector<u16>& starters,
+                                  const std::vector<u16>& counterpicks)
+{
+  std::vector<u16> all;
+  for (const auto* list : {&starters, &counterpicks})
+  {
+    for (const u16 k : *list)
+    {
+      if (k != 0 && k <= 0xFF && std::find(all.begin(), all.end(), k) == all.end())
+        all.push_back(k);
+    }
+  }
+  if (all.size() < 5)
+    return std::nullopt;
+  const bool five = starters.size() == 5 && Usable(starters) == 5;
+  return RankedFormat(five ? starters : std::vector<u16>(all.begin(), all.begin() + 5),
+                      Usable(counterpicks) >= 4 ? counterpicks : all);
+}
+}  // namespace
+
 void Begin(int local_port, std::vector<u16> starters, std::vector<u16> counterpicks)
 {
   // Striking 1-2-1 leaves one of exactly five; a game 2+ needs a stage after the two bans and
   // Dave's rule. Both machines get the same lists from the server, so both fall back alike.
+  if (!PPlusStages() &&
+      (starters.size() != 5 || Usable(starters) != 5 || Usable(counterpicks) < 4))
+  {
+    const auto own = OwnFallback(starters, counterpicks);
+    if (!own)
+    {
+      ERROR_LOG_FMT(NETPLAY,
+                    "GameSetup: {} starters and {} counterpicks from the server for {}: no set",
+                    starters.size(), counterpicks.size(), Online::GameBuild::Key());
+      End();
+      return;
+    }
+    WARN_LOG_FMT(NETPLAY,
+                 "GameSetup: {} starters and {} counterpicks from the server; the build's own {} "
+                 "and {}",
+                 starters.size(), counterpicks.size(), fmt::join(own->starters, ","),
+                 fmt::join(own->counterpicks, ","));
+    starters = own->starters;
+    counterpicks = own->counterpicks;
+  }
   if (!starters.empty() && (starters.size() != 5 || Usable(starters) != 5))
   {
     WARN_LOG_FMT(NETPLAY, "GameSetup: {} starters from the server; using P+'s five",
@@ -899,7 +956,20 @@ void Begin(int local_port, Format format)
   {
     WARN_LOG_FMT(NETPLAY, "GameSetup: the set's format cannot be played ({}); Ranked's instead",
                  *why);
-    format = RankedFormat(DefaultStarters(), Gprb::Session::DefaultStages());
+    if (PPlusStages())
+    {
+      format = RankedFormat(DefaultStarters(), Gprb::Session::DefaultStages());
+    }
+    else if (auto own = OwnFallback(format.starters, format.counterpicks))
+    {
+      format = std::move(*own);
+    }
+    else
+    {
+      ERROR_LOG_FMT(NETPLAY, "GameSetup: no stages of {} to play a set on", Online::GameBuild::Key());
+      End();
+      return;
+    }
   }
   const int best_of = format.best_of;
   {

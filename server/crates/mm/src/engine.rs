@@ -984,6 +984,7 @@ impl Engine {
                     rules: cfg.games.rules(g, Mode::Direct, &cfg.rulesets),
                     starters: g.starters.clone(),
                     counterpicks: g.counterpicks.clone(),
+                    stage_select: g.stage_select.clone(),
                 };
                 (g.id.clone(), d)
             })

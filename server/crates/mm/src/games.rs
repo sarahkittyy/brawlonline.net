@@ -70,6 +70,16 @@ pub struct Game {
     pub starters: Vec<u16>,
     #[serde(default)]
     pub counterpicks: Vec<u16>,
+    /// Every stage the build's stage select offers (`srStageKind`, read off the build's own stage
+    /// tables: the page and slot tables of its stage switch, or its `StageTable.asm`). A stage id
+    /// names another stage on another build (P+'s Temple of Time slot 0x09 is vanilla Pirate
+    /// Ship), so with this list every stage of the entry's own lists must be on it, the build
+    /// needs its own list for every mode it plays (the shared P+ lists are other stages there),
+    /// and a room of the build refuses a ruleset with a stage that is not on it. Empty: not
+    /// known (P+, whose rulesets the launcher makes from P+'s stages, and P+ Ex, whose stage
+    /// select is P+'s); nothing is checked.
+    #[serde(default)]
+    pub stage_select: Vec<u16>,
     /// Where the game code's own things go on the build's screens, for a build whose menu art is
     /// not P+'s (`common::rooms::Layout`): the stage select's turn line, the cards' name plates,
     /// the character select's bar and its word buttons, each as the numbers the game code places
@@ -81,6 +91,10 @@ pub struct Game {
     /// build boots its own launcher file instead of P+'s Netplay Launcher. mm does not use it.
     #[serde(default)]
     pub own_launcher: bool,
+    /// An older table's key (which of the plugin's files the build took, before one file served every build): read
+    /// and ignored, so an `MM_GAMES_FILE` written before it went still starts mm.
+    #[serde(default, rename = "plugin")]
+    _plugin: Option<serde::de::IgnoredAny>,
     /// The launcher's: the game is in the launcher's game menu (its logo), under this name
     /// ("Cobalt Online"), and the whole client switches to it there (docs/design/pplus-mods.md
     /// §8). mm does not use it.
@@ -91,10 +105,6 @@ pub struct Game {
     #[serde(default)]
     pub theme_color: Option<String>,
     /// Its id in Other Games' catalog (`cobalt-x`): the launcher downloads it from there while
-    /// An older table's key (which of the plugin's files the build took, before one file served every build): read
-    /// and ignored, so an `MM_GAMES_FILE` written before it went still starts mm.
-    #[serde(default, rename = "plugin")]
-    _plugin: Option<serde::de::IgnoredAny>,
     /// switched to it. mm does not use it.
     #[serde(default)]
     pub catalog_id: Option<String>,
@@ -157,8 +167,56 @@ impl Games {
                 "{}: counterpicks without starters",
                 g.id
             );
+            Self::check_stage_select(g)?;
         }
         Ok(Games { games: file.games })
+    }
+
+    /// An entry's `stageSelect` (none: nothing to check): every stage of its own lists is on it,
+    /// and it has its own list for every mode it plays (a room plays Direct's; Ranked's has its
+    /// five starters).
+    fn check_stage_select(g: &Game) -> anyhow::Result<()> {
+        if g.stage_select.is_empty() {
+            return Ok(());
+        }
+        let mut select = HashSet::new();
+        for &s in &g.stage_select {
+            anyhow::ensure!(s >= 1 && s <= MAX_STAGE_ID, "{}: stageSelect id {s} out of range", g.id);
+            anyhow::ensure!(select.insert(s), "{}: stageSelect id {s} listed twice", g.id);
+        }
+        let mut lists: Vec<(String, &[u16])> =
+            vec![("starters".into(), &g.starters), ("counterpicks".into(), &g.counterpicks)];
+        for (mode, r) in &g.rulesets {
+            lists.push((format!("{mode} stages"), &r.stages));
+            lists.push((format!("{mode} starters"), &r.starters));
+            lists.push((format!("{mode} hazardStages"), &r.rules.hazard_stages));
+        }
+        for (what, list) in lists {
+            if let Some(s) = list.iter().find(|s| !select.contains(s)) {
+                anyhow::bail!("{}: {what}: stage {s} is not on the build's stage select", g.id);
+            }
+        }
+        let modes: Vec<&str> =
+            if g.modes.is_empty() { MOD_MODES.to_vec() } else { g.modes.iter().map(String::as_str).collect() };
+        for m in modes {
+            let own = match m {
+                "teams" => "direct",
+                "party" => continue,
+                m => m,
+            };
+            let r = g.rulesets.get(own);
+            anyhow::ensure!(
+                r.is_some_and(|r| !r.stages.is_empty()),
+                "{}: plays {m} without its own {own} stages (P+'s are other stages on its stage select)",
+                g.id
+            );
+            anyhow::ensure!(
+                own != "ranked" || r.is_some_and(|r| r.starters.len() == 5),
+                "{}: Ranked needs its own five starters",
+                g.id
+            );
+        }
+        Ok(())
     }
 
     pub fn load(path: Option<&str>) -> anyhow::Result<Self> {
@@ -316,9 +374,11 @@ mod tests {
         let (cobalt, rex) = (g.get("cobalt-1.34"), g.get("rex-0.5"));
         // Every game plays every mode (Sarah's board, 2026-12-07: "i'd like them to all have the capability
         // to play those modes"); the table's `modes` are each game's switch (docs/design/every-game.md).
+        // Ranked stays off on P+ Ex and vBrawl V4 until it is played there (card 1297).
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
             for game in [pplus, pex, cobalt, rex, g.get("vbrawl-v4")] {
-                assert!(g.plays(game, mode), "{} {mode:?}", game.id);
+                let off = mode == Mode::Ranked && ["pex-1.8", "vbrawl-v4"].contains(&game.id.as_str());
+                assert_eq!(g.plays(game, mode), !off, "{} {mode:?}", game.id);
             }
         }
         assert_eq!(g.mode_names(rex), vec!["ranked", "unranked", "direct", "teams", "twos"]);
@@ -392,15 +452,95 @@ mod tests {
         let counterpicks: Vec<u16> = common::rules::PPLUS_COUNTERPICKS.iter().map(|&k| to_rex(k)).collect();
         assert_eq!(rex.starters, starters);
         assert_eq!(rex.counterpicks, counterpicks);
-        for mode in [Mode::Unranked, Mode::Direct] {
+        // P+'s Yoshi's Island (0x0D) and Dead Line (0x44) are not in REX: its 0x0D is Flower Garden
+        // and its 0x44 Gaur Plain, so they are left out.
+        assert!(!rex.stage_select.is_empty());
+        for mode in [Mode::Unranked, Mode::Direct, Mode::Twos] {
             let (p, r) = (shared.for_mode(mode), g.rules(rex, mode, &shared));
-            let want: Vec<u16> = p.stages.iter().map(|&k| to_rex(k)).collect();
+            let want: Vec<u16> = p.stages.iter().filter(|&&k| k != 0x0D && k != 0x44).map(|&k| to_rex(k)).collect();
             assert_eq!(r.stages, want, "{mode:?}");
             assert_eq!(r.items, p.items);
             // Fountain of Dreams keeps its hazards, as P+'s (its platforms move).
             assert_eq!(p.rules.hazard_stages, vec![0x1F]);
             assert_eq!(r.rules, common::rules::MatchRules { hazard_stages: vec![0x07], ..p.rules.clone() }, "{mode:?}");
         }
+    }
+
+    /// vBrawl V4 is vanilla Brawl's stages in vanilla's slots (its pf/stage/switch/SwitchFF.rss
+    /// pages through their slot table; names from pf/stage/stageslot/<kind>.asl): P+ put its own
+    /// stages in vanilla slots, so P+'s lists name other stages there (0x09 is Pirate Ship, 0x2E
+    /// Pokémon Stadium 1, 0x14 Pokémon Stadium 2). Its lists are vanilla Brawl's competitive ones.
+    #[test]
+    fn vbrawl_plays_vanilla_stages() {
+        let g = Games::default();
+        let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
+        let vb = g.get("vbrawl-v4");
+        assert_eq!(vb.stage_select.len(), 41);
+        // Starters Battlefield, Final Destination, Smashville, Yoshi's Island, Pokémon Stadium 1;
+        // counterpicks Lylat Cruise, Castle Siege, Delfino Plaza, Halberd, Frigate Orpheon.
+        assert_eq!(vb.starters, [0x01, 0x02, 0x21, 0x0D, 0x2E]);
+        assert_eq!(vb.counterpicks, [0x13, 0x19, 0x03, 0x0E, 0x0C]);
+        let ranked = g.rules(vb, Mode::Ranked, &shared);
+        assert_eq!(ranked.starters, vb.starters);
+        assert_eq!(ranked.stages.len(), 10);
+        // Unranked adds Pokémon Stadium 2. No Fountain of Dreams: no stage keeps its hazards.
+        assert!(g.rules(vb, Mode::Unranked, &shared).stages.contains(&0x14));
+        for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
+            let r = g.rules(vb, mode, &shared);
+            assert!(r.rules.hazard_stages.is_empty(), "{mode:?}");
+            assert!(!r.stages.contains(&0x09), "{mode:?}: Pirate Ship");
+        }
+    }
+
+    /// REX Raturdays TE 1.2.0's own stage table (its Source/Project+/StageTable.asm and
+    /// pf/stage/stageslot): 0x07 is Q*bert, 0x0C Lumine Hall and 0x1F Brinstar there, not REX's
+    /// Fountain of Dreams and Frigate Husk. P+'s stages it has by name: Battlefield, No Destination
+    /// (its Final Destination), Metal Cavern 0x79, Green Hill Zone, Dream Land, Pokémon Stadium 2.
+    #[test]
+    fn raturdays_plays_its_own_numbers() {
+        let g = Games::default();
+        let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
+        let rat = g.get("rex-raturdays-1.2.0");
+        assert!(!g.plays(rat, Mode::Ranked));
+        for mode in [Mode::Unranked, Mode::Direct, Mode::Twos] {
+            let r = g.rules(rat, mode, &shared);
+            assert!(r.stages.iter().all(|s| [0x01, 0x02, 0x79, 0x23, 0x2D, 0x2E].contains(s)), "{mode:?}");
+            assert!(r.rules.hazard_stages.is_empty(), "{mode:?}");
+        }
+    }
+
+    /// A build's `stageSelect`: its lists' stages must be on it, and it needs its own list for
+    /// every mode it plays.
+    #[test]
+    fn a_stage_select_checks_the_builds_lists() {
+        let entry_of = |select: &str, rest: &str| {
+            format!(
+                r#"{{"games": [{{"id": "a", "name": "A", "folder": "A"}}, {{"id": "b", "name": "B", "folder": "B",
+                    "codes": ["00000000000000000000000000000000"], "stageSelect": {select}, {rest}}}]}}"#
+            )
+        };
+        let entry = |rest: &str| entry_of("[1, 2, 3, 4, 5, 6]", rest);
+        let own = r#""rulesets": {"direct": {"stages": [1, 2]}, "unranked": {"stages": [1, 2, 3]}}"#;
+        assert!(Games::parse(&entry(&format!(r#""modes": ["direct", "unranked", "teams"], {own}"#))).is_ok());
+        for bad in [
+            // a stage not on the select: a mode's list, a hazard stage, a room's starters
+            r#""modes": ["direct"], "rulesets": {"direct": {"stages": [1, 7]}}"#.to_string(),
+            r#""modes": ["direct"], "rulesets": {"direct": {"stages": [1], "rules": {"hazardStages": [9]}}}"#.into(),
+            format!(r#""modes": ["direct", "unranked"], "starters": [1, 2, 3, 4, 9], "counterpicks": [5], {own}"#),
+            // a mode it plays without its own list (P+'s shared lists are other stages)
+            format!(r#""modes": ["direct", "unranked", "twos"], {own}"#),
+            r#""modes": ["teams"], "rulesets": {"unranked": {"stages": [1]}}"#.into(),
+            // Ranked without its five starters
+            format!(r#""modes": ["ranked"], "rulesets": {{"ranked": {{"stages": [1, 2, 3]}}}}"#),
+        ] {
+            assert!(Games::parse(&entry(&bad)).is_err(), "{bad}");
+        }
+        // the select itself: out of range, a stage twice
+        let direct = r#""modes": ["direct"], "rulesets": {"direct": {"stages": [1]}}"#;
+        assert!(Games::parse(&entry_of("[1, 256]", direct)).is_err());
+        assert!(Games::parse(&entry_of("[0, 1]", direct)).is_err());
+        assert!(Games::parse(&entry_of("[1, 1]", direct)).is_err());
+        assert!(Games::parse(&entry_of("[1]", direct)).is_ok());
     }
 
     #[test]

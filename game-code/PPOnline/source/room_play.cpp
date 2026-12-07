@@ -202,10 +202,17 @@ namespace RoomPlay {
         out[o] = 0;
     }
 
+    // The room default's name: "P+ default" on Project+ (the File Patch Code's folder), and
+    // "Default" on a mod, whose default is its own (mm names it "Cobalt 1.34 default").
+    static const char* defaultName()
+    {
+        return strncmp((const char*)0x80406920, "/Project+/", 10) == 0 ? "P+ default" : "Default";
+    }
+
     static void entryText(int i, char* out, int size)
     {
         if (i <= 0) {
-            strcpy(out, "P+ default");
+            strcpy(out, defaultName());
         } else if (i <= listCount()) {
             copyName(out, size, s.list.entries[i - 1].name, sizeof(s.list.entries[0].name));
             if (!out[0]) copyName(out, size, s.list.entries[i - 1].code, 6);
@@ -424,7 +431,7 @@ namespace RoomPlay {
             entryText(s.browse, text, sizeof(text));
         } else {
             copyName(text, sizeof(text), play().name, sizeof(play().name));
-            if (!text[0]) strcpy(text, play().custom ? "Custom" : "P+ default");
+            if (!text[0]) strcpy(text, play().custom ? "Custom" : defaultName());
         }
         showRow(rt, ROW_RULESET, text);
         setText(text, host);

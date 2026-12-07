@@ -78,6 +78,17 @@ pub struct RoomsConfig {
     pub restore_grace: Duration,
 }
 
+/// A mod's default ruleset's name: "<game> default" as P+'s "P+ default" ("Default" when that is
+/// longer than a ruleset's name can be).
+fn default_name(game: &str) -> String {
+    let name = format!("{game} default");
+    if name.chars().count() <= common::rules::MAX_RULESET_NAME_LEN {
+        name
+    } else {
+        "Default".into()
+    }
+}
+
 /// What a room of a mod of P+ plays until its host picks a ruleset ([`RoomsConfig::games`]).
 #[derive(Debug, Clone, Default)]
 pub struct GameDefaults {
@@ -85,6 +96,8 @@ pub struct GameDefaults {
     pub rules: ModeRules,
     pub starters: Vec<u16>,
     pub counterpicks: Vec<u16>,
+    /// Every stage its stage select offers (`crate::games::Game::stage_select`; empty: not known).
+    pub stage_select: Vec<u16>,
 }
 
 impl Default for RoomsConfig {
@@ -1148,7 +1161,8 @@ impl RoomBook {
     /// players hold L/R/Z on the loser's pick). Not in `Ruleset::default`, which fills a published
     /// ruleset's missing keys: every ruleset written without `alternateStages` keeps it off.
     /// A room of a mod of P+ (`game`, `crate::games`) plays that mod's Direct rules, and its own
-    /// starters and counterpicks when it has some (the strikes then fit its starters).
+    /// starters and counterpicks when it has some (the strikes then fit its starters), under the
+    /// mod's name ("Cobalt 1.34 default", as the launcher's "Cobalt 1.34 default rules").
     fn pplus_default(&self, game: &str) -> Ruleset {
         let Some(g) = self.cfg.games.get(game) else {
             return Ruleset {
@@ -1158,8 +1172,13 @@ impl RoomBook {
                 ..Default::default()
             };
         };
-        let mut r =
-            Ruleset { rules: g.rules.rules.clone(), alternate_stages: true, game: game.into(), ..Default::default() };
+        let mut r = Ruleset {
+            name: default_name(&g.name),
+            rules: g.rules.rules.clone(),
+            alternate_stages: true,
+            game: game.into(),
+            ..Default::default()
+        };
         if !g.starters.is_empty() {
             r.strikes = room_set::default_strikes(g.starters.len());
             r.stages = StageLists { starters: g.starters.clone(), counterpicks: g.counterpicks.clone() };
@@ -2345,6 +2364,15 @@ impl RoomBook {
         if ruleset.game != room.game {
             return Err(msg::RULESET_OTHER_GAME);
         }
+        // ... and only stages that build's stage select has: a ruleset marked as the build's that
+        // holds another build's numbers (P+'s) is another game's too.
+        if let Some(select) = self.cfg.games.get(&room.game).map(|g| &g.stage_select).filter(|s| !s.is_empty()) {
+            let stages = ruleset.stages.starters.iter().chain(&ruleset.stages.counterpicks);
+            if let Some(s) = stages.chain(&ruleset.rules.hazard_stages).find(|s| !select.contains(s)) {
+                tracing::info!(code = %room_code, game = %room.game, stage = s, "room ruleset: a stage the build lacks");
+                return Err(msg::RULESET_OTHER_GAME);
+            }
+        }
         tracing::info!(code = %room_code, ruleset = ?code, name = %ruleset.name, "room ruleset");
         room.ruleset = ruleset;
         room.ruleset_code = code;
@@ -3351,6 +3379,53 @@ mod tests {
         t.book.ruleset_fetched(f, Ok(Some(("CDFGHJ".into(), own))), &mut out);
         assert_eq!(msgs(&out, 2)[0]["error"], msg::RULESET_OTHER_GAME);
         assert!(t.book.game_of(&code).is_some_and(str::is_empty));
+    }
+
+    /// A mod's room starts with its own default under its own name, and takes only rulesets whose
+    /// stages its stage select has (card 1297: a ruleset marked vBrawl's that holds P+'s numbers).
+    #[test]
+    fn a_mods_room_takes_only_stages_of_its_stage_select() {
+        let mut cfg = RoomsConfig::default();
+        cfg.games.insert(
+            "vbrawl-v4".into(),
+            GameDefaults {
+                name: "vBrawl V4".into(),
+                rules: ModeRules::default(),
+                starters: vec![1, 2, 33, 13, 46],
+                counterpicks: vec![19, 25, 3, 14, 12],
+                stage_select: vec![1, 2, 3, 12, 13, 14, 19, 20, 25, 33, 46],
+            },
+        );
+        let mut t = T { book: RoomBook::new(cfg), now: Instant::now() };
+        let vb = MemberInfo { game: "vbrawl-v4".into(), ..info(1) };
+        let mut out = vec![];
+        t.book.request(t.now, 1, &vb, RoomRequest::Create { public: true, ruleset: None, remembered: false }, &mut out);
+        let s = last_state(&out, 1);
+        assert_eq!((s["ruleset"]["name"].as_str(), s["ruleset"]["code"].as_str()), (Some("vBrawl V4 default"), None));
+        let code = s["code"].as_str().unwrap().to_string();
+        let ruleset = |starters: Vec<u16>, counterpicks: Vec<u16>, hazards: Vec<u16>| Ruleset {
+            name: "Weekly".into(),
+            version: 1,
+            game: "vbrawl-v4".into(),
+            stages: StageLists { starters, counterpicks },
+            rules: MatchRules { hazard_stages: hazards, ..MatchRules::default() },
+            ..Default::default()
+        };
+        // A starter, a counterpick or a hazard stage that is not on the stage select.
+        for bad in [
+            ruleset(vec![1, 2, 33, 13, 0x40], vec![19], vec![]),
+            ruleset(vec![1, 2, 33, 13, 46], vec![0x40], vec![]),
+            ruleset(vec![1, 2, 33, 13, 46], vec![19], vec![0x1F]),
+        ] {
+            let mut out = vec![];
+            assert_eq!(t.book.apply_ruleset(&code, bad, Some("BCDFGH".into()), &mut out), Err(msg::RULESET_OTHER_GAME));
+        }
+        let mut out = vec![];
+        t.book.apply_ruleset(&code, ruleset(vec![1, 2, 33, 13, 46], vec![19, 20], vec![3]), Some("BCDFGH".into()), &mut out).unwrap();
+        assert_eq!(last_state(&out, 1)["ruleset"]["name"], "Weekly");
+        // A name too long for a ruleset's is not cut mid-word.
+        assert_eq!(default_name("vBrawl V4"), "vBrawl V4 default");
+        assert_eq!(default_name("A Very Long Mod Name 1.2.3 BETA"), "Default");
     }
 
     fn create_room_of(t: &mut T, conn: ConnId) -> String {

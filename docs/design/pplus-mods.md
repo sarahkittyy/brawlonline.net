@@ -176,7 +176,18 @@ launcher never starts a mod in one (section 4).
   1.8 yet."; the 2v2 queue is P+'s alone.
 - **Stages.** A mod's `rulesets` entries replace `config/rulesets.json`'s per mode; a mode without
   one plays the shared entry. `starters` and `counterpicks` are the stages of a room's default
-  ruleset. P+ Ex's stage select is P+'s, so it has neither.
+  ruleset. P+ Ex's stage select is P+'s, so it has neither. `stageSelect` (card 1297, 2026-12-07)
+  lists every stage the build's stage select offers, read off the build's own tables (its stage
+  switch's pages and slot table, or its `StageTable.asm`; the names from `pf/stage/stageslot`). A
+  stage id names another stage on another build (P+'s 0x09 Temple of Time is vanilla Pirate Ship),
+  so with it mm refuses at start an entry whose lists hold a stage not on it, or that plays a mode
+  without its own list (the shared lists are P+'s numbers), and a room refuses a ruleset of the
+  build with a stage not on it ("That ruleset is for another game."). REX, Raturdays and vBrawl
+  have one; P+, P+ Ex and Cobalt (its lists are the user's, by its own slots) have none, and
+  nothing is checked for them. Dolphin's set setup never falls back to P+'s starters on a mod
+  (`GameSetup.cpp` `OwnFallback`): a list it cannot play (a stage the build lacks) becomes the
+  build's own starters topped up to five from its counterpicks, and with fewer than five stages
+  there is no set.
 - **Rulesets.** A stage id names another stage on another build, so a published ruleset says
   which build its stage ids are of: `game` in its JSON, mm's id of the mod, left out for P+ (so
   every P+ ruleset keeps its JSON and hash; `docs/rulesets-protocol.md`). A room plays its own
@@ -410,7 +421,7 @@ and a Ranked ticket is paired and ranked by the rating of its game (`ranked_stan
 queue already paired only one build. Cooldowns (faults, desyncs, pp-admin) stay the account's, in
 every game. Each mod's entry lists `modes` with `ranked` and its own `rulesets.ranked` (five
 starters among its stages, counterpicks first as P+'s Ranked page has them): Cobalt's 15 stages of
-Direct, REX's nine with Rumble Falls' hazards off.
+Direct, REX's nine with Fountain of Dreams' hazards on (REX's 0x07, as P+'s 0x1F).
 
 **Reading it.** `GET /v1/ranked/leaderboard`, `/v1/me/friends/leaderboard`, `/v1/profiles/{id}`
 and `/user/{uid}` take `?game=<mm's id>` (none: P+; checked for its form only, so an unknown game

@@ -61,15 +61,28 @@ are on today. A small game's Play rows show one count, "X in game", its searches
 **REX Raturdays TE 1.2.0** (Sarah, 2026-12-07: "can we also get this to work for REX raturdays alongside regular
 REX?"): its own entry (`rex-raturdays-1.2.0`, folder `rex_` as REX, its own keys: the catalog's "REX Rauncher (Brawl
 Online).elf" and REX's offline launcher), so it is its own game, ladder and queue beside REX. Its stage select holds
-20 stages (PPOM BUILD, read from the running game): Battlefield, Final Destination, Fountain of Dreams, Frigate
-Orpheon, PAC-MAZE, Green Hill Zone, Yoshi's Story, Dream Land 64, Pokémon Stadium 2, Metal Cavern and ten custom
-stages; it has no Luigi's Mansion, Temple or Smashville, three of P+'s five starters that REX's lists use. Its lists
-are P+'s legal list as REX's are, as far as Raturdays has it: Unranked BF, FD, Metal Cavern, Frigate, FoD, Green Hill,
-Dream Land, PS2; Direct the same less FD and Metal Cavern; 2v2 BF, FD, Frigate, Dream Land, PS2. Ranked needs five
-starters (1-2-1 strikes), so it is off until Raturdays' own list is known; rooms strike from a placeholder five (BF,
-FD, Frigate, Dream Land, PS2; counterpicks FoD, Green Hill, Metal Cavern). Tested: build profile passes; a Direct set
+20 stages (PPOM BUILD, read from the running game; names from its own `Source/Project+/StageTable.asm` and
+`pf/stage/stageslot`, card 1297): Battlefield 0x01, No Destination 0x02 (its Final Destination), Q*bert 0x07, Lumine
+Hall 0x0C, Brinstar 0x1F, Green Hill Zone 0x23, Yoshi's Story 0x2A, Dream Land 0x2D, Pokémon Stadium 2 0x2E, Metal
+Cavern 0x79 and ten more (Malt Shop, Dive to the Heart, Hammer Express, REX, Rival Arena, Ratura, High Charity, Fancy
+Ruins, Golden Temple, Kanto Tour). Its numbers are not REX's: REX's 0x07 Fountain of Dreams and 0x0C Frigate Husk are
+Q*bert and Lumine Hall there (the first lists, from `documentation/StageList.txt`, took them for REX's). It has no
+Luigi's Mansion, Temple, Smashville, Frigate or Fountain. Its lists are P+'s legal stages by name, as far as Raturdays
+has them: Unranked BF, FD, Metal Cavern, Green Hill, Dream Land, PS2; Direct BF, Green Hill, Dream Land, PS2; 2v2 BF,
+FD, Dream Land, PS2; no stage keeps its hazards. Ranked needs five starters (1-2-1 strikes), so it is off until
+Raturdays' own list is known; rooms strike from a placeholder five (BF, FD, Green Hill, Dream Land, PS2; counterpick
+Metal Cavern). Tested: build profile passes; a Direct set
 plays in sync (7,298 and 518 confirmed frames, 0 mismatches); its Final Destination has no alternate stage, so the
 set test's alternate check and the tests' own Smashville list do not apply to it.
+
+**vBrawl V4's stages** (card 1297): vanilla Brawl's, in vanilla's slots (its `pf/stage/switch/SwitchFF.rss`: 41
+stages on three pages; names from `pf/stage/stageslot/<kind>.asl`). P+ put its own stages in vanilla slots, so P+'s
+lists are other stages there: 0x09 is Pirate Ship, 0x05 Mushroomy Kingdom, 0x07 75m, 0x1F Mario Bros., 0x2E Pokémon
+Stadium 1 (0x14 is Stadium 2). Its lists are vanilla's competitive ones: Ranked starters Battlefield, Final
+Destination, Smashville, Yoshi's Island, Pokémon Stadium; counterpicks Lylat Cruise, Castle Siege, Delfino Plaza,
+Halberd, Frigate Orpheon; Direct and 2v2 those ten; Unranked those and Pokémon Stadium 2. vBrawl's card has no stage
+modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard switch most likely does
+nothing there: hazards play as in vanilla. Ranked is off on vBrawl and P+ Ex until it is played there.
 
 ## 4. Delay: "How do you want to play?"
 
@@ -90,7 +103,7 @@ the slider, a slider moved by hand lights neither.
 | chips round 2 | Leaderboard pick, plain sidebar logo, machine game Create room |
 | delay choice | "How do you want to play?" once, Settings' two buttons over the slider |
 | spectating mods | mm lists a mod's game with its build; playback on its card; Spectate names the game |
-| vBrawl V4 | games.json `vbrawl-v4` (Direct, Unranked, rooms); staging store `vbrawl` from Brawlback's v1.0.0 zip |
+| vBrawl V4 | games.json `vbrawl-v4` (Direct, Unranked, rooms, 2v2; Ranked off until played: card 1297); vanilla stage lists from its own stage select; staging store `vbrawl` from Brawlback's v1.0.0 zip |
 
 Seen in the dev launcher against staging (profile Teal): Project+ alone, the + panel, Project+ + Cobalt X +
 Brawl Minus, Cobalt X alone ("Cobalt Online"), Brawl Minus alone, vBrawl alone ("vBrawl Online": Play unranked

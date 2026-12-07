@@ -366,7 +366,8 @@ class OnlineBackend:
             env["MM_TICKET_TTL_SECS"] = str(self.ticket_ttl_secs)
         if self.rulesets_file is not None:
             env["MM_RULESETS_FILE"] = str(self.rulesets_file.resolve())
-        # mm's games table (server/config/games.json) without the mods' own stage lists: every
+        # mm's games table (server/config/games.json) without the mods' own stage lists (nor their
+        # stage selects, which would refuse a mod without its own lists): every
         # build plays the rules this backend was given (the tests' two-stage lists, P+'s
         # defaults), so a test reads the same on a mod's card. A mod's real lists are tested at
         # the server (mm::games, crates/e2e/tests/games.rs). PPHARNESS_GAMES_FILE: another file,
@@ -377,7 +378,7 @@ class OnlineBackend:
             if source.is_file():
                 games = json.loads(source.read_text())
                 for g in games.get("games", []):
-                    for key in ("rulesets", "starters", "counterpicks"):
+                    for key in ("rulesets", "starters", "counterpicks", "stageSelect"):
                         g.pop(key, None)
                     if self.sss_line is not None:
                         g["layout"] = dict(g.get("layout") or {}, sssLine=list(self.sss_line))
