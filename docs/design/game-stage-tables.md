@@ -52,3 +52,12 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
   and a published row's summary say the game ("Cobalt 1.34 · Bo3 · ...").
 - The stage grid is the ruleset's game's: mm's lists of it first, then the rest of its stage select under Other
   stages, with its own names and icons.
+
+## A mod's replay or game without the mod
+
+- **Replays:** the "This replay is from X" dialog (play and render) offers the catalog's download when the catalog
+  has the mod ("Download and play" / "Download and render"), then plays or renders it on the new card. Offered
+  once per request: a replay of another release of the mod stays unplayable on the catalog's.
+- **Spectate** (the Spectate tab, a friend's WATCH): a mod game the player hasn't is downloaded from the catalog
+  first, as Play and switching the client to the game already do (the sidebar shows the download), then watched.
+  A mod the catalog hasn't still says "Add X in Games".

@@ -7,7 +7,9 @@ import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useLiveGames, useNow, useSpectateState } from "@/lib/spectate/use_spectate";
+import { ensureWatchGame } from "@/lib/spectate/watch_game";
 import { useTwitchLink, useTwitchStreams } from "@/lib/twitch/use_twitch";
+import { useServices } from "@/services";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
 import styles from "./spectate.module.css";
@@ -28,6 +30,7 @@ export const Spectate = React.memo(function Spectate() {
   const { uid, query } = useLiveGames();
   const openLogin = useLoginModal((s) => s.openModal);
   const { showError } = useToasts();
+  const { modsService } = useServices();
   const watching = useSpectateState();
   const now = useNow(1000);
   const [autoPlay, setAutoPlay] = useLocalStorage(AUTO_PLAY_STORAGE_KEY, false);
@@ -49,6 +52,10 @@ export const Spectate = React.memo(function Spectate() {
     }
     setStartingId(game.id);
     try {
+      // A mod's game: the player's card of it, downloaded first when the catalog has it.
+      if (!(await ensureWatchGame(modsService, game.build))) {
+        return;
+      }
       const result = await window.electron.spectate.watch(uid, game.id);
       if (!result.ok) {
         showError(Messages.cantWatch(result.message));

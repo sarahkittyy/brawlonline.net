@@ -2791,13 +2791,13 @@ export class DolphinManager {
    * Resolves a replay header's target playback key: null for the launcher's own Project+ release,
    * `mod:<id>` when a configured Brawl Mods card matches the recorded mod, a Project+ release
    * string for older P+ releases, or `{ unplayableMod: name }` when the replay is from a mod
-   * whose card isn't configured on this PC.
+   * whose card isn't configured on this PC (`unplayableGame`: a listed mod's id).
    */
   private async _resolveReplayTarget(
     p: string,
     current: string,
     modCache: Map<string, boolean>,
-  ): Promise<{ release: string | null; unplayableMod: string | null }> {
+  ): Promise<{ release: string | null; unplayableMod: string | null; unplayableGame?: string }> {
     const header = await readReplayHeader(p).catch(() => null);
     if (!header) {
       return { release: null, unplayableMod: null };
@@ -2817,7 +2817,7 @@ export class DolphinManager {
         return { release: modReleaseKey(build.id), unplayableMod: null };
       }
     }
-    return { release: play.release, unplayableMod: play.release };
+    return { release: play.release, unplayableMod: play.release, ...(build ? { unplayableGame: build.id } : {}) };
   }
 
   /**
@@ -2852,7 +2852,13 @@ export class DolphinManager {
     if (targets[0]?.unplayableMod != null) {
       // A mod replay whose card isn't configured here (never played on Project+'s card).
       return {
-        result: { status: "unplayable", release: targets[0].unplayableMod, current, mod: true },
+        result: {
+          status: "unplayable",
+          release: targets[0].unplayableMod,
+          current,
+          mod: true,
+          ...(targets[0].unplayableGame ? { game: targets[0].unplayableGame } : {}),
+        },
         paths: group,
         release: null,
         playAnyway: false,
@@ -2908,7 +2914,13 @@ export class DolphinManager {
     const missingMod = targets.find((t) => t.unplayableMod != null);
     if (missingMod?.unplayableMod != null) {
       return {
-        result: { status: "unplayable", release: missingMod.unplayableMod, current, mod: true },
+        result: {
+          status: "unplayable",
+          release: missingMod.unplayableMod,
+          current,
+          mod: true,
+          ...(missingMod.unplayableGame ? { game: missingMod.unplayableGame } : {}),
+        },
         releases,
         playAnyway: false,
       };

@@ -250,8 +250,9 @@ export type ReplayPlayResult =
   | { status: "playing"; release: string | null; skipped: number; skippedRelease?: string }
   | { status: "needs-files"; release: string; current: string; downloadBytes: number }
   // `mod`: a replay of a mod of Project+ (`release` is the mod's name). It plays on that mod's
-  // card only, so not on the launcher's release either: no "play anyway" for it.
-  | { status: "unplayable"; release: string; current: string; mod?: true };
+  // card only, so not on the launcher's release either: no "play anyway" for it. `game`: mm's id
+  // of a listed mod's build (the catalog may have it to download).
+  | { status: "unplayable"; release: string; current: string; mod?: true; game?: string };
 
 /** `auto`: on the replays' own release when it is ready; `current`: on the launcher's release anyway. */
 export type ReplayPlayChoice = "auto" | "current";

@@ -25,7 +25,9 @@ import { activityOf } from "@/lib/social/friend_activity";
 import { joinRoomByCode } from "@/lib/social/join_room";
 import { useFriendActions } from "@/lib/social/use_friends";
 import { useSocial } from "@/lib/social/use_social";
+import { ensureWatchGame } from "@/lib/spectate/watch_game";
 import { useTwitchStreamMap } from "@/lib/twitch/use_twitch";
+import { useServices } from "@/services";
 
 import { MainSlot } from "./main_slot";
 import styles from "./online_players.module.css";
@@ -352,6 +354,7 @@ const ActivityAction = ({ activity }: { activity: FriendActivity }) => {
 /** WATCH a friend's game in the playback Dolphin, as Spectate's Watch does. */
 const WatchPill = ({ game }: { game: LiveGameEntry }) => {
   const uid = useSocial((s) => s.state.you);
+  const { modsService } = useServices();
   const { showError } = useToasts();
   const [busy, setBusy] = useState(false);
   if (!uid) {
@@ -367,8 +370,13 @@ const WatchPill = ({ game }: { game: LiveGameEntry }) => {
         onClick={(e) => {
           e.stopPropagation();
           setBusy(true);
-          void window.electron.spectate
-            .watch(uid, game.id)
+          const watch = () => window.electron.spectate.watch(uid, game.id);
+          // (a mod's game: its download first when the player hasn't it)
+          void (
+            game.build
+              ? ensureWatchGame(modsService, game.build).then((ok) => (ok ? watch() : { ok: true as const }))
+              : watch()
+          )
             .then((r) => {
               if (!r.ok) {
                 showError(r.message);
