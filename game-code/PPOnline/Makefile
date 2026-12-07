@@ -184,6 +184,8 @@ potato.o: CXXFLAGS += -Oz
 local_aspect.o: CXXFLAGS += -Oz
 # Gecko Codes (2026-11-28 screen shake, 11-30 red flash on a missed L-cancel): the same.
 screen_shake.o red_flash.o: CXXFLAGS += -Oz
+# P+'s stage soundbanks' tables put back (2026-12-06, bug #481): the same.
+sound_groups.o: CXXFLAGS += -Oz
 # The waiting room (2026-11-03): -O0 until a 2v2 party's pair room grew the plugin about 3.5 KB and
 # the biggest costume no longer loaded (test_online_big_costumes.py); at -Oz the plugin is back to
 # its size before (test_waiting_room.py, test_twos_pair_room.py).
