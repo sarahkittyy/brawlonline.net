@@ -1255,6 +1255,13 @@ export class ModsManager {
     // host's SD card, whose question says as much.
     const room = options.uid ? await this.lookupRoom(options.uid, code).catch(() => null) : null;
     const start = sdSync ? null : await this.lobbyStart(build, room, options.uid);
+    // Play's join of a player waiting is a stranger's room: it never asks to load the host's game (the warning says
+    // "never a stranger"). A room gone by now (a game without a card never looked it up), one already started, or one
+    // whose codes this player lacks: the caller opens the player's own search room instead.
+    if (!start && !options.trustHost && !sdSync && options.search) {
+      log.info(`room ${code}: Play cannot start with the player waiting there (${room ? "no lobby start" : "gone"})`);
+      throw new Error("Room not found.");
+    }
     if (!start && !options.trustHost && !sdSync) {
       log.info(
         `room ${code}: joining would load the host's game (${

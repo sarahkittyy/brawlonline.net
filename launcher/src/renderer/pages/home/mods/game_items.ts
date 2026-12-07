@@ -208,9 +208,10 @@ export function searchIdentity(
   return sd === null || sd === undefined ? null : { hash: build.hash, sd };
 }
 
-/** A room a search of a game joins: exactly its release, its one player waiting, a seat free. */
+/** A room a search of a game joins: exactly its release, its one player waiting, a seat free, and not started (a
+ * started room's game runs: joining it loads the host's game, which Play never asks a stranger to do). */
 const searchMeets = (room: PublicModRoom, id: SearchIdentity | null | undefined) =>
-  !!id && room.players === 1 && room.open > 1 && roomIsExact(room.build, id);
+  !!id && room.players === 1 && room.open > 1 && room.started !== true && roomIsExact(room.build, id);
 
 function counts(rooms: PublicModRoom[], input: RoomGameInput, ids: ReadonlyMap<string, SearchIdentity | null>) {
   const by = new Map<string, { inQueue: number; inGame: number }>();

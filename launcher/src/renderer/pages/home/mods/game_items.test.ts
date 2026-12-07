@@ -528,5 +528,8 @@ describe("the room a search joins", () => {
     ).toBeNull();
     // A game not checked yet: nothing to match.
     expect(roomToJoin({ ...item, search: undefined }, [room("ONE2", rex, 1, 2)], null)).toBeNull();
+    // A room whose game already runs (its host pressed Start alone): joining would load a stranger's game.
+    expect(roomToJoin(item, [{ ...room("SOLO", rex, 1, 2), started: true }], null)).toBeNull();
+    expect(roomToJoin(item, [{ ...room("LBBY", rex, 1, 2), started: false }], null)?.code).toBe("LBBY");
   });
 });
