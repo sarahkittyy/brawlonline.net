@@ -309,10 +309,11 @@ struct MatchInfo {
     /// 2v2: who queued together (`MatchRecord::pairs`, in `players` order); zeros otherwise and
     /// for a match read back after a restart.
     pairs: [u8; 4],
-    /// Played on a mod of P+ ([`MatchRecord::game`] is not empty): its stream is never shown to
-    /// spectators, whose Dolphin plays streams on P+'s card (a mod's characters and stages are
-    /// not there).
-    mods_game: bool,
+    /// The build of the game it is played on ([`MatchRecord::game`], mm's id; empty for P+). A
+    /// mod's stream is listed with it (`LiveEntry::build`), and a spectator's launcher plays it on
+    /// that build's card (docs/design/every-game.md; until 2026-12-06 a mod's stream was never
+    /// listed, a spectator's Dolphin having P+'s card only).
+    game: String,
 }
 
 #[derive(Debug, Clone)]
@@ -754,7 +755,7 @@ impl LiveBook {
                 made: now,
                 stream,
                 pairs: m.pairs,
-                mods_game: !m.game.is_empty(),
+                game: m.game.clone(),
             },
         );
     }
@@ -801,7 +802,7 @@ impl LiveBook {
                 made,
                 stream: String::new(),
                 pairs: [0; 4],
-                mods_game: !r.game.is_empty(),
+                game: r.game.clone(),
             },
         );
     }
@@ -1026,10 +1027,9 @@ impl LiveBook {
         if game.match_id != o.match_id {
             return Err(errors::NOT_YOUR_MATCH);
         }
-        // Spectators may see the stream once a player of it lets others watch: a P+ match's only
-        // (a mod's stays hidden, as a stream kept for the server's record).
-        let mods_game = self.matches.get(&o.match_id).is_some_and(|m| m.mods_game);
-        if o.listed && !mods_game && self.cfg.mode == SpectateMode::On {
+        // Spectators may see the stream once a player of it lets others watch (a mod's too, with its
+        // build: LiveEntry::build).
+        if o.listed && self.cfg.mode == SpectateMode::On {
             let stream = game.stream.clone();
             if let Some(b) = self.streams.get_mut(&stream).filter(|b| !b.public) {
                 b.public = true;
@@ -1454,6 +1454,7 @@ impl LiveBook {
             game: LiveGame { number, place: 0, started_at: rfc3339(wall), stage_id: 0, state: GameState::Playing },
             players: Vec::new(),
             spectators: None,
+            build: m.as_ref().map(|m| m.game.clone()).filter(|g| !g.is_empty()),
         };
         if let Some(v) = info {
             entry.is_teams = v.get("isTeams").and_then(|t| t.as_bool()).unwrap_or(false);
@@ -2340,11 +2341,11 @@ mod tests {
         assert_eq!(role(&t.offer(B, b, 1, 0), B).unwrap()["role"], "none");
     }
 
-    /// A match on a mod of P+ (`MatchRecord::game`): streamed between its players' games as any
-    /// other, never listed for spectators, whose Dolphin would play it on P+'s card. A match of
-    /// such a build read back after a restart too.
+    /// A match on a mod of P+ (`MatchRecord::game`): listed for spectators as any other, with its
+    /// build (`LiveEntry::build`), so a spectator's launcher plays it on that build's card
+    /// (docs/design/every-game.md). A match of such a build read back after a restart too.
     #[test]
-    fn a_mods_match_is_never_listed_for_spectators() {
+    fn a_mods_match_is_listed_with_its_build() {
         let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
         let names = || HashMap::from([(a, ("alice".into(), "ALI#1".into())), (b, ("bob".into(), "BOB#2".into()))]);
         for restored in [false, true] {
@@ -2386,9 +2387,9 @@ mod tests {
             t.send_chunk(A, slot, 0, &info);
             t.send_chunk(A, slot, 1, &encode_chunk(b"SETP", b"{}", false));
             t.send_chunk(A, slot, 2, &encode_chunk(b"FRMS", &frms(120, 60, 1), true));
-            let id = t.book.matches[MATCH].stream.clone();
-            assert!(t.book.store.entries().is_empty(), "restored {restored}");
-            assert!(t.book.store.read(&id, &mut Cursor::default()).is_none(), "restored {restored}");
+            let entries = t.book.store.entries();
+            assert_eq!(entries.len(), 1, "restored {restored}");
+            assert_eq!(entries[0].build.as_deref(), Some("cobalt-1.34"), "restored {restored}");
         }
         // The same on P+ is listed.
         let mut t = T::with_match_mode(SpectateMode::On, Mode::Unranked);

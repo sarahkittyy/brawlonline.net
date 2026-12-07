@@ -2,6 +2,7 @@ import type { AccountsManager } from "@accounts/accounts_manager";
 import { appVersion } from "@common/constants";
 import { PRODUCT_SLUG } from "@common/product";
 import type { DolphinManager } from "@dolphin/manager";
+import { modReleaseKey } from "@dolphin/mods/plus_family";
 import type { SettingsManager } from "@settings/settings_manager";
 import { readHidden, writeHidden } from "@social/shared_files";
 import log from "electron-log";
@@ -60,7 +61,9 @@ export default function setupSpectateIpc({
     userAgent,
     getToken: (uid) => accountsManager.sessionToken(uid),
     spectateDir: () => dolphinManager.spectateDir(),
-    play: (comm) => dolphinManager.launchPlaybackDolphin(PLAYBACK, comm),
+    // A mod's game plays on that mod's card (mod:<id>, as its replays do; docs/design/every-game.md).
+    play: (comm, build) =>
+      dolphinManager.launchPlaybackDolphin(PLAYBACK, comm, { pplusRelease: build ? modReleaseKey(build) : null }),
     playbackStatus: () => dolphinManager.playbackStatus(PLAYBACK),
     isPlaybackOpen: () => dolphinManager.isPlaybackOpen(PLAYBACK),
     closePlayback: async () => dolphinManager.closePlaybackDolphin(PLAYBACK),

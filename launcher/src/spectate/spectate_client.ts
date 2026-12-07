@@ -42,7 +42,8 @@ export type SpectateClientDeps = {
   /** `<playback User folder>/Spectate`. */
   spectateDir: () => string;
   /** Plays (or updates, under the same commandId) a request in the playback Dolphin. */
-  play: (comm: ReplayCommunication) => Promise<void>;
+  /** `build`: the watched game's build (a mod's, mm's id), played on its card; absent: Project+. */
+  play: (comm: ReplayCommunication, build?: string) => Promise<void>;
   playbackStatus: () => Promise<ReplayPlaybackStatus | null>;
   isPlaybackOpen: () => boolean;
   closePlayback: () => Promise<void>;
@@ -312,7 +313,7 @@ export class SpectateClient {
       return; // closed: a comm write would open it again
     }
     try {
-      await this.deps.play(this.comm(w));
+      await this.deps.play(this.comm(w), this.state.entry?.build);
       // (The first play opens the playback Dolphin: the chat waited for it.)
       await this.deps.chat?.flush();
     } catch (err) {

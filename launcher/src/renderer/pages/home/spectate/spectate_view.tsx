@@ -1,4 +1,5 @@
 import type { TwitchStream } from "@accounts/types";
+import { buildName } from "@common/online_games";
 import { countryName } from "@common/profile";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
@@ -156,6 +157,10 @@ function sidesOf(game: LiveGameEntry): LivePlayer[][] {
   }
   return [...teams.values()];
 }
+
+/** The game's mode, after its game's name for a mod's game (docs/design/every-game.md): "Cobalt 1.34 · Unranked". */
+const modeLine = (game: LiveGameEntry): string =>
+  game.build ? `${buildName(game.build) ?? game.build} · ${modeLabel(game.mode)}` : modeLabel(game.mode);
 
 const modeLabel = (mode: LiveMode): string => {
   switch (mode) {
@@ -590,7 +595,9 @@ export const LiveGameRow = React.memo(function LiveGameRow({
       Messages.ended()
     );
   const spectators = game.spectators ?? 0;
-  const stageIcon = useStageIcon()(game.game.stageId);
+  // (a mod's stage ids name its own stages, which P+'s icons don't show)
+  const stageIconOf = useStageIcon();
+  const stageIcon = game.build ? null : stageIconOf(game.game.stageId);
 
   return (
     <RowTooltip title={tooltip} placement="top" enterDelay={600} disableInteractive={true}>
@@ -630,7 +637,7 @@ export const LiveGameRow = React.memo(function LiveGameRow({
             </RowTooltip>
           </span>
           <span className={styles.metaGame}>
-            {modeLabel(game.mode)} · {Messages.gameScore(game.game.number, setScore(game))}
+            {modeLine(game)} · {Messages.gameScore(game.game.number, setScore(game))}
           </span>
         </div>
         <span className={styles.action}>
@@ -681,7 +688,9 @@ const FeaturedGame = ({
   /** As a card beside the Twitch row's streams, instead of the wide box. */
   card?: boolean;
 }) => {
-  const stageIcon = useStageIcon()(game.game.stageId);
+  // (a mod's stage ids name its own stages, which P+'s icons don't show)
+  const stageIconOf = useStageIcon();
+  const stageIcon = game.build ? null : stageIconOf(game.game.stageId);
   const sides = sidesOf(game);
   const playing = game.game.state === "playing";
   const playersRef = useRef<HTMLDivElement>(null);
@@ -778,7 +787,7 @@ const FeaturedGame = ({
         </div>
         {players}
         <div className={styles.cardLine}>
-          {modeLabel(game.mode)} · {Messages.gameScore(game.game.number, setScore(game))}
+          {modeLine(game)} · {Messages.gameScore(game.game.number, setScore(game))}
         </div>
       </section>
     );
@@ -789,7 +798,7 @@ const FeaturedGame = ({
       <div className={styles.featuredText}>
         <div className={styles.featuredLine}>
           {clock}
-          <span className={styles.mode}>{modeLabel(game.mode)}</span>
+          <span className={styles.mode}>{modeLine(game)}</span>
           <span>{Messages.gameScore(game.game.number, setScore(game))}</span>
           {eye}
         </div>

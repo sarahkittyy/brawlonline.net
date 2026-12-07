@@ -35,6 +35,9 @@ export type LiveGameEntry = {
   /** The set's start (UTC, ISO 8601): the list's order, newest first. */
   startedAt: string;
   spectators?: number;
+  /** The build of the game it is played on, mm's id (`cobalt-1.34`); absent for Project+ (docs/design/every-game.md):
+   * the spectator plays it on that build's card. */
+  build?: string;
   game: {
     /** The game number the players see. */
     number: number;

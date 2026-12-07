@@ -587,6 +587,10 @@ pub struct LiveEntry {
     /// Filled in by accounts (mm doesn't know who watches).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spectators: Option<u32>,
+    /// The build of the game it is played on, mm's id in its games table (`cobalt-1.34`); absent
+    /// for Project+ (docs/design/every-game.md). A spectator plays it on that build's card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
 }
 
 /// One line of mm's `GET /live/{stream}` (`docs/spectate-protocol.md` §2).

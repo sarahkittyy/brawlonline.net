@@ -62,3 +62,9 @@ export function rankedGameParam(id: string | null | undefined): string | undefin
   const g = onlineGame(id);
   return g.id === PPLUS_ONLINE_GAME ? undefined : g.id;
 }
+
+/** The name of a build of mm's games table by its id ("Project+ Ex 1.8"), whether or not the client can switch to it;
+ * null for an id it has not (a newer server's). */
+export function buildName(id: string): string | null {
+  return (catalog.games as CatalogGame[]).find((g) => g.id === id)?.name ?? null;
+}

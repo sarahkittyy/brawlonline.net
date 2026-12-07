@@ -919,7 +919,7 @@ export class DolphinManager {
     const modCard = modId ? await this._findPlusFamilyCard(modId) : null;
     if (modId && !modCard) {
       const name = plusFamilyBuild(modId)?.name ?? modId;
-      throw new Error(`Could not find ${name}'s SD card. Add ${name} in Other Games, then try again.`);
+      throw new Error(`Could not find ${name}'s SD card. Add ${name} in Games, then try again.`);
     }
     // "Play Project+ with: EmissaryRecomp": replays, highlights and spectated games in it too (Sarah's
     // board: "trying to spectate a game in the spectate tab opens dolphin even though i have emissary
