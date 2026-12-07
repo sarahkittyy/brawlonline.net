@@ -7,9 +7,11 @@ import {
   newRuleset,
   normalizeRuleset,
   parseRulesetCode,
+  rulesetForServer,
   rulesetFromJson,
   rulesetProblem,
   rulesetToJson,
+  stageName,
   suggestStrikes,
   validateRuleset,
   withStageHazards,
@@ -236,5 +238,29 @@ describe("rulesets", () => {
     expect([n.rules.special, n.rules.staminaType]).toEqual([{ body: "metal", stamina: "300" }, 1]);
     expect(rulesetProblem(rules({ special: { stamina: "300" }, staminaType: 4 }))).toBeNull();
     expect(() => rulesetFromJson(`{"rules": {"special": ["stamina"]}}`)).toThrow("bad value");
+  });
+
+  it("has a mod's rulesets: its game and its stages (card 1298)", () => {
+    // New for a mod: its game, mm's lists of it, its hazard stages (REX's Fountain of Dreams is 0x07).
+    const rex = newRuleset("rex-0.5");
+    expect(rex.game).toBe("rex-0.5");
+    expect(rex.stages).toEqual({ starters: [1, 4, 41, 33, 46], counterpicks: [12, 7, 35, 45] });
+    expect(rex.rules.hazardStages).toEqual([7]);
+    // Project+ (and a game without lists) as before: no `game`.
+    expect("game" in newRuleset()).toBe(false);
+    expect("game" in newRuleset("pplus")).toBe(false);
+    // Names are the game's: Cobalt's 0x07 is Dive to the Heart, P+'s Kongo Jungle.
+    expect(stageName(0x07, "cobalt-1.34")).toBe("Dive to the Heart");
+    expect(stageName(0x07)).toBe("Kongo Jungle");
+    // A file with `game` imports (it was refused: "fields this launcher doesn't know (game)") and exports back.
+    const cobalt = weekly({ game: "cobalt-1.34" });
+    const json = rulesetToJson(cobalt);
+    expect(JSON.parse(json).game).toBe("cobalt-1.34");
+    expect(rulesetFromJson(json)).toEqual(cobalt);
+    // P+'s writes none, so its files and hashes stay the same.
+    expect("game" in JSON.parse(rulesetToJson(weekly({ game: "" })))).toBe(false);
+    expect("game" in rulesetForServer(weekly({ game: "" }))).toBe(false);
+    expect(() => rulesetFromJson(`{"game": "Cobalt 1.34"}`)).toThrow("bad value");
+    expect(() => rulesetFromJson(`{"game": 3}`)).toThrow("bad value");
   });
 });

@@ -1,5 +1,5 @@
 import type { Ruleset } from "@common/rulesets";
-import { defaultRuleset } from "@common/rulesets";
+import { defaultRuleset, newRuleset } from "@common/rulesets";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -75,5 +75,18 @@ describe("the ruleset editor's tabs", () => {
     );
     expect(screen.getByText("Frame control")).toBeTruthy();
     expect(control().querySelector("input")!.disabled).toBe(false);
+  });
+
+  it("lists a mod's own stages for its ruleset, its lists first (card 1298)", () => {
+    render(<Editor start={newRuleset("cobalt-1.34")} />);
+    const tile = (id: number) => screen.getByTestId("stages-section").querySelector(`[data-stage="${id}"]`);
+    // Cobalt's 0x07 is Dive to the Heart (P+'s Kongo Jungle), a counterpick of mm's list; Battlefield a starter.
+    expect(tile(0x07)!.textContent).toContain("Dive to the Heart");
+    expect(tile(0x07)!.getAttribute("data-role")).toBe("counterpick");
+    expect(tile(0x01)!.getAttribute("data-role")).toBe("starter");
+    // Its other stages are Cobalt's (Last Corridor at P+'s Golden Temple, 0x47), under Other stages.
+    fireEvent.click(screen.getByTestId("other-stages-toggle"));
+    expect(tile(0x47)!.textContent).toContain("Last Corridor");
+    expect(screen.queryByText("Kongo Jungle")).toBeNull();
   });
 });

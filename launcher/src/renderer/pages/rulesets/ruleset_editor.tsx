@@ -270,6 +270,7 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
             </Row>
             <StagesSection
               stages={r.stages}
+              game={r.game}
               onRole={setStageRole}
               hazards={{
                 default: r.rules.hazards,

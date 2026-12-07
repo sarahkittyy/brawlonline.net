@@ -1,4 +1,6 @@
 import type { RulesetDraft, RulesetView } from "@accounts/types";
+import { knowsGameStages } from "@common/game_stages";
+import { buildName, PPLUS_ONLINE_GAME } from "@common/online_games";
 import type { Ruleset } from "@common/rulesets";
 import {
   newRuleset,
@@ -38,6 +40,7 @@ import { PagedListStatus } from "@/components/paged_list_status/paged_list_statu
 import { useAccount } from "@/lib/hooks/use_account";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { rulesetTitle, useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
 import { useServices } from "@/services";
@@ -61,8 +64,13 @@ export const PUBLIC_RULESETS_KEY = "publicRulesets";
 /** How long the search waits after the last keystroke. */
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** "Bo3 · strikes 1-2-1 · 2 bans", "No set · loser picks". */
+/** "Bo3 · strikes 1-2-1 · 2 bans", "No set · loser picks"; after its game's name for a mod's ("Cobalt 1.34 · ..."). */
 export function setSummary(r: Ruleset): string {
+  const summary = formatSummary(r);
+  return r.game ? `${buildName(r.game) ?? r.game} · ${summary}` : summary;
+}
+
+function formatSummary(r: Ruleset): string {
   if (r.bestOf > 0) {
     const parts = [Messages.summaryBestOf(r.bestOf), Messages.summaryStrikes(r.strikes.join("-"))];
     if (r.bans > 0) {
@@ -101,6 +109,9 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
   const { showError, showSuccess } = useToasts();
   const queryClient = useQueryClient();
   const remembered = useRememberedRuleset();
+  // A new ruleset is for the game the client plays (Home's one ticked plugin game): a mod's holds its stage ids.
+  const clientGame = useOnlineGame().game.id;
+  const rulesetGame = clientGame !== PPLUS_ONLINE_GAME && knowsGameStages(clientGame) ? clientGame : undefined;
 
   const [editing, setEditing] = useState<Editing | null>(null);
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
@@ -305,7 +316,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
               color="secondary"
               disableElevation={true}
               startIcon={<AddRoundedIcon />}
-              onClick={() => open({ basedOn: null, ruleset: newRuleset(), dirty: true })}
+              onClick={() => open({ basedOn: null, ruleset: newRuleset(rulesetGame), dirty: true })}
               data-testid="new-ruleset"
               sx={{ textTransform: "none" }}
             >
@@ -534,6 +545,8 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
                 : editing.draftId
                 ? Messages.editorDraft()
                 : Messages.editorNew()}
+              {/* (a mod's: its game, whose stages it lists) */}
+              {editing.ruleset.game ? ` · ${buildName(editing.ruleset.game) ?? editing.ruleset.game}` : ""}
             </Typography>
             {editing.dirty && <span className={styles.unsaved}>{Messages.unsaved()}</span>}
           </div>

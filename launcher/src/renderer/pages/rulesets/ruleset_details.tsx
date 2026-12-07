@@ -56,7 +56,7 @@ function ruleRows(r: Ruleset): [string, string][] {
     [
       Messages.hazards(),
       m.hazardStages?.length
-        ? Messages.hazardsExcept(m.hazards, m.hazardStages.map(stageName).join(", "))
+        ? Messages.hazardsExcept(m.hazards, m.hazardStages.map((id) => stageName(id, r.game)).join(", "))
         : onOff(m.hazards),
     ],
     [Messages.autoLCancel(), onOff(m.autoLCancel)],
@@ -97,7 +97,7 @@ const Table = ({ title, rows }: { title?: string; rows: [string, string][] }) =>
   </section>
 );
 
-const Stages = ({ title, ids }: { title: string; ids: number[] }) => (
+const Stages = ({ title, ids, game }: { title: string; ids: number[]; game?: string }) => (
   <section className={styles.section}>
     <Typography variant="subtitle2" className={styles.sectionTitle}>
       {title} ({ids.length})
@@ -106,7 +106,7 @@ const Stages = ({ title, ids }: { title: string; ids: number[] }) => (
       {ids.length === 0 ? <span className={styles.itemMeta}>{Messages.none()}</span> : null}
       {ids.map((id) => (
         <span key={id} className={styles.stageChip}>
-          {stageName(id)}
+          {stageName(id, game)}
         </span>
       ))}
     </div>
@@ -125,9 +125,10 @@ export const RulesetDetails = ({ ruleset }: { ruleset: Ruleset }) => {
       <Stages
         title={r.bestOf > 0 || r.stageChoice === "strike" ? Messages.starters() : Messages.stageList()}
         ids={r.stages.starters}
+        game={r.game}
       />
       {(r.stages.counterpicks.length > 0 || r.bestOf > 0) && (
-        <Stages title={Messages.counterpicks()} ids={r.stages.counterpicks} />
+        <Stages title={Messages.counterpicks()} ids={r.stages.counterpicks} game={r.game} />
       )}
     </div>
   );

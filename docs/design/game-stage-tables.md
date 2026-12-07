@@ -41,3 +41,14 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
 - **The Replays list follows Home's game chips:** the ticked plugin games' replays (the `game` filter,
   `database/filters`), the chips above the list once there are several. A machine game alone ticked lists every
   game's.
+
+## Rulesets of a mod
+
+- A ruleset's `game` (mm's id; none for Project+) says whose stage ids it holds (`common::rules::Ruleset::game`).
+  The launcher reads, writes, imports and exports it (a file with `game` was refused: "fields this launcher doesn't
+  know (game)"); P+'s rulesets still write none, so their files and hashes stay the same.
+- **New ruleset** makes one for the game the client plays (Home's one ticked plugin game, Settings `onlineGame`):
+  for a mod, its stages start from mm's starters and counterpicks of it, with its hazard stages. The editor's title
+  and a published row's summary say the game ("Cobalt 1.34 · Bo3 · ...").
+- The stage grid is the ruleset's game's: mm's lists of it first, then the rest of its stage select under Other
+  stages, with its own names and icons.

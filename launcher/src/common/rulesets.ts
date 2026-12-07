@@ -4,7 +4,7 @@
  * can say what is wrong before publishing; the server checks again and has the last word.
  */
 
-import { stageInfo } from "./stages";
+import { gameCompetitiveLists, gameStageInfo } from "./game_stages";
 
 export type RuleStyle = "time" | "stock" | "coin";
 export type RulePause = "normal" | "hold";
@@ -103,6 +103,12 @@ export type Ruleset = {
   strikes: number[];
   bans: number;
   dsr: boolean;
+  /**
+   * The game whose stage ids it holds: mm's id of a mod of P+ (`cobalt-1.34`); absent or empty for Project+. A stage id
+   * names another stage on another build, so a room plays only rulesets of its own game. The server writes it only
+   * when set (`common::rules::Ruleset::game`).
+   */
+  game?: string;
 };
 
 export const RULESET_FORMAT = 1;
@@ -157,8 +163,9 @@ export const PPLUS_STARTERS = [0x01, 0x04, 0x09, 0x21, 0x2e];
  */
 export const PPLUS_COUNTERPICKS = [0x0c, 0x1f, 0x23, 0x2d];
 
-export function stageName(id: number): string {
-  return stageInfo(id)?.name ?? `Stage ${id}`;
+/** A stage's name in its game's stage select (none: Project+'s), or its number for a stage the launcher doesn't know. */
+export function stageName(id: number, game?: string): string {
+  return gameStageInfo(game, id)?.name ?? `Stage ${id}`;
 }
 
 export function defaultMatchRules(): MatchRules {
@@ -217,8 +224,19 @@ export const NEW_RULESET_HAZARD_STAGES = [0x1f];
  * creating a brand new ruleset FOD hazards show as off"). Only here, not in `defaultRuleset`: that is also the value of
  * a missing key, and every published ruleset without `hazardStages` must keep playing FoD without hazards.
  */
-export function newRuleset(): Ruleset {
+export function newRuleset(game?: string): Ruleset {
   const r = defaultRuleset();
+  // A mod's: its own game, starting from mm's lists of it (card 1298).
+  const lists = gameCompetitiveLists(game);
+  if (game && lists) {
+    return {
+      ...r,
+      name: "",
+      game,
+      stages: { starters: lists.starters, counterpicks: lists.counterpicks },
+      rules: { ...r.rules, hazardStages: lists.hazardStages },
+    };
+  }
   return { ...r, name: "", rules: { ...r.rules, hazardStages: [...NEW_RULESET_HAZARD_STAGES] } };
 }
 
@@ -446,7 +464,8 @@ export function parseRulesetCode(input: string): string | null {
   return /^[BCDFGHJKLMNPQRSTVWXZ]{6}$/.test(code) ? code : null;
 }
 
-const RULESET_KEYS = Object.keys(defaultRuleset());
+// (`game` too: a mod's ruleset has it, and a P+ one doesn't.)
+const RULESET_KEYS = [...Object.keys(defaultRuleset()), "game"];
 /** Keys older rulesets had that are dropped on import: `players` (rulesets were for one player count until 2026-10-11). */
 const LEGACY_RULESET_KEYS = ["players"];
 const RULES_KEYS = Object.keys(defaultMatchRules());
@@ -511,8 +530,11 @@ export function rulesetFromJson(text: string): Ruleset {
 export function rulesetForServer(r: Ruleset): Ruleset {
   const { special, staminaType, ...rules } = r.rules;
   const on = specialOn(special);
+  // (`game` only when set, as the server writes it: P+'s rulesets and their hashes stay the same)
+  const { game, ...rest } = r;
   return {
-    ...r,
+    ...rest,
+    ...(game ? { game } : {}),
     rules: {
       ...rules,
       ...(Object.keys(on).length ? { special: on } : {}),
@@ -586,6 +608,10 @@ function checkTypes(r: Ruleset): string | null {
   }
   if (!isInt(m.staminaType ?? 1)) {
     return "staminaType";
+  }
+  // `common::rules::Ruleset::validate`'s game id: lowercase letters, digits, "-", "." and "_", at most 32.
+  if (r.game !== undefined && (typeof r.game !== "string" || !/^[a-z0-9._-]{0,32}$/.test(r.game))) {
+    return "game";
   }
   return null;
 }

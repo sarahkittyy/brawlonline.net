@@ -325,7 +325,14 @@ export function gameStageInfo(game: GameRef, id: number): StageInfo | undefined 
   return key ? BY_ID.get(key)?.get(id) : undefined;
 }
 
-type CatalogGame = { id: string; folder: string; codes?: string[] };
+type CatalogGame = {
+  id: string;
+  folder: string;
+  codes?: string[];
+  starters?: number[];
+  counterpicks?: number[];
+  rulesets?: Record<string, { rules?: { hazardStages?: number[] } }>;
+};
 
 /**
  * The game a recording names by its build (replay_format.ts `gameBuild`, "<folder>:<hash>"), by mm's id: Project+
@@ -381,5 +388,28 @@ export function gameFilterOf(games: readonly string[]): {
     builds: mods.flatMap((g) => (g.codes ?? []).map((code) => `${g.folder}:${code}`)),
     // (another release of a mod whose folder is its own)
     folders: mods.filter((g) => all.filter((o) => o.folder === g.folder).length === 1).map((g) => g.folder),
+  };
+}
+
+/**
+ * A mod's competitive lists in mm's games table (its Ranked starters and counterpicks, and the stages whose hazards
+ * its modes play the other way), for a new ruleset of it and the Rulesets page's first tiles; null for Project+
+ * (common/rulesets.ts has P+'s) and for a game without them.
+ */
+export function gameCompetitiveLists(
+  game: GameRef,
+): { starters: number[]; counterpicks: number[]; hazardStages: number[] } | null {
+  if (!game || isPPlus(game)) {
+    return null;
+  }
+  const g = (catalog.games as CatalogGame[]).find((x) => x.id === game);
+  if (!g?.starters?.length) {
+    return null;
+  }
+  const modes = Object.values(g.rulesets ?? {});
+  return {
+    starters: [...g.starters],
+    counterpicks: [...(g.counterpicks ?? [])],
+    hazardStages: [...(modes.find((m) => m.rules?.hazardStages?.length)?.rules?.hazardStages ?? [])],
   };
 }
