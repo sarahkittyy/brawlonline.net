@@ -9,7 +9,7 @@ export const AddonsSettingsMessages = {
   by: () => "by",
   // Sarah's words (board, 2026-11-24).
   emissaryDescription: () =>
-    'Play P+ as a native PC program instead of Dolphin. Uses Brawl Online\'s netcode, you can cross-play with Dolphin players. "Other Games" rooms still use Dolphin.',
+    'Play P+ as a native PC program instead of Dolphin. Uses Brawl Online\'s netcode, you can cross-play with Dolphin players. "Games" rooms still use Dolphin.',
   madeBy: () => "Made by",
   // The card's "Play Project+ with" Dolphin | EmissaryRecomp bar: Settings > Game's choice, right = EmissaryRecomp.
   playWithEmissaryOn: () => "EmissaryRecomp",

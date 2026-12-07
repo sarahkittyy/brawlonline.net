@@ -260,3 +260,17 @@
     display: none;
   }
 }
+
+/* Home's panel for a machine game alone (lobby_game_panel.tsx). */
+.lobbyGame {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.lobbyArt {
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+}

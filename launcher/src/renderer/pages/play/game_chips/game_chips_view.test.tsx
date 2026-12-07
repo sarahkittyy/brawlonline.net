@@ -1,0 +1,72 @@
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { GameItem } from "@/pages/home/mods/game_items";
+
+import { GameChipsView } from "./game_chips_view";
+
+const item = (key: string, name: string, over: Partial<GameItem> = {}): GameItem => ({
+  key,
+  name,
+  pplus: false,
+  inQueue: 0,
+  inGame: 0,
+  starred: true,
+  lastPlayed: 0,
+  ...over,
+});
+
+const pplus = item("game:pplus", "Project+ v3.2.1", { pplus: true, inGame: 40, inQueue: 2 });
+const rex = item("catalog:rex", "REX", { inGame: 6 });
+const kart = item("game:kart", "Mario Kart Wii (USA)", { starred: false, inGame: 3 });
+
+const view = (over: Partial<Parameters<typeof GameChipsView>[0]> = {}) => {
+  const props = {
+    chips: [
+      { item: pplus, label: "Project+" },
+      { item: rex, label: "REX", color: "#7b55bc" },
+    ],
+    ticked: ["game:pplus"],
+    library: [pplus, rex, kart],
+    coversUrl: null,
+    onTick: vi.fn(),
+    onStar: vi.fn(),
+    onAddFolder: vi.fn(),
+    onAddGame: vi.fn(),
+    ...over,
+  };
+  return { props, ...render(<GameChipsView {...props} />) };
+};
+
+afterEach(cleanup);
+
+describe("GameChipsView", () => {
+  it("shows the chips after the + with who plays each, the ticked ones pressed in their game's colour", () => {
+    const { getByTestId, props } = view({ ticked: ["catalog:rex"] });
+    const chip = getByTestId("game-chip-catalog:rex");
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    expect(chip.style.backgroundColor).toBe("rgb(123, 85, 188)");
+    expect(chip.textContent).toBe("REX6");
+    expect(getByTestId("game-chip-game:pplus").getAttribute("aria-pressed")).toBe("false");
+    expect(getByTestId("game-chips").firstElementChild).toBe(getByTestId("game-chips-add"));
+    fireEvent.click(getByTestId("game-chip-game:pplus"));
+    expect(props.onTick).toHaveBeenCalledWith("game:pplus");
+  });
+
+  it("opens the + into the library with stars, a search and the two Add buttons", () => {
+    const { getByTestId, queryByTestId, getByRole, getByText, props } = view();
+    expect(queryByTestId("game-chips-panel")).toBeNull();
+    fireEvent.click(getByTestId("game-chips-add"));
+    const panel = getByTestId("game-chips-panel");
+    expect(panel.querySelectorAll("[data-testid^=game-chips-star-]")).toHaveLength(3);
+    // A star adds or removes the chip.
+    fireEvent.click(getByTestId("game-chips-star-game:kart"));
+    expect(props.onStar).toHaveBeenCalledWith(kart);
+    // The search narrows the list by name.
+    fireEvent.change(getByRole("textbox"), { target: { value: "kart" } });
+    expect(panel.querySelectorAll("[data-testid^=game-chips-star-]")).toHaveLength(1);
+    fireEvent.click(getByText("Add mod folder"));
+    expect(props.onAddFolder).toHaveBeenCalled();
+    expect(queryByTestId("game-chips-panel")).toBeNull();
+  });
+});

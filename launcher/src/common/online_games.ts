@@ -21,6 +21,8 @@ export type OnlineGame = {
   catalogId?: string;
   /** It has the 2v2 queue (mm's `twos` mode; a mod plays it only when its `modes` list it). */
   twos: boolean;
+  /** It has Ranked (mm's `ranked` mode), and so a ladder of its own. */
+  ranked: boolean;
 };
 
 export const PPLUS_ONLINE_GAME = "pplus";
@@ -36,7 +38,7 @@ type CatalogGame = {
 };
 
 export const ONLINE_GAMES: readonly OnlineGame[] = [
-  { id: PPLUS_ONLINE_GAME, onlineName: PRODUCT_NAME, name: "Project+", twos: true },
+  { id: PPLUS_ONLINE_GAME, onlineName: PRODUCT_NAME, name: "Project+", twos: true, ranked: true },
   ...(catalog.games as CatalogGame[])
     .filter((g) => g.id !== PPLUS_ONLINE_GAME && g.onlineName)
     .map((g) => ({
@@ -46,6 +48,7 @@ export const ONLINE_GAMES: readonly OnlineGame[] = [
       themeColor: g.themeColor,
       catalogId: g.catalogId,
       twos: g.modes?.includes("twos") ?? false,
+      ranked: g.modes?.includes("ranked") ?? false,
     })),
 ];
 

@@ -13,7 +13,7 @@ export const GameSettingsMessages = {
   beta: () => "BETA",
   emissarySetUp: () => "Set up",
   playProjectPlusWithDescription: () =>
-    'EmissaryRecomp is a recompiled version of SSBB for native compatibility. Experimental. "Other Games" still use Dolphin.',
+    'EmissaryRecomp is a recompiled version of SSBB for native compatibility. Experimental. "Games" still use Dolphin.',
   inputDelay: () => "Input Delay",
   inputDelayDescription: () =>
     "More input delay = less rollbacks. Increase this if your games are stuttering / teleporting around. " +

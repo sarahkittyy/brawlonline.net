@@ -5,6 +5,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
+import type React from "react";
 
 import { BrawlbackToggle } from "@/components/brawlback/brawlback_toggle";
 import { formatEta } from "@/lib/queue/queue_eta";
@@ -20,6 +21,13 @@ export type PlayButtonsBrawlback =
 export type PlayButtonsViewProps = {
   /** The switched-to game has the 2v2 queue (Project+; not Cobalt or REX, too few players for one). Default true. */
   twos?: boolean;
+  /** Ranked is there (a game without it: P+ Ex, vBrawl, the machine games; docs/design/every-game.md §3). Default true. */
+  ranked?: boolean;
+  /**
+   * With several games ticked on Home (docs/design/every-game.md §1): each row's games, as pictures after its status.
+   * A row none of them has is not there.
+   */
+  games?: { unranked?: React.ReactNode; ranked?: React.ReactNode; twos?: React.ReactNode };
   /** Players searching 2v2 (`GET /v1/rooms` `queues.twos`); absent while unknown (logged out, the list not read yet). */
   twosQueue?: number;
   /** Players in a 2v2 match (`playing.twos`); absent while unknown or from an older server (then not shown). */
@@ -34,7 +42,8 @@ export type PlayButtonsViewProps = {
    * `brawlbackCrossplay`), `updating` (a newer Brawlback release is being installed). Before it (no account, the set-up): `onSetUp` only.
    */
   brawlback?: PlayButtonsBrawlback;
-  onPlay: (queue: QueueTarget) => void;
+  /** `anchor`: the button, for a pick of the game when several ticked games have that search. */
+  onPlay: (queue: QueueTarget, anchor: HTMLElement) => void;
 };
 
 /**
@@ -51,6 +60,8 @@ export type PlayButtonsViewProps = {
  */
 export const PlayButtonsView = ({
   twos = true,
+  ranked = true,
+  games,
   twosQueue,
   twosPlaying,
   etas,
@@ -65,7 +76,7 @@ export const PlayButtonsView = ({
         tooltip={Messages.playUnrankedTooltip()}
         starting={starting === QUEUE_UNRANKED}
         disabled={starting != null}
-        onClick={() => onPlay(QUEUE_UNRANKED)}
+        onClick={(anchor) => onPlay(QUEUE_UNRANKED, anchor)}
         testId="play-unranked"
       />
       {brawlback ? (
@@ -76,23 +87,38 @@ export const PlayButtonsView = ({
           ) : (
             <BrawlbackToggle onSetUp={brawlback.onSetUp} />
           )}
+          {games?.unranked}
+        </span>
+      ) : games?.unranked ? (
+        <span className={styles.status}>
+          <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
+          {games.unranked}
         </span>
       ) : (
         <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
       )}
     </div>
     <BrawlbackLines brawlback={setUp(brawlback)} />
-    <div className={styles.play}>
-      <PlayButton
-        label={Messages.playRanked()}
-        tooltip={Messages.playRankedTooltip()}
-        starting={starting === QUEUE_RANKED}
-        disabled={starting != null}
-        onClick={() => onPlay(QUEUE_RANKED)}
-        testId="play-ranked"
-      />
-      <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
-    </div>
+    {ranked && (
+      <div className={styles.play}>
+        <PlayButton
+          label={Messages.playRanked()}
+          tooltip={Messages.playRankedTooltip()}
+          starting={starting === QUEUE_RANKED}
+          disabled={starting != null}
+          onClick={(anchor) => onPlay(QUEUE_RANKED, anchor)}
+          testId="play-ranked"
+        />
+        {games?.ranked ? (
+          <span className={styles.status}>
+            <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
+            {games.ranked}
+          </span>
+        ) : (
+          <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
+        )}
+      </div>
+    )}
     {twos && (
       <div className={styles.play}>
         <PlayButton
@@ -100,17 +126,20 @@ export const PlayButtonsView = ({
           tooltip={Messages.playTwosTooltip()}
           starting={starting === QUEUE_TWOS}
           disabled={starting != null}
-          onClick={() => onPlay(QUEUE_TWOS)}
+          onClick={(anchor) => onPlay(QUEUE_TWOS, anchor)}
           testId="play-twos"
         />
-        {/* Kept in the layout while unknown, so the row does not move when the count comes in. */}
-        <span
-          className={styles.count}
-          data-testid="play-twos-count"
-          style={{ visibility: twosQueue == null ? "hidden" : undefined }}
-        >
-          {Messages.inQueue(twosQueue ?? 0)}
-          {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
+        <span className={styles.status}>
+          {/* Kept in the layout while unknown, so the row does not move when the count comes in. */}
+          <span
+            className={styles.count}
+            data-testid="play-twos-count"
+            style={{ visibility: twosQueue == null ? "hidden" : undefined }}
+          >
+            {Messages.inQueue(twosQueue ?? 0)}
+            {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
+          </span>
+          {games?.twos}
         </span>
       </div>
     )}
@@ -159,7 +188,7 @@ const PlayButton = ({
   tooltip: string;
   starting: boolean;
   disabled: boolean;
-  onClick: () => void;
+  onClick: (anchor: HTMLElement) => void;
   testId: string;
 }) => (
   <Tooltip title={tooltip} placement="bottom" enterDelay={400} disableInteractive={true}>
@@ -169,7 +198,7 @@ const PlayButton = ({
         color="primary"
         disableElevation={true}
         disabled={disabled}
-        onClick={onClick}
+        onClick={(e) => onClick(e.currentTarget)}
         data-testid={testId}
         className={styles.button}
       >

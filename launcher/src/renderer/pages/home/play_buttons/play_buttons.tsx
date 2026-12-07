@@ -1,15 +1,23 @@
 import type { QueueTarget } from "@dolphin/hand_off_target";
+import { QUEUE_RANKED, QUEUE_TWOS } from "@dolphin/hand_off_target";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
+import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useBrawlbackCrossplay, useHideBrawlbackOnHome } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
+import { GameArt } from "@/pages/home/mods/game_art";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
 
+import styles from "./play_buttons.module.css";
 import { PlayButtonsView } from "./play_buttons_view";
 
 /**
@@ -26,7 +34,21 @@ import { PlayButtonsView } from "./play_buttons_view";
  * Nor while the client is switched to a mod (that crossplay is Project+'s only). A game without the 2v2 queue (Cobalt,
  * REX) has no Play 2v2.
  */
-export const PlayButtons = React.memo(function PlayButtons() {
+export const PlayButtons = React.memo(function PlayButtons({
+  games,
+  coversUrl = null,
+  onPlayLobbyGame,
+}: {
+  /**
+   * The games ticked on Home (docs/design/every-game.md §1): each row is there when one of them has that search, with
+   * their pictures beside it when there are several; a click asks which when the row has several. Absent: the
+   * client's game alone (Settings `onlineGame`), as before the chips.
+   */
+  games?: readonly HomeGame[];
+  coversUrl?: string | null;
+  /** Play of a machine game (its lobbies' search, docs/design/play-anything.md). */
+  onPlayLobbyGame?: (game: HomeGame) => void;
+} = {}) {
   const { uid, query } = useRoomList();
   const handOff = useHandOff();
   const [starting, setStarting] = useState<QueueTarget>();
@@ -35,7 +57,11 @@ export const PlayButtons = React.memo(function PlayButtons() {
   const [hidden] = useHideBrawlbackOnHome();
   const { showError } = useToasts();
   const navigate = useNavigate();
-  const { game, ranked } = useOnlineGame();
+  const { game, ranked, setGame } = useOnlineGame();
+  /** The pick of the game, when a row's search is in several ticked games. */
+  const [pick, setPick] = useState<{ anchor: HTMLElement; queue: QueueTarget; games: readonly HomeGame[] } | null>(
+    null,
+  );
 
   const play = async (queue: QueueTarget) => {
     setStarting(queue);
@@ -45,33 +71,98 @@ export const PlayButtons = React.memo(function PlayButtons() {
       setStarting(undefined);
     }
   };
+  const of = (queue: QueueTarget) =>
+    (games ?? []).filter((g) =>
+      queue === QUEUE_RANKED ? g.caps.ranked : queue === QUEUE_TWOS ? g.caps.twos : g.caps.unranked,
+    );
+  /** Plays a search in one game: a plugin game becomes the client's game first (which build Play starts). */
+  const playIn = async (g: HomeGame, queue: QueueTarget) => {
+    if (!g.caps.online) {
+      onPlayLobbyGame?.(g);
+      return;
+    }
+    if (g.caps.online.id !== game.id) {
+      await setGame(g.caps.online.id);
+    }
+    await play(queue);
+  };
+  const several = games != null && games.length > 1;
+  const arts = (queue: QueueTarget) => {
+    const list = of(queue);
+    return list.length > 0 ? (
+      <span className={styles.games}>
+        {list.map((g) => (
+          <GameArt key={g.item.key} item={g.item} coversUrl={coversUrl} size={18} className={styles.gameArt} />
+        ))}
+      </span>
+    ) : undefined;
+  };
 
   const known = uid && !query.isError;
   const queues = known ? query.data?.queues : undefined;
   const playing = known ? query.data?.playing : undefined;
   return (
-    <PlayButtonsView
-      twos={game.twos}
-      // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown.
-      twosQueue={queues ? queues.twos ?? 0 : undefined}
-      twosPlaying={playing?.twos}
-      etas={known ? query.data?.queueEta : undefined}
-      starting={starting}
-      brawlback={
-        // That crossplay is Project+'s only: no button while switched to a mod.
-        hidden || ranked != null
-          ? undefined
-          : brawlbackSetUpDone(brawlback)
-          ? {
-              on: crossplay,
-              updating: brawlbackUpdating(brawlback),
-              onChange: (on) => void setCrossplay(on).catch(showError),
-            }
-          : brawlback && brawlback.status !== "unsupported"
-          ? { onSetUp: () => navigate(ADDONS_SETTINGS_PATH, { state: BRAWLBACK_FLASH_STATE }) }
-          : undefined
-      }
-      onPlay={(q) => void play(q)}
-    />
+    <>
+      <PlayButtonsView
+        twos={games ? of(QUEUE_TWOS).length > 0 : game.twos}
+        ranked={games ? of(QUEUE_RANKED).length > 0 : game.ranked}
+        games={several ? { unranked: arts("unranked"), ranked: arts(QUEUE_RANKED), twos: arts(QUEUE_TWOS) } : undefined}
+        // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown.
+        twosQueue={queues ? queues.twos ?? 0 : undefined}
+        twosPlaying={playing?.twos}
+        etas={known ? query.data?.queueEta : undefined}
+        starting={starting}
+        brawlback={
+          // That crossplay is Project+'s only: no button while switched to a mod.
+          hidden || ranked != null
+            ? undefined
+            : brawlbackSetUpDone(brawlback)
+            ? {
+                on: crossplay,
+                updating: brawlbackUpdating(brawlback),
+                onChange: (on) => void setCrossplay(on).catch(showError),
+              }
+            : brawlback && brawlback.status !== "unsupported"
+            ? { onSetUp: () => navigate(ADDONS_SETTINGS_PATH, { state: BRAWLBACK_FLASH_STATE }) }
+            : undefined
+        }
+        onPlay={(q, anchor) => {
+          if (!games) {
+            void play(q);
+            return;
+          }
+          const list = of(q);
+          if (list.length === 1) {
+            void playIn(list[0], q);
+          } else if (list.length > 1) {
+            setPick({ anchor, queue: q, games: list });
+          }
+        }}
+      />
+      <Menu
+        anchorEl={pick?.anchor}
+        open={pick != null}
+        onClose={() => setPick(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        data-testid="play-pick-game"
+      >
+        {pick?.games.map((g) => (
+          <MenuItem
+            key={g.item.key}
+            onClick={() => {
+              const queue = pick.queue;
+              setPick(null);
+              void playIn(g, queue);
+            }}
+            data-testid={`play-pick-${g.item.key}`}
+          >
+            <ListItemIcon>
+              <GameArt item={g.item} coversUrl={coversUrl} size={24} className={styles.gameArt} />
+            </ListItemIcon>
+            <ListItemText>{g.label}</ListItemText>
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
   );
 });

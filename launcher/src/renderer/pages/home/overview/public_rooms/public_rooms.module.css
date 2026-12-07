@@ -597,3 +597,26 @@
 .bar .joinCode:focus-within {
   border-color: var(--accent-primary);
 }
+
+/* A room's game before its name (Home with several games ticked, docs/design/every-game.md). */
+.mainWithArt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mainText {
+  min-width: 0;
+  flex: 1;
+}
+
+.roomArt {
+  display: inline-flex;
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.disabled .roomArt {
+  opacity: 0.45;
+}

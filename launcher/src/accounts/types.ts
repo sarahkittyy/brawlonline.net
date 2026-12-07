@@ -391,6 +391,15 @@ export type PublicRoom = {
   mainIconLabels?: (string | null)[];
   /** Every player's badges for the room list, by slot (as `names`); absent when nobody in the room has one. */
   badges?: NameBadge[][];
+  /** The build of the game it plays, mm's id (`cobalt-1.34`); absent or empty: Project+ (docs/design/pplus-mods.md). */
+  game?: string | null;
+  /** That build's name ("Cobalt 1.34"). */
+  gameName?: string | null;
+  /**
+   * The launcher's own: a lobby of a machine game shown in Home's list (docs/design/every-game.md §1), not one of
+   * mm's rooms: no mode or ruleset of P+'s; a click joins it as the Games page does.
+   */
+  lobby?: boolean;
 };
 
 /** P+ rooms or Other Games (Brawl Mods) rooms: each has its own room name. */

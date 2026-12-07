@@ -1,0 +1,42 @@
+import type { OnlineGame } from "@common/online_games";
+import { ONLINE_GAMES, PPLUS_ONLINE_GAME } from "@common/online_games";
+
+import type { GameItem } from "@/pages/home/mods/game_items";
+
+/**
+ * What a game of the library can do online (docs/design/every-game.md §3). A feature a game can't do is not shown
+ * for it (Sarah's board, 2026-12-06: "it either all needs to work, or those non-working parts need to be unavailable
+ * for those games, so you don't get confused").
+ */
+export type GameCaps = {
+  /** A plugin game: P+'s online flow (the game's own online menus, mm's queues and rooms). */
+  online: OnlineGame | null;
+  unranked: boolean;
+  ranked: boolean;
+  twos: boolean;
+  /** Its rooms are P+'s kind (mm's rooms) or lobbies (whole-machine rooms). */
+  rooms: "pplus" | "lobby";
+};
+
+/** The plugin game a library game is: Project+, or the build of mm's games table the catalog game is. */
+export function onlineGameOf(item: GameItem): OnlineGame | null {
+  if (item.pplus) {
+    return ONLINE_GAMES.find((g) => g.id === PPLUS_ONLINE_GAME) ?? null;
+  }
+  const catalogId = item.entry?.game.id ?? item.build?.catalogId;
+  return catalogId ? ONLINE_GAMES.find((g) => g.catalogId === catalogId) ?? null : null;
+}
+
+export function gameCaps(item: GameItem): GameCaps {
+  const online = onlineGameOf(item);
+  if (!online) {
+    // A machine game: Play is the search of its lobbies (docs/design/play-anything.md).
+    return { online: null, unranked: true, ranked: false, twos: false, rooms: "lobby" };
+  }
+  return { online, unranked: true, ranked: online.ranked, twos: online.twos, rooms: "pplus" };
+}
+
+/** A chip's short name: the game's own name without its release. */
+export function chipLabel(item: GameItem): string {
+  return item.pplus ? "Project+" : item.name;
+}

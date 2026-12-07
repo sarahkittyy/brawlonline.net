@@ -61,6 +61,8 @@ export type PublicRoomsViewProps = {
   onAdminRenameRoom?: (code: string, name: string) => Promise<void>;
   /** Stories and screenshots: your room's name box open with this text. */
   forceEditText?: string;
+  /** Each room's game as a picture before its name (Home with several games ticked, docs/design/every-game.md). */
+  roomArt?: (room: PublicRoom) => React.ReactNode;
 };
 
 /**
@@ -88,6 +90,7 @@ export const PublicRoomsView = ({
   onRenameRoom,
   onAdminRenameRoom,
   forceEditText,
+  roomArt,
 }: PublicRoomsViewProps) => {
   return (
     <section className={styles.block}>
@@ -198,6 +201,7 @@ export const PublicRoomsView = ({
                 <li key={room.code}>
                   <RoomRow
                     room={room}
+                    art={roomArt?.(room)}
                     joining={joiningCode === room.code}
                     busy={joiningCode != null}
                     onJoin={onJoin}
@@ -344,6 +348,38 @@ const OwnRoomRow = ({
   );
 };
 
+/** A room row's name line and its players. */
+const RoomMain = ({
+  room,
+  onRename,
+}: {
+  room: PublicRoom;
+  onRename?: (code: string, name: string) => Promise<void>;
+}) => (
+  <>
+    <div className={styles.hostLine}>
+      <FriendsOnlyMark room={room} />
+      {onRename ? (
+        <div className={styles.host}>
+          <RoomNameField
+            name={room.name ?? null}
+            fallback={RoomNameMessages.defaultName(room.host)}
+            canEdit={true}
+            onSave={async (name) => onRename(room.code, name)}
+            inButton={true}
+          />
+        </div>
+      ) : (
+        // A room its host didn't name: "alice's room" in grey, so a real name stands out.
+        <div className={clsx(styles.host, !room.name && styles.unnamed)}>
+          {room.name ?? RoomNameMessages.defaultName(room.host)}
+        </div>
+      )}
+    </div>
+    <PlayerNames room={room} />
+  </>
+);
+
 export const RoomRow = React.memo(function RoomRow({
   room,
   joining,
@@ -352,6 +388,7 @@ export const RoomRow = React.memo(function RoomRow({
   onShowRuleset,
   onRename,
   forceState,
+  art,
 }: {
   room: PublicRoom;
   joining: boolean;
@@ -361,6 +398,8 @@ export const RoomRow = React.memo(function RoomRow({
   onShowRuleset?: (room: PublicRoom) => void;
   /** An admin account: the room's pencil, as its host has. */
   onRename?: (code: string, name: string) => Promise<void>;
+  /** The room's game, before its name. */
+  art?: React.ReactNode;
   forceState?: "hover" | "pressed";
 }) {
   const inGame = room.status === "in-game";
@@ -385,30 +424,22 @@ export const RoomRow = React.memo(function RoomRow({
           }
         }}
       >
-        <div className={styles.main}>
-          <div className={styles.hostLine}>
-            <FriendsOnlyMark room={room} />
-            {onRename ? (
-              <div className={styles.host}>
-                <RoomNameField
-                  name={room.name ?? null}
-                  fallback={RoomNameMessages.defaultName(room.host)}
-                  canEdit={true}
-                  onSave={async (name) => onRename(room.code, name)}
-                  inButton={true}
-                />
-              </div>
-            ) : (
-              // A room its host didn't name: "alice's room" in grey, so a real name stands out.
-              <div className={clsx(styles.host, !room.name && styles.unnamed)}>
-                {room.name ?? RoomNameMessages.defaultName(room.host)}
-              </div>
-            )}
+        {art != null ? (
+          <div className={clsx(styles.main, styles.mainWithArt)}>
+            <span className={styles.roomArt}>{art}</span>
+            <div className={styles.mainText}>
+              <RoomMain room={room} onRename={onRename} />
+            </div>
           </div>
-          <PlayerNames room={room} />
-        </div>
-        <RulesetCell room={room} onShow={onShowRuleset} />
-        <span className={styles.mode}>{modeLabel(room.mode)}</span>
+        ) : (
+          <div className={styles.main}>
+            <RoomMain room={room} onRename={onRename} />
+          </div>
+        )}
+        {room.lobby ? <span className={styles.ruleset} /> : <RulesetCell room={room} onShow={onShowRuleset} />}
+        <span className={styles.mode} style={room.lobby ? { visibility: "hidden" } : undefined}>
+          {modeLabel(room.mode)}
+        </span>
         <RoomPlayers room={room} />
         <span className={clsx(styles.status, inGame ? styles.inGame : styles.waiting)}>
           <span className={styles.statusDot} />

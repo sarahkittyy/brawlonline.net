@@ -12,7 +12,7 @@ describe("PlayButtonsView", () => {
     fireEvent.click(getByTestId("play-ranked"));
     fireEvent.click(getByTestId("play-unranked"));
     fireEvent.click(getByTestId("play-twos"));
-    expect(onPlay.mock.calls).toEqual([["ranked"], ["unranked"], ["twos"]]);
+    expect(onPlay.mock.calls.map((c) => c[0])).toEqual(["ranked", "unranked", "twos"]);
     expect(getByTestId("play-twos-count").textContent).toBe("2 in queue · 8 in game");
     expect(container.textContent).toBe("Play unrankedPlay rankedPlay 2v22 in queue · 8 in game");
   });

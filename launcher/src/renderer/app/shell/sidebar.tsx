@@ -1,6 +1,4 @@
-import { ONLINE_GAMES } from "@common/online_games";
 import { DISCORD_INVITE_URL } from "@common/product";
-import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
@@ -12,7 +10,6 @@ import NotificationsOutlinedIcon from "@mui/icons-material/NotificationsOutlined
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
-import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -540,7 +537,7 @@ const FittedName = ({ text }: { text: string }) => {
 };
 
 const LogoButton = ({ folded }: { folded: boolean }) => {
-  const { game, setGame } = useOnlineGame();
+  const { game } = useOnlineGame();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { dolphinService } = useServices();
   const { updateDolphin } = useDolphinActions(dolphinService);
@@ -569,7 +566,7 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
 
   return (
     <>
-      <Tooltip title={Messages.switchGame()} placement="right">
+      <Tooltip title={HeaderMessages.checkForUpdates()} placement="right">
         <ButtonBase
           className={clsx(styles.logo, folded && styles.logoIcon)}
           onClick={(event) => setAnchor(event.currentTarget)}
@@ -602,21 +599,7 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
         anchorOrigin={folded ? { vertical: "top", horizontal: "right" } : { vertical: "bottom", horizontal: "left" }}
         data-testid="sidebar-game-menu"
       >
-        {ONLINE_GAMES.map((g) => (
-          <MenuItem
-            key={g.id}
-            selected={g.id === game.id}
-            onClick={() => {
-              setAnchor(null);
-              void setGame(g.id);
-            }}
-            data-testid={`sidebar-game-${g.id}`}
-          >
-            <ListItemIcon>{g.id === game.id && <CheckRoundedIcon fontSize="small" />}</ListItemIcon>
-            <ListItemText>{g.onlineName}</ListItemText>
-          </MenuItem>
-        ))}
-        <Divider />
+        {/* The game is picked with Home's chips (docs/design/every-game.md §1), not here (PR #87's switcher). */}
         <MenuItem
           disabled={checking}
           onClick={() => {

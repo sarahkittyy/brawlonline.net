@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import type { GameItem } from "@/pages/home/mods/game_items";
+
+import { chipLabel, gameCaps, onlineGameOf } from "./home_game";
+import { tickedAfter, tickedChips } from "./use_game_chips";
+import { chipItems } from "./use_library";
+
+const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
+  key,
+  name: key,
+  pplus: false,
+  inQueue: 0,
+  inGame: 0,
+  starred: false,
+  lastPlayed: 0,
+  ...over,
+});
+const catalog = (id: string): GameItem =>
+  item(`catalog:${id}`, {
+    name: id.toUpperCase(),
+    entry: { game: { id } } as GameItem["entry"],
+  });
+
+describe("game chips", () => {
+  it("tick the first chip until the player picks, and never none", () => {
+    const chips = ["p", "rex", "kart"];
+    expect(tickedChips(chips, [])).toEqual(["p"]);
+    // A ticked game that is no longer a chip is not ticked.
+    expect(tickedChips(chips, ["gone"])).toEqual(["p"]);
+    expect(tickedChips(chips, ["kart", "rex"])).toEqual(["rex", "kart"]);
+    // A click on another adds it (in the row's order), on a ticked one takes it off, the last one stays.
+    expect(tickedAfter(chips, [], "kart")).toEqual(["p", "kart"]);
+    expect(tickedAfter(chips, ["p", "kart"], "p")).toEqual(["kart"]);
+    expect(tickedAfter(chips, ["kart"], "kart")).toEqual(["kart"]);
+  });
+
+  it("are the starred games in the order they were starred", () => {
+    const items = [item("a"), item("b"), item("c")];
+    expect(chipItems(items, ["c", "a", "missing"]).map((i) => i.key)).toEqual(["c", "a"]);
+  });
+});
+
+describe("what a game can do", () => {
+  it("is P+'s online flow for Project+ and the mods in mm's games table, lobbies for the rest", () => {
+    const pplus = item("game:pplus", { pplus: true, name: "Project+ v3.2.1" });
+    expect(onlineGameOf(pplus)?.id).toBe("pplus");
+    expect(gameCaps(pplus)).toMatchObject({ unranked: true, ranked: true, twos: true, rooms: "pplus" });
+    expect(chipLabel(pplus)).toBe("Project+");
+
+    // The catalog's REX and Cobalt X are mm's rex-0.5 and cobalt-1.34: Ranked, no 2v2.
+    expect(onlineGameOf(catalog("rex"))?.id).toBe("rex-0.5");
+    expect(gameCaps(catalog("cobalt-x"))).toMatchObject({ unranked: true, ranked: true, twos: false, rooms: "pplus" });
+
+    // A game no build of mm's table is: whole-machine lobbies and Play's search only.
+    expect(gameCaps(catalog("brawl-minus"))).toEqual({
+      online: null,
+      unranked: true,
+      ranked: false,
+      twos: false,
+      rooms: "lobby",
+    });
+    expect(chipLabel(catalog("brawl-minus"))).toBe("BRAWL-MINUS");
+  });
+});

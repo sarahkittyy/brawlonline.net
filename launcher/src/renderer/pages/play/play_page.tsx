@@ -16,13 +16,16 @@ import { RankBadgeMessages } from "@/components/rank_badge/rank_badge.messages";
 import { Sparkline } from "@/components/sparkline/sparkline";
 import { usePlay } from "@/lib/dolphin/use_play";
 import { useEmissary } from "@/lib/emissary/use_emissary";
+import type { HomeGame } from "@/lib/home_games/use_home_games";
+import { useFollowFocus, useHomeGames } from "@/lib/home_games/use_home_games";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useRatingHistory } from "@/lib/hooks/use_rating_history";
 import { useEnableRankDisplay, useLaunchGameOnPlay, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { formatPosition, formatProfileRating } from "@/lib/ranked_format";
 import { useRoomList } from "@/lib/social/use_room_list";
-import { OtherGamesBlock } from "@/pages/home/other_games_block/other_games_block";
+import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
+import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
 import { PublicRooms } from "@/pages/home/overview/public_rooms/public_rooms";
 import { PublicRoomsMessages } from "@/pages/home/overview/public_rooms/public_rooms.messages";
 import { PlayButtons } from "@/pages/home/play_buttons/play_buttons";
@@ -33,6 +36,8 @@ import { GameSettingsMessages } from "@/pages/settings/game_settings/game_settin
 import { useServices } from "@/services";
 import type { RankedProfile } from "@/services/backend/types";
 
+import { GameChips } from "./game_chips/game_chips";
+import { LobbyGamePanel } from "./lobby_game_panel";
 import { PlayPageMessages as MyRankingMessages } from "./play_page.messages";
 import styles from "./play_page.module.css";
 
@@ -45,6 +50,19 @@ export const PlayPage = React.memo(function PlayPage() {
   const { query } = useRoomList();
   const online = query.data?.online;
   const switchedToMod = useOnlineGame().ranked != null;
+  // The game chips (docs/design/every-game.md §1): the ticked games are what this page is about.
+  const home = useHomeGames();
+  useFollowFocus(home.focus, home.chips.length > 0);
+  const navigate = useNavigate();
+  const known = home.chips.length > 0;
+  const focus = home.focus;
+  /** Play or Launch of a machine game: the Games page's own Play, with its download and its search. */
+  const playLobbyGame = (g: HomeGame, play: "play" | "offline" = "play") => {
+    const state: OtherGamesLocationState = { game: g.item.key, play };
+    navigate(OTHER_GAMES_PATH, { state });
+  };
+  const lobbyFocus = focus && !focus.caps.online ? focus : null;
+  const hasRanked = !known || home.tickedGames.some((g) => g.caps.ranked);
   return (
     <div className={styles.page}>
       <div className={styles.head}>
@@ -57,40 +75,63 @@ export const PlayPage = React.memo(function PlayPage() {
         )}
         <span className={styles.grow} />
         <span className={styles.launchSlot}>
-          <LaunchButton />
+          <LaunchButton lobbyGame={lobbyFocus} onLaunchLobbyGame={(g) => playLobbyGame(g, "offline")} />
           <EmissaryVersion />
         </span>
         {/* Project Punch is Project+'s own (its Offline Launcher on P+'s card): nothing of it in a mod. */}
-        {!switchedToMod && <ProjectPunchButton />}
+        {!switchedToMod && !lobbyFocus && <ProjectPunchButton />}
       </div>
+      {known && <GameChips home={home} />}
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}
       <section className={styles.panel}>
-        <PlayButtons />
-        <OtherGamesBlock />
-        <div className={styles.rankedSide}>
-          <RankedCard />
-        </div>
+        {lobbyFocus ? (
+          <LobbyGamePanel
+            game={lobbyFocus}
+            coversUrl={home.library.coversUrl}
+            onPlay={() => playLobbyGame(lobbyFocus)}
+          />
+        ) : (
+          <PlayButtons
+            games={known ? home.tickedGames : undefined}
+            coversUrl={home.library.coversUrl}
+            onPlayLobbyGame={(g) => playLobbyGame(g)}
+          />
+        )}
+        {hasRanked && (
+          <div className={styles.rankedSide}>
+            <RankedCard />
+          </div>
+        )}
       </section>
-      <PublicRooms />
+      <PublicRooms home={known ? home : undefined} onPlayLobbyGame={(g) => playLobbyGame(g)} />
     </div>
   );
 });
 
 /** Starts the game (or Dolphin), as the old header's Play button did. */
-const LaunchButton = () => {
+const LaunchButton = ({
+  lobbyGame,
+  onLaunchLobbyGame,
+}: {
+  /** The one ticked game is a machine game: Launch plays it offline (the Games page's Play offline). */
+  lobbyGame: HomeGame | null;
+  onLaunchLobbyGame: (game: HomeGame) => void;
+}) => {
   const play = usePlay();
   const [launchGame] = useLaunchGameOnPlay();
-  // Switched to a mod (the logo's menu): Play starts that game ("Launch Cobalt 1.34").
+  // Switched to a mod (one plugin game ticked): Play starts that game ("Launch Cobalt 1.34").
   const { game, ranked } = useOnlineGame();
   return (
     <Button
       variant="contained"
       className={styles.launch}
       startIcon={<PlayArrowRoundedIcon />}
-      onClick={() => void play({})}
+      onClick={() => (lobbyGame ? onLaunchLobbyGame(lobbyGame) : void play({}))}
       data-testid="launch-game"
     >
-      {launchGame
+      {lobbyGame
+        ? GameSettingsMessages.launchMelee(lobbyGame.label)
+        : launchGame
         ? GameSettingsMessages.launchMelee(ranked != null ? game.name : GAME_NAME)
         : GameSettingsMessages.launchDolphin()}
     </Button>

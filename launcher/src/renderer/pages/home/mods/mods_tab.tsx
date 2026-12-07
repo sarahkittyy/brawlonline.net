@@ -22,7 +22,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -52,14 +52,22 @@ import { AddBuildDialog, formatSaveSummary } from "./add_build_dialog";
 import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
 import type { GameItem } from "./game_items";
-import { roomMod, roomToJoin } from "./game_items";
+import { buildGameItems, roomMod, roomToJoin } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
 import { JoinWarningDialog, ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
 
 /** What Home's tile hands the page: the game to pick (a GameItem key); an accepted invite: the room to join by its
  * code (bug report #470). */
-export type OtherGamesLocationState = { game?: string; join?: string } | null;
+/** What another page asks of this one: a game picked, a room code to join, or one of the two Add dialogs (Home's
+ * chips' "+" panel, docs/design/every-game.md §1). */
+export type OtherGamesLocationState = {
+  game?: string;
+  join?: string;
+  add?: "game" | "folder";
+  /** With `game`: Play it (Home's Play of a machine game) or play it offline (Home's Launch). */
+  play?: "play" | "offline";
+} | null;
 
 /** How long a list stays shown while polls fail (as Home > Overview). */
 const STALE_AFTER_MS = 15_000;
@@ -191,6 +199,23 @@ export const ModsTab = React.memo(function ModsTab() {
   latestRooms.current = publicRooms;
   // The disc the catalog's mods are on (Brawl Online's own Brawl), as the room list matches them.
   const catalogDisc = state?.builds.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null;
+  // The list as the page shows it, for a Play another page asked for (Home's chips).
+  const listItems = useMemo(
+    () =>
+      buildGameItems({
+        builds: state?.builds ?? [],
+        games,
+        rooms: publicRooms.kind === "ready" ? publicRooms.rooms : [],
+        starred: [],
+        recent: {},
+        order: "players",
+        catalogDisc,
+        discAlone: state?.discAlone,
+        roomGames: state?.roomGames,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, games, query.data, catalogDisc],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -485,6 +510,47 @@ export const ModsTab = React.memo(function ModsTab() {
     void joinCode(join);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
+
+  // Home's "+" panel: Add game or Add mod folder opens here, once per arrival.
+  const addAsked = useRef<string | null>(null);
+  useEffect(() => {
+    const add = (location.state as OtherGamesLocationState)?.add;
+    if (!add || addAsked.current === location.key) {
+      return;
+    }
+    addAsked.current = location.key;
+    navigate(location.pathname, { replace: true, state: null });
+    if (add === "folder") {
+      void onAddFolder();
+    } else {
+      setEditingId(null);
+      setAdding({ kind: "game", name: "", discPath: null, launcherPath: null, sdPath: null, brawlDisc: isoPath });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
+  // Home's Play or Launch of a machine game (docs/design/every-game.md): that game's Play here, once per arrival,
+  // when the list has it.
+  const playAsked = useRef<string | null>(null);
+  const playWanted = (location.state as OtherGamesLocationState)?.play;
+  const playKey = (location.state as OtherGamesLocationState)?.game;
+  useEffect(() => {
+    if (!playWanted || !playKey || playAsked.current === location.key) {
+      return;
+    }
+    const item = listItems.find((i) => i.key === playKey);
+    if (!item) {
+      return;
+    }
+    playAsked.current = location.key;
+    navigate(location.pathname, { replace: true, state: { game: playKey } });
+    if (playWanted === "offline") {
+      void playOffline(item);
+    } else {
+      void playGame(item, "play", true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key, listItems]);
 
   const openGameFolder = (item: GameItem) => {
     const file = item.build?.sdPath ?? item.build?.launcherPath ?? item.build?.discPath;

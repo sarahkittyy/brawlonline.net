@@ -71,3 +71,16 @@
 .updating {
   color: var(--text-secondary);
 }
+
+/* With several games ticked on Home: the row's games as small pictures after its status (docs/design/every-game.md). */
+.games {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.gameArt {
+  border-radius: 4px;
+  overflow: hidden;
+  flex: none;
+}
