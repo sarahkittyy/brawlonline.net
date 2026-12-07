@@ -1823,7 +1823,7 @@ void SessionCard::Deliver(const ChunkData& chunk)
                      HashChunk(chunk.data) == m_manifest->chunks[chunk.index].hash;
   {
     std::lock_guard lock(m_fetch_mutex);
-    if (m_detached || m_sources[chunk.index] != Source::Missing)
+    if (m_detached || m_writing || m_sources[chunk.index] != Source::Missing)
       return;
 
     if (!chunk.ok)
@@ -2109,31 +2109,71 @@ void SessionCard::SyncThreadFunc()
   m_fetch_cv.notify_all();
 }
 
-bool SessionCard::WriteFetchedToImage(const ImageHashes& own, std::string* error)
+bool SessionCard::WriteFetchedToImage(const ImageHashes& own, std::string* error,
+                                      const std::atomic<bool>* cancel,
+                                      const HashProgress& progress)
 {
   if (m_mode != Mode::GuestCard)
   {
     *error = "not a joiner's card";
     return false;
   }
-  std::lock_guard serve_lock(m_serve_mutex);
-  std::lock_guard lock(m_fetch_mutex);
-  if (std::ranges::any_of(m_sources, [](Source src) {
-        return src == Source::Missing || src == Source::Unchecked;
-      }))
+  MovedChunks moved;
+  u64 total = 0;
   {
-    *error = "the card has not got every chunk yet";
-    return false;
+    std::lock_guard lock(m_fetch_mutex);
+    if (std::ranges::any_of(m_sources, [](Source src) {
+          return src == Source::Missing || src == Source::Unchecked;
+        }))
+    {
+      *error = "the card has not got every chunk yet";
+      return false;
+    }
+    if (m_writing)
+    {
+      *error = "the card is being written already";
+      return false;
+    }
+    // From here on Deliver and ReadForPeer leave the card's files alone (bug report #498: the
+    // whole write under this lock stopped the net thread that waited for it).
+    m_writing = true;
+    moved = m_moved;
+    // The bytes it writes: every fetched or moved chunk into the image, and each moved one
+    // into the fetched file before that.
+    for (u32 c = 0; c < ChunkCount(); ++c)
+    {
+      if (m_sources[c] == Source::Fetched || m_sources[c] == Source::Moved)
+        total += ChunkBytes(c);
+    }
+    for (const auto& entry : moved)
+      total += ChunkBytes(entry.first);
   }
-  m_serve_image.Close();
+  const auto finish = [&](bool ok) {
+    std::lock_guard lock(m_fetch_mutex);
+    m_writing = false;
+    return ok;
+  };
+  {
+    std::lock_guard serve_lock(m_serve_mutex);
+    m_serve_image.Close();
+  }
+  u64 done = 0;
+  const auto stopped = [&] {
+    if (!cancel || !cancel->load())
+      return false;
+    *error = "stopped";
+    return true;
+  };
   // The chunks this card has at another place go into the fetched file first: writing a chunk
   // into the image could overwrite where another one is read from.
-  if (!m_moved.empty())
+  if (!moved.empty())
   {
     File::IOFile from(m_image_path, "rb", File::SharedAccess::ReadWrite);
     std::vector<u8> buffer(CHUNK_SIZE);
-    for (const auto& [index, offset] : m_moved)
+    for (const auto& [index, offset] : moved)
     {
+      if (stopped())
+        return finish(false);
       const u64 len = ChunkBytes(index);
       const u64 to = m_fetched_file ? m_fetched_file.GetSize() : 0;
       if (!from || !from.Seek(static_cast<s64>(offset), File::SeekOrigin::Begin) ||
@@ -2143,47 +2183,68 @@ bool SessionCard::WriteFetchedToImage(const ImageHashes& own, std::string* error
           !m_fetched_file.WriteBytes(buffer.data(), len))
       {
         *error = fmt::format("could not copy chunk {} of {}", index, m_image_path);
-        return false;
+        return finish(false);
       }
-      m_fetched_offsets[index] = to;
-      m_sources[index] = Source::Fetched;
+      {
+        std::lock_guard lock(m_fetch_mutex);
+        m_fetched_offsets[index] = to;
+        m_sources[index] = Source::Fetched;
+        m_moved.erase(index);
+      }
+      done += len;
+      if (progress)
+        progress(done, total);
     }
-    m_moved.clear();
+  }
+  std::map<u32, u64> fetched_offsets;
+  std::vector<Source> sources;
+  {
+    std::lock_guard lock(m_fetch_mutex);
+    fetched_offsets = m_fetched_offsets;
+    sources = m_sources;
   }
   if (!File::Exists(m_image_path) && !File::CreateEmptyFile(m_image_path))
   {
     *error = fmt::format("could not create {}", m_image_path);
-    return false;
+    return finish(false);
   }
   File::IOFile image(m_image_path, "r+b", File::SharedAccess::ReadWrite);
-  if (!image || !image.Resize(m_size))
+  // A bigger card grows now, a smaller one is cut at the end: its FAT says how big the volume is,
+  // and a volume past the image's end is no FAT (OpenFat) to the next compare.
+  if (!image || (image.GetSize() < m_size && !image.Resize(m_size)))
   {
     *error = fmt::format("could not open {} to write it", m_image_path);
-    return false;
+    return finish(false);
   }
   ImageHashes hashes;
   hashes.size = m_size;
   hashes.hashes.resize(ChunkCount());
   hashes.zero.resize(ChunkCount());
   std::vector<u8> buffer(CHUNK_SIZE);
-  for (u32 c = 0; c < ChunkCount(); ++c)
+  // From the end back: the FAT and the first directories, at the card's start, go last.
+  for (u32 c = ChunkCount(); c-- > 0;)
   {
     const u64 len = ChunkBytes(c);
     const u64 start = u64{c} * CHUNK_SIZE;
-    if (m_sources[c] == Source::Fetched)
+    if (sources[c] == Source::Fetched)
     {
-      const auto it = m_fetched_offsets.find(c);
-      if (it == m_fetched_offsets.end() ||
+      if (stopped())
+        return finish(false);
+      const auto it = fetched_offsets.find(c);
+      if (it == fetched_offsets.end() ||
           !m_fetched_file.Seek(static_cast<s64>(it->second), File::SeekOrigin::Begin) ||
           !m_fetched_file.ReadBytes(buffer.data(), len) ||
           !image.Seek(static_cast<s64>(start), File::SeekOrigin::Begin) ||
           !image.WriteBytes(buffer.data(), len))
       {
         *error = fmt::format("could not write chunk {} of {}", c, m_image_path);
-        return false;
+        return finish(false);
       }
       hashes.hashes[c] = m_manifest->chunks[c].hash;
       hashes.zero[c] = false;
+      done += len;
+      if (progress)
+        progress(done, total);
     }
     else if (start + len <= own.size && c < own.hashes.size())
     {
@@ -2198,12 +2259,17 @@ bool SessionCard::WriteFetchedToImage(const ImageHashes& own, std::string* error
       hashes.zero[c] = true;
     }
   }
+  if (image.GetSize() != m_size && !image.Resize(m_size))
+  {
+    *error = fmt::format("could not cut {} to the session card's size", m_image_path);
+    return finish(false);
+  }
   image.Close();
   if (const std::optional<s64> mtime = ModificationTime(m_image_path))
     SaveHashCache(m_image_path, *mtime, hashes);
-  INFO_LOG_FMT(BRAWLBACK, "SD card: wrote {} fetched chunks into {}", m_fetched_offsets.size(),
+  INFO_LOG_FMT(BRAWLBACK, "SD card: wrote {} fetched chunks into {}", fetched_offsets.size(),
                m_image_path);
-  return true;
+  return finish(true);
 }
 
 bool SessionCard::ReadForPeer(u32 index, std::span<u8> data)
@@ -2217,6 +2283,9 @@ bool SessionCard::ReadForPeer(u32 index, std::span<u8> data)
     const u32 chunk[] = {index};
     CheckLocal(chunk);
     std::lock_guard lock(m_fetch_mutex);
+    // Its files are being rewritten (WriteFetchedToImage): another player sends it.
+    if (m_writing)
+      return false;
     switch (m_sources[index])
     {
     case Source::Local:

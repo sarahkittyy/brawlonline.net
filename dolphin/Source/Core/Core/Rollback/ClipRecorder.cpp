@@ -5,12 +5,17 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <filesystem>
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -49,6 +54,53 @@ struct Job
   std::vector<s16> audio;  // left, right, ... at AUDIO_RATE
   s64 pts = 0;
 };
+
+// Names the finished `part` `path`. On Windows a program that has the just-closed file open without
+// letting it be deleted, as an antivirus scanning a new file does, makes the rename fail for a while
+// (bug report #499: every render failed with "could not be named"; the launcher waits these out
+// too, utils/move_tree.ts). Tried again for about 10 s, then copied (a scan doesn't stop a read).
+std::optional<std::string> NameFinished(const std::string& part, const std::string& path)
+{
+  const auto from = StringToPath(part);
+  const auto to = StringToPath(path);
+  std::error_code rename_error;
+  constexpr int TRIES = 20;
+  for (int attempt = 1; attempt <= TRIES; ++attempt)
+  {
+    std::filesystem::rename(from, to, rename_error);
+    if (!rename_error)
+    {
+      if (attempt > 1)
+        NOTICE_LOG_FMT(BRAWLBACK, "clip: named {} on try {}", path, attempt);
+      return std::nullopt;
+    }
+    if (attempt == 1)
+    {
+      WARN_LOG_FMT(BRAWLBACK, "clip: naming {} failed ({}), trying again", path,
+                   rename_error.message());
+    }
+    std::error_code exists_error;
+    if (!std::filesystem::exists(from, exists_error))
+      break;
+    if (attempt < TRIES)
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  }
+  WARN_LOG_FMT(BRAWLBACK, "clip: naming {} still failed ({}), copying it instead", path,
+               rename_error.message());
+  std::error_code copy_error;
+  std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing,
+                             copy_error);
+  if (!copy_error)
+  {
+    std::error_code remove_error;
+    if (!std::filesystem::remove(from, remove_error))
+      WARN_LOG_FMT(BRAWLBACK, "clip: {} could not be deleted after copying it", part);
+    return std::nullopt;
+  }
+  std::error_code remove_error;
+  std::filesystem::remove(to, remove_error);
+  return fmt::format("the finished video could not be named {} ({})", path, rename_error.message());
+}
 
 class Writer
 {
@@ -172,8 +224,11 @@ private:
     if (ok && !discard && !encoder->Finish())
       finish_error = encoder->Error();
     encoder.reset();
-    if (ok && !discard && finish_error.empty() && !File::Rename(part, m_path))
-      finish_error = "the finished video could not be named " + m_path;
+    if (ok && !discard && finish_error.empty())
+    {
+      if (auto name_error = NameFinished(part, m_path))
+        finish_error = *name_error;
+    }
     std::lock_guard lk(m_mutex);
     if (!finish_error.empty())
       m_error = finish_error;

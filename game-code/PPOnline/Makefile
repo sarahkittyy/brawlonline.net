@@ -190,6 +190,8 @@ screen_shake.o red_flash.o: CXXFLAGS += -Oz
 build.o layout.o: CXXFLAGS += -Oz
 # What only some kinds of build have (source/variant, include/variant.h; 2026-11-17): the same.
 brawlex.o old_stage_select.o models_by_name.o other_fonts.o rebuild_rules.o restore_online.o word_buttons.o: CXXFLAGS += -Oz
+# P+'s stage soundbanks' tables put back (2026-12-06, bug #481): the same.
+sound_groups.o: CXXFLAGS += -Oz
 # The waiting room (2026-11-03): -O0 until a 2v2 party's pair room grew the plugin about 3.5 KB and
 # the biggest costume no longer loaded (test_online_big_costumes.py); at -Oz the plugin is back to
 # its size before (test_waiting_room.py, test_twos_pair_room.py).

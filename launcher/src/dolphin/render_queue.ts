@@ -6,8 +6,9 @@
 import type { ClipResolution } from "@common/clip_resolution";
 import type { HighlightPlayItem } from "@replays/highlights/types";
 import electronLog from "electron-log";
-import { mkdir, rename, stat, unlink } from "fs/promises";
+import { mkdir, stat, unlink } from "fs/promises";
 import path from "path";
+import { moveTree } from "utils/move_tree";
 
 import { concatMp4 } from "./mp4_concat";
 import type { RenderJobInfo, ReplayCommunication, ReplayPlaybackStatus } from "./types";
@@ -257,7 +258,8 @@ export class RenderQueue {
       if (pieces.length) {
         // One movie: the pieces joined (written as .part, then named), then gone.
         await (this.deps.concat ?? concatMp4)(pieces, `${output}.part`);
-        await rename(`${output}.part`, output);
+        // An antivirus scanning the new file holds it for a while (bug report #499).
+        await moveTree(`${output}.part`, output, { copyFallback: true, log: (m) => log.warn(m) });
         await Promise.all(pieces.map(removeOutput));
       }
       const size = await stat(output).then(

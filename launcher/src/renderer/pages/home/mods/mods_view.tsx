@@ -1238,6 +1238,8 @@ export const RoomPanel = ({
       Messages.rate(sync.rate ?? 0),
       Messages.duration(sync.eta_s),
     );
+  } else if (sync?.step === "writing") {
+    syncLine = Messages.sdSyncWriting(sync.total ? Math.floor(((sync.done ?? 0) * 100) / sync.total) : 0);
   }
   let title: ReactNode = Messages.yourRoom();
   if (room) {
@@ -1315,7 +1317,9 @@ export const RoomPanel = ({
             <LinearProgress
               variant="determinate"
               value={
-                sync?.step === "downloading" ? ((sync.done ?? 0) * 100) / (sync.total || 1) : (sync?.checked ?? 0) * 100
+                sync?.step === "downloading" || sync?.step === "writing"
+                  ? ((sync.done ?? 0) * 100) / (sync.total || 1)
+                  : (sync?.checked ?? 0) * 100
               }
             />
             <span>{syncLine}</span>

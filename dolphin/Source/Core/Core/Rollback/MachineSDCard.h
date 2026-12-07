@@ -353,7 +353,16 @@ public:
   // Guest, after a finished sync: writes the fetched chunks into the player's own image (made the
   // session card's size), so it is the session's card from now on, and records its hashes (`own`:
   // the image's before) as the hash cache. The player chose it ("overwrite local card").
-  bool WriteFetchedToImage(const ImageHashes& own, std::string* error);
+  // Gigabytes when the card's files moved, so it runs on a thread of its own and holds no lock of
+  // the card's while it writes (bug report #498): Deliver and ReadForPeer leave the card alone
+  // meanwhile. It writes from the card's end back to its start and cuts a bigger card to size
+  // last, so the card's FAT and first directories go last: a write cut short leaves the player's
+  // old card readable, and the next compare still finds its files where they were
+  // (FindMovedChunks). `progress` gets the bytes written; `cancel` stops it between chunks, false
+  // with "stopped".
+  bool WriteFetchedToImage(const ImageHashes& own, std::string* error,
+                           const std::atomic<bool>* cancel = nullptr,
+                           const HashProgress& progress = {});
 
   // Another player's request (any thread): the chunk as this machine has it before the session's
   // writes (its image where it matches the session's card, or fetched), or false when it has not
@@ -437,6 +446,8 @@ private:
   File::IOFile m_fetched_file;
   std::shared_ptr<Remote> m_remote;
   bool m_detached = false;
+  // WriteFetchedToImage runs: m_fetched_file and the image are its thread's alone.
+  bool m_writing = false;
 
   // Guest: the sync before the join (StartSync), its progress under m_fetch_mutex.
   std::thread m_sync_thread;

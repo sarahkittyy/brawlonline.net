@@ -257,6 +257,9 @@ export const ModsMessages = {
   sdSyncChecking: (percent: number) => `Checking your SD card… ${percent}%`,
   sdSyncDownloading: (percent: number, rate: string, eta: string) =>
     `Downloading the host's SD card… ${percent}% · ${rate} · ${eta} left`,
+  // Bug report #498: "Yes, and overwrite local card" writes the downloaded card into the player's
+  // own after the download (gigabytes when the card's files moved). New, for Sarah's review.
+  sdSyncWriting: (percent: number) => `Writing the host's SD card into yours… ${percent}%`,
   rate: (bytesPerSecond: number) =>
     bytesPerSecond >= 1024 * 1024
       ? `${(bytesPerSecond / 1024 ** 2).toFixed(1)} MB/s`
