@@ -1055,3 +1055,27 @@ engine for them:
   end with 0 desyncs, against a Dolphin and against another recomp. Build note: a recomp translated from a Rev 2
   disc's `main.dol` never gets past the boot (`DVDCompareDiskID mismatch ... 01 vs 02`: the runtime
   presents the disc as Rev 1); releases are built from Rev 1.
+
+## 39. Project+'s All-Star Versus froze at the stage select (bug report #511, 2026-12-07)
+
+BUHF#681 on v0.7.13: "emissary recomp crashes when booting all-star mode on P+". It is Versus > Special Versus with
+OTHER: ALL-STAR (a different fighter per stock): picking the stage froze the game for good (not responding; closed, the
+launcher logs exit 0xcfffffff). The reporter's two hang dumps (v0.7.8) and one made in the harness on the v0.7.13
+release have the game thread spinning in `func_806DEA48_pp`, Special Versus's sequence loop, its state stuck at 8.
+Solo > All-Star is fine.
+
+0x806DEE98, Brawl's Special Versus setup, is a Project+ code variant. P+ hooks it at 0x806DEFD4: under All-Star the
+hook saves r2-r31, walks the roster and, for a random slot, calls P+'s fighter pick at 0x805557F0 with
+`mflr r27; bl; mtlr r27`. That subroutine keeps its own return address in r8 across its call to `randi`
+(`mflr r8 ... bctrl ... mtlr r8 ... blr`) and returns the pick in r18/r19. The translator's check for the
+"bl over data, then mflr" idiom (an address fetch in hook bodies) took the unsaved `mflr r8` for that idiom, so the
+subroutine became part of the setup's variant and its `blr` the variant's return: the setup returned halfway with the
+hook's frame still on the stack and its saved registers never restored, and the sequence loop ran on them.
+
+Fixed in recomp windows-build 2a9dced (`Translator.Core/Disassembly/LinkRegisterScan.cs`, `PpcDisassembler.cs`,
+`CodeVariants.cs`): an `mflr rD` whose register goes back into lr (`mtlr rD`) before the code leaves is a subroutine.
+The `bl` stays a call, run in the interpreter until its `blr` with a full register sync around it, and the variant is
+still translated. With the shipped P+ spec only two variants change: 0x806DEE98 and 0x8077F9C4, the other caller of
+the same pick. Checked through the harness on the template's P+ card (netplay codeset): All-Star Versus, Fox against a
+random CPU on Final Destination, hung at the stage select on v0.7.13 (twice) and plays on a build with the fix, Fox
+losing stocks and coming back. Takes the next EmissaryRecomp release.
