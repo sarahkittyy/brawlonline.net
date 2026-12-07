@@ -28,6 +28,12 @@ export type PlayButtonsViewProps = {
    * A row none of them has is not there.
    */
   games?: { unranked?: React.ReactNode; ranked?: React.ReactNode; twos?: React.ReactNode };
+  /**
+   * A row's players as one number, searching and playing together ("4 in game"), in place of its ETA: the queues
+   * of games other than Project+, which are small (Sarah's board, 2026-12-07: "JUST 'X in game' and that includes
+   * queue and playing combined"). Absent: Project+'s ETA.
+   */
+  counts?: { unranked?: number; ranked?: number; twos?: number };
   /** Players searching 2v2 (`GET /v1/rooms` `queues.twos`); absent while unknown (logged out, the list not read yet). */
   twosQueue?: number;
   /** Players in a 2v2 match (`playing.twos`); absent while unknown or from an older server (then not shown). */
@@ -62,6 +68,7 @@ export const PlayButtonsView = ({
   twos = true,
   ranked = true,
   games,
+  counts,
   twosQueue,
   twosPlaying,
   etas,
@@ -81,7 +88,7 @@ export const PlayButtonsView = ({
       />
       {brawlback ? (
         <span className={styles.status}>
-          <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
+          <Status eta={etas?.unranked} count={counts?.unranked} testId="play-unranked-eta" />
           {"onChange" in brawlback ? (
             <BrawlbackToggle on={brawlback.on} disabled={starting != null} onChange={brawlback.onChange} />
           ) : (
@@ -91,11 +98,11 @@ export const PlayButtonsView = ({
         </span>
       ) : games?.unranked ? (
         <span className={styles.status}>
-          <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
+          <Status eta={etas?.unranked} count={counts?.unranked} testId="play-unranked-eta" />
           {games.unranked}
         </span>
       ) : (
-        <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
+        <Status eta={etas?.unranked} count={counts?.unranked} testId="play-unranked-eta" />
       )}
     </div>
     <BrawlbackLines brawlback={setUp(brawlback)} />
@@ -111,11 +118,11 @@ export const PlayButtonsView = ({
         />
         {games?.ranked ? (
           <span className={styles.status}>
-            <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
+            <Status eta={etas?.ranked} count={counts?.ranked} testId="play-ranked-eta" />
             {games.ranked}
           </span>
         ) : (
-          <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
+          <Status eta={etas?.ranked} count={counts?.ranked} testId="play-ranked-eta" />
         )}
       </div>
     )}
@@ -130,15 +137,21 @@ export const PlayButtonsView = ({
           testId="play-twos"
         />
         <span className={styles.status}>
-          {/* Kept in the layout while unknown, so the row does not move when the count comes in. */}
-          <span
-            className={styles.count}
-            data-testid="play-twos-count"
-            style={{ visibility: twosQueue == null ? "hidden" : undefined }}
-          >
-            {Messages.inQueue(twosQueue ?? 0)}
-            {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
-          </span>
+          {counts?.twos != null ? (
+            <span className={styles.count} data-testid="play-twos-count">
+              {Messages.inGame(counts.twos)}
+            </span>
+          ) : (
+            // Kept in the layout while unknown, so the row does not move when the count comes in.
+            <span
+              className={styles.count}
+              data-testid="play-twos-count"
+              style={{ visibility: twosQueue == null ? "hidden" : undefined }}
+            >
+              {Messages.inQueue(twosQueue ?? 0)}
+              {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
+            </span>
+          )}
           {games?.twos}
         </span>
       </div>
@@ -161,6 +174,16 @@ const BrawlbackLines = ({ brawlback }: { brawlback: ReturnType<typeof setUp> }) 
     </div>
   );
 };
+
+/** A row's status: its players as one number when given, else the stopwatch and the ETA. */
+const Status = ({ eta, count, testId }: { eta: number | null | undefined; count?: number; testId: string }) =>
+  count != null ? (
+    <span className={styles.count} data-testid={testId}>
+      {Messages.inGame(count)}
+    </span>
+  ) : (
+    <Eta seconds={eta} testId={testId} />
+  );
 
 /** The stopwatch and the ETA; nothing while it is unknown. */
 const Eta = ({ seconds, testId }: { seconds: number | null | undefined; testId: string }) => (

@@ -87,6 +87,23 @@ export const PlayButtons = React.memo(function PlayButtons({
     await play(queue);
   };
   const several = games != null && games.length > 1;
+  // A row's players as one number for any game but Project+ alone (its queues are small): each of the row's games'
+  // searches and matches (mm's `byGame`), a machine game's lobby players.
+  const byGame = uid && !query.isError ? query.data?.byGame : undefined;
+  const countOf = (queue: QueueTarget): number | undefined => {
+    const list = of(queue);
+    if (!games || list.length === 0 || (list.length === 1 && list[0].item.pplus)) {
+      return undefined;
+    }
+    const field = queue === QUEUE_RANKED ? "ranked" : queue === QUEUE_TWOS ? "twos" : "unranked";
+    return list.reduce((n, g) => {
+      if (!g.caps.online) {
+        return n + g.item.inQueue + g.item.inGame;
+      }
+      const c = byGame?.[g.caps.online.id];
+      return n + (c ? (c.queues[field] ?? 0) + (c.playing[field] ?? 0) : 0);
+    }, 0);
+  };
   const arts = (queue: QueueTarget) => {
     const list = of(queue);
     return list.length > 0 ? (
@@ -107,6 +124,11 @@ export const PlayButtons = React.memo(function PlayButtons({
         twos={games ? of(QUEUE_TWOS).length > 0 : game.twos}
         ranked={games ? of(QUEUE_RANKED).length > 0 : game.ranked}
         games={several ? { unranked: arts("unranked"), ranked: arts(QUEUE_RANKED), twos: arts(QUEUE_TWOS) } : undefined}
+        counts={
+          games
+            ? { unranked: countOf("unranked"), ranked: countOf(QUEUE_RANKED), twos: countOf(QUEUE_TWOS) }
+            : undefined
+        }
         // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown.
         twosQueue={queues ? queues.twos ?? 0 : undefined}
         twosPlaying={playing?.twos}

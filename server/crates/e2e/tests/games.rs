@@ -16,7 +16,6 @@ use mmclient::{SearchOptions, SearchResult, Status};
 use serde_json::{json, Value};
 
 const COBALT: &str = "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f";
-const PEX: &str = "P+Ex:812d2df3a26681ce57c335c54e675a8a";
 /// Cobalt 1.34's stages (`config/games.json`): its five starters, their partners, its counterpicks.
 const COBALT_STAGES: [u16; 15] = [1, 46, 33, 25, 74, 19, 42, 7, 4, 2, 76, 12, 35, 68, 30];
 const WAIT: Duration = Duration::from_secs(5);
@@ -111,15 +110,12 @@ async fn a_mod_meets_only_its_own_build_in_unranked() {
         (Some(match_id.as_str()), Some("unranked"), Some("cobalt-1.34"))
     );
 
-    // A build mm does not know, and Ranked on a mod that does not list it: refused with what to do.
+    // A build mm does not know: refused with what to do. (A mode a game's switch has off is mm's engine
+    // test a_build_mm_does_not_know_and_a_mode_a_mod_does_not_play_are_refused: every game of the
+    // repo's table plays every mode since 2026-12-07, docs/design/every-game.md.)
     let other = search(unranked(&stack, &u[1].1, "Cobalt:00000000000000000000000000000000", 3)).await;
     assert_eq!(other.status, Status::CreateError, "{other:?}");
     assert_eq!(other.error.as_deref(), Some("This version of Cobalt\ncan't play online here yet."));
-    let mut ranked = unranked(&stack, &u[1].1, PEX, 3);
-    ranked.mode = 0;
-    let r = search(ranked).await;
-    assert_eq!(r.status, Status::CreateError, "{r:?}");
-    assert_eq!(r.error.as_deref(), Some("Ranked isn't on Project+ Ex 1.8 yet."));
     stack.shutdown().await;
 }
 

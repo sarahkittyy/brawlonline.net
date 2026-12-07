@@ -1109,6 +1109,16 @@ pub struct MmStatus {
     /// from `queue_searches`; mm never sends it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queue_eta: Option<QueueEta>,
+    /// The queues and the players in matches per game, by the build's id in mm's games table
+    /// (`pplus` for Project+): Home's game chips show a game's own counts (docs/design/every-game.md).
+    /// Absent from an older mm.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub by_game: std::collections::BTreeMap<String, GameCounts>,
+    /// The modes each game of mm's games table plays now (`ranked`, `unranked`, `direct`, `teams`,
+    /// `twos`), by its id (`pplus` for Project+): the table's `modes` are each game's switch, and
+    /// the launcher shows only these (docs/design/every-game.md). Absent from an older mm.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub game_modes: std::collections::BTreeMap<String, Vec<String>>,
     /// The players searching Unranked, Ranked or 2v2. Internal, as [`MmStatus::members`]: accounts
     /// tells each launcher its own player's search (`queue` on the social stream) and never
     /// serves the list.
@@ -1255,6 +1265,14 @@ pub struct QueueCounts {
     /// The 2v2 queue (2026-11-02). Absent from an older mm: zero.
     #[serde(default)]
     pub twos: usize,
+}
+
+/// One game's searches and players in matches ([`MmStatus::by_game`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GameCounts {
+    pub queues: QueueCounts,
+    pub playing: QueueCounts,
 }
 
 /// One room player's room, for [`MmStatus::members`].

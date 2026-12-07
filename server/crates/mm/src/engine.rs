@@ -1236,7 +1236,43 @@ impl Engine {
             your_room: None,
             friend_rooms: self.rooms.friend_rooms(200),
             queue_eta: None,
+            by_game: self.counts_by_game(),
+            game_modes: self
+                .cfg
+                .games
+                .all()
+                .iter()
+                .map(|g| (g.id.clone(), self.cfg.games.mode_names(g)))
+                .collect(),
         }
+    }
+
+    /// [`MmStatus::by_game`]: each game's searches (its tickets' build) and players in matches
+    /// (its match's build), `pplus` for Project+'s.
+    fn counts_by_game(&self) -> std::collections::BTreeMap<String, common::rooms::GameCounts> {
+        let key = |g: &str| if g.is_empty() { "pplus".to_string() } else { g.to_string() };
+        let mut by: std::collections::BTreeMap<String, common::rooms::GameCounts> = Default::default();
+        for (mode, queue) in [(Mode::Unranked, &self.unranked), (Mode::Ranked, &self.ranked), (Mode::Twos, &self.twos)] {
+            for id in queue.iter() {
+                let Some(Conn { state: State::Waiting(w), .. }) = self.conns.get(id) else { continue };
+                let c = by.entry(key(&w.game)).or_default();
+                match mode {
+                    Mode::Unranked => c.queues.unranked += 1,
+                    Mode::Ranked => c.queues.ranked += 1,
+                    _ => c.queues.twos += 1,
+                }
+            }
+        }
+        for (id, mode, who) in self.chat.match_groups() {
+            let c = by.entry(key(self.live.match_game(id).unwrap_or(""))).or_default();
+            match mode {
+                Mode::Unranked => c.playing.unranked += who.len(),
+                Mode::Ranked => c.playing.ranked += who.len(),
+                Mode::Twos => c.playing.twos += who.len(),
+                _ => {}
+            }
+        }
+        by
     }
 
     /// A player as the queue box names them: their online connection's name and code, else their
@@ -7059,6 +7095,10 @@ mod tests {
         assert!(matches(&h.ticket_of(3, &u[2], "", 1, PEX)).is_empty());
         assert!(matches(&h.advance(Duration::from_secs(5))).is_empty());
         assert_eq!(h.e.waiting_count(), 3);
+        // Each game's own counts for Home's chips (MmStatus::by_game), P+'s as `pplus`.
+        let by = h.e.status(Utc::now()).by_game;
+        let searching = |g: &str| by.get(g).map(|c| c.queues.unranked);
+        assert_eq!((searching("pplus"), searching("cobalt-1.34"), searching("pex-1.8")), (Some(1), Some(1), Some(1)));
         // A second Cobalt player: Cobalt's match, with Cobalt's stages and rules.
         let out = h.ticket_of(4, &u[3], "", 1, COBALT);
         let m = matches(&out);
@@ -7090,7 +7130,16 @@ mod tests {
 
     #[test]
     fn a_build_mm_does_not_know_and_a_mode_a_mod_does_not_play_are_refused() {
-        let mut h = Harness::new(default_rules());
+        // The table's `modes` are each game's switch (docs/design/every-game.md): P+Ex with Ranked and 2v2 off.
+        let mut cfg = default_rules();
+        let mut table: serde_json::Value = serde_json::from_str(crate::games::DEFAULT_GAMES).unwrap();
+        for g in table["games"].as_array_mut().unwrap() {
+            if g["id"] == "pex-1.8" {
+                g["modes"] = json!(["direct", "unranked", "teams"]);
+            }
+        }
+        cfg.games = crate::games::Games::parse(&table.to_string()).unwrap();
+        let mut h = Harness::new(cfg);
         let u = h.users(2);
         for c in 1..=8 {
             h.connect(c, 41000 + c as u16);
@@ -7109,7 +7158,7 @@ mod tests {
             assert!(disconnected(&out, conn + 3));
         }
         assert_eq!((h.e.waiting_count(), h.e.online_count()), (0, 0));
-        // Ranked is P+'s and the mods' that list it (not P+Ex's); the 2v2 queue is P+'s.
+        // A mode a game's switch has off is refused.
         let out = h.ticket_of(7, &u[0], "", 0, PEX);
         assert_eq!(sent(&out, 7)[0]["error"], "Ranked isn't on Project+ Ex 1.8 yet.");
         let out = h.ticket_of(8, &u[1], "", 5, PEX);

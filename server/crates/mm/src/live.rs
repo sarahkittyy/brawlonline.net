@@ -671,6 +671,11 @@ impl LiveBook {
     /// How far match `match_id`'s set is, for the launcher's queue box (`MmStatus::matched`):
     /// `None` when its stream is over (the set can't go on); game 1 at 0-0 for a match not
     /// streamed (yet).
+    /// The build a match is played on (mm's id; empty for P+), when the match is known.
+    pub fn match_game(&self, match_id: &str) -> Option<&str> {
+        self.matches.get(match_id).map(|m| m.game.as_str())
+    }
+
     pub fn match_progress(&self, match_id: &str) -> Option<MatchProgress> {
         let Some(m) = self.matches.get(match_id) else {
             return Some(MatchProgress { game: 1, ..Default::default() });

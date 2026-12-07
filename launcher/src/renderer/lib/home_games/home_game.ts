@@ -27,11 +27,25 @@ export function onlineGameOf(item: GameItem): OnlineGame | null {
   return catalogId ? ONLINE_GAMES.find((g) => g.catalogId === catalogId) ?? null : null;
 }
 
-export function gameCaps(item: GameItem): GameCaps {
+/**
+ * `serverModes`: the modes each game plays now as mm says (`GET /v1/rooms` `gameModes`; the games table's `modes`
+ * are each game's switch, changed on the server without a launcher release); the bundled table's before it answers.
+ */
+export function gameCaps(item: GameItem, serverModes?: Readonly<Record<string, readonly string[]>>): GameCaps {
   const online = onlineGameOf(item);
   if (!online) {
     // A machine game: Play is the search of its lobbies (docs/design/play-anything.md).
     return { online: null, unranked: true, ranked: false, twos: false, rooms: "lobby" };
+  }
+  const modes = serverModes?.[online.id];
+  if (modes) {
+    return {
+      online,
+      unranked: modes.includes("unranked"),
+      ranked: modes.includes("ranked"),
+      twos: modes.includes("twos"),
+      rooms: "pplus",
+    };
   }
   return { online, unranked: true, ranked: online.ranked, twos: online.twos, rooms: "pplus" };
 }

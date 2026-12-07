@@ -21,12 +21,12 @@ describe("online games (the logo's menu)", () => {
     expect(rankedGameParam("rex-0.5")).toBe("rex-0.5");
   });
 
-  it("gives the mods their own colour, their Games download, no 2v2 queue and Ranked where mm's table lists it", () => {
+  it("gives the mods their own colour, their Games download, and the modes mm's table lists (each game's switch)", () => {
     expect(ONLINE_GAMES.map((g) => [g.id, g.themeColor, g.catalogId, g.twos, g.ranked])).toEqual([
       ["pplus", undefined, undefined, true, true],
-      ["cobalt-1.34", "#058eaf", "cobalt-x", false, true],
-      ["rex-0.5", "#7b55bc", "rex", false, true],
-      ["vbrawl-v4", "#b8343a", "vbrawl", false, false],
+      ["cobalt-1.34", "#058eaf", "cobalt-x", true, true],
+      ["rex-0.5", "#7b55bc", "rex", true, true],
+      ["vbrawl-v4", "#b8343a", "vbrawl", true, true],
     ]);
     // Every build's name, also one the client can't switch to.
     expect(buildName("pex-1.8")).toBe("Project+ Ex 1.8");

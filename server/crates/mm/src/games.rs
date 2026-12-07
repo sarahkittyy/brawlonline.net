@@ -173,6 +173,21 @@ impl Games {
         id.is_empty() || id == self.games[0].id
     }
 
+    /// Every game of the table, P+ first.
+    pub fn all(&self) -> &[Game] {
+        &self.games
+    }
+
+    /// The modes a game plays, by name (MODE_NAMES' order): Home's Play rows show these
+    /// (docs/design/every-game.md: the table's `modes` are each game's switch).
+    pub fn mode_names(&self, game: &Game) -> Vec<String> {
+        [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos]
+            .into_iter()
+            .filter(|m| self.plays(game, *m))
+            .map(|m| m.name().to_string())
+            .collect()
+    }
+
     /// The mods of P+: every game but the default.
     pub fn mods(&self) -> impl Iterator<Item = &Game> {
         self.games[1..].iter()
@@ -295,14 +310,14 @@ mod tests {
         let g = Games::default();
         let (pplus, pex) = (g.get("pplus"), g.get("pex-1.8"));
         let (cobalt, rex) = (g.get("cobalt-1.34"), g.get("rex-0.5"));
+        // Every game plays every mode (Sarah's board, 2026-12-07: "i'd like them to all have the capability
+        // to play those modes"); the table's `modes` are each game's switch (docs/design/every-game.md).
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
-            assert!(g.plays(pplus, mode), "{mode:?}");
-            let mods = matches!(mode, Mode::Unranked | Mode::Direct | Mode::Teams);
-            assert_eq!(g.plays(pex, mode), mods, "{mode:?}");
-            // Cobalt and REX list Ranked too (docs/design/pplus-mods.md §8); 2v2 stays P+'s.
-            assert_eq!(g.plays(cobalt, mode), mods || mode == Mode::Ranked, "{mode:?}");
-            assert_eq!(g.plays(rex, mode), mods || mode == Mode::Ranked, "{mode:?}");
+            for game in [pplus, pex, cobalt, rex, g.get("vbrawl-v4")] {
+                assert!(g.plays(game, mode), "{} {mode:?}", game.id);
+            }
         }
+        assert_eq!(g.mode_names(rex), vec!["ranked", "unranked", "direct", "teams", "twos"]);
         // Their Ranked plays their own stages, never P+'s ids.
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
         assert_eq!(g.rules(cobalt, Mode::Ranked, &shared).starters, vec![1, 46, 33, 25, 74]);

@@ -9,7 +9,8 @@
       "id": "pex-1.8",
       "name": "Project+ Ex 1.8",
       "folder": "P+Ex",
-      "codes": ["812d2df3a26681ce57c335c54e675a8a", "1107eae3a660b2b98e6e2d535ef8730a"]
+      "codes": ["812d2df3a26681ce57c335c54e675a8a", "1107eae3a660b2b98e6e2d535ef8730a"],
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"]
     },
     {
       "id": "cobalt-1.34",
@@ -23,7 +24,7 @@
         "sssLine": [220, -137, 540, -177, 0.8],
         "cardPlates": [-22.6, 14.5, 4.3]
       },
-      "modes": ["ranked", "direct", "unranked", "teams"],
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"],
       "starters": [1, 46, 33, 25, 74],
       "counterpicks": [19, 42, 7, 4, 2, 76, 12, 35, 68, 30],
       "rulesets": {
@@ -59,7 +60,7 @@
         "cssBar": [-318, 330, 46, 378, -690, -390, 0, -707, -400, 387, -625, 455, 386, 1.0],
         "cssButtons": [[27, 187, 0, 8.85, 14.05, 21.3, 18.7], [160, 310, 0, 15.9, 23.1, 21.3, 18.7], [293, 443, 0, 24.7, 31.1, 21.3, 18.7], [411, 561, 0, 32.4, 38.4, 21.3, 18.7]]
       },
-      "modes": ["ranked", "direct", "unranked", "teams"],
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"],
       "starters": [1, 4, 41, 33, 46],
       "counterpicks": [12, 7, 35, 45],
       "rulesets": {
@@ -90,7 +91,7 @@
       "folder": "vBrawl",
       "codes": ["0e607171156a63ed32aa96fc3cbbf56c", "4e5d9791511d961420e08a787fc59b48"],
       "ownLauncher": true,
-      "modes": ["direct", "unranked", "teams"]
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"]
     }
   ]
 }

@@ -2,6 +2,7 @@ import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import { useEffect, useMemo, useRef } from "react";
 
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
+import { useRoomList } from "@/lib/social/use_room_list";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
@@ -32,15 +33,16 @@ export function useHomeGames(): HomeGames {
   const library = useLibrary();
   const starred = useGameChips((s) => s.starred);
   const tickedKeys = useGameChips((s) => s.ticked);
+  const serverModes = useRoomList().query.data?.gameModes;
   const chips = useMemo(
     () =>
       chipItems(library.items, starred).map((item): HomeGame => {
-        const caps = gameCaps(item);
+        const caps = gameCaps(item, serverModes);
         // Project+ has the launcher's own colour; a mod its games-table theme colour; other games the accent.
         const color = item.pplus ? DEFAULT_THEME_COLOR : caps.online?.themeColor;
         return { item, label: chipLabel(item), caps, ...(color ? { color } : {}) };
       }),
-    [library.items, starred],
+    [library.items, starred, serverModes],
   );
   const ticked = useMemo(
     () =>

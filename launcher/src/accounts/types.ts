@@ -443,6 +443,9 @@ export type RoomRuleset = {
  * `GET /v1/rooms`: players online (games running and logged in), the public rooms, the queues and
  * the players in their matches.
  */
+/** Searches or players in matches per queue (`GET /v1/rooms`). */
+export type QueueCounts = { unranked: number; ranked: number; twos?: number };
+
 export type RoomList = {
   online: number;
   /** Joinable first, then waiting before in game, then fuller first. */
@@ -458,6 +461,12 @@ export type RoomList = {
    * older server.
    */
   queueEta?: { unranked: number | null; ranked: number | null };
+  /** Each game's searches and players in matches, by mm's id (`pplus` for Project+; docs/design/every-game.md).
+   * Absent from an older server. */
+  byGame?: Record<string, { queues: QueueCounts; playing: QueueCounts }>;
+  /** The modes each game of mm's games table plays now, by its id (`pplus` for Project+): the table's `modes` are
+   * each game's switch (docs/design/every-game.md). Absent from an older server. */
+  gameModes?: Record<string, string[]>;
   updatedAt: string;
   /** Public Brawl Mods rooms (docs/design/brawl-mods.md §5), fuller first. Absent from an older server. */
   modRooms?: PublicModRoom[];
