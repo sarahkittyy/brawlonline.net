@@ -123,6 +123,8 @@ export type SearchGamesResult = {
   files: FileResult[];
   continuation: string | undefined;
   totalCount?: number;
+  /** First page: the builds the folder's games were played on, each once, whatever the filters (null: Project+'s). */
+  gameBuilds?: (string | null)[];
 };
 
 export interface ReplayService {

@@ -105,3 +105,11 @@
     white-space: nowrap;
   }
 }
+
+/* The game chips over the list, lined up with its toolbar (highlight_list.module.css .container). */
+.chips {
+  box-sizing: border-box;
+  max-width: 860px;
+  margin: 12px auto 0;
+  padding: 0 20px;
+}

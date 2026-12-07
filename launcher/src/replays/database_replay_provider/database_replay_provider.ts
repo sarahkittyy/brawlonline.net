@@ -71,6 +71,7 @@ export class DatabaseReplayProvider implements ReplayProvider {
     files: FileResult[];
     continuation: string | undefined;
     totalCount?: number;
+    gameBuilds?: (string | null)[];
   }> {
     // Increment request ID for this search
     const requestId = ++this.currentSearchRequestId;
@@ -103,9 +104,11 @@ export class DatabaseReplayProvider implements ReplayProvider {
 
     // Get total count on first page load (when there's no continuation)
     let totalCount: number | undefined;
+    let gameBuilds: (string | null)[] | undefined;
     if (continuationValue === null && nextIdInclusive === null) {
       const countStartTime = Date.now();
       totalCount = await GameRepository.countGames(this.db, folder ?? null, filters);
+      gameBuilds = await GameRepository.gameBuilds(this.db, folder ?? null);
       const countDuration = Date.now() - countStartTime;
       log.info(`[Request ${requestId}] Count query completed in ${countDuration}ms (found ${totalCount} games)`);
 
@@ -171,6 +174,7 @@ export class DatabaseReplayProvider implements ReplayProvider {
       files,
       continuation: newContinuation,
       totalCount,
+      ...(gameBuilds ? { gameBuilds } : {}),
     };
   }
 

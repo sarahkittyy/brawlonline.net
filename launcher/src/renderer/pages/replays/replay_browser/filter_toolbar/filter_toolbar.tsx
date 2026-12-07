@@ -38,7 +38,7 @@ export const FilterToolbar = (props: FilterToolbarProps) => {
   const resets = useReplayFilter((store) => store.resets);
   const sortBy = useReplayFilter((store) => store.sortBy);
   const hideShortGames = useReplayFilter((store) => store.hideShortGames);
-  const games = useReplayFilter((store) => store.games);
+  const hiddenGames = useReplayFilter((store) => store.hiddenGames);
   const setHideShortGames = useReplayFilter((store) => store.setHideShortGames);
   const setSortBy = useReplayFilter((store) => store.setSortBy);
   const sortDirection = useReplayFilter((store) => store.sortDirection);
@@ -77,7 +77,7 @@ export const FilterToolbar = (props: FilterToolbarProps) => {
     }
   }, [resets, debounceChange]);
 
-  // Reload when sort, hideShortGames, searchText or the games (the game chips) change (backend filters)
+  // Reload when sort, hideShortGames, searchText or the games left out (the game chips) change (backend filters)
   // Skip initial mount to avoid double-loading
   const isInitialMount = React.useRef(true);
   React.useEffect(() => {
@@ -86,7 +86,7 @@ export const FilterToolbar = (props: FilterToolbarProps) => {
       return;
     }
     presenter.loadFolder(currentFolder, true).catch(showError);
-  }, [sortBy, sortDirection, hideShortGames, storeSearchText, games]);
+  }, [sortBy, sortDirection, hideShortGames, storeSearchText, hiddenGames]);
 
   return (
     <div className={styles.bar}>

@@ -25,11 +25,13 @@ import type { ReplayPlayer } from "@replays/types";
 import React, { useEffect, useMemo, useState } from "react";
 
 import { ReplayPlayerSearch } from "@/components/player_search/replay_player_search";
+import { useReplayFilter } from "@/lib/hooks/use_replay_filter";
 import { useSetting } from "@/lib/hooks/use_settings";
 import { favoriteKey, useFavoriteHighlights } from "@/pages/replays/replay_file_stats/highlights/favorites";
 import type { HighlightEntry } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
 import { comboOfManyName, HighlightRows } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
 import { manualClipEntry, useManualClips } from "@/pages/replays/replay_file_stats/highlights/manual_clips";
+import { ReplayGameChips, replayGamesOf, replayShown } from "@/pages/replays/replay_game_chips";
 import { useServices } from "@/services";
 
 import { AllHighlightsMessages as Messages } from "./all_highlights_page.messages";
@@ -96,6 +98,8 @@ export const AllHighlightsPage = React.memo(() => {
   const [search, setSearch] = useState("");
   const [tagged, setTagged] = useState<ReplayPlayer[]>([]);
   const { favorites } = useFavoriteHighlights();
+  // The game chips (shared with the Replays tab): the games the highlights' replays were played on.
+  const hiddenGames = useReplayFilter((s) => s.hiddenGames);
   const { clips: manualClips } = useManualClips();
   // Favorites keeps the rows unstarred while it is open (starred again in a click), not moving the others up.
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
@@ -169,6 +173,13 @@ export const AllHighlightsPage = React.memo(() => {
       .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
       .map((c) => manualClipEntry(c, games.get(c.path)?.highlights))
       .filter((e) => whos.every((who) => hasPlayer(e.game, who)));
+    // The games the chips leave out.
+    if (hiddenGames.length > 0) {
+      const kept = (e: HighlightEntry) => replayShown(e.game.gameBuild, hiddenGames);
+      highlights = highlights.filter(kept);
+      clips = clips.filter(kept);
+      manual = manual.filter(kept);
+    }
     // (A replay that doesn't say which player recorded it is in neither mine nor my opponents'.)
     const attacker = (e: HighlightEntry) => (e.row.kind === "highlight" ? e.row.attackerPort : 0);
     if (view === "mine") {
@@ -204,7 +215,15 @@ export const AllHighlightsPage = React.memo(() => {
     highlights.sort(sort === "best" ? (a, b) => score(b) - score(a) || newest(a, b) : newest);
     clips.sort(newest);
     return [...highlights, ...clips, ...manual];
-  }, [games, sort, view, favorites, shown, whos, searching, manualClips]);
+  }, [games, sort, view, favorites, shown, whos, searching, manualClips, hiddenGames]);
+  const highlightGames = useMemo(
+    () =>
+      replayGamesOf([
+        ...[...games.values()].map((g) => g.highlights.gameBuild),
+        ...manualClips.map((c) => c.gameBuild ?? games.get(c.path)?.highlights.gameBuild),
+      ]),
+    [games, manualClips],
+  );
 
   const finding = progress != null && progress.done < progress.total;
   const searchWords = [...tagged.map((p) => p.connectCode), search.trim()].filter(Boolean).join(", ");
@@ -301,6 +320,11 @@ export const AllHighlightsPage = React.memo(() => {
                 variant={progress && finding ? "determinate" : "indeterminate"}
                 value={progress && progress.total ? (progress.done / progress.total) * 100 : 0}
               />
+            </div>
+          )}
+          {highlightGames.length > 1 && (
+            <div className={styles.chips}>
+              <ReplayGameChips games={highlightGames} />
             </div>
           )}
           <HighlightRows
