@@ -2,10 +2,12 @@ import type { BrawlbackJoinedRoom, BrawlbackMatch } from "@dolphin/brawlback/typ
 import type { QueueState, SocialPlayer } from "@social/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import type { HomeGame } from "@/lib/home_games/use_home_games";
+import type { GameItem } from "@/pages/home/mods/game_items";
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
 
-import { BrawlbackMatchBox, BrawlbackRoomBox, QueueBoxView } from "./queue_box";
+import { BrawlbackMatchBox, BrawlbackRoomBox, LauncherSearchBoxView, QueueBoxView } from "./queue_box";
 
 const queryClient = new QueryClient();
 // The searching box reads the hour's ETA from the room list; the stories give it one, so nothing is fetched.
@@ -82,6 +84,28 @@ export const SearchingAlsoOnBrawlback = () => (
 );
 
 /** A match from our own matchmaking, as before. */
+const game = (key: string, name: string): HomeGame => ({
+  item: { key, name, pplus: key === "game:pplus", inQueue: 0, inGame: 0, starred: true, lastPlayed: 0 } as GameItem,
+  label: name,
+  caps: { online: null, unranked: true, ranked: true, twos: false, rooms: "pplus" },
+});
+/** A search of several games from the launcher (docs/design/every-game.md §6). */
+export const SearchingSeveralGames = () => (
+  <Pair>
+    {(folded) => (
+      <LauncherSearchBoxView
+        search={{
+          mode: "ranked",
+          games: [game("game:pplus", "Project+"), game("catalog:rex", "REX"), game("catalog:cobalt-x", "Cobalt X")],
+          since: Date.now() - 47_000,
+          coversUrl: null,
+        }}
+        folded={folded}
+        onCancel={() => undefined}
+      />
+    )}
+  </Pair>
+);
 export const Playing = () => <Pair>{(folded) => <QueueBoxView queue={playing} folded={folded} />}</Pair>;
 
 /** A match Brawlback made: our game is closing, then Brawlback's Dolphin starts. */
