@@ -94,8 +94,14 @@ const Info<bool> GFX_TEXFMT_OVERLAY_ENABLE{{System::GFX, "Settings", "TexFmtOver
 const Info<bool> GFX_TEXFMT_OVERLAY_CENTER{{System::GFX, "Settings", "TexFmtOverlayCenter"}, false};
 const Info<bool> GFX_ENABLE_WIREFRAME{{System::GFX, "Settings", "WireFrame"}, false};
 const Info<bool> GFX_DISABLE_FOG{{System::GFX, "Settings", "DisableFog"}, false};
+// Brawl Online: borderless by default (upstream: exclusive). Leaving or entering D3D/Vulkan
+// exclusive fullscreen happens on the video thread, and DXGI's SetFullscreenState then waits for
+// the UI thread to answer messages sent to the render window. Any untimed wait of the UI thread on
+// the emulation at that moment (a save state's PauseAndLock in bug report #457, a focus pause in
+// #62, the stop in #92 and #86) hung Dolphin for good. A borderless window covering the screen is
+// presented by independent flip, as fast as exclusive (docs/design/brawl-online-core.md).
 const Info<bool> GFX_BORDERLESS_FULLSCREEN{{System::GFX, "Settings", "BorderlessFullscreen"},
-                                           false};
+                                           true};
 const Info<bool> GFX_ENABLE_VALIDATION_LAYER{{System::GFX, "Settings", "EnableValidationLayer"},
                                              false};
 
