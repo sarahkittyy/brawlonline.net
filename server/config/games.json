@@ -80,6 +80,17 @@
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "hazardStages": [7]}
         }
       }
+    },
+    {
+      "id": "vbrawl-v4",
+      "name": "vBrawl V4",
+      "onlineName": "vBrawl Online",
+      "themeColor": "#b8343a",
+      "catalogId": "vbrawl",
+      "folder": "vBrawl",
+      "codes": ["0e607171156a63ed32aa96fc3cbbf56c", "4e5d9791511d961420e08a787fc59b48"],
+      "ownLauncher": true,
+      "modes": ["direct", "unranked", "teams"]
     }
   ]
 }
