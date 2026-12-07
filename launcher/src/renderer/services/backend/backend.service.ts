@@ -25,6 +25,7 @@ import type {
 } from "@accounts/types";
 import { Preconditions } from "@common/preconditions";
 import type { DolphinService, PlayKey } from "@dolphin/types";
+import type { LauncherSearchStatus } from "@social/types";
 import log from "electron-log";
 
 import type { AuthService } from "../auth/types";
@@ -205,6 +206,10 @@ class AccountsBackendClient implements BackendService {
 
   async cancelSearch(): Promise<void> {
     await this._api.cancelSearch(this._activeUid());
+  }
+
+  async searchStatus(): Promise<LauncherSearchStatus> {
+    return await this._api.searchStatus(this._activeUid());
   }
 
   async setRoomName(kind: RoomKind, name: string | null): Promise<string | null> {

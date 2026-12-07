@@ -1,3 +1,5 @@
+import type { LauncherSearchStatus } from "@social/types";
+
 import type { AccountsHttpClient } from "./client";
 import { AccountsHttpError } from "./client";
 import type { SessionStore } from "./session_store";
@@ -235,6 +237,10 @@ export class AccountsManager {
 
   cancelSearch(uid: string): Promise<AccountsResult<void>> {
     return this._withSession(uid, (token) => this.client.cancelSearch(token));
+  }
+
+  searchStatus(uid: string): Promise<AccountsResult<LauncherSearchStatus>> {
+    return this._withSession(uid, (token) => this.client.searchStatus(token));
   }
 
   setRoomName(uid: string, kind: RoomKind, name: string | null): Promise<AccountsResult<string | null>> {

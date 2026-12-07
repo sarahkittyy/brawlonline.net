@@ -494,8 +494,12 @@ async fn entry(state: &AppState, id: &str) -> ApiResult<LiveEntry> {
     status.live.into_iter().find(|e| e.id == id).ok_or_else(ended)
 }
 
-/// `GET /v1/live`: the live games, newest first, each with its spectator count.
-pub async fn list(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<serde_json::Value>> {
+/// `GET /v1/live`: the live games, newest first, each with its spectator count. A mod's games only with `?builds=1`.
+pub async fn list(
+    State(state): State<AppState>,
+    Query(q): Query<ListQuery>,
+    headers: HeaderMap,
+) -> ApiResult<Json<serde_json::Value>> {
     let user = current_user(&state, &headers).await?;
     limit(&state, |l, now| l.live.check(&user.uid, now)).map_err(|wait| {
         ApiError::rate_limited(wait)
@@ -506,6 +510,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap) -> ApiResul
     let mut games: Vec<LiveEntry> = status
         .live
         .into_iter()
+        .filter(|e| watchable(e, q.builds))
         .map(|mut e| {
             e.spectators = Some(counts.get(&e.id).copied().unwrap_or(0) as u32);
             e
@@ -532,9 +537,18 @@ pub struct Placed {
     pub rank: Option<common::spectate::LiveRank>,
 }
 
-/// The Ranked ratings and ranks of the live games' placed players (a player still placing has
-/// neither, as on the leaderboard).
-async fn placed_ratings(pool: &sqlx::PgPool, games: &[LiveEntry]) -> sqlx::Result<HashMap<Uuid, Placed>> {
+/// A `ratings` row of a live player: uid, ladder, rating, stored rank and rating deviation.
+type LadderRow = (Uuid, String, f64, Option<i16>, Option<f64>);
+
+/// A live game's ladder: `ratings.game` of its build (`''` for Project+).
+fn ladder_of(e: &LiveEntry) -> String {
+    e.build.clone().unwrap_or_default()
+}
+
+/// The Ranked ratings and ranks of the live games' placed players in each game's own ladder (a mod's game shows its
+/// players' rank in that mod, games-review.md §8), by (player, ladder); a player still placing has neither, as on
+/// the leaderboard.
+async fn placed_ratings(pool: &sqlx::PgPool, games: &[LiveEntry]) -> sqlx::Result<HashMap<(Uuid, String), Placed>> {
     let mut uids: Vec<Uuid> =
         games.iter().flat_map(|g| &g.players).filter_map(|p| Uuid::parse_str(&p.uid).ok()).collect();
     uids.sort_unstable();
@@ -542,29 +556,36 @@ async fn placed_ratings(pool: &sqlx::PgPool, games: &[LiveEntry]) -> sqlx::Resul
     if uids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<(Uuid, f64, Option<i16>, Option<f64>)> = sqlx::query_as(
-        "SELECT uid, rating, rank, rd FROM ratings WHERE uid = ANY($1) AND sets_played >= $2 AND game = ''",
+    let mut ladders: Vec<String> = games.iter().map(ladder_of).collect();
+    ladders.sort_unstable();
+    ladders.dedup();
+    let rows: Vec<LadderRow> = sqlx::query_as(
+        "SELECT uid, game, rating, rank, rd FROM ratings WHERE uid = ANY($1) AND sets_played >= $2 AND game = ANY($3)",
     )
     .bind(&uids)
     .bind(common::ranked::PLACEMENT_SETS as i32)
+    .bind(&ladders)
     .fetch_all(pool)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(uid, rating, rank, rd)| {
+        .map(|(uid, game, rating, rank, rd)| {
             let rank = crate::ranked::RankView::of(crate::ranked::stored_tier(rank, rd).rank)
                 .map(|r| common::spectate::LiveRank { tier: r.tier.to_string(), division: r.division });
-            (uid, Placed { rating, rank })
+            ((uid, game), Placed { rating, rank })
         })
         .collect())
 }
 
-/// Every player gets their rating (none while placing) and their rank (null while placing).
-fn fill_ratings(games: &mut [LiveEntry], ratings: &HashMap<Uuid, Placed>) {
-    for p in games.iter_mut().flat_map(|g| &mut g.players) {
-        let placed = Uuid::parse_str(&p.uid).ok().and_then(|uid| ratings.get(&uid));
-        p.rating = placed.map(|r| r.rating);
-        p.rank = Some(placed.and_then(|r| r.rank.clone()));
+/// Every player gets their rating in the game's ladder (none while placing) and their rank (null while placing).
+fn fill_ratings(games: &mut [LiveEntry], ratings: &HashMap<(Uuid, String), Placed>) {
+    for g in games.iter_mut() {
+        let ladder = ladder_of(g);
+        for p in &mut g.players {
+            let placed = Uuid::parse_str(&p.uid).ok().and_then(|uid| ratings.get(&(uid, ladder.clone())));
+            p.rating = placed.map(|r| r.rating);
+            p.rank = Some(placed.and_then(|r| r.rank.clone()));
+        }
     }
 }
 
@@ -589,6 +610,23 @@ fn fill_flags(games: &mut [LiveEntry], flags: &HashMap<Uuid, String>) {
 pub struct WatchQuery {
     pub game: Option<u32>,
     pub chunk: Option<u32>,
+    /// The launcher plays a stream on its build's card ([`LiveEntry::build`]): see [`ListQuery::builds`].
+    #[serde(default)]
+    pub builds: Option<u8>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ListQuery {
+    /// `1`: the launcher plays a mod's stream on that build's card (`LiveEntry::build`, docs/design/every-game.md).
+    /// Launchers before it (0.2.34 and older) would play it on Project+'s card, so they are not given mods' games
+    /// (games-review.md §8).
+    #[serde(default)]
+    pub builds: Option<u8>,
+}
+
+/// Whether a launcher may watch this game: Project+'s, or a mod's when it plays builds ([`ListQuery::builds`]).
+fn watchable(e: &LiveEntry, builds: Option<u8>) -> bool {
+    e.build.as_deref().is_none_or(str::is_empty) || builds == Some(1)
 }
 
 /// A spectator's events; leaves the stream when the response is dropped.
@@ -627,6 +665,9 @@ pub async fn watch(
     let mut entry = entry(&state, &id).await?;
     if entry.players.iter().any(|p| p.uid == uid) {
         return Err(ApiError::forbidden("playing", "You're playing in this game."));
+    }
+    if !watchable(&entry, q.builds) {
+        return Err(ApiError::forbidden("update", "Update the launcher to watch this game."));
     }
     let resp = state.mm_status.open_live(&id, q.game, q.chunk).await.map_err(mm_unavailable)?;
     if resp.status() == reqwest::StatusCode::NOT_FOUND {
@@ -1068,7 +1109,13 @@ mod tests {
             ..Default::default()
         }];
         let gold = common::spectate::LiveRank { tier: "gold".into(), division: Some(2) };
-        fill_ratings(&mut games, &HashMap::from([(placed, Placed { rating: 1523.5, rank: Some(gold) })]));
+        fill_ratings(
+            &mut games,
+            &HashMap::from([
+                ((placed, String::new()), Placed { rating: 1523.5, rank: Some(gold) }),
+                ((placing, "cobalt-1.34".into()), Placed { rating: 1700.0, rank: None }),
+            ]),
+        );
         let ratings: Vec<_> = games[0].players.iter().map(|p| p.rating).collect();
         assert_eq!(ratings, [Some(1523.5), None, None]);
         let json = serde_json::to_value(&games[0].players).unwrap();
@@ -1080,6 +1127,26 @@ mod tests {
         // mm's entries have no rank key at all.
         let from_mm = serde_json::to_value(LivePlayer::default()).unwrap();
         assert!(from_mm.get("rank").is_none(), "{from_mm}");
+    }
+
+    /// A mod's game shows its players' rank in that mod, and only to launchers that play mods' streams.
+    #[test]
+    fn a_mods_game_has_its_own_ladder_and_needs_a_launcher_that_plays_builds() {
+        use common::spectate::LivePlayer;
+        let a = Uuid::from_bytes([1; 16]);
+        let player = |uid: Uuid| LivePlayer { uid: uid.to_string(), ..Default::default() };
+        let mut games = vec![
+            LiveEntry { players: vec![player(a)], ..Default::default() },
+            LiveEntry { players: vec![player(a)], build: Some("cobalt-1.34".into()), ..Default::default() },
+        ];
+        let at = |rating: f64| Placed { rating, rank: None };
+        fill_ratings(
+            &mut games,
+            &HashMap::from([((a, String::new()), at(1500.0)), ((a, "cobalt-1.34".into()), at(1800.0))]),
+        );
+        assert_eq!((games[0].players[0].rating, games[1].players[0].rating), (Some(1500.0), Some(1800.0)));
+        assert!(watchable(&games[0], None) && watchable(&games[0], Some(1)));
+        assert!(!watchable(&games[1], None) && watchable(&games[1], Some(1)));
     }
 
     #[test]

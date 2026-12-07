@@ -1,11 +1,17 @@
 import { QUEUE_RANKED, QUEUE_UNRANKED } from "@dolphin/hand_off_target";
+import type { SearchFound } from "@social/types";
 import log from "electron-log";
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 
 import { useAccount } from "@/lib/hooks/use_account";
-import { useOnlineGame } from "@/lib/hooks/use_online_game";
+import { useOnlineGame, useOnlineGameStore } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { useLauncherSearch } from "@/lib/queue/use_launcher_search";
+import {
+  LAUNCHER_SEARCH_CHECK_MS,
+  LAUNCHER_SEARCH_GIVE_UP_MS,
+  takeSearchFound,
+  useLauncherSearch,
+} from "@/lib/queue/use_launcher_search";
 import { setRoomJoiner } from "@/lib/social/join_room";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { arrivedRoom, PENDING_ROOM_MS, useSocial } from "@/lib/social/use_social";
@@ -32,7 +38,10 @@ export const SocialRoot = React.memo(function SocialRoot() {
   const { setGame } = useOnlineGame();
   const { backendService } = useServices();
   const launcherSearch = useLauncherSearch((s) => s.search != null);
+  const launcherSearchSince = useLauncherSearch((s) => s.search?.since ?? null);
   const gameQueue = useSocial((s) => s.state.queue != null);
+  // The launcher search matches acted on, by pair: the stream and GET /v1/me/search may both tell one.
+  const handledPairs = useRef(new Set<number>());
 
   // A friend's JOIN and the menus' "Join their room" go through the hand-off here.
   useEffect(() => {
@@ -65,6 +74,56 @@ export const SocialRoot = React.memo(function SocialRoot() {
     return () => clearTimeout(timer);
   }, [pendingRoom, showWarning]);
 
+  // The search of several games found someone: that game, on that mode's character select, where the player picks and
+  // searches; mm pairs the two first (docs/design/every-game.md §6).
+  const onSearchFound = useCallback(
+    async (event: SearchFound) => {
+      await takeSearchFound(event, {
+        handled: handledPairs.current,
+        game: () => useOnlineGameStore.getState().id,
+        setGame,
+        handOff: (mode) => handOff(mode === "ranked" ? QUEUE_RANKED : QUEUE_UNRANKED),
+        endPair: () =>
+          void backendService.cancelSearch().catch((e) => log.warn("Ending the launcher search's pair failed", e)),
+      });
+    },
+    [backendService, handOff, setGame],
+  );
+
+  // While the launcher searches, it asks the server now and then: a match or an end sent while the social stream was
+  // down would be lost. A search the server can't be asked about ends a while after the server's own limit.
+  useEffect(() => {
+    if (launcherSearchSince == null) {
+      return;
+    }
+    const timer = setInterval(() => {
+      const search = useLauncherSearch.getState().search;
+      if (search == null) {
+        return;
+      }
+      if (Date.now() - search.since > LAUNCHER_SEARCH_GIVE_UP_MS) {
+        useLauncherSearch.getState().set(null);
+        void backendService.cancelSearch().catch((e) => log.warn("Ending the launcher search failed", e));
+        return;
+      }
+      backendService
+        .searchStatus()
+        .then((status) => {
+          if (useLauncherSearch.getState().search?.since !== search.since) {
+            return;
+          }
+          if (status.state === "none") {
+            log.info("The launcher search ended on the server");
+            useLauncherSearch.getState().set(null);
+          } else if (status.state === "found") {
+            void onSearchFound(status.found);
+          }
+        })
+        .catch((e) => log.warn("Asking for the launcher search failed", e));
+    }, LAUNCHER_SEARCH_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [launcherSearchSince, backendService, onSearchFound]);
+
   useEffect(() => {
     return window.electron.social.onEvent((event) => {
       if (event.type === "invite-answer") {
@@ -79,17 +138,7 @@ export const SocialRoot = React.memo(function SocialRoot() {
           void handOff(event.player.connectCode);
         }
       } else if (event.type === "search-found") {
-        // The search of several games found someone: that game, on that mode's character select, where the player
-        // picks and searches; mm pairs the two first (docs/design/every-game.md §6).
-        useLauncherSearch.getState().set(null);
-        void (async () => {
-          try {
-            await setGame(event.game);
-          } catch (e) {
-            log.warn(`Switching to ${event.game} for a launcher search failed`, e);
-          }
-          await handOff(event.mode === "ranked" ? QUEUE_RANKED : QUEUE_UNRANKED);
-        })();
+        void onSearchFound(event);
       } else if (event.type === "search-ended") {
         useLauncherSearch.getState().set(null);
       } else if (event.type === "friend-accepted") {
@@ -101,7 +150,7 @@ export const SocialRoot = React.memo(function SocialRoot() {
         showWarning(Messages.banned());
       }
     });
-  }, [handOff, setGame, showInfo, showSuccess, showWarning]);
+  }, [handOff, onSearchFound, showInfo, showSuccess, showWarning]);
 
   // A search the game started (its own UI), or signing out, ends the launcher's: one search at a time.
   useEffect(() => {

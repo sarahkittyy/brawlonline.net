@@ -890,18 +890,29 @@ fn wait_for(excess: f64, step: f64, interval: Duration) -> f64 {
     (excess / step).ceil() * interval.as_secs_f64()
 }
 
-/// How long a launcher search's reserved pair holds (`Input::SearchPairs`): both games boot and their players pick
-/// a character in that time; after it they search as anyone does.
-const SEARCH_PAIR_HOLD: Duration = Duration::from_secs(180);
+// How long a launcher search's reserved pair holds (`Input::SearchPairs`).
+use common::db::SEARCH_PAIR_HOLD;
 
 /// A player's reserved partner of a launcher search (`Engine::reserved`).
 #[derive(Debug, Clone)]
 struct Reserved {
+    /// The pair's id (`search_pairs.id`).
+    pair: i64,
     partner: Uuid,
     mode: Mode,
     /// mm's id of the build, empty for P+ (as `Waiting::game`).
     game: String,
     until: Instant,
+}
+
+/// Whether a reserved pair, both searching, may play now ([`Engine::hold_check`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HoldCheck {
+    Pair,
+    /// Not yet: a wait (region, ping limit, rematch hold) that widens in the hold's time.
+    Wait,
+    /// Never in the hold's time: it ends, and both search with anyone.
+    Never,
 }
 
 fn pair_key(a: Uuid, b: Uuid) -> (Uuid, Uuid) {
@@ -1266,6 +1277,11 @@ impl Engine {
                 .iter()
                 .map(|g| (g.id.clone(), self.cfg.games.mode_names(g)))
                 .collect(),
+            ranked_band: Some(common::rooms::RankedBand {
+                band: self.cfg.ranked_band,
+                step: self.cfg.ranked_band_step,
+                step_secs: self.cfg.ranked_band_interval.as_secs_f64(),
+            }),
         }
     }
 
@@ -1438,12 +1454,28 @@ impl Engine {
                         "ranked" => Mode::Ranked,
                         _ => continue,
                     };
-                    let game = if p.game == "pplus" { String::new() } else { p.game.clone() };
-                    let until = now + SEARCH_PAIR_HOLD;
-                    for (x, y) in [(p.uid_a, p.uid_b), (p.uid_b, p.uid_a)] {
-                        self.reserved.insert(x, Reserved { partner: y, mode, game: game.clone(), until });
+                    if p.ended {
+                        // A player cancelled, or their launcher could not hand the game off: both search with
+                        // anyone at once.
+                        self.end_hold(p.id, "ended by a launcher");
+                        self.pair_queue(mode, now, wall, &mut out);
+                        continue;
                     }
-                    tracing::info!(a = %p.uid_a, b = %p.uid_b, mode = mode.name(), game = %p.game, "launcher search pair reserved");
+                    // What is left of its hold (a restarted mm reads the pairs still holding).
+                    let left = SEARCH_PAIR_HOLD.saturating_sub(Duration::from_secs_f64(p.age_secs.max(0.0)));
+                    if left.is_zero() {
+                        continue;
+                    }
+                    let game = if p.game == "pplus" { String::new() } else { p.game.clone() };
+                    let until = now + left;
+                    for (x, y) in [(p.uid_a, p.uid_b), (p.uid_b, p.uid_a)] {
+                        // A player's newer pair replaces their older one; that one's partner is free again.
+                        if let Some(old) = self.reserved.get(&x).map(|r| r.pair).filter(|old| *old != p.id) {
+                            self.end_hold(old, "replaced by a newer pair");
+                        }
+                        self.reserved.insert(x, Reserved { pair: p.id, partner: y, mode, game: game.clone(), until });
+                    }
+                    tracing::info!(a = %p.uid_a, b = %p.uid_b, mode = mode.name(), game = %p.game, left = left.as_secs(), "launcher search pair reserved");
                     // Both may be searching already.
                     self.pair_queue(mode, now, wall, &mut out);
                 }
@@ -2763,6 +2795,7 @@ impl Engine {
 
     /// Pairs the tickets of a queue (Unranked or Ranked) until no pair is possible.
     fn pair_queue(&mut self, mode: Mode, now: Instant, wall: DateTime<Utc>, out: &mut Vec<Output>) {
+        self.end_impossible_holds(mode, now);
         while let Some((a, b, failures)) = self.next_queue_pair(mode, now) {
             let (ua, ub) = match (self.conns.get(&a), self.conns.get(&b)) {
                 (Some(Conn { state: State::Waiting(x), .. }), Some(Conn { state: State::Waiting(y), .. })) => {
@@ -2787,6 +2820,84 @@ impl Engine {
                 let before = self.last_opponent.get(&x).map(|l| (l.opponent, l.at, l.in_a_row));
                 self.last_opponent.insert(x, LastOpponent { opponent: y, at: now, in_a_row, before });
             }
+        }
+    }
+
+    /// Ends a launcher search's pair (`Input::SearchPairs`): its two players search with anyone again.
+    fn end_hold(&mut self, pair: i64, why: &str) {
+        let before = self.reserved.len();
+        self.reserved.retain(|_, r| r.pair != pair);
+        if self.reserved.len() != before {
+            tracing::info!(pair, why, "launcher search pair ended");
+        }
+    }
+
+    /// A ticket's launcher search hold in this queue: its reserved partner, while the hold lasts, when it is for this
+    /// mode and the ticket's game. A hold for another mode or game keeps nobody from anyone here.
+    fn hold_of(&self, mode: Mode, now: Instant, w: &Waiting) -> Option<&Reserved> {
+        self.reserved.get(&w.user.uid).filter(|r| r.until > now && r.mode == mode && r.game == w.game)
+    }
+
+    /// Whether a reserved pair, both searching that game, may play now: the rules of any pair of the queue
+    /// ([`Engine::next_queue_pair`]) but the rating band, which accounts checked as it paired them (Ranked's). Games
+    /// that cannot play each other, a Ranked pair kept apart (#226), one that could not connect, a ping above the
+    /// queue's highest limit or a rematch hold longer than the hold has left never pair: the hold ends.
+    fn hold_check(&self, mode: Mode, now: Instant, wa: &Waiting, wb: &Waiting, until: Instant) -> HoldCheck {
+        let ranked = mode == Mode::Ranked;
+        let key = pair_key(wa.user.uid, wb.user.uid);
+        if wa.client.netcode != wb.client.netcode
+            || (ranked && self.ranked_avoid.contains_key(&key))
+            || self
+                .unconnectable
+                .get(&key)
+                .is_some_and(|at| now.saturating_duration_since(*at) < self.cfg.unconnectable_hold)
+        {
+            return HoldCheck::Never;
+        }
+        let waited = |w: &Waiting| now.saturating_duration_since(w.since);
+        let shorter = waited(wa).min(waited(wb));
+        let left = until.saturating_duration_since(now);
+        let ping = wa.loc.zip(wb.loc).map(|(la, lb)| estimate_rtt_ms(la, lb));
+        let max_ping = if ranked { self.cfg.ranked_ping_limit_max } else { self.cfg.ping_limit_max };
+        let rematch = self.rematch_hold(now, wa.user.uid, wb.user.uid);
+        if ping.is_some_and(|p| p > max_ping) || rematch.saturating_sub(shorter) > left {
+            return HoldCheck::Never;
+        }
+        let widened = |w: &Waiting| waited(w) >= self.cfg.region_widen;
+        if (wa.region != wb.region && !widened(wa) && !widened(wb))
+            || ping.is_some_and(|p| p > self.ping_limit(ranked, shorter))
+            || shorter < rematch
+        {
+            return HoldCheck::Wait;
+        }
+        HoldCheck::Pair
+    }
+
+    /// Ends the holds of this queue's reserved pairs, both searching, that can never pair ([`HoldCheck::Never`]),
+    /// and forgets the holds that are over.
+    fn end_impossible_holds(&mut self, mode: Mode, now: Instant) {
+        self.reserved.retain(|_, r| r.until > now);
+        if self.reserved.is_empty() {
+            return;
+        }
+        let waiting: Vec<&Waiting> = self
+            .queue(mode)
+            .iter()
+            .filter_map(|id| match self.conns.get(id) {
+                Some(Conn { state: State::Waiting(w), .. }) => Some(w),
+                _ => None,
+            })
+            .collect();
+        let mut never = Vec::new();
+        for wa in &waiting {
+            let Some(r) = self.hold_of(mode, now, wa) else { continue };
+            let Some(wb) = waiting.iter().find(|wb| wb.user.uid == r.partner && wb.game == wa.game) else { continue };
+            if self.hold_check(mode, now, wa, wb, r.until) == HoldCheck::Never {
+                never.push(r.pair);
+            }
+        }
+        for pair in never {
+            self.end_hold(pair, "they can't play each other");
         }
     }
 
@@ -2929,23 +3040,21 @@ impl Engine {
         let waited = |w: &Waiting| now.saturating_duration_since(w.since);
         let widened = |w: &Waiting| waited(w) >= self.cfg.region_widen;
         // A reserved pair (a launcher search accounts paired) that are both searching that game: each other
-        // first, whatever their region, ping or ratings (their search already matched them).
-        let reserved = |w: &Waiting| self.reserved.get(&w.user.uid).filter(|r| r.until > now);
+        // first, by the queue's rules but the rating band (accounts checked it).
+        let held = |w: &Waiting| self.hold_of(mode, now, w);
         for (i, (a, wa)) in queue.iter().enumerate() {
-            let Some(r) = reserved(wa) else { continue };
-            if r.mode != mode || r.game != wa.game {
-                continue;
-            }
-            if let Some((b, _)) = queue[i + 1..]
-                .iter()
-                .find(|(_, wb)| wb.user.uid == r.partner && wb.game == wa.game && wb.client.netcode == wa.client.netcode)
-            {
+            let Some(r) = held(wa) else { continue };
+            if let Some((b, _)) = queue[i + 1..].iter().find(|(_, wb)| {
+                wb.user.uid == r.partner
+                    && wb.game == wa.game
+                    && self.hold_check(mode, now, wa, wb, r.until) == HoldCheck::Pair
+            }) {
                 return Some((*a, *b, 0));
             }
         }
         for (i, (a, wa)) in queue.iter().enumerate() {
-            // A reserved player waits for their partner (until the reservation ends).
-            if reserved(wa).is_some() {
+            // A reserved player waits for their partner (until the hold ends), in this mode and game only.
+            if held(wa).is_some() {
                 continue;
             }
             // (ticket, how good the pair is: lower is better); the first of equals wins.
@@ -2955,7 +3064,7 @@ impl Engine {
                 if wa.user.uid == wb.user.uid {
                     continue;
                 }
-                if reserved(wb).is_some() {
+                if held(wb).is_some() {
                     continue;
                 }
                 // Games that cannot play each other (`ClientBuild::netcode`) wait for their own.
@@ -5086,6 +5195,8 @@ mod tests {
             uid_b: u[1].uid,
             mode: "ranked".into(),
             game: "pplus".into(),
+            age_secs: 0.0,
+            ended: false,
         }]));
         assert!(matches(&h.ranked(1, &u[0])).is_empty());
         // 20 apart, but u[0] waits for its partner.
@@ -5094,6 +5205,90 @@ mod tests {
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
         assert!(h.e.reserved.is_empty(), "made: it holds no more");
+    }
+
+    fn search_pair(id: i64, a: &MmUser, b: &MmUser, mode: &str, age_secs: f64, ended: bool) -> Input {
+        Input::SearchPairs(vec![common::db::SearchPair {
+            id,
+            uid_a: a.uid,
+            uid_b: b.uid,
+            mode: mode.into(),
+            game: "pplus".into(),
+            age_secs,
+            ended,
+        }])
+    }
+
+    /// A launcher search's hold is for its mode and game only (games-review.md §11): a Ranked pair's player who
+    /// searches Unranked meets anyone there.
+    #[test]
+    fn a_launcher_search_hold_keeps_nobody_from_another_mode() {
+        let mut h = Harness::new(default_rules());
+        let u = h.rated(&[1400.0, 1900.0, 1420.0]);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        h.input(search_pair(1, &u[0], &u[1], "ranked", 0.0, false));
+        assert!(matches(&h.unranked(1, &u[0])).is_empty());
+        let m = matches(&h.unranked(3, &u[2]));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
+    }
+
+    /// A pair a launcher ended (a cancel, a failed hand-off) holds no more: the waiting player meets anyone at once.
+    #[test]
+    fn a_launcher_search_hold_ends_when_a_launcher_ends_it() {
+        let mut h = Harness::new(default_rules());
+        let u = h.rated(&[1400.0, 1900.0, 1420.0]);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        h.input(search_pair(1, &u[0], &u[1], "ranked", 0.0, false));
+        assert!(matches(&h.ranked(1, &u[0])).is_empty());
+        assert!(matches(&h.ranked(3, &u[2])).is_empty());
+        let m = matches(&h.input(search_pair(1, &u[0], &u[1], "ranked", 2.0, true)));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
+        assert!(h.e.reserved.is_empty());
+    }
+
+    /// A restarted mm reads the pairs still in their hold, and holds them only for what is left of it.
+    #[test]
+    fn a_launcher_search_pair_holds_only_what_is_left_of_its_hold() {
+        let mut h = Harness::new(default_rules());
+        let u = h.rated(&[1400.0, 1900.0, 1420.0, 1410.0]);
+        for c in 1..=4 {
+            h.connect(c, 41000 + c as u16);
+        }
+        // Made longer ago than the hold: nothing.
+        h.input(search_pair(1, &u[0], &u[1], "ranked", 181.0, false));
+        assert!(h.e.reserved.is_empty());
+        // 170 s ago: 10 s left.
+        h.input(search_pair(2, &u[2], &u[1], "ranked", 170.0, false));
+        assert!(matches(&h.ranked(3, &u[2])).is_empty());
+        assert!(matches(&h.ranked(4, &u[3])).is_empty(), "held for its partner");
+        let m = matches(&h.advance(Duration::from_secs(11)));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[2].uid, u[3].uid));
+    }
+
+    /// A reserved Ranked pair kept apart (#226) never plays: once both search, the hold ends and each meets anyone.
+    #[test]
+    fn a_launcher_search_pair_kept_apart_in_ranked_is_not_held() {
+        let mut h = Harness::new(default_rules());
+        let u = h.rated(&[1400.0, 1900.0, 1420.0]);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        let now = h.now;
+        h.e.ranked_avoid.insert(pair_key(u[0].uid, u[1].uid), now);
+        h.input(search_pair(1, &u[0], &u[1], "ranked", 0.0, false));
+        assert!(matches(&h.ranked(1, &u[0])).is_empty());
+        assert!(matches(&h.ranked(3, &u[2])).is_empty(), "held until its partner searches");
+        let m = matches(&h.ranked(2, &u[1]));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
+        assert!(h.e.reserved.is_empty());
     }
 
     #[test]

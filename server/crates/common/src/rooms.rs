@@ -1128,6 +1128,27 @@ pub struct MmStatus {
     /// searches again or their game leaves the online CSS). Internal, as [`MmStatus::searching`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub matched: Vec<QueueMatch>,
+    /// Ranked's rating band as mm runs it (`MM_RANKED_BAND*`). Internal: accounts pairs the launchers' searches of
+    /// several games by it (`accounts/src/search.rs`) and never serves it. Absent from an older mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ranked_band: Option<RankedBand>,
+}
+
+/// [`MmStatus::ranked_band`]: the largest rating gap of a Ranked pair at first, widened by `step` for every
+/// `step_secs` the longer-waiting of the two has waited.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RankedBand {
+    pub band: f64,
+    pub step: f64,
+    pub step_secs: f64,
+}
+
+impl Default for RankedBand {
+    /// mm's defaults.
+    fn default() -> Self {
+        RankedBand { band: 150.0, step: 50.0, step_secs: 10.0 }
+    }
 }
 
 /// [`MmStatus::queue_eta`]: per queue, the median wait in seconds of the current UTC hour of the

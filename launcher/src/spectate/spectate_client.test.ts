@@ -150,7 +150,7 @@ class FakeServer {
   private close?: () => void;
 
   fetch: typeof fetch = (async (url: string) => {
-    if (url.endsWith("/v1/live")) {
+    if (url.endsWith("/v1/live?builds=1")) {
       return new Response(JSON.stringify(this.list), { status: 200 });
     }
     this.watchUrls.push(url);
@@ -229,7 +229,7 @@ describe("SpectateClient", () => {
     await connected(server, 1);
     server.send({ type: "welcome", stream: { ...server.list.games[0], spectators: 3 }, you: ME, chat: [] });
     expect(await watching).toEqual({ ok: true });
-    expect(server.watchUrls[0]).toBe(`http://accounts/v1/live/${STREAM}/watch?game=1&chunk=0`);
+    expect(server.watchUrls[0]).toBe(`http://accounts/v1/live/${STREAM}/watch?game=1&chunk=0&builds=1`);
     expect(client.getState()).toMatchObject({ status: "watching", stream: STREAM, spectators: 3 });
 
     server.send({ type: "game", game: 1, number: 1, uid: UID });
@@ -276,7 +276,7 @@ describe("SpectateClient", () => {
     server.send({ type: "chunk", game: 1, i: 1, b: frms(600, 60).toString("base64") });
     server.end();
     await connected(server, 2);
-    expect(server.watchUrls.at(-1)).toBe(`http://accounts/v1/live/${STREAM}/watch?game=1&chunk=2`);
+    expect(server.watchUrls.at(-1)).toBe(`http://accounts/v1/live/${STREAM}/watch?game=1&chunk=2&builds=1`);
     client.stop();
   });
 

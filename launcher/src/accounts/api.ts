@@ -37,6 +37,7 @@ import {
   ipc_accountsResendVerification,
   ipc_accountsRooms,
   ipc_accountsRuleset,
+  ipc_accountsSearchStatus,
   ipc_accountsServiceUrls,
   ipc_accountsSetRememberedRuleset,
   ipc_accountsSetRoomName,
@@ -142,6 +143,9 @@ const accountsApi: AccountsApi = {
   },
   async cancelSearch(uid) {
     return unwrap(await ipc_accountsCancelSearch.renderer!.trigger({ uid }));
+  },
+  async searchStatus(uid) {
+    return unwrap(await ipc_accountsSearchStatus.renderer!.trigger({ uid }));
   },
   async setRoomName(uid, kind, name) {
     return unwrap(await ipc_accountsSetRoomName.renderer!.trigger({ uid, kind, name }));

@@ -91,6 +91,10 @@ pub struct Game {
     #[serde(default)]
     pub theme_color: Option<String>,
     /// Its id in Other Games' catalog (`cobalt-x`): the launcher downloads it from there while
+    /// An older table's key (which of the plugin's files the build took, before one file served every build): read
+    /// and ignored, so an `MM_GAMES_FILE` written before it went still starts mm.
+    #[serde(default, rename = "plugin")]
+    _plugin: Option<serde::de::IgnoredAny>,
     /// switched to it. mm does not use it.
     #[serde(default)]
     pub catalog_id: Option<String>,
@@ -287,9 +291,9 @@ mod tests {
         assert!(rex.sss_line.is_some() && rex.css_bar.is_some() && rex.card_plates.is_none());
         assert_eq!(rex.css_buttons.unwrap()[3][1], 561.0);
         assert!(g.get("rex-0.5").own_launcher && !g.get("cobalt-1.34").own_launcher);
-        // one plugin for every build (game-code/PPOnline/include/variant.h): no entry names a file
+        // one plugin for every build (game-code/PPOnline/include/variant.h): an older table's file name is ignored
         let named = r#"{"games": [{"id": "pplus", "name": "P+", "folder": "Project+", "plugin": "rex"}]}"#;
-        assert!(Games::parse(named).is_err());
+        assert_eq!(Games::parse(named).unwrap().get("").id, "pplus");
         // a layout group of another length, or a number no screen has
         let bad = |layout: &str| {
             Games::parse(&format!(

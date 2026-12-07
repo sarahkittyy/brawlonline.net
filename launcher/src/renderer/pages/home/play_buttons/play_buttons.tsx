@@ -176,8 +176,11 @@ export const PlayButtons = React.memo(function PlayButtons({
             return;
           }
           const list = of(q);
+          // Every one a plugin game, two or more of them here and current: one search of those; a game still to
+          // download stays out of it (games-review.md §11).
           const searchable = searchableGames(list);
-          if (q !== QUEUE_TWOS && searchable.length > 1 && searchable.length === list.length) {
+          const plugin = list.every((g) => g.caps.online != null);
+          if (q !== QUEUE_TWOS && plugin && searchable.length > 1) {
             void searchMany(q, searchable);
           } else if (list.length === 1) {
             void playIn(list[0], q);

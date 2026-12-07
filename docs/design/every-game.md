@@ -120,23 +120,40 @@ Tested (2026-12-06/07, this branch's DolphinNoGUI `run/bin/eg`, the one plugin):
 queue just one game, or if you're just queuing from the in-game UI, nothing changes." And for Unranked: "maybe
 you're sent into the game on the css and then you can lock in".
 
-- **When**: Play unranked / Play ranked on Home with two or more ticked plugin games that have that search (and no
-  machine game among them; a row with a machine game keeps the pick menu). 2v2 keeps the pick menu. One game
-  ticked, and every search from the game's own menus, is the search as before.
-- **Waiting**: the launcher asks accounts (`POST /v1/me/search {mode, games}`; `DELETE` cancels) and the player waits
-  in the launcher: the sidebar's queue box shows the mode, "Searching · time", the games' pictures and a cancel (X).
-  A search started in the game, or signing out, ends it. accounts keeps the searches in memory (`search.rs`
-  `SearchBook`) and pairs every second: oldest first, the first game of the older search's list the other has,
-  Ranked within Ranked's band (150 points, 50 more every 10 s). A search ends after 15 minutes or when its
-  launcher's social stream is gone (`search-ended`).
-- **Found**: the pair goes into `search_pairs` (migration 0057) and both launchers get `search-found {mode, game,
-  opponent}`. Each switches to that game (Settings `onlineGame`) and sends it to that mode's character select (the
-  `queue` hand-off, started first if closed): the player picks a character there and searches, as Ranked's
-  character select already does. mm reads `search_pairs` every second and holds the two for each other for 180 s
-  (`engine.rs` `reserved`): they are paired with each other first and with nobody else meanwhile.
-- **Tested**: mm `a_launcher_search_pair_is_paired_first_and_with_nobody_else`; accounts `search.rs` (pairing order,
-  Ranked band, sweep); launcher social client and queue box tests; e2e `launcher_search.rs` (two launchers meet in
-  their shared game, a third player searching first is not paired with them) on the Mac.
+- **When**: Play unranked / Play ranked on Home with two or more ticked plugin games that have that search and are
+  on this computer and current (and no machine game among them; a row with a machine game keeps the pick menu). A
+  game still to download or update stays out of the search. 2v2 keeps the pick menu. One game ticked, and every
+  search from the game's own menus, is the search as before.
+- **Waiting**: the launcher asks accounts (`POST /v1/me/search {mode, games}`; `DELETE` cancels; Ranked is refused
+  during a Ranked cooldown, as mm refuses it) and the player waits in the launcher: the sidebar's queue box shows the
+  mode, "Searching · time", the games' pictures and a cancel (X). A search started in the game, or signing out, ends
+  it. accounts keeps the searches in memory (`search.rs` `SearchBook`) and pairs every second: oldest first, the
+  first game of the older search's list the other has, Ranked within mm's Ranked band (mm publishes it in its
+  status, `ranked_band`). A search ends after 15 minutes or 30 s after its launcher's social stream went
+  (`search-ended`); meanwhile it isn't paired. Every 10 s the launcher asks `GET /v1/me/search` (`searching`,
+  `found` with the pair's `search-found` for a minute, or `none`), so a `search-found` or `search-ended` sent while
+  its stream was down isn't lost; it gives up 16 minutes in if the server can't be asked.
+- **Found**: the pair goes into `search_pairs` (migration 0057) and both launchers get `search-found {pair, mode,
+  game, opponent}` (acted on once per `pair`). Each switches to that game (Settings `onlineGame`) and sends it to that
+  mode's character select (the `queue` hand-off, started first if closed): the player picks a character there and
+  searches, as Ranked's character select already does. mm reads the pairs of the last 180 s every second and holds
+  the two for each other for what is left of the 180 s (`engine.rs` `reserved`): in that mode and game they are
+  paired with each other first and with nobody else meanwhile; in another mode or game the hold keeps nobody from
+  anyone. The pair plays by the queue's rules but the rating band: region and ping limit (with their widening), the
+  rematch hold, and in Ranked the kept-apart pairs (#226). Two who can never play in the hold (netcode, kept apart,
+  could not connect, a ping above the highest limit, a rematch hold longer than the hold has left) are let go.
+- **Ending a pair early** (migration 0058 `search_pairs.ended_at`): `DELETE /v1/me/search` ends the player's pair
+  that still holds; mm reads it within a second and both search with anyone. The launcher sends it when a
+  `search-found` comes after its search ended (a cancel in the same second, or one that failed), and when the
+  hand-off fails ("close Project+ first"); then it also switches the client back to its game, so later hand-offs to
+  the running game aren't refused. A new launcher search ends the player's older pair too. accounts deletes
+  `search_pairs` rows older than a day.
+- **Tested**: mm `a_launcher_search_*` (held first and with nobody else; a hold for another mode; ended by a
+  launcher; only what is left of the hold; kept apart in Ranked) and `search_pairs_are_told_once_and_their_ends_once`;
+  accounts `search.rs` (pairing order, Ranked band, sweep, a stream blip, `GET`'s answer); launcher social client,
+  queue box and `use_launcher_search` tests (`takeSearchFound`); e2e `launcher_search.rs` (two launchers meet in
+  their shared game, a third player searching first is not paired with them; a cancel after the pair frees both on
+  mm) on the Mac.
 - **Not built**: a search of several games from the game's own menus; the opponent's name in the box before the
   game opens.
 

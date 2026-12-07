@@ -1,4 +1,6 @@
 import { rulesetForServer } from "@common/rulesets";
+import { parseSearchFound } from "@social/search_found";
+import type { LauncherSearchStatus } from "@social/types";
 
 import type {
   AccountsErrorBody,
@@ -193,9 +195,19 @@ export class AccountsHttpClient {
     await this._request("POST", "/v1/me/search", { token, body: { mode, games } });
   }
 
-  /** `DELETE /v1/me/search`. */
+  /** `DELETE /v1/me/search`: ends the search, and the pair it made if that still holds on mm. */
   async cancelSearch(token: string): Promise<void> {
     await this._request("DELETE", "/v1/me/search", { token });
+  }
+
+  /** `GET /v1/me/search`: the search as the server has it (a match or an end the social stream missed). */
+  async searchStatus(token: string): Promise<LauncherSearchStatus> {
+    const res = await this._request<{ state?: string; found?: unknown }>("GET", "/v1/me/search", { token });
+    if (res.state === "searching") {
+      return { state: "searching" };
+    }
+    const found = res.state === "found" ? parseSearchFound(res.found) : null;
+    return found ? { state: "found", found } : { state: "none" };
   }
 
   /** `PUT /v1/me/room-name`: what was stored. */

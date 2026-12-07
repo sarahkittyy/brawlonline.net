@@ -229,9 +229,24 @@ export type SocialEvent =
    * The player's search of several games from the launcher found someone (docs/design/every-game.md §6): `game` is
    * the game both play (mm's id, `pplus` for Project+); the launcher sends its game to that mode's character select.
    */
-  | { type: "search-found"; mode: "unranked" | "ranked"; game: string; opponent: SearchOpponent }
-  /** The player's search of several games ended without a match (it waited too long). */
+  | SearchFound
+  /** The player's search of several games ended without a match (it waited too long, or its launcher was gone). */
   | { type: "search-ended" };
+
+/**
+ * A launcher search's match (docs/design/every-game.md §6): `pair` is its id (`search_pairs.id`; absent from an
+ * older server), so a match told twice (the stream and `GET /v1/me/search`) is acted on once.
+ */
+export type SearchFound = {
+  type: "search-found";
+  pair?: number;
+  mode: "unranked" | "ranked";
+  game: string;
+  opponent: SearchOpponent;
+};
+
+/** `GET /v1/me/search`: the player's launcher search as the server has it. */
+export type LauncherSearchStatus = { state: "searching" } | { state: "none" } | { state: "found"; found: SearchFound };
 
 /** Who a launcher search found. */
 export type SearchOpponent = { uid: string; displayName: string; connectCode: string };

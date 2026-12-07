@@ -1,4 +1,5 @@
 import type { ServiceUrls } from "@common/product";
+import type { LauncherSearchStatus } from "@social/types";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
@@ -169,6 +170,12 @@ export const ipc_accountsStartSearch = makeEndpoint.main(
 );
 
 export const ipc_accountsCancelSearch = makeEndpoint.main("accounts_cancelSearch", <{ uid: string }>_, <R<void>>_);
+
+export const ipc_accountsSearchStatus = makeEndpoint.main(
+  "accounts_searchStatus",
+  <{ uid: string }>_,
+  <R<LauncherSearchStatus>>_,
+);
 
 export const ipc_accountsSetRoomName = makeEndpoint.main(
   "accounts_setRoomName",

@@ -280,6 +280,12 @@ Read-only review of 8d73e8e01 and its base. These need fixing before the branch 
    - mm skips a reserved player from normal pairing whatever the mode or game (`mm/src/engine.rs:2947`), and
      nothing ends the hold on a cancel, a disconnect or a hand-off that never comes.
    - If the partner's game never reaches the CSS (busy, closed, needs a download), the other player can't be paired
+**2026-12-07, card 1296: fixed on main** (every-game had already been merged into local main), as every-game.md
+§6 now says: 1-7 and the first three of 8, and §8's spectating danger and the P+ rank of a mod's Ranked game
+(`GET /v1/live` and `/watch` give a mod's games only to launchers that send `builds=1`; ranks come from the game's
+own ladder). Not fixed here: the last of 8, `plugin-every-build`'s migration numbers. That branch is superseded (its
+work is in main as 0054-0056); a database that ran it must be made again, as nothing on main can match both.
+
      with anyone for 3 minutes.
 2. **An mm restart holds old pairs again.** It reads `search_pairs` from id 0 and holds every pair of the last 10
    minutes for a fresh 180 s (`server.rs:475`, `db.rs:849`). Rows are never deleted.

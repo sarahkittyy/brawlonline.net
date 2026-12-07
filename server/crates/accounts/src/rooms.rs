@@ -188,6 +188,7 @@ pub async fn rooms(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
                 friend_rooms: Vec::new(),
                 searching: Vec::new(),
                 matched: Vec::new(),
+                ranked_band: None,
                 your_room,
                 queue_eta: state.queue_eta.now(chrono::Utc::now()),
                 ..s

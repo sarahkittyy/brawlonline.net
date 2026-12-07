@@ -45,6 +45,7 @@ import {
   ipc_accountsResendVerification,
   ipc_accountsRooms,
   ipc_accountsRuleset,
+  ipc_accountsSearchStatus,
   ipc_accountsServiceUrls,
   ipc_accountsSetRememberedRuleset,
   ipc_accountsSetRoomName,
@@ -111,6 +112,7 @@ export default function setupAccountsIpc() {
   ipc_accountsSetRoomName.main!.handle(async ({ uid, kind, name }) => await manager.setRoomName(uid, kind, name));
   ipc_accountsStartSearch.main!.handle(async ({ uid, mode, games }) => await manager.startSearch(uid, mode, games));
   ipc_accountsCancelSearch.main!.handle(async ({ uid }) => await manager.cancelSearch(uid));
+  ipc_accountsSearchStatus.main!.handle(async ({ uid }) => await manager.searchStatus(uid));
   ipc_accountsAdminPlayers.main!.handle(async ({ uid, q }) => await manager.adminPlayers(uid, q));
   ipc_accountsAdminUser.main!.handle(async ({ uid, target }) => await manager.adminUser(uid, target));
   ipc_accountsAdminSetMuted.main!.handle(

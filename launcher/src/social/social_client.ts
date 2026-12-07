@@ -40,6 +40,7 @@ import {
   verifyKx,
   verifyMessage,
 } from "./crypto";
+import { parseSearchFound } from "./search_found";
 import {
   hiddenStamp,
   isUid,
@@ -708,22 +709,9 @@ export class SocialClient {
         this.emit({ type: "banned" });
         throw new StreamEnd(true, "This account is banned.");
       case "search-found": {
-        const o = ev.opponent;
-        if (
-          (ev.mode === "unranked" || ev.mode === "ranked") &&
-          typeof ev.game === "string" &&
-          ev.game !== "" &&
-          o &&
-          typeof o.uid === "string" &&
-          typeof o.displayName === "string" &&
-          typeof o.connectCode === "string"
-        ) {
-          this.emit({
-            type: "search-found",
-            mode: ev.mode,
-            game: ev.game,
-            opponent: { uid: o.uid, displayName: o.displayName, connectCode: o.connectCode },
-          });
+        const found = parseSearchFound(ev);
+        if (found) {
+          this.emit(found);
         }
         return;
       }

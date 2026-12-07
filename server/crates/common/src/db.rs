@@ -815,8 +815,12 @@ pub async fn count_ruleset_game(pool: &sqlx::PgPool, code: &str) -> sqlx::Result
     sqlx::query("UPDATE ruleset_plays SET games = games + 1 WHERE code = $1").bind(code).execute(pool).await.map(|_| ())
 }
 
+/// How long a launcher search's pair holds its two players for each other on mm (docs/design/every-game.md §6): both
+/// games boot and their players pick a character in that time; after it they search as anyone does.
+pub const SEARCH_PAIR_HOLD: std::time::Duration = std::time::Duration::from_secs(180);
+
 /// A pair of launcher searches accounts made (`migrations/0057_search_pairs.sql`): mm pairs their games'
-/// searches with each other first.
+/// searches with each other first, for [`SEARCH_PAIR_HOLD`] after it was made or until it ends.
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
 pub struct SearchPair {
     pub id: i64,
@@ -826,6 +830,11 @@ pub struct SearchPair {
     pub mode: String,
     /// mm's id of the build, empty for Project+.
     pub game: String,
+    /// Seconds since accounts made it (the database's clock).
+    pub age_secs: f64,
+    /// Ended early (`migrations/0058_search_pair_ends.sql`): a player cancelled, or their launcher could not hand
+    /// the game off.
+    pub ended: bool,
 }
 
 /// accounts: records a pair of launcher searches.
@@ -845,13 +854,33 @@ pub async fn insert_search_pair(
         .await
 }
 
-/// mm: the pairs made after `after` (an id) in the last ten minutes, oldest first.
-pub async fn search_pairs_after(pool: &sqlx::PgPool, after: i64) -> sqlx::Result<Vec<SearchPair>> {
+/// mm: the pairs made in the last [`SEARCH_PAIR_HOLD`] (the ones that still hold, or ended early), oldest first. A
+/// restarted mm holds these for what is left of their hold, never older ones again.
+pub async fn search_pairs_holding(pool: &sqlx::PgPool) -> sqlx::Result<Vec<SearchPair>> {
     sqlx::query_as::<_, SearchPair>(
-        "SELECT id, uid_a, uid_b, mode, game FROM search_pairs \
-         WHERE id > $1 AND created_at > now() - interval '10 minutes' ORDER BY id",
+        "SELECT id, uid_a, uid_b, mode, game, EXTRACT(EPOCH FROM now() - created_at)::float8 AS age_secs,          ended_at IS NOT NULL AS ended FROM search_pairs          WHERE created_at > now() - make_interval(secs => $1) ORDER BY id",
     )
-    .bind(after)
+    .bind(SEARCH_PAIR_HOLD.as_secs_f64())
     .fetch_all(pool)
     .await
+}
+
+/// accounts: ends the pairs of `uid` that still hold (the player cancelled, or the hand-off failed); how many.
+pub async fn end_search_pairs(pool: &sqlx::PgPool, uid: uuid::Uuid) -> sqlx::Result<u64> {
+    sqlx::query(
+        "UPDATE search_pairs SET ended_at = now() WHERE (uid_a = $1 OR uid_b = $1) AND ended_at IS NULL          AND created_at > now() - make_interval(secs => $2)",
+    )
+    .bind(uid)
+    .bind(SEARCH_PAIR_HOLD.as_secs_f64())
+    .execute(pool)
+    .await
+    .map(|r| r.rows_affected())
+}
+
+/// accounts: deletes the pairs older than a day (mm reads only the last [`SEARCH_PAIR_HOLD`]).
+pub async fn prune_search_pairs(pool: &sqlx::PgPool) -> sqlx::Result<u64> {
+    sqlx::query("DELETE FROM search_pairs WHERE created_at < now() - interval '1 day'")
+        .execute(pool)
+        .await
+        .map(|r| r.rows_affected())
 }

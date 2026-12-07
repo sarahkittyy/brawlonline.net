@@ -775,7 +775,8 @@ pub async fn report_game(State(state): State<AppState>, Json(req): Json<ReportGa
                 tracing::warn!(match_id = %req.match_id, game = req.game_index, error = %e, "unranked rating not updated");
             }
         }
-        if let (crate::twos::MODE_TWOS, Some(w)) = (row.mode, winner) {
+        // (2v2's hidden rating, `twos_ratings`, has no game: P+'s only, as Unranked's; games-review.md §11.)
+        if let (crate::twos::MODE_TWOS, Some(w), true) = (row.mode, winner, row.game.is_empty()) {
             let rated =
                 crate::twos::rate_game(&state.pool, &req.match_id, req.game_index as i32, &req.players, w, Utc::now());
             match rated.await {

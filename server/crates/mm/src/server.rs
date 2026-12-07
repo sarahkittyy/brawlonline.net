@@ -470,26 +470,46 @@ async fn watch_accounts(pool: PgPool, changed: std_mpsc::Sender<Vec<db::MmUser>>
 }
 
 /// The pairs of launcher searches accounts made (`migrations/0057_search_pairs.sql`), read every second
-/// ([`Input::SearchPairs`]): mm pairs the two players' searches of that game with each other first.
+/// ([`Input::SearchPairs`]): mm pairs the two players' searches of that game with each other first. Each pair is sent
+/// once as it holds, and once more if it ends early; a restarted mm reads only the pairs still in their hold (for
+/// what is left of it), never older ones.
 async fn watch_search_pairs(pool: PgPool, found: std_mpsc::Sender<Vec<db::SearchPair>>) {
-    let mut after = 0i64;
+    // Each pair sent, and whether its end was.
+    let mut sent: HashMap<i64, bool> = HashMap::new();
     let mut every = tokio::time::interval(Duration::from_secs(1));
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         every.tick().await;
-        match tokio::time::timeout(Duration::from_secs(10), db::search_pairs_after(&pool, after)).await {
+        match tokio::time::timeout(Duration::from_secs(10), db::search_pairs_holding(&pool)).await {
             Ok(Ok(pairs)) => {
-                if let Some(last) = pairs.last() {
-                    after = last.id;
-                    if found.send(pairs).is_err() {
-                        return;
-                    }
+                let news = news_of_search_pairs(&mut sent, pairs);
+                if !news.is_empty() && found.send(news).is_err() {
+                    return;
                 }
             }
             Ok(Err(e)) => tracing::warn!("reading search pairs failed: {e}"),
             Err(_) => tracing::warn!("reading search pairs timed out"),
         }
     }
+}
+
+/// What a read of the holding pairs tells mm that it was not told yet: pairs it never had (ended ones only if it
+/// had them), and the ends of those it had. `sent` keeps only the pairs read now.
+fn news_of_search_pairs(sent: &mut HashMap<i64, bool>, pairs: Vec<db::SearchPair>) -> Vec<db::SearchPair> {
+    let mut news = Vec::new();
+    let mut now_sent = HashMap::new();
+    for p in pairs {
+        let new = match sent.get(&p.id) {
+            None => !p.ended,
+            Some(was_ended) => p.ended && !was_ended,
+        };
+        now_sent.insert(p.id, p.ended);
+        if new {
+            news.push(p);
+        }
+    }
+    *sent = now_sent;
+    news
 }
 
 /// Match records are not queued with the lookups: they need two verified, rate-limited accounts,
@@ -1145,6 +1165,32 @@ impl Probe6 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each pair goes to the engine once as it holds and once as it ends; a pair first read already ended never.
+    #[test]
+    fn search_pairs_are_told_once_and_their_ends_once() {
+        let pair = |id: i64, ended: bool| db::SearchPair {
+            id,
+            uid_a: uuid::Uuid::nil(),
+            uid_b: uuid::Uuid::max(),
+            mode: "ranked".into(),
+            game: String::new(),
+            age_secs: 1.0,
+            ended,
+        };
+        let ids = |v: Vec<db::SearchPair>| v.iter().map(|p| (p.id, p.ended)).collect::<Vec<_>>();
+        let mut sent = HashMap::new();
+        assert_eq!(ids(news_of_search_pairs(&mut sent, vec![pair(1, false), pair(2, true)])), vec![(1, false)]);
+        assert!(news_of_search_pairs(&mut sent, vec![pair(1, false), pair(2, true)]).is_empty());
+        assert_eq!(
+            ids(news_of_search_pairs(&mut sent, vec![pair(1, true), pair(3, false)])),
+            vec![(1, true), (3, false)]
+        );
+        assert!(news_of_search_pairs(&mut sent, vec![pair(1, true), pair(3, false)]).is_empty());
+        // Out of the hold: forgotten.
+        assert!(news_of_search_pairs(&mut sent, vec![]).is_empty());
+        assert!(sent.is_empty());
+    }
 
     #[test]
     fn ipv6_probes_are_read_and_answered() {

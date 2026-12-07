@@ -2,6 +2,7 @@ import type { CooldownNotice } from "@accounts/types";
 import { Preconditions } from "@common/preconditions";
 import { defaultRuleset, normalizeRuleset, parseRulesetCode, rulesetProblem } from "@common/rulesets";
 import type { PlayKey } from "@dolphin/types";
+import type { LauncherSearchStatus } from "@social/types";
 
 import type { AuthService } from "../auth/types";
 import { delayAndMaybeError } from "../utils";
@@ -594,6 +595,10 @@ class MockBackendClient implements BackendService {
 
   async cancelSearch(): Promise<void> {
     return;
+  }
+
+  async searchStatus(): Promise<LauncherSearchStatus> {
+    return { state: "searching" };
   }
 
   @delayAndMaybeError(SHOULD_ERROR)

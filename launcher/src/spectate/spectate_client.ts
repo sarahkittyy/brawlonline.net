@@ -173,7 +173,8 @@ export class SpectateClient {
   }
 
   async list(uid: string): Promise<LiveList> {
-    return await this.get<LiveList>(uid, "/v1/live");
+    // builds=1: this launcher plays a mod's stream on that build's card, so the server lists mods' games too.
+    return await this.get<LiveList>(uid, "/v1/live?builds=1");
   }
 
   private async get<T>(uid: string, p: string): Promise<T> {
@@ -378,7 +379,7 @@ export class SpectateClient {
     if (!token) {
       throw new StreamEnd(true, "Log in to watch live games.");
     }
-    const query = w.game === null ? "" : `?game=${w.game}&chunk=${w.chunk + 1}`;
+    const query = w.game === null ? "?builds=1" : `?game=${w.game}&chunk=${w.chunk + 1}&builds=1`;
     const ctl = new AbortController();
     const abort = () => ctl.abort();
     w.run.signal.addEventListener("abort", abort, { once: true });

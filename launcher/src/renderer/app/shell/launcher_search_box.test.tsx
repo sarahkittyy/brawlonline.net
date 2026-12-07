@@ -8,7 +8,8 @@ import type { GameItem } from "@/pages/home/mods/game_items";
 import { LauncherSearchBoxView } from "./queue_box";
 
 const game = (key: string, online: boolean): HomeGame => ({
-  item: { key, name: key, pplus: false, inQueue: 0, inGame: 0, starred: true, lastPlayed: 0 } as GameItem,
+  // On this computer (a build), so a search covers it.
+  item: { key, name: key, pplus: false, inQueue: 0, inGame: 0, starred: true, lastPlayed: 0, build: {} } as GameItem,
   label: key,
   caps: {
     online: online ? ({ id: key } as NonNullable<HomeGame["caps"]["online"]>) : null,

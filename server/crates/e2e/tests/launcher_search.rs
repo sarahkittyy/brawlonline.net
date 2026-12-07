@@ -99,22 +99,23 @@ async fn two_launcher_searches_meet_in_their_shared_game_and_mm_pairs_them_first
     assert_eq!(status, 200, "{body}");
     let (status, body) = stack.post("/v1/me/search", Some(&sb), json!({"mode": "unranked", "games": ["pplus"]})).await;
     assert_eq!(status, 200, "{body}");
+    let (pair, mode, game): (i64, String, String) =
+        sqlx::query_as("SELECT id, mode, game FROM search_pairs ORDER BY id DESC LIMIT 1")
+            .fetch_one(&stack.pool)
+            .await
+            .unwrap();
+    assert_eq!((mode.as_str(), game.as_str()), ("unranked", ""));
     for (l, other) in [(&mut la, &boris), (&mut lb, &anna)] {
         let ev = l.next_of("search-found").await;
         assert_eq!(
             ev,
-            json!({"type": "search-found", "mode": "unranked", "game": "pplus",
+            json!({"type": "search-found", "pair": pair, "mode": "unranked", "game": "pplus",
                    "opponent": {"uid": other.uid, "displayName": other.display_name, "connectCode": other.connect_code}})
         );
     }
-    let (mode, game): (String, String) = sqlx::query_as("SELECT mode, game FROM search_pairs ORDER BY id DESC LIMIT 1")
-        .fetch_one(&stack.pool)
-        .await
-        .unwrap();
-    assert_eq!((mode.as_str(), game.as_str()), ("unranked", ""));
-    // Paired searches are over: a cancel finds none.
-    let (status, body) = stack.delete("/v1/me/search", Some(&sa)).await;
-    assert_eq!((status, &body["cancelled"]), (200, &json!(false)));
+    // Paired searches are over; GET /v1/me/search tells the match again (a launcher whose stream was down).
+    let (status, body) = stack.get("/v1/me/search", Some(&sa)).await;
+    assert_eq!((status, &body["state"], &body["found"]["pair"]), (200, &json!("found"), &json!(pair)), "{body}");
 
     // mm reads the pair (it polls every second).
     tokio::time::sleep(Duration::from_millis(2500)).await;
@@ -129,5 +130,40 @@ async fn two_launcher_searches_meet_in_their_shared_game_and_mm_pairs_them_first
     assert_eq!((opponent(&ra), opponent(&rb)), (boris.uid.clone(), anna.uid.clone()));
     let rc = carla_search.await.unwrap();
     assert!(rc.as_ref().map(|r| r.status != mmclient::Status::Matched).unwrap_or(true), "{rc:?}");
+    stack.shutdown().await;
+}
+
+/// A launcher that cancels (or can't hand its game off) right after its search was paired ends the pair on mm too
+/// (games-review.md §11): its player meets anyone at once instead of being held 3 minutes for a partner who isn't
+/// coming.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_cancel_after_the_pair_frees_both_on_mm() {
+    let engine =
+        mm::engine::EngineConfig { rulesets: mm::ruleset::Rulesets::load(None).unwrap(), ..Default::default() };
+    let stack = Stack::start(StackOptions { engine, ..Default::default() }).await.unwrap();
+    let (sa, anna) = stack.create_player("anna@example.test", "anna", "an").await;
+    let (sb, boris) = stack.create_player("boris@example.test", "boris", "bo").await;
+    let (_, carla) = stack.create_player("carla@example.test", "carla", "ca").await;
+    let mut la = connect(&stack, &sa, &anna).await;
+    let _lb = connect(&stack, &sb, &boris).await;
+    for s in [&sa, &sb] {
+        let (status, body) =
+            stack.post("/v1/me/search", Some(s), json!({"mode": "unranked", "games": ["pplus"]})).await;
+        assert_eq!(status, 200, "{body}");
+    }
+    la.next_of("search-found").await;
+    // mm holds anna for boris (it polls every second); then anna's launcher ends it.
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let (status, body) = stack.delete("/v1/me/search", Some(&sa)).await;
+    assert_eq!((status, &body["cancelled"], &body["pairEnded"]), (200, &json!(false), &json!(true)), "{body}");
+    let (_, body) = stack.get("/v1/me/search", Some(&sa)).await;
+    assert_eq!(body["state"], "none", "{body}");
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let carla_search = unranked(&stack, &carla, Duration::from_secs(10));
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    let anna_search = unranked(&stack, &anna, Duration::from_secs(10));
+    let (rc, ra) = (carla_search.await.unwrap().unwrap(), anna_search.await.unwrap().unwrap());
+    assert!(ra.status == mmclient::Status::Matched && rc.status == mmclient::Status::Matched, "{ra:?} {rc:?}");
+    assert_eq!((opponent(&ra), opponent(&rc)), (carla.uid.clone(), anna.uid.clone()));
     stack.shutdown().await;
 }

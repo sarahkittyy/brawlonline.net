@@ -25,6 +25,7 @@ import type {
   TwitchStream,
 } from "@accounts/types";
 import type { PlayKey } from "@dolphin/types";
+import type { LauncherSearchStatus } from "@social/types";
 
 export type {
   AdminCodeOwner,
@@ -138,7 +139,10 @@ export interface BackendService {
   setRoomName(kind: RoomKind, name: string | null): Promise<string | null>;
   /** A search of several games from the launcher (docs/design/every-game.md): `games` are mm's ids. */
   startSearch(mode: "unranked" | "ranked", games: string[]): Promise<void>;
+  /** Ends the search, and its pair if that still holds on mm (a cancel, or a hand-off that failed). */
   cancelSearch(): Promise<void>;
+  /** The search as the server has it: a match or an end the social stream missed. */
+  searchStatus(): Promise<LauncherSearchStatus>;
   /** Admin accounts only (the server refuses anyone else): accounts with a connect code, the most recently seen
    * or those whose name or code contains `q`. */
   adminPlayers(q?: string): Promise<AdminPlayer[]>;
