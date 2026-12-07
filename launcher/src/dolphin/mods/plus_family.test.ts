@@ -75,8 +75,8 @@ describe("the supported builds", () => {
     }
     // REX boots its own launcher; the P+Ex builds boot P+'s.
     expect(PLUS_FAMILY_BUILDS.filter((b) => b.ownLauncher).map((b) => b.id)).toEqual(["rex-0.5"]);
-    // Each takes the plugin built for its kind (game-code/build.sh): the BrawlEx one, REX's.
-    expect(PLUS_FAMILY_BUILDS.map((b) => b.plugin)).toEqual(["pex", "pex", "rex"]);
+    // One plugin for every build (game-code/PPOnline/include/variant.h): no entry names a file.
+    expect(PLUS_FAMILY_BUILDS.every((b) => !("plugin" in b))).toBe(true);
     expect(plusFamilyBuild("pplus")).toBeNull();
   });
 

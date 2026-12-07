@@ -347,12 +347,8 @@ for the tests, the tools and `mod_suite.py`. (`PPHARNESS_MOD_FOLDER`, `PPHARNESS
 and `PPHARNESS_NETPLAY_LAUNCHER` are what it sets; set by hand they win, for a template without
 the file.) On a mod:
 
-- the plugin is the one built for the build's kind: `ppharness.paths.plugin_path()` takes the
-  build's `plugin` from `server/config/games.json` by its folder (`PPOnline-pex.rel` for Cobalt
-  and Project+ Ex, `PPOnline-rex.rel` for REX; `game-code/build.sh` builds all three), and
-  `plugin_map()` the link map beside it, whose addresses differ between the three.
-  `PPHARNESS_PLUGIN` (a frozen copy) still wins; `PPHARNESS_PLUGIN_VARIANT` picks another kind's
-  (`test_build_profile.py` puts P+'s own on a mod and sees its online modes locked);
+- the plugin is the one plugin of every build (`PPOnline.rel`, `game-code/build.sh`; until 2026-12-06
+  one per kind of build). `PPHARNESS_PLUGIN` (a frozen copy) still wins.
 - it goes to `/<folder>/pf/plugins` as `PPOnline.rel` (`tools/sdcard/patch_sd.py PLUGIN_DIR`);
 - `tests/mod_adapt.py` replaces the helpers of the collected tests that go by P+'s screens and
   tables (cursor picks by place, P+'s slot table and Code Menu size, the alt costume words, the

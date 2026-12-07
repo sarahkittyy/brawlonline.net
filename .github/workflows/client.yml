@@ -86,8 +86,8 @@ env:
 
 jobs:
   plugin:
-    # The game plugin (PPOnline.rel and the mods' PPOnline-pex.rel / PPOnline-rex.rel) is platform
-    # independent: built once, on Linux.
+    # The game plugin (PPOnline.rel, one for every build of the game) is platform independent:
+    # built once, on Linux.
     concurrency:
       group: client-plugin
       cancel-in-progress: false
@@ -135,11 +135,8 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: plugin
-          # (one folder, so the artifact holds the three files side by side)
           path: |
             client/game-code/PPOnline/PPOnline.rel
-            client/game-code/PPOnline/PPOnline-pex.rel
-            client/game-code/PPOnline/PPOnline-rex.rel
           retention-days: 1
           if-no-files-found: error
 

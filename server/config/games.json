@@ -9,7 +9,6 @@
       "id": "pex-1.8",
       "name": "Project+ Ex 1.8",
       "folder": "P+Ex",
-      "plugin": "pex",
       "codes": ["812d2df3a26681ce57c335c54e675a8a", "1107eae3a660b2b98e6e2d535ef8730a"]
     },
     {
@@ -19,7 +18,6 @@
       "themeColor": "#058eaf",
       "catalogId": "cobalt-x",
       "folder": "Cobalt",
-      "plugin": "pex",
       "codes": ["fe22b89a8cf4cdaac89bc39227111c9f", "ee8a6422b0cd2077861a51574b09e742"],
       "layout": {
         "sssLine": [220, -137, 540, -177, 0.8],
@@ -54,7 +52,6 @@
       "themeColor": "#7b55bc",
       "catalogId": "rex",
       "folder": "rex_",
-      "plugin": "rex",
       "codes": ["747b3fc31200c2aea36293fa91b2c657", "2ca73eed0dbd9a83044d040a74bede71"],
       "ownLauncher": true,
       "layout": {

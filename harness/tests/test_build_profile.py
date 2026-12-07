@@ -49,31 +49,4 @@ def test_the_build_meets_the_plugins_contract(backend: OnlineBackend, dolphin: C
     assert g.debug_scratch()[7] >> 8 == refused, "an A on the ONLINE page was refused"
 
 
-def test_another_kinds_plugin_locks_the_online_modes(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
-                                                     gpu_backend: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A mod's build with Project+'s own plugin on its card (the plugin is built once per kind of
-    build: game-code/build.sh): the plugin says the build needs another, Dolphin's log names the
-    files, and the ONLINE page's modes only buzz. On Project+ itself every variant has what it
-    needs (each is a superset of P+'s own), so this runs on the mods."""
-    if ppharness_paths.plugin_variant() == "pplus":
-        pytest.skip("Project+: every variant of the plugin plays it")
-    import test_online_game
-    monkeypatch.setattr(test_online_game, "PLUGIN", ppharness_paths.plugin_path("pplus"))
-    user = backend.create_user("wrong", "WRNG")
-    g = _boot(dolphin, "wrongplugin", backend, user, gpu_backend, "wrongplugin", "gameplay")
-    g.c.wait_state("running", timeout=120)
-    _wait(lambda: g.scene() in ("muMenuMain", "scSelctCharacter", "scTitle"), 180, "the first screen")
-    block = ppom.find_block(g.c)
-    prof = _wait(lambda: (ppom.read_build(g.c, block) or {}).get("profile"), 30, "the build's profile")
-    assert prof["plugin"] == "pplus" and "plugin" in prof["missing"], prof
-    g.inst.wait_for_log(r"GameBridge: the game's build: .*online modes locked, missing: .*the plugin built for",
-                        timeout=15)
-    if ppharness_paths.plugin_variant() != "pex":
-        return   # (REX boots its own way to its title without its plugin's boot path)
-    # A build of P+ v3.2's kind still boots to the ONLINE page: WITH FRIENDS only buzzes there.
-    g.to_main_menu()
-    refused = g.debug_scratch()[7] >> 8
-    g.to_online_page()
-    g.steps("tap A", "wait 90")
-    assert g.scene() == "muMenuMain"
-    assert g.debug_scratch()[7] >> 8 > refused, "the A on WITH FRIENDS was not refused"
+

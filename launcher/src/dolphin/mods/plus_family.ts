@@ -1,6 +1,5 @@
 import { FatImage } from "@brawl_assets/fat32";
-import type { PluginVariant } from "@dolphin/install/paths";
-import { PLUGIN_FILE_NAME, PLUGIN_VARIANTS } from "@dolphin/install/paths";
+import { PLUGIN_FILE_NAME } from "@dolphin/install/paths";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -27,9 +26,6 @@ export type PlusFamilyBuild = {
   /** The hash parts of its keys, as mm's table lists them: one per file it may boot (P+'s Netplay
    * Launcher, which Play boots, and its Offline Launcher; or the build's own two). */
   codes: readonly string[];
-  /** Which of our plugin's files goes on its card (the table's `plugin`; Project+'s own for none):
-   * a build with another kind's plugin has its online modes locked by the plugin itself. */
-  plugin: PluginVariant;
   /** It boots its own launcher (the game's `launcherPath`) instead of P+'s Netplay Launcher, and
    * plays online with Dolphin's MMU emulation off, whatever its own game settings say (REX ships
    * them on; docs/design/pplus-mods.md §3). */
@@ -49,7 +45,6 @@ export const PLUS_FAMILY_BUILDS: readonly PlusFamilyBuild[] = (
     folder: string;
     codes?: string[];
     ownLauncher?: boolean;
-    plugin?: string;
   }[]
 )
   .slice(1)
@@ -58,14 +53,8 @@ export const PLUS_FAMILY_BUILDS: readonly PlusFamilyBuild[] = (
     name: g.name,
     folder: g.folder,
     codes: g.codes ?? [],
-    plugin: pluginVariant(g.plugin),
     ...(g.ownLauncher ? { ownLauncher: true as const } : {}),
   }));
-
-/** An entry's `plugin` as one of the plugin's variants (Project+'s own for none; mm checks the name). */
-function pluginVariant(name: string | undefined): PluginVariant {
-  return PLUGIN_VARIANTS.find((v) => v === name) ?? "pplus";
-}
 
 /** The codesets of a build's folder, in the key's order. */
 export const CODESETS = ["NETPLAY.GCT", "NETBOOST.GCT", "RSBE01.GCT", "BOOST.GCT"] as const;

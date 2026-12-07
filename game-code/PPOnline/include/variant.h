@@ -1,39 +1,47 @@
 #pragma once
 
-// Which builds of the game this plugin is built for (the Makefile's VARIANT, game-code/build.sh;
-// docs/design/pplus-mods.md section 0). One source, a plugin per kind of build: each build is
-// tested on its own anyway, the plugin's memory is the Network heap's, which Project+'s biggest
-// costumes need too (docs/game-code.md section 2), and what one build needs must not be able to
-// break another. A build's entry of mm's games table names the plugin it takes (`plugin`).
+// What the plugin carries for builds other than Project+ itself (docs/design/plugin-every-build.md).
+// Since 2026-12-06 (card 1266, Sarah: "get the plugins working for all of these games") there is one
+// plugin for every build: PPOnline.rel with every switch below on. Until then the one source was built
+// three times (pplus, pex, rex) only to keep REX's code out of Project+'s Network heap; PR #87's loader
+// gives the plugin a pool of its own in IOS-reserved MEM2, so that reason is gone, and the full plugin
+// played P+'s, Cobalt's and REX's online sets and loaded P+'s biggest costumes online (card 1267).
 //
-//   pplus  Project+ itself (PPOnline.rel): nothing below.
-//   pex    Project+ v3.2 with BrawlEx (Project+ Ex, Cobalt): PPON_BRAWLEX.
-//   rex    an older Project+ with BrawlEx and its own menus (REX): everything.
+// Each switch's code still finds its thing by what the running game has, never by the build's name:
+// on a build without it (P+'s BootToCSS is there, its CSS has Brawl's online art, ...) it does
+// nothing. The switches stay as the map of which code is for which kind of build, and so that a
+// build of the plugin without one can still be made for a test (-DPPON_<NAME>=0).
 //
-// The switches are by what a build has, not by its name. A variant is a set of them (below): a
-// build that needs another set gets a variant of its own here, in the Makefile (VDEFINE_) and in
-// mm's list of them (server/crates/mm/src/games.rs). Each is 1 or 0.
-//
-// What a switch turns on is a file of its own in source/variant, empty in the plugins built
-// without it, behind a header whose functions do nothing there (word_buttons.h, rules_rebuild.h,
-// restore_online.h, other_fonts.h, build_parts.h). The other files have no #if on a switch: they
-// call those, and a change to one build's own code cannot change another build's plugin.
-#if defined(PPON_VARIANT_REX)
-#define PPON_VARIANT 2
-#define PPON_BRAWLEX 1
-#define PPON_OLD_STAGE_SELECT 1
-#define PPON_MOVED_ROSTER 1
-#define PPON_MODELS_BY_NAME 1
-#define PPON_OWN_BOOT 1
-#define PPON_WORD_BUTTONS 1
-#define PPON_RESTORE_ONLINE 1
-#define PPON_REBUILD_RULES 1
-#define PPON_OTHER_FONTS 1
-#elif defined(PPON_VARIANT_PEX)
-#define PPON_VARIANT 1
-#define PPON_BRAWLEX 1
-#else
+// What a switch turns on is a file of its own in source/variant (word_buttons.cpp, rebuild_rules.cpp,
+// restore_online.cpp, other_fonts.cpp, brawlex.cpp, old_stage_select.cpp, models_by_name.cpp), behind
+// a header whose functions do nothing when it is off.
 #define PPON_VARIANT 0
+#ifndef PPON_BRAWLEX
+#define PPON_BRAWLEX 1
+#endif
+#ifndef PPON_OLD_STAGE_SELECT
+#define PPON_OLD_STAGE_SELECT 1
+#endif
+#ifndef PPON_MOVED_ROSTER
+#define PPON_MOVED_ROSTER 1
+#endif
+#ifndef PPON_MODELS_BY_NAME
+#define PPON_MODELS_BY_NAME 1
+#endif
+#ifndef PPON_OWN_BOOT
+#define PPON_OWN_BOOT 1
+#endif
+#ifndef PPON_WORD_BUTTONS
+#define PPON_WORD_BUTTONS 1
+#endif
+#ifndef PPON_RESTORE_ONLINE
+#define PPON_RESTORE_ONLINE 1
+#endif
+#ifndef PPON_REBUILD_RULES
+#define PPON_REBUILD_RULES 1
+#endif
+#ifndef PPON_OTHER_FONTS
+#define PPON_OTHER_FONTS 1
 #endif
 
 // BrawlEx: its roster file ("RSTC": what RANDOM draws from), QuickLava's Hidden Alt Costume Sets

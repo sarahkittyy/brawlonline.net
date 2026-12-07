@@ -92,17 +92,6 @@ export function defaultUserTemplate(ctx: DolphinPathEnv): string | null {
  * (and the plugin's loader reads itself again by this name, whichever variant it is).
  */
 export const PLUGIN_FILE_NAME = "PPOnline.rel";
-/**
- * The plugin is built once per kind of build (game-code/PPOnline/include/variant.h,
- * game-code/build.sh): Project+'s own, the one for P+ v3.2 with BrawlEx (Project+ Ex, Cobalt) and
- * REX's. A build's entry of server/config/games.json names the one it takes (`plugin`).
- */
-export const PLUGIN_VARIANTS = ["pplus", "pex", "rex"] as const;
-export type PluginVariant = (typeof PLUGIN_VARIANTS)[number];
-/** A variant's file where the plugins are built and shipped: PPOnline.rel, PPOnline-pex.rel, PPOnline-rex.rel. */
-export function pluginFileName(variant: PluginVariant = "pplus"): string {
-  return variant === "pplus" ? PLUGIN_FILE_NAME : `PPOnline-${variant}.rel`;
-}
 /** Where the plugin goes on the P+ SD card (see docs/game-code.md section 2). */
 export const PLUGIN_SD_PATH = `/Project+/pf/plugins/${PLUGIN_FILE_NAME}`;
 
@@ -119,24 +108,20 @@ export type PluginLocation = {
 /**
  * Where the game plugin (`PPOnline.rel`) installed on the SD card on Play comes from:
  *
- * 1. `PPO_PLUGIN_PATH` if set (no manifest): Project+'s own plugin; another variant's file is
- *    the one of its name beside it.
+ * 1. `PPO_PLUGIN_PATH` if set (no manifest).
  * 2. Development: game-code's build output next to the launcher repo,
  *    `<repo>/../game-code/PPOnline/PPOnline.rel` (no manifest).
  * 3. Packaged: `<resources>/plugins/PPOnline.rel` with its manifest `<resources>/plugins/PPOnline.json`,
  *    shipped through electron-builder's `extraResources` (see PPLUS_PORTING.md, "Shipping the plugin").
  *
- * `variant`: the plugin of the build being started (a mod's `plugin`); Project+'s own when omitted.
+ * One plugin for every build of the game (game-code/PPOnline/include/variant.h; until 2026-12-06
+ * one per kind of build).
  */
-export function defaultPluginLocation(
-  ctx: DolphinPathEnv & { resourcesPath: string },
-  variant: PluginVariant = "pplus",
-): PluginLocation {
-  const file = pluginFileName(variant);
+export function defaultPluginLocation(ctx: DolphinPathEnv & { resourcesPath: string }): PluginLocation {
+  const file = PLUGIN_FILE_NAME;
   const fromEnv = ctx.env.PPO_PLUGIN_PATH;
   if (fromEnv && fromEnv.trim() !== "") {
-    const own = fromEnv.trim();
-    return { binary: variant === "pplus" ? own : path.join(path.dirname(own), file), manifest: null };
+    return { binary: fromEnv.trim(), manifest: null };
   }
   if (ctx.isDevelopment) {
     return { binary: path.resolve(ctx.devRepoRoot, "..", "game-code", "PPOnline", file), manifest: null };

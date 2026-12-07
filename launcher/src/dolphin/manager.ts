@@ -2753,10 +2753,8 @@ export class DolphinManager {
     const env = this._pathEnv();
     const template = defaultUserTemplate(env);
     try {
-      // The build's own of the plugin's files (the games table's `plugin`).
-      const plugin = await loadPlugin(
-        defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }, card.build.plugin),
-      );
+      // The one plugin of every build.
+      const plugin = await loadPlugin(defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }));
       const result = await this._withProgress(launchType, "prepareSdCard", (onProgress) =>
         installPluginOnSdCard({
           sourceImage,

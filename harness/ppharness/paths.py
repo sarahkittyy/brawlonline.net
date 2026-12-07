@@ -70,39 +70,23 @@ def workspace_root() -> Path:
     return _env_path("PPHARNESS_ROOT") or Path(__file__).resolve().parents[2]
 
 
-# The game plugin is built once per kind of build (game-code/build.sh, the plugin's variant.h):
-# PPOnline.rel for Project+, PPOnline-pex.rel for P+ v3.2 with BrawlEx (Project+ Ex, Cobalt),
-# PPOnline-rex.rel for REX. Which one a build takes is its entry's `plugin` in mm's games table
-# (server/config/games.json), found by the build's card folder.
-PLUGIN_VARIANTS = ("pplus", "pex", "rex")
+# One game plugin for every build of the game (game-code/build.sh, the plugin's variant.h; until
+# 2026-12-06 one per kind of build): PPOnline.rel.
+PLUGIN_VARIANTS = ("pplus",)
 
 
 def plugin_variant() -> str:
-    """The plugin variant of the build the harness runs (PPHARNESS_TEMPLATE's descriptor names
-    its folder): its entry's `plugin` in the games table, "pplus" for none. PPHARNESS_PLUGIN_VARIANT
-    picks another (a test of the wrong plugin on a build)."""
-    v = os.environ.get("PPHARNESS_PLUGIN_VARIANT")
-    if not v:
-        import json
-        folder = os.environ.get("PPHARNESS_MOD_FOLDER") or "Project+"
-        try:
-            games = json.loads((workspace_root() / "server" / "config" / "games.json").read_text())["games"]
-        except (OSError, ValueError, KeyError):
-            games = []
-        v = next((g.get("plugin") for g in games if g.get("folder") == folder), None) or "pplus"
-    if v not in PLUGIN_VARIANTS:
-        raise ValueError(f"plugin variant {v!r}: one of {PLUGIN_VARIANTS}")
-    return v
+    """The plugin's variant: there is one, "pplus" (the build profile's plugin bits, 0)."""
+    return "pplus"
 
 
 def plugin_path(variant: str | None = None) -> Path:
     """The packed plugin put on an instance's SD card: PPHARNESS_PLUGIN (a frozen copy, e.g. the
-    one before a change) or game-code's build of the build's variant."""
+    one before a change) or game-code's build."""
     frozen = _env_path("PPHARNESS_PLUGIN")
-    if frozen and variant is None:
+    if frozen:
         return frozen
-    v = variant or plugin_variant()
-    return workspace_root() / "game-code" / "PPOnline" / ("PPOnline.rel" if v == "pplus" else f"PPOnline-{v}.rel")
+    return workspace_root() / "game-code" / "PPOnline" / "PPOnline.rel"
 
 
 def plugin_map(plugin: Path | None = None) -> Path:

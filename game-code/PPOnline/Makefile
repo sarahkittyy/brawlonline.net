@@ -14,21 +14,11 @@ include $(TOPDIR)/lib/base_rules
 # SOURCES is a list of directories containing source code
 # INCLUDES is a list of directories containing extra header files
 #---------------------------------------------------------------------------------
-# VARIANT: which builds of the game the plugin is for (include/variant.h): pplus (Project+
-# itself; PPOnlineMain), pex (P+ v3.2 with BrawlEx: Project+ Ex, Cobalt; PPOnlineMain-pex) or
-# rex (an older P+ with BrawlEx and its own menus: REX; PPOnlineMain-rex). Each has its own
-# objects (build, build-pex, build-rex); game-code/build.sh makes all three.
-VARIANT		?=	pplus
-ifeq ($(filter $(VARIANT),pplus pex rex),)
-$(error VARIANT is pplus, pex or rex, not "$(VARIANT)")
-endif
-VSUFFIX		:=	$(if $(filter pplus,$(VARIANT)),,-$(VARIANT))
-VDEFINE_pplus	:=
-VDEFINE_pex	:=	-DPPON_VARIANT_PEX
-VDEFINE_rex	:=	-DPPON_VARIANT_REX
-TARGET		:=	PPOnlineMain$(VSUFFIX)
+# One plugin for every build of the game (include/variant.h; until 2026-12-06 a VARIANT built
+# one per kind of build).
+TARGET		:=	PPOnlineMain
 RELID		:=  20560
-BUILD		:=	build$(VSUFFIX)
+BUILD		:=	build
 SOURCES		:=	source $(wildcard source/*) ../lib/BrawlHeaders/PowerPC_EABI_Support/Runtime/Src/
 INCLUDES	:=	include
 
@@ -46,7 +36,6 @@ CCFLAGS		:= -target powerpc-gekko-ibm-kuribo-eabi -fuse-ld=lld \
 			   -u _prolog -u _epilog -u _unresolved
 # No -mlongcall (until 2026-11-03): calls inside the plugin are plain `bl`, the game's functions
 # called by name go through source/dol_calls.cpp's stubs (about 18 KB less).
-CCFLAGS		+= $(VDEFINE_$(VARIANT))
 CXXFLAGS	:= $(CCFLAGS)
 LDFLAGS		:= -T $(TOPDIR)/test.ld --unresolved-symbols=ignore-all -e _prolog -r
 

@@ -33,8 +33,6 @@
 //! - `starters`, `counterpicks`: the stages of a room's default ruleset, in place of P+'s.
 //! - `layout`: where the game code's own things go on a build whose menu art is not P+'s.
 //! - `ownLauncher`: for the launcher, which reads this table too.
-//! - `plugin`: which of the game plugin's files the build takes (`game-code/build.sh`: `pex` for
-//!   P+ v3.2 with BrawlEx, `rex` for REX; none: P+'s own). For the launcher and the harness.
 
 use std::collections::{HashMap, HashSet};
 
@@ -50,8 +48,6 @@ pub const DEFAULT_GAMES: &str = include_str!("../../../config/games.json");
 /// The modes a mod plays unless its entry says otherwise.
 const MOD_MODES: [&str; 3] = ["direct", "unranked", "teams"];
 const MODE_NAMES: [&str; 6] = ["ranked", "unranked", "direct", "teams", "party", "twos"];
-/// The game plugin's files (`game-code/build.sh`), as an entry's `plugin` names them.
-const PLUGINS: [&str; 3] = ["pplus", "pex", "rex"];
 /// A key's hash part: 32 lowercase hex digits.
 const CODE_LEN: usize = 32;
 pub const MAX_KEY_LEN: usize = 96;
@@ -85,11 +81,6 @@ pub struct Game {
     /// build boots its own launcher file instead of P+'s Netplay Launcher. mm does not use it.
     #[serde(default)]
     pub own_launcher: bool,
-    /// The launcher's and the harness's: which of the game plugin's files goes on the build's
-    /// card (`game-code/PPOnline/include/variant.h`: "pplus", "pex" or "rex"; none is P+'s own).
-    /// mm does not use it; a build with the wrong one has its online modes locked by the plugin.
-    #[serde(default)]
-    pub plugin: Option<String>,
     /// The launcher's: the game is in the launcher's game menu (its logo), under this name
     /// ("Cobalt Online"), and the whole client switches to it there (docs/design/pplus-mods.md
     /// §8). mm does not use it.
@@ -151,12 +142,6 @@ impl Games {
                 anyhow::ensure!(MODE_NAMES.contains(&m.as_str()), "{}: unknown mode {m:?}", g.id);
             }
             anyhow::ensure!(g.layout.as_ref().map_or(true, Layout::is_sane), "{}: a layout number out of range", g.id);
-            anyhow::ensure!(
-                g.plugin.as_deref().map_or(true, |p| PLUGINS.contains(&p)),
-                "{}: plugin {:?} is not one of {PLUGINS:?}",
-                g.id,
-                g.plugin
-            );
             Rulesets { modes: g.rulesets.clone() }.validate().map_err(|e| anyhow::anyhow!("{}: {e}", g.id))?;
             let mut seen = HashSet::new();
             for &s in g.starters.iter().chain(&g.counterpicks) {
@@ -287,13 +272,9 @@ mod tests {
         assert!(rex.sss_line.is_some() && rex.css_bar.is_some() && rex.card_plates.is_none());
         assert_eq!(rex.css_buttons.unwrap()[3][1], 561.0);
         assert!(g.get("rex-0.5").own_launcher && !g.get("cobalt-1.34").own_launcher);
-        // each build's plugin file: P+'s own, the BrawlEx one, REX's
-        let plugin = |id: &str| g.get(id).plugin.clone();
-        assert_eq!(plugin(""), None);
-        assert_eq!((plugin("pex-1.8"), plugin("cobalt-1.34")), (Some("pex".into()), Some("pex".into())));
-        assert_eq!(plugin("rex-0.5"), Some("rex".into()));
-        let named = r#"{"games": [{"id": "pplus", "name": "P+", "folder": "Project+", "plugin": "vbrawl"}]}"#;
-        assert!(Games::parse(named).unwrap_err().to_string().contains("plugin"));
+        // one plugin for every build (game-code/PPOnline/include/variant.h): no entry names a file
+        let named = r#"{"games": [{"id": "pplus", "name": "P+", "folder": "Project+", "plugin": "rex"}]}"#;
+        assert!(Games::parse(named).is_err());
         // a layout group of another length, or a number no screen has
         let bad = |layout: &str| {
             Games::parse(&format!(

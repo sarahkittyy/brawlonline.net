@@ -2845,9 +2845,8 @@ void LogBuildProfile(const Core::CPUThreadGuard& guard, const Located& located)
   for (const auto& [bit, what] : {std::pair<u32, const char*>{0x100, "the character slot table"},
                                   {0x200, "a stage select of P+'s"},
                                   {0x400, "the File Patch Code's folder"},
-                                  {0x800, "the plugin built for this kind of build (it has "
-                                          "another's: PPOnline.rel is Project+'s own, "
-                                          "PPOnline-pex.rel BrawlEx builds', PPOnline-rex.rel REX's)"}})
+                                  {0x800, "a plugin with this kind of build's code (a test build of "
+                                          "PPOnline.rel without one of its switches)"}})
   {
     if (word & bit)
       missing += (missing.empty() ? "" : ", ") + std::string(what);

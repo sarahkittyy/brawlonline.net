@@ -32,6 +32,8 @@ and each kind has one home:
 So a build is one entry of one table (`server/config/games.json`), which mm, the launcher and the
 harness read, and the plugin has nothing per build: no list, no row of a table, no name.
 
+**One plugin for every build (2026-12-06, card 1266).** Since PR #87's loader puts the plugin in a pool of its own, the reason for the per-kind files below is gone, and `PPOnline.rel` is built once with every switch on (`docs/design/plugin-every-build.md`). The entries' `plugin` field, the launcher's and the harness's variant files and the "wrong plugin" lock are gone; the paragraph below is how it was from 2026-11-16.
+
 **One source, a plugin per kind of build (2026-11-16).** The plugin was one file for every build
 until REX: what REX alone needs (its buttons as words, PLAY ONLINE brought back, the rules menu
 made the vanilla way) came to 13.7 KB of code that Project+ carried too, in the Network heap its
