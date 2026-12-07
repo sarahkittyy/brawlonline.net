@@ -19,7 +19,7 @@ fn uuid(u: &UserJson) -> Uuid {
 async fn set_rating(pool: &PgPool, uid: Uuid, rating: f64, sets: i32, rank: Option<i16>) {
     sqlx::query(
         "INSERT INTO ratings (uid, rating, sets_played, wins, losses, rank) VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (uid) DO UPDATE SET rating = $2, sets_played = $3, wins = $4, losses = $5, rank = $6",
+         ON CONFLICT (uid, game) DO UPDATE SET rating = $2, sets_played = $3, wins = $4, losses = $5, rank = $6",
     )
     .bind(uid)
     .bind(rating)

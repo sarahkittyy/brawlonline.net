@@ -48,24 +48,59 @@ pub const MODE_RANKED: i16 = 0;
 
 // ---------------------------------------------------------------- store
 
-/// A player's standing, or the default for one who never played ranked.
-pub async fn standing(pool: &PgPool, uid: Uuid) -> sqlx::Result<Standing> {
+/// The game of P+'s own ratings (`ratings.game`, mm_matches.game): every other is a mod of P+
+/// that plays Ranked, by mm's id of it (`cobalt-1.34`; docs/design/pplus-mods.md §8).
+pub const PPLUS: &str = "";
+
+/// `?game=`: a game's Ranked, by mm's id (`cobalt-1.34`); P+'s without it.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct GameQuery {
+    pub game: Option<String>,
+}
+
+/// The game a request names ([`GameQuery`]): [`PPLUS`] for none, else mm's id of a mod, checked
+/// only for its form (lowercase letters, digits, `.` and `-`, at most 40): a game with no Ranked
+/// has no rows, so it reads as a new player's and an empty leaderboard.
+pub fn game_param(game: Option<&str>) -> ApiResult<String> {
+    let game = game.unwrap_or(PPLUS).trim();
+    let ok = game.len() <= 40
+        && game.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-');
+    if !ok {
+        return Err(ApiError::bad_request("invalid_game", "Invalid game"));
+    }
+    Ok(game.to_string())
+}
+
+/// A player's standing in a game's Ranked ([`PPLUS`] or a mod's id), or the default for one who
+/// never played it.
+pub async fn standing(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<Standing> {
     let row: Option<(f64, i32)> =
-        sqlx::query_as("SELECT rating, sets_played FROM ratings WHERE uid = $1").bind(uid).fetch_optional(pool).await?;
+        sqlx::query_as("SELECT rating, sets_played FROM ratings WHERE uid = $1 AND game = $2")
+            .bind(uid)
+            .bind(game)
+            .fetch_optional(pool)
+            .await?;
     Ok(row.map(|(rating, n)| Standing { rating, sets_played: n.max(0) as u32 }).unwrap_or_default())
 }
 
-/// A player's rank state, or a new player's.
-pub async fn tier_state(pool: &PgPool, uid: Uuid) -> sqlx::Result<TierState> {
+/// A player's rank state in a game's Ranked, or a new player's.
+pub async fn tier_state(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<TierState> {
     let row: Option<(Option<i16>, Option<f64>)> =
-        sqlx::query_as("SELECT rank, rd FROM ratings WHERE uid = $1").bind(uid).fetch_optional(pool).await?;
+        sqlx::query_as("SELECT rank, rd FROM ratings WHERE uid = $1 AND game = $2")
+            .bind(uid)
+            .bind(game)
+            .fetch_optional(pool)
+            .await?;
     Ok(row.map(|(rank, rd)| stored_tier(rank, rd)).unwrap_or_default())
 }
 
-/// A player's ranked sets won and lost (0-0 for a new player).
-pub async fn record(pool: &PgPool, uid: Uuid) -> sqlx::Result<(u32, u32)> {
-    let row: Option<(i32, i32)> =
-        sqlx::query_as("SELECT wins, losses FROM ratings WHERE uid = $1").bind(uid).fetch_optional(pool).await?;
+/// A player's ranked sets won and lost in a game (0-0 for a new player).
+pub async fn record(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<(u32, u32)> {
+    let row: Option<(i32, i32)> = sqlx::query_as("SELECT wins, losses FROM ratings WHERE uid = $1 AND game = $2")
+        .bind(uid)
+        .bind(game)
+        .fetch_optional(pool)
+        .await?;
     Ok(row.map(|(w, l)| (w.max(0) as u32, l.max(0) as u32)).unwrap_or_default())
 }
 
@@ -99,7 +134,8 @@ pub struct Recomputed {
 }
 
 /// Recomputes every player's rank and RD, and every rating change's, by replaying `rating_events`
-/// in order ([`ranked::replay`]). For the migration that adds them (see [`backfill_tiers`]), a
+/// in order ([`ranked::replay`]), each game's on its own ([`replay_games`]). For the migration
+/// that adds them (see [`backfill_tiers`]), a
 /// change of the cutoffs, or a manual correction of the ratings. Holds `ratings` locked against
 /// settles meanwhile.
 pub async fn recompute_tiers(pool: &PgPool) -> sqlx::Result<Recomputed> {
@@ -113,8 +149,7 @@ pub async fn recompute_tiers(pool: &PgPool) -> sqlx::Result<Recomputed> {
 /// [`recompute_tiers`] inside the caller's transaction, which holds `ratings` locked against
 /// settles (a void does it as its last step).
 pub async fn recompute_tiers_in(tx: &mut PgConnection) -> sqlx::Result<Recomputed> {
-    let sets = rated_sets(&mut *tx).await?;
-    let (events, states) = ranked::replay(&sets);
+    let (events, states) = replay_games(&rated_sets(&mut *tx).await?);
 
     let ids: Vec<i64> = events.iter().map(|e| e.id).collect();
     let before: Vec<Option<i16>> = events.iter().map(|e| e.rank_before.map(Rank::index)).collect();
@@ -132,21 +167,21 @@ pub async fn recompute_tiers_in(tx: &mut PgConnection) -> sqlx::Result<Recompute
     .execute(&mut *tx)
     .await?;
 
-    let old: Vec<(Uuid, Option<i16>)> = sqlx::query_as("SELECT uid, rank FROM ratings").fetch_all(&mut *tx).await?;
-    let ranks_changed = old
-        .iter()
-        .filter(|(uid, rank)| states.get(uid).copied().unwrap_or_default().rank.map(Rank::index) != *rank)
-        .count();
-    let uids: Vec<Uuid> = old.iter().map(|(uid, _)| *uid).collect();
-    let state = |uid: &Uuid| states.get(uid).copied().unwrap_or_default();
-    let ranks: Vec<Option<i16>> = uids.iter().map(|u| state(u).rank.map(Rank::index)).collect();
-    let rds: Vec<f64> = uids.iter().map(|u| state(u).rd).collect();
+    let old: Vec<(Uuid, String, Option<i16>)> =
+        sqlx::query_as("SELECT uid, game, rank FROM ratings").fetch_all(&mut *tx).await?;
+    let state = |uid: &Uuid, game: &String| states.get(&(*uid, game.clone())).copied().unwrap_or_default();
+    let ranks_changed = old.iter().filter(|(uid, game, rank)| state(uid, game).rank.map(Rank::index) != *rank).count();
+    let uids: Vec<Uuid> = old.iter().map(|(uid, _, _)| *uid).collect();
+    let games: Vec<String> = old.iter().map(|(_, game, _)| game.clone()).collect();
+    let ranks: Vec<Option<i16>> = old.iter().map(|(u, g, _)| state(u, g).rank.map(Rank::index)).collect();
+    let rds: Vec<f64> = old.iter().map(|(u, g, _)| state(u, g).rd).collect();
     sqlx::query(
         "UPDATE ratings r SET rank = v.rank, rd = v.rd
-           FROM unnest($1::uuid[], $2::smallint[], $3::float8[]) AS v(uid, rank, rd)
-          WHERE r.uid = v.uid",
+           FROM unnest($1::uuid[], $2::text[], $3::smallint[], $4::float8[]) AS v(uid, game, rank, rd)
+          WHERE r.uid = v.uid AND r.game = v.game",
     )
     .bind(&uids)
+    .bind(&games)
     .bind(&ranks)
     .bind(&rds)
     .execute(&mut *tx)
@@ -154,26 +189,50 @@ pub async fn recompute_tiers_in(tx: &mut PgConnection) -> sqlx::Result<Recompute
     Ok(Recomputed { sets: events.len(), players: uids.len(), ranks_changed })
 }
 
-/// Every stored rating change, oldest first, as [`ranked::replay`] takes them.
-async fn rated_sets(conn: &mut PgConnection) -> sqlx::Result<Vec<RatedSet>> {
+/// [`ranked::replay`] of each game's rating changes on their own (a player's rank in one game
+/// never moves with another's sets), the states by (player, game).
+pub(crate) fn replay_games(
+    sets: &[(String, RatedSet)],
+) -> (Vec<ranked::ReplayedSet>, HashMap<(Uuid, String), TierState>) {
+    let mut by_game: std::collections::BTreeMap<&str, Vec<RatedSet>> = Default::default();
+    for (game, set) in sets {
+        by_game.entry(game.as_str()).or_default().push(set.clone());
+    }
+    let mut events = Vec::new();
+    let mut states = HashMap::new();
+    for (game, sets) in by_game {
+        let (e, st) = ranked::replay(&sets);
+        events.extend(e);
+        states.extend(st.into_iter().map(|(uid, state)| ((uid, game.to_string()), state)));
+    }
+    (events, states)
+}
+
+/// Every stored rating change with its game, oldest first, as [`replay_games`] takes them.
+pub(crate) async fn rated_sets(conn: &mut PgConnection) -> sqlx::Result<Vec<(String, RatedSet)>> {
     #[allow(clippy::type_complexity)]
-    let rows: Vec<(i64, Uuid, String, Option<Uuid>, f64, f64, f64, i32)> = sqlx::query_as(
-        "SELECT id, uid, match_id, opponent, rating_before, rating_after, opponent_rating, sets_before
+    let rows: Vec<(i64, Uuid, String, Option<Uuid>, f64, f64, f64, i32, String)> = sqlx::query_as(
+        "SELECT id, uid, match_id, opponent, rating_before, rating_after, opponent_rating, sets_before, game
            FROM rating_events ORDER BY created_at, id",
     )
     .fetch_all(&mut *conn)
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(id, uid, match_id, opponent, rating_before, rating_after, opponent_rating, n)| RatedSet {
-            id,
-            uid,
-            match_id,
-            opponent,
-            rating_before,
-            rating_after,
-            opponent_rating,
-            sets_before: n.max(0) as u32,
+        .map(|(id, uid, match_id, opponent, rating_before, rating_after, opponent_rating, n, game)| {
+            (
+                game,
+                RatedSet {
+                    id,
+                    uid,
+                    match_id,
+                    opponent,
+                    rating_before,
+                    rating_after,
+                    opponent_rating,
+                    sets_before: n.max(0) as u32,
+                },
+            )
         })
         .collect())
 }
@@ -184,20 +243,20 @@ async fn rated_sets(conn: &mut PgConnection) -> sqlx::Result<Vec<RatedSet>> {
 /// applies itself on deploy. Run after migrating, before serving.
 pub async fn backfill_tiers(pool: &PgPool) -> sqlx::Result<Option<Recomputed>> {
     let mut conn = pool.acquire().await?;
-    let (events, states) = ranked::replay(&rated_sets(&mut conn).await?);
+    let (events, states) = replay_games(&rated_sets(&mut conn).await?);
     #[allow(clippy::type_complexity)]
     let stored_events: Vec<(i64, Option<i16>, Option<i16>, Option<f64>)> =
         sqlx::query_as("SELECT id, rank_before, rank_after, rd_after FROM rating_events").fetch_all(&mut *conn).await?;
-    let stored_ratings: Vec<(Uuid, Option<i16>, Option<f64>)> =
-        sqlx::query_as("SELECT uid, rank, rd FROM ratings").fetch_all(&mut *conn).await?;
+    let stored_ratings: Vec<(Uuid, String, Option<i16>, Option<f64>)> =
+        sqlx::query_as("SELECT uid, game, rank, rd FROM ratings").fetch_all(&mut *conn).await?;
     drop(conn);
     let replayed: HashMap<i64, (Option<i16>, Option<i16>)> =
         events.iter().map(|e| (e.id, (e.rank_before.map(Rank::index), e.rank_after.map(Rank::index)))).collect();
     let events_differ = stored_events.iter().any(|(id, before, after, rd)| {
         rd.is_none() || replayed.get(id).is_some_and(|&ranks| ranks != (*before, *after))
     });
-    let ratings_differ = stored_ratings.iter().any(|(uid, rank, rd)| {
-        rd.is_none() || states.get(uid).copied().unwrap_or_default().rank.map(Rank::index) != *rank
+    let ratings_differ = stored_ratings.iter().any(|(uid, game, rank, rd)| {
+        rd.is_none() || states.get(&(*uid, game.clone())).copied().unwrap_or_default().rank.map(Rank::index) != *rank
     });
     if !events_differ && !ratings_differ {
         return Ok(None);
@@ -220,13 +279,17 @@ struct MatchRow {
     status: String,
     winner: Option<Uuid>,
     end_reason: Option<String>,
+    /// The build of the game it was played on: empty for P+ (`migrations/0054_match_game.sql`).
+    game: String,
 }
 
 async fn match_row(pool: &PgPool, match_id: &str) -> sqlx::Result<Option<MatchRow>> {
-    sqlx::query_as("SELECT mode, players, created_at, status, winner, end_reason FROM mm_matches WHERE match_id = $1")
-        .bind(match_id)
-        .fetch_optional(pool)
-        .await
+    sqlx::query_as(
+        "SELECT mode, players, created_at, status, winner, end_reason, game FROM mm_matches WHERE match_id = $1",
+    )
+    .bind(match_id)
+    .fetch_optional(pool)
+    .await
 }
 
 async fn reports(
@@ -317,7 +380,7 @@ pub async fn settle(
 ) -> sqlx::Result<Option<Outcome>> {
     let mut tx = pool.begin().await?;
     let row: Option<MatchRow> = sqlx::query_as(
-        "SELECT mode, players, created_at, status, winner, end_reason FROM mm_matches WHERE match_id = $1 FOR UPDATE",
+        "SELECT mode, players, created_at, status, winner, end_reason, game FROM mm_matches WHERE match_id = $1 FOR UPDATE",
     )
     .bind(match_id)
     .fetch_optional(&mut *tx)
@@ -340,24 +403,28 @@ pub async fn settle(
 
     let scores = ranked::scores(players, &outcome);
     if scores.iter().any(Option::is_some) {
-        // Rows for first-timers, then both rows locked in uid order (no deadlock between two
-        // sets that share a player).
+        // The set's game: its own ratings (P+'s are ''). Rows for first-timers, then both rows
+        // locked in uid order (no deadlock between two sets that share a player).
+        let game = row.game.as_str();
         let mut sorted = players;
         sorted.sort();
         sqlx::query(
-            "INSERT INTO ratings (uid, rating, rd) SELECT u, $2, $3 FROM unnest($1::uuid[]) AS u
-             ON CONFLICT (uid) DO NOTHING",
+            "INSERT INTO ratings (uid, game, rating, rd) SELECT u, $4, $2, $3 FROM unnest($1::uuid[]) AS u
+             ON CONFLICT (uid, game) DO NOTHING",
         )
         .bind(&sorted[..])
         .bind(ranked::DEFAULT_RATING)
         .bind(ranked::RD_START)
+        .bind(game)
         .execute(&mut *tx)
         .await?;
         #[allow(clippy::type_complexity)]
         let rows: Vec<(Uuid, f64, i32, Option<i16>, Option<f64>)> = sqlx::query_as(
-            "SELECT uid, rating, sets_played, rank, rd FROM ratings WHERE uid = ANY($1) ORDER BY uid FOR UPDATE",
+            "SELECT uid, rating, sets_played, rank, rd FROM ratings WHERE uid = ANY($1) AND game = $2
+              ORDER BY uid FOR UPDATE",
         )
         .bind(&sorted[..])
+        .bind(game)
         .fetch_all(&mut *tx)
         .await?;
         let before: HashMap<Uuid, (Standing, TierState)> = rows
@@ -378,7 +445,7 @@ pub async fn settle(
             sqlx::query(
                 "UPDATE ratings SET rating = $2, sets_played = sets_played + 1,
                         wins = wins + $3, losses = losses + $4, updated_at = $5, rank = $6, rd = $7
-                  WHERE uid = $1",
+                  WHERE uid = $1 AND game = $8",
             )
             .bind(players[i])
             .bind(after)
@@ -387,13 +454,14 @@ pub async fn settle(
             .bind(now)
             .bind(tier.rank.map(Rank::index))
             .bind(tier.rd)
+            .bind(game)
             .execute(&mut *tx)
             .await?;
             sqlx::query(
                 "INSERT INTO rating_events (uid, match_id, opponent, score, rating_before, rating_after,
                                             opponent_rating, k, sets_before, created_at,
-                                            rank_before, rank_after, rd_after)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                                            rank_before, rank_after, rd_after, game)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
             )
             .bind(players[i])
             .bind(match_id)
@@ -408,6 +476,7 @@ pub async fn settle(
             .bind(my_tier.rank.map(Rank::index))
             .bind(tier.rank.map(Rank::index))
             .bind(tier.rd)
+            .bind(game)
             .execute(&mut *tx)
             .await?;
         }
@@ -694,7 +763,10 @@ pub async fn report_game(State(state): State<AppState>, Json(req): Json<ReportGa
         tracing::info!(match_id = %req.match_id, mode = row.mode, game = req.game_index, %uid, winner = ?winner, %engine, "game reported");
     }
     if !is_ranked {
-        if let (crate::unranked::MODE_UNRANKED, Some(w), &[a, b]) = (row.mode, winner, &row.players[..]) {
+        // (Unranked's hidden rating is P+'s: a mod's games, other characters and stages, leave it.)
+        if let (crate::unranked::MODE_UNRANKED, Some(w), &[a, b], true) =
+            (row.mode, winner, &row.players[..], row.game.is_empty())
+        {
             let loser = if w == a { b } else { a };
             let rated =
                 crate::unranked::rate_game(&state.pool, &req.match_id, req.game_index as i32, w, loser, Utc::now());

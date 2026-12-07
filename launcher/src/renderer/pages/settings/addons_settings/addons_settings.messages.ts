@@ -27,6 +27,7 @@ export const AddonsSettingsMessages = {
   openFolder: () => "Open folder",
   autoUpdate: () => "Update automatically",
   noOnline: () => "This release can't play online yet: Play uses Dolphin until an update can.",
+  noMods: () => "This release can't play mods of Project+ online yet: they play in Dolphin until an update can.",
   // Play with EmissaryRecomp chosen, but Dolphin played: why (its state, or its update's error).
   usingDolphin: (why: string) => `EmissaryRecomp: ${why} Using Dolphin.`,
   chooseDisc: () => "Choose disc image",

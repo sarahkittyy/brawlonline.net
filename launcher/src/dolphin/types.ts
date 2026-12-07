@@ -249,7 +249,9 @@ export type ReplayListPlay = { commandId: string; nav: HighlightListView["nav"] 
 export type ReplayPlayResult =
   | { status: "playing"; release: string | null; skipped: number; skippedRelease?: string }
   | { status: "needs-files"; release: string; current: string; downloadBytes: number }
-  | { status: "unplayable"; release: string; current: string };
+  // `mod`: a replay of a mod of Project+ (`release` is the mod's name). It plays on that mod's
+  // card only, so not on the launcher's release either: no "play anyway" for it.
+  | { status: "unplayable"; release: string; current: string; mod?: true };
 
 /** `auto`: on the replays' own release when it is ready; `current`: on the launcher's release anyway. */
 export type ReplayPlayChoice = "auto" | "current";
@@ -363,7 +365,9 @@ export type DolphinDownloadStartEvent = {
  * - `downloadProjectPlus`, `verifyProjectPlus`, `extractProjectPlus`: P+'s release zip (bytes);
  * - `updateProjectPlus`: an installed SD card brought to a newer P+ release (bytes);
  * - `prepareSdCard`: the first Play's copy of the 2 GB SD card (bytes);
- * - `moveGameFiles`: Settings moving the netplay folder to another drive (bytes; nothing on one drive).
+ * - `moveGameFiles`: Settings moving the netplay folder to another drive (bytes; nothing on one drive);
+ * - `downloadGameFiles`: switched to a mod (the logo's menu), only P+'s launcher files and save template out of
+ *   P+'s release zip (packed bytes; pplus_boot_files.ts).
  */
 export type DolphinSetupPhase =
   | "installDolphin"
@@ -374,6 +378,7 @@ export type DolphinSetupPhase =
   | "updateProjectPlus"
   | "prepareSdCard"
   | "moveGameFiles"
+  | "downloadGameFiles"
   /** EmissaryRecomp's update, downloaded before it plays (the sidebar says "Updating Emissary"). */
   | "updateEmissary";
 
@@ -439,6 +444,19 @@ export type NetplayLaunchResult =
   /** `emissaryFallback`: Settings > Game says EmissaryRecomp, but Dolphin plays (why). */
   | { status: "started"; emissaryFallback?: EmissaryFallback }
   | { status: "wrongPPlusBuild"; cardRelease: string; release: string };
+
+/**
+ * A mod of Project+ started in the P+ online flow (DolphinManager.launchPlusFamilyDolphin): which
+ * supported build it is (mm's id and its name), or `unsupported` when the build's SD card is not
+ * a release mm lets play (mods/plus_family.ts).
+ */
+export type PlusFamilyLaunchResult = { status: "started"; id: string; name: string } | { status: "unsupported" };
+
+/**
+ * Play of a mod the client is switched to (mods_playOnlineGame, the logo's game menu): started, or
+ * `notSetUp` when none of the player's games in Other Games is a supported release of it.
+ */
+export type OnlineGameLaunchResult = PlusFamilyLaunchResult | { status: "notSetUp" };
 
 /**
  * Settings > Dolphin's Brawl Online folder move (DolphinManager.moveMainFolder): where everything

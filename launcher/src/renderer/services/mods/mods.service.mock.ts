@@ -200,6 +200,22 @@ class MockModsClient implements ModsService {
     await this.hashBuild(buildId);
   }
 
+  async onlineBuildOf(_id: string) {
+    return null;
+  }
+
+  async playOnline(_id: string) {
+    return { status: "unsupported" as const };
+  }
+
+  async playOnlineGame(_gameId: string) {
+    return { status: "notSetUp" as const };
+  }
+
+  async hasOnlineGame(_gameId: string) {
+    return false;
+  }
+
   async join(options: ModsJoinOptions): Promise<ModsJoinResult> {
     const build = await this.hashBuild(options.buildId);
     const code = options.code.toUpperCase();

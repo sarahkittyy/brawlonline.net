@@ -26,6 +26,7 @@
 #include "Common/UPnP.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Engine.h"
+#include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/Ipv6.h"
 #include "BrawlOnline/Online/Timeouts.h"
 #include "BrawlOnline/Online/User.h"
@@ -933,6 +934,9 @@ void Matchmaking::StartMatchmaking()
   request["engineVersion"] = picojson::value(engine.version);
   // Who this build can play (mm pairs only equal ones).
   request["netcode"] = picojson::value(static_cast<double>(BrawlOnline::NETCODE_VERSION));
+  // The build of the game (Online/GameBuild.h): mm pairs only players of one build.
+  if (const std::string game = GameBuild::Key(); !game.empty())
+    request["game"] = picojson::value(game);
   request["ipAddressLan"] = picojson::value(lan_addr);
   if (!m_ipv6_token.empty())
   {

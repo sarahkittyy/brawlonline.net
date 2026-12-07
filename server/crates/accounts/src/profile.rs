@@ -260,9 +260,10 @@ impl Ident {
     }
 }
 
-/// The account an address names and its profile; `None` for nobody, a banned account, and (by
-/// code) an account whose code it no longer is.
-pub async fn load(pool: &PgPool, ident: &Ident, base_url: &str) -> sqlx::Result<Option<Profile>> {
+/// The account an address names and its profile, its `ranked` that of `game`'s Ranked
+/// ([`crate::ranked::PPLUS`] or a mod's id); `None` for nobody, a banned account, and (by code) an
+/// account whose code it no longer is.
+pub async fn load(pool: &PgPool, ident: &Ident, base_url: &str, game: &str) -> sqlx::Result<Option<Profile>> {
     let user = match ident {
         Ident::Uid(uid) => store::user_by_uid(pool, *uid).await?,
         Ident::Code(code) => store::find_user(pool, &code.to_string()).await?,
@@ -270,14 +271,14 @@ pub async fn load(pool: &PgPool, ident: &Ident, base_url: &str) -> sqlx::Result<
     let Some(user) = user.filter(|u| !u.is_banned()) else {
         return Ok(None);
     };
-    Ok(Some(profile_of(pool, &user, base_url).await?))
+    Ok(Some(profile_of(pool, &user, base_url, game).await?))
 }
 
-async fn profile_of(pool: &PgPool, user: &UserRow, base_url: &str) -> sqlx::Result<Profile> {
-    let standing = crate::ranked::standing(pool, user.uid).await?;
-    let (position, ranked_players) = crate::leaderboard::placement(pool, user.uid, standing).await?;
-    let tier = crate::ranked::tier_state(pool, user.uid).await?;
-    let (wins, losses) = crate::ranked::record(pool, user.uid).await?;
+async fn profile_of(pool: &PgPool, user: &UserRow, base_url: &str, game: &str) -> sqlx::Result<Profile> {
+    let standing = crate::ranked::standing(pool, user.uid, game).await?;
+    let (position, ranked_players) = crate::leaderboard::placement(pool, user.uid, game, standing).await?;
+    let tier = crate::ranked::tier_state(pool, user.uid, game).await?;
+    let (wins, losses) = crate::ranked::record(pool, user.uid, game).await?;
     let placed = ranked::placed(standing.sets_played);
     let code = user.connect_code.clone().unwrap_or_default();
     let stored = profile_row(pool, user.uid).await?;
@@ -406,7 +407,7 @@ pub async fn update(
     // The online list and chat show the new flag and main at once.
     let tag = name_tags(&state.pool, &[user.uid]).await?.remove(&user.uid).unwrap_or_default();
     state.social.name_tag_changed(&user.uid.to_string(), tag);
-    Ok(Json(profile_of(&state.pool, &user, &state.cfg.public_base_url).await?))
+    Ok(Json(profile_of(&state.pool, &user, &state.cfg.public_base_url, crate::ranked::PPLUS).await?))
 }
 
 /// What [`clear_socials`] removed: each platform's key and handle.
@@ -489,18 +490,22 @@ fn check_limit(state: &AppState, headers: &HeaderMap, peer: SocketAddr) -> ApiRe
     })
 }
 
-/// `GET /v1/profiles/<id>`: a profile by uid or connect code (`ABCD#123` encoded, or `abcd-123`).
-/// Public; limited per client IP together with the page ([`common::ratelimit::PROFILE_IP_WINDOWS`]).
-/// 404 for nobody and for a banned account.
+/// `GET /v1/profiles/<id>?game=`: a profile by uid or connect code (`ABCD#123` encoded, or
+/// `abcd-123`), its `ranked` that of the game's Ranked (P+'s without `game`). Public; limited per
+/// client IP together with the page ([`common::ratelimit::PROFILE_IP_WINDOWS`]). 404 for nobody
+/// and for a banned account.
 pub async fn lookup(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Path(id): Path<String>,
+    axum::extract::Query(q): axum::extract::Query<crate::ranked::GameQuery>,
 ) -> ApiResult<Json<Profile>> {
     check_limit(&state, &headers, peer)?;
+    let game = crate::ranked::game_param(q.game.as_deref())?;
     let ident = Ident::parse(&id).ok_or_else(ApiError::not_found)?;
-    let profile = load(&state.pool, &ident, &state.cfg.public_base_url).await?.ok_or_else(ApiError::not_found)?;
+    let profile =
+        load(&state.pool, &ident, &state.cfg.public_base_url, &game).await?.ok_or_else(ApiError::not_found)?;
     Ok(Json(profile))
 }
 
@@ -518,7 +523,7 @@ pub async fn page(
     }
     let base = state.cfg.public_base_url.trim_end_matches('/').to_string();
     let found = match Ident::parse(&id) {
-        Some(ident) => load(&state.pool, &ident, &base).await,
+        Some(ident) => load(&state.pool, &ident, &base, crate::ranked::PPLUS).await,
         None => Ok(None),
     };
     match found {

@@ -39,6 +39,13 @@ describe("PlayButtonsView", () => {
     expect(getByTestId("play-twos-count").style.visibility).toBe("hidden");
   });
 
+  it("has no Play 2v2 for a game without the 2v2 queue (Cobalt, REX)", () => {
+    const { container, queryByTestId } = render(<PlayButtonsView twos={false} twosQueue={2} onPlay={vi.fn()} />);
+    expect(queryByTestId("play-twos")).toBeNull();
+    expect(queryByTestId("play-twos-count")).toBeNull();
+    expect(container.textContent).toBe("Play unrankedPlay ranked");
+  });
+
   it("waits while a Play is handed to the game", () => {
     const onPlay = vi.fn();
     const { getByTestId } = render(<PlayButtonsView starting="unranked" onPlay={onPlay} />);

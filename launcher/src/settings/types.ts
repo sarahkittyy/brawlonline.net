@@ -39,6 +39,9 @@ export interface SettingsSchema {
   // "Play Project+ with": the netplay Dolphin, or EmissaryRecomp (dolphin/emissary, a native Brawl
   // with Brawl Online's rollback) once it is installed. Other Games always play in Dolphin.
   playProjectPlusWith: "dolphin" | "emissary";
+  // The game the whole client is switched to (the logo's menu; common/online_games.ts): mm's id
+  // of it, "pplus" for Project+. Play, the queues and the Ranked views are that game's.
+  onlineGame: string;
   // Settings > Add-ons > EmissaryRecomp: "Update automatically".
   emissaryAutoUpdate: boolean;
   // Settings > Add-ons > Brawlback: Unranked also searches Brawlback's matchmaking (dolphin/brawlback),

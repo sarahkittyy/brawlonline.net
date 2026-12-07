@@ -1,6 +1,7 @@
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
+import type { OnlineGameLaunchResult, PlusFamilyLaunchResult } from "../types";
 import type {
   CardCodeset,
   ModBuild,
@@ -50,6 +51,36 @@ export const ipc_modsHost = makeEndpoint.main("mods_host", <ModsHostOptions>_, <
 export const ipc_modsPlayOffline = makeEndpoint.main("mods_playOffline", <{ buildId: string }>_, <SuccessPayload>_);
 
 export const ipc_modsJoin = makeEndpoint.main("mods_join", <ModsJoinOptions>_, <ModsJoinResult>_);
+
+/**
+ * A game that is a supported mod of Project+ (Cobalt, P+Ex; plus_family.ts) plays online in the
+ * P+ flow too: matchmaking and rooms in the game's own menus, with other players of that build
+ * (docs/design/pplus-mods.md §4). `mods_onlineBuildOf` says whether a game is one (its card is
+ * read, nothing starts); `mods_playOnline` starts it.
+ */
+export const ipc_modsOnlineBuildOf = makeEndpoint.main(
+  "mods_onlineBuildOf",
+  <{ id: string }>_,
+  <{ build: { id: string; name: string } | null }>_,
+);
+
+export const ipc_modsPlayOnline = makeEndpoint.main("mods_playOnline", <{ id: string }>_, <PlusFamilyLaunchResult>_);
+
+/** Play of the game the client is switched to, by mm's id (`cobalt-1.34`): the player's game of
+ * it in Other Games, started as `mods_playOnline` starts one. */
+export const ipc_modsPlayOnlineGame = makeEndpoint.main(
+  "mods_playOnlineGame",
+  <{ gameId: string }>_,
+  <OnlineGameLaunchResult>_,
+);
+
+/** Whether one of the player's games is a supported release of the game the client is switched to (mm's id):
+ * Play would start it. */
+export const ipc_modsHasOnlineGame = makeEndpoint.main(
+  "mods_hasOnlineGame",
+  <{ gameId: string }>_,
+  <{ has: boolean }>_,
+);
 
 export const ipc_modsJoinByCode = makeEndpoint.main(
   "mods_joinByCode",

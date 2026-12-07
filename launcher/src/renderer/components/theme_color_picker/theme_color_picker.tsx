@@ -10,11 +10,10 @@ import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useThemeColor } from "@/lib/hooks/use_settings";
-import { useThemeColorDraft } from "@/styles/game_theme_provider";
+import { useDefaultThemeColor, useThemeColorDraft } from "@/styles/game_theme_provider";
 import type { WheelPosition } from "@/styles/theme_color";
 import {
   colorAtWheelPosition,
-  DEFAULT_THEME_COLOR,
   maxChroma,
   normalizeThemeColor,
   THEME_LIGHTNESS,
@@ -164,8 +163,9 @@ const ThemeColorPickerPanel = () => {
   const navigate = useNavigate();
   const [setting] = useThemeColor();
   const draft = useThemeColorDraft((s) => s.draft);
+  const fallback = useDefaultThemeColor();
   const [position, setPosition] = React.useState<WheelPosition>(() =>
-    wheelPositionOf(normalizeThemeColor(setting) ?? DEFAULT_THEME_COLOR),
+    wheelPositionOf(normalizeThemeColor(setting) ?? fallback),
   );
   const color = draft ?? colorAtWheelPosition(position);
 

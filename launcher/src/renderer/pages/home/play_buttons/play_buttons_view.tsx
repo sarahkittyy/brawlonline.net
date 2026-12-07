@@ -18,6 +18,8 @@ export type PlayButtonsBrawlback =
   | { onSetUp: () => void };
 
 export type PlayButtonsViewProps = {
+  /** The switched-to game has the 2v2 queue (Project+; not Cobalt or REX, too few players for one). Default true. */
+  twos?: boolean;
   /** Players searching 2v2 (`GET /v1/rooms` `queues.twos`); absent while unknown (logged out, the list not read yet). */
   twosQueue?: number;
   /** Players in a 2v2 match (`playing.twos`); absent while unknown or from an older server (then not shown). */
@@ -38,7 +40,8 @@ export type PlayButtonsViewProps = {
 /**
  * Play's three buttons, stacked on the left of the ranked card (docs/design/launcher-redesign.md §8): each with its
  * status on its right. Unranked and Ranked show the stopwatch and the hour's ETA (players searching is 0-2 at most
- * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game").
+ * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game"). A game
+ * without the 2v2 queue (Cobalt, REX: too few players for one) has no 2v2 row.
  *
  * Brawlback crossplay (docs/design/brawlback-crossplay.md): Brawlback's logo is a small button after Unranked's ETA,
  * crossed out while Unranked does not search Brawlback: the one thing of Brawlback's here. A player without a
@@ -47,6 +50,7 @@ export type PlayButtonsViewProps = {
  * not play Brawlback's matches: that is self-explanatory once one opens (Sarah's board, 2026-12-02); Settings says it.
  */
 export const PlayButtonsView = ({
+  twos = true,
   twosQueue,
   twosPlaying,
   etas,
@@ -89,25 +93,27 @@ export const PlayButtonsView = ({
       />
       <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
     </div>
-    <div className={styles.play}>
-      <PlayButton
-        label={Messages.playTwos()}
-        tooltip={Messages.playTwosTooltip()}
-        starting={starting === QUEUE_TWOS}
-        disabled={starting != null}
-        onClick={() => onPlay(QUEUE_TWOS)}
-        testId="play-twos"
-      />
-      {/* Kept in the layout while unknown, so the row does not move when the count comes in. */}
-      <span
-        className={styles.count}
-        data-testid="play-twos-count"
-        style={{ visibility: twosQueue == null ? "hidden" : undefined }}
-      >
-        {Messages.inQueue(twosQueue ?? 0)}
-        {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
-      </span>
-    </div>
+    {twos && (
+      <div className={styles.play}>
+        <PlayButton
+          label={Messages.playTwos()}
+          tooltip={Messages.playTwosTooltip()}
+          starting={starting === QUEUE_TWOS}
+          disabled={starting != null}
+          onClick={() => onPlay(QUEUE_TWOS)}
+          testId="play-twos"
+        />
+        {/* Kept in the layout while unknown, so the row does not move when the count comes in. */}
+        <span
+          className={styles.count}
+          data-testid="play-twos-count"
+          style={{ visibility: twosQueue == null ? "hidden" : undefined }}
+        >
+          {Messages.inQueue(twosQueue ?? 0)}
+          {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
+        </span>
+      </div>
+    )}
   </div>
 );
 

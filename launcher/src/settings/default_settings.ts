@@ -44,6 +44,7 @@ export const defaultAppSettings: AppSettings = {
     extraSlpPaths: [],
     launchGameOnPlay: true,
     playProjectPlusWith: "dolphin",
+    onlineGame: "pplus",
     emissaryAutoUpdate: true,
     brawlbackCrossplay: true,
     hideBrawlbackOnHome: false,

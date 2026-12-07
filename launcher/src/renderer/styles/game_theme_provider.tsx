@@ -1,3 +1,4 @@
+import { onlineGame } from "@common/online_games";
 import { ThemeProvider } from "@emotion/react";
 import type { GameAssetManifest } from "@game_assets/types";
 import type { Theme } from "@mui/material/styles";
@@ -6,6 +7,7 @@ import log from "electron-log";
 import React from "react";
 import { create } from "zustand";
 
+import { useOnlineGameStore } from "@/lib/hooks/use_online_game";
 import { useThemeColor } from "@/lib/hooks/use_settings";
 
 import {
@@ -25,11 +27,21 @@ import { DEFAULT_THEME_COLOR, normalizeThemeColor, paletteFromThemeColor } from 
  */
 export const useThemeColorDraft = create<{ draft: string | undefined }>(() => ({ draft: undefined }));
 
-/** The theme colour the launcher shows: the picker's draft, else the setting, else the default (PM's blue). */
+/**
+ * The colour shown while the player has chosen none: the colour of the game the client is switched to (the logo's
+ * menu; Cobalt's teal and REX's violet, from their menus' backgrounds), else PM's blue (Project+).
+ */
+export function useDefaultThemeColor(): string {
+  const id = useOnlineGameStore((s) => s.id);
+  return normalizeThemeColor(onlineGame(id).themeColor) ?? DEFAULT_THEME_COLOR;
+}
+
+/** The theme colour the launcher shows: the picker's draft, else the setting, else the default (the game's). */
 export function useShownThemeColor(): string {
   const [setting] = useThemeColor();
   const draft = useThemeColorDraft((s) => s.draft);
-  return normalizeThemeColor(draft ?? setting) ?? DEFAULT_THEME_COLOR;
+  const fallback = useDefaultThemeColor();
+  return normalizeThemeColor(draft ?? setting) ?? fallback;
 }
 
 /** How long the picker's colour rests before the MUI theme takes it (game_theme_provider's second effect). */

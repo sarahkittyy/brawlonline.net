@@ -96,6 +96,7 @@ export const useCloseDolphinAfterSpectating = () => useSetting("closeDolphinAfte
 
 export const useLaunchGameOnPlay = () => useSetting("launchGameOnPlay");
 export const usePlayProjectPlusWith = () => useSetting("playProjectPlusWith");
+export const useOnlineGameSetting = () => useSetting("onlineGame");
 export const useEmissaryAutoUpdate = () => useSetting("emissaryAutoUpdate");
 export const useBrawlbackCrossplay = () => useSetting("brawlbackCrossplay");
 export const useHideBrawlbackOnHome = () => useSetting("hideBrawlbackOnHome");

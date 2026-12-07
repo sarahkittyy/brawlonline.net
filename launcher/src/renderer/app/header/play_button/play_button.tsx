@@ -64,6 +64,8 @@ export function setupPhaseLabel(phase: DolphinSetupPhase | undefined): string {
       return Messages.preparingSdCard();
     case "moveGameFiles":
       return Messages.movingFiles();
+    case "downloadGameFiles":
+      return Messages.downloadingGameFiles();
     case "updateEmissary":
       return Messages.updatingEmissary();
     default:

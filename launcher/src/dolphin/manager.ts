@@ -2,6 +2,7 @@ import type { ClipResolution } from "@common/clip_resolution";
 import { clipResolution } from "@common/clip_resolution";
 import type { InputDisplaySettings } from "@common/input_display";
 import { INPUT_DISPLAY_REQUEST_FILE } from "@common/input_display";
+import { onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import { pplusReleaseLabel } from "@common/pplus_releases";
 import { Preconditions } from "@common/preconditions";
 import { DOLPHIN_ONLINE_DIR, PPLUS_OFFLINE_LAUNCHER_DOL, PRODUCT_NAME } from "@common/product";
@@ -74,6 +75,7 @@ import {
   patchedSdCardFolder,
   projectPlusStoreFolder,
 } from "./install/paths";
+import { installProjectPlusBootFiles, missingProjectPlusBootFiles } from "./install/pplus_boot_files";
 import { otherProjectPlusBuild } from "./install/pplus_builds";
 import type { PPlusProgress, PPlusRelease, PPlusTarget } from "./install/pplus_release";
 import {
@@ -98,6 +100,18 @@ import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
 import { findModTextures } from "./mods/mod_textures";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
+import type { PlusFamilyCard } from "./mods/plus_family";
+import {
+  identifyPlusFamilyCard,
+  modIdFromRelease,
+  modReleaseKey,
+  plusFamilyBuild,
+  plusFamilyGameSettings,
+  plusFamilyPluginPath,
+  plusFamilySdCardFolder,
+  replayModBuild,
+  replayPlaysOn,
+} from "./mods/plus_family";
 import { clearModRoomFiles } from "./mods/room_files";
 import { clearTemplateSeededSaves } from "./mods/template_saves";
 import type { ModBuild } from "./mods/types";
@@ -123,6 +137,7 @@ import type {
   NetplayLaunchResult,
   PlaybackMark,
   PlaybackOverlayFile,
+  PlusFamilyLaunchResult,
   ReplayCommunication,
   ReplayPlaybackStatus,
   ReplayPlayChoice,
@@ -174,6 +189,8 @@ export class DolphinManager {
    * to every replay played (`normal` / `queue`) once they are known; none without it.
    */
   replayMarks: ((paths: string[]) => Promise<PlaybackMark[]>) | null = null;
+  /** Configured Brawl Mods builds (mods/setup.ts), for finding a mod's card when playing its replays. */
+  modBuilds: (() => ModBuild[]) | null = null;
   private pplusVersionStore: PPlusVersions | null = null;
   private netplayDolphinInstance: DolphinInstance | null = null;
   private emissary: (() => EmissaryRecomp) | null = null;
@@ -191,8 +208,15 @@ export class DolphinManager {
    * so a room click is not handed to it (bug report #281).
    */
   private netplayOtherGame: string | null = null;
+  /** The mod of Project+ the netplay instance plays in P+'s online flow (launchPlusFamilyDolphin, in Dolphin
+   * or EmissaryRecomp): mm's id; null for P+ itself or another game. It takes P+'s hand-offs. */
+  private netplayPlusFamily: string | null = null;
+  /** The catalog game id (`ModBuild.catalogId`) the open netplay instance plays online, if any. */
+  private netplayCatalogId: string | null = null;
   /** The Play start that is running, per boot choice: Play pressed again waits for it (repeat_play.ts). */
   private netplayStarts = new SharedStart<boolean, NetplayLaunchResult>();
+  /** A mod of Project+ started for online play (launchPlusFamilyDolphin), by the game's id. */
+  private plusFamilyStarts = new SharedStart<string, PlusFamilyLaunchResult>();
   private versionCache = new Map<string, string>();
   /** The `--version` runs the set-up started, per executable, while they run (versionCache after). */
   private versionProbes = new Map<string, Promise<string | undefined>>();
@@ -202,6 +226,8 @@ export class DolphinManager {
   /** Whether the bundled Dolphin of another release (_otherReleaseBundledDolphin) was logged. */
   private otherReleaseLogged = false;
   private projectPlusInstall: Promise<void> | null = null;
+  /** Switched to a mod: the share of P+'s files a mod needs, while it comes down (_ensureModBootFiles). */
+  private modBootInstall: Promise<void> | null = null;
   /** True while Settings moves the game files (moveGameFiles): nothing may start Dolphin. */
   private movingGameFiles = false;
   /** Points the replay database's rows at moved folders (setReplayPathRebaser). */
@@ -360,6 +386,31 @@ export class DolphinManager {
   }
 
   /**
+   * The game that keeps a room, Direct or queue from being handed to the open netplay instance, by its name, or
+   * null: a game without P+'s online plugin (runningOtherGame), or a game of P+'s online flow other than the one
+   * the client is switched to (Settings `onlineGame`, the logo's menu: a Cobalt game would search Cobalt's
+   * queue for a click made in Project+'s client).
+   */
+  handOffRefusedBy(): string | null {
+    if (this.netplayDolphinInstance == null) {
+      return null;
+    }
+    const want = onlineGame(this.settingsManager.get().settings.onlineGame);
+    if (this.netplayPlusFamily != null) {
+      return this.netplayPlusFamily === want.id ? null : onlineGame(this.netplayPlusFamily).name;
+    }
+    if (this.netplayOtherGame != null) {
+      return this.netplayOtherGame;
+    }
+    return want.id === PPLUS_ONLINE_GAME ? null : onlineGame(PPLUS_ONLINE_GAME).name;
+  }
+
+  /** The catalog game id the open netplay instance plays in P+'s online flow, or null. */
+  runningCatalogId(): string | null {
+    return this.netplayDolphinInstance != null ? this.netplayCatalogId : null;
+  }
+
+  /**
    * True while quitting the launcher would cut something off: a Dolphin it started is open (a game,
    * a replay, Configure, a render), a render waits for its turn, or Dolphin, Project+ or the game
    * files are being installed or moved. A downloaded launcher update waits for this to clear before
@@ -373,6 +424,7 @@ export class DolphinManager {
       this.playbackDolphinInstances.size > 0 ||
       (this.bundledInstall != null && !this.bundledInstallDone) ||
       this.projectPlusInstall != null ||
+      this.modBootInstall != null ||
       this.movingGameFiles ||
       this.installFolderRescue != null ||
       rendering === true
@@ -668,7 +720,11 @@ export class DolphinManager {
       await this._installBundledDolphin();
       if (dolphinType === DolphinLaunchType.NETPLAY) {
         await this.ensureNetplayUserFolder();
-        await this._ensureProjectPlusFiles(dolphinInstall);
+        // Switched to a mod (the logo's menu): only what a mod needs of P+'s files; P+'s card when it is switched back
+        // (the page asks for this set-up again then), or when something of Project+'s own needs it.
+        await (this._switchedToMod()
+          ? this._ensureModBootFiles(dolphinInstall)
+          : this._ensureProjectPlusFiles(dolphinInstall));
       }
       await dolphinInstall.validate({
         onStart: () => this._onStart(dolphinType),
@@ -859,6 +915,12 @@ export class DolphinManager {
     if (configuring) {
       throw new Error("Cannot open dolphin if a configuring dolphin is open.");
     }
+    const modId = modIdFromRelease(release);
+    const modCard = modId ? await this._findPlusFamilyCard(modId) : null;
+    if (modId && !modCard) {
+      const name = plusFamilyBuild(modId)?.name ?? modId;
+      throw new Error(`Could not find ${name}'s SD card. Add ${name} in Other Games, then try again.`);
+    }
     // "Play Project+ with: EmissaryRecomp": replays, highlights and spectated games in it too (Sarah's
     // board: "trying to spectate a game in the spectate tab opens dolphin even though i have emissary
     // set"). A render (the recomp can't make videos) and Configure stay Dolphin's.
@@ -875,8 +937,11 @@ export class DolphinManager {
       playbackInstance = undefined;
     }
     if (playbackInstance && (this.playbackReleases.get(id) ?? null) !== release) {
-      // Its card is another Project+ release's: the game's files are read at boot, so it starts again.
-      log.info(`Restarting the playback Dolphin for Project+ ${release ?? this.pplusVersions().currentRelease}`);
+      // Its card is another Project+ release's or mod's: the game's files are read at boot, so it starts again.
+      const nextLabel = modCard
+        ? modCard.card.build.name
+        : `Project+ ${release ?? this.pplusVersions().currentRelease}`;
+      log.info(`Restarting the playback Dolphin for ${nextLabel}`);
       playbackInstance.replaced = true;
       await this._stopPlayback(id, playbackInstance);
       playbackInstance = undefined;
@@ -889,7 +954,8 @@ export class DolphinManager {
     }
     if (!playbackInstance) {
       await this.launchGate();
-      const isoPath = await this._getIsoPath();
+      const isoPath =
+        modCard && (await fileExists(modCard.mod.discPath)) ? modCard.mod.discPath : await this._getIsoPath();
       Preconditions.checkExists(isoPath, "No Brawl disc image set. Choose one in Settings > Game.");
       await this.ensureNetplayUserFolder();
       await this._ensureProjectPlusFiles(netplayInstallation);
@@ -899,6 +965,14 @@ export class DolphinManager {
       await this._ensureBrawlSave(playbackInstallation, storeDir);
       await playbackInstallation.addGamePath(path.dirname(isoPath));
       await playbackInstallation.setDefaultIso(isoPath);
+      if (modCard) {
+        const settings = plusFamilyGameSettings(modCard.card);
+        if (settings) {
+          const file = path.join(playbackInstallation.userFolder, settings.file);
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, settings.text);
+        }
+      }
       // The launcher's Music setting: off applies P+'s Music Off code here too. (A render's is the
       // job's, on its command line.)
       if (!render) {
@@ -916,24 +990,29 @@ export class DolphinManager {
       }
       // A Play Dolphin (a game, a queue, a room) may have the card open: spectating then shares it.
       const inUse = this.netplayDolphinInstance != null || this.playbackDolphinInstances.size > 0;
-      const sdCardImage = await this._withProgress(DolphinLaunchType.PLAYBACK, "prepareSdCard", (onProgress) =>
-        release
-          ? this._releaseCard(netplayInstallation, release, onProgress)
-          : this._installOnlinePlugin(netplayInstallation, true, inUse, onProgress),
-      );
+      const sdCardImage = modCard
+        ? await this._preparePlusFamilySdCard(modCard.mod.sdPath!, modCard.card, DolphinLaunchType.PLAYBACK, inUse)
+        : await this._withProgress(DolphinLaunchType.PLAYBACK, "prepareSdCard", (onProgress) =>
+            release
+              ? this._releaseCard(netplayInstallation, release, onProgress)
+              : this._installOnlinePlugin(netplayInstallation, true, inUse, onProgress),
+          );
       this.playbackReleases.set(id, release);
+      const bootFile = modCard ? modCard.card.bootFile : netplayInstallation.netplayLauncherDol;
       // The texture pack Play shows (playback_textures.ts): replays, highlights, spectating, renders.
-      const textures = await findPlaybackTextures(
-        netplayInstallation.userFolder,
-        playbackInstallation.userFolder,
-      ).catch((err) => {
-        log.warn(`Could not look for the netplay Dolphin's custom textures: ${err}`);
-        return null;
-      });
+      const textures = modCard
+        ? await findModTextures(modCard.mod, playbackInstallation.userFolder).catch((err) => {
+            log.warn(`Could not look for ${modCard.card.build.name}'s custom textures: ${err}`);
+            return null;
+          })
+        : await findPlaybackTextures(netplayInstallation.userFolder, playbackInstallation.userFolder).catch((err) => {
+            log.warn(`Could not look for the netplay Dolphin's custom textures: ${err}`);
+            return null;
+          });
       const params = buildPlaybackDolphinArgs({
         userArgs: playbackInstallation.userArgs(),
         sdCardImage,
-        bootFile: netplayInstallation.netplayLauncherDol,
+        bootFile,
         textures,
         testMode: readTestMode(process.env, app.isPackaged),
       });
@@ -945,7 +1024,12 @@ export class DolphinManager {
       await this._checkBrawlSave(playbackInstallation, storeDir);
       const recomp =
         engine === "emissary" && sdCardImage
-          ? await this._emissaryPlayback(sdCardImage, playbackInstallation, dolphinPath)
+          ? await this._emissaryPlayback(
+              sdCardImage,
+              playbackInstallation,
+              dolphinPath,
+              modCard ? { folder: modCard.card.build.folder, bootFile } : { bootFile },
+            )
           : null;
       if (recomp) {
         log.info(
@@ -1155,7 +1239,9 @@ export class DolphinManager {
     // play online), Dolphin plays and the player is told why (emissaryFallback).
     let emissaryFallback: EmissaryFallback | undefined;
     if (launchGameOnPlay && sdCardImage && this.settingsManager.get().settings.playProjectPlusWith === "emissary") {
-      const started = await this._launchEmissary(sdCardImage, testMode.active ? testMode.dolphinExtraArgs : []);
+      const started = await this._launchEmissary(sdCardImage, testMode.active ? testMode.dolphinExtraArgs : [], {
+        bootFile: netplayInstallation.netplayLauncherDol,
+      });
       if ("status" in started) {
         return started;
       }
@@ -1251,6 +1337,7 @@ export class DolphinManager {
     sdCardImage: string,
     installation: LocalDolphinInstallation,
     dolphinExe: string,
+    game: { folder?: string; bootFile?: string } = {},
   ): Promise<{ exe: string; version: string; env: Record<string, string> } | null> {
     const emissary = this.emissary?.();
     if (!emissary) {
@@ -1258,7 +1345,7 @@ export class DolphinManager {
       return null;
     }
     try {
-      const prepared = await emissary.prepareForPlayback();
+      const prepared = await emissary.prepareForPlayback({ plusFamily: game.folder != null });
       if ("why" in prepared) {
         log.warn(`Playing back in Dolphin, not EmissaryRecomp: ${prepared.why}`);
         return null;
@@ -1274,6 +1361,8 @@ export class DolphinManager {
           netplaySave: netplaySaveStore(projectPlusStoreFolder(this.netplayFolder())),
           netplayNand: await installation.nandRoot(),
           onlineUserFolder: installation.userFolder,
+          folder: game.folder,
+          bootFile: game.bootFile,
         },
         (message) => log.info(`(playback) ${message}`),
       );
@@ -1293,10 +1382,22 @@ export class DolphinManager {
    * A newer release is downloaded first, with its progress on the Play button
    * (EmissaryRecomp.prepareForPlay). Resolves to why Dolphin plays instead when it can't.
    * `dolphinOverrides`: test mode's `-C` settings, written into Dolphin.ini for the core.
+   * `game`: what the netplay Dolphin would boot on that card: the file (BRAWL_ONLINE_BOOT_FILE, the
+   * game's build to mm), and for a mod of P+ its folder (whose codeset the recomp installs), its
+   * name and what runs when it closes (launchPlusFamilyDolphin).
    */
   private async _launchEmissary(
     sdCardImage: string,
     dolphinOverrides: readonly string[],
+    game: {
+      bootFile?: string;
+      folder?: string;
+      name?: string;
+      catalogId?: string;
+      /** mm's id of the mod of Project+ it is (netplayPlusFamily). */
+      plusFamily?: string;
+      onClose?: () => void | Promise<void>;
+    } = {},
   ): Promise<NetplayLaunchResult | { fallback: EmissaryFallback }> {
     const emissary = this.emissary?.();
     if (!emissary) {
@@ -1304,7 +1405,7 @@ export class DolphinManager {
     }
     const jobProgress = (job: EmissaryJob): [number, number] => (job.total > 0 ? [job.current, job.total] : [1, 1]);
     const prepared = await this._withProgress(DolphinLaunchType.NETPLAY, "updateEmissary", (onProgress) =>
-      emissary.prepareForPlay((job) => onProgress(...jobProgress(job))),
+      emissary.prepareForPlay((job) => onProgress(...jobProgress(job)), { plusFamily: game.folder != null }),
     );
     if ("fallback" in prepared) {
       log.warn(`Playing with Dolphin, not EmissaryRecomp: ${JSON.stringify(prepared.fallback)}`);
@@ -1325,6 +1426,8 @@ export class DolphinManager {
         netplaySave: netplaySaveStore(projectPlusStoreFolder(this.netplayFolder())),
         netplayNand: await installation.nandRoot(),
         onlineUserFolder: installation.userFolder,
+        folder: game.folder,
+        bootFile: game.bootFile,
       },
       (message) => log.info(message),
     );
@@ -1339,7 +1442,8 @@ export class DolphinManager {
     }
     const exe = prepared.exe;
     log.info(
-      `Launching EmissaryRecomp ${prepared.version} at path: ${exe} (BRAWL_ONLINE_CORE=${env.BRAWL_ONLINE_CORE})`,
+      `Launching EmissaryRecomp ${prepared.version}${game.name ? ` for ${game.name}` : ""} at path: ${exe} ` +
+        `(BRAWL_ONLINE_CORE=${env.BRAWL_ONLINE_CORE}, BRAWL_ONLINE_BOOT_FILE=${env.BRAWL_ONLINE_BOOT_FILE ?? "none"})`,
     );
     const instance = new DolphinInstance(exe, [], { env, cwd: path.dirname(exe), ignoreOutput: true });
     instance.on("close", (exitCode: number | null, signal: string | null) => {
@@ -1357,6 +1461,9 @@ export class DolphinManager {
       if (this.netplayDolphinInstance === instance) {
         this.netplayDolphinInstance = null;
         this.netplayIsEmissary = false;
+        this.netplayOtherGame = null;
+        this.netplayPlusFamily = null;
+        this.netplayCatalogId = null;
         this.netplayStart = null;
       }
       void clearRoomRequest(this.netplayOnlineDir()).catch(() => undefined);
@@ -1365,12 +1472,21 @@ export class DolphinManager {
       void keepEmissaryLog(path.join(installation.userFolder, "Logs"))
         .then((kept) => kept && log.info(`Kept the EmissaryRecomp run's core log as ${kept}`))
         .catch((e) => log.error("Could not keep the EmissaryRecomp run's core log.", e));
+      void Promise.resolve(game.onClose?.()).catch((err) => log.error(err));
     });
     instance.on("error", (err: Error) => log.error(err));
-    await instance.start();
+    try {
+      await instance.start();
+    } catch (err) {
+      await Promise.resolve(game.onClose?.()).catch(() => undefined);
+      throw err;
+    }
     emissary.setRunning(true);
     this.netplayDolphinInstance = instance;
     this.netplayIsEmissary = true;
+    this.netplayOtherGame = game.name ?? null;
+    this.netplayPlusFamily = game.plusFamily ?? null;
+    this.netplayCatalogId = game.catalogId ?? null;
     this.netplayStart = { bootsGame: true, at: Date.now() };
     return { status: "started" };
   }
@@ -1434,6 +1550,7 @@ export class DolphinManager {
     dolphinInstance.on("close", async (exitCode: number | null, signal: string | null) => {
       this.netplayDolphinInstance = null;
       this.netplayOtherGame = null;
+      this.netplayPlusFamily = null;
       this.eventSubject.next({ type: DolphinEventType.CLOSED, dolphinType: DolphinLaunchType.NETPLAY, exitCode });
       log.warn(`Dolphin (Brawl Mods) exit code: ${exitCode?.toString(16)}, signal: ${signal}`);
       // The room file's last words first (why a join failed), then it goes.
@@ -1463,6 +1580,11 @@ export class DolphinManager {
   /** The Project+ release Play is on (Project Punch's card is made from the card on it). */
   pplusReleaseVersion(): string {
     return this._pplusRelease().version;
+  }
+
+  /** P+'s Netplay Launcher in the netplay User folder: what Play and a mod of P+ boot. */
+  netplayLauncherDol(): string {
+    return this.getInstallation(DolphinLaunchType.NETPLAY).netplayLauncherDol;
   }
 
   /** P+'s plain SD card in the netplay User folder: Project Punch's card is copied from it. */
@@ -1514,6 +1636,7 @@ export class DolphinManager {
       }
       this.netplayDolphinInstance = null;
       this.netplayOtherGame = null;
+      this.netplayPlusFamily = null;
       this.eventSubject.next({ type: DolphinEventType.CLOSED, dolphinType: DolphinLaunchType.NETPLAY, exitCode });
       log.warn(`Dolphin (Project Punch) exit code: ${exitCode?.toString(16)}, signal: ${signal}`);
       await Promise.resolve(onClose?.()).catch((err) => log.error(err));
@@ -1537,6 +1660,165 @@ export class DolphinManager {
     }
     this.netplayDolphinInstance = dolphinInstance;
     this.netplayOtherGame = "Project Punch";
+  }
+
+  /**
+   * Starts the netplay Dolphin on a mod of Project+ in the P+ online flow (mods/plus_family.ts,
+   * docs/design/pplus-mods.md §4): the build's own SD card, copied once with our plugin in its
+   * folder (`<netplay>/pponline-sd-<id>`; the player's card is only read), booted from P+'s
+   * Netplay Launcher on the build's disc (a build with launchers of its own, REX: the game's, with
+   * MMU emulation off: plus_family.ts plusFamilyGameSettings). The game then names its build to mm itself, which pairs
+   * it and admits it to rooms only with the same build. A build that is not a supported release
+   * (another mod, another release, no card) is not started: `unsupported`.
+   * It is the netplay Dolphin (its User folder, the login): Play and a mod do not run at once.
+   * As Play: one start at a time (the first start copies a card of several GB, and a second
+   * call meanwhile would pass the "no Dolphin open" check too and start another Dolphin on the
+   * same User folder and card). A call for the same game while one runs gets that start's
+   * result; Play, a playback or another game waits for it.
+   */
+  async launchPlusFamilyDolphin(
+    build: ModBuild,
+    onClose?: () => void | Promise<void>,
+  ): Promise<PlusFamilyLaunchResult> {
+    try {
+      return await this.plusFamilyStarts.run(
+        build.id,
+        () => this.sdCardStarts.runExclusive(() => this._launchPlusFamilyDolphin(build, onClose)),
+        () => log.warn(`${build.name} is asked for again while it is starting: waiting for that start`),
+      );
+    } catch (err) {
+      throw await asDiskSpaceError(err, this.netplayFolder(), "the game");
+    }
+  }
+
+  private async _launchPlusFamilyDolphin(
+    build: ModBuild,
+    onClose?: () => void | Promise<void>,
+  ): Promise<PlusFamilyLaunchResult> {
+    if (this.netplayDolphinInstance && !(await this.closeNetplayIfIdle())) {
+      throw new Error("Dolphin is already open with a game. Close it first.");
+    }
+    Preconditions.checkState(this.netplayDolphinInstance == null, "Dolphin is already open. Close it first.");
+    this._assertNotMoving();
+    this._assertNoBrawlbackMatch();
+    if (build.missing) {
+      throw new Error(`${build.name}'s files are missing.`);
+    }
+    await this.launchGate();
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    await this._repairBundledDolphin();
+    const dolphinPath = await installation.findDolphinExecutable();
+    await this._assertBrawlOnlineDolphin(DolphinLaunchType.NETPLAY);
+    await installation.ensureUserFolder();
+    await this._updateDolphinSettings(DolphinLaunchType.NETPLAY);
+    // P+'s Netplay Launcher boots a P+Ex build (they ship P+'s own launcher files), the game's own
+    // launcher a build with its own (REX): the key mm knows the build by is of that boot file.
+    const pplusBoot = installation.netplayLauncherDol;
+    // P+'s launcher files, which a P+Ex build boots from: a player who only plays mods has no Project+ install.
+    if (!(await fileExists(pplusBoot))) {
+      await this._ensureModBootFiles(installation);
+    }
+    const card = await identifyPlusFamilyCard(build, pplusBoot);
+    if (!card || !build.sdPath) {
+      log.warn(`Not starting ${build.name} for online play: its SD card is not a supported release`);
+      return { status: "unsupported" };
+    }
+    const bootFile = card.bootFile;
+    const settings = plusFamilyGameSettings(card);
+    if (settings) {
+      const file = path.join(installation.userFolder, settings.file);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, settings.text);
+    }
+    if (!(await fileExists(build.discPath))) {
+      throw new Error(`Could not find the disc image: ${build.discPath}`);
+    }
+    const storeDir = projectPlusStoreFolder(this.netplayFolder());
+    await ensureNetplaySave(storeDir, installation.userFolder);
+    await this._ensureBrawlSave(installation, storeDir);
+    await installation.setDefaultIso(build.discPath);
+    const inUse = this.playbackDolphinInstances.size > 0;
+    const sdCardImage = await this._preparePlusFamilySdCard(build.sdPath, card, DolphinLaunchType.NETPLAY, inUse);
+    const testMode = readTestMode(process.env, app.isPackaged);
+    // "Play Project+ with: EmissaryRecomp": the mod plays there too, on the same card, with its
+    // folder's codeset and its boot file's name for its build. When the recomp can't play,
+    // Dolphin does, as for Play.
+    if (this.settingsManager.get().settings.playProjectPlusWith === "emissary") {
+      const started = await this._launchEmissary(sdCardImage, testMode.active ? testMode.dolphinExtraArgs : [], {
+        bootFile,
+        folder: card.build.folder,
+        name: card.build.name,
+        catalogId: build.catalogId,
+        plusFamily: card.build.id,
+        onClose,
+      });
+      if ("status" in started) {
+        if (started.status !== "started") {
+          await Promise.resolve(onClose?.()).catch(() => undefined);
+          throw new Error(`Could not start ${card.build.name} in EmissaryRecomp (${started.status}).`);
+        }
+        log.info(`${card.build.name} (${card.key}) plays in EmissaryRecomp`);
+        return { status: "started", id: card.build.id, name: card.build.name };
+      }
+      log.warn(`${card.build.name} plays with Dolphin, not EmissaryRecomp: ${JSON.stringify(started.fallback)}`);
+    }
+    const params = buildNetplayDolphinArgs({
+      userArgs: installation.userArgs(),
+      sdCardImage,
+      bootFile,
+      testMode,
+    });
+    log.info(`Launching dolphin for ${card.build.name} (${card.key}) at path: ${dolphinPath} ${params.join(" ")}`);
+    const dolphinInstance = new DolphinInstance(dolphinPath, params);
+    dolphinInstance.on("close", async (exitCode: number | null, signal: string | null) => {
+      try {
+        await this._updateLauncherSettings(DolphinLaunchType.NETPLAY);
+      } catch (e) {
+        log.error("Error encountered updating launcher settings.", e);
+      }
+      const onPurpose = this.netplayClosedOnPurpose === dolphinInstance;
+      if (onPurpose) {
+        this.netplayClosedOnPurpose = null;
+      }
+      this.netplayDolphinInstance = null;
+      this.netplayOtherGame = null;
+      this.netplayPlusFamily = null;
+      this.netplayCatalogId = null;
+      this.netplayStart = null;
+      this.eventSubject.next({
+        type: DolphinEventType.CLOSED,
+        dolphinType: DolphinLaunchType.NETPLAY,
+        exitCode: onPurpose ? 0 : exitCode,
+      });
+      // A room request the game never picked up must not act on the next start.
+      void clearRoomRequest(this.netplayOnlineDir()).catch(() => undefined);
+      log.warn(`Dolphin (${card.build.id}) exit code: ${exitCode?.toString(16)}, signal: ${signal}`);
+      await Promise.resolve(onClose?.()).catch((err) => log.error(err));
+      if (!onPurpose) {
+        await this._keepCrashLog(installation, exitCode, signal);
+      }
+    });
+    dolphinInstance.on("error", (err: Error) => {
+      log.error(err);
+    });
+    try {
+      await dolphinInstance.start();
+    } catch (err) {
+      await Promise.resolve(onClose?.()).catch((err2) => log.error(err2));
+      if (err instanceof MacOsRosettaRequiredError) {
+        this.eventSubject.next({
+          type: DolphinEventType.ERROR,
+          errorType: DolphinErrorType.ROSETTA_REQUIRED,
+          dolphinType: DolphinLaunchType.NETPLAY,
+        });
+      }
+      throw err;
+    }
+    this.netplayDolphinInstance = dolphinInstance;
+    this.netplayOtherGame = card.build.name;
+    this.netplayPlusFamily = card.build.id;
+    this.netplayCatalogId = build.catalogId ?? null;
+    return { status: "started", id: card.build.id, name: card.build.name };
   }
 
   /** `extraArgs` (netplay only): more arguments (`--controllers`); `onClose`: after it closed. */
@@ -1677,7 +1959,7 @@ export class DolphinManager {
     if (this.netplayDolphinInstance || this.playbackDolphinInstances.size > 0) {
       throw new GameFilesMoveError("Close Dolphin first.");
     }
-    if (this.projectPlusInstall) {
+    if (this.projectPlusInstall || this.modBootInstall) {
       throw new GameFilesMoveError("Wait for the Project+ download to finish first.");
     }
   }
@@ -2165,6 +2447,9 @@ export class DolphinManager {
    */
   private _ensureProjectPlusFiles(installation: LocalDolphinInstallation): Promise<void> {
     if (!this.projectPlusInstall) {
+      // Switched back to Project+ while a mod's share of its files came down: that finishes first (both write the
+      // launcher files, the save template and the marker).
+      const before = this.modBootInstall?.catch(() => undefined) ?? Promise.resolve();
       const storeDir = projectPlusStoreFolder(this.netplayFolder());
       const target: PPlusTarget = {
         userFolder: installation.userFolder,
@@ -2175,6 +2460,7 @@ export class DolphinManager {
       };
       const release = this._pplusRelease();
       this.projectPlusInstall = (async () => {
+        await before;
         let missing = await missingProjectPlusFiles(target, release);
         // A development build may carry its own template in Sys (Dolphin falls back to it).
         if (missing.includes(NETPLAY_SAVE_DIR) && existsSync(path.join(installation.sysFolder, NETPLAY_SAVE_DIR))) {
@@ -2202,6 +2488,49 @@ export class DolphinManager {
       });
     }
     return this.projectPlusInstall;
+  }
+
+  /** The client is switched to a mod of Project+ (Settings `onlineGame`, the logo's menu). */
+  private _switchedToMod(): boolean {
+    return onlineGame(this.settingsManager.get().settings.onlineGame).id !== PPLUS_ONLINE_GAME;
+  }
+
+  /**
+   * Switched to a mod (docs/design/pplus-mods.md §8): of Project+'s release only what a mod needs, its launcher
+   * files (Cobalt boots from P+'s Netplay Launcher) and the Brawl save template, about 17 MB read out of its zip
+   * (pplus_boot_files.ts), not its 2 GB card. The mod itself comes from Other Games' catalog (the page asks).
+   */
+  private _ensureModBootFiles(installation: LocalDolphinInstallation): Promise<void> {
+    if (!this.modBootInstall) {
+      const storeDir = projectPlusStoreFolder(this.netplayFolder());
+      const target: PPlusTarget = {
+        userFolder: installation.userFolder,
+        storeDir,
+        downloadDir: path.join(storeDir, "downloads"),
+      };
+      const release = this._pplusRelease();
+      this.modBootInstall = (async () => {
+        if ((await missingProjectPlusBootFiles(target, release)).length > 0) {
+          let started = false;
+          await installProjectPlusBootFiles({
+            target,
+            release,
+            onProgress: (current, total) => {
+              if (!started) {
+                started = true;
+                this._onStart(DolphinLaunchType.NETPLAY);
+              }
+              this._onProgress(DolphinLaunchType.NETPLAY, current, total, "downloadGameFiles");
+            },
+            log: (message) => log.info(message),
+          });
+        }
+        await ensureNetplaySave(storeDir, installation.userFolder);
+      })().finally(() => {
+        this.modBootInstall = null;
+      });
+    }
+    return this.modBootInstall;
   }
 
   /** The Project+ release Play uses (a test may pin another). */
@@ -2389,10 +2718,110 @@ export class DolphinManager {
   }
 
   /**
-   * Which Project+ release replays play on (docs/design/pplus-versions.md): their own when it is
-   * ready (`playing`, with the paths of the first replay's release: a request mixing releases plays
-   * those only), else what it needs first. `current` plays them on the launcher's release anyway
-   * (as recorded with another version: `playAnyway`).
+   * Finds a configured Brawl Mods entry whose SD card matches the supported mod `buildId`
+   * (plus_family.ts). Used when playing or rendering replays recorded on a mod (Cobalt, P+Ex, REX).
+   */
+  private async _findPlusFamilyCard(buildId: string): Promise<{ mod: ModBuild; card: PlusFamilyCard } | null> {
+    const target = plusFamilyBuild(buildId);
+    const builds = this.modBuilds?.() ?? [];
+    if (!target || !builds.length) {
+      return null;
+    }
+    const pplusBoot = this.getInstallation(DolphinLaunchType.NETPLAY).netplayLauncherDol;
+    for (const mod of builds) {
+      if (mod.missing || !mod.sdPath || !(await fileExists(mod.sdPath))) {
+        continue;
+      }
+      const card = await identifyPlusFamilyCard(mod, pplusBoot);
+      if (card && card.build.id === buildId) {
+        return { mod, card };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Installs the matching plugin variant on the launcher-managed SD card copy for a supported mod
+   * (`<netplay>/pponline-sd-<id>/sd.raw`). Shared by netplay and playback/render launches.
+   */
+  private async _preparePlusFamilySdCard(
+    sourceImage: string,
+    card: PlusFamilyCard,
+    launchType: DolphinLaunchType,
+    inUse: boolean,
+  ): Promise<string> {
+    const env = this._pathEnv();
+    const template = defaultUserTemplate(env);
+    try {
+      // The build's own of the plugin's files (the games table's `plugin`).
+      const plugin = await loadPlugin(
+        defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }, card.build.plugin),
+      );
+      const result = await this._withProgress(launchType, "prepareSdCard", (onProgress) =>
+        installPluginOnSdCard({
+          sourceImage,
+          outputDir: plusFamilySdCardFolder(env.netplayFolder, card.build.id),
+          plugin,
+          sdPath: plusFamilyPluginPath(card.build.folder),
+          protectedPaths: template ? [template] : [],
+          log: (message) => log.info(message),
+          onProgress,
+          inUse,
+        }),
+      );
+      log.info(`Online plugin ${plugin.sha256.slice(0, 12)} on ${result.image} (${card.build.id}): ${result.action}`);
+      return result.image;
+    } catch (err) {
+      log.error(err);
+      if (err instanceof SdCardInUseError) {
+        throw new Error("The game's SD card needs an update. Close the other Dolphin window, then try again.");
+      }
+      throw new Error(
+        `Could not install the online game plugin on ${card.build.name}'s SD card: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
+
+  /**
+   * Resolves a replay header's target playback key: null for the launcher's own Project+ release,
+   * `mod:<id>` when a configured Brawl Mods card matches the recorded mod, a Project+ release
+   * string for older P+ releases, or `{ unplayableMod: name }` when the replay is from a mod
+   * whose card isn't configured on this PC.
+   */
+  private async _resolveReplayTarget(
+    p: string,
+    current: string,
+    modCache: Map<string, boolean>,
+  ): Promise<{ release: string | null; unplayableMod: string | null }> {
+    const header = await readReplayHeader(p).catch(() => null);
+    if (!header) {
+      return { release: null, unplayableMod: null };
+    }
+    const play = replayPlaysOn(header.meta, current);
+    if (!play.mod) {
+      return { release: play.release, unplayableMod: null };
+    }
+    const build = replayModBuild(header.meta.gameBuild);
+    if (build) {
+      let hasCard = modCache.get(build.id);
+      if (hasCard === undefined) {
+        hasCard = (await this._findPlusFamilyCard(build.id)) != null;
+        modCache.set(build.id, hasCard);
+      }
+      if (hasCard) {
+        return { release: modReleaseKey(build.id), unplayableMod: null };
+      }
+    }
+    return { release: play.release, unplayableMod: play.release };
+  }
+
+  /**
+   * Which Project+ release or supported mod replays play on (docs/design/pplus-versions.md,
+   * docs/design/pplus-mods.md): their own when it is ready (`playing`, with the paths of the first
+   * replay's release/mod: a request mixing builds plays those only), else what it needs first.
+   * `current` plays older Project+ replays on the launcher's release anyway (`playAnyway`).
    */
   async decideReplayRelease(
     paths: string[],
@@ -2400,14 +2829,9 @@ export class DolphinManager {
   ): Promise<{ result: ReplayPlayResult; paths: string[]; release: string | null; playAnyway: boolean }> {
     const versions = this.pplusVersions();
     const current = versions.currentRelease;
-    const releases = await Promise.all(
-      paths.map((p) =>
-        readReplayHeader(p).then(
-          (h) => (h.meta.pplusRelease === current ? null : h.meta.pplusRelease),
-          () => null,
-        ),
-      ),
-    );
+    const modCache = new Map<string, boolean>();
+    const targets = await Promise.all(paths.map((p) => this._resolveReplayTarget(p, current, modCache)));
+    const releases = targets.map((t) => t.release);
     const first = releases[0] ?? null;
     const group = paths.filter((_, i) => releases[i] === first);
     const skippedAt = releases.findIndex((r) => r !== first);
@@ -2421,6 +2845,18 @@ export class DolphinManager {
     });
     if (first == null) {
       return playing(null, false);
+    }
+    if (targets[0]?.unplayableMod != null) {
+      // A mod replay whose card isn't configured here (never played on Project+'s card).
+      return {
+        result: { status: "unplayable", release: targets[0].unplayableMod, current, mod: true },
+        paths: group,
+        release: null,
+        playAnyway: false,
+      };
+    }
+    if (modIdFromRelease(first) != null) {
+      return playing(first, false);
     }
     if (choice === "current") {
       return playing(null, true);
@@ -2447,10 +2883,11 @@ export class DolphinManager {
   }
 
   /**
-   * What rendering `paths` needs (render_queue.ts): each replay's Project+ release (null: the
-   * launcher's own) once all of them are here (`result` null); else, as for playing, the first
-   * release whose files are not here yet (`needs-files`) or that this launcher cannot play
-   * (`unplayable`). `current`: every one on the launcher's release, played anyway.
+   * What rendering `paths` needs (render_queue.ts): each replay's Project+ release or supported mod
+   * (null: the launcher's own P+ release, `mod:<id>`: a configured mod's card) once all of them are
+   * here (`result` null); else, as for playing, the first release whose files are not here yet
+   * (`needs-files`) or that this launcher cannot play (`unplayable`). `current`: older P+ replays
+   * on the launcher's release, played anyway (mod replays still use their own card).
    */
   async decideRenderReleases(
     paths: string[],
@@ -2462,18 +2899,26 @@ export class DolphinManager {
   }> {
     const versions = this.pplusVersions();
     const current = versions.currentRelease;
-    const releases = await Promise.all(
-      paths.map((p) =>
-        readReplayHeader(p).then(
-          (h) => (h.meta.pplusRelease === current ? null : h.meta.pplusRelease),
-          () => null,
-        ),
-      ),
-    );
-    if (choice === "current") {
-      return { result: null, releases: paths.map(() => null), playAnyway: releases.some((r) => r != null) };
+    const modCache = new Map<string, boolean>();
+    const targets = await Promise.all(paths.map((p) => this._resolveReplayTarget(p, current, modCache)));
+    const releases = targets.map((t) => t.release);
+    const missingMod = targets.find((t) => t.unplayableMod != null);
+    if (missingMod?.unplayableMod != null) {
+      return {
+        result: { status: "unplayable", release: missingMod.unplayableMod, current, mod: true },
+        releases,
+        playAnyway: false,
+      };
     }
-    const others = [...new Set(releases.filter((r): r is string => r != null))];
+    if (choice === "current") {
+      const mapped = releases.map((r) => (modIdFromRelease(r) != null ? r : null));
+      return {
+        result: null,
+        releases: mapped,
+        playAnyway: releases.some((r) => r != null && modIdFromRelease(r) == null),
+      };
+    }
+    const others = [...new Set(releases.filter((r): r is string => r != null && modIdFromRelease(r) == null))];
     for (const release of others) {
       if (!PLAYABLE_PPLUS_RELEASES.includes(release)) {
         return { result: { status: "unplayable", release, current }, releases, playAnyway: false };

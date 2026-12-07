@@ -1089,6 +1089,7 @@ mod tests {
             mods_room_name: None,
             ranked_cooldown_until: None,
             ranked_cooldown_reason: None,
+            mod_ratings: Default::default(),
         }
     }
 

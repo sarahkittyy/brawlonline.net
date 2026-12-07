@@ -129,12 +129,12 @@ class AccountsBackendClient implements BackendService {
     };
   }
 
-  async fetchRankedNetplayProfile(userId: string): Promise<RankedProfile | undefined> {
-    return mapRankedProfile(await this._api.publicUser(userId));
+  async fetchRankedNetplayProfile(userId: string, game?: string): Promise<RankedProfile | undefined> {
+    return mapRankedProfile(await this._api.publicUser(userId, game));
   }
 
-  async fetchProfile(id: string): Promise<PlayerProfile> {
-    return await this._api.profile(id);
+  async fetchProfile(id: string, game?: string): Promise<PlayerProfile> {
+    return await this._api.profile(id, game);
   }
 
   async updateProfile(update: ProfileUpdate): Promise<PlayerProfile> {
@@ -169,8 +169,8 @@ class AccountsBackendClient implements BackendService {
     return (await this._api.launcherSettings()).tournamentsUrl;
   }
 
-  async fetchLeaderboard(after?: string, search?: string): Promise<LeaderboardPage> {
-    return await this._api.leaderboard({ limit: LEADERBOARD_PAGE_SIZE, after, q: search });
+  async fetchLeaderboard(after?: string, search?: string, game?: string): Promise<LeaderboardPage> {
+    return await this._api.leaderboard({ limit: LEADERBOARD_PAGE_SIZE, after, q: search, game });
   }
 
   async fetchMatchHistory(
@@ -191,8 +191,8 @@ class AccountsBackendClient implements BackendService {
     return await this._api.opponents(this._activeUid(), q);
   }
 
-  async fetchFriendsLeaderboard(): Promise<LeaderboardPage> {
-    return await this._api.friendsLeaderboard(this._activeUid());
+  async fetchFriendsLeaderboard(game?: string): Promise<LeaderboardPage> {
+    return await this._api.friendsLeaderboard(this._activeUid(), game);
   }
 
   async fetchRooms(): Promise<RoomList> {

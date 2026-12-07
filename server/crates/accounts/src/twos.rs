@@ -89,7 +89,7 @@ pub async fn rate_game(
     sqlx::query(
         "INSERT INTO twos_ratings (uid, rating)
          SELECT u, COALESCE(ur.rating, r.rating, $2) FROM unnest($1::uuid[]) AS u
-           LEFT JOIN unranked_ratings ur ON ur.uid = u LEFT JOIN ratings r ON r.uid = u
+           LEFT JOIN unranked_ratings ur ON ur.uid = u LEFT JOIN ratings r ON r.uid = u AND r.game = ''
          ORDER BY u ON CONFLICT (uid) DO NOTHING",
     )
     .bind(&sorted)

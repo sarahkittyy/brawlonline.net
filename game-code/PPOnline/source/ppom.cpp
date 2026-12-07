@@ -23,7 +23,9 @@ namespace PPOM {
             (u16)(__builtin_offsetof(Block, session) - at), sessionSizeAt(v),
             (u16)(__builtin_offsetof(Block, local) - at), localSizeAt(v),
             (u16)(__builtin_offsetof(Block, debug) - at), (u16)sizeof(Debug),
-            {0, 0, 0},
+            (u16)(__builtin_offsetof(Block, build) - at), (u16)sizeof(Build),
+            (u16)(__builtin_offsetof(Block, layout) - at), (u16)sizeof(Layout),
+            0,
         };
     }
     const u32 COMPAT_AT = __builtin_offsetof(Block, compat);
@@ -40,6 +42,11 @@ namespace PPOM {
 
     // The contract with Dolphin (GameBridge.cpp): sizes and the mailbox/LOCAL adjacency.
     static_assert(sizeof(Mailbox) == 0x410, "mailbox");
+    static_assert(sizeof(Build) == 0x4C && __builtin_offsetof(Build, charKinds) == 4 &&
+                  __builtin_offsetof(Build, stageKinds) == 0x28 && __builtin_offsetof(Build, profile) == 0x48 &&
+                  __builtin_offsetof(Header, buildOff) == 0x18 && sizeof(Header) == 0x24, "build");
+    static_assert(sizeof(Layout) == 0xD0 && __builtin_offsetof(Layout, cssButtons) == 0x60 &&
+                  __builtin_offsetof(Header, layoutOff) == 0x1C, "layout");
     static_assert(sizeof(LockIn) == 0x0C, "lock-in");
     static_assert(sizeof(PortValues) == 0x3C, "port values");
     static_assert(sizeof(Local) == 0x1A0 && sizeof(CssPick) == 4 && __builtin_offsetof(Local, cssPicks) == 0x180 &&

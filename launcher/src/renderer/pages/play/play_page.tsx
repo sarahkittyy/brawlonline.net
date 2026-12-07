@@ -5,7 +5,7 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -17,6 +17,7 @@ import { Sparkline } from "@/components/sparkline/sparkline";
 import { usePlay } from "@/lib/dolphin/use_play";
 import { useEmissary } from "@/lib/emissary/use_emissary";
 import { useAccount } from "@/lib/hooks/use_account";
+import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useRatingHistory } from "@/lib/hooks/use_rating_history";
 import { useEnableRankDisplay, useLaunchGameOnPlay, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { formatPosition, formatProfileRating } from "@/lib/ranked_format";
@@ -43,6 +44,7 @@ import styles from "./play_page.module.css";
 export const PlayPage = React.memo(function PlayPage() {
   const { query } = useRoomList();
   const online = query.data?.online;
+  const switchedToMod = useOnlineGame().ranked != null;
   return (
     <div className={styles.page}>
       <div className={styles.head}>
@@ -58,7 +60,8 @@ export const PlayPage = React.memo(function PlayPage() {
           <LaunchButton />
           <EmissaryVersion />
         </span>
-        <ProjectPunchButton />
+        {/* Project Punch is Project+'s own (its Offline Launcher on P+'s card): nothing of it in a mod. */}
+        {!switchedToMod && <ProjectPunchButton />}
       </div>
       {/* The Play buttons on the left, the player's rank on the right (Sarah's board). */}
       <section className={styles.panel}>
@@ -77,6 +80,8 @@ export const PlayPage = React.memo(function PlayPage() {
 const LaunchButton = () => {
   const play = usePlay();
   const [launchGame] = useLaunchGameOnPlay();
+  // Switched to a mod (the logo's menu): Play starts that game ("Launch Cobalt 1.34").
+  const { game, ranked } = useOnlineGame();
   return (
     <Button
       variant="contained"
@@ -85,7 +90,9 @@ const LaunchButton = () => {
       onClick={() => void play({})}
       data-testid="launch-game"
     >
-      {launchGame ? GameSettingsMessages.launchMelee(GAME_NAME) : GameSettingsMessages.launchDolphin()}
+      {launchGame
+        ? GameSettingsMessages.launchMelee(ranked != null ? game.name : GAME_NAME)
+        : GameSettingsMessages.launchDolphin()}
     </Button>
   );
 };
@@ -115,10 +122,30 @@ const EmissaryVersion = () => {
   );
 };
 
+/**
+ * The player's rank in the Ranked of the game the client is switched to (the logo's menu): Project+'s (the
+ * account's, with its rating's last sets as a line), or a mod's own (fetched for it).
+ */
+const useRankedProfile = (): { profile: RankedProfile | undefined; refresh: () => Promise<unknown> } => {
+  const { backendService } = useServices();
+  const { ranked: game } = useOnlineGame();
+  const uid = useAccount((s) => s.user?.uid);
+  const pplus = useAccount((s) => s.userData?.rankedNetplayProfile);
+  const modRank = useQuery({
+    queryKey: ["rankedProfile", uid, game],
+    queryFn: () => backendService.fetchRankedNetplayProfile(uid!, game),
+    enabled: game != null && uid != null,
+  });
+  return game == null
+    ? { profile: pplus, refresh: async () => undefined }
+    : { profile: modRank.data, refresh: modRank.refetch };
+};
+
 /** The player's rank, rating, position and record, and the rating's last sets as a line. */
 const RankedCard = () => {
   const [enabled] = useEnableRankDisplay();
-  const profile = useAccount((s) => s.userData?.rankedNetplayProfile);
+  const { ranked: game } = useOnlineGame();
+  const { profile, refresh } = useRankedProfile();
   const history = useRatingHistory();
   if (!enabled || !profile) {
     return null;
@@ -136,18 +163,19 @@ const RankedCard = () => {
         {profile.rank && <div className={styles.tier}>{RankBadgeMessages.rankName(profile.rank)}</div>}
         <div className={styles.rating}>{formatProfileRating(profile)}</div>
         <div className={styles.sub}>{sub}</div>
-        <Sparkline values={history} width={150} height={24} className={styles.spark} />
+        {/* (the line is Project+'s sets: the match history has no game of its own yet) */}
+        {game == null && <Sparkline values={history} width={150} height={24} className={styles.spark} />}
       </div>
       {/* Hiding the rank is Settings > Appearance's alone: a hover X here hid it by accident. */}
       <div className={styles.cardTools}>
-        <RefreshRating />
+        <RefreshRating onRefreshed={refresh} />
       </div>
     </div>
   );
 };
 
 /** Reads the rating again (it changes after each set the server rates). */
-const RefreshRating = () => {
+const RefreshRating = ({ onRefreshed }: { onRefreshed: () => Promise<unknown> }) => {
   const updateRanking = useAccount((s) => s.updateRanking);
   const user = useAccount((s) => s.user);
   const { backendService } = useServices();
@@ -157,6 +185,7 @@ const RefreshRating = () => {
       if (profile && user?.uid === uid) {
         updateRanking(profile);
       }
+      await onRefreshed();
       return profile;
     },
   });

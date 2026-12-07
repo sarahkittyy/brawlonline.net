@@ -1,0 +1,61 @@
+import catalog from "../../../server/config/games.json";
+import { PRODUCT_NAME } from "./product";
+
+/**
+ * The games the whole client can switch to (the logo's menu, docs/design/pplus-mods.md §8):
+ * Project+, and the mods of it in mm's games table (server/config/games.json) that have an
+ * `onlineName`. The id is mm's (`cobalt-1.34`); Project+'s is `pplus`.
+ */
+export type OnlineGame = {
+  id: string;
+  /** The name the menu and the sidebar show ("Cobalt Online"). */
+  onlineName: string;
+  /** The build's own name ("Cobalt 1.34"). */
+  name: string;
+  /**
+   * The launcher's colour while switched to it (`themeColor`, "#rrggbb"), in place of the default (PM's blue);
+   * a colour the player chose in Settings still wins. None for Project+.
+   */
+  themeColor?: string;
+  /** Its id in Other Games' catalog (`cobalt-x`): downloaded from there while switched to it. None for Project+. */
+  catalogId?: string;
+  /** It has the 2v2 queue (mm's `twos` mode; a mod plays it only when its `modes` list it). */
+  twos: boolean;
+};
+
+export const PPLUS_ONLINE_GAME = "pplus";
+
+/** What the launcher reads of a game in mm's table. */
+type CatalogGame = {
+  id: string;
+  name: string;
+  onlineName?: string;
+  themeColor?: string;
+  catalogId?: string;
+  modes?: string[];
+};
+
+export const ONLINE_GAMES: readonly OnlineGame[] = [
+  { id: PPLUS_ONLINE_GAME, onlineName: PRODUCT_NAME, name: "Project+", twos: true },
+  ...(catalog.games as CatalogGame[])
+    .filter((g) => g.id !== PPLUS_ONLINE_GAME && g.onlineName)
+    .map((g) => ({
+      id: g.id,
+      onlineName: g.onlineName!,
+      name: g.name,
+      themeColor: g.themeColor,
+      catalogId: g.catalogId,
+      twos: g.modes?.includes("twos") ?? false,
+    })),
+];
+
+/** The game with this id, Project+ for an id the menu has not (a setting from another release). */
+export function onlineGame(id: string | null | undefined): OnlineGame {
+  return ONLINE_GAMES.find((g) => g.id === id) ?? ONLINE_GAMES[0];
+}
+
+/** The `game` the servers take for it (`?game=` on the Ranked endpoints): none for Project+. */
+export function rankedGameParam(id: string | null | undefined): string | undefined {
+  const g = onlineGame(id);
+  return g.id === PPLUS_ONLINE_GAME ? undefined : g.id;
+}

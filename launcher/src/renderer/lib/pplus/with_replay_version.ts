@@ -71,14 +71,23 @@ export async function withReplayVersion(
   for (let tries = 0; tries < 3; tries++) {
     if (result.status === "playing") {
       if (result.skipped > 0 && notify) {
-        notify(Messages.skipped(pplusReleaseLabel(result.release ?? usePPlusVersions.getState().current ?? "")));
+        notify(
+          result.release?.startsWith("mod:")
+            ? Messages.skippedMod()
+            : Messages.skipped(pplusReleaseLabel(result.release ?? usePPlusVersions.getState().current ?? "")),
+        );
       }
       return result;
     }
     if (result.status === "unplayable") {
-      const next = await showUnplayable({ release: result.release, current: result.current, purpose: "play" });
+      const next = await showUnplayable({
+        release: result.release,
+        current: result.current,
+        purpose: "play",
+        mod: result.mod,
+      });
       closeReleaseDialog();
-      if (next !== "current") {
+      if (next !== "current" || result.mod) {
         return null;
       }
       result = await call("current");
@@ -108,7 +117,12 @@ export async function withRenderVersion(
       return result.jobs;
     }
     if (result.status === "unplayable") {
-      await showUnplayable({ release: result.release, current: result.current, purpose: "render" });
+      await showUnplayable({
+        release: result.release,
+        current: result.current,
+        purpose: "render",
+        mod: result.mod,
+      });
       closeReleaseDialog();
       return null;
     }

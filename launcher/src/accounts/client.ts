@@ -115,16 +115,19 @@ export class AccountsHttpClient {
     return this._request("GET", "/v1/me/user-json", { token });
   }
 
-  publicUser(uid: string): Promise<AccountsPublicUser> {
-    return this._request("GET", `/user/${encodeURIComponent(uid)}?additionalFields=chatMessages,rank`, {});
+  /** `game`: a mod's Ranked (mm's id; common/online_games.ts), P+'s without it. */
+  publicUser(uid: string, game?: string): Promise<AccountsPublicUser> {
+    const g = game ? `&game=${encodeURIComponent(game)}` : "";
+    return this._request("GET", `/user/${encodeURIComponent(uid)}?additionalFields=chatMessages,rank${g}`, {});
   }
 
   updateProfile(token: string, update: ProfileUpdate): Promise<PlayerProfile> {
     return this._request("PUT", "/v1/me/profile", { token, body: update });
   }
 
-  profile(id: string): Promise<PlayerProfile> {
-    return this._request("GET", `/v1/profiles/${encodeURIComponent(id)}`, {});
+  /** `game`: the profile's `ranked` of a mod's Ranked, P+'s without it. */
+  profile(id: string, game?: string): Promise<PlayerProfile> {
+    return this._request("GET", `/v1/profiles/${encodeURIComponent(id)}${queryString({ game })}`, {});
   }
 
   async cooldownNotice(token: string): Promise<CooldownNotice | null> {
@@ -157,7 +160,7 @@ export class AccountsHttpClient {
     return this._request("GET", "/v1/launcher", {});
   }
 
-  leaderboard(query: { limit?: number; after?: string; q?: string }): Promise<LeaderboardPage> {
+  leaderboard(query: { limit?: number; after?: string; q?: string; game?: string }): Promise<LeaderboardPage> {
     return this._request("GET", `/v1/ranked/leaderboard${queryString(query)}`, {});
   }
 
@@ -177,8 +180,8 @@ export class AccountsHttpClient {
   }
 
   /** `GET /v1/me/friends/leaderboard`: the account's and its friends' leaderboard rows. */
-  friendsLeaderboard(token: string): Promise<LeaderboardPage> {
-    return this._request("GET", "/v1/me/friends/leaderboard", { token });
+  friendsLeaderboard(token: string, game?: string): Promise<LeaderboardPage> {
+    return this._request("GET", `/v1/me/friends/leaderboard${queryString({ game })}`, { token });
   }
 
   rooms(token: string): Promise<RoomList> {

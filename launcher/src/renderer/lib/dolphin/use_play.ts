@@ -1,3 +1,4 @@
+import { onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import { PRODUCT_NAME } from "@common/product";
 import { IsoValidity } from "@common/types";
 import { useCallback, useRef } from "react";
@@ -8,6 +9,7 @@ import { HeaderMessages as Messages } from "@/app/header/header.messages";
 import { emissaryNeedsSetUp, useEmissary } from "@/lib/emissary/use_emissary";
 import type { EmissaryResume } from "@/lib/emissary/use_emissary_dialog";
 import { useEmissaryDialog } from "@/lib/emissary/use_emissary_dialog";
+import { installGame } from "@/lib/games/use_games";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useAppStore } from "@/lib/hooks/use_app_store";
 import { useIsoVerification } from "@/lib/hooks/use_iso_verification";
@@ -36,12 +38,13 @@ type PlayOptions = { offlineOnly?: boolean; bootGame?: boolean; resume?: Emissar
  * opens here and its Play is pressed (a hand-off's own retry); by default, this Play again.
  */
 export const usePlay = () => {
-  const { dolphinService, backendService } = useServices();
+  const { dolphinService, backendService, modsService } = useServices();
   const currentUser = useAccount((store) => store.user);
   const userData = useAccount((store) => store.userData);
   const serverError = useAccount((store) => store.serverError);
   const isoPath = useSettings((store) => store.settings.isoPath) || undefined;
   const playWith = useSettings((store) => store.settings.playProjectPlusWith);
+  const gameId = useSettings((store) => store.settings.onlineGame);
   const isOnline = useAppStore((state) => state.isOnline);
   const { showError } = useToasts();
   const { launchNetplay } = useDolphinActions(dolphinService);
@@ -76,6 +79,32 @@ export const usePlay = () => {
         }
       }
 
+      // A mod the client is switched to (the logo's menu): the player's game of it in Other Games, with its own
+      // disc and card (and EmissaryRecomp when Project+ plays there and a release plays mods).
+      const game = onlineGame(gameId);
+      if (game.id !== PPLUS_ONLINE_GAME) {
+        try {
+          let started = await modsService.playOnlineGame(game.id);
+          // None of the player's games is one: Other Games' download of it (the one switching started, else a new
+          // one; the sidebar shows it), then the game.
+          if (started.status === "notSetUp" && game.catalogId) {
+            if (!(await installGame(game.catalogId))) {
+              return false; // installGame said why
+            }
+            started = await modsService.playOnlineGame(game.id);
+          }
+          if (started.status === "started") {
+            return true;
+          }
+          showError(
+            started.status === "notSetUp" ? Messages.modNotSetUp(game.name) : Messages.modNotSupported(game.name),
+          );
+        } catch (err) {
+          showError(err);
+        }
+        return false;
+      }
+
       if (!isoPath) {
         showError(Messages.noMeleeIsoFile());
         return false;
@@ -97,6 +126,8 @@ export const usePlay = () => {
     },
     [
       playWith,
+      gameId,
+      modsService,
       currentUser,
       isOnline,
       launchNetplay,

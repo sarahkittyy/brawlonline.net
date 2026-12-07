@@ -46,17 +46,25 @@ from ppharness import flows as F
 from ppharness.backend import OnlineBackend
 from ppharness.instance import DolphinInstance
 
+import mod_adapt
 from test_online import _make_backend, _wait
 from test_online_game import (Game, _boot, _both, _find_logged, _p1_damage_addr, _peer_shown, online_set,
                               ppom)
 
-pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu]
+# A mod whose entry of mm's games table lists Ranked (Cobalt, REX: docs/design/pplus-mods.md section 8)
+# plays these too; another mod has no Ranked.
+MOD_RANKED = mod_adapt.active() and "ranked" in mod_adapt.game_modes()
+pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu,
+              *([] if MOD_RANKED else [pytest.mark.pplus_only("Ranked")])]
 
 DEFAULT_RATING = 1400.0   # common::ranked::DEFAULT_RATING
 FIRST_SET_SWING = 100.0   # K_START / 2: a first set between two players at the same rating
 # server/config/rulesets.json ranked.starters: Battlefield, Luigi's Mansion, Temple of Time,
-# Smashville, PS2.
+# Smashville, PS2 (on a mod too: the harness's mm plays every build by the shared rules,
+# ppharness/backend.py).
 STARTERS = [0x01, 0x04, 0x09, 0x21, 0x2E]
+# `/user/{uid}?game=`: the rating of the build's own Ranked (P+'s without it).
+RANK_GAME = f"&game={mod_adapt.game_id()}" if MOD_RANKED else ""
 SSS = "scSelStage"
 
 
@@ -316,7 +324,7 @@ def test_ranked_set_is_rated(backend: OnlineBackend, dolphin: Callable[..., Dolp
     res = backend._http("GET", f"/v1/ranked/result?matchId={match_id}&uid={winner_user.uid}")
     assert res["status"] == "COMPLETE" and res["winner"] == winner_user.uid, res
     for u, want in ((winner_user, DEFAULT_RATING + FIRST_SET_SWING), (loser_user, DEFAULT_RATING - FIRST_SET_SWING)):
-        pub = backend._http("GET", f"/user/{u.uid}?additionalFields=chatMessages,rank")
+        pub = backend._http("GET", f"/user/{u.uid}?additionalFields=chatMessages,rank{RANK_GAME}")
         assert abs(pub["rank"]["ratingOrdinal"] - want) < 0.01 and pub["rank"]["ratingUpdateCount"] == 1, pub
     log = backend.log_text("accounts")
     assert log.count(" game reported") == 2 * len(games), log[-3000:]

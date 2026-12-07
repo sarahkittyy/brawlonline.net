@@ -113,8 +113,8 @@ export default function setupGamesIpc({
 
   ipc_gamesInstall.main!.handle(async ({ id }) => {
     try {
-      // Its files are open in Dolphin while a room plays it.
-      if (mods.runningCatalogId() === id) {
+      // Its files are open in Dolphin while a room or online mod plays it.
+      if (mods.runningCatalogId() === id || dolphinManager.runningCatalogId() === id) {
         throw new Error("Close the game first.");
       }
       return { ok: true as const, state: await games().install(id) };
@@ -133,7 +133,7 @@ export default function setupGamesIpc({
   });
 
   ipc_gamesRemove.main!.handle(async ({ id }) => {
-    if (mods.runningCatalogId() === id) {
+    if (mods.runningCatalogId() === id || dolphinManager.runningCatalogId() === id) {
       throw new Error("Close the game first.");
     }
     await games().remove(id);

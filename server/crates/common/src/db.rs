@@ -40,11 +40,24 @@ pub struct MmUser {
     /// Which of those it is: the row's reason ([`crate::cooldown::REASON_DESYNC`],
     /// [`crate::cooldown::REASON_ADMIN`]) or [`crate::cooldown::REASON_FAULTS`].
     pub ranked_cooldown_reason: Option<String>,
+    /// The Ranked rating and rated sets of each mod of P+ the player has played Ranked in, by
+    /// mm's id of it (`ratings.game`, migrations/0056); [`Self::rating`] and
+    /// [`Self::ranked_sets`] are P+'s. See [`Self::ranked_standing`].
+    pub mod_ratings: sqlx::types::Json<std::collections::BTreeMap<String, (f64, i32)>>,
 }
 
 impl MmUser {
     pub fn is_banned(&self, now: DateTime<Utc>) -> bool {
         self.banned_until.is_some_and(|t| t > now)
+    }
+
+    /// The Ranked rating and rated sets in `game` (`""`: P+), the default rating and none for a
+    /// game not played yet.
+    pub fn ranked_standing(&self, game: &str) -> (f64, i32) {
+        if game.is_empty() {
+            return (self.rating, self.ranked_sets);
+        }
+        self.mod_ratings.get(game).copied().unwrap_or((crate::ranked::DEFAULT_RATING, 0))
     }
 
     /// The Ranked cooldown left at `now`, if any.
@@ -63,8 +76,10 @@ const MM_USER_SELECT: &str = "SELECT u.uid, u.display_name, u.connect_code, u.pl
         u.chat_muted_at IS NOT NULL AS chat_muted, u.room_name, u.mods_room_name,
         GREATEST(f.until, c.ends_at) AS ranked_cooldown_until,
         CASE WHEN c.ends_at IS NOT NULL AND (f.until IS NULL OR c.ends_at >= f.until) THEN c.reason
-             WHEN f.until IS NOT NULL THEN 'faults' END AS ranked_cooldown_reason
-   FROM users u LEFT JOIN ratings r ON r.uid = u.uid
+             WHEN f.until IS NOT NULL THEN 'faults' END AS ranked_cooldown_reason,
+        COALESCE((SELECT jsonb_object_agg(g.game, jsonb_build_array(g.rating, g.sets_played))
+                    FROM ratings g WHERE g.uid = u.uid AND g.game <> ''), '{}'::jsonb) AS mod_ratings
+   FROM users u LEFT JOIN ratings r ON r.uid = u.uid AND r.game = ''
    LEFT JOIN unranked_ratings ur ON ur.uid = u.uid
    LEFT JOIN twos_ratings tr ON tr.uid = u.uid
    LEFT JOIN LATERAL (SELECT CASE WHEN count(*) >= $4 THEN max(m.ended_at) + make_interval(secs => $5) END AS until
@@ -154,10 +169,27 @@ pub async fn insert_match(
     region: &str,
     room: Option<&MatchRoom>,
 ) -> sqlx::Result<()> {
+    insert_match_of(pool, match_id, mode, players, is_host, stages, region, room, "").await
+}
+
+/// [`insert_match`] of a match played on the build `game` of the game (mm's id of a mod of P+,
+/// `migrations/0054_match_game.sql`; empty for P+).
+#[allow(clippy::too_many_arguments)]
+pub async fn insert_match_of(
+    pool: &sqlx::PgPool,
+    match_id: &str,
+    mode: i16,
+    players: &[Uuid],
+    is_host: Uuid,
+    stages: &[i16],
+    region: &str,
+    room: Option<&MatchRoom>,
+    game: &str,
+) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO mm_matches (match_id, mode, players, is_host, stages, region, room_code, room_mode, ports, teams,
-                                 ruleset_code, ruleset_name, ruleset_version, ruleset_hash, room_set_id, room_set_best_of)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                                 ruleset_code, ruleset_name, ruleset_version, ruleset_hash, room_set_id, room_set_best_of, game)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
          ON CONFLICT (match_id) DO NOTHING",
     )
     .bind(match_id)
@@ -176,6 +208,7 @@ pub async fn insert_match(
     .bind(room.and_then(|r| r.ruleset.as_ref()).map(|s| s.hash.as_str()))
     .bind(room.and_then(|r| r.set.as_ref()).map(|s| s.id.as_str()))
     .bind(room.and_then(|r| r.set.as_ref()).map(|s| s.best_of))
+    .bind(game)
     .execute(pool)
     .await
     .map(|_| ())
@@ -222,6 +255,8 @@ pub struct RecentMatch {
     pub room_code: Option<String>,
     /// How long ago it was made, by the database's clock.
     pub age_ms: i64,
+    /// The build of the game it is played on (empty for P+).
+    pub game: String,
 }
 
 /// The matches made in the last `within` (oldest first): mm keeps its matches in memory, so after
@@ -229,7 +264,7 @@ pub struct RecentMatch {
 pub async fn recent_matches(pool: &sqlx::PgPool, within: std::time::Duration) -> sqlx::Result<Vec<RecentMatch>> {
     sqlx::query_as(
         "SELECT match_id, mode, players, is_host, room_code,
-                (extract(epoch FROM now() - created_at) * 1000)::bigint AS age_ms
+                (extract(epoch FROM now() - created_at) * 1000)::bigint AS age_ms, game
            FROM mm_matches WHERE created_at > now() - make_interval(secs => $1)
           ORDER BY created_at",
     )

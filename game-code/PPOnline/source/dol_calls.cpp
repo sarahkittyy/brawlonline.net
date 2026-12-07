@@ -26,11 +26,13 @@
 
 // One per line as `DOL(symbol)`: the Makefile reads the names from here.
 DOL(DCFlushRange)
+DOL(ICInvalidateRange)
 DOL(OSReport)
 DOL(alloc__13gfHeapManagerFQ25Heaps8HeapTypeUl)
 DOL(createItem__9itManagerFP5Vec3ff6itKindUliP16soResourceModuleUciii)
 DOL(free__FPv)
 DOL(getHeap__13gfHeapManagerFQ25Heaps8HeapType)
+DOL(getTextSectionAddr__14gfModuleHeaderFv)
 DOL(getInstance__9itManagerFv)
 DOL(getItemNum__9itManagerF6itKind)
 DOL(getMaxFreeBlockSize__12gfMemoryPoolFv)

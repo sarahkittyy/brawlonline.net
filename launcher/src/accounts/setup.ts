@@ -86,8 +86,8 @@ export default function setupAccountsIpc() {
   ipc_accountsRequestPasswordReset.main!.handle(async ({ email }) => manager.requestPasswordReset(email));
   ipc_accountsInitNetplay.main!.handle(async ({ uid, codeStart }) => manager.initNetplay(uid, codeStart));
   ipc_accountsRename.main!.handle(async ({ uid, displayName }) => await manager.rename(uid, displayName));
-  ipc_accountsPublicUser.main!.handle(async ({ uid }) => await manager.publicUser(uid));
-  ipc_accountsProfile.main!.handle(async ({ id }) => await manager.profile(id));
+  ipc_accountsPublicUser.main!.handle(async ({ uid, game }) => await manager.publicUser(uid, game));
+  ipc_accountsProfile.main!.handle(async ({ id, game }) => await manager.profile(id, game));
   ipc_accountsUpdateProfile.main!.handle(async ({ uid, update }) => await manager.updateProfile(uid, update));
   ipc_accountsLauncherSettings.main!.handle(async () => await manager.launcherSettings());
   ipc_accountsCooldownNotice.main!.handle(async ({ uid }) => await manager.cooldownNotice(uid));
@@ -96,12 +96,14 @@ export default function setupAccountsIpc() {
   ipc_accountsTwitchConnect.main!.handle(async ({ uid }) => await manager.twitchConnect(uid));
   ipc_accountsTwitchDisconnect.main!.handle(async ({ uid }) => await manager.twitchDisconnect(uid));
   ipc_accountsTwitchStreams.main!.handle(async ({ uid }) => await manager.twitchStreams(uid));
-  ipc_accountsLeaderboard.main!.handle(async ({ limit, after, q }) => await manager.leaderboard({ limit, after, q }));
+  ipc_accountsLeaderboard.main!.handle(
+    async ({ limit, after, q, game }) => await manager.leaderboard({ limit, after, q, game }),
+  );
   ipc_accountsMatchHistory.main!.handle(
     async ({ uid, mode, limit, before, opponent }) =>
       await manager.matchHistory(uid, { mode, limit, before, opponent }),
   );
-  ipc_accountsFriendsLeaderboard.main!.handle(async ({ uid }) => await manager.friendsLeaderboard(uid));
+  ipc_accountsFriendsLeaderboard.main!.handle(async ({ uid, game }) => await manager.friendsLeaderboard(uid, game));
   ipc_accountsOpponents.main!.handle(async ({ uid, q }) => await manager.opponents(uid, q));
   ipc_accountsRooms.main!.handle(async ({ uid }) => await manager.rooms(uid));
   ipc_accountsSetRoomName.main!.handle(async ({ uid, kind, name }) => await manager.setRoomName(uid, kind, name));

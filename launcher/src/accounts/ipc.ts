@@ -82,11 +82,15 @@ export const ipc_accountsRename = makeEndpoint.main(
 
 export const ipc_accountsPublicUser = makeEndpoint.main(
   "accounts_publicUser",
-  <{ uid: string }>_,
+  <{ uid: string; game?: string }>_,
   <R<AccountsPublicUser>>_,
 );
 
-export const ipc_accountsProfile = makeEndpoint.main("accounts_profile", <{ id: string }>_, <R<PlayerProfile>>_);
+export const ipc_accountsProfile = makeEndpoint.main(
+  "accounts_profile",
+  <{ id: string; game?: string }>_,
+  <R<PlayerProfile>>_,
+);
 
 export const ipc_accountsUpdateProfile = makeEndpoint.main(
   "accounts_updateProfile",
@@ -134,7 +138,7 @@ export const ipc_accountsLauncherSettings = makeEndpoint.main(
 
 export const ipc_accountsLeaderboard = makeEndpoint.main(
   "accounts_leaderboard",
-  <{ limit?: number; after?: string; q?: string }>_,
+  <{ limit?: number; after?: string; q?: string; game?: string }>_,
   <R<LeaderboardPage>>_,
 );
 
@@ -146,7 +150,7 @@ export const ipc_accountsOpponents = makeEndpoint.main(
 
 export const ipc_accountsFriendsLeaderboard = makeEndpoint.main(
   "accounts_friendsLeaderboard",
-  <{ uid: string }>_,
+  <{ uid: string; game?: string }>_,
   <R<LeaderboardPage>>_,
 );
 

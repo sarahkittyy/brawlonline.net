@@ -29,7 +29,7 @@ namespace OnlineMenu {
     // The local panel's colour as drawn (P1's line) and the L / R / Z presses on its player box,
     // which change when P+ steps or resets the colour; -1 without P+'s Code Menu.
     int localColourKey();
-    bool selectableCharKind(int kind);  // a gmCharacterKind P+'s CSS can lock in
+    bool selectableCharKind(int kind);  // a gmCharacterKind this build's CSS can lock in (build.h)
     const char* cssLine(MuMsg* msg, u32 window, u32 line, const void* msbin, u32 caller);
     // Ranked's game setup step in Ranked (NULL otherwise; inactive while not connected), and
     // its line.
@@ -156,8 +156,6 @@ namespace OnlineMatch {
     // P+'s Tag Based Costumes: `slot` (-1 none) with save tag `tag` (0x78 none), the others none
     // (`renamed`: the tag's record has a new name, so the slot's files load again)
     void setTagCostumes(int slot, u8 tag, bool renamed = false);
-    u8 altCostume(int slot);
-    void setAltCostume(int slot, u8 alt);
     // A player's costume in a team battle in the teams' costumes: their own if it has the team's
     // colour, else the character's first costume of it (as P+'s CSS gives it); `costume` if the
     // character has none.

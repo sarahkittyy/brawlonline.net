@@ -198,7 +198,7 @@ describe("profile edit mode", () => {
     expect(card.textContent).toContain("SARA#64");
     expect(card.textContent).toContain("Sweden");
     expect(card.textContent).toContain("Gold 2");
-    expect(fetchProfile).toHaveBeenCalledWith("me");
+    expect(fetchProfile).toHaveBeenCalledWith("me", undefined);
   });
 
   it("shows mains as name tags without a disc", async () => {
