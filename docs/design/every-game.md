@@ -79,9 +79,23 @@ Seen in the dev launcher against staging (profile Teal): Project+ alone, the + p
 Brawl Minus, Cobalt X alone ("Cobalt Online"), Brawl Minus alone, vBrawl alone ("vBrawl Online": Play unranked
 only, no rank card), the Leaderboard's pick, the question and Settings' buttons.
 
-Known gaps being worked: vBrawl's online character select has no bar of ours (Brawl's rule line shows);
-the harness suite on this branch's own Dolphin for P+, Cobalt, REX and vBrawl; staging stage `eg` (this
-branch's server) for per-game ladders and mod rooms end to end; the Mac and Linux.
+Tested (2026-12-06/07, this branch's DolphinNoGUI `run/bin/eg`, the one plugin):
+- REX 0½ HF1: build profile + a 3-game Direct set pass (0 mismatches every game).
+- vBrawl V4: build profile passes; game 1 and game 2 of a Direct set play in sync (0 mismatches); the set test
+  stops on its own timing at game 2 (both players locked in before its START). Our CSS bar now shows
+  (rule line "-man survival test!"; shots/vbrawl-css-after.png).
+- Project+: waiting room 10 pass / 3 fail; replays 7 pass / 8 fail; Unranked, 2v2, spectate and big costumes did
+  not get past start-up. Every failure seen was the harness's own connections to 127.0.0.1 timing out (database
+  pool, harness port probe, urllib) or idle Dolphins under the PC's load, not a game check: the localhost stall
+  of this PC (stale staging servers' connects to their stopped databases hang in SYN_SENT). Card 1267 had P+'s
+  Direct set and biggest costumes passing with the same plugin. A clean P+ run is still owed.
+- Cobalt 1.34: harness template made (C:/Users/sarah/eg-mods/cobalt, card from the store pack, keys match);
+  not run yet.
+- macOS (Mac test machine): launcher tsc + vitest 1893/1898 (the 3 this branch broke are fixed; 2 are macOS test
+  portability, untouched). The packaged staging Mac build stops at main's new macOS 11 check (#497, 304c49630):
+  the Mac's Qt 6.8.3 needs macOS 12 (every staging Mac build since that commit, not this branch's).
+- Linux (WSL Arch): launcher tsc + vitest 1897/1898 (the one reads .github, not in the copy). The server's tests
+  need a newer cargo there (1.78 lacks edition 2024).
 
 ## 6. Open
 
