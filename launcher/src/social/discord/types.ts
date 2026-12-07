@@ -52,6 +52,8 @@ export type DiscordGame = {
 /** A replay the playback Dolphin plays. */
 export type DiscordReplay = {
   stageId: number | null;
+  /** The build it was played on (replay_format.ts `gameBuild`): whose stage `stageId` is. Absent: Project+'s. */
+  gameBuild?: string | null;
   players: { displayName: string; characterId: number; teamId: number | null }[];
 };
 
@@ -66,6 +68,8 @@ export type DiscordGameState = {
   /** game-status.json's `scene` (scSelCharacter, scSelStage, scMelee, ...). */
   scene: string | null;
   game: DiscordGame | null;
+  /** The plugin game other than Project+ the netplay Dolphin plays (mm's id): whose stage `game` names. */
+  onlineGame?: string | null;
   /** The playback Dolphin is open. */
   playbackOpen: boolean;
   /** The replay it plays (not a spectated game: the renderer has those). */

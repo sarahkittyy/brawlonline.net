@@ -102,6 +102,7 @@ export type GameTable = {
   game_number: ColumnType<number, number | undefined>; // Part of composite index; game sequence in session
   tiebreak_number: ColumnType<number, number | undefined>; // Tiebreaker game number
   pplus_release: ColumnType<string | null, string | null | undefined>; // Project+ release it was recorded on (ours)
+  game_build: ColumnType<string | null, string | null | undefined>; // Build it was played on, "<folder>:<hash>" (ours)
 };
 
 export type GameRecord = Selectable<GameTable>;

@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+
+import catalog from "../../../server/config/games.json";
+import { gameOfBuild, gameStageInfo, gameStages, knowsGameStages } from "./game_stages";
+import { PPLUS_STAGES } from "./stages";
+
+type CatalogGame = {
+  id: string;
+  folder: string;
+  codes?: string[];
+  starters?: number[];
+  counterpicks?: number[];
+  rulesets?: Record<string, { stages: number[] }>;
+};
+const GAMES = catalog.games as CatalogGame[];
+
+describe("game stages", () => {
+  it("has P+'s table for Project+ and for no game", () => {
+    expect(gameStages("pplus")).toBe(PPLUS_STAGES);
+    expect(gameStages("")).toBe(PPLUS_STAGES);
+    expect(gameStageInfo(undefined, 0x07)?.name).toBe("Kongo Jungle");
+    // An unknown build's game (gameOfBuild: null) is no game's.
+    expect(gameStages(null)).toEqual([]);
+    expect(gameStageInfo(null, 0x07)).toBeUndefined();
+  });
+
+  it("names a mod's stage by its own stage select, not P+'s", () => {
+    expect(gameStageInfo("cobalt-1.34", 0x07)?.name).toBe("Dive to the Heart");
+    expect(gameStageInfo("cobalt-1.34", 0x4a)?.name).toBe("Radical Highway");
+    expect(gameStageInfo("rex-0.5", 0x07)?.name).toBe("Fountain of Dreams");
+    expect(gameStageInfo("rex-0.5", 0x79)?.name).toBe("Metal Cavern");
+    expect(gameStageInfo("rex-raturdays-1.2.0", 0x07)?.name).toBe("Q*bert");
+    expect(gameStageInfo("vbrawl-v4", 0x09)?.name).toBe("Pirate Ship");
+    expect(gameStageInfo("vbrawl-v4", 0x05)?.name).toBe("Mushroomy Kingdom");
+  });
+
+  it("has every stage once, with an icon each, in each game's table", () => {
+    const sizes: Record<string, number> = {
+      "cobalt-1.34": 61,
+      "rex-0.5": 111,
+      "rex-raturdays-1.2.0": 20,
+      "vbrawl-v4": 41,
+    };
+    for (const [game, size] of Object.entries(sizes)) {
+      const list = gameStages(game);
+      expect(list, game).toHaveLength(size);
+      expect(new Set(list.map((s) => s.id)).size, game).toBe(size);
+      expect(new Set(list.map((s) => s.icon)).size, game).toBe(size);
+      expect(new Set(list.map((s) => s.name)).size, game).toBe(size);
+    }
+  });
+
+  it("knows every stage of every game's lists in mm's games table", () => {
+    for (const g of GAMES) {
+      const ids = [
+        ...(g.starters ?? []),
+        ...(g.counterpicks ?? []),
+        ...Object.values(g.rulesets ?? {}).flatMap((r) => r.stages),
+      ];
+      for (const id of ids) {
+        expect(gameStageInfo(g.id, id), `${g.id} 0x${id.toString(16)}`).toBeDefined();
+      }
+    }
+  });
+
+  it("knows no stages of a game it has no table for", () => {
+    expect(knowsGameStages("some-new-mod")).toBe(false);
+    expect(gameStages("some-new-mod")).toEqual([]);
+    expect(gameStageInfo("some-new-mod", 0x01)).toBeUndefined();
+  });
+
+  it("finds a recording's game by its build", () => {
+    expect(gameOfBuild(null)).toBe("pplus");
+    expect(gameOfBuild("")).toBe("pplus");
+    expect(gameOfBuild("Project+:0123")).toBe("pplus");
+    for (const g of GAMES.slice(1)) {
+      for (const code of g.codes ?? []) {
+        expect(gameOfBuild(`${g.folder}:${code}`)).toBe(g.id);
+      }
+    }
+    // Another Cobalt release: Cobalt's folder is Cobalt's alone.
+    expect(gameOfBuild("Cobalt:00000000000000000000000000000000")).toBe("cobalt-1.34");
+    // REX and Raturdays share rex_: an unlisted release of either is neither.
+    expect(gameOfBuild("rex_:00000000000000000000000000000000")).toBeNull();
+    expect(gameOfBuild("SomeMod:00000000000000000000000000000000")).toBeNull();
+  });
+});

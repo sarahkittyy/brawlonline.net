@@ -1,9 +1,10 @@
 // The stage select's icons: P+'s `menu2/sc_selmap.pac` holds one 128x112 C8 texture per stage, `MenSelmapIcon.<icon>`
 // (src/common/stages.ts lists each stage's icon). Only P+'s copy: the disc's are vanilla Brawl's stages under other
-// numbers.
+// numbers. A mod's are in its own card's copy, for its own stages (src/common/game_stages.ts).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import type { StageInfo } from "@common/stages";
 import { PPLUS_STAGES, stageIconTexture } from "@common/stages";
 
 import { decodeTex0 } from "./formats/brres";
@@ -16,12 +17,14 @@ export const STAGE_ICON_ARCHIVE = "menu2/sc_selmap.pac";
 export type StageIcons = Record<string, { file: string; name: string }>;
 
 /**
- * Writes stages/<id>.png for every P+ stage from the SD card's archive. Returns the manifest entries (keyed by stage
- * id) and what was missing.
+ * Writes <dir>/<id>.png for every stage of `list` (P+'s by default) from the SD card's archive (a mod's card: its
+ * root, `/<folder>/pf/`). Returns the manifest entries (keyed by stage id) and what was missing.
  */
 export async function extractStageIcons(
   sd: GameFileSource | null,
   writeFile: (rel: string, data: Buffer) => Promise<void>,
+  list: readonly StageInfo[] = PPLUS_STAGES,
+  dir = "stages",
 ): Promise<{ stages: StageIcons; missing: string[] }> {
   const stages: StageIcons = {};
   const buf = sd ? await sd.read(STAGE_ICON_ARCHIVE) : null;
@@ -35,14 +38,14 @@ export async function extractStageIcons(
       .map((t) => [t.tex.name, t]),
   );
   const missing: string[] = [];
-  for (const s of PPLUS_STAGES) {
+  for (const s of list) {
     const t = textures.get(stageIconTexture(s.icon));
     if (!t) {
       missing.push(`stage:${s.id}`);
       continue;
     }
     const img = decodeTex0(t.tex, t.palette);
-    const file = `stages/${s.id}.png`;
+    const file = `${dir}/${s.id}.png`;
     await writeFile(file, encodePng(img.width, img.height, img.rgba));
     stages[String(s.id)] = { file, name: s.name };
   }

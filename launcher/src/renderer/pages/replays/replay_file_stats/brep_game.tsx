@@ -1,3 +1,5 @@
+import { gameOfBuild } from "@common/game_stages";
+import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import ErrorIcon from "@mui/icons-material/Error";
 import HelpIcon from "@mui/icons-material/Help";
 import type { FileResult } from "@replays/types";
@@ -82,7 +84,14 @@ export const BrepGame = ({ filePath, file, stats, loading, error }: Props) => {
           ]}
         />
       </div>
-      {tab === "stats" ? statsView : <HighlightList filePath={filePath} pplusRelease={file.game.pplusRelease} />}
+      {tab === "stats" ? (
+        statsView
+      ) : (
+        <HighlightList
+          filePath={filePath}
+          pplusRelease={gameOfBuild(file.game.gameBuild) === PPLUS_ONLINE_GAME ? file.game.pplusRelease : undefined}
+        />
+      )}
     </div>
   );
 };

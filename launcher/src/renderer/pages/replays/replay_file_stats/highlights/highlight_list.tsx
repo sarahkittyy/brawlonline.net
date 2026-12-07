@@ -13,7 +13,7 @@
  * starred) and Play. Manual clips (the seek bar's, manual_clips.ts) come last, each with a button
  * that removes it.
  */
-import { stageInfo } from "@common/stages";
+import { gameOfBuild, gameStageInfo } from "@common/game_stages";
 import type { ReplayPlaybackStatus } from "@dolphin/types";
 import { DolphinEventType } from "@dolphin/types";
 import CloseIcon from "@mui/icons-material/Close";
@@ -425,7 +425,7 @@ export const HighlightRows = ({
                     onClick={(e) => clickRow(i, e)}
                     onDoubleClick={() => void play(i)}
                   >
-                    {showDates && <StageThumb stageId={game.stageId} />}
+                    {showDates && <StageThumb stageId={game.stageId} gameBuild={game.gameBuild} />}
                     <span
                       className={`${styles.who} ${styles.rowPlayers} ${game.isTeams ? styles.teams : ""}`}
                       style={game.isTeams ? ({ "--team-size": teamSize(game) } as React.CSSProperties) : undefined}
@@ -437,7 +437,7 @@ export const HighlightRows = ({
                       )}
                     </span>
                     <span className={styles.meta}>
-                      {showDates && <StageName stageId={game.stageId} />}
+                      {showDates && <StageName stageId={game.stageId} gameBuild={game.gameBuild} />}
                       <span className={styles.time} title={Messages.startsAt(from)}>
                         {from}–{to}
                       </span>
@@ -568,15 +568,17 @@ const StockPips = ({ stocks }: { stocks: Stocks }) => {
   );
 };
 
-/** A row of many games' lists starts with its game's stage, the stage select's icon. */
-const StageThumb = ({ stageId }: { stageId?: number | null }) => {
-  const stageIcon = useStageIcon();
+type StageOf = { stageId?: number | null; gameBuild?: string | null };
+
+/** A row of many games' lists starts with its game's stage, its game's stage select's icon. */
+const StageThumb = ({ stageId, gameBuild }: StageOf) => {
+  const stageIcon = useStageIcon(gameOfBuild(gameBuild));
   const icon = stageId != null ? stageIcon(stageId) : undefined;
   return icon ? <img className={styles.stageIcon} src={icon} alt="" /> : <span className={styles.stageIcon} />;
 };
 
-const StageName = ({ stageId }: { stageId?: number | null }) => {
-  const stage = stageId != null ? stageInfo(stageId) : undefined;
+const StageName = ({ stageId, gameBuild }: StageOf) => {
+  const stage = stageId != null ? gameStageInfo(gameOfBuild(gameBuild), stageId) : undefined;
   return stage ? <span className={styles.stage}>{stage.name}</span> : null;
 };
 

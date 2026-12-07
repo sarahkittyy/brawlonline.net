@@ -10,7 +10,14 @@ import path from "path";
 import { extractGameAssets, fillMissingGameAssets, gameAssetsNeedFill } from "./extractor";
 import type { DiscSource } from "./game_assets_manager";
 import { GameAssetsManager } from "./game_assets_manager";
-import { ipc_extractGameAssets, ipc_gameAssetsStateChangedEvent, ipc_getGameAssetsState } from "./ipc";
+import type { GameCard } from "./game_stage_icons";
+import { GameStageIcons } from "./game_stage_icons";
+import {
+  ipc_extractGameAssets,
+  ipc_gameAssetsStateChangedEvent,
+  ipc_getGameAssetsState,
+  ipc_getGameStageIcons,
+} from "./ipc";
 import { handleGameAssetProtocol } from "./protocol";
 
 const log = electronLog.scope("game_assets");
@@ -61,11 +68,14 @@ export default function setupGameAssetsIpc({
   settingsManager,
   dolphinManager,
   checkIso,
+  findGameCard,
 }: {
   settingsManager: SettingsManager;
   dolphinManager: DolphinManager;
   /** The launcher's ISO verification, shared with the Settings page. */
   checkIso: (isoPath: string) => Promise<IsoValidity>;
+  /** The player's card of a plugin game other than Project+ (mods/setup.ts), for its stage icons. */
+  findGameCard: (game: string) => Promise<GameCard | null>;
 }) {
   const cacheDir = path.join(cacheRoot(), "theme");
   const netplaySdCard = () => dolphinManager.getInstallation(DolphinLaunchType.NETPLAY).sdCardImage;
@@ -110,6 +120,15 @@ export default function setupGameAssetsIpc({
   });
 
   ipc_getGameAssetsState.main!.handle(async () => ({ state: manager.getState() }));
+  const stageIcons = new GameStageIcons(cacheDir, findGameCard, () => manager.idle());
+  ipc_getGameStageIcons.main!.handle(async ({ game }) => {
+    try {
+      return { stages: await stageIcons.get(game) };
+    } catch (err) {
+      log.warn(`Could not read ${game}'s stage icons: ${err instanceof Error ? err.message : err}`);
+      return { stages: null };
+    }
+  });
   ipc_extractGameAssets.main!.handle(async () => ({ state: await manager.refresh({ force: true }) }));
 
   // A new disc (or none) changes the look; so does the first run with a disc.

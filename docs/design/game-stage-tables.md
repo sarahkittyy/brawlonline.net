@@ -1,0 +1,43 @@
+# Each game's stages in the launcher (card 1298, 2026-12-07)
+
+From the review on card 1294 (docs/design/games-review.md sections 3, 5 and 12): every stage table in the launcher was
+P+'s (`launcher/src/common/stages.ts`), so a mod's replays, highlights, Discord status and spectated games named
+P+'s stages (Cobalt's 0x07, Dive to the Heart, showed as "Kongo Jungle").
+
+## The tables
+
+`launcher/src/common/game_stages.ts` has each plugin game's stage select by mm's id (`server/config/games.json`): its
+stage ids, names and icons, in the stage select's order. A stage id means nothing without its game.
+
+| Game | Stages | Read from (its own card) |
+|---|---|---|
+| Project+ | 61 | `stages.ts` (P+ v3.2's `SwitchFF.rss`) |
+| Cobalt 1.34 | 61 | `pf/stage/switch/SwitchFF.rss`: P+'s slots, ids and icons; names from its `MenSelmapFrontStname` images |
+| REX 0.5 | 111 | `Source/Project+/StageTable.asm` (TABLE_STAGES: id, icon) in TABLE_1..3's order; names from the images |
+| REX Raturdays TE 1.2.0 | 20 | the same |
+| vBrawl V4 | 41 | `SwitchFF.rss`; the icon from the slot's cosmetic as P+ maps it (35-49 are 80-94, 61-64 are 95-98) |
+| Project+ Ex 1.8 | (P+'s) | not read: no card here |
+
+The names are what each build's stage select shows (read off its name images, not the asm comments, which are
+off for some of REX's). The stage sets match mm's `stageSelect` lists read from the running games (card 1297).
+
+**A new plugin game:** add its table to `game_stages.ts`. Without one, the launcher shows no stage names or icons
+for it (not P+'s). `game_stages.test.ts` checks that every stage of every list in mm's table has a name.
+
+- **Icons** come from the player's own card of the game: `GameStageIcons` (`launcher/src/game_assets`) reads the
+  build's `menu2/sc_selmap.pac` when a stage of that game is first shown (about 0.5 s), into
+  `<asset cache>/theme/games/<game>/stages/<id>.png`, again when the card changes. Without a card of it, no icons.
+- **Discord:** the stage art assets are P+'s, so another game's stage shows the logo with its own name.
+- **Characters** are still P+'s everywhere (a mod's new fighters show no name). They need the same per-build tables
+  from each build's character select: not done.
+
+## Replays by game
+
+- The replay database has `game.game_build` (the INFO's `gameBuild`, `"<folder>:<hash>"`); `DATABASE_USER_VERSION`
+  2 reads every file again.
+- `gameOfBuild` turns a build into mm's id: Project+ for none or P+'s folder, a listed build's game, another
+  release of a mod whose folder is its own (for names), else unknown (no names: REX and Raturdays share `rex_`).
+- A mod's replay row shows the mod's name where an older P+ release's shows "Project+ vX".
+- **The Replays list follows Home's game chips:** the ticked plugin games' replays (the `game` filter,
+  `database/filters`), the chips above the list once there are several. A machine game alone ticked lists every
+  game's.

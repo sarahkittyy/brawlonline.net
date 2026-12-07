@@ -19,6 +19,7 @@ export interface ParsedFileInfo {
   metadata: MetadataType | undefined;
   winnerIndices: number[];
   pplusRelease?: string | null;
+  gameBuild?: string | null;
 }
 
 /**

@@ -48,8 +48,13 @@ export type ReplayHighlights = {
   detectorVersion: number;
   players: HighlightPlayer[];
   isTeams: boolean;
-  /** P+'s stage id (@common/stages), as the replay's INFO; null when it doesn't say. */
+  /** The stage id (its game's: @common/game_stages), as the replay's INFO; null when it doesn't say. */
   stageId?: number | null;
+  /**
+   * The build it was played on (INFO's `gameBuild`, "<folder>:<hash>"): the game whose stage it names. Null for none
+   * (Project+'s); results cached before it was kept get it from the replay's header as they are read.
+   */
+  gameBuild?: string | null;
   /** Everyone's stocks through the game (a row shows them at its start: stocksAt). */
   stocks?: StockChange[];
   /**
@@ -85,6 +90,8 @@ export type ManualClip = {
   recorderPort: number | null;
   /** The replay's stage (clips saved before 2026-11-08 have none). */
   stageId?: number | null;
+  /** The replay's build (ReplayHighlights `gameBuild`; clips saved before 2026-12-07 have none: Project+'s). */
+  gameBuild?: string | null;
   /** Clipped while spectating. */
   spectated?: boolean;
   /** A spectated game's: the stream's file it was clipped from (a cache cleared at every start), as Dolphin named it. */

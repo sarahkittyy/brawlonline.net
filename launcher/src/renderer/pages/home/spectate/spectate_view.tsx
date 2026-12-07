@@ -595,9 +595,9 @@ export const LiveGameRow = React.memo(function LiveGameRow({
       Messages.ended()
     );
   const spectators = game.spectators ?? 0;
-  // (a mod's stage ids name its own stages, which P+'s icons don't show)
-  const stageIconOf = useStageIcon();
-  const stageIcon = game.build ? null : stageIconOf(game.game.stageId);
+  // (a mod's stage ids name its own stages: its own icons, from the player's card of it)
+  const stageIconOf = useStageIcon(game.build);
+  const stageIcon = stageIconOf(game.game.stageId);
 
   return (
     <RowTooltip title={tooltip} placement="top" enterDelay={600} disableInteractive={true}>
@@ -688,9 +688,9 @@ const FeaturedGame = ({
   /** As a card beside the Twitch row's streams, instead of the wide box. */
   card?: boolean;
 }) => {
-  // (a mod's stage ids name its own stages, which P+'s icons don't show)
-  const stageIconOf = useStageIcon();
-  const stageIcon = game.build ? null : stageIconOf(game.game.stageId);
+  // (a mod's stage ids name its own stages: its own icons, from the player's card of it)
+  const stageIconOf = useStageIcon(game.build);
+  const stageIcon = stageIconOf(game.game.stageId);
   const sides = sidesOf(game);
   const playing = game.game.state === "playing";
   const playersRef = useRef<HTMLDivElement>(null);

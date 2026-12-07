@@ -110,6 +110,7 @@ export function analyzeTimeline(t: Timeline, options: AnalyzeOptions): ReplayHig
   return {
     detectorVersion: DETECTOR_VERSION,
     stageId: t.stageId,
+    gameBuild: t.gameBuild,
     stocks: stockChanges(t),
     players: t.players.map(({ port, displayName, connectCode, characterId, costume, teamId }) => ({
       port,

@@ -74,4 +74,6 @@ export interface GameAssetsApi {
   /** Re-extract from the current disc and SD card. */
   extract(): Promise<GameAssetsState>;
   onStateChange(handle: (state: GameAssetsState) => void): () => void;
+  /** A plugin game's stage select icons from the player's card of it (ipc.ts ipc_getGameStageIcons). */
+  gameStageIcons(game: string): Promise<Record<string, string> | null>;
 }

@@ -1,4 +1,4 @@
-import { stageInfo as pplusStageInfo } from "@common/stages";
+import { gameOfBuild, gameStageInfo } from "@common/game_stages";
 import ErrorIcon from "@mui/icons-material/Error";
 import FolderIcon from "@mui/icons-material/Folder";
 import HelpIcon from "@mui/icons-material/Help";
@@ -117,8 +117,9 @@ export const ReplayFileStats = (props: ReplayFileStatsProps) => {
   }
 
   const { game } = file;
-  // Our replays name P+'s stage ids (the stage select's, @common/stages), not Melee's: as the replay list's row.
-  const stageInfo = game.stageId != null ? pplusStageInfo(game.stageId) : undefined;
+  // Our replays name their game's stage ids (its stage select's, @common/game_stages), not Melee's: as the replay
+  // list's row.
+  const stageInfo = game.stageId != null ? gameStageInfo(gameOfBuild(game.gameBuild), game.stageId) : undefined;
   const stageImage = stageInfo != null ? getStageImage(stageInfo.id) : undefined;
   const stageName = stageInfo != null ? stageInfo.name : HeaderMessages.unknown();
 

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 import type { SelectQueryBuilder } from "kysely";
+import { sql } from "kysely";
 
 import type { Database } from "../schema";
 import type { ReplayFilter } from "./types";
@@ -51,6 +52,8 @@ function applyFilter(
       return applyTeamsFilter(query, filter);
     case "session":
       return applySessionFilter(query, filter);
+    case "game":
+      return applyGameFilter(query, filter);
     default: {
       // TypeScript exhaustiveness check
       const _exhaustive: never = filter;
@@ -474,4 +477,32 @@ function applyTeamsFilter(
   }
 
   return query.where("game.is_teams", "=", filter.isTeams ? 1 : 0);
+}
+
+/**
+ * Apply game filter to query: the games played on any of its builds (game.game_build, none read as ""); a folder by
+ * its prefix (not LIKE: folders have underscores, "rex_").
+ */
+function applyGameFilter(
+  query: SelectQueryBuilder<Database, "file" | "game", {}>,
+  filter: Extract<ReplayFilter, { type: "game" }>,
+): SelectQueryBuilder<Database, "file" | "game", {}> {
+  const build = sql<string>`coalesce(game.game_build, '')`;
+  const prefixOf = (n: number) => sql<string>`substr(coalesce(game.game_build, ''), 1, ${n})`;
+  return query.where((eb) => {
+    const any = [];
+    if (filter.pplus) {
+      any.push(eb(build, "=", ""));
+      any.push(eb(prefixOf(9), "=", "Project+:"));
+    }
+    if (filter.builds.length > 0) {
+      any.push(eb(build, "in", filter.builds));
+    }
+    for (const folder of filter.folders) {
+      const prefix = `${folder}:`;
+      any.push(eb(prefixOf(prefix.length), "=", prefix));
+    }
+    const games = any.length > 0 ? eb.or(any) : sql<boolean>`0 = 1`;
+    return filter.negate ? eb.not(eb.parens(games)) : games;
+  });
 }

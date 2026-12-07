@@ -72,8 +72,10 @@ export type Timeline = {
   /** The recording player's port (INFO's recorder), or null. */
   recorderPort: number | null;
   isTeams: boolean;
-  /** P+'s stage id (INFO's), or null. */
+  /** The stage id (INFO's, its game's), or null. */
   stageId: number | null;
+  /** The build it was played on (INFO's `gameBuild`), or null (none: Project+'s). */
+  gameBuild?: string | null;
   damage: Float32Array[];
   stocks: Int32Array[];
   status: Int32Array[];
@@ -163,6 +165,10 @@ const obj = (v: unknown): Record<string, unknown> =>
 const int = (v: unknown, min: number, max: number): number | null =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null;
 const str = (v: unknown, max: number): string => (typeof v === "string" ? Array.from(v).slice(0, max).join("") : "");
+
+/** A build key ("<folder>:<32 hex digits>", replay_format.ts `gameBuild`), or null. */
+const buildOf = (v: unknown): string | null =>
+  typeof v === "string" && /^[^:\s]{1,48}:[0-9a-f]{32}$/.test(v) ? v : null;
 
 function parseJson(raw: Buffer): Record<string, unknown> {
   try {
@@ -475,6 +481,7 @@ export function decodeTimeline(data: Buffer): Timeline {
     recorderPort: int(obj(info.recorder).port, 1, PORTS),
     isTeams: info.isTeams === true,
     stageId: int(info.stageId, 0, 0xffff),
+    gameBuild: buildOf(obj(info.build).gameBuild),
     damage: cols.map((c) => c.damage.take(frames)),
     stocks: cols.map((c) => c.stocks.take(frames)),
     status: cols.map((c) => c.status.take(frames)),

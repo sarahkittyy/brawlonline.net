@@ -1,6 +1,7 @@
 import type { RoomMode } from "@accounts/types";
+import type { GameRef } from "@common/game_stages";
+import { gameOfBuild, gameStageInfo, isPPlus } from "@common/game_stages";
 import { characterName } from "@common/profile";
-import { stageInfo } from "@common/stages";
 import type { DiscordActivity, DiscordGame, DiscordGameState } from "@social/discord/types";
 import type { QueueMode, QueueState, SocialPlayer, SocialRoom } from "@social/types";
 import type { SpectateState } from "@spectate/types";
@@ -31,10 +32,21 @@ export function rankImage(rank: Rank): string {
   return `${SITE}/assets/ranks/${file}.png`;
 }
 
-/** The stage's art asset and its name, for the big picture; none for a stage P+ does not list. */
-function stagePicture(id: number | null | undefined): Pick<DiscordActivity, "largeImage" | "largeText"> {
-  const info = id != null ? stageInfo(id) : undefined;
-  return info ? { largeImage: `stage_${info.id}`, largeText: info.name } : { largeImage: LOGO_IMAGE };
+/**
+ * The stage's art asset and its name, for the big picture; none for a stage its game does not list. The art assets
+ * are P+'s stages: another game's stage (mm's id `game`) has the logo, with its own name.
+ */
+function stagePicture(
+  id: number | null | undefined,
+  game?: GameRef,
+): Pick<DiscordActivity, "largeImage" | "largeText"> {
+  const info = id != null ? gameStageInfo(game, id) : undefined;
+  if (!info) {
+    return { largeImage: LOGO_IMAGE };
+  }
+  return isPPlus(game)
+    ? { largeImage: `stage_${info.id}`, largeText: info.name }
+    : { largeImage: LOGO_IMAGE, largeText: info.name };
 }
 
 /** Characters with no art asset: the transformations, never picked. */
@@ -199,7 +211,7 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
         entry.players.map((p) => p.displayName),
         showPlayers,
       ),
-      ...stagePicture(entry.game.stageId),
+      ...stagePicture(entry.game.stageId, entry.build),
       smallImage: "watching",
       smallText: Messages.spectate(),
       startedAt: isoMs(entry.game.startedAt) ?? input.phaseStartedAt,
@@ -228,7 +240,7 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
         ...base,
         details: showPlayers && opponents.length > 0 ? Messages.modeVs(mode, joinNames(opponents)) : mode,
         state: setLine(queue.game, queue.wins, screen, showPlayers ? partner : null),
-        ...(inGame ? stagePicture(inGame.stageId) : {}),
+        ...(inGame ? stagePicture(inGame.stageId, game.onlineGame ?? undefined) : {}),
         ...(inGame ? ownCharacterPicture(inGame, input.you?.uid) : {}),
         startedAt: gameStart ?? input.phaseStartedAt,
       };
@@ -271,7 +283,7 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
               .filter(Boolean)
               .join(" · ") || undefined
           : [name ? mode : null, room?.ruleset ?? null].filter(Boolean).join(" · ") || undefined,
-        ...(inGame ? stagePicture(inGame.stageId) : {}),
+        ...(inGame ? stagePicture(inGame.stageId, game.onlineGame ?? undefined) : {}),
         ...(inGame ? ownCharacterPicture(inGame, input.you?.uid) : {}),
         startedAt: gameStart ?? input.phaseStartedAt,
         party: { size: socialRoom.players, max: socialRoom.openSlots },
@@ -299,7 +311,7 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
         game.replay.players.map((p) => p.displayName),
         showPlayers,
       ),
-      ...stagePicture(game.replay.stageId),
+      ...stagePicture(game.replay.stageId, gameOfBuild(game.replay.gameBuild)),
       smallImage: "replay",
       smallText: Messages.replays(),
       startedAt: input.phaseStartedAt,

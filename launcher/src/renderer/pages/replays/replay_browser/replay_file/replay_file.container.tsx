@@ -1,6 +1,6 @@
 import { exists } from "@common/exists";
+import { gameOfRecording, gameStageInfo } from "@common/game_stages";
 import { pplusReleaseLabel } from "@common/pplus_releases";
-import { stageInfo as pplusStageInfo } from "@common/stages";
 import type { RenderJobInfo } from "@dolphin/types";
 import { css } from "@emotion/react";
 import EventIcon from "@mui/icons-material/Event";
@@ -11,6 +11,7 @@ import MusicNoteIcon from "@mui/icons-material/MusicNote";
 import MusicOffIcon from "@mui/icons-material/MusicOff";
 import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
 import SportsCricket from "@mui/icons-material/SportsCricket";
+import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import TimerIcon from "@mui/icons-material/Timer";
 import TrackChangesIcon from "@mui/icons-material/TrackChanges";
 import type { FileResult } from "@replays/types";
@@ -55,8 +56,10 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
   fullPath,
   matchRender,
 }: ReplayFileContainerProps) {
-  // Our replays name P+'s stage ids (the stage select's, @common/stages), not Melee's.
-  const stageInfo = game.stageId != null ? pplusStageInfo(game.stageId) : undefined;
+  // Our replays name their game's stage ids (its stage select's, @common/game_stages), not Melee's: a mod's own
+  // stages are in P+'s numbers.
+  const recordedOn = useMemo(() => gameOfRecording(game.gameBuild), [game.gameBuild]);
+  const stageInfo = game.stageId != null ? gameStageInfo(recordedOn.id, game.stageId) : undefined;
   const stageImageUrl = stageInfo != null ? getStageImage(stageInfo.id) : undefined;
   const stageName = stageInfo != null ? stageInfo.name : Messages.unknownStage();
 
@@ -147,8 +150,12 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
   // Recorded on another Project+ release than the launcher's: said on the row (it plays on that
   // release's files, docs/design/pplus-versions.md).
   const currentRelease = usePPlusVersions((s) => s.current);
+  // A mod's replay says the mod instead (its P+ release is not what it plays on).
+  const modName = recordedOn.name;
   const olderRelease =
-    game.pplusRelease && currentRelease && game.pplusRelease !== currentRelease ? game.pplusRelease : undefined;
+    modName == null && game.pplusRelease && currentRelease && game.pplusRelease !== currentRelease
+      ? game.pplusRelease
+      : undefined;
 
   const details = useMemo(() => {
     const date = new Date(game.startTime ? Date.parse(game.startTime) : 0);
@@ -160,11 +167,22 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
       startingTimerSeconds: game.startingTimerSeconds,
       stageName,
     });
-    if (olderRelease) {
+    if (modName) {
+      list.push({ Icon: SportsEsportsIcon, label: modName });
+    } else if (olderRelease) {
       list.push({ Icon: HistoryIcon, label: Messages.pplusRelease(pplusReleaseLabel(olderRelease)) });
     }
     return list;
-  }, [game.lastFrame, game.mode, game.startTime, game.startingTimerSeconds, game.timerType, stageName, olderRelease]);
+  }, [
+    game.lastFrame,
+    game.mode,
+    game.startTime,
+    game.startingTimerSeconds,
+    game.timerType,
+    stageName,
+    olderRelease,
+    modName,
+  ]);
 
   const players = useMemo((): PlayerInfo[][] => {
     const teams = Object.values(groupBy(game.players, (p) => (game.isTeams ? p.teamId : p.port)));

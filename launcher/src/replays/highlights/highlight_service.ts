@@ -112,12 +112,14 @@ export class HighlightService {
           ? (JSON.parse(row.result) as ReplayHighlights)
           : null;
       if (row && result && sameAsCurrent(row.detector_version, result)) {
-        // Cached before the recorder was kept: from the replay's header, once.
-        if (result.recorderPort === undefined && !result.error) {
-          result.recorderPort = await readReplayHeader(fullPath).then(
-            (h) => h.meta.recorderPort,
+        // Cached before the recorder or the build was kept: from the replay's header, once.
+        if ((result.recorderPort === undefined || result.gameBuild === undefined) && !result.error) {
+          const meta = await readReplayHeader(fullPath).then(
+            (h) => h.meta,
             () => null,
           );
+          result.recorderPort = result.recorderPort === undefined ? meta?.recorderPort ?? null : result.recorderPort;
+          result.gameBuild = meta?.gameBuild ?? null;
           await db
             .updateTable("highlight_cache")
             .set({ result: JSON.stringify(result) })

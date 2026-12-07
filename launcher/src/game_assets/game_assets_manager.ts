@@ -62,6 +62,11 @@ export class GameAssetsManager {
     return this.state;
   }
 
+  /** Resolves once no extraction runs (one empties the cache folder first). */
+  async idle(): Promise<void> {
+    await this.running?.catch(() => undefined);
+  }
+
   onStateChange(listener: (state: GameAssetsState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

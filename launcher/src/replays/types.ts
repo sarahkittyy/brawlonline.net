@@ -51,6 +51,9 @@ export type GameInfo = {
   startingTimerSeconds: number | undefined;
   /** Ours: the Project+ release the replay was recorded on (common/pplus_releases.ts); undefined when unknown. */
   pplusRelease?: string;
+  /** Ours: the build it was played on ("<folder>:<hash>", common/game_stages.ts gameOfBuild); undefined from
+   * recordings before builds were recorded (Project+'s). */
+  gameBuild?: string;
 };
 
 export type FolderResult = {

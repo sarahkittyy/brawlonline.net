@@ -190,7 +190,24 @@ export type SessionFilter = {
   negate?: boolean;
 };
 
+/**
+ * Filter for the game a replay was played on (game.game_build, "<folder>:<hash>"; common/game_stages.ts gameFilterOf
+ * makes one from games): any of Project+ (no build, or P+'s folder), these builds, or any build in these folders.
+ *
+ * Examples:
+ * - { pplus: true, builds: [], folders: [] } = Project+'s replays only
+ * - { pplus: false, builds: ["Cobalt:fe22..."], folders: ["Cobalt"] } = Cobalt's
+ */
+export type GameFilter = {
+  type: "game";
+  pplus: boolean;
+  builds: string[];
+  folders: string[];
+  negate?: boolean; // If true, excludes matches instead of including them
+};
+
 export type ReplayFilter =
+  | GameFilter
   | DurationFilter
   | SessionFilter
   | PlayerFilter

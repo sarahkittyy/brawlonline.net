@@ -342,6 +342,8 @@ export type ReplayFileInfo = {
   winnerIndices: number[];
   /** The Project+ release it was recorded on; null when unknown. */
   pplusRelease?: string | null;
+  /** The build it was played on (ReplayMeta `gameBuild`); null from recordings before the field. */
+  gameBuild?: string | null;
 };
 
 /** ReplayHeaderInfo in the shapes of Slippi's indexer (GameStartType, MetadataType). */
@@ -407,7 +409,14 @@ export async function readReplayFileInfo(folder: string, filename: string): Prom
   }
   try {
     const header = await readReplayHeader(fullPath);
-    return { filename, sizeBytes, birthTime, ...toSlippiShapes(header), pplusRelease: header.meta.pplusRelease };
+    return {
+      filename,
+      sizeBytes,
+      birthTime,
+      ...toSlippiShapes(header),
+      pplusRelease: header.meta.pplusRelease,
+      gameBuild: header.meta.gameBuild,
+    };
   } catch {
     // Not readable as a replay (damaged, or from a newer launcher): listed by name and date.
     return { filename, sizeBytes, birthTime, settings: undefined, metadata: undefined, winnerIndices: [] };

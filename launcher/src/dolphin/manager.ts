@@ -385,6 +385,11 @@ export class DolphinManager {
     return this.netplayDolphinInstance != null ? this.netplayOtherGame : null;
   }
 
+  /** The mod of Project+ the open netplay instance plays in P+'s online flow (mm's id), or null (Project+, none). */
+  runningPlusFamily(): string | null {
+    return this.netplayDolphinInstance != null ? this.netplayPlusFamily : null;
+  }
+
   /**
    * The game that keeps a room, Direct or queue from being handed to the open netplay instance, by its name, or
    * null: a game without P+'s online plugin (runningOtherGame), or a game of P+'s online flow other than the one

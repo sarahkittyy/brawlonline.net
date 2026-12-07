@@ -81,6 +81,7 @@ export default function setupDiscordIpc({ dolphinManager }: { dolphinManager: Do
         const { meta } = await readReplayHeader(file);
         replay = {
           stageId: meta.stageId,
+          gameBuild: meta.gameBuild,
           players: meta.players.map((p) => ({
             displayName: p.displayName,
             characterId: p.characterId,
@@ -117,6 +118,7 @@ export default function setupDiscordIpc({ dolphinManager }: { dolphinManager: Do
       screen,
       scene,
       game,
+      onlineGame: netplayOpen ? dolphinManager.runningPlusFamily() : null,
       playbackOpen,
       replay: status?.state === "playing" ? await replayOf(status.replay) : null,
     };

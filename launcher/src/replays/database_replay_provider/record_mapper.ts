@@ -39,6 +39,7 @@ export function mapGameRecordToFileResult(
       timerType: gameAndFileRecord.timer_type ?? undefined,
       startingTimerSeconds: gameAndFileRecord.starting_timer_secs ?? undefined,
       pplusRelease: gameAndFileRecord.pplus_release ?? undefined,
+      gameBuild: gameAndFileRecord.game_build ?? undefined,
     },
   };
 }

@@ -759,6 +759,7 @@ function generateNewGame(file: FileRecord, parsedInfo: ParsedFileInfo): NewGame 
     game_number: settings.matchInfo?.gameNumber ?? undefined,
     tiebreak_number: settings.matchInfo?.tiebreakerNumber ?? undefined,
     pplus_release: parsedInfo.pplusRelease ?? null,
+    game_build: parsedInfo.gameBuild ?? null,
   };
 
   return newGame;

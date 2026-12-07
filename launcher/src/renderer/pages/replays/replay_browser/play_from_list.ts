@@ -25,14 +25,14 @@ const useBrowserListPaths = () => {
   const { replayService } = useServices();
   const user = useAccount((store) => store.user);
   return useCallback(async (): Promise<string[]> => {
-    const { sortBy, sortDirection, hideShortGames, searchText } = useReplayFilter.getState();
+    const { sortBy, sortDirection, hideShortGames, searchText, games } = useReplayFilter.getState();
     return await replayService.getAllFilePaths({
       folderPath: useReplays.getState().currentFolder,
       orderBy: {
         field: sortBy === "DATE" ? "startTime" : "lastFrame",
         direction: sortDirection === "DESC" ? "desc" : "asc",
       },
-      filters: buildReplayFilters(hideShortGames, searchText, user?.uid),
+      filters: buildReplayFilters(hideShortGames, searchText, user?.uid, games),
     });
   }, [replayService, user]);
 };

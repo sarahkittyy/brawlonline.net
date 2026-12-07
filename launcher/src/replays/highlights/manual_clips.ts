@@ -127,6 +127,7 @@ export class ManualClips {
       isTeams: header.meta.isTeams,
       recorderPort: spectated ? null : header.meta.recorderPort,
       stageId: header.meta.stageId,
+      gameBuild: header.meta.gameBuild,
       ...(spectated ? { spectated: true, source: clip.path } : {}),
     };
     // (From the settings as they are now: the player may have removed one meanwhile.)

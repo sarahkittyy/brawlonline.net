@@ -3,6 +3,7 @@ import setupBrawlbackIpc from "@dolphin/brawlback/setup";
 import setupEmissaryIpc from "@dolphin/emissary/setup";
 import setupGamesIpc from "@dolphin/games/setup";
 import { DolphinManager } from "@dolphin/manager";
+import { identifyPlusFamilyCard } from "@dolphin/mods/plus_family";
 import setupModsIpc from "@dolphin/mods/setup";
 import setupProjectPunchIpc from "@dolphin/project_punch/setup";
 import setupDolphinIpc from "@dolphin/setup";
@@ -46,7 +47,24 @@ export function installModules(flags: ConfigFlags) {
   const mods = setupModsIpc({ settingsManager, dolphinManager, accountsManager });
   setupGamesIpc({ dolphinManager, mods, site: serviceUrls.accountsApi });
   const isoGameData = isoGameDataReader(dolphinManager);
-  setupGameAssetsIpc({ settingsManager, dolphinManager, checkIso: (isoPath) => checkIso(isoPath, isoGameData) });
+  setupGameAssetsIpc({
+    settingsManager,
+    dolphinManager,
+    checkIso: (isoPath) => checkIso(isoPath, isoGameData),
+    // The first of the player's games whose card is a supported release of the plugin game.
+    findGameCard: async (game) => {
+      for (const build of mods.builds()) {
+        if (build.missing || !build.sdPath) {
+          continue;
+        }
+        const card = await identifyPlusFamilyCard(build, dolphinManager.netplayLauncherDol());
+        if (card?.build.id === game) {
+          return { sdPath: build.sdPath, folder: card.build.folder };
+        }
+      }
+      return null;
+    },
+  });
   const emissary = setupEmissaryIpc({
     dolphinManager,
     settingsManager,

@@ -25,6 +25,7 @@ export const manualClipEntry = (clip: ManualClip, known?: ReplayHighlights): Hig
     isTeams: clip.isTeams,
     recorderPort: clip.recorderPort,
     stageId: clip.stageId ?? known?.stageId,
+    gameBuild: clip.gameBuild ?? known?.gameBuild,
     stocks: known?.stocks,
     highlights: [],
     clips: [],

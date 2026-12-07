@@ -19,3 +19,13 @@ export const ipc_gameAssetsStateChangedEvent = makeEndpoint.renderer(
   "gameAssets_stateChanged",
   <{ state: GameAssetsState }>_,
 );
+
+/**
+ * A plugin game's stage select icons (common/game_stages.ts), from the player's card of it: files in the asset
+ * cache by stage id; null without a card of that game or a table of its stages. Project+'s are the manifest's.
+ */
+export const ipc_getGameStageIcons = makeEndpoint.main(
+  "gameAssets_getGameStageIcons",
+  <{ game: string }>_,
+  <{ stages: Record<string, string> | null }>_,
+);

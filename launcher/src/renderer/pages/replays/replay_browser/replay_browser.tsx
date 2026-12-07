@@ -22,6 +22,7 @@ import { FileListSkeleton } from "./file_list/file_list_skeleton";
 import { FilterToolbar } from "./filter_toolbar/filter_toolbar";
 import { useFollowReplayList, usePlayFromReplayList } from "./play_from_list";
 import { ReplayBrowserMessages as Messages } from "./replay_browser.messages";
+import { ReplayGameChips } from "./replay_game_chips";
 
 export const ReplayBrowser = React.memo(() => {
   const presenter = useReplayPresenter();
@@ -132,6 +133,7 @@ export const ReplayBrowser = React.memo(() => {
         >
           {/* The bar and the count start where the rows do: 28 px in, as the page's title (file_list.tsx). */}
           <div style={{ padding: "16px 28px 0" }}>
+            <ReplayGameChips />
             <FilterToolbar
               folderSelect={
                 <FolderSelect

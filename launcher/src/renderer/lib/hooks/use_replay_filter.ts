@@ -1,3 +1,4 @@
+import { gameFilterOf } from "@common/game_stages";
 import type { ReplayFilter } from "@database/filters/types";
 import type { ReplayPlayer } from "@replays/types";
 import { create } from "zustand";
@@ -24,6 +25,8 @@ export const useReplayFilter = create(
       sortBy: ReplaySortOption.DATE,
       sortDirection: SortDirection.DESC,
       hideShortGames: true,
+      /** The games whose replays are listed (mm's ids: Home's ticked plugin games); none: every game's. */
+      games: [] as string[],
     },
     (set) => ({
       setSearchText: (text: string) => set((s) => ({ text, searchText: composeSearch(s.players, text) })),
@@ -31,6 +34,7 @@ export const useReplayFilter = create(
       setSortBy: (sortBy: ReplaySortOption) => set({ sortBy }),
       setSortDirection: (sortDirection: SortDirection) => set({ sortDirection }),
       setHideShortGames: (hideShortGames: boolean) => set({ hideShortGames }),
+      setGames: (games: string[]) => set({ games }),
       resetFilter: () => {
         set((s) => ({
           searchText: "",
@@ -54,9 +58,13 @@ export const buildReplayFilters = (
   hideShortGames: boolean,
   searchText: string,
   userId: string | undefined,
+  games: readonly string[] = [],
 ): ReplayFilter[] => {
   console.log("Building filters for user:", userId);
   const filters: ReplayFilter[] = [];
+  if (games.length > 0) {
+    filters.push(gameFilterOf(games));
+  }
 
   // Parse the search text using the query language parser
   if (searchText && searchText.trim() !== "") {

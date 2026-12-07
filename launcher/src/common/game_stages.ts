@@ -1,0 +1,385 @@
+import catalog from "../../../server/config/games.json";
+import { buildName, PPLUS_ONLINE_GAME } from "./online_games";
+import type { StageInfo } from "./stages";
+import { PPLUS_STAGES } from "./stages";
+
+/**
+ * Each plugin game's stage select (docs/design/games-review.md sections 1 and 5): its stage ids (the `srStageKind`s
+ * a replay, a spectated game and a ruleset of that game hold), their names and their icons in the build's own
+ * `menu2/sc_selmap.pac`. A mod puts its own stages in P+'s numbers (Cobalt's 0x07 is Dive to the Heart, P+'s Kongo
+ * Jungle), so a stage id means nothing without its game.
+ *
+ * Read off each build's card (2026-12-07, card 1298), in stage select order:
+ * - Cobalt 1.34 (P+ v3.2's design): the netplay preset `pf/stage/switch/SwitchFF.rss` has P+'s 61 slots, ids and
+ *   icons; the names are its `MenSelmapFrontStname.<icon>` images.
+ * - REX 0.5 and REX Raturdays TE 1.2.0 (P+'s older design): `Source/Project+/StageTable.asm`'s TABLE_STAGES (each
+ *   entry the stage id, then the icon) in TABLE_1..3's order; the names are the name images (the file's comments
+ *   are off for some).
+ * - vBrawl V4 (P+ v3.2's design over vanilla Brawl): its SwitchFF.rss (41 slots), the icon from the slot's cosmetic
+ *   as P+'s stage select maps it (35-49 are icons 80-94, 61-64 are 95-98); the names are its name images, with
+ *   "(Melee)" added to Melee's Yoshi's Island, which the game names like Brawl's.
+ * - Project+ Ex 1.8: not read (no card here); P+'s own until it is.
+ */
+
+/** [stage id, name, icon]. */
+type StageRow = [number, string, number];
+
+const COBALT: StageRow[] = [
+  // Page 1
+  [0x2a, "Midair Stadium", 51],
+  [0x06, "Bowser's Castle", 6],
+  [0x19, "Castle Siege", 21],
+  [0x43, "Sky Sanctuary Zone", 83],
+  [0x47, "Last Corridor", 87],
+  [0x49, "Phendrana", 89],
+  [0x1d, "Distant Planet", 23],
+  [0x0d, "Yoshi's Island", 13],
+  [0x1c, "Wario Land", 22],
+  [0x1f, "Sectonia's Gem", 25],
+  [0x02, "Final Destination", 2],
+  [0x05, "Metal Cavern", 5],
+  [0x2d, "Dream Land", 54],
+  [0x0c, "Frigate Husk", 12],
+  [0x09, "Temple of Time", 9],
+  [0x23, "Green Hill Zone", 29],
+  [0x21, "Smashville", 27],
+  [0x01, "Battlefield", 1],
+  [0x2e, "Pokémon Stadium 2", 59],
+  [0x03, "Delfino's Secret", 3],
+  [0x04, "Luigi's Mansion", 4],
+  // Page 2
+  [0x2f, "Peach's Castle", 55],
+  [0x07, "Dive to the Heart", 7],
+  [0x08, "Rumble Falls", 8],
+  [0x33, "Twilight Castle", 10],
+  [0x29, "Mementos", 50],
+  [0x0e, "Halberd", 14],
+  [0x32, "Planet Zebes", 58],
+  [0x14, "Saffron City", 16],
+  [0x15, "Kalos Pokémon League", 17],
+  [0x30, "Hakurei Shrine", 56],
+  [0x13, "Zoness", 15],
+  [0x2c, "King of Fighters Stadium", 53],
+  [0x20, "New Pork City", 26],
+  [0x17, "Infinite Glacier", 19],
+  [0x31, "Aeropolis", 57],
+  [0x16, "Death Race", 18],
+  [0x18, "Xenoblade Chronicles", 20],
+  [0x1e, "Skyworld", 24],
+  [0x22, "Shadow Moses Island", 28],
+  [0x24, "Suzaku Castle", 30],
+  [0x37, "Training Room", 60],
+  // Page 3
+  [0x45, "Planet's Core", 85],
+  [0x41, "Luigi Circuit", 81],
+  [0x4c, "High Entia Tomb", 92],
+  [0x4f, "Old School Building", 95],
+  [0x46, "Arena Ferox", 86],
+  [0x2b, "Jungle Japes", 52],
+  [0x4a, "Radical Highway", 90],
+  [0x42, "Clock Town", 82],
+  [0x51, "Pirate Ship", 97],
+  [0x4d, "Lethal League", 93],
+  [0x50, "Remix", 96],
+  [0x48, "Bell Tower", 88],
+  [0x0b, "Norfair Depths", 11],
+  [0x52, "Venom", 98],
+  [0x25, "Central Highway", 31],
+  [0x4b, "Venus Lighthouse", 91],
+  [0x40, "Dracula's Throne", 80],
+  [0x44, "Dead Line", 84],
+  [0x4e, "Subspace", 94],
+];
+
+const REX: StageRow[] = [
+  // Page 1
+  [0x0d, "Flower Garden", 13],
+  [0x2a, "Yoshi's Story", 51],
+  [0x86, "Woolly World", 122],
+  [0x79, "Metal Cavern", 109],
+  [0x40, "Doctor's Office", 32],
+  [0x01, "Battlefield", 1],
+  [0x77, "Golden Temple", 107],
+  [0x29, "Temple of Time", 50],
+  [0x33, "Skyloft", 10],
+  [0x2e, "Pokémon Stadium 2", 59],
+  [0x6c, "Kalos League", 93],
+  [0x2d, "Dream Land", 54],
+  [0x07, "Fountain of Dreams", 7],
+  [0x69, "Great Cave Offensive", 90],
+  [0x0b, "Ceres Space Colony", 11],
+  [0x0c, "Frigate Husk", 12],
+  [0x5e, "REX", 73],
+  [0x13, "Lylat Cruise", 15],
+  [0x21, "Smashville", 27],
+  [0x19, "Castle Siege", 21],
+  [0x1d, "Distant Planet", 23],
+  [0x44, "Gaur Plains", 36],
+  [0x22, "Shadow Moses Island", 28],
+  [0x23, "Green Hill Zone", 29],
+  [0x6a, "Crazy Gadget", 91],
+  [0x4b, "Mementos", 43],
+  [0x48, "Dr. Wily's Castle", 40],
+  [0x02, "Final Destination", 2],
+  [0x45, "Suzaku Castle", 37],
+  [0x4a, "Dracula's Castle", 42],
+  [0x41, "Midgar", 33],
+  [0x4f, "Dive to the Heart", 47],
+  [0x75, "High Charity", 105],
+  [0x1c, "Wario Land", 22],
+  [0x04, "Luigi's Mansion", 4],
+  [0x03, "Delfino's Secret", 3],
+  [0x6b, "Bowser's Castle", 92],
+  // Page 2
+  [0x06, "Mario Circuit", 6],
+  [0x7b, "Dinosaur Land", 111],
+  [0x53, "Mario Galaxy", 62],
+  [0x2b, "Kongo Jungle", 52],
+  [0x08, "Rumble Falls", 8],
+  [0x24, "PictoChat", 30],
+  [0x63, "WarioWare, Inc.", 78],
+  [0x30, "Corneria", 56],
+  [0x09, "Pirate Ship", 9],
+  [0x74, "Great Bay", 104],
+  [0x0e, "Halberd", 14],
+  [0x15, "Spear Pillar", 17],
+  [0x80, "Poké Floats", 116],
+  [0x32, "Planet Zebes", 58],
+  [0x16, "Port Town Aero Dive", 18],
+  [0x31, "Big Blue", 57],
+  [0x25, "Hanenbow", 31],
+  [0x88, "Magicant", 124],
+  [0x2c, "Onett", 53],
+  [0x50, "Fourside", 48],
+  [0x20, "New Pork City", 26],
+  [0x46, "Arena Ferox", 38],
+  [0x1e, "Skyworld", 24],
+  [0x78, "Reset Bomb Forest", 108],
+  [0x17, "Infinite Glacier", 19],
+  [0x18, "Flat Zone 2", 20],
+  [0x47, "Boxing Ring", 39],
+  [0x42, "Wuhu Island", 34],
+  [0x55, "Wii Fit Studio", 64],
+  [0x87, "Windy Hill Zone", 123],
+  [0x1f, "Pac-Maze", 25],
+  [0x6e, "King of Fighters Stadium", 95],
+  [0x72, "Mishima Dojo", 99],
+  [0x5c, "Mushroom Kingdom U", 71],
+  [0x05, "Mushroom Kingdom II", 5],
+  [0x7a, "Rainbow Cruise", 110],
+  [0x2f, "Princess Peach's Castle", 55],
+  // Page 3
+  [0x70, "Super Star Fox", 97],
+  [0x6f, "Gyromite", 96],
+  [0x7d, "Balloon Fight", 113],
+  [0x71, "Stadium Arena", 98],
+  [0x49, "Venus Lighthouse", 41],
+  [0x14, "Midair Stadium", 16],
+  [0x5d, "Ribbon Ring", 72],
+  [0x61, "Living Room", 76],
+  [0x51, "Emerald Coast", 49],
+  [0x7f, "Eggmanland", 115],
+  [0x65, "Planet Wisp", 86],
+  [0x82, "Central Highway", 118],
+  [0x4d, "Kamiki Village", 45],
+  [0x67, "Deserted Island", 88],
+  [0x54, "Daigo Temple", 63],
+  [0x81, "Snag the Trophies", 117],
+  [0x57, "Subspace", 66],
+  [0x7e, "Dragon King", 114],
+  [0x60, "Tetris", 75],
+  [0x58, "Adventus", 67],
+  [0x66, "High-Rise Building", 87],
+  [0x4e, "Shibuya Terminal", 46],
+  [0x52, "The Pit", 61],
+  [0x43, "Battle Blast", 35],
+  [0x59, "Hammer Express", 68],
+  [0x5b, "Tower of Heaven", 70],
+  [0x62, "Heavenly Host Elementary", 77],
+  [0x37, "Training Room", 60],
+  [0x56, "Spiral Mountain", 65],
+  [0x73, "Minecraft World", 103],
+  [0x4c, "Snowdin", 44],
+  [0x8a, "Pridemoor Keep", 126],
+  [0x68, "World Tournament", 89],
+  [0x84, "Cookie Country", 120],
+  [0x6d, "Sprout Tower", 94],
+  [0x5a, "Minecart Madness", 69],
+  [0x5f, "Battle Theater", 74],
+];
+
+const RATURDAYS: StageRow[] = [
+  // Page 1
+  [0x75, "High Charity", 105],
+  [0x23, "Green Hill Zone", 29],
+  [0x72, "Ratura", 99],
+  [0x76, "Fancy Ruins", 106],
+  [0x4f, "Dive to the Heart", 47],
+  [0x0c, "Lumine Hall", 12],
+  [0x5e, "REX", 73],
+  [0x01, "Battlefield", 1],
+  [0x2e, "Pokémon Stadium 2", 59],
+  [0x4d, "Malt Shop", 45],
+  // Page 2
+  [0x79, "Metal Cavern", 109],
+  [0x2a, "Yoshi's Story", 51],
+  [0x2d, "Dream Land", 54],
+  [0x07, "Q*bert", 7],
+  [0x77, "Golden Temple", 107],
+  [0x80, "Rocket Balloon", 116],
+  [0x02, "No Destination", 2],
+  [0x1f, "Brinstar", 25],
+  [0x68, "Rival Arena", 89],
+  [0x59, "Hammer Express", 68],
+];
+
+const VBRAWL: StageRow[] = [
+  // Page 1
+  [0x21, "Smashville", 27],
+  [0x01, "Battlefield", 1],
+  [0x02, "Final Destination", 2],
+  [0x0d, "Yoshi's Island", 13],
+  [0x13, "Lylat Cruise", 15],
+  [0x2e, "Pokémon Stadium", 59],
+  [0x03, "Delfino Plaza", 3],
+  [0x0c, "Frigate Orpheon", 12],
+  [0x19, "Castle Siege", 21],
+  [0x0e, "Halberd", 14],
+  [0x14, "Pokémon Stadium 2", 16],
+  [0x2f, "Rainbow Cruise", 55],
+  [0x04, "Luigi's Mansion", 4],
+  [0x31, "Big Blue", 57],
+  [0x09, "Pirate Ship", 9],
+  // Page 2
+  [0x05, "Mushroomy Kingdom", 5],
+  [0x06, "Mario Circuit", 6],
+  [0x08, "Rumble Falls", 8],
+  [0x33, "Bridge of Eldin", 10],
+  [0x0b, "Norfair", 11],
+  [0x15, "Spear Pillar", 17],
+  [0x16, "Port Town Aero Dive", 18],
+  [0x1c, "WarioWare, Inc.", 22],
+  [0x1d, "Distant Planet", 23],
+  [0x20, "New Pork City", 26],
+  [0x17, "Summit", 19],
+  [0x1e, "Skyworld", 24],
+  [0x07, "75 m", 7],
+  [0x1f, "Mario Bros.", 25],
+  [0x18, "Flat Zone 2", 20],
+  [0x24, "PictoChat", 30],
+  [0x25, "Hanenbow", 31],
+  [0x22, "Shadow Moses Island", 28],
+  [0x23, "Green Hill Zone", 29],
+  // Page 3
+  [0x29, "Temple", 50],
+  [0x2a, "Yoshi's Island (Melee)", 51],
+  [0x2b, "Jungle Japes", 52],
+  [0x2c, "Onett", 53],
+  [0x30, "Corneria", 56],
+  [0x2d, "Green Greens", 54],
+  [0x32, "Brinstar", 58],
+];
+
+const rows = (list: StageRow[]): readonly StageInfo[] => list.map(([id, name, icon]) => ({ id, name, icon }));
+
+/** The games whose stage select is known, by mm's id (server/config/games.json). */
+const TABLES: Record<string, readonly StageInfo[]> = {
+  [PPLUS_ONLINE_GAME]: PPLUS_STAGES,
+  "pex-1.8": PPLUS_STAGES,
+  "cobalt-1.34": rows(COBALT),
+  "rex-0.5": rows(REX),
+  "rex-raturdays-1.2.0": rows(RATURDAYS),
+  "vbrawl-v4": rows(VBRAWL),
+};
+
+const BY_ID = new Map(Object.entries(TABLES).map(([game, list]) => [game, new Map(list.map((s) => [s.id, s]))]));
+
+/**
+ * A game, as these take it: mm's id; undefined or "" for Project+ (a stream or ruleset from before games, which has
+ * no `game`); null for a game the launcher doesn't know (gameOfBuild's unknown build), which has no stages here.
+ */
+export type GameRef = string | null | undefined;
+
+const tableOf = (game: GameRef) => (game === null ? undefined : game || PPLUS_ONLINE_GAME);
+
+/** A game's stages in its stage select's order; none for a game whose stage select is not known. */
+export function gameStages(game: GameRef): readonly StageInfo[] {
+  const key = tableOf(game);
+  return (key && TABLES[key]) || [];
+}
+
+/** Whether the launcher knows the game's stages (names and icons). */
+export function knowsGameStages(game: GameRef): boolean {
+  const key = tableOf(game);
+  return key != null && key in TABLES;
+}
+
+/** Whether it is Project+ (mm's id, none or ""). */
+export function isPPlus(game: GameRef): boolean {
+  return tableOf(game) === PPLUS_ONLINE_GAME;
+}
+
+/** A stage of a game, or undefined for a stage or a game the launcher doesn't know. */
+export function gameStageInfo(game: GameRef, id: number): StageInfo | undefined {
+  const key = tableOf(game);
+  return key ? BY_ID.get(key)?.get(id) : undefined;
+}
+
+type CatalogGame = { id: string; folder: string; codes?: string[] };
+
+/**
+ * The game a recording names by its build (replay_format.ts `gameBuild`, "<folder>:<hash>"), by mm's id: Project+
+ * for no build or P+'s folder; a listed build's id; for another release of a listed mod, the one game of its folder
+ * (its stages most likely the same, for names; it plays only on its own release); else null (an unknown mod, or a
+ * folder two games share: REX and Raturdays).
+ */
+export function gameOfBuild(gameBuild: string | null | undefined): string | null {
+  const at = gameBuild?.indexOf(":") ?? -1;
+  if (!gameBuild || at <= 0) {
+    return PPLUS_ONLINE_GAME;
+  }
+  const folder = gameBuild.slice(0, at);
+  if (folder === "Project+") {
+    return PPLUS_ONLINE_GAME;
+  }
+  const code = gameBuild.slice(at + 1);
+  const games = (catalog.games as CatalogGame[]).slice(1).filter((g) => g.folder === folder);
+  const listed = games.find((g) => g.codes?.includes(code));
+  if (listed) {
+    return listed.id;
+  }
+  return games.length === 1 ? games[0].id : null;
+}
+
+/**
+ * A recording's game, for the launcher to show: its id (gameOfBuild) and, when it is not Project+, its name: mm's
+ * table's ("Cobalt 1.34"), else the build's folder on the card.
+ */
+export function gameOfRecording(gameBuild: string | null | undefined): { id: string | null; name: string | null } {
+  const id = gameOfBuild(gameBuild);
+  if (id === PPLUS_ONLINE_GAME) {
+    return { id, name: null };
+  }
+  return { id, name: (id && buildName(id)) || gameBuild!.slice(0, gameBuild!.indexOf(":")) };
+}
+
+/**
+ * The replay filter (database/filters/types.ts GameFilter) for these games (mm's ids): the recordings gameOfBuild says
+ * are theirs.
+ */
+export function gameFilterOf(games: readonly string[]): {
+  type: "game";
+  pplus: boolean;
+  builds: string[];
+  folders: string[];
+} {
+  const all = (catalog.games as CatalogGame[]).slice(1);
+  const mods = all.filter((g) => games.includes(g.id));
+  return {
+    type: "game",
+    pplus: games.includes(PPLUS_ONLINE_GAME),
+    builds: mods.flatMap((g) => (g.codes ?? []).map((code) => `${g.folder}:${code}`)),
+    // (another release of a mod whose folder is its own)
+    folders: mods.filter((g) => all.filter((o) => o.folder === g.folder).length === 1).map((g) => g.folder),
+  };
+}
