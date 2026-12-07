@@ -69,6 +69,12 @@ export const EMISSARY_PROGRAM_FOLDER = "program";
 const MIRROR_DONE = ".brawl-online-linked";
 export const EMISSARY_API = `https://api.github.com/repos/${EMISSARY_REPO}/releases`;
 const DOWNLOAD_PREFIX = `https://github.com/${EMISSARY_REPO}/releases/download/`;
+/**
+ * github.com's page of the latest release, which redirects to `/releases/tag/<tag>`: the tag
+ * without the API (releaseFromPages).
+ */
+export const EMISSARY_LATEST_PAGE = `https://github.com/${EMISSARY_REPO}/releases/latest`;
+const TAG_PAGE_PREFIX = `https://github.com/${EMISSARY_REPO}/releases/tag/`;
 
 const MAX_ARCHIVE = 1024 * 1024 * 1024;
 const RELEASE_TTL_MS = 10 * 60 * 1000;
@@ -227,6 +233,34 @@ export function parseRelease(v: unknown, platform: Platform, arch: string = proc
   };
 }
 
+/**
+ * Release `tag` as GitHub's API would describe it (for parseRelease), from its manifest.json:
+ * EmissaryRecomp's tools/release.py lists every download there (`platforms.<name>.asset`, `size`,
+ * `sha256`), in the same release. For when the API refuses (releaseFromPages).
+ */
+export function releaseFromManifest(tag: string, manifest: unknown): unknown {
+  const platforms = (manifest as { platforms?: unknown } | null)?.platforms;
+  if (!platforms || typeof platforms !== "object") {
+    throw new EmissaryError(`EmissaryRecomp ${tag}'s manifest.json lists no downloads.`);
+  }
+  const assets: { name: string; size: unknown; browser_download_url: string; digest?: string }[] = [
+    { name: "manifest.json", size: 1, browser_download_url: `${DOWNLOAD_PREFIX}${tag}/manifest.json` },
+  ];
+  for (const p of Object.values(platforms as Record<string, unknown>)) {
+    const { asset, size, sha256 } = (p ?? {}) as { asset?: unknown; size?: unknown; sha256?: unknown };
+    if (typeof asset !== "string" || !/^[\w.+-]{1,120}$/.test(asset)) {
+      continue;
+    }
+    assets.push({
+      name: asset,
+      size,
+      browser_download_url: `${DOWNLOAD_PREFIX}${tag}/${asset}`,
+      digest: typeof sha256 === "string" ? `sha256:${sha256}` : undefined,
+    });
+  }
+  return { tag_name: tag, assets };
+}
+
 /** Asks a loader which engine it starts on this computer (askEngine, or a test double). */
 export type EngineQuery = (exe: string) => Promise<string | null>;
 
@@ -333,7 +367,10 @@ export function parseExtractProgress(line: string): number | null {
   return m ? Math.min(100, Number(m[1])) : null;
 }
 
-type Fetch = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<Response>;
+type Fetch = (
+  url: string,
+  init?: { signal?: AbortSignal; headers?: Record<string, string>; method?: string; redirect?: RequestRedirect },
+) => Promise<Response>;
 
 type Current = {
   v: 1;
@@ -632,19 +669,11 @@ export class EmissaryRecomp {
     if (this.release && !refresh && Date.now() - this.releaseAt < RELEASE_TTL_MS) {
       return this.release;
     }
-    const url = this.opts.tag ? `${EMISSARY_API}/tags/${encodeURIComponent(this.opts.tag)}` : `${EMISSARY_API}/latest`;
     try {
-      const res = await fetchRetrying(
-        this.fetchImpl,
-        url,
-        { headers: { Accept: "application/vnd.github+json", "User-Agent": "BrawlOnline-Launcher" } },
-        (err) => this.log(`EmissaryRecomp: no answer from GitHub, asking again (${fetchErrorMessage(err)})`),
-      );
-      if (!res.ok) {
-        throw new EmissaryError(`GitHub answered HTTP ${res.status}`);
+      const release = await this.readRelease(this.opts.tag ?? null);
+      if (!release.manifest) {
+        release.manifest = await this.readManifest(release);
       }
-      const release = parseRelease(await res.json(), this.platform, this.arch);
-      release.manifest = await this.readManifest(release);
       this.release = release;
       this.releaseAt = Date.now();
       this.releaseError = null;
@@ -662,20 +691,82 @@ export class EmissaryRecomp {
       return latest;
     }
     try {
-      const res = await fetchRetrying(
-        this.fetchImpl,
-        `${EMISSARY_API}/tags/${encodeURIComponent(version)}`,
-        { headers: { Accept: "application/vnd.github+json", "User-Agent": "BrawlOnline-Launcher" } },
-        (err) => this.log(`EmissaryRecomp: no answer from GitHub, asking again (${fetchErrorMessage(err)})`),
-      );
-      if (!res.ok) {
-        throw new EmissaryError(`GitHub answered HTTP ${res.status}`);
-      }
-      return parseRelease(await res.json(), this.platform, this.arch);
+      return await this.readRelease(version);
     } catch (err) {
       this.log(`EmissaryRecomp ${version}: could not read its release (${fetchErrorMessage(err)})`);
       return null;
     }
+  }
+
+  /**
+   * Release `tag` (the latest when null) from GitHub's API, or from github.com's pages when the
+   * API refuses. The API allows 60 calls an hour per address without a login: behind
+   * carrier-grade NAT many players share one address, and every launcher there was told
+   * HTTP 403 for hours and never updated (bug report #500, stuck on v0.7.12).
+   */
+  private async readRelease(tag: string | null): Promise<EmissaryRelease> {
+    const url = tag ? `${EMISSARY_API}/tags/${encodeURIComponent(tag)}` : `${EMISSARY_API}/latest`;
+    const res = await fetchRetrying(
+      this.fetchImpl,
+      url,
+      { headers: { Accept: "application/vnd.github+json", "User-Agent": "BrawlOnline-Launcher" } },
+      (err) => this.log(`EmissaryRecomp: no answer from GitHub, asking again (${fetchErrorMessage(err)})`),
+    );
+    if (res.ok) {
+      return parseRelease(await res.json(), this.platform, this.arch);
+    }
+    const refused = `GitHub answered HTTP ${res.status}`;
+    try {
+      const release = await this.releaseFromPages(tag);
+      this.log(
+        `EmissaryRecomp: ${refused} to its API; read ${release.version} from the release's manifest.json instead`,
+      );
+      return release;
+    } catch (err) {
+      throw new EmissaryError(`${refused}; the release page: ${fetchErrorMessage(err)}`);
+    }
+  }
+
+  /**
+   * Release `tag` (the latest when null) without GitHub's API: the latest tag from where
+   * github.com's latest-release page redirects, the downloads from the release's manifest.json
+   * (releaseFromManifest). Neither counts against the API's limit.
+   */
+  private async releaseFromPages(wanted: string | null): Promise<EmissaryRelease> {
+    const headers = { "User-Agent": "BrawlOnline-Launcher" };
+    let tag = wanted;
+    if (!tag) {
+      const res = await fetchRetrying(this.fetchImpl, EMISSARY_LATEST_PAGE, {
+        method: "HEAD",
+        redirect: "manual",
+        headers,
+      });
+      const where = res.headers.get("location") ?? (res.ok ? res.url : "");
+      let to = "";
+      try {
+        to = where ? new URL(where, EMISSARY_LATEST_PAGE).href : "";
+      } catch {
+        // not an address
+      }
+      const found = to.startsWith(TAG_PAGE_PREFIX) ? decodeURIComponent(to.slice(TAG_PAGE_PREFIX.length)) : "";
+      if (!/^[\w.+-]{1,40}$/.test(found)) {
+        throw new EmissaryError(`HTTP ${res.status}, to no release${where ? ` (${where.slice(0, 120)})` : ""}`);
+      }
+      tag = found;
+    }
+    const res = await fetchRetrying(this.fetchImpl, `${DOWNLOAD_PREFIX}${tag}/manifest.json`, { headers });
+    if (!res.ok) {
+      throw new EmissaryError(`its manifest.json: HTTP ${res.status}`);
+    }
+    const text = await res.text();
+    const json: unknown = text.length <= MAX_MANIFEST_BYTES ? JSON.parse(text) : null;
+    const manifest = parseManifest(json);
+    if (!manifest || manifest.version !== tag) {
+      throw new EmissaryError(`its manifest.json is not ${tag}'s`);
+    }
+    const release = parseRelease(releaseFromManifest(tag, json), this.platform, this.arch);
+    release.manifest = manifest;
+    return release;
   }
 
   /** A release's manifest.json (the same one again for the same release); null without one or when unreadable. */
