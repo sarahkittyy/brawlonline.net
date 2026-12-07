@@ -141,12 +141,14 @@ export const PublicRooms = React.memo(function PublicRooms({
           rooms.push(lobbyRow(room));
         }
       }
-      // The rooms one can join first, every game's mixed, each kind in the server's order.
-      rooms = rooms
-        .map((room, at) => ({ room, at }))
-        .sort((x, y) => Number(x.room.status === "in-game") - Number(y.room.status === "in-game") || x.at - y.at)
-        .map((x) => x.room);
     }
+    // The rooms one can join first, every game's mixed; full rooms below all the others (Sarah's board, 2026-12-07:
+    // "we probably want full rooms below all other rooms of all other games"); each kind in the server's order.
+    const rank = (r: PublicRoom) => (!r.joinable ? 2 : r.status === "in-game" ? 1 : 0);
+    rooms = rooms
+      .map((room, at) => ({ room, at }))
+      .sort((x, y) => rank(x.room) - rank(y.room) || x.at - y.at)
+      .map((x) => x.room);
     state = { kind: "ready", online: query.data.online, rooms };
   } else if (query.isError) {
     state = { kind: "unreachable" };
