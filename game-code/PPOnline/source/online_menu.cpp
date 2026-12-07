@@ -5047,8 +5047,10 @@ namespace OnlineMenu {
     {
         if (s.mode < 0 || !g_onlineCss) return NULL;
         if (caller < SEL_CHAR_TEXT || caller >= SEL_CHAR_TEXT_END) return NULL;
-        // The rule line: "-minute KO fest!" / "-stock Smash!" / ... / "-score KO fest!"
+        // The rule line: "-minute KO fest!" / "-stock Smash!" / ... / "-score KO fest!"; vanilla Brawl's
+        // stock line (vBrawl's CSS) is "-man survival test!", which P+ changed (docs/design/every-game.md).
         if (!(Online::msbinLineContains(msbin, (int)line, "fest!") ||
+              Online::msbinLineContains(msbin, (int)line, "survival test!") ||
               Online::msbinLineContains(msbin, (int)line, "Smash!") ||
               Online::msbinLineContains(msbin, (int)line, "'til you drop") ||
               Online::msbinLineContains(msbin, (int)line, "beat 'em up"))) {
