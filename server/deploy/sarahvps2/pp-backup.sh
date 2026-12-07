@@ -1,6 +1,7 @@
 #!/bin/sh
 # pg_dump of the `pp` database (custom format), checked with pg_restore --list,
-# then dumps older than PP_BACKUP_KEEP_DAYS are deleted. Runs as postgres
+# then dumps older than PP_BACKUP_KEEP_DAYS are deleted and the rest thinned to
+# one per two days (all of the last day kept). Runs as postgres
 # (peer auth over the local socket). Installed to /opt/ppserver/libexec/.
 #
 # sd_card_listings is dumped without its rows (Sarah's board, 2026-11-01: the
@@ -24,4 +25,25 @@ mv "$tmp" "$out"
 # -mtime +N means "more than N whole days old", so this keeps the last $keep days.
 find "$dir" -maxdepth 1 -name 'pp-*.dump' -mtime +"$((keep - 1))" -print -delete
 find "$dir" -maxdepth 1 -name '.pp-*.partial' -mmin +60 -delete
+
+# Of those, one dump per two days (Sarah's board, 2026-12-04: "we also probably
+# only need to keep at most one backup every 2 days for 2 weeks"): the newest in
+# each two-day window (UTC, counted from the epoch). Dumps under a day old are
+# all kept, so one pp-release or a by-hand run takes before a change is still
+# there for a day after the next nightly.
+now=$(date +%s)
+last=
+for f in $(ls -1t "$dir"/pp-*.dump); do
+	t=$(stat -c %Y "$f")
+	if [ $((now - t)) -lt 86400 ]; then
+		continue
+	fi
+	window=$((t / 172800))
+	if [ "$window" = "$last" ]; then
+		rm -f -- "$f"
+		echo "thinned: $f"
+	else
+		last=$window
+	fi
+done
 echo "backup ok: $out ($(stat -c %s "$out") bytes), $(find "$dir" -maxdepth 1 -name 'pp-*.dump' | wc -l) dumps kept"

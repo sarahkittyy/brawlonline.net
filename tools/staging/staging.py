@@ -126,7 +126,9 @@ DEFAULTS = {
     "mac_host": "192.168.0.147",
     "mac_user": "sarahkitty",
     "mac_key": "~/.ssh/brawlmac",
-    "mac_qt": "~/code/brawlonline.net/brawl-dev/qt/6.8.3/macos",
+    # The Qt build-dolphin-macos.sh builds with (its QT_VERSION): 6.6.3, the last whose frameworks
+    # run on macOS 11; its bundle check refuses 6.8.3's (macOS 12).
+    "mac_qt": "~/code/brawlonline.net/brawl-dev/qt/6.6.3/macos",
     "mac_ssh": "",  # the ssh to use; scp is the one next to it. Empty: Git's on Windows, else PATH's
     # `emissary build`: the EmissaryRecomp checkout (its toolchain/ is used as it is), the branch
     # built, and the extracted disc it translates.
@@ -199,6 +201,11 @@ def run(cmd: list[str] | str, *, cwd: Path | None = None, env: dict[str, str] | 
     return rc
 
 
+# Earlier defaults of mac_qt. 6.8.3 needs macOS 12, and build-dolphin-macos.sh supports 11 since
+# 304c49630 (bug report #497): its bundle check failed every `mac build` with 6.8.3's frameworks.
+OLD_MAC_QT = ("~/code/brawlonline.net/brawl-dev/qt/6.8.3/macos",)
+
+
 def load_config() -> dict:
     cfg = dict(DEFAULTS)
     first = FIRST_STAGE / "config.json"
@@ -210,6 +217,10 @@ def load_config() -> dict:
     if CONFIG.exists():
         cfg.update(json.loads(CONFIG.read_text()))
     changed = False
+    if cfg.get("mac_qt") in OLD_MAC_QT:
+        # Saved from an older default (every config keeps every setting): follow the new one.
+        cfg["mac_qt"] = DEFAULTS["mac_qt"]
+        changed = True
     if "pg_password" not in cfg:
         cfg["pg_password"] = secrets.token_hex(16)
         changed = True

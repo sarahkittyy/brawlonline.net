@@ -1,4 +1,5 @@
-# Nightly pg_dump of the Brawl Online database to /var/lib/ppserver/backups (14 days kept).
+# Nightly pg_dump of the Brawl Online database to /var/lib/ppserver/backups (14 days kept,
+# one dump per two days past the last day; see pp-backup.sh).
 # Started by pp-backup.timer, and by pp-release before it switches releases.
 # Off-box copies are not set up yet (TODO, see ../PROD.md).
 [Unit]

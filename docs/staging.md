@@ -168,7 +168,9 @@ engine a client plays with is its profile's Settings > Game "Play Project+ with"
 - **Mac** (`mac build`): pushes the commit to `~/code/brawlonline.net/brawl-staging/repo.git` (a stage's own folder) over
   SSH, copies the plugin built here, and runs CI's `build-dolphin-macos.sh` and
   `package-launcher-macos.sh` on the Mac without a signing identity (ad-hoc signed, not notarized).
-  Qt comes from `~/code/brawlonline.net/brawl-dev/qt/6.8.3/macos`, and Node 24 from your nvm.
+  Qt comes from `~/code/brawlonline.net/brawl-dev/qt/6.6.3/macos` (`mac_qt`; the version
+  `build-dolphin-macos.sh` builds with, the last Qt that runs on macOS 11: its bundle check refuses
+  6.8.3's frameworks, which need macOS 12), and Node 24 from your nvm.
   Dolphin is built with Homebrew hidden, as on CI: Homebrew's Qt 6.11 had leaked in through an
   rpath and made Dolphin abort at start, and a build that still refers to `/opt/homebrew` is
   refused. `mac setup` checks these and writes a pass-through `ccache` into
