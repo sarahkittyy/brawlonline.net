@@ -66,15 +66,25 @@ describe("gameKey", () => {
 describe("the supported builds", () => {
   it("are mm's games table without Project+ (server/config/games.json)", () => {
     // (the list is made from the table: this holds what the launcher relies on in it)
-    expect(PLUS_FAMILY_BUILDS.map((b) => b.id)).toEqual(["pex-1.8", "cobalt-1.34", "rex-0.5", "vbrawl-v4"]);
+    expect(PLUS_FAMILY_BUILDS.map((b) => b.id)).toEqual([
+      "pex-1.8",
+      "cobalt-1.34",
+      "rex-0.5",
+      "rex-raturdays-1.2.0",
+      "vbrawl-v4",
+    ]);
     for (const b of PLUS_FAMILY_BUILDS) {
       expect(b.codes.length, b.id).toBeGreaterThan(0);
       expect(b.codes.every((c) => /^[0-9a-f]{32}$/.test(c))).toBe(true);
       expect(b.folder).not.toBe("Project+");
       expect(plusFamilyBuild(b.id)).toBe(b);
     }
-    // REX and vBrawl boot their own launchers; the P+Ex builds boot P+'s.
-    expect(PLUS_FAMILY_BUILDS.filter((b) => b.ownLauncher).map((b) => b.id)).toEqual(["rex-0.5", "vbrawl-v4"]);
+    // REX, REX Raturdays and vBrawl boot their own launchers; the P+Ex builds boot P+'s.
+    expect(PLUS_FAMILY_BUILDS.filter((b) => b.ownLauncher).map((b) => b.id)).toEqual([
+      "rex-0.5",
+      "rex-raturdays-1.2.0",
+      "vbrawl-v4",
+    ]);
     // One plugin for every build (game-code/PPOnline/include/variant.h): no entry names a file.
     expect(PLUS_FAMILY_BUILDS.every((b) => !("plugin" in b))).toBe(true);
     expect(plusFamilyBuild("pplus")).toBeNull();

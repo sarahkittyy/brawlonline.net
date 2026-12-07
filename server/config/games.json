@@ -83,6 +83,41 @@
       }
     },
     {
+      "id": "rex-raturdays-1.2.0",
+      "name": "REX Raturdays TE 1.2.0",
+      "onlineName": "REX Raturdays Online",
+      "themeColor": "#00b0a0",
+      "catalogId": "rex-raturdays-te",
+      "folder": "rex_",
+      "codes": ["e63ae1cefbd553d066dc045ac945e209", "3c1e0089c85df1b730f38df65c3f89f0"],
+      "ownLauncher": true,
+      "layout": {
+        "sssLine": [-437, -200, -12, -240, 0.8],
+        "cssBar": [-318, 330, 46, 378, -690, -390, 0, -707, -400, 387, -625, 455, 386, 1.0],
+        "cssButtons": [[27, 187, 0, 8.85, 14.05, 21.3, 18.7], [160, 310, 0, 15.9, 23.1, 21.3, 18.7], [293, 443, 0, 24.7, 31.1, 21.3, 18.7], [411, 561, 0, 32.4, 38.4, 21.3, 18.7]]
+      },
+      "modes": ["direct", "unranked", "teams", "twos"],
+      "starters": [1, 2, 12, 45, 46],
+      "counterpicks": [7, 35, 121],
+      "rulesets": {
+        "direct": {
+          "stages": [1, 12, 7, 35, 45, 46],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": false, "hazardStages": [7]}
+        },
+        "unranked": {
+          "stages": [1, 2, 121, 12, 7, 35, 45, 46],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "hazardStages": [7]}
+        },
+        "twos": {
+          "stages": [1, 2, 12, 45, 46],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "hazardStages": [7]}
+        }
+      }
+    },
+    {
       "id": "vbrawl-v4",
       "name": "vBrawl V4",
       "onlineName": "vBrawl Online",

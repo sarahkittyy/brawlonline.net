@@ -9,6 +9,7 @@ describe("online games (the logo's menu)", () => {
       ["pplus", PRODUCT_NAME],
       ["cobalt-1.34", "Cobalt Online"],
       ["rex-0.5", "REX Online"],
+      ["rex-raturdays-1.2.0", "REX Raturdays Online"],
       ["vbrawl-v4", "vBrawl Online"],
     ]);
   });
@@ -26,6 +27,7 @@ describe("online games (the logo's menu)", () => {
       ["pplus", undefined, undefined, true, true],
       ["cobalt-1.34", "#058eaf", "cobalt-x", true, true],
       ["rex-0.5", "#7b55bc", "rex", true, true],
+      ["rex-raturdays-1.2.0", "#00b0a0", "rex-raturdays-te", true, false],
       ["vbrawl-v4", "#b8343a", "vbrawl", true, true],
     ]);
     // Every build's name, also one the client can't switch to.

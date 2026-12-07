@@ -42,17 +42,34 @@ Syringe, no P+ codes) is a machine game.
 
 ## 3. Capabilities per game
 
-| | Project+ | Cobalt X 1.34 | REX 0½ HF1 | P+ Ex 1.8 | vBrawl V4 | machine games |
-|---|---|---|---|---|---|---|
-| Unranked | yes | yes | yes | yes | yes | Play (client search) |
-| Ranked + leaderboard | yes | yes | yes | not listed | not listed | no |
-| 2v2 queue | yes | no | no | no | no | no |
-| Direct (connect code) | yes | yes | yes | yes | yes | no |
-| Rooms | P+ rooms | its rooms | its rooms | its rooms | its rooms | lobbies |
-| Replays | yes | yes | yes | yes | yes | no |
-| Spectate | yes | see §5 | see §5 | see §5 | see §5 | rooms' watch |
-| Potato mode, Project Punch | yes | no | no | no | no | no |
-| EmissaryRecomp | yes | card 1285 | card 1285 | card 1285 | card 1285 | no |
+| | Project+ | Cobalt X 1.34, REX 0½ HF1, REX Raturdays TE 1.2.0, P+ Ex 1.8, vBrawl V4 | machine games |
+|---|---|---|---|
+| Unranked | yes | yes | Play (client search) |
+| Ranked + leaderboard | yes | yes (each game its own ladder); REX Raturdays off, see below | no |
+| 2v2 queue | yes | yes | no |
+| Direct (connect code) | yes | yes | no |
+| Rooms | P+ rooms | its rooms | lobbies |
+| Replays | yes | yes | no |
+| Spectate | yes | yes (the viewer plays it on that game's card) | rooms' watch |
+| Potato mode, Project Punch | yes | no | no |
+| EmissaryRecomp | yes | card 1285 | no |
+
+Every mode a mod plays is its games-table entry's `modes`, the switch Sarah asked for (2026-12-07: "i'd like them
+to all have the capability to play those modes though! we could maybe have a switch to turn them on or off"); all
+are on today. A small game's Play rows show one count, "X in game", its searches and matches together.
+
+**REX Raturdays TE 1.2.0** (Sarah, 2026-12-07: "can we also get this to work for REX raturdays alongside regular
+REX?"): its own entry (`rex-raturdays-1.2.0`, folder `rex_` as REX, its own keys: the catalog's "REX Rauncher (Brawl
+Online).elf" and REX's offline launcher), so it is its own game, ladder and queue beside REX. Its stage select holds
+20 stages (PPOM BUILD, read from the running game): Battlefield, Final Destination, Fountain of Dreams, Frigate
+Orpheon, PAC-MAZE, Green Hill Zone, Yoshi's Story, Dream Land 64, Pokémon Stadium 2, Metal Cavern and ten custom
+stages; it has no Luigi's Mansion, Temple or Smashville, three of P+'s five starters that REX's lists use. Its lists
+are P+'s legal list as REX's are, as far as Raturdays has it: Unranked BF, FD, Metal Cavern, Frigate, FoD, Green Hill,
+Dream Land, PS2; Direct the same less FD and Metal Cavern; 2v2 BF, FD, Frigate, Dream Land, PS2. Ranked needs five
+starters (1-2-1 strikes), so it is off until Raturdays' own list is known; rooms strike from a placeholder five (BF,
+FD, Frigate, Dream Land, PS2; counterpicks FoD, Green Hill, Metal Cavern). Tested: build profile passes; a Direct set
+plays in sync (7,298 and 518 confirmed frames, 0 mismatches); its Final Destination has no alternate stage, so the
+set test's alternate check and the tests' own Smashville list do not apply to it.
 
 ## 4. Delay: "How do you want to play?"
 
