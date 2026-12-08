@@ -105,6 +105,22 @@ Let automated scripts (and Claude) run Dolphin instances end to end with no huma
 - `pad_set`/`pad_script` on a port with no SI device return an error. Tests configure the port as a "Standard Controller" in `GCPadNew.ini` or `Dolphin.ini` (`SIDevice0 = 6`).
 - `quit` must leave the process with exit code 0 and flushed logs. Killing the process loses buffered log lines.
 
+### EmissaryRecomp
+
+The recomp answers the commands its tests use (`runtime/brawl_online/brawl_online_harness.cpp`), some of them its own
+way:
+
+- `pause` / `resume` / `frame_advance` (`n`): the game is held at its main loop's top (its window still answered);
+  `frame_advance` runs `n` loop passes (game frames) and holds again, `{"frame": input polls}`. `status.state` reads
+  `"paused"` while held.
+- `save_state` / `load_state` (`path`, optional `card`, `boot`): its game switch snapshots (docs/design/game-switch.md
+  §6), made at the main loop's top and loadable by another run of the same program, not Dolphin states. A load is
+  refused, nothing changed, when the snapshot's threads are not where the running game's are (inside a match, for a
+  snapshot of the character select). Returns the switch's timings.
+- `game_switch_prepare` (`state`), `switch_game` (`card`, `state`, `boot`): as Dolphin's; `switch_game` returns
+  `{"read_ms", "wait_ms", "check_ms", "load_ms", "total_ms"}` (`wait_ms`: until the game reached its loop top).
+- `mem_chunk_hashes` (`chunk`): as Dolphin's, but FNV-1a, not XXH3: compare recomps with recomps only.
+
 ## Defaults
 
 - **Audio is muted for harness sessions.** Whenever the harness is enabled (`--harness-port` or `PPR_HARNESS_PORT`), Dolphin forces `MAIN_AUDIO_MUTED` (`[DSP] Muted`) to true for that session only (current-run config layer; nothing is written to `Dolphin.ini`). The audio pipeline still runs, only the output is silent. Set `PPR_HARNESS_AUDIO=1` to keep the configured audio setting. `status` reports the effective value as `audio_muted`. (Temporary; we'll revert this later.)

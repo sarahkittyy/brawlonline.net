@@ -190,7 +190,8 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 
 ### 4.7 EmissaryRecomp
 
-The same flow in the recomp, with its own switch from a snapshot (a board card of its own).
+The same flow in the recomp, with its own switch from a snapshot: §6 (the switch and its check are built; its
+`Engine::AtMenus` / `SwitchGame` are not yet).
 
 ## 5. Open questions and risks
 
@@ -205,3 +206,92 @@ The same flow in the recomp, with its own switch from a snapshot (a board card o
   anything changes.
 - Not tried: the Qt Dolphin.exe, macOS and Linux, REX and vBrawl (own launchers), a switch from inside the Online
   Training room, two players switching and then playing each other online.
+
+## 6. EmissaryRecomp (board card 1375, 2026-12-08)
+
+Recomp `brawlonline/game-switch` (merged into `brawlonline/windows-build`), check tool
+`harness/tools/emissary_game_switch.py`. Harness commands as Dolphin's: `save_state`, `load_state`,
+`game_switch_prepare`, `switch_game`, plus `pause` / `resume` / `frame_advance` / `mem_chunk_hashes`
+(docs/harness-protocol.md, "EmissaryRecomp").
+
+### 6.1 What a recomp snapshot is
+
+A Dolphin state cannot be had: the recomp's guest threads are host fibers running translated code, so where a thread
+is lives on its host stack. Its own save states (save_states.cpp) copy those stacks and only load in the process that
+made them. A game switch instead keeps **this process's fibers and stacks** and puts the other build's guest state into
+them, at a place where every build's threads are in the same frames: the main loop's top
+(`BrawlOnlineCore::RunLoop`, where rollback restores guest memory every frame too). Project+, Cobalt X 1.34, vBrawl V4
+and REX 0½ at their character select have the same threads (9 with two controllers), at the same OSThread
+addresses, stacks and resume points.
+
+A snapshot file (`.emgs`, `runtime/game_switch/game_switch.cpp`, ~86 MiB: the non-zero 4 KiB pages, no compression
+in the Windows build) holds:
+
+- guest memory: MEM1, MEM2 (the module homes too), the locked cache;
+- every guest thread's registers (the loop's for the main thread, the fiber's saved context for the others) and each
+  copy of them its host stack keeps (a CpuContext with the game's r2/r13 and an r1 in the thread's stack: a
+  `SwitchToThread` caller's, an interrupt's or alarm's kept context), by distance from the stack's top;
+- the runtime's own state the guest sees: the timeline's instant (DetClock), VI (retrace count, the last retrace's
+  tick, the framebuffers), the AI DMA block in flight, `/dev/sdio/slot0`'s registers (SDHC or not), the SD card's
+  written sectors (volatile writes), sleep timers, outstanding parks, the interrupt mask, pending retraces;
+- the code patch state that comes from the run's history: every patch word recorded (put back when a module is linked
+  again) and the module redirects;
+- the program's identity (PE time stamp, image size, file size), the card and boot file it was made with, the scene;
+- per thread, its place: host stack depth, guest back chain, the queue it waits on.
+
+A load (`switch_game`, or `load_state` for the same build) runs at the next loop top (at once while paused there). It
+refuses, with nothing changed, a file of another program or version, or one whose threads are not where this game's
+are (another count, another host stack depth, other guest frames, another queue, the register copies elsewhere). It
+then puts the card in the slot (`SdCard::SwitchImage`; one that does not open leaves the game as it was), writes the
+pages that differ, the threads' registers and copies, the runtime state above, compares every guarded code page with
+the disc's again (`GuestCodePatch::SetSwitchState`: functions whose code differs run interpreted or as their variant)
+and takes the recorded patches and redirects. The core then forgets the old build (`CoreGameSwitched`: GameBuild's
+key from the new boot file, `GameBridge::OnGameSwitched`, `SpecialAssets::Reset`, the music patch worked out again).
+
+Not carried over: the host side of sound (AX voices, AXFX, the output; rollback snapshots leave it out too), aurora's
+GX state and caches (re-derived from memory), the pads' host state, the window. Functions the old build patched stay
+interpreted (they run what memory holds, only slower). Not from inside a match: a match has threads the character
+select does not (11 against 9), so a CSS snapshot is refused there.
+
+### 6.2 Measured (Sarah's PC, the recomp of windows-build 9cc7233 + this, core 75e059783, plugin of b949ada14)
+
+| What | Result |
+|---|---|
+| Boot to the CSS with the plugin (netplay codes), harness-driven | 4.6 s (REX) - 10.8 s (vBrawl) |
+| Snapshot write at the CSS | 86 MiB, 290-330 ms |
+| `switch_game` from the file, P+ -> mod | 193-270 ms (read 166-179, load 27-94) |
+| `switch_game` prepared, back and forth | 24-53 ms (one first 87-97) |
+| The new build's key named after the switch | 32-63 ms |
+| A file that is not a snapshot | refused, the game goes on |
+
+**Same machine?** The check runs game_switch.py's tape (two tokens, START, a stage, ~5 s of a match) from the mod's
+snapshot in two native mod games and in two P+ games switched to the mod (the second after six prepared switches
+back and forth), chunk hashes after each step:
+
+- Cobalt X 1.34: PASS (4 runs). Switched and native differ in one chunk in every run: 0x9371b000, two counters of the
+  core's mailbox (one higher after the core found the plugin's block again). In a run where native and switched
+  games went the same way they are otherwise identical through the match.
+- vBrawl V4: one more difference, 0x90de6000: sound thread 0x90de6de8's saved r16-r18 (0x805a7d00, 1, 1, P+'s; vBrawl's
+  0). Translated code keeps some guest registers in host frames across calls; those frames are this process's, so a
+  thread waiting at the switch resumes with the old build's values where the builds' waiting frames hold different
+  ones. P+ and Cobalt hold the same values there; vBrawl's sound thread does not. In the 5 s of match only that
+  thread's saved context showed it.
+- REX 0½: the tape is P+'s layout and stays on REX's CSS; switched and native differ in the mailbox chunk (0x937fb000)
+  and, in one of two runs, two sound chunks.
+- The recomp's own run-to-run variation: two native games loading the same snapshot differ in 0-19 chunks at the CSS
+  (sound threads and heaps; a run falls one of two ways from the first frame after the load), and once a run of each
+  kind went on to differ in a match (Cobalt switched: 7 chunks; vBrawl native: 192). A switched game falls the same two
+  ways and is byte-identical to the native game that fell its way. This is the snapshot load's (the host side of
+  sound above), not the switch's, but it means the check cannot prove a switched game exact through a whole match.
+
+### 6.3 Next
+
+- `RecompEngine::AtMenus` / `SwitchGame` (core main 8933904d7): AtMenus asks for a snapshot at the next loop top
+  (it must not wait: it runs on the game's thread), SwitchGame makes the same load request `switch_game` does; the
+  fade and name card; the recomp's fetch of core/ must list SearchGames.{h,cpp}.
+- The held guest registers (vBrawl): a translation that reloads every register from the context after the OS calls a
+  thread waits in would leave nothing of the old build on the stacks; or a check that refuses builds whose waiting
+  threads hold different registers.
+- The host side of sound at a load, so two loads of one snapshot go the same way (then the check can be strict).
+- A switched recomp in an online set against a Dolphin (checksums), Linux and macOS (no program identity there yet:
+  snapshots are refused), a hidden window for a snapshot maker (the recomp has none).
