@@ -114,7 +114,13 @@ export const GameChipsView = ({
 }: GameChipsViewProps) => {
   /** The chip whose "Download?" shows. */
   const [armed, setArmed] = useState<string | null>(null);
+  /**
+   * While a "Download?" shows: how far it grows past its chip, and the chips after it on its line, which move that
+   * far along the line (moved, not laid out again: nothing wraps to another line, the line runs past the row's end).
+   */
+  const [shift, setShift] = useState<{ keys: readonly string[]; by: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   /** The chips as they are take more than the line has. */
   const [wraps, setWraps] = useState(false);
@@ -132,6 +138,37 @@ export const GameChipsView = ({
     return () => observer.disconnect();
   }, []);
   const compact = folded && wraps;
+  const askingKey = armed && !compact && downloads[armed]?.kind === "needed" ? armed : null;
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const els = row ? (Array.from(row.children) as HTMLElement[]) : [];
+    const at = els.findIndex((el) => el.dataset.chip === askingKey);
+    const layer = at < 0 ? null : els[at].querySelector<HTMLElement>("[data-ask-layer]");
+    const text = layer?.querySelector<HTMLElement>("[data-ask-text]");
+    const art = layer?.firstElementChild as HTMLElement | null | undefined;
+    if (at < 0 || !layer || !text || !art) {
+      setShift(null);
+      return;
+    }
+    // The layer's width once grown: its padding, border, picture and gap, and the question's whole width.
+    const cs = getComputedStyle(layer);
+    const px = (v: string) => parseFloat(v) || 0;
+    const grown =
+      px(cs.paddingLeft) +
+      px(cs.paddingRight) +
+      px(cs.borderLeftWidth) +
+      px(cs.borderRightWidth) +
+      px(cs.columnGap) +
+      art.offsetWidth +
+      text.scrollWidth;
+    const by = Math.ceil(grown - els[at].offsetWidth);
+    const top = els[at].offsetTop;
+    const keys = els
+      .slice(at + 1)
+      .filter((el) => el.offsetTop === top && el.dataset.chip)
+      .map((el) => el.dataset.chip as string);
+    setShift(by > 0 && keys.length > 0 ? { keys, by } : null);
+  }, [askingKey]);
 
   /** A click on a game not here: the first asks, the second downloads. */
   const askOrDownload = (item: GameItem) => {
@@ -149,7 +186,9 @@ export const GameChipsView = ({
     const dl = downloads[item.key];
     const asking = !measure && armed === item.key && dl?.kind === "needed";
     const fill = fillOf(color);
-    const style = dl ? downloadStyle(on, fill, dl) : on ? { backgroundColor: fill, borderColor: fill } : undefined;
+    const look = dl ? downloadStyle(on, fill, dl) : on ? { backgroundColor: fill, borderColor: fill } : undefined;
+    const moved = !measure && shift?.keys.includes(item.key);
+    const style = moved ? { ...look, transform: `translateX(${shift?.by}px)` } : look;
     const iconOnly = compact && !measure;
     const button = (
       <button
@@ -179,6 +218,7 @@ export const GameChipsView = ({
               }
         }
         data-testid={measure ? undefined : `game-chip-${item.key}`}
+        data-chip={measure ? undefined : item.key}
       >
         <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
         {!iconOnly && <span className={styles.label}>{label}</span>}
@@ -193,12 +233,16 @@ export const GameChipsView = ({
               </span>
             )
           ))}
-        {/* Its "Download?" over it: grows out over the chips after it, which stay where they are. */}
+        {/* Its "Download?" over it: grows past it, and the chips after it on its line move along (`shift`). */}
         {!iconOnly && !measure && dl?.kind === "needed" && (
-          <span className={clsx(styles.askLayer, asking && styles.askShown)} aria-hidden={!asking}>
+          <span
+            className={clsx(styles.askLayer, asking && styles.askShown)}
+            aria-hidden={!asking}
+            data-ask-layer={true}
+          >
             <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
             <span className={styles.askGrow}>
-              <span>{ModsMessages.downloadAsk()}</span>
+              <span data-ask-text={true}>{ModsMessages.downloadAsk()}</span>
             </span>
           </span>
         )}
@@ -215,7 +259,7 @@ export const GameChipsView = ({
 
   return (
     <div className={styles.bar} ref={barRef}>
-      <div className={clsx(styles.row, compact && styles.oneLine)} data-testid="game-chips">
+      <div className={clsx(styles.row, compact && styles.oneLine)} ref={rowRef} data-testid="game-chips">
         <Tooltip title={PlayButtonsMessages.otherGamesTooltip()} placement="top" disableInteractive={true}>
           <button
             type="button"

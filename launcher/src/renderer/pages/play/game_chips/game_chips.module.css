@@ -15,6 +15,10 @@
   flex: 1;
   min-width: 0;
   margin: 0;
+
+  /* A line a "Download?" lengthens runs past the row's end, cut there (no scrollbar), short of the fold arrow. */
+  overflow-x: clip;
+  overflow-clip-margin: 4px;
 }
 
 /* Folded: one line of the chips' pictures. */
@@ -88,7 +92,8 @@
   cursor: pointer;
   transition:
     background-color 0.12s ease-in-out,
-    color 0.12s ease-in-out;
+    color 0.12s ease-in-out,
+    transform 0.16s ease-out;
 }
 
 .chip:hover {
@@ -139,8 +144,9 @@
   color: var(--text-very-dim);
 }
 
-/* Its "Download?": a layer over the chip, as wide as the chip or the question, whichever is wider. It grows out
-   over the chips after it and shrinks back without moving them; the question stands out from the grey. */
+/* Its "Download?": a layer over the chip, as wide as the chip or the question, whichever is wider. It grows and
+   shrinks back; the chips after it on its line move along with it (the view's `shift`), and no chip changes line.
+   The question stands out from the grey. */
 .chip.absent {
   position: relative;
 }
