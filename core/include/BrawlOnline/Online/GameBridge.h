@@ -98,6 +98,10 @@ bool DrawsForWindow();
 bool DrawsForScreen();
 // A new boot: forget the block.
 void Reset();
+// Another build was loaded into the running machine from a state (Online/GameSwitch.h): forget
+// the block and the build, as a boot does, but keep the online connection and the login (Rooms
+// connects again under the new build's key once the plugin is found). CPU thread, or with it held.
+void OnGameSwitched();
 
 // Servicing on/off (on by default; the harness can turn it off to play Dolphin's part itself).
 void SetEnabled(bool enabled);

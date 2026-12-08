@@ -39,6 +39,8 @@ std::string s_error;
 // The rules archive (FindMenuArchive), made by the same Build.
 State s_menu_state = State::None;
 std::vector<u8> s_menu;
+// Bumped by Reset: a Build started before it keeps nothing.
+u64 s_generation = 0;
 
 u32 BE32(const u8* p)
 {
@@ -95,7 +97,7 @@ std::vector<ArcEntry> ArcEntries(std::span<const u8> arc)
   return out;
 }
 
-void Build(std::string path, std::string folder)
+void Build(std::string path, std::string folder, u64 generation)
 {
   std::string why, menu_why;
   std::optional<std::vector<u8>> bundle, menu;
@@ -134,6 +136,8 @@ void Build(std::string path, std::string folder)
     }
   }
   std::lock_guard lk(s_mutex);
+  if (generation != s_generation)
+    return;
   if (menu)
   {
     s_menu = std::move(*menu);
@@ -391,7 +395,7 @@ State Request(const std::string& image_path, const std::string& folder)
   {
     s_state = State::Loading;
     s_menu_state = State::Loading;
-    std::thread(Build, image_path, folder).detach();
+    std::thread(Build, image_path, folder, s_generation).detach();
   }
   return s_state;
 }
@@ -430,5 +434,16 @@ std::string Error()
 {
   std::lock_guard lk(s_mutex);
   return s_error;
+}
+
+void Reset()
+{
+  std::lock_guard lk(s_mutex);
+  ++s_generation;
+  s_state = State::None;
+  s_menu_state = State::None;
+  s_bundle.clear();
+  s_menu.clear();
+  s_error.clear();
 }
 }  // namespace Online::SpecialAssets

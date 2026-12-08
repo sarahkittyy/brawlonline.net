@@ -217,6 +217,8 @@ or a search from the in-game UI, works as before. Unranked lands on that game's 
   mm) on the Mac.
 - **Not built**: a search of several games from the game's own menus; the opponent's name in the box before the
   game opens.
+- **Training while it runs**: lost, as the player waits in the launcher. A prototype of one Dolphin switching to the
+  matched build from a state in ~50-120 ms, so the player could train in one game meanwhile: `game-switch.md`.
 
 ## 6.1 Chips that download their game (board card, 2026-12-08)
 

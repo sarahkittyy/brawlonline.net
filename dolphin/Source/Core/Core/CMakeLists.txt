@@ -606,6 +606,8 @@ add_library(core
   Online/RoomWatchInput.h
   Online/LoadFastForward.cpp
   Online/LoadFastForward.h
+  Online/GameSwitch.cpp
+  Online/GameSwitch.h
   Online/SpeedCheck.cpp
   Online/SpeedCheck.h
   Rollback/ChangeCRC.h

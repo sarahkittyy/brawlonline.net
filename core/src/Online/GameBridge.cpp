@@ -3056,6 +3056,22 @@ void Reset()
   ForgetBuild();
 }
 
+void OnGameSwitched()
+{
+  InputView::Reset();
+  QuickChat::SetOnCss(false);
+  s_draws_for_window.store(false, std::memory_order_relaxed);
+  s_draws_for_screen.store(false, std::memory_order_relaxed);
+  Rooms::OnBoot();
+  {
+    std::lock_guard lk(s_mutex);
+    s_located.reset();
+    s_locate_wait = 0;
+  }
+  BrawlOnline::GetEngine().SetMailboxRegion(0, 0);
+  ForgetBuild();
+}
+
 void SetEnabled(bool enabled)
 {
   s_enabled = enabled;
@@ -3085,6 +3101,8 @@ picojson::object Status()
   o["enabled"] = picojson::value(s_enabled.load());
   o["hand_off"] = picojson::value(s_hand_off.load());
   o["found"] = picojson::value(s_located.has_value());
+  // The build's key for mm (GameBuild), once the block was found and the build resolved.
+  o["build"] = picojson::value(GameBuild::Key());
   if (s_located)
   {
     o["block"] = picojson::value(static_cast<double>(s_located->block));

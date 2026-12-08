@@ -891,6 +891,12 @@ static void LoadAsFromCore(Core::System& system, std::string filename)
     s_on_after_load_callback();
 }
 
+void ReadFile(const std::string& filename, Common::UniqueBuffer<u8>& buffer)
+{
+  buffer.reset();
+  LoadFileStateData(filename, buffer);
+}
+
 void LoadAs(Core::System& system, std::string filename)
 {
   if (!CheckIfStateLoadIsAllowed(system))

@@ -63,6 +63,10 @@ State GetState();
 std::vector<u8> Bundle();
 // Why it is Unavailable, for the log.
 std::string Error();
+// Another build's card is in the slot now (Online/GameSwitch.h): forget the bundle and the rules
+// archive, so the next Request builds them from the new card. A build of the old card still
+// running is dropped when it ends.
+void Reset();
 
 // The rules menu's archive from the same file: its ARC named MenuRule_* (the RULES pages' models,
 // textures and messages). P+'s character select loads a copy of it (sc_selcharacter2.pac); a build

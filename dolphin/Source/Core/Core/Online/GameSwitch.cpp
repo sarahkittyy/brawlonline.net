@@ -1,0 +1,156 @@
+// Copyright 2026 Dolphin Emulator Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "Core/Online/GameSwitch.h"
+
+#include <chrono>
+#include <map>
+#include <mutex>
+#include <utility>
+
+#include <fmt/format.h>
+
+#include "Common/Buffer.h"
+#include "Common/CommonPaths.h"
+#include "Common/Config/Config.h"
+#include "Common/FileUtil.h"
+#include "Common/Logging/Log.h"
+#include "BrawlOnline/Online/GameBridge.h"
+#include "BrawlOnline/Online/GameBuild.h"
+#include "BrawlOnline/Rollback/GameplaySession.h"
+#include "Core/Config/MainSettings.h"
+#include "Core/Core.h"
+#include "Core/NetPlayProto.h"
+#include "Core/Online/SpecialAssets.h"
+#include "Core/Rollback/MachineSession.h"
+#include "Core/State.h"
+#include "Core/System.h"
+
+namespace Online::GameSwitch
+{
+namespace
+{
+using Clock = std::chrono::steady_clock;
+
+std::mutex s_mutex;
+std::map<std::string, Common::UniqueBuffer<u8>> s_prepared;  // (under s_mutex)
+
+double Ms(Clock::time_point from, Clock::time_point to)
+{
+  return std::chrono::duration<double, std::milli>(to - from).count();
+}
+
+void SetCard(const std::string& card)
+{
+  // The current-run layer is over the command line's -C, which is how the launcher names the card.
+  Config::SetCurrent(Config::MAIN_WII_SD_CARD_IMAGE_PATH, card);
+  // (UICommon's config callback does this too; not every frontend has it.)
+  File::SetUserPath(F_WIISDCARDIMAGE_IDX, card);
+}
+}  // namespace
+
+bool Prepare(const std::string& state_file, std::string* error)
+{
+  Common::UniqueBuffer<u8> buffer;
+  State::ReadFile(state_file, buffer);
+  if (buffer.empty())
+  {
+    *error = fmt::format("{} is not a state of this game for this Dolphin", state_file);
+    return false;
+  }
+  std::lock_guard lk(s_mutex);
+  s_prepared[state_file] = std::move(buffer);
+  return true;
+}
+
+void Forget()
+{
+  std::lock_guard lk(s_mutex);
+  s_prepared.clear();
+}
+
+bool Switch(Core::System& system, const std::string& card, const std::string& state_file,
+            const std::string& boot_file, Timings* timings, std::string* error)
+{
+  const auto start = Clock::now();
+  if (!Core::IsRunning(system))
+  {
+    *error = "no game is running";
+    return false;
+  }
+  if (NetPlay::IsNetPlayRunning() || Machine::IsArmed() || Gprb::Session::IsRunning())
+  {
+    *error = "a session is running";
+    return false;
+  }
+  if (!File::Exists(card))
+  {
+    *error = fmt::format("no SD card image at {}", card);
+    return false;
+  }
+
+  Common::UniqueBuffer<u8> read;
+  std::unique_lock prepared_lock(s_mutex);
+  auto prepared = s_prepared.find(state_file);
+  if (prepared == s_prepared.end())
+  {
+    prepared_lock.unlock();
+    State::ReadFile(state_file, read);
+    if (read.empty())
+    {
+      *error = fmt::format("{} is not a state of this game for this Dolphin", state_file);
+      return false;
+    }
+  }
+  Common::UniqueBuffer<u8>& state = prepared == s_prepared.end() ? read : prepared->second;
+  const auto have_state = Clock::now();
+
+  const std::string old_card = File::GetUserPath(F_WIISDCARDIMAGE_IDX);
+  SetCard(card);
+
+  bool ok = false;
+  std::string failure;
+  Clock::time_point kept, loaded;
+  {
+    const Core::CPUThreadGuard guard(system);
+    Common::UniqueBuffer<u8> undo;
+    State::SaveToBuffer(system, undo);
+    kept = Clock::now();
+    ok = State::LoadFromBuffer(system, state, &failure);
+    if (ok)
+    {
+      // What Dolphin knows of the build that ran: forgotten, as at a boot.
+      Online::GameBuild::OnBoot(boot_file);
+      Online::GameBridge::OnGameSwitched();
+      Online::SpecialAssets::Reset();
+    }
+    else
+    {
+      SetCard(old_card);
+      std::string undo_failure;
+      if (!State::LoadFromBuffer(system, undo, &undo_failure))
+        ERROR_LOG_FMT(CORE, "GameSwitch: the machine could not be put back: {}", undo_failure);
+    }
+    loaded = Clock::now();
+  }
+  if (prepared_lock.owns_lock())
+    prepared_lock.unlock();
+
+  if (timings)
+  {
+    timings->read_ms = Ms(start, have_state);
+    timings->undo_ms = Ms(have_state, kept);
+    timings->load_ms = Ms(kept, loaded);
+    timings->total_ms = Ms(start, loaded);
+  }
+  if (!ok)
+  {
+    *error = fmt::format("the state did not load ({}): the game is as it was", failure);
+    ERROR_LOG_FMT(CORE, "GameSwitch: {} into {}: {}", state_file, card, *error);
+    return false;
+  }
+  NOTICE_LOG_FMT(CORE, "GameSwitch: {} with card {} (boot {}) in {:.0f} ms", state_file, card,
+                 boot_file, Ms(start, loaded));
+  return true;
+}
+}  // namespace Online::GameSwitch

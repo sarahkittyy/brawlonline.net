@@ -68,6 +68,7 @@
 #include "BrawlOnline/Online/GameBridge.h"
 #include "BrawlOnline/Online/GameSetup.h"
 #include "BrawlOnline/Online/Matchmaking.h"
+#include "Core/Online/GameSwitch.h"
 #include "Core/Online/ModsRoom.h"
 #include "BrawlOnline/Online/OnlineClient.h"
 #include "BrawlOnline/Online/OnlineSession.h"
@@ -1155,6 +1156,34 @@ Result CmdLoadState(const Args& args)
     State::LoadAs(system, path);
   }
   return {};
+}
+
+// Game switch (Online/GameSwitch.h, prototype): another Brawl build into the running machine.
+Result CmdGameSwitchPrepare(const Args& args)
+{
+  RequireRunning();
+  std::string error;
+  if (!Online::GameSwitch::Prepare(GetString(args, "state"), &error))
+    Fail(error);
+  return {};
+}
+
+Result CmdSwitchGame(const Args& args)
+{
+  RequireRunning();
+  Online::GameSwitch::Timings t;
+  std::string error;
+  if (!Online::GameSwitch::Switch(Sys(), GetString(args, "card"), GetString(args, "state"),
+                                  GetString(args, "boot", ""), &t, &error))
+  {
+    Fail(error);
+  }
+  Result r;
+  r["read_ms"] = picojson::value(t.read_ms);
+  r["undo_ms"] = picojson::value(t.undo_ms);
+  r["load_ms"] = picojson::value(t.load_ms);
+  r["total_ms"] = picojson::value(t.total_ms);
+  return r;
 }
 
 Result CmdNetPlayHost(const Args& args)
@@ -2573,6 +2602,8 @@ const std::vector<std::pair<std::string_view, Handler>>& Handlers()
       {"screenshot", CmdScreenshot},
       {"save_state", CmdSaveState},
       {"load_state", CmdLoadState},
+      {"game_switch_prepare", CmdGameSwitchPrepare},
+      {"switch_game", CmdSwitchGame},
       {"netplay_host", CmdNetPlayHost},
       {"netplay_join", CmdNetPlayJoin},
       {"netplay_start", CmdNetPlayStart},
