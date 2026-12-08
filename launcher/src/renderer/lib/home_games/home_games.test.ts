@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { GameItem } from "@/pages/home/mods/game_items";
 
 import { chipLabel, gameCaps, onlineGameOf } from "./home_game";
-import { tickedAfter, tickedChips } from "./use_game_chips";
+import { tickedAfter, tickedChips, tickedFirst } from "./use_game_chips";
 import { chipItems } from "./use_library";
 
 const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
@@ -33,6 +33,14 @@ describe("game chips", () => {
     expect(tickedAfter(chips, [], "kart")).toEqual(["p", "kart"]);
     expect(tickedAfter(chips, ["p", "kart"], "p")).toEqual(["kart"]);
     expect(tickedAfter(chips, ["kart"], "kart")).toEqual(["kart"]);
+  });
+
+  it("show the ticked ones first on Home's row, each part in the row's order", () => {
+    const chips = ["p", "rex", "kart", "cobalt"].map((key) => ({ item: { key } }));
+    const keys = (ticked: string[]) => tickedFirst(chips, ticked).map((c) => c.item.key);
+    expect(keys(["kart"])).toEqual(["kart", "p", "rex", "cobalt"]);
+    expect(keys(["cobalt", "rex"])).toEqual(["rex", "cobalt", "p", "kart"]);
+    expect(keys(["p"])).toEqual(["p", "rex", "kart", "cobalt"]);
   });
 
   it("are the starred games in the order they were starred", () => {

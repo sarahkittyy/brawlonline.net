@@ -3,7 +3,7 @@ import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { installGame, useGames } from "@/lib/games/use_games";
-import { tickedAfter, useGameChips } from "@/lib/home_games/use_game_chips";
+import { tickedAfter, tickedFirst, useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGames } from "@/lib/home_games/use_home_games";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import type { GameItem } from "@/pages/home/mods/game_items";
@@ -29,6 +29,8 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   const [folded, setFolded] = useLocalStorage(FOLDED_KEY, false);
   const downloads = useChipDownloads(home.library.items);
   const keys = home.chips.map((c) => c.item.key);
+  // The ticked chips lead the row (the + stays first).
+  const chips = useMemo(() => tickedFirst(home.chips, home.ticked), [home.chips, home.ticked]);
   const add = (kind: "game" | "folder") => {
     const state: OtherGamesLocationState = { add: kind };
     navigate(OTHER_GAMES_PATH, { state });
@@ -51,7 +53,7 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   };
   return (
     <GameChipsView
-      chips={home.chips}
+      chips={chips}
       ticked={home.ticked}
       library={home.library.items}
       coversUrl={home.library.coversUrl}

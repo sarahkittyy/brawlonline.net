@@ -82,3 +82,9 @@ export function tickedAfter(chips: readonly string[], ticked: readonly string[],
   }
   return chips.filter((k) => now.includes(k) || k === key);
 }
+
+/** Home's chip row: the ticked chips first, then the rest, each in the row's own order. */
+export function tickedFirst<T extends { item: { key: string } }>(chips: readonly T[], ticked: readonly string[]): T[] {
+  const on = (c: T) => ticked.includes(c.item.key);
+  return [...chips.filter(on), ...chips.filter((c) => !on(c))];
+}
