@@ -421,10 +421,10 @@ mod tests {
         let (pplus, pex) = (g.get("pplus"), g.get("pex-1.8"));
         let (cobalt, rex) = (g.get("cobalt-1.34"), g.get("rex-0.5"));
         // Every game can play every mode (2026-12-07); the table's `modes` are each game's switch (docs/design/every-game.md).
-        // Ranked stays off on P+ Ex and vBrawl V4 until it is played there (card 1297).
+        // Ranked stays off on P+ Ex until it is played there (card 1297); vBrawl V4 has it since 2026-12-08.
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
             for game in [pplus, pex, cobalt, rex, g.get("vbrawl-v4")] {
-                let off = mode == Mode::Ranked && ["pex-1.8", "vbrawl-v4"].contains(&game.id.as_str());
+                let off = mode == Mode::Ranked && game.id == "pex-1.8";
                 assert_eq!(g.plays(game, mode), !off, "{} {mode:?}", game.id);
             }
         }

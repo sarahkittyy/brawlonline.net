@@ -28,7 +28,7 @@ describe("online games (the logo's menu)", () => {
       ["cobalt-1.34", "#058eaf", "cobalt-x", true, true],
       ["rex-0.5", "#7b55bc", "rex", true, true],
       ["rex-raturdays-1.2.0", "#00b0a0", "rex-raturdays-te", true, true],
-      ["vbrawl-v4", "#b8343a", "vbrawl", true, false],
+      ["vbrawl-v4", "#b8343a", "vbrawl", true, true],
     ]);
     // Every build's name, also one the client can't switch to.
     expect(buildName("pex-1.8")).toBe("Project+ Ex 1.8");

@@ -148,7 +148,7 @@
       "codes": ["674a794ad300efdf60d8ee38928479a0", "296052b5635553021f3a666c5370d826"],
       "ownLauncher": true,
       "layout": {"sssCards": [-31.6, 0, -16.4, 0, 0.92]},
-      "modes": ["direct", "unranked", "teams", "twos"],
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"],
       "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
       "starters": [1, 2, 33, 13, 46],
       "counterpicks": [19, 25, 3, 14, 12, 20],

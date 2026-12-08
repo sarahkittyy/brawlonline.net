@@ -93,7 +93,8 @@ Halberd, Frigate Orpheon; 2v2 those ten; Unranked those and Pokémon Stadium 2, 
 room's default draw their random stages from too (2026-12-08; until then Direct and a room's default had the ten).
 vBrawl's card has no stage
 modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard switch most likely does
-nothing there: hazards play as in vanilla. Ranked is off on vBrawl and P+ Ex until it is played there.
+nothing there: hazards play as in vanilla. Ranked is off on P+ Ex until it is played there; vBrawl's is on since
+2026-12-08 (board card: its Ranked set played in the harness with 8a1f30f77's stage select cards).
 
 **vBrawl's releases** (2026-12-07, from card 1294): vBrawl has its own repo,
 github.com/djpvstv/vBrawl (no license file), and Brawlback's client takes its card from there. Its releases are
@@ -135,7 +136,7 @@ the slider, a slider moved by hand lights neither.
 | chips round 2 | Leaderboard pick, plain sidebar logo, machine game Create room |
 | delay choice | "How do you want to play?" once, Settings' two buttons over the slider |
 | spectating mods | mm lists a mod's game with its build; playback on its card; Spectate names the game |
-| vBrawl V4 | games.json `vbrawl-v4` (Direct, Unranked, rooms, 2v2; Ranked off until played: card 1297); vanilla stage lists from its own stage select; 3 stocks / 8 min (vanilla's competitive rules and vBrawl's own defaults); release 0.0.7 from vBrawl's own repo (below) |
+| vBrawl V4 | games.json `vbrawl-v4` (Ranked since 2026-12-08, Direct, Unranked, rooms, 2v2); vanilla stage lists from its own stage select; 3 stocks / 8 min (vanilla's competitive rules and vBrawl's own defaults); release 0.0.7 from vBrawl's own repo (below) |
 
 Seen in the dev launcher against staging (profile Teal): Project+ alone, the + panel, Project+ + Cobalt X +
 Brawl Minus, Cobalt X alone ("Cobalt Online"), Brawl Minus alone, vBrawl alone ("vBrawl Online": Play unranked
