@@ -25,9 +25,12 @@ import type { SettingsManager } from "@settings/settings_manager";
 
 import type { DolphinManager } from "../manager";
 import { BUILD_HASH_VERSION, buildHashKey, combineBuildHash } from "./build_hash";
-import type { ModsRoomArg } from "./mods_args";
+import { codeKey } from "./code_keys";
+import type { ModsOfflineSaves, ModsRoomArg } from "./mods_args";
 import { ModsManager } from "./mods_manager";
 import { matchRoom } from "./room_match";
+import type { RoomSaveStore } from "./room_save";
+import { COLLECT_VFF, unpackRoomSave } from "./room_save";
 import { saveStoreDir, titleDataDir } from "./save_import";
 import type { SdListingStore } from "./sd_listing";
 import type { ModBuild } from "./types";
@@ -81,11 +84,15 @@ function manager(
   sdHash: (toolPath: string, sdPath: string) => Promise<string> = async () => "card",
   /** Room cards' listings on the accounts server: none unless a test has some. */
   listings?: SdListingStore,
+  /** Lobbies' saves on the accounts server, and P+'s empty collect.vff (none: rooms start with no save). */
+  saves?: { store: RoomSaveStore; collectVff: () => Promise<string | null> },
 ): {
   mods: ModsManager;
   builds: () => ModBuild[];
   settings: Record<string, unknown>;
   launches: ModsRoomArg[];
+  /** The games played offline (no room), with their saves. */
+  offline: { build: ModBuild; saves?: ModsOfflineSaves }[];
   /** Closes the Dolphins launched (their rooms' polls stop). */
   closeAll: () => Promise<void>;
 } {
@@ -96,13 +103,23 @@ function manager(
     },
   } as unknown as SettingsManager;
   const launches: ModsRoomArg[] = [];
+  const offline: { build: ModBuild; saves?: ModsOfflineSaves }[] = [];
   const closers: Array<() => void | Promise<void>> = [];
   const dolphin = {
     netplayUserFolder: () => path.join(tmp, "netplay", "User"),
     netplayOnlineDir: () => path.join(tmp, "netplay", "User", "Online"),
     isNetplayRunning: () => netplayRunning,
-    launchModsDolphin: async (_build: ModBuild, arg: ModsRoomArg, onClose: () => void | Promise<void>) => {
-      launches.push(arg);
+    launchModsDolphin: async (
+      launched: ModBuild,
+      arg: ModsRoomArg | null,
+      onClose: () => void | Promise<void>,
+      saves?: ModsOfflineSaves,
+    ) => {
+      if (arg) {
+        launches.push(arg);
+      } else {
+        offline.push({ build: launched, saves });
+      }
       closers.push(onClose);
     },
   } as unknown as DolphinManager;
@@ -121,9 +138,137 @@ function manager(
     // The player's own Dolphin: never this machine's.
     () => [path.join(tmp, "own Dolphin")],
     codeDatabase,
+    saves?.store,
+    saves?.collectVff ?? (async () => null),
   );
-  return { mods, builds: () => settings.modBuilds as ModBuild[], settings, launches, closeAll };
+  return { mods, builds: () => settings.modBuilds as ModBuild[], settings, launches, offline, closeAll };
 }
+
+describe("playOffline", () => {
+  it("plays the game alone on its rooms' save: a Wii game's store as its NAND, a GameCube game's card", async () => {
+    // Sarah's board, 2026-12-02: "you should be able to right click any game in the "other games" tab and click
+    // "Play Offline"". Never the User folder's NAND: its Brawl save is P+'s.
+    const wii = await oldBuild("rex");
+    wii.hashKey = await buildHashKey(wii);
+    const gc = await oldBuild("melee", { platform: "gamecube", gameId: "GALE01" });
+    gc.hashKey = await buildHashKey(gc);
+    const m = manager([wii, gc]);
+    const user = path.join(tmp, "netplay", "User");
+    await m.mods.playOffline("rex");
+    expect(m.launches).toEqual([]);
+    expect(m.offline).toEqual([
+      { build: expect.objectContaining({ id: "rex" }), saves: { wiiNand: saveStoreDir(user, wii.hash!) } },
+    ]);
+    expect(m.mods.getState()).toMatchObject({ running: true, offline: true, runningBuildId: "rex" });
+    // One Dolphin at a time.
+    await expect(m.mods.playOffline("melee")).rejects.toThrow(/already open/);
+    await m.closeAll();
+    expect(m.mods.getState()).toMatchObject({ running: false, offline: false });
+    await m.mods.playOffline("melee");
+    const card = path.join(saveStoreDir(user, gc.hash!), "GC");
+    expect(m.offline[1]).toEqual({ build: expect.objectContaining({ id: "melee" }), saves: { gcCard: card } });
+    expect(await readdir(card)).toEqual([]);
+    await m.closeAll();
+  });
+});
+
+describe("lobby saves of every game", () => {
+  // Bug report #485 (TAY#4, launcher 0.2.32: "save files in other games are being ignored"); Sarah's board,
+  // 2026-12-05: "games other than brawl should also send the save to everyone. like, nsmbwii and stuff."
+  function saveServer(): { store: RoomSaveStore; server: Map<string, Uint8Array> } {
+    const server = new Map<string, Uint8Array>();
+    return {
+      server,
+      store: {
+        upload: async (_uid, key, pack) => void server.set(key, pack),
+        fetch: async (_uid, key) => server.get(key) ?? null,
+      },
+    };
+  }
+
+  async function lobbyOf(build: ModBuild, files: Record<string, string>, folder: (hash: string) => string) {
+    build.hashKey = await buildHashKey(build);
+    const { store, server } = saveServer();
+    const room: PublicModRoom = {
+      code: "SAVE",
+      build: { hash: "", name: build.name },
+      hostName: "ANGE",
+      players: 1,
+      open: 4,
+    };
+    // No P+ NetplaySave: only a Brawl game needs its empty collect.vff.
+    const m = manager([build], undefined, room, undefined, undefined, undefined, {
+      store,
+      collectVff: async () => null,
+    });
+    const dir = folder(build.hash!);
+    for (const [name, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
+      await writeFile(path.join(dir, name), text);
+    }
+    await m.mods.host({ buildId: build.id, public: true, uid: "host" });
+    const host = hostArg(m.launches[0]);
+    await m.closeAll();
+    room.build = { ...host.build };
+    room.started = false;
+    expect(await m.mods.join({ buildId: build.id, code: "SAVE", uid: "starter" })).toEqual({ outcome: "joining" });
+    const starter = m.launches[1] as Extract<ModsRoomArg, { join: string }>;
+    await m.closeAll();
+    return { host, starter, server, dir };
+  }
+
+  const list = async (dir: string): Promise<string[]> =>
+    (await readdir(dir, { recursive: true })).map((f) => f.split(path.sep).join("/")).sort();
+
+  it("send a Wii game's whole save, sub-folders too, and no collect.vff", async () => {
+    const NSMBW = "00010000534d4e45";
+    const user = path.join(tmp, "netplay", "User");
+    const { host, starter, server } = await lobbyOf(
+      await oldBuild("nsmbw", { gameId: "SMNE01", titleId: NSMBW }),
+      { "nsmb.dat": "world 9 open", "Banner.bin": "banner", "sub/a.dat": "deeper" },
+      (hash) => titleDataDir(saveStoreDir(user, hash), NSMBW),
+    );
+    expect(host).toMatchObject({ lobby: true, start_save: expect.any(String), start_save_is_store: true });
+    expect(unpackRoomSave(server.get(host.build.save!)!, host.build.save!).map((f) => f.name)).toEqual([
+      "Banner.bin",
+      "nsmb.dat",
+      "sub/a.dat",
+    ]);
+    expect(starter).toMatchObject({ starter: true, start_save: expect.any(String) });
+    for (const dir of [host.start_save!, starter.start_save!]) {
+      expect(await list(dir)).toEqual(["Banner.bin", "nsmb.dat", "sub", "sub/a.dat"]);
+      expect(await readFile(path.join(dir, "nsmb.dat"), "utf8")).toBe("world 9 open");
+    }
+  });
+
+  it("send a GameCube game's memory card saves", async () => {
+    const user = path.join(tmp, "netplay", "User");
+    const { host, starter } = await lobbyOf(
+      await oldBuild("melee", { platform: "gamecube", gameId: "GALE01" }),
+      { "01-GALE-SuperSmashBros0110290334.gci": "everything unlocked", MC_SYSTEM_AREA: "the card's header" },
+      (hash) => path.join(saveStoreDir(user, hash), "GC"),
+    );
+    expect(host).toMatchObject({ start_save_is_store: true });
+    for (const dir of [host.start_save!, starter.start_save!]) {
+      expect(await list(dir)).toEqual(["01-GALE-SuperSmashBros0110290334.gci"]);
+    }
+  });
+
+  it("start with none when the save cannot go whole", async () => {
+    const TVC = "0001000053544b45";
+    const user = path.join(tmp, "netplay", "User");
+    const many: Record<string, string> = {};
+    for (let i = 0; i < 129; i++) {
+      many[`File${i}.bin`] = "x";
+    }
+    const { host, starter } = await lobbyOf(await oldBuild("tvc", { gameId: "STKE08", titleId: TVC }), many, (hash) =>
+      titleDataDir(saveStoreDir(user, hash), TVC),
+    );
+    expect(host).not.toHaveProperty("start_save");
+    expect(host.build).not.toHaveProperty("save");
+    expect(starter).not.toHaveProperty("start_save");
+  });
+});
 
 describe("rehashChanged", () => {
   it("hashes again a game an older launcher hashed, so rooms of its disc match it", async () => {
@@ -346,6 +491,8 @@ describe("joinByCode", () => {
       hash: brawlRoom().build.hash,
       discLabel: "RSBE01",
       closest: { buildId: "rex", part: "sd", roomHasCard: true },
+      // For a catalog game's download (an invite's join, bug report #470).
+      room: brawlRoom({ name: "REX", sd: "card" }),
     });
     expect(join).not.toHaveBeenCalled();
   });
@@ -406,7 +553,13 @@ describe("joinByCode", () => {
   it("says there is no game when the player has none of the room's, without reading other games", async () => {
     const { mods } = manager([await unchecked("mkwii", { gameId: "RMCE01" })], undefined, brawlRoom());
     const result = await mods.joinByCode({ uid: "u", code: "BKSD" });
-    expect(result).toEqual({ outcome: "no-game", name: "Brawl", hash: brawlRoom().build.hash, discLabel: "RSBE01" });
+    expect(result).toEqual({
+      outcome: "no-game",
+      name: "Brawl",
+      hash: brawlRoom().build.hash,
+      discLabel: "RSBE01",
+      room: brawlRoom(),
+    });
     expect(discIdentity).not.toHaveBeenCalled();
   });
 });
@@ -619,6 +772,7 @@ describe("Brawl Online's own Project+", () => {
       hostName: "ANGE",
       players: 1,
       open: 4,
+      started: false,
     };
     const m = manager([], { modBuilds: [], settings: { isoPath: iso } }, room);
     const [, brawl] = await refreshed(m);
@@ -626,7 +780,9 @@ describe("Brawl Online's own Project+", () => {
     discIdentity.mockClear();
     expect(await m.mods.joinByCode({ uid: "u", code: "BKSD" })).toEqual({ outcome: "joining" });
     expect(m.builds()).toHaveLength(2);
-    expect(m.launches).toEqual([expect.objectContaining({ join: "BKSD", build: expect.objectContaining({ hash }) })]);
+    expect(m.launches).toEqual([
+      expect.objectContaining({ join: "BKSD", build: expect.objectContaining({ hash }), starter: true }),
+    ]);
     expect(discIdentity).not.toHaveBeenCalled();
     await m.closeAll();
   });
@@ -670,6 +826,75 @@ describe("Brawl Online's own Project+", () => {
     await m.mods.host({ buildId: pplus.id, public: true });
     expect(m.launches[1]).not.toHaveProperty("codes");
     await m.closeAll();
+  });
+
+  it("hosts a lobby, with each code's key for its members (docs/design/room-lobby.md)", async () => {
+    const iso = await installPPlus();
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    const [, brawl] = await refreshed(m);
+    await m.mods.host({ buildId: brawl.id, public: true });
+    const arg = hostArg(m.launches[0]);
+    expect(arg.lobby).toBe(true);
+    expect(arg.codes!.length).toBeGreaterThan(0);
+    expect(arg.codeKeys).toEqual(arg.codes!.map(codeKey));
+    await m.closeAll();
+  });
+
+  it("starts a lobby's game with the others on codes from its own lists, else asks first", async () => {
+    // Sarah's board, 2026-12-04: joining a room that has not started is safe (nothing of the host's comes to the
+    // player's machine); joining one that has, or that this player cannot boot as the room does, loads the host's
+    // game, and the player is asked first.
+    const iso = await installPPlus();
+    const hash = combineBuildHash({ disc: BRAWL_NTSC_U_DISC, launcher: null, sd: false });
+    const room: PublicModRoom = {
+      code: "LBBY",
+      build: { hash, name: "Super Smash Bros. Brawl", disc: BRAWL_NTSC_U_DISC, discLabel: "RSBE01", sd: "" },
+      hostName: "ANGE",
+      players: 1,
+      open: 4,
+      started: false,
+    };
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } }, room);
+    const [, brawl] = await refreshed(m);
+    const recommended = (await m.mods.codeLists(brawl.id)).lists.recommended.slice(0, 2);
+    room.build.codes = ["Host's first", "Host's second"];
+    room.build.codeKeys = recommended.map(codeKey);
+    expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u" })).toEqual({ outcome: "joining" });
+    expect(m.launches[0]).toMatchObject({
+      join: "LBBY",
+      starter: true,
+      // The room's names, this player's own lines.
+      codes: recommended.map((c, i) => ({ name: room.build.codes![i], kind: c.kind, lines: c.lines })),
+    });
+    await m.closeAll();
+
+    // A code this player does not have: asked, then joins after the start (no codes of its own).
+    room.build.codeKeys = [codeKey(recommended[0]), codeKey({ kind: "gecko", lines: ["04000000 DEADBEEF"] })];
+    expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u" })).toEqual({
+      outcome: "warning",
+      buildId: brawl.id,
+      code: "LBBY",
+      hostName: "ANGE",
+      codes: room.build.codes,
+      roomName: "Super Smash Bros. Brawl",
+      gameName: brawl.name,
+    });
+    expect(m.launches).toHaveLength(1);
+    expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u", trustHost: true })).toEqual({
+      outcome: "joining",
+    });
+    expect(m.launches[1]).toMatchObject({ join: "LBBY" });
+    expect(m.launches[1]).not.toHaveProperty("starter");
+    expect(m.launches[1]).not.toHaveProperty("codes");
+    await m.closeAll();
+
+    // A room whose game runs (or a server too old to say): asked.
+    room.build.codeKeys = recommended.map(codeKey);
+    for (const started of [true, undefined]) {
+      room.started = started;
+      expect(await m.mods.join({ buildId: brawl.id, code: "LBBY", uid: "u" })).toMatchObject({ outcome: "warning" });
+    }
+    expect(m.launches).toHaveLength(2);
   });
 
   it("leaves another game's overwrite as the player chose", async () => {
@@ -742,6 +967,25 @@ describe("Brawl Online's own Project+", () => {
     await m.closeAll();
   });
 
+  it("boots a game of the list that is only an SD card with its codes, in its hash", async () => {
+    const iso = await installPPlus();
+    const sdPath = path.join(tmp, "netplay", "games", "universe", "sd.raw");
+    await mkdir(path.dirname(sdPath), { recursive: true });
+    await writeFile(sdPath, "card");
+    const cardCodes = { gct: "/codes/RSBE01.gct", config: "/gameconfig.txt" };
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    await m.mods.setCatalogGames([
+      { id: "universe", name: "Universe", release: "3.0", launcherPath: null, sdPath, cardCodes },
+    ]);
+    const universe = () => m.builds().find((b) => b.catalogId === "universe")!;
+    expect(universe()).toMatchObject({ launcherPath: null, sdPath, cardCodes });
+    await vi.waitFor(() => expect(universe().parts).toBeTruthy());
+    expect(universe().parts!.codes).toBe("/codes/RSBE01.gct|/gameconfig.txt");
+    expect(universe().hash).toBe(combineBuildHash(universe().parts!));
+    expect(universe().hash).not.toBe(combineBuildHash({ ...universe().parts!, codes: null }));
+    await m.closeAll();
+  });
+
   it("are games of the list on the Settings disc, follow a new release, and leave when deleted", async () => {
     const iso = await installPPlus();
     const folder = path.join(tmp, "netplay", "games", "rex");
@@ -800,6 +1044,152 @@ describe("Brawl Online's own Project+", () => {
     await m.mods.setCatalogGames([], "rex");
     expect((await refreshed(m)).some((b) => b.catalogId)).toBe(false);
     expect(m.builds().length).toBe(2);
+  });
+
+  it("start their save from the catalog's, once, over a save their rooms made before it (items on)", async () => {
+    // Sarah's board, 2026-12-03: "the built in brawl mods don't use the default save on first boot, so people get
+    // items on and stuff".
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "netplay", "games", "rex");
+    const launcherPath = path.join(folder, "launcher", "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    const saveDir = path.join(folder, "save", "data");
+    await mkdir(path.dirname(launcherPath), { recursive: true });
+    await mkdir(saveDir, { recursive: true });
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card");
+    await writeFile(path.join(saveDir, "autosv0.bin"), "items off");
+    await writeFile(path.join(saveDir, "banner.bin"), "banner");
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "1", launcherPath, sdPath, saveDir }]);
+    const rex = () => m.builds().find((b) => b.catalogId === "rex")!;
+    await vi.waitFor(() => expect(rex().hash).toBeTruthy());
+    const user = path.join(tmp, "netplay", "User");
+    const data = titleDataDir(saveStoreDir(user, rex().hash!), "0001000052534245");
+    // A launcher from before saves: its rooms made the game's own save.
+    await mkdir(data, { recursive: true });
+    await writeFile(path.join(data, "autosv0.bin"), "items on");
+    await m.mods.playOffline(rex().id);
+    await m.closeAll();
+    expect(await readFile(path.join(data, "autosv0.bin"), "utf8")).toBe("items off");
+    expect(await readFile(path.join(data, "banner.bin"), "utf8")).toBe("banner");
+    const [backup] = await readdir(path.join(user, "SaveBackups", rex().hash!.slice(0, 16)));
+    expect(
+      await readFile(path.join(user, "SaveBackups", rex().hash!.slice(0, 16), backup, "data", "autosv0.bin"), "utf8"),
+    ).toBe("items on");
+    // What the game writes from then on is the player's: never replaced again.
+    await writeFile(path.join(data, "autosv0.bin"), "the player's rules");
+    await m.mods.playOffline(rex().id);
+    await m.closeAll();
+    expect(await readFile(path.join(data, "autosv0.bin"), "utf8")).toBe("the player's rules");
+  });
+
+  it("keep the save of the player's own copy of a catalog game, and give one only when it has none", async () => {
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "my REX");
+    const saveDir = path.join(tmp, "netplay", "games", "rex", "save", "data");
+    await mkdir(folder, { recursive: true });
+    await mkdir(saveDir, { recursive: true });
+    const launcherPath = path.join(folder, "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card");
+    await writeFile(path.join(saveDir, "autosv0.bin"), "items off");
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } });
+    const own = { id: "rex", name: "REX", release: "1", launcherPath, sdPath, saveDir, own: true };
+    await m.mods.setCatalogGames([own]);
+    const rex = () => m.builds().find((b) => b.catalogId === "rex")!;
+    await vi.waitFor(() => expect(rex().hash).toBeTruthy());
+    const data = titleDataDir(saveStoreDir(path.join(tmp, "netplay", "User"), rex().hash!), "0001000052534245");
+    await mkdir(data, { recursive: true });
+    await writeFile(path.join(data, "autosv0.bin"), "from their own Dolphin");
+    await m.mods.playOffline(rex().id);
+    await m.closeAll();
+    expect(await readFile(path.join(data, "autosv0.bin"), "utf8")).toBe("from their own Dolphin");
+  });
+
+  it("start their lobbies from the host's save, sent to the starters without collect.vff", async () => {
+    // Bug report #461 (TREV#867): "Still forced to toggle items off every time I boot up a room". A lobby's game
+    // started with no save, so with Brawl's own rules (items on). Sarah's board, 2026-12-04: "let's just go back to
+    // sending the host's save on room start, with no warning", without collect.vff (Stage Builder stages).
+    const iso = await installPPlus();
+    const folder = path.join(tmp, "netplay", "games", "rex");
+    const launcherPath = path.join(folder, "launcher", "REX Launcher.elf");
+    const sdPath = path.join(folder, "sd.raw");
+    const saveDir = path.join(folder, "save", "data");
+    await mkdir(path.dirname(launcherPath), { recursive: true });
+    await mkdir(saveDir, { recursive: true });
+    await writeFile(launcherPath, "elf");
+    await writeFile(sdPath, "card");
+    await writeFile(path.join(saveDir, "autosv0.bin"), "items off");
+    await writeFile(path.join(saveDir, COLLECT_VFF), "the makers' stages");
+    const vff = path.join(tmp, "empty.vff");
+    await writeFile(vff, "empty collect.vff");
+    const server = new Map<string, Uint8Array>();
+    const store: RoomSaveStore = {
+      upload: async (_uid, key, pack) => void server.set(key, pack),
+      fetch: async (_uid, key) => server.get(key) ?? null,
+    };
+    const room: PublicModRoom = {
+      code: "LBBY",
+      build: { hash: "", name: "REX" },
+      hostName: "ANGE",
+      players: 1,
+      open: 4,
+    };
+    const m = manager([], { modBuilds: [], settings: { isoPath: iso } }, room, undefined, undefined, undefined, {
+      store,
+      collectVff: async () => vff,
+    });
+    await m.mods.setCatalogGames([{ id: "rex", name: "REX", release: "1", launcherPath, sdPath, saveDir }]);
+    const rex = () => m.builds().find((b) => b.catalogId === "rex")!;
+    await vi.waitFor(() => expect(rex().parts).toBeTruthy());
+    const read = (dir: string, name: string) => readFile(path.join(dir, name), "utf8");
+
+    // The first room: the host's store starts from the makers' save.
+    await m.mods.host({ buildId: rex().id, public: true, uid: "host" });
+    const arg = hostArg(m.launches[0]);
+    const key = arg.build.save!;
+    expect(arg).toMatchObject({ lobby: true, start_save: expect.any(String) });
+    expect(unpackRoomSave(server.get(key)!, key).map((f) => f.name)).toEqual(["autosv0.bin"]);
+    expect(await read(arg.start_save!, "autosv0.bin")).toBe("items off");
+    expect(await read(arg.start_save!, COLLECT_VFF)).toBe("empty collect.vff");
+    await m.closeAll();
+
+    // What the host's game wrote since (name tags, rules) goes with its next room; its stages stay home.
+    const data = titleDataDir(saveStoreDir(path.join(tmp, "netplay", "User"), rex().hash!), "0001000052534245");
+    await writeFile(path.join(data, "autosv0.bin"), "the host's tags and rules");
+    await writeFile(path.join(data, COLLECT_VFF), "the host's own stages");
+    await m.mods.host({ buildId: rex().id, public: true, uid: "host" });
+    const next = hostArg(m.launches[1]);
+    expect(next.build.save).not.toBe(key);
+    expect(await read(next.start_save!, "autosv0.bin")).toBe("the host's tags and rules");
+    expect(await read(next.start_save!, COLLECT_VFF)).toBe("empty collect.vff");
+    await m.closeAll();
+
+    // A starter boots from the host's save, from the server, with the same empty collect.vff.
+    room.build = { ...next.build };
+    room.started = false;
+    expect(await m.mods.join({ buildId: rex().id, code: "LBBY", uid: "starter" })).toEqual({ outcome: "joining" });
+    const joined = m.launches[2] as Extract<ModsRoomArg, { join: string }>;
+    expect(joined).toMatchObject({ join: "LBBY", starter: true, start_save: expect.any(String) });
+    expect(await read(joined.start_save!, "autosv0.bin")).toBe("the host's tags and rules");
+    expect(await read(joined.start_save!, COLLECT_VFF)).toBe("empty collect.vff");
+    await m.closeAll();
+
+    // A save the server does not have: asked, then the host's game after the start.
+    room.build.save = "0".repeat(64);
+    expect(await m.mods.join({ buildId: rex().id, code: "LBBY", uid: "starter" })).toMatchObject({
+      outcome: "warning",
+    });
+    expect(m.launches).toHaveLength(3);
+
+    // A room without one (an older host): the game starts with no save, as the host's.
+    delete room.build.save;
+    expect(await m.mods.join({ buildId: rex().id, code: "LBBY", uid: "starter" })).toEqual({ outcome: "joining" });
+    expect(m.launches[3]).toMatchObject({ starter: true });
+    expect(m.launches[3]).not.toHaveProperty("start_save");
+    await m.closeAll();
   });
 
   it("makes a game the player added that is a catalog game file for file that game, its codes kept", async () => {
@@ -1017,6 +1407,25 @@ describe("Play's search room", () => {
       slot?: number;
     };
 
+  it("starts its lobby once a second player is in it (docs/design/room-lobby.md)", async () => {
+    const m = manager([await oldBuild("mp6")]);
+    await m.mods.host({ buildId: "mp6", public: true, uid: "u", search: true });
+    const lobby = async (players: number[], started: boolean) => {
+      await roomFile("BBBB", players, [3, 4]);
+      const file = path.join(online(), "mods-room.json");
+      const status = JSON.parse(await readFile(file, "utf8"));
+      status.room = { ...status.room, lobby: true, started };
+      await writeFile(file, JSON.stringify(status));
+    };
+    await lobby([1], false);
+    await vi.waitFor(() => expect(m.mods.getState().status?.room?.code).toBe("BBBB"), { timeout: 3000 });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect((await request()).op).not.toBe("start");
+    await lobby([1, 2], false);
+    await vi.waitFor(() => expect(request()).resolves.toMatchObject({ op: "start" }), { timeout: 3000 });
+    await m.closeAll();
+  });
+
   it("closes its slots one at a time once it is open, then lets the host open them again", async () => {
     const m = manager([await oldBuild("mp6")]);
     await m.mods.host({ buildId: "mp6", public: true, search: true });
@@ -1053,7 +1462,14 @@ describe("Play's search room", () => {
   });
 
   it("finds another search's room of its game in the public rooms by itself, and the later code moves", async () => {
-    const other: PublicModRoom = { code: "AAAA", build: { hash: "", name: "x" }, hostName: "h", players: 1, open: 2 };
+    const other: PublicModRoom = {
+      code: "AAAA",
+      build: { hash: "", name: "x" },
+      hostName: "h",
+      players: 1,
+      open: 2,
+      started: false,
+    };
     const m = manager([await oldBuild("mp6")], undefined, other);
     const listed: PublicModRoom[] = [];
     let reads = 0;
@@ -1086,7 +1502,14 @@ describe("Play's search room", () => {
   }, 40_000);
 
   it("moves to another search's room of the same game, and opens its own again when that join fails", async () => {
-    const other: PublicModRoom = { code: "AAAA", build: { hash: "", name: "x" }, hostName: "h", players: 1, open: 2 };
+    const other: PublicModRoom = {
+      code: "AAAA",
+      build: { hash: "", name: "x" },
+      hostName: "h",
+      players: 1,
+      open: 2,
+      started: false,
+    };
     const m = manager([await oldBuild("mp6")], undefined, other);
     await m.mods.host({ buildId: "mp6", public: true, uid: "u", search: true });
     const built = m.builds()[0];

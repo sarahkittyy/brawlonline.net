@@ -113,7 +113,13 @@ export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
       <div ref={fit.topRef} className={styles.top} data-cut={fit.cut ? "" : undefined}>
         <div ref={fit.innerRef} className={styles.group}>
           <div className={styles.logoRow}>
-            <LogoButton folded={folded} />
+            {/* The launcher's version under the logo, at its right (the window's corner holds the chat). */}
+            <div className={styles.logoStack}>
+              <LogoButton folded={folded} />
+              <span className={styles.version} data-testid="sidebar-version">
+                v{__VERSION__}
+              </span>
+            </div>
           </div>
           <SetupStatus onClick={() => onPlay()} folded={folded} />
           <nav className={styles.nav}>

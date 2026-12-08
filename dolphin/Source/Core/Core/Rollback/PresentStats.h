@@ -134,6 +134,33 @@ std::optional<double> HoldOffsetMs(const double* arrivals_ms, size_t n,
 // at random, that many times a second (at 60 presents a second) for a uniform min..max ms, and
 // every present for the fixed ms. Video thread, before PresentHoldUntil.
 void TestGpuStall();
+// Tests: PPR_TEST_PRESENT_HZ=<hz>[,<queue>] makes the swap act as a screen at that refresh shows
+// it, one picture a refresh with `queue` (2) pictures waiting at most: a swap waits while the
+// queue is full, as a driver's VSync, or the compositor of a window that is not shown on its own,
+// holds the swap. Video thread, just before the swap.
+void TestPresentVblank();
+// Tests: PPR_TEST_GPU_DRAW=<ms>[,<on s>,<off s>] makes every picture cost the video thread that
+// many ms before the skip decision, as a GPU slow to draw the game's pictures does (bug report
+// #482): a skip does not save it. With on/off, only during <on s> of every <on s + off s>.
+void TestGpuDraw();
+
+// Video thread, as Present() starts: whether to skip this picture, drawing and swapping nothing.
+// A paced picture (CoreTiming's present pacing) the video thread comes to BACKLOG_SKIP_MS or more
+// after the CPU thread made it, while a newer one it is to show is already queued. A swap the
+// screen holds (a driver's VSync, a compositor) takes the screen's refresh, so a video thread that
+// fell behind can only catch up at the difference between the refresh and the game's 59.94 frames
+// a second, 1 ms a second on a 60 Hz screen: after a 0.3-0.7 s stall (the player tabbing out of
+// the game, bug report #469; #314's 2.5 minutes as well) the rollbacks' re-runs waited up to 140
+// ms for it and the controller was read that far in the past (the frames came that late against
+// the throttle's schedule) for the rest of the game, 1.5-2 minutes. Such a picture would be shown
+// a field or more late, a repeated field either way; skipped, the video thread is back with the
+// game within a few pictures. Only while skipping catches it up: a GPU slower than a field a
+// picture keeps the video thread behind however many are skipped, and skipping them all froze the
+// screen for up to half a second (bug report #482). When the picture after a skip takes half a
+// field or more to reach, skips pause for 2 s and every picture is shown, late (the .cpp).
+// PPR_PRESENT_SKIP_PAUSE=0 (A/B): never pause, as 0.2.32.
+bool SkipBackloggedPresent();
+static constexpr double BACKLOG_SKIP_MS = HOLD_STALL_MS;
 
 // Present cadence as a 59.94 Hz screen without VSync would show it: a hitch is a present that does
 // not land in the refresh right after the previous present's (a repeated or a skipped frame),
@@ -161,6 +188,7 @@ struct Stats
   u64 duplicate_presents = 0;        // of those, the same XFB as the previous present
   u64 frame_end_presents = 0;        // of those, at the frame's end (FrameEndShows)
   u64 frame_end_fallbacks = 0;       // XFB copies shown at the copy: no frame end since the last
+  u64 backlog_skipped = 0;           // paced pictures not shown: SkipBackloggedPresent
   u64 displayed_frames = 0;          // displayed frames of the rollback loop
   u64 displayed_frames_after_resim = 0;
   // Frames sent to the presenter between the starts of two displayed frames, i.e. per displayed

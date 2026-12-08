@@ -8,6 +8,7 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import GavelRoundedIcon from "@mui/icons-material/GavelRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
 import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
+import OutlinedFlagRoundedIcon from "@mui/icons-material/OutlinedFlagRounded";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -20,7 +21,7 @@ import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import { createSvgIcon } from "@mui/material/utils";
-import type { SocialPlayer } from "@social/types";
+import type { SendResult, SocialPlayer } from "@social/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -33,7 +34,7 @@ import { activityOf } from "@/lib/social/friend_activity";
 import { joinRoomByCode } from "@/lib/social/join_room";
 import { useFriendActions, useFriendRelation } from "@/lib/social/use_friends";
 import { usePlayerMenu } from "@/lib/social/use_player_menu";
-import { inviteBlocked, useSocial, waitsForRoom } from "@/lib/social/use_social";
+import { inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
 import { useServices } from "@/services";
 import type { AdminUser } from "@/services/backend/types";
@@ -44,7 +45,13 @@ import { AdminRenameDialog } from "./admin_rename_dialog";
 import { AddFriendIcon, PendingFriendIcon, RemoveFriendIcon } from "./friend_icons";
 import { SocialMessages as Messages } from "./social.messages";
 
-export type PlayerMenuTarget = { player: SocialPlayer; x: number; y: number };
+export type PlayerMenuTarget = {
+  player: SocialPlayer;
+  x: number;
+  y: number;
+  /** Opened on a chat line or a chat's name: Report message calls this. */
+  report?: () => Promise<SendResult>;
+};
 
 /** Each item's icon, left of its text (Sarah's board, 2026-11-14). */
 const ICON = { fontSize: "small" } as const;
@@ -96,6 +103,7 @@ export const PlayerMenuHost = () => {
         },
         x: request.x,
         y: request.y,
+        report: request.report,
       }
     : null;
   return <PlayerMenu target={target} onClose={close} showMessage={request?.showMessage ?? true} />;
@@ -120,6 +128,7 @@ export const PlayerMenu = ({
   showMessage?: boolean;
 }) => {
   const room = useSocial((s) => s.state.room);
+  const modsRoom = useSocial((s) => modsRoomInvite(s.state));
   const waiting = useSocial((s) => waitsForRoom(s.pendingRoom, s.state.room));
   const ignored = useSocial((s) => (target ? s.state.ignored.includes(target.player.uid) : false));
   const online = useSocial((s) => (target ? s.state.online.some((p) => p.uid === target.player.uid) : false));
@@ -136,11 +145,13 @@ export const PlayerMenu = ({
   const joinable = activity?.kind === "room" && !activity.yours && activity.room.joinable ? activity.room : undefined;
   const openProfile = useProfileView((s) => s.open);
   const isAdmin = useIsAdmin();
-  const blocked = waiting ? undefined : inviteBlocked(room);
+  const blocked = waiting ? undefined : inviteBlocked(room, modsRoom);
   const player = target?.player;
   const [renaming, setRenaming] = useState<SocialPlayer | null>(null);
   const [banning, setBanning] = useState<SocialPlayer | null>(null);
   const admin = useAdminActions(isAdmin ? player : undefined);
+  const { showError, showSuccess } = useToasts();
+  const report = target?.report;
 
   const act = (fn: (p: SocialPlayer) => unknown) => () => {
     onClose();
@@ -292,6 +303,25 @@ export const PlayerMenu = ({
           </ListItemIcon>
           <ListItemText>{ignored ? Messages.unignoreUser() : Messages.ignoreUser()}</ListItemText>
         </MenuItem>
+        {report && (
+          <MenuItem
+            onClick={act(async (p) => {
+              const result = await report();
+              if (result.ok) {
+                showSuccess(Messages.reported(p.displayName));
+              } else {
+                showError(result.message);
+              }
+            })}
+            dense={true}
+            data-testid="menu-report"
+          >
+            <ListItemIcon sx={ICON_SLOT}>
+              <OutlinedFlagRoundedIcon {...ICON} />
+            </ListItemIcon>
+            <ListItemText>{Messages.reportMessage()}</ListItemText>
+          </MenuItem>
+        )}
         {adminItems}
       </Menu>
       {isAdmin && (

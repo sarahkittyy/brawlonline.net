@@ -189,6 +189,10 @@ export default function setupBrawlbackIpc({
         enabled: () => settingsManager.get().settings.brawlbackCrossplay,
         saveReplays: () => settingsManager.get().settings.enableNetplayReplays,
         music: () => settingsManager.get().settings.enableMusic,
+        latency: () => {
+          const { brawlbackDelay, brawlbackBuffer, brawlbackMaxPing } = settingsManager.get().settings;
+          return { delay: brawlbackDelay, buffer: brawlbackBuffer, maxPing: brawlbackMaxPing };
+        },
         closeOurGame: () => dolphinManager.closeNetplayForBrawlback(),
         // warn: main.log keeps warn and up in packaged builds; a match that did not start belongs in bug reports.
         log: (message) => log.warn(message),

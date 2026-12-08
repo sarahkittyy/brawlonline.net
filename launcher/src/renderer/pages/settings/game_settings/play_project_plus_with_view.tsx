@@ -43,7 +43,7 @@ export const PlayProjectPlusWithView = ({
   onSetUp,
 }: PlayProjectPlusWithViewProps) => {
   const usable = emissaryUsable(emissary);
-  const unavailable = emissary?.status === "unavailable";
+  const unavailable = emissary?.status === "unavailable" || emissary?.status === "needsNewerCpu";
   return (
     <SettingItem name={Messages.playProjectPlusWith()} description={Messages.playProjectPlusWithDescription()}>
       <Tooltip title={disabled ? disabledReason ?? "" : ""} placement="bottom-start">

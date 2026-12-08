@@ -10,8 +10,9 @@
 //! The hub lives in this process's memory, like mm's rooms: accounts runs as one process. A DM is
 //! a box sealed to the recipient's session key (the chat crypto of `docs/chat-protocol.md` §4),
 //! so accounts relays bytes it can't read. Invites name the inviter's room, which only mm knows:
-//! accounts reads where every room player is from mm's status snapshot (`MmStatus::members`), and
-//! [`room_watcher`] tells each launcher when its own player's room changes.
+//! accounts reads where every room player is from mm's status snapshot (`MmStatus::members`, and
+//! `MmStatus::mod_members` for Other Games rooms), and [`room_watcher`] tells each launcher when its
+//! own player's room changes.
 //!
 //! Events are queued per stream, bounded: a launcher that stops reading is dropped (its stream
 //! ends, it reconnects) instead of the queue growing.
@@ -29,8 +30,9 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::IntoResponse;
 use axum::Json;
 use common::chat::{decode_hex, decode_hex_exact, is_uid, parse_identity_key, verify_kx, MAX_BOX_BYTES, MIN_BOX_BYTES};
+use common::mods::PublicModRoom;
 use common::ratelimit::{RateLimiter, Window};
-use common::rooms::RoomMember;
+use common::rooms::{ModRoomMember, RoomMember};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -63,6 +65,9 @@ const INVITE_WINDOWS: [Window; 2] =
 pub const INVITE_TTL: Duration = Duration::from_secs(120);
 /// Invites from one account to another.
 const INVITE_PAIR_WINDOWS: [Window; 1] = [Window::new(1, Duration::from_secs(5))];
+/// Chat reports per account (global chat lines and DMs together), as mm's `chat-report` and
+/// spectator chat allow.
+const REPORT_WINDOWS: [Window; 1] = [Window::new(5, Duration::from_secs(3600))];
 
 pub const HEADER_CHAT_KEY: &str = "x-chat-key";
 pub const HEADER_CHAT_KX: &str = "x-chat-kx";
@@ -123,6 +128,38 @@ impl From<&RoomMember> for OwnRoom {
             twos: m.twos,
         }
     }
+}
+
+/// The player's Other Games (Brawl Mods) room, as their launcher's envelope and an invite to it show
+/// it (bug report #470: "no ability to invite directly to room"): its code, game and seats.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnModsRoom {
+    pub code: String,
+    /// The room's game, as the host's launcher names it (`build.name`).
+    pub game: String,
+    pub players: u8,
+    pub open: u8,
+    /// An open seat is empty.
+    pub joinable: bool,
+}
+
+impl OwnModsRoom {
+    fn of(room: &PublicModRoom) -> Self {
+        OwnModsRoom {
+            code: room.code.clone(),
+            game: room.build.name.clone(),
+            players: room.players,
+            open: room.open,
+            joinable: room.players < room.open,
+        }
+    }
+}
+
+/// Each Other Games room player's room by uid, from mm's members and room index.
+pub fn mods_rooms_by_uid(members: &[ModRoomMember], index: &[PublicModRoom]) -> HashMap<String, OwnModsRoom> {
+    let rooms: HashMap<&str, OwnModsRoom> = index.iter().map(|r| (r.code.as_str(), OwnModsRoom::of(r))).collect();
+    members.iter().filter_map(|m| Some((m.uid.clone(), rooms.get(m.code.as_str())?.clone()))).collect()
 }
 
 /// A player as the queue box names them (the launcher's `SocialPlayer`).
@@ -241,6 +278,7 @@ struct Client {
     member: Member,
     tx: mpsc::Sender<String>,
     room: Option<OwnRoom>,
+    mods_room: Option<OwnModsRoom>,
     queue: Option<QueueState>,
 }
 
@@ -253,6 +291,8 @@ struct Hub {
     invite_pairs: RateLimiter<(String, String)>,
     /// The last snapshot's rooms by uid (for a new stream's `welcome`).
     rooms: HashMap<String, OwnRoom>,
+    /// The last snapshot's Other Games rooms by uid (for `welcome`).
+    mods_rooms: HashMap<String, OwnModsRoom>,
     /// The last snapshot's searches and matches by uid ([`queue_states`], for `welcome`).
     queues: HashMap<String, QueueState>,
     /// Invites waiting for an answer, by (inviter, invitee).
@@ -260,6 +300,7 @@ struct Hub {
     /// The global chat's last lines, oldest first (`welcome` sends them).
     chat: VecDeque<GlobalLine>,
     chat_rate: RateLimiter<String>,
+    reports: RateLimiter<String>,
 }
 
 /// What an invite asks the invitee to join.
@@ -269,6 +310,9 @@ pub enum InviteKind {
     Room,
     /// A Direct 1v1: both games search each other's connect code once the invitee accepts.
     Direct,
+    /// The inviter's Other Games room: the invitee's launcher joins it by code, as a code typed in
+    /// Other Games. An older launcher ignores the kind.
+    Mods,
 }
 
 impl InviteKind {
@@ -276,6 +320,7 @@ impl InviteKind {
         match self {
             InviteKind::Room => "room",
             InviteKind::Direct => "direct",
+            InviteKind::Mods => "mods",
         }
     }
 }
@@ -297,6 +342,7 @@ pub enum SocialError {
     RoomFull,
     AlreadyInRoom,
     NoInvite,
+    TooManyReports(Duration),
 }
 
 impl From<SocialError> for ApiError {
@@ -314,6 +360,7 @@ impl From<SocialError> for ApiError {
             SocialError::RoomFull => ApiError::conflict("room_full", "Your room has no open slot."),
             SocialError::AlreadyInRoom => ApiError::conflict("already_in_room", "That player is already in your room."),
             SocialError::NoInvite => ApiError::new(StatusCode::NOT_FOUND, "no_invite", "That invite has expired."),
+            SocialError::TooManyReports(w) => rate(w, "Too many reports. Try later."),
         }
     }
 }
@@ -336,10 +383,12 @@ impl SocialHub {
                 invites: RateLimiter::new(&INVITE_WINDOWS),
                 invite_pairs: RateLimiter::new(&INVITE_PAIR_WINDOWS),
                 rooms: HashMap::new(),
+                mods_rooms: HashMap::new(),
                 queues: HashMap::new(),
                 pending: HashMap::new(),
                 chat: VecDeque::new(),
                 chat_rate: RateLimiter::new(&CHAT_WINDOWS),
+                reports: RateLimiter::new(&REPORT_WINDOWS),
             }),
             limits,
         }
@@ -370,13 +419,15 @@ impl SocialHub {
         hub.next_conn += 1;
         let (tx, rx) = mpsc::channel(QUEUE);
         let room = hub.rooms.get(&member.uid).cloned();
+        let mods_room = hub.mods_rooms.get(&member.uid).cloned();
         let queue = hub.queues.get(&member.uid).cloned().map(|q| Self::tagged(&hub, q));
         let fakes = crate::staging_fake::members();
         let mut online: Vec<&Member> = hub.clients.values().map(|c| &c.member).collect();
         online.extend(fakes.iter().filter(|m| m.uid != member.uid && !hub.clients.contains_key(&m.uid)));
         online.sort_by(|a, b| a.display_name.to_lowercase().cmp(&b.display_name.to_lowercase()));
         let welcome = json!({
-            "type": "welcome", "you": member.uid, "online": online, "room": room, "queue": queue, "chat": hub.chat,
+            "type": "welcome", "you": member.uid, "online": online, "room": room, "modsRoom": mods_room,
+            "queue": queue, "chat": hub.chat,
             // The player as the others see them (their own global chat lines show so at once).
             "self": member,
         })
@@ -385,7 +436,7 @@ impl SocialHub {
         let joined = json!({"type": "online", "member": member}).to_string();
         let uid = member.uid.clone();
         Self::broadcast(&mut hub, &uid, &joined);
-        hub.clients.insert(uid, Client { conn, member, tx, room, queue });
+        hub.clients.insert(uid, Client { conn, member, tx, room, mods_room, queue });
         Ok((conn, rx))
     }
 
@@ -437,6 +488,14 @@ impl SocialHub {
             hub.chat_rate.check(&uid.to_string(), now).map_err(SocialError::TooFast)?;
         }
         Ok(member)
+    }
+
+    /// Counts a chat report (a global chat line's or a DM's) against `uid`'s report limit.
+    pub fn report_check(&self, uid: &str, now: Instant) -> Result<(), SocialError> {
+        if self.limits {
+            self.hub.lock().unwrap().reports.check(&uid.to_string(), now).map_err(SocialError::TooManyReports)?;
+        }
+        Ok(())
     }
 
     /// Sends a global chat line to every launcher and keeps it for `welcome`. A `muted` author's
@@ -497,14 +556,14 @@ impl SocialHub {
     }
 
     /// Sends an invite from a connected player to an online one. `room` is the inviter's room from
-    /// mm's latest snapshot: in a room, the invite is to that room (it needs an empty open slot);
-    /// in none, it is a Direct invite naming the inviter's connect code. `to_room` is the
-    /// invitee's room code, if any.
+    /// mm's latest snapshot: in a P+ room, the invite is to that room (it needs an empty open slot),
+    /// else in an Other Games room to that one (the same); in none, it is a Direct invite naming
+    /// the inviter's connect code. `to_room` is the invitee's room code, if any (either kind).
     pub fn invite(
         &self,
         from: &str,
         to: &str,
-        room: Option<&RoomMember>,
+        room: InviterRoom<'_>,
         to_room: Option<&str>,
         now: Instant,
     ) -> Result<InviteKind, SocialError> {
@@ -516,11 +575,11 @@ impl SocialHub {
         if !hub.clients.contains_key(to) {
             return Err(SocialError::Offline);
         }
-        if let Some(room) = room {
-            if to_room == Some(room.code.as_str()) {
+        if let Some((code, joinable)) = room.code_and_joinable() {
+            if to_room == Some(code) {
                 return Err(SocialError::AlreadyInRoom);
             }
-            if !room.joinable {
+            if !joinable {
                 return Err(SocialError::RoomFull);
             }
         }
@@ -529,10 +588,13 @@ impl SocialHub {
             hub.invites.check(&from.to_string(), now).map_err(SocialError::TooFast)?;
         }
         let (kind, event) = match room {
-            Some(room) => {
+            InviterRoom::Pplus(room) => {
                 (InviteKind::Room, json!({"type": "invite", "from": from, "kind": "room", "room": OwnRoom::from(room)}))
             }
-            None => (
+            InviterRoom::Mods(room) => {
+                (InviteKind::Mods, json!({"type": "invite", "from": from, "kind": "mods", "room": room}))
+            }
+            InviterRoom::None => (
                 InviteKind::Direct,
                 json!({"type": "invite", "from": from, "kind": "direct", "connectCode": inviter.connect_code}),
             ),
@@ -627,15 +689,22 @@ impl SocialHub {
     }
 
     /// Takes mm's latest rooms by uid and sends `room {room}` to every launcher whose player's
-    /// room changed (joined, left, or the room's slots or status changed).
-    pub fn update_rooms(&self, members: &[RoomMember]) {
+    /// room changed (joined, left, or the room's slots or status changed), and `mods-room {room}`
+    /// to those whose Other Games room changed (its seats too).
+    pub fn update_rooms(&self, members: &[RoomMember], mods_rooms: HashMap<String, OwnModsRoom>) {
         let mut hub = self.hub.lock().unwrap();
         hub.rooms = members.iter().map(|m| (m.uid.clone(), OwnRoom::from(m))).collect();
+        hub.mods_rooms = mods_rooms;
         let mut changed = Vec::new();
+        let mut mods_changed = Vec::new();
         for (uid, c) in hub.clients.iter() {
             let now = hub.rooms.get(uid);
             if c.room.as_ref() != now {
                 changed.push((uid.clone(), now.cloned()));
+            }
+            let mods_now = hub.mods_rooms.get(uid);
+            if c.mods_room.as_ref() != mods_now {
+                mods_changed.push((uid.clone(), mods_now.cloned()));
             }
         }
         for (uid, room) in changed {
@@ -643,6 +712,12 @@ impl SocialHub {
                 c.room = room.clone();
             }
             Self::send_to(&mut hub, &uid, json!({"type": "room", "room": room}).to_string());
+        }
+        for (uid, room) in mods_changed {
+            if let Some(c) = hub.clients.get_mut(&uid) {
+                c.mods_room = room.clone();
+            }
+            Self::send_to(&mut hub, &uid, json!({"type": "mods-room", "room": room}).to_string());
         }
     }
 
@@ -776,14 +851,85 @@ pub async fn dm(State(state): State<AppState>, headers: HeaderMap, Json(body): J
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// `POST /v1/social/dm/report {from, reason?, messages}` → 204: a player reports DMs `from` sent
+/// them (Sarah's board, 2026-12-04: "report message ... for global chat and in-launcher dms").
+/// `messages` is mm's `chat-report` list (`docs/chat-protocol.md` §3: `{seq, text, sig}`, at most
+/// 20, the text as it came out of the box) in the conversation's group, which accounts names
+/// itself (`dm-<lo>-<hi>`), so a report only ever proves lines of the reporter's own conversation.
+/// Each signature is checked against `from`'s identity keys and the report is stored in
+/// `chat_reports` like an in-game one (`admin chat-reports`, the board's Chat reports). Lines
+/// without a signature (history from before launchers kept them) aren't sent; a report with none
+/// is still stored.
+pub async fn report_dm(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(mut body): Json<serde_json::Value>,
+) -> ApiResult<StatusCode> {
+    let user = current_user(&state, &headers).await?;
+    let me = user.uid.to_string();
+    let invalid = || ApiError::bad_request("invalid", "Invalid message.");
+    let from = body.get("from").and_then(|f| f.as_str()).filter(|f| is_uid(f)).ok_or_else(invalid)?.to_string();
+    if from == me {
+        return Err(SocialError::ToSelf.into());
+    }
+    let group = dm_group(&me, &from);
+    body["group"] = serde_json::Value::String(group.clone());
+    let common::chat::ChatRequest::Report { reason, messages, .. } =
+        common::chat::ChatRequest::parse(common::chat::CHAT_REPORT, &body).map_err(|_| invalid())?
+    else {
+        return Err(invalid());
+    };
+    let reported = uuid::Uuid::parse_str(&from).map_err(|_| invalid())?;
+    state.social.report_check(&me, Instant::now())?;
+    let keys = common::db::fetch_chat_keys(&state.pool, reported).await.unwrap_or_else(|e| {
+        // Stored anyway, with nothing verified: the report is not lost.
+        tracing::error!(%reported, "reading chat keys failed: {e}");
+        Vec::new()
+    });
+    let reporter = user.uid;
+    let row = tokio::task::spawn_blocking(move || {
+        common::chat::signed_report_row(reporter, reported, &group, &reason, &messages, &keys)
+    })
+    .await
+    .map_err(|e| {
+        tracing::error!("checking a DM report failed: {e}");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "Couldn't send the report. Try again later.")
+    })?;
+    common::db::insert_chat_report(&state.pool, &row).await.map_err(|e| {
+        tracing::error!("storing a DM report failed: {e}");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "Couldn't send the report. Try again later.")
+    })?;
+    tracing::info!(%reporter, %reported, verified = row.verified, total = row.total, "DM report stored");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The room an invite is to: the inviter's P+ room, else their Other Games room, else none (a
+/// Direct 1v1).
+#[derive(Debug, Clone, Copy)]
+pub enum InviterRoom<'a> {
+    Pplus(&'a RoomMember),
+    Mods(&'a OwnModsRoom),
+    None,
+}
+
+impl InviterRoom<'_> {
+    fn code_and_joinable(&self) -> Option<(&str, bool)> {
+        match self {
+            InviterRoom::Pplus(r) => Some((r.code.as_str(), r.joinable)),
+            InviterRoom::Mods(r) => Some((r.code.as_str(), r.joinable)),
+            InviterRoom::None => None,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct InviteBody {
     pub to: String,
 }
 
 /// `POST /v1/social/invite {to}` → `{kind}`: invites an online player to the room the sender is
-/// in (`room`, it needs an empty open slot) or, when the sender is in no room, to a Direct 1v1
-/// (`direct`).
+/// in (`room`, it needs an empty open slot), else to their Other Games room (`mods`, the same) or,
+/// when the sender is in no room, to a Direct 1v1 (`direct`).
 pub async fn invite(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -802,8 +948,23 @@ pub async fn invite(
         )
     })?;
     let from = user.uid.to_string();
-    let room = status.members.iter().find(|m| m.uid == from);
-    let to_room = status.members.iter().find(|m| m.uid == body.to).map(|m| m.code.as_str());
+    let mods_room = status
+        .mod_members
+        .iter()
+        .find(|m| m.uid == from)
+        .and_then(|m| status.mod_room_index.iter().find(|r| r.code == m.code))
+        .map(OwnModsRoom::of);
+    let room = match (status.members.iter().find(|m| m.uid == from), &mods_room) {
+        (Some(r), _) => InviterRoom::Pplus(r),
+        (None, Some(r)) => InviterRoom::Mods(r),
+        (None, None) => InviterRoom::None,
+    };
+    let to_room = status
+        .members
+        .iter()
+        .find(|m| m.uid == body.to)
+        .map(|m| m.code.as_str())
+        .or_else(|| status.mod_members.iter().find(|m| m.uid == body.to).map(|m| m.code.as_str()));
     let kind = state.social.invite(&from, &body.to, room, to_room, Instant::now())?;
     Ok(Json(json!({"kind": kind.as_str()})))
 }
@@ -873,7 +1034,7 @@ pub async fn room_watcher(state: AppState) {
         match state.mm_status.get().await {
             Ok(s) => {
                 failing = false;
-                state.social.update_rooms(&s.members);
+                state.social.update_rooms(&s.members, mods_rooms_by_uid(&s.mod_members, &s.mod_room_index));
                 state.social.update_queues(queue_states(&s.searching, &s.matched));
             }
             Err(e) => {
@@ -1136,19 +1297,25 @@ mod tests {
         next(&mut ra);
         next(&mut rb);
         let full = room(&a.uid, "KFQB", false);
-        assert_eq!(hub.invite(&a.uid, &b.uid, Some(&full), None, now), Err(SocialError::RoomFull));
+        assert_eq!(hub.invite(&a.uid, &b.uid, InviterRoom::Pplus(&full), None, now), Err(SocialError::RoomFull));
         let open = room(&a.uid, "KFQB", true);
-        assert_eq!(hub.invite(&a.uid, &b.uid, Some(&open), Some("KFQB"), now), Err(SocialError::AlreadyInRoom));
-        assert_eq!(hub.invite(&a.uid, &a.uid, Some(&open), None, now), Err(SocialError::ToSelf));
-        assert_eq!(hub.invite(&a.uid, &b.uid, Some(&open), Some("BCDF"), now), Ok(InviteKind::Room));
+        assert_eq!(
+            hub.invite(&a.uid, &b.uid, InviterRoom::Pplus(&open), Some("KFQB"), now),
+            Err(SocialError::AlreadyInRoom)
+        );
+        assert_eq!(hub.invite(&a.uid, &a.uid, InviterRoom::Pplus(&open), None, now), Err(SocialError::ToSelf));
+        assert_eq!(hub.invite(&a.uid, &b.uid, InviterRoom::Pplus(&open), Some("BCDF"), now), Ok(InviteKind::Room));
         let ev = next(&mut rb);
         assert_eq!(ev["type"], "invite");
         assert_eq!(ev["kind"], "room");
         assert_eq!(ev["from"], a.uid.as_str());
         assert_eq!(ev["room"]["code"], "KFQB");
         assert_eq!(ev["room"]["openSlots"], 2);
-        assert!(matches!(hub.invite(&a.uid, &b.uid, Some(&open), None, now), Err(SocialError::TooFast(_))));
-        hub.invite(&a.uid, &b.uid, Some(&open), None, now + Duration::from_secs(6)).unwrap();
+        assert!(matches!(
+            hub.invite(&a.uid, &b.uid, InviterRoom::Pplus(&open), None, now),
+            Err(SocialError::TooFast(_))
+        ));
+        hub.invite(&a.uid, &b.uid, InviterRoom::Pplus(&open), None, now + Duration::from_secs(6)).unwrap();
         next(&mut rb);
         // Answered once: B declines, A hears it; a second answer finds nothing.
         hub.answer(&b.uid, &a.uid, false, now).unwrap();
@@ -1170,7 +1337,7 @@ mod tests {
         next(&mut ra);
         next(&mut ra);
         next(&mut rb);
-        assert_eq!(hub.invite(&a.uid, &b.uid, None, Some("KFQB"), now), Ok(InviteKind::Direct));
+        assert_eq!(hub.invite(&a.uid, &b.uid, InviterRoom::None, Some("KFQB"), now), Ok(InviteKind::Direct));
         let ev = next(&mut rb);
         assert_eq!(ev, json!({"type": "invite", "from": a.uid, "kind": "direct", "connectCode": a.connect_code}));
         assert_eq!(hub.answer(&a.uid, &b.uid, true, now), Err(SocialError::NoInvite), "only the invitee answers");
@@ -1181,7 +1348,7 @@ mod tests {
             json!({"type": "invite-answer", "by": b.uid, "kind": "direct", "accept": true, "connectCode": b.connect_code})
         );
         // Expired invites can't be answered.
-        hub.invite(&a.uid, &b.uid, None, None, now + Duration::from_secs(6)).unwrap();
+        hub.invite(&a.uid, &b.uid, InviterRoom::None, None, now + Duration::from_secs(6)).unwrap();
         let late = now + INVITE_TTL + Duration::from_secs(7);
         assert_eq!(hub.answer(&b.uid, &a.uid, true, late), Err(SocialError::NoInvite));
     }
@@ -1191,15 +1358,83 @@ mod tests {
         let hub = SocialHub::new(true);
         let now = Instant::now();
         let a = member(1);
-        hub.update_rooms(&[room(&a.uid, "KFQB", true)]);
+        hub.update_rooms(&[room(&a.uid, "KFQB", true)], HashMap::new());
         let (_, mut ra) = hub.connect(a.clone(), now).unwrap();
         assert_eq!(next(&mut ra)["room"]["code"], "KFQB");
-        hub.update_rooms(&[room(&a.uid, "KFQB", true)]);
+        hub.update_rooms(&[room(&a.uid, "KFQB", true)], HashMap::new());
         assert!(ra.try_recv().is_err(), "nothing changed");
-        hub.update_rooms(&[room(&a.uid, "KFQB", false)]);
+        hub.update_rooms(&[room(&a.uid, "KFQB", false)], HashMap::new());
         assert_eq!(next(&mut ra)["room"]["joinable"], false);
-        hub.update_rooms(&[]);
+        hub.update_rooms(&[], HashMap::new());
         assert_eq!(next(&mut ra), json!({"type": "room", "room": null}));
+    }
+
+    fn mods_index(code: &str, players: u8, open: u8) -> PublicModRoom {
+        serde_json::from_value(json!({
+            "code": code, "build": {"hash": "ab".repeat(32), "name": "REX Raturdays TE"},
+            "hostName": "p1", "players": players, "open": open,
+        }))
+        .unwrap()
+    }
+
+    fn mods_member(m: &Member, code: &str) -> ModRoomMember {
+        ModRoomMember { uid: m.uid.clone(), code: code.into(), host: true, name: None }
+    }
+
+    #[test]
+    fn other_games_rooms_reach_their_player() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let (a, b) = (member(1), member(2));
+        let rooms = |players| mods_rooms_by_uid(&[mods_member(&a, "PXPH")], &[mods_index("PXPH", players, 2)]);
+        hub.update_rooms(&[], rooms(1));
+        let (_, mut ra) = hub.connect(a.clone(), now).unwrap();
+        let welcome = next(&mut ra);
+        assert_eq!(welcome["room"], json!(null));
+        assert_eq!(
+            welcome["modsRoom"],
+            json!({"code": "PXPH", "game": "REX Raturdays TE", "players": 1, "open": 2, "joinable": true})
+        );
+        let (_, mut rb) = hub.connect(b.clone(), now).unwrap();
+        assert_eq!(next(&mut rb)["modsRoom"], json!(null), "B is in no room");
+        next(&mut ra);
+        hub.update_rooms(&[], rooms(1));
+        assert!(ra.try_recv().is_err(), "nothing changed");
+        hub.update_rooms(&[], rooms(2));
+        let ev = next(&mut ra);
+        assert_eq!((ev["type"].as_str(), ev["room"]["joinable"].as_bool()), (Some("mods-room"), Some(false)));
+        assert!(rb.try_recv().is_err(), "B's room did not change");
+        hub.update_rooms(&[], HashMap::new());
+        assert_eq!(next(&mut ra), json!({"type": "mods-room", "room": null}));
+    }
+
+    #[test]
+    fn invites_to_other_games_rooms() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let (a, b) = (member(1), member(2));
+        let (_, mut ra) = hub.connect(a.clone(), now).unwrap();
+        let (_, mut rb) = hub.connect(b.clone(), now).unwrap();
+        next(&mut ra);
+        next(&mut ra);
+        next(&mut rb);
+        let full = OwnModsRoom::of(&mods_index("PXPH", 2, 2));
+        assert_eq!(hub.invite(&a.uid, &b.uid, InviterRoom::Mods(&full), None, now), Err(SocialError::RoomFull));
+        let open = OwnModsRoom::of(&mods_index("PXPH", 1, 2));
+        assert_eq!(
+            hub.invite(&a.uid, &b.uid, InviterRoom::Mods(&open), Some("PXPH"), now),
+            Err(SocialError::AlreadyInRoom)
+        );
+        assert_eq!(hub.invite(&a.uid, &b.uid, InviterRoom::Mods(&open), None, now), Ok(InviteKind::Mods));
+        assert_eq!(
+            next(&mut rb),
+            json!({"type": "invite", "from": a.uid, "kind": "mods", "room": {
+                "code": "PXPH", "game": "REX Raturdays TE", "players": 1, "open": 2, "joinable": true,
+            }})
+        );
+        hub.answer(&b.uid, &a.uid, true, now).unwrap();
+        let ev = next(&mut ra);
+        assert_eq!((ev["kind"].as_str(), ev["accept"].as_bool()), (Some("mods"), Some(true)));
     }
 
     fn qp(m: &Member) -> common::rooms::QueuePlayer {

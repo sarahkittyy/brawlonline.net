@@ -3,6 +3,7 @@
 
 #include "Core/WiiRoot.h"
 
+#include <algorithm>
 #include <utility>
 
 #include <optional>
@@ -54,6 +55,9 @@ static bool s_machine_session_nand = false;
 static std::string s_store_root;
 static u64 s_store_title = 0;
 static bool s_store_write_back = false;
+// The store's collect.vff stays (a lobby's host, Machine::KeepsStartSave): the session started
+// from an empty one, and the host's Stage Builder stages, replays and snapshots are its own.
+static bool s_store_keeps_vff = false;
 static std::vector<IOS::HLE::FS::NandRedirect> s_nand_redirects;
 
 // When Temp NAND + Redirects are both active, we need to keep track of where each redirect path
@@ -177,6 +181,67 @@ static bool CopyNandTree(FS::FileSystem* source, FS::FileSystem* dest, const std
   return ok;
 }
 
+// A host folder (a title's `data` folder: a lobby's start save, room-lobby.md) into the NAND
+// directory `nand_dir`, its sub-folders too, in name order at each level; names are Dolphin's
+// escaped host names (Common::EscapeFileName), as the build's store has them. The number of files
+// copied, or nullopt when one could not be.
+static bool CopyHostTreeToNand(const File::FSTEntry& folder, FS::FileSystem* dest,
+                               const std::string& nand_dir, size_t* files)
+{
+  const FS::Modes rw{FS::Mode::ReadWrite, FS::Mode::ReadWrite, FS::Mode::ReadWrite};
+  std::vector<const File::FSTEntry*> children;
+  for (const File::FSTEntry& e : folder.children)
+    children.push_back(&e);
+  std::ranges::sort(children, {}, &File::FSTEntry::virtualName);
+  for (const File::FSTEntry* e : children)
+  {
+    const std::string name = Common::UnescapeFileName(e->virtualName);
+    if (name.empty() || name.size() > 12 || name.find('/') != std::string::npos || name == "." ||
+        name == "..")
+      return false;
+    const std::string path = nand_dir + '/' + name;
+    if (e->isDirectory)
+    {
+      if (dest->CreateDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, path, 0, rw) !=
+              FS::ResultCode::Success ||
+          !CopyHostTreeToNand(*e, dest, path, files))
+        return false;
+      continue;
+    }
+    std::string bytes;
+    if (!File::ReadFileToString(e->physicalName, bytes))
+      return false;
+    const auto file = dest->CreateAndOpenFile(IOS::PID_KERNEL, IOS::PID_KERNEL, path, rw);
+    if (!file || !file->Write(reinterpret_cast<const u8*>(bytes.data()), bytes.size()))
+      return false;
+    ++*files;
+  }
+  return true;
+}
+
+static std::optional<size_t> CopyHostFilesToNand(const std::string& folder, FS::FileSystem* dest,
+                                                 const std::string& nand_dir)
+{
+  // A Wii title's save is at most 16 MB (its NAND quota): anything near twice that is no save.
+  constexpr u64 MAX_SAVE_BYTES = 32ull << 20;
+  const File::FSTEntry tree = File::ScanDirectoryTree(folder, true);
+  // A folder's FSTEntry size counts its entries, not their bytes.
+  const auto bytes = [](const auto& self, const File::FSTEntry& e) -> u64 {
+    u64 n = e.isDirectory ? 0 : e.size;
+    for (const File::FSTEntry& child : e.children)
+      n += self(self, child);
+    return n;
+  };
+  if (tree.children.empty() || bytes(bytes, tree) > MAX_SAVE_BYTES)
+    return std::nullopt;
+  const FS::Modes rw{FS::Mode::ReadWrite, FS::Mode::ReadWrite, FS::Mode::ReadWrite};
+  dest->CreateFullPath(IOS::PID_KERNEL, IOS::PID_KERNEL, nand_dir + '/', 0, rw);
+  size_t files = 0;
+  if (!CopyHostTreeToNand(tree, dest, nand_dir, &files) || files == 0)
+    return std::nullopt;
+  return files;
+}
+
 static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
                                             const BootSessionData& boot_session_data)
 {
@@ -213,14 +278,23 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     }
     s_machine_session_nand = true;
     s_store_title = save_title;
-    s_store_write_back = !Machine::JoinsRunningSession();
+    // A lobby's start (docs/design/room-lobby.md): every player boots with no save of the game and
+    // no Mii data (each player's own would make their machines differ), and the player's store
+    // is left as it is.
+    const bool blank = Machine::StartsBlank();
+    // A lobby's host keeps what its game wrote in the room (name tags, rules), as a room's host did
+    // before lobbies; other starters do not (the save was the host's).
+    s_store_write_back = !Machine::JoinsRunningSession() && (!blank || Machine::KeepsStartSave());
+    // Brawl's collect.vff (Stage Builder stages, replays, snapshots) never went with the start
+    // save: the host's store keeps its own. Every other game's start save was the store's whole.
+    s_store_keeps_vff = blank && (save_title >> 8) == 0x00010000'5253'42ULL;
     const std::string hash = Online::ModsRoom::BuildHash();
     s_store_root = hash.size() >= 16 ?
                        File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) + DIR_SEP :
                        std::string{};
     const std::string data = Common::GetTitleDataPath(save_title);
     bool from_store = false;
-    if (save_title != 0 && !s_store_root.empty())
+    if (save_title != 0 && !s_store_root.empty() && !blank)
     {
       FS::HostFileSystem store(s_store_root);
       const auto files = store.ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
@@ -237,7 +311,7 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
     // A session outside a room (PPR_MACHINE_SESSION, tests) has no store and keeps the save its
     // NAND started with: with none, buttons pressed at Brawl's boot message about it could leave
     // the game stopped there for good.
-    if (save_title != 0 && !from_store && !s_store_root.empty())
+    if (save_title != 0 && !from_store && (!s_store_root.empty() || blank))
     {
       // No save of this build yet: the game makes its own. The session's NAND was seeded with P+'s
       // template save (InitializeWiiRoot), and every Brawl mod uses Brawl's title, so a Brawl build
@@ -247,12 +321,37 @@ static void InitializeDeterministicWiiSaves(FS::FileSystem* session_fs,
       const auto files = session_fs->ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
       for (const std::string& name : files ? *files : std::vector<std::string>{})
         session_fs->Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/' + name);
-      INFO_LOG_FMT(CORE, "Wii Save Init: machine session, no save of {0:016x} in {1} yet{2}",
-                   save_title, s_store_root,
-                   files && !files->empty() ? " (P+'s template save left out)" : "");
+      const char* left_out = files && !files->empty() ? " (P+'s template save left out)" : "";
+      // A lobby's start from the host's save (Machine::BlankStartSave, room-lobby.md; bug report
+      // #461: with no save, Brawl's own rules turned items on in every room): the launcher's
+      // folder of the room's save, the same files on every starter, with an empty collect.vff.
+      // Only the host's goes back to its store (Machine::KeepsStartSave).
+      const std::string start_save = blank ? Machine::BlankStartSave() : std::string{};
+      if (!start_save.empty())
+      {
+        const auto copied = CopyHostFilesToNand(start_save, session_fs, data);
+        if (copied)
+        {
+          INFO_LOG_FMT(CORE, "Wii Save Init: a lobby's start, {0:016x} from the game's save {1} ({2} files)",
+                       save_title, start_save, *copied);
+        }
+        else
+        {
+          WARN_LOG_FMT(CORE, "Wii Save Init: a lobby's start, the game's save {} could not be read: none",
+                       start_save);
+          const auto partial = session_fs->ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
+          for (const std::string& name : partial ? *partial : std::vector<std::string>{})
+            session_fs->Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/' + name);
+        }
+      }
+      else if (blank)
+        INFO_LOG_FMT(CORE, "Wii Save Init: a lobby's start, no save of {0:016x}{1}", save_title, left_out);
+      else
+        INFO_LOG_FMT(CORE, "Wii Save Init: machine session, no save of {0:016x} in {1} yet{2}",
+                     save_title, s_store_root, left_out);
     }
-    if (!CopyNandFile(configured_fs.get(), Common::GetMiiDatabasePath(), session_fs,
-                      Common::GetMiiDatabasePath()))
+    if (!blank && !CopyNandFile(configured_fs.get(), Common::GetMiiDatabasePath(), session_fs,
+                                Common::GetMiiDatabasePath()))
     {
       WARN_LOG_FMT(CORE, "Failed to copy Mii database to the NAND");
     }
@@ -558,7 +657,29 @@ void CleanUpWiiFileSystemContents(const BootSessionData& boot_session_data)
       IOS::HLE::EmulationKernel* ios = Core::System::GetInstance().GetIOS();
       const std::string data = Common::GetTitleDataPath(s_store_title);
       const auto files = ios->GetFS()->ReadDirectory(IOS::PID_KERNEL, IOS::PID_KERNEL, data);
-      if (files && !files->empty())
+      if (files && !files->empty() && s_store_keeps_vff)
+      {
+        // File by file, the store's collect.vff left as it was (one the store lacks goes in).
+        File::CreateFullPath(s_store_root);
+        FS::HostFileSystem store(s_store_root);
+        const FS::Modes rw{FS::Mode::ReadWrite, FS::Mode::ReadWrite, FS::Mode::ReadWrite};
+        store.CreateFullPath(IOS::PID_KERNEL, IOS::PID_KERNEL, data + '/', 0, rw);
+        bool ok = true;
+        for (const std::string& name : *files)
+        {
+          const std::string file = data + '/' + name;
+          const auto meta = ios->GetFS()->GetMetadata(IOS::PID_KERNEL, IOS::PID_KERNEL, file);
+          if (!meta || !meta->is_file)
+            continue;
+          if (name == "collect.vff" && store.GetMetadata(IOS::PID_KERNEL, IOS::PID_KERNEL, file))
+            continue;
+          store.Delete(IOS::PID_KERNEL, IOS::PID_KERNEL, file);
+          ok &= CopyNandFile(ios->GetFS().get(), file, &store, file);
+        }
+        INFO_LOG_FMT(CORE, "Wii FS Cleanup: {0:016x} kept in the build's save {1}, its collect.vff as it was{2}",
+                     s_store_title, s_store_root, ok ? "" : " (incomplete)");
+      }
+      else if (files && !files->empty())
       {
         File::CreateFullPath(s_store_root);
         FS::HostFileSystem store(s_store_root);

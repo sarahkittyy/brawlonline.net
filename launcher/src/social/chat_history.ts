@@ -4,7 +4,8 @@
  * time, newest first, as the player scrolls up.
  *
  * Layout: `<dir>/<own uid>/<their uid>/<n>.jsonl`, one JSON object per line
- * (`{"i": id, "o": 1 when sent, "t": text, "a": unix ms}`), `n` an eight-digit chunk number that
+ * (`{"i": id, "o": 1 when sent, "t": text, "a": unix ms}`; a received line also keeps its signature for a report:
+ * `"q": seq, "s": sig`, and `"r"`, the text as signed, when the cleaner changed it), `n` an eight-digit chunk number that
  * grows. A chunk is closed at CHUNK_BYTES, so a page never reads more than a chunk or two whatever
  * the history's length. Every account on the PC shares one budget (MAX_BYTES, MAX_CHUNKS): over it,
  * the chunk whose newest line is the oldest goes, so the oldest messages are cleared first.
@@ -23,9 +24,12 @@ import path from "path";
 
 import { cleanText } from "./chat_text";
 import { isUid } from "./shared_files";
-import type { ChatLine, HistoryPage } from "./types";
+import type { ChatLine, ChatProof, HistoryPage } from "./types";
 
 const log = electronLog.scope("chat-history");
+
+/** A signed message's text, at most (docs/chat-protocol.md §4). */
+export const MAX_SIGNED_TEXT_BYTES = 300;
 
 /** All accounts' history together, at most. */
 export const MAX_BYTES = 32 * 1024 * 1024;
@@ -71,7 +75,30 @@ export function parseStoredLine(raw: string): ChatLine | undefined {
     return undefined;
   }
   const text = cleanText(v.t.slice(0, 1024));
-  return text ? { id: v.i, own: v.o === 1, text, at: v.a } : undefined;
+  if (!text) {
+    return undefined;
+  }
+  const own = v.o === 1;
+  const proof = own ? undefined : parseProof(v.q, v.s, v.r);
+  return { id: v.i, own, text, at: v.a, ...(proof && { proof }) };
+}
+
+/** A line's signature (stored as `q`, `s`, `r`), or undefined when it has none or it isn't well formed. */
+export function parseProof(seq: unknown, sig: unknown, raw: unknown): ChatProof | undefined {
+  if (typeof seq !== "string" || !/^[1-9]\d{0,15}$/.test(seq) || !Number.isSafeInteger(Number(seq))) {
+    return undefined;
+  }
+  if (typeof sig !== "string" || !/^[0-9a-f]{128}$/.test(sig)) {
+    return undefined;
+  }
+  if (raw === undefined) {
+    return { seq, sig };
+  }
+  if (typeof raw !== "string") {
+    return undefined;
+  }
+  const bytes = Buffer.byteLength(raw, "utf8");
+  return bytes >= 1 && bytes <= MAX_SIGNED_TEXT_BYTES ? { seq, sig, raw } : undefined;
 }
 
 export class ChatHistory {
@@ -159,7 +186,15 @@ export class ChatHistory {
     if (!isUid(me) || !isUid(them) || me === them) {
       return;
     }
-    const data = `${JSON.stringify({ i: line.id, o: line.own ? 1 : 0, t: line.text, a: line.at })}\n`;
+    const p = line.proof;
+    const stored = {
+      i: line.id,
+      o: line.own ? 1 : 0,
+      t: line.text,
+      a: line.at,
+      ...(p && { q: p.seq, s: p.sig, ...(p.raw !== undefined && { r: p.raw }) }),
+    };
+    const data = `${JSON.stringify(stored)}\n`;
     void this.enqueue(async () => {
       try {
         await this.write(me, them, data);

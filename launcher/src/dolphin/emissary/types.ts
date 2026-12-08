@@ -73,6 +73,7 @@ export type EmissaryJob = {
  */
 export type EmissaryStatus =
   | "unavailable" // no release for this platform (an Intel Mac)
+  | "needsNewerCpu" // the release can't run on this processor (Linux without AVX2: host_cpu.ts)
   | "needsDisc" // no valid Brawl disc in Settings > Game
   | "notInstalled"
   | "downloading" // download or unpack (job)

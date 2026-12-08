@@ -17,6 +17,8 @@
 
 #include <fmt/format.h>
 
+#include "Common/Config/Config.h"
+#include "Common/FileUtil.h"
 #include "Common/HookableEvent.h"
 #include "Common/HttpRequest.h"
 #include "Common/Logging/Log.h"
@@ -757,6 +759,33 @@ RankInfo GetRankInfo()
   else if (s_rating || user.GetFetchStatus() == UserFetchStatus::Fetched)
     info.state = RankInfo::State::Ready;
   return info;
+}
+
+void PollLauncherFile(const std::string& online_dir)
+{
+  const std::string path = online_dir + "rank-display.json";
+  if (!File::Exists(path))
+    return;
+  std::string text;
+  const bool read = File::GetSize(path) <= 4096 && File::ReadFileToString(path, text);
+  File::Delete(path, File::IfAbsentBehavior::NoConsoleWarning);
+  picojson::value v;
+  if (!read || !picojson::parse(v, text).empty() || !v.is<picojson::object>())
+  {
+    WARN_LOG_FMT(BRAWLBACK, "rank-display.json unreadable or not a JSON object: ignored");
+    return;
+  }
+  const auto& o = v.get<picojson::object>();
+  const auto version = o.find("version");
+  const auto shown = o.find("shown");
+  if (version == o.end() || !version->second.is<double>() || version->second.get<double>() != 1 ||
+      shown == o.end() || !shown->second.is<bool>())
+  {
+    WARN_LOG_FMT(BRAWLBACK, "rank-display.json: not version 1 with shown: ignored");
+    return;
+  }
+  INFO_LOG_FMT(BRAWLBACK, "launcher: rank {}", shown->second.get<bool>() ? "shown" : "hidden");
+  Config::SetBaseOrCurrent(Config::ONLINE_SHOW_RANK, shown->second.get<bool>());
 }
 
 picojson::object Status()

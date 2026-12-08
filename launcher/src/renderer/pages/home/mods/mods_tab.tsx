@@ -13,6 +13,7 @@ import type {
   ModSaveInfo,
   ModSdCardCheck,
   ModsJoinByCodeResult,
+  ModsJoinResult,
   ModsSdChoice,
   ModsState,
 } from "@dolphin/mods/types";
@@ -35,7 +36,7 @@ import {
   watchBrawlbackRooms,
 } from "@/lib/brawlback/use_brawlback";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
-import { usePlayDialogs } from "@/lib/dolphin/use_play";
+import { usePlay, usePlayDialogs } from "@/lib/dolphin/use_play";
 import { cancelGameDownload, installGame, refreshGames, removeGame, useGames, watchGames } from "@/lib/games/use_games";
 import { useAccount, useIsAdmin } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
@@ -51,13 +52,14 @@ import { AddBuildDialog, formatSaveSummary } from "./add_build_dialog";
 import type { DatabaseCodes } from "./codes_dialog";
 import { CodesDialog } from "./codes_dialog";
 import type { GameItem } from "./game_items";
-import { roomToJoin } from "./game_items";
+import { roomMod, roomToJoin } from "./game_items";
 import { ModsMessages as Messages } from "./mods.messages";
 import type { ModsPublicRooms } from "./mods_view";
-import { ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
+import { JoinWarningDialog, ModsView, SD_BIG_DIFFERENCE_BYTES, SdCardDialog } from "./mods_view";
 
-/** What Home's tile hands the page: the game to pick (a GameItem key). */
-export type OtherGamesLocationState = { game?: string } | null;
+/** What Home's tile hands the page: the game to pick (a GameItem key); an accepted invite: the room to join by its
+ * code (bug report #470). */
+export type OtherGamesLocationState = { game?: string; join?: string } | null;
 
 /** How long a list stays shown while polls fail (as Home > Overview). */
 const STALE_AFTER_MS = 15_000;
@@ -91,6 +93,7 @@ export const ModsTab = React.memo(function ModsTab() {
   const currentUser = useAccount((store) => store.user);
   const userData = useAccount((store) => store.userData);
   const { setActivateOnlineOpen } = usePlayDialogs();
+  const play = usePlay();
   const { showError, showSuccess } = useToasts();
   const isoPath = useSettings((store) => store.settings.isoPath);
   const [state, setState] = useState<ModsState | null>(null);
@@ -130,6 +133,10 @@ export const ModsTab = React.memo(function ModsTab() {
     check: ModSdCardCheck;
     roomName?: string;
   } | null>(null);
+  // Joining loads the host's game (docs/design/room-lobby.md): asked before Dolphin starts.
+  const [warnAsk, setWarnAsk] = useState<
+    (Extract<ModsJoinResult, { outcome: "warning" }> & { search?: boolean }) | null
+  >(null);
   // The Codes dialog (docs/design/room-codes.md): the game, its codes as last kept, its lists.
   const [codesFor, setCodesFor] = useState<string | null>(null);
   const [codes, setCodes] = useState<ModBuildCodes>({ on: [], yours: [] });
@@ -156,8 +163,11 @@ export const ModsTab = React.memo(function ModsTab() {
     watchGames();
     void refreshGames(true);
   }, []);
-  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" } | null>(null);
-  const initialGame = (useLocation().state as OtherGamesLocationState)?.game ?? null;
+  const [starting, setStarting] = useState<{ key: string; action: "play" | "create" | "offline" | "download" } | null>(
+    null,
+  );
+  const location = useLocation();
+  const initialGame = (location.state as OtherGamesLocationState)?.game ?? null;
   useEffect(() => {
     if (brawlbackSignedIn) {
       watchBrawlbackRooms(true);
@@ -179,6 +189,8 @@ export const ModsTab = React.memo(function ModsTab() {
   // The rooms as they are now, for a Play that waited for a download (its own render's list is old by then).
   const latestRooms = useRef(publicRooms);
   latestRooms.current = publicRooms;
+  // The disc the catalog's mods are on (Brawl Online's own Brawl), as the room list matches them.
+  const catalogDisc = state?.builds.find((b) => b.builtIn && !b.catalogId && b.parts)?.parts?.disc ?? null;
 
   useEffect(() => {
     let alive = true;
@@ -270,6 +282,7 @@ export const ModsTab = React.memo(function ModsTab() {
     sdSync?: ModsSdChoice,
     discOnly?: boolean,
     search?: boolean,
+    trustHost?: boolean,
   ) => {
     const result = await modsService.join({
       buildId,
@@ -278,9 +291,12 @@ export const ModsTab = React.memo(function ModsTab() {
       sdSync,
       discOnly,
       ...(search ? { search: true } : {}),
+      ...(trustHost ? { trustHost: true } : {}),
     });
     if (result.outcome === "sd-card") {
       setSdAsk({ buildId: result.buildId, code: result.code, check: result.check, roomName: result.roomName });
+    } else if (result.outcome === "warning") {
+      setWarnAsk({ ...result, ...(search ? { search: true } : {}) });
     }
   };
 
@@ -294,9 +310,25 @@ export const ModsTab = React.memo(function ModsTab() {
       }
       const result = await modsService.joinByCode({ uid, code });
       if (result.outcome === "no-game") {
-        setMissing(result);
+        // A catalog game the player does not have, or has a release behind: its download, then the join, as the room
+        // list's Join does.
+        // The catalog as main has it now (an invite's join runs as the page opens, maybe before it was read).
+        if (result.room && !useGames.getState().state) {
+          await refreshGames(false);
+        }
+        const catalog = useGames.getState().state;
+        const entry = result.room
+          ? roomMod(result.room, catalog?.games ?? [], catalog?.icons, catalogDisc)?.entry
+          : null;
+        if (result.room && entry && entry.status !== "installed") {
+          await installAndJoin(result.room, entry);
+        } else {
+          setMissing(result);
+        }
       } else if (result.outcome === "sd-card") {
         setSdAsk({ buildId: result.buildId, code: result.code, check: result.check, roomName: result.roomName });
+      } else if (result.outcome === "warning") {
+        setWarnAsk(result);
       }
     } catch (err) {
       setError(errorText(err));
@@ -363,6 +395,61 @@ export const ModsTab = React.memo(function ModsTab() {
     }
   };
 
+  /** Download (the panel's button for a catalog game not on this computer): the download alone, Play after it. */
+  const downloadGame = async (item: GameItem) => {
+    if (starting) {
+      return;
+    }
+    setError(null);
+    setStarting({ key: item.key, action: "download" });
+    try {
+      await readyBuild(item.entry, item.build);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  /**
+   * "Play offline" (the games sidebar's right click; Sarah's board, 2026-12-02): the game alone, nothing online, so no
+   * login. Project+ is the Play offline of the sidebar's Play (P+'s own card and save); any other game plays on its
+   * rooms' save (mods_manager.ts playOffline), what is here as it is, a catalog game not here downloaded first.
+   */
+  const playOffline = async (item: GameItem) => {
+    if (starting) {
+      return;
+    }
+    setError(null);
+    if (item.pplus) {
+      await play({ offlineOnly: true, bootGame: true });
+      return;
+    }
+    setStarting({ key: item.key, action: "offline" });
+    try {
+      const build = item.build && !item.missing ? item.build : await readyBuild(item.entry, item.build);
+      if (!build || !mounted.current) {
+        return;
+      }
+      // A file the player picked that is gone: its edit window, as for a room.
+      const files = build.builtIn ? null : await checkFiles(build);
+      if (files && files.missing.length > 0) {
+        openEdit(files.build, undefined, files.missing);
+        return;
+      }
+      setStartingBuildId(build.id);
+      try {
+        await modsService.playOffline(build.id);
+      } finally {
+        setStartingBuildId(null);
+      }
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setStarting(null);
+    }
+  };
+
   // Two searches waiting alone in their own rooms of the same game become one room: main does it
   // (mods_manager.ts findSearchToJoin), as the launcher's window is behind Dolphin's then.
 
@@ -384,6 +471,20 @@ export const ModsTab = React.memo(function ModsTab() {
       setStarting(null);
     }
   };
+
+  // An invite accepted (invite_notifications.tsx): the room joins as a code typed here, once per arrival.
+  const joinAsked = useRef<string | null>(null);
+  useEffect(() => {
+    const join = (location.state as OtherGamesLocationState)?.join;
+    if (!join || joinAsked.current === location.key) {
+      return;
+    }
+    joinAsked.current = location.key;
+    // Off the address, so going back here does not join again.
+    navigate(location.pathname, { replace: true, state: null });
+    void joinCode(join);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   const openGameFolder = (item: GameItem) => {
     const file = item.build?.sdPath ?? item.build?.launcherPath ?? item.build?.discPath;
@@ -409,6 +510,22 @@ export const ModsTab = React.memo(function ModsTab() {
     }
     void start(build, () => joinRoom(ask.buildId, ask.code, choice));
   };
+
+  const onWarnAnswer = (yes: boolean) => {
+    const ask = warnAsk;
+    setWarnAsk(null);
+    const build = ask && state?.builds.find((b) => b.id === ask.buildId);
+    if (!ask || !build || !yes) {
+      return;
+    }
+    void start(build, () => joinRoom(ask.buildId, ask.code, undefined, false, ask.search, true));
+  };
+
+  // The Add a game dialog's codes line: the codesets on a mod's SD card (stable, so the dialog looks once a card).
+  const findCardCodes = useCallback(
+    (sdPath: string, discPath: string) => modsService.cardCodesets(sdPath, discPath),
+    [modsService],
+  );
 
   const onAdd = async (input: ModBuildInput) => {
     try {
@@ -476,11 +593,11 @@ export const ModsTab = React.memo(function ModsTab() {
       discPath: build.discPath,
       launcherPath: build.launcherPath ?? null,
       sdPath: build.sdPath ?? null,
+      cardCodes: build.cardCodes ?? null,
       highlight,
       missing,
       settingsDisc:
         !build.builtIn && !!isoPath && build.discPath === isoPath && build.parts?.disc === BRAWL_NTSC_U_DISC,
-      brawlDisc: isoPath,
     });
     saveFor.current = build.id;
     setSaveInfo("loading");
@@ -650,6 +767,8 @@ export const ModsTab = React.memo(function ModsTab() {
         initialGame={initialGame}
         starting={starting}
         onPlay={(item) => void playGame(item, "play", true)}
+        onPlayOffline={(item) => void playOffline(item)}
+        onDownload={(item) => void downloadGame(item)}
         onCreate={(item, isPublic) => void playGame(item, "create", isPublic)}
         onCancelDownload={cancelGameDownload}
         onDeleteGame={(item) => {
@@ -703,6 +822,7 @@ export const ModsTab = React.memo(function ModsTab() {
         initial={adding}
         onClose={() => setAdding(null)}
         onAdd={onAdd}
+        findCardCodes={findCardCodes}
         save={
           saveInfo && editingId
             ? {
@@ -744,6 +864,14 @@ export const ModsTab = React.memo(function ModsTab() {
         build={sdAsk ? state?.builds.find((b) => b.id === sdAsk.buildId) : null}
         roomName={sdAsk?.roomName}
         onAnswer={onSdAnswer}
+      />
+      <JoinWarningDialog
+        open={warnAsk !== null}
+        hostName={warnAsk?.hostName ?? ""}
+        gameName={warnAsk?.gameName ?? ""}
+        roomName={warnAsk?.roomName}
+        codes={warnAsk?.codes ?? []}
+        onAnswer={onWarnAnswer}
       />
       <Dialog open={missing !== null} onClose={() => setMissing(null)} maxWidth="xs" fullWidth={true}>
         <DialogTitle>{missingGame ? Messages.gameDiffersTitle() : Messages.noMatchingGameTitle()}</DialogTitle>

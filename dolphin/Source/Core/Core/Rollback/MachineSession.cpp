@@ -187,9 +187,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // checksums leave out the disc revision (BRAWL_DISC_REVISION), 4 since a machine image carries
 // what only drawing uses (image version 4), 5 since the JITs no longer merge two time base reads
 // (Jit64::mfspr: the second read is a cycle later), 6 since each pass puts its GameCube pads into
-// the SI's channels at its start (RelatchAtPassStart). Players of different versions refuse each
-// other's joins.
-constexpr int PROTOCOL_VERSION = 6;
+// the SI's channels at its start (RelatchAtPassStart), 7 since a Wii Remote nobody plays does not
+// answer the game's page (WiimoteAnswers), 8 since Sonic Riders Tournament Edition's skinning loop
+// runs in C++ (HLE_RidersSkin). Players of different versions refuse each other's joins.
+constexpr int PROTOCOL_VERSION = 8;
 // The disc revision a Brawl disc leaves in RAM: the only bytes a Rev 1 and a Rev 2 disc leave
 // different (both booted to the same frame and diffed, docs/design/disc-images.md): the disc ID's
 // revision in low memory, in the DVD library's copy and in the game's, and the operand of
@@ -325,6 +326,9 @@ struct PeerLink
   Clock::time_point hello_at{};
   bool link_lost = false;
   Clock::time_point last_connect{};
+  // The endpoint ("host:port") our router was opened toward and when (MayConnect).
+  std::string opened_to;
+  Clock::time_point opened_at{};
   ENetPeer* connecting = nullptr;  // this side's latest connection attempt
   double rtt_ms = -1;
   double min_rtt_ms = -1;  // the lowest rtt_ms of this connection (PickInputDelay)
@@ -550,6 +554,7 @@ struct State
     ENetPeer* peer = nullptr;
     Clock::time_point last{};
     int attempts = 0;
+    Clock::time_point answered{};  // its first answer (MayConnect)
   } probe;
   // Where mm saw this player's probe come from (SetRoom logs it once per change).
   std::string seen_endpoint;
@@ -2048,6 +2053,7 @@ void OnProbeAnswer(ENetPeer* peer, const u8* data, size_t size)
   else if (s.probe.state != "done")
   {
     s.probe.state = "done";
+    s.probe.answered = Clock::now();
     AddLog(fmt::format("endpoint probe answered (attempt {})", s.probe.attempts));
   }
   enet_peer_disconnect(peer, 0);
@@ -2795,6 +2801,55 @@ void SendQueuedSuggestions()
   }
 }
 
+// Who sends first. A Linux-style router (conntrack and masquerade: it keeps the port and lets in
+// only the exact port it sent to) that gets a peer's packet before it has sent anything to that
+// peer leaves an unreplied entry, so its own player's packets to that peer go out from another
+// port, which the peer's router drops; each resend from the peer keeps the entry, so nothing gets
+// through either way for as long as both try (bug report #325, P+ connects; Common::ENet::
+// OpenOurRouter). A joiner learns the room's members at once, but they learn its endpoint only
+// when mm has its probe, about a second later, so its connects always came first and such a host
+// never linked with a joiner behind a router that lets in only the exact port (bug report #473,
+// CASH#795 and DERP#390, 2026-12-04: "no link ... 30 attempts ... 0 hellos" in every Other Games
+// room either of them hosted for the other, while they played P+ rooms together, whose players
+// start at the same time, and Dolphin's own netplay, whose host sends first). Reproduced with two
+// such routers in network namespaces: the old order 0 of 9, this one 9 of 9.
+// Now this side opens its router toward a peer as soon as it has the peer's endpoint (a TTL-2
+// datagram that dies past it), and connects only once the peer can have done the same: a newcomer
+// (the peer known before mm had our endpoint) NEWCOMER_CONNECT_AFTER past the probe's answer, when
+// mm also passes our endpoint to the room; a member who learns of a newcomer
+// MEMBER_CONNECT_AFTER past its open, so the newcomer's own connect, which passes every NAT on its
+// side, goes first. A NAT past this player's router (a carrier-grade NAT) is not opened by the
+// TTL-2 datagram: a member behind one that shuts as above still never links with such a joiner.
+constexpr auto NEWCOMER_CONNECT_AFTER = std::chrono::milliseconds(250);
+constexpr auto MEMBER_CONNECT_AFTER = std::chrono::milliseconds(750);
+
+// Net thread, under net_mutex: opens our router toward a peer whose endpoint is new (once per
+// endpoint), and whether this side may connect to it yet.
+bool MayConnect(PeerLink& p, Clock::time_point now)
+{
+  const std::string to = fmt::format("{}:{}", p.host, p.port);
+  if (p.opened_to != to)
+  {
+    p.opened_to = to;
+    p.opened_at = now;
+    ENetAddress addr{};
+    // Not to a LAN or chosen-network address, nor to this machine (the tests).
+    if (p.internet && enet_address_set_host(&addr, p.host.c_str()) == 0 &&
+        reinterpret_cast<const u8*>(&addr.host)[0] != 127)
+    {
+      addr.port = p.port;
+      Common::ENet::OpenOurRouter(s.host->socket, addr);
+      AddLog(fmt::format("opened our router toward player {} before connecting", p.slot + 1));
+    }
+  }
+  // Until mm has our endpoint, the peer cannot open its router toward us.
+  if (s.probe.state == "probing")
+    return false;
+  if (s.probe.answered != Clock::time_point{} && p.opened_at <= s.probe.answered)
+    return now >= s.probe.answered + NEWCOMER_CONNECT_AFTER;
+  return now >= p.opened_at + MEMBER_CONNECT_AFTER;
+}
+
 // Net thread, under net_mutex: a room member still without a link 10 s and 30 s after it came,
 // once each, with how far this side got, so a joiner that never connects says why in its log
 // (bug report #133: three REX joins with no "peer connected" and nothing else).
@@ -2987,8 +3042,11 @@ void NetThread()
     StepProbe(now);
     for (PeerLink& p : s.peers)
     {
-      if (p.slot < 0 || p.hello || p.host.empty() || now - p.last_connect < std::chrono::seconds(1))
+      if (p.slot < 0 || p.hello || p.host.empty() || !MayConnect(p, now) ||
+          now - p.last_connect < std::chrono::seconds(1))
+      {
         continue;
+      }
       p.last_connect = now;
       // One attempt at a time: a peer that is not there yet (a joiner that has not started)
       // would otherwise collect an attempt a second until the host has no peers left.
@@ -3471,12 +3529,177 @@ void DestroyGekko()
   s.local_handle = -1;
 }
 
+// Adaptive delay (bug report #455; Sarah's board, 2026-12-04): on automatic delay, a PC whose
+// frames come late because of its rollbacks plays up to ADAPTIVE_MAX_EXTRA frames more than the
+// profile picks, and plays them off again once its frames would keep their time with a frame less.
+// A player's own delay takes frames off their own rollbacks (5be143055: time sync runs a player
+// with more delay that many frames behind), so it needs nothing from the other players and changes
+// nothing on their screens. 4-player Sonic Riders TE races re-run a frame in 6-7 ms on a fast PC,
+// against ~2 ms for Brawl, and a slower PC's frames came late on the heaviest tracks ("the 4 player
+// lag on metal city and splash canyon").
+// - A displayed frame counts as late when the rollback before it ended over ADAPTIVE_LATE_MS past
+//   the frame's boundary (BoundarySleep's `due`): the frame then starts, and shows, that late.
+//   Frames late for other reasons (a PC behind without rollbacks, a wait for inputs, a rollback
+//   begun after the boundary) don't count: more delay would not help them.
+// - Raise: ADAPTIVE_RAISE_LATE of ADAPTIVE_RAISE_WINDOW displayed frames late (5% of ~5 s).
+// - Lower: ADAPTIVE_LOWER_WINDOW displayed frames (~30 s) with at most ADAPTIVE_LOWER_LATE late,
+//   and the time before the boundary on 95% of them (the boundary sleep, where a rollback runs)
+//   enough for a rollback a frame deeper than the window's average (none: 1 frame) at the
+//   session's time per frame back (burst_ms_per_frame), and a millisecond. Not the session's
+//   average rollback a frame deeper: with the extra frames rollbacks are few and shallow, and the
+//   average still held the deep ones that raised the delay (a 4-player race whose slow player
+//   recovered: 0 late frames, 8.5 ms before the boundary, and 6 + 3 + 1 ms "needed" kept it up).
+// - After a change, and at an epoch, ADAPTIVE_SETTLE displayed frames go uncounted while time sync
+//   moves this machine to its new frame gap.
+// The extra frames stay across epochs (they are this PC's) and go at the session's start.
+// PPR_MACHINE_ADAPTIVE_DELAY=0: off (A/B).
+constexpr int ADAPTIVE_MAX_EXTRA = 2;
+constexpr double ADAPTIVE_LATE_MS = 4.0;
+constexpr u32 ADAPTIVE_RAISE_WINDOW = 300;
+constexpr u32 ADAPTIVE_RAISE_LATE = 15;
+constexpr u32 ADAPTIVE_LOWER_WINDOW = 1800;
+constexpr u32 ADAPTIVE_LOWER_LATE = 9;
+constexpr u32 ADAPTIVE_SETTLE = 600;
+// The time before the boundary in 0.5 ms bins, the last one 20 ms and over.
+constexpr size_t ADAPTIVE_SLACK_BINS = 41;
+
+struct AdaptiveDelay
+{
+  int extra = 0;
+  int pending = 0;  // +1 or -1, applied at the next Update (ApplyAdaptiveDelay)
+  std::string reason;
+  u32 settle = 0;
+  // The boundary the last wait for frames came to, and the time before it then (negative: behind).
+  bool have_due = false;
+  Clock::time_point due{};
+  double slack_ms = 0;
+  u32 frames = 0, late = 0;    // the raise window
+  u32 lframes = 0, llate = 0;  // the lower window
+  u32 lrollbacks = 0, ldepth = 0;  // its rollbacks and their frames back
+  std::array<u32, ADAPTIVE_SLACK_BINS> slack{};
+};
+AdaptiveDelay s_adaptive;
+
+bool AdaptiveDelayOn()
+{
+  static const bool on = [] {
+    const char* e = std::getenv("PPR_MACHINE_ADAPTIVE_DELAY");
+    return !(e && *e == '0');
+  }();
+  return on;
+}
+
+void ResetAdaptiveWindows(u32 settle)
+{
+  s_adaptive.settle = settle;
+  s_adaptive.frames = s_adaptive.late = s_adaptive.lframes = s_adaptive.llate = 0;
+  s_adaptive.lrollbacks = s_adaptive.ldepth = 0;
+  s_adaptive.slack.fill(0);
+}
+
+// The time before the boundary that `share` of the lower window's frames had at least, in ms.
+double AdaptiveSlackAtLeast(double share)
+{
+  const u32 total = s_adaptive.lframes;
+  if (total == 0)
+    return 0;
+  u32 below = 0;
+  for (size_t i = 0; i < ADAPTIVE_SLACK_BINS; ++i)
+  {
+    below += s_adaptive.slack[i];
+    if (below > (1.0 - share) * total)
+      return i * 0.5;
+  }
+  return (ADAPTIVE_SLACK_BINS - 1) * 0.5;
+}
+
+// At the start of each displayed frame's pass (BeginPass), before the sleep that keeps a frame
+// after a rollback on its schedule; `rollback_frames`: the frames back of the rollback whose
+// re-runs came just before it (0: none), its load from `burst_start`. A rollback that began after the boundary (an input that came late)
+// makes the frame late by more than its own time: only one begun before it counts.
+void AdaptiveDelayFrame(int rollback_frames, Clock::time_point burst_start)
+{
+  const bool after_rollback = rollback_frames > 0;
+  AdaptiveDelay& a = s_adaptive;
+  const bool had_due = std::exchange(a.have_due, false);
+  if (!AdaptiveDelayOn() || s.opts.delay >= 0 || s.opts.synctest > 0 || !had_due ||
+      s.phase != Phase::Running || a.pending != 0)
+  {
+    return;
+  }
+  if (a.settle > 0)
+  {
+    a.settle--;
+    return;
+  }
+  const double late_ms =
+      after_rollback && burst_start <= a.due ?
+          std::chrono::duration<double, std::milli>(Clock::now() - a.due).count() :
+          0;
+  const bool late = late_ms > ADAPTIVE_LATE_MS;
+  a.frames++;
+  a.lframes++;
+  a.late += late;
+  a.llate += late;
+  if (after_rollback)
+  {
+    a.lrollbacks++;
+    a.ldepth += static_cast<u32>(rollback_frames);
+  }
+  a.slack[std::min<size_t>(static_cast<size_t>(std::max(a.slack_ms, 0.0) / 0.5),
+                           ADAPTIVE_SLACK_BINS - 1)]++;
+  if (a.frames >= ADAPTIVE_RAISE_WINDOW)
+  {
+    // PPR_MACHINE_ADAPTIVE_LOG=1: each raise window's count (tests).
+    static const bool log_windows = [] {
+      const char* e = std::getenv("PPR_MACHINE_ADAPTIVE_LOG");
+      return e && *e == '1';
+    }();
+    if (log_windows)
+    {
+      INFO_LOG_FMT(BRAWLBACK,
+                   "machine: adaptive delay: {} of {} frames late after a rollback, {:.1f} ms a "
+                   "rollback, {:.1f} ms a frame back, {:.1f} ms before the boundary on 95% of {}, "
+                   "{} rollbacks {:.2f} deep",
+                   a.late, a.frames, s.burst_ms, s.burst_ms_per_frame, AdaptiveSlackAtLeast(0.95),
+                   a.lframes, a.lrollbacks,
+                   a.lrollbacks ? static_cast<double>(a.ldepth) / a.lrollbacks : 0.0);
+    }
+    if (a.late >= ADAPTIVE_RAISE_LATE && a.extra < ADAPTIVE_MAX_EXTRA)
+    {
+      a.pending = 1;
+      a.reason = fmt::format("{} of {} frames late after a rollback, {:.1f} ms a rollback", a.late,
+                             a.frames, s.burst_ms);
+      ResetAdaptiveWindows(ADAPTIVE_SETTLE);
+      return;
+    }
+    a.frames = a.late = 0;
+  }
+  if (a.lframes >= ADAPTIVE_LOWER_WINDOW)
+  {
+    const double slack95 = AdaptiveSlackAtLeast(0.95);
+    const double depth = a.lrollbacks ? static_cast<double>(a.ldepth) / a.lrollbacks : 0.0;
+    const double needed = (depth + 1) * s.burst_ms_per_frame + 1.0;
+    if (a.extra > 0 && a.llate <= ADAPTIVE_LOWER_LATE && slack95 >= needed)
+    {
+      a.pending = -1;
+      a.reason = fmt::format("{} of {} frames late after a rollback; {:.1f} ms before the boundary "
+                             "on 95%, a rollback {:.1f} frames deep {:.1f} ms",
+                             a.llate, a.lframes, slack95, depth + 1, needed);
+      ResetAdaptiveWindows(ADAPTIVE_SETTLE);
+      return;
+    }
+    a.lframes = a.llate = a.lrollbacks = a.ldepth = 0;
+    a.slack.fill(0);
+  }
+}
+
 // This player's input delay for the GekkoNet session starting now: the set value, else from the
 // round trip to the furthest player in it, by the player's profile as P+ picks it
-// (Gprb::Session::ProfileInputDelay, without P+'s agreement between players); none
-// measured (no other player yet): P+'s default. Each connection's lowest round trip: a join's
-// machine image has just been sent when an epoch starts, and the inputs waiting behind it are still
-// in ENet's mean round trip.
+// (Gprb::Session::ProfileInputDelay, without P+'s agreement between players), and the adaptive
+// delay's extra frames (AdaptiveDelayFrame); none measured (no other player yet): P+'s default.
+// Each connection's lowest round trip: a join's machine image has just been sent when an epoch
+// starts, and the inputs waiting behind it are still in ENet's mean round trip.
 int PickInputDelay(double* rtt_ms)
 {
   *rtt_ms = -1;
@@ -3490,8 +3713,16 @@ int PickInputDelay(double* rtt_ms)
         *rtt_ms = std::max(*rtt_ms, p.min_rtt_ms);
     }
   }
-  return Gprb::Session::ProfileInputDelay(AutoDelayLevel(s.opts.delay),
-                                          Gprb::Session::GameRoundTrip(*rtt_ms));
+  const int delay = Gprb::Session::ProfileInputDelay(AutoDelayLevel(s.opts.delay),
+                                                     Gprb::Session::GameRoundTrip(*rtt_ms));
+  return std::min(delay + s_adaptive.extra, Gprb::Session::MAX_INPUT_DELAY);
+}
+
+// The log line's note for the adaptive delay's extra frames.
+std::string AdaptiveNote()
+{
+  return s_adaptive.extra > 0 ? fmt::format(", {} more for this PC's rollbacks", s_adaptive.extra) :
+                                std::string{};
 }
 
 // A Wii Remote at rest, no extension (the struct has no assignment).
@@ -3608,6 +3839,8 @@ bool CreateGekko()
     }
     double rtt = -1;
     s.input_delay = PickInputDelay(&rtt);
+    // A new GekkoNet session (the start, an epoch): time sync settles before frames count again.
+    ResetAdaptiveWindows(ADAPTIVE_SETTLE);
     {
       const char* env = std::getenv("PPR_MACHINE_LATE_INPUT");
       s.late_input = env && env[0] == '1';  // off unless PPR_MACHINE_LATE_INPUT=1 (the boundary sleep took its place)
@@ -3622,7 +3855,8 @@ bool CreateGekko()
     AddLog(
         s.opts.delay >= 0 ? fmt::format("input delay {} (set)", s.input_delay) :
         rtt < 0           ? fmt::format("input delay {} (auto, no round trip yet)", s.input_delay) :
-                  fmt::format("input delay {} (auto, round trip {:.0f} ms)", s.input_delay, rtt));
+                  fmt::format("input delay {} (auto, round trip {:.0f} ms{})", s.input_delay, rtt,
+                              AdaptiveNote()));
     gekko_set_disconnect_timeout(s.gekko, DISCONNECT_TIMEOUT_MS);
     static const Input unplugged{};
     gekko_set_disconnected_input(s.gekko, unplugged.data());
@@ -4500,8 +4734,26 @@ void ApplyRequestedDelay()
   AddLog(requested >= 0 ? fmt::format("input delay {} -> {} (set)", s.input_delay, delay) :
          rtt < 0 ? fmt::format("input delay {} -> {} (auto, no round trip yet)", s.input_delay,
                                delay) :
-                   fmt::format("input delay {} -> {} (auto, round trip {:.0f} ms)", s.input_delay,
-                               delay, rtt));
+                   fmt::format("input delay {} -> {} (auto, round trip {:.0f} ms{})", s.input_delay,
+                               delay, rtt, AdaptiveNote()));
+  s.input_delay = delay;
+  gekko_set_local_delay(s.gekko, s.local_handle, static_cast<unsigned char>(GekkoDelayFor(delay)));
+}
+
+// The adaptive delay's decision (AdaptiveDelayFrame), applied as a requested delay is.
+void ApplyAdaptiveDelay()
+{
+  const int step = std::exchange(s_adaptive.pending, 0);
+  if (step == 0 || s.opts.delay >= 0 || !s.gekko || s.opts.synctest > 0 || s.local_handle < 0)
+    return;
+  s_adaptive.extra = std::clamp(s_adaptive.extra + step, 0, ADAPTIVE_MAX_EXTRA);
+  double rtt = -1;
+  const int delay = PickInputDelay(&rtt);
+  if (delay == s.input_delay)
+    return;
+  AddLog(fmt::format("input delay {} -> {} (auto, {} for this PC's rollbacks: {})", s.input_delay,
+                     delay, s_adaptive.extra > 0 ? fmt::format("{} more", s_adaptive.extra) : "none more",
+                     s_adaptive.reason));
   s.input_delay = delay;
   gekko_set_local_delay(s.gekko, s.local_handle, static_cast<unsigned char>(GekkoDelayFor(delay)));
 }
@@ -4515,6 +4767,7 @@ void Update(Core::System& system)
   TakeSuggestions();
   gekko_network_poll(s.gekko);
   ApplyRequestedDelay();
+  ApplyAdaptiveDelay();
   {
     const int target = gekko_current_frame(s.gekko) + GekkoDelayFor(s.input_delay);
     if (s.late_input && gekko_local_input_frame(s.gekko, s.local_handle) >= target)
@@ -7427,8 +7680,8 @@ std::string JoinNoLinkStep(Clock::time_point now, std::vector<std::string>* noti
   if (given_up.empty() && !unlinked.empty())
   {
     const auto left = std::chrono::ceil<std::chrono::seconds>(NO_LINK_LIMIT - longest);
-    *waiting = fmt::format("Can't connect to {} yet. Joining waits for it: {} s left.",
-                           fmt::join(unlinked, ", "), left.count());
+    *waiting = fmt::format("Can't connect to {} yet: {} s left.", fmt::join(unlinked, ", "),
+                           left.count());
   }
   if (!given_up.empty())
   {
@@ -7440,10 +7693,10 @@ std::string JoinNoLinkStep(Clock::time_point now, std::vector<std::string>* noti
   {
     const auto choice = static_cast<SDSyncChoice>(s.sd_sync.choice.load());
     notices->push_back(fmt::format(
-        "Can't connect to {} yet. {}", fmt::join(shown, ", "),
+        "Can't connect to {} yet.{}", fmt::join(shown, ", "),
         choice == SDSyncChoice::Yes || choice == SDSyncChoice::Overwrite ?
-            "The SD card download starts once connected." :
-            "Joining waits for it."));
+            " The SD card download starts once connected." :
+            ""));
   }
   return "";
 }
@@ -7989,6 +8242,9 @@ Wait WaitForFrames(Core::System& system)
     if (const auto due = ct.ScheduledHostTime())
     {
       const Clock::time_point now = Clock::now();
+      s_adaptive.have_due = true;
+      s_adaptive.due = *due;
+      s_adaptive.slack_ms = std::chrono::duration<double, std::milli>(*due - now).count();
       if (*due > now)
       {
         s.boundary_due = *due;
@@ -8448,6 +8704,7 @@ void BeginPass(Core::System& system)
     }
   }
   const bool after_rollback = !s.resim && s.burst_frames > 0;
+  const int rollback_frames = after_rollback ? s.burst_frames : 0;
   if (after_rollback)
   {
     const double ms =
@@ -8456,6 +8713,8 @@ void BeginPass(Core::System& system)
     s.burst_ms += (ms - s.burst_ms) * BURST_AVERAGE_WEIGHT;
     s.burst_frames = 0;
   }
+  if (!s.resim)
+    AdaptiveDelayFrame(rollback_frames, s.burst_start);
   if (!s.resim)
   {
     LatOnForwardPass(s.current_frame);
@@ -8946,6 +9205,8 @@ bool Arm(const Options& options, std::string* error)
     link.host = p.host;
     link.port = p.port;
     link.late = p.late;
+    link.code = p.code;
+    link.name = p.name;
     link.ips = ResolveIps({&p.host});
     if (!p.late && !options.join)
       s.players |= 1u << p.slot;
@@ -8995,6 +9256,7 @@ bool Arm(const Options& options, std::string* error)
   s.burst_frames = 0;
   s.burst_ms_per_frame = BURST_MS_PER_FRAME_START;
   s.burst_ms = BURST_MS_START;
+  s_adaptive = {};
   s.load_mismatches = 0;
   s.desyncs = s.saves = 0;
   s.last_desync_frame = -1;
@@ -9091,6 +9353,21 @@ void RecheckEnvironment()
 bool JoinsRunningSession()
 {
   return IsArmed() && s.opts.join;
+}
+
+bool StartsBlank()
+{
+  return IsArmed() && s.opts.fresh_saves;
+}
+
+std::string BlankStartSave()
+{
+  return StartsBlank() ? s.opts.start_save : std::string{};
+}
+
+bool KeepsStartSave()
+{
+  return !BlankStartSave().empty() && s.opts.keep_save;
 }
 
 bool IsArmed()
@@ -9257,6 +9534,17 @@ void SetRoom(int local_slot, const std::vector<RoomMember>& members)
       // leaving, the one left to decide in its place would have).
       const bool joiner_keeps =
           s.opts.join && !LocalPlays() && p.peer && p.hello && !p.late && !p.left;
+      // A lobby's starter (docs/design/room-lobby.md) that left the room before its game ever
+      // said hello: the others' session starts without it instead of waiting for it until it
+      // gives up on everyone.
+      if (p.slot >= 0 && Plays(slot) && !p.hello && s.phase == Phase::Connecting)
+      {
+        AddLog(fmt::format("room: player {} ({}) left before its game connected; starting without it",
+                           slot + 1, p.code));
+        s.players &= ~(1u << slot);
+        ForgetLink(p);
+        continue;
+      }
       if (p.slot >= 0 && !Plays(slot) && joiner_keeps && !p.room_gone)
       {
         p.room_gone = true;
@@ -9880,6 +10168,19 @@ void MotorCommand(int port, u32 type)
   if (port != s.opts.local_slot || IsResimulationPass())
     return;
   SetLocalMotor(type == 1);
+}
+
+// A Wii Remote that is off does not answer the console's page: the connection times out. Before
+// (bug report #472, 2026-12-04, Wii Party in a room), every emulated Wii Remote answered, so a game
+// that pages its paired remotes connected one nobody played (yet), and the next pass's
+// SyncWiimotes unplugged it again: "Wii Remote 2 connected from emulated software" and "Wii Remote
+// 2 disconnected" over and over on screen. The same frame on every machine, re-runs too (the
+// latched input); a guest-visible change (PROTOCOL_VERSION 7).
+bool WiimoteAnswers(int index)
+{
+  if (!IsArmed() || index < 0 || index >= MAX_PLAYERS)
+    return true;
+  return (s.latched[index][0] & INPUT_WIIMOTE_CONNECTED) != 0;
 }
 
 bool GetWiimote(int index, WiimoteEmu::DesiredWiimoteState* state)

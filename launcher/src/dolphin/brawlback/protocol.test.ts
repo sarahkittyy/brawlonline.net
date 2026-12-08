@@ -102,6 +102,25 @@ describe("the launch ticket", () => {
     expect(off.session_fingerprint).toBe(CLIENT_FINGERPRINT);
   });
 
+  it("carries the player's own Delay outside the fingerprint, and none while their Dolphin picks it", () => {
+    const of = (delay?: number | null) =>
+      launchTicket({
+        match,
+        paths,
+        video,
+        geckoCodes: Buffer.from(CODES),
+        codesHashing: "windows-1.0.0",
+        saveReplays: true,
+        delay,
+      });
+    expect(of(4).input_delay_override).toBe(4);
+    expect(of(0).input_delay_override).toBe(0);
+    expect("input_delay_override" in of(null)).toBe(false);
+    expect("input_delay_override" in of()).toBe(false);
+    // A player's own (lib.rs session_fingerprint_excludes_local_settings): a peer with another delay still plays.
+    expect(of(4).session_fingerprint).toBe(CLIENT_FINGERPRINT);
+  });
+
   it("carries the match, the files and no fields of its own", () => {
     const ticket = launchTicket({
       match,

@@ -4,7 +4,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { CatalogGame, CatalogIcon, CatalogSource } from "./types";
+import type { CardCodeset } from "../mods/types";
+import type { CatalogGame, CatalogIcon, CatalogSave, CatalogSource } from "./types";
 
 /** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
 export const CATALOG_FORMAT = 1;
@@ -15,6 +16,11 @@ const MAX_PARTS = 256;
 const MAX_ICONS = 500;
 const MAX_SOURCES = 8;
 const MAX_ARCHIVE_BYTES = 128 * 1024 ** 3;
+/** A Wii game's save is at most 16 MiB of NAND; a catalog's is never near these. */
+const MAX_SAVE_FILES = 64;
+const MAX_SAVE_BYTES = 64 * 1024 ** 2;
+/** A save's file name: a file of the title's `data` folder, never a path. */
+const SAVE_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown, max: number): string | null =>
@@ -63,9 +69,66 @@ function parseSources(v: unknown): CatalogSource[] {
   return sources;
 }
 
-/** One game of the catalog, or null when a part of it is missing or out of bounds (the game is left out). */
+/** A game's save (`save`), or null when it is out of bounds or has no banner (the game is kept, without it). */
+function parseSave(v: unknown, base: string): CatalogSave | null {
+  if (!isObject(v) || !Array.isArray(v.files) || v.files.length === 0 || v.files.length > MAX_SAVE_FILES) {
+    return null;
+  }
+  const url = fileUrl(v, base);
+  const bytes = count(v.bytes, MAX_SAVE_BYTES);
+  const sha256 = hex(v.sha256, 64);
+  const files: CatalogSave["files"] = [];
+  let total = 0;
+  for (const f of v.files) {
+    const name = isObject(f) ? text(f.name, 64) : null;
+    const size = isObject(f) ? count(f.bytes, MAX_SAVE_BYTES) : null;
+    if (!name || !SAVE_NAME.test(name) || size === null || files.some((g) => g.name === name)) {
+      return null;
+    }
+    total += size;
+    files.push({ name, bytes: size });
+  }
+  // Brawl takes a save without its banner for a broken one, and deletes it.
+  if (!url || !bytes || !sha256 || total > MAX_SAVE_BYTES || !files.some((f) => f.name === "banner.bin")) {
+    return null;
+  }
+  return { url, bytes, sha256, files };
+}
+
+/** A card-only game's codes on its card (`cardCodes`: paths in the card), or null. */
+function parseCardCodes(v: unknown): CardCodeset | null {
+  if (!isObject(v)) {
+    return null;
+  }
+  const inCard = (p: string | null) => !!p && p.startsWith("/") && !p.split("/").includes("..");
+  const gct = text(v.gct, 200);
+  const config = v.config === undefined || v.config === null ? null : text(v.config, 200);
+  if (!inCard(gct) || (v.config !== undefined && v.config !== null && !inCard(config))) {
+    return null;
+  }
+  return { gct: gct!, config };
+}
+
+/** What a card-only game's entry is read with in place of a launcher (it is taken out again). */
+const CARD_ONLY = { name: "card-only.dol", bytes: 0, sha256: "0".repeat(64), file: "card-only.dol" };
+
+/** One game of the catalog, or null when a part of it is missing or out of bounds (the game is left out). A game
+ * without a launcher is a mod that is only an SD card (docs/design/sd-only-mods.md): its codes from its card, our
+ * store's pack its only download. */
 function parseGame(v: unknown, base: string): CatalogGame | null {
-  if (!isObject(v) || !isObject(v.launcher) || !isObject(v.card) || !isObject(v.card.index)) {
+  if (!isObject(v) || !isObject(v.card) || !isObject(v.card.index)) {
+    return null;
+  }
+  if (v.launcher === undefined) {
+    const cardCodes = parseCardCodes(v.cardCodes);
+    const game = cardCodes ? parseGame({ ...v, launcher: CARD_ONLY, sources: undefined }, base) : null;
+    if (!game || game.card.parts.length === 0) {
+      return null;
+    }
+    const { launcher: _none, ...rest } = game;
+    return { ...rest, cardCodes: cardCodes! };
+  }
+  if (!isObject(v.launcher)) {
     return null;
   }
   // The id names a folder on the player's disk.
@@ -130,6 +193,7 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
   const artUrl = isObject(v.art) ? fileUrl(v.art, base) : null;
   const tagline = text(v.tagline, 60);
   const root = hex(v.card.root, 64);
+  const save = v.save === undefined ? null : parseSave(v.save, base);
   return {
     id,
     name,
@@ -151,6 +215,7 @@ function parseGame(v: unknown, base: string): CatalogGame | null {
       parts,
     },
     ...(sources.length > 0 ? { sources } : {}),
+    ...(save ? { save } : {}),
   };
 }
 

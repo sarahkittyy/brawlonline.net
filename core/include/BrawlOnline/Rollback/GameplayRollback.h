@@ -303,6 +303,13 @@ std::optional<PadSlots> PadsInjectedFor(u32 frame);
 // Directly provide the slots the next loop tops and pad-thread reads use (session mode).
 void PadsSetCurrent(u32 port_mask, const PadSlots& slots);
 void PadsClearCurrent();
+// After a network session's end inside the match (game set: "GAME!" still plays, in slow
+// motion, and the fighters still take input): until the match scene ends or a session sets
+// slots again, the local controller (`local_pad`, 0-7) keeps playing in-game port `port` and
+// every other port of the last slots stands still (its controller kept, no buttons, sticks
+// centred). Without it the game read this machine's controllers by controller port: a player on
+// controller port 1 who plays P2 drove P1's fighter (bug report #487).
+void PadsKeepLocalAfterEnd(int local_pad, int port);
 u32 PadsInjectedCount();
 
 // ---------------------------------------------------------------------------------------------

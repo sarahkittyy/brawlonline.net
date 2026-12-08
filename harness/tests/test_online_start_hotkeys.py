@@ -1,21 +1,25 @@
 """Start-of-match hotkeys online: P+ Samus starts in ice mode when the side taunt is held during
 her entrance (PM 3.6). Players reported it never worked online.
 
-The game reads such holds while the fighters enter (game frames ~2-122), all before the session's
-start_frame (120), when no input of the match can be taken: every port ran neutral there. Now each
-machine samples its player's held buttons when it reaches the first barrier (the match appears
-after the load), the host fixes every port's buttons once all are in and the joiners take them with
-its sync block, and every machine runs the countdown with them (GameplaySession.cpp
-CountdownSlots; docs/gameplay-rollback-status.md Phase 27).
+The game reads such holds while the fighters enter (game frames ~2-124), mostly before the
+session's start_frame (120), when no input of the match can be taken: every port ran neutral there.
+Now each machine samples its player's held buttons when it reaches the first barrier (the match
+appears after the load), the host fixes every port's buttons once all are in and the joiners take
+them with its sync block, and every machine runs the countdown with them (GameplaySession.cpp
+CountdownSlots; docs/gameplay-rollback-status.md Phase 27). P2's entry in a 1v1 reads them at about
+game frame 117-124, past the countdown, where its player's first GekkoNet inputs are neutral: so
+every port's hold is also kept up to game frame 140 (HoldsAfterCountdown, bug report #486: P2 never
+got ice mode).
 
-A Direct game, Samus against Samus: A (the host) holds D-pad right from its search through the
-load, B holds nothing. After GO both forward smash: A's must be ice, B's fire, on both machines
-(screenshots), with every confirmed frame agreeing. Then a fresh Dolphin plays A's replay of the
-game back (the countdown's buttons are in its SETP) with every frame's checksum equal to the
-recorded one, and shows the same smashes.
+A Direct game, Samus against Samus: the player in port `holder` holds D-pad right from the stage
+select through the load, the other holds nothing. After GO both forward smash: the holder's must be
+ice, the other's fire, on both machines (screenshots), with every confirmed frame agreeing. Then a
+fresh Dolphin plays the holder's replay of the game back (the countdown's buttons are in its SETP,
+the kept holds in its inputs) with every frame's checksum equal to the recorded one, and shows the
+same smashes.
 
-Screenshots: run/artifacts/game-bridge/start-hotkeys/ (live), run/artifacts/replays/start-hotkeys/
-(playback).
+Screenshots: run/artifacts/game-bridge/start-hotkeys-p<holder>/ (live),
+run/artifacts/replays/start-hotkeys-p<holder>/ (playback).
 """
 
 from __future__ import annotations
@@ -49,11 +53,6 @@ def _pick_samus(g: Game) -> None:
     B.step(g.c, 10)
 
 
-def _hold_side_taunt(g: Game) -> None:
-    """From A's search on (before B's search starts the game) through the load: D-pad right."""
-    g.c.pad_set(0, buttons=["DRIGHT"])
-
-
 def _log(g: Game) -> str:
     return (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
 
@@ -65,9 +64,11 @@ def _countdown_buttons(g: Game) -> list[int]:
 
 
 def _smash_and_shoot(g: Game, frame_of: Callable[[], int], prefix: str) -> None:
-    """Forward smash (C-stick right) at SMASH_FRAME, screenshots during it."""
+    """Forward smash (the C-stick the way its fighter faces) at SMASH_FRAME, screenshots during it."""
     _wait(lambda: frame_of() >= SMASH_FRAME, 60, f"{g.name}: frame {SMASH_FRAME}")
-    g.c.pad_script(0, [PadInput(c=(255, 128), hold=6), PadInput(hold=1)])
+    port = online_set.local(g.c)["local_port"]
+    me = next(p for p in B.read_players(g.c.read_mem) if p.port == port)
+    g.c.pad_script(0, [PadInput(c=(255 if (me.facing or 1) > 0 else 0, 128), hold=6), PadInput(hold=1)])
     last = 0
     for off in SHOT_OFFSETS:
         g.steps(f"wait {off - last}")
@@ -75,22 +76,31 @@ def _smash_and_shoot(g: Game, frame_of: Callable[[], int], prefix: str) -> None:
         g.shot(f"{prefix}-fsmash-{off:02d}")
 
 
+@pytest.mark.parametrize("holder", [0, 1], ids=["p1-holds", "p2-holds"])
 def test_samus_starts_in_ice_mode_online(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
-                                         gpu_backend: str) -> None:
-    a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "start-hotkeys", ("ivy", "flint"),
-                                   stocks=1, on_css=(_pick_samus, _pick_samus),
-                                   after_first_search=_hold_side_taunt)
+                                         gpu_backend: str, holder: int) -> None:
+    g1, g2, _, _ = _connected_direct(backend, dolphin, gpu_backend, f"start-hotkeys-p{holder + 1}",
+                                     ("ivy", "flint"), stocks=1, on_css=(_pick_samus, _pick_samus),
+                                     pick_game_1=False)
+    # A: the player in port `holder` (whoever searched first is not always P1), from the stage
+    # select through the load.
+    a, b = (g1, g2) if online_set.local(g1.c)["local_port"] == holder else (g2, g1)
+    a.c.pad_set(0, buttons=["DRIGHT"])
+    online_set.random_pick_where_anyone_picks([g1, g2], 1)
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
                     "the match to run on both")
     a.c.pad_set(0)   # released once the countdown's buttons are fixed (before GO: no side taunt)
     host, join = (a, b) if online_set.local(a.c)["local_port"] == 0 else (b, a)
     port_a = online_set.local(a.c)["local_port"]
     port_b = online_set.local(b.c)["local_port"]
+    assert port_a == holder, (port_a, holder)
     for g in (a, b):
         held = _countdown_buttons(g)
         print(g.name, "countdown buttons", [hex(v) for v in held])
         assert held[port_a] & DPAD_RIGHT, (g.name, held)
         assert held[port_b] == 0, (g.name, held)
+        # Kept past the countdown (P2's entry reads them at game frames 117-124), on both.
+        assert re.search(r"gprb: countdown buttons .*, kept until game frame 140", _log(g)), g.name
     assert _countdown_buttons(a) == _countdown_buttons(b)
 
     def frame(g: Game) -> Callable[[], int]:
@@ -119,7 +129,7 @@ def test_samus_starts_in_ice_mode_online(backend: OnlineBackend, dolphin: Callab
     for g in (a, b):
         g.c.mm_cancel()
 
-    v = _viewer(dolphin, backend, gpu_backend, "start-hotkeys")
+    v = _viewer(dolphin, backend, gpu_backend, f"start-hotkeys-p{holder + 1}")
     v.c.call("replay_play", path=str(fa.path), hold_at_end=True)
     _wait(lambda: _status(v)["started"], 240, "the replay's match to start")
     _wait(lambda: _status(v)["shown"] >= smash + 60, 240, "the smashes played")

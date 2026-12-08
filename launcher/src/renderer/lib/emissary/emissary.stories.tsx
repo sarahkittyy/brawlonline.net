@@ -53,6 +53,15 @@ const files = { bytes: 7_296_000_000 };
 
 const states: Record<string, EmissaryState> = {
   unavailable: { ...base, status: "unavailable", supported: false, latest: null, downloadBytes: 0 },
+  // Linux without AVX2 (bug report #489), installed before this launcher said so: Remove stays.
+  needsNewerCpu: {
+    ...base,
+    status: "needsNewerCpu",
+    supported: false,
+    latest: null,
+    downloadBytes: 0,
+    installed: installed("v0.7.12"),
+  },
   needsDisc: { ...base, status: "needsDisc", discReady: false },
   notInstalled: base,
   downloading: {
@@ -145,6 +154,7 @@ const card =
     );
 
 export const CardUnavailable = card(states.unavailable);
+export const CardNeedsNewerCpu = card(states.needsNewerCpu);
 export const CardNeedsDisc = card(states.needsDisc);
 export const CardNotInstalled = card(states.notInstalled);
 export const CardDownloading = card(states.downloading);
@@ -179,6 +189,7 @@ export const PlayWithDolphinNotInstalled = choice("dolphin", states.notInstalled
 export const PlayWithEmissaryReady = choice("emissary", states.ready);
 export const PlayWithNeedsDisc = choice("dolphin", states.needsDisc);
 export const PlayWithUnavailable = choice("dolphin", states.unavailable);
+export const PlayWithNeedsNewerCpu = choice("emissary", states.needsNewerCpu);
 export const PlayWithReleaseWithoutOnline = choice("emissary", states.offlineOnly);
 export const PlayWithWhileGameOpen = choice("emissary", states.ready, true);
 
@@ -193,6 +204,7 @@ export const PlayDownloadsTheUpdateFirst = () => (
 const fallbacks: EmissaryFallback[] = [
   { reason: "noOnline" },
   { reason: "status", status: "needsFiles" },
+  { reason: "status", status: "needsNewerCpu" },
   { reason: "updateFailed", message: "Could not download EmissaryRecomp: HTTP 503" },
 ];
 

@@ -15,6 +15,7 @@
 #include "Common/FileUtil.h"
 
 #include "Core/AchievementManager.h"
+#include "Core/CardCodes.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/SessionSettings.h"
 #include "Core/Core.h"
@@ -255,13 +256,27 @@ void RunCodeHandler(const Core::CPUThreadGuard& guard)
       // fixed within 1 frame of the last error.
       if (s_active_codes.empty() || s_code_handler_installed == Installation::Failed)
         return;
-      s_code_handler_installed = InstallCodeHandlerLocked(guard);
+      // With a codeset from the SD card the handler is the card's: these codes go after its own.
+      if (CardCodes::IsInstalled())
+      {
+        s_code_handler_installed = CardCodes::AppendCodes(guard, s_active_codes) ?
+                                       Installation::Installed :
+                                       Installation::Failed;
+      }
+      else
+      {
+        s_code_handler_installed = InstallCodeHandlerLocked(guard);
+      }
 
       // A warning was already issued for the install failing
       if (s_code_handler_installed != Installation::Installed)
         return;
     }
   }
+
+  // The card's hook in the game runs the handler (CardCodes.cpp), not the VI.
+  if (CardCodes::IsInstalled())
+    return;
 
   auto& ppc_state = guard.GetSystem().GetPPCState();
 

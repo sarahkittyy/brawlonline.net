@@ -37,14 +37,6 @@ public:
   bool Read(u64 offset, u64 nbytes, u8* out_ptr) override;
 
 private:
-  WbfsFileReader(File::DirectIOFile file, const std::string& path = "");
-
-  void OpenAdditionalFiles(const std::string& path);
-  bool AddFileToList(File::DirectIOFile file);
-  bool ReadHeader();
-
-  File::DirectIOFile& SeekToCluster(u64 offset, u64* available);
-  bool IsGood() const { return m_good; }
   struct FileEntry
   {
     FileEntry(File::DirectIOFile file_, u64 base_address_, u64 size_)
@@ -57,14 +49,27 @@ private:
     u64 size;
   };
 
+  WbfsFileReader(File::DirectIOFile file, const std::string& path);
+  // A copy of every part of a split image (game.wbfs, game.wbf1, ...), all of them added before
+  // the header is read: the header's size check is of the whole image.
+  explicit WbfsFileReader(const std::vector<FileEntry>& files);
+
+  void Initialize();
+  void OpenAdditionalFiles(const std::string& path);
+  bool AddFileToList(File::DirectIOFile file);
+  bool ReadHeader();
+
+  File::DirectIOFile& SeekToCluster(u64 offset, u64* available);
+  bool IsGood() const { return m_good; }
+
   std::vector<FileEntry> m_files;
 
-  u64 m_size;
+  u64 m_size = 0;
 
-  u64 m_hd_sector_size;
-  u64 m_wbfs_sector_size;
-  u64 m_wbfs_sector_count;
-  u64 m_disc_info_size;
+  u64 m_hd_sector_size = 0;
+  u64 m_wbfs_sector_size = 0;
+  u64 m_wbfs_sector_count = 0;
+  u64 m_disc_info_size = 0;
 
 #pragma pack(1)
   struct WbfsHeader
@@ -75,13 +80,13 @@ private:
     u8 wbfs_sector_shift;
     u8 padding[2];
     u8 disc_table[500];
-  } m_header;
+  } m_header{};
 #pragma pack()
 
   std::vector<u16> m_wlba_table;
-  u64 m_blocks_per_disc;
+  u64 m_blocks_per_disc = 0;
 
-  bool m_good;
+  bool m_good = false;
 };
 
 }  // namespace DiscIO

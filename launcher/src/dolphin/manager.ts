@@ -94,8 +94,9 @@ import {
 } from "./install/pplus_versions";
 import { installPluginOnSdCard, loadPlugin, SdCardInUseError } from "./install/sd_card";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
+import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
 import { findModTextures } from "./mods/mod_textures";
-import type { ModsRoomArg } from "./mods/mods_args";
+import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
 import { clearModRoomFiles } from "./mods/room_files";
 import { clearTemplateSeededSaves } from "./mods/template_saves";
@@ -557,6 +558,32 @@ export class DolphinManager {
    * and deletes. Its Dolphin.ini has it already. Written when nothing runs too: the next game reads
    * the same value from Dolphin.ini anyway.
    */
+  /** Settings > Appearance > Show Ranking for a running game (core: Online/Ranked.h PollLauncherFile). */
+  async sendRankDisplayToGame(shown: boolean): Promise<void> {
+    if (!this.netplayDolphinInstance) {
+      return;
+    }
+    const dir = this.netplayOnlineDir();
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, "rank-display.json");
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    await writeFile(tmp, JSON.stringify({ version: 1, shown }));
+    await rename(tmp, file);
+  }
+
+  /** Manual Clip Hotkey changed while the game runs: its "Clip Saved" goes by it from the next game. */
+  async sendClipHotkeyToGame(buttons: number): Promise<void> {
+    if (!this.netplayDolphinInstance) {
+      return;
+    }
+    const dir = this.netplayOnlineDir();
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, "clip-hotkey.json");
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    await writeFile(tmp, JSON.stringify({ version: 1, buttons }));
+    await rename(tmp, file);
+  }
+
   async sendChatSettingsToGame(disableChat: boolean): Promise<void> {
     const dir = this.netplayOnlineDir();
     await mkdir(dir, { recursive: true });
@@ -1366,9 +1393,14 @@ export class DolphinManager {
    * Starts our Dolphin for a Brawl Mods room (docs/design/brawl-mods.md §3): the build instead of
    * P+ (no P+ files, no online plugin on its SD card), and the room to open or join. It is the
    * netplay Dolphin (its User folder, the login): Play and a mod room do not run at once.
-   * `onClose` runs when it exits.
+   * `onClose` runs when it exits. A null `room` plays the game offline, on `offline`'s save (mods_args.ts).
    */
-  async launchModsDolphin(build: ModBuild, room: ModsRoomArg, onClose?: () => void | Promise<void>) {
+  async launchModsDolphin(
+    build: ModBuild,
+    room: ModsRoomArg | null,
+    onClose?: () => void | Promise<void>,
+    offline?: ModsOfflineSaves,
+  ) {
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
     this._assertNoBrawlbackMatch();
     await this.launchGate();
@@ -1390,14 +1422,28 @@ export class DolphinManager {
     if (textures) {
       log.info(`HD textures from the mod's own Dolphin folder: ${textures.loadPath}`);
     }
+    // A mod that is only an SD card: its codes out of the card, for Dolphin to install (docs/design/sd-only-mods.md).
+    const codes = activeCardCodes(build);
+    const cardCodes = codes
+      ? await extractCardCodes(build.sdPath!, codes, path.join(installation.userFolder, "CardCodes"))
+      : null;
+    if (codes) {
+      log.info(`The SD card's codes: ${codes.gct}${codes.config ? ` with ${codes.config}` : ""}`);
+    }
     const params = buildModsDolphinArgs({
       userArgs: installation.userArgs(),
       build,
       textures,
+      cardCodes,
       room,
+      offline,
       testMode: readTestMode(process.env, app.isPackaged),
     });
-    log.info(`Launching dolphin for a Brawl Mods room at path: ${dolphinPath} ${params.join(" ")}`);
+    log.info(
+      `Launching dolphin for ${
+        room ? "a Brawl Mods room" : "an Other Games game offline"
+      } at path: ${dolphinPath} ${params.join(" ")}`,
+    );
     const dolphinInstance = new DolphinInstance(dolphinPath, params);
     dolphinInstance.on("close", async (exitCode: number | null, signal: string | null) => {
       this.netplayDolphinInstance = null;
@@ -2563,6 +2609,8 @@ export class DolphinManager {
       netplayNetwork: this.settingsManager.getNetplayNetwork(),
       pplusRelease: this.pplusVersions().currentRelease,
       inputDisplay: this.settingsManager.getInputDisplay(),
+      showRank: this.settingsManager.get().settings.enableRankDisplay,
+      clipHotkey: this.settingsManager.getClipHotkeyButtons(),
     });
     if (launchType === DolphinLaunchType.NETPLAY && !this.netplayDolphinInstance) {
       // A change the last Dolphin never took is in Dolphin.ini now.

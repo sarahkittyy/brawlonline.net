@@ -263,6 +263,9 @@ private:
   bool m_is_screensaver_inhibited = false;
   u32 m_state_slot = 1;
   std::unique_ptr<BootParameters> m_pending_boot;
+  // An Other Games lobby's game (Online::ModsRoom::DefersBoot, docs/design/room-lobby.md): it
+  // boots once the room starts, and the window shows then.
+  bool m_mods_boot_waits = false;
 
   SettingsWindow* m_settings_window = nullptr;
   // m_fifo_window doesn't set MainWindow as its parent so that the fifo can be focused without

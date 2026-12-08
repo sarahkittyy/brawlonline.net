@@ -2,8 +2,9 @@
  * L+R+Z clips (Project Clippi's button-input highlights; DESIGN.md, 2026-10-20): a player pressing
  * L, R and Z together, for a frame or more, marks a clip of the CLIP_BEFORE frames before the hold and
  * CLIP_AFTER after it, and the next one counts only LOCKOUT frames later. Found after the game in
- * the recorded pads, so every replay's presses count, those made before this was written too:
- * nothing runs in the match, and the game shows nothing.
+ * the recorded pads, so every replay's presses count, those made before this was written too.
+ * The game only says "Clip Saved" (Dolphin's ReplayRecorder.cpp ClipWatch, on the presses found
+ * here: keep the two in step).
  *
  * A press meant as a clip is a tap: the user's 7 in 122 replays (2026-10-24) were down 6 to 16
  * frames, none 30 (half a second, the first threshold, which found none of them). Any press counts

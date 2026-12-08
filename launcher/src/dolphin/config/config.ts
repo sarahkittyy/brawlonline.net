@@ -36,6 +36,13 @@ export type SyncedDolphinSettings = {
   matchMobile?: boolean;
   /** The input display (`[Online] InputDisplay`, `InputDisplayX/Y/Width`; common/input_display.ts). Written only. */
   inputDisplay?: InputDisplaySettings;
+  /** "Show Ranking": off, the Ranked CSS shows no rating at the top (`[Online] ShowRank`). Written only. */
+  showRank?: boolean;
+  /**
+   * Manual Clip Hotkey (Settings > Clips): its GameCube buttons, 0 when off (`[Online] ClipHotkey`;
+   * a saved game says "Clip Saved" on a press). Written only.
+   */
+  clipHotkey?: number;
 };
 
 export async function addGamePath(iniFile: IniFile, gameDir: string): Promise<void> {
@@ -103,6 +110,12 @@ export async function setOnlineSettings(iniFile: IniFile, options: Partial<Synce
     section.set("InputDisplayX", String(options.inputDisplay.x));
     section.set("InputDisplayY", String(options.inputDisplay.y));
     section.set("InputDisplayWidth", String(options.inputDisplay.width));
+  }
+  if (options.showRank !== undefined) {
+    section.set("ShowRank", convertBooleanToIniVal(options.showRank));
+  }
+  if (options.clipHotkey !== undefined) {
+    section.set("ClipHotkey", String(options.clipHotkey));
   }
   if (options.netplayNetwork) {
     section.set("ForceLanIP", "True");

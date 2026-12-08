@@ -485,6 +485,11 @@ export type EmissaryOptions = {
   unpack?: UnpackFn;
   /** Asks a loader for its engine (askEngine by default). */
   askEngine?: EngineQuery;
+  /**
+   * The processor features its program needs that this computer lacks (host_cpu.ts, x64 Linux:
+   * its one build needs AVX2); none by default. Any: the add-on is `needsNewerCpu`, Play uses Dolphin.
+   */
+  missingCpu?: readonly string[];
   log?: (message: string) => void;
   onChange?: (state: EmissaryState) => void;
 };
@@ -531,8 +536,14 @@ export class EmissaryRecomp {
     return this.opts.root;
   }
 
+  /** This platform has releases and this computer's processor runs them. */
   get supported(): boolean {
-    return assetPattern(this.platform, this.arch) != null;
+    return assetPattern(this.platform, this.arch) != null && !this.opts.missingCpu?.length;
+  }
+
+  /** Why it isn't supported: no release for this platform, or a processor the release can't run on. */
+  private get unsupportedStatus(): "unavailable" | "needsNewerCpu" {
+    return assetPattern(this.platform, this.arch) == null ? "unavailable" : "needsNewerCpu";
   }
 
   /** The runtime's settings, saves and logs. */
@@ -726,7 +737,7 @@ export class EmissaryRecomp {
 
     let status: EmissaryStatus;
     if (!this.supported) {
-      status = "unavailable";
+      status = this.unsupportedStatus;
     } else if (this.job) {
       status = this.job.phase === "gameFiles" ? "preparingFiles" : "downloading";
     } else if (this.running) {
@@ -802,7 +813,7 @@ export class EmissaryRecomp {
     onJob?: (job: EmissaryJob) => void,
   ): Promise<{ exe: string; version: string } | { fallback: EmissaryFallback }> {
     if (!this.supported) {
-      return { fallback: { reason: "status", status: "unavailable" } };
+      return { fallback: { reason: "status", status: this.unsupportedStatus } };
     }
     if (Date.now() - this.releaseAt > PLAY_CHECK_MAX_AGE_MS) {
       let timer: NodeJS.Timeout | undefined;
@@ -894,7 +905,11 @@ export class EmissaryRecomp {
    */
   async prepareForPlayback(): Promise<{ exe: string; version: string } | { why: string }> {
     if (!this.supported) {
-      return { why: "it isn't made for this computer" };
+      return {
+        why: this.opts.missingCpu?.length
+          ? `this computer's processor lacks ${this.opts.missingCpu.join(", ")}`
+          : "it isn't made for this computer",
+      };
     }
     if (this.job?.phase === "gameFiles") {
       return { why: "its game files are being prepared" };
@@ -1034,7 +1049,11 @@ export class EmissaryRecomp {
    */
   async install(): Promise<EmissaryState> {
     if (!this.supported) {
-      throw new EmissaryError("EmissaryRecomp has no release for this computer yet.");
+      throw new EmissaryError(
+        this.opts.missingCpu?.length
+          ? `EmissaryRecomp can't run on this computer's processor (it lacks ${this.opts.missingCpu.join(", ")}).`
+          : "EmissaryRecomp has no release for this computer yet.",
+      );
     }
     if (this.job || this.installing) {
       throw new EmissaryError("EmissaryRecomp is already being downloaded.");

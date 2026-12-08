@@ -210,7 +210,7 @@ namespace OnlineMenu {
     // 2v2 (docs/design/2v2.md), below
     static bool twosParty();
     static void twosSearchStatus(char* buf);
-    static void twosConnectedStatus(char* buf);
+    static void twosConnectedStatus(char* buf, int size);
     static void twosEnded(u8 kind, const char* text);
     static bool roomStockControl();
     static u8 s_headerPress = 0;   // the game's press on ITEM (0x19) / STAGE (0x1A) on a room's CSS
@@ -1147,6 +1147,33 @@ namespace OnlineMenu {
         return pad >= 0 && pad < PADS ? pad : -1;
     }
 
+    // P+'s "Reset Tag when Unplugged" (standardtoaster, HOOK @ $80695264) sets the panel's tag
+    // (+0x1C8) to -1 every frame its controller is unplugged, and the plate goes on printing the
+    // tag. Plugged in again, the panel showed the tag and the match had none: a recomp's P1 goes
+    // to another controller a few seconds into its first CSS (its GameCube controller after a
+    // pad found first), and that player's set started without the tag on the plate (bug report
+    // #452). Online the tag stays: while the local panel's controller is away the tag noted is
+    // kept, and once it is back (a few frames, until P+'s code has stopped) the panel gets it
+    // again unless the player picked another. True while it does: not the player's choice.
+    static const int TAG_REPLUG_FRAMES = 10;
+    static int s_tagReplug = 0;
+    static bool keepTagThroughUnplug()
+    {
+        u8* area = playerArea();
+        const int pad = panelPad(area);
+        u8* ps = padSystem();
+        if (pad < 0 || !ps) return false;
+        if (*(volatile s8*)(ps + 0x244 + 0x40 * pad + 0x38) == -1) {
+            s_tagReplug = TAG_REPLUG_FRAMES;
+            return true;
+        }
+        if (s_tagReplug <= 0) return false;
+        s_tagReplug--;
+        int* tag = (int*)(area + 0x1C8);
+        if (*tag < 0 && tagRecord(s.lastTag)) *tag = s.lastTag;
+        return true;
+    }
+
     static void rememberPanel(u8* area, int slot, int alt)
     {
         int pad = panelPad(area);
@@ -1595,7 +1622,7 @@ namespace OnlineMenu {
             return;
         case PH_CONNECTED:
             if (s.mode == PPOM::MODE_TWOS) {
-                twosConnectedStatus(buf);
+                twosConnectedStatus(buf, sizeof(buf));
                 setStatus(buf, false);
                 return;
             }
@@ -2860,12 +2887,15 @@ namespace OnlineMenu {
     }
 
     // "ann & bob vs cat & dan", this player's team first: the next game's teams once it is set up.
-    static void twosVsLine(char* buf)
+    // At most `size` bytes (the nul included), cut at a whole character: four names of 15
+    // characters outside ASCII (up to 45 bytes each) do not fit the status line's 128.
+    static void twosVsLine(char* buf, int size)
     {
         const PPOM::Session& se = PPOM::g_block.session;
         const u8 me = PPOM::g_block.local.localPort;
         const u8 mine = me < PPOM::SESSION_PLAYERS ? se.players[me].team : 0;
-        char side[2][2 * RoomCss::NAME_SIZE + 4];
+        // Room for all four names on one side, should the teams not be two and two.
+        char side[2][PPOM::SESSION_PLAYERS * (RoomCss::NAME_SIZE + 3)];
         side[0][0] = side[1][0] = 0;
         for (int i = 0; i < PPOM::SESSION_PLAYERS; i++) {
             if (!se.players[i].present) continue;
@@ -2875,12 +2905,16 @@ namespace OnlineMenu {
             char* end = out + strlen(out);
             sprintf(end, "%s%s", out[0] ? " & " : "", name);
         }
-        sprintf(buf, "%s vs %s", side[0], side[1]);
+        char line[2 * sizeof(side[0]) + 8];
+        int n = sprintf(line, "%s vs %s", side[0], side[1]);
+        if (n > size - 1) n = PPOM::utf8Fit(line, size - 1);
+        memcpy(buf, line, n);
+        buf[n] = 0;
     }
 
     // The 2v2 session's line between games (and in the waiting room before game 1): ready up with
     // the seconds left, who is not ready yet, then the teams.
-    static void twosConnectedStatus(char* buf)
+    static void twosConnectedStatus(char* buf, int size)
     {
         const PPOM::Session& se = PPOM::g_block.session;
         const PPOM::Local& lo = PPOM::g_block.local;
@@ -2891,7 +2925,7 @@ namespace OnlineMenu {
             return;
         }
         if (se.state == PPOM::SS_MATCH_READY && se.game == s.lockedGame) {
-            twosVsLine(buf);
+            twosVsLine(buf, size);
             return;
         }
         int n = sprintf(buf, "Waiting on: ");
@@ -4549,6 +4583,58 @@ namespace OnlineMenu {
 
     void pingPopupDrawn() { g_pingPopup.drawn++; }
 
+    // The CSS's hand follows the controller the player uses (bug report #462, SRLO#707 on
+    // EmissaryRecomp: "cant swap characters in unranked after playing - analog stick doesnt move
+    // the hand"). The Wi-Fi CSS plays one pad, the panel's (area+0x1DC, from gmSetRule+0x24: see
+    // pickCssPad), while START, which locks in, is read from every controller. With an Xbox pad
+    // in port 1 and a GameCube controller in port 2, a launcher Play kept port 1's pad, so START
+    // on the GameCube controller searched and played (the lock-in's pad, the match's controller)
+    // while its stick and A did nothing on the CSS: the character could never be changed. Brawl's
+    // own menus follow the last controller pressed; here a press of a button, or a stick tilted
+    // past STICK_SIDE (a fresh tilt: a stick that rests tilted takes nothing), on another
+    // controller while the panel's is still makes that one the panel's, and the menus' (the next
+    // CSS, after a match, is built for it). Only with the hand free (mode 0: not the tag list 7,
+    // the stock picker 5 or the keypad 8, which hold a pad of their own).
+    static const u32 CSS_PAD_BUTTONS = 0x1F7F;   // D-pad, Z, R, L, A, B, X, Y, START
+    static const u32 HAND_MODE = 0xA4;           // muSelCharHand::m_mode, 0 = the hand is free
+    static u8 s_padTilted;                       // bit p: pad p's stick was tilted last frame
+    static bool s_padTiltKnown;                  // s_padTilted is the last frame's (on this CSS)
+
+    static bool padTilted(const u8* status)
+    {
+        const s8 x = *(volatile const s8*)(status + 0x30), y = *(volatile const s8*)(status + 0x31);
+        return x <= -STICK_SIDE || x >= STICK_SIDE || y <= -STICK_SIDE || y >= STICK_SIDE;
+    }
+
+    static void followUsedPad()
+    {
+        u8* ps = padSystem();
+        if (!ps) return;
+        u8 tilted = 0;
+        for (int p = 0; p < PADS; p++) {
+            if (padTilted(ps + 0x244 + 0x40 * p)) tilted |= (u8)(1 << p);
+        }
+        const u8 fresh = s_padTiltKnown ? (u8)(tilted & ~s_padTilted) : 0;
+        s_padTilted = tilted;
+        s_padTiltKnown = true;
+        u8* area = playerArea();
+        const int pad = panelPad(area);
+        if (pad < 0 || s.playback || CodeEntry::active() || pingPopupStep()) return;
+        u8* hand = *(u8**)(area + 0x1A8);
+        if (!isPtr((u32)hand) || *(int*)(hand + HAND_MODE) != 0) return;
+        const u8* own = ps + 0x244 + 0x40 * pad;
+        if ((*(volatile const u32*)(own + 0xC) & CSS_PAD_BUTTONS) || (tilted & (1 << pad))) return;
+        for (int p = 0; p < PADS; p++) {
+            const u8* st = ps + 0x244 + 0x40 * p;
+            if (p == pad || *(volatile const s8*)(st + 0x38) == -1) continue;
+            if (!(*(volatile const u32*)(st + 0xC) & CSS_PAD_BUTTONS) && !(fresh & (1 << p))) continue;
+            *(int*)(area + 0x1DC) = p;
+            u8* rule = setRule();
+            if (rule) *(s32*)(rule + 0x24) = p;
+            return;
+        }
+    }
+
     bool pingPopup(PingPopup* out)
     {
         if (!s.pingUp || !pingPopupStep() || !g_onlineCss) return false;
@@ -4696,6 +4782,8 @@ namespace OnlineMenu {
         if (!onCss) {
             s.cssSeen = false;
             s.startOnLanding = false;
+            s_tagReplug = 0;
+            s_padTiltKnown = false;
             PPOM::g_block.debug.scratch[1] = 0;
             return;
         }
@@ -4705,7 +4793,7 @@ namespace OnlineMenu {
         hideHeaderArt();
         // The panel's tag, for the next online CSS (and Dolphin's, with the lock-in). Once the
         // CSS has printed its rule line its panel has the tag restoreTag gave it.
-        if (s.cssMsg) {
+        if (s.cssMsg && !keepTagThroughUnplug()) {
             s.lastTag = selectedTag();
             s.tagChosen = true;
         }
@@ -4735,6 +4823,7 @@ namespace OnlineMenu {
                 s.startAlt = alt ? alt : s_coinAlt[LOCAL_PORT];
             }
         }
+        followUsedPad();
         maskStart();
         // Ranked's ping check: its popup takes the controllers while it is up.
         if (tickPingPopup()) {

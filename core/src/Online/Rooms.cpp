@@ -40,6 +40,7 @@
 #include "BrawlOnline/Online/Spectate.h"
 #include "BrawlOnline/Online/User.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
+#include "BrawlOnline/Rollback/ReplayRecorder.h"
 #include "Core/Rollback/MachineSession.h"
 #include "VideoCommon/OnScreenDisplay.h"
 
@@ -1925,6 +1926,8 @@ void Thread()
       PollMatchmakingSettings();
       InputView::PollLauncherFile(OnlineDir());
       Chat::PollLauncherFile(OnlineDir());
+      Ranked::PollLauncherFile(OnlineDir());
+      Gprb::Replay::PollLauncherFile(OnlineDir());
       QuickChat::PollFile(OnlineDir());
       ModsRoom::Files(OnlineDir());
       // Room watch's clips: the kept games' files, the clips for the launcher (Online/RoomWatch.h).

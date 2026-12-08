@@ -11,6 +11,7 @@ import SortByAlphaRoundedIcon from "@mui/icons-material/SortByAlphaRounded";
 import StarBorderRoundedIcon from "@mui/icons-material/StarBorderRounded";
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
 import Button from "@mui/material/Button";
+import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -41,6 +42,10 @@ export type GamesRailProps = {
   onToggle: () => void;
   onPick: (item: GameItem) => void;
   onStar: (item: GameItem) => void;
+  /** "Play offline": the game alone, no room (after its download, for a catalog game not on this computer). */
+  onPlayOffline: (item: GameItem) => void;
+  /** Play offline is not available for the game now (a game already running; a download, for one not here). */
+  offlineDisabled?: (item: GameItem) => boolean;
   /** The game's files in the file manager (a game on this computer). */
   onOpenFolder: (item: GameItem) => void;
   /** "Delete locally": a downloaded game of the catalog. */
@@ -63,8 +68,11 @@ const ORDERS: { order: GameOrder; label: () => string; icon: ReactNode }[] = [
  * count, a-z, and most recent ... buttons at the bottom of the sidebar should have text ... should also show player
  * count even when you don't have it downloaded ... deleting them just in a right click menu"). Closed it is the
  * games' pictures, each with how many play it in the corner; open it is their names. A click picks a game for the
- * panel; the star on its picture's top left corner (hollow, while the row is hovered) pins it to the top; a right click has its
- * folder and, for a downloaded game, Delete locally.
+ * panel; the star on its picture's top left corner (hollow, while the row is hovered) pins it to the top; a right click has
+ * Play offline (Sarah's board, 2026-12-02: "you should be able to right click any game in the "other games" tab and
+ * click "Play Offline""), its folder and, for a downloaded game, Delete locally. Under them, a game on this computer
+ * shows its disc's hash in grey, as a room's row says it ("Brawl: 1a2b3c"), not a button (Sarah's board, 2026-12-04:
+ * "after all the options, a separator, and then the disk hash, grey so its not a button").
  */
 export const GamesRail = (props: GamesRailProps) => {
   const { items, open } = props;
@@ -246,6 +254,18 @@ export const GamesRail = (props: GamesRailProps) => {
         anchorReference="anchorPosition"
         anchorPosition={menu ? { top: menu.y, left: menu.x } : undefined}
       >
+        {menu && (
+          <MenuItem
+            disabled={props.offlineDisabled?.(menu.item)}
+            onClick={() => {
+              close();
+              props.onPlayOffline(menu.item);
+            }}
+            data-testid="game-play-offline"
+          >
+            {Messages.playOffline()}
+          </MenuItem>
+        )}
         {menu?.item.build && (
           <MenuItem
             onClick={() => {
@@ -281,6 +301,13 @@ export const GamesRail = (props: GamesRailProps) => {
             {Messages.megabytes(menu.item.entry ? gameDownloadBytes(menu.item.entry.game) : 0)}
           </MenuItem>
         )}
+        {menu?.item.build?.parts?.disc && [
+          <Divider key="hash-line" />,
+          // Not a MenuItem: no tabindex, so the arrow keys pass over it.
+          <li key="hash" className={styles.menuHash} data-testid="game-disc-hash">
+            {Messages.partHash(Messages.discPart(menu.item.build.gameId ?? undefined), menu.item.build.parts.disc)}
+          </li>,
+        ]}
       </Menu>
     </aside>
   );

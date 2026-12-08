@@ -1,4 +1,5 @@
 import type {
+  CardCodeset,
   DolphinControllers,
   ModBuild,
   ModBuildCodes,
@@ -195,6 +196,10 @@ class MockModsClient implements ModsService {
     this.open(build, "KFQB", true, this.controller);
   }
 
+  async playOffline(buildId: string) {
+    await this.hashBuild(buildId);
+  }
+
   async join(options: ModsJoinOptions): Promise<ModsJoinResult> {
     const build = await this.hashBuild(options.buildId);
     const code = options.code.toUpperCase();
@@ -295,6 +300,11 @@ class MockModsClient implements ModsService {
 
   async checkFiles(id: string): Promise<ModBuildFiles> {
     return { build: this.builds.find((b) => b.id === id)!, missing: [] };
+  }
+
+  async cardCodesets(sdPath: string): Promise<CardCodeset[]> {
+    // A card named like Gecko OS's layout has its codes there; any other, a mod folder's.
+    return sdPath.toLowerCase().includes("none") ? [] : [{ gct: "/codes/RSBE01.gct", config: "/gameconfig.txt" }];
   }
 
   async saveInfo(id: string): Promise<ModSaveInfo | null> {

@@ -553,6 +553,34 @@ describe("SpectateView", () => {
     expect(fetchProfile).toHaveBeenCalledWith("aaaaaaaaaaaa-b");
   });
 
+  it("keeps the small profile card while the cursor moves onto it, and its clicks don't watch the game", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onWatch = vi.fn();
+    const v = render(
+      <QueryClientProvider client={client}>
+        <SpectateView
+          state={{ kind: "ready", games: [games[0]] }}
+          uid={ME}
+          autoPlay={false}
+          onAutoPlayChange={vi.fn()}
+          onWatch={onWatch}
+          onRetry={vi.fn()}
+          onLogIn={vi.fn()}
+          now={NOW}
+        />
+      </QueryClientProvider>,
+    );
+    const name = v.getByText("bob");
+    fireEvent.mouseOver(name);
+    const card = await v.findByTestId("mini-profile", undefined, { timeout: 3000 });
+    fireEvent.mouseLeave(name);
+    fireEvent.mouseOver(card);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(v.queryByTestId("mini-profile")).not.toBeNull();
+    fireEvent.click(card);
+    expect(onWatch).not.toHaveBeenCalled();
+  });
+
   it("shows a player's flag before their name, and none for a player without one", () => {
     const flagged: LiveGameEntry = {
       ...games[0],

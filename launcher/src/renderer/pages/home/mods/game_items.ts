@@ -3,7 +3,7 @@
 // the catalog offers it; each with how many play it now, from the public rooms.
 import type { PublicModRoom } from "@accounts/types";
 import type { CatalogIcon, GameEntry, GamesState } from "@dolphin/games/types";
-import { combineBuildHash } from "@dolphin/mods/build_hash_text";
+import { cardCodesPart, combineBuildHash } from "@dolphin/mods/build_hash_text";
 import { matchRoom } from "@dolphin/mods/room_match";
 import type { SearchIdentity } from "@dolphin/mods/search_room";
 import { roomIsExact } from "@dolphin/mods/search_room";
@@ -82,6 +82,15 @@ function launcherBuildHash(disc: string, launcher: string, sd: boolean): string 
   return hash;
 }
 
+/** A catalog game's build hash on a disc: its launcher's, or a card-only game's (its codes on its card). */
+function catalogBuildHash(disc: string, game: GameEntry["game"]): string {
+  if (game.launcher) {
+    return launcherBuildHash(disc, game.launcher.sha256, true);
+  }
+  const codes = game.cardCodes ? cardCodesPart(game.cardCodes) : null;
+  return combineBuildHash({ disc, launcher: null, sd: true, ...(codes ? { codes } : {}) });
+}
+
 /** What the catalog knows a room's mod to be: its game (a catalog game) and its picture, and how it was told. */
 export type RoomMod = { entry?: GameEntry; art?: Art; by: "card" | "launcher" };
 
@@ -114,7 +123,7 @@ export function roomMod(
     return null;
   }
   const plays = (launcher: string | undefined) => !!launcher && launcherBuildHash(disc, launcher, !!sd) === hash;
-  const games = !catalogDisc || disc === catalogDisc ? entries.filter((e) => plays(e.game.launcher.sha256)) : [];
+  const games = !catalogDisc || disc === catalogDisc ? entries.filter((e) => plays(e.game.launcher?.sha256)) : [];
   const rule = icons.find((i) => !i.card && plays(i.launcher));
   if (rule) {
     const entry = games.find((e) => e.game.art?.url === rule.art.url);
@@ -190,9 +199,7 @@ export function searchIdentity(
 ): SearchIdentity | null {
   if (entry) {
     const root = entry.game.card.root;
-    return catalogDisc && root
-      ? { hash: launcherBuildHash(catalogDisc, entry.game.launcher.sha256, true), sd: root }
-      : null;
+    return catalogDisc && root ? { hash: catalogBuildHash(catalogDisc, entry.game), sd: root } : null;
   }
   if (!build?.hash || !build.parts) {
     return null;
@@ -250,7 +257,9 @@ export function buildGameItems(input: {
   const launcherArt = new Map<string, Art>();
   for (const e of games?.games ?? []) {
     if (e.game.art) {
-      launcherArt.set(e.game.launcher.sha256, e.game.art);
+      if (e.game.launcher) {
+        launcherArt.set(e.game.launcher.sha256, e.game.art);
+      }
       if (e.game.card.root) {
         cardArt.set(e.game.card.root, e.game.art);
       }
@@ -277,7 +286,7 @@ export function buildGameItems(input: {
     !!build.parts?.sdCard &&
     !!build.parts.launcher &&
     [...entries.values()].some(
-      (e) => e.game.card.root === build.parts!.sdCard && e.game.launcher.sha256 === build.parts!.launcher,
+      (e) => e.game.card.root === build.parts!.sdCard && e.game.launcher?.sha256 === build.parts!.launcher,
     );
   const listed = builds.filter((b) => !isCatalogCopy(b));
   // A catalog game whose files are gone: the games manager says so, or the launcher's list still has the game and

@@ -1,4 +1,4 @@
 export const RankDisplayToggleMessages = {
-  rankDisplay: () => "Show Ranking on Home Page",
-  rankDisplayDescription: () => "If enabled, your current rank and rating will be displayed on the Home page.",
+  rankDisplay: () => "Show Ranking",
+  rankDisplayDescription: () => "Hides it from the Ranked CSS and Homepage.",
 };

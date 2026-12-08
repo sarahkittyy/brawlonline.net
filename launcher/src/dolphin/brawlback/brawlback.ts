@@ -64,6 +64,7 @@ import type {
   BrawlbackDiscStatus,
   BrawlbackJob,
   BrawlbackJoinedRoom,
+  BrawlbackLatency,
   BrawlbackMatch,
   BrawlbackQueue,
   BrawlbackRoom,
@@ -71,6 +72,7 @@ import type {
   BrawlbackState,
   BrawlbackStatus,
 } from "./types";
+import { BRAWLBACK_DEFAULT_MAX_PING_MS } from "./types";
 import type { WsConnection, WsHandlers } from "./ws_client";
 import { openWebSocket } from "./ws_client";
 
@@ -87,7 +89,7 @@ export function ourSearchOf(state: Pick<SocialState, "queue">, gameOpen: boolean
 }
 
 /** Brawlback's own default for the highest ping a match may have. */
-export const MAX_MATCH_PING_MS = 150;
+export const MAX_MATCH_PING_MS = BRAWLBACK_DEFAULT_MAX_PING_MS;
 const RECONNECT_MS = [1000, 2000, 5000, 10_000];
 /**
  * How long a look at Brawlback's latest release counts: a search or a room join later than this
@@ -140,6 +142,8 @@ export type BrawlbackOptions = {
   saveReplays: () => boolean;
   /** Settings `enableMusic` (on when not given). */
   music?: () => boolean;
+  /** Settings `brawlbackDelay`, `brawlbackBuffer`, `brawlbackMaxPing` (their Dolphin's own and 150 ms when not given). */
+  latency?: () => BrawlbackLatency;
   /** Closes our own game, whatever it is doing; resolves once it is gone. */
   closeOurGame: () => Promise<void>;
   /** Extra arguments for Brawlback's Dolphin (tests). */
@@ -1215,6 +1219,7 @@ export class Brawlback {
       this.send(
         queueJoinRequest(BRAWLBACK_PPLUS_GAME, hashes, 2, {
           input_delay_mode: "safe",
+          ...this.bufferProposal(),
           frame_boundary: this.frameBoundary,
           ...controls,
         }),
@@ -1252,6 +1257,20 @@ export class Brawlback {
     }
   }
 
+  /** The player's delay, buffer frames and maximum ping (Settings > Add-ons > Brawlback). */
+  private latency(): BrawlbackLatency {
+    return this.opts.latency?.() ?? { delay: null, buffer: null, maxPing: MAX_MATCH_PING_MS };
+  }
+
+  /**
+   * The buffer frames a search or a room join proposes, as Brawlback's client does (rollbackWindowProposal): none
+   * while their Dolphin picks them. The server settles one value per match; it is in the session fingerprint.
+   */
+  private bufferProposal(): { rollback_window_override?: number } {
+    const buffer = this.latency().buffer;
+    return buffer != null ? { rollback_window_override: buffer } : {};
+  }
+
   /** The server has a candidate: ping them, and say whether the connection will do. */
   private async onProbe(probe: MatchProbe): Promise<void> {
     const id = this.linkId;
@@ -1274,11 +1293,12 @@ export class Brawlback {
       return;
     }
     this.probe = null;
-    const accepted = result.state === "complete" && result.pingMs <= MAX_MATCH_PING_MS && this.searchWanted();
+    const maxPing = this.latency().maxPing;
+    const accepted = result.state === "complete" && result.pingMs <= maxPing && this.searchWanted();
     this.opts.log(
       `Brawlback connection check ${probe.candidate_id.slice(0, 8)}: ${
         result.state === "complete" ? `${result.pingMs} ms` : result.reason
-      }, ${accepted ? "accepted" : "declined"}`,
+      } (limit ${maxPing} ms), ${accepted ? "accepted" : "declined"}`,
     );
     this.send({
       action: "match_probe_result",
@@ -1463,6 +1483,7 @@ export class Brawlback {
             lobby_id: id,
             password,
             input_delay_mode: "safe",
+            ...this.bufferProposal(),
             frame_boundary: installed.config.frameBoundary,
             ...controls,
           });
@@ -1559,6 +1580,7 @@ export class Brawlback {
         video,
         saveReplays: this.opts.saveReplays(),
         music: this.opts.music?.() ?? true,
+        delay: this.latency().delay,
         release: this.install.dolphin?.version,
         extraArgs: this.opts.dolphinArgs,
         log: this.opts.log,

@@ -15,7 +15,9 @@
 //!   muted for it.
 //! - A muted author (`pp-admin mute`, the launcher's Mute) is shadow-muted: only their own
 //!   launcher gets their lines.
-//! - An admin deletes any line (`DELETE /v1/admin/chat/{id}`): it disappears for everyone.
+//! - An admin deletes any line (`DELETE /v1/admin/chat/{id}`): it disappears for everyone. So does
+//!   a Discord moderator, by deleting the line's message in #logs (the bot calls the same endpoint,
+//!   Sarah's board, 2026-12-04).
 
 use std::time::{Duration, Instant};
 
@@ -27,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::admin::require_admin;
+use crate::admin::require_moderator;
 use crate::api::current_user;
 use crate::error::{ApiError, ApiResult};
 use crate::slur_filter::What;
@@ -195,11 +197,11 @@ pub async fn send(
     Ok(Json(ChatSent { line }))
 }
 
-/// `DELETE /v1/admin/chat/{id}` → 204: removes a global chat line for everyone (an admin only).
-/// 404 `not_found` for a line that isn't kept (older than a week, or never sent).
+/// `DELETE /v1/admin/chat/{id}` → 204: removes a global chat line for everyone (an admin, or the
+/// Discord bot for a moderator). 404 `not_found` for a line that isn't kept (older than a week, or
+/// never sent).
 pub async fn delete(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> ApiResult<StatusCode> {
-    let admin = require_admin(&state, &headers).await?;
-    let actor = format!("launcher:{}", admin.uid);
+    let actor = require_moderator(&state, &headers).await?;
     let row: Option<(Uuid, String)> = sqlx::query_as(
         "UPDATE global_chat_lines SET deleted_at = COALESCE(deleted_at, now()), deleted_by = COALESCE(deleted_by, $2)
           WHERE id = $1 RETURNING uid, text",
@@ -220,6 +222,82 @@ pub async fn delete(State(state): State<AppState>, headers: HeaderMap, Path(id):
     )
     .await?;
     state.social.chat_delete(id);
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReportBody {
+    #[serde(default)]
+    pub reason: String,
+}
+
+/// `POST /v1/social/chat/{id}/report {reason?}` → 204: a player reports a line (Sarah's board,
+/// 2026-12-04: "report message ... for global chat and in-launcher dms. goes to chat reports").
+/// Stored in `chat_reports` as group `global-chat`, the line with up to
+/// [`crate::live::REPORT_CONTEXT`] lines everyone saw before it, from accounts' own copy (so every
+/// line counts as verified, as for spectator chat), named "name (code): text"; `admin
+/// chat-reports` and the board's Chat reports list it. 404 `not_found` for a line that isn't kept
+/// or that only its author saw (muted, filtered); 400 for the player's own line.
+pub async fn report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(body): Json<ReportBody>,
+) -> ApiResult<StatusCode> {
+    let user = current_user(&state, &headers).await?;
+    let gone = || ApiError::new(StatusCode::NOT_FOUND, "not_found", "That message is gone.");
+    let author: Option<Uuid> = sqlx::query_scalar(
+        "SELECT uid FROM global_chat_lines
+          WHERE id = $1 AND NOT muted AND NOT flagged AND created_at > now() - make_interval(days => $2)",
+    )
+    .bind(id)
+    .bind(KEEP_DAYS)
+    .fetch_optional(&state.pool)
+    .await?;
+    let author = author.ok_or_else(gone)?;
+    if author == user.uid {
+        return Err(crate::social::SocialError::ToSelf.into());
+    }
+    state.social.report_check(&user.uid.to_string(), Instant::now())?;
+    let mut lines: Vec<(i64, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT l.id, l.text, u.display_name, u.connect_code
+           FROM global_chat_lines l JOIN users u USING (uid)
+          WHERE l.id <= $1 AND NOT l.muted AND NOT l.flagged AND l.created_at > now() - make_interval(days => $2)
+          ORDER BY l.id DESC LIMIT $3",
+    )
+    .bind(id)
+    .bind(KEEP_DAYS)
+    .bind(crate::live::REPORT_CONTEXT as i64 + 1)
+    .fetch_all(&state.pool)
+    .await?;
+    lines.reverse();
+    let messages: Vec<serde_json::Value> = lines
+        .iter()
+        .map(|(line, text, name, code)| {
+            serde_json::json!({
+                "seq": line,
+                "text": format!("{name} ({}): {text}", code.as_deref().unwrap_or("-")),
+                "raw": hex::encode(text.as_bytes()),
+                "sig": "",
+                "verified": true,
+            })
+        })
+        .collect();
+    let n = messages.len() as i32;
+    let row = common::db::NewChatReport {
+        reporter: user.uid,
+        reported: author,
+        group_id: "global-chat".into(),
+        reason: common::chat::clean_text(body.reason.as_bytes(), common::chat::MAX_REASON_BYTES).unwrap_or_default(),
+        messages: serde_json::Value::Array(messages),
+        verified: n,
+        total: n,
+    };
+    common::db::insert_chat_report(&state.pool, &row).await.map_err(|e| {
+        tracing::error!("storing a global chat report failed: {e}");
+        ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "unavailable", "Couldn't send the report. Try again later.")
+    })?;
+    tracing::info!(reporter = %user.uid, reported = %author, line = id, "global chat report stored");
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -309,4 +387,187 @@ pub async fn pruner(pool: PgPool) {
         }
         tokio::time::sleep(PRUNE_EVERY).await;
     }
+}
+
+/// Lines per `GET /v1/bot/chat` (both lists).
+const BOT_PAGE: i64 = 100;
+/// A line newer than this isn't in the bot's feed yet, so one whose insert commits a moment after
+/// a later id's is never skipped by the bot's `after` cursor.
+const BOT_SETTLE_SECS: f64 = 2.0;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BotQuery {
+    /// Lines with a greater id (none: only the cursors, no lines; the bot's first call).
+    pub after: Option<i64>,
+    /// Deletions at or after this time (RFC 3339; none: no deletions).
+    pub deleted_since: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// A line as the bot logs it: every line, the muted, flagged and deleted ones too.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BotLine {
+    pub id: i64,
+    pub uid: String,
+    pub display_name: String,
+    pub connect_code: String,
+    pub text: String,
+    pub at: String,
+    pub muted: bool,
+    pub flagged: bool,
+    pub deleted_at: Option<String>,
+    /// `slur-filter`, the admin's display name (`launcher:<uid>` when that account is gone), or
+    /// `discord:<username>` for a Discord moderator.
+    pub deleted_by: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BotFeed {
+    /// New lines, oldest first.
+    pub lines: Vec<BotLine>,
+    /// Lines deleted at or after `deletedSince`, oldest deletion first.
+    pub deleted: Vec<BotLine>,
+    /// The newest settled line's id: the bot's `after` on its first call.
+    pub last_id: i64,
+    /// The server's clock, the bot's `deletedSince` on its first call.
+    pub now: String,
+}
+
+fn rfc3339(t: chrono::DateTime<chrono::Utc>) -> String {
+    t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
+
+type BotRow = (
+    i64,
+    Uuid,
+    String,
+    chrono::DateTime<chrono::Utc>,
+    bool,
+    bool,
+    Option<chrono::DateTime<chrono::Utc>>,
+    Option<String>,
+    String,
+    Option<String>,
+    Option<String>,
+);
+
+const BOT_SELECT: &str = "SELECT l.id, l.uid, l.text, l.created_at, l.muted, l.flagged, l.deleted_at, l.deleted_by,
+                                 u.display_name, u.connect_code, d.display_name
+                            FROM global_chat_lines l JOIN users u USING (uid)
+                            LEFT JOIN users d ON l.deleted_by LIKE 'launcher:%'
+                                             AND d.uid::text = substr(l.deleted_by, 10)";
+
+fn bot_line(r: BotRow) -> BotLine {
+    let (id, uid, text, at, muted, flagged, deleted_at, deleted_by, display_name, code, deleter) = r;
+    BotLine {
+        id,
+        uid: uid.to_string(),
+        display_name,
+        connect_code: code.unwrap_or_default(),
+        text,
+        at: rfc3339(at),
+        muted,
+        flagged,
+        deleted_at: deleted_at.map(rfc3339),
+        deleted_by: deleter.or(deleted_by),
+    }
+}
+
+/// Whether `headers` carry the bot's key (`Authorization: Bearer <BOT_FEED_TOKEN>`).
+pub(crate) fn is_bot(state: &AppState, headers: &HeaderMap) -> bool {
+    use subtle::ConstantTimeEq;
+    let Some(key) = state.cfg.bot_feed_token.as_ref().filter(|k| !k.is_empty()) else {
+        return false;
+    };
+    let given = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim)
+        .unwrap_or("");
+    bool::from(key.expose().as_bytes().ct_eq(given.as_bytes()))
+}
+
+/// `GET /v1/bot/chat?after=<id>&deletedSince=<time>` → [`BotFeed`]: the global chat for the
+/// Discord bot, which logs every line in #logs (Sarah's board, 2026-12-03). Unlike the
+/// launchers' history it has the muted and filtered lines, and deletions with who made them.
+/// Only with `BOT_FEED_TOKEN`; 404 for anyone else (and when it is unset).
+pub async fn bot_feed(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<BotQuery>,
+) -> ApiResult<Json<BotFeed>> {
+    if !is_bot(&state, &headers) {
+        return Err(ApiError::not_found());
+    }
+    let (now,): (chrono::DateTime<chrono::Utc>,) = sqlx::query_as("SELECT now()").fetch_one(&state.pool).await?;
+    let (last_id,): (i64,) = sqlx::query_as(
+        "SELECT COALESCE(max(id), 0) FROM global_chat_lines WHERE created_at < now() - make_interval(secs => $1)",
+    )
+    .bind(BOT_SETTLE_SECS)
+    .fetch_one(&state.pool)
+    .await?;
+    let lines: Vec<BotRow> = match q.after {
+        Some(after) => {
+            sqlx::query_as(&format!("{BOT_SELECT} WHERE l.id > $1 AND l.id <= $2 ORDER BY l.id LIMIT {BOT_PAGE}"))
+                .bind(after)
+                .bind(last_id)
+                .fetch_all(&state.pool)
+                .await?
+        }
+        None => Vec::new(),
+    };
+    let deleted: Vec<BotRow> = match q.deleted_since {
+        Some(since) => {
+            sqlx::query_as(&format!(
+                "{BOT_SELECT} WHERE l.deleted_at >= $1 ORDER BY l.deleted_at, l.id LIMIT {BOT_PAGE}"
+            ))
+            .bind(since)
+            .fetch_all(&state.pool)
+            .await?
+        }
+        None => Vec::new(),
+    };
+    Ok(Json(BotFeed {
+        lines: lines.into_iter().map(bot_line).collect(),
+        deleted: deleted.into_iter().map(bot_line).collect(),
+        last_id,
+        now: rfc3339(now),
+    }))
+}
+
+/// Lines per `GET /v1/admin/users/{uid}/chat` at most.
+const USER_LINES_MAX: i64 = 50;
+
+#[derive(Debug, Deserialize)]
+pub struct UserLinesQuery {
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserLines {
+    /// Newest first.
+    pub lines: Vec<BotLine>,
+}
+
+/// `GET /v1/admin/users/{uid}/chat?limit=10` → `{lines}`: the account's last global chat lines
+/// (kept a week), newest first, the muted, filtered and deleted ones too, as the bot's feed has
+/// them (the Discord bot's `/lookup`; an admin or the bot). 404 for a uid that isn't one.
+pub async fn user_lines(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(uid): Path<String>,
+    Query(q): Query<UserLinesQuery>,
+) -> ApiResult<Json<UserLines>> {
+    require_moderator(&state, &headers).await?;
+    let uid = Uuid::parse_str(&uid).map_err(|_| ApiError::not_found())?;
+    let limit = q.limit.unwrap_or(10).clamp(1, USER_LINES_MAX);
+    let rows: Vec<BotRow> = sqlx::query_as(&format!("{BOT_SELECT} WHERE l.uid = $1 ORDER BY l.id DESC LIMIT $2"))
+        .bind(uid)
+        .bind(limit)
+        .fetch_all(&state.pool)
+        .await?;
+    Ok(Json(UserLines { lines: rows.into_iter().map(bot_line).collect() }))
 }

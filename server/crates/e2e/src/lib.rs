@@ -136,6 +136,9 @@ pub struct StackOptions {
     pub twitch_url: Option<String>,
 }
 
+/// The Discord bot's key to `GET /v1/bot/chat` in every stack.
+pub const BOT_FEED_TOKEN: &str = "e2e-bot-key";
+
 /// accounts + mm + a database, all for one test.
 pub struct Stack {
     pub base: String,
@@ -170,6 +173,7 @@ impl Stack {
         cfg.public_base_url = format!("http://{addr}");
         cfg.disable_rate_limits = !opts.rate_limits;
         cfg.trust_proxy_headers = opts.trust_proxy_headers;
+        cfg.bot_feed_token = Some(accounts::config::Secret::new(BOT_FEED_TOKEN));
         if let Some(status) = mm.status_addr {
             cfg.mm_status_url = format!("http://{status}/status");
         }

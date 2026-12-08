@@ -159,3 +159,41 @@
   margin-top: 6px;
   font-size: 13px;
 }
+
+/* Under the account row: the card's own rows and switches at the left, the match settings at the right. */
+.body {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Delay, Buffer frames, Max ping: a label and its dropdown a row, under Disconnect. */
+.latency {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.latencyRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.latencyRow > span {
+  opacity: 0.75;
+}
+
+/* The dropdown (form/dropdown.tsx): one width for the three, so they line up. */
+.latencyRow > :last-child {
+  width: 120px;
+}

@@ -272,12 +272,21 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
   QSettings& settings = Settings::GetQSettings();
   restoreState(settings.value(QStringLiteral("mainwindow/state")).toByteArray());
   restoreGeometry(settings.value(QStringLiteral("mainwindow/geometry")).toByteArray());
-  if (!Settings::Instance().IsBatchModeEnabled())
+  // An Other Games room whose game waits for its start (a lobby, or a joiner until the room says
+  // whether its game runs): nothing shows until it boots; the launcher shows the room.
+  m_mods_boot_waits = boot_parameters != nullptr && Online::ModsRoom::BootWaits();
+  if (!Settings::Instance().IsBatchModeEnabled() && !m_mods_boot_waits)
   {
     show();
   }
 
   InitControllers();
+  // The room's connection starts only now: a joiner of a running game arms its session as soon as
+  // mm answers, and the session reads the controller settings (Pad/Wiimote configs) on the rooms
+  // thread, which before InitControllers have no controllers (bug report #494: "invalid vector
+  // subscript" on the Rooms thread, joining a running room).
+  if (m_mods_boot_waits)
+    m_mods_boot_waits = Online::ModsRoom::DefersBoot();
   ConnectHotkeys();
 
   // The launcher's controller menu asked for the Controllers settings over a Brawl Mods room's
@@ -286,6 +295,18 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
   connect(mods_configure_timer, &QTimer::timeout, this, [this] {
     if (Online::ModsRoom::TakeConfigureRequest())
       ShowControllersWindow();
+    // The room's game is due (docs/design/room-lobby.md): it boots now.
+    if (m_mods_boot_waits && Online::ModsRoom::TakeBootRequest())
+    {
+      m_mods_boot_waits = false;
+      if (!Settings::Instance().IsBatchModeEnabled())
+        show();
+      if (m_pending_boot != nullptr)
+      {
+        StartGame(std::move(m_pending_boot));
+        m_pending_boot.reset();
+      }
+    }
     // The launcher is about to start a game (Play, a room, Other Games) while this Dolphin is
     // open without one: it closes, as when its window is closed, rather than make the player
     // close it first. A Dolphin in a game stays (the launcher hands rooms to the game). Either
@@ -430,7 +451,7 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
 
   Host::GetInstance()->SetMainWindowHandle(reinterpret_cast<void*>(winId()));
 
-  if (m_pending_boot != nullptr)
+  if (m_pending_boot != nullptr && !m_mods_boot_waits)
   {
     StartGame(std::move(m_pending_boot));
     m_pending_boot.reset();

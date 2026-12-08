@@ -31,11 +31,13 @@ export type GamePanelProps = {
   error: string | null;
   /** The game being checked (its files hashed): the share done, null while not known; undefined when not. */
   hashProgress?: number | null;
-  /** Play, or the rooms' Create room, is starting Dolphin. */
-  starting: "play" | "create" | null;
+  /** Play, or the rooms' Create room, is starting Dolphin; or Download is starting the game's download. */
+  starting: "play" | "create" | "download" | null;
   /** Dolphin runs a room, or something is starting: Play cannot be clicked. */
   disabled: boolean;
   onPlay: () => void;
+  /** Download, in Play's place for a catalog game not on this computer: its download alone, no search after. */
+  onDownload: () => void;
   onCancelDownload: () => void;
   onStar: () => void;
   /** The game's edit window (a game on this computer). */
@@ -50,7 +52,9 @@ export type GamePanelProps = {
  * (Sarah's board, 2026-12-02). Under Play,
  * what a search would meet ("1 in queue · 6 in game": Sarah's board, 2026-12-02, "i like the queue counts rather
  * than an eta"), or what Play downloads first for a game that is not on this computer. While it downloads: the bar,
- * how far it is, and Cancel; Play goes on by itself when the download is whole.
+ * how far it is, and Cancel; Play goes on by itself when the download is whole. A catalog game not on this computer
+ * has Download in Play's place (a player's suggestion on Sarah's board, 2026-12-03: "a Download button instead of a
+ * Play button when the game in Other Games isn't installed"): the download alone, then Play.
  */
 export const GamePanel = (props: GamePanelProps) => {
   const { item, job } = props;
@@ -65,6 +69,8 @@ export const GamePanel = (props: GamePanelProps) => {
   const build = item.build;
   const hashing = props.hashProgress !== undefined;
   const off = props.disabled || job !== null;
+  const download = get === "install";
+  const spinning = props.starting === (download ? "download" : "play");
   return (
     <section className={styles.panel} data-testid="game-panel" data-game={item.key}>
       <GameArt item={item} coversUrl={props.coversUrl} size={64} markOwn={true} />
@@ -143,11 +149,13 @@ export const GamePanel = (props: GamePanelProps) => {
             disableElevation={true}
             className={styles.play}
             disabled={off || hashing}
-            onClick={props.onPlay}
-            data-testid="game-play"
+            onClick={download ? props.onDownload : props.onPlay}
+            data-testid={download ? "game-download-button" : "game-play"}
           >
-            <span style={{ visibility: props.starting === "play" ? "hidden" : undefined }}>{ShellMessages.play()}</span>
-            {props.starting === "play" && <CircularProgress color="inherit" size={16} className={styles.playSpinner} />}
+            <span style={{ visibility: spinning ? "hidden" : undefined }}>
+              {download ? Messages.download() : ShellMessages.play()}
+            </span>
+            {spinning && <CircularProgress color="inherit" size={16} className={styles.playSpinner} />}
           </Button>
           <span className={styles.status} data-testid="game-status">
             {get === "install" && item.entry ? (

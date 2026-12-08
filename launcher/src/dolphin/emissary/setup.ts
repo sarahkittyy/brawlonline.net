@@ -12,6 +12,7 @@ import path from "path";
 import type { DolphinManager } from "../manager";
 import { readGameStatus } from "../room_handoff";
 import { EMISSARY_FOLDER, EmissaryCancelled, EmissaryRecomp, localReleasesFetch } from "./emissary";
+import { hostMissingCpuFeatures } from "./host_cpu";
 import {
   ipc_emissaryCancel,
   ipc_emissaryGetState,
@@ -58,6 +59,12 @@ export default function setupEmissaryIpc({
   });
   void recheckDisc();
 
+  // A Linux processor without AVX2 can't run the release (bug report #489): said once here, then the add-on says so.
+  const missingCpu = hostMissingCpuFeatures();
+  if (missingCpu.length) {
+    log.warn(`EmissaryRecomp: this computer's processor lacks ${missingCpu.join(", ")}: Dolphin plays`);
+  }
+
   const emissary = (): EmissaryRecomp => {
     const root = path.join(dolphinManager.netplayFolder(), EMISSARY_FOLDER);
     if (!store || store.root !== root) {
@@ -73,6 +80,7 @@ export default function setupEmissaryIpc({
         root,
         // Apple silicon also when this launcher is the x64 build under Rosetta: the recomp runs natively.
         arch: app.runningUnderARM64Translation ? "arm64" : process.arch,
+        missingCpu,
         isoPath,
         isoValid: () => discValid,
         checkDisc: recheckDisc,

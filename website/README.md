@@ -94,7 +94,7 @@ Where it goes depends on the window (`style.css`, "Ranked top 10"):
 
 `index.html`'s `<head>` has what search engines and link previews read; keep its pieces in step when the pitch changes:
 
-- `<title>` and `<meta name="description">`: the search result's title (about 60 characters before Google cuts it) and snippet (about 160). The `og:` tags say the same for link previews (Discord and the like), with `assets/bg-poster.jpg` as the image.
+- `<title>` and `<meta name="description">`: the search result's title (about 60 characters before Google cuts it) and snippet (about 160). The `og:` tags say the same for link previews (Discord and the like), with the logo `assets/icon-512.png` as a small icon (`twitter:card` `summary`; `summary_large_image` would put a big picture under the text).
 - `<link rel="canonical">`: `https://brawlonline.net/`, so `/index.html` and `/?anything` count as the same page.
 - A JSON-LD block (`application/ld+json`): the site's name (Google shows it above the result instead of the domain), the project's GitHub and Discord, and the app (free, Windows / macOS / Linux). It is data, not a script, so the CSP doesn't block it.
 

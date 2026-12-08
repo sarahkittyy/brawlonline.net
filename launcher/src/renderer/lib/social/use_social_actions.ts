@@ -23,7 +23,7 @@ export const useSocialActions = () => {
       const result = await window.electron.social.invite(player.uid);
       if (result.ok) {
         showInfo(
-          result.kind !== "room"
+          result.kind === "direct"
             ? Messages.invitedDirect(player.displayName)
             : twos
             ? Messages.invitedTwos(player.displayName)

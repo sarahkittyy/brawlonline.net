@@ -46,6 +46,10 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 
 **Admin delete (Sarah).** On an admin account, every sent line shows a red trash button on hover. It calls `DELETE /v1/admin/chat/<id>`, and the line disappears for everyone, with no placeholder. The row keeps the text, with `deleted_by` set to `launcher:<uid>`, and the audit action is `chat.delete`. The player menu's Mute, Rename and Ban work from a chat name. Deleting from pp-admin wasn't built: only the launcher's delete tells the launchers.
 
+**Discord log (2026-12-03, Sarah: "make the brawlonline bot log all messages sent in brawl online global chat to the #logs channel").** The brawlonline-bot reads `GET /v1/bot/chat?after=<id>&deletedSince=<time>` every 5 s with `BOT_FEED_TOKEN` (404 without it) and posts each line in #logs: the muted and filtered lines too, marked, and each later deletion with who made it (the admin's name, or the filter). A line is in the feed once it is 2 s old, so the bot's id cursor never skips a line whose insert committed late.
+
+**Simpler log, deletes from Discord, `/lookup` (2026-12-04, Sarah: "the in game chat log discord channel should be simpler-- and deleting a message in there should delete it from the client. additionally, add some mod discord commands").** Each line is now its own message, `**name**: text` (Discord shows the time), marked *(muted)* or *(filtered)*. A line deleted elsewhere (an admin's launcher, the filter answering late) is struck through in its message with who deleted it, instead of a second line. A moderator deleting a line's message in #logs deletes the line for everyone: the bot finds who did it in the audit log and calls `DELETE /v1/admin/chat/{id}` for them. The bot's key now also opens the admin endpoints (`/v1/admin/players`, `users/{uid}` and its `muted`/`banned`, `chat/{id}`, and the new `users/{uid}/chat?limit=`, a player's last lines with their marks) when it names the Discord moderator in `X-Moderator`; the audit actor is `discord:<username>`. `/lookup user:` (Discord's Timeout Members permission) autocompletes names and connect codes and answers only the moderator: name, code, Muted / Banned / Name locked / Socials locked, their socials, their last 10 lines, and the buttons Mute, Ban, Rename, Lock name, Clear socials, Lock socials. Each is a toggle (Mute becomes Unmute), Ban and Clear socials ask for a second click, and Rename opens a form with the name and connect code. Room renames stay launcher-only.
+
 ## 3. Sarah's answers (2026-12-02)
 
 1. A, the bottom of the rail, open by default.
@@ -53,7 +57,7 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 3. The line waits for the filter, as long as it's fast (1.5 s at most). The author sees it at once.
 4. A flagged line is removed, the author's copy included. Nobody is muted automatically.
 5. Links aren't clickable.
-6. No Report option.
+6. No Report option. _Changed 2026-12-04 (Sarah's board: "we should have a report button for regular users-- for global chat and in-launcher dms. goes to chat reports in the kanban board", then "instead of a button like that, just have it show up if you right click a name OR message"): the player menu opened on a line's name or text has **Report message**, see `docs/social-protocol.md` §10._
 7. History is kept a week. Scrolling up loads older lines. While the view is scrolled up, "Back to bottom" shows (her words), and the view follows new lines only while it is at the bottom.
 
 New strings for review: "Chat" (the section title, and the folded rail button's tooltip) and "Delete" (the admin tooltip). "Back to bottom" is hers. The fold arrow reuses "Minimize".

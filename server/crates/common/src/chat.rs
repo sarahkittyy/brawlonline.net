@@ -479,6 +479,46 @@ pub fn verify_message(id_key: &[u8; 32], group: &str, from: &str, seq: u64, text
     verify(id_key, &message_signed_bytes(group, from, seq, text), sig)
 }
 
+/// The `chat_reports` row of a report of signed messages (mm's `chat-report`, a launcher's DM
+/// report): each message checked against the reported account's identity keys (`verified` counts
+/// those whose signature one of `keys` made in `group`), its text cleaned for reading (the signed
+/// text is kept as hex too, since it may hold anything, NUL included, that jsonb cannot), the
+/// reason cleaned.
+pub fn signed_report_row(
+    reporter: uuid::Uuid,
+    reported: uuid::Uuid,
+    group: &str,
+    reason: &str,
+    messages: &[ReportedMessage],
+    keys: &[[u8; 32]],
+) -> crate::db::NewChatReport {
+    let from = reported.to_string();
+    let mut verified = 0;
+    let messages: Vec<Value> = messages
+        .iter()
+        .map(|m| {
+            let ok = keys.iter().any(|k| verify_message(k, group, &from, m.seq, m.text.as_bytes(), &m.sig));
+            verified += ok as i32;
+            json!({
+                "seq": m.seq,
+                "text": clean_text(m.text.as_bytes(), MAX_TEXT_CODE_POINTS).unwrap_or_default(),
+                "raw": hex::encode(m.text.as_bytes()),
+                "sig": hex::encode(m.sig),
+                "verified": ok,
+            })
+        })
+        .collect();
+    crate::db::NewChatReport {
+        reporter,
+        reported,
+        group_id: group.to_string(),
+        reason: clean_text(reason.as_bytes(), MAX_REASON_BYTES).unwrap_or_default(),
+        total: messages.len() as i32,
+        messages: Value::Array(messages),
+        verified,
+    }
+}
+
 /// The plaintext of a box: `0x01 ‖ u64le(seq) ‖ sig ‖ text`.
 pub fn encode_plaintext(seq: u64, sig: &[u8; 64], text: &[u8]) -> Vec<u8> {
     let mut v = Vec::with_capacity(PLAINTEXT_OVERHEAD + text.len());

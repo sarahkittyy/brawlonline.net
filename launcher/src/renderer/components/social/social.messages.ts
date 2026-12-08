@@ -12,6 +12,8 @@ export const SocialMessages = {
   inviteToRoom: () => "Invite to your room",
   inviteToTwos: () => "Invite to your 2v2",
   inviteToDirect: () => "Invite to a Direct 1v1",
+  // Sarah's board, 2026-12-04 (bug report #470): "'Invite to [Game Name]' as the tooltip".
+  inviteToModsGame: (game: string) => `Invite to ${game}`,
   roomFull: () => "Your room has no open slot.",
   message: () => "Message",
   viewProfile: () => "View Profile",
@@ -33,6 +35,10 @@ export const SocialMessages = {
   globalChat: () => "Chat",
   deleteMessage: () => "Delete",
   backToBottom: () => "Back to bottom",
+  // Sarah's board, 2026-12-04: right-clicking a name or a message in the global chat or a DM shows "report message".
+  // "Reported {name}." is the game chat's own (core/src/Online/Chat.cpp).
+  reportMessage: () => "Report message",
+  reported: (name: string) => `Reported ${name}.`,
   invitedYouRoom: (name: string) => `${name} invited you to their room.`,
   invitedYouTwos: (name: string) => `${name} invited you to their 2v2.`,
   invitedYouDirect: (name: string) => `${name} invited you to a Direct 1v1.`,

@@ -26,6 +26,7 @@ pub mod queue_stats;
 pub mod ranked;
 pub mod rooms;
 pub mod rulesets;
+pub mod room_saves;
 pub mod sd_cards;
 pub mod slur_filter;
 pub mod social;
@@ -45,7 +46,8 @@ use common::ratelimit::{
     RateLimiter, Window, AUTH_WINDOWS, BLOG_IP_WINDOWS, BUG_REPORT_IP_WINDOWS, DAY, HISTORY_WINDOWS,
     LEADERBOARD_IP_WINDOWS, MAIL_RECIPIENT_WINDOWS, PROFILE_EDIT_WINDOWS, PROFILE_IP_WINDOWS, ROOMS_WINDOWS,
     ROOM_NAME_WINDOWS, RULESET_EDIT_WINDOWS, RULESET_LOOKUP_IP_WINDOWS, RULESET_PUBLISH_WINDOWS,
-    SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS, SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS,
+    ROOM_SAVE_FETCH_WINDOWS, ROOM_SAVE_UPLOAD_WINDOWS, SD_LISTING_FETCH_WINDOWS, SD_LISTING_UPLOAD_WINDOWS,
+    SIGNUP_IP_WINDOWS, FRIEND_REQUEST_WINDOWS,
 };
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -141,6 +143,10 @@ pub struct Limits {
     pub sd_listing_upload: RateLimiter<uuid::Uuid>,
     /// SD card listings fetched per account: [`SD_LISTING_FETCH_WINDOWS`].
     pub sd_listing_fetch: RateLimiter<uuid::Uuid>,
+    /// Lobby saves uploaded per account: [`ROOM_SAVE_UPLOAD_WINDOWS`].
+    pub room_save_upload: RateLimiter<uuid::Uuid>,
+    /// Lobby saves fetched per account: [`ROOM_SAVE_FETCH_WINDOWS`].
+    pub room_save_fetch: RateLimiter<uuid::Uuid>,
     /// Blog pages per client IP (IPv6 per /64): [`BLOG_IP_WINDOWS`].
     pub blog_ip: RateLimiter<IpAddr>,
     /// Friend requests sent per account: [`FRIEND_REQUEST_WINDOWS`].
@@ -174,6 +180,8 @@ impl Limits {
             bug_report_ip: RateLimiter::new(&BUG_REPORT_IP_WINDOWS),
             sd_listing_upload: RateLimiter::new(&SD_LISTING_UPLOAD_WINDOWS),
             sd_listing_fetch: RateLimiter::new(&SD_LISTING_FETCH_WINDOWS),
+            room_save_upload: RateLimiter::new(&ROOM_SAVE_UPLOAD_WINDOWS),
+            room_save_fetch: RateLimiter::new(&ROOM_SAVE_FETCH_WINDOWS),
             blog_ip: RateLimiter::new(&BLOG_IP_WINDOWS),
             friend_requests: RateLimiter::new(&FRIEND_REQUEST_WINDOWS),
         }
@@ -200,6 +208,10 @@ pub fn router(state: AppState) -> Router {
     let listings = Router::new()
         .route("/v1/sd-cards/{root}/listing", get(sd_cards::download).put(sd_cards::upload))
         .layer(RequestBodyLimitLayer::new(listing_limit));
+    // A lobby's save (room_saves.rs): a few hundred KB, checked in the upload too.
+    let room_saves = Router::new()
+        .route("/v1/room-saves/{key}", get(room_saves::download).put(room_saves::upload))
+        .layer(RequestBodyLimitLayer::new(room_saves::MAX_PACK_BYTES + 64 * 1024));
     // The blog's editor calls: a post's Markdown (up to 1 MiB) and the image and video uploads
     // (BLOG_MEDIA_MAX_BYTES, checked in the upload; this is a backstop above it).
     let blog_posts = Router::new()
@@ -274,9 +286,11 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/admin/users/{uid}", get(admin::user).put(admin::update_user))
         .route("/v1/admin/users/{uid}/muted", put(admin::set_muted))
         .route("/v1/admin/users/{uid}/banned", put(admin::set_banned))
+        .route("/v1/admin/users/{uid}/chat", get(global_chat::user_lines))
         .route("/v1/admin/codes", get(admin::code_owner))
         .route("/v1/admin/rooms/{code}/name", put(admin::rename_room))
         .route("/v1/admin/chat/{id}", delete(global_chat::delete))
+        .route("/v1/bot/chat", get(global_chat::bot_feed))
         .route("/v1/rulesets", get(rulesets::browse).post(rulesets::publish))
         .route("/v1/rulesets/{code}", get(rulesets::lookup))
         .route("/v1/rulesets/{code}/preview", get(rulesets::preview))
@@ -291,7 +305,9 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/me/ruleset", get(rulesets::remembered).put(rulesets::set_remembered))
         .route("/v1/social/stream", get(social::stream))
         .route("/v1/social/dm", post(social::dm))
+        .route("/v1/social/dm/report", post(social::report_dm))
         .route("/v1/social/chat", get(global_chat::history).post(global_chat::send))
+        .route("/v1/social/chat/{id}/report", post(global_chat::report))
         .route("/v1/social/invite", post(social::invite))
         .route("/v1/social/invite/answer", post(social::answer))
         .route("/v1/me/twitch", get(twitch::me).delete(twitch::disconnect))
@@ -311,6 +327,7 @@ pub fn router(state: AppState) -> Router {
         .layer(RequestBodyLimitLayer::new(16 * 1024))
         .merge(uploads)
         .merge(listings)
+        .merge(room_saves)
         .merge(blog_posts)
         .merge(blog_media)
         .layer(TraceLayer::new_for_http())

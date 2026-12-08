@@ -458,7 +458,18 @@ export type PublicModRoom = {
   code: string;
   /** With its parts from a launcher that sends them (docs/design/brawl-mods.md §6.5), and the names
    * of the host's codes (docs/design/room-codes.md). */
-  build: { hash: string; name: string; disc?: string; discLabel?: string; sd?: string; codes?: string[] };
+  build: {
+    hash: string;
+    name: string;
+    disc?: string;
+    discLabel?: string;
+    sd?: string;
+    codes?: string[];
+    /** Each code's key (docs/design/room-lobby.md). */
+    codeKeys?: string[];
+    /** The key of the save a lobby's game starts from (dolphin/mods/start_save.ts); absent: none. */
+    save?: string;
+  };
   hostName: string;
   /** The host's account; absent from an older server. */
   hostUid?: string;
@@ -469,8 +480,12 @@ export type PublicModRoom = {
   players: number;
   /** Open slots (the room's size). */
   open: number;
+  /** Its players' names in slot order, the host's among them. Absent from an older server. */
+  playerNames?: string[];
   /** The name its host gave it; absent: none. */
   name?: string | null;
+  /** Its game runs (joining loads the host's); false: a lobby waiting for its start. Absent: an older server. */
+  started?: boolean;
 };
 
 /** A published ruleset (docs/rulesets-protocol.md §3). */

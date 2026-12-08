@@ -6,6 +6,7 @@ import electronLog from "electron-log";
 import type { DolphinManager } from "../manager";
 import {
   ipc_modsAddBuild,
+  ipc_modsCardCodesets,
   ipc_modsCheckFiles,
   ipc_modsCheckRoomCards,
   ipc_modsCodeLists,
@@ -21,6 +22,7 @@ import {
   ipc_modsJoin,
   ipc_modsJoinByCode,
   ipc_modsOpenSaveFolder,
+  ipc_modsPlayOffline,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
   ipc_modsRequest,
@@ -80,6 +82,27 @@ export default function setupModsIpc({
         throw new Error(result.error.message);
       },
     },
+    undefined,
+    undefined,
+    // Lobbies' saves (room_save.ts).
+    {
+      upload: async (uid, key, pack) => {
+        const result = await accountsManager.uploadRoomSave(uid, key, pack);
+        if (!result.ok) {
+          throw new Error(result.error.message);
+        }
+      },
+      fetch: async (uid, key) => {
+        const result = await accountsManager.roomSave(uid, key);
+        if (result.ok) {
+          return result.value;
+        }
+        if (result.error.status === 404) {
+          return null;
+        }
+        throw new Error(result.error.message);
+      },
+    },
   );
   // A search waiting alone reads the public rooms itself (mods_manager.ts findSearchToJoin).
   mods.setRoomList(async (uid) => {
@@ -116,6 +139,10 @@ export default function setupModsIpc({
     await mods.host(options);
     return { success: true };
   });
+  ipc_modsPlayOffline.main!.handle(async ({ buildId }) => {
+    await mods.playOffline(buildId);
+    return { success: true };
+  });
   ipc_modsJoin.main!.handle(async (options) => await mods.join(options));
   ipc_modsJoinByCode.main!.handle(async (options) => await mods.joinByCode(options));
   ipc_modsSetRoomGame.main!.handle(async ({ roomHash, buildId }) => {
@@ -145,6 +172,9 @@ export default function setupModsIpc({
   });
   ipc_modsCheckFiles.main!.handle(async ({ id }) => await mods.checkFiles(id));
   ipc_modsSaveInfo.main!.handle(async ({ id }) => ({ save: await mods.saveInfo(id) }));
+  ipc_modsCardCodesets.main!.handle(async ({ sdPath, discPath }) => ({
+    sets: await mods.cardCodesets(sdPath, discPath),
+  }));
   ipc_modsCodeLists.main!.handle(async ({ id }) => await mods.codeLists(id));
   ipc_modsSetCodes.main!.handle(async ({ id, codes }) => ({ codes: await mods.setCodes(id, codes) }));
   ipc_modsDatabaseCodes.main!.handle(async ({ id }) => ({ codes: await mods.databaseCodes(id) }));

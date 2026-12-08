@@ -2058,6 +2058,12 @@ struct PadsState
   PadSlots current{};
   // Session mode (PadsSetCurrent): applied regardless of the frame number.
   bool session = false;
+  // After a session's end in the match (PadsKeepLocalAfterEnd): `current` is `after_still` with
+  // the local controller's newest pad (`latest`, pad `after_pad`) in port `after_port`.
+  bool after_end = false;
+  int after_pad = 0;
+  u32 after_port = 0;
+  PadSlots after_still{};
   u32 anchor_ports = 0;
   bool have_latest = false;
   RawPads latest{};
@@ -2121,6 +2127,20 @@ PadSlots SlotsFromPads(const u8* pads)
   }
   return slots;
 }
+
+// After a session's end in the match (PadsKeepLocalAfterEnd): the slots in force, the still
+// ports with the local controller's newest pad in its port. Under s_pads.mutex.
+void RefreshAfterEnd()
+{
+  s_pads.current = s_pads.after_still;
+  if (s_pads.have_latest)
+  {
+    std::memcpy(s_pads.current.data() + s_pads.after_port * Addr::PAD_STRIDE,
+                s_pads.latest.data() + s_pads.after_pad * Addr::PAD_STRIDE, Addr::PAD_STRIDE);
+  }
+  s_pads.current_ports = 0xF;
+  s_pads.current_valid = true;
+}
 }  // namespace
 
 bool IsWiiPad(const u8* pad)
@@ -2136,7 +2156,20 @@ void PadsOnLoopTop(Core::System& system)
   const Guest g(memory);
   const u32 frame = g.U32(Addr::GAME_FRAME + 4).value_or(0) + 1;
   std::lock_guard lk(s_pads.mutex);
-  if (!s_pads.session)
+  if (s_pads.after_end)
+  {
+    // Until the match scene ends ("GAME!" over): then the controllers are the game's again.
+    if (IsSceneMelee(g))
+    {
+      RefreshAfterEnd();
+    }
+    else
+    {
+      s_pads.after_end = false;
+      s_pads.current_valid = false;
+    }
+  }
+  else if (!s_pads.session)
   {
     const size_t idx = frame % PADS_CAPACITY;
     if (s_pads.inject_ports && s_pads.inject_valid[idx] && s_pads.inject[idx].first == frame)
@@ -2298,6 +2331,8 @@ void PadsOnPadThreadUpdated(Core::System& system)
     if (const auto app = g.Ptr32(Addr::APPLICATION_PTR))
       s_pads.latest_app_frame = g.U32(*app + Addr::APP_FRAME_COUNTER_OFF).value_or(0);
   }
+  if (s_pads.after_end && s_pads.current_valid)
+    RefreshAfterEnd();  // the pass just made: the local controller's newest pad
   if (s_pads.current_valid)
     WriteSlots(memory, s_pads.current_ports, s_pads.current);
   // A network session's early local input (a Wii controller's pad, the pass as it is made).
@@ -2550,6 +2585,7 @@ void PadsSetCurrent(u32 port_mask, const PadSlots& slots)
 {
   std::lock_guard lk(s_pads.mutex);
   s_pads.session = true;
+  s_pads.after_end = false;
   s_pads.current = slots;
   s_pads.current_ports = port_mask & 0xF;
   s_pads.current_valid = true;
@@ -2559,7 +2595,28 @@ void PadsClearCurrent()
 {
   std::lock_guard lk(s_pads.mutex);
   s_pads.session = false;
+  s_pads.after_end = false;
   s_pads.current_valid = false;
+}
+
+void PadsKeepLocalAfterEnd(int local_pad, int port)
+{
+  std::lock_guard lk(s_pads.mutex);
+  if (local_pad < 0 || local_pad >= 8 || port < 0 || port >= 4)
+    return;
+  // The last slots the session wrote, every player standing still with the controller they had.
+  PadSlots still = s_pads.current;
+  for (u32 p = 0; p < 4; ++p)
+  {
+    u8* pad = still.data() + p * Addr::PAD_STRIDE;
+    std::memset(pad, 0, 0x18);      // buttons: current, held, pressed, released
+    std::memset(pad + 0x30, 0, 6);  // sticks, C-stick, analog L and R
+  }
+  s_pads.after_still = still;
+  s_pads.after_pad = local_pad;
+  s_pads.after_port = static_cast<u32>(port);
+  s_pads.after_end = true;
+  RefreshAfterEnd();
 }
 
 u32 PadsInjectedCount()

@@ -8,6 +8,11 @@ export const BrawlbackMessages = {
   crossplay: () => "Unranked also searches Brawlback",
   // The card's last switch, in every state: Home shows nothing of Brawlback (Sarah's words, 2026-12-02).
   hideOnHome: () => "Hide Brawlback on homepage",
+  // The match settings of Brawlback's own client, at the card's right under Disconnect (Sarah's words, 2026-12-04:
+  // "the delay, buffer frames, and max ping"). Their choices reuse Settings > Game's "Automatic" / "N frames".
+  delay: () => "Delay",
+  buffer: () => "Buffer frames",
+  maxPing: () => "Max ping",
   // The Settings disc's MD5 is not one of the discs Brawlback's Project+ config lists (the MD5 shows under it).
   discUnlisted: () => "Your disc image is not one Brawlback's players use.",
   // A newer Brawlback release is being installed over the one here (by itself: before every search, at the launcher's

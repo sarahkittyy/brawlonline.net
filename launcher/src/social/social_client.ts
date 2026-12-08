@@ -16,7 +16,7 @@ import { randomUUID } from "crypto";
 import electronLog from "electron-log";
 
 import type { ChatHistory } from "./chat_history";
-import { MAX_CONVERSATIONS } from "./chat_history";
+import { MAX_CONVERSATIONS, MAX_SIGNED_TEXT_BYTES, parseProof } from "./chat_history";
 import { cleanBytes, cleanText, MAX_NAME_CODE_POINTS } from "./chat_text";
 import {
   boxAd,
@@ -52,6 +52,7 @@ import {
 } from "./shared_files";
 import type {
   ChatLine,
+  ChatProof,
   Conversation,
   ConversationSummary,
   Friend,
@@ -65,6 +66,7 @@ import type {
   QueueState,
   SendResult,
   SocialEvent,
+  SocialModsRoom,
   SocialPlayer,
   SocialRoom,
   SocialState,
@@ -89,6 +91,23 @@ export const MAX_PLAYER_LOOKUPS = 10;
 /** Ignore list changes sent to the server in one go (the rest wait for the next look). */
 const MAX_IGNORE_CALLS = 100;
 const MAX_EVENT_BYTES = 64 * 1024;
+/** Messages in a DM report at most (the server's, as mm's `chat-report`). */
+export const MAX_REPORT_MESSAGES = 20;
+
+/** A received DM's signature, kept for a report; `raw` only when the cleaner changed the signed text. */
+function proofOf(seq: bigint, sig: Uint8Array, signed: Uint8Array, cleaned: string): ChatProof | undefined {
+  let raw: string;
+  try {
+    raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(signed);
+  } catch {
+    return undefined;
+  }
+  // A text JSON can't carry as signed (the server reads it as a string) can't be proven.
+  if (Buffer.byteLength(raw, "utf8") !== signed.length) {
+    return undefined;
+  }
+  return { seq: seq.toString(), sig: toHex(sig), ...(raw !== cleaned && { raw }) };
+}
 const MAX_WELCOME_BYTES = 4 * 1024 * 1024;
 const BACKOFF_MS = [1000, 2000, 5000, 10_000, 20_000, 30_000];
 
@@ -141,6 +160,7 @@ function emptyState(): SocialState {
     status: "off",
     online: [],
     room: null,
+    modsRoom: null,
     queue: null,
     ignored: [],
     conversations: {},
@@ -299,6 +319,39 @@ function parseRoom(v: any): SocialRoom | null | undefined {
     ...(v.twos === true ? { twos: true } : {}),
   };
 }
+
+/** Longest game name shown (the server's `MAX_BUILD_NAME`). */
+const MAX_GAME_NAME_CODE_POINTS = 64;
+
+/** An Other Games room (`modsRoom`, `mods-room`, a `mods` invite); null: none; undefined: not one. */
+export function parseModsRoom(v: any): SocialModsRoom | null | undefined {
+  if (v === null) {
+    return null;
+  }
+  if (
+    !v ||
+    typeof v !== "object" ||
+    typeof v.code !== "string" ||
+    !/^[BCDFGHJKLMNPQRSTVWXZ]{4}$/.test(v.code) ||
+    typeof v.game !== "string" ||
+    !Number.isInteger(v.players) ||
+    !Number.isInteger(v.open) ||
+    v.players < 0 ||
+    v.players > 4 ||
+    v.open < 0 ||
+    v.open > 4 ||
+    typeof v.joinable !== "boolean"
+  ) {
+    return undefined;
+  }
+  const game = cleanText(v.game.slice(0, 1024), MAX_GAME_NAME_CODE_POINTS);
+  if (!game) {
+    return undefined;
+  }
+  return { code: v.code, game, players: v.players, open: v.open, joinable: v.joinable };
+}
+
+const INVITE_KINDS = new Set(["room", "mods", "direct"]);
 
 const QUEUE_MODES = new Set(["unranked", "ranked", "twos", "direct"]);
 const isCount = (n: unknown, max: number): n is number =>
@@ -484,7 +537,7 @@ export class SocialClient {
         if (err instanceof StreamEnd && err.fatal) {
           log.info(`social stream stopped: ${err.message}`);
           this.peers.clear();
-          this.update({ status: "off", message: err.message, online: [], room: null, queue: null });
+          this.update({ status: "off", message: err.message, online: [], room: null, modsRoom: null, queue: null });
           this.markAllOffline();
           this.run?.abort();
           return;
@@ -631,6 +684,13 @@ export class SocialClient {
         }
         return;
       }
+      case "mods-room": {
+        const modsRoom = parseModsRoom(ev.room);
+        if (modsRoom !== undefined) {
+          this.update({ modsRoom });
+        }
+        return;
+      }
       case "queue": {
         const queue = parseQueue(ev.queue);
         if (queue !== undefined) {
@@ -675,6 +735,8 @@ export class SocialClient {
       }
     }
     const room = parseRoom(ev.room);
+    // Absent from an older server: none.
+    const modsRoom = ev.modsRoom === undefined ? null : parseModsRoom(ev.modsRoom);
     const queue = parseQueue(ev.queue);
     const self = parsePlayer(ev.self);
     this.self = self?.uid === this.uid ? self : undefined;
@@ -686,6 +748,7 @@ export class SocialClient {
       message: undefined,
       you: this.uid,
       room: room ?? null,
+      modsRoom: modsRoom ?? null,
       queue: queue ?? null,
       globalChat: { lines: [...lines, ...pending], more: lines.length > 0, loadingOlder: false },
     });
@@ -772,7 +835,12 @@ export class SocialClient {
       return;
     }
     const ignored = this.state.ignored.includes(from);
-    this.addLine(peer.player, { id: randomUUID(), own: false, text, at: this.now() }, !ignored);
+    const proof = proofOf(parsed.seq, parsed.sig, parsed.text, text);
+    this.addLine(
+      peer.player,
+      { id: randomUUID(), own: false, text, at: this.now(), ...(proof && { proof }) },
+      !ignored,
+    );
     if (!ignored) {
       this.emit({ type: "message", uid: from });
     }
@@ -806,6 +874,12 @@ export class SocialClient {
         return;
       }
       invite = { id: randomUUID(), from: peer.player, kind: "room", room, receivedAt: this.now() };
+    } else if (ev.kind === "mods") {
+      const modsRoom = parseModsRoom(ev.room);
+      if (!modsRoom) {
+        return;
+      }
+      invite = { id: randomUUID(), from: peer.player, kind: "mods", modsRoom, receivedAt: this.now() };
     } else if (ev.kind === "direct") {
       if (ev.connectCode !== peer.player.connectCode || !peer.player.connectCode) {
         return;
@@ -821,7 +895,7 @@ export class SocialClient {
 
   private onInviteAnswer(ev: any) {
     const peer = isUid(ev.by) ? this.peers.get(ev.by) : undefined;
-    if (!peer || (ev.kind !== "room" && ev.kind !== "direct") || typeof ev.accept !== "boolean") {
+    if (!peer || !INVITE_KINDS.has(ev.kind) || typeof ev.accept !== "boolean") {
       return;
     }
     if (ev.connectCode !== peer.player.connectCode) {
@@ -1325,6 +1399,39 @@ export class SocialClient {
     return { ok: true };
   }
 
+  /**
+   * Reports a global chat line (`POST /v1/social/chat/<id>/report`): the server stores it with the lines before it in
+   * its chat reports (Sarah's board, 2026-12-04: "report message ... goes to chat reports").
+   */
+  async reportGlobal(id: number): Promise<SendResult> {
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return { ok: false, message: "Invalid message." };
+    }
+    const res = await this.call("POST", `/v1/social/chat/${id}/report`, {});
+    return res.ok ? { ok: true } : res;
+  }
+
+  /**
+   * Reports `uid`'s DMs (`POST /v1/social/dm/report`): the newest MAX_REPORT_MESSAGES of `lines` they sent that kept
+   * their signature, which the server checks against their identity keys (docs/chat-protocol.md §3's `chat-report`).
+   * Lines saved before signatures were kept are left out; the report goes even with none.
+   */
+  async reportDm(uid: string, lines: ChatLine[]): Promise<SendResult> {
+    if (!isUid(uid) || uid === this.uid || !Array.isArray(lines)) {
+      return { ok: false, message: "Invalid message." };
+    }
+    const messages = lines
+      .flatMap((l) => {
+        const p = l && !l.own && l.proof ? parseProof(l.proof.seq, l.proof.sig, l.proof.raw) : undefined;
+        const text = p?.raw ?? (typeof l?.text === "string" ? l.text : "");
+        const bytes = Buffer.byteLength(text, "utf8");
+        return p && bytes >= 1 && bytes <= MAX_SIGNED_TEXT_BYTES ? [{ seq: Number(p.seq), text, sig: p.sig }] : [];
+      })
+      .slice(-MAX_REPORT_MESSAGES);
+    const res = await this.call("POST", "/v1/social/dm/report", { from: uid, messages });
+    return res.ok ? { ok: true } : res;
+  }
+
   // ---------------------------------------------------------------- sending
 
   private post(path: string, body: unknown): Promise<{ ok: true; json: any } | { ok: false; message: string }> {
@@ -1412,7 +1519,8 @@ export class SocialClient {
     if (!res.ok) {
       return res;
     }
-    return { ok: true, kind: res.json?.kind === "room" ? "room" : "direct" };
+    const kind = res.json?.kind;
+    return { ok: true, kind: kind === "room" || kind === "mods" ? kind : "direct" };
   }
 
   async answerInvite(id: string, accept: boolean): Promise<SendResult> {

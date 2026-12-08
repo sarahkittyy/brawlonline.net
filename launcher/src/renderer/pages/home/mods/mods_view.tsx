@@ -116,9 +116,13 @@ export type ModsViewProps = {
   /** The game Home's tile picked (a GameItem key), until the player picks another. */
   initialGame?: string | null;
   /** The game whose Play or Create room is starting. */
-  starting?: { key: string; action: "play" | "create" } | null;
+  starting?: { key: string; action: "play" | "create" | "offline" | "download" } | null;
   /** Play on the picked game: its search, after its download if it needs one. */
   onPlay?: (item: GameItem) => void;
+  /** "Play offline" (the games sidebar's right click): the game alone, no room, after its download if it needs one. */
+  onPlayOffline?: (item: GameItem) => void;
+  /** Download: a catalog game's download alone (the panel's button for a game not on this computer). */
+  onDownload?: (item: GameItem) => void;
   /** Create room on the picked game, after its download if it needs one. */
   onCreate?: (item: GameItem, isPublic: boolean) => void;
   onCancelDownload?: () => void;
@@ -362,7 +366,11 @@ export const ModsView = (props: ModsViewProps) => {
             job={pickedJob}
             error={pickedError}
             hashProgress={picked?.build ? props.hashProgress[picked.build.id] : undefined}
-            starting={props.starting && picked && props.starting.key === picked.key ? props.starting.action : null}
+            starting={
+              props.starting && picked && props.starting.key === picked.key && props.starting.action !== "offline"
+                ? props.starting.action
+                : null
+            }
             disabled={busy || (job !== null && !pickedJob)}
             onPlay={() => {
               if (picked) {
@@ -370,12 +378,13 @@ export const ModsView = (props: ModsViewProps) => {
                 props.onPlay?.(picked);
               }
             }}
+            onDownload={() => picked && props.onDownload?.(picked)}
             onCancelDownload={() => props.onCancelDownload?.()}
             onStar={() => picked && toggleStar(picked)}
             onEdit={picked?.build ? () => props.onEditBuild(picked.build!) : undefined}
             onCodes={picked?.build && props.onCodes ? () => props.onCodes?.(picked.build!) : undefined}
           />
-          {state?.running && (
+          {state?.running && !state.offline && (
             <RoomPanel
               status={status}
               onRequest={(request) => {
@@ -411,32 +420,51 @@ export const ModsView = (props: ModsViewProps) => {
             roomArt={roomArt}
             create={
               picked && (
-                <Tooltip title={Messages.hostTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
-                  <span>
-                    <Button
-                      variant="outlined"
-                      color="inherit"
-                      className={games.create}
-                      startIcon={
-                        props.starting?.key === picked.key && props.starting.action === "create" ? (
-                          <CircularProgress color="inherit" size={14} />
-                        ) : (
-                          <AddRoundedIcon />
-                        )
-                      }
-                      disabled={
-                        busy || job !== null || (!!picked.build && props.hashProgress[picked.build.id] !== undefined)
-                      }
-                      onClick={() => {
-                        played(picked);
-                        props.onCreate?.(picked, hostPublic);
-                      }}
-                      data-testid="game-create"
-                    >
-                      {PublicRoomsMessages.createRoom()}
-                    </Button>
-                  </span>
-                </Tooltip>
+                <>
+                  {/* Public / Private for Create room alone (Sarah's board, 2026-12-04): Play's rooms stay public. */}
+                  <Tooltip
+                    title={Messages.publicRoomTooltip()}
+                    placement="top"
+                    enterDelay={400}
+                    disableInteractive={true}
+                  >
+                    <label className={clsx(styles.toggle, games.createToggle)}>
+                      <Switch
+                        size="small"
+                        checked={hostPublic}
+                        onChange={(e) => setHostPublic(e.target.checked)}
+                        data-testid="create-public"
+                      />
+                      <PublicLabel isPublic={hostPublic} />
+                    </label>
+                  </Tooltip>
+                  <Tooltip title={Messages.hostTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
+                    <span>
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        className={games.create}
+                        startIcon={
+                          props.starting?.key === picked.key && props.starting.action === "create" ? (
+                            <CircularProgress color="inherit" size={14} />
+                          ) : (
+                            <AddRoundedIcon />
+                          )
+                        }
+                        disabled={
+                          busy || job !== null || (!!picked.build && props.hashProgress[picked.build.id] !== undefined)
+                        }
+                        onClick={() => {
+                          played(picked);
+                          props.onCreate?.(picked, hostPublic);
+                        }}
+                        data-testid="game-create"
+                      >
+                        {PublicRoomsMessages.createRoom()}
+                      </Button>
+                    </span>
+                  </Tooltip>
+                </>
               )
             }
           />
@@ -460,6 +488,11 @@ export const ModsView = (props: ModsViewProps) => {
             setFloating(false);
           }}
           onStar={toggleStar}
+          onPlayOffline={(item) => {
+            played(item);
+            props.onPlayOffline?.(item);
+          }}
+          offlineDisabled={(item) => busy || (job !== null && (!item.build || job.id === item.entry?.game.id))}
           onOpenFolder={(item) => props.onOpenGameFolder?.(item)}
           onDelete={setDeleting}
           onRemove={(item) => item.build && props.onRemoveBuild(item.build)}
@@ -544,6 +577,53 @@ const SdSyncDialog = ({
   );
 };
 
+/** Joining loads the host's game (docs/design/room-lobby.md): the room's game has started, or this player's game
+ * cannot start a lobby with the others (another card, codes its own lists do not have). Which of the player's games
+ * joins and the room's, the room's codes, the warning, No / Yes. */
+export const JoinWarningDialog = ({
+  open,
+  hostName,
+  gameName,
+  roomName,
+  codes,
+  onAnswer,
+}: {
+  open: boolean;
+  hostName: string;
+  gameName: string;
+  roomName?: string;
+  codes: string[];
+  onAnswer: (yes: boolean) => void;
+}) => (
+  <Dialog open={open} maxWidth="sm" fullWidth={true}>
+    <DialogTitle>{Messages.joinWarningTitle(hostName)}</DialogTitle>
+    <DialogContent>
+      <p className={styles.sdSyncBody}>{Messages.sdSyncGames(gameName, roomName)}</p>
+      {codes.length > 0 && (
+        <>
+          <p className={styles.sdSyncBody}>
+            <CodesChip names={codes} />
+          </p>
+          <div className={styles.sdSyncFiles}>
+            <ul>
+              {codes.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+      <p className={styles.sdSyncWarning}>{Messages.joinWarning()}</p>
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={() => onAnswer(false)}>{Messages.sdSyncNo()}</Button>
+      <Button variant="contained" onClick={() => onAnswer(true)}>
+        {Messages.sdSyncYes()}
+      </Button>
+    </DialogActions>
+  </Dialog>
+);
+
 /** The SD card question (a room's card that differs from the player's): which of the player's
  * games joins and the room's, how much differs, the warning, the largest files that differ, and
  * No / Yes / Yes, and overwrite <the game>'s card. Brawl Online's own P+ has no overwrite (its card
@@ -609,6 +689,39 @@ export const SdCardDialog = ({
         )}
       </DialogActions>
     </Dialog>
+  );
+};
+
+/**
+ * A public room's "2/4": hovering it lists its players, the host crowned (Sarah's board, 2026-12-04). Under the row's
+ * own tooltip, as the part chips are. No list from an older server: the count alone.
+ */
+const RoomPlayersCount = ({ room }: { room: PublicModRoom }) => {
+  const count = (
+    <span className={styles.roomPlayers} data-testid="room-players">
+      <PersonOutlineIcon style={{ fontSize: 16 }} />
+      {Messages.roomPlayers(room.players, room.open)}
+    </span>
+  );
+  const names = room.playerNames ?? [];
+  if (names.length === 0) {
+    return count;
+  }
+  const hostAt = names.indexOf(room.hostName);
+  const list = (
+    <div className={styles.roomPlayerNames}>
+      {names.map((n, i) => (
+        <div key={i}>
+          {i === hostAt && <span className={styles.crown}>{"♛ "}</span>}
+          {n}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <Tooltip title={list} disableInteractive={true}>
+      {count}
+    </Tooltip>
   );
 };
 
@@ -880,10 +993,7 @@ const PublicRoomsBlock = ({
                           {room.name ?? Messages.roomHost(room.hostName)}
                         </div>
                       )}
-                      <span className={styles.roomPlayers}>
-                        <PersonOutlineIcon style={{ fontSize: 16 }} />
-                        {Messages.roomPlayers(room.players, room.open)}
-                      </span>
+                      <RoomPlayersCount room={room} />
                       <span className={styles.roomAction}>
                         {own ? (
                           Messages.yourRoomLabel()
@@ -1009,7 +1119,7 @@ const PublicRoomsBlock = ({
       <div className={styles.bar}>
         <h2 className={styles.heading}>{Messages.publicRooms()}</h2>
         {rooms.kind !== "logged-out" && (
-          <div className={clsx(styles.codeBox, games.codeNarrow)}>
+          <div className={styles.codeBox}>
             <TextField
               size="small"
               variant="outlined"
@@ -1103,6 +1213,8 @@ export const RoomPanel = ({
   const [publicClicked, setPublicClicked] = useState<boolean | null>(null);
   const room = status?.room ?? null;
   const isHost = !!room && room.host === room.you;
+  // A lobby before its start (docs/design/room-lobby.md): the host starts it.
+  const lobby = !!room?.lobby && room.started === false;
   const roomPublic = room?.public;
   useEffect(() => {
     if (publicClicked === null) {
@@ -1178,6 +1290,11 @@ export const RoomPanel = ({
                 </label>
               </Tooltip>
             )}
+            {isHost && lobby && (
+              <Button size="small" variant="contained" onClick={() => onRequest({ op: "start" })}>
+                {Messages.start()}
+              </Button>
+            )}
             <Tooltip title={Messages.leaveTooltip()}>
               <Button size="small" variant="outlined" color="inherit" onClick={() => onRequest({ op: "leave" })}>
                 {Messages.leave()}
@@ -1216,11 +1333,13 @@ export const RoomPanel = ({
                 <CodesChip names={room.build.codes} onClick={isHost ? onCodes : undefined} />
               )}
             </div>
+            {lobby && !isHost && <p className={styles.empty}>{Messages.lobbyWaiting()}</p>}
             <div className={styles.slots}>
               {room.slots.map((slot) => (
                 <SlotRow
                   key={slot.slot}
                   slot={slot}
+                  lobby={lobby}
                   isHost={isHost}
                   dragging={dragFrom}
                   onDragFrom={setDragFrom}
@@ -1240,6 +1359,7 @@ export const RoomPanel = ({
 
 const SlotRow = ({
   slot,
+  lobby,
   isHost,
   isYou,
   isRoomHost,
@@ -1249,6 +1369,8 @@ const SlotRow = ({
   onRequest,
 }: {
   slot: ModRoomSlot;
+  /** A lobby before its start: nobody's game runs yet, so nobody is joining it. */
+  lobby: boolean;
   isHost: boolean;
   isYou: boolean;
   isRoomHost: boolean;
@@ -1264,11 +1386,27 @@ const SlotRow = ({
   const draggable = isHost && !!p;
   const target = isHost && dragging !== null && dragging !== slot.slot;
   const [over, setOver] = useState(false);
+  // Open/Close shows at the click, like the public switch: the room file says it only after
+  // Dolphin and the server have. Back to the room's value once it agrees, or when it never does.
+  const [openClicked, setOpenClicked] = useState<boolean | null>(null);
+  const roomOpen = slot.open;
+  useEffect(() => {
+    if (openClicked === null) {
+      return;
+    }
+    if (roomOpen === openClicked) {
+      setOpenClicked(null);
+      return;
+    }
+    const timer = setTimeout(() => setOpenClicked(null), PUBLIC_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [openClicked, roomOpen]);
+  const open = openClicked ?? slot.open;
   return (
     <div
       className={clsx(
         styles.slot,
-        !slot.open && styles.closed,
+        !open && styles.closed,
         draggable && styles.draggable,
         target && over && styles.dropTarget,
       )}
@@ -1316,11 +1454,11 @@ const SlotRow = ({
           </span>
           {isRoomHost && <span className={styles.badge}>{Messages.hostLabel()}</span>}
           {isYou && <span className={styles.badge}>{Messages.you()}</span>}
-          {!p.connected && <span className={styles.badge}>{Messages.joiningPlayer()}</span>}
+          {!p.connected && !lobby && <span className={styles.badge}>{Messages.joiningPlayer()}</span>}
           {rttMs !== undefined && rttMs >= 0 && !isYou && <span className={styles.ping}>{Messages.ping(rttMs)}</span>}
         </span>
       ) : (
-        <span className={styles.emptySlot}>{slot.open ? Messages.openSlot() : Messages.closedSlot()}</span>
+        <span className={styles.emptySlot}>{open ? Messages.openSlot() : Messages.closedSlot()}</span>
       )}
       {isHost && !isYou && (
         <span className={styles.slotActions}>
@@ -1339,9 +1477,12 @@ const SlotRow = ({
             <Button
               size="small"
               sx={{ py: 0 }}
-              onClick={() => onRequest({ op: "slot", slot: slot.slot, open: !slot.open })}
+              onClick={() => {
+                setOpenClicked(!open);
+                onRequest({ op: "slot", slot: slot.slot, open: !open });
+              }}
             >
-              {slot.open ? Messages.closeSlot() : Messages.openSlotAction()}
+              {open ? Messages.closeSlot() : Messages.openSlotAction()}
             </Button>
           )}
         </span>

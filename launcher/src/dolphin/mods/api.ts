@@ -1,6 +1,7 @@
 /* eslint-disable import/no-default-export */
 import {
   ipc_modsAddBuild,
+  ipc_modsCardCodesets,
   ipc_modsCheckFiles,
   ipc_modsCheckRoomCards,
   ipc_modsCodeLists,
@@ -16,6 +17,7 @@ import {
   ipc_modsJoin,
   ipc_modsJoinByCode,
   ipc_modsOpenSaveFolder,
+  ipc_modsPlayOffline,
   ipc_modsRefreshControllers,
   ipc_modsRemoveBuild,
   ipc_modsRequest,
@@ -53,6 +55,9 @@ const modsApi: ModsService = {
   async host(options) {
     await ipc_modsHost.renderer!.trigger(options);
   },
+  async playOffline(buildId) {
+    await ipc_modsPlayOffline.renderer!.trigger({ buildId });
+  },
   async join(options) {
     const { result } = await ipc_modsJoin.renderer!.trigger(options);
     return result;
@@ -86,6 +91,10 @@ const modsApi: ModsService = {
   async checkFiles(id) {
     const { result } = await ipc_modsCheckFiles.renderer!.trigger({ id });
     return result;
+  },
+  async cardCodesets(sdPath, discPath) {
+    const { result } = await ipc_modsCardCodesets.renderer!.trigger({ sdPath, discPath });
+    return result.sets;
   },
   async saveInfo(id) {
     const { result } = await ipc_modsSaveInfo.renderer!.trigger({ id });

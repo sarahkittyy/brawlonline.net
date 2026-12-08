@@ -31,6 +31,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 
 #include <picojson.h>
 
@@ -111,6 +112,10 @@ struct RankInfo
   std::optional<float> change;  // the last set's change, once known
 };
 RankInfo GetRankInfo();
+// rank-display.json in the launcher's online folder (Settings > Appearance > Show Ranking, changed
+// while the game runs): {"version": 1, "shown": bool}. Taken into [Online] ShowRank (Dolphin.ini,
+// which the launcher writes too) and deleted. Rooms' file poll calls it.
+void PollLauncherFile(const std::string& online_dir);
 
 // JSON for the harness (online_status "ranked").
 picojson::object Status();

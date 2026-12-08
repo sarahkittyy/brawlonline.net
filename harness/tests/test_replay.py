@@ -963,9 +963,10 @@ def test_recording_keeps_the_buttons_pressed_on_game_set(backend: OnlineBackend,
     game leaves the match and puts them in the file (an AFTR chunk before ENDG), and the launcher
     makes a press there a clip of the match's end (lrz_clips.ts). Here player A holds L+R+Z from
     the session's end until the CSS: A's file has the press after its last frame and still ends
-    ENDG-then-trailer."""
+    ENDG-then-trailer. A's Dolphin has the hotkey (ClipHotkey, as the launcher writes it): the
+    press there says "Clip Saved" once (Sarah's board, 2026-12-04)."""
     a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "replay-after", ("rita", "seth"),
-                                   stocks=1)
+                                   stocks=1, dolphin_ini=({"Online": {"ClipHotkey": 0x70}}, None))
     held: dict[str, Any] = {}
 
     def press_on_game_set() -> None:
@@ -1002,6 +1003,51 @@ def test_recording_keeps_the_buttons_pressed_on_game_set(backend: OnlineBackend,
     assert pressed, after
     print(f"A's file: frames {fa.first_frame}-{fa.last_frame}, then {after['frames']} frames after the "
           f"end, L+R+Z from frame {pressed[0]} of them; chunks end {fa.chunk_types[-3:]}")
+    toasts = re.findall(r"replay: clip hotkey at frame (\d+) \(after the end\)", a.inst.log.read())
+    assert len(toasts) == 1 and int(toasts[0]) == fa.last_frame + 1 + pressed[0], (toasts, fa.last_frame, pressed)
+
+
+@pytest.mark.slow
+def test_clip_hotkey_says_clip_saved(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                     gpu_backend: str) -> None:
+    """Sarah's board, 2026-12-04: "the clip hotkey should show a little dolphin toast in the top
+    left, like 'Clip Saved'". A's Dolphin has the Manual Clip Hotkey (ClipHotkey, L+R+Z, as the
+    launcher writes it); B's has none. A press mid-game says "Clip Saved" (an OSD message, top
+    left), a second press within 5 s doesn't (lrz_clips.ts makes no clip of it either), and B shows
+    nothing. The file has A's buttons down on the frame the toast names."""
+    a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "replay-clip-toast", ("tova", "umar"),
+                                   test_rules=False, dolphin_ini=({"Online": {"ClipHotkey": 0x70}}, None))
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
+                    "the match to run on both")
+    path = Path(a.c.call("replay_recording")["path"])
+    online_set.wait(lambda: online_set.gstatus(a.c)["current_frame"] >= 180, 60, "3 s of the match")
+
+    def saved(g: Game) -> int:
+        return sum(m == "Clip Saved" for m in g.c.call("osd_messages")["messages"])
+
+    def press() -> None:
+        a.c.pad_set(0, buttons=["L", "R", "Z"], l=255, r=255)
+        time.sleep(0.25)
+        a.c.pad_clear(0)
+
+    assert saved(a) == 0
+    press()
+    online_set.wait(lambda: saved(a) == 1, 5, "A's Clip Saved", every=0.05)
+    time.sleep(0.5)
+    press()
+    time.sleep(1.0)
+    assert saved(a) == 1 and saved(b) == 0, (a.c.call("osd_messages"), b.c.call("osd_messages"))
+    a.c.pause()
+    a.inst.stop()
+    frames = [int(f) for f in re.findall(r"replay: clip hotkey at frame (\d+)", a.inst.log.read())]
+    assert len(frames) == 1, frames
+    fa = R.read(path)
+    assert fa.first_frame < frames[0] <= fa.last_frame, (frames, fa.first_frame, fa.last_frame)
+    # As lrz_clips.ts reads it: gfPadStatus' low two bytes, all three down there and not the frame before.
+    port = fa.info["recorder"]["port"] - 1
+    held = [int.from_bytes(fa.pad(f, port)[2:4], "big") & 0x70 == 0x70 for f in (frames[0] - 1, frames[0])]
+    assert held == [False, True], (frames, held)
+    print(f"Clip Saved at session frame {frames[0]} (the file: {fa.first_frame}-{fa.last_frame})")
 
 
 @pytest.mark.slow

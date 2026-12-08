@@ -315,6 +315,11 @@ pub struct Config {
     #[arg(long, env = "RANKED_SWEEP_SECS", default_value_t = 30)]
     pub ranked_sweep_secs: u64,
 
+    /// The Discord bot's key to `GET /v1/bot/chat` (the global chat it logs in #logs). Unset or
+    /// empty: that endpoint answers 404.
+    #[arg(long, env = "BOT_FEED_TOKEN", hide_env_values = true)]
+    pub bot_feed_token: Option<Secret>,
+
     /// mm's status listener (`MM_STATUS_LISTEN` on mm), read for `GET /v1/rooms`.
     #[arg(long, env = "MM_STATUS_URL", default_value = "http://127.0.0.1:43181/status")]
     pub mm_status_url: String,
@@ -404,6 +409,7 @@ impl Config {
             ranked_report_grace_secs: 120,
             ranked_stale_secs: 1800,
             ranked_sweep_secs: 30,
+            bot_feed_token: None,
             mm_status_url: "http://127.0.0.1:9/never".into(),
             bug_reports_dir: std::env::temp_dir().join("pp-accounts-test-bug-reports"),
             bug_report_max_logs_bytes: 32 * 1024 * 1024,

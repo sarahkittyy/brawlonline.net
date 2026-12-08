@@ -66,6 +66,8 @@ const view = (s: BrawlbackState | null, over: Partial<BrawlbackSettingViewProps>
     onCrossplay: vi.fn(),
     hideOnHome: false,
     onHideOnHome: vi.fn(),
+    latency: { delay: null, buffer: null, maxPing: 150 },
+    onLatency: vi.fn(),
     ...over,
   };
   return { props, ...render(<BrawlbackSettingView {...props} />) };

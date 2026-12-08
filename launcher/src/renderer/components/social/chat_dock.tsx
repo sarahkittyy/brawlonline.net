@@ -30,6 +30,15 @@ const LOAD_OLDER_PX = 200;
 const STICK_PX = 24;
 
 /**
+ * Report message for a DM name or line (Sarah's board, 2026-12-04): reports the player's lines among `lines` (up to
+ * the right-clicked one), undefined when they sent none there.
+ */
+function dmReport(uid: string, lines: ChatLine[] | undefined) {
+  const theirs = (lines ?? []).filter((l) => !l.own);
+  return theirs.length > 0 ? () => window.electron.social.reportDm(uid, theirs) : undefined;
+}
+
+/**
  * The bar along the bottom of the window: the messages button pinned first (its list of every
  * conversation opens over the page like a chat window, messages_list.tsx), then one tab per
  * conversation, from the left, shrinking to fit. A tab's header opens and closes its chat window, which draws over the page above it. Where
@@ -80,6 +89,7 @@ export const ChatDock = React.memo(function ChatDock() {
             left={lefts[tab.uid] ?? EDGE}
             z={tab.z}
             front={tab.uid === front}
+            onMenu={setMenu}
           />
         );
       })}
@@ -88,7 +98,7 @@ export const ChatDock = React.memo(function ChatDock() {
           // Over the chat windows.
           z={tabs.reduce((m, t) => Math.max(m, t.z), 0) + 1}
           onClose={closeList}
-          onMenu={setMenu}
+          onMenu={(t) => setMenu({ ...t, report: dmReport(t.player.uid, state.conversations[t.player.uid]?.lines) })}
         />
       )}
       <MessagesButton open={listOpen} onClick={() => setListOpen((o) => !o)} />
@@ -112,7 +122,7 @@ export const ChatDock = React.memo(function ChatDock() {
               open={tab.open}
               online={state.online.some((p) => p.uid === tab.uid)}
               unread={(state.conversations[tab.uid]?.unread ?? 0) > 0 && !state.ignored.includes(tab.uid)}
-              onMenu={setMenu}
+              onMenu={(t) => setMenu({ ...t, report: dmReport(tab.uid, state.conversations[tab.uid]?.lines) })}
             />
           );
         })}
@@ -420,6 +430,7 @@ const ChatWindow = ({
   left,
   z,
   front,
+  onMenu,
 }: {
   player: SocialPlayer;
   conversation?: Conversation;
@@ -428,6 +439,8 @@ const ChatWindow = ({
   left: number;
   z: number;
   front: boolean;
+  /** A right click on one of the player's lines: the menu, with Report message for it. */
+  onMenu: (t: PlayerMenuTarget) => void;
 }) => {
   const { showError } = useToasts();
   const [draft, setDraft] = useState("");
@@ -471,6 +484,13 @@ const ChatWindow = ({
     return () => window.removeEventListener("focus", read);
   }, [player.uid, unread]);
 
+  // A right click on one of their lines: the menu, reporting their lines up to it.
+  const lineMenu = (line: ChatLine) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    const upTo = lines.all.slice(0, lines.all.indexOf(line) + 1);
+    onMenu({ player, x: e.clientX, y: e.clientY, report: dmReport(player.uid, upTo) });
+  };
+
   const send = async () => {
     const text = draft.trim();
     if (!text || sending) {
@@ -509,7 +529,14 @@ const ChatWindow = ({
             <LockOutlinedIcon style={{ fontSize: 14 }} />
           </span>
         </Tooltip>
-        <PlayerName player={player} profileLink={true} showFlag={true} titleMenu={true} badgePlace="chat" />
+        <PlayerName
+          player={player}
+          profileLink={true}
+          showFlag={true}
+          titleMenu={true}
+          titleReport={dmReport(player.uid, lines.all)}
+          badgePlace="chat"
+        />
         {(player.main || player.mainIcon) && (
           <span className={styles.titleMain}>
             <CharacterIcon
@@ -541,6 +568,7 @@ const ChatWindow = ({
                   type="button"
                   className={styles.spoiler}
                   onClick={() => setRevealed((r) => new Set(r).add(line.id))}
+                  onContextMenu={lineMenu(line)}
                 >
                   {line.text}
                 </button>
@@ -548,7 +576,11 @@ const ChatWindow = ({
             );
           }
           return (
-            <div key={line.id} className={clsx(styles.line, line.own ? styles.mine : styles.theirs)}>
+            <div
+              key={line.id}
+              className={clsx(styles.line, line.own ? styles.mine : styles.theirs)}
+              onContextMenu={line.own ? undefined : lineMenu(line)}
+            >
               <ChatLineText text={line.text} />
             </div>
           );

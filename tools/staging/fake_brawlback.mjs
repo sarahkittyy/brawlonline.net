@@ -255,6 +255,12 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
     const frameBoundary = seats[0].proposal.frame_boundary;
     const modes = seats.map(({ proposal }) => proposal.input_delay_mode);
     const delayMode = modes.includes("safe") ? "safe" : modes.includes("normal") ? "normal" : "aggressive";
+    // Buffer frames (rollback_window_override): the largest any player proposed, none when nobody did. How
+    // Brawlback's own server settles them is not public; their own test proposes the same value for everyone.
+    const buffers = seats
+      .map(({ proposal }) => proposal.rollback_window_override)
+      .filter((frames) => Number.isInteger(frames));
+    const buffer = buffers.length > 0 ? Math.max(...buffers) : undefined;
     seats.forEach(({ client }, index) => {
       const token = id();
       meeting.players.set(client.user.id, { token, seat: index + 1 });
@@ -274,6 +280,7 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
         test_solo: false,
         game,
         input_delay_mode: delayMode,
+        ...(buffer !== undefined ? { rollback_window_override: buffer } : {}),
         frame_boundary: frameBoundary,
       });
     });
@@ -332,6 +339,7 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
   };
   const proposalOf = (message) => ({
     input_delay_mode: message.input_delay_mode,
+    rollback_window_override: message.rollback_window_override,
     frame_boundary: message.frame_boundary,
     controller_type: message.controller_type,
     controller_tag: message.controller_tag,
@@ -372,6 +380,7 @@ export async function startFakeBrawlback({ port = 0, host = "127.0.0.1", log = (
           game: message.game,
           game_hash: message.game_hash,
           accepted: (message.accepted_game_hashes ?? []).length,
+          rollback_window_override: message.rollback_window_override ?? null,
         });
         propose();
         return;

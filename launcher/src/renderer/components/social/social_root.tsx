@@ -62,7 +62,8 @@ export const SocialRoot = React.memo(function SocialRoot() {
         const name = event.player.displayName;
         if (!event.accept) {
           showInfo(Messages.declined(name));
-        } else if (event.kind === "room") {
+        } else if (event.kind === "room" || event.kind === "mods") {
+          // An Other Games room's: the invitee's launcher joins it; nothing for this game to do.
           showInfo(Messages.acceptedRoom(name));
         } else {
           showInfo(Messages.acceptedDirect(name));

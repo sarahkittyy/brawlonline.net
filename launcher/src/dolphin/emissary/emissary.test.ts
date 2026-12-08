@@ -981,6 +981,26 @@ describe("EmissaryRecomp", () => {
     expect(s.supported).toBe(false);
     await expect(em.install()).rejects.toThrow(/no release for this computer/);
   });
+
+  it("needs a newer processor on Linux without AVX2: Play and replays use Dolphin (bug report #489)", async () => {
+    const em = new EmissaryRecomp({
+      root: path.join(dir, "emissary-recomp"),
+      platform: "linux",
+      arch: "x64",
+      missingCpu: ["FMA", "AVX", "AVX2"],
+      isoPath: () => iso,
+      isoValid: () => true,
+      dolphinTool: () => "x",
+      fetch: fetchImpl,
+    });
+    const s = await em.state({ refresh: true });
+    expect(s.status).toBe("needsNewerCpu");
+    expect(s.supported).toBe(false);
+    expect(s.latest).toBeNull();
+    expect(await em.prepareForPlay()).toEqual({ fallback: { reason: "status", status: "needsNewerCpu" } });
+    expect(await em.prepareForPlayback()).toEqual({ why: "this computer's processor lacks FMA, AVX, AVX2" });
+    await expect(em.install()).rejects.toThrow(/processor \(it lacks FMA, AVX, AVX2\)/);
+  });
 });
 
 describe("the program in a release", () => {

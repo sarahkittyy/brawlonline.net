@@ -107,18 +107,18 @@ def test_joiner_says_who_it_cannot_reach(backend: OnlineBackend, dolphin: Callab
             seen.setdefault(f"error: {st['error']}", time.monotonic() - t0)
         time.sleep(0.5)
     print({k: round(v, 1) for k, v in seen.items()})
-    then = ("The SD card download starts once connected." if sd_sync == "yes" else "Joining waits for it.")
-    notice = f"chat: Can't connect to hosty yet. {then}"
+    then = (" The SD card download starts once connected." if sd_sync == "yes" else "")
+    notice = f"chat: Can't connect to hosty yet.{then}"
     assert notice in seen, seen
     assert 8 <= seen[notice] <= 20, seen
     # On screen too, whatever the chat window shows (bug report #175: folded, it showed nothing),
     # with the seconds left, and not twice (the notice itself stays in the chat).
-    countdown = {k: v for k, v in seen.items() if k.startswith("osd: Can't connect to hosty yet. Joining waits for it: ")}
+    countdown = {k: v for k, v in seen.items() if k.startswith("osd: Can't connect to hosty yet: ")}
     assert len(countdown) >= 20, seen
     assert 8 <= min(countdown.values()) <= 20, seen
-    assert "osd: Can't connect to hosty yet. Joining waits for it: 50 s left." in countdown, seen
-    assert any(f"for it: {n} s left." in k for k in countdown for n in range(1, 10)), seen
-    assert f"osd: Can't connect to hosty yet. {then}" not in seen, seen
+    assert "osd: Can't connect to hosty yet: 50 s left." in countdown, seen
+    assert any(f"yet: {n} s left." in k for k in countdown for n in range(1, 10)), seen
+    assert f"osd: Can't connect to hosty yet.{then}" not in seen, seen
     err = ("error: Could not join the game: no connection to hosty after 60 s: your network or theirs "
            "blocks a direct connection between you")
     assert err in seen, seen
@@ -674,6 +674,250 @@ GC_DISC = Path(os.environ.get("PPHARNESS_GC_DISC", r"D:\Roms\GCN\Mario Party 6 (
 GC_CONFIG = ["Dolphin.Core.WiiSDCard=False"]
 
 
+def _room_log(inst: DolphinInstance) -> list[str]:
+    return list(inst.client.call("mods_status").get("log") or [])
+
+
+def test_a_lobby_boots_its_players_together(backend: OnlineBackend,
+                                            dolphin: Callable[..., DolphinInstance]) -> None:
+    """docs/design/room-lobby.md: a lobby's game waits for its host's Start, nobody's Dolphin
+    boots before it; then the host and the member who said it can start boot the game together,
+    with no saves, and only inputs go between them: no machine image, no join."""
+    host_user = backend.create_user("lobbyh", "LBYH")
+    join_user = backend.create_user("lobbyj", "LBYJ")
+    host = _boot(dolphin, backend, "mods-lobby-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    st = host.client.call("mods_status")
+    assert st["room"]["lobby"] and not st["room"]["started"], st
+    assert st["deferred"] and not st["armed"], st
+    joiner = _boot(dolphin, backend, "mods-lobby-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    time.sleep(3)
+    for inst in (host, joiner):
+        assert "Booting from" not in _log(inst), _log(inst)[-2000:]
+    # Only the host starts it.
+    with pytest.raises(Exception, match="only the room's host"):
+        joiner.client.call("mods_request", op="start")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    for inst in (host, joiner):
+        log = _log(inst)
+        assert "the lobby started: booting with 1 other player(s), no save" in _room_log(inst), _room_log(inst)
+        assert "Wii Save Init: a lobby's start, no save of" in log, log[-3000:]
+        assert "asked to join" not in log and "player 2 asks to join" not in log, log[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+        assert status.get("players") == 3, status
+    assert host.client.call("mods_status")["room"]["start"] == [1, 2]
+
+
+def test_a_lobby_starts_from_the_hosts_save(backend: OnlineBackend,
+                                            dolphin: Callable[..., DolphinInstance]) -> None:
+    """docs/design/room-lobby.md decision 5, bug report #461 ("Still forced to toggle items off
+    every time I boot up a room"): a lobby starts from the host's save on every starter, not from
+    none (Brawl's own rules, items on). The launchers give every machine the same folder (the
+    host's save from the server, P+'s empty collect.vff); here the template's own Brawl save. 0
+    desyncs; at the end the host's save goes back to its store with its own collect.vff kept, and
+    the starter's store is left alone."""
+    save = paths.template_user_dir() / "Wii" / "title" / "00010000" / "52534245" / "data"
+    if not (save / "autosv0.bin").is_file():
+        pytest.skip(f"no Brawl save in the template at {save}")
+    build = {**BUILD, "save": "5a" * 32}
+    store = Path("Saves") / BUILD["hash"][:16] / "title" / "00010000" / "52534245" / "data"
+
+    def own_stages(user_dir: Path) -> None:
+        (user_dir / store).mkdir(parents=True, exist_ok=True)
+        (user_dir / store / "collect.vff").write_bytes(b"the host's own stages")
+
+    host_user = backend.create_user("lobbysh", "LBSH")
+    join_user = backend.create_user("lobbysj", "LBSJ")
+    host = _boot(dolphin, backend, "mods-lobbysave-host", host_user,
+                 {"host": True, "lobby": True, "build": build, "public": False, "controller": "gc",
+                  "start_save": str(save)}, prepare=own_stages)
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-lobbysave-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True,
+                    "start_save": str(save)})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    files = len([p for p in save.iterdir() if p.is_file()])
+    for inst in (host, joiner):
+        log = _log(inst)
+        assert "the lobby started: booting with 1 other player(s), from the host's save" in _room_log(inst),             _room_log(inst)
+        assert f"Wii Save Init: a lobby's start, 0001000052534245 from the game's save {save} ({files} files)"             in log, log[-3000:]
+        assert "no save of 0001000052534245" not in log, log[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+        assert status.get("players") == 3, status
+    for inst in (joiner, host):
+        inst.stop(timeout=60)
+    assert "its collect.vff as it was" in _log(host), _log(host)[-3000:]
+    kept = host.user_dir / store
+    assert (kept / "autosv0.bin").read_bytes() == (save / "autosv0.bin").read_bytes()
+    assert (kept / "collect.vff").read_bytes() == b"the host's own stages"
+    assert not (joiner.user_dir / store / "autosv0.bin").exists()
+
+
+def test_a_lobby_member_who_cannot_start_joins_after_the_start(backend: OnlineBackend,
+                                                               dolphin: Callable[..., DolphinInstance]) -> None:
+    """docs/design/room-lobby.md: a member whose join did not say it can start (another card, codes
+    it does not have) waits in the lobby with the others, and joins the running game after the
+    start, from the players' machine, as any joiner of a running game."""
+    host_user = backend.create_user("lobbyh2", "LBYK")
+    join_user = backend.create_user("lobbyj2", "LBYL")
+    host = _boot(dolphin, backend, "mods-lobby2-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-lobby2-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes"})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("name"), 60,
+          "the member in the lobby")
+    assert not host.client.call("mods_status")["room"]["slots"][1].get("starter")
+    host.client.call("mods_request", op="start")
+    _wait(lambda: "machine: running" in _log(joiner), 150, "the joiner's session running", interval=1)
+    assert host.client.call("mods_status")["room"]["start"] == [1]
+    assert "the room's game runs: joining it" in _room_log(joiner), _room_log(joiner)
+    assert "asked to join" in _log(joiner)
+    # The host started alone: its own saves (bug report #485), which the joiner plays from its machine.
+    assert "the lobby started: booting with 0 other player(s), from its own saves" in _room_log(host),         _room_log(host)
+    assert "Wii Save Init: a lobby's start" not in _log(host)
+    assert joiner.client.call("machine_status").get("players") == 3
+
+
+def test_a_host_alone_plays_its_own_saves(backend: OnlineBackend,
+                                         dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #485 (TAY#4, launcher 0.2.32: "save files in other games are being ignored"): a
+    host who starts its lobby alone, with no save from the launcher to start from (every game but
+    Brawl), plays the build's own save, as a room's host did before lobbies, and keeps what its
+    game wrote. 0.2.32 started it with no save and threw the game's away."""
+    save = paths.template_user_dir() / "Wii" / "title" / "00010000" / "52534245" / "data"
+    if not (save / "autosv0.bin").is_file():
+        pytest.skip(f"no Brawl save in the template at {save}")
+    store = Path("Saves") / BUILD["hash"][:16] / "title" / "00010000" / "52534245" / "data"
+
+    def own_save(user_dir: Path) -> None:
+        shutil.copytree(save, user_dir / store, dirs_exist_ok=True)
+
+    host_user = backend.create_user("lobbyah", "LBAH")
+    host = _boot(dolphin, backend, "mods-lobbyalone-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"},
+                 prepare=own_save)
+    _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    assert "Booting from" not in _log(host), _log(host)[-2000:]
+    host.client.call("mods_request", op="start")
+    _wait(lambda: "machine: running" in _log(host), 120, "the host's session running", interval=1)
+    time.sleep(5)
+    assert "the lobby started: booting with 0 other player(s), from its own saves" in _room_log(host),         _room_log(host)
+    log = _log(host)
+    assert "Wii Save Init: machine session, 0001000052534245 from the build's save in" in log, log[-3000:]
+    assert "Wii Save Init: a lobby's start" not in log, log[-3000:]
+    assert host.client.call("mods_status")["room"]["start"] == [1]
+    host.stop(timeout=60)
+    log = _log(host)
+    assert "Wii FS Cleanup: 0001000052534245 kept in the build's save" in log, log[-3000:]
+    assert (host.user_dir / store / "autosv0.bin").is_file()
+
+
+def test_a_lobby_starts_any_wii_games_whole_save(backend: OnlineBackend,
+                                                dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #485 (Sarah's board, 2026-12-05: "games other than brawl should also send the save
+    to everyone"): a lobby's start save goes into the game's NAND whole, its sub-folders and
+    Dolphin's escaped host names too (`__3a__` is ':'), as the build's store has them. Here a
+    host alone with a start save that is not its store's (so it is played as with others)."""
+    save = paths.template_user_dir() / "Wii" / "title" / "00010000" / "52534245" / "data"
+    if not (save / "autosv0.bin").is_file():
+        pytest.skip(f"no Brawl save in the template at {save}")
+    start = backend.run_dir / "start-save-any"
+    shutil.rmtree(start, ignore_errors=True)
+    shutil.copytree(save, start)
+    (start / "sub" / "deeper").mkdir(parents=True)
+    (start / "sub" / "deeper" / "x.dat").write_bytes(b"nested")
+    (start / "UPPER.bin").write_bytes(b"upper case")
+    (start / "a__3a__b").write_bytes(b"escaped")
+    files = sum(1 for p in start.rglob("*") if p.is_file())
+    host_user = backend.create_user("lobbywh", "LBWH")
+    host = _boot(dolphin, backend, "mods-lobbywhole-host", host_user,
+                 {"host": True, "lobby": True, "build": {**BUILD, "save": "6b" * 32}, "public": False,
+                  "controller": "gc", "start_save": str(start)})
+    _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    host.client.call("mods_request", op="start")
+    _wait(lambda: "machine: running" in _log(host), 120, "the host's session running", interval=1)
+    time.sleep(3)
+    assert "the lobby started: booting with 0 other player(s), from the host's save" in _room_log(host), \
+        _room_log(host)
+    log = _log(host)
+    assert f"Wii Save Init: a lobby's start, 0001000052534245 from the game's save {start} ({files} files)" \
+        in log, log[-3000:]
+    assert host.client.call("machine_status").get("desyncs") == 0
+
+
+# A GameCube game with a memory card save of its own (run/scratch/bug200's Mario Kart: Double Dash!!).
+GC_SAVE_DISC = Path(os.environ.get("PPHARNESS_GC_SAVE_DISC", r"D:\WIIDRIVE\games\Mario Kart - Double Dash!! (USA).iso"))
+GC_SAVE = Path(os.environ.get("PPHARNESS_GC_SAVE",
+                              str(paths.workspace_root() / "run" / "scratch" / "bug200" / "card" /
+                                  "01-GM4E-MarioKart Double Dash!!.gci")))
+
+
+def test_a_lobby_starts_a_gamecube_game_from_the_hosts_card(backend: OnlineBackend,
+                                                            dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #485: a GameCube game's lobby starts every starter's card from the host's .gci
+    files (the launcher's start save folder), 0 desyncs, and the host's card goes back to its
+    build's store at the end under the files' own names."""
+    if not GC_SAVE_DISC.is_file() or not GC_SAVE.is_file():
+        pytest.skip(f"no GameCube disc and save at {GC_SAVE_DISC}, {GC_SAVE}")
+    starts = []
+    for who in ("host", "starter"):
+        folder = backend.run_dir / f"gc-start-{who}"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        shutil.copy2(GC_SAVE, folder / GC_SAVE.name)
+        starts.append(folder)
+    build = {**BUILD, "save": "7c" * 32}
+    # The memory card's lines (EXPANSIONINTERFACE), off in the harness's Logger.ini.
+    config = [*GC_CONFIG, "Logger.Logs.EXI=True"]
+
+    host_user = backend.create_user("lobbygh", "LBGH")
+    join_user = backend.create_user("lobbygj", "LBGJ")
+    host = _boot(dolphin, backend, "mods-lobbygc-host", host_user,
+                 {"host": True, "lobby": True, "build": build, "public": False, "controller": "gc",
+                  "start_save": str(starts[0])}, boot=GC_SAVE_DISC, config_args=config)
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-lobbygc-join", join_user,
+                   {"join": code, "build": build, "controller": "gc", "sd_sync": "yes", "starter": True,
+                    "start_save": str(starts[1])}, boot=GC_SAVE_DISC, config_args=config)
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(20)
+    store = Path("Saves") / BUILD["hash"][:16] / "GC"
+    for inst in (host, joiner):
+        log = _log(inst)
+        assert ": a lobby's start, 1 save file(s) of the room's" in log, log[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+    def card_line(inst: DolphinInstance) -> str:
+        return next(line for line in _log(inst).splitlines() if ": a lobby's start, 1 save file(s)" in line)
+
+    assert "kept in" in card_line(host) and "kept in" not in card_line(joiner)
+    for inst in (joiner, host):
+        inst.stop(timeout=60)
+    # Whatever the game wrote went back under the save's own name: never a second copy of it.
+    kept = sorted(p.name for p in (host.user_dir / store).glob("*.gci"))
+    assert kept in ([], [GC_SAVE.name]), kept
+    assert not list((joiner.user_dir / store).glob("*.gci"))
+
+
 def test_host_codes_run_on_every_machine(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
     """docs/design/room-codes.md: the host's Gecko and Action Replay codes run on the host and, from
     the machine image, on the joiner, and the room lists their names. Marker codes write words
@@ -725,8 +969,10 @@ def test_a_refused_join_leaves_the_players_nand_alone(backend: OnlineBackend,
     before the game's saves are set up (on the reporter's PC mm answered about 2 s before that)
     stops the session while the game still boots on the session's temporary NAND, and the cleanup
     took that NAND for a TAS movie's and copied every save in it over the player's own (bug #175's
-    log: "Wii FS Cleanup: Copying 0001000052534245"). Here the game boots 3 s late
-    (PPR_TEST_BOOT_DELAY_MS), after the refusal, and the player's own save stays byte for byte."""
+    log: "Wii FS Cleanup: Copying 0001000052534245"). Since docs/design/room-lobby.md a joiner's
+    game boots only once the room says how it plays, so a refused join never boots at all (the
+    3 s boot delay, PPR_TEST_BOOT_DELAY_MS, stays from the earlier form of this test); the
+    player's own save stays byte for byte."""
     user = backend.create_user("refused", "RFSD")
     if backend.mm_host.startswith("127."):
         ini = {"Online": {"UseDevServer": True, "MatchmakingPort": backend.mm_port,
@@ -760,10 +1006,9 @@ def test_a_refused_join_leaves_the_players_nand_alone(backend: OnlineBackend,
     if inst.is_running():
         inst.stop()
     log = log_text()
-    assert "PPR_TEST_BOOT_DELAY_MS" in log and "Room not found" in log, log[-3000:]
-    assert log.index("Room not found") < log.index("Booting from"), log[-3000:]
+    assert "Room not found" in log, log[-3000:]
+    assert "Booting from" not in log, log[-3000:]
     assert "Copying from temporary FS" not in log, log[-3000:]
-    assert "a machine session's NAND, thrown away" in log, log[-3000:]
     after = {p.name: p.read_bytes() for p in save.iterdir()}
     assert sorted(after) == sorted(mine)
     assert all(after[n] == mine[n] for n in mine), [n for n in mine if after[n] != mine[n]]

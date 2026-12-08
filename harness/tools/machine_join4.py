@@ -54,6 +54,7 @@ def main() -> int:
     ap.add_argument("--env", action="append", default=[], help="KEY=VALUE for every Dolphin")
     ap.add_argument("--config", action="append", default=[], help="System.Section.Key=Value for every Dolphin")
     ap.add_argument("--video", default="Null")
+    ap.add_argument("--delay", help="each player's input delay: 0-9 or auto (default: the session's, 2)")
     ap.add_argument("--host-leaves", action="store_true",
                     help="after everyone is in: the host's process dies, and a new one joins in its slot, so "
                          "player 2 decides that epoch (bug report #410: refused, 'the players' games differ')")
@@ -93,6 +94,8 @@ def main() -> int:
         # Players before this one play; the ones after it join later.
         session = {"slot": slot, "port": ports[slot], "controller": a.controller,
                    "peers": [peer(o, slot, o > slot and not rejoin) for o in range(n) if o != slot]}
+        if a.delay is not None:
+            session["delay"] = a.delay if a.delay == "auto" else int(a.delay)
         if slot > 0 or rejoin:
             session["join"] = True
         env = dict(kv.split("=", 1) for kv in a.env)

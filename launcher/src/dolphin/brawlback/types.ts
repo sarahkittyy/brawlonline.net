@@ -5,6 +5,25 @@
 
 export const BRAWLBACK_NAME = "Brawlback";
 export const BRAWLBACK_SITE_URL = "https://brawlback.gg";
+
+/**
+ * The delay, buffer frames and maximum ping of Brawlback's matches (Settings `brawlbackDelay`, `brawlbackBuffer`,
+ * `brawlbackMaxPing`), with the choices Brawlback's own client offers (v1.0.2 MainView/shared.tsx: Delay 0-10f,
+ * Rollback 1-10f, Maximum ping 75-300 ms, 150 by default). Null = their Dolphin picks it (from the ping).
+ */
+export type BrawlbackLatency = {
+  /** Frames of input delay (the ticket's `input_delay_override`; not part of the session fingerprint). */
+  delay: number | null;
+  /** Frames the session may roll back (`rollback_window_override`, proposed to the server, settled per match). */
+  buffer: number | null;
+  /** The connection check declines a candidate above this. */
+  maxPing: number;
+};
+export const BRAWLBACK_DELAY_CHOICES: readonly number[] = Array.from({ length: 11 }, (_, frames) => frames);
+export const BRAWLBACK_BUFFER_CHOICES: readonly number[] = Array.from({ length: 10 }, (_, index) => index + 1);
+export const BRAWLBACK_MAX_PING_CHOICES: readonly number[] = [75, 100, 125, 150, 175, 200, 250, 300];
+/** Brawlback's own default for the highest ping a match may have. */
+export const BRAWLBACK_DEFAULT_MAX_PING_MS = 150;
 /** Brawlback's releases: its client, its Dolphin and its game configs in one zip per platform. */
 export const BRAWLBACK_REPO = "Brawlback-Team/brawlback-client";
 

@@ -15,6 +15,7 @@ import { useAppStore } from "@/lib/hooks/use_app_store";
 import { useMainPictures } from "@/lib/hooks/use_main_pictures";
 import { useOwnProfileHint } from "@/lib/hooks/use_own_profile_hint";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
+import { useEnableRankDisplay } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useTwitchHint } from "@/lib/twitch/use_twitch";
 import { useServices } from "@/services";
@@ -62,6 +63,8 @@ export const UserMenu = ({
   const openProfile = useProfileView((store) => store.open);
   const ownProfileOpened = useOwnProfileHint((store) => store.opened);
   const rankedProfile = useAccount((store) => store.userData?.rankedNetplayProfile);
+  // Settings > Appearance's "Show Ranking" hides this badge too (Sarah's board).
+  const [showRank] = useEnableRankDisplay();
   const accountDialog = useAccountDialogs((store) => store.open);
   const closeAccountDialog = useAccountDialogs((store) => store.close);
 
@@ -221,7 +224,7 @@ export const UserMenu = ({
               </span>
             )}
           </span>
-          {rankedProfile && !errMessage && (
+          {showRank && rankedProfile && !errMessage && (
             <span className={styles.sidebarRank}>
               <RankBadge rank={rankedProfile.rank ?? null} setsToPlace={rankedProfile.setsToPlace} size="inline" />
             </span>

@@ -126,6 +126,8 @@ const card =
           onCrossplay={noop}
           hideOnHome={false}
           onHideOnHome={noop}
+          latency={{ delay: null, buffer: null, maxPing: 150 }}
+          onLatency={noop}
           flash={flash}
         />
       </div>

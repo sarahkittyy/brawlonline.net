@@ -31,13 +31,14 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 
 | Event | Fields |
 |---|---|
-| `welcome` | `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `queue` (the receiver's search or match or null; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
+| `welcome` | `you` (uid), `online` (members, by name, the receiver left out), `room` (the receiver's room or null), `modsRoom` (the receiver's Other Games room or null; absent from an older server), `queue` (the receiver's search or match or null; absent from an older server), `chat` (the global chat's last 50 lines, oldest first, §9), `self` (the receiver as a member: their own chat lines show so at once). Always first. |
 | `online` | `member`: a player came online, or came back with a new session key. |
 | `offline` | `uid` |
 | `dm` | `from`, `kx` (the sender's session key the box was sealed with), `box` (hex) |
-| `invite` | `from`, `kind`: `room` with `room`, or `direct` with `connectCode` (the inviter's) |
+| `invite` | `from`, `kind`: `room` with `room`, `mods` with `room` (an Other Games room), or `direct` with `connectCode` (the inviter's). A launcher drops a kind it doesn't know. |
 | `invite-answer` | `by`, `kind`, `accept`, `connectCode` (the invitee's) |
 | `room` | `room`: the receiver's room changed (joined, left, slots, status) or null |
+| `mods-room` | `room`: the receiver's Other Games room changed (joined, left, seats) or null |
 | `queue` | `queue`: the receiver's own search or match changed (the sidebar's queue box, `docs/design/launcher-redesign.md` §7), or null: neither |
 | `replaced` | another launcher took over the account |
 | `account` | an admin renamed the account (`pp-admin user rename`): read `/v1/me` again; the others got its `online` again with the new name |
@@ -46,9 +47,9 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `chat` | `line`: a global chat line (§9), to everyone, its author too |
 | `chat-delete` | `id`: a global chat line is gone (an admin deleted it, or the name filter flagged it late) |
 
-A member is `{uid, displayName, connectCode, idKey, kx, kxSig}`. A room is `{code, players, openSlots, mode, status, joinable}` (`status` `waiting`, `starting` or `in-game`; `joinable`: an open slot is empty).
+A member is `{uid, displayName, connectCode, idKey, kx, kxSig}`. A room is `{code, players, openSlots, mode, status, joinable}` (`status` `waiting`, `starting` or `in-game`; `joinable`: an open slot is empty). An Other Games room is `{code, game, players, open, joinable}` (`game`: the host's name for the room's game; `open`: its open seats).
 
-Rooms live in mm. mm's status snapshot (`GET /status` on its local listener) carries `members`, every room player's room by uid, public and private rooms alike. accounts reads it at most once a second, only while launchers are connected, to send `room` events and to check invites; `GET /v1/rooms` never includes it.
+Rooms live in mm. mm's status snapshot (`GET /status` on its local listener) carries `members`, every room player's room by uid, public and private rooms alike, and `mod_members` with `mod_room_index` for Other Games rooms. accounts reads it at most once a second, only while launchers are connected, to send `room` and `mods-room` events and to check invites; `GET /v1/rooms` never includes it.
 
 A queue is one of:
 
@@ -69,14 +70,17 @@ All session auth, JSON bodies.
 | `POST /v1/social/chat {text}` | 200 `{line}` | 409 `not_connected`, 400 `invalid` (nothing left once cleaned), 422 `filtered` (the name filter flagged it: the launcher drops the line it showed), 429 over 5 in 5 s or 30 a minute |
 | `GET /v1/social/chat?before=<id>&limit=` | 200 `{lines, more}` | 401 |
 | `DELETE /v1/admin/chat/{id}` | 204 | 403 `not_admin`, 404 `not_found` |
+| `POST /v1/social/chat/{id}/report {reason?}` | 204 | 404 `not_found` (not kept, or only its author saw it), 400 `invalid` (one's own line), 429 over 5 reports an hour |
+| `POST /v1/social/dm/report {from, reason?, messages}` | 204 | 400 `invalid` (oneself, a bad uid, a malformed message list), 429 over 5 reports an hour |
 
-An invite from a player in a room is to that room (`kind: room`); from a player in none, to a **Direct 1v1** (`kind: direct`).
+An invite from a player in a room is to that room (`kind: room`); from a player in an Other Games room, to that room (`kind: mods`, 2026-12-04, bug report #470; `room_full` and `already_in_room` as for a room); from a player in neither, to a **Direct 1v1** (`kind: direct`). The envelope says "Invite to <the room's game>" then.
 
 ## 5. Joining
 
 The launcher hands the game a code the way clicking a public room does (`docs/rooms-protocol.md` §5, `join-room.json`): a running game gets it at once, else the launcher leaves it for the game and starts it like Play.
 
 - **Room invite, accepted:** the invitee's game joins the room by its code. The inviter is told ("bob is joining your room.").
+- **Other Games invite, accepted:** the invitee's launcher opens Other Games and joins the room by its code, as a code typed there (`docs/design/brawl-mods.md`): the player's game of the room's, the SD card and host's-game questions, the "no game" popup; a catalog game the player does not have (or has a release behind) downloads first, as the room list's Join does.
 - **Direct invite, accepted:** both games get a Direct request (`{"kind": "direct", "connectCode": …}`) naming the other player's code: the invitee's from the invite, the inviter's from `invite-answer`. Each goes to Direct 1v1's character select with the code filled in and searches it on START, so mm pairs them as an ordinary Direct match.
 - **No / declined:** the inviter gets a toast. The X answers nothing.
 
@@ -94,7 +98,7 @@ The lists and the requests live in accounts (`docs/design/friends.md` §2): `GET
 
 _2026-11-27, Sarah's board card: "some sort of local cache of chat messages for everyone-- so they can see their past message history with people. maybe limit it so the file doesnt grow too large ... it should clear out oldest messages first, and ... it shouldn't lag if you open a chat with a huge amnt of history-- it should be able to load chunks at a time from your disk as you scroll up."_
 
-- **What:** every DM line, sent or received (an ignored player's too: the window shows them as spoilers, as it does live), is appended to the launcher's own folder, `<userData>/chat-history/<own uid>/<their uid>/<n>.jsonl`: one JSON object per line (`{"i": id, "o": 1 when sent, "t": text, "a": unix ms}`), `n` an eight-digit chunk number. A chunk is closed at 64 KiB (several hundred lines), so reading never touches more than a chunk or two, however long the history is. Plain text on the player's own disk, kept by own account so two accounts on one PC don't see each other's; nothing goes to the server. In-game chat (`docs/design/chat.md`) is not kept.
+- **What:** every DM line, sent or received (an ignored player's too: the window shows them as spoilers, as it does live), is appended to the launcher's own folder, `<userData>/chat-history/<own uid>/<their uid>/<n>.jsonl`: one JSON object per line (`{"i": id, "o": 1 when sent, "t": text, "a": unix ms}`, a received line also with its signature for a report, §10), `n` an eight-digit chunk number. A chunk is closed at 64 KiB (several hundred lines), so reading never touches more than a chunk or two, however long the history is. Plain text on the player's own disk, kept by own account so two accounts on one PC don't see each other's; nothing goes to the server. In-game chat (`docs/design/chat.md`) is not kept.
 - **Size:** all accounts' history together is at most 32 MiB and 4,096 chunk files (`launcher/src/social/chat_history.ts`). Over either, the chunk whose newest line is the oldest is deleted (its folder too once empty), so the oldest messages go first, a chunk at a time. The sizes are read from the folder at the first write of a launch.
 - **Who:** each conversation's folder also holds `player.json`, the other player as last seen (the listed player: name, code, flag, main, badges), rewritten when that changes and deleted with the folder's last chunk, so the messages list (§1) can name a player who is offline. It is read back through the same checks as a listed player's. A conversation from before it (or whose file is gone) is named by the player as the launcher knows them now, else by `GET /v1/profiles/<uid>` (at most 10 per list read; a found one is saved).
 - **Listing:** `social_conversations` answers every conversation of the account, the one with the newest line first (at most 200): the player and the newest line. Only each conversation's newest chunk is read (which one is known from the folder scan without reading), so the list costs one chunk per conversation.
@@ -112,3 +116,12 @@ One chat for every launcher, under the online list. **Not end-to-end encrypted**
 - **Muted** accounts (`chat_muted_at`) are shadow-muted: their line goes to their own stream only and is not kept for `welcome`.
 - **Admin delete**: `DELETE /v1/admin/chat/{id}` marks the row deleted (by `launcher:<uid>`), audit `chat.delete`, and sends `chat-delete` to everyone.
 - **History**: the hub keeps the last 50 lines (read back from `global_chat_lines` at a restart); scrolling up reads `GET /v1/social/chat?before=` 50 at a time (deleted, filtered, muted and banned players' lines left out). `global_chat_lines` keeps a week (Sarah: "we should not store endless chat history, but we should store maybe the last week"); `pp-admin chat log [PLAYER] [--limit N]` lists it with what was deleted, filtered or muted. The launcher keeps at most 1000 lines.
+
+## 10. Reports
+
+_2026-12-04, Sarah's board: "where i have the trash can as admin, we should have a report button for regular users-- for global chat and in-launcher dms. goes to chat reports in the kanban board", then "instead of a button like that, just have it show up if you right click a name OR message ... it should show "report message"."_
+
+**Report message** is in the player menu when it is opened on a global chat line (its name or its text) or in a DM (a line of theirs, the chat window's title, the chat tab, the messages list's row); never on the player's own lines. A click reports and says "Reported <name>." (the game chat's words). Both kinds land in `chat_reports` like the game's `chat-report`, so `pp-admin chat-reports` lists them and the agent board's Chat reports column gets a card for each. Five reports an hour per account, the two kinds together.
+
+- **Global chat** (`POST /v1/social/chat/{id}/report`, `group_id` `global-chat`): accounts stores the line and up to 20 lines before it that everyone saw, from its own table, as "name (code): text", all counted verified (as spectator chat's reports).
+- **DMs** (`POST /v1/social/dm/report`): `messages` is the `chat-report` list (`docs/chat-protocol.md` §3, `{seq, text, sig}`, at most 20, the text as signed) of the reported player's lines up to the one right-clicked (from a name: all of theirs the window or the conversation has). Accounts names the group itself (`dm-<lo>-<hi>` of reporter and `from`), so only lines of the reporter's own conversation can verify, and checks each signature against `from`'s identity keys (`chat_identity_keys`, which the stream records). For this the launcher keeps each received line's `seq` and signature with it, in memory and in the history file (§8: `"q"`, `"s"`, and `"r"`, the signed text, when the cleaner changed it). Lines saved before 2026-12-04 have none and are left out; a report with no lines is still stored.

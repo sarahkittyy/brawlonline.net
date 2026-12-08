@@ -1,5 +1,6 @@
 //! Brawl Mods rooms (`common::mods`, `docs/design/brawl-mods.md` §5): in memory, like P+ rooms
-//! (`rooms.rs`), with no rules, sets or start. A room is its build (every member has the same),
+//! (`rooms.rs`), with no rules or sets. A lobby (`docs/design/room-lobby.md`) waits for its host's
+//! start; any other room's game runs from its creation. A room is its build (every member has the same),
 //! up to four members in slots, and each member's public P2P endpoint, which its session reports
 //! with a probe from its own UDP socket (`mods-endpoint`, on a connection of its own) carrying the
 //! token only that member got in `mods-state`. Every member gets the room's state after every
@@ -21,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use common::mods::{
-    self, Build, Controller, Endpoint, ModsPlayer, ModsRequest, ModsSlot, ModsState, PublicModRoom,
+    self, Build, Controller, Endpoint, ModsPlayer, ModsRequest, ModsSlot, ModsStart, ModsState, PublicModRoom,
 };
 use common::ratelimit::{RateLimiter, Window};
 use common::rooms::{ModRoomMember, RoomError};
@@ -41,6 +42,8 @@ pub const SLOT_CLOSED: &str = "That slot is closed.";
 pub const OWN_SLOT: &str = "You cannot do that to your own slot.";
 pub const TOO_MANY: &str = "Too many requests. Wait a moment.";
 pub const REMOVED: &str = "Removed from the room.";
+pub const STARTED: &str = "The game has already started.";
+pub const NO_STARTERS: &str = "Nobody in the room can start the game.";
 
 
 #[derive(Debug, Clone)]
@@ -86,6 +89,13 @@ struct Member {
     #[serde(skip)]
     token: String,
     joined: u64,
+    /// In a lobby before its start: boots with the others at the start (its join said it can).
+    #[serde(default)]
+    starter: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -102,6 +112,15 @@ struct Room {
     host: usize,
     slots: [Option<Member>; mods::MAX_PLAYERS],
     open: [bool; mods::MAX_PLAYERS],
+    /// Made as a lobby: its game waits for the host's start.
+    #[serde(default)]
+    lobby: bool,
+    /// Its game runs (a lobby's from its start; any other room's from its creation).
+    #[serde(default = "yes")]
+    started: bool,
+    /// A lobby's start: the slots of its players who booted together.
+    #[serde(default)]
+    start: Option<ModsStart>,
 }
 
 impl Room {
@@ -138,10 +157,30 @@ impl Room {
                         endpoint: m.endpoint.map(endpoint_of),
                         lan: m.lan.map(endpoint_of),
                         endpoint6: m.endpoint6.map(endpoint_of),
+                        starter: !self.started && m.starter,
                     }),
                 })
                 .collect(),
+            lobby: self.lobby,
+            started: self.started,
+            start: self.start.clone(),
         })
+    }
+
+    fn listed(&self) -> PublicModRoom {
+        PublicModRoom {
+            code: self.code.clone(),
+            build: self.build.clone(),
+            host_name: self.slots[self.host].as_ref().map(|m| m.info.display_name.clone()).unwrap_or_default(),
+            host_uid: self.slots[self.host].as_ref().map(|m| m.info.uid.to_string()).unwrap_or_default(),
+            host_country: None,
+            host_badges: Vec::new(),
+            players: self.members().count() as u8,
+            open: self.open.iter().filter(|&&o| o).count() as u8,
+            player_names: self.members().map(|(_, m)| m.info.display_name.clone()).collect(),
+            name: self.name.clone(),
+            started: self.started,
+        }
     }
 }
 
@@ -263,17 +302,7 @@ impl ModRoomBook {
             .rooms
             .values()
             .filter(|r| r.public && r.free_slot().is_some())
-            .map(|r| PublicModRoom {
-                code: r.code.clone(),
-                build: r.build.clone(),
-                host_name: r.slots[r.host].as_ref().map(|m| m.info.display_name.clone()).unwrap_or_default(),
-                host_uid: r.slots[r.host].as_ref().map(|m| m.info.uid.to_string()).unwrap_or_default(),
-                host_country: None,
-                host_badges: Vec::new(),
-                players: r.members().count() as u8,
-                open: r.open.iter().filter(|&&o| o).count() as u8,
-                name: r.name.clone(),
-            })
+            .map(Room::listed)
             .collect();
         // Fuller first (a room about to fill), then by code so the list stays put.
         list.sort_by(|a, b| b.players.cmp(&a.players).then_with(|| a.code.cmp(&b.code)));
@@ -283,21 +312,7 @@ impl ModRoomBook {
 
     /// Every room, private and full ones too (for a lookup by code: never listed).
     pub fn all_rooms(&self, limit: usize) -> Vec<PublicModRoom> {
-        self.rooms
-            .values()
-            .take(limit)
-            .map(|r| PublicModRoom {
-                code: r.code.clone(),
-                build: r.build.clone(),
-                host_name: r.slots[r.host].as_ref().map(|m| m.info.display_name.clone()).unwrap_or_default(),
-                host_uid: r.slots[r.host].as_ref().map(|m| m.info.uid.to_string()).unwrap_or_default(),
-                host_country: None,
-                host_badges: Vec::new(),
-                players: r.members().count() as u8,
-                open: r.open.iter().filter(|&&o| o).count() as u8,
-                name: r.name.clone(),
-            })
-            .collect()
+        self.rooms.values().take(limit).map(Room::listed).collect()
     }
 
     fn broadcast(&mut self, code: &str, out: &mut Vec<Output>) {
@@ -325,7 +340,7 @@ impl ModRoomBook {
             return mods_error(out, conn, "invalid", TOO_MANY);
         }
         match req {
-            ModsRequest::Create { build, public, controller } => {
+            ModsRequest::Create { build, public, controller, lobby } => {
                 if self.create_limiter.check(&who.uid, now).is_err() {
                     return mods_error(out, conn, mods::MODS_CREATE, TOO_MANY);
                 }
@@ -339,7 +354,9 @@ impl ModRoomBook {
                         }
                     }
                 };
-                let member = self.new_member(conn, who, controller, &code);
+                let mut member = self.new_member(conn, who, controller, &code);
+                // A lobby's host has the game as the room plays it: it boots at the start.
+                member.starter = lobby;
                 let mut slots: [Option<Member>; mods::MAX_PLAYERS] = Default::default();
                 slots[0] = Some(member);
                 self.room_seq += 1;
@@ -355,13 +372,16 @@ impl ModRoomBook {
                         host: 0,
                         slots,
                         open: [true; mods::MAX_PLAYERS],
+                        lobby,
+                        started: !lobby,
+                        start: None,
                     },
                 );
                 self.member_of.insert(conn, code.clone());
-                tracing::info!(conn, %code, "mod room created");
+                tracing::info!(conn, %code, lobby, "mod room created");
                 self.broadcast(&code, out);
             }
-            ModsRequest::Join { code, build: key, controller, slot: prefer } => {
+            ModsRequest::Join { code, build: key, controller, slot: prefer, starter } => {
                 if self.join_limiter.check(&who.uid, now).is_err() {
                     return mods_error(out, conn, mods::MODS_JOIN, TOO_MANY);
                 }
@@ -409,8 +429,9 @@ impl ModRoomBook {
                     return mods_error(out, conn, mods::MODS_JOIN, ROOM_FULL);
                 };
                 self.leave(conn, out);
-                let member = self.new_member(conn, who, controller, &code);
+                let mut member = self.new_member(conn, who, controller, &code);
                 let room = self.rooms.get_mut(&code).expect("checked above");
+                member.starter = starter && !room.started;
                 room.slots[slot] = Some(member);
                 self.member_of.insert(conn, code.clone());
                 self.broadcast(&code, out);
@@ -476,6 +497,23 @@ impl ModRoomBook {
                 }
                 self.broadcast(&code, out);
             }
+            ModsRequest::Start => {
+                let Some((code, _)) = self.host_request(conn, mods::MODS_START, out) else { return };
+                let room = self.rooms.get_mut(&code).expect("host_request found it");
+                if room.started {
+                    return mods_error(out, conn, mods::MODS_START, STARTED);
+                }
+                // Its starters (a host who took over from the one who made it may not be one: it
+                // joins the running game like any other member who is not).
+                let slots: Vec<u8> = room.members().filter(|(_, m)| m.starter).map(|(i, _)| i as u8 + 1).collect();
+                if slots.is_empty() {
+                    return mods_error(out, conn, mods::MODS_START, NO_STARTERS);
+                }
+                tracing::info!(%code, ?slots, "mod room lobby started");
+                room.started = true;
+                room.start = Some(ModsStart { slots });
+                self.broadcast(&code, out);
+            }
             ModsRequest::Controller { controller } => {
                 let Some(code) = self.member_of.get(&conn).cloned() else {
                     return mods_error(out, conn, mods::MODS_CONTROLLER, NOT_IN_ROOM);
@@ -495,7 +533,17 @@ impl ModRoomBook {
         let token = new_token();
         self.tokens.insert(token.clone(), (code.to_string(), conn));
         self.join_seq += 1;
-        Member { conn, info: who.clone(), controller, endpoint: None, lan: None, endpoint6: None, token, joined: self.join_seq }
+        Member {
+            conn,
+            info: who.clone(),
+            controller,
+            endpoint: None,
+            lan: None,
+            endpoint6: None,
+            token,
+            joined: self.join_seq,
+            starter: false,
+        }
     }
 
     /// The host's room and slot, or an error to the sender.
@@ -700,12 +748,86 @@ mod tests {
     }
 
     fn create(b: &mut ModRoomBook, conn: ConnId) -> String {
-        let out = req(b, conn, conn as u8, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc });
+        let out = req(b, conn, conn as u8, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: false });
         last_state(&out, conn)["code"].as_str().unwrap().to_string()
     }
 
     fn join(b: &mut ModRoomBook, conn: ConnId, code: &str) -> Vec<Output> {
-        req(b, conn, conn as u8, ModsRequest::Join { code: code.into(), build: key(HASH), controller: Controller::Wiimote, slot: None })
+        req(b, conn, conn as u8, ModsRequest::Join { code: code.into(), build: key(HASH), controller: Controller::Wiimote, slot: None, starter: false })
+    }
+
+    #[test]
+    fn the_list_names_its_players() {
+        // The launcher shows them over a public room's count (Sarah's board, 2026-12-04).
+        let mut b = ModRoomBook::new(ModRoomsConfig::default());
+        let code = create(&mut b, 1);
+        join(&mut b, 2, &code);
+        join(&mut b, 3, &code);
+        assert_eq!(b.public_rooms(10)[0].player_names, vec!["player1", "player2", "player3"]);
+        req(&mut b, 2, 2, ModsRequest::Leave);
+        assert_eq!(b.public_rooms(10)[0].player_names, vec!["player1", "player3"]);
+    }
+
+    #[test]
+    fn a_lobby_starts_with_its_starters() {
+        // docs/design/room-lobby.md: a lobby waits for its host's start; then the host and every
+        // member whose join said it can start boot together, the rest join the running game.
+        let mut b = ModRoomBook::new(ModRoomsConfig::default());
+        let out = req(&mut b, 1, 1, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: true });
+        let s = last_state(&out, 1);
+        assert_eq!((s["lobby"].clone(), s["started"].clone(), s.get("start").cloned()), (json!(true), json!(false), None));
+        let code = s["code"].as_str().unwrap().to_string();
+        assert!(!b.public_rooms(10)[0].started);
+        let starter = |starter| ModsRequest::Join { code: code.clone(), build: key(HASH), controller: Controller::Gc, slot: None, starter };
+        req(&mut b, 2, 2, starter(true));
+        let out = req(&mut b, 3, 3, starter(false));
+        let s = last_state(&out, 3);
+        assert_eq!(s["slots"][1]["player"]["starter"], true);
+        assert_eq!(s["slots"][2]["player"].get("starter"), None);
+        // Only the host starts it.
+        let out = req(&mut b, 2, 2, ModsRequest::Start);
+        assert_eq!(msgs(&out, 2)[0]["error"], NOT_HOST);
+        let out = req(&mut b, 1, 1, ModsRequest::Start);
+        for conn in [1, 2, 3] {
+            let s = last_state(&out, conn);
+            assert_eq!(s["started"], true);
+            assert_eq!(s["start"]["slots"], json!([1, 2]));
+            // Starters are a lobby's before its start only.
+            assert_eq!(s["slots"][1]["player"].get("starter"), None);
+        }
+        assert!(b.public_rooms(10)[0].started);
+        let out = req(&mut b, 1, 1, ModsRequest::Start);
+        assert_eq!(msgs(&out, 1)[0]["error"], STARTED);
+        // A host who took over and is no starter: the room starts with its starters; with none,
+        // it cannot start.
+        let mut c = ModRoomBook::new(ModRoomsConfig::default());
+        let out = req(&mut c, 1, 1, ModsRequest::Create { build: build(), public: true, controller: Controller::Gc, lobby: true });
+        let lobby = last_state(&out, 1)["code"].as_str().unwrap().to_string();
+        let join = |starter| ModsRequest::Join { code: lobby.clone(), build: key(HASH), controller: Controller::Gc, slot: None, starter };
+        req(&mut c, 2, 2, join(false));
+        req(&mut c, 1, 1, ModsRequest::Leave);
+        let out = req(&mut c, 2, 2, ModsRequest::Start);
+        assert_eq!(msgs(&out, 2)[0]["error"], NO_STARTERS);
+        req(&mut c, 3, 3, join(true));
+        let out = req(&mut c, 2, 2, ModsRequest::Start);
+        // (In the slot the first host left.)
+        assert_eq!(last_state(&out, 2)["start"]["slots"], json!([1]));
+        // A join after the start is no starter, whatever it says; the start stays in the state.
+        let out = req(&mut b, 4, 4, starter(true));
+        let s = last_state(&out, 4);
+        assert_eq!(s["start"]["slots"], json!([1, 2]));
+        assert_eq!(s["slots"][3]["player"].get("starter"), None);
+        // A room that is no lobby has started from its creation and cannot be started.
+        let other = create(&mut b, 5);
+        let out = req(&mut b, 5, 5, ModsRequest::Start);
+        assert_eq!(msgs(&out, 5)[0]["error"], STARTED);
+        assert!(b.public_rooms(10).iter().find(|r| r.code == other).unwrap().started);
+        // Saved and put back after a restart: still started, with its start.
+        let saved: Vec<Value> = serde_json::from_str(&serde_json::to_string(&b.save()).unwrap()).unwrap();
+        let mut again = ModRoomBook::new(ModRoomsConfig::default());
+        again.restore(Instant::now(), saved);
+        let room = &again.rooms[&code];
+        assert!(room.lobby && room.started && room.start.as_ref().unwrap().slots == vec![1, 2]);
     }
 
     #[test]
@@ -748,13 +870,13 @@ mod tests {
         assert!(b.players(&code, serial).is_empty());
 
         // Their games join it again on their new connections (player 2 asks for its old slot 4).
-        let out = req(&mut b, 12, 2, ModsRequest::Join { code: code.clone(), build: key(HASH), controller: Controller::Gc, slot: Some(4) });
+        let out = req(&mut b, 12, 2, ModsRequest::Join { code: code.clone(), build: key(HASH), controller: Controller::Gc, slot: Some(4), starter: false });
         let s = last_state(&out, 12);
         assert_eq!((s["you"].clone(), s["host"].clone()), (json!(4), json!(1)));
         assert_eq!(s["slots"][0]["player"]["endpoint"], json!({"host": "203.0.113.7", "port": 4077}));
         assert_eq!(s["slots"][2]["player"]["connectCode"], "P3#1", "still kept for player 3");
         assert!(msgs(&out, 12).iter().all(|m| m["type"] == "mods-state"));
-        let out = req(&mut b, 11, 1, ModsRequest::Join { code: code.clone(), build: key(HASH), controller: Controller::Gc, slot: Some(1) });
+        let out = req(&mut b, 11, 1, ModsRequest::Join { code: code.clone(), build: key(HASH), controller: Controller::Gc, slot: Some(1), starter: false });
         assert_eq!(last_state(&out, 11)["you"], 1);
         assert_eq!(last_state(&out, 12)["you"], 4, "the others are told");
         // The same room's chat group (same serial), with the members that are back, in joining order.
@@ -796,10 +918,10 @@ mod tests {
         join(&mut b, 3, &code);
         // Player 2's connection to mm drops; it comes back asking for slot 2 (its session's).
         let _ = req(&mut b, 2, 2, ModsRequest::Leave);
-        let out = req(&mut b, 4, 2, ModsRequest::Join { code: code.clone(), build: key(HASH), controller: Controller::Gc, slot: Some(2) });
+        let out = req(&mut b, 4, 2, ModsRequest::Join { code: code.clone(), build: key(HASH), controller: Controller::Gc, slot: Some(2), starter: false });
         assert_eq!(last_state(&out, 4)["you"], 2);
         // A slot that is taken: the lowest free one instead.
-        let out = req(&mut b, 5, 5, ModsRequest::Join { code, build: key(HASH), controller: Controller::Gc, slot: Some(3) });
+        let out = req(&mut b, 5, 5, ModsRequest::Join { code, build: key(HASH), controller: Controller::Gc, slot: Some(3), starter: false });
         assert_eq!(last_state(&out, 5)["you"], 4);
     }
 
@@ -814,21 +936,24 @@ mod tests {
             disc_label: Some("RSBE01 Rev 1".into()),
             sd: Some("5".repeat(64)),
             codes: vec!["Faster Boot Time".into()],
+            save: Some("7".repeat(64)),
             ..build()
         };
-        let out = req(&mut b, 1, 1, ModsRequest::Create { build: room_build, public: true, controller: Controller::Gc });
+        let out = req(&mut b, 1, 1, ModsRequest::Create { build: room_build, public: true, controller: Controller::Gc, lobby: false });
         let state = last_state(&out, 1);
         assert_eq!(state["build"]["disc"], json!(disc));
         // The host's code names go to every member and to the public list (room-codes.md).
         assert_eq!(state["build"]["codes"], json!(["Faster Boot Time"]));
         assert_eq!(b.public_rooms(10)[0].build.codes, vec!["Faster Boot Time".to_string()]);
+        // The save a lobby starts from is listed too (room-lobby.md): a member compares it.
+        assert_eq!(b.public_rooms(10)[0].build.save, Some("7".repeat(64)));
         assert_eq!(state["build"]["discLabel"], json!("RSBE01 Rev 1"));
         let code = state["code"].as_str().unwrap().to_string();
         let other_card = mods::BuildKey { hash: "0".repeat(64), disc: Some(disc.clone()), sd: Some("6".repeat(64)) };
-        let out = req(&mut b, 2, 2, ModsRequest::Join { code: code.clone(), build: other_card, controller: Controller::Gc, slot: None });
+        let out = req(&mut b, 2, 2, ModsRequest::Join { code: code.clone(), build: other_card, controller: Controller::Gc, slot: None, starter: false });
         assert_eq!(last_state(&out, 2)["you"], json!(2));
         let other_disc = mods::BuildKey { hash: HASH.into(), disc: Some("e".repeat(40)), sd: Some("5".repeat(64)) };
-        let out = req(&mut b, 3, 3, ModsRequest::Join { code, build: other_disc, controller: Controller::Gc, slot: None });
+        let out = req(&mut b, 3, 3, ModsRequest::Join { code, build: other_disc, controller: Controller::Gc, slot: None, starter: false });
         let m = &msgs(&out, 3)[0];
         assert_eq!(m["type"], "mods-error");
         assert!(m["error"].as_str().unwrap().contains("same version of the game"));
@@ -838,7 +963,7 @@ mod tests {
     fn a_different_build_cannot_join() {
         let mut b = ModRoomBook::new(ModRoomsConfig::default());
         let code = create(&mut b, 1);
-        let out = req(&mut b, 2, 2, ModsRequest::Join { code, build: key(&"0".repeat(64)), controller: Controller::Gc, slot: None });
+        let out = req(&mut b, 2, 2, ModsRequest::Join { code, build: key(&"0".repeat(64)), controller: Controller::Gc, slot: None, starter: false });
         let m = &msgs(&out, 2)[0];
         assert_eq!(m["type"], "mods-error");
         assert!(m["error"].as_str().unwrap().contains("Brawl Minus 5.1"));

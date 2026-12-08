@@ -179,11 +179,13 @@ std::vector<std::string> GCMemcardDirectory::GetFileNamesForGameID(const std::st
 
 GCMemcardDirectory::GCMemcardDirectory(std::string directory, ExpansionInterface::Slot slot,
                                        const Memcard::HeaderData& header_data, u32 game_id,
-                                       bool session, bool write_back)
+                                       bool session, bool write_back,
+                                       std::string write_back_directory)
     : MemoryCardBase(slot, header_data.m_size_mb), m_game_id(game_id), m_last_block(-1),
       m_hdr(header_data), m_bat1(header_data.m_size_mb), m_saves(0),
       m_save_directory(std::move(directory)), m_session(session),
-      m_session_write_back(session && write_back), m_exiting(false)
+      m_session_write_back(session && write_back),
+      m_write_back_directory(std::move(write_back_directory)), m_exiting(false)
 {
   // Use existing header data if available
   {
@@ -303,9 +305,16 @@ GCMemcardDirectory::~GCMemcardDirectory()
   if (m_session_write_back)
   {
     // Each index gets back the file it was loaded from, as a card that flushed only now would
-    // have it (a deleted save stays at its index as a cleared entry).
+    // have it (a deleted save stays at its index as a cleared entry); with a write-back folder,
+    // the file of that name there, and new saves go there too.
+    if (!m_write_back_directory.empty())
+      m_save_directory = m_write_back_directory;
     for (size_t i = 0; i < m_saves.size() && i < m_session_files.size(); ++i)
-      m_saves[i].m_filename = m_session_files[i];
+    {
+      m_saves[i].m_filename = m_write_back_directory.empty() || m_session_files[i].empty() ?
+                                  m_session_files[i] :
+                                  m_write_back_directory + PathToFileName(m_session_files[i]);
+    }
   }
   if (!m_session || m_session_write_back)
     FlushToFile();

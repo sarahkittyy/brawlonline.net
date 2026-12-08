@@ -43,8 +43,14 @@ describe.skipIf(!catalogUrl || !dir)("a real store", () => {
         const installed = (await games.installed()).find((g) => g.id === game.id)!;
         expect(installed.release).toBe(game.release);
         expect((await stat(installed.sdPath)).size).toBe(game.card.bytes);
-        const launcher = await readFile(installed.launcherPath);
-        expect(createHash("sha256").update(launcher).digest("hex")).toBe(game.launcher.sha256);
+        if (game.launcher) {
+          const launcher = await readFile(installed.launcherPath!);
+          expect(createHash("sha256").update(launcher).digest("hex")).toBe(game.launcher.sha256);
+        } else {
+          // A mod that is only an SD card (docs/design/sd-only-mods.md): its codes, no launcher file.
+          expect(installed.launcherPath).toBeNull();
+          expect(installed.cardCodes).toEqual(game.cardCodes);
+        }
         let rootLine = "root not checked";
         if (tool && game.card.root) {
           const { stdout } = await promisify(execFile)(tool, [

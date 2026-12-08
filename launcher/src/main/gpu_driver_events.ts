@@ -63,9 +63,12 @@ export function driverEventLines(xml: string): string[] {
 /** A kernel log line from a graphics driver (amdgpu, i915/xe, nouveau, NVIDIA's NVRM, drm itself)... */
 const KERNEL_GPU_DRIVER = /\b(amdgpu|radeon|i915|xe|nouveau|NVRM|drm)\b/i;
 /** ...that tells of a hang, reset or fault: amdgpu's "ring gfx_0.0.0 timeout" is followed by "Process information:
- * process X pid N thread Y", the program whose GPU work hung; then "GPU reset begin!" / "VRAM is lost". */
+ * process X pid N thread Y" (kernels since 6.10: " Process X pid N thread Y pid M"), the program whose GPU work
+ * hung; then "GPU reset begin!" / "VRAM is lost". A "[gfxhub] page fault" is followed by the same Process line,
+ * "in page starting at address 0x... from client ..." and the fault status lines (bug report #463, kernel 6.18:
+ * only the "page fault" and "Faulty UTCL2 client ID" lines were kept, so not whose shader read the bad address). */
 const KERNEL_GPU_EVENT =
-  /timeout|timed out|\breset|\bfault|\bhang|guilty|\blost\b|process information|recover|\berror|\bfail|\bXid\b/i;
+  /timeout|timed out|\breset|\bfault|\bhang|guilty|\blost\b|process information|\bProcess \S.* pid \d|in page starting at address|PROTECTION_FAULT_STATUS|\b(MORE_FAULTS|WALKER_ERROR|PERMISSION_FAULTS|MAPPING_ERROR|RW):|recover|\berror|\bfail|\bXid\b/i;
 
 /**
  * The graphics driver's hang/reset/fault lines of journalctl's (or dmesg's) kernel log output, the newest

@@ -6,6 +6,8 @@
  * file Dolphin writes (`mods-room.json`).
  */
 
+import type { PublicModRoom } from "@accounts/types";
+
 /** What a player plays with (design §6.2): a GameCube controller or a Wii Remote. Dolphin plays
  * the first one of the kind plugged in, of the ones set up in its Controllers settings. */
 export type ModsController = "gc" | "wiimote";
@@ -32,7 +34,18 @@ export type DiscPlatform = "wii" | "gamecube";
  * whether there is an SD card (its contents are the room host's: not part of the build hash).
  * `sdCard` is the card's root (DolphinTool sdhash: BLAKE2b-256 of its manifest), which rooms
  * compare (docs/design/brawl-mods.md §6.5); null for no card, absent until it was hashed. */
-export type ModBuildParts = { disc: string; launcher: string | null; sd: boolean; sdCard?: string | null };
+/** `codes`: the card's codeset the build boots with (card_codes.ts cardCodesKey), absent for none. */
+export type ModBuildParts = {
+  disc: string;
+  launcher: string | null;
+  sd: boolean;
+  sdCard?: string | null;
+  codes?: string | null;
+};
+
+/** A Gecko codeset on a game's SD card (card_codes.ts, docs/design/sd-only-mods.md): its .gct and its gc.txt /
+ * gameconfig.txt, as paths in the card. */
+export type CardCodeset = { gct: string; config: string | null };
 
 /** A game or mod the player added in the tab (design §4). */
 export type ModBuild = {
@@ -47,6 +60,9 @@ export type ModBuild = {
   launcherPath: string | null;
   /** The SD card image the build reads, or null. */
   sdPath: string | null;
+  /** Without a launcher, the card's codes Dolphin installs at boot (card_codes.ts): null for none on the card,
+   * absent until the card was looked at. */
+  cardCodes?: CardCodeset | null;
   /** From the disc's header (DolphinTool), null until read. */
   gameId?: string | null;
   /** The disc's revision (Brawl: 0, 1 or 2), from its header; absent from older settings. */
@@ -102,7 +118,10 @@ export type ModBuildCodes = { on: ModOnCode[]; yours: ModCode[]; changed?: boole
  * `ownFiles`: the ini files Your Dolphin's came from. */
 export type ModCodeLists = { own: ModCode[]; ownFiles: string[]; recommended: ModCode[]; dolphin: ModCode[] };
 
-export type ModBuildInput = Pick<ModBuild, "name" | "discPath" | "launcherPath" | "sdPath">;
+/** `cardCodes`: the codeset the player picked (absent: the card's first). */
+export type ModBuildInput = Pick<ModBuild, "name" | "discPath" | "launcherPath" | "sdPath"> & {
+  cardCodes?: CardCodeset | null;
+};
 
 /** What a game is made for: a Wii game a Wii Remote (Brawl and its mods take either: a GameCube
  * controller first), a GameCube game a GameCube controller. */
@@ -124,6 +143,8 @@ export type ModRoomPlayer = {
   controller: ModsController | string;
   /** Its session reported where its peers reach it. */
   connected: boolean;
+  /** In a lobby that has not started: it boots with the others at the start (docs/design/room-lobby.md). */
+  starter?: boolean;
 };
 
 export type ModRoomSlot = {
@@ -143,6 +164,12 @@ export type ModRoomBuild = {
   sd?: string;
   /** The names of the codes the host's game runs (room-codes.md); absent: none, or an older host. */
   codes?: string[];
+  /** Each code's key (`codeKey`), in the same order: a lobby's member finds the codes in its own lists by them
+   * (docs/design/room-lobby.md). Absent: none, or an older host. */
+  codeKeys?: string[];
+  /** The key of the save a lobby's game starts from (room_save.ts): a member starts with the host only with the
+   * same one. Absent: the game starts with no save. */
+  save?: string;
 };
 
 export type ModRoom = {
@@ -154,6 +181,10 @@ export type ModRoom = {
   /** This player's slot (1-4). */
   you: number;
   slots: ModRoomSlot[];
+  /** A lobby (docs/design/room-lobby.md): its game waits for the host's Start. Absent: an older Dolphin. */
+  lobby?: boolean;
+  /** Its game runs (a lobby's from its start; any other room's from its creation). Absent: an older Dolphin. */
+  started?: boolean;
 };
 
 export type ModSessionPeer = { slot: number; connected: boolean; rttMs: number };
@@ -236,7 +267,9 @@ export type ModRoomRequest =
   /** Opens Dolphin's Controllers settings over the game. */
   | { op: "configure" }
   /** A joiner's answer to the SD card's dialog (session.sd_sync.step "ask"). */
-  | { op: "sd-sync"; choice: "yes" | "overwrite" | "no" };
+  | { op: "sd-sync"; choice: "yes" | "overwrite" | "no" }
+  /** The host: the lobby's game starts (docs/design/room-lobby.md). */
+  | { op: "start" };
 
 /** Hashing a build: the share done (0-1), or null while the step running reports none
  * (DolphinTool hashing a compressed disc image). */
@@ -268,6 +301,8 @@ export type ModsState = {
   roomGames?: Record<string, string>;
   /** The running room is one Play opened for a search (a room for two that another search may join). */
   search?: boolean;
+  /** The running Dolphin plays its game offline ("Play offline"): no room. */
+  offline?: boolean;
 };
 
 export type ModsEvent =
@@ -338,9 +373,23 @@ export type ModsJoinOptions = {
   /** Play's join of a player waiting: when the room is gone by the time Dolphin joins, the player's own search
    * room opens instead. */
   search?: boolean;
+  /** The player said Yes to the warning (`outcome: "warning"`): this game loads the host's. */
+  trustHost?: boolean;
 };
 export type ModsJoinResult =
   | { outcome: "joining" }
+  /** Joining would load the host's game (docs/design/room-lobby.md): its game has started, or this player cannot
+   * boot it with the others (another game or card, or codes its own lists do not have). Ask the player, then join
+   * again with `trustHost`. `codes`: the names of the room's codes. */
+  | {
+      outcome: "warning";
+      buildId: string;
+      code: string;
+      hostName: string;
+      codes: string[];
+      roomName?: string;
+      gameName: string;
+    }
   /** The room's SD card differs: ask the player, then join again with `sdSync`. `roomName`: the
    * room's game, as its host named it. */
   | { outcome: "sd-card"; buildId: string; code: string; check: ModSdCardCheck; roomName?: string };
@@ -360,6 +409,8 @@ export type ModsJoinByCodeResult =
       hash: string;
       discLabel?: string;
       closest?: { buildId: string; part: "disc" | "sd"; roomHasCard: boolean };
+      /** The room, for a catalog game the player does not have: its download, then the join (an invite's). */
+      room?: PublicModRoom;
     };
 
 export interface ModsService {
@@ -372,12 +423,16 @@ export interface ModsService {
   /** Hashes the build's parts (when they changed since): progress comes as events. */
   hashBuild(id: string): Promise<ModBuild>;
   host(options: ModsHostOptions): Promise<void>;
+  /** Plays the game offline: no room, its rooms' save. */
+  playOffline(buildId: string): Promise<void>;
   join(options: ModsJoinOptions): Promise<ModsJoinResult>;
   /** Joins the room with this code with the game whose hash it needs, if the player has it. */
   joinByCode(options: ModsJoinByCodeOptions): Promise<ModsJoinByCodeResult>;
   /** Joins rooms of the mod whose build hash is `roomHash` with this game from now on (null: the
    * launcher's own pick again). */
   setRoomGame(roomHash: string, buildId: string | null): Promise<void>;
+  /** The codesets on an SD card for a game on this disc (card_codes.ts); none for a game whose codes no card holds. */
+  cardCodesets(sdPath: string, discPath: string): Promise<CardCodeset[]>;
   /** What joining the room with each game would download of its SD card, by build id. */
   checkRoomCards(options: ModsRoomCardsOptions): Promise<Record<string, ModSdCardCheck>>;
   request(request: ModRoomRequest): Promise<void>;

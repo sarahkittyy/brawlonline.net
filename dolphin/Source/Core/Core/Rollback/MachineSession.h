@@ -139,6 +139,10 @@ struct Peer
   // Not in the session at its start: a player who joins later (connected to, admitted at an
   // epoch when it asks).
   bool late = false;
+  // A room's member: its connect code and name (a lobby's starters, docs/design/room-lobby.md:
+  // the room's state then gives its address, SetRoom).
+  std::string code;
+  std::string name;
 };
 
 struct Options
@@ -185,6 +189,18 @@ struct Options
   // image. Empty: no codes.
   std::vector<Gecko::GeckoCode> gecko_codes;
   std::vector<ActionReplay::ARCode> ar_codes;
+  // A lobby's start (docs/design/room-lobby.md): every player boots the game with no save (the
+  // Wii's NAND save and Mii data, a GameCube game's memory card), the same on every machine, and
+  // nothing is written back to the player's own.
+  bool fresh_saves = false;
+  // With fresh_saves: a folder of the game's Wii save files (a title's `data` folder) that the
+  // game's save starts from instead of none: the room host's save, the very same files on every
+  // starter (the launcher's, from the room's `build.save`; room-lobby.md). Empty: none.
+  std::string start_save;
+  // With start_save: the host's own lobby, whose save is the host's: it goes back to the host's
+  // store at the end, as a room's did before lobbies, without collect.vff (the host's own
+  // Stage Builder stages, replays and snapshots stay as they were; the session had an empty one).
+  bool keep_save = false;
 };
 
 // A Brawl Mods room's member (Online/ModsRoom.h).
@@ -239,6 +255,13 @@ void Stop();
 bool IsArmed();
 // The session was armed to join a running one (its machine comes from another player's image).
 bool JoinsRunningSession();
+// The session's game starts with no save and keeps none (Options::fresh_saves).
+bool StartsBlank();
+// With StartsBlank: the folder of save files the game's save starts from (Options::start_save),
+// empty for none.
+std::string BlankStartSave();
+// With BlankStartSave: the save goes back to the player's store at the end (Options::keep_save).
+bool KeepsStartSave();
 // The session is past its start barrier (GekkoNet runs).
 bool IsRunning();
 // The session runs and paces each frame at its boundary (the throttle's reserve and the boundary
@@ -315,6 +338,10 @@ void MotorCommand(int port, u32 type);
 // Remote `index`'s state for the frame running now. False when the session is not armed or no
 // player plays that Wii Remote.
 bool GetWiimote(int index, WiimoteEmu::DesiredWiimoteState* state);
+// CPU thread, from the emulated Bluetooth stack: whether Wii Remote `index` answers the console
+// (a page or an inquiry). While armed, only while its player's input says it is on; otherwise
+// (not armed, or no player's Wii Remote) true.
+bool WiimoteAnswers(int index);
 
 // CPU thread: the pads the input display shows (Core/HW/InputDisplayFeed.h; a bit each, 0-3 the
 // GameCube ports, 4-7 the Wii Remotes): this player's controller, and with [Online]

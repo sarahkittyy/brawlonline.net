@@ -16,6 +16,7 @@
 
 #include <fmt/format.h>
 
+#include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
 #include "Common/Thread.h"
@@ -197,6 +198,39 @@ struct After
   std::vector<u16> buttons;
 };
 After s_after;
+
+// The Manual Clip Hotkey's presses in a saved game (ReplayRecorder.h PollLauncherFile), as the
+// launcher's lrz_clips.ts finds them in the file after the game: a press is the first frame all
+// the buttons are down, and the next counts only CLIP_LOCKOUT frames later; after the end, one at
+// most. Frames are the session's (the after-end ones go on from the last recorded frame).
+constexpr s64 CLIP_LOCKOUT = 5 * 60;
+struct ClipWatch
+{
+  u16 buttons = 0;  // 0: off (no hotkey, or a game not saved)
+  int port = -1;    // the recording player's, 0-3
+  s64 last = -1;    // the newest frame looked at
+  u32 run = 0;
+  s64 locked_until = -1;
+  bool ended = false;  // after the end: the frames are OnAfterEnd's
+};
+ClipWatch s_clip;
+
+void WatchClip(s64 frame, u16 down)
+{
+  ClipWatch& w = s_clip;
+  if (w.buttons == 0 || frame <= w.last)
+    return;
+  w.last = frame;
+  w.run = (down & w.buttons) == w.buttons ? w.run + 1 : 0;
+  if (w.run != 1 || frame < w.locked_until)
+    return;
+  w.locked_until = frame + CLIP_LOCKOUT;
+  INFO_LOG_FMT(BRAWLBACK, "replay: clip hotkey at frame {}{}", frame, w.ended ? " (after the end)" : "");
+  OSD::AddMessage("Clip Saved", OSD::Duration::NORMAL, OSD::Color::CYAN);
+  if (w.ended)
+    w.buttons = 0;
+}
+
 std::mutex s_path_mutex;
 std::string s_last_path;
 
@@ -698,6 +732,12 @@ bool Begin(Core::System& system, const BeginInfo& info)
   s_rec.path = path;
   s_rec.local_port = info.local_port;
   s_rec.local_pad = info.local_pad;
+  s_clip = {};
+  if (save && info.local_port >= 0 && info.local_port < PORTS && ((s_rec.ports >> info.local_port) & 1))
+  {
+    s_clip.buttons = static_cast<u16>(Config::Get(Config::ONLINE_CLIP_HOTKEY) & 0xFFFF);
+    s_clip.port = info.local_port;
+  }
   s_rec.out = std::make_shared<Output>();
   s_rec.out->path = path;
   s_rec.out->save = save;
@@ -780,6 +820,12 @@ void OnPass(s64 frame, const Slots& slots)
   }
   r.pads = slots;
   r.input = true;
+  if (s_clip.port >= 0)
+  {
+    // gfPadStatus +0x0, a big-endian u32: the buttons are its low two bytes.
+    const size_t at = static_cast<size_t>(s_clip.port) * PAD_SIZE;
+    WatchClip(frame, static_cast<u16>((slots[at + 2] << 8) | slots[at + 3]));
+  }
   if (s_rec.next_emit < 0)
   {
     s_rec.next_emit = frame;
@@ -937,6 +983,16 @@ void End(const EndInfo& info)
       s_after.pad = s_rec.local_pad;
     }
   }
+  // The window after the end goes on from the last frame recorded (OnAfterEnd); none: no more.
+  if (s_after.pad >= 0 && s_clip.buttons)
+  {
+    s_clip.ended = true;
+    s_clip.last = last;
+  }
+  else
+  {
+    s_clip = {};
+  }
   s_rec.active = false;
   s_rec.out.reset();
 }
@@ -960,6 +1016,7 @@ void Abort()
         0);
   }
   s_rec = {};
+  s_clip = {};
 }
 
 int AfterEndPad()
@@ -984,6 +1041,10 @@ void OnAfterEnd(u32 frame_counter, u16 buttons)
   if (s_after.buttons.size() < AFTER_MAX_FRAMES)
     s_after.buttons.push_back(buttons);
   s_after.any |= buttons != 0;
+  // The hotkey's press here (ClipWatch): buttons[i] are frame last_frame + 1 + i's.
+  const s64 newest = static_cast<s64>(s_after.last_frame) + static_cast<s64>(s_after.buttons.size());
+  for (s64 f = s_clip.last + 1; s_clip.ended && s_clip.buttons && f <= newest; ++f)
+    WatchClip(f, s_after.buttons[static_cast<size_t>(f - s_after.last_frame - 1)]);
   if (s_after.buttons.size() >= AFTER_MAX_FRAMES)
     EndAfter();
 }
@@ -994,6 +1055,7 @@ void EndAfter()
     return;
   After a = std::move(s_after);
   s_after = {};
+  s_clip = {};
   if (!a.any || !a.out || a.buttons.empty())
     return;
   // {"port", "pad", "frames", "buttons": [[frame, buttons], ...]}: the buttons from each frame
@@ -1030,6 +1092,35 @@ void EndAfter()
                                  frames, out->path);
                   },
                   bytes});
+}
+
+void PollLauncherFile(const std::string& online_dir)
+{
+  const std::string path = online_dir + "clip-hotkey.json";
+  if (!::File::Exists(path))
+    return;
+  std::string text;
+  const bool read = ::File::GetSize(path) <= 4096 && ::File::ReadFileToString(path, text);
+  ::File::Delete(path, ::File::IfAbsentBehavior::NoConsoleWarning);
+  picojson::value v;
+  if (!read || !picojson::parse(v, text).empty() || !v.is<picojson::object>())
+  {
+    WARN_LOG_FMT(BRAWLBACK, "clip-hotkey.json unreadable or not a JSON object: ignored");
+    return;
+  }
+  const auto& o = v.get<picojson::object>();
+  const auto version = o.find("version");
+  const auto buttons = o.find("buttons");
+  if (version == o.end() || !version->second.is<double>() || version->second.get<double>() != 1 ||
+      buttons == o.end() || !buttons->second.is<double>() || buttons->second.get<double>() < 0 ||
+      buttons->second.get<double>() > 0xFFFF)
+  {
+    WARN_LOG_FMT(BRAWLBACK, "clip-hotkey.json: not version 1 with buttons: ignored");
+    return;
+  }
+  const int hotkey = static_cast<int>(buttons->second.get<double>());
+  INFO_LOG_FMT(BRAWLBACK, "launcher: clip hotkey {:#06x}", hotkey);
+  Config::SetBaseOrCurrent(Config::ONLINE_CLIP_HOTKEY, hotkey);
 }
 
 std::string CurrentPath()

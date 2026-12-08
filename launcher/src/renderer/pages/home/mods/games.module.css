@@ -137,17 +137,10 @@
   white-space: nowrap;
 }
 
-/* Beside the open sidebar in the window's usual size the bar is about 430 px: the code box gives way so the heading,
-   the box and Create room stay on one line. */
-@container (max-width: 500px) {
-  .codeNarrow > div {
-    width: 96px;
-  }
-
-  .codeNarrow input {
-    padding-left: 10px !important;
-    padding-right: 4px !important;
-  }
+/* Create room's Public / Private, left of it. */
+.createToggle {
+  flex: none;
+  white-space: nowrap;
 }
 
 .playSlot {
@@ -372,6 +365,16 @@
 .railRow:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
+}
+
+/* The right click's disc hash, under its items: grey text, not one of them. */
+.menuHash {
+  padding: 4px 16px 2px;
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: default;
+  user-select: text;
 }
 
 .railRowOn {

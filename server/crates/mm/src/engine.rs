@@ -5970,6 +5970,7 @@ mod tests {
         assert_eq!(r.host_name, a.display_name);
         let json = serde_json::to_value(&status).unwrap();
         assert_eq!(json["modRooms"][0]["hostName"], json!(a.display_name));
+        assert_eq!(json["modRooms"][0]["playerNames"], json!([a.display_name]));
     }
 
     #[test]

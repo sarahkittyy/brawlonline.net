@@ -10,6 +10,7 @@ here, and the launcher only ever reads one thing: a *store*, a folder of plain f
       <id>/<release>/launcher.bin       the launcher file
       <id>/<release>/card.index         the card's chunks: a hash, and where each is in the pack
       <id>/<release>/card.pack.000 ..   the chunks, each deflated on its own, in parts a host can take
+      <id>/save-<hash>.bin              the save the game starts from (its makers' own), its files deflated as one
 
 The card is cut into 64 KiB chunks. A launcher that has an older release of the card keeps the chunks that did not
 change and fetches the others by Range requests, so an update costs what changed and no launcher release is needed
@@ -22,11 +23,18 @@ catalog: then only card.index (to check the download against) is ours to serve; 
 
     python tools/games/games.py fetch <link or file> <folder>           get a build and unpack its two files
     python tools/games/games.py publish --store <dir> --id rex ...      pack them into the store
+    python tools/games/games.py publish --store <dir> --id universe --card sd.raw --sync-tested "<run>" ...
+                                                                        a mod that is only an SD card: no --launcher, its
+                                                                        codes from the card, its homebrew (/apps) taken
+                                                                        off (docs/design/sd-only-mods.md); our store only
     python tools/games/games.py source --store <dir> --id rex --official <link> --host backup|none
     python tools/games/games.py source --store <dir> --id rex --host always
                                                                         its makers' downloads, and what our store serves
     python tools/games/games.py mirror --store <dir> --id cobalt-x       our copy, packed from its makers' download as it
                                                                         downloads (on the server: no upload)
+    python tools/games/games.py save --store <dir> --id rex <link, archive or folder>
+                                                                        the save the game starts from, out of its makers'
+                                                                        download (their rules: items off)
     python tools/games/games.py check --store <dir> [--id rex]          rebuild each card from the store and compare
     python tools/games/games.py covers --store <dir> RSBE01 RMCE01      discs' box art for the list, by game ID
     python tools/games/games.py art --store <dir> --id rex --art x.png  change a game's picture
@@ -321,8 +329,10 @@ def download(link: str, out: Path) -> Path:
 LAUNCHER_PATTERNS = ("*netplay*launcher*.elf", "*netplay*launcher*.dol", "*launcher*.elf", "*launcher*.dol", "*.elf", "*.dol")
 
 
-def pick_entries(names: list[str], launcher: str | None, card: str | None) -> tuple[str, str]:
-    """The archive's launcher file and card, by the patterns given or by the names mods use."""
+def pick_entries(names: list[str], launcher: str | None, card: str | None,
+                 with_launcher: bool = True) -> tuple[str | None, str]:
+    """The archive's launcher file and card, by the patterns given or by the names mods use (`with_launcher` False:
+    the card alone, a mod that is only an SD card)."""
 
     def first(patterns):
         for pattern in patterns:
@@ -331,24 +341,28 @@ def pick_entries(names: list[str], launcher: str | None, card: str | None) -> tu
                 return found[0]
         return None
 
-    launcher_entry = first([launcher]) if launcher else first(["*/launcher/" + p for p in LAUNCHER_PATTERNS])
+    launcher_entry = None
+    if with_launcher:
+        launcher_entry = first([launcher]) if launcher else first(["*/launcher/" + p for p in LAUNCHER_PATTERNS])
     card_entry = first([card]) if card else first(["*/wii/sd.raw", "*sd.raw", "*.raw"])
-    if not launcher_entry or not card_entry:
+    if (with_launcher and not launcher_entry) or not card_entry:
         raise SystemExit(f"no launcher file or no card in the archive (launcher: {launcher_entry}, card: {card_entry})")
     return launcher_entry, card_entry
 
 
-def fetch(source: str, folder: Path, launcher: str | None = None, card: str | None = None) -> dict:
-    """Gets a build's two files into `folder` as launcher.bin and sd.raw: `source` is a link, an archive, or a
-    folder already unpacked."""
+def fetch(source: str, folder: Path, launcher: str | None = None, card: str | None = None,
+          with_launcher: bool = True) -> dict:
+    """Gets a build's two files into `folder` as launcher.bin and sd.raw (`with_launcher` False: sd.raw alone):
+    `source` is a link, an archive, or a folder already unpacked."""
     folder.mkdir(parents=True, exist_ok=True)
     src = Path(source)
     if re.match(r"https?://", source):
         src = download(source, folder / "download.bin")
     if src.is_dir():
         names = [str(p.relative_to(src)).replace("\\", "/") for p in src.rglob("*") if p.is_file()]
-        launcher_entry, card_entry = pick_entries(["x/" + n for n in names], launcher, card)
-        shutil.copyfile(src / launcher_entry[2:], folder / "launcher.bin")
+        launcher_entry, card_entry = pick_entries(["x/" + n for n in names], launcher, card, with_launcher)
+        if launcher_entry:
+            shutil.copyfile(src / launcher_entry[2:], folder / "launcher.bin")
         shutil.copyfile(src / card_entry[2:], folder / "sd.raw")
     else:
         zip7 = seven_zip()
@@ -357,19 +371,21 @@ def fetch(source: str, folder: Path, launcher: str | None = None, card: str | No
         if listing.returncode != 0:
             raise SystemExit(f"7-Zip could not read {src.name}: {listing.stderr.strip() or listing.stdout.strip()[-300:]}")
         names = [line[7:] for line in listing.stdout.splitlines() if line.startswith("Path = ")]
-        launcher_entry, card_entry = pick_entries(names, launcher, card)
+        launcher_entry, card_entry = pick_entries(names, launcher, card, with_launcher)
         work = folder / "unpack"
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir()
-        done = subprocess.run([zip7, "e", "-y", "-sccUTF-8", "-bso0", "-bsp0", f"-o{work}", str(src), launcher_entry, card_entry])
+        wanted = [e for e in (launcher_entry, card_entry) if e]
+        done = subprocess.run([zip7, "e", "-y", "-sccUTF-8", "-bso0", "-bsp0", f"-o{work}", str(src), *wanted])
         if done.returncode != 0:
             raise SystemExit("7-Zip could not unpack the launcher file and the card")
-        (work / Path(launcher_entry).name).replace(folder / "launcher.bin")
+        if launcher_entry:
+            (work / Path(launcher_entry).name).replace(folder / "launcher.bin")
         (work / Path(card_entry).name).replace(folder / "sd.raw")
         shutil.rmtree(work, ignore_errors=True)
     info = {
         "source": source,
-        "launcherName": Path(launcher_entry).name,
+        "launcherName": Path(launcher_entry).name if launcher_entry else None,
         "launcherEntry": launcher_entry,
         "cardEntry": card_entry,
     }
@@ -459,14 +475,45 @@ def set_icon(args) -> None:
     print(f"{args.name or launcher[:12]}: {'art/' + Path(icons[-1]['file']).name if args.art else 'no picture'}", flush=True)
 
 
+def card_only(card: Path, args, release_dir: Path) -> tuple[Path, dict]:
+    """A mod that is only an SD card (docs/design/sd-only-mods.md): a copy of its card without its homebrew, and the
+    codes on it that the launcher has Dolphin install. Listed only after two players played it in sync."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdcard"))
+    import card_codes  # noqa: E402 (tools/sdcard)
+
+    if not args.sync_tested:
+        raise SystemExit("a game without a launcher needs --sync-tested: the two-player sync test it passed")
+    sets = card_codes.find_codesets(card_codes.open_image(card), args.disc)
+    if not sets:
+        raise SystemExit(f"{card} has no codes for {args.disc}: nothing would run the mod without a launcher")
+    if args.codes >= len(sets):
+        raise SystemExit(f"--codes {args.codes}: the card has {len(sets)} codeset(s): {[s.gct for s in sets]}")
+    work = release_dir / "card.work"
+    print(f"copying {card} to take its homebrew off", flush=True)
+    shutil.copyfile(card, work)
+    img = card_codes.open_image(work, writable=True)
+    gone = card_codes.strip_homebrew(img)
+    img.f.close()
+    print(f"taken off: {', '.join(gone) or 'nothing'}", flush=True)
+    (release_dir / "sync-test.txt").write_text(args.sync_tested + "\n", encoding="utf-8", newline="\n")
+    codes = sets[args.codes]
+    print(f"codes: {codes.gct} with {codes.config or 'no config'}", flush=True)
+    return work, {"gct": codes.gct, "config": codes.config}
+
+
 def publish(args) -> None:
     store = Path(args.store)
-    launcher, card = Path(args.launcher), Path(args.card)
+    card = Path(args.card)
+    launcher = Path(args.launcher) if args.launcher else None
     release_dir = store / args.id / slug(args.release)
     if release_dir.exists():
         shutil.rmtree(release_dir)
     release_dir.mkdir(parents=True)
-    shutil.copyfile(launcher, release_dir / "launcher.bin")
+    codes = None
+    if launcher:
+        shutil.copyfile(launcher, release_dir / "launcher.bin")
+    else:
+        card, codes = card_only(card, args, release_dir)
     print(f"packing {card} ({card.stat().st_size / 1e9:.2f} GB)", flush=True)
     packed = pack_card(card, release_dir, args.part_bytes, lambda d, n: print(f"  {100 * d // n}%", flush=True))
     base = f"{args.id}/{slug(args.release)}/"
@@ -475,12 +522,13 @@ def publish(args) -> None:
         "name": args.name,
         "release": args.release,
         "disc": args.disc,
-        "launcher": {
+        # Without a launcher: launchers from before card codes leave the game out (they need one).
+        **({"launcher": {
             "name": args.launcher_name or launcher.name,
             "file": base + "launcher.bin",
             "bytes": launcher.stat().st_size,
             "sha256": sha256_file(launcher),
-        },
+        }} if launcher else {"cardCodes": codes}),
         "card": {
             "bytes": packed["bytes"],
             "chunkBytes": packed["chunkBytes"],
@@ -491,6 +539,8 @@ def publish(args) -> None:
     }
     if args.dolphin_tool:
         entry["card"]["root"] = card_root(args.dolphin_tool, card, store / ".sdhash")
+    if not launcher:
+        card.unlink()
     if args.art:
         entry["art"] = store_art(store, args.id, args.art, args.cover)
     if args.tagline:
@@ -588,6 +638,8 @@ def set_source(args) -> None:
     game = next((g for g in catalog["games"] if g["id"] == args.id), None)
     if not game:
         raise SystemExit(f"no game {args.id} in {store / 'catalog.json'}")
+    if "launcher" not in game:
+        raise SystemExit(f"{game['name']} has no launcher: our store serves it alone (its card without its homebrew)")
     release_dir = (store / game["card"]["index"]["file"]).parent
     base = game["card"]["index"]["file"].rsplit("/", 1)[0] + "/"
     if args.host != "always" and not args.official:
@@ -700,7 +752,7 @@ def mirror(args) -> None:
     store = Path(args.store)
     catalog = read_catalog(store)
     game = next((g for g in catalog["games"] if g["id"] == args.id), None)
-    if not game or not game.get("sources"):
+    if not game or not game.get("sources") or "launcher" not in game:
         raise SystemExit(f"no game {args.id} with official downloads in {store / 'catalog.json'}")
     source = game["sources"][0]
     url = source["url"]
@@ -744,6 +796,147 @@ def mirror(args) -> None:
         f"in {len(packed['parts'])} part(s), {packed['seconds']} s",
         flush=True,
     )
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# A game's own save
+# ---------------------------------------------------------------------------------------------------------------
+
+# Where a mod's Dolphin keeps the save its game starts from, best first: the one Dolphin's netplay copies into every
+# session (Sys/NetplaySave), the one it copies into the NAND at boot (Sys/Wii), and the User folder's NAND.
+SAVE_ROOTS = ("sys/netplaysave/", "sys/wii/", "user/wii/", "wii/")
+SAVE_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+MAX_SAVE_FILES = 64
+MAX_SAVE_BYTES = 64 * 1024 * 1024
+
+
+def title_folder(disc: str) -> str:
+    """A disc's save folder in a NAND: title/00010000/<its game ID's first four letters, in hex>."""
+    return f"title/00010000/{disc[:4].encode('ascii').hex()}/data/"
+
+
+def pick_save(names: list[str], disc: str) -> list[str]:
+    """The save's files in a list of an archive's (or a folder's) names: the files of the first of SAVE_ROOTS that
+    holds the disc's save. A file whose name is none the game writes (Cobalt's "collect.vff 2025-07-07 10_50_31",
+    a copy someone kept) is left out."""
+    folder = title_folder(disc)
+    for root in SAVE_ROOTS:
+        found = []
+        for name in names:
+            low = name.replace("\\", "/").lower()
+            at = low.find(root + folder)
+            # A file right in data/: a save has no folders, and an entry ending in / is one.
+            rest = low[at + len(root + folder) :] if at >= 0 and (at == 0 or low[at - 1] == "/") else ""
+            if rest and "/" not in rest:
+                if SAVE_NAME.fullmatch(rest):
+                    found.append(name)
+                else:
+                    print(f"left out of the save: {name}", flush=True)
+        if found:
+            return sorted(found, key=lambda n: Path(n).name.lower())
+    return []
+
+
+def remote_entries(url: str, entries: dict[str, dict], names: list[str], work: Path) -> list[tuple[str, bytes]]:
+    """Small entries of a zip on the web, unpacked: by Python, or, packed with Deflate64 (which Python can't unpack),
+    by 7-Zip from a zip of their own made of their packed bytes as they are in the archive."""
+    if all(entries[n]["method"] in (0, 8) for n in names):
+        return [(Path(n).name, b"".join(entry_stream(url, entries[n]))) for n in names]
+    work.mkdir(parents=True, exist_ok=True)
+    body, directory = bytearray(), bytearray()
+    for n in names:
+        e = entries[n]
+        _, header = range_get(url, e["offset"], e["offset"] + 29)
+        if header[:4] != b"PK\x03\x04":
+            raise SystemExit(f"{url}: the archive is damaged at {n}")
+        flags = struct.unpack_from("<H", header, 6)[0] & ~0x0008  # sizes in the headers here, no data descriptor
+        name_len, extra_len = struct.unpack_from("<HH", header, 26)
+        start = e["offset"] + 30 + name_len + extra_len
+        packed = range_get(url, start, start + e["packed"] - 1)[1] if e["packed"] else b""
+        raw_name = n.encode("utf-8")
+        fields = (20, flags | 0x0800, e["method"], 0, 0, e["crc"], e["packed"], e["size"], len(raw_name))
+        directory += struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 20, *fields, 0, 0, 0, 0, 0, len(body)) + raw_name
+        body += struct.pack("<IHHHHHIIIHH", 0x04034B50, *fields, 0) + raw_name + packed
+    end = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, len(names), len(names), len(directory), len(body), 0)
+    small = work / "save.zip"
+    small.write_bytes(bytes(body + directory + end))
+    done = subprocess.run([seven_zip(), "e", "-y", "-sccUTF-8", "-bso0", "-bsp0", f"-o{work}", str(small)])
+    if done.returncode != 0:
+        raise SystemExit("7-Zip could not unpack the save")
+    out = []
+    for n in names:
+        data = (work / Path(n).name).read_bytes()
+        if len(data) != entries[n]["size"] or zlib.crc32(data) != entries[n]["crc"]:
+            raise SystemExit(f"{url}: {n} did not unpack whole")
+        out.append((Path(n).name, data))
+    return out
+
+
+def set_save(args) -> None:
+    """The save a game starts from (the one its makers ship in their Dolphin, with their rules: items off, stock
+    matches), taken out of their download: a link to a zip (read by Range requests), an archive here (7-Zip), or a
+    folder (their Dolphin, unpacked). The store keeps it as one file, its files' bytes one after another, deflated;
+    the catalog lists the files. File names are lower case: Brawl names its own files so, and a mod's Dolphin on
+    Windows plays an upper-case copy only because its disk does not tell cases apart."""
+    store = Path(args.store)
+    catalog = read_catalog(store)
+    game = next((g for g in catalog["games"] if g["id"] == args.id), None)
+    if not game:
+        raise SystemExit(f"no game {args.id} in {store / 'catalog.json'}")
+    disc = game.get("disc", "RSBE01")
+    source = args.source
+    files: list[tuple[str, bytes]] = []
+    if re.match(r"https?://", source):
+        url = direct_url(source)
+        _, entries = remote_zip(url)
+        files = remote_entries(url, entries, pick_save(list(entries), disc), store / ".save" / args.id)
+        shutil.rmtree(store / ".save", ignore_errors=True)
+    elif Path(source).is_dir():
+        src = Path(source)
+        names = [str(p.relative_to(src)).replace("\\", "/") for p in src.rglob("*") if p.is_file()]
+        files = [(Path(n).name, (src / n).read_bytes()) for n in pick_save(names, disc)]
+    else:
+        zip7 = seven_zip()
+        listing = subprocess.run([zip7, "l", "-sccUTF-8", "-slt", "-ba", source], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if listing.returncode != 0:
+            raise SystemExit(f"7-Zip could not read {source}: {listing.stderr.strip() or listing.stdout.strip()[-300:]}")
+        names = [line[7:] for line in listing.stdout.splitlines() if line.startswith("Path = ")]
+        picked = pick_save(names, disc)
+        work = store / ".save" / args.id
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        if picked:
+            done = subprocess.run([zip7, "e", "-y", "-sccUTF-8", "-bso0", "-bsp0", f"-o{work}", source, *picked])
+            if done.returncode != 0:
+                raise SystemExit("7-Zip could not unpack the save")
+        files = [(Path(n).name, (work / Path(n).name).read_bytes()) for n in picked]
+        shutil.rmtree(store / ".save", ignore_errors=True)
+    if not files:
+        raise SystemExit(f"no save of {disc} in {source} (looked in {', '.join(r + title_folder(disc) for r in SAVE_ROOTS)})")
+    files = [(name.lower(), data) for name, data in files]
+    names = [name for name, _ in files]
+    if len(set(names)) != len(names) or len(files) > MAX_SAVE_FILES or not all(SAVE_NAME.fullmatch(n) for n in names):
+        raise SystemExit(f"the save's file names are not ones the launcher takes: {names}")
+    if "banner.bin" not in names:
+        raise SystemExit(f"the save has no banner.bin: the game would take it for a broken save ({names})")
+    raw = b"".join(data for _, data in files)
+    if len(raw) > MAX_SAVE_BYTES:
+        raise SystemExit(f"the save is {len(raw):,} bytes, more than a Wii game's save can be")
+    deflater = zlib.compressobj(9, zlib.DEFLATED, -15)
+    packed = deflater.compress(raw) + deflater.flush()
+    digest = hashlib.sha256(packed).hexdigest()
+    # Named by its hash: releases with the same save share the file, and a changed save has a new address.
+    name = f"{args.id}/save-{digest[:12]}.bin"
+    (store / args.id).mkdir(parents=True, exist_ok=True)
+    (store / name).write_bytes(packed)
+    game["save"] = {
+        "file": name,
+        "bytes": len(packed),
+        "sha256": digest,
+        "files": [{"name": n, "bytes": len(data)} for n, data in files],
+    }
+    write_catalog(store, catalog)
+    print(f"{game['name']} {game['release']}: save of {len(files)} files ({len(raw):,} bytes) -> {name} ({len(packed):,} bytes)", flush=True)
 
 
 def covers(args) -> None:
@@ -859,13 +1052,16 @@ def main() -> None:
     f.add_argument("folder")
     f.add_argument("--launcher", help="the launcher file's path in the archive (a pattern)")
     f.add_argument("--card", help="the card's path in the archive (a pattern)")
+    f.add_argument("--no-launcher", action="store_true", help="the card alone: a mod that is only an SD card")
 
     p = sub.add_parser("publish", help="pack a launcher file and a card into the store")
     p.add_argument("--store", required=True)
     p.add_argument("--id", required=True)
     p.add_argument("--name", required=True)
     p.add_argument("--release", required=True)
-    p.add_argument("--launcher", required=True)
+    p.add_argument("--launcher", help="none: a mod that is only an SD card, its codes from the card")
+    p.add_argument("--codes", type=int, default=0, help="without a launcher: which of the card's codesets (0: the first)")
+    p.add_argument("--sync-tested", help="without a launcher: the two-player sync test it passed (kept in the store)")
     p.add_argument("--launcher-name", help="the launcher file's own name (it names the game's settings in Dolphin)")
     p.add_argument("--card", required=True)
     p.add_argument("--disc", default="RSBE01")
@@ -892,6 +1088,11 @@ def main() -> None:
     m.add_argument("--store", required=True)
     m.add_argument("--id", required=True)
     m.add_argument("--part-bytes", type=int, default=PART_BYTES)
+
+    w = sub.add_parser("save", help="the save a game starts from, out of its makers' download")
+    w.add_argument("--store", required=True)
+    w.add_argument("--id", required=True)
+    w.add_argument("source", help="a link to its makers' zip, an archive here, or their Dolphin's folder")
 
     c = sub.add_parser("check", help="rebuild every card from its pack and hash it")
     c.add_argument("--store", required=True)
@@ -922,13 +1123,15 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.command == "fetch":
-        fetch(args.source, Path(args.folder), args.launcher, args.card)
+        fetch(args.source, Path(args.folder), args.launcher, args.card, not args.no_launcher)
     elif args.command == "publish":
         publish(args)
     elif args.command == "source":
         set_source(args)
     elif args.command == "mirror":
         mirror(args)
+    elif args.command == "save":
+        set_save(args)
     elif args.command == "check":
         check(args)
     elif args.command == "art":

@@ -205,6 +205,16 @@ int AfterEndPad();
 void OnAfterEnd(u32 frame_counter, u16 buttons);
 void EndAfter();
 
+// The Manual Clip Hotkey's "Clip Saved" (Sarah's board, 2026-12-04: "the clip hotkey should show a
+// little dolphin toast in the top left"): a saved game's recording player pressing [Online]
+// ClipHotkey (the hotkey at the game's start) gets an OSD message on the presses the launcher's
+// lrz_clips.ts makes clips of: the first frame all of them are down, at most one every 5 s, and
+// once after the end (OnAfterEnd's frames, which clip the match's last seconds).
+// clip-hotkey.json in the launcher's online folder (the hotkey changed while the game runs):
+// {"version": 1, "buttons": n}, 0 for off. Taken into [Online] ClipHotkey (from the next game)
+// and deleted; Rooms' file poll calls it.
+void PollLauncherFile(const std::string& online_dir);
+
 // The path of the file being (or last) written, for the harness and the logs.
 std::string CurrentPath();
 // Blocks until the writer has written everything queued (tests, shutdown).

@@ -19,6 +19,7 @@
 #include "Common/EnumMap.h"
 #include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
+#include "Common/StringUtil.h"
 #include "Core/CommonTitles.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
@@ -193,7 +194,43 @@ void CEXIMemoryCard::SetupGciFolder(const Memcard::HeaderData& header_data)
     const std::string hash = Online::ModsRoom::BuildHash();
     std::string session_dir;
     bool write_back = false;
-    if (const char* test_dir = std::getenv("PPR_MACHINE_CARD_DIR"); test_dir && *test_dir)
+    std::string write_back_dir;
+    if (Machine::StartsBlank())
+    {
+      // A lobby's start (docs/design/room-lobby.md): every player's card has the room's save, the
+      // host's .gci files the launcher put in the start save's folder (bug report #485), else
+      // nothing. Only the host's goes back, to its store (the files of the same names).
+      session_dir = File::GetUserPath(D_GCUSER_IDX) + "Session" DIR_SEP;
+      File::DeleteDirRecursively(session_dir);
+      File::CreateFullPath(session_dir);
+      size_t copied = 0;
+      if (const std::string start = Machine::BlankStartSave(); !start.empty())
+      {
+        for (const File::FSTEntry& e : File::ScanDirectoryTree(start, false).children)
+        {
+          if (e.isDirectory || e.virtualName.size() < 4 ||
+              !Common::CaseInsensitiveEquals(
+                  std::string_view(e.virtualName).substr(e.virtualName.size() - 4), ".gci"))
+            continue;
+          if (File::CopyRegularFile(e.physicalName, session_dir + e.virtualName))
+            ++copied;
+          else
+            WARN_LOG_FMT(EXPANSIONINTERFACE, "Memory card {}: {} could not be copied", m_card_slot,
+                         e.physicalName);
+        }
+        if (Machine::KeepsStartSave() && hash.size() >= 16)
+        {
+          write_back = true;
+          write_back_dir = File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) +
+                           DIR_SEP "GC" DIR_SEP;
+          File::CreateFullPath(write_back_dir);
+        }
+      }
+      INFO_LOG_FMT(EXPANSIONINTERFACE,
+                   "Memory card {}: a lobby's start, {} save file(s) of the room's{}", m_card_slot,
+                   copied, write_back ? ", kept in " + write_back_dir : "");
+    }
+    else if (const char* test_dir = std::getenv("PPR_MACHINE_CARD_DIR"); test_dir && *test_dir)
     {
       // Tests: that folder plays as the build's store.
       session_dir = std::string(test_dir) + DIR_SEP;
@@ -214,7 +251,8 @@ void CEXIMemoryCard::SetupGciFolder(const Memcard::HeaderData& header_data)
     INFO_LOG_FMT(EXPANSIONINTERFACE, "Memory card {}: the session's, {}{}", m_card_slot, session_dir,
                  write_back ? "" : " (not written back)");
     m_memory_card = std::make_unique<GCMemcardDirectory>(session_dir, m_card_slot, header_data,
-                                                         current_game_id, true, write_back);
+                                                         current_game_id, true, write_back,
+                                                         write_back_dir);
     return;
   }
 

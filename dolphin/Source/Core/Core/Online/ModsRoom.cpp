@@ -22,6 +22,7 @@
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Online/Ipv6.h"
 #include "BrawlOnline/Online/OnlineClient.h"
+#include "BrawlOnline/Online/Rooms.h"
 #include "BrawlOnline/Online/User.h"
 #include "Core/Rollback/MachineSession.h"
 
@@ -53,6 +54,7 @@ struct Member
   u16 lan_port = 0;
   std::string host6;  // its IPv6 endpoint (Online/Ipv6.h), if its session probed over IPv6
   u16 port6 = 0;
+  bool starter = false;  // a lobby's member that boots with the others at its start
 };
 
 struct View
@@ -67,6 +69,11 @@ struct View
   std::string token;
   std::array<bool, 4> open{};
   std::array<std::optional<Member>, 4> slots;
+  // docs/design/room-lobby.md: a lobby; its game runs (always, but for a lobby before its start);
+  // the slots (1-4) that booted together at a lobby's start.
+  bool lobby = false;
+  bool started = true;
+  std::optional<std::vector<int>> start;
 };
 
 enum class Kind
@@ -83,8 +90,26 @@ struct Room
   // The build's parts as rooms compare them (docs/design/brawl-mods.md §6.5): the disc's SHA-1,
   // what it is ("RSBE01 Rev 1"), and the SD card's root ("" for none).
   std::string build_disc, build_disc_label, build_sd;
-  // The host's codes' names, for the room's listing (the codes go P2P, in the machine image).
+  // The host's codes' names, for the room's listing (the codes go P2P, in the machine image), and
+  // their keys (docs/design/room-lobby.md; the launcher's).
   std::vector<std::string> code_names;
+  std::vector<std::string> code_keys;
+  // The key of the save a lobby's game starts from (the launcher's, room-lobby.md), for the room's
+  // listing: members start with the host only with the same one. Empty: no save.
+  std::string build_save;
+  // The host's start save is its store's as it is (the launcher's start_save_is_store): a host who
+  // starts alone plays the store itself (bug report #485).
+  bool start_save_is_store = false;
+  // docs/design/room-lobby.md. A lobby's host; a joiner that can boot with a lobby's players.
+  bool lobby = false;
+  bool starter = false;
+  // The boot waits (DefersBoot) until the room says how this player plays: the session's options
+  // as the launcher gave them (a joiner's, or the host's), and a starter's own codes.
+  bool deferred = false;
+  std::optional<Machine::Options> pending;
+  std::vector<Gecko::GeckoCode> starter_gecko;
+  std::vector<ActionReplay::ARCode> starter_ar;
+  bool armed = false;
   std::string join_code;
   bool is_public = true;
   std::string controller = "gc";
@@ -208,6 +233,21 @@ std::optional<View> ParseState(const picojson::object& o)
   v.host = static_cast<int>(Num(o, "host", 0));
   v.you = static_cast<int>(Num(o, "you", 0));
   v.token = Str(o, "token", 128);
+  v.lobby = Flag(o, "lobby", false);
+  v.started = Flag(o, "started", true);
+  if (const picojson::object* st = Obj(o, "start"))
+  {
+    std::vector<int> slots;
+    if (const auto sl = st->find("slots"); sl != st->end() && sl->second.is<picojson::array>())
+    {
+      for (const auto& n : sl->second.get<picojson::array>())
+      {
+        if (n.is<double>() && n.get<double>() >= 1 && n.get<double>() <= 4 && slots.size() < 4)
+          slots.push_back(static_cast<int>(n.get<double>()));
+      }
+    }
+    v.start = std::move(slots);
+  }
   if (v.code.empty() || v.you < 1 || v.you > 4 || v.host < 1 || v.host > 4)
     return std::nullopt;
   const auto sl = o.find("slots");
@@ -229,6 +269,7 @@ std::optional<View> ParseState(const picojson::object& o)
     m.name = Str(*po, "displayName", 64);
     m.code = Str(*po, "connectCode", 16);
     m.controller = Str(*po, "controller", 16);
+    m.starter = Flag(*po, "starter", false);
     EndpointOf(*po, "endpoint", &m.host, &m.port);
     EndpointOf(*po, "lan", &m.lan_host, &m.lan_port);
     // IPv6: only a usable IPv6 address (anything else is left out).
@@ -276,6 +317,8 @@ picojson::object RoomJson(const View& v)
   r["build"] = picojson::value(build);
   r["host"] = picojson::value(static_cast<double>(v.host));
   r["you"] = picojson::value(static_cast<double>(v.you));
+  r["lobby"] = picojson::value(v.lobby);
+  r["started"] = picojson::value(v.started);
   picojson::array slots;
   for (int i = 0; i < 4; ++i)
   {
@@ -289,6 +332,7 @@ picojson::object RoomJson(const View& v)
       p["connectCode"] = picojson::value(m->code);
       p["controller"] = picojson::value(m->controller);
       p["connected"] = picojson::value(!m->host.empty());
+      p["starter"] = picojson::value(m->starter);
       so["player"] = picojson::value(p);
     }
     slots.emplace_back(so);
@@ -319,12 +363,23 @@ std::string CreateJson()
     for (const std::string& n : s.code_names)
       codes.emplace_back(n);
     build["codes"] = picojson::value(codes);
+    if (s.code_keys.size() == s.code_names.size())
+    {
+      picojson::array keys;
+      for (const std::string& k : s.code_keys)
+        keys.emplace_back(k);
+      build["codeKeys"] = picojson::value(keys);
+    }
   }
+  if (!s.build_save.empty())
+    build["save"] = picojson::value(s.build_save);
   picojson::object m;
   m["type"] = picojson::value("mods-create");
   m["build"] = picojson::value(build);
   m["public"] = picojson::value(s.is_public);
   m["controller"] = picojson::value(s.controller);
+  if (s.lobby)
+    m["lobby"] = picojson::value(true);
   return picojson::value(m).serialize();
 }
 
@@ -340,7 +395,98 @@ std::string JoinJson(const std::string& code, int slot)
   m["controller"] = picojson::value(s.controller);
   if (slot > 0)
     m["slot"] = picojson::value(static_cast<double>(slot));
+  if (s.starter)
+    m["starter"] = picojson::value(true);
   return picojson::value(m).serialize();
+}
+
+// docs/design/room-lobby.md. The options to arm this player's session with now that the room says
+// how it plays, if it waited (DefersBoot) and the room says so: none while a lobby waits for its
+// start. A lobby's starter boots with the start's other players, from the host's save (a host
+// alone: its own), on its own codes (the host's are its own; a joiner's came from its
+// own launcher's lists); anyone else joins the running game (its machine, codes included, from the
+// players' image).
+std::optional<Machine::Options> ArmNowLocked()
+{
+  if (!s.deferred || s.armed || s.done || s.leaving || !s.view || !s.pending)
+    return std::nullopt;
+  const View& v = *s.view;
+  if (!v.started)
+    return std::nullopt;
+  Machine::Options opts = *s.pending;
+  const bool own_codes = s.kind == Kind::Host || s.starter;
+  const bool in_start = v.start && std::ranges::find(*v.start, v.you) != v.start->end();
+  if (in_start && own_codes)
+  {
+    opts.join = false;
+    opts.local_slot = v.you - 1;
+    // A host who starts alone with no save to start from, or with its store's as it is: no other
+    // machine boots with this one, so its game plays the build's own saves (Wii save, Mii data,
+    // memory card, Brawl's collect.vff) and keeps what it writes, as a room's host did before
+    // lobbies (bug report #485: "save files in other games are being ignored"). Anyone who joins
+    // after the start loads this machine, as a joiner of any started game. A start save that is not
+    // the store's (a Brawl game's catalog or P+ save, the store having none) is played as with
+    // others.
+    const bool host_alone = s.kind == Kind::Host && v.start->size() == 1;
+    opts.fresh_saves = !(host_alone && (opts.start_save.empty() || s.start_save_is_store));
+    if (s.kind != Kind::Host)
+    {
+      opts.gecko_codes = s.starter_gecko;
+      opts.ar_codes = s.starter_ar;
+    }
+    opts.peers.clear();
+    for (const int slot : *v.start)
+    {
+      const auto& m = v.slots[slot - 1];
+      if (slot == v.you || !m)
+        continue;
+      Machine::Peer p;
+      p.slot = slot - 1;
+      p.code = m->code;
+      p.name = m->name;
+      p.controller = m->controller == "wiimote" ? Machine::Controller::WiiRemote :
+                                                  Machine::Controller::GameCube;
+      opts.peers.push_back(std::move(p));
+    }
+    Log(fmt::format("the lobby started: booting with {} other player(s), {}", opts.peers.size(),
+                    !opts.fresh_saves      ? "from its own saves" :
+                    opts.start_save.empty() ? "no save" :
+                                              "from the host's save"));
+  }
+  else
+  {
+    // The running game's machine comes from its players, codes included.
+    opts.join = true;
+    opts.local_slot = 0;
+    opts.gecko_codes.clear();
+    opts.ar_codes.clear();
+    opts.fresh_saves = false;
+    opts.start_save.clear();
+    opts.keep_save = false;
+    opts.peers.clear();
+    Log("the room's game runs: joining it");
+  }
+  return opts;
+}
+
+std::atomic<bool> s_boot_requested{false};
+
+// Arms the session (outside the room's lock, which Machine's calls may not hold).
+void ArmFromRoom(Machine::Options opts)
+{
+  std::string why;
+  const bool ok = Machine::Arm(opts, &why);
+  std::lock_guard lk(s.mutex);
+  if (ok)
+  {
+    s.armed = true;
+    s_boot_requested = true;
+    return;
+  }
+  Log(fmt::format("could not start the session: {}", why));
+  s.error = fmt::format("Could not start the game: {}", why);
+  s.done = true;
+  s.quit_after_write = true;
 }
 }  // namespace
 
@@ -402,18 +548,48 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
   }
   Machine::Options opts;
   // The host's codes (docs/design/room-codes.md): its session runs them; a joiner's come with the
-  // machine image.
-  if (const auto c = o.find("codes"); host && c != o.end())
+  // machine image. A lobby's starter (docs/design/room-lobby.md) runs the room's codes as its own
+  // launcher has them, if the lobby starts with it.
+  const bool lobby = host && Flag(o, "lobby", false);
+  const bool starter = !host && Flag(o, "starter", false);
+  Machine::Options starter_codes;
+  if (const auto c = o.find("codes"); (host || starter) && c != o.end())
   {
-    if (!Machine::ParseCodes(c->second, &opts, error))
+    if (!Machine::ParseCodes(c->second, host ? &opts : &starter_codes, error))
     {
       *error = "PPR_MODS_ROOM: " + *error;
       return std::nullopt;
     }
   }
+  // The codes' keys for the room's listing: one per code, each 64 lowercase hex digits (else none).
+  std::vector<std::string> code_keys;
+  if (const auto k = o.find("codeKeys"); host && k != o.end() && k->second.is<picojson::array>())
+  {
+    for (const auto& e : k->second.get<picojson::array>())
+    {
+      if (e.is<std::string>() && ValidHash(e.get<std::string>()))
+        code_keys.push_back(e.get<std::string>());
+    }
+    if (code_keys.size() != k->second.get<picojson::array>().size() ||
+        code_keys.size() != opts.gecko_codes.size() + opts.ar_codes.size())
+      code_keys.clear();
+  }
   opts.room = true;
   opts.join = !host;
   opts.sd_sync = *sd_sync;
+  // The save a lobby's game starts from on this machine (room-lobby.md): the host's, the launcher
+  // gives the folder of its files, and the host its key for the room's listing (the starters'
+  // launchers fetch it by that). Only a lobby's start uses it (fresh_saves): a game joined while it
+  // runs has the host's machine.
+  std::string build_save;
+  if (host || starter)
+  {
+    opts.start_save = Str(o, "start_save", 4096);
+    opts.keep_save = host && !opts.start_save.empty();
+    build_save = build ? Str(*build, "save", BUILD_HASH_LEN + 1) : "";
+    if (!ValidHash(build_save) || opts.start_save.empty())
+      build_save.clear();
+  }
   // The room card's listing the launcher fetched for its question (a file it writes for each
   // join): the session checks it against the room's root before it uses it. One that cannot be
   // read only costs the wait for the players' list.
@@ -475,11 +651,27 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
     }
     if (s.code_names.size() > MAX_CODE_NAMES)
       s.code_names.resize(MAX_CODE_NAMES);
+    // Keys in the codes' order (Gecko, then AR, as the names), all or none.
+    if (code_keys.size() == s.code_names.size())
+      s.code_keys = std::move(code_keys);
+    if (host)
+      s.build_save = std::move(build_save);
+    s.start_save_is_store = host && Flag(o, "start_save_is_store", false);
     s.join_code = join;
     s.is_public = Flag(o, "public", true);
     s.controller = controller;
-    Log(host ? fmt::format("will open a room for build {}", hash.substr(0, 8)) :
-               fmt::format("will join room {} (build {})", join, hash.substr(0, 8)));
+    s.lobby = lobby;
+    s.starter = starter;
+    s.starter_gecko = std::move(starter_codes.gecko_codes);
+    s.starter_ar = std::move(starter_codes.ar_codes);
+    // docs/design/room-lobby.md: a lobby's host boots at its start; a joiner once the room says
+    // whether its game runs.
+    s.deferred = lobby || !host;
+    if (s.deferred)
+      s.pending = opts;
+    Log(host ? fmt::format("will open a {} for build {}", lobby ? "lobby" : "room", hash.substr(0, 8)) :
+               fmt::format("will join room {} (build {}{})", join, hash.substr(0, 8),
+                           starter ? ", can start with a lobby" : ""));
   }
   // The game window closed (emulation stops): this player leaves the room and Dolphin closes. A
   // member whose game is gone stayed in the room: the room outlived everyone's game, and a
@@ -491,7 +683,36 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
         OnGameStopping();
     });
   }
+  {
+    // The session is armed once the room says how (ArmNowLocked), not before boot.
+    std::lock_guard lk(s.mutex);
+    if (s.deferred)
+      return std::nullopt;
+  }
   return opts;
+}
+
+bool BootWaits()
+{
+  // Reads the room's options (Machine's environment check) if nothing did yet.
+  Machine::IsArmed();
+  std::lock_guard lk(s.mutex);
+  return s.deferred && !s.armed;
+}
+
+bool DefersBoot()
+{
+  if (!BootWaits())
+    return false;
+  // The online connection a boot starts otherwise (GameBridge::Reset): the room opens now.
+  Client::GetUser();
+  Rooms::Start();
+  return true;
+}
+
+bool TakeBootRequest()
+{
+  return s_boot_requested.exchange(false);
 }
 
 bool OnServerMessage(const std::string& text)
@@ -508,6 +729,7 @@ bool OnServerMessage(const std::string& text)
     return false;
 
   std::optional<View> view;
+  std::optional<Machine::Options> arm;
   bool stop = false;
   {
     std::lock_guard lk(s.mutex);
@@ -520,8 +742,10 @@ bool OnServerMessage(const std::string& text)
         return true;
       }
       if (!s.view || s.view->code != view->code || s.view->you != view->you)
-        Log(fmt::format("in room {} (slot {}, host slot {})", view->code, view->you, view->host));
+        Log(fmt::format("in room {} (slot {}, host slot {}{})", view->code, view->you, view->host,
+                        view->started ? "" : ", a lobby waiting for its start"));
       s.view = view;
+      arm = ArmNowLocked();
       s.ever_in = true;
       s.room_code = view->code;
       s.room_slot = view->you;
@@ -582,6 +806,9 @@ bool OnServerMessage(const std::string& text)
   }
   if (!view)
     return true;
+  // Before the room's members go to the session (SetRoom only takes them once it is armed).
+  if (arm)
+    ArmFromRoom(std::move(*arm));
 
   std::vector<Machine::RoomMember> members;
   bool probed = false;
@@ -909,6 +1136,8 @@ picojson::object Status()
   o["error"] = picojson::value(s.error);
   o["done"] = picojson::value(s.done);
   o["states"] = picojson::value(static_cast<double>(s.states));
+  o["deferred"] = picojson::value(s.deferred);
+  o["armed"] = picojson::value(s.armed);
   o["probe"] = picojson::value(Machine::ProbeState());
   if (s.view)
   {
@@ -920,6 +1149,15 @@ picojson::object Status()
     r["build_name"] = picojson::value(v.build_name);
     r["host"] = picojson::value(static_cast<double>(v.host));
     r["you"] = picojson::value(static_cast<double>(v.you));
+    r["lobby"] = picojson::value(v.lobby);
+    r["started"] = picojson::value(v.started);
+    if (v.start)
+    {
+      picojson::array started;
+      for (const int slot : *v.start)
+        started.emplace_back(static_cast<double>(slot));
+      r["start"] = picojson::value(started);
+    }
     picojson::array slots;
     for (int i = 0; i < 4; ++i)
     {
@@ -928,6 +1166,7 @@ picojson::object Status()
       so["open"] = picojson::value(v.open[i]);
       if (const auto& m = v.slots[i])
       {
+        so["starter"] = picojson::value(m->starter);
         so["name"] = picojson::value(m->name);
         so["code"] = picojson::value(m->code);
         so["controller"] = picojson::value(m->controller);
@@ -1011,6 +1250,18 @@ std::optional<std::string> Request(const picojson::object& args)
     m["type"] = picojson::value("mods-public");
     m["public"] = picojson::value(Flag(args, "public", true));
   }
+  else if (op == "start")
+  {
+    // A lobby's host: its game starts (docs/design/room-lobby.md).
+    {
+      std::lock_guard lk(s.mutex);
+      if (s.view && s.view->host != s.view->you)
+        return "only the room's host starts its game";
+      if (s.view && s.view->started)
+        return "the game has already started";
+    }
+    m["type"] = picojson::value("mods-start");
+  }
   else if (op == "move")
   {
     // The host moves a player: the session swaps the two slots at an epoch (every machine at
@@ -1063,7 +1314,7 @@ std::optional<std::string> Request(const picojson::object& args)
   }
   else
   {
-    return "op must be leave, kick, slot, public, move, controller, configure or sd-sync";
+    return "op must be leave, kick, slot, public, start, move, controller, configure or sd-sync";
   }
   std::lock_guard lk(s.mutex);
   if (!s.view)

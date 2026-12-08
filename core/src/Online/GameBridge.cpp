@@ -897,9 +897,11 @@ void PutU32(std::vector<u8>& buf, u32 off, u32 v)
 
 // Slippi's GET_RANK (the CSS rank box, RankInfo.c): this player's Elo rating and the change of
 // the last ranked set. There are no rank tiers.
+// The launcher's Show Ranking off: no rating (state Unknown), so the CSS shows none.
 Response RankResponse()
 {
-  const Ranked::RankInfo info = Ranked::GetRankInfo();
+  const Ranked::RankInfo info =
+      Config::Get(Config::ONLINE_SHOW_RANK) ? Ranked::GetRankInfo() : Ranked::RankInfo{};
   Response r;
   r.cmd = CMD_GET_RANK;
   r.payload[0] = static_cast<u8>(info.state);

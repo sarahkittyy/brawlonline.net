@@ -132,6 +132,23 @@ describe("ModsView", () => {
     expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ build: minus }), false);
   });
 
+  it("sets Create room public or private with the switch in the rooms' bar, and Play does not read it", () => {
+    localStorage.setItem("MODS_HOST_PUBLIC", "true");
+    const p = props({ builds: [minus], running: false, status: null }, { onCreate: vi.fn(), onPlay: vi.fn() });
+    const { getByTestId, getByText } = render(<ModsView {...p} />);
+    expect(getByText(Messages.publicRooms())).toBeTruthy();
+    const toggle = getByTestId("create-public").querySelector("input") as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(localStorage.getItem("MODS_HOST_PUBLIC")).toBe("false");
+    fireEvent.click(getByTestId("game-create"));
+    expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ build: minus }), false);
+    fireEvent.click(getByTestId("game-play"));
+    expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ build: minus }));
+    expect((p.onPlay as ReturnType<typeof vi.fn>).mock.calls[0]).toHaveLength(1);
+  });
+
   it("picks a game from the sidebar, and remembers the pick", () => {
     const p = props({ builds: [minus, nsmbw], running: false, status: null });
     const first = render(<ModsView {...p} />);
@@ -167,7 +184,7 @@ describe("ModsView", () => {
     expect(names()).toEqual(["game:z", "game:minus", "game:a"]);
   });
 
-  it("lists a catalog game that is not here with its players and its download, and Play asks for it", () => {
+  it("lists a catalog game that is not here with its players and its download, and Download asks for it", () => {
     const entry = {
       game: {
         id: "rex",
@@ -200,18 +217,23 @@ describe("ModsView", () => {
         games: { catalog: "ready", coversUrl: "https://s/covers/", games: [entry], job: null, error: null },
         publicRooms: { kind: "ready", rooms },
         onPlay: vi.fn(),
+        onDownload: vi.fn(),
         onInstallAndJoin: vi.fn(),
       },
     );
-    const { getByTestId, getByText } = render(<ModsView {...p} />);
+    const { getByTestId, getByText, queryByTestId } = render(<ModsView {...p} />);
     const row = getByTestId("games-rail").querySelector('[data-game="catalog:rex"]') as HTMLElement;
     // How many play it shows though it is not downloaded, and what the download is.
     expect(within(row).getByTestId("game-count").textContent).toBe("2");
     expect(within(row).getByText("2.0 GB")).toBeTruthy();
     fireEvent.click(row);
     expect(getByTestId("game-status").textContent).toBe("2.0 GB");
-    fireEvent.click(getByTestId("game-play"));
-    expect(p.onPlay).toHaveBeenCalledWith(expect.objectContaining({ key: "catalog:rex", entry }));
+    // Download in Play's place: the download alone, no search.
+    expect(queryByTestId("game-play")).toBeNull();
+    expect(getByTestId("game-download-button").textContent).toBe(Messages.download());
+    fireEvent.click(getByTestId("game-download-button"));
+    expect(p.onDownload).toHaveBeenCalledWith(expect.objectContaining({ key: "catalog:rex", entry }));
+    expect(p.onPlay).not.toHaveBeenCalled();
     // Its room is not greyed out: Join downloads the game first.
     fireEvent.click(getByText("Dee's room"));
     expect(p.onInstallAndJoin).toHaveBeenCalledWith(rooms[0], entry);
@@ -242,7 +264,7 @@ describe("ModsView", () => {
     expect(q.onJoin).not.toHaveBeenCalled();
   });
 
-  it("shows a download in the panel, with Cancel, and keeps Play off meanwhile", () => {
+  it("shows a download in the panel, with Cancel, and keeps Download off meanwhile", () => {
     const entry = {
       game: {
         id: "rex",
@@ -269,7 +291,7 @@ describe("ModsView", () => {
     );
     const { getByTestId } = render(<ModsView {...p} />);
     expect(within(getByTestId("game-download")).getByText(Messages.downloadingGame("512 MB", "2.0 GB"))).toBeTruthy();
-    expect((getByTestId("game-play") as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId("game-download-button") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(getByTestId("game-download")).getByText(Messages.cancel()));
     expect(p.onCancelDownload).toHaveBeenCalled();
   });
@@ -307,6 +329,77 @@ describe("ModsView", () => {
     expect(queryByText(Messages.deleteLocally())).toBeNull();
     fireEvent.click(getByText(Messages.remove()));
     expect(p.onRemoveBuild).toHaveBeenCalledWith(nsmbw);
+  });
+
+  it("ends a game's right click with its disc's hash, in grey and not an item", () => {
+    const disc = "1a2b3c4d" + "0".repeat(32);
+    const rex: ModBuild = {
+      ...minus,
+      id: "rex",
+      name: "REX",
+      gameId: "RSBE01",
+      parts: { disc, launcher: null, sd: true },
+    };
+    const mkw: ModBuild = { ...nsmbw, id: "mkw", parts: { disc: "9".repeat(40), launcher: null, sd: false } };
+    const { getByTestId, queryByTestId } = render(
+      <ModsView {...props({ builds: [rex, mkw, nsmbw], running: false, status: null })} />,
+    );
+    const row = (key: string) => getByTestId("games-rail").querySelector(`[data-game="${key}"]`) as HTMLElement;
+    fireEvent.contextMenu(row("game:rex"));
+    const hash = getByTestId("game-disc-hash");
+    // As the room's row says it, so the two can be compared.
+    expect(hash.textContent).toBe(Messages.partHash("Brawl", disc));
+    expect(hash.getAttribute("role")).toBeNull();
+    expect(hash.hasAttribute("tabindex")).toBe(false);
+    // After the items, a line between.
+    expect(hash.previousElementSibling?.tagName).toBe("HR");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.contextMenu(row("game:mkw"));
+    expect(getByTestId("game-disc-hash").textContent).toBe(Messages.partHash("Disc", "9".repeat(40)));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    // Not hashed yet: no hash, no line.
+    fireEvent.contextMenu(row("game:nsmbw"));
+    expect(queryByTestId("game-disc-hash")).toBeNull();
+  });
+
+  it("plays any game offline from its right click, a catalog game not downloaded too, and not while one runs", () => {
+    const entry = {
+      game: {
+        id: "rex",
+        name: "REX",
+        release: "0.5",
+        disc: "RSBE01",
+        launcher: { name: "REX.elf", url: "https://s/l", bytes: 1, sha256: "a".repeat(64) },
+        card: {
+          bytes: 1,
+          packedBytes: 1,
+          index: { url: "https://s/i", bytes: 1, sha256: "b".repeat(64) },
+          parts: [{ url: "https://s/p", bytes: 1 }],
+        },
+      },
+      status: "notInstalled" as const,
+    };
+    const p = props(
+      { builds: [nsmbw], running: false, status: null },
+      {
+        games: { catalog: "ready", coversUrl: "https://s/covers/", games: [entry], job: null, error: null },
+        onPlayOffline: vi.fn(),
+      },
+    );
+    const { getByTestId, queryByTestId, rerender } = render(<ModsView {...p} />);
+    const row = (key: string) => getByTestId("games-rail").querySelector(`[data-game="${key}"]`) as HTMLElement;
+    fireEvent.contextMenu(row("game:nsmbw"));
+    fireEvent.click(getByTestId("game-play-offline"));
+    expect(p.onPlayOffline).toHaveBeenCalledWith(expect.objectContaining({ build: nsmbw }));
+    fireEvent.contextMenu(row("catalog:rex"));
+    fireEvent.click(getByTestId("game-play-offline"));
+    expect(p.onPlayOffline).toHaveBeenLastCalledWith(expect.objectContaining({ key: "catalog:rex" }));
+    // A game running (a room, or one offline): the item is there, greyed.
+    rerender(<ModsView {...p} state={{ ...p.state!, running: true, offline: true, runningBuildId: nsmbw.id }} />);
+    fireEvent.contextMenu(row("game:nsmbw"));
+    expect(getByTestId("game-play-offline").getAttribute("aria-disabled")).toBe("true");
+    // Offline there is no room to show.
+    expect(queryByTestId("mods-room-panel")).toBeNull();
   });
 
   it("folds the sidebar to the games' pictures, with how many play each", () => {
@@ -421,6 +514,35 @@ describe("ModsView", () => {
     }
   });
 
+  it("opens and closes a slot at the click, before the room file says it", () => {
+    vi.useFakeTimers();
+    try {
+      const p = props({ builds: [minus], running: true, status: room(1) });
+      const { container, rerender } = render(<ModsView {...p} />);
+      const slot = (n: number) => container.querySelector(`[data-slot="${n}"]`)!;
+      // Slot 3 is open, slot 4 closed: Close on 3 says "Closed" at once.
+      fireEvent.click(slot(3).querySelector("button")!);
+      expect(p.onRequest).toHaveBeenCalledWith({ op: "slot", slot: 3, open: false });
+      expect(slot(3).textContent).toContain(Messages.closedSlot());
+      expect(slot(3).textContent).toContain(Messages.openSlotAction());
+      // The room file agrees: it is the room's value from then on.
+      const closed = room(1);
+      closed.room!.slots[2].open = false;
+      rerender(<ModsView {...p} state={{ ...p.state!, status: closed }} />);
+      expect(slot(3).textContent).toContain(Messages.closedSlot());
+      // Open on 4, which the room never takes: back to Closed after a while.
+      fireEvent.click(slot(4).querySelector("button")!);
+      expect(p.onRequest).toHaveBeenCalledWith({ op: "slot", slot: 4, open: true });
+      expect(slot(4).textContent).toContain(Messages.closeSlot());
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(slot(4).textContent).toContain(Messages.closedSlot());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives a member no host controls", () => {
     const p = props({ builds: [minus], running: true, status: room(2) });
     const { queryByText } = render(<ModsView {...p} />);
@@ -516,6 +638,34 @@ describe("ModsView", () => {
     fireEvent.click(row("Keiko"));
     expect(p.onJoin).toHaveBeenCalledWith(minus, "PLNX");
     expect(getByText(Messages.roomPlayers(3, 4))).toBeTruthy();
+  });
+
+  it("names a room's players over its count", async () => {
+    // Sarah's board, 2026-12-04: "let me hover this to see the names of the people in the room".
+    const p = props(
+      { builds: [minus], running: false, status: null },
+      {
+        publicRooms: {
+          kind: "ready",
+          rooms: [
+            {
+              code: "PLNX",
+              build: { hash: minus.hash!, name: "Brawl Minus" },
+              hostName: "Keiko",
+              players: 2,
+              open: 4,
+              playerNames: ["Dee", "Keiko"],
+            },
+          ],
+        },
+      },
+    );
+    const { getAllByTestId, findByRole } = render(<ModsView {...p} />);
+    const count = getAllByTestId("room-players").find((e) => e.textContent === Messages.roomPlayers(2, 4))!;
+    fireEvent.mouseOver(count);
+    const tip = await findByRole("tooltip", {}, { timeout: 2000 });
+    expect(tip.textContent).toContain("Dee");
+    expect(tip.textContent).toContain("♛ Keiko");
   });
 
   it("shows a room's disc and SD card, and joins when only the card differs", () => {

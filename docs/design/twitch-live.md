@@ -37,7 +37,7 @@ without Twitch (the typed handle, or the name, becomes the account).
   picture's top-right corner. Always Twitch's purple on nothing, never in a square ("you'd just use the purple
   fg / transparent bg big icon for both").
 - **Hover card and profile:** the stream (picture with the live dot and viewers, Twitch name, title, category)
-  under the mains; the profile's opens the stream.
+  under the mains; both open the stream. The hover card stays while the cursor moves onto it (2026-12-03).
 - **Spectate:** a Twitch row at the top, above the featured game, while there are streams; cards most
   viewers first; "(logo) Twitch" on the left and Connect account on the right for a player who hasn't connected.
   Without streams the row shows for that player too, its heading and Connect account only (Sarah's board: the

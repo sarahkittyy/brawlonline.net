@@ -1,7 +1,7 @@
 import type { ConversationSummary, SocialPlayer, SocialState } from "@social/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useAccount } from "@/lib/hooks/use_account";
 import { useSocial } from "@/lib/social/use_social";
@@ -34,6 +34,8 @@ const conversations: ConversationSummary[] = [
   { player: sora, last: { id: "s", own: false, text: "secret", at: Date.now() - 7_200_000 } },
 ];
 
+const reportDm = vi.fn(async () => ({ ok: true }));
+
 function setUp(over: Partial<SocialState> = {}) {
   useAccount.setState({ user: { uid: "me" }, userData: { playKey: {} } } as any);
   const unignored: string[] = [];
@@ -48,6 +50,7 @@ function setUp(over: Partial<SocialState> = {}) {
       },
       markRead: async () => {},
       history: async () => ({ lines: [], before: null }),
+      reportDm,
     },
   };
   const state: SocialState = {
@@ -93,6 +96,29 @@ describe("messages list", () => {
     fireEvent.click(screen.getByTestId(`chat-messages-row-${LEE}`));
     expect(screen.queryByTestId("chat-messages-window")).toBeNull();
     expect(useSocial.getState().tabs).toMatchObject([{ uid: LEE, open: true, player: lee }]);
+  });
+
+  it("a right click on their message or their name offers Report message, which reports their lines up to it", async () => {
+    const mine = { id: "m", own: true, text: "nah", at: Date.now() - 30_000 };
+    const later = { id: "b2", own: false, text: "rude", at: Date.now() };
+    const lines = [conversations[0].last, mine, later];
+    setUp({ conversations: { [BOB]: { player: bob, lines, unread: 0, online: true } } });
+    useSocial.setState({ tabs: [{ uid: BOB, open: true, z: 1, player: bob }] } as any);
+    wrap(<ChatDock />);
+    fireEvent.contextMenu(screen.getByText("one more?"));
+    await act(async () => {
+      fireEvent.click(await screen.findByText("Report message"));
+    });
+    expect(reportDm).toHaveBeenLastCalledWith(BOB, [conversations[0].last]);
+    // Not on the player's own line.
+    fireEvent.contextMenu(screen.getByText("nah"));
+    expect(screen.queryByText("Report message")).toBeNull();
+    // The tab's name: every line of theirs.
+    fireEvent.contextMenu(screen.getByTestId(`chat-tab-${BOB}`));
+    await act(async () => {
+      fireEvent.click(await screen.findByText("Report message"));
+    });
+    expect(reportDm).toHaveBeenLastCalledWith(BOB, [conversations[0].last, later]);
   });
 
   it("searches by name or code", async () => {

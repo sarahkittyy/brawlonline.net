@@ -22,6 +22,8 @@ import {
   ipc_socialInvite,
   ipc_socialLoadOlderGlobal,
   ipc_socialMarkRead,
+  ipc_socialReportDm,
+  ipc_socialReportGlobal,
   ipc_socialSendFriendRequest,
   ipc_socialSendGlobal,
   ipc_socialSendMessage,
@@ -101,5 +103,7 @@ export default function setupSocialIpc({
     return { success: true };
   });
   ipc_socialDeleteGlobal.main!.handle(async ({ id }) => ({ result: await client.deleteGlobal(id) }));
+  ipc_socialReportGlobal.main!.handle(async ({ id }) => ({ result: await client.reportGlobal(id) }));
+  ipc_socialReportDm.main!.handle(async ({ uid, lines }) => ({ result: await client.reportDm(uid, lines) }));
   return client;
 }

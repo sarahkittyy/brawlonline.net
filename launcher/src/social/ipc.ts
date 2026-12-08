@@ -2,6 +2,7 @@ import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
 import type {
+  ChatLine,
   ConversationSummary,
   FriendRequestResult,
   HistoryPage,
@@ -100,5 +101,17 @@ export const ipc_socialLoadOlderGlobal = makeEndpoint.main(
 export const ipc_socialDeleteGlobal = makeEndpoint.main(
   "social_deleteGlobal",
   <{ id: number }>_,
+  <{ result: SendResult }>_,
+);
+
+export const ipc_socialReportGlobal = makeEndpoint.main(
+  "social_reportGlobal",
+  <{ id: number }>_,
+  <{ result: SendResult }>_,
+);
+
+export const ipc_socialReportDm = makeEndpoint.main(
+  "social_reportDm",
+  <{ uid: string; lines: ChatLine[] }>_,
   <{ result: SendResult }>_,
 );

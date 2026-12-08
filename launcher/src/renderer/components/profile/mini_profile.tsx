@@ -26,19 +26,30 @@ const CARD_MAINS = 8;
  * (badge, the admin-given badges and name, code, flag, rank and rating, mains with an admin's custom main icon first,
  * the player's Twitch stream while they're live). The profile is fetched the first time and kept a few minutes, as
  * the profile dialog's.
+ *
+ * The card stays while the cursor moves onto it, so its stream can be clicked (Sarah's board, 2026-12-03: "the mini
+ * hover profiles go away when trying to move the mouse onto them"); a short leave delay forgives a cursor that cuts
+ * the corner. The card is drawn in the body but sits in the name's React tree, so its clicks would reach the name's
+ * row (a Spectate row watches the game, a profile link opens the profile): they stop at the card.
  */
 export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: React.ReactElement }) => (
   <Tooltip
-    title={<MiniProfile uid={uid} />}
+    title={
+      <div onClick={stopEvent} onDoubleClick={stopEvent} onContextMenu={stopEvent}>
+        <MiniProfile uid={uid} />
+      </div>
+    }
     enterDelay={450}
     enterNextDelay={450}
+    leaveDelay={120}
     placement="bottom-start"
-    disableInteractive={true}
     slotProps={{ tooltip: { className: styles.miniTooltip } }}
   >
     {children}
   </Tooltip>
 );
+
+const stopEvent = (e: React.SyntheticEvent) => e.stopPropagation();
 
 const MiniProfile = ({ uid }: { uid: string }) => {
   const { backendService } = useServices();

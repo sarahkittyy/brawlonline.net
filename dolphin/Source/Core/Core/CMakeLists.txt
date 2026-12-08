@@ -126,6 +126,8 @@ add_library(core
   FifoPlayer/FifoRecorder.h
   FreeLookManager.cpp
   FreeLookManager.h
+  CardCodes.cpp
+  CardCodes.h
   GeckoCode.cpp
   GeckoCode.h
   GeckoCodeConfig.cpp
@@ -138,6 +140,8 @@ add_library(core
   Harness/HarnessCrash.cpp
   HLE/HLE_BrawlReverb.cpp
   HLE/HLE_BrawlReverb.h
+  HLE/HLE_RidersSkin.cpp
+  HLE/HLE_RidersSkin.h
   HLE/HLE_Misc.cpp
   HLE/HLE_Misc.h
   HLE/HLE_OS.cpp

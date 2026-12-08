@@ -280,6 +280,13 @@ describe("social client", () => {
       expect(await client.deleteGlobal(1)).toEqual({ ok: true });
       expect(texts()).toEqual(["second"]);
     });
+
+    it("reports a line", async () => {
+      await welcome([line(1, BOB, "bob", "first")]);
+      expect(await client.reportGlobal(1)).toEqual({ ok: true });
+      expect(server.posts.at(-1)).toEqual({ path: "/v1/social/chat/1/report", body: {} });
+      expect(await client.reportGlobal(0)).toEqual({ ok: false, message: "Invalid message." });
+    });
   });
 
   /** A DM from `peer`, sealed to the client's session key. */
@@ -395,6 +402,44 @@ describe("social client", () => {
     client.markRead(BOB);
     await tick();
     expect(client.getState().conversations[BOB].unread).toBe(0);
+  });
+
+  it("reports a player's DMs with their signatures, also from the history of an earlier launch", async () => {
+    server.send(dmFrom(bob, "hi ‮there"));
+    server.send(dmFrom(bob, "ok"));
+    await until(() => (client.getState().conversations[BOB]?.lines.length ?? 0) === 2);
+    expect(await client.sendMessage(BOB, "mine")).toEqual({ ok: true });
+    const check = (body: any) => {
+      expect(body.from).toBe(BOB);
+      expect(body.messages.map((m: any) => m.text)).toEqual(["hi ‮there", "ok"]);
+      for (const m of body.messages) {
+        const signed = new TextEncoder().encode(m.text);
+        expect(
+          verifyMessage(identityPublic(bob.seed), dmGroup(ME, BOB), BOB, BigInt(m.seq), signed, fromHex(m.sig)!),
+        ).toBe(true);
+      }
+    };
+    expect(await client.reportDm(BOB, client.getState().conversations[BOB].lines)).toEqual({ ok: true });
+    check(server.posts.at(-1)!.body);
+
+    // The next launch reads them back from disk with their signatures.
+    client.disconnect();
+    await client.connect(ME);
+    await until(() => client.getState().status === "connecting");
+    await tick();
+    server.send({ type: "welcome", you: ME, online: [bob.member], room: null });
+    await until(() => client.getState().status === "online");
+    const page = await client.history(BOB, null);
+    expect(page.lines).toHaveLength(3);
+    expect(await client.reportDm(BOB, page.lines)).toEqual({ ok: true });
+    expect(server.posts.at(-1)!.path).toBe("/v1/social/dm/report");
+    check(server.posts.at(-1)!.body);
+
+    // A line without a signature (saved before they were kept) is left out; the report still goes.
+    const old = { id: "x", own: false, text: "old", at: 1 };
+    expect(await client.reportDm(BOB, [old])).toEqual({ ok: true });
+    expect(server.posts.at(-1)!.body).toEqual({ from: BOB, messages: [] });
+    expect(await client.reportDm(ME, [old])).toEqual({ ok: false, message: "Invalid message." });
   });
 
   it("sends DMs the other player can open and verify", async () => {
@@ -536,6 +581,33 @@ describe("social client", () => {
       accept: true,
     });
     expect(await client.invite(BOB)).toEqual({ ok: true, kind: "direct" });
+  });
+
+  it("keeps the player's Other Games room and takes invites to one (bug report #470)", async () => {
+    const pxph = { code: "PXPH", game: "REX Raturdays TE", players: 1, open: 2, joinable: true };
+    expect(client.getState().modsRoom).toBeNull();
+    server.send({ type: "mods-room", room: pxph });
+    await until(() => client.getState().modsRoom != null);
+    expect(client.getState().modsRoom).toEqual(pxph);
+    // One that isn't a room changes nothing; null is none.
+    server.send({ type: "mods-room", room: { ...pxph, code: "AAAA" } });
+    server.send({ type: "mods-room", room: { ...pxph, players: 2, joinable: false } });
+    await until(() => client.getState().modsRoom?.joinable === false);
+    expect(client.getState().modsRoom?.code).toBe("PXPH");
+    server.send({ type: "mods-room", room: null });
+    await until(() => client.getState().modsRoom === null);
+
+    server.send({ type: "invite", from: BOB, kind: "mods", room: { ...pxph, game: "" } });
+    server.send({ type: "invite", from: BOB, kind: "mods", room: { ...pxph, game: "REX\u0007 Raturdays TE" } });
+    await until(() => client.getState().invites.length === 1);
+    expect(client.getState().invites[0]).toMatchObject({ kind: "mods", from: { uid: BOB }, modsRoom: pxph });
+    expect(client.getState().invites[0].room).toBeUndefined();
+
+    server.send({ type: "invite-answer", by: BOB, kind: "mods", accept: true, connectCode: "BO#7" });
+    await until(() => events.some((e) => e.type === "invite-answer"));
+    expect(events.find((e) => e.type === "invite-answer")).toMatchObject({ kind: "mods", accept: true });
+    server.routes["POST /v1/social/invite"] = () => ({ kind: "mods" });
+    expect(await client.invite(BOB)).toEqual({ ok: true, kind: "mods" });
   });
 
   it("stops when another launcher takes over, reconnects after a drop", async () => {

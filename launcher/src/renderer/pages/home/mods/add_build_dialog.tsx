@@ -1,4 +1,4 @@
-import type { ModBuildFile, ModBuildInput, ModSaveInfo } from "@dolphin/mods/types";
+import type { CardCodeset, ModBuildFile, ModBuildInput, ModSaveInfo } from "@dolphin/mods/types";
 import ArrowDropDownRoundedIcon from "@mui/icons-material/ArrowDropDownRounded";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -9,10 +9,12 @@ import Divider from "@mui/material/Divider";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 import { PathInput } from "@/components/path_input/path_input";
 
+import { CodesMessages } from "./codes.messages";
 import { ModsMessages as Messages } from "./mods.messages";
 import styles from "./mods.module.css";
 
@@ -39,11 +41,60 @@ export type AddBuildInitial = {
   /** The game plays on the Brawl disc set in Settings (a Brawl mod; `followBrawlDisc` in mods_manager.ts): its disc
    * is not shown, unless it is missing. */
   settingsDisc?: boolean;
-  /** The Brawl disc set in Settings: a new game's disc once a mod launcher is picked without one. */
+  /** The Brawl disc set in Settings: an empty disc box offers it ("Use my Brawl disc"), for a Brawl mod. */
   brawlDisc?: string | null;
   /** A built-in game being edited (Brawl Online's own P+, or Brawl): its files are not the player's
    * to change, only its save. */
   builtIn?: boolean;
+  /** The game being edited boots with these codes from its SD card (null: none). */
+  cardCodes?: CardCodeset | null;
+};
+
+/** A mod that is only an SD card: the codes on it Dolphin installs at boot (docs/design/sd-only-mods.md). The card's
+ * first codeset, or the one picked when the card holds several; "Codes: None" when it holds none for the game. */
+const CardCodesLine = ({
+  sets,
+  pick,
+  onPick,
+}: {
+  sets: CardCodeset[] | "loading";
+  pick: CardCodeset | null;
+  onPick: (set: CardCodeset) => void;
+}) => {
+  let value: ReactNode;
+  if (sets === "loading") {
+    value = <div className={styles.saveLine}>{CodesMessages.loading()}</div>;
+  } else if (sets.length === 0) {
+    value = <div className={styles.saveLine}>{Messages.cardCodesNone()}</div>;
+  } else if (sets.length === 1) {
+    value = <div className={styles.saveLine}>{sets[0].gct}</div>;
+  } else {
+    const index = Math.max(
+      0,
+      sets.findIndex((s) => s.gct === pick?.gct && s.config === pick?.config),
+    );
+    value = (
+      <TextField
+        select={true}
+        size="small"
+        value={index}
+        onChange={(e) => onPick(sets[Number(e.target.value)])}
+        margin="dense"
+      >
+        {sets.map((s, i) => (
+          <MenuItem key={s.gct} value={i}>
+            {s.gct}
+          </MenuItem>
+        ))}
+      </TextField>
+    );
+  }
+  return (
+    <div>
+      <div>{CodesMessages.codes()}</div>
+      {value}
+    </div>
+  );
 };
 
 /** The edit window's save data (`save_import.ts`, a GameCube game's `gc_save.ts`): what rooms play,
@@ -126,11 +177,14 @@ export const AddBuildDialog = ({
   onClose,
   onAdd,
   save,
+  findCardCodes,
 }: {
   /** null: closed. */
   initial: AddBuildInitial | null;
   onClose: () => void;
   onAdd: (input: ModBuildInput) => Promise<void>;
+  /** The codesets on an SD card for the game on a disc (absent: the dialog shows none). */
+  findCardCodes?: (sdPath: string, discPath: string) => Promise<CardCodeset[]>;
   /** The edited game's save; absent otherwise. */
   save?: SaveSectionProps | null;
 }) => {
@@ -141,6 +195,9 @@ export const AddBuildDialog = ({
   const [sdPath, setSdPath] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [highlight, setHighlight] = useState<"disc" | "sd" | null>(null);
+  // The card's codesets (null: not looked at, as with a launcher) and the one picked.
+  const [cardSets, setCardSets] = useState<CardCodeset[] | "loading" | null>(null);
+  const [cardPick, setCardPick] = useState<CardCodeset | null>(null);
 
   useEffect(() => {
     if (initial) {
@@ -152,6 +209,29 @@ export const AddBuildDialog = ({
       setHighlight(initial.highlight ?? null);
     }
   }, [initial]);
+
+  useEffect(() => {
+    if (!open || !sdPath || !discPath || launcherPath || !findCardCodes) {
+      setCardSets(null);
+      return;
+    }
+    let current = true;
+    setCardSets("loading");
+    findCardCodes(sdPath, discPath)
+      .then((sets) => {
+        if (!current) {
+          return;
+        }
+        setCardSets(sets);
+        // The edited game's pick while its card is the same; else the card's first.
+        const kept = sdPath === initial?.sdPath ? initial?.cardCodes : null;
+        setCardPick(sets.find((s) => s.gct === kept?.gct && s.config === kept?.config) ?? sets[0] ?? null);
+      })
+      .catch(() => current && setCardSets(null));
+    return () => {
+      current = false;
+    };
+  }, [open, sdPath, discPath, launcherPath, findCardCodes, initial]);
   // The field pulses until the player clicks it.
   const pulse = (field: "disc" | "sd") => ({
     className: highlight === field ? styles.fixField : undefined,
@@ -178,7 +258,9 @@ export const AddBuildDialog = ({
     }
     setAdding(true);
     try {
-      await onAdd({ name, discPath, launcherPath, sdPath });
+      // The card's codes as shown; not looked at yet: the card's first, found when the game is checked.
+      const cardCodes = launcherPath || !sdPath ? undefined : Array.isArray(cardSets) ? cardPick : undefined;
+      await onAdd({ name, discPath, launcherPath, sdPath, ...(cardCodes !== undefined ? { cardCodes } : {}) });
     } finally {
       setAdding(false);
     }
@@ -240,6 +322,13 @@ export const AddBuildDialog = ({
             placeholder={Messages.discHelp()}
             onSelect={setDiscPath}
             options={{ filters: DISC_FILTERS }}
+            endAdornment={
+              !discPath && initial?.brawlDisc ? (
+                <Button size="small" onClick={() => setDiscPath(initial.brawlDisc ?? null)}>
+                  {Messages.myBrawlDisc()}
+                </Button>
+              ) : undefined
+            }
             error={missing("disc", discPath)}
           />
           {missingNote("disc", discPath, Messages.discMissing())}
@@ -249,11 +338,7 @@ export const AddBuildDialog = ({
           <PathInput
             value={launcherPath ?? ""}
             placeholder={Messages.launcherHelp()}
-            onSelect={(file) => {
-              setLauncherPath(file);
-              // A mod's launcher: it plays on the Brawl disc set in Settings unless another disc is picked.
-              setDiscPath((disc) => disc ?? initial?.brawlDisc ?? null);
-            }}
+            onSelect={setLauncherPath}
             options={{ filters: DOL_FILTERS }}
             endAdornment={clearButton(launcherPath, () => setLauncherPath(null))}
             error={missing("launcher", launcherPath)}
@@ -272,6 +357,9 @@ export const AddBuildDialog = ({
           />
           {missingNote("sd", sdPath, Messages.sdCardMissing())}
         </div>
+        {cardSets !== null && sdPath && !launcherPath && (
+          <CardCodesLine sets={cardSets} pick={cardPick} onPick={setCardPick} />
+        )}
         {initial?.kind === "edit" && save && (
           <>
             <Divider />

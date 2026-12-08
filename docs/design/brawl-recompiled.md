@@ -886,3 +886,140 @@ or Direct3D 12, which the graphics card or its driver doesn't have. Play with Do
 
 Checked: main.cpp compiled with the build's flags, plus tsc and eslint on the launcher files. Not checked: a built exe
 on a GPU without either API, since none is here.
+
+## 33. 180 on a 144 Hz screen fell back to 120 online (bug report #465, 2026-12-03)
+
+SRLO#707 (v0.7.11, GTX 1660 Ti, 2560x1440 at 144 Hz, Exclusive, V-Sync on, Predict at 180): "stuck on 120 fps". In
+every online match the console log went `interpolation slots reduced to 1: 15-34/60 frames could not show their
+inserted frames on time (... inserted frame late N ...)`, then `restored to 2 after 2-32 clean seconds`, and down again:
+66 times in three sessions. The matches' `recomp display:` lines: 118-170 presents a second, 117-138 shown.
+
+V-Sync on is Mailbox, so §14's cap (Fifo and macOS only) doesn't apply and 180 on 144 Hz sends three pictures a game
+frame, 5.6 ms apart, faster than the 6.9 ms refresh (`PresentationJob::spaced` false). In exclusive fullscreen such a
+present can wait in its swapchain acquire for the next refresh (the image a newer present replaced comes back then),
+and the online slot controller (§23) counted every inserted frame presented over 2 ms past its time as a miss. At one
+inserted frame (120) the slots are a refresh apart, nothing waited, the controller restored two, and so on.
+
+Recomp windows-build d4148d3: an inserted frame of a frame whose slots come faster than the refresh is late only
+past its time plus a refresh plus 2 ms; the screen's own pace is not a machine behind. A GPU that can't keep up holds
+the acquire longer than that and still counts, as do the other reasons (a late frame image after an encode wait,
+inserted frames dropped for a newer frame, a full queue). Spaced slots (120 on 144 Hz, 240 on 240 Hz) are unchanged.
+`late inserted` in `recomp display:` follows the same rule.
+
+Checked: aurora.cpp compiled with the build's flags. Not checked: a match on a fixed 144 Hz screen in exclusive
+fullscreen, which this PC can't do (its screens are G-Sync), so the acquire wait is inferred from the log, not seen.
+
+## 34. A driver reset on Direct3D 12 still crashed, in the descriptor heaps (bug report #467, 2026-12-04)
+
+JSUS#200 (v0.7.11, GTX 1650, driver 610.88, Graphics API set to Direct3D 12): "i had this error in emissary", and
+"sometimes i get 'restarting graphic driver'". Their System log has NVIDIA resets (nvlddmkm 153, then Display 4101)
+on 11-25, 11-27 (twice), 11-29 and twice on 12-04. The 12-04 03:30 one closed the game with exit code 1. A 158 ms
+present came first, then `exception 0xc0000005 ... (read 0x0)` on the frame worker in SDL3.dll's
+`D3D12_INTERNAL_BindGraphicsResources`, from `D3D12_DrawPrimitives` in aurora's `gfx::clear::render`. The resets
+themselves are the driver's. The crash after one was ours.
+
+**Why.** It's the same family as §21, but a part §21 didn't cover. A command buffer's first bind takes two
+shader-visible descriptor heaps from a pool (`D3D12_INTERNAL_SetGPUDescriptorHeaps`). When the pool is empty it
+makes a new heap, which happens when more command buffers are in flight than ever before, as after a long present.
+On a removed device `CreateDescriptorHeap` fails, the acquire returns NULL, and the bind reads `->handle` through it.
+§21's test hook removes the device inside a submit, so aurora sees the loss before it records another draw, and
+this path never ran.
+
+**Fixed (SDL patches, recomp windows-build b6dfb47):** a failed heap leaves the command buffer with none. Writing
+descriptors then does nothing. The bind returns with its flags still set, and a draw or dispatch without heaps is not
+recorded. The failed creation already sets the `[DXGI_ERROR_DEVICE_REMOVED]` error, and the next submit fails, so
+§20's recovery makes a new device.
+
+**Found while testing it (aurora imgui.cpp, same commit):** a removal early in the start, while the runtime was adding its
+ImGui images, crashed right after "New graphics device on Vulkan ... the game goes on", in
+`VULKAN_BindFragmentSamplers` (read 0x28) from `ImGui_ImplSDLGPU3_RenderDrawData`. `add_texture` returned ID 0 when
+its texture failed and dropped the entry, the runtime kept that 0 for good, and ImGui drew the image with a NULL
+texture on the new device. `add_texture` now keeps the entry (`restore_device_objects` makes its texture on the new
+device), and an image draw with ID 0 is skipped.
+
+**Checked** on an RTX 4070 (v0.7.11's SDL patches vs. these, both built alone from SDL 3.4.4 with llvm-mingw; the
+Dec 2 dev build's WiiCompiled.exe vs. the same exe relinked with the new imgui.cpp; vanilla disc, Direct3D 12). A
+scratch-only SDL hook, not committed, removes the device at the Nth descriptor-heap acquire and skips the pool
+once the device is gone. That is the report's order of events.
+- v0.7.11's SDL: exit 1, `D3D12_INTERNAL_BindGraphicsResources` read 0x0 (lldb), as in the report.
+- New SDL: "New graphics device on D3D12 in 529 ms; the game goes on", still running 40 s later.
+- §21's hook at submit 40 (during the start): the old exe crashed in `VULKAN_BindFragmentSamplers` (2 of 2). The
+  new one went on to Vulkan and kept running (3 of 3).
+- Without any removal, the new exe and SDL run as before.
+
+**Not checked:** a real driver reset, an online match through one, the release build (the exe was relinked from
+the dev build with one changed object).
+
+## 35. Spectating rumbled the controllers (Sarah's board, 2026-12-04)
+
+"my controller rumbles when i spectate a game through emissary". Brawl rumbles a controller through the SDK's
+`PADControlMotor(chan, command)` (0x802162A4), with the in-game port as the channel. Our P+ plugin replaces that
+function (PPOnline `online.cpp`, `hkPadControlMotor`): online only this player's own port rumbles, on the
+controller they locked in with, and in a replay or a watched game nothing does. In the recomp, 0x802162A4 is a
+native override (`PAD__ControlMotor_HLE`, `hle/input/pad.cpp`). The translator skips that address and a native has
+no patch guard, so the plugin's patch never runs. Each hit of a recorded player rumbled the controller in the same
+port. Dolphin's playback also drops every motor command itself (`SI_DeviceGCController.cpp`, while it follows a
+comm file).
+
+**Fixed (recomp windows-build 7c029a6):** while the core's playback is armed or plays (`Gprb::Session::IsPlayback`:
+a replay, a spectated game, a room's game watched), a rumble command becomes a stop. Stops still go out, so a motor
+already running stops.
+
+**Checked:** `pad.cpp` and `brawl_online_core.cpp` compile with the build's flags. The exe was not built or run.
+
+**Not fixed, same cause:** in an online match the plugin's other rule (only this player's port, sent to their
+controller) does not run in the recomp either. So a recomp player at P2 whose controller is in port 1 likely feels
+P1's rumble, and none of their own (the 2026-10-20 report `test_online_rumble.py` covers in Dolphin). Not tested.
+
+## 36. First time settings (Sarah's board, 2026-12-04)
+
+"the first time someone opens emissary, we should prompt with some basic settings ... fps, resolution, fullscreen
+(windowed vs bordered vs exclusive) ... header of the popup is "First time settings" ... "OK" button at the bottom,
+but closing the menu in any way saves these settings. you stay on the emissary logo screen while this popup is up. it
+only appears once, for every player after this update rolls out, and then never again."
+
+**Built (recomp windows-build 4a08f0f):** a box over the Emissary title card (`settings_menu.inc`
+`DrawFirstTimeSettings`, drawn from `settings_overlay.cpp` `Draw` after the card) with the Graphics tab's own
+Display, Resolution and Frame rate rows. Each row applies and saves as it is changed, as in the options menu, and
+the box shows the focused row's hint, "Press ESC to edit these settings later." and OK. OK, Escape, B or START
+closes it and writes `[video] first_time_settings_shown = true` to Config.toml (the launcher keeps that file across
+versions and passes unknown keys through). The card waits for it: `NotifyStrapInputAccepted` holds a lift (boot
+shaders ready, a press) until the box closes. The box takes a controller, the keyboard and the mouse like the
+options menu; F10 does not open the menu over it.
+
+Never shown for the playback program (`BRAWL_ONLINE_REPLAY_COMM`: replays and spectating copy Play's Config.toml
+each time and keep no change), under the harness (`BRAWL_ONLINE_HARNESS_PORT`) or in scripted runs
+(`BRAWL_PAD_SCRIPT`, `NSMBW_INPUT_SCRIPT`, `BRAWL_OPTIONS_TAB`, `BRAWL_VIDEO_SWEEP`, `BRAWL_TITLE_HOLD`).
+`BRAWL_FIRST_TIME_SETTINGS=1` shows it anyway (screenshots), `=0` never. Core build only.
+
+**Checked:** built in a private build directory and run windowed. The box showed on the first start; Down then Right
+set 3x (1440p) and saved it; Enter on OK and, in another start, Escape closed it and wrote the key; the game went on
+past the card; the next start had no box. Keys were posted to the window after a posted WM_ACTIVATE/WM_SETFOCUS
+(without them SDL drops keys for an unfocused window). Screenshots: `run/artifacts/emissary-first-time/`.
+
+Display uses the menu's own values WINDOW / BORDERLESS / FULLSCREEN (FULLSCREEN is exclusive).
+
+## 37. A Linux processor without AVX2 (bug report #489, 2026-12-05)
+
+HELL#862 (launcher 0.2.33, v0.7.12, Linux 7.0, Xeon X5675, GTX 1660 SUPER): "emissary recomp crashes on start up for
+me using vulkan. i dont have D3D12 in backend settings". Every start ended with exit code 1 about 0.1 s after it
+began, and so did `--probe-disc`. There was no console.log, and the kept `emissary-<time>.log` files were Dolphin's
+earlier log (the core never started). The X5675 is a Westmere (2010): x86-64-v2, no AVX. The Linux release has one
+build, for x86-64-v3, and its `host_cpu_baseline.cpp` writes "This build needs a processor that supports AVX2 ..." to
+stderr and `_exit(1)`s before anything else runs. The launcher starts the recomp with no pipes, so the player only saw
+"Dolphin exited with error code: 0x1". Windows has the v2 engine (§26), and an engine that refuses the processor
+shows that message in a box of its own. The graphics API had nothing to do with it.
+
+The launcher now reads `/proc/cpuinfo`'s flags on x64 Linux (`host_cpu.ts`). It checks the recomp's
+`host_isa_features.h` list under the kernel's names (LZCNT is `abm`; OSXSAVE isn't listed, and the kernel drops `avx`
+when AVX state is off). With any of them missing, the add-on is `needsNewerCpu`, `supported` is false, and so:
+nothing to download, "Play Project+ with" EmissaryRecomp can't be chosen, Play and replays use Dolphin and say why,
+and an installed copy can still be removed. main.log says "this computer's processor lacks ..." once a start. The
+status line "Can't run on this computer's processor: it needs one with AVX2 (Intel from 2013 on, AMD from 2015 on)."
+is new and needs review.
+
+Not done: a Linux x86-64-v2 build. Linux has no loader to pick an engine, so it would need a second program in the
+release (or a loader), a CI job and a `linux-oldcpu` asset for the launcher.
+
+Checked: vitest src/dolphin/emissary (host_cpu.test.ts with a Westmere Xeon's flags, the report's CPU, and a Haswell's; the add-on with
+missing features on Linux), tsc, eslint. Not checked: a launcher on a Linux PC without AVX2.

@@ -68,6 +68,26 @@ describe("kernelGpuEventLines", () => {
     ]);
   });
 
+  it("keeps a page fault's process, address and status lines (kernel 6.18, bug report #463)", () => {
+    const fault = [
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: [gfxhub] page fault (src_id:0 ring:24 vmid:3 pasid:558)",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu:  Process project-plus-do pid 4321 thread project-p:cs0 pid 4330",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu:   in page starting at address 0x0000800102345000 from client 0x1b (UTCL2)",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: GCVM_L2_PROTECTION_FAULT_STATUS:0x00301430",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: \t Faulty UTCL2 client ID: SQC (data) (0xa)",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: \t MORE_FAULTS: 0x0",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: \t WALKER_ERROR: 0x0",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: \t PERMISSION_FAULTS: 0x3",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: \t MAPPING_ERROR: 0x0",
+      "2026-12-04T00:39:54+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: \t RW: 0x0",
+    ];
+    const journal = [
+      "2026-12-04T00:39:50+02:00 kernel: amdgpu 0000:04:00.0: amdgpu: SMU is initialized successfully!",
+      ...fault,
+    ].join("\n");
+    expect(kernelGpuEventLines(journal)).toEqual(fault);
+  });
+
   it("keeps the newest 200", () => {
     const many = Array.from({ length: 250 }, (_, i) => `t${i} kernel: amdgpu: GPU reset begin!`).join("\n");
     const lines = kernelGpuEventLines(many);

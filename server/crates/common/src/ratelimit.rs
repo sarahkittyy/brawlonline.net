@@ -98,6 +98,14 @@ pub const SD_LISTING_UPLOAD_WINDOWS: [Window; 2] = [Window::new(30, HOUR), Windo
 /// whose card differs) per account: 60 per hour and 300 per day.
 pub const SD_LISTING_FETCH_WINDOWS: [Window; 2] = [Window::new(60, HOUR), Window::new(300, DAY)];
 
+/// Saves a host's launcher uploads for its lobbies (`PUT /v1/room-saves/<key>`, at each Host of a
+/// Brawl game whose save changed) per account: 30 per hour and 100 per day.
+pub const ROOM_SAVE_UPLOAD_WINDOWS: [Window; 2] = [Window::new(30, HOUR), Window::new(100, DAY)];
+
+/// Lobby saves a starter's launcher fetches (`GET /v1/room-saves/<key>`, at each join of a lobby)
+/// per account: 120 per hour and 600 per day.
+pub const ROOM_SAVE_FETCH_WINDOWS: [Window; 2] = [Window::new(120, HOUR), Window::new(600, DAY)];
+
 #[derive(Debug)]
 pub struct RateLimiter<K> {
     windows: Vec<Window>,

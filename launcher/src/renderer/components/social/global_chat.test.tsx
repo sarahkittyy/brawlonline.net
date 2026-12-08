@@ -69,6 +69,7 @@ beforeEach(() => {
   social = {
     sendGlobal: vi.fn(async () => ({ ok: true })),
     deleteGlobal: vi.fn(async () => ({ ok: true })),
+    reportGlobal: vi.fn(async () => ({ ok: true })),
     loadOlderGlobal: vi.fn(async () => undefined),
   };
   (window as any).electron = { ...(window as any).electron, social };
@@ -99,6 +100,24 @@ describe("GlobalChat", () => {
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.click(bob);
     expect(await screen.findByText("View Profile")).toBeTruthy();
+  });
+
+  it("reports a line from a right click on its name or its text", async () => {
+    setChat([line(1, BOB, "hi all"), line(2, BOB, "rude"), line(3, ME, "hey")]);
+    renderChat();
+    fireEvent.contextMenu(screen.getByText("rude"));
+    await act(async () => {
+      fireEvent.click(await screen.findByText("Report message"));
+    });
+    expect(social.reportGlobal).toHaveBeenCalledWith(2);
+    fireEvent.contextMenu(screen.getAllByTestId("global-chat-author")[0]);
+    await act(async () => {
+      fireEvent.click(await screen.findByText("Report message"));
+    });
+    expect(social.reportGlobal).toHaveBeenLastCalledWith(1);
+    // Not the player's own.
+    fireEvent.contextMenu(screen.getByText("hey"));
+    expect(screen.queryByText("Report message")).toBeNull();
   });
 
   it("sends the typed line with Enter and clears the box", async () => {

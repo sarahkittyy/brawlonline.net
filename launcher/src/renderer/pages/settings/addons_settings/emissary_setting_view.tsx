@@ -83,7 +83,10 @@ export const EmissarySettingView = ({
   // A line only where the Installed row and the buttons don't already say it.
   const note = !state
     ? null
-    : state.status === "unavailable" || state.status === "needsDisc" || state.status === "needsFiles"
+    : state.status === "unavailable" ||
+      state.status === "needsNewerCpu" ||
+      state.status === "needsDisc" ||
+      state.status === "needsFiles"
     ? Messages.statusText(state.status)
     : installed && !installed.playsOnline && state.status === "ready"
     ? Messages.noOnline()
