@@ -178,6 +178,43 @@
   text-overflow: ellipsis;
 }
 
+/* A chip's name over its "Download?" (in data-hold, unseen): as wide as the wider, so a click keeps the chip's
+   width. */
+.labelHold {
+  display: inline-grid;
+}
+
+.labelHold > span,
+.labelHold::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.labelHold::after {
+  content: attr(data-hold);
+  visibility: hidden;
+}
+
+/* A chip's download mark holds the room of "99%": its icon, hourglass and percent take the same width. */
+.markHold {
+  display: inline-grid;
+  place-items: center center;
+}
+
+.markHold > *,
+.markHold::after {
+  grid-area: 1 / 1;
+}
+
+.markHold::after {
+  content: "99%";
+  visibility: hidden;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .count {
   display: inline-flex;
   align-items: center;

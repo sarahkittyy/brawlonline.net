@@ -82,9 +82,27 @@ function downloadStyle(on: boolean, color: string, dl: ChipDownload | undefined)
   };
 }
 
-/** The download's own mark at a chip's or list row's end: its icon, the percent, or the wait's hourglass. */
-const DownloadMark = ({ dl, bytes }: { dl: ChipDownload; bytes?: boolean }) =>
-  dl.kind === "running" ? (
+/**
+ * The download's own mark at a chip's or list row's end: its icon, the percent, or the wait's hourglass.
+ * On a chip (`held`) it keeps the room of its widest, so the chip is as wide whichever it shows, and `hidden`
+ * keeps that room under the chip's "Download?".
+ */
+const DownloadMark = ({
+  dl,
+  bytes,
+  held,
+  hidden,
+}: {
+  dl: ChipDownload;
+  bytes?: boolean;
+  held?: boolean;
+  hidden?: boolean;
+}) =>
+  held ? (
+    <span className={styles.markHold} style={hidden ? { visibility: "hidden" } : undefined} aria-hidden={hidden}>
+      <DownloadMark dl={dl} />
+    </span>
+  ) : dl.kind === "running" ? (
     <span className={styles.count}>{`${Math.floor(dl.fill * 100)}%`}</span>
   ) : dl.kind === "queued" ? (
     <HourglassEmptyRoundedIcon className={styles.mark} />
@@ -194,16 +212,30 @@ export const GameChipsView = ({
         data-testid={measure ? undefined : `game-chip-${item.key}`}
       >
         <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
-        {!iconOnly && <span className={styles.label}>{asking ? ModsMessages.downloadAsk() : label}</span>}
         {!iconOnly &&
-          (dl
-            ? !asking && <DownloadMark dl={dl} />
-            : playing > 0 && (
-                <span className={styles.count}>
-                  <PersonOutlineIcon />
-                  {playing}
-                </span>
-              ))}
+          (dl ? (
+            // Its name and its "Download?" in one place as wide as the wider of them: the chip keeps its width when
+            // clicked, and the chips after it stay where they are.
+            <span
+              className={clsx(styles.label, styles.labelHold)}
+              data-hold={asking ? label : ModsMessages.downloadAsk()}
+            >
+              <span>{asking ? ModsMessages.downloadAsk() : label}</span>
+            </span>
+          ) : (
+            <span className={styles.label}>{label}</span>
+          ))}
+        {!iconOnly &&
+          (dl ? (
+            <DownloadMark dl={dl} held={true} hidden={asking} />
+          ) : (
+            playing > 0 && (
+              <span className={styles.count}>
+                <PersonOutlineIcon />
+                {playing}
+              </span>
+            )
+          ))}
       </button>
     );
     return iconOnly ? (
