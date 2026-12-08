@@ -18,6 +18,8 @@ namespace RulesButton {
     bool pressed();
     // The CSS is gone: both buttons' label copies are about to be freed (Labels::releaseCopies).
     void forgetCopies();
+    // The hand at `pos` is on RULES or SIT OUT (a shown, enabled model).
+    bool under(u8* task, const float* pos);
 }
 
 namespace SitOutButton {

@@ -16,6 +16,7 @@
 #include "variant.h"
 #include "build.h"
 #include "build_parts.h"
+#include "button_art.h"
 #include "online.h"
 #include "ppom.h"
 
@@ -103,6 +104,15 @@ namespace Build {
     // elsewhere: found by name, build_parts.h).
     static const u16 CSS_MODEL_V32[CSS_MODELS] = {0x150, 0x3C8, 0x418, 0x158, 0x15C, 0x420, 0x424, 0x3C4};
     u8* cssModel(u8* task, int which)
+    {
+        if ((which == CSS_ITEM || which == CSS_STAGE) && isPtr((u32)task)) {
+            u8* art = ButtonArt::model(task, which);
+            if (art) return art;
+        }
+        return cssModelOwn(task, which);
+    }
+
+    u8* cssModelOwn(u8* task, int which)
     {
         if (!isPtr((u32)task) || which < 0 || which >= CSS_MODELS) return NULL;
         u8* named;

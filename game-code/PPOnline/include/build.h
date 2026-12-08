@@ -123,5 +123,9 @@ namespace Build {
         CSS_READY,       // MenSelchrReady_TopN: the READY TO FIGHT banner
         CSS_MODELS
     };
+    // (ITEM and STAGE on a character select without Brawl's online art: the plugin's own, made
+    // from the disc's, once there: button_art.h)
     u8* cssModel(u8* task, int which);
+    // The task's own model, never the plugin's.
+    u8* cssModelOwn(u8* task, int which);
 }

@@ -12,8 +12,10 @@
 #if PPON_WORD_BUTTONS
 #include <string.h>
 #include "build.h"
+#include "button_art.h"
 #include "labels.h"
 #include "layout.h"
+#include "rules_button.h"
 #include "word_buttons.h"
 
 namespace WordButtons {
@@ -49,27 +51,35 @@ namespace WordButtons {
     // ---- Is this such a character select -------------------------------------------------------
     static u8* s_textTask = NULL;
     static bool s_text = false;
-    bool on(u8* task)
+    bool artlessCss(u8* task)
     {
         if (task != s_textTask) {
             s_textTask = task;
             s_text = false;
-            u8* item = task ? Build::cssModel(task, Build::CSS_ITEM) : NULL;
+            u8* item = task ? Build::cssModelOwn(task, Build::CSS_ITEM) : NULL;
             u8* mdl = isPtr((u32)item) ? *(u8**)(item + 8) : NULL;
             if (isPtr((u32)mdl) && *(u32*)mdl == 0x4D444C30 /* MDL0 */) s_text = !Labels::boundTexture(mdl, LABEL_TEX);
         }
         return task && s_text;
     }
-    bool artless() { return on(cssTask()); }
+    // Words only where Brawl's buttons could not be made from the disc (button_art.h): not while
+    // they are on their way, nor once they are there.
+    bool on(u8* task)
+    {
+        return artlessCss(task) && !ButtonArt::model(task, Build::CSS_ITEM) && !ButtonArt::pending(task);
+    }
+    bool artless() { return artlessCss(cssTask()); }
 
     // The words' places (layout.h g_cssTextButtons; all 0 on a character select with Brawl's
     // online art, which has the buttons themselves): per word the window's x1, x2 and y (window
     // units, y from the bar's middle, growing down), then the hand's rect: left, right, top,
     // bottom. A build whose character select has no such art has them in its entry of mm's games
-    // table (`layout.cssButtons`). REX's: laid out from the bar's right end for the longest words
-    // (FRIENDS, SIT OUT, TEAMS) with a gap of about a letter; RULES then starts where the room's
-    // status line ends at the most (g_cssPlaces [3]); a window unit is about 0.62 px (the windows
-    // hang from the bar's rule model) and a hand unit 9.8 px at 828 wide.
+    // table (`layout.cssButtons`). REX's: two rows of two at the bar's right end, as P+'s art
+    // buttons are (RULES PUBLIC over SIT OUT FFA), sized for the longest words (SIT OUT, FRIENDS)
+    // so the room's status line has the rest of the bar (g_cssPlaces [2] / [3]); a window unit is
+    // about 0.62 px (the windows hang from the bar's rule model) and a hand unit 9.8 px at 828
+    // wide. (One row of words at the status line's size took 40% of the bar and left the status
+    // line little room: card 1321, 2026-12-07.)
     static const float* place(int word) { return g_cssTextButtons[word]; }
     const float* rect(int word) { return place(word) + 3; }
 
@@ -132,7 +142,10 @@ namespace WordButtons {
         int over = s_origOverGrid(hand);
         if (over) {
             u8* task = cssTask();
-            if (task && on(task) && at(task, (const float*)(hand + 0x90), NULL)) return 0;
+            const float* pos = (const float*)(hand + 0x90);
+            if (task && artlessCss(task) &&
+                ((on(task) && at(task, pos, NULL)) || ButtonArt::at(task, pos, NULL) || RulesButton::under(task, pos)))
+                return 0;
         }
         return over;
     }
@@ -208,7 +221,9 @@ namespace WordButtons {
     static char s_wordsShown[WORDS][12];
     static u32 s_wordsColour[WORDS];
     static bool s_wordsMade[2];
-    static const float TEXT_HALF = 26.0f, TEXT_SCALE = 0.8f;
+    // About half the status line's size, so two rows fit in the bar (the window's height goes with the
+    // text's, so a word sits at its place's y as it did at 0.8 / 26).
+    static const float TEXT_SCALE = 0.55f, TEXT_HALF = 26.0f * TEXT_SCALE / 0.8f;
 
     // The CSS is gone: the next one (often at the same address) lays the words out and makes them
     // again.
@@ -220,7 +235,9 @@ namespace WordButtons {
     void tick()
     {
         u8* task = cssTask();
-        if (!task || !on(task) || !s_bar.msg || !s_bar.haveWindow) return;
+        if (!task || !artlessCss(task) || !s_bar.msg || !s_bar.haveWindow) return;
+        // (Brawl's buttons instead, or on their way: the words are blank)
+        const bool words = on(task);
         float want[WORDS * 3 + 3];
         for (int i = 0; i < WORDS; i++) {
             for (int k = 0; k < 3; k++) want[i * 3 + k] = place(i)[k];
@@ -245,7 +262,7 @@ namespace WordButtons {
             memcpy(s_laidOut, want, sizeof(want));
         }
         for (int i = 0; i < 2; i++) {   // made: the words first shown on this CSS (as the model made)
-            if (s_btn[i].show && !s_wordsMade[i]) {
+            if (words && s_btn[i].show && !s_wordsMade[i]) {
                 s_wordsMade[i] = true;
                 if (s_btn[i].made) (*s_btn[i].made)++;
             }
@@ -255,7 +272,7 @@ namespace WordButtons {
         const bool menuOpen = *(u32*)(task + TASK_RULES_OPEN) != 0;
         for (int i = 0; i < WORDS; i++) {
             const int b = i == RULES ? 0 : i == SIT_OUT ? 1 : -1;
-            bool show = !menuOpen && (b >= 0 ? s_btn[b].show && s_btn[b].task == task : s_hdrShow);
+            bool show = words && !menuOpen && (b >= 0 ? s_btn[b].show && s_btn[b].task == task : s_hdrShow);
             bool enabled = b >= 0 ? s_btn[b].enabled : true;
             const char* word = !show ? "" : i == RULES ? "RULES" : i == SIT_OUT ? (s_btn[1].state ? "PLAY" : "SIT OUT")
                              : i == PUBLIC ? VIS[s_hdrVis >= 0 && s_hdrVis <= 2 ? s_hdrVis : 0]

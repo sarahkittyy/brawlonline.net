@@ -15,6 +15,7 @@
 #include "variant.h"
 #include "online.h"
 #include "build.h"
+#include "button_art.h"
 #include "online_menu.h"
 #include "training_room.h"
 #include "ppom.h"
@@ -3483,6 +3484,7 @@ namespace OnlineMenu {
         const PPOM::Session& se = PPOM::g_block.session;
         RoomCss::headerButtons(in ? roomVisibility(se) : 0, in ? roomTeamsKind(se) : 0);
         WordButtons::header(in, in ? roomVisibility(se) : 0, in ? roomTeamsKind(se) : 0);   // (a CSS without the art)
+        ButtonArt::header(in);
         MuMsg* m = s.cssMsg;
         if (!m || !s.haveWindow) return;
         if (!s.roomBtnsShown) {

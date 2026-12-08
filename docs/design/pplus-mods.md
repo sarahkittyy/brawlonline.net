@@ -227,7 +227,9 @@ launcher never starts a mod in one (section 4).
     with P+'s numbers an A on Cobalt's pencil sat the player out.
   - `cssBar` (14 numbers: the status line, the own code, the room's lines, the text size) and
     `cssButtons` (per button the window and the hand's rect): the character select's bar, and
-    the room's buttons as words where the character select has no online art. REX has both.
+    where the room's buttons go where the character select has no online art: Brawl's own
+    buttons read from the player's disc (`button_art.cpp`, 2026-12-07), words where those cannot
+    be had. REX has both.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
   back with its recent matches after a restart) is the id, empty for P+. The match history
   carries it (`game`), the room list carries a mod room's id and name (`game`, `gameName`), and

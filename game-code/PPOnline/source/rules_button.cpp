@@ -38,14 +38,18 @@
 // buttonProcInAllArea's dispatch (text+0x7AF0) takes them as ITEM's press is taken: noted for
 // pressed(), then the function's exit (A on them does not reach the coin).
 //
-// A CSS without Brawl's online art (REX 0.5) has no model or label to make them from: there the
-// room's four buttons are words in the bar (word_buttons.h), which this asks first: the hit test
-// and the tests' counters go through it (made: the words shown), and nothing is made here.
+// A CSS without Brawl's online art (REX 0.5) has no model or label to make them from: there
+// ITEM and STAGE are the plugin's own, made from the disc's (button_art.h), and these are made from
+// that ITEM as anywhere else, each placed where the build's layout puts it (ButtonArt::offset). Where
+// those could not be had the room's four buttons are words in the bar (word_buttons.h), which this
+// asks first: the hit test and the tests' counters go through it (made: the words shown), and
+// nothing is made here.
 #include <OS/OSCache.h>
 #include <gf/gf_heap_manager.h>
 #include <memory.h>
 #include <string.h>
 #include "build.h"
+#include "button_art.h"
 #include "labels.h"
 #include "online_menu.h"
 #include "ppom.h"
@@ -257,10 +261,12 @@ namespace {
         return obj;
     }
 
-    void place(Button& b)
+    void place(Button& b, u8* task)
     {
         float* pos = (float*)(b.obj + 0x3C);
         const float* want = b.dbg->place;
+        float own[3];
+        if (ButtonArt::offset(task, b.id == BUTTON_RULES ? WordButtons::RULES : WordButtons::SIT_OUT, own)) want = own;
         if (pos[0] == want[0] && pos[1] == want[1] && pos[2] == want[2]) return;
         float p[3] = {want[0], want[1], want[2]};
         SET_POS(b.obj, p);
@@ -325,6 +331,12 @@ namespace {
         const int word = b.id == BUTTON_RULES ? WordButtons::RULES : WordButtons::SIT_OUT;
         WordButtons::button(word, task, show, enabled, state, &b.dbg->made);
         if (!task) return;
+        if (ButtonArt::pending(task)) {
+            // (Brawl's buttons on their way from the disc: nothing yet)
+            for (int k = 0; k < 4; k++) b.dbg->rect[k] = 0.0f;
+            if (!show) b.pressed = false;
+            return;
+        }
         if (WordButtons::on(task)) {
             // (a word in the bar, WordButtons::tick; the rect and the counters as the model's)
             const float* r = WordButtons::rect(word);
@@ -346,7 +358,7 @@ namespace {
             b.pressed = false;
             return;
         }
-        place(b);
+        place(b, task);
         u8* item = itemObj(task);
         if (isPtr((u32)item)) pointLabel(b, *(u8**)(item + 8));
         GET_RECT(b.obj, b.dbg->rect, "colL", "colR");
@@ -378,6 +390,9 @@ namespace {
             if (word) return word;
             return hit == BRAWL_RULES && live(rules, task) ? 0 : hit;
         }
+        // Brawl's ITEM and STAGE made from the disc's (button_art.h): drawn over what is under them.
+        int art = ButtonArt::at(task, pos, rect);
+        if (art) return art;
         if (hit == BRAWL_RULES && rules.obj && rules.task == task && rules.show) hit = 0;
         if (hit) return hit;
         for (int i = 0; i < 2; i++) {
@@ -412,6 +427,7 @@ namespace {
                 b.pressed = false;
             }
         }
+        ButtonArt::taskGone(task);   // (ITEM and STAGE these were made from, on a CSS without the art)
         return s_origDtor(task, flags);
     }
 }
@@ -459,11 +475,28 @@ namespace RulesButton {
             "bctr\n\t");
     }
 
-    void tick(bool show, bool enabled) { tickButton(s_buttons[0], show, enabled, false); }
+    void tick(bool show, bool enabled)
+    {
+        ButtonArt::tick();   // (ITEM and STAGE on a CSS without the art, before ours are made from ITEM)
+        tickButton(s_buttons[0], show, enabled, false);
+    }
+
+    bool under(u8* task, const float* pos)
+    {
+        for (int i = 0; i < 2; i++) {
+            const Button& b = s_buttons[i];
+            if (!b.obj || !live(b, task)) continue;
+            float r[4];
+            GET_RECT(b.obj, r, "colL", "colR");
+            if (r[0] <= pos[0] && r[1] >= pos[0] && r[3] <= pos[1] && r[2] >= pos[1]) return true;
+        }
+        return false;
+    }
     bool pressed() { return takePressed(s_buttons[0]); }
 
     void forgetCopies()
     {
+        ButtonArt::forgetCopies();
         for (int i = 0; i < 2; i++) {
             for (int st = 0; st < 2; st++) s_buttons[i].label[st][0] = s_buttons[i].label[st][1] = NULL;
         }

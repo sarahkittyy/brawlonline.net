@@ -376,6 +376,22 @@ def menu_open(g: Game) -> bool:
     return g.u32(css_task(g) + TASK_RULES_OPEN) != 0
 
 
+LAYOUT_ONE, LAYOUT_TWO, LAYOUT_ONE_SMALL = 1, 2, 3   # online_menu.cpp LAYOUT_*
+
+
+def room_status_layout(g: Game) -> tuple[int, int, bool]:
+    """The room's status line as laid out (DEBUG scratch[14]) and the layout the build's bar gives
+    a text of its width without a break (online_menu.cpp layoutStatus): one line up to the room's
+    fit (LAYOUT's cssBar[3]: P+'s 378 font units, REX's two rows of word buttons leave 620), one
+    smaller line up to the fit at WRAP_SCALE, else two; and whether the bar is P+'s (no build's own
+    cssBar in LAYOUT)."""
+    v = g.scratch(14)
+    layout = ppom.read_layout(g.c, g.sim.b)
+    width, fit = v & 0xFFFFFF, layout["cssBar"][3]
+    want = LAYOUT_ONE if width <= fit else LAYOUT_ONE_SMALL if width * 0.7 <= fit else LAYOUT_TWO
+    return v >> 24, want, "cssBar" not in layout["set"]
+
+
 def create_room(g: Game) -> None:
     g.steps("until muMenuMain 3000", "wait 60")
     g.sim = sim = roomsim.RoomSim(g.c)
@@ -387,6 +403,35 @@ def create_room(g: Game) -> None:
     g.tap("A")
     sim.service(400, until=lambda: g.scene() == "scSelctCharacter" and sim.room is not None)
     g.wait(60)
+    wait_button_art(g)
+
+
+BUTTON_ART_KEPT, BUTTON_ART_NONE = 2, 3   # button_art.cpp g_buttonArt.state
+
+
+def button_art(g: Game) -> tuple[int, int, int, int] | None:
+    """g_buttonArt (button_art.cpp): its state, the CSS task its ITEM / STAGE are on and the two
+    models (0 until placed); None in a plugin without it."""
+    try:
+        a = ppom_sym(g, "g_buttonArt")
+    except KeyError:
+        return None
+    state = g.u32(a)
+    task, item, stage = struct.unpack(">3I", g.c.read_mem(a + 0x2C, 12))
+    return state, task, item, stage
+
+
+def wait_button_art(g: Game, frames: int = 300) -> None:
+    """On a CSS without Brawl's online art (REX) the room's buttons come from the disc, the first
+    time about 70 frames after the CSS is up: until they are placed (or cannot be had). Nothing to
+    wait for elsewhere (the state stays 0)."""
+    def settled() -> bool:
+        art = button_art(g)
+        if art is None or art[0] in (0, BUTTON_ART_NONE):
+            return True
+        return art[0] == BUTTON_ART_KEPT and art[1] == css_task(g) and art[2] != 0 and art[3] != 0
+    g.sim.service(frames, until=settled)
+    g.wait(5)
 
 
 def friends_cursor(g: Game) -> int:
@@ -440,6 +485,9 @@ def header_buttons_shown(g: Game) -> tuple[bool, bool]:
     +0x424: B.css_model) visible, as banner_shown reads the READY TO FIGHT banner."""
     task = css_task(g)
     objs = [B.css_model(g.c.read_mem, task, f"MenSelchrState000{n}_TopN") for n in (5, 6)]
+    art = button_art(g)
+    if art and art[1] == task and art[2] and art[3]:
+        objs = [art[2], art[3]]   # (a CSS without the art: Brawl's own from the disc, button_art.cpp)
     return tuple(not g.u32(g.u32(o + 0xC) + 0xCC) & 0x60 for o in objs)
 
 
@@ -675,14 +723,16 @@ def test_rules_button(rules_game: Game) -> None:
     sim.room.status = 0
     g.wait(20)
 
-    # The status line ends before it: "Waiting on: Sarah, alice" (397 font units) no longer fits
-    # there at full size and is one smaller line (DEBUG scratch[14] >> 24: online_menu.cpp
-    # LAYOUT_ONE_SMALL, since ONE_LINE_MIN; it took two lines before).
+    # The status line ends before it: on P+ "Waiting on: Sarah, alice" (397 font units) no longer
+    # fits there at full size and is one smaller line (DEBUG scratch[14] >> 24: online_menu.cpp
+    # LAYOUT_ONE_SMALL, since ONE_LINE_MIN; it took two lines before). REX's bar has room for it.
     sim.add_player(1, "alice")
     g.wait(40)
     g.hand_to(20.0, 12.0, tol=0.5)
     g.wait(10)
-    assert sim.status_line() == "Waiting on: Sarah, alice" and g.scratch(14) >> 24 == 3, hex(g.scratch(14))
+    assert sim.status_line() == "Waiting on: Sarah, alice", sim.status_line()
+    got, want, pplus = room_status_layout(g)
+    assert got == want and (not pplus or got == LAYOUT_ONE_SMALL), (hex(g.scratch(14)), want)
     g.shot("06-status-line")
 
     # Not the host: A opens the same menu (read-only, RoomRules), B closes it, nothing is sent.
@@ -1210,12 +1260,14 @@ def test_status_line_one_smaller_line_before_two(game: Game) -> None:
     sim = g.sim
     sim.add_player(1, "alice")
     g.wait(30)
-    for text, layout, shot in (("sarahkitty3 quit - Press START", 3, "20-quit-one-small-line"),
-                               ("WWWWWWWWWWWWWWW quit - Press START to play again", 2, "21-long-two-lines")):
+    # (P+'s: on a build whose bar leaves the line more room, as its fit has it)
+    for text, layout, shot in (("sarahkitty3 quit - Press START", LAYOUT_ONE_SMALL, "20-quit-one-small-line"),
+                               ("WWWWWWWWWWWWWWW quit - Press START to play again", LAYOUT_TWO, "21-long-two-lines")):
         sim.set_error(text)
         g.wait(30)
         g.shot(shot)
-        assert g.scratch(14) >> 24 == layout, (text, hex(g.scratch(14)))
+        got, want, pplus = room_status_layout(g)
+        assert got == want and (not pplus or got == layout), (text, hex(g.scratch(14)), want)
 
 
 def test_room_play_line_long_names(play_game: Game) -> None:
