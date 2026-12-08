@@ -85,6 +85,15 @@
   white-space: nowrap;
 }
 
+/* A clip's kind among highlights (Newest first on the Highlights tab): its icon, before when it plays. */
+.kind {
+  display: inline-flex;
+  align-self: center;
+  margin-right: -8px;
+  font-size: 14px;
+  color: var(--off-white);
+}
+
 /* When in the game it plays, from-to. */
 .time {
   font-variant-numeric: tabular-nums;

@@ -10,13 +10,15 @@
  * Replays > Highlights tab's, all of them). A row (docs/design/highlights.md §10) is the stage (rows of
  * many games), the players, and under them when in the game it plays and the game's stage and date;
  * at its end, shown when pointed at, selected or playing, the star (favorites.ts; always once
- * starred) and Play. Manual clips (the seek bar's, manual_clips.ts) come last, each with a button
- * that removes it.
+ * starred) and Play. Manual clips (the seek bar's, manual_clips.ts) come last (on the Highlights tab's
+ * Newest first, by date with the rest), each with a button that removes it.
  */
 import { gameOfBuild, gameStageInfo } from "@common/game_stages";
 import type { ReplayPlaybackStatus } from "@dolphin/types";
 import { DolphinEventType } from "@dolphin/types";
 import CloseIcon from "@mui/icons-material/Close";
+import ContentCutIcon from "@mui/icons-material/ContentCut";
+import CropIcon from "@mui/icons-material/Crop";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import MovieIcon from "@mui/icons-material/Movie";
 import MusicOffIcon from "@mui/icons-material/MusicOff";
@@ -144,7 +146,7 @@ export const HighlightList = ({ filePath, pplusRelease }: { filePath: string; pp
 type HighlightRowsProps = {
   /** Which list this is (the Highlights tab, a replay's stats page): the playback Dolphin's buttons go by the one played from. */
   sourceId: string;
-  /** Highlights, then L+R+Z clips, then manual clips (each kind after the first has a heading). */
+  /** Highlights, then L+R+Z clips, then manual clips (each kind after the first has a heading); or by date (byDate). */
   entries: HighlightEntry[];
   /** Changes when the list is another (a new replay): nothing of the last one's is kept. */
   resetKey: string;
@@ -154,6 +156,11 @@ type HighlightRowsProps = {
   hideRows?: boolean;
   /** Shows each row's game date (rows of many games). */
   showDates?: boolean;
+  /**
+   * The entries are by date, the kinds mixed (the Highlights tab's Newest first): no headings, a clip's
+   * row has its kind's icon (the Highlights tab's for Hotkey Clips and Manual Clips) instead.
+   */
+  byDate?: boolean;
   /** The list's top bar (the Highlights tab's search and sort); the render buttons are on its bottom one. */
   headerExtra?: React.ReactNode;
   comboName: (chosen: HighlightEntry[]) => string;
@@ -167,6 +174,7 @@ export const HighlightRows = ({
   emptyNote,
   hideRows,
   showDates,
+  byDate,
   headerExtra,
   comboName,
 }: HighlightRowsProps) => {
@@ -403,7 +411,8 @@ export const HighlightRows = ({
             const stocks = stocksAt(game.stocks, row.startFrame);
             const favorite = favorites.has(favoriteKey(entry));
             // (A heading only where the list has more than one kind: Manual Clips alone needs none.)
-            const heading = mixedKinds && row.kind !== "highlight" && (i === 0 || entries[i - 1].row.kind !== row.kind);
+            const heading =
+              !byDate && mixedKinds && row.kind !== "highlight" && (i === 0 || entries[i - 1].row.kind !== row.kind);
             const from = convertFrameCountToDurationString(row.startFrame);
             const to = convertFrameCountToDurationString(row.endFrame);
             return (
@@ -438,6 +447,20 @@ export const HighlightRows = ({
                     </span>
                     <span className={styles.meta}>
                       {showDates && <StageName stageId={game.stageId} gameBuild={game.gameBuild} />}
+                      {byDate && row.kind !== "highlight" && (
+                        <Tooltip title={row.kind === "clip" ? Messages.clips() : Messages.manualClips()} arrow={true}>
+                          <span
+                            className={styles.kind}
+                            aria-label={row.kind === "clip" ? Messages.clips() : Messages.manualClips()}
+                          >
+                            {row.kind === "clip" ? (
+                              <ContentCutIcon fontSize="inherit" />
+                            ) : (
+                              <CropIcon fontSize="inherit" />
+                            )}
+                          </span>
+                        </Tooltip>
+                      )}
                       <span className={styles.time} title={Messages.startsAt(from)}>
                         {from}–{to}
                       </span>

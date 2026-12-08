@@ -296,7 +296,9 @@ stats page's header no longer shows the platform ("Brawlonline" on every one of 
 The Highlights tab (`all_highlights_page.tsx`) lists every replay's highlights, then the L+R+Z
 clips, each row with its game's stage (the stage select's icon from the user's P+ files, and its
 name) over the game's date, at the row's right end; no game header. Sorted
-Best first (the private score, across games) or Newest first; clips newest first. Play, ↑/↓,
+Best first (the private score, across games; then the clips newest first) or Newest first (every
+row by its game's date, clips with their game's highlights: bug reports #501 and #516, 2026-12-08,
+where a clip just made was below every game's highlights and looked unsaved). Play, ↑/↓,
 selecting, rendering and combo movies work as on a stats page (`HighlightRows`, shared); a combo of
 several games is named after when it was made: `2026-10-21 0845 Combo movie (2 highlights)`.
 
@@ -426,7 +428,8 @@ change). The copy is a replay like any other, in the Replays list too.
 
 **Replays > Highlights**: the sidebar's (since 2026-11-15 the toolbar select's, §10) **Manual Clips** (between L+R+Z Highlights and Favorites;
 hovering it: "Click Clip on the seek bar of a replay or a spectated game, then Save as
-highlight.") lists them newest saved first; All highlights lists them last, under "Manual clips",
+highlight.") lists them newest saved first; All highlights lists them by their game's date on Newest
+first, last under "Manual clips" on Best first,
 and Favorites the starred ones; the player search applies. A row (§10): every player of the
 game (teams: team vs team) over when in the game the clip is (from-to); it plays, renders (named
 `<date> Clip - sarahkitty (Snake) vs t3o7 (Lucas).mp4`) and stars as the others do, and has a
@@ -477,7 +480,9 @@ The page now:
   focused, selected or playing; a starred row's star always. Play is the plain icon, the accent
   when hovered or playing.
 - **Section headings** only in a list of several kinds (All highlights, Favorites), sentence case,
-  13 px, dim.
+  13 px, dim. On Newest first (2026-12-08, bug reports #501 and #516) the kinds are mixed by date, so
+  no headings: a clip's row has its kind's icon (the select's scissors or crop, the heading's name on
+  hover) before its from-to instead.
 - **The render bar** shows only with rows selected (a click selects one), with the keys' hint.
 - **The smallest window** (980 px with the players' rail open, ~450 px of list; names must not be cut
   off): under 600 px of toolbar the category select is its icon only (the name in

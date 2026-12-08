@@ -7,7 +7,9 @@
  * seek bar clips, manual_clips.ts), or Favorites (the starred ones, favorites.ts), the same list of
  * fewer rows. The player search above the list (Match history's, player_search.tsx) keeps the rows of every player
  * tagged, and of a player whose name or code has what is typed.
- * Newest first unless Best first is picked.
+ * Newest first unless Best first is picked: newest first is every row by its game's date, clips with
+ * their game's highlights (a clip row marked with its kind's icon); best first is the highlights by
+ * score, then the hotkey clips, then the manual clips, each kind under its heading.
  */
 import { currentClipButtons, hotkeyLabel } from "@common/clip_hotkey";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
@@ -205,14 +207,20 @@ export const AllHighlightsPage = React.memo(() => {
       clips = clips.filter(listed);
       manual = manual.filter(listed);
     }
+    // (A game's rows together, in the order they play: two games of the same minute don't mix.)
     const newest = (a: HighlightEntry, b: HighlightEntry) =>
-      (b.date ?? "").localeCompare(a.date ?? "") || a.row.startFrame - b.row.startFrame;
+      (b.date ?? "").localeCompare(a.date ?? "") || a.path.localeCompare(b.path) || a.row.startFrame - b.row.startFrame;
     const score = (e: HighlightEntry) => (e.row.kind === "highlight" ? e.row.score : 0);
     if (searching) {
       highlights = highlights.filter((e) => whos.every((who) => rowHasPlayer(e, who)));
       clips = clips.filter((e) => whos.every((who) => rowHasPlayer(e, who)));
     }
-    highlights.sort(sort === "best" ? (a, b) => score(b) - score(a) || newest(a, b) : newest);
+    if (sort === "newest" && view !== "manual") {
+      // Every kind by its game's date (bug reports #501, #516): clips after all the highlights were
+      // below every game's highlights, so a clip just made was at the very bottom and looked unsaved.
+      return [...highlights, ...clips, ...manual].sort(newest);
+    }
+    highlights.sort((a, b) => score(b) - score(a) || newest(a, b));
     clips.sort(newest);
     return [...highlights, ...clips, ...manual];
   }, [games, sort, view, favorites, shown, whos, searching, manualClips, hiddenGames]);
@@ -333,6 +341,7 @@ export const AllHighlightsPage = React.memo(() => {
             resetKey={view}
             emptyNote={emptyNote}
             showDates={true}
+            byDate={sort === "newest" && view !== "manual"}
             comboName={comboOfManyName}
             headerExtra={
               <>
