@@ -1,11 +1,13 @@
-# Mod Versions: the games and releases on this computer (board card, 2026-12-08: design only)
+# Mod Versions: the games and releases on this computer (board card, 2026-12-08)
 
 A page in Settings, below Add-ons, provisionally named "Mod Versions". It lists every game the launcher installed,
 every release of each that is kept on this computer, and what each takes on disk. A release or a whole game can be
 removed there. It also shows which older releases are here only for old replays, and how they got here. Settings >
 Replays > Older Project+ Versions (`pplus-versions.md` 4) moves here.
 
-Not built. Mockups: `run/design/mod-versions/` (the real Settings window and MUI parts; numbers made up), kit in
+Built (section 4) after the mockups, with one change from them: one row per release (section 2). Code:
+`launcher/src/renderer/pages/settings/mod_versions/`. Mockups: `run/design/mod-versions/` (the real Settings window
+and MUI parts; numbers made up; drawn before the one-row change, so they show a separate set-aside card row), kit in
 `kit/` (copy to `launcher/.scratch-mv`, `npx storybook dev -c .scratch-mv -p 6163 --ci --no-open`,
 `bash shoot.sh m1-page=page`, `WIN_H=1130` for a tall shot).
 
@@ -16,6 +18,7 @@ Not built. Mockups: `run/design/mod-versions/` (the real Settings window and MUI
 | `m3-pplus-only.png` | a Project+-only player: today's Older Project+ Versions, moved |
 | `m4-remove-release.png` | Remove on an older release: the Games page's "Delete X?" Yes / No |
 | `m5-delete-game.png` | Delete locally on a whole game: the same dialog, listing its releases |
+| `built-0-with-aside-card.png` .. `built-3-remove-older.png` | the built page in a launcher build on staging profile a (Project+ with its kept v3.2.0, a test card put aside on v3.1.5 as its own row, Cobalt X, REX Raturdays TE 1.1.1 with Update), a release's Remove, Remove older versions |
 
 ## 1. What is on a player's disk today, and how it got there
 
@@ -50,34 +53,46 @@ kept by an update; it comes back only through a replay. P+ is the other way roun
   - its size, and Remove / Download / Update / a running download's bar ("Downloading {done} / {total}") and Cancel.
 - **Older releases not on this computer** are listed only when the player has replays of them (P+ as today:
   "Not downloaded" + Download; a mod the same). A catalog release nobody here played is not listed.
-- **Project+'s set-aside cards** (`sd (Project+ v3.2.0).raw`) are rows of P+'s card: the file's name, the "SD card"
-  tag, the existing line "Your {0} SD card is kept next to the new one.", size, Remove.
+- **One row per release, whatever it is made of.** A Project+ release's kept files, its replay card and a card of it
+  put aside (`sd (Project+ v3.2.0).raw`) are one row: its size is theirs together and its Remove deletes them all. A
+  card put aside on a release the store keeps gives that release its files (`pplusVersionStates`, once a run, and
+  before a download: only what it lacks is fetched). A card put aside on a release the store does not know is that
+  release's row, with the existing line "Your {0} SD card is kept next to the new one.". The card put aside is not
+  used as the replay card: the replay card is made again from the player's own card whenever that card or the plugin
+  changes, so both stay until the release is removed.
 
 ## 3. Removing
 
 - **A release** (m4): the Games page's own "Delete {name}?" with No / Yes, its title the game and release, its body
-  the release's size and replay count (data, no new words). Its replays stay; playing one asks to download it again.
+  the release's size, replay count and the paths of the cards put aside that go with it (data, no new words). Its
+  replays stay; playing one asks to download it again.
 - **A whole game** (m5): "Delete locally" gives the same dialog for the game, listing every release here. It is
   `Games.remove(id)` (the folder, older releases included; room saves stay, as now).
-- Project+'s newest cannot be removed. A P+ older release's Remove is today's `removePPlusRelease` (files + card).
-- Removing anything while that release's Dolphin runs (a replay playing on it, a game open) is disabled, with the
-  existing "Close Dolphin to change this setting" as the tooltip.
+- Project+'s newest cannot be removed. A P+ older release's Remove is `removePPlusRelease` (files, replay card, cards
+  put aside); a replay Dolphin playing on it is closed first, as before. A mod's older release plays from a copy of
+  its card (`_preparePlusFamilySdCard`), so nothing of it is open while it plays.
+- **Remove older versions** asks with the launcher's ConfirmationModal, listing every older release here.
 
-## 4. What building it needs
+## 4. How it is built
 
-- **Sizes:** main sums each folder (`<games>/<id>`, each `releases/<r>`, `pplus-versions/blobs` per release from its
-  manifest, `cards/<r>`, the set-aside cards). `GamesService.sizes()` / `getPPlusVersions` grow a bytes field. A
-  partial download counts as what is on disk.
-- **How and when a release came:** today nothing records it. `installed.json` of a kept release gets
-  `{ reason: "replay" | "update" | "download" | "import", at }`; `pplus-versions` keeps the same per release in a small
-  `kept.json`, written by `keepReplacedFiles` ("update"), the replay dialog ("replay"), this page's Download, and the
-  import. Releases from before the record have no line (only the "For replays" tag).
-- **Removing a mod's release:** `GamesService.removeRelease(id, release)` (none exists: `remove(id)` deletes the
-  whole game).
-- **Replay counts:** a query over the replay index grouped by P+ release and by mod build -> catalog release.
-- **Set-aside cards:** listed from `<User>/Wii/sd (Project+ *).raw`; removed with the file.
-- **Moving the P+ section:** `PPlusVersionsSetting` leaves Settings > Replays; the replay dialog's "You can remove it in
-  Settings > Replays." points here.
+- **Sizes:** `GamesService.onDisk()` (games.ts): each game's folder without `releases/`, the player's own copy's two
+  files for an `own` game, each kept release's folder. Project+: `getPPlusVersions` gives `currentCardBytes` (the
+  player's card) and `asideCards`; an older release's size is its files no other kept release needs plus its replay
+  card (as before) plus its cards put aside. A download that did not finish counts as what is on disk, with Download
+  to carry it on.
+- **How and when a release came:** a kept mod release's `installed.json` has `reason` ("replay" from the replay dialog,
+  "download" from this page) and `at`. `pplus-versions/kept.json` has `{ reason, at, to? }` per release: "update"
+  from `keepReplacedFiles` (the card update now says from and to), "replay" / "download" from `preparePPlusRelease`
+  (`ensureReplayRelease`'s new `reason`), "import" from a folder or a card put aside. The first way stays;
+  removing the release forgets it. Only "update" and "replay" have a line; releases kept before this have the tag
+  alone.
+- **Removing a mod's release:** `GamesService.removeRelease(id, release)` (a download of it running stops first).
+- **Replay counts:** `GameRepository.versionCounts` (game_build, pplus_release, count) over the whole replay index,
+  mapped to Project+ releases (a replay without one counts as the launcher's) and to catalog releases with
+  `gameOfBuild` + `buildCatalogRelease` (a games.json entry without `catalogRelease` is the catalog's newest).
+- **A download running** shows on its own row (`GameJob.release` names an older release's), with Cancel.
+- **Moved:** `PPlusVersionsSetting` left Settings > Replays (its strings are `ModVersionsMessages` now, unchanged); the
+  replay dialog's disk line points to Settings > Mod Versions.
 
 ## 5. New text (for review)
 
@@ -94,18 +109,18 @@ Everything else on the mockups is an existing string (`ReplaySettingsMessages`, 
 | Head button (optional) | Remove older versions ({size}) |
 | Replay dialog's disk line (changed) | Disk: 2 GB for a copy of {0}'s SD card. You can remove it in Settings > Mod Versions. |
 
-Not drawn, would need words if wanted: a line for a release downloaded from this page or imported from the player's
-own P+ folder (the mockups show those with the tag only).
+Not written, would need words if wanted: a line for a release downloaded from this page or imported from the player's
+own P+ folder or a card put aside (those show the tag alone).
 
-## 6. Open questions
+## 6. Open questions (built with the drawn answer until decided)
 
-1. Placement: its own menu entry under Add-ons (drawn), or a section at the foot of the Add-ons page?
+1. Placement: its own menu entry under Add-ons (built), or a section at the foot of the Add-ons page?
 2. The name: the page also lists Project+ itself; "Mod Versions" or another name?
-3. The "Remove older versions" button: wanted?
+3. The "Remove older versions" button: wanted? (built)
 4. Games the player added themselves (Add game / Add mod folder): their files are theirs, and the Games page's
-   Remove only takes them off the list. List them here with their size (no delete), or leave them out (drawn: out)?
+   Remove only takes them off the list. List them here with their size (no delete), or leave them out (built: out)?
 5. A catalog mod's update: keep the old release for its replays automatically, as P+'s update does (Raturdays: about
-   4 GB each time), or overwrite it as today, so the old release only comes back when a replay asks for it? Drawn:
+   4 GB each time), or overwrite it as today, so the old release only comes back when a replay asks for it? Built:
    as today.
 6. P+'s 2 GB replay card is made without a question when the release's files are already here (kept by the update).
-   With this page showing it, keep that, or ask first?
+   With this page showing it, keep that, or ask first? Built: as today.

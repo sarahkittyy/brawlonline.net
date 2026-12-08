@@ -42,6 +42,7 @@ import type {
   DolphinService,
   PlaybackOverlayFile,
   PlayKey,
+  PPlusPrepareReason,
   RenderRequest,
   ReplayListPlay,
   ReplayPlayChoice,
@@ -127,8 +128,8 @@ const dolphinApi: DolphinService = {
     const { result } = await ipc_getPPlusVersions.renderer!.trigger({});
     return result;
   },
-  async preparePPlusRelease(release: string, importFrom?: string) {
-    const { result } = await ipc_preparePPlusRelease.renderer!.trigger({ release, importFrom });
+  async preparePPlusRelease(release: string, importFrom?: string, reason?: PPlusPrepareReason) {
+    const { result } = await ipc_preparePPlusRelease.renderer!.trigger({ release, importFrom, reason });
     return result;
   },
   async removePPlusRelease(release: string) {

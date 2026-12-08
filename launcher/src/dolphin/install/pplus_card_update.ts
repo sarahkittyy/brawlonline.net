@@ -79,7 +79,7 @@ export async function updateProjectPlusCard({
    * Called with the card (still on `from`) and the paths the update writes or deletes, before
    * anything is: the files of `from` are kept for its replays (pplus_versions.ts keepReplacedFiles).
    */
-  beforeWrite?: (card: string, paths: string[]) => Promise<unknown>;
+  beforeWrite?: (card: string, paths: string[], update: { from: string; to: string }) => Promise<unknown>;
   /** Bytes of the card copied, then files written (as bytes of the update). */
   onProgress?: ByteProgress;
   log?: (message: string) => void;
@@ -95,7 +95,10 @@ export async function updateProjectPlusCard({
 
   if (beforeWrite) {
     try {
-      await beforeWrite(card, [...update.write.map((w) => w.path), ...update.remove]);
+      await beforeWrite(card, [...update.write.map((w) => w.path), ...update.remove], {
+        from: update.from,
+        to: update.to,
+      });
     } catch (err) {
       log(`Keeping ${update.from}'s files failed: ${err instanceof Error ? err.message : String(err)}`);
     }

@@ -68,6 +68,22 @@ export class GameRepository {
     return rows.map((r) => r.game_build ?? null);
   }
 
+  /** Every game counted by the build and the Project+ release it was played on. */
+  static async versionCounts(
+    db: DB,
+  ): Promise<{ gameBuild: string | null; pplusRelease: string | null; count: number }[]> {
+    const rows = await db
+      .selectFrom("game")
+      .select(({ fn }) => ["game.game_build", "game.pplus_release", fn.count<number>("game._id").as("count")])
+      .groupBy(["game.game_build", "game.pplus_release"])
+      .execute();
+    return rows.map((r) => ({
+      gameBuild: r.game_build ?? null,
+      pplusRelease: r.pplus_release ?? null,
+      count: Number(r.count),
+    }));
+  }
+
   /**
    * Search for games with filters and pagination
    *

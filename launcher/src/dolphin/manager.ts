@@ -16,7 +16,7 @@ import { randomUUID } from "crypto";
 import type { MessageBoxOptions } from "electron";
 import { app, BrowserWindow, dialog } from "electron";
 import electronLog from "electron-log";
-import { existsSync } from "fs";
+import fs, { existsSync } from "fs";
 import { mkdir, readdir, rename, rm, rmdir, writeFile } from "fs/promises";
 import { Observable, Subject } from "observable-fns";
 import path from "path";
@@ -80,6 +80,7 @@ import { installProjectPlusBootFiles, missingProjectPlusBootFiles } from "./inst
 import { otherProjectPlusBuild } from "./install/pplus_builds";
 import type { PPlusProgress, PPlusRelease, PPlusTarget } from "./install/pplus_release";
 import {
+  asideProjectPlusCards,
   ensureNetplaySave,
   installProjectPlusFiles,
   missingProjectPlusFiles,
@@ -195,6 +196,8 @@ export class DolphinManager {
   /** Older releases of catalog games kept for replays (games/setup.ts): a replay of one plays on it. */
   gameReleases: (() => Promise<KeptRelease[]>) | null = null;
   private pplusVersionStore: PPlusVersions | null = null;
+  /** Cards put aside whose files were already taken for their release this run (pplusVersionStates). */
+  private readonly asideCardsRead = new Set<string>();
   private netplayDolphinInstance: DolphinInstance | null = null;
   private emissary: (() => EmissaryRecomp) | null = null;
   /** A Brawlback match is on, in Brawlback's own Dolphin (brawlback/setup.ts). */
@@ -2466,7 +2469,7 @@ export class DolphinManager {
         storeDir,
         downloadDir: path.join(storeDir, "downloads"),
         // The release before the update keeps its files for its replays: no download for them later.
-        beforeCardUpdate: (card, paths) => this.pplusVersions().keepReplacedFiles(card, paths),
+        beforeCardUpdate: (card, paths, update) => this.pplusVersions().keepReplacedFiles(card, paths, update),
       };
       const release = this._pplusRelease();
       this.projectPlusInstall = (async () => {
@@ -2680,10 +2683,55 @@ export class DolphinManager {
     return result.image;
   }
 
-  /** Every Project+ release Brawl Online knows and what of it is on this PC. */
-  async pplusVersionStates(): Promise<{ current: string; states: PPlusVersionState[] }> {
+  /**
+   * Every Project+ release Brawl Online knows and what of it is on this PC, the player's card's size, and the cards of
+   * other releases put aside next to it. A card put aside on a release the store keeps gives that release its files
+   * (once a run): its replays then need no download.
+   */
+  async pplusVersionStates(): Promise<{
+    current: string;
+    states: PPlusVersionState[];
+    currentCardBytes: number;
+    asideCards: { release: string; path: string; bytes: number }[];
+  }> {
     const versions = this.pplusVersions();
-    return { current: versions.currentRelease, states: await versions.states() };
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    const asideCards = await asideProjectPlusCards(installation.userFolder);
+    let states = await versions.states();
+    let took = false;
+    for (const aside of asideCards) {
+      const state = states.find((s) => s.release === aside.release);
+      if (!state || state.current || state.filesReady || this.asideCardsRead.has(aside.path)) {
+        continue;
+      }
+      this.asideCardsRead.add(aside.path);
+      took = (await this._takeFilesFromAsideCard(aside.release, aside.path)) || took;
+    }
+    if (took) {
+      states = await versions.states();
+    }
+    const currentCardBytes = await fs.promises.stat(installation.sdCardImage).then(
+      (s) => s.size,
+      () => 0,
+    );
+    return { current: versions.currentRelease, states, currentCardBytes, asideCards };
+  }
+
+  /** Takes `release`'s files from a card of it put aside; whether any were found. Failures are only logged. */
+  private async _takeFilesFromAsideCard(release: string, card: string): Promise<boolean> {
+    const versions = this.pplusVersions();
+    try {
+      const { found, missing } = await versions.importFromCard(release, card);
+      if (found > 0 && missing === 0) {
+        await versions.noteKept(release, { reason: "import", at: new Date().toISOString() });
+      }
+      return found > 0;
+    } catch (err) {
+      log.warn(
+        `Project+ ${release}'s files could not be read from ${card}: ${err instanceof Error ? err.message : err}`,
+      );
+      return false;
+    }
   }
 
   /**
@@ -2692,7 +2740,11 @@ export class DolphinManager {
    */
   async preparePPlusRelease(
     release: string,
-    { importFrom, onProgress }: { importFrom?: string; onProgress?: (p: PrepareProgress) => void } = {},
+    {
+      importFrom,
+      onProgress,
+      reason,
+    }: { importFrom?: string; onProgress?: (p: PrepareProgress) => void; reason?: "replay" | "download" } = {},
   ): Promise<PPlusVersionState> {
     const versions = this.pplusVersions();
     const netplayInstallation = this.getInstallation(DolphinLaunchType.NETPLAY);
@@ -2713,8 +2765,18 @@ export class DolphinManager {
         );
       }
     } else {
+      // A card of that release put aside here has its files: only what it lacks is downloaded.
+      for (const aside of await asideProjectPlusCards(netplayInstallation.userFolder)) {
+        if (aside.release === release) {
+          await this._takeFilesFromAsideCard(release, aside.path);
+        }
+      }
       await versions.download(release, (current, total) => onProgress?.({ phase: "download", current, total }));
     }
+    await versions.noteKept(release, {
+      reason: importFrom ? "import" : reason ?? "replay",
+      at: new Date().toISOString(),
+    });
     // The card now (2 GB copied once), unless a playback Dolphin has it open.
     const running = [...this.playbackReleases.entries()].some(([, r]) => r === release);
     if (!running) {
@@ -2990,6 +3052,14 @@ export class DolphinManager {
       }
     }
     await this.pplusVersions().remove(release);
+    // Its cards put aside go with it: one release, one row in Settings > Mod Versions.
+    for (const aside of await asideProjectPlusCards(this.getInstallation(DolphinLaunchType.NETPLAY).userFolder)) {
+      if (aside.release === release) {
+        await fs.promises.rm(aside.path, { force: true });
+        this.asideCardsRead.delete(aside.path);
+        log.info(`Removed ${aside.path} with Project+ ${release}`);
+      }
+    }
   }
 
   /**

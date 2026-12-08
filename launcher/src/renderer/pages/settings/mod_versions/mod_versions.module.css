@@ -1,0 +1,159 @@
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 20px 0 16px;
+}
+
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+
+.card {
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 25%);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.cardTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+.nameLine {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.muted {
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.note {
+  font-size: 12.5px;
+  opacity: 0.55;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px 9px 66px;
+  border-top: 1px solid rgb(255 255 255 / 6%);
+}
+
+.row:last-child {
+  border-radius: 0 0 8px 8px;
+}
+
+.rowKept {
+  background: rgb(255 183 77 / 3.5%);
+}
+
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.release {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.size {
+  font-size: 13px;
+  opacity: 0.6;
+  min-width: 56px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actions {
+  width: 150px;
+  display: flex;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  border: 1px solid;
+}
+
+.tagLatest {
+  background: rgb(102 187 106 / 16%);
+  color: #81c784;
+  border-color: rgb(129 199 132 / 35%);
+}
+
+.tagPlain {
+  background: rgb(255 255 255 / 6%);
+  color: rgb(255 255 255 / 70%);
+  border-color: rgb(255 255 255 / 15%);
+}
+
+.tagReplays {
+  background: rgb(255 183 77 / 16%);
+  color: #ffb74d;
+  border-color: rgb(255 183 77 / 45%);
+}
+
+.replays {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.progress {
+  margin-top: 6px;
+  max-width: 360px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.lineName {
+  flex: 1;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

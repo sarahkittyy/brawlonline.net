@@ -257,7 +257,7 @@ export type ReplayPlayResult =
 /** `auto`: on the replays' own release when it is ready; `current`: on the launcher's release anyway. */
 export type ReplayPlayChoice = "auto" | "current";
 
-/** An older Project+ release on this PC (Settings > Replays, the replay version dialog). */
+/** An older Project+ release on this PC (Settings > Mod Versions, the replay version dialog). */
 /** A failed prepare says why (`offline`, `card-unknown`, ...: PPlusVersionError's codes). */
 export type PPlusPrepareResult = { ok: true; state: PPlusVersionInfo } | { ok: false; code: string; message: string };
 
@@ -270,6 +270,21 @@ export type PPlusVersionInfo = {
   downloadBytes: number;
   filesBytes: number;
   cardBytes: number;
+  /** How its files came here (pplus_versions.ts `KeptNote`). */
+  kept?: { reason: "update" | "replay" | "download" | "import"; at: string; to?: string };
+};
+
+/** How a prepare was asked for: from a replay (the replay dialog) or Settings > Mod Versions' Download. */
+export type PPlusPrepareReason = "replay" | "download";
+
+/** The Project+ releases on this PC: the launcher's, the older ones, and cards of others put aside. */
+export type PPlusVersionsInfo = {
+  current: string;
+  states: PPlusVersionInfo[];
+  /** The player's own card (on `current`): its size. */
+  currentCardBytes?: number;
+  /** Cards of another release put aside next to the player's (`sd (Project+ v3.2.0).raw`): each is its release's. */
+  asideCards?: { release: string; path: string; bytes: number }[];
 };
 
 export type PPlusPrepareProgressEvent = {
@@ -524,12 +539,13 @@ export interface DolphinService {
   /** Windows: the DLLs that kept this Dolphin from starting (exit 0xC0000135 / 0xC000007B). */
   findMissingDlls(dolphinType: DolphinLaunchType): Promise<MissingDll[]>;
   /** The launcher's Project+ release and the older ones for replays. */
-  getPPlusVersions(): Promise<{ current: string; states: PPlusVersionInfo[] }>;
+  getPPlusVersions(): Promise<PPlusVersionsInfo>;
   /**
    * Gets an older release ready for replays: downloaded, or taken from `importFrom` (a Project+
    * folder or sd.raw of that release on this PC). Progress: PPLUS_PREPARE_PROGRESS events.
+   * `reason`: noted as how its files came (default "replay").
    */
-  preparePPlusRelease(release: string, importFrom?: string): Promise<PPlusPrepareResult>;
+  preparePPlusRelease(release: string, importFrom?: string, reason?: PPlusPrepareReason): Promise<PPlusPrepareResult>;
   removePPlusRelease(release: string): Promise<void>;
   /**
    * `bootGame`: boot P+ even when the Play button is set to open Dolphin only. Not started when the

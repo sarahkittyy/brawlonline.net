@@ -27,9 +27,11 @@ import type {
   CatalogSource,
   GameEntry,
   GameJob,
+  GameOnDisk,
   GamesState,
   InstalledGame,
   KeptRelease,
+  KeptReleaseReason,
   StoreFile,
 } from "./types";
 
@@ -75,6 +77,22 @@ const isDirectory = (dir: string) =>
     () => false,
   );
 
+/** The bytes of the files under `dir` (0 when it is not there). */
+async function dirBytes(dir: string): Promise<number> {
+  let total = 0;
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    total += e.isDirectory()
+      ? await dirBytes(p)
+      : await stat(p).then(
+          (s) => s.size,
+          () => 0,
+        );
+  }
+  return total;
+}
+
 async function sha256File(file: string): Promise<string | null> {
   try {
     return createHash("sha256")
@@ -105,6 +123,9 @@ type InstalledRecord = {
   own?: { launcherPath: string | null; sdPath: string };
   /** The SHA-256 of the catalog's save whose files are in `save/data/`. */
   save?: string;
+  /** An older release kept for replays: why it was got and when (ISO time). */
+  reason?: KeptReleaseReason;
+  at?: string;
 };
 
 export type GamesOptions = {
@@ -329,10 +350,10 @@ export class Games {
    * file and its card, made from the cards here (the game's own, other releases kept) and our store's packs. One
    * download at a time, as `install`; the newest release is `install`'s.
    */
-  installRelease(id: string, release: string): Promise<GamesState> {
+  installRelease(id: string, release: string, reason: KeptReleaseReason = "replay"): Promise<GamesState> {
     const run = this.running.then(
-      () => this.doInstallRelease(id, release),
-      () => this.doInstallRelease(id, release),
+      () => this.doInstallRelease(id, release, reason),
+      () => this.doInstallRelease(id, release, reason),
     );
     this.running = run.catch(() => undefined);
     return run;
@@ -376,13 +397,99 @@ export class Games {
           sdPath,
           ...(record.cardRoot ? { cardRoot: record.cardRoot } : {}),
           ...(record.cardCodes ? { cardCodes: record.cardCodes } : {}),
+          ...(record.reason ? { reason: record.reason } : {}),
+          ...(record.at ? { at: record.at } : {}),
         });
       }
     }
     return out;
   }
 
-  private async doInstallRelease(id: string, release: string): Promise<GamesState> {
+  /** The folders of a game's older releases (whole or not) by release. */
+  private async releaseFolders(id: string): Promise<Map<string, string>> {
+    const dir = path.join(this.folder(id), RELEASES_FOLDER);
+    const out = new Map<string, string>();
+    for (const d of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if (!d.isDirectory()) {
+        continue;
+      }
+      const folder = path.join(dir, d.name);
+      try {
+        const record = JSON.parse(await readFile(path.join(folder, INSTALLED_NAME), "utf8")) as InstalledRecord;
+        if (typeof record.release === "string") {
+          out.set(record.release, folder);
+        }
+      } catch {
+        // not a release's folder
+      }
+    }
+    return out;
+  }
+
+  /** Deletes an older release kept for replays (a download of it running stops first). */
+  async removeRelease(id: string, release: string): Promise<void> {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
+      throw new GamesError("Not a game.");
+    }
+    if (this.job?.id === id && this.job.release === release) {
+      this.cancel();
+      await this.running;
+    }
+    const folder = (await this.releaseFolders(id)).get(release);
+    if (!folder) {
+      return;
+    }
+    await rm(folder, { recursive: true, force: true });
+    this.log(`${id} ${release} (an older release, for replays): its files were deleted from this computer`);
+    await this.emit();
+  }
+
+  /** The games on this computer (whole ones and downloads that did not finish) and what each takes on disk. */
+  async onDisk(): Promise<GameOnDisk[]> {
+    const out: GameOnDisk[] = [];
+    for (const game of await this.installed()) {
+      if (game.missing) {
+        continue;
+      }
+      const record = await this.record(game.id);
+      const own = record?.own;
+      const ownBytes = own
+        ? (await stat(own.sdPath).then(
+            (s) => s.size,
+            () => 0,
+          )) +
+          (own.launcherPath
+            ? await stat(own.launcherPath).then(
+                (s) => s.size,
+                () => 0,
+              )
+            : 0)
+        : 0;
+      const folderBytes = await dirBytes(this.folder(game.id));
+      const releasesBytes = await dirBytes(path.join(this.folder(game.id), RELEASES_FOLDER));
+      const kept = await this.releases(game.id);
+      const folders = await this.releaseFolders(game.id);
+      out.push({
+        id: game.id,
+        name: game.name,
+        release: game.release,
+        bytes: folderBytes - releasesBytes + ownBytes,
+        ...(game.own ? { own: true } : {}),
+        ...(game.partial ? { partial: true } : {}),
+        releases: await Promise.all(
+          kept.map(async (r) => ({
+            release: r.release,
+            bytes: folders.has(r.release) ? await dirBytes(folders.get(r.release)!) : 0,
+            ...(r.reason ? { reason: r.reason } : {}),
+            ...(r.at ? { at: r.at } : {}),
+          })),
+        ),
+      });
+    }
+    return out;
+  }
+
+  private async doInstallRelease(id: string, release: string, reason: KeptReleaseReason): Promise<GamesState> {
     const catalog = await this.readCatalog(true);
     const game = catalog.find((g) => g.id === id);
     if (!game) {
@@ -401,7 +508,7 @@ export class Games {
     this.abort = new AbortController();
     const signal = this.abort.signal;
     this.error = null;
-    this.job = { id, phase: "check", done: 0, total: old.card.bytes };
+    this.job = { id, release, phase: "check", done: 0, total: old.card.bytes };
     await this.emit();
     const started = this.now();
     try {
@@ -417,6 +524,8 @@ export class Games {
         launcherName,
         ...(old.card.root ? { cardRoot: old.card.root } : {}),
         ...(old.cardCodes ? { cardCodes: old.cardCodes } : {}),
+        reason,
+        at: new Date(this.now()).toISOString(),
         complete: false,
       };
       await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify(next, null, 2));
@@ -633,7 +742,9 @@ export class Games {
   }
 
   private setJob(id: string, progress: PackProgress | Omit<GameJob, "id">): void {
-    this.job = { ...progress, id };
+    // (an older release's download stays that release's)
+    const release = this.job?.id === id ? this.job.release : undefined;
+    this.job = { ...progress, id, ...(release ? { release } : {}) };
     // A phase's last step always shows (the throttle dropped it, so the page stayed at 99% while the card was
     // written out).
     void this.emit(progress.total > 0 && progress.done >= progress.total);

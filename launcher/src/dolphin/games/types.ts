@@ -163,13 +163,40 @@ export type KeptRelease = {
   sdPath: string;
   cardRoot?: string;
   cardCodes?: CardCodeset;
+  /** Why it was got and when (ISO time), when that was noted. */
+  reason?: KeptReleaseReason;
+  at?: string;
+};
+
+/** Why an older release was got: for a replay played on it (the replay dialog), or Settings > Mod Versions' Download. */
+export type KeptReleaseReason = "replay" | "download";
+
+/** What a game takes on this computer (Settings > Mod Versions). */
+export type GameOnDisk = {
+  id: string;
+  name: string;
+  release: string;
+  /** Its files (the player's own copy's, for `own`), without its older releases. */
+  bytes: number;
+  own?: boolean;
+  /** A download of it that did not finish. */
+  partial?: boolean;
+  /** Its older releases kept for replays, whole ones only. */
+  releases: { release: string; bytes: number; reason?: KeptReleaseReason; at?: string }[];
 };
 
 /**
  * A download running: `phase` "check" reads the card the launcher has, "download" fetches what differs (or the
  * card packed, from its makers' download), "unpack" unpacks that.
  */
-export type GameJob = { id: string; phase: "check" | "download" | "unpack"; done: number; total: number };
+export type GameJob = {
+  id: string;
+  /** An older release's download (`installRelease`); none for the game's newest. */
+  release?: string;
+  phase: "check" | "download" | "unpack";
+  done: number;
+  total: number;
+};
 
 export type GameEntry = {
   game: CatalogGame;
@@ -200,11 +227,16 @@ export type GamesService = {
   getState(refresh?: boolean): Promise<GamesState>;
   /** Downloads the game, or updates it; resolves when it is whole. Rejects with `cancelled` on a cancel. */
   install(id: string): Promise<GamesState>;
-  /** Downloads an older release of the game beside it (for its replays); the newest is `install`. */
-  installRelease(id: string, release: string): Promise<GamesState>;
+  /** Downloads an older release of the game beside it (for its replays); the newest is `install`. `reason`: noted
+   * (default "replay"). */
+  installRelease(id: string, release: string, reason?: KeptReleaseReason): Promise<GamesState>;
   cancel(): Promise<void>;
   /** Deletes the game's files from this computer. */
   remove(id: string): Promise<void>;
+  /** Deletes an older release of the game kept for replays. */
+  removeRelease(id: string, release: string): Promise<void>;
+  /** The games on this computer and what each takes. */
+  onDisk(): Promise<GameOnDisk[]>;
   openFolder(id: string): Promise<void>;
   onState(handle: (state: GamesState) => void): () => void;
 };

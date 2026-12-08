@@ -4,7 +4,13 @@
 // "anyway": a clip is rendered on its own release or not at all).
 import { buildCatalogRelease } from "@common/online_games";
 import { pplusReleaseLabel } from "@common/pplus_releases";
-import type { RenderJobInfo, RenderResult, ReplayPlayChoice, ReplayPlayResult } from "@dolphin/types";
+import type {
+  PPlusPrepareReason,
+  RenderJobInfo,
+  RenderResult,
+  ReplayPlayChoice,
+  ReplayPlayResult,
+} from "@dolphin/types";
 
 import { installGame, installGameRelease, useGames } from "@/lib/games/use_games";
 
@@ -37,11 +43,13 @@ async function downloadReplayMod(r: Extract<ReplayPlayResult, { status: "unplaya
 
 /**
  * Gets `need.release` ready (asks first). Resolves to `ready`, `current`
- * (the player chose to play on the launcher's release), or `cancel`.
+ * (the player chose to play on the launcher's release), or `cancel`. `reason`: how main notes its
+ * files came (Settings > Mod Versions' Download says "download").
  */
 export async function ensureReplayRelease(
   need: Omit<NeedsFiles, "status">,
   purpose: VersionPurpose = "play",
+  reason: PPlusPrepareReason = "replay",
 ): Promise<"ready" | "current" | "cancel"> {
   const { release, current } = need;
   for (;;) {
@@ -57,7 +65,7 @@ export async function ensureReplayRelease(
     const importFrom = ask.action === "import" ? ask.path : undefined;
     for (;;) {
       showWorking({ release, current, purpose, importing: importFrom != null });
-      const result = await window.electron.dolphin.preparePPlusRelease(release, importFrom);
+      const result = await window.electron.dolphin.preparePPlusRelease(release, importFrom, reason);
       void refreshPPlusVersions();
       if (result.ok) {
         closeReleaseDialog();

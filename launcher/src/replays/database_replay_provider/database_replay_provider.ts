@@ -5,7 +5,15 @@ import { GameRepository } from "@database/repositories/game_repository";
 import { PlayerRepository } from "@database/repositories/player_repository";
 import type { Database, FileRecord, GameRecord, NewFile, NewGame, NewPlayer, PlayerRecord } from "@database/schema";
 import { boolToInt, boolToIntOrNull } from "@database/utils";
-import type { FileResult, GameEnding, MatchReplay, Progress, ReplayPlayer, ReplayProvider } from "@replays/types";
+import type {
+  FileResult,
+  GameEnding,
+  MatchReplay,
+  Progress,
+  ReplayPlayer,
+  ReplayProvider,
+  ReplayVersionCount,
+} from "@replays/types";
 import { STATS_NOT_AVAILABLE } from "@replays/types";
 import type { StadiumStatsType, StatsType } from "@slippi/slippi-js/node";
 import { shell } from "electron";
@@ -308,6 +316,10 @@ export class DatabaseReplayProvider implements ReplayProvider {
 
   async calculateStadiumStats(_fullPath: string): Promise<StadiumStatsType | undefined> {
     return undefined;
+  }
+
+  async versionCounts(): Promise<ReplayVersionCount[]> {
+    return GameRepository.versionCounts(this.db);
   }
 
   async deleteReplays(fileIds: string[]): Promise<void> {

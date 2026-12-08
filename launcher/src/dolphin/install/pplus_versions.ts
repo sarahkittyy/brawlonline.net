@@ -76,6 +76,16 @@ export class PPlusVersionError extends Error {
   }
 }
 
+/** How an older release's files came to be on this PC (Settings > Mod Versions says it under the release). */
+export type KeptReason = "update" | "replay" | "download" | "import";
+export type KeptNote = {
+  reason: KeptReason;
+  /** When (ISO time). */
+  at: string;
+  /** "update": the release the update went to. */
+  to?: string;
+};
+
 /** One release's state on this PC, as Settings and the replay dialogs show it. */
 export type PPlusVersionState = {
   release: string;
@@ -90,6 +100,8 @@ export type PPlusVersionState = {
   /** On disk: its files (only those no other kept release needs) and its card. */
   filesBytes: number;
   cardBytes: number;
+  /** How its files came here, when they are here and that was noted (`kept.json`). */
+  kept?: KeptNote;
 };
 
 export type PrepareProgress = {
@@ -291,6 +303,30 @@ export class PPlusVersions {
     };
   }
 
+  private keptFile(): string {
+    return path.join(this.root, "kept.json");
+  }
+
+  private async keptNotes(): Promise<Record<string, KeptNote>> {
+    return (await readJson<Record<string, KeptNote>>(this.keptFile())) ?? {};
+  }
+
+  /** Notes how `release`'s files came here, unless that is noted already (the first way stays). */
+  async noteKept(release: string, note: KeptNote): Promise<void> {
+    const notes = await this.keptNotes();
+    if (!notes[release]) {
+      await writeAtomic(this.keptFile(), JSON.stringify({ ...notes, [release]: note }, null, 2));
+    }
+  }
+
+  private async forgetKept(release: string): Promise<void> {
+    const notes = await this.keptNotes();
+    if (notes[release]) {
+      delete notes[release];
+      await writeAtomic(this.keptFile(), JSON.stringify(notes, null, 2));
+    }
+  }
+
   private async hasBlob(sha: string): Promise<boolean> {
     return fs.promises.stat(this.blobPath(sha)).then(
       () => true,
@@ -323,9 +359,14 @@ export class PPlusVersions {
 
   /**
    * Keeps the files a card update is about to overwrite or delete (the card is still on the old
-   * release), so that release's replays need no download later. Errors are only logged.
+   * release), so that release's replays need no download later. Errors are only logged. `update`:
+   * the releases it goes from and to (noted as how the old one's files came here).
    */
-  async keepReplacedFiles(card: string, paths: readonly string[]): Promise<number> {
+  async keepReplacedFiles(
+    card: string,
+    paths: readonly string[],
+    update?: { from: string; to: string },
+  ): Promise<number> {
     let kept = 0;
     let image: FatImage | null = null;
     try {
@@ -340,6 +381,9 @@ export class PPlusVersions {
         }
       }
       this.log(`Kept ${kept} files of the Project+ release before the update (for its replays)`);
+      if (kept > 0 && update) {
+        await this.noteKept(update.from, { reason: "update", at: new Date().toISOString(), to: update.to });
+      }
     } catch (err) {
       this.log(`Could not keep the files before the Project+ update: ${err instanceof Error ? err.message : err}`);
     } finally {
@@ -541,7 +585,9 @@ export class PPlusVersions {
       const downloadBytes =
         entry && entry.bytesFromNewest > 0 ? Math.round((entry.downloadFromNewest * raw) / entry.bytesFromNewest) : raw;
       const filesBytes = write.filter((f) => !missing.includes(f)).reduce((s, f) => s + Math.max(f.size, 0), 0);
-      return { ...base, filesReady: missing.length === 0, downloadBytes, filesBytes };
+      const filesReady = missing.length === 0;
+      const kept = filesReady || cardReady ? (await this.keptNotes())[release] : undefined;
+      return { ...base, filesReady, downloadBytes, filesBytes, ...(kept ? { kept } : {}) };
     } catch {
       const entry = this.indexCache?.releases.find((r) => r.release === release);
       return { ...base, filesReady: false, downloadBytes: entry?.downloadFromNewest ?? 0, filesBytes: 0 };
@@ -552,6 +598,7 @@ export class PPlusVersions {
   async remove(release: string): Promise<void> {
     await this.lock.runExclusive(async () => {
       await fs.promises.rm(this.cardDir(release), { recursive: true, force: true });
+      await this.forgetKept(release);
       let mine: ManifestFile[] = [];
       try {
         mine = (await this.plan(release)).write;

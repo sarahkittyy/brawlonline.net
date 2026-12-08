@@ -271,10 +271,11 @@ export default function setupDolphinIpc({ dolphinManager }: { dolphinManager: Do
     return await dolphinManager.pplusVersionStates();
   });
 
-  ipc_preparePPlusRelease.main!.handle(async ({ release, importFrom }) => {
+  ipc_preparePPlusRelease.main!.handle(async ({ release, importFrom, reason }) => {
     try {
       const state = await dolphinManager.preparePPlusRelease(release, {
         importFrom,
+        reason,
         onProgress: ({ phase, current, total }) => {
           void ipc_dolphinEvent
             .main!.trigger({ type: DolphinEventType.PPLUS_PREPARE_PROGRESS, release, phase, current, total })

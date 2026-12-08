@@ -16,8 +16,10 @@ import {
   ipc_gamesGetState,
   ipc_gamesInstall,
   ipc_gamesInstallRelease,
+  ipc_gamesOnDisk,
   ipc_gamesOpenFolder,
   ipc_gamesRemove,
+  ipc_gamesRemoveRelease,
   ipc_gamesState,
 } from "./ipc";
 
@@ -130,9 +132,9 @@ export default function setupGamesIpc({
     }
   });
 
-  ipc_gamesInstallRelease.main!.handle(async ({ id, release }) => {
+  ipc_gamesInstallRelease.main!.handle(async ({ id, release, reason }) => {
     try {
-      return { ok: true as const, state: await games().installRelease(id, release) };
+      return { ok: true as const, state: await games().installRelease(id, release, reason) };
     } catch (err) {
       return {
         ok: false as const,
@@ -154,6 +156,14 @@ export default function setupGamesIpc({
     await games().remove(id);
     return { success: true };
   });
+
+  ipc_gamesRemoveRelease.main!.handle(async ({ id, release }) => {
+    // (a replay plays on a copy of its card, _preparePlusFamilySdCard: nothing of it is open)
+    await games().removeRelease(id, release);
+    return { success: true };
+  });
+
+  ipc_gamesOnDisk.main!.handle(async () => games().onDisk());
 
   ipc_gamesOpenFolder.main!.handle(async ({ id }) => {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {

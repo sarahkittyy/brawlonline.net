@@ -92,7 +92,7 @@ export type PPlusTarget = {
   /** Where the release zip is downloaded to (deleted after extraction). */
   downloadDir: string;
   /** Before a card update writes: the old release's files are kept for its replays (pplus_versions.ts). */
-  beforeCardUpdate?: (card: string, paths: string[]) => Promise<unknown>;
+  beforeCardUpdate?: (card: string, paths: string[], update: { from: string; to: string }) => Promise<unknown>;
 };
 
 export type PPlusMarker = { version: string; sha256: string; installedAt: string };
@@ -171,6 +171,29 @@ export async function setAsideProjectPlusCard(userFolder: string, cardRelease: s
     await fs.promises.rm(launcherDolPath(userFolder, entry), { force: true });
   }
   return kept;
+}
+
+/** A card put aside by setAsideProjectPlusCard: its release (as its name says), where it is, its size. */
+export type AsideProjectPlusCard = { release: string; path: string; bytes: number };
+
+const ASIDE_CARD_NAME = /^sd \(Project\+ ([\w.+-]+)\)(?: \d+)?\.raw$/;
+
+/** The cards setAsideProjectPlusCard put next to the player's (`sd (Project+ v3.2.0).raw`, `... 2.raw`). */
+export async function asideProjectPlusCards(userFolder: string): Promise<AsideProjectPlusCard[]> {
+  const dir = path.dirname(sdCardPath(userFolder));
+  const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
+  const out: AsideProjectPlusCard[] = [];
+  for (const name of names.sort()) {
+    const m = ASIDE_CARD_NAME.exec(name);
+    if (!m) {
+      continue;
+    }
+    const st = await fs.promises.stat(path.join(dir, name)).catch(() => null);
+    if (st?.isFile()) {
+      out.push({ release: m[1], path: path.join(dir, name), bytes: st.size });
+    }
+  }
+  return out;
 }
 
 /** Renames `card` to `<name>.raw` next to it (`<name> 2.raw`, ... when taken); returns the new path. */

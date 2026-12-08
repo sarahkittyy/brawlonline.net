@@ -1165,6 +1165,27 @@ describe("a game listed by its files (card.files)", () => {
     await expect(games.installRelease("rex", "0.9")).rejects.toThrow("not in the list of games");
   });
 
+  it("says what each game and kept release takes and why it was got, and deletes a kept release alone", async () => {
+    const { games, card1, card2 } = await setUp("2");
+    await games.install("rex");
+    await games.installRelease("rex", "1", "download");
+    expect((await games.releases("rex"))[0]).toMatchObject({ release: "1", reason: "download" });
+    expect((await games.releases("rex"))[0].at).toMatch(/^\d{4}-\d\d-\d\dT/);
+    const [disk] = await games.onDisk();
+    expect(disk).toMatchObject({ id: "rex", release: "2", releases: [{ release: "1", reason: "download" }] });
+    // The game's bytes leave its older release out; each release's are its own folder's.
+    expect(disk.bytes).toBeGreaterThanOrEqual(card2.length);
+    expect(disk.bytes).toBeLessThan(card2.length + card1.length);
+    expect(disk.releases[0].bytes).toBeGreaterThanOrEqual(card1.length);
+    await games.removeRelease("rex", "1");
+    expect(await games.releases("rex")).toEqual([]);
+    expect((await games.installed())[0]).toMatchObject({ id: "rex", release: "2" });
+    expect((await games.onDisk())[0].releases).toEqual([]);
+    // Nothing to delete: nothing happens.
+    await games.removeRelease("rex", "1");
+    await expect(games.removeRelease("../rex", "1")).rejects.toThrow("Not a game");
+  });
+
   it("installs from the chunks when its list of files is not what the catalog says", async () => {
     const { games, store, card2 } = await setUp("2", { badList: true });
     await games.install("rex");

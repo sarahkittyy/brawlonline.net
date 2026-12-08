@@ -1,6 +1,6 @@
 // The built-in games' state from main (dolphin/games): what the catalog offers, what is on this computer, and the
 // download running. Other Games and Home's tiles read it; a download goes on in main while the page is closed.
-import type { GamesState } from "@dolphin/games/types";
+import type { GamesState, KeptReleaseReason } from "@dolphin/games/types";
 import log from "electron-log";
 import { create } from "zustand";
 
@@ -56,9 +56,13 @@ export async function installGame(id: string): Promise<boolean> {
  * Downloads an older release of a catalog game beside it, for a replay played on it (the newest is `installGame`).
  * Resolves to whether it is here; a failure is shown as `installGame`'s are.
  */
-export async function installGameRelease(id: string, release: string): Promise<boolean> {
+export async function installGameRelease(
+  id: string,
+  release: string,
+  reason: KeptReleaseReason = "replay",
+): Promise<boolean> {
   try {
-    useGames.setState({ state: await window.electron.games.installRelease(id, release) });
+    useGames.setState({ state: await window.electron.games.installRelease(id, release, reason) });
     return true;
   } catch (err) {
     if (!(err as { cancelled?: boolean }).cancelled) {
@@ -76,6 +80,12 @@ export const cancelGameDownload = () => void window.electron.games.cancel().catc
 
 export async function removeGame(id: string): Promise<void> {
   await window.electron.games.remove(id);
+  await refreshGames(false);
+}
+
+/** Deletes an older release of a catalog game kept for replays. */
+export async function removeGameRelease(id: string, release: string): Promise<void> {
+  await window.electron.games.removeRelease(id, release);
   await refreshGames(false);
 }
 

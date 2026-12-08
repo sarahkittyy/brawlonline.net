@@ -15,6 +15,9 @@ import { PLAYBACK_DOLPHIN_SETTINGS_PATH } from "./dolphin_settings/paths";
 import { PlaybackDolphinSettings } from "./dolphin_settings/playback_dolphin_settings";
 import { GameSettings } from "./game_settings/game_settings";
 import { HelpPage } from "./help_page/help_page";
+import { ModVersionsMessages } from "./mod_versions/mod_versions.messages";
+import { ModVersionsPage } from "./mod_versions/mod_versions_page";
+import { MOD_VERSIONS_PATH } from "./mod_versions/paths";
 import { ReplaySettings } from "./replay_settings/replay_settings";
 import { SettingsPage } from "./settings_page";
 import { SocialSettings } from "./social_settings/social_settings";
@@ -44,6 +47,12 @@ export function createSettingsPage(): { Page: React.ComponentType } {
           name: () => Messages.addons(),
           path: ADDONS_PATH,
           component: <AddonsSettings />,
+        },
+        {
+          // The games and releases on this computer (docs/design/mod-versions.md).
+          name: () => ModVersionsMessages.title(),
+          path: MOD_VERSIONS_PATH,
+          component: <ModVersionsPage />,
         },
         {
           name: () => Messages.social(),

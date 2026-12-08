@@ -11,6 +11,7 @@ import {
   ipc_getReplayHighlights,
   ipc_initializeFolderTree,
   ipc_loadProgressUpdatedEvent,
+  ipc_replayVersionCounts,
   ipc_searchGames,
   ipc_searchPlayers,
   ipc_selectTreeFolder,
@@ -49,6 +50,10 @@ const replayApi: ReplayService = {
   },
   async deleteReplays(fileIds: string[]) {
     await ipc_deleteReplays.renderer!.trigger({ fileIds });
+  },
+  async versionCounts() {
+    const { result } = await ipc_replayVersionCounts.renderer!.trigger({});
+    return result;
   },
   async findReplaysForMatches(matchIds: string[], folders: string[]) {
     const { result } = await ipc_findReplaysForMatches.renderer!.trigger({ matchIds, folders });

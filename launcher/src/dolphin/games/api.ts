@@ -4,8 +4,10 @@ import {
   ipc_gamesGetState,
   ipc_gamesInstall,
   ipc_gamesInstallRelease,
+  ipc_gamesOnDisk,
   ipc_gamesOpenFolder,
   ipc_gamesRemove,
+  ipc_gamesRemoveRelease,
   ipc_gamesState,
 } from "./ipc";
 import type { GamesService } from "./types";
@@ -24,8 +26,8 @@ const gamesApi: GamesService = {
     }
     return result.state;
   },
-  async installRelease(id, release) {
-    const { result } = await ipc_gamesInstallRelease.renderer!.trigger({ id, release });
+  async installRelease(id, release, reason) {
+    const { result } = await ipc_gamesInstallRelease.renderer!.trigger({ id, release, reason });
     if (!result.ok) {
       const err = new Error(result.message);
       (err as Error & { cancelled?: boolean }).cancelled = result.cancelled;
@@ -38,6 +40,13 @@ const gamesApi: GamesService = {
   },
   async remove(id) {
     await ipc_gamesRemove.renderer!.trigger({ id });
+  },
+  async removeRelease(id, release) {
+    await ipc_gamesRemoveRelease.renderer!.trigger({ id, release });
+  },
+  async onDisk() {
+    const { result } = await ipc_gamesOnDisk.renderer!.trigger({});
+    return result;
   },
   async openFolder(id) {
     await ipc_gamesOpenFolder.renderer!.trigger({ id });

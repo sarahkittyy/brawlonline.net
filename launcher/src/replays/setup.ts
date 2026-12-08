@@ -24,6 +24,7 @@ import {
   ipc_getReplayHighlights,
   ipc_initializeFolderTree,
   ipc_loadProgressUpdatedEvent,
+  ipc_replayVersionCounts,
   ipc_searchGames,
   ipc_searchPlayers,
   ipc_selectTreeFolder,
@@ -176,6 +177,11 @@ export default function setupReplaysIpc({
     const { orderBy = { field: "startTime", direction: "desc" }, filters } = options;
 
     return await replayProvider.getAllFilePaths(options.folderPath, orderBy, filters);
+  });
+
+  ipc_replayVersionCounts.main!.handle(async () => {
+    const replayProvider = await replayProviderPromise;
+    return await replayProvider.versionCounts();
   });
 
   ipc_deleteReplays.main!.handle(async ({ fileIds }) => {

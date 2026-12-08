@@ -165,7 +165,7 @@ class MockDolphinClient implements DolphinService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
-  async preparePPlusRelease(_release: string, _importFrom?: string): Promise<PPlusPrepareResult> {
+  async preparePPlusRelease(_release: string, _importFrom?: string, _reason?: string): Promise<PPlusPrepareResult> {
     return { ok: false, code: "offline", message: "Not available in the mock." };
   }
 

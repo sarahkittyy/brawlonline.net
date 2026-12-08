@@ -16,14 +16,4 @@ export const ReplaySettingsMessages = {
   enableNetplayReplays: () => "Enable Netplay Replays",
   enableNetplayReplaysDescription: () => "Save replays for netplay games to the Root Replay Folder.",
   saveReplaysToMonthlySubfolders: (currentDate: string) => "Organize into monthly subfolders (e.g. {0}).",
-
-  olderVersions: () => "Older Project+ Versions",
-  olderVersionsDescription: (current: string) =>
-    "These versions are kept to play replays from older versions, online play is always on Project+ {0}.",
-  noOlderVersions: () => "None yet.",
-  versionName: (version: string) => "Project+ {0}",
-  versionNotDownloaded: () => "Not downloaded",
-  versionUnsupported: () => "Unsupported",
-  getVersion: () => "Download",
-  removeVersion: () => "Remove",
 };

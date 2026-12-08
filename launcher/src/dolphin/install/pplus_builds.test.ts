@@ -8,7 +8,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { PPlusBuild } from "./pplus_builds";
 import { compareVersions, otherProjectPlusBuild, PPLUS_BUILDS, readInfoVersion } from "./pplus_builds";
-import { launcherDolPath, PPLUS_LAUNCHER_DOL_ENTRIES, PPLUS_RELEASE, setAsideProjectPlusCard } from "./pplus_release";
+import {
+  asideProjectPlusCards,
+  launcherDolPath,
+  PPLUS_LAUNCHER_DOL_ENTRIES,
+  PPLUS_RELEASE,
+  setAsideProjectPlusCard,
+} from "./pplus_release";
 
 const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 const info = (version: string) =>
@@ -145,5 +151,20 @@ describe("setAsideProjectPlusCard", () => {
     const kept = await setAsideProjectPlusCard(user, "v3.1.5");
     expect(kept).toBe(path.join(user, "Wii", "sd (Project+ v3.1.5) 2.raw"));
     expect(await fs.promises.readFile(path.join(user, "Wii", "sd (Project+ v3.1.5).raw"), "utf8")).toBe("old card");
+  });
+
+  it("lists the cards kept, each by its release, and nothing else of the folder", async () => {
+    await setAsideProjectPlusCard(user, "v3.1.5");
+    await fs.promises.writeFile(path.join(user, "Wii", "sd.raw"), "second card!");
+    await setAsideProjectPlusCard(user, "v3.1.5");
+    await fs.promises.writeFile(path.join(user, "Wii", "sd.raw"), "card");
+    await setAsideProjectPlusCard(user, "v3.2.0");
+    await fs.promises.writeFile(path.join(user, "Wii", "sd.raw"), "the player's card");
+    await fs.promises.writeFile(path.join(user, "Wii", "sd (backup).raw"), "theirs");
+    expect(await asideProjectPlusCards(user)).toEqual([
+      { release: "v3.1.5", path: path.join(user, "Wii", "sd (Project+ v3.1.5) 2.raw"), bytes: 12 },
+      { release: "v3.1.5", path: path.join(user, "Wii", "sd (Project+ v3.1.5).raw"), bytes: 8 },
+      { release: "v3.2.0", path: path.join(user, "Wii", "sd (Project+ v3.2.0).raw"), bytes: 4 },
+    ]);
   });
 });

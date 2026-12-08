@@ -64,6 +64,10 @@ class MockReplayClient implements ReplayService {
     return;
   }
 
+  async versionCounts() {
+    return [];
+  }
+
   @delayAndMaybeError(SHOULD_ERROR)
   async findReplaysForMatches(_matchIds: string[], _folders: string[]): Promise<Record<string, MatchReplay[]>> {
     return {};

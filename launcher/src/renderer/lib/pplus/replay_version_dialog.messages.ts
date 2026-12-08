@@ -6,7 +6,8 @@ export const ReplayVersionDialogMessages = {
   explainRender: (version: string, current: string) =>
     "You're on Project+ {1}. You can download a small patch to render clips from replays from {0}.",
   download: (size: string) => "Download: {0}",
-  diskSpace: (version: string) => "Disk: 2 GB for a copy of {0}'s SD card. You can remove it in Settings > Replays.",
+  diskSpace: (version: string) =>
+    "Disk: 2 GB for a copy of {0}'s SD card. You can remove it in Settings > Mod Versions.",
   downloadAndPlay: () => "Download and play",
   downloadAndRender: () => "Download and render",
   playAnyway: (current: string) => "Play on {0} anyway",

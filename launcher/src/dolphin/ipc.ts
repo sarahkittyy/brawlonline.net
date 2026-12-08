@@ -12,8 +12,9 @@ import type {
   NetplayLaunchResult,
   PlaybackOverlayFile,
   PlayKey,
+  PPlusPrepareReason,
   PPlusPrepareResult,
-  PPlusVersionInfo,
+  PPlusVersionsInfo,
   RenderJobInfo,
   RenderRequest,
   RenderResult,
@@ -125,15 +126,11 @@ export const ipc_playHighlights = makeEndpoint.main(
   <ReplayPlayResult>_,
 );
 
-export const ipc_getPPlusVersions = makeEndpoint.main(
-  "getPPlusVersions",
-  <EmptyPayload>_,
-  <{ current: string; states: PPlusVersionInfo[] }>_,
-);
+export const ipc_getPPlusVersions = makeEndpoint.main("getPPlusVersions", <EmptyPayload>_, <PPlusVersionsInfo>_);
 
 export const ipc_preparePPlusRelease = makeEndpoint.main(
   "preparePPlusRelease",
-  <{ release: string; importFrom?: string }>_,
+  <{ release: string; importFrom?: string; reason?: PPlusPrepareReason }>_,
   <PPlusPrepareResult>_,
 );
 

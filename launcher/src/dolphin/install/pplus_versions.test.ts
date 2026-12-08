@@ -190,10 +190,25 @@ describe("PPlusVersions", () => {
       "/Project+/pf/fighter/knuckles/FitKnuckles09.pac",
       "/Project+/pf/plugins/Physics.rel",
     ];
-    expect(await versions.keepReplacedFiles(oldCard, paths)).toBe(3);
-    expect((await versions.state("v1.0")).filesReady).toBe(true);
+    expect(await versions.keepReplacedFiles(oldCard, paths, { from: "v1.0", to: "v2.0" })).toBe(3);
+    const state = await versions.state("v1.0");
+    expect(state.filesReady).toBe(true);
+    // How they came: Settings > Mod Versions says so under the release.
+    expect(state.kept).toMatchObject({ reason: "update", to: "v2.0" });
     expect(await versions.download("v1.0")).toBe(0);
     expect(host.requests.filter((r) => r.startsWith("blobs/"))).toHaveLength(0);
+  });
+
+  it("notes how a release's files came, keeps the first way, and forgets it with the release", async () => {
+    await versions.download("v1.0");
+    await versions.noteKept("v1.0", { reason: "replay", at: "2026-12-03T10:00:00.000Z" });
+    await versions.noteKept("v1.0", { reason: "download", at: "2026-12-04T10:00:00.000Z" });
+    expect((await versions.state("v1.0")).kept).toEqual({ reason: "replay", at: "2026-12-03T10:00:00.000Z" });
+    await versions.remove("v1.0");
+    expect((await versions.state("v1.0")).kept).toBeUndefined();
+    await versions.download("v1.0");
+    await versions.noteKept("v1.0", { reason: "download", at: "2026-12-05T10:00:00.000Z" });
+    expect((await versions.state("v1.0")).kept?.reason).toBe("download");
   });
 
   it("takes the files from a Project+ folder of that release on this PC", async () => {

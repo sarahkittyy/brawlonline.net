@@ -9,6 +9,7 @@ import type {
   MatchReplay,
   Progress,
   ReplayPlayer,
+  ReplayVersionCount,
   SearchGamesOptions,
   SearchGamesResult,
 } from "./types";
@@ -24,6 +25,12 @@ export const ipc_searchPlayers = makeEndpoint.main(
 );
 
 export const ipc_getAllFilePaths = makeEndpoint.main("getAllFilePaths", <SearchGamesOptions>_, <string[]>_);
+
+export const ipc_replayVersionCounts = makeEndpoint.main(
+  "replayVersionCounts",
+  <EmptyPayload>_,
+  <ReplayVersionCount[]>_,
+);
 
 export const ipc_initializeFolderTree = makeEndpoint.main(
   "initializeFolderTree",

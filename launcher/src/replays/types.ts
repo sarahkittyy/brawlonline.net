@@ -76,11 +76,16 @@ export type Progress = {
   total: number;
 };
 
+/** How many replays the index has of a build and Project+ release (game.game_build, game.pplus_release). */
+export type ReplayVersionCount = { gameBuild: string | null; pplusRelease: string | null; count: number };
+
 export interface ReplayProvider {
   loadFile(filePath: string): Promise<FileResult>;
   calculateGameStats(fullPath: string): Promise<StatsType | undefined>;
   calculateStadiumStats(fullPath: string): Promise<StadiumStatsType | undefined>;
   deleteReplays(fileIds: string[]): Promise<void>;
+  /** Every indexed replay counted by the build and the Project+ release it was played on. */
+  versionCounts(): Promise<ReplayVersionCount[]>;
   searchReplays(
     folder: string | undefined,
     limit?: number,
@@ -137,6 +142,8 @@ export interface ReplayService {
   calculateGameStats(filePath: string): Promise<{ file: FileResult; stats: StatsType | undefined }>;
   calculateStadiumStats(filePath: string): Promise<{ file: FileResult; stadiumStats: StadiumStatsType | undefined }>;
   deleteReplays(fileIds: string[]): Promise<void>;
+  /** The indexed replays counted by the build and the Project+ release they were played on (Settings > Mod Versions). */
+  versionCounts(): Promise<ReplayVersionCount[]>;
   /**
    * The replays on this computer of each online match (the server's match id: a set's games, a
    * runback), oldest first, with how each game ended, from the replay folders (`folders` and their

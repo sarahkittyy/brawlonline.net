@@ -1,7 +1,7 @@
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { GamesState } from "./types";
+import type { GameOnDisk, GamesState, KeptReleaseReason } from "./types";
 
 export const ipc_gamesGetState = makeEndpoint.main("games_getState", <{ refresh: boolean }>_, <GamesState>_);
 
@@ -13,9 +13,17 @@ export const ipc_gamesInstall = makeEndpoint.main(
 
 export const ipc_gamesInstallRelease = makeEndpoint.main(
   "games_installRelease",
-  <{ id: string; release: string }>_,
+  <{ id: string; release: string; reason?: KeptReleaseReason }>_,
   <{ ok: true; state: GamesState } | { ok: false; cancelled: boolean; message: string }>_,
 );
+
+export const ipc_gamesRemoveRelease = makeEndpoint.main(
+  "games_removeRelease",
+  <{ id: string; release: string }>_,
+  <SuccessPayload>_,
+);
+
+export const ipc_gamesOnDisk = makeEndpoint.main("games_onDisk", <EmptyPayload>_, <GameOnDisk[]>_);
 
 export const ipc_gamesCancel = makeEndpoint.main("games_cancel", <EmptyPayload>_, <SuccessPayload>_);
 
