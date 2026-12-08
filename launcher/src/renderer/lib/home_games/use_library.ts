@@ -4,13 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useGames, watchGames } from "@/lib/games/use_games";
 import { useRoomList } from "@/lib/social/use_room_list";
 import type { GameItem } from "@/pages/home/mods/game_items";
-import { buildGameItems } from "@/pages/home/mods/game_items";
+import { buildGameItems, catalogKey } from "@/pages/home/mods/game_items";
 import { useServices } from "@/services";
 
 import { useGameChips } from "./use_game_chips";
-
-/** Set once Project+ was put first among the stars (the launcher before chips had no such star). */
-const STARS_SEEDED_KEY = "HOME_GAMES_SEEDED";
 
 export type Library = {
   /** Every game of the library (Project+ too), starred first, then by who plays now. */
@@ -24,7 +21,7 @@ export type Library = {
 
 /**
  * The library (docs/design/every-game.md §1): the player's games and the catalog's, with how many play each now,
- * read the way Home > Games reads them. Home's chips are its starred games.
+ * read the way Home > Games reads them. Its stars are the Games page's (Home's chips are CHIP_GAMES).
  */
 export function useLibrary(): Library {
   const { modsService } = useServices();
@@ -71,23 +68,20 @@ export function useLibrary(): Library {
       }),
     [builds, mods.discAlone, mods.roomGames, games, rooms, starred, catalogDisc],
   );
-  // Project+ is a chip from the start, first: the launcher's own game (once; the player may unstar it after).
-  const pplusKey = items.find((i) => i.pplus)?.key;
-  useEffect(() => {
-    if (!pplusKey || localStorage.getItem(STARS_SEEDED_KEY)) {
-      return;
-    }
-    localStorage.setItem(STARS_SEEDED_KEY, "1");
-    const { starred: now, setStarred } = useGameChips.getState();
-    if (!now.includes(pplusKey)) {
-      setStarred([pplusKey, ...now]);
-    }
-  }, [pplusKey]);
   return { items, mods, coversUrl: games?.coversUrl ?? null, catalogDisc };
 }
 
-/** The chips: the starred games of the library, in the order they were starred. */
-export function chipItems(items: readonly GameItem[], starred: readonly string[]): GameItem[] {
+/** The catalog games Home has a chip for, after Project+, in this order. */
+export const CHIP_GAMES = ["vbrawl", "rex", "cobalt-x", "rex-raturdays-te"] as const;
+
+/**
+ * Home's chips: Project+, vBrawl, REX, Cobalt X and REX Raturdays, in that order, for every player whatever they
+ * starred or added (a game the catalog does not have yet shows once it does). Every other game, Brawl's own disc
+ * too, is on the Games page only.
+ */
+export function chipItems(items: readonly GameItem[]): GameItem[] {
   const byKey = new Map(items.map((i) => [i.key, i]));
-  return starred.map((k) => byKey.get(k)).filter((i): i is GameItem => !!i);
+  const pplus = items.find((i) => i.pplus);
+  const mods = CHIP_GAMES.map((id) => byKey.get(catalogKey(id))).filter((i): i is GameItem => !!i);
+  return pplus ? [pplus, ...mods] : mods;
 }

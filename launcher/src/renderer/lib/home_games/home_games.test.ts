@@ -43,9 +43,31 @@ describe("game chips", () => {
     expect(keys(["p"])).toEqual(["p", "rex", "kart", "cobalt"]);
   });
 
-  it("are the starred games in the order they were starred", () => {
-    const items = [item("a"), item("b"), item("c")];
-    expect(chipItems(items, ["c", "a", "missing"]).map((i) => i.key)).toEqual(["c", "a"]);
+  it("are Project+, vBrawl, REX, Cobalt X and REX Raturdays in that order, whatever else is in the library", () => {
+    const items = [
+      item("game:brawl", { name: "Super Smash Bros. Brawl", starred: true }),
+      item("game:kart", { starred: true }),
+      catalog("rex-raturdays-te"),
+      catalog("minus"),
+      catalog("cobalt-x"),
+      catalog("rex"),
+      catalog("vbrawl"),
+      item("game:pplus", { pplus: true }),
+    ];
+    expect(chipItems(items).map((i) => i.key)).toEqual([
+      "game:pplus",
+      "catalog:vbrawl",
+      "catalog:rex",
+      "catalog:cobalt-x",
+      "catalog:rex-raturdays-te",
+    ]);
+    // A game the catalog does not have (yet) is no chip.
+    expect(chipItems(items.filter((i) => i.key !== "catalog:vbrawl")).map((i) => i.key)).toEqual([
+      "game:pplus",
+      "catalog:rex",
+      "catalog:cobalt-x",
+      "catalog:rex-raturdays-te",
+    ]);
   });
 });
 

@@ -26,14 +26,13 @@ import { GameChipsView } from "./game_chips_view";
 const FOLDED_KEY = "HOME_GAMES_FOLDED";
 
 /**
- * Home's game chips (docs/design/every-game.md §1). Always there once the library is read, with the "+" that finds
- * every other game (a player with Project+ alone has its one chip and the "+"). A click ticks or unticks a chip
- * (one stays ticked); a game not on this computer asks "Download?" first, and its download makes it a ticked chip.
+ * Home's game chips (docs/design/every-game.md §1): Project+, vBrawl, REX, Cobalt X and REX Raturdays for everyone,
+ * with the "+" that opens the Games page for every other game. A click ticks or unticks a chip (one stays ticked); a
+ * game not on this computer asks "Download?" first, and its download ticks its chip.
  * A right click: Play offline, and Delete locally (Remove for a game the player added), as the Games page's sidebar.
  */
 export const GameChips = React.memo(function GameChips({ home }: { home: HomeGames }) {
   const setTicked = useGameChips((s) => s.setTicked);
-  const toggleStar = useGameChips((s) => s.toggleStar);
   const navigate = useNavigate();
   const [folded, setFolded] = useLocalStorage(FOLDED_KEY, false);
   const downloads = useChipDownloads(home.library.items);
@@ -63,23 +62,14 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
     }
     await play({ offlineOnly: true, bootGame: true });
   };
-  const add = (kind: "game" | "folder") => {
-    const state: OtherGamesLocationState = { add: kind };
-    navigate(OTHER_GAMES_PATH, { state });
-  };
   const download = (item: GameItem) => {
     const id = item.entry?.game.id;
     if (!id) {
       return;
     }
-    // A chip of its own, ticked beside the others: its download shows there.
-    const { starred, ticked } = useGameChips.getState();
-    if (!starred.includes(item.key)) {
-      toggleStar(item.key);
-    }
-    const chips = keys.includes(item.key) ? keys : [...keys, item.key];
-    if (!ticked.includes(item.key)) {
-      setTicked(tickedAfter(chips, home.ticked, item.key));
+    // Ticked beside the others: its download shows on its chip.
+    if (!home.ticked.includes(item.key)) {
+      setTicked(tickedAfter(keys, home.ticked, item.key));
     }
     void installGame(id);
   };
@@ -88,17 +78,14 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
       <GameChipsView
         chips={chips}
         ticked={home.ticked}
-        library={home.library.items}
         coversUrl={home.library.coversUrl}
         downloads={downloads}
         folded={folded}
         onFold={setFolded}
         onTick={(key) => setTicked(tickedAfter(keys, home.ticked, key))}
-        onStar={(item) => toggleStar(item.key)}
         onDownload={download}
         onChipMenu={(item, x, y) => setMenu({ item, x, y })}
-        onAddFolder={() => add("folder")}
-        onAddGame={() => add("game")}
+        onOpenGames={() => navigate(OTHER_GAMES_PATH)}
       />
       <GameChipMenu
         at={menu}

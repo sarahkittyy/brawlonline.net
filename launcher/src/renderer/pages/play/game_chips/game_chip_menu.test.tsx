@@ -46,13 +46,10 @@ describe("GameChipMenu", () => {
       <GameChipsView
         chips={[{ item: pplus, label: "Project+" }]}
         ticked={["game:pplus"]}
-        library={[pplus]}
         coversUrl={null}
         onTick={vi.fn()}
-        onStar={vi.fn()}
         onChipMenu={onChipMenu}
-        onAddFolder={vi.fn()}
-        onAddGame={vi.fn()}
+        onOpenGames={vi.fn()}
       />,
     );
     fireEvent.contextMenu(getByTestId("game-chip-game:pplus"), { clientX: 40, clientY: 50 });

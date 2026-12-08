@@ -1,21 +1,14 @@
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import CreateNewFolderOutlinedIcon from "@mui/icons-material/CreateNewFolderOutlined";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import HourglassEmptyRoundedIcon from "@mui/icons-material/HourglassEmptyRounded";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
-import SearchIcon from "@mui/icons-material/Search";
-import StarBorderRoundedIcon from "@mui/icons-material/StarBorderRounded";
-import StarRoundedIcon from "@mui/icons-material/StarRounded";
-import Button from "@mui/material/Button";
-import ClickAwayListener from "@mui/material/ClickAwayListener";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 
 import { ShellMessages } from "@/app/shell/shell.messages";
-import { CodesMessages } from "@/pages/home/mods/codes.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { playersOf } from "@/pages/home/mods/game_items";
@@ -44,8 +37,6 @@ export type GameChipsViewProps = {
   chips: readonly ChipGame[];
   /** The ticked chips' keys. */
   ticked: readonly string[];
-  /** Every game of the library, for the "+" panel. */
-  library: readonly GameItem[];
   coversUrl: string | null;
   /** The games of the library whose files are not here and whole, by key (absent: here, or nothing to get). */
   downloads?: Readonly<Record<string, ChipDownload>>;
@@ -53,15 +44,12 @@ export type GameChipsViewProps = {
   folded?: boolean;
   onFold?: (folded: boolean) => void;
   onTick: (key: string) => void;
-  onStar: (item: GameItem) => void;
   /** Gets a game's files (a "needed" one, after its "Download?"). */
   onDownload?: (item: GameItem) => void;
   /** A chip's right click (its game, where the pointer was): its menu (game_chip_menu.tsx). */
   onChipMenu?: (item: GameItem, x: number, y: number) => void;
-  onAddFolder: () => void;
-  onAddGame: () => void;
-  /** Opens the panel at once (stories, tests). */
-  initialOpen?: boolean;
+  /** The "+": every other game, on the Games page. */
+  onOpenGames: () => void;
 };
 
 /** The fold arrow's width and the gap before it: the chips' line has that much less room. */
@@ -85,21 +73,11 @@ function downloadStyle(on: boolean, color: string, dl: ChipDownload | undefined)
 }
 
 /**
- * The download's own mark at a chip's or list row's end: its icon, the percent, or the wait's hourglass.
+ * The download's own mark at a chip's end: its icon, the percent, or the wait's hourglass.
  * On a chip (`held`) it keeps the room of its widest, so the chip is as wide whichever it shows, and `hidden`
  * keeps that room under the chip's "Download?".
  */
-const DownloadMark = ({
-  dl,
-  bytes,
-  held,
-  hidden,
-}: {
-  dl: ChipDownload;
-  bytes?: boolean;
-  held?: boolean;
-  hidden?: boolean;
-}) =>
+const DownloadMark = ({ dl, held, hidden }: { dl: ChipDownload; held?: boolean; hidden?: boolean }) =>
   held ? (
     <span className={styles.markHold} style={hidden ? { visibility: "hidden" } : undefined} aria-hidden={hidden}>
       <DownloadMark dl={dl} />
@@ -111,52 +89,36 @@ const DownloadMark = ({
   ) : (
     <span className={styles.count}>
       <DownloadRoundedIcon />
-      {bytes && dl.bytes != null && dl.bytes > 0 ? ModsMessages.megabytes(dl.bytes) : null}
     </span>
   );
 
 /**
- * The game chips (docs/design/every-game.md §1):
- * the player's starred games, each ticked or not; the ticked ones are what Home's searches and rooms are about.
- * The "+" at the row's left edge opens into one panel over the row: the search where the + was, every game of
- * the library with its star (a star adds or removes a chip), and the library's two Add buttons (2026-12-06).
+ * The game chips (docs/design/every-game.md §1): Project+, vBrawl, REX, Cobalt X and REX Raturdays (chipItems), each
+ * ticked or not; the ticked ones are what Home's searches and rooms are about. The "+" at the row's left edge opens
+ * the Games page, where every other game is.
  *
  * A game not on this computer is grey with the download mark: its first click asks "Download?", the second
- * downloads it (and makes it a ticked chip); while it downloads its chip fills from the left. The arrow at the right
+ * downloads it (and ticks its chip); while it downloads its chip fills from the left. The arrow at the right
  * end (there only when the chips take more than one line) folds them into one line of their pictures.
  */
 export const GameChipsView = ({
   chips,
   ticked,
-  library,
   coversUrl,
   downloads = {},
   folded = false,
   onFold,
   onTick,
-  onStar,
   onDownload,
   onChipMenu,
-  onAddFolder,
-  onAddGame,
-  initialOpen = false,
+  onOpenGames,
 }: GameChipsViewProps) => {
-  const [open, setOpen] = useState(initialOpen);
-  const [search, setSearch] = useState("");
-  /** The "Download?" showing: a chip's (`chip:<key>`) or the panel's row's (`row:<key>`). */
+  /** The chip whose "Download?" shows. */
   const [armed, setArmed] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   /** The chips as they are take more than the line has. */
   const [wraps, setWraps] = useState(false);
-  useEffect(() => {
-    if (open) {
-      input.current?.focus();
-    } else {
-      setSearch("");
-    }
-  }, [open]);
   useLayoutEffect(() => {
     const bar = barRef.current;
     const measure = measureRef.current;
@@ -170,19 +132,15 @@ export const GameChipsView = ({
     observer.observe(measure);
     return () => observer.disconnect();
   }, []);
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q ? library.filter((item) => item.name.toLowerCase().includes(q)) : library;
-  }, [library, search]);
   const compact = folded && wraps;
 
   /** A click on a game not here: the first asks, the second downloads. */
-  const askOrDownload = (item: GameItem, where: "chip" | "row") => {
-    if (armed === `${where}:${item.key}`) {
+  const askOrDownload = (item: GameItem) => {
+    if (armed === item.key) {
       setArmed(null);
       onDownload?.(item);
     } else {
-      setArmed(`${where}:${item.key}`);
+      setArmed(item.key);
     }
   };
 
@@ -190,7 +148,7 @@ export const GameChipsView = ({
     const on = ticked.includes(item.key);
     const playing = playersOf(item);
     const dl = downloads[item.key];
-    const asking = !measure && armed === `chip:${item.key}` && dl?.kind === "needed";
+    const asking = !measure && armed === item.key && dl?.kind === "needed";
     const fill = fillOf(color);
     const style = dl ? downloadStyle(on, fill, dl) : on ? { backgroundColor: fill, borderColor: fill } : undefined;
     const iconOnly = compact && !measure;
@@ -210,7 +168,7 @@ export const GameChipsView = ({
         tabIndex={measure ? -1 : undefined}
         aria-pressed={measure ? undefined : on}
         aria-label={iconOnly ? label : undefined}
-        onClick={measure ? undefined : () => (dl?.kind === "needed" ? askOrDownload(item, "chip") : onTick(item.key))}
+        onClick={measure ? undefined : () => (dl?.kind === "needed" ? askOrDownload(item) : onTick(item.key))}
         onBlur={asking ? () => setArmed(null) : undefined}
         onContextMenu={
           measure || !onChipMenu
@@ -262,14 +220,12 @@ export const GameChipsView = ({
   return (
     <div className={styles.bar} ref={barRef}>
       <div className={clsx(styles.row, compact && styles.oneLine)} data-testid="game-chips">
-        <Tooltip title={open ? "" : PlayButtonsMessages.otherGamesTooltip()} placement="top" disableInteractive={true}>
+        <Tooltip title={PlayButtonsMessages.otherGamesTooltip()} placement="top" disableInteractive={true}>
           <button
             type="button"
             className={styles.add}
-            onClick={() => setOpen(true)}
+            onClick={onOpenGames}
             aria-label={PlayButtonsMessages.otherGamesTooltip()}
-            aria-haspopup="dialog"
-            aria-expanded={open}
             data-testid="game-chips-add"
           >
             <AddRoundedIcon />
@@ -301,105 +257,6 @@ export const GameChipsView = ({
         <span className={styles.add} />
         {chips.map((c) => chip(c, true))}
       </div>
-      {open && (
-        <ClickAwayListener
-          onClickAway={() => {
-            setOpen(false);
-            setArmed(null);
-          }}
-        >
-          <div
-            className={styles.panel}
-            role="dialog"
-            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-            data-testid="game-chips-panel"
-          >
-            <label className={styles.search}>
-              <SearchIcon />
-              <input
-                ref={input}
-                value={search}
-                placeholder={CodesMessages.search()}
-                onChange={(e) => setSearch(e.target.value)}
-                aria-label={CodesMessages.search()}
-                maxLength={64}
-              />
-            </label>
-            <div className={styles.list}>
-              {shown.map((item) => {
-                const playing = playersOf(item);
-                const dl = downloads[item.key];
-                const needed = dl?.kind === "needed";
-                const asking = needed && armed === `row:${item.key}`;
-                return (
-                  <div key={item.key} className={clsx(styles.gameRow, needed && styles.absent)}>
-                    <button
-                      type="button"
-                      className={styles.game}
-                      onClick={() => (needed ? askOrDownload(item, "row") : onStar(item))}
-                      aria-pressed={needed ? undefined : item.starred}
-                      data-testid={`game-chips-star-${item.key}`}
-                    >
-                      <GameArt item={item} coversUrl={coversUrl} size={26} className={styles.art} />
-                      <span className={styles.name}>{item.pplus ? "Project+" : item.name}</span>
-                      {playing > 0 && (
-                        <span className={styles.count}>
-                          <PersonOutlineIcon />
-                          {playing}
-                        </span>
-                      )}
-                      {asking ? (
-                        <span className={styles.ask}>{ModsMessages.downloadAsk()}</span>
-                      ) : (
-                        dl && <DownloadMark dl={dl} bytes={true} />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.star}
-                      onClick={() => onStar(item)}
-                      aria-pressed={item.starred}
-                      tabIndex={-1}
-                      data-testid={`game-chips-staricon-${item.key}`}
-                    >
-                      {item.starred ? (
-                        <StarRoundedIcon className={styles.starOn} />
-                      ) : (
-                        <StarBorderRoundedIcon className={styles.starOff} />
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            <div className={styles.foot}>
-              <Button
-                size="small"
-                color="inherit"
-                startIcon={<CreateNewFolderOutlinedIcon />}
-                onClick={() => {
-                  setOpen(false);
-                  onAddFolder();
-                }}
-              >
-                {ModsMessages.addFolder()}
-              </Button>
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<AddRoundedIcon />}
-                onClick={() => {
-                  setOpen(false);
-                  onAddGame();
-                }}
-              >
-                {ModsMessages.addBuild()}
-              </Button>
-            </div>
-          </div>
-        </ClickAwayListener>
-      )}
     </div>
   );
 };

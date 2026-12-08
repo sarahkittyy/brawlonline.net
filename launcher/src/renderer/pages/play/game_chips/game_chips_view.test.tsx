@@ -18,7 +18,6 @@ const item = (key: string, name: string, over: Partial<GameItem> = {}): GameItem
 
 const pplus = item("game:pplus", "Project+ v3.2.1", { pplus: true, inGame: 40, inQueue: 2 });
 const rex = item("catalog:rex", "REX", { inGame: 6 });
-const kart = item("game:kart", "Mario Kart Wii (USA)", { starred: false, inGame: 3 });
 
 const view = (over: Partial<Parameters<typeof GameChipsView>[0]> = {}) => {
   const props = {
@@ -27,12 +26,9 @@ const view = (over: Partial<Parameters<typeof GameChipsView>[0]> = {}) => {
       { item: rex, label: "REX", color: "#7b55bc" },
     ],
     ticked: ["game:pplus"],
-    library: [pplus, rex, kart],
     coversUrl: null,
     onTick: vi.fn(),
-    onStar: vi.fn(),
-    onAddFolder: vi.fn(),
-    onAddGame: vi.fn(),
+    onOpenGames: vi.fn(),
     ...over,
   };
   return { props, ...render(<GameChipsView {...props} />) };
@@ -53,21 +49,10 @@ describe("GameChipsView", () => {
     expect(props.onTick).toHaveBeenCalledWith("game:pplus");
   });
 
-  it("opens the + into the library with stars, a search and the two Add buttons", () => {
-    const { getByTestId, queryByTestId, getByRole, getByText, props } = view();
-    expect(queryByTestId("game-chips-panel")).toBeNull();
+  it("opens the Games page from the +", () => {
+    const { getByTestId, props } = view();
     fireEvent.click(getByTestId("game-chips-add"));
-    const panel = getByTestId("game-chips-panel");
-    expect(panel.querySelectorAll("[data-testid^=game-chips-star-]")).toHaveLength(3);
-    // A star adds or removes the chip.
-    fireEvent.click(getByTestId("game-chips-star-game:kart"));
-    expect(props.onStar).toHaveBeenCalledWith(kart);
-    // The search narrows the list by name.
-    fireEvent.change(getByRole("textbox"), { target: { value: "kart" } });
-    expect(panel.querySelectorAll("[data-testid^=game-chips-star-]")).toHaveLength(1);
-    fireEvent.click(getByText("Add mod folder"));
-    expect(props.onAddFolder).toHaveBeenCalled();
-    expect(queryByTestId("game-chips-panel")).toBeNull();
+    expect(props.onOpenGames).toHaveBeenCalled();
   });
 
   it("fills a ticked chip without a colour of its own with the accent, as the coloured ones are", () => {
@@ -76,33 +61,15 @@ describe("GameChipsView", () => {
     expect(chip.style.backgroundColor).toBe("var(--accent-primary)");
   });
 
-  it("asks before a game not here is downloaded, and shows a download's percent on its chip", () => {
-    const onDownload = vi.fn();
-    const cobalt = item("catalog:cobalt-x", "Cobalt X", { starred: false });
-    const { getByTestId, props, rerender } = view({
-      library: [pplus, rex, cobalt],
-      downloads: { "catalog:cobalt-x": { kind: "needed", bytes: 7 * 1024 ** 3 } },
-      onDownload,
+  it("shows a download's percent on its chip", () => {
+    const cobalt = item("catalog:cobalt-x", "Cobalt X");
+    const { getByTestId } = view({
+      chips: [
+        { item: pplus, label: "Project+" },
+        { item: cobalt, label: "Cobalt X", color: "#058eaf" },
+      ],
+      downloads: { "catalog:cobalt-x": { kind: "running", fill: 0.42 } },
     });
-    fireEvent.click(getByTestId("game-chips-add"));
-    const row = getByTestId("game-chips-star-catalog:cobalt-x");
-    expect(row.textContent).toBe("Cobalt X7.0 GB");
-    fireEvent.click(row);
-    expect(row.textContent).toBe("Cobalt XDownload?");
-    expect(onDownload).not.toHaveBeenCalled();
-    fireEvent.click(row);
-    expect(onDownload).toHaveBeenCalledWith(cobalt);
-    // Its star stars it without a download.
-    fireEvent.click(getByTestId("game-chips-staricon-catalog:cobalt-x"));
-    expect(props.onStar).toHaveBeenCalledWith(cobalt);
-    rerender(
-      <GameChipsView
-        {...props}
-        chips={[...props.chips, { item: cobalt, label: "Cobalt X", color: "#058eaf" }]}
-        library={[pplus, rex, cobalt]}
-        downloads={{ "catalog:cobalt-x": { kind: "running", fill: 0.42 } }}
-      />,
-    );
     expect(getByTestId("game-chip-catalog:cobalt-x").textContent).toBe("Cobalt X42%");
   });
 

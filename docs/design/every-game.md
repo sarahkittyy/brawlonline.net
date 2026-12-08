@@ -20,15 +20,17 @@ Windows, Linux and macOS.
     (rooms) and Play (the client-side search of `play-anything.md`).
 - **What a game can do** (`capabilities`) comes from its kind and its games-table entry (`modes`), never
   from its name. A feature a game cannot do is not shown for it.
-- **Chips** are the player's starred games (the same stars as the library's). The **ticked** chips are the
+- **Chips** are the same five games for every player, in this order: Project+, vBrawl, REX, Cobalt X and REX
+  Raturdays (`use_library.ts` `chipItems`; 2026-12-08, replacing the player's stars), whatever they starred or added;
+  one the catalog does not have yet shows once it does. Every other game (Brawl's own disc, Brawl Minus, games the
+  player added, ...) is on the Games page only. The library's stars only order the Games page. The **ticked** chips are the
   filter: Home's searches and rooms, the Leaderboard (one at a time), Match history, Spectate.
   - One ticked game: the launcher takes its look and name ("REX Online"), its Launch, its ladder, its rooms
     (what PR #87's switcher did, now chosen with a chip).
   - Several ticked: each Play row covers the ticked games that have that search (their pictures beside it);
     the rooms list shows every ticked game's rooms, each with its picture.
-  - A player who only has Project+ sees today's Home: one game, no chips.
-- **The "+" chip** sits at the row's left edge and opens into one panel: the search box where the + was,
-  the library with stars (a star adds or removes a chip), and "Add mod folder" / "Add game" (Sarah, round 3).
+- **The "+" chip** sits at the row's left edge and opens the Games page (2026-12-08; it was a panel of the library
+  with stars that added or removed chips, round 3).
 
 ## 2. One plugin for every build
 

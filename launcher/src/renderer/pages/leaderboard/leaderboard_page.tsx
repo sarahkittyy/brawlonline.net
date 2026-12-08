@@ -67,7 +67,7 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
   const { backendService } = useServices();
   const myUid = useAccount((s) => s.user?.uid);
   const myCode = useAccount((s) => s.userData?.playKey?.connectCode);
-  // One game's ladder at a time (docs/design/every-game.md §1): the starred games that have Ranked, as chips; first
+  // One game's ladder at a time (docs/design/every-game.md §1): Home's chip games that have Ranked, as chips; first
   // the client's game (Home's one ticked game), else Project+'s.
   const { game: clientGame } = useOnlineGame();
   const home = useHomeGames();

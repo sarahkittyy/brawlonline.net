@@ -25,24 +25,23 @@ export type HomeGames = {
 };
 
 /**
- * Home's games (docs/design/every-game.md §1): the chips (starred games) and the ticked ones. One ticked plugin game
- * is the game the whole client plays (Settings `onlineGame`, which PR #87's switcher set: its name, which build Play
- * starts, its ladder); with a machine game alone, or several ticked, the client stays on Project+.
+ * Home's games (docs/design/every-game.md §1): the chips (chipItems: the same games for everyone) and the ticked
+ * ones. One ticked plugin game is the game the whole client plays (Settings `onlineGame`, which PR #87's switcher
+ * set: its name, which build Play starts, its ladder); with several ticked, the client stays on Project+.
  */
 export function useHomeGames(): HomeGames {
   const library = useLibrary();
-  const starred = useGameChips((s) => s.starred);
   const tickedKeys = useGameChips((s) => s.ticked);
   const serverModes = useRoomList().query.data?.gameModes;
   const chips = useMemo(
     () =>
-      chipItems(library.items, starred).map((item): HomeGame => {
+      chipItems(library.items).map((item): HomeGame => {
         const caps = gameCaps(item, serverModes);
         // Project+ has the launcher's own colour; a mod its games-table theme colour; other games the accent.
         const color = item.pplus ? DEFAULT_THEME_COLOR : caps.online?.themeColor;
         return { item, label: chipLabel(item), caps, ...(color ? { color } : {}) };
       }),
-    [library.items, starred, serverModes],
+    [library.items, serverModes],
   );
   const ticked = useMemo(
     () =>
