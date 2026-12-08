@@ -974,6 +974,12 @@ pub struct Layout {
     /// player's (left) x, y, the other's (right) x, y, and their scale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sss_cards: Option<[f32; 5]>,
+    /// The room's own lines on the character select (the host's, the ruleset and the set): their
+    /// colour (r, g, b, 0..255; white without it), 1 to have the ruleset line as a column of short
+    /// lines at the bar's room play place (0: one line across), and that column's text size (0:
+    /// the line's own).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub css_text: Option<[f32; 5]>,
 }
 
 impl Layout {
@@ -985,6 +991,7 @@ impl Layout {
             && self.css_bar.as_ref().map_or(true, |v| ok(v))
             && self.css_buttons.as_ref().map_or(true, |rows| rows.iter().all(|r| ok(r)))
             && self.sss_cards.as_ref().map_or(true, |v| ok(v))
+            && self.css_text.as_ref().map_or(true, |v| ok(v) && v[..3].iter().all(|c| (0.0..=255.0).contains(c)))
     }
 }
 

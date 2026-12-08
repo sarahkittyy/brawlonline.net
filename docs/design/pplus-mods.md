@@ -240,6 +240,19 @@ launcher never starts a mod in one (section 4).
     on the left, about 60 px clear of the first stage tile.
     LAYOUT grew by this group from 0xD0 to 0xE4 bytes; Dolphin writes a group only into a
     LAYOUT that holds it, so an older plugin keeps P+'s place.
+  - `cssText` (r, g, b, column, column text size; 2026-12-08): the room's own lines on the
+    character select, the host's ("Host: name", for the host "A: open/close / Hold A: kick") and
+    the ruleset with the set or the stage choice. P+'s are white, the ruleset line one line
+    across the gap between the grid and the cards (`cssBar` [10..12]). Cobalt's grid has a 7th
+    row there, which covered the line; vBrawl's (Brawl's) grid reaches the cards too, and its art
+    is white, so the white host lines could not be read. With column 1 the ruleset line is a
+    column of short lines ("Ruleset:", its name, "Bo3:", the score, or the stage choice),
+    left-aligned in `cssBar` [10]..[11] from [12], here under the host's lines in the empty strip
+    left of the grid; a line wider than the column is narrowed to fit. Cobalt: white, the column
+    at the host's x (-905..-690), y 170, text size 0.6. vBrawl: black (0, 0, 0), the column to
+    -720 (short of the grid's shadow), size 0.5. LAYOUT grew from 0xE4 to 0xF8 bytes, as with
+    `sssCards`: an older Dolphin (or the recomp's core until its bump) leaves the plugin's white
+    one-line default.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
   back with its recent matches after a restart) is the id, empty for P+. The match history
   carries it (`game`), the room list carries a mod room's id and name (`game`, `gameName`), and

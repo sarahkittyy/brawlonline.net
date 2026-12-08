@@ -16,6 +16,8 @@ namespace Layout {
                                     -318.0f, 330.0f, 158.0f, 378.0f, -640.0f, -395.0f, 0.0f,
                                     -905.0f, -690.0f, 95.0f, -817.0f, 260.0f, 348.0f, 1.0f};
     static const float PPLUS_SSS_CARDS[5] = {-29.4f, 0.0f, 30.0f, 0.0f, 0.92f};
+    // The room's lines on the character select: white, the ruleset line one line across.
+    static const float PPLUS_CSS_TEXT[5] = {255.0f, 255.0f, 255.0f, 0.0f, 0.0f};
     // Into LAYOUT when the plugin is loaded, long before Dolphin writes a build's own there (on
     // the menus, once mm has answered).
     struct Init {
@@ -23,6 +25,7 @@ namespace Layout {
         {
             memcpy(PPOM::g_block.layout.sssLine, PPLUS, sizeof(PPLUS));
             memcpy(PPOM::g_block.layout.sssCards, PPLUS_SSS_CARDS, sizeof(PPLUS_SSS_CARDS));
+            memcpy(PPOM::g_block.layout.cssText, PPLUS_CSS_TEXT, sizeof(PPLUS_CSS_TEXT));
         }
     };
     static Init s_init;

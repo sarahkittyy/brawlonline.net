@@ -392,9 +392,13 @@ def room_status_layout(g: Game) -> tuple[int, int, bool]:
     return v >> 24, want, "cssBar" not in layout["set"]
 
 
-def create_room(g: Game) -> None:
+def create_room(g: Game, layout: dict | None = None) -> None:
+    """Create Room from the main menu. `layout`: groups of a build's LAYOUT (games.json `layout`)
+    over the build's own, written before the character select is made, as Dolphin writes them."""
     g.steps("until muMenuMain 3000", "wait 60")
     g.sim = sim = roomsim.RoomSim(g.c)
+    if layout:
+        sim.layout = {**sim.layout, **layout}
     g.wait(60)
     g.tap("A")
     g.wait(60)
@@ -1276,6 +1280,41 @@ def test_room_play_line_long_names(play_game: Game) -> None:
     create_room(g)
     long_set_line(g)
     g.shot("20-long-ruleset-16x9")
+
+
+# P+'s bar with the room's ruleset line moved into the column left of the grid, under the host's
+# lines (games.json cssBar [10..12], as Cobalt's and vBrawl's), and LAYOUT's cssText: dark text,
+# the ruleset line as a column at text size 0.5 (vBrawl's).
+COLUMN_LAYOUT = {"cssBar": [-318, 330, 158, 378, -640, -395, 0, -905, -690, 95, -905, -720, 170, 1.0],
+                 "cssText": [0, 0, 0, 1, 0.5]}
+
+
+def test_room_play_line_as_a_column(play_game: Game) -> None:
+    """A build whose character grid covers the ruleset line (Cobalt, vBrawl; board card,
+    2026-12-08) has it as a column of short lines under the host's lines: "Ruleset:", the name,
+    "Bo3:" and the score, or the stage choice, each on a line of its own (online_menu.cpp
+    roomButtons, LAYOUT cssText [3])."""
+    g = play_game
+    g.c.game_bridge_config(enabled=False)
+    create_room(g, COLUMN_LAYOUT)
+    layout = ppom.read_layout(g.c, g.sim.b)
+    assert "cssText" in layout["set"] and layout["cssText"][3] == 1.0, layout
+    view = RoomPlayView(g)
+    g.wait(30)
+    assert view.line() == "Ruleset:\nP+ default\nLoser picks the stage", view.line()
+    sim = g.sim
+    sim.name = LONG_NAMES[0]
+    r = sim.room
+    r.members[0].name = LONG_NAMES[0]
+    sim.add_player(1, LONG_NAMES[1])
+    r.ruleset_name, r.ruleset_code, r.best_of = LONG_RULESET, "NQRBTW", 3
+    r.set_on, r.score, r.sides = True, [1, 0], [0, 1]
+    g.wait(40)
+    g.hand_to(20.0, 12.0, tol=0.5)
+    g.wait(10)
+    want = "Ruleset:\n" + LONG_RULESET + "\nBo3:\n%s 1 - 0 %s" % LONG_NAMES
+    assert view.line() == want, view.line()
+    g.shot("21-ruleset-column")
 
 
 KANA_NAMES = ("にゃwにゃ", "サクラサクラサクラサクラサクラ")

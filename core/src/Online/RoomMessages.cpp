@@ -126,7 +126,8 @@ GameBuild::Layout ParseLayout(const picojson::object& o)
                          Group{"cardPlates", L::CARD_PLATES, L::CARD_PLATES_AT, 3, 1},
                          Group{"cssBar", L::CSS_BAR, L::CSS_BAR_AT, 14, 1},
                          Group{"cssButtons", L::CSS_BUTTONS, L::CSS_BUTTONS_AT, 28, 4},
-                         Group{"sssCards", L::SSS_CARDS, L::SSS_CARDS_AT, 5, 1}})
+                         Group{"sssCards", L::SSS_CARDS, L::SSS_CARDS_AT, 5, 1},
+                         Group{"cssText", L::CSS_TEXT, L::CSS_TEXT_AT, 5, 1}})
   {
     std::array<float, 28> values{};
     const picojson::value* group = Find(l, g.key);

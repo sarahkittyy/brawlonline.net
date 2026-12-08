@@ -291,10 +291,11 @@ async fn a_room_takes_only_its_own_build() {
     // (Cobalt's place for the stage select's turn line; a P+ game is told none.)
     assert_eq!(hello["type"], "hello-resp");
     assert_eq!(hello["gameAlive"], true);
-    // Cobalt's own places: the turn line under the legend, Brawl's own cards.
+    // Cobalt's own places: the turn line under the legend, Brawl's own cards, the room's ruleset
+    // line as a column under the host's lines (its grid covers P+'s place).
     assert_eq!(hello["layout"]["sssLine"][0], 220.0);
     assert_eq!(hello["layout"]["cardPlates"].as_array().map(Vec::len), Some(3));
-    assert!(hello["layout"].get("cssBar").is_none());
+    assert_eq!(hello["layout"]["cssText"][3], 1.0);
     let (mut b, hello) = OnlineClient::connect(stack.mm_addr, &creds(&u[1].1), "0.1.0").unwrap();
     assert_eq!(hello, json!({"type": "hello-resp", "gameAlive": true}));
     let (mut c, _) = OnlineClient::connect_as_game(stack.mm_addr, &creds(&u[2].1), "0.1.0", COBALT).unwrap();

@@ -7,7 +7,7 @@
 // numbers, and Dolphin writes them into PPOM's LAYOUT (ppom.h). So a build with other art needs
 // no change here: its places are data of its entry.
 //
-// The five groups, each P+'s unless the build's entry has it (in the units each is used in). They
+// The six groups, each P+'s unless the build's entry has it (in the units each is used in). They
 // are PPOM's LAYOUT itself (ppom.h Layout: no second copy; the plugin's memory is the Network
 // heap's, which the biggest costumes need too): layout.cpp puts P+'s there when the plugin is
 // loaded, and Dolphin writes the build's own over the groups its entry has:
@@ -24,9 +24,17 @@
 //                     (right) stand, x y each, and their scale, in the stage select's units
 //                     (sss_portraits.cpp). P+'s are beside its stage preview; a build whose
 //                     stage icons are there has its own
+//   g_cssText         the room's own lines on the character select (the host's / "Hold A: kick",
+//                     the ruleset and the set): their colour (r g b, 0..255; P+'s white), whether
+//                     the ruleset line is a column of short lines (1: the ruleset's name and the
+//                     set each on lines of their own, left-aligned in g_cssPlaces [10] .. [11] from
+//                     [12]; 0: P+'s one line across, two when long) and that column's text size (0:
+//                     the line's own). A build whose grid covers the line or whose art is light
+//                     has its own (online_menu.cpp roomButtons)
 #include "ppom.h"
 #define g_sssLine (PPOM::g_block.layout.sssLine)
 #define g_cardPlates (PPOM::g_block.layout.cardPlates)
 #define g_cssPlaces (PPOM::g_block.layout.cssBar)
 #define g_cssTextButtons (PPOM::g_block.layout.cssButtons)
 #define g_sssCards (PPOM::g_block.layout.sssCards)
+#define g_cssText (PPOM::g_block.layout.cssText)

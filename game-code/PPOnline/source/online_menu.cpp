@@ -1757,15 +1757,17 @@ namespace OnlineMenu {
 }
 namespace OnlineMenu {
     static const float* cssPlace() { return g_cssPlaces; }
-    // The row's values as last laid out: a change re-attaches and reprints the windows.
-    static float s_placeSeen[14];
+    // The row's values as last laid out, and the room's lines' colour and column (g_cssText): a
+    // change re-attaches and reprints the windows.
+    static float s_placeSeen[14 + 5];
     static bool cssPlaceChanged()
     {
         const float* p = cssPlace();
         bool changed = false;
-        for (int i = 0; i < 14; i++) {
-            if (s_placeSeen[i] != p[i]) changed = true;
-            s_placeSeen[i] = p[i];
+        for (int i = 0; i < 14 + 5; i++) {
+            float v = i < 14 ? p[i] : g_cssText[i - 14];
+            if (s_placeSeen[i] != v) changed = true;
+            s_placeSeen[i] = v;
         }
         return changed;
     }
@@ -3473,6 +3475,19 @@ namespace OnlineMenu {
     static const int ROOM_PLAY_FIT = 900;
     static const float ROOM_PLAY_SCALE2 = 0.5f, ROOM_PLAY_LINES = 17.0f;
     static char s_playPrinted[200];
+    // A build whose character grid reaches down to that line (Cobalt's, vBrawl's: board card,
+    // 2026-12-08) has it as a column under the host's lines instead (g_cssText [3]): "Ruleset:",
+    // the ruleset's name, "Bo3:" and the set's score, or the stage choice, each a line of its own,
+    // left-aligned from cssPlace() [10] .. [11], its first line at [12]. A line wider than the
+    // column is narrowed by the window to fit.
+    static const float ROOM_COLUMN_SCALE = 0.6f, ROOM_COLUMN_LINES = 25.0f, ROOM_COLUMN_HALF = 12.0f;
+    static bool roomPlayColumn() { return g_cssText[3] != 0.0f; }
+    // The room's lines' colour (g_cssText [0..2]: P+'s white; a build with light art has a dark one).
+    static u8 roomTextColour(int i)
+    {
+        float v = g_cssText[i];
+        return v <= 0.0f ? 0 : v >= 255.0f ? 0xFF : (u8)v;
+    }
 
     // The room's Teams setting as ROOM_TEAMS takes it: 0 off, 1 the rainbow team battle, 2 the
     // teams' costumes, 3 RANDOM (the rainbow one with teams mm deals), 4 RANDOM in the teams'
@@ -3526,7 +3541,7 @@ namespace OnlineMenu {
             ws->scaleX = ws->scaleY = ROOM_HOST_SCALE * place[13];
             ws->lineSpace = 30.0f * place[13];
             m->setAlignMode(ROOM_HOST_WINDOW, MuMsg::Align_Left);
-            m->setFontColor(ROOM_HOST_WINDOW, 0xFF, 0xFF, 0xFF, 0xFF);
+            m->setFontColor(ROOM_HOST_WINDOW, roomTextColour(0), roomTextColour(1), roomTextColour(2), 0xFF);
             s.roomBtnPrinted[0][0] = 1;   // not printed yet
             ((AttachFn)0x800B8C90)(m, ROOM_PLAY_WINDOW, mdl, 0, size);
             WindowSetting* wp = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * ROOM_PLAY_WINDOW);
@@ -3535,8 +3550,8 @@ namespace OnlineMenu {
             wp->y1 = mid + ROOM_PLAY_HALF * place[13] + place[12];
             wp->y2 = mid - ROOM_PLAY_HALF * place[13] + place[12];
             wp->scaleX = wp->scaleY = ROOM_PLAY_SCALE * place[13];
-            m->setAlignMode(ROOM_PLAY_WINDOW, MuMsg::Align_Center);
-            m->setFontColor(ROOM_PLAY_WINDOW, 0xFF, 0xFF, 0xFF, 0xFF);
+            m->setAlignMode(ROOM_PLAY_WINDOW, roomPlayColumn() ? MuMsg::Align_Left : MuMsg::Align_Center);
+            m->setFontColor(ROOM_PLAY_WINDOW, roomTextColour(0), roomTextColour(1), roomTextColour(2), 0xFF);
             s_playPrinted[0] = 1;
             s.roomBtnsShown = true;
         }
@@ -3559,7 +3574,27 @@ namespace OnlineMenu {
         char line[200];
         float scale = ROOM_PLAY_SCALE;
         bool two = false;
-        if (nl) {
+        int columnLines = 0;
+        if (roomPlayColumn()) {
+            // The column: a break after "Ruleset:" and after the set's "BoN:" (cssLine's two lines).
+            int n = 0;
+            columnLines = play[0] ? 1 : 0;
+            for (const char* q = play; *q && n < (int)sizeof(line) - 2; q++) {
+                line[n++] = *q;
+                bool label = *q == ':' && q[1] == ' ' &&
+                             ((q - play == 7 && play[0] == 'R') ||   // ("Ruleset: ", cssLine's start)
+                              (nl && q > nl && q - nl <= 4 && nl[1] == 'B' && nl[2] == 'o'));
+                if (label) {
+                    line[n++] = '\n';
+                    q++;   // (the space after it)
+                    columnLines++;
+                } else if (*q == '\n') {
+                    columnLines++;
+                }
+            }
+            line[n] = 0;
+            scale = g_cssText[4] > 0.0f ? g_cssText[4] : ROOM_COLUMN_SCALE;
+        } else if (nl) {
             int a = (int)(nl - play);
             memcpy(line, play, a);
             strcpy(line + a, "   ");
@@ -3581,8 +3616,16 @@ namespace OnlineMenu {
             const float k = cssPlace()[13];   // (the build's text size in these windows)
             float mid = (s.windowY1 + s.windowY2) * 0.5f + cssPlace()[12];
             float half = (two ? ROOM_PLAY_HALF * 2.0f : ROOM_PLAY_HALF) * k;
-            wp->y1 = mid + half;
-            wp->y2 = mid - half;
+            if (columnLines) {
+                // (the first line stays where it is as lines come and go: the window grows down)
+                float space = ROOM_COLUMN_LINES * k * scale / ROOM_COLUMN_SCALE;
+                wp->y1 = mid + ROOM_COLUMN_HALF * k + space * (float)(columnLines - 1);   // (y grows down)
+                wp->y2 = mid - ROOM_COLUMN_HALF * k;
+                wp->lineSpace = space;
+            } else {
+                wp->y1 = mid + half;
+                wp->y2 = mid - half;
+            }
             wp->scaleX = wp->scaleY = scale * k;
             if (two) wp->lineSpace = ROOM_PLAY_LINES * k;
             m->printf(ROOM_PLAY_WINDOW, "%s", line);

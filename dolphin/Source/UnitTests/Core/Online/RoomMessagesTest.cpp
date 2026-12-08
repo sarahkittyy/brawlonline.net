@@ -603,6 +603,12 @@ TEST(RoomMessages, OtherMessages)
   EXPECT_FLOAT_EQ(m.layout.values[L::SSS_CARDS_AT + 2], 40.5f);
   EXPECT_FLOAT_EQ(m.layout.values[L::SSS_CARDS_AT + 4], 0.7f);
   EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"sssCards": [1, 2, 3]}})").layout.set, 0u);
+  // The room's lines on the character select: dark, the ruleset line a column (2026-12-08).
+  m = Parse(R"({"type": "hello-resp", "layout": {"cssText": [0, 0, 0, 1, 0.5]}})");
+  EXPECT_EQ(m.layout.set, L::CSS_TEXT);
+  EXPECT_FLOAT_EQ(m.layout.values[L::CSS_TEXT_AT + 3], 1.0f);
+  EXPECT_FLOAT_EQ(m.layout.values[L::CSS_TEXT_AT + 4], 0.5f);
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"cssText": [0, 0, 0, 1]}})").layout.set, 0u);
   m = Parse(R"({"type": "hello-resp", "error": "Update to 0.2.1 to play online.", "latestVersion": "0.2.1"})");
   EXPECT_EQ(m.error, "Update to 0.2.1 to play online.");
   EXPECT_EQ(m.latest_version, "0.2.1");

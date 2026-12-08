@@ -386,7 +386,9 @@ mod tests {
         let cobalt = g.get("cobalt-1.34").layout.clone().unwrap();
         assert_eq!(cobalt.sss_line, Some([220.0, -137.0, 540.0, -177.0, 0.8]));
         assert_eq!(cobalt.card_plates, Some([-22.6, 14.5, 4.3]));
-        assert!(cobalt.css_bar.is_none() && cobalt.css_buttons.is_none());
+        // Its bar is P+'s but for the room's ruleset line, a column under the host's lines.
+        assert_eq!(cobalt.css_bar.map(|b| b[10]), Some(-905.0));
+        assert!(cobalt.css_buttons.is_none());
         assert!(g.get("pex-1.8").layout.is_none() && g.get("").layout.is_none());
         // REX's own stage select header and bar, its buttons as words, P+'s card; its own launcher.
         let rex = g.get("rex-0.5").layout.clone().unwrap();
@@ -395,6 +397,11 @@ mod tests {
         // Ranked's stage select cards beside REX's full-width stage page; P+'s for Cobalt.
         assert_eq!(rex.sss_cards.map(|c| c[4]), Some(0.52));
         assert!(cobalt.sss_cards.is_none());
+        // The room's ruleset line as a column under the host's lines where the grid covers it
+        // (Cobalt), dark on vBrawl's light art; P+'s one white line for REX.
+        assert_eq!(cobalt.css_text.map(|t| t[3]), Some(1.0));
+        assert_eq!(g.get("vbrawl-v4").layout.clone().unwrap().css_text.map(|t| t[0]), Some(0.0));
+        assert!(rex.css_text.is_none());
         assert!(g.get("rex-0.5").own_launcher && !g.get("cobalt-1.34").own_launcher);
         // one plugin for every build (game-code/PPOnline/include/variant.h): an older table's file name is ignored
         let named = r#"{"games": [{"id": "pplus", "name": "P+", "folder": "Project+", "plugin": "rex"}]}"#;
@@ -410,6 +417,7 @@ mod tests {
         };
         assert!(bad(r#"{"sssLine": [1, 2, 3, 4]}"#) && bad(r#"{"cardPlates": [1, 2, 1e9]}"#) && bad(r#"{"row": 1}"#));
         assert!(bad(r#"{"sssCards": [1, 2, 3, 4]}"#) && !bad(r#"{"sssCards": [-36.7, -6, 37, -6, 0.52]}"#));
+        assert!(bad(r#"{"cssText": [300, 0, 0, 1, 0]}"#) && !bad(r#"{"cssText": [0, 0, 0, 1, 0.5]}"#));
         assert!(!bad(r#"{"cardPlates": [1, 2, 3]}"#));
         assert_eq!(g.get("").id, "pplus");
         assert_eq!(g.get("gone-9.9").id, "pplus");
