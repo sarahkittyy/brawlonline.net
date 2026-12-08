@@ -235,9 +235,9 @@ launcher never starts a mod in one (section 4).
     REX's stage page runs the width of the screen, so there each card covered the grid's outer
     columns; its cards are in the strips beside the grid at scale 0.52 (REX Raturdays has REX's
     stage select, same numbers). vBrawl's strike page reaches the right card's place (its
-    Battlefield tile was under the card): its right card is further right (36.0) and both are
-    at 0.7, which is what fits between that tile and the screen's edge (its card is Brawl's,
-    with the controller icon left of the plate).
+    Battlefield tile was under the card) and leaves the left third of the screen empty: both
+    cards stand there side by side at full size (-31.6 and -16.4, scale 0.92), this player's
+    on the left, about 60 px clear of the first stage tile.
     LAYOUT grew by this group from 0xD0 to 0xE4 bytes; Dolphin writes a group only into a
     LAYOUT that holds it, so an older plugin keeps P+'s place.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
