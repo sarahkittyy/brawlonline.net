@@ -191,7 +191,10 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 ### 4.7 EmissaryRecomp
 
 The same flow in the recomp, with its own switch from a snapshot: §6 (the switch and its check are built; its
-`Engine::AtMenus` / `SwitchGame` are not yet).
+`Engine::AtMenus` / `SwitchGame` are not yet). Its pinned core (`brawl_online.lock`, 68627b363) also predates the
+list, the games button and the switch (5c72d971b, 8933904d7; the new core file SearchGames is not in its fetch list).
+So with Play on EmissaryRecomp, Play with several games keeps the launcher-side search (every-game.md §6) and the
+player waits in the launcher, as before (f19dabee2).
 
 ## 5. Open questions and risks
 
