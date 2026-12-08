@@ -214,6 +214,7 @@ const LaunchButton = ({ home }: { home: HomeGames }) => {
         picked={chip.item.key}
         onPick={pick}
         onClose={() => setAnchor(null)}
+        footnote={MyRankingMessages.launchGameTraining()}
         testId="launch-game-menu"
       />
     </>

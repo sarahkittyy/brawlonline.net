@@ -1,6 +1,7 @@
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import Divider from "@mui/material/Divider";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import React from "react";
@@ -22,7 +23,8 @@ export type GamePickItem = {
 
 /**
  * The menu of a split button's game part (Launch, Create room): one game per line with its picture, the picked one
- * checked. Picking only picks: the button's own part does the rest.
+ * checked. Picking only picks: the button's own part does the rest. A footnote, when given, closes the menu under a
+ * separator (Launch's: what its game is also used for).
  */
 export const GamePickMenu = ({
   anchor,
@@ -30,6 +32,7 @@ export const GamePickMenu = ({
   picked,
   onPick,
   onClose,
+  footnote,
   testId,
 }: {
   anchor: HTMLElement | null;
@@ -37,6 +40,7 @@ export const GamePickMenu = ({
   picked: string | null;
   onPick: (key: string) => void;
   onClose: () => void;
+  footnote?: string;
   testId?: string;
 }) => (
   <Menu
@@ -78,5 +82,11 @@ export const GamePickMenu = ({
         )}
       </MenuItem>
     ))}
+    {footnote && <Divider />}
+    {footnote && (
+      <li className={styles.footnote} data-testid="game-pick-footnote">
+        {footnote}
+      </li>
+    )}
   </Menu>
 );

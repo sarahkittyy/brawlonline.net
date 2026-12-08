@@ -32,7 +32,8 @@ Windows, Linux and macOS.
     is kept on this computer (`HOME_LAUNCH_GAME`); a game not here starts downloading and Launch waits for it. The
     button's own part switches the client to that game and starts it. Project+ until another is picked; the ticks
     never change it (2026-12-08: it had followed the client's game, so it said "Launch Cobalt 1.34" with Project+
-    ticked).
+    ticked). The menu ends under a separator with a footnote that this game is the one of the training room the
+    player waits in before matchmaking (`PlayPageMessages.launchGameTraining`).
   - Create room with several games ticked: its picture and an arrow are one part of the button (the label is the
     other) and open the ticked games, one per line with the rules its room starts with (`roomRulesName`). The pick
     is kept (`HOME_ROOM_GAME`) while that game stays ticked, else the ticked plugin game the client plays, the first
