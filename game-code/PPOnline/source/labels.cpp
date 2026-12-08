@@ -17,6 +17,7 @@
 // Drawing allocates nothing for long: two masks from the Network heap, freed at once. The texture
 // copies the menus keep come from copyBlock and are freed before fighters load (bug #75).
 #include <OS/OSCache.h>
+#include <OS/OSError.h>
 #include <gf/gf_heap_manager.h>
 #include <gf/gf_memory_pool.h>
 #include <memory.h>
@@ -703,9 +704,41 @@ namespace Labels {
 
     bool holdsCopies() { return s_numCopies > 0; }
 
+    // Whether `p` is still one of the Network heap's blocks: gfMemoryPool's blocks from its sentinel
+    // (pool +0x20), each {+0 the pool, +4 its size with the 0x20-byte header} (harness/ppharness
+    // brawl.py, test_plugin_pool.py). Vanilla Brawl's scMemoryChange makes the menus' heaps again,
+    // the Network heap with them (vBrawl V4: same place, new blocks) before releaseMenuCopies runs
+    // on that scene's first frame, so the copies are gone with it and their "headers" are whatever
+    // the new blocks put there. Freeing one then read a header that isn't one: "gfPoolFree Error"
+    // twice on Dolphin, a wild read through it that ended EmissaryRecomp. P+'s Memory.asm keeps the
+    // Network heap across scenes, so there every copy is still a block.
+    static bool isNetworkBlock(void* p)
+    {
+        const HeapInfo& info = g_HeapInfos[Heaps::Network];
+        u32 start = (u32)info.m_memoryPool, end = start + info.m_size;
+        u32 want = (u32)p - 0x20;
+        if (!isPtr(start) || !isPtr(end - 4) || want < start || want >= end) return false;
+        u32 a = *(u32*)(start + 0x20);
+        if (a < start || a + 0x20 > end) return false;
+        if (*(u32*)(a + 4) == 0) a += 0x20;
+        for (int n = 0; n < 4096 && a + 8 <= end && *(u32*)a == start; n++) {
+            if (a == want) return true;
+            u32 size = *(u32*)(a + 4);
+            if (size < 0x20 || size > end - a) return false;
+            a += size;
+        }
+        return false;
+    }
+
     void releaseCopies()
     {
-        for (int i = 0; i < s_numCopies; i++) free(s_copies[i]);
+        for (int i = 0; i < s_numCopies; i++) {
+            if (isNetworkBlock(s_copies[i])) {
+                free(s_copies[i]);
+            } else {
+                OSReport("[PPOnline] menu copy %08x: the Network heap was made again, not freed\n", (u32)s_copies[i]);
+            }
+        }
         s_numCopies = 0;
     }
 

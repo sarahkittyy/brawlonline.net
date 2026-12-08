@@ -82,12 +82,27 @@ namespace BootMenu {
     static const u32 EXPANSION_CODESET_START = 0x80550010;
     static const u32 EXPANSION_CODESET_END = 0x80560000;
 
+    // The main code list (NETPLAY.GCT / RSBE01.GCT at gc.txt's codeliststart, 0x80566528 on every
+    // build of P+'s framework; it ends at 0x80580000 on P+, 0x80597800 on REX and vBrawl V4).
+    // vBrawl V4 has BootToCSS there, not in NETBOOST.GCT: scanning only the expansion codeset left
+    // it at the Versus CSS its boot goes to, where nothing online ever starts (the launcher's Play,
+    // rooms and Direct wait for the menus; a replay or a spectated game waits for an idle CSS of
+    // its mode), in Dolphin and EmissaryRecomp alike.
+    static const u32 MAIN_CODESET_START = 0x80566528;
+    static const u32 MAIN_CODESET_END = 0x80597800;
+
     static bool pplusBootsToCss()
     {
-        for (u32 addr = EXPANSION_CODESET_START; addr + 6 * 4 <= EXPANSION_CODESET_END; addr += 4) {
-            if (bootToCssDefaultAt(addr)) return true;
+        static int s_found = -1;   // the codes are in place before sqBoot: look once
+        if (s_found >= 0) return s_found != 0;
+        s_found = 0;
+        for (u32 addr = EXPANSION_CODESET_START; addr + 6 * 4 <= EXPANSION_CODESET_END && !s_found; addr += 4) {
+            if (bootToCssDefaultAt(addr)) s_found = 1;
         }
-        return false;
+        for (u32 addr = MAIN_CODESET_START; addr + 6 * 4 <= MAIN_CODESET_END && !s_found; addr += 4) {
+            if (bootToCssDefaultAt(addr)) s_found = 1;
+        }
+        return s_found != 0;
     }
 
     // What BootToCSS v5.4 passes from sqBoot: its default case (sqVsMelee, 0) and the cases of a
