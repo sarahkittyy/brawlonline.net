@@ -19,7 +19,10 @@ import { ModsMessages as Messages } from "./mods.messages";
 import styles from "./mods.module.css";
 
 const DISC_FILTERS = [
-  { name: "Wii and GameCube disc images", extensions: ["iso", "rvz", "wbfs", "gcz", "ciso", "wia", "gcm", "nkit.iso"] },
+  {
+    name: "Wii and GameCube games",
+    extensions: ["iso", "rvz", "wbfs", "gcz", "ciso", "wia", "gcm", "nkit.iso", "wad"],
+  },
 ];
 const DOL_FILTERS = [{ name: "Launchers", extensions: ["dol", "elf"] }];
 const SD_FILTERS = [{ name: "SD card images", extensions: ["raw", "img"] }];
