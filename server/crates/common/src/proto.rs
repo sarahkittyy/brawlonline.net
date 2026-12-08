@@ -163,6 +163,12 @@ pub struct Search {
     /// 2v2, with `avoid`: the match whose connect failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<String>,
+    /// Unranked and Ranked (ours, `docs/design/game-switch.md` §4.2): the other builds of the game
+    /// this search plays too, by their keys (as [`CreateTicket::game`]); the ticket's own `game` is
+    /// the one it runs, its training game. A pair found in another of them ends the ticket with
+    /// [`GetTicketResp::play_in`]. Empty: that game alone (every client before the field).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub games: Vec<String>,
 }
 
 /// `create-ticket-resp`, server → client. An `error` is shown in-game.
@@ -234,6 +240,24 @@ pub struct GetTicketResp {
     /// teams shuffle). A pair that queued together is on one team in every split.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub splits: Option<Vec<Vec<u8>>>,
+    /// A search of several games (`Search::games`) found its opponent in another game than the
+    /// one it runs (ours, `docs/design/game-switch.md` §4.2): the ticket ends, and the two are held
+    /// for each other in that game for a while; the game switches to it and searches there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub play_in: Option<PlayIn>,
+}
+
+/// [`GetTicketResp::play_in`]: where the found pair plays.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayIn {
+    /// The game's key, as the ticket named it in `search.games`.
+    pub game: String,
+    /// What players read ("Cobalt X 1.34").
+    pub name: String,
+    /// The opponent, for the character select's line.
+    pub opponent_name: String,
+    pub opponent_code: String,
 }
 
 /// A room's set as its session starts it (ours; Dolphin's `Online/SetFormat.h` `Format` and

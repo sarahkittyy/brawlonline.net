@@ -127,8 +127,8 @@ use common::db::{MmUser, NetEventKind, QueueSearchRecord, SpeedCheckRecord, Spee
 use common::net::{ip_key, sanitize_lan_addr, to_v4};
 use common::playkey::PlayKeySecret;
 use common::proto::{
-    clamp_error, parse_client_message, ClientMessage, CreateTicket, CreateTicketResp, GetTicketResp, Mode, Player,
-    Rank, GET_TICKET_RESP,
+    clamp_error, parse_client_message, ClientMessage, CreateTicket, CreateTicketResp, GetTicketResp, Mode, PlayIn,
+    Player, Rank, GET_TICKET_RESP,
 };
 use common::ratelimit::{RateLimiter, Window};
 use common::rooms::{
@@ -406,6 +406,9 @@ pub enum Input {
 
 /// How long an IPv6 probe's address is kept: a ticket waits at most `ticket_ttl` (600 s by
 /// default) for its match, and a Brawl Mods session probes again every 15 s.
+/// The most games one search of several games plays besides its own (`search.games`).
+const MAX_SEARCH_GAMES: usize = 8;
+
 const IPV6_SEEN_TTL: Duration = Duration::from_secs(900);
 /// At most this many tokens at once (a probe for a new one is dropped while it is full).
 const IPV6_SEEN_MAX: usize = 50_000;
@@ -550,6 +553,9 @@ struct Pending {
     ranked_avoid: Option<(Uuid, Option<String>)>,
     /// The ticket's `ipv6Token` (`common::probe6`), if valid.
     ipv6_token: Option<String>,
+    /// Unranked / Ranked: the other games the search plays (`search.games`), each as (mm's id, the
+    /// key the ticket named it by).
+    also: Vec<(String, String)>,
 }
 
 /// What a 2v2 ticket says besides its mode (`search.connectCode`, `requeue`, `avoid`, `after`).
@@ -626,6 +632,9 @@ struct Waiting {
     game: String,
     /// Its Ranked ladder ([`crate::games::Games::ladder`]): the key of the player's rating of it.
     ladder: String,
+    /// A search of several games (`docs/design/game-switch.md` §4.2): the other games it plays,
+    /// each as (mm's id, the key the ticket named it by); `game` is the one it runs.
+    also: Vec<(String, String)>,
 }
 
 /// An online connection: a running, logged-in game (rooms, the online count).
@@ -854,11 +863,31 @@ fn hello_ok((layout, game): (Option<common::rooms::Layout>, Option<String>)) -> 
 /// The rating a queue pairs by: the Ranked rating of the ticket's game in Ranked, the hidden
 /// Unranked one in Unranked.
 fn queue_rating(ranked: bool, w: &Waiting) -> f64 {
+    queue_rating_in(ranked, w, &w.ladder)
+}
+
+/// [`queue_rating`] in the game whose Ranked ladder is `ladder` (a search of several games plays a pair in one of
+/// them): Unranked's hidden rating is one for every game.
+fn queue_rating_in(ranked: bool, w: &Waiting, ladder: &str) -> f64 {
     if ranked {
-        w.user.ranked_standing(&w.ladder).0
+        w.user.ranked_standing(ladder).0
     } else {
         w.user.unranked_rating
     }
+}
+
+/// The game two searches play (`docs/design/game-switch.md` §4.2), `older` the one that waited longer: the game
+/// both run; else the older's own game if the other plays it too; else the other's own game if the older plays
+/// it; else the first of the older's other games the other plays. None: they play no game in common.
+fn shared_game(older: &Waiting, other: &Waiting) -> Option<String> {
+    let plays = |w: &Waiting, g: &str| w.game == g || w.also.iter().any(|(id, _)| id == g);
+    if older.game == other.game || plays(other, &older.game) {
+        return Some(older.game.clone());
+    }
+    if plays(older, &other.game) {
+        return Some(other.game.clone());
+    }
+    older.also.iter().map(|(id, _)| id).find(|g| plays(other, g)).cloned()
 }
 
 /// The record of an Unranked, Ranked or 2v2 search that ends now (`queue_searches`, `pp-admin
@@ -991,6 +1020,7 @@ impl Engine {
                     starters: g.starters.clone(),
                     counterpicks: g.counterpicks.clone(),
                     casual: cfg.games.rules(g, Mode::Unranked, &cfg.rulesets).stages,
+                    hazards: common::rooms::hazards_of(g.layout.as_ref()),
                     stage_select: g.stage_select.clone(),
                 };
                 (g.id.clone(), d)
@@ -2157,6 +2187,7 @@ impl Engine {
             twos: None,
             ranked_avoid: None,
             ipv6_token: None,
+            also: Vec::new(),
         };
         if let Some(c) = self.conns.get_mut(&conn) {
             c.state = State::Validating(pending);
@@ -2281,6 +2312,19 @@ impl Engine {
                 .map(|u| (u, t.search.after.clone().filter(|m| m.len() <= 128))),
             _ => None,
         };
+        // A search of several games: the other games it plays, each checked as the ticket's own game is. One
+        // that is not known, does not play the mode, or is the ticket's own game is left out, not refused.
+        let mut also: Vec<(String, String)> = Vec::new();
+        if matches!(mode, Mode::Unranked | Mode::Ranked) {
+            for key in t.search.games.iter().take(MAX_SEARCH_GAMES) {
+                let Ok(game) = self.cfg.games.resolve(key) else { continue };
+                let id = self.cfg.games.record_id(game);
+                if !self.cfg.games.plays(game, mode) || id == client.game || also.iter().any(|(x, _)| *x == id) {
+                    continue;
+                }
+                also.push((id, key.chars().take(crate::games::MAX_KEY_LEN).collect()));
+            }
+        }
         let Some(addr) = self.conns.get(&conn).map(|c| c.addr) else { return };
         // The game cannot use an IPv6 peer address (it splits `ipAddress` on ':'), and an empty
         // one crashes older clients, so such tickets are refused before they can be matched.
@@ -2308,6 +2352,7 @@ impl Engine {
             twos,
             ranked_avoid,
             ipv6_token: t.ipv6_token.filter(|k| common::probe6::valid_token(k)),
+            also,
         };
         if let Some(c) = self.conns.get_mut(&conn) {
             c.state = State::Validating(pending);
@@ -2354,7 +2399,13 @@ impl Engine {
         // Only after the play key: otherwise anyone knowing a uid (opponents see it) could keep
         // that account from searching. A room's game ticket is accepted only from a member of a
         // starting room, so it needs no limit of its own (and must not be held up by one).
-        if p.room.is_none() && self.ticket_limiter.check(&user.uid, now).is_err() {
+        // The search a held pair's player makes in the game the pair plays (a `play-in` switched the game there, a
+        // launcher search handed it off) is the pair's own, made seconds after the one before: not limited.
+        let held = self
+            .reserved
+            .get(&user.uid)
+            .is_some_and(|r| r.until > now && r.mode == p.mode && r.game == p.client.game);
+        if p.room.is_none() && !held && self.ticket_limiter.check(&user.uid, now).is_err() {
             return self.refuse(out, conn, msg::SEARCHING_TOO_OFTEN);
         }
         if user.is_banned(wall) {
@@ -2422,6 +2473,7 @@ impl Engine {
             ipv6_token: p.ipv6_token.clone(),
             ladder: self.cfg.games.ladder(&p.client.game),
             game: p.client.game.clone(),
+            also: p.also.clone(),
         });
         self.fail_room_tickets(out);
         if let Some(t) = p.twos {
@@ -2568,6 +2620,7 @@ impl Engine {
                 started: wall,
                 ladder: self.cfg.games.ladder(&p.client.game),
                 game: p.client.game.clone(),
+                also: Vec::new(),
                 lan: p.lan,
                 region,
                 loc: None,
@@ -2623,6 +2676,7 @@ impl Engine {
                 started: wall,
                 ladder: self.cfg.games.ladder(&p.client.game),
                 game: p.client.game.clone(),
+                also: Vec::new(),
                 lan: p.lan,
                 region,
                 loc: None,
@@ -2810,13 +2864,23 @@ impl Engine {
     /// Pairs the tickets of a queue (Unranked or Ranked) until no pair is possible.
     fn pair_queue(&mut self, mode: Mode, now: Instant, wall: DateTime<Utc>, out: &mut Vec<Output>) {
         self.end_impossible_holds(mode, now);
-        while let Some((a, b, failures)) = self.next_queue_pair(mode, now) {
-            let (ua, ub) = match (self.conns.get(&a), self.conns.get(&b)) {
+        while let Some((a, b, failures, game)) = self.next_queue_pair(mode, now) {
+            let (ua, ub, both_in) = match (self.conns.get(&a), self.conns.get(&b)) {
                 (Some(Conn { state: State::Waiting(x), .. }), Some(Conn { state: State::Waiting(y), .. })) => {
-                    (x.user.uid, y.user.uid)
+                    (x.user.uid, y.user.uid, x.game == game && y.game == game)
                 }
                 _ => break,
             };
+            // A search of several games found its pair in a game one of them does not run: that one switches
+            // to it and searches there, and the two are held for each other meanwhile.
+            if !both_in {
+                let before = self.queue(mode).len();
+                self.play_elsewhere(now, mode, [a, b], &game, out);
+                if self.queue(mode).len() == before {
+                    break;
+                }
+                continue;
+            }
             self.history.insert(pair_key(ua, ub), PairHistory { last_match: now, failures });
             let before = self.queue(mode).len();
             self.make_match(now, wall, &[a, b], None, out);
@@ -2834,6 +2898,56 @@ impl Engine {
                 let before = self.last_opponent.get(&x).map(|l| (l.opponent, l.at, l.in_a_row));
                 self.last_opponent.insert(x, LastOpponent { opponent: y, at: now, in_a_row, before });
             }
+        }
+    }
+
+    /// A pair of a search of several games found in `game`, a game one or both of them do not run
+    /// (`docs/design/game-switch.md` §4.2): the two are held for each other in that game for
+    /// [`SEARCH_PAIR_HOLD`] (as a launcher search's pair, [`Reserved`]), the ticket of each player not in it ends
+    /// with `play-in` (the game switches and searches there), and a player in it keeps waiting.
+    fn play_elsewhere(&mut self, now: Instant, mode: Mode, pair: [ConnId; 2], game: &str, out: &mut Vec<Output>) {
+        let waiting: Vec<(ConnId, Waiting)> = pair
+            .iter()
+            .filter_map(|id| match self.conns.get(id) {
+                Some(Conn { state: State::Waiting(w), .. }) => Some((*id, w.clone())),
+                _ => None,
+            })
+            .collect();
+        let [(ca, wa), (cb, wb)] = waiting.as_slice() else { return };
+        // Its own ids, below the launcher's (`search_pairs.id`, from 1).
+        self.next_seq += 1;
+        let id = -(self.next_seq as i64);
+        let until = now + SEARCH_PAIR_HOLD;
+        for (x, y) in [(wa.user.uid, wb.user.uid), (wb.user.uid, wa.user.uid)] {
+            if let Some(old) = self.reserved.get(&x).map(|r| r.pair) {
+                self.end_hold(old, "replaced by a newer pair");
+            }
+            self.reserved.insert(x, Reserved { pair: id, partner: y, mode, game: game.to_string(), until });
+        }
+        let name = self.cfg.games.get(game).name.clone();
+        tracing::info!(a = %wa.code, b = %wb.code, mode = mode.name(), %game, a_runs = %wa.game, b_runs = %wb.game,
+            "search of several games paired in another game");
+        for ((conn, w), (_, them)) in [((*ca, wa), (*cb, wb)), ((*cb, wb), (*ca, wa))] {
+            if w.game == game {
+                continue;
+            }
+            let key = w.also.iter().find(|(g, _)| g == game).map(|(_, k)| k.clone()).unwrap_or_default();
+            let resp = GetTicketResp {
+                kind: GET_TICKET_RESP.into(),
+                play_in: Some(PlayIn {
+                    game: key,
+                    name: name.clone(),
+                    opponent_name: them.user.display_name.clone(),
+                    opponent_code: them.code.clone(),
+                }),
+                ..Default::default()
+            };
+            Self::send(out, conn, &resp);
+            // Not a search given up: it goes on in that game (`queue_searches` records that one).
+            if let Some(c) = self.conns.get_mut(&conn) {
+                c.state = State::Done;
+            }
+            self.finish(out, conn);
         }
     }
 
@@ -3041,7 +3155,7 @@ impl Engine {
     /// `FAILED_REQUEUE` of it failed its P2P connect (Slippi requeues with a new ticket): anyone
     /// else in the queue goes first; the same two again only after the backoff, and not for
     /// `unconnectable_hold` after `max_connect_failures`. Returns (older, newer, failures so far).
-    fn next_queue_pair(&self, mode: Mode, now: Instant) -> Option<(ConnId, ConnId, u32)> {
+    fn next_queue_pair(&self, mode: Mode, now: Instant) -> Option<(ConnId, ConnId, u32, String)> {
         let ranked = mode == Mode::Ranked;
         let queue: Vec<(ConnId, &Waiting)> = self
             .queue(mode)
@@ -3063,7 +3177,7 @@ impl Engine {
                     && wb.game == wa.game
                     && self.hold_check(mode, now, wa, wb, r.until) == HoldCheck::Pair
             }) {
-                return Some((*a, *b, 0));
+                return Some((*a, *b, 0, wa.game.clone()));
             }
         }
         for (i, (a, wa)) in queue.iter().enumerate() {
@@ -3072,8 +3186,8 @@ impl Engine {
                 continue;
             }
             // (ticket, how good the pair is: lower is better); the first of equals wins.
-            let mut fresh: Option<(ConnId, (f64, f64))> = None;
-            let mut retry: Option<(ConnId, u32, (f64, f64))> = None;
+            let mut fresh: Option<(ConnId, (f64, f64), String)> = None;
+            let mut retry: Option<(ConnId, u32, (f64, f64), String)> = None;
             for (b, wb) in &queue[i + 1..] {
                 if wa.user.uid == wb.user.uid {
                     continue;
@@ -3085,10 +3199,9 @@ impl Engine {
                 if wa.client.netcode != wb.client.netcode {
                     continue;
                 }
-                // Two builds of the game can't play each other (`crate::games`).
-                if wa.game != wb.game {
-                    continue;
-                }
+                // Two builds of the game can't play each other (`crate::games`): a pair plays a game both search
+                // (a search of several games, `shared_game`), by the ratings of that game.
+                let Some(game) = shared_game(wa, wb) else { continue };
                 if ranked && self.ranked_avoid.contains_key(&pair_key(wa.user.uid, wb.user.uid)) {
                     continue;
                 }
@@ -3108,7 +3221,8 @@ impl Engine {
                 if ping.is_some_and(|p| p > self.ping_limit(ranked, shorter)) {
                     continue;
                 }
-                let gap = (queue_rating(ranked, wa) - queue_rating(ranked, wb)).abs();
+                let ladder = self.cfg.games.ladder(&game);
+                let gap = (queue_rating_in(ranked, wa, &ladder) - queue_rating_in(ranked, wb, &ladder)).abs();
                 if gap > self.rating_band(mode, longer) {
                     continue;
                 }
@@ -3127,8 +3241,8 @@ impl Engine {
                     if shorter < self.rematch_hold(now, wa.user.uid, wb.user.uid) {
                         continue;
                     }
-                    if fresh.is_none_or(|(_, d)| diff < d) {
-                        fresh = Some((*b, diff));
+                    if fresh.as_ref().is_none_or(|(_, d, _)| diff < *d) {
+                        fresh = Some((*b, diff, game));
                     }
                     continue;
                 };
@@ -3136,16 +3250,16 @@ impl Engine {
                 let not_before = h.last_match + P2P_CONNECT_WINDOW + self.cfg.repair_backoff * failures;
                 if failures < self.cfg.max_connect_failures
                     && now >= not_before
-                    && retry.is_none_or(|(_, _, d)| diff < d)
+                    && retry.as_ref().is_none_or(|(_, _, d, _)| diff < *d)
                 {
-                    retry = Some((*b, failures, diff));
+                    retry = Some((*b, failures, diff, game));
                 }
             }
-            if let Some((b, _)) = fresh {
-                return Some((*a, b, 0));
+            if let Some((b, _, game)) = fresh {
+                return Some((*a, b, 0, game));
             }
-            if let Some((b, failures, _)) = retry {
-                return Some((*a, b, failures));
+            if let Some((b, failures, _, game)) = retry {
+                return Some((*a, b, failures, game));
             }
         }
         None
@@ -3268,7 +3382,11 @@ impl Engine {
                 stages: Some(rules.stages.clone()),
                 starters: (mode == Mode::Ranked && !rules.starters.is_empty()).then(|| rules.starters.clone()),
                 items: Some(rules.items),
-                rules: Some(rules.rules.clone()),
+                // (held to what the build's stages can do with hazards: common::rooms::Layout::hazards)
+                rules: Some(common::rooms::hazards_for(
+                    common::rooms::hazards_of(self.cfg.games.get(&game).layout.as_ref()),
+                    &rules.rules,
+                )),
                 // The friends' modes keep P+'s alternate stages on the loser's pick (Slippi does
                 // not restrict Direct's pick); Unranked has no pick, Ranked's steps none.
                 alternate_stages: matches!(mode, Mode::Direct | Mode::Teams).then_some(true),
@@ -7645,5 +7763,132 @@ mod tests {
         assert_eq!(resp["rules"], serde_json::to_value(common::rules::MatchRules::default()).unwrap());
         let rec = matches(&out);
         assert_eq!((rec.len(), rec[0].game.as_str(), rec[0].mode), (1, "cobalt-1.34", Mode::Teams));
+    }
+
+    /// A search of several games (`docs/design/game-switch.md` §4.2): `games` are the other games it plays.
+    fn search_of(h: &mut Harness, conn: ConnId, u: &MmUser, mode: u8, game: &str, games: &[&str]) -> Vec<Output> {
+        let mut v = h.ticket_json(u, "", mode);
+        v["game"] = json!(game);
+        v["search"]["games"] = json!(games);
+        h.raw(conn, v.to_string().as_bytes())
+    }
+
+    /// The `play-in` a ticket ended with, if it did.
+    fn play_in(out: &[Output], conn: ConnId) -> Option<Value> {
+        sent(out, conn).into_iter().find_map(|m| m.get("playIn").cloned())
+    }
+
+    /// Two searches that both run a game they play meet there as any two of the queue (no switch).
+    #[test]
+    fn a_search_of_several_games_plays_the_game_both_run() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        assert!(matches(&search_of(&mut h, 1, &u[0], 1, COBALT, &[PPLUS])).is_empty());
+        let out = search_of(&mut h, 2, &u[1], 1, COBALT, &[PEX]);
+        let m = matches(&out);
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.34"));
+        assert!(play_in(&out, 1).is_none() && play_in(&out, 2).is_none());
+        assert!(h.e.reserved.is_empty());
+    }
+
+    /// Found in the game one of them runs: the other's ticket ends with `play-in` (that game's key as it named it,
+    /// its name, the opponent), the one who runs it keeps waiting, held for the other, who then searches there.
+    #[test]
+    fn a_search_of_several_games_found_in_another_game_switches_and_is_held() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(3);
+        for c in 1..=4 {
+            h.connect(c, 41000 + c as u16);
+        }
+        // u0 trains in Cobalt and searches Cobalt alone; u1 trains in P+ and searches P+ and Cobalt.
+        assert!(matches(&h.ticket_of(1, &u[0], "", 1, COBALT)).is_empty());
+        let out = search_of(&mut h, 2, &u[1], 1, PPLUS, &[COBALT]);
+        assert!(matches(&out).is_empty());
+        let p = play_in(&out, 2).expect("u1 is told to play in Cobalt");
+        assert_eq!(p, json!({"game": COBALT, "name": "Cobalt 1.34", "opponentName": u[0].display_name,
+                             "opponentCode": u[0].connect_code}));
+        assert!(disconnected(&out, 2));
+        assert!(!disconnected(&out, 1), "u0 runs Cobalt: it keeps waiting");
+        assert_eq!(h.e.reserved.get(&u[0].uid).map(|r| (r.partner, r.game.as_str())), Some((u[1].uid, "cobalt-1.34")));
+        // Not a search given up: no `queue_searches` record for u1's ticket.
+        assert!(!out.iter().any(|o| matches!(o, Output::QueueSearch(r) if r.uid == u[1].uid)));
+        // A third Cobalt player does not take u0 meanwhile.
+        assert!(matches(&h.ticket_of(3, &u[2], "", 1, COBALT)).is_empty());
+        // u1's game switched to Cobalt and searches there: the held pair is made.
+        let out = h.ticket_of(4, &u[1], "", 1, COBALT);
+        let m = matches(&out);
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.34"));
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
+        assert!(h.e.reserved.is_empty());
+    }
+
+    /// Neither runs the game they meet in: both tickets end with `play-in`, each naming the key it sent.
+    #[test]
+    fn a_search_of_several_games_where_neither_runs_the_game_switches_both() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        for c in 1..=4 {
+            h.connect(c, 41000 + c as u16);
+        }
+        const COBALT_OTHER_BOOT: &str = "Cobalt:ee8a6422b0cd2077861a51574b09e742";
+        assert!(matches(&search_of(&mut h, 1, &u[0], 1, PPLUS, &[COBALT])).is_empty());
+        let out = search_of(&mut h, 2, &u[1], 1, PEX, &[COBALT_OTHER_BOOT]);
+        assert_eq!(play_in(&out, 1).unwrap()["game"], COBALT);
+        assert_eq!(play_in(&out, 2).unwrap()["game"], COBALT_OTHER_BOOT);
+        assert!(disconnected(&out, 1) && disconnected(&out, 2));
+        assert!(matches(&h.ticket_of(3, &u[1], "", 1, COBALT_OTHER_BOOT)).is_empty());
+        let m = matches(&h.ticket_of(4, &u[0], "", 1, COBALT));
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.34"));
+    }
+
+    /// The older search's own game first, then the other's own game, then the older's list.
+    #[test]
+    fn a_search_of_several_games_prefers_the_games_they_run() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        // Both play P+ and Cobalt; u0 (older) runs P+: P+ it is, so only u1 switches.
+        assert!(matches(&search_of(&mut h, 1, &u[0], 1, PPLUS, &[COBALT])).is_empty());
+        let out = search_of(&mut h, 2, &u[1], 1, COBALT, &[PPLUS]);
+        assert_eq!(play_in(&out, 2).unwrap()["game"], PPLUS);
+        assert!(play_in(&out, 1).is_none());
+        assert_eq!(h.e.reserved.get(&u[0].uid).map(|r| r.game.clone()), Some(String::new()));
+    }
+
+    /// Ranked compares the ratings of the game the pair would play: 500 apart in P+, 50 in Cobalt.
+    #[test]
+    fn a_ranked_search_of_several_games_pairs_by_the_ratings_of_the_game_it_plays() {
+        let mut h = Harness::new(default_rules());
+        let mut u = h.rated(&[1400.0, 1900.0]);
+        for (x, r) in u.iter_mut().zip([1600.0, 1650.0]) {
+            x.mod_ratings.0.insert("cobalt-1.34".into(), (r, 7));
+            h.add(x);
+        }
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        assert!(matches(&search_of(&mut h, 1, &u[0], 0, PPLUS, &[COBALT])).is_empty());
+        let out = h.ticket_of(2, &u[1], "", 0, COBALT);
+        assert_eq!(play_in(&out, 1).unwrap()["game"], COBALT);
+        assert_eq!(h.e.reserved.get(&u[1].uid).map(|r| r.partner), Some(u[0].uid));
+    }
+
+    /// Games in the list that mm does not know, that do not play the mode, or that are the ticket's own are left
+    /// out (the search goes on with the rest), never a reason to refuse it.
+    #[test]
+    fn a_search_of_several_games_leaves_out_games_it_cannot_play() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(1);
+        h.connect(1, 41001);
+        // P+Ex has no Ranked; the unknown key and P+ itself are left out: u0 searches P+ alone.
+        let out = search_of(&mut h, 1, &u[0], 0, PPLUS, &["nonsense", PEX, PPLUS]);
+        assert_eq!(sent(&out, 1), vec![json!({"type": "create-ticket-resp"})]);
+        let w = h.e.conns.values().find_map(|c| match &c.state {
+            State::Waiting(w) if w.user.uid == u[0].uid => Some(w.also.clone()),
+            _ => None,
+        });
+        assert_eq!(w, Some(vec![]));
     }
 }

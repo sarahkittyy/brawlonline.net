@@ -98,6 +98,12 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   `play-in` (game, mode, opponent), and the two are held for each other in that game (mm's `reserved`, as a
   launcher search pair: 180 s); a player already in it keeps waiting. The switched player's search there pairs them.
 - The launcher-side search of several games (accounts' SearchBook, every-game.md §6) is replaced by this one.
+- **Built in mm (2026-12-08):** `create-ticket` `search.games` (keys; at most 8; unknown, other-mode and own games
+  left out), `get-ticket-resp` `playIn {game, name, opponentName, opponentCode}` (`game` = the key the ticket named).
+  The hold is mm's `reserved` with its own negative pair ids (accounts' are `search_pairs.id`, from 1). A ticket
+  that ends with `playIn` records no `queue_searches` row (the search goes on in that game). The held player's
+  ticket in that game skips the per-account ticket limit (one every 2 s): it comes seconds after the one before.
+  Tests: mm `a_search_of_several_games_*`, `a_ranked_search_of_several_games_pairs_by_the_ratings_of_the_game_it_plays`.
 
 ### 4.3 Dolphin
 
