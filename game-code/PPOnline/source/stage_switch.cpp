@@ -39,6 +39,7 @@
 
 #include "build.h"
 #include "labels.h"
+#include "layout.h"
 #include "online.h"
 #include "online_menu.h"
 #include "ppom.h"
@@ -270,6 +271,11 @@ namespace StageSwitch {
     void hazards(PPOM::Rules& ru)
     {
         if (!s.on) return;   // (the room's, as `ru` has them)
+        // (a build whose stages always play their hazards has them on: layout.h g_hazardKind)
+        if (g_hazardKind == HAZARDS_NONE) {
+            memset(s.hazStages, 0, sizeof(s.hazStages));
+            s.hazards = true;
+        }
         ru.hazards = s.hazards ? 1 : 0;
         memcpy(ru.hazardStages, s.hazStages, sizeof(ru.hazardStages));
     }
@@ -676,11 +682,16 @@ namespace StageSwitch {
         }
         if (padPressed() & PAD_Z) {
             // On a stage its own hazards, on the top row the default (the stages with their own
-            // stay the other way).
+            // stay the other way). On a build whose stages always play their hazards Z does
+            // nothing (layout.h).
             int kind = hoveredKind(page);
-            bool ok = true;
-            if (kind > 0) ok = flipHazards(kind);
-            else s.hazards = !s.hazards;
+            bool ok = g_hazardKind != HAZARDS_NONE;
+            if (!ok) {
+            } else if (kind > 0) {
+                ok = flipHazards(kind);
+            } else {
+                s.hazards = !s.hazards;
+            }
             playSE(ok ? SE_TOGGLE : SE_ERROR);
             reprintFooter();   // its legend says the hazards
         }
@@ -758,12 +769,14 @@ namespace StageSwitch {
                 strcpy(buf, row);
                 n = (int)strlen(buf);
             }
-            // The hazards: on a stage its own, on the top row the default.
+            // The hazards: on a stage its own, on the top row the default; none on a build whose
+            // stages always play theirs.
             const char* z = s.canEdit ? " (Z)" : "";
             int kind = line >= 8 ? hoveredKind(s.page) : 0;
             int other = hazardCount();
             n += sprintf(buf + n, "\nON = counterpick   STR = starter   OFF = not played   ");
-            if (kind > 0) {
+            if (g_hazardKind == HAZARDS_NONE) {
+            } else if (kind > 0) {
                 sprintf(buf + n, "Hazards here%s: %s", z, hazardsOn(kind) ? "ON" : "OFF");
             } else if (other == 0) {
                 sprintf(buf + n, "Hazards%s: %s, all stages", z, s.hazards ? "ON" : "OFF");
@@ -776,6 +789,8 @@ namespace StageSwitch {
         }
         if (Online::msbinLineContains(msbin, (int)line, "open/clos")) return " ";
         if (Online::msbinLineContains(msbin, (int)line, "Adjust stages in random selection")) {
+            if (g_hazardKind == HAZARDS_NONE)
+                return s.canEdit ? "The room's stages: starters and counterpicks." : "The room's stages.";
             return s.canEdit ? "The room's stages: starters, counterpicks and hazards." : "The room's stages and hazards.";
         }
         return NULL;

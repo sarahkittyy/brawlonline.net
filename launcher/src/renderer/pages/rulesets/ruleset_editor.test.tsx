@@ -95,6 +95,12 @@ describe("the ruleset editor's tabs", () => {
     expect(screen.queryByText("Frame control")).toBeNull();
   });
 
+  it("shows no hazard switch for a game whose stages always play their hazards (REX)", () => {
+    render(<Editor start={newRuleset("rex-0.5")} />);
+    expect(screen.queryByText("Stage hazards (default)")).toBeNull();
+    expect(screen.getByTestId("stages-section").querySelector("[data-hazards]")).toBeNull();
+  });
+
   it("lists a mod's own stages for its ruleset, its lists first (card 1298)", () => {
     render(<Editor start={newRuleset("cobalt-1.34")} />);
     const tile = (id: number) => screen.getByTestId("stages-section").querySelector(`[data-stage="${id}"]`);

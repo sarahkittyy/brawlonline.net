@@ -253,6 +253,19 @@ launcher never starts a mod in one (section 4).
     -720 (short of the grid's shadow), size 0.5. LAYOUT grew from 0xE4 to 0xF8 bytes, as with
     `sssCards`: an older Dolphin (or the recomp's core until its bump) leaves the plugin's white
     one-line default.
+  - `hazards` (one number; 2026-12-08): 0 P+'s per-stage hazard switch, 1 none. P+ copies its stage
+    select's hazard bit (stage select data `+0x25`) into the match (`gmGlobalModeMelee +0x29`, `0x20`,
+    `Random.asm` setupMelee hooks), and P+'s own stage modules read it (its `_ht` / `_static` /
+    `_notransform` ones). REX and Raturdays (whose stage select had its hazard switch taken out:
+    "Hazard Switch removed" in their `Random.asm` and `StageFiles.asm`) and vBrawl (the disc's stage
+    modules) copy the bit too but no stage reads it: in room games with hazards off, REX's Fountain of
+    Dreams' side platforms still rise and sink and vBrawl's Lylat Cruise still tilts, where P+'s
+    Fountain's platforms stay put (harness screenshots, 2026-12-08). So those three are `[1]`: their
+    rules in this table have hazards on and no stage of their own, mm plays every room's and mode's
+    rules so (`common::rooms::hazards_for`), the launcher's ruleset editor has no hazard switch or
+    per-stage hazard buttons for them (`game_stages.ts gameHazards`), and the room's STAGE SWITCH
+    no hazards (Z does nothing, the legend leaves them out; `stage_switch.cpp`). LAYOUT grew from
+    0xF8 to 0xFC bytes.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
   back with its recent matches after a restart) is the id, empty for P+. The match history
   carries it (`game`), the room list carries a mod room's id and name (`game`, `gameName`), and

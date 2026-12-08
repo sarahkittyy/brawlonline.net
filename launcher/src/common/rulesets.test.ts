@@ -241,11 +241,12 @@ describe("rulesets", () => {
   });
 
   it("has a mod's rulesets: its game and its stages (card 1298)", () => {
-    // New for a mod: its game, mm's lists of it, its hazard stages (REX's Fountain of Dreams is 0x07).
+    // New for a mod: its game and mm's lists of it.
     const rex = newRuleset("rex-0.5");
     expect(rex.game).toBe("rex-0.5");
     expect(rex.stages).toEqual({ starters: [1, 4, 41, 33, 46], counterpicks: [12, 7, 35, 45] });
-    expect(rex.rules.hazardStages).toEqual([7]);
+    // REX's stages always play their hazards (no switch: game_stages.ts gameHazards): on, none of their own.
+    expect([rex.rules.hazards, rex.rules.hazardStages]).toEqual([true, []]);
     // Its Ranked lists, as P+'s new ruleset starts from P+'s Ranked nine, not a room's default (its casual list).
     expect(newRuleset("cobalt-1.34").stages).toEqual({
       starters: [25, 33, 1, 46, 4],

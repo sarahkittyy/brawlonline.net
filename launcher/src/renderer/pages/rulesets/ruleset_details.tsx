@@ -1,4 +1,5 @@
 import { pplusSpecial } from "@common/game_special";
+import { gameHazards, HAZARDS_NONE, HAZARDS_PER_STAGE } from "@common/game_stages";
 import type { Ruleset } from "@common/rulesets";
 import { picksUsed, SPECIAL_ROWS, specialOn, stageName } from "@common/rulesets";
 import Typography from "@mui/material/Typography";
@@ -54,15 +55,18 @@ function ruleRows(r: Ruleset): [string, string][] {
     [Messages.damageRatio(), m.damageRatio.toFixed(1)],
     [Messages.teamAttack(), onOff(m.teamAttack)],
     [Messages.pause(), m.pause === "hold" ? Messages.holdStart() : Messages.on()],
-    [
+  );
+  // (as the game plays them: game_stages.ts gameHazards; none where its stages always play theirs)
+  const hazardKind = gameHazards(r.game);
+  if (hazardKind !== HAZARDS_NONE) {
+    rows.push([
       Messages.hazards(),
-      m.hazardStages?.length
+      hazardKind === HAZARDS_PER_STAGE && m.hazardStages?.length
         ? Messages.hazardsExcept(m.hazards, m.hazardStages.map((id) => stageName(id, r.game)).join(", "))
         : onOff(m.hazards),
-    ],
-    [Messages.autoLCancel(), onOff(m.autoLCancel)],
-    [Messages.inputAssist(), onOff(m.inputAssist)],
-  );
+    ]);
+  }
+  rows.push([Messages.autoLCancel(), onOff(m.autoLCancel)], [Messages.inputAssist(), onOff(m.inputAssist)]);
   return rows;
 }
 

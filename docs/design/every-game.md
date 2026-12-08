@@ -87,10 +87,11 @@ legal stages by name with Ranked off): starters Battlefield 0x01, REX 0x5E, Malt
 Stadium 2 0x2E; counterpicks Green Hill Zone 0x23, Dive to the Heart 0x4F, High Charity 0x75, Fancy Ruins 0x76.
 Ranked, 2v2 and a room's default's lists are those nine. The casual list (Unranked, Direct and a room's default's
 single games' random stages, as P+'s Unranked plays more than its Ranked) adds Ratura 0x72, Q*bert 0x07, Dream Land 0x2D, Yoshi's
-Story 0x2A, Golden Temple 0x77 and Metal Cavern 0x79. No stage keeps its hazards (hazards off). REX's own stage select has no hazard switch, and REX plays every stage
-with hazards on (`Source/Netplay/Net-StageFiles.asm`, `muSelectStageTask::dispPreview`: "Hazard Switch removed, default
-= hazards on"), so hazards off online is a state REX itself never plays; not yet checked on Malt Shop's moving
-platforms. Tested before the lists changed: build profile passes; a Direct set
+Story 0x2A, Golden Temple 0x77 and Metal Cavern 0x79. REX's own stage select has no hazard switch, and REX plays every
+stage with hazards on (`Source/Netplay/Net-StageFiles.asm`, `muSelectStageTask::dispPreview`: "Hazard Switch removed,
+default = hazards on"); its stages do not read the hazard bit either (REX's Fountain of Dreams' platforms move with it
+set, 2026-12-08), so REX and Raturdays have no hazard switch online either (games.json `layout.hazards` 1, pplus-mods.md
+section 3): hazards on everywhere, in every mode. Tested before the lists changed: build profile passes; a Direct set
 plays in sync (7,298 and 518 confirmed frames, 0 mismatches); its Final Destination has no alternate stage, so the
 set test's alternate check and the tests' own Smashville list do not apply to it.
 
@@ -102,8 +103,9 @@ Destination, Smashville, Yoshi's Island, Pokémon Stadium; counterpicks Lylat Cr
 Halberd, Frigate Orpheon; 2v2 and a room's default lists those ten; Unranked those and Pokémon Stadium 2, the casual
 list, which Direct and a room's default's single games draw their random stages from too (2026-12-08).
 vBrawl's card has no stage
-modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard switch most likely does
-nothing there: hazards play as in vanilla. Ranked is off on P+ Ex until it is played there; vBrawl's is on since
+modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard bit does nothing there
+(Lylat Cruise tilts with it set, 2026-12-08): hazards play as in vanilla, with no switch online (games.json
+`layout.hazards` 1). Ranked is off on P+ Ex until it is played there; vBrawl's is on since
 2026-12-08 (board card: its Ranked set played in the harness with 8a1f30f77's stage select cards).
 
 **vBrawl's releases** (2026-12-07, from card 1294): vBrawl has its own repo,

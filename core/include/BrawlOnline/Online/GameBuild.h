@@ -53,14 +53,15 @@ bool ReadyForHello(bool no_plugin, int wait_seconds = HELLO_WAIT_SECONDS);
 // plates (3), the character select's bar (14), its word buttons (4 x 7), Ranked's stage select
 // cards (5; 2026-12-07, after the 0xD0 bytes an older plugin's LAYOUT has), the room's lines'
 // colour and column on the character select (5; 2026-12-08, after the 0xE4 bytes of the one
-// before).
+// before), what the build's stages do with hazards (1: 0 P+'s per-stage switch, 1 none; 2026-12-08,
+// after the 0xF8 bytes).
 struct Layout
 {
   static constexpr u32 SSS_LINE = 1, CARD_PLATES = 2, CSS_BAR = 4, CSS_BUTTONS = 8, SSS_CARDS = 16,
-                       CSS_TEXT = 32;
+                       CSS_TEXT = 32, HAZARDS = 64;
   static constexpr size_t SSS_LINE_AT = 0, CARD_PLATES_AT = 5, CSS_BAR_AT = 8, CSS_BUTTONS_AT = 22,
-                          SSS_CARDS_AT = 50, CSS_TEXT_AT = 55;
-  static constexpr size_t VALUES = 60;
+                          SSS_CARDS_AT = 50, CSS_TEXT_AT = 55, HAZARDS_AT = 60;
+  static constexpr size_t VALUES = 61;
   u32 set = 0;
   std::array<float, VALUES> values{};
   bool operator==(const Layout&) const = default;

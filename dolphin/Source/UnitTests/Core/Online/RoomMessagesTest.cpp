@@ -609,6 +609,10 @@ TEST(RoomMessages, OtherMessages)
   EXPECT_FLOAT_EQ(m.layout.values[L::CSS_TEXT_AT + 3], 1.0f);
   EXPECT_FLOAT_EQ(m.layout.values[L::CSS_TEXT_AT + 4], 0.5f);
   EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"cssText": [0, 0, 0, 1]}})").layout.set, 0u);
+  // What the build's stages do with hazards: one switch for every stage (2026-12-08).
+  m = Parse(R"({"type": "hello-resp", "layout": {"hazards": [1]}})");
+  EXPECT_EQ(m.layout.set, L::HAZARDS);
+  EXPECT_FLOAT_EQ(m.layout.values[L::HAZARDS_AT], 1.0f);
   m = Parse(R"({"type": "hello-resp", "error": "Update to 0.2.1 to play online.", "latestVersion": "0.2.1"})");
   EXPECT_EQ(m.error, "Update to 0.2.1 to play online.");
   EXPECT_EQ(m.latest_version, "0.2.1");

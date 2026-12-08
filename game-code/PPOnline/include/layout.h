@@ -38,3 +38,9 @@
 #define g_cssTextButtons (PPOM::g_block.layout.cssButtons)
 #define g_sssCards (PPOM::g_block.layout.sssCards)
 #define g_cssText (PPOM::g_block.layout.cssText)
+// What the build's stages do with hazards: 0 P+'s, per stage (the STAGE SWITCH's Z on a stage and on
+// its top row), 1 none (REX, Raturdays, vBrawl: every stage plays its hazards whatever the hazard
+// bit says, so the STAGE SWITCH has no hazards). mm holds the rules played to it
+// (common::rooms::hazards_for).
+#define g_hazardKind ((int)PPOM::g_block.layout.hazards[0])
+enum { HAZARDS_PER_STAGE = 0, HAZARDS_NONE = 1 };

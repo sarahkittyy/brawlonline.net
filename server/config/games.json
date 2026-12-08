@@ -64,6 +64,7 @@
       "codes": ["747b3fc31200c2aea36293fa91b2c657", "2ca73eed0dbd9a83044d040a74bede71"],
       "ownLauncher": true,
       "layout": {
+        "hazards": [1],
         "sssLine": [-437, -200, -12, -240, 0.8],
         "cssBar": [-318, 330, 330, 620, -690, -390, 0, -707, -400, 387, -625, 455, 386, 1.0],
         "cssButtons": [[343, 443, -11, 26.9, 32.2, 22.5, 20.0], [427, 527, -11, 32.2, 37.5, 22.5, 20.0], [343, 443, 11, 26.9, 32.2, 20.0, 17.5], [427, 527, 11, 32.2, 37.5, 20.0, 17.5]],
@@ -78,22 +79,22 @@
           "stages": [12, 7, 35, 45, 1, 4, 41, 33, 46],
           "starters": [1, 4, 41, 33, 46],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "hazardStages": [7]}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
         },
         "direct": {
           "stages": [1, 2, 4, 121, 107, 41, 12, 28, 7, 33, 35, 45, 46],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": false, "hazardStages": [7]}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": true}
         },
         "unranked": {
           "stages": [1, 2, 4, 121, 107, 41, 12, 28, 7, 33, 35, 45, 46],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "hazardStages": [7]}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
         },
         "twos": {
           "stages": [1, 2, 4, 12, 33, 45, 46],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "hazardStages": [7]}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
         }
       }
     },
@@ -107,6 +108,7 @@
       "codes": ["e63ae1cefbd553d066dc045ac945e209", "3c1e0089c85df1b730f38df65c3f89f0"],
       "ownLauncher": true,
       "layout": {
+        "hazards": [1],
         "sssLine": [-437, -200, -12, -240, 0.8],
         "cssBar": [-318, 330, 330, 620, -690, -390, 0, -707, -400, 387, -625, 455, 386, 1.0],
         "cssButtons": [[343, 443, -11, 26.9, 32.2, 22.5, 20.0], [427, 527, -11, 32.2, 37.5, 22.5, 20.0], [343, 443, 11, 26.9, 32.2, 20.0, 17.5], [427, 527, 11, 32.2, 37.5, 20.0, 17.5]],
@@ -121,22 +123,22 @@
           "stages": [35, 79, 117, 118, 1, 94, 77, 12, 46],
           "starters": [1, 94, 77, 12, 46],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
         },
         "direct": {
           "stages": [1, 94, 77, 12, 46, 35, 79, 117, 118, 114, 7, 45, 42, 119, 121],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": true}
         },
         "unranked": {
           "stages": [1, 94, 77, 12, 46, 35, 79, 117, 118, 114, 7, 45, 42, 119, 121],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
         },
         "twos": {
           "stages": [1, 94, 77, 12, 46, 35, 79, 117, 118],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
         }
       }
     },
@@ -150,6 +152,7 @@
       "codes": ["674a794ad300efdf60d8ee38928479a0", "296052b5635553021f3a666c5370d826"],
       "ownLauncher": true,
       "layout": {
+        "hazards": [1],
         "cssBar": [-318, 330, 158, 378, -640, -395, 0, -905, -690, 95, -905, -720, 170, 1.0],
         "sssCards": [-31.6, 0, -16.4, 0, 0.92],
         "cssText": [0, 0, 0, 1, 0.5]
@@ -163,22 +166,22 @@
           "stages": [19, 25, 3, 14, 12, 1, 2, 33, 13, 46],
           "starters": [1, 2, 33, 13, 46],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true}
         },
         "direct": {
           "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "normal", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "normal", "hazards": true}
         },
         "unranked": {
           "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true}
         },
         "twos": {
           "stages": [1, 2, 33, 13, 46, 19, 25, 3, 14, 12],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": true}
         }
       }
     }

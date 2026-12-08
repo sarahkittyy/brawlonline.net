@@ -419,6 +419,7 @@ mod tests {
         assert!(bad(r#"{"sssLine": [1, 2, 3, 4]}"#) && bad(r#"{"cardPlates": [1, 2, 1e9]}"#) && bad(r#"{"row": 1}"#));
         assert!(bad(r#"{"sssCards": [1, 2, 3, 4]}"#) && !bad(r#"{"sssCards": [-36.7, -6, 37, -6, 0.52]}"#));
         assert!(bad(r#"{"cssText": [300, 0, 0, 1, 0]}"#) && !bad(r#"{"cssText": [0, 0, 0, 1, 0.5]}"#));
+        assert!(bad(r#"{"hazards": [2]}"#) && bad(r#"{"hazards": [0.5]}"#) && !bad(r#"{"hazards": [1]}"#));
         assert!(!bad(r#"{"cardPlates": [1, 2, 3]}"#));
         assert_eq!(g.get("").id, "pplus");
         assert_eq!(g.get("gone-9.9").id, "pplus");
@@ -494,6 +495,25 @@ mod tests {
         assert!(pex.starters.is_empty() && pplus.starters.is_empty());
     }
 
+    /// A game whose stages always play their hazards (layout `hazards` 1: REX, Raturdays, vBrawl;
+    /// 2026-12-08) has them on in every mode, with no stage of its own; P+'s mods keep P+'s switch.
+    #[test]
+    fn a_game_without_a_hazard_switch_plays_hazards_on() {
+        let g = Games::default();
+        let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
+        let kind = |id: &str| common::rooms::hazards_of(g.get(id).layout.as_ref());
+        for id in ["rex-0.5", "rex-raturdays-1.2.0", "vbrawl-v4"] {
+            assert_eq!(kind(id), common::rooms::HAZARDS_NONE, "{id}");
+            for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
+                let r = g.rules(g.get(id), mode, &shared).rules;
+                assert!(r.hazards && r.hazard_stages.is_empty(), "{id} {mode:?}");
+            }
+        }
+        for id in ["pplus", "cobalt-1.34", "pex-1.8"] {
+            assert_eq!(kind(id), common::rooms::HAZARDS_PER_STAGE, "{id}");
+        }
+    }
+
     /// One casual list per game (2026-12-08): Unranked's stages are what Direct draws from (and a
     /// room's default, `rooms::RoomBook::random_stages`); a room's default lists are the game's
     /// Ranked ones, as P+ default's are P+'s Ranked nine.
@@ -546,9 +566,11 @@ mod tests {
             let want: Vec<u16> = p.stages.iter().filter(|&&k| k != 0x0D && k != 0x44).map(|&k| to_rex(k)).collect();
             assert_eq!(r.stages, want, "{mode:?}");
             assert_eq!(r.items, p.items);
-            // Fountain of Dreams keeps its hazards, as P+'s (its platforms move).
+            // REX's stages always play their hazards (no switch: its Fountain of Dreams' platforms
+            // move with the hazard bit set, seen 2026-12-08), so its rules have them on.
             assert_eq!(p.rules.hazard_stages, vec![0x1F]);
-            assert_eq!(r.rules, common::rules::MatchRules { hazard_stages: vec![0x07], ..p.rules.clone() }, "{mode:?}");
+            let want = common::rules::MatchRules { hazards: true, hazard_stages: vec![], ..p.rules.clone() };
+            assert_eq!(r.rules, want, "{mode:?}");
         }
     }
 

@@ -1,4 +1,5 @@
 import { pplusSpecial } from "@common/game_special";
+import { gameHazards, HAZARDS_PER_STAGE } from "@common/game_stages";
 import type { MatchRules, Ruleset, StageChoice } from "@common/rulesets";
 import {
   MAX_BANS,
@@ -36,6 +37,7 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
   // P+'s STOCK CONTROL: stock matches, or any style as regen's FRAME CONTROL; with stamina the box is the HP. (On
   // vBrawl ATTACK's second value is Brawl's Bunny Hood: no frame control.)
   const regen = r.rules.special?.attack === "regen" && pplusSpecial(r.game);
+  const hazardKind = gameHazards(r.game);
   const stamina = r.rules.special?.stamina === "stamina";
   const stockControlUsable = (r.rules.style === "stock" || regen) && !stamina;
 
@@ -263,22 +265,30 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
             <Typography variant="caption" color="text.secondary">
               {Messages.stagesHelp()} {Messages.stageCount(r.stages.starters.length, r.stages.counterpicks.length)}
             </Typography>
-            <Row label={Messages.hazardsDefault()} help={Messages.hazardsDefaultHelp()}>
-              <Switch
-                checked={r.rules.hazards}
-                onChange={(e) => setRules({ hazards: e.target.checked })}
-                inputProps={{ "aria-label": Messages.hazardsDefault() }}
-              />
-            </Row>
+            {/* What the game's stages can do with hazards (game_stages.ts gameHazards): P+'s per stage, or none
+                (its stages always play theirs). */}
+            {hazardKind === HAZARDS_PER_STAGE && (
+              <Row label={Messages.hazardsDefault()} help={Messages.hazardsDefaultHelp()}>
+                <Switch
+                  checked={r.rules.hazards}
+                  onChange={(e) => setRules({ hazards: e.target.checked })}
+                  inputProps={{ "aria-label": Messages.hazardsDefault() }}
+                />
+              </Row>
+            )}
             <StagesSection
               stages={r.stages}
               game={r.game}
               onRole={setStageRole}
-              hazards={{
-                default: r.rules.hazards,
-                stages: r.rules.hazardStages ?? [],
-                onToggle: (id) => onChange({ ...r, rules: withStageHazards(r.rules, id) }),
-              }}
+              hazards={
+                hazardKind === HAZARDS_PER_STAGE
+                  ? {
+                      default: r.rules.hazards,
+                      stages: r.rules.hazardStages ?? [],
+                      onToggle: (id) => onChange({ ...r, rules: withStageHazards(r.rules, id) }),
+                    }
+                  : undefined
+              }
             />
           </>
         )}

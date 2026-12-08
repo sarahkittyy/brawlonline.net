@@ -101,6 +101,9 @@ pub struct GameDefaults {
     pub counterpicks: Vec<u16>,
     /// Its casual list (its Unranked stages), as [`RoomsConfig::casual`].
     pub casual: Vec<u16>,
+    /// What its stages can do with hazards (`common::rooms::Layout::hazards`): a room's rules are
+    /// played as they can be ([`common::rooms::hazards_for`]).
+    pub hazards: u8,
     /// Every stage its stage select offers (`crate::games::Game::stage_select`; empty: not known).
     pub stage_select: Vec<u16>,
 }
@@ -2584,6 +2587,7 @@ impl RoomBook {
     ) -> Result<TicketOutcome, &'static str> {
         let items = self.items_of(self.game_of(code).unwrap_or_default());
         let stages = self.rooms.get(code).map(|r| self.random_stages(r)).unwrap_or_default();
+        let hazards = self.game_of(code).and_then(|g| self.cfg.games.get(g)).map_or(0, |g| g.hazards);
         let room = self.rooms.get_mut(code).ok_or(msg::ROOM_NOT_FOUND)?;
         let slot = room.members().find(|(_, m)| m.info.uid == uid).map(|(i, _)| i).ok_or(msg::NOT_A_MEMBER)?;
         let (match_id, tickets, old, member_slots, host) = {
@@ -2650,7 +2654,7 @@ impl RoomBook {
                     players: Some(ps),
                     stages: Some(stages.clone()),
                     items: Some(items),
-                    rules: Some(room.ruleset.rules.clone()),
+                    rules: Some(common::rooms::hazards_for(hazards, &room.ruleset.rules)),
                     set: set_ticket.clone(),
                     pick_from_stages: room.ruleset.pick_from_stages().then_some(true),
                     alternate_stages: room.ruleset.alternate_stages.then_some(true),
@@ -3475,6 +3479,7 @@ mod tests {
                 starters: vec![1, 2, 33, 13, 46],
                 counterpicks: vec![19, 25, 3, 14, 12],
                 casual: vec![1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
+                hazards: 0,
                 stage_select: vec![1, 2, 3, 12, 13, 14, 19, 20, 25, 33, 46],
             },
         );

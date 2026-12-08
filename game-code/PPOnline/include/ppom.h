@@ -950,9 +950,10 @@ namespace PPOM {
     // size or offset of the other sections changed.
     // sssCards (2026-12-07) is at the end: a core writes it only into a LAYOUT as big as its end
     // (layoutSize), and an older core, which knows 0xD0 bytes, writes the first four groups.
-    // cssText (2026-12-08) after it, likewise: a core from before it leaves P+'s there.
+    // cssText (2026-12-08) after it, likewise: a core from before it leaves P+'s there; hazards
+    // (2026-12-08) after that.
     enum { LAYOUT_SSS_LINE = 1, LAYOUT_CARD_PLATES = 2, LAYOUT_CSS_BAR = 4, LAYOUT_CSS_BUTTONS = 8,
-           LAYOUT_SSS_CARDS = 16, LAYOUT_CSS_TEXT = 32 };
+           LAYOUT_SSS_CARDS = 16, LAYOUT_CSS_TEXT = 32, LAYOUT_HAZARDS = 64 };
     struct Layout {
         u32 seq;
         u32 set;                  // LAYOUT_* bits
@@ -962,7 +963,8 @@ namespace PPOM {
         f32 cssButtons[4][7];     // +0x60
         f32 sssCards[5];          // +0xD0
         f32 cssText[5];           // +0xE4
-    };                            // 0xF8
+        f32 hazards[1];           // +0xF8
+    };                            // 0xFC
 
     // Offsets are from the header's own address.
     struct Header {

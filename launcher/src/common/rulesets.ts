@@ -4,7 +4,7 @@
  * can say what is wrong before publishing; the server checks again and has the last word.
  */
 
-import { gameCompetitiveLists, gameStageInfo } from "./game_stages";
+import { gameCompetitiveLists, gameHazards, gameStageInfo, HAZARDS_NONE } from "./game_stages";
 
 export type RuleStyle = "time" | "stock" | "coin";
 export type RulePause = "normal" | "hold";
@@ -234,7 +234,12 @@ export function newRuleset(game?: string): Ruleset {
       name: "",
       game,
       stages: { starters: lists.starters, counterpicks: lists.counterpicks },
-      rules: { ...r.rules, hazardStages: lists.hazardStages },
+      // (a game whose stages always play their hazards has them on: game_stages.ts gameHazards)
+      rules: {
+        ...r.rules,
+        hazards: gameHazards(game) === HAZARDS_NONE || r.rules.hazards,
+        hazardStages: lists.hazardStages,
+      },
     };
   }
   return { ...r, name: "", rules: { ...r.rules, hazardStages: [...NEW_RULESET_HAZARD_STAGES] } };

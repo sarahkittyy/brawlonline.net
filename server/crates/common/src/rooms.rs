@@ -980,6 +980,33 @@ pub struct Layout {
     /// the line's own).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub css_text: Option<[f32; 5]>,
+    /// What the build's stages can do with hazards ([`HAZARDS_PER_STAGE`] without it, P+'s), or
+    /// [`HAZARDS_NONE`]: no switch, its stages always play theirs (REX, Raturdays and vBrawl, seen
+    /// in matches 2026-12-08: their stages move with the hazard bit set). The rules played are
+    /// held to it ([`hazards_for`]), and its game's and the launcher's switches show only what
+    /// works.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hazards: Option<[f32; 1]>,
+}
+
+/// [`Layout::hazards`]: P+'s per-stage hazards (its stage select's Z on a stage).
+pub const HAZARDS_PER_STAGE: u8 = 0;
+/// [`Layout::hazards`]: no switch: every stage plays its hazards.
+pub const HAZARDS_NONE: u8 = 1;
+
+/// A layout's hazards ([`Layout::hazards`]; none: P+'s, per stage).
+pub fn hazards_of(layout: Option<&Layout>) -> u8 {
+    layout.and_then(|l| l.hazards).map_or(HAZARDS_PER_STAGE, |[k]| k as u8)
+}
+
+/// `rules` as a build whose hazards are `kind` plays them: with none, every stage's hazards on.
+pub fn hazards_for(kind: u8, rules: &crate::rules::MatchRules) -> crate::rules::MatchRules {
+    let mut r = rules.clone();
+    if kind == HAZARDS_NONE {
+        r.hazard_stages.clear();
+        r.hazards = true;
+    }
+    r
 }
 
 impl Layout {
@@ -992,6 +1019,7 @@ impl Layout {
             && self.css_buttons.as_ref().map_or(true, |rows| rows.iter().all(|r| ok(r)))
             && self.sss_cards.as_ref().map_or(true, |v| ok(v))
             && self.css_text.as_ref().map_or(true, |v| ok(v) && v[..3].iter().all(|c| (0.0..=255.0).contains(c)))
+            && self.hazards.map_or(true, |[k]| k == 0.0 || k == 1.0)
     }
 }
 
@@ -1344,6 +1372,17 @@ pub struct RoomMember {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A room's rules as a build's stages can play hazards (Layout::hazards, 2026-12-08).
+    #[test]
+    fn rules_are_held_to_what_the_builds_stages_do_with_hazards() {
+        let r = crate::rules::MatchRules { hazards: false, hazard_stages: vec![7], ..Default::default() };
+        assert_eq!(hazards_for(HAZARDS_PER_STAGE, &r), r);
+        let none = hazards_for(HAZARDS_NONE, &r);
+        assert!(none.hazards && none.hazard_stages.is_empty());
+        let l = Layout { hazards: Some([1.0]), ..Default::default() };
+        assert_eq!((hazards_of(Some(&l)), hazards_of(None)), (HAZARDS_NONE, HAZARDS_PER_STAGE));
+    }
 
     #[test]
     fn room_names_are_cleaned() {

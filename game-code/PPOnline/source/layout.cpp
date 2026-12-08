@@ -26,6 +26,7 @@ namespace Layout {
             memcpy(PPOM::g_block.layout.sssLine, PPLUS, sizeof(PPLUS));
             memcpy(PPOM::g_block.layout.sssCards, PPLUS_SSS_CARDS, sizeof(PPLUS_SSS_CARDS));
             memcpy(PPOM::g_block.layout.cssText, PPLUS_CSS_TEXT, sizeof(PPLUS_CSS_TEXT));
+            PPOM::g_block.layout.hazards[0] = 0.0f;   // P+'s: per stage
         }
     };
     static Init s_init;

@@ -332,7 +332,25 @@ type CatalogGame = {
   starters?: number[];
   counterpicks?: number[];
   rulesets?: Record<string, { stages?: number[]; starters?: number[]; rules?: { hazardStages?: number[] } }>;
+  layout?: { hazards?: number[] };
 };
+
+/** mm's games table `layout.hazards` (common::rooms::Layout::hazards): what a game's stages do with hazards. */
+export const HAZARDS_PER_STAGE = 0;
+export const HAZARDS_NONE = 1;
+
+/**
+ * What a game's stages can do with hazards: P+'s per-stage switch, or none (REX, Raturdays and vBrawl: their stages
+ * always play their hazards, seen in matches 2026-12-08). Its rulesets show only what works there; mm plays the rules
+ * the same way.
+ */
+export function gameHazards(game: GameRef): number {
+  if (!game || isPPlus(game)) {
+    return HAZARDS_PER_STAGE;
+  }
+  const g = (catalog.games as CatalogGame[]).find((x) => x.id === game);
+  return g?.layout?.hazards?.[0] ?? HAZARDS_PER_STAGE;
+}
 
 /**
  * The game a recording names by its build (replay_format.ts `gameBuild`, "<folder>:<hash>"), by mm's id: Project+
@@ -408,7 +426,7 @@ export function gameCompetitiveLists(
   if (!g?.starters?.length) {
     return null;
   }
-  const modes = Object.values(g.rulesets ?? {});
+  const modes = gameHazards(game) === HAZARDS_PER_STAGE ? Object.values(g.rulesets ?? {}) : [];
   const ranked = g.rulesets?.ranked;
   if (ranked?.starters?.length && ranked.stages?.length) {
     return {
