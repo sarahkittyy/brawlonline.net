@@ -56,6 +56,8 @@ export type GameChipsViewProps = {
   onStar: (item: GameItem) => void;
   /** Gets a game's files (a "needed" one, after its "Download?"). */
   onDownload?: (item: GameItem) => void;
+  /** A chip's right click (its game, where the pointer was): its menu (game_chip_menu.tsx). */
+  onChipMenu?: (item: GameItem, x: number, y: number) => void;
   onAddFolder: () => void;
   onAddGame: () => void;
   /** Opens the panel at once (stories, tests). */
@@ -134,6 +136,7 @@ export const GameChipsView = ({
   onTick,
   onStar,
   onDownload,
+  onChipMenu,
   onAddFolder,
   onAddGame,
   initialOpen = false,
@@ -209,6 +212,15 @@ export const GameChipsView = ({
         aria-label={iconOnly ? label : undefined}
         onClick={measure ? undefined : () => (dl?.kind === "needed" ? askOrDownload(item, "chip") : onTick(item.key))}
         onBlur={asking ? () => setArmed(null) : undefined}
+        onContextMenu={
+          measure || !onChipMenu
+            ? undefined
+            : (e) => {
+                e.preventDefault();
+                setArmed(null);
+                onChipMenu(item, e.clientX, e.clientY);
+              }
+        }
         data-testid={measure ? undefined : `game-chip-${item.key}`}
       >
         <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
