@@ -81,7 +81,8 @@ describe("GameChips Play offline", () => {
     await flush();
 
     expect(navigate).not.toHaveBeenCalled();
-    expect(setTicked).toHaveBeenCalledWith(["catalog:rex"]);
+    // The ticked chips are Home's filter: Play offline leaves them as they were.
+    expect(setTicked).not.toHaveBeenCalled();
     expect(setGame).toHaveBeenCalledWith("rex-0.5");
     expect(play).toHaveBeenCalledWith({ offlineOnly: true, bootGame: true });
     expect(setGame.mock.invocationCallOrder[0]).toBeLessThan(play.mock.invocationCallOrder[0]);
@@ -93,7 +94,7 @@ describe("GameChips Play offline", () => {
     menuPlayOffline!(pplus);
     await flush();
 
-    expect(setTicked).toHaveBeenCalledWith(["pplus"]);
+    expect(setTicked).not.toHaveBeenCalled();
     expect(setGame).toHaveBeenCalledWith(PPLUS_ONLINE_GAME);
     expect(play).toHaveBeenCalledWith({ offlineOnly: true, bootGame: true });
   });

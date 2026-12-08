@@ -48,9 +48,10 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   /**
    * A plugin game (Project+ and the mods of it: every chip) plays offline here, as Play does with no account checks:
    * Project+ on its own card and save, a mod on its card through P+'s online flow (downloaded first when it is not
-   * here), each in EmissaryRecomp when Settings > Game plays Project+ there. Its chip is ticked alone first when the
-   * client is on another game, so Home is about the game that starts. A machine game (no chip is one) plays offline on
-   * the Games page, as Home's Launch of one.
+   * here), each in EmissaryRecomp when Settings > Game plays Project+ there. The client switches to the game first
+   * when it is on another (which build Play starts, as a Play row's search in one of several ticked games does); the
+   * ticked chips stay as they are, since they are Home's filter, not the game played offline. A machine game (no chip
+   * is one) plays offline on the Games page, as Home's Launch of one.
    */
   const playOffline = async (item: GameItem) => {
     const game = onlineGameOf(item)?.id;
@@ -60,7 +61,6 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
       return;
     }
     if (online.id !== game) {
-      setTicked([item.key]);
       await setGame(game);
     }
     await play({ offlineOnly: true, bootGame: true });
