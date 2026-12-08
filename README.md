@@ -70,5 +70,6 @@ Also built on:
   launcher is a fork of it
 - [Dolphin](https://github.com/dolphin-emu/dolphin)
 - [Project+](https://projectplusgame.com) by the Project+ Development Team
+- [vBrawl](https://github.com/djpvstv/vBrawl) by djpvstv
 
 The licenses and what came from where are in [NOTICE](NOTICE) and the NOTICE files it lists.

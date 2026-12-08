@@ -68,6 +68,11 @@ export const BUILT_ON: Credit[] = [
     url: "https://projectplusgame.com",
     note: "the Project+ Development Team",
   },
+  {
+    name: "vBrawl",
+    url: "https://github.com/djpvstv/vBrawl",
+    note: "djpvstv",
+  },
 ];
 
 export const BRAWLBACK_URL = "https://github.com/Brawlback-Team";
