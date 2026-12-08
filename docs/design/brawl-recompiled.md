@@ -1076,3 +1076,36 @@ still translated. With the shipped P+ spec only two variants change: 0x806DEE98 
 the same pick. Checked through the harness on the template's P+ card (netplay codeset): All-Star Versus, Fox against a
 random CPU on Final Destination, hung at the stage select on v0.7.13 (twice) and plays on a build with the fix, Fox
 losing stocks and coming back. Takes the next EmissaryRecomp release.
+
+## 40. Vulkan's start crashed the game at every start, and Automatic never moved on (bug report #514, 2026-12-07)
+
+Bug report #514 (LUM#129, launcher 0.2.34, v0.7.13, Windows 11 26300, RTX 2070 SUPER driver 617.14), no description:
+EmissaryRecomp closed at every start, fourteen times over two hours, exit 1 (once 0xc0000409), while Dolphin played
+on its default backend. Reinstalling it twice changed nothing. Its console.log stops at "GPU compatibility vertex
+fetch off", the last line before `gpu::initialize` claims the window for the device (Vulkan's swapchain); a healthy
+start logs "Swapchain format ..." next. The game's other DLLs there were OBS's hook and HudSight's Vulkan layer
+(`hudsightvk64.dll`, a crosshair overlay). Sarah's PC runs Vulkan with OBS's hook, so HudSight's layer is the
+likeliest one; which one it was is not known, and the driver is the one in #425 as well.
+
+Section 30's fallback goes to Direct3D 12 only when Vulkan's start fails. Here the start crashed instead, so each
+start went the same way. Fixed in recomp windows-build 983ca55 (aurora `aurora.cpp`): before Automatic starts Vulkan it writes
+`UserData/vulkan-start.txt` with its process id, and removes it at the first picture shown (or when Vulkan fails the
+ordinary way). A start that finds the file, from a process no longer running, logs "Vulkan closed the game before
+its first picture last time" and writes `automatic-graphics-api.txt` = `direct3d12`, as in section 30. A process
+still running is another window of the game starting at the same moment, not a crash. A start closed by hand before
+its first picture also moves that PC to Direct3D 12; that is a working backend, so the cost is small. A backend asked
+for by name is not marked.
+
+The crash's own report was lost as well. `FaultReport::Message::Fatal` (runtime `fault_report.h`) wrote to
+`GetStdHandle(STD_ERROR_HANDLE)` and terminated the process at once. The transcript's thread had no time to copy the
+line from its pipe into console.log, and in a windowed start without stdio that handle is not the transcript's at
+all. It now writes to stderr's own C runtime handle and gives the transcript 250 ms first. The "Other programs' DLLs"
+line also gives each DLL's load address, so the instruction address in a crash report names the DLL.
+
+Test hook `AURORA_TEST_VULKAN_START_CRASHES=1`: Automatic's Vulkan start writes to address 0, as a crashing layer
+would. Checked on a private build (RTX 4070): with the hook, exit 1 and console.log ends with "[runtime] FATAL native
+Windows exception ... access: write at 0x0" (before this, no such line); the next start without the hook logs the
+line above, then "Graphics device: ... on direct3d12", and the game runs; on a clean folder a start stays on Vulkan
+and the file is gone by the first picture. Not checked: the player's own PC or HudSight. Takes the next
+EmissaryRecomp release. A player on an older release can't reach the in-game menu's Graphics API, but
+`graphics_api = "direct3d12"` under `[video]` in `<netplay>/emissary-recomp/UserData/Config.toml` does the same.
