@@ -331,7 +331,7 @@ type CatalogGame = {
   codes?: string[];
   starters?: number[];
   counterpicks?: number[];
-  rulesets?: Record<string, { rules?: { hazardStages?: number[] } }>;
+  rulesets?: Record<string, { stages?: number[]; starters?: number[]; rules?: { hazardStages?: number[] } }>;
 };
 
 /**
@@ -393,8 +393,10 @@ export function gameFilterOf(games: readonly string[]): {
 
 /**
  * A mod's competitive lists in mm's games table (its Ranked starters and counterpicks, and the stages whose hazards
- * its modes play the other way), for a new ruleset of it and the Rulesets page's first tiles; null for Project+
- * (common/rulesets.ts has P+'s) and for a game without them.
+ * its modes play the other way), for a new ruleset of it and the Rulesets page's first tiles, as Project+'s new
+ * ruleset starts from its Ranked nine; null for Project+ (common/rulesets.ts has P+'s) and for a game without them.
+ * The entry's own `starters` / `counterpicks` are a room's default (its casual list), the lists when it has no
+ * Ranked entry.
  */
 export function gameCompetitiveLists(
   game: GameRef,
@@ -407,6 +409,14 @@ export function gameCompetitiveLists(
     return null;
   }
   const modes = Object.values(g.rulesets ?? {});
+  const ranked = g.rulesets?.ranked;
+  if (ranked?.starters?.length && ranked.stages?.length) {
+    return {
+      starters: [...ranked.starters],
+      counterpicks: ranked.stages.filter((id) => !ranked.starters!.includes(id)),
+      hazardStages: [...(modes.find((m) => m.rules?.hazardStages?.length)?.rules?.hazardStages ?? [])],
+    };
+  }
   return {
     starters: [...g.starters],
     counterpicks: [...(g.counterpicks ?? [])],

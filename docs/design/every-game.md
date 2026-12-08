@@ -87,7 +87,9 @@ stages on three pages; names from `pf/stage/stageslot/<kind>.asl`). P+ put its o
 lists are other stages there: 0x09 is Pirate Ship, 0x05 Mushroomy Kingdom, 0x07 75m, 0x1F Mario Bros., 0x2E Pokémon
 Stadium 1 (0x14 is Stadium 2). Its lists are vanilla's competitive ones: Ranked starters Battlefield, Final
 Destination, Smashville, Yoshi's Island, Pokémon Stadium; counterpicks Lylat Cruise, Castle Siege, Delfino Plaza,
-Halberd, Frigate Orpheon; Direct and 2v2 those ten; Unranked those and Pokémon Stadium 2. vBrawl's card has no stage
+Halberd, Frigate Orpheon; 2v2 those ten; Unranked those and Pokémon Stadium 2, the casual list, which Direct and a
+room's default draw their random stages from too (2026-12-08; until then Direct and a room's default had the ten).
+vBrawl's card has no stage
 modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard switch most likely does
 nothing there: hazards play as in vanilla. Ranked is off on vBrawl and P+ Ex until it is played there.
 

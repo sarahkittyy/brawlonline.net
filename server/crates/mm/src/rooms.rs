@@ -70,6 +70,9 @@ pub struct RoomsConfig {
     pub request_windows: Vec<Window>,
     /// Stages and items sent with a room's game (Direct's: rooms play like Direct).
     pub rules: ModeRules,
+    /// P+'s casual list (Unranked's stages): what a room on P+ default draws its random stages
+    /// from, the starters and the rest as counterpicks (empty: Ranked's nine, [`Ruleset::default`]).
+    pub casual: Vec<u16>,
     /// The same for a room of a mod of P+ (`crate::games`), by the game's id: its name, its
     /// Direct rules and the stages of its default ruleset (none: P+'s).
     pub games: HashMap<String, GameDefaults>,
@@ -86,6 +89,19 @@ fn default_name(game: &str) -> String {
         name
     } else {
         "Default".into()
+    }
+}
+
+/// P+ default's stages: its starters, and as counterpicks the rest of P+'s casual list (in that
+/// list's order), so that its random stages are the casual list's; without a casual list, the
+/// counterpicks given.
+fn casual_lists(starters: &[u16], counterpicks: &[u16], casual: &[u16]) -> StageLists {
+    if casual.is_empty() {
+        return StageLists { starters: starters.to_vec(), counterpicks: counterpicks.to_vec() };
+    }
+    StageLists {
+        starters: starters.to_vec(),
+        counterpicks: casual.iter().copied().filter(|s| !starters.contains(s)).collect(),
     }
 }
 
@@ -112,6 +128,7 @@ impl Default for RoomsConfig {
             join_windows: vec![Window::new(10, minute), Window::new(60, Duration::from_secs(3600))],
             request_windows: vec![Window::new(40, Duration::from_secs(10))],
             rules: ModeRules::default(),
+            casual: Vec::new(),
             games: HashMap::new(),
             restore_grace: Duration::from_secs(60),
         }
@@ -1163,14 +1180,19 @@ impl RoomBook {
     /// A room of a mod of P+ (`game`, `crate::games`) plays that mod's Direct rules, and its own
     /// starters and counterpicks when it has some (the strikes then fit its starters), under the
     /// mod's name ("Cobalt 1.34 default", as the launcher's "Cobalt 1.34 default rules").
+    /// Every game's default draws its random stages from that game's casual list (its Unranked
+    /// stages, as Direct's random): Ranked's starters, then the rest of the casual list as
+    /// counterpicks (a mod's table entry lists them so, `crate::games`).
     fn pplus_default(&self, game: &str) -> Ruleset {
         let Some(g) = self.cfg.games.get(game) else {
-            return Ruleset {
+            let mut r = Ruleset {
                 rules: self.cfg.rules.rules.clone(),
                 alternate_stages: true,
                 game: game.into(),
                 ..Default::default()
             };
+            r.stages = casual_lists(&r.stages.starters, &r.stages.counterpicks, &self.cfg.casual);
+            return r;
         };
         let mut r = Ruleset {
             name: default_name(&g.name),
@@ -1182,6 +1204,9 @@ impl RoomBook {
         if !g.starters.is_empty() {
             r.strikes = room_set::default_strikes(g.starters.len());
             r.stages = StageLists { starters: g.starters.clone(), counterpicks: g.counterpicks.clone() };
+        } else {
+            // (a mod without lists of its own, P+ Ex: P+'s numbers, P+'s casual list)
+            r.stages = casual_lists(&r.stages.starters, &r.stages.counterpicks, &self.cfg.casual);
         }
         r
     }

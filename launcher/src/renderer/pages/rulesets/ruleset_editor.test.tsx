@@ -77,17 +77,38 @@ describe("the ruleset editor's tabs", () => {
     expect(control().querySelector("input")!.disabled).toBe(false);
   });
 
+  it("shows a vBrawl ruleset Brawl's own Special Brawl: its words, no stamina type, no frame control", () => {
+    const vb = newRuleset("vbrawl-v4");
+    vb.rules = { ...vb.rules, style: "time", timeMinutes: 2 };
+    render(<Editor start={vb} />);
+    fireEvent.click(screen.getByTestId("ruleset-tab-special"));
+    const section = screen.getByTestId("special-section");
+    const button = (row: string, text: string) =>
+      Array.from(section.querySelectorAll(`[data-special="${row}"] button`)).find((b) => b.textContent === text);
+    expect(button("attack", "Regen")).toBeUndefined();
+    fireEvent.click(button("attack", "Bunny")!);
+    fireEvent.click(button("other", "Angled")!);
+    fireEvent.click(button("stamina", "Stamina")!);
+    expect(screen.getByText("Head")).toBeTruthy();
+    expect(screen.getByText("Fight with the camera tilted at a slight angle.")).toBeTruthy();
+    expect(screen.queryByText("Stamina type")).toBeNull();
+    expect(screen.queryByText("Frame control")).toBeNull();
+  });
+
   it("lists a mod's own stages for its ruleset, its lists first (card 1298)", () => {
     render(<Editor start={newRuleset("cobalt-1.34")} />);
     const tile = (id: number) => screen.getByTestId("stages-section").querySelector(`[data-stage="${id}"]`);
-    // mm's lists: Temple of Time and Last Corridor (P+'s Golden Temple, 0x47) counterpicks, Battlefield a starter.
+    // mm's Ranked lists: Temple of Time and Skyworld counterpicks, Battlefield a starter.
     expect(tile(0x09)!.textContent).toContain("Temple of Time");
     expect(tile(0x09)!.getAttribute("data-role")).toBe("counterpick");
-    expect(tile(0x47)!.textContent).toContain("Last Corridor");
-    expect(tile(0x47)!.getAttribute("data-role")).toBe("counterpick");
+    expect(tile(0x1e)!.textContent).toContain("Skyworld");
+    expect(tile(0x1e)!.getAttribute("data-role")).toBe("counterpick");
     expect(tile(0x01)!.getAttribute("data-role")).toBe("starter");
-    // Its other stages are Cobalt's, under Other stages: 0x07 is Dive to the Heart (P+'s Kongo Jungle).
+    // Its other stages are Cobalt's, under Other stages: 0x07 is Dive to the Heart (P+'s Kongo Jungle), and Last
+    // Corridor (P+'s Golden Temple, 0x47), on its casual list but not its Ranked one, is off.
     fireEvent.click(screen.getByTestId("other-stages-toggle"));
+    expect(tile(0x47)!.textContent).toContain("Last Corridor");
+    expect(tile(0x47)!.getAttribute("data-role")).toBe("off");
     expect(tile(0x07)!.textContent).toContain("Dive to the Heart");
     expect(screen.queryByText("Kongo Jungle")).toBeNull();
   });

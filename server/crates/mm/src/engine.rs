@@ -978,6 +978,8 @@ impl Engine {
         let hello_limiter = RateLimiter::new(&[cfg.hello_window]);
         let mut rooms_cfg = cfg.rooms.clone();
         rooms_cfg.rules = cfg.rulesets.for_mode(Mode::Direct);
+        // A room's default draws its random stages from the game's casual list (Unranked's).
+        rooms_cfg.casual = cfg.rulesets.for_mode(Mode::Unranked).stages;
         // Each mod of P+: its Direct rules and its default ruleset's stages (`crate::games`).
         rooms_cfg.games = cfg
             .games
@@ -6039,7 +6041,8 @@ mod tests {
             let local = players.iter().find(|p| p["isLocalPlayer"] == true).unwrap();
             assert_eq!(local["port"], port);
             assert_eq!(players[1]["ipAddress"], "203.0.113.12:41012");
-            assert_eq!(resp["stages"].as_array().unwrap().len(), 9);
+            // P+ default: P+'s casual list (Unranked's fourteen), Ranked's starters first.
+            assert_eq!(resp["stages"].as_array().unwrap().len(), 14);
             // Direct's rules (normal pause; hazards on Fountain of Dreams only).
             let want = common::rules::MatchRules { hazard_stages: vec![0x1F], ..Default::default() };
             assert_eq!(resp["rules"], serde_json::to_value(want).unwrap());
@@ -6056,7 +6059,7 @@ mod tests {
         let resp = sent(&out, 11).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
         assert_eq!(rec.match_id, resp["matchId"].as_str().unwrap());
         assert_eq!((rec.mode, rec.players.clone(), rec.host), (Mode::Teams, vec![a.uid, b.uid], a.uid));
-        assert_eq!(rec.stages.len(), 9);
+        assert_eq!(rec.stages.len(), 14);
         let room = rec.room.expect("room");
         assert_eq!((room.code, room.mode.as_str(), room.ports, room.teams), (code.clone(), "1v1", vec![1, 2], None));
         assert_eq!(state_of(&out, 1)["status"], "in-game");

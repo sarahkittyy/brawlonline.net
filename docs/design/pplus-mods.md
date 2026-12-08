@@ -250,8 +250,10 @@ launcher never starts a mod in one (section 4).
 REX plays P+'s lists: the same stages by name, in REX's own slots (its `StageTable.asm`). Temple of
 Time is REX's `0x29` (P+ `0x09`), Fountain of Dreams `0x07` (P+ `0x1F`), Metal Cavern `0x79` (P+
 `0x05`), Bowser's Castle `0x6B` (P+ `0x06`); the rest have P+'s kinds. So REX's entry is P+'s
-starters, counterpicks, Direct and Unranked lists mapped, Fountain of Dreams with its hazards as
-on P+ (`hazardStages: [7]`); `mm::games`' test holds it to P+'s lists. Its `layout` has the turn line's
+Ranked, Direct and Unranked lists mapped, Fountain of Dreams with its hazards as on P+
+(`hazardStages: [7]`); `mm::games`' test holds it to P+'s lists. Since 2026-12-08 its room default
+(`starters`, `counterpicks`) and Direct are its casual list, Unranked's thirteen, as every game's are
+(`mm::games` `every_game_draws_its_casual_stages_from_one_list`). Its `layout` has the turn line's
 place (the strip along the top between BACK and "STAGE SELECT"), its bar's windows and its
 buttons as words; its cards are P+'s.
 

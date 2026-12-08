@@ -246,6 +246,12 @@ describe("rulesets", () => {
     expect(rex.game).toBe("rex-0.5");
     expect(rex.stages).toEqual({ starters: [1, 4, 41, 33, 46], counterpicks: [12, 7, 35, 45] });
     expect(rex.rules.hazardStages).toEqual([7]);
+    // Its Ranked lists, as P+'s new ruleset starts from P+'s Ranked nine, not a room's default (its casual list).
+    expect(newRuleset("cobalt-1.34").stages).toEqual({
+      starters: [25, 33, 1, 46, 4],
+      counterpicks: [9, 35, 12, 2, 30],
+    });
+    expect(newRuleset("vbrawl-v4").stages.counterpicks).toEqual([19, 25, 3, 14, 12]);
     // Project+ (and a game without lists) as before: no `game`.
     expect("game" in newRuleset()).toBe(false);
     expect("game" in newRuleset("pplus")).toBe(false);

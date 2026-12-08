@@ -10,9 +10,12 @@
 //!
 //! **Stage ids** are Brawl's `srStageKind` values, the ids the game's own match setup and P+'s
 //! stage file loader key on (`docs/game-code.md` section 11, "Stages"). The list in
-//! `config/rulesets.json` is the user's (2026-10-12), the same nine stages as the rooms' P+
-//! default (`common::rules::PPLUS_STARTERS` and `PPLUS_COUNTERPICKS`) in Direct's and Ranked's
-//! entries; Unranked adds five more to its random draw (`UNRANKED_EXTRA_STAGES`):
+//! `config/rulesets.json` is the user's (2026-10-12): Ranked's nine stages
+//! (`common::rules::PPLUS_STARTERS` and `PPLUS_COUNTERPICKS`); Unranked adds five more to its
+//! random draw (`UNRANKED_EXTRA_STAGES`). Those fourteen are P+'s casual list: Direct's random
+//! draws and a room's P+ default (its counterpicks are the casual list but the starters) draw
+//! from them too, so every game's casual random is one list (2026-12-08; Direct and the room
+//! default had the nine until then):
 //!
 //! | id | stage | | id | stage |
 //! |---|---|---|---|---|
@@ -148,7 +151,7 @@ mod tests {
             let mut stages = m.stages.clone();
             stages.sort();   // Ranked's are in its stage select's order
             let mut want = nine_stages();
-            if mode == Mode::Unranked {
+            if matches!(mode, Mode::Unranked | Mode::Direct) {
                 want.extend(UNRANKED_EXTRA_STAGES);
                 want.sort();
             }

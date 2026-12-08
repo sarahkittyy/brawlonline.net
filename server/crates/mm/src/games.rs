@@ -30,7 +30,9 @@
 //!   and rooms; Ranked and the 2v2 queue are P+'s alone unless listed.
 //! - `rulesets`: per mode, in place of `config/rulesets.json`'s entry (the same shape); a mode
 //!   without one plays the shared entry.
-//! - `starters`, `counterpicks`: the stages of a room's default ruleset, in place of P+'s.
+//! - `starters`, `counterpicks`: the stages of a room's default ruleset, in place of P+'s: its
+//!   Ranked starters, and as counterpicks the rest of its casual list (its Unranked stages), so
+//!   that a room's random stages are the casual list, as Unranked's and Direct's are.
 //! - `layout`: where the game code's own things go on a build whose menu art is not P+'s.
 //! - `ownLauncher`: for the launcher, which reads this table too.
 //! - `retired`: an older release, kept so its replays are known (with `catalogRelease`, the
@@ -483,6 +485,29 @@ mod tests {
         assert!(pex.starters.is_empty() && pplus.starters.is_empty());
     }
 
+    /// One casual list per game (2026-12-08): Unranked's stages are what Direct draws from and what
+    /// a room's default draws from (its starters and counterpicks), on every game.
+    #[test]
+    fn every_game_draws_its_casual_stages_from_one_list() {
+        let g = Games::default();
+        let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
+        let sorted = |mut v: Vec<u16>| {
+            v.sort();
+            v
+        };
+        for game in g.all() {
+            let casual = sorted(g.rules(game, Mode::Unranked, &shared).stages);
+            assert!(!casual.is_empty(), "{}", game.id);
+            assert_eq!(sorted(g.rules(game, Mode::Direct, &shared).stages), casual, "{}: Direct", game.id);
+            if !game.starters.is_empty() {
+                let room: Vec<u16> = game.starters.iter().chain(&game.counterpicks).copied().collect();
+                assert_eq!(sorted(room), casual, "{}: a room's default", game.id);
+                let ranked = g.rules(game, Mode::Ranked, &shared);
+                assert_eq!(sorted(game.starters.clone()), sorted(ranked.starters), "{}: starters", game.id);
+            }
+        }
+    }
+
     #[test]
     fn rex_plays_pplus_stages_by_its_own_kinds() {
         // REX 0.5 plays P+'s lists (P+'s legal stage list, 2026-11-16), the
@@ -500,9 +525,11 @@ mod tests {
             k => k,
         };
         let starters: Vec<u16> = common::rules::PPLUS_STARTERS.iter().map(|&k| to_rex(k)).collect();
-        let counterpicks: Vec<u16> = common::rules::PPLUS_COUNTERPICKS.iter().map(|&k| to_rex(k)).collect();
         assert_eq!(rex.starters, starters);
-        assert_eq!(rex.counterpicks, counterpicks);
+        // A room's default: the starters, then the rest of the casual list (Unranked's).
+        let casual = g.rules(rex, Mode::Unranked, &shared).stages;
+        let rest: Vec<u16> = casual.iter().copied().filter(|s| !starters.contains(s)).collect();
+        assert_eq!(rex.counterpicks, rest);
         // P+'s Yoshi's Island (0x0D) and Dead Line (0x44) are not in REX: its 0x0D is Flower Garden
         // and its 0x44 Gaur Plain, so they are left out.
         assert!(!rex.stage_select.is_empty());
@@ -530,10 +557,13 @@ mod tests {
         // Starters Battlefield, Final Destination, Smashville, Yoshi's Island, Pokémon Stadium 1;
         // counterpicks Lylat Cruise, Castle Siege, Delfino Plaza, Halberd, Frigate Orpheon.
         assert_eq!(vb.starters, [0x01, 0x02, 0x21, 0x0D, 0x2E]);
-        assert_eq!(vb.counterpicks, [0x13, 0x19, 0x03, 0x0E, 0x0C]);
         let ranked = g.rules(vb, Mode::Ranked, &shared);
         assert_eq!(ranked.starters, vb.starters);
         assert_eq!(ranked.stages.len(), 10);
+        let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !vb.starters.contains(s)).collect();
+        assert_eq!(counterpicks, [0x13, 0x19, 0x03, 0x0E, 0x0C]);
+        // A room's default draws from the casual list: those and Pokémon Stadium 2.
+        assert_eq!(vb.counterpicks, [0x13, 0x19, 0x03, 0x0E, 0x0C, 0x14]);
         // Unranked adds Pokémon Stadium 2. No Fountain of Dreams: no stage keeps its hazards.
         assert!(g.rules(vb, Mode::Unranked, &shared).stages.contains(&0x14));
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
