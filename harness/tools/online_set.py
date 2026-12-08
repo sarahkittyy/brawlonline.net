@@ -284,6 +284,12 @@ def play_game(players: Sequence[Any], game: int, timeout: float = 900,
     rep["checksums"] = {"compared": len(common), "mismatches": len(bad), "first_mismatch": bad[0] if bad else None}
     tr = [p.c.call("frame_trace", since=0)["rows"] for p in (host, join)]
     gf_limit = limit + START_FRAME
+    # Never past the session's own end (gprb_status end_game_frame, the game frame it ended at): after it each
+    # machine runs alone. START_FRAME is P+'s start barrier; another build's session can start a few frames
+    # earlier (vBrawl V4: its trace "diverged" at the end frame itself, the RNG of a frame no one shared).
+    ends = [int(s.get("end_game_frame") or 0) for s in st]
+    if all(ends):
+        gf_limit = min(gf_limit, min(ends) - 1)
     from gprb_ab import compare_traces
     rep["trace"] = compare_traces([r for r in tr[0] if r[0] <= gf_limit], [r for r in tr[1] if r[0] <= gf_limit])
     log(f"game {game}: {rep['frames']} frames, end {rep['end']}, rollbacks {rep['rollbacks']}, "

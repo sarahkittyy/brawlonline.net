@@ -144,6 +144,12 @@ def _mute(config: Path) -> None:
     config.write_text(test_config(config.read_text(encoding="utf-8")), encoding="utf-8")
 
 
+def boot_file_game_config(boot: bytes) -> bytes | None:
+    """A USB Loader GX-based launcher's built-in gameconfig.txt text (emissary/launch.ts bootFileGameConfig)."""
+    m = re.search(rb"RSB[A-Z?][0-9?]{2}:\r?\ncodeliststart\s*=\s*[0-9A-Fa-f]{8}[\r\n\x20-\x7e]*", boot)
+    return m.group(0).rstrip() + b"\r\n" if m else None
+
+
 class RecompInstance(DolphinInstance):
     """DolphinInstance's user folder and harness client, EmissaryRecomp's game."""
 
@@ -205,9 +211,23 @@ class RecompInstance(DolphinInstance):
         with open(card, "rb") as f:
             fat = Fat32(f)
             try:
-                gct, gc = fat.read_file(f"/{folder}/{gct_name}"), fat.read_file(f"/{folder}/gc.txt")
+                gct = fat.read_file(f"/{folder}/{gct_name}")
             except FileNotFoundError:
                 return
+            gc = None
+            # The loader settings as the launcher finds them (emissary/launch.ts netplayGeckoConfigOf): the
+            # folder's gc.txt, the card's /gameconfig.txt, then the boot file's own (vBrawl V4's card has none).
+            for name in (f"/{folder}/gc.txt", "/gameconfig.txt"):
+                try:
+                    gc = fat.read_file(name)
+                    break
+                except FileNotFoundError:
+                    pass
+        if gc is None:
+            boot = self.boot_file()
+            gc = boot_file_game_config(boot.read_bytes()) if boot else None
+        if gc is None:
+            return
         (codes / "RSBE01.gct").write_bytes(gct)
         (codes / "gc.txt").write_bytes(gc)
 
