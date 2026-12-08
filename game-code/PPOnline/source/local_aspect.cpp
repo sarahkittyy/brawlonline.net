@@ -16,6 +16,12 @@
 // perspective through those two, so they come out in place with one rule; the bubble of a fighter
 // off the 16:9 picture sits at that picture's edge, where the match's camera puts it.
 //
+// A texture projected from a camera has to move with it. A g3d projection map (a material whose
+// texture is mapped from the camera, as Fountain of Dreams' water samples a copy of the screen for
+// its reflection: bug report #521) takes its texture matrix from the camera's own numbers
+// (Camera::GetProjectionTexMtx), not from the GX state, so it was still framed for 16:9 while the
+// picture it reads was drawn for the screen. Its rows are scaled the same way as the projection's.
+//
 // One thing does not belong in the middle: the HUD's own edges. On a narrower screen the 16:9
 // picture is a band across the middle, and the damage panels and the timer would hang where its
 // bottom and top are, away from the screen's. In a match they are drawn at the screen's edges
@@ -42,6 +48,14 @@ namespace LocalAspect {
     typedef void (*CameraFn)(void* camera);
     static CameraFn s_origSetGX;          // gfCamera::setGX 0x80018DE4
     static CameraFn s_origG3dProjection;  // nw4r::g3d::Camera::GXSetProjection 0x801A80CC
+    // nw4r::g3d::Camera::GetProjectionTexMtx 0x801A7EF8 (camera, MTX34* out): C_MTXLightOrtho,
+    // C_MTXLightFrustum or C_MTXLightPerspective of the camera's data, whose +0x70 flags say which
+    // (0x40 orthographic), +0xD4 / +0xD8 hold the texture's translation (transS, transT) and
+    // +0xE4 / +0xE8 the viewport's width and height (Camera::GXSetViewport's).
+    typedef void (*TexMtxFn)(void* camera, float* out);
+    static TexMtxFn s_origProjectionTexMtx;
+    static const u32 CAMERA_FLAGS = 0x70, CAMERA_ORTHOGRAPHIC = 0x40, CAMERA_TEX_TRANS = 0xD4,
+                     CAMERA_VIEWPORT_SIZE = 0xE4;
     // nw4r::g3d::DrawResMdlDirectly 0x801A64B0 (eight arguments, all in registers): the seventh
     // is the model's own draw data, ScnMdl +0x144, when a ScnMdl draws (0 from a ScnMdlSimple).
     typedef void (*DrawFn)(void*, void*, void*, void*, void*, void*, u8*, void*);
@@ -229,10 +243,35 @@ namespace LocalAspect {
         if (*(void**)camera) fitProjection(true);
     }
 
+    // The texture matrix of a projection map from a camera that fitProjection fits (perspective,
+    // the whole picture), fitted the same way. Its first row gives s and its second t, each as
+    // scale * (the projection's row) - trans * z, divided by -z: the scale part is scaled as the
+    // projection's x (or y) is, the translation stays.
+    static void hkProjectionTexMtx(void* camera, float* m)
+    {
+        s_origProjectionTexMtx(camera, m);
+        const float aspect = s_ratio;
+        if (aspect == 1.0f || !m) return;
+        const u8* data = *(const u8**)camera;
+        if (!data || (*(const u32*)(data + CAMERA_FLAGS) & CAMERA_ORTHOGRAPHIC)) return;
+        const float* size = (const float*)(data + CAMERA_VIEWPORT_SIZE);
+        if (size[0] < 600.0f || size[1] < 440.0f) return;
+        const float* trans = (const float*)(data + CAMERA_TEX_TRANS);
+        if (aspect > 1.0f) {
+            const float k = 1.0f / aspect;
+            m[0] *= k;
+            m[2] = (m[2] + trans[0]) * k - trans[0];
+        } else {
+            m[5] *= aspect;
+            m[6] = (m[6] + trans[1]) * aspect - trans[1];
+        }
+    }
+
     void install(CoreApi* api)
     {
         api->syReplaceFunc(0x80018DE4, reinterpret_cast<void*>(hkSetGX), (void**)&s_origSetGX);
         api->syReplaceFunc(0x801A80CC, reinterpret_cast<void*>(hkG3dProjection), (void**)&s_origG3dProjection);
+        api->syReplaceFunc(0x801A7EF8, reinterpret_cast<void*>(hkProjectionTexMtx), (void**)&s_origProjectionTexMtx);
         api->syReplaceFunc(0x801A64B0, reinterpret_cast<void*>(hkDraw), (void**)&s_origDraw);
     }
 }
