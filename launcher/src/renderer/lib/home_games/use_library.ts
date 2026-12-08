@@ -78,10 +78,26 @@ export const CHIP_GAMES = ["vbrawl", "rex", "cobalt-x", "rex-raturdays-te"] as c
  * Home's chips: Project+, vBrawl, REX, Cobalt X and REX Raturdays, in that order, for every player whatever they
  * starred or added (a game the catalog does not have yet shows once it does). Every other game, Brawl's own disc
  * too, is on the Games page only.
+ *
+ * Project+ is always the first chip, so it is the one ticked until the player picks (tickedChips): the library lists
+ * it only once the Brawl disc is set and its files are downloaded, and before this a new player's first chip, and so
+ * the whole client's game, was vBrawl (board card, 2026-12-08). Until then its chip is PPLUS_CHIP, which plays as
+ * Project+ does (setup downloads it).
  */
 export function chipItems(items: readonly GameItem[]): GameItem[] {
   const byKey = new Map(items.map((i) => [i.key, i]));
-  const pplus = items.find((i) => i.pplus);
   const mods = CHIP_GAMES.map((id) => byKey.get(catalogKey(id))).filter((i): i is GameItem => !!i);
+  const pplus = items.find((i) => i.pplus) ?? (mods.length > 0 ? PPLUS_CHIP : undefined);
   return pplus ? [pplus, ...mods] : mods;
 }
+
+/** Project+'s chip while the library does not list it (not downloaded yet, or no Brawl disc set). */
+export const PPLUS_CHIP: GameItem = {
+  key: "pplus",
+  name: "Project+",
+  pplus: true,
+  inQueue: 0,
+  inGame: 0,
+  starred: false,
+  lastPlayed: 0,
+};

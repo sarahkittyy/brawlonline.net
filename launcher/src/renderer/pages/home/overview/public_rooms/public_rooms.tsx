@@ -15,7 +15,7 @@ import { useCreateRoom } from "@/lib/social/use_create_room";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
 import { GameArt } from "@/pages/home/mods/game_art";
-import { roomGame } from "@/pages/home/mods/game_items";
+import { playableHere, roomGame } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
 import { RulesetChip } from "@/pages/play/ruleset_chip";
@@ -24,6 +24,7 @@ import { RulesetPreviewDialog } from "@/pages/rulesets/ruleset_preview_dialog";
 import { PublicRoomsMessages as Messages } from "./public_rooms.messages";
 import type { PublicRoomsState } from "./public_rooms_view";
 import { PublicRoomsView } from "./public_rooms_view";
+import { orderRooms } from "./room_order";
 import { roomCustomRuleset } from "./room_ruleset";
 import { useJoinRoom } from "./use_join_room";
 
@@ -150,13 +151,11 @@ export const PublicRooms = React.memo(function PublicRooms({
         }
       }
     }
-    // The rooms one can join first, every game's mixed; full rooms below all the others, of every game (2026-12-07);
-    // each kind in the server's order.
-    const rank = (r: PublicRoom) => (!r.joinable ? 2 : r.status === "in-game" ? 1 : 0);
-    rooms = rooms
-      .map((room, at) => ({ room, at }))
-      .sort((x, y) => rank(x.room) - rank(y.room) || x.at - y.at)
-      .map((x) => x.room);
+    // Each room's game: on this computer, or a download first (room_order.ts).
+    rooms = orderRooms(rooms, (r) => {
+      const g = r.lobby ? lobbies.get(r.code) : pluginOf(r);
+      return !g || playableHere(g.item);
+    });
     state = { kind: "ready", online: query.data.online, rooms };
   } else if (query.isError) {
     state = { kind: "unreachable" };

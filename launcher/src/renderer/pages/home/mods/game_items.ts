@@ -408,6 +408,14 @@ export function needsDownload(item: GameItem): "install" | "update" | null {
 }
 
 /**
+ * The game plays from this computer with no download first: Project+ (setup downloads it for every player), else a
+ * game whose files are here, whole and of the catalog's release.
+ */
+export function playableHere(item: GameItem): boolean {
+  return item.pplus || (!!item.build && !item.missing && needsDownload(item) == null);
+}
+
+/**
  * The public room a search of this game joins (only rooms with one player): one of exactly its release where one player waits and a seat is free, another search's first (Play's
  * rooms are for two); null when there is none (the search opens a room and waits in the game).
  */

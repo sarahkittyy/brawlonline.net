@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { GameItem } from "@/pages/home/mods/game_items";
+import { playableHere } from "@/pages/home/mods/game_items";
 
 import { chipLabel, gameCaps, onlineGameOf } from "./home_game";
 import { tickedAfter, tickedChips, tickedFirst } from "./use_game_chips";
-import { chipItems } from "./use_library";
+import { chipItems, PPLUS_CHIP } from "./use_library";
 
 const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
   key,
@@ -68,6 +69,28 @@ describe("game chips", () => {
       "catalog:cobalt-x",
       "catalog:rex-raturdays-te",
     ]);
+  });
+
+  it("start with Project+ (the one ticked by default) even before the library lists it", () => {
+    const keys = chipItems([catalog("rex"), catalog("vbrawl")]).map((i) => i.key);
+    expect(keys).toEqual([PPLUS_CHIP.key, "catalog:vbrawl", "catalog:rex"]);
+    expect(tickedChips(keys, [])).toEqual([PPLUS_CHIP.key]);
+    expect(onlineGameOf(PPLUS_CHIP)?.id).toBe("pplus");
+    // No library yet: no chips (Home as before the chips).
+    expect(chipItems([])).toEqual([]);
+  });
+});
+
+describe("whether a game plays from this computer", () => {
+  it("is Project+ always, else a game whose files are here, whole and of the catalog's release", () => {
+    const build = {} as NonNullable<GameItem["build"]>;
+    const entry = (status: string) => ({ game: { id: "rex" }, status } as unknown as GameItem["entry"]);
+    expect(playableHere(PPLUS_CHIP)).toBe(true);
+    expect(playableHere(item("catalog:rex", { entry: entry("notInstalled") }))).toBe(false);
+    expect(playableHere(item("catalog:rex", { build, entry: entry("installed") }))).toBe(true);
+    expect(playableHere(item("catalog:rex", { build, entry: entry("update") }))).toBe(false);
+    expect(playableHere(item("catalog:rex", { build, missing: true }))).toBe(false);
+    expect(playableHere(item("game:kart", { build }))).toBe(true);
   });
 });
 
