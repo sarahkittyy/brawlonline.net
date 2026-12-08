@@ -25,8 +25,10 @@ Windows, Linux and macOS.
   one the catalog does not have yet shows once it does. Every other game (Brawl's own disc, Brawl Minus, games the
   player added, ...) is on the Games page only. The library's stars only order the Games page. The **ticked** chips are the
   filter: Home's searches and rooms, the Leaderboard (one at a time), Match history, Spectate.
-  - One ticked game: the launcher takes its look and name ("REX Online"), its Launch, its ladder, its rooms
+  - One ticked game: the launcher takes its look and name ("REX Online"), its ladder, its rooms
     (what PR #87's switcher did, now chosen with a chip).
+  - The Play page's top button is always "Launch Project+" (2026-12-08): it switches the client back to Project+
+    and starts it; the other games start from their chip's Play offline and their Play rows.
   - Several ticked: each Play row covers the ticked games that have that search (their pictures beside it);
     the rooms list shows every ticked game's rooms, each with its picture.
 - **The "+" chip** sits at the row's left edge and opens the Games page (2026-12-08; it was a panel of the library

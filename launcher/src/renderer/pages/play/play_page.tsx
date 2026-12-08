@@ -1,3 +1,4 @@
+import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import { GAME_NAME } from "@common/product";
 import CachedIcon from "@mui/icons-material/Cached";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
@@ -22,7 +23,6 @@ import { useAccount } from "@/lib/hooks/use_account";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useRatingHistory } from "@/lib/hooks/use_rating_history";
 import { useEnableRankDisplay, useLaunchGameOnPlay, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
-import { isPlayableNow } from "@/lib/queue/use_launcher_search";
 import { formatPosition, formatProfileRating } from "@/lib/ranked_format";
 import { useRoomList } from "@/lib/social/use_room_list";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
@@ -81,12 +81,7 @@ export const PlayPage = React.memo(function PlayPage() {
         )}
         <span className={styles.grow} />
         <span className={styles.launchSlot}>
-          <LaunchButton
-            lobbyGame={lobbyFocus}
-            onLaunchLobbyGame={(g) => playLobbyGame(g, "offline")}
-            // The one ticked game is still to download (its chip shows it): it starts once it is here.
-            downloading={!!focus?.caps.online && !isPlayableNow(focus)}
-          />
+          <LaunchButton />
           <EmissaryVersion />
         </span>
         {/* Project Punch is Project+'s own (its Offline Launcher on P+'s card): nothing of it in a mod. */}
@@ -126,36 +121,32 @@ export const PlayPage = React.memo(function PlayPage() {
   );
 });
 
-/** Starts the game (or Dolphin), as the old header's Play button did. */
-const LaunchButton = ({
-  lobbyGame,
-  onLaunchLobbyGame,
-  downloading,
-}: {
-  /** The one ticked game is a machine game: Launch plays it offline (the Games page's Play offline). */
-  lobbyGame: HomeGame | null;
-  onLaunchLobbyGame: (game: HomeGame) => void;
-  /** The game Launch starts is not here yet. */
-  downloading: boolean;
-}) => {
+/**
+ * Starts Project+ (or Dolphin), as the old header's Play button did, whichever games are ticked (board card,
+ * 2026-12-08): it named and started the client's game, so after a mod chip's Play offline it said "Launch Cobalt 1.34"
+ * with Project+ ticked. The other games start from their chips (Play offline) and their Play rows. A client switched
+ * to a mod is switched back to Project+ first, so the open Dolphin takes Project+'s rooms and searches
+ * (handOffRefusedBy) and the switch stays until the ticks change, as a Play row's does.
+ */
+const LaunchButton = () => {
   const play = usePlay();
   const [launchGame] = useLaunchGameOnPlay();
-  // Switched to a mod (one plugin game ticked): Play starts that game ("Launch Cobalt 1.34").
-  const { game, ranked } = useOnlineGame();
+  const { game, setGame } = useOnlineGame();
+  const launch = async () => {
+    if (game.id !== PPLUS_ONLINE_GAME) {
+      await setGame(PPLUS_ONLINE_GAME);
+    }
+    await play({});
+  };
   return (
     <Button
       variant="contained"
       className={styles.launch}
       startIcon={<PlayArrowRoundedIcon />}
-      disabled={downloading}
-      onClick={() => (lobbyGame ? onLaunchLobbyGame(lobbyGame) : void play({}))}
+      onClick={() => void launch()}
       data-testid="launch-game"
     >
-      {lobbyGame
-        ? GameSettingsMessages.launchMelee(lobbyGame.label)
-        : launchGame
-        ? GameSettingsMessages.launchMelee(ranked != null ? game.name : GAME_NAME)
-        : GameSettingsMessages.launchDolphin()}
+      {launchGame ? GameSettingsMessages.launchMelee(GAME_NAME) : GameSettingsMessages.launchDolphin()}
     </Button>
   );
 };
