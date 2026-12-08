@@ -352,6 +352,9 @@ pub const MAX_QUERY_CHARS: usize = 64;
 #[derive(Debug, Deserialize)]
 pub struct BrowseQuery {
     pub q: Option<String>,
+    /// One game's rulesets: mm's id of a mod (`rex-0.5`), `pplus` (or empty) for Project+'s
+    /// (those without a game). Absent: every game's.
+    pub game: Option<String>,
     pub limit: Option<u32>,
     pub after: Option<String>,
 }
@@ -381,8 +384,8 @@ fn parse_browse_cursor(c: &str) -> Option<(i64, DateTime<Utc>, String)> {
 /// played first (that version's own games; the user's, 2026-10-19), then newest, in pages
 /// (`next`). `q` matches the name, the publisher's name and the code, case-insensitively. For
 /// anyone; limited per client IP together with the code lookup
-/// ([`common::ratelimit::RULESET_LOOKUP_IP_WINDOWS`]). 400 `bad_cursor` for a cursor it did not
-/// give out.
+/// ([`common::ratelimit::RULESET_LOOKUP_IP_WINDOWS`]). `game` keeps one game's (the launcher's
+/// Rulesets page shows one game at a time). 400 `bad_cursor` for a cursor it did not give out.
 pub async fn browse(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -401,9 +404,12 @@ pub async fn browse(
     };
     let text: Option<String> =
         q.q.as_deref().map(|t| t.trim().chars().take(MAX_QUERY_CHARS).collect::<String>()).filter(|t| !t.is_empty());
+    // (`Ruleset::game` is empty for Project+'s)
+    let game = q.game.as_deref().map(|g| if g == "pplus" { "" } else { g });
     let mut rows = db::browse_rulesets(
         &state.pool,
         text.as_deref(),
+        game,
         after.as_ref().map(|(games, at, code)| (*games, *at, code.as_str())),
         n as i64 + 1,
     )

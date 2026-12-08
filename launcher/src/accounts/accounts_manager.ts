@@ -311,7 +311,12 @@ export class AccountsManager {
     return wrap(() => this.client.changelogs(query));
   }
 
-  browseRulesets(query: { q?: string; limit?: number; after?: string }): Promise<AccountsResult<RulesetPage>> {
+  browseRulesets(query: {
+    q?: string;
+    game?: string;
+    limit?: number;
+    after?: string;
+  }): Promise<AccountsResult<RulesetPage>> {
     return wrap(() => this.client.browseRulesets(query));
   }
 

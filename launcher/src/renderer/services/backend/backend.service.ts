@@ -248,8 +248,8 @@ class AccountsBackendClient implements BackendService {
     return await this._api.ruleset(code);
   }
 
-  async fetchPublicRulesets(q: string, after?: string): Promise<RulesetPage> {
-    return await this._api.browseRulesets({ q: q.trim() || undefined, limit: PUBLIC_RULESETS_PAGE_SIZE, after });
+  async fetchPublicRulesets(q: string, after?: string, game?: string): Promise<RulesetPage> {
+    return await this._api.browseRulesets({ q: q.trim() || undefined, game, limit: PUBLIC_RULESETS_PAGE_SIZE, after });
   }
 
   async fetchMyRulesets(): Promise<MyRulesets> {

@@ -486,6 +486,34 @@ async fn public_list_and_search() {
     s.shutdown().await;
 }
 
+/// `game` keeps one game's rulesets (the launcher's Rulesets page shows one game at a time):
+/// `pplus` (or empty) is Project+'s, those without a game; absent, every game's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn public_list_by_game() {
+    let s = Stack::start(StackOptions::default()).await.unwrap();
+    let (alice, _) = s.create_player("alice@x.test", "alice", "ALIC").await;
+    let p = publish(&s, &alice, json!({"ruleset": weekly()})).await;
+    let mut rex = weekly();
+    rex["name"] = json!("REX weekly");
+    rex["game"] = json!("rex-0.5");
+    let r = publish(&s, &alice, json!({"ruleset": rex})).await;
+    assert_eq!(r["ruleset"]["game"], "rex-0.5", "{r}");
+
+    for (q, want) in [
+        ("/v1/rulesets", vec![code_of(&r), code_of(&p)]),
+        ("/v1/rulesets?game=pplus", vec![code_of(&p)]),
+        ("/v1/rulesets?game=", vec![code_of(&p)]),
+        ("/v1/rulesets?game=rex-0.5", vec![code_of(&r)]),
+        ("/v1/rulesets?game=cobalt-1.34", vec![]),
+        ("/v1/rulesets?game=rex-0.5&q=norcal", vec![]),
+        ("/v1/rulesets?game=rex-0.5&q=rex", vec![code_of(&r)]),
+    ] {
+        let (st, page) = s.get(q, None).await;
+        assert_eq!(st, 200, "{q}: {page}");
+        assert_eq!(codes(&page), want, "{q}");
+    }
+}
+
 /// The (code, games) of a public list page, in order.
 async fn page_games(s: &Stack, path: &str) -> Vec<(String, i64)> {
     let (st, page) = s.get(path, None).await;

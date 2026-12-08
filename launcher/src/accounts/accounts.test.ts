@@ -361,6 +361,9 @@ describe("accounts", () => {
     await manager.browseRulesets({ q: "nor cal", limit: 30, after: "cjE" });
     expect(calls[1].url).toBe("http://api/v1/rulesets?q=nor+cal&limit=30&after=cjE");
     expect(calls[1].headers.authorization).toBeUndefined();
+    // One game's (the Rulesets page's game tabs).
+    await manager.browseRulesets({ game: "rex-0.5", limit: 30 });
+    expect(calls[2].url).toBe("http://api/v1/rulesets?game=rex-0.5&limit=30");
   });
 
   it("sends rulesets without the special rows and stamina type they do not use", async () => {

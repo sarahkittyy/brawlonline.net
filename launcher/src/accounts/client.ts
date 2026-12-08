@@ -275,7 +275,7 @@ export class AccountsHttpClient {
     return this._request("GET", `/v1/changelogs${queryString(query)}`, {});
   }
 
-  browseRulesets(query: { q?: string; limit?: number; after?: string }): Promise<RulesetPage> {
+  browseRulesets(query: { q?: string; game?: string; limit?: number; after?: string }): Promise<RulesetPage> {
     return this._request("GET", `/v1/rulesets${queryString(query)}`, {});
   }
 

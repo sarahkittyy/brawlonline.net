@@ -663,7 +663,7 @@ class MockBackendClient implements BackendService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
-  async fetchPublicRulesets(q: string, after?: string): Promise<RulesetPage> {
+  async fetchPublicRulesets(q: string, after?: string, game?: string): Promise<RulesetPage> {
     const text = q.trim().toLowerCase();
     // Each ruleset's newest visible version (same name and publisher in the mock), most played first.
     const latest = new Map<string, RulesetView>();
@@ -675,6 +675,7 @@ class MockBackendClient implements BackendService {
       }
     }
     const all = [...latest.values()]
+      .filter((r) => game === undefined || (r.ruleset.game || "pplus") === (game || "pplus"))
       .filter(
         (r) =>
           !text ||

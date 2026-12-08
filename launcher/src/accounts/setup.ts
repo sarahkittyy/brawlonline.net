@@ -134,7 +134,7 @@ export default function setupAccountsIpc() {
     async ({ limit, before, after, emissary }) => await manager.changelogs({ limit, before, after, emissary }),
   );
   ipc_accountsBrowseRulesets.main!.handle(
-    async ({ q, limit, after }) => await manager.browseRulesets({ q, limit, after }),
+    async ({ q, game, limit, after }) => await manager.browseRulesets({ q, game, limit, after }),
   );
   ipc_accountsMyRulesets.main!.handle(async ({ uid }) => await manager.myRulesets(uid));
   ipc_accountsRecentRulesets.main!.handle(async ({ uid }) => await manager.recentRulesets(uid));

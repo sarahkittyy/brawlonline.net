@@ -241,7 +241,7 @@ export const ipc_accountsChangelogs = makeEndpoint.main(
 
 export const ipc_accountsBrowseRulesets = makeEndpoint.main(
   "accounts_browseRulesets",
-  <{ q?: string; limit?: number; after?: string }>_,
+  <{ q?: string; game?: string; limit?: number; after?: string }>_,
   <R<RulesetPage>>_,
 );
 

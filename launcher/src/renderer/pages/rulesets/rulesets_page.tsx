@@ -37,12 +37,14 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
 import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/infinite_scroll_container";
 import { PagedListStatus } from "@/components/paged_list_status/paged_list_status";
+import { useHomeGames } from "@/lib/home_games/use_home_games";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { rulesetTitle, useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
+import { GameChipPick } from "@/pages/play/game_chips/game_chips_view";
 import { useServices } from "@/services";
 
 import { RulesetDetails } from "./ruleset_details";
@@ -63,6 +65,9 @@ export const myRulesetsKey = (uid: string | undefined) => ["myRulesets", uid] as
 export const PUBLIC_RULESETS_KEY = "publicRulesets";
 /** How long the search waits after the last keystroke. */
 const SEARCH_DEBOUNCE_MS = 300;
+
+/** The game a ruleset is for: mm's id, Project+'s for one without a game. */
+const gameOf = (r: Ruleset) => r.game || PPLUS_ONLINE_GAME;
 
 /** "Bo3 · strikes 1-2-1 · 2 bans", "No set · loser picks"; after its game's name for a mod's ("Cobalt 1.34 · ..."). */
 export function setSummary(r: Ruleset): string {
@@ -100,7 +105,9 @@ function formatSummary(r: Ruleset): string {
  * rulesets (hide, edit as a new version, copy the link, use for rooms), then every public ruleset with a search and
  * infinite scrolling (the user's decision, 2026-10-12: rulesets are all public). A published or public row opens its
  * read-only preview; a draft opens in the editor. Both lists refresh with the button, when the page opens and when
- * the window comes back into focus. Also import / export of ruleset files.
+ * the window comes back into focus. Also import / export of ruleset files. One game's at a time: the game tabs on top
+ * (Home's chip games whose stages the launcher knows, as the Leaderboard's) pick it, first the client's game; a new
+ * ruleset is that game's and holds its stage ids.
  */
 export const RulesetsPage = React.memo(function RulesetsPage() {
   const { backendService } = useServices();
@@ -109,9 +116,19 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
   const { showError, showSuccess } = useToasts();
   const queryClient = useQueryClient();
   const remembered = useRememberedRuleset();
-  // A new ruleset is for the game the client plays (Home's one ticked plugin game): a mod's holds its stage ids.
+  // The game whose rulesets the page shows and makes (a mod's holds its stage ids): a tab's, first the client's game
+  // (Home's one ticked plugin game), else Project+.
   const clientGame = useOnlineGame().game.id;
-  const rulesetGame = clientGame !== PPLUS_ONLINE_GAME && knowsGameStages(clientGame) ? clientGame : undefined;
+  const home = useHomeGames();
+  const gameChips = home.chips.filter((c) => c.caps.online && knowsGameStages(c.caps.online.id));
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const pickedChip =
+    gameChips.find((c) => c.item.key === pickedKey) ??
+    gameChips.find((c) => c.caps.online?.id === clientGame) ??
+    gameChips.find((c) => c.item.pplus);
+  const pickedGame = pickedChip?.caps.online?.id ?? (knowsGameStages(clientGame) ? clientGame : PPLUS_ONLINE_GAME);
+  const rulesetGame = pickedGame !== PPLUS_ONLINE_GAME ? pickedGame : undefined;
+  const ofGame = (r: Ruleset) => gameOf(r) === pickedGame;
 
   const [editing, setEditing] = useState<Editing | null>(null);
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
@@ -139,13 +156,13 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
   }, [search]);
   const fetchPublic = useCallback(
     async (after: string | undefined) => {
-      const page = await backendService.fetchPublicRulesets(searchFor, after);
+      const page = await backendService.fetchPublicRulesets(searchFor, after, pickedGame);
       return { items: page.rulesets, next: page.next };
     },
-    [backendService, searchFor],
+    [backendService, searchFor, pickedGame],
   );
   const pub = useCursorPages<RulesetView>({
-    queryKey: [PUBLIC_RULESETS_KEY, searchFor],
+    queryKey: [PUBLIC_RULESETS_KEY, searchFor, pickedGame],
     fetchPage: fetchPublic,
     enabled: uid != null,
   });
@@ -254,6 +271,11 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
     try {
       const ruleset = rulesetFromJson(await file.text());
       open({ basedOn: null, ruleset, dirty: true });
+      // Its game's tab (another game's ruleset holds that game's stage ids).
+      const chip = gameChips.find((c) => c.caps.online?.id === gameOf(ruleset));
+      if (chip) {
+        setPickedKey(chip.item.key);
+      }
     } catch (err) {
       showError(Messages.importFailed(err instanceof Error ? err.message : String(err)));
     }
@@ -277,12 +299,15 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
   };
 
   const data = query.data;
-  const published = data?.published ?? [];
+  const drafts = (data?.drafts ?? []).filter((d) => ofGame(d.ruleset));
+  const published = (data?.published ?? []).filter((p) => ofGame(p.ruleset));
+  // (an older server lists every game's)
+  const publicRulesets = pub.items.filter((p) => ofGame(p.ruleset));
   const hiddenCount = published.filter((p) => p.hidden).length;
   const shownPublished = showHidden ? published : published.filter((p) => !p.hidden);
   const problem = editing ? rulesetProblem(editing.ruleset) : null;
   // One of the account's own: the fresh copy from its list (hidden may have changed).
-  const ownViewed = viewing ? published.find((p) => p.code === viewing.code) : undefined;
+  const ownViewed = viewing ? data?.published.find((p) => p.code === viewing.code) : undefined;
   const viewed = ownViewed ?? viewing;
 
   return (
@@ -346,6 +371,14 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
             />
           </div>
         </div>
+        {gameChips.length > 1 && pickedChip && (
+          <GameChipPick
+            chips={gameChips}
+            picked={pickedChip.item.key}
+            coversUrl={home.library.coversUrl}
+            onPick={setPickedKey}
+          />
+        )}
         <InfiniteScrollContainer
           className={styles.lists}
           onLoadMore={pub.loadMore}
@@ -368,8 +401,8 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
               <Typography variant="subtitle2" className={styles.listTitle}>
                 {Messages.drafts()}
               </Typography>
-              {data?.drafts.length ? (
-                data.drafts.map((d) => (
+              {drafts.length ? (
+                drafts.map((d) => (
                   <div
                     key={d.id}
                     className={clsx(styles.item, editing?.draftId === d.id && styles.selected)}
@@ -460,7 +493,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
             }}
             sx={{ mb: 1 }}
           />
-          {pub.items.map((p) => (
+          {publicRulesets.map((p) => (
             <PublicRow
               key={p.code}
               view={p}
@@ -471,7 +504,7 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
               onUse={() => void rememberForRooms(p.code)}
             />
           ))}
-          {!pub.isLoading && !pub.error && pub.items.length === 0 && (
+          {!pub.isLoading && !pub.error && publicRulesets.length === 0 && (
             <Typography variant="body2" color="text.secondary" className={styles.empty}>
               {searchFor ? Messages.noMatches(searchFor) : Messages.noPublic()}
             </Typography>

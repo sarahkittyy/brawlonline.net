@@ -687,7 +687,7 @@ export interface AccountsApi {
   /** A page of every published changelog, newest first (public); staging's every-start one leads the first. */
   changelogs(query: ChangelogPageQuery): Promise<ChangelogPage>;
   /** A page of the public list (`q` searches the name, publisher and code). */
-  browseRulesets(query: { q?: string; limit?: number; after?: string }): Promise<RulesetPage>;
+  browseRulesets(query: { q?: string; game?: string; limit?: number; after?: string }): Promise<RulesetPage>;
   myRulesets(uid: string): Promise<MyRulesets>;
   recentRulesets(uid: string): Promise<RecentRuleset[]>;
   publishRuleset(uid: string, req: PublishRulesetRequest): Promise<RulesetView>;

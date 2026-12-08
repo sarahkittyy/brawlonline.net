@@ -790,11 +790,13 @@ fn like_escape(s: &str) -> String {
 /// The public list of rulesets (`GET /v1/rulesets`): of every ruleset (lineage) its newest version
 /// that is not hidden, the most played first (that version's own games), then newest (`created_at`,
 /// then `code`, both descending). `query` matches the name, the publisher's name and the code,
-/// case-insensitively, anywhere in them. `after` is the last row of the previous page (its games,
-/// `created_at` and code); at most `limit` rows.
+/// case-insensitively, anywhere in them. `game` keeps the rulesets of one game (`Ruleset::game`,
+/// "" for Project+'s). `after` is the last row of the previous page (its games, `created_at` and
+/// code); at most `limit` rows.
 pub async fn browse_rulesets(
     pool: &sqlx::PgPool,
     query: Option<&str>,
+    game: Option<&str>,
     after: Option<(i64, DateTime<Utc>, &str)>,
     limit: i64,
 ) -> sqlx::Result<Vec<PublishedRuleset>> {
@@ -806,7 +808,8 @@ pub async fn browse_rulesets(
              SELECT {RULESET_COLS} FROM latest l
                JOIN rulesets r ON r.code = l.code LEFT JOIN users u ON u.uid = r.owner
               WHERE ($1::text IS NULL OR r.name ILIKE $1 OR COALESCE(u.display_name, r.publisher_name) ILIKE $1
-                     OR r.code ILIKE $1))
+                     OR r.code ILIKE $1)
+                AND ($6::text IS NULL OR COALESCE(r.json::jsonb ->> 'game', '') = $6))
          SELECT * FROM listed
           WHERE $2::bigint IS NULL OR (games, created_at, code) < ($2, $3, $4)
           ORDER BY games DESC, created_at DESC, code DESC
@@ -817,6 +820,7 @@ pub async fn browse_rulesets(
     .bind(after.map(|a| a.1))
     .bind(after.map(|a| a.2.to_string()).unwrap_or_default())
     .bind(limit)
+    .bind(game)
     .fetch_all(pool)
     .await?;
     rows.into_iter().map(RulesetRow::into_published).collect()
