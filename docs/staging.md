@@ -94,8 +94,8 @@ finds; `keyboard`: the keyboard, while its window has focus).
 for a branch whose server the first's database can't go back from: its own folder
 `run/staging-NAME` (database, server binaries, client build, profiles), its own ports (the first's
 + 100, unless its `config.json` says otherwise; a new stage takes the first's Mac and LAN settings)
-and its own Mac folder `~/code/brawlonline.net/brawl-staging-NAME`. Only P+'s release zip and the
-Mac's `ccache` shim are shared.
+and its own Mac folder `~/code/brawlonline.net/brawl-staging-NAME`. Only P+'s release zip, the
+downloaded games and mods ("Shared games" below) and the Mac's `ccache` shim are shared.
 
 ## EmissaryRecomp
 
@@ -297,6 +297,28 @@ set PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json
 
 `tools/games/games.py fetch` and `publish` make the store, `art` changes a game's picture and `icon` sets one for a mod players add themselves (by its launcher file); `launcher/src/dolphin/games/games.store.e2e.test.ts` (run with `GAMES_STORE_E2E=<catalog address>`, `GAMES_E2E_DIR`, `GAMES_E2E_DOLPHIN_TOOL`) downloads every game of it with the launcher's own code and checks each card.
 
+## Shared games
+
+The games and mods a launcher downloads (Other Games, the game chips, Settings > Mod Versions: each
+game's release, launcher, SD card and save in `<game files>/games/<id>`) are downloaded and set up
+once for every profile of every stage, here and on the Mac:
+
+- Windows: `run/staging-shared/games`. `win run` makes the profile's `netplay/games` a junction to it.
+- Mac: `~/code/brawlonline.net/brawl-staging-shared/games`. `mac run` makes it a symlink there.
+- A profile that already had games of its own moves them in at its next `run`: one copy of each game
+  is kept (a complete download before an unfinished one, else the shared folder's), the other is
+  deleted. If a running game holds its files, `run` warns and the profile keeps its own folder until
+  the next `run`.
+- `win reset` / `mac reset`, `run --fresh` and `destroy` remove only the link: the games stay. To get
+  a game again from nothing, remove it in a launcher (Settings > Mod Versions) or delete its folder in
+  the shared one.
+- Launchers running at once see the same games; one sees a game another installed the next time it
+  lists them (its start, or opening Other Games). Don't download the same game in two at once.
+- The launcher's own copy of a P+-family mod's card with the online plugin (`netplay/pponline-sd-<id>`)
+  stays the profile's own: each stage's build puts its own plugin on it, and the game's Dolphin
+  writes to it. The launcher makes it from the shared card at the profile's first Play of that mod.
+- A stage can't be named `shared`.
+
 ## First-time notes
 
 - Windows asks once whether `accounts.exe`, `mm.exe` and the staging `Dolphin.exe` may accept
@@ -330,7 +352,9 @@ set PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json
 ## Tear down
 
 - `down`: stops the clients (here and on the Mac) and the server. The database stays.
-- `win reset` / `mac reset [--profile b]`: deletes a profile (the next start is a fresh install).
+- `win reset` / `mac reset [--profile b]`: deletes a profile (the next start is a fresh install). The
+  shared games stay.
 - `server reset-db --yes`: deletes the staging database.
-- `destroy --yes [--mac]`: everything. It unlinks the worktree's junctions before removing it,
-  then deletes `run/staging`, and with `--mac` also `~/code/brawlonline.net/brawl-staging` on the Mac.
+- `destroy --yes [--mac]`: everything but the shared games. It unlinks the worktree's and the
+  profiles' junctions before removing them, then deletes `run/staging`, and with `--mac` also
+  `~/code/brawlonline.net/brawl-staging` on the Mac.
