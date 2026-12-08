@@ -204,14 +204,20 @@ It needs a staging server built from a commit that has `server/crates/accounts/s
   `admin ranked recompute` gives the ranks from the history.
 - Unranked, Direct, room (1v1, FFA, teams, some with a published fake ruleset) and 2v2 matches among
   the fakes over the last 30 days, with the game reports the match history reads. `admin unranked
-  rebuild` rates the Unranked games; the 2v2 ratings are rated as the server does.
-- Three published rulesets by fakes: Auto L Cancel v4, Catfight BO5, Friday Doubles. They stay
-  when the seed runs again (an account may publish 10 an hour); `--remove` deletes them.
+  rebuild` rates the Unranked games; the 2v2 ratings are rated as the server does. About a fifth of
+  the Unranked, Direct and room matches are on a mod (Cobalt 1.34, REX 0.5 or vBrawl V4,
+  `MOD_GAMES`: `mm_matches.game`, that game's stages from `server/config/games.json`), so Match
+  history shows its per-game rows ("Cobalt 1.34 - Unranked"). Ranked and 2v2 stay P+.
+- Six published rulesets by fakes: Auto L Cancel v4, Catfight BO5, Friday Doubles, and one per mod
+  with its `game` and its own starters and counterpicks (Cobalt Weekly, REX Saturdays, vBrawl
+  Classic; a mod's room matches play its own or none). They stay when the seed runs again (an
+  account may publish 10 an hour); `--remove` deletes them.
 - Every real account with a connect code (not seed_ranked.py's `seed-*` accounts, unless
   `--include-seed-ranked`): 8 fake friends, 2 friend requests from fakes and 2 to fakes, and 40
   matches against fakes over the last two weeks, more of them lately: 22 Ranked sets (their rating
   goes on from where it was, after their own last set, so rating history and rank move; a few
   against the same player), 7 Unranked, 3 Direct with friends, 5 room games and 3 2v2 matches.
+  Four of them are on mods: Unranked on Cobalt and REX, Direct on vBrawl, a room on Cobalt.
   Accounts made later get theirs when the seed runs again.
 - `queue_searches`: two weeks of searches by the fakes. Unranked waits about 0:22, Ranked about
   0:40, 2v2 about 1:00 most hours; late at night (UTC 11-14) Ranked and 2v2 searches mostly give up

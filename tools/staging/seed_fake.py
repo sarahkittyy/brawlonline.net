@@ -99,6 +99,17 @@ CHAR_ID = {
 STARTERS = [0x01, 0x04, 0x09, 0x21, 0x2E]
 COUNTERPICKS = [0x0C, 0x1F, 0x23, 0x2D]
 OTHER_STAGES = [0x02, 0x13, 0x2A, 0x1D, 0x0D, 0x2F, 0x29, 0x0E, 0x30, 0x2C]
+# The mods some fake matches and rulesets are of (mm's ids, server/config/games.json), so the launcher's per-game
+# parts show on staging: Match history's "Cobalt 1.34 - Unranked" row, a mod's stages, a mod's published rulesets.
+MOD_GAMES = ["cobalt-1.34", "rex-0.5", "vbrawl-v4"]
+GAMES_JSON = staging.ROOT / "server" / "config" / "games.json"
+
+
+def mod_games() -> dict[str, dict]:
+    """MOD_GAMES as mm's games table has them ({id: entry}, with their own `starters` and `counterpicks`); a game
+    the table no longer has is left out."""
+    table = {g["id"]: g for g in json.loads(GAMES_JSON.read_text(encoding="utf-8"))["games"]}
+    return {i: table[i] for i in MOD_GAMES if i in table and table[i].get("starters")}
 BRAWL_DISC = "a56ffa9437ddf80f4e4fa9c9bfddc7094d216483"  # launcher/src/dolphin/brawl_disc.ts
 
 # --------------------------------------------------------------------------- the fakes
@@ -237,6 +248,11 @@ RULESETS = {
     "alc": ("chillguy", {"name": "Auto L Cancel v4", "bestOf": 0, "stageChoice": "loser-picks-list"}),
     "catfight": ("Ferrum", {"name": "Catfight BO5", "bestOf": 5, "strikes": [1, 2, 1], "bans": 1, "dsr": True}),
     "doubles": ("mintleaf", {"name": "Friday Doubles", "bestOf": 3, "strikes": [1, 2, 1], "dsr": True}),
+    # A mod's: `game` is its id, and publish_rulesets gives it the game's own starters and counterpicks.
+    "cobalt": ("Marlo", {"name": "Cobalt Weekly", "game": "cobalt-1.34", "bestOf": 3, "strikes": [1, 2, 1],
+                         "dsr": True}),
+    "rex": ("Knuckles", {"name": "REX Saturdays", "game": "rex-0.5", "bestOf": 0, "stageChoice": "loser-picks-list"}),
+    "vbrawl": ("Pixel", {"name": "vBrawl Classic", "game": "vbrawl-v4", "bestOf": 3, "strikes": [1, 2, 1]}),
 }
 
 
@@ -393,14 +409,14 @@ CREATE TEMP TABLE fake_matches ON COMMIT DROP AS
   SELECT match_id FROM mm_matches WHERE players && (SELECT coalesce(array_agg(uid), '{{}}') FROM fake_uids);
 -- Real players' Ranked changes from fake sets, taken back (the fake sets came after their own).
 CREATE TEMP TABLE real_ranked ON COMMIT DROP AS
-  SELECT e.uid, sum(e.rating_after - e.rating_before) AS delta, count(*) AS n,
+  SELECT e.uid, e.game, sum(e.rating_after - e.rating_before) AS delta, count(*) AS n,
          count(*) FILTER (WHERE e.score > 0.5) AS w, count(*) FILTER (WHERE e.score < 0.5) AS l
     FROM rating_events e JOIN fake_matches USING (match_id)
-   WHERE e.uid NOT IN (SELECT uid FROM fake_uids) GROUP BY e.uid;
+   WHERE e.uid NOT IN (SELECT uid FROM fake_uids) GROUP BY e.uid, e.game;
 UPDATE ratings r SET rating = r.rating - d.delta, sets_played = r.sets_played - d.n, wins = r.wins - d.w,
        losses = r.losses - d.l, updated_at = now()
-  FROM real_ranked d WHERE r.uid = d.uid;
-DELETE FROM ratings WHERE uid IN (SELECT uid FROM real_ranked) AND sets_played <= 0;
+  FROM real_ranked d WHERE r.uid = d.uid AND r.game = d.game;
+DELETE FROM ratings WHERE (uid, game) IN (SELECT uid, game FROM real_ranked) AND sets_played <= 0;
 CREATE TEMP TABLE real_twos ON COMMIT DROP AS
   SELECT (p ->> 'uid')::uuid AS uid, sum((p ->> 'after')::float8 - (p ->> 'before')::float8) AS delta, count(*) AS n
     FROM twos_rated_games g JOIN fake_matches USING (match_id), jsonb_array_elements(g.players) p
@@ -456,8 +472,15 @@ def publish_rulesets(db: Db, cfg: dict, fakes: dict[str, Fake]) -> dict[str, dic
     """The rooms' rulesets: {key: {code, name, version, hash, by, ruleset}}. Published by their fake
     owners through the API (the server makes the canonical JSON and hash), with a session row made
     here (no login, whose limit a few seeds in a row would reach); one kept from an earlier seed gets
-    its owner back. A ruleset the server refuses is left out: those rooms play P+ default."""
+    its owner back. A ruleset the server refuses is left out: those rooms play P+ default. A mod's
+    ruleset gets its game's stage lists (mod_games); one whose game is gone is left out."""
+    mods = mod_games()
     for key, (owner, ruleset) in RULESETS.items():
+        if "game" in ruleset:
+            game = mods.get(ruleset["game"])
+            if game is None:
+                continue
+            ruleset = dict(ruleset, stages={"starters": game["starters"], "counterpicks": game.get("counterpicks", [])})
         lineage, uid = ruleset_lineage(key), fakes[owner].uid
         if db.json(f"SELECT code FROM rulesets WHERE lineage = {q(lineage)}"):
             db.run(f"BEGIN; SET LOCAL pp.ruleset_admin = 'on'; "
@@ -499,9 +522,13 @@ class History:
         self.counter += 1
         return f"mode.{kind}-{t.strftime('%Y-%m-%dT%H:%M:%S')}.{t.microsecond // 1000:03d}Z-{self.counter:x}"
 
-    def match(self, match_id: str, mode: int, t: datetime, players: list, extra: dict | None = None) -> None:
+    def match(self, match_id: str, mode: int, t: datetime, players: list, extra: dict | None = None,
+              game: dict | None = None) -> None:
+        """`game`: the mod it was played on (mod_games' entry); None for P+."""
         row = {"match_id": q(match_id), "mode": str(mode), "created_at": q(t), "players": uuids(players),
                "is_host": q(players[0]), "region": q("other"), "status": q("ASSIGNED"), **(extra or {})}
+        if game:
+            row["game"] = q(game["id"])
         self.sql.add("mm_matches", ", ".join(row), ", ".join(row.values()))
         self.matches += 1
 
@@ -575,12 +602,13 @@ class History:
             self.busy[p.uid] = end
         return end
 
-    def session(self, mode: int, kind: str, a, b, t: datetime, games: int) -> None:
-        """An Unranked or Direct match: game after game, each reported by both."""
+    def session(self, mode: int, kind: str, a, b, t: datetime, games: int, game: dict | None = None) -> None:
+        """An Unranked or Direct match: game after game, each reported by both. `game`: the mod it was
+        played on, whose stages it plays (None: P+)."""
         rng = self.rng
         match_id = self.mid(kind, t)
-        self.match(match_id, mode, t, [a.uid, b.uid])
-        pool = STARTERS + COUNTERPICKS + OTHER_STAGES
+        self.match(match_id, mode, t, [a.uid, b.uid], game=game)
+        pool = game_stages(game) if game else STARTERS + COUNTERPICKS + OTHER_STAGES
         ca, cb = a.char(rng), b.char(rng)
         for g, (at, frames) in enumerate(self.game_times(t, games), start=1):
             winner = rng.choice((a.uid, b.uid))
@@ -590,8 +618,10 @@ class History:
             for i, reporter in enumerate((a.uid, b.uid)):
                 self.report(match_id, g, reporter, winner, stage, frames, players, at + timedelta(milliseconds=150 * i + 40))
 
-    def room(self, players: list, t: datetime, mode: str, code: str, ruleset: dict | None, games: int) -> None:
-        """A room's match (mode 3): every player reports every game with everyone's place."""
+    def room(self, players: list, t: datetime, mode: str, code: str, ruleset: dict | None, games: int,
+             game: dict | None = None) -> None:
+        """A room's match (mode 3): every player reports every game with everyone's place. `game`: the
+        mod it was played on (None: P+); `ruleset` is one of that game's."""
         rng = self.rng
         match_id = self.mid(f"room-{code}", t)
         ports = list(range(1, len(players) + 1))
@@ -600,7 +630,8 @@ class History:
         if ruleset:
             extra.update({"ruleset_code": q(ruleset["code"]), "ruleset_name": q(ruleset["name"]),
                           "ruleset_version": str(ruleset["version"]), "ruleset_hash": q(ruleset["hash"])})
-        self.match(match_id, 3, t, [p.uid for p in players], extra)
+        self.match(match_id, 3, t, [p.uid for p in players], extra, game=game)
+        pool = game_stages(game) if game else STARTERS + COUNTERPICKS
         chars = [p.char(rng) for p in players]
         for g, (at, frames) in enumerate(self.game_times(t, games), start=1):
             if mode == "teams":
@@ -618,7 +649,7 @@ class History:
                 if teams:
                     d["team"] = teams[i]
                 detail.append(d)
-            stage = rng.choice(STARTERS + COUNTERPICKS)
+            stage = rng.choice(pool)
             for i, p in enumerate(players):
                 self.report(match_id, g, p.uid, winner, stage, frames, detail, at + timedelta(milliseconds=120 * i + 40))
 
@@ -680,6 +711,17 @@ def climb(h: History, f: Fake, start: datetime, end: datetime) -> None:
         t = h.ranked(f, None, t, win, ghost=(uuid.uuid4(), f.rating + rng.uniform(-70, 70)))
         # A session's sets a minute or two apart, then a day or so off.
         t += timedelta(minutes=rng.uniform(1, 3)) if rng.random() < 0.85 else timedelta(hours=rng.uniform(8, 26))
+
+
+def game_stages(game: dict) -> list[int]:
+    """A mod's stages its matches play: mm's starters and counterpicks of it (its own stage ids)."""
+    return list(game["starters"]) + list(game.get("counterpicks", []))
+
+
+def history_ruleset(rng: random.Random, rulesets: list[dict], game: dict | None) -> dict | None:
+    """A room match's ruleset: one of its game's published ones (P+'s have no `game`), or none."""
+    own = [r for r in rulesets if r["ruleset"].get("game") == (game["id"] if game else None)]
+    return rng.choice(own + [None]) if own else None
 
 
 def nearest(pool: list, rating: float, k: int, exclude=()) -> list:
@@ -859,10 +901,10 @@ def seed(db: Db, cfg: dict, args: argparse.Namespace) -> dict:
     seed_filter = "" if args.include_seed_ranked else " AND u.email NOT LIKE 'seed-%@staging.test'"
     reals = [Real(r) for r in db.json(f"""
         SELECT u.uid, u.display_name AS name, u.connect_code AS code, r.rating, r.sets_played AS sets, r.wins, r.losses,
-               (SELECT max(created_at) FROM rating_events e WHERE e.uid = u.uid) AS last_event,
+               (SELECT max(created_at) FROM rating_events e WHERE e.uid = u.uid AND e.game = '') AS last_event,
                t.rating AS twos, t.games AS twos_games, ur.rating AS unranked
-          FROM users u LEFT JOIN ratings r USING (uid) LEFT JOIN twos_ratings t USING (uid)
-          LEFT JOIN unranked_ratings ur USING (uid)
+          FROM users u LEFT JOIN ratings r ON r.uid = u.uid AND r.game = ''
+          LEFT JOIN twos_ratings t ON t.uid = u.uid LEFT JOIN unranked_ratings ur ON ur.uid = u.uid
          WHERE u.connect_code IS NOT NULL AND u.email NOT LIKE '{FAKE_LIKE}'{seed_filter}
            AND (u.banned_until IS NULL OR u.banned_until <= now())
          ORDER BY u.created_at, u.uid""")]
@@ -885,6 +927,12 @@ def seed(db: Db, cfg: dict, args: argparse.Namespace) -> dict:
     db.run("BEGIN;\n" + sql.text() + "COMMIT;\n")
     rulesets = publish_rulesets(db, cfg, by_name)
     rs_for_history = list(rulesets.values())
+    mods = mod_games()
+
+    def mod_or_pplus(mode: str, odds: float) -> dict | None:
+        """A match's game: now and then (`odds`) a mod that plays `mode` (games.json `modes`), else P+ (None)."""
+        playable = [g for g in mods.values() if mode in g.get("modes", [])]
+        return rng.choice(playable) if playable and rng.random() < odds else None
 
     sql = Sql()
     h = History(sql, rng, now)
@@ -945,16 +993,17 @@ def seed(db: Db, cfg: dict, args: argparse.Namespace) -> dict:
     for _ in range(260):
         a = rng.choice(fakes)
         b = rng.choice(nearest([f for f in fakes if f is not a], a.rating, 12))
-        h.session(1, "unranked", a, b, when(), rng.choice([1, 1, 2, 2, 3, 4, 5]))
+        h.session(1, "unranked", a, b, when(), rng.choice([1, 1, 2, 2, 3, 4, 5]), mod_or_pplus("unranked", 0.2))
     for _ in range(50):
         a, b = rng.sample(fakes, 2)
-        h.session(2, "direct", a, b, when(), rng.choice([1, 2, 3, 3, 5, 7]))
+        h.session(2, "direct", a, b, when(), rng.choice([1, 2, 3, 3, 5, 7]), mod_or_pplus("direct", 0.2))
     used_codes: set = set()
     for _ in range(110):
         mode = rng.choice(["1v1", "1v1", "ffa", "teams"])
         ps = rng.sample(fakes, 2 if mode == "1v1" else (4 if mode == "teams" else rng.choice([3, 4])))
-        h.room(ps, when(), mode, room_code(rng, used_codes), rng.choice(rs_for_history + [None]) if rs_for_history else None,
-               rng.choice([1, 1, 2, 3]))
+        game = mod_or_pplus("teams", 0.2)  # games.json's `teams` is a room's game
+        h.room(ps, when(), mode, room_code(rng, used_codes), history_ruleset(rng, rs_for_history, game),
+               rng.choice([1, 1, 2, 3]), game)
     for _ in range(60):
         ps = rng.sample(fakes, 4)
         pairs = rng.choice([[1, 1, 0, 0], [0, 0, 0, 0], [1, 1, 2, 2], [0, 0, 1, 1]])
@@ -989,15 +1038,20 @@ def seed(db: Db, cfg: dict, args: argparse.Namespace) -> dict:
         def in_window() -> datetime:
             return hi - (hi - lo) * rng.random() ** 1.6 if hi > lo else hi
         near = nearest(fakes, r.rating, 12)
-        for _ in range(7):
-            h.session(1, "unranked", r, rng.choice(near), in_window(), rng.choice([1, 2, 3, 4]))
-        for _ in range(3):
-            h.session(2, "direct", r, rng.choice(friends[:4]), in_window(), rng.choice([2, 3, 5]))
+        # A few on each mod, so the account's Match history has them (one per mod at least).
+        mod_list = list(mods.values())
+        for k in range(7):
+            game = mod_list[k % len(mod_list)] if k < 2 and mod_list else None
+            h.session(1, "unranked", r, rng.choice(near), in_window(), rng.choice([1, 2, 3, 4]), game)
+        for k in range(3):
+            game = mod_list[(k + 2) % len(mod_list)] if k == 0 and mod_list else None
+            h.session(2, "direct", r, rng.choice(friends[:4]), in_window(), rng.choice([2, 3, 5]), game)
         for k in range(5):
             mode = ["1v1", "ffa", "teams", "1v1", "ffa"][k]
             others = rng.sample(friends if k < 2 else fakes, {"1v1": 1, "ffa": 2, "teams": 3}[mode])
+            game = mod_list[k % len(mod_list)] if k == 3 and mod_list else None
             h.room([r, *others], in_window(), mode, room_code(rng, used_codes),
-                   rng.choice(rs_for_history + [None]) if rs_for_history else None, rng.choice([1, 2, 3]))
+                   history_ruleset(rng, rs_for_history, game), rng.choice([1, 2, 3]), game)
         for k in range(3):
             partner = friends[1 + k]
             opp = rng.sample([f for f in fakes if f is not partner], 2)
@@ -1013,7 +1067,7 @@ def seed(db: Db, cfg: dict, args: argparse.Namespace) -> dict:
     tail = []
     for r in reals:
         tail.append(f"INSERT INTO ratings (uid, rating, sets_played, wins, losses, updated_at) VALUES "
-                    f"({q(r.uid)}, {r.rating!r}, {r.sets}, {r.wins}, {r.losses}, now()) ON CONFLICT (uid) DO UPDATE SET "
+                    f"({q(r.uid)}, {r.rating!r}, {r.sets}, {r.wins}, {r.losses}, now()) ON CONFLICT (uid, game) DO UPDATE SET "
                     f"rating = EXCLUDED.rating, sets_played = EXCLUDED.sets_played, wins = EXCLUDED.wins, "
                     f"losses = EXCLUDED.losses, updated_at = now();")
         if r.twos:
@@ -1077,7 +1131,7 @@ def main() -> None:
 
     board = db.json(f"""SELECT u.display_name AS name, u.connect_code AS code, r.rating, r.rank, r.wins, r.losses
                           FROM ratings r JOIN users u USING (uid)
-                         WHERE u.email LIKE '{FAKE_LIKE}' ORDER BY r.rating DESC""")
+                         WHERE u.email LIKE '{FAKE_LIKE}' AND r.game = '' ORDER BY r.rating DESC""")
     tiers: dict[str, int] = {}
     for row in board:
         label = "placing" if row["rank"] is None else TIERS[min(row["rank"] // 3, 6)]
