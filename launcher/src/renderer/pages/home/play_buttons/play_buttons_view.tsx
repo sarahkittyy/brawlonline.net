@@ -41,6 +41,8 @@ export type PlayButtonsViewProps = {
   etas?: { unranked: number | null; ranked: number | null };
   /** The queue being handed to the game (its button shows a spinner, both wait). */
   starting?: QueueTarget;
+  /** A row whose games are all still to download (or downloading): not playable until they are here. */
+  blocked?: { unranked?: boolean; ranked?: boolean; twos?: boolean };
   /**
    * Brawlback's button beside Unranked's (docs/design/brawlback-crossplay.md); absent where Brawlback can't be used
    * (macOS) or its state is not read yet. Once its set-up is done: `on` (Unranked also searches Brawlback, Settings
@@ -72,6 +74,7 @@ export const PlayButtonsView = ({
   twosPlaying,
   etas,
   starting,
+  blocked,
   brawlback,
   onPlay,
 }: PlayButtonsViewProps) => (
@@ -81,7 +84,7 @@ export const PlayButtonsView = ({
         label={Messages.playUnranked()}
         tooltip={Messages.playUnrankedTooltip()}
         starting={starting === QUEUE_UNRANKED}
-        disabled={starting != null}
+        disabled={starting != null || !!blocked?.unranked}
         onClick={(anchor) => onPlay(QUEUE_UNRANKED, anchor)}
         testId="play-unranked"
       />
@@ -111,7 +114,7 @@ export const PlayButtonsView = ({
           label={Messages.playRanked()}
           tooltip={Messages.playRankedTooltip()}
           starting={starting === QUEUE_RANKED}
-          disabled={starting != null}
+          disabled={starting != null || !!blocked?.ranked}
           onClick={(anchor) => onPlay(QUEUE_RANKED, anchor)}
           testId="play-ranked"
         />
@@ -131,7 +134,7 @@ export const PlayButtonsView = ({
           label={Messages.playTwos()}
           tooltip={Messages.playTwosTooltip()}
           starting={starting === QUEUE_TWOS}
-          disabled={starting != null}
+          disabled={starting != null || !!blocked?.twos}
           onClick={(anchor) => onPlay(QUEUE_TWOS, anchor)}
           testId="play-twos"
         />

@@ -1,4 +1,3 @@
-import { onlineGame } from "@common/online_games";
 import { ThemeProvider } from "@emotion/react";
 import type { GameAssetManifest } from "@game_assets/types";
 import type { Theme } from "@mui/material/styles";
@@ -7,7 +6,6 @@ import log from "electron-log";
 import React from "react";
 import { create } from "zustand";
 
-import { useOnlineGameStore } from "@/lib/hooks/use_online_game";
 import { useThemeColor } from "@/lib/hooks/use_settings";
 
 import {
@@ -28,12 +26,11 @@ import { DEFAULT_THEME_COLOR, normalizeThemeColor, paletteFromThemeColor } from 
 export const useThemeColorDraft = create<{ draft: string | undefined }>(() => ({ draft: undefined }));
 
 /**
- * The colour shown while the player has chosen none: the colour of the game the client is switched to (the logo's
- * menu; Cobalt's teal and REX's violet, from their menus' backgrounds), else PM's blue (Project+).
+ * The colour shown while the player has chosen none: PM's blue, whichever game is picked (a game no longer changes
+ * the launcher's colour; its colour is its chip's alone).
  */
 export function useDefaultThemeColor(): string {
-  const id = useOnlineGameStore((s) => s.id);
-  return normalizeThemeColor(onlineGame(id).themeColor) ?? DEFAULT_THEME_COLOR;
+  return DEFAULT_THEME_COLOR;
 }
 
 /** The theme colour the launcher shows: the picker's draft, else the setting, else the default (the game's). */

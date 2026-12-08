@@ -13,6 +13,7 @@ import { installGame } from "@/lib/games/use_games";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useAppStore } from "@/lib/hooks/use_app_store";
 import { useIsoVerification } from "@/lib/hooks/use_iso_verification";
+import { useOnlineGameStore } from "@/lib/hooks/use_online_game";
 import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useServices } from "@/services";
@@ -44,7 +45,6 @@ export const usePlay = () => {
   const serverError = useAccount((store) => store.serverError);
   const isoPath = useSettings((store) => store.settings.isoPath) || undefined;
   const playWith = useSettings((store) => store.settings.playProjectPlusWith);
-  const gameId = useSettings((store) => store.settings.onlineGame);
   const isOnline = useAppStore((state) => state.isOnline);
   const { showError } = useToasts();
   const { launchNetplay } = useDolphinActions(dolphinService);
@@ -80,8 +80,10 @@ export const usePlay = () => {
       }
 
       // A mod the client is switched to (the logo's menu): the player's game of it in Other Games, with its own
-      // disc and card (and EmissaryRecomp when Project+ plays there and a release plays mods).
-      const game = onlineGame(gameId);
+      // disc and card (and EmissaryRecomp when Project+ plays there and a release plays mods). Read now, not at the
+      // last render: joining another game's room switches the game and plays at once (public_rooms.tsx), before
+      // React has rendered this hook again, and a stale id booted Project+ for a Cobalt X room.
+      const game = onlineGame(useOnlineGameStore.getState().id);
       if (game.id !== PPLUS_ONLINE_GAME) {
         try {
           let started = await modsService.playOnlineGame(game.id);
@@ -126,7 +128,6 @@ export const usePlay = () => {
     },
     [
       playWith,
-      gameId,
       modsService,
       currentUser,
       isOnline,

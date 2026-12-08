@@ -13,7 +13,7 @@ import { ThemeColorMessages as Messages } from "./theme_color.messages";
 import styles from "./theme_color.module.css";
 
 /**
- * The theme colour: a swatch of the current colour (the default when none is chosen: the switched-to game's, else
+ * The theme colour: a swatch of the current colour (the default when none is chosen:
  * PM's blue) with a pencil, which opens the colour wheel over the main page; "Reset to default" beside it once one is chosen.
  */
 export const ThemeColorSetting = React.memo(() => {

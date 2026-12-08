@@ -50,6 +50,7 @@ import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_
 import { useServices } from "@/services";
 
 import logo from "./images/logo.png";
+import { fitName, LOGO_FONT_PX } from "./logo_fit";
 import { QueueBox } from "./queue_box";
 import { ShellMessages as Messages } from "./shell.messages";
 import styles from "./sidebar.module.css";
@@ -433,21 +434,24 @@ const SetupStatus = ({ onClick, folded }: { onClick: () => void; folded: boolean
 };
 
 /**
- * The download of the mod the client is switched to, from Other Games' catalog (online_game_sync.tsx): its label
- * ("Downloading Cobalt 1.34") and how full; null while none runs.
+ * The download of a catalog game running (online_game_sync.tsx's of the switched-to mod, a chip's, the Games page's):
+ * its label by the catalog's short name ("Downloading Cobalt X") and how full; null while none runs. Any game's, not
+ * only the switched-to one's: main runs one download at a time, and the switched game's waiting behind another
+ * showed nothing at all.
  */
 function useSwitchedGameDownload(): { label: string; fill: number } | null {
-  const { game } = useOnlineGame();
   const job = useGames((s) => s.state?.job ?? null);
-  if (!game.catalogId || !job || job.id !== game.catalogId) {
+  const name = useGames((s) => s.state?.games.find((e) => e.game.id === job?.id)?.game.name);
+  if (!job) {
     return null;
   }
+  const shown = name ?? job.id;
   const label =
     job.phase === "check"
-      ? PlayButtonMessages.checkingGame(game.name)
+      ? PlayButtonMessages.checkingGame(shown)
       : job.phase === "unpack"
-      ? PlayButtonMessages.unpackingGame(game.name)
-      : PlayButtonMessages.downloadingGame(game.name);
+      ? PlayButtonMessages.unpackingGame(shown)
+      : PlayButtonMessages.downloadingGame(shown);
   return { label, fill: job.total > 0 ? Math.min(1, job.done / job.total) : 0 };
 }
 
@@ -483,19 +487,29 @@ const EmissarySetupStatus = ({ folded }: { folded: boolean }) => {
  * app icon's ball). It opens the game menu (docs/design/pplus-mods.md §8): the games, and the launcher and
  * Dolphin update check the logo did before, as Slippi's logo does.
  */
-/** The title font's size, and the smallest a long game name is made to fit the sidebar. */
-const LOGO_FONT_PX = 19;
-const LOGO_MIN_FONT_PX = 13;
+let measureCanvas: HTMLCanvasElement | null = null;
+/** A text's width in px at `px` in the element's own font (family and weight). */
+function textWidth(el: HTMLElement, text: string, px: number): number {
+  measureCanvas ??= document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx) {
+    return 0;
+  }
+  const style = getComputedStyle(el);
+  ctx.font = `${style.fontStyle} ${style.fontWeight} ${px}px ${style.fontFamily}`;
+  return ctx.measureText(text).width;
+}
 
 /**
  * The game's name in the title font, as large as fits beside the menu's arrow: "Brawl Online" at the full size, a
- * longer name ("Cobalt Online") a little smaller rather than cut off. Measured whenever the text's or the box's width
- * changes, so also once the title font has come from the disc (after the first screen).
+ * longer name ("Cobalt Online") a little smaller rather than cut off, and one that would be much smaller on one line
+ * ("Raturdays Online") on two. Measured whenever the box's or the text's width changes, so also once the title font
+ * has come from the disc (after the first screen).
  */
 const FittedName = ({ text }: { text: string }) => {
   const boxRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
-  const [size, setSize] = useState(LOGO_FONT_PX);
+  const [shape, setShape] = useState<{ lines: string[]; size: number }>({ lines: [text], size: LOGO_FONT_PX });
   useLayoutEffect(() => {
     const box = boxRef.current;
     const inner = textRef.current;
@@ -503,27 +517,33 @@ const FittedName = ({ text }: { text: string }) => {
       return;
     }
     const fit = () => {
-      const current = parseFloat(getComputedStyle(inner).fontSize) || LOGO_FONT_PX;
-      // The text's width at the full size (it scales with the font size), against the room there is.
-      const full = (inner.offsetWidth * LOGO_FONT_PX) / current;
       const room = box.clientWidth;
-      if (full <= 0 || room <= 0) {
+      if (room <= 0) {
         return;
       }
-      const next =
-        full <= room ? LOGO_FONT_PX : Math.max(LOGO_MIN_FONT_PX, Math.floor((LOGO_FONT_PX * room * 4) / full) / 4);
-      setSize((prev) => (prev === next ? prev : next));
+      const next = fitName(text, room, (s, px) => textWidth(inner, s, px));
+      setShape((prev) => (prev.size === next.size && prev.lines.join("|") === next.lines.join("|") ? prev : next));
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(box);
     observer.observe(inner);
+    // The title font comes from the disc after the first screen: measure again once it is there.
+    void document.fonts?.ready.then(fit);
     return () => observer.disconnect();
   }, [text]);
   return (
     <span ref={boxRef} className={styles.logoName}>
-      <span ref={textRef} className={styles.logoText} style={{ fontSize: size }}>
-        {text}
+      <span
+        ref={textRef}
+        className={clsx(styles.logoText, shape.lines.length > 1 && styles.logoTwoLines)}
+        style={{ fontSize: shape.size }}
+      >
+        {shape.lines.map((line, i) => (
+          <span key={i} className={styles.logoLine}>
+            {line}
+          </span>
+        ))}
       </span>
     </span>
   );

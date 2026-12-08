@@ -22,6 +22,7 @@ import { useAccount } from "@/lib/hooks/use_account";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useRatingHistory } from "@/lib/hooks/use_rating_history";
 import { useEnableRankDisplay, useLaunchGameOnPlay, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
+import { isPlayableNow } from "@/lib/queue/use_launcher_search";
 import { formatPosition, formatProfileRating } from "@/lib/ranked_format";
 import { useRoomList } from "@/lib/social/use_room_list";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
@@ -80,7 +81,12 @@ export const PlayPage = React.memo(function PlayPage() {
         )}
         <span className={styles.grow} />
         <span className={styles.launchSlot}>
-          <LaunchButton lobbyGame={lobbyFocus} onLaunchLobbyGame={(g) => playLobbyGame(g, "offline")} />
+          <LaunchButton
+            lobbyGame={lobbyFocus}
+            onLaunchLobbyGame={(g) => playLobbyGame(g, "offline")}
+            // The one ticked game is still to download (its chip shows it): it starts once it is here.
+            downloading={!!focus?.caps.online && !isPlayableNow(focus)}
+          />
           <EmissaryVersion />
         </span>
         {/* Project Punch is Project+'s own (its Offline Launcher on P+'s card): nothing of it in a mod. */}
@@ -124,10 +130,13 @@ export const PlayPage = React.memo(function PlayPage() {
 const LaunchButton = ({
   lobbyGame,
   onLaunchLobbyGame,
+  downloading,
 }: {
   /** The one ticked game is a machine game: Launch plays it offline (the Games page's Play offline). */
   lobbyGame: HomeGame | null;
   onLaunchLobbyGame: (game: HomeGame) => void;
+  /** The game Launch starts is not here yet. */
+  downloading: boolean;
 }) => {
   const play = usePlay();
   const [launchGame] = useLaunchGameOnPlay();
@@ -138,6 +147,7 @@ const LaunchButton = ({
       variant="contained"
       className={styles.launch}
       startIcon={<PlayArrowRoundedIcon />}
+      disabled={downloading}
       onClick={() => (lobbyGame ? onLaunchLobbyGame(lobbyGame) : void play({}))}
       data-testid="launch-game"
     >

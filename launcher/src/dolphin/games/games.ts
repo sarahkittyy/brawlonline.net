@@ -135,6 +135,8 @@ export class Games {
   private job: GameJob | null = null;
   private abort: AbortController | null = null;
   private running: Promise<unknown> = Promise.resolve();
+  /** Installs asked for that wait for the one running (`GamesState.queued`). */
+  private queued: string[] = [];
   private error: GamesState["error"] = null;
   private lastEmit = 0;
 
@@ -280,6 +282,7 @@ export class Games {
       icons: this.icons,
       games,
       job: this.job,
+      queued: [...new Set(this.queued)].filter((q) => q !== this.job?.id),
       error: this.error,
     };
   }
@@ -308,10 +311,15 @@ export class Games {
    * a time: a second call waits its turn. The catalog is read again first, so an install is never of an old release.
    */
   install(id: string): Promise<GamesState> {
-    const run = this.running.then(
-      () => this.doInstall(id),
-      () => this.doInstall(id),
-    );
+    // Waiting its turn shows (Home's chip of it, the sidebar): a download that waited unseen behind another game's
+    // looked stuck.
+    this.queued.push(id);
+    void this.emit();
+    const go = () => {
+      this.queued.splice(this.queued.indexOf(id), 1);
+      return this.doInstall(id);
+    };
+    const run = this.running.then(go, go);
     this.running = run.catch(() => undefined);
     return run;
   }
@@ -608,6 +616,7 @@ export class Games {
       this.log(`${game.name} ${game.release}: the download ${cancelled ? "was cancelled" : `failed: ${err}`}`);
       this.job = null;
       this.abort = null;
+      await this.emit();
       // Its files are no game to play now (an update that stopped has written over part of the older release).
       await this.options.onInstalled?.(await this.installed());
       await this.emit();
@@ -615,6 +624,9 @@ export class Games {
     }
     this.job = null;
     this.abort = null;
+    // Done shows at once: the games manager's hashing of the new card takes seconds (on a hard disk more), and the
+    // page held the last progress (99%) all that time.
+    await this.emit();
     await this.options.onInstalled?.(await this.installed());
     await this.emit();
     return this.state();
@@ -622,7 +634,9 @@ export class Games {
 
   private setJob(id: string, progress: PackProgress | Omit<GameJob, "id">): void {
     this.job = { ...progress, id };
-    void this.emit(false);
+    // A phase's last step always shows (the throttle dropped it, so the page stayed at 99% while the card was
+    // written out).
+    void this.emit(progress.total > 0 && progress.done >= progress.total);
   }
 
   /**

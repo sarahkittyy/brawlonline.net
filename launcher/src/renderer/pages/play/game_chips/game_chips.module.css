@@ -1,4 +1,65 @@
 /* The game chips (docs/design/every-game.md §1; mockups run/design/game-chips). */
+
+/* Home's chips: the row, the fold arrow at its right end, and the panel over them. Under the head's 16px margin,
+   which holds EmissaryRecomp's version under the Launch button (a negative margin here covered it). */
+.bar {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 12px;
+  flex: none;
+}
+
+.bar > .row {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Folded: one line of the chips' pictures. */
+.oneLine {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.fold {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.fold:hover {
+  background-color: var(--raised);
+  color: var(--text-primary);
+}
+
+.fold:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+/* The chips at full size on one line, unseen, for their width. */
+.measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .row {
   position: relative;
   display: flex;
@@ -49,10 +110,57 @@
   flex: none;
 }
 
+/* Ticked: filled, with the game's colour when it has one (inline), else the accent. */
 .on {
   border-color: var(--accent-primary);
-  background-color: var(--raised-hover);
+  background-color: var(--accent-primary);
+  color: #fff;
+}
+
+.chip.on:hover {
+  background-color: var(--accent-primary);
+  color: #fff;
+  filter: brightness(1.08);
+}
+
+/* Its picture alone (folded). */
+.iconOnly {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* A game not on this computer: grey until it is downloaded. */
+.absent .art {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.chip.absent:not(.on),
+.gameRow.absent .name {
+  color: var(--text-very-dim);
+}
+
+/* Its "Download?": the question stands out from the grey. */
+.chip.absent.asking {
+  border: 1.5px dashed var(--accent-primary);
   color: var(--text-primary);
+}
+
+/* Waiting for another game's download. */
+.waiting {
+  animation: waiting 1.6s ease-in-out infinite;
+}
+
+@keyframes waiting {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.mark {
+  font-size: 14px !important;
+  opacity: 0.85;
 }
 
 .on .art {
@@ -147,22 +255,43 @@
   padding: 6px 8px 0;
 }
 
+.gameRow {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.gameRow:hover {
+  background-color: var(--raised-hover);
+}
+
 .game {
   all: unset;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  padding: 4px 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 4px 4px 8px;
   border-radius: 6px;
   font-size: 14px;
   color: var(--text-primary);
   cursor: pointer;
 }
 
-.game:hover {
-  background-color: var(--raised-hover);
+.star {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px 4px 4px;
+  cursor: pointer;
+}
+
+.ask {
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .game .art {
@@ -189,7 +318,7 @@
   font-size: 20px !important;
 }
 
-.game:hover .starOff {
+.gameRow:hover .starOff {
   color: #f2c94c;
 }
 

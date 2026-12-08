@@ -69,4 +69,63 @@ describe("GameChipsView", () => {
     expect(props.onAddFolder).toHaveBeenCalled();
     expect(queryByTestId("game-chips-panel")).toBeNull();
   });
+
+  it("fills a ticked chip without a colour of its own with the accent, as the coloured ones are", () => {
+    const { getByTestId } = view({ chips: [{ item: pplus, label: "Brawl" }], ticked: ["game:pplus"] });
+    const chip = getByTestId("game-chip-game:pplus");
+    expect(chip.style.backgroundColor).toBe("var(--accent-primary)");
+  });
+
+  it("asks before a game not here is downloaded, and shows a download's percent on its chip", () => {
+    const onDownload = vi.fn();
+    const cobalt = item("catalog:cobalt-x", "Cobalt X", { starred: false });
+    const { getByTestId, props, rerender } = view({
+      library: [pplus, rex, cobalt],
+      downloads: { "catalog:cobalt-x": { kind: "needed", bytes: 7 * 1024 ** 3 } },
+      onDownload,
+    });
+    fireEvent.click(getByTestId("game-chips-add"));
+    const row = getByTestId("game-chips-star-catalog:cobalt-x");
+    expect(row.textContent).toBe("Cobalt X7.0 GB");
+    fireEvent.click(row);
+    expect(row.textContent).toBe("Cobalt XDownload?");
+    expect(onDownload).not.toHaveBeenCalled();
+    fireEvent.click(row);
+    expect(onDownload).toHaveBeenCalledWith(cobalt);
+    // Its star stars it without a download.
+    fireEvent.click(getByTestId("game-chips-staricon-catalog:cobalt-x"));
+    expect(props.onStar).toHaveBeenCalledWith(cobalt);
+    rerender(
+      <GameChipsView
+        {...props}
+        chips={[...props.chips, { item: cobalt, label: "Cobalt X", color: "#058eaf" }]}
+        library={[pplus, rex, cobalt]}
+        downloads={{ "catalog:cobalt-x": { kind: "running", fill: 0.42 } }}
+      />,
+    );
+    expect(getByTestId("game-chip-catalog:cobalt-x").textContent).toBe("Cobalt X42%");
+  });
+
+  it("asks on a chip of a game not here too, and its click does not tick it", () => {
+    const onDownload = vi.fn();
+    const { getByTestId, props } = view({ downloads: { "catalog:rex": { kind: "needed", bytes: null } }, onDownload });
+    const chip = getByTestId("game-chip-catalog:rex");
+    fireEvent.click(chip);
+    expect(chip.textContent).toBe("Download?");
+    expect(props.onTick).not.toHaveBeenCalled();
+    fireEvent.click(chip);
+    expect(onDownload).toHaveBeenCalledWith(rex);
+  });
+
+  it("folds into the chips' pictures alone once they would take more than a line", () => {
+    const onFold = vi.fn();
+    const { queryByTestId, getByTestId } = view({ folded: true, onFold });
+    // (jsdom has no layout: nothing wraps, so the folded chips keep their names and the arrow unfolds)
+    expect(getByTestId("game-chip-catalog:rex").textContent).toBe("REX6");
+    fireEvent.click(getByTestId("game-chips-fold"));
+    expect(onFold).toHaveBeenCalledWith(false);
+    cleanup();
+    view({ folded: false, onFold });
+    expect(queryByTestId("game-chips-fold")).toBeNull();
+  });
 });

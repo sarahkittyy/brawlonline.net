@@ -119,8 +119,10 @@ export const UpdatingButton = React.memo(({ phase, label, ...props }: UpdatingBu
             font-size: 12px;
             max-width: 156px;
             overflow: hidden;
+            white-space: nowrap;
             text-overflow: ellipsis;
           `}
+          title={name}
         >
           {name}
         </span>

@@ -12,7 +12,7 @@ import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useBrawlbackCrossplay, useHideBrawlbackOnHome } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { searchableGames, useLauncherSearch } from "@/lib/queue/use_launcher_search";
+import { isPlayableNow, searchableGames, useLauncherSearch } from "@/lib/queue/use_launcher_search";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { GameArt } from "@/pages/home/mods/game_art";
@@ -73,10 +73,14 @@ export const PlayButtons = React.memo(function PlayButtons({
       setStarting(undefined);
     }
   };
-  const of = (queue: QueueTarget) =>
+  const all = (queue: QueueTarget) =>
     (games ?? []).filter((g) =>
       queue === QUEUE_RANKED ? g.caps.ranked : queue === QUEUE_TWOS ? g.caps.twos : g.caps.unranked,
     );
+  /** A row's games that can be played now: a plugin game still to download (or downloading) is not queued until its
+   * files are here (its chip shows the download). */
+  const of = (queue: QueueTarget) => all(queue).filter((g) => !g.caps.online || isPlayableNow(g));
+  const blockedRow = (queue: QueueTarget) => all(queue).length > 0 && of(queue).length === 0;
   /** Plays a search in one game: a plugin game becomes the client's game first (which build Play starts). */
   const playIn = async (g: HomeGame, queue: QueueTarget) => {
     if (!g.caps.online) {
@@ -112,7 +116,7 @@ export const PlayButtons = React.memo(function PlayButtons({
   // searches and matches (mm's `byGame`), a machine game's lobby players.
   const byGame = uid && !query.isError ? query.data?.byGame : undefined;
   const countOf = (queue: QueueTarget): number | undefined => {
-    const list = of(queue);
+    const list = all(queue);
     if (!games || list.length === 0 || (list.length === 1 && list[0].item.pplus)) {
       return undefined;
     }
@@ -126,7 +130,7 @@ export const PlayButtons = React.memo(function PlayButtons({
     }, 0);
   };
   const arts = (queue: QueueTarget) => {
-    const list = of(queue);
+    const list = all(queue);
     return list.length > 0 ? (
       <span className={styles.games}>
         {list.map((g) => (
@@ -142,8 +146,13 @@ export const PlayButtons = React.memo(function PlayButtons({
   return (
     <>
       <PlayButtonsView
-        twos={games ? of(QUEUE_TWOS).length > 0 : game.twos}
-        ranked={games ? of(QUEUE_RANKED).length > 0 : game.ranked}
+        twos={games ? all(QUEUE_TWOS).length > 0 : game.twos}
+        ranked={games ? all(QUEUE_RANKED).length > 0 : game.ranked}
+        blocked={
+          games
+            ? { unranked: blockedRow("unranked"), ranked: blockedRow(QUEUE_RANKED), twos: blockedRow(QUEUE_TWOS) }
+            : undefined
+        }
         games={several ? { unranked: arts("unranked"), ranked: arts(QUEUE_RANKED), twos: arts(QUEUE_TWOS) } : undefined}
         counts={
           games

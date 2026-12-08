@@ -189,6 +189,43 @@ or a search from the in-game UI, works as before. Unranked lands on that game's 
 - **Not built**: a search of several games from the game's own menus; the opponent's name in the box before the
   game opens.
 
+## 6.1 Chips that download their game (board card, 2026-12-08)
+
+Sarah's review of the chips on staging found games that looked stuck, names that did not fit, and colours that
+changed under her. What the chips do now:
+
+- **A game not on this computer** (a catalog game not installed, gone, or an older release) is grey with a download
+  mark, in the chip row and in the "+" panel (there with its download size). Its first click shows "Download?" (her
+  wording) in its place; the second downloads it, stars it and ticks it. In the panel the star stays a click of its
+  own, so a game can be starred without downloading it.
+- **While it downloads**, its chip fills from the left in its colour (ticked: the colour over a 40% tint; unticked: a
+  tint over the chip's grey) with the percent; one waiting for another game's download pulses with an hourglass. Main
+  runs one download at a time and now says which wait (`GamesState.queued`).
+- **No queue for a game that is not here:** a Play row whose ticked games are all still to download is disabled
+  (rows with another game that is here play that one), and Launch is disabled while the one ticked game is.
+- **Ticked chips are always filled:** with the game's colour, else the accent (Brawl, a REX the player added). The
+  replay and Leaderboard chips share the rule.
+- **Fold arrow** at the row's right end, there only when the chips take more than one line: folded, the row is one
+  line of the chips' pictures (names in tooltips); a row that fits one line is unchanged. Kept on this computer
+  (`HOME_GAMES_FOLDED`).
+- **The launcher's colour no longer follows the game.** `themeColor` is the chips' colour only; the launcher is PM's
+  blue unless the player picks a colour in Settings.
+- **Names:** REX Raturdays' `onlineName` is "Raturdays Online"; the sidebar title goes onto two lines (at its last
+  space) when one line would be under 16 px (`logo_fit.ts`). The sidebar's download button names any game's download
+  by the catalog's short name, on one line with an ellipsis.
+
+Fixed with it:
+- **Joining another game's room started Project+:** `usePlay` read the game from its last render, and a room join
+  switches the game and plays at once. It reads `useOnlineGameStore` when called.
+- **"Stuck" downloads:** a download queued behind another showed nothing (the sidebar only showed the switched-to
+  game's job); now the sidebar shows the running one and the chip shows the wait. A download's last progress step
+  could be dropped by the 200 ms throttle and "done" was sent only after the new card was hashed, so the page sat at
+  99%: the last step of a phase is always sent, and done is sent before the hashing.
+- **Staging served Raturdays 1.1.1** while games.json plays 1.2.0 BETA, so Raturdays could not start online on staging:
+  the staging store (`E:\brawl-online-testing\play-anything\store`) now has 1.2.0 BETA (hard links of the
+  official-links store's copy; the old catalog is `catalog.before-raturdays-120.json` beside it).
+- EmissaryRecomp's version under Launch was covered by the chips' negative top margin.
+
 ## 7. Open
 
 - Spectating a plugin game other than P+: the spectator's Dolphin must run that build.

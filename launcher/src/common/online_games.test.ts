@@ -9,7 +9,7 @@ describe("online games (the logo's menu)", () => {
       ["pplus", PRODUCT_NAME],
       ["cobalt-1.34", "Cobalt Online"],
       ["rex-0.5", "REX Online"],
-      ["rex-raturdays-1.2.0", "REX Raturdays Online"],
+      ["rex-raturdays-1.2.0", "Raturdays Online"],
       ["vbrawl-v4", "vBrawl Online"],
     ]);
   });

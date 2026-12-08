@@ -45,7 +45,7 @@ export function searchableGames(list: readonly HomeGame[]): HomeGame[] {
 }
 
 /** A game whose files are here and current: Play starts it without a download first. */
-function isPlayableNow(g: HomeGame): boolean {
+export function isPlayableNow(g: HomeGame): boolean {
   if (g.item.pplus) {
     return true;
   }

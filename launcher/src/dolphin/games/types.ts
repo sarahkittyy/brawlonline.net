@@ -189,6 +189,8 @@ export type GamesState = {
   icons?: CatalogIcon[];
   games: GameEntry[];
   job: GameJob | null;
+  /** Games whose download waits for the one running (one runs at a time), in the order they will run. */
+  queued?: string[];
   /** Why the last download stopped, until the next one starts. */
   error: { id: string; message: string } | null;
 };

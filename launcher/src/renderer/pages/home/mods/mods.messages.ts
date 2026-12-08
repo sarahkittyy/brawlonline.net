@@ -56,6 +56,8 @@ export const ModsMessages = {
   // The games sidebar and the picked game's panel (docs/design/play-anything.md; Sarah's board, 2026-12-02).
   playOffline: () => "Play offline",
   download: () => "Download",
+  // A game of Home's chips not on this computer: its first click asks, the second downloads (Sarah's wording).
+  downloadAsk: () => "Download?",
   openGameFolder: () => "Open game folder",
   deleteLocally: () => "Delete locally",
   deleteGameTitle: (name: string) => `Delete ${name}?`,

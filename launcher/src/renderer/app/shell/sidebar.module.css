@@ -151,6 +151,16 @@
   vertical-align: middle;
 }
 
+.logoLine {
+  display: block;
+}
+
+/* A long name on two lines ("Raturdays" / "Online"), close together. */
+.logoTwoLines {
+  line-height: 1.02;
+  white-space: nowrap;
+}
+
 /* Folded: the app icon's ball, in a box as wide as the pages' icons. */
 .logoIcon {
   position: relative;

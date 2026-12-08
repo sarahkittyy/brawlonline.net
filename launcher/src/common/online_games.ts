@@ -13,8 +13,8 @@ export type OnlineGame = {
   /** The build's own name ("Cobalt 1.34"). */
   name: string;
   /**
-   * The launcher's colour while switched to it (`themeColor`, "#rrggbb"), in place of the default (PM's blue);
-   * a colour the player chose in Settings still wins. None for Project+.
+   * The game's colour (`themeColor`, "#rrggbb"): its chips are filled with it when ticked. The launcher's own colour
+   * does not follow the game (it did, and changing it with the chips was odd). None for Project+.
    */
   themeColor?: string;
   /** Its id in Other Games' catalog (`cobalt-x`): downloaded from there while switched to it. None for Project+. */

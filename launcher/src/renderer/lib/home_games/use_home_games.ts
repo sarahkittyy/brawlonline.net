@@ -20,14 +20,14 @@ export type HomeGames = {
   /** The ticked chips' keys. */
   ticked: string[];
   tickedGames: HomeGame[];
-  /** The one ticked game, when one is: Home is that game's (its look, its Launch, its ladder). */
+  /** The one ticked game, when one is: Home is that game's (its name, its Launch, its ladder). */
   focus: HomeGame | null;
 };
 
 /**
  * Home's games (docs/design/every-game.md §1): the chips (starred games) and the ticked ones. One ticked plugin game
- * is the game the whole client plays (Settings `onlineGame`, which PR #87's switcher set: its look, which build Play
- * starts, its ladder); with a machine game alone, or several ticked, the client stays on Project+'s look.
+ * is the game the whole client plays (Settings `onlineGame`, which PR #87's switcher set: its name, which build Play
+ * starts, its ladder); with a machine game alone, or several ticked, the client stays on Project+.
  */
 export function useHomeGames(): HomeGames {
   const library = useLibrary();
