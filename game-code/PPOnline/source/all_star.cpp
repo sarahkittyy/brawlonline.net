@@ -1,5 +1,6 @@
 // P+'s All-Star Versus online (docs/design/special-rules.md).
 #include "all_star.h"
+#include "build.h"
 #include "online_menu.h"
 
 #include <OS/OSCache.h>
@@ -18,7 +19,8 @@ namespace AllStar {
 
     void writeTables(const PPOM::Session& se)
     {
-        if (se.special.rows[PPOM::SR_OTHER] != 2) return;
+        // (OTHER 2 is the Angled camera on a build of Brawl's own Special Brawl: no tables there)
+        if (se.special.rows[PPOM::SR_OTHER] != 2 || !Build::pplusSpecial()) return;
         OnlineMenu::allStarTablesWritten();   // (the CSS puts the player's own back, restoreCss)
         for (int i = 0; i < 4; i++) {
             u8* a = (u8*)(TABLE + i * ENTRY_SIZE);

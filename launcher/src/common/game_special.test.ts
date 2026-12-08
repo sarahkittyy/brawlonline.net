@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+
+import { gameSpecialHelp, gameSpecialRow, gameSpecialValue, pplusSpecial } from "./game_special";
+
+describe("each game's Special Versus words", () => {
+  it("are P+'s on Project+ and its own on a mod whose box differs", () => {
+    for (const game of [undefined, "", "pplus", "pex-1.8"]) {
+      expect(pplusSpecial(game)).toBe(true);
+      expect(gameSpecialValue(game, "meter")).toBeUndefined();
+    }
+    // Cobalt's OTHER is War, REX's the Final Smash Meter (their cards' msbins).
+    expect(gameSpecialValue("cobalt-1.34", "meter")).toBe("War");
+    expect(gameSpecialHelp("cobalt-1.34", "meter")).toBe("KO players to steal their stocks!");
+    expect(gameSpecialValue("rex-raturdays-1.2.0", "meter")).toBe("Final Smash Meter");
+    expect(gameSpecialValue("cobalt-1.34", "all-star")).toBeUndefined();
+    expect(pplusSpecial("cobalt-1.34")).toBe(true);
+  });
+
+  it("are Brawl's own Special Brawl on vBrawl", () => {
+    expect(pplusSpecial("vbrawl-v4")).toBe(false);
+    expect(gameSpecialRow("vbrawl-v4", "attack")).toBe("Head");
+    expect(gameSpecialRow("vbrawl-v4", "other")).toBe("Camera");
+    expect(
+      ["element", "regen", "turbo", "bunny", "wild", "meter", "all-star"].map((v) => gameSpecialValue("vbrawl-v4", v)),
+    ).toEqual(["Flower", "Bunny", "Curry", "Reflect", "Slow", "Fixed", "Angled"]);
+    // The rows Brawl and P+ share keep P+'s words.
+    expect(gameSpecialValue("vbrawl-v4", "metal")).toBeUndefined();
+    expect(gameSpecialRow("vbrawl-v4", "size")).toBeUndefined();
+  });
+});

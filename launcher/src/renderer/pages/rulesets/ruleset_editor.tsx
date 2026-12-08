@@ -1,3 +1,4 @@
+import { pplusSpecial } from "@common/game_special";
 import type { MatchRules, Ruleset, StageChoice } from "@common/rulesets";
 import {
   MAX_BANS,
@@ -32,8 +33,9 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
   const setRules = (patch: Partial<MatchRules>) => onChange({ ...r, rules: { ...r.rules, ...patch } });
   // Under the rules, tabs: Items, Stages, Special (2026-10-27).
   const [tab, setTab] = useState<"stages" | "items" | "special">("stages");
-  // P+'s STOCK CONTROL: stock matches, or any style as regen's FRAME CONTROL; with stamina the box is the HP.
-  const regen = r.rules.special?.attack === "regen";
+  // P+'s STOCK CONTROL: stock matches, or any style as regen's FRAME CONTROL; with stamina the box is the HP. (On
+  // vBrawl ATTACK's second value is Brawl's Bunny Hood: no frame control.)
+  const regen = r.rules.special?.attack === "regen" && pplusSpecial(r.game);
   const stamina = r.rules.special?.stamina === "stamina";
   const stockControlUsable = (r.rules.style === "stock" || regen) && !stamina;
 
@@ -288,7 +290,7 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
             onChange={(itemFrequency, itemSwitch) => setRules({ itemFrequency, itemSwitch })}
           />
         )}
-        {tab === "special" && <SpecialSection rules={r.rules} onChange={setRules} />}
+        {tab === "special" && <SpecialSection rules={r.rules} game={r.game} onChange={setRules} />}
       </section>
     </div>
   );

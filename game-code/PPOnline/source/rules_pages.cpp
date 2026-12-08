@@ -22,6 +22,7 @@
 #include <OS/OSCache.h>
 #include <string.h>
 
+#include "build.h"
 #include "labels.h"
 #include "online.h"
 #include "ppom.h"
@@ -169,7 +170,8 @@ namespace RulesPages {
     }
 
     static bool strikesUsed() { return s.bestOf > 0 || s.choice == PPOM::CHOICE_STRIKE; }
-    static bool regen() { return SpecialBox::row(PPOM::SR_ATTACK) == 2; }
+    // (P+'s Regen and its FRAME CONTROL; ATTACK 2 is Brawl's Bunny Hood on vBrawl)
+    static bool regen() { return SpecialBox::row(PPOM::SR_ATTACK) == 2 && Build::pplusSpecial(); }
 
     // ---- The values as text ------------------------------------------------------------------
     static void strikeText(char* out)
@@ -439,11 +441,14 @@ namespace RulesPages {
         if (isPtr((u32)s.footMsg) && s.footMsbin) ((PrintIndexFn)0x800B91B8)(s.footMsg, 0, s.footLine, s.footMsbin);
     }
 
-    // MORE RULES' own descriptions (P+'s rules msbin, lines 17-26).
+    // MORE RULES' own descriptions (P+'s rules msbin, lines 17-26; Brawl's own, vBrawl's: "Set a
+    // time limit for stock matches.", "...midmatch pausing...", "...scores on the screen.", "...damage
+    // percentages...", "Exclude stages from random selection.").
     static bool moreRulesLine(const void* msbin, u32 line)
     {
         static const char* const KEYS[] = {"one-minute", "teammates", "pause", "Pause", "L-cancel",
-                                           "landing-lag", "input", "Adjust stages"};
+                                           "landing-lag", "input", "Adjust stages", "time limit for stock",
+                                           "midmatch", "scores on", "damage percentages", "Exclude stages"};
         for (u32 i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++) {
             if (Online::msbinLineContains(msbin, (int)line, KEYS[i])) return true;
         }

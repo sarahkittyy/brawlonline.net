@@ -82,6 +82,36 @@ A ruleset's `stageChoice`, `strikes`, `bans`, `dsr` and `alternateStages` are as
 - **Back on the CSS after an All-Star match** (2026-10-29: the next game started both players as the same character, one never picked): the match setup left every machine's tables in session order, so the local panel's (port 0) held P1's roster and P2's next lock-in carried it. Each lock-in with All-Star on keeps both tables as the CSS left them (`online_menu.cpp saveAllStarTables`), and `restoreCss` puts them back before the CSS starts again: the player's own roster, played again if they place no coin, as the coin itself comes back. (P+ then rewrites the last entry with the coin placed, the same character in play.) The first coin placed after the match starts a new roster (`allStarFreshStart` moves the entries P+ appended after the kept ones to the front; four new characters picked start that game with those four, the match plays as many as it has stocks). The save stays until the next lock-in, and leaving the CSS with All-Star on saves the tables too: every way back to the CSS puts them back (2026-10-30: in game 2 the other player got this player's picks). Where anyone picks, the player whose pick was not played comes back from the stage select without locking in again; that return used up the save, so after the match nothing put the tables back and P2's next roster was P1's. A player sitting out who watches the room's game gets theirs back the same way. A lock-in keeps the new roster to come: back from a match, a player who locks in with the kept roster and takes it back with B still starts a new one with the next coin (board, 2026-10-30: Roy kept, locked in, B, Game & Watch placed, and the game played half Game & Watch, half Roy; each lock-in had cleared it since 1cc28615). The new roster starts after a match only: `AllStar::writeTables` marks that the match wrote the tables, and the stage select's way back keeps the CSS as it was.
 - **`setChar` keeps r15 under All-Star** (2026-10-29: 45 fps after one All-Star game): P+'s All-Star code in the CSS's setChar (sel_char `0x806970EC` -> `0x80555CD0`, the twin table's end mark 0xAC at +0x69) uses r15 as scratch and leaves 0xAC in it. Brawl's callers keep nothing there; RoomCss kept the other panel's view in it, read it at 0xAC (`Invalid read from 0x000000ac` in the log), found that panel changed on every frame and set it up again, and P+'s AsyncRSP copied its 0.9 MB portrait byte by byte each time: the room CSS at about 45-47 frames a second whenever All-Star was on, before a game too. RoomCss calls setChar through a thunk that puts r14-r31 back (`room_css.cpp setChar`). Found with Dolphin's GDB stub (`[General] GDBPort`, write watchpoints; the cached interpreter for exact PCs, `[Interface] DebugModeEnabled` for breakpoints).
 
+### Other builds (2026-12-08)
+
+The box, its words and its descriptions are each build's own: Dolphin reads the build's own `mu_menumain.pac`
+(`SpecialAssets::CardFolder`), and the title band's words now come from its msbin too (`special_box.cpp`
+`titleWord`: lines `2 * row + value - 1`, or 16 lines on where those are in capitals, as Brawl's are; lines 32 / 33
+"Normal" and "Versus" / "Brawl"), so each build's title reads as its own page's. What the rows do is each build's own
+code: the plugin writes the same eight bytes everywhere and Brawl's Special setup plays them. Read off each card's msbin:
+
+| Build | Rows that differ from P+'s |
+|---|---|
+| Project+, P+ Ex (not read: no card here) | none: ATTACK Element / Regen, STATUS Turbo / Bunny, SPEED Wild / Fast, OTHER Meter / All-Star |
+| Cobalt 1.34 | OTHER 1 is **War** ("KO players to steal their stocks!") |
+| REX 0.5, REX Raturdays TE 1.2.0 | OTHER 1 is "Final Smash Meter" |
+| vBrawl V4 | **Brawl's own Special Brawl**: HEAD Flower / Bunny, STATUS Curry / Reflect, SPEED Slow / Fast, CAMERA Fixed / Angled |
+
+vBrawl's card has none of P+'s special codes, so what the plugin and Dolphin add for P+'s modes is P+'s only
+(`Build::pplusSpecial`: a branch at P+'s "Reflect is Bunny" hook, `0x806DF23C`; Dolphin checks the same word): OTHER 2
+is All-Star only there (no roster on the CSS, no tables at `0x80588000`, none in the setup key: on vBrawl OTHER 2 is
+the Angled camera), ATTACK 2 makes STOCK CONTROL FRAME CONTROL only there (Bunny Hood on vBrawl), and STAMINA TYPE
+(Y / X on the STAMINA row, the set rule's `+7`) only there. Stamina's HP boxes are Brawl's own and stay. The launcher's
+Special tab takes each game's words the same way (`launcher/src/common/game_special.ts`). Brawl's MORE RULES
+descriptions are not P+'s, so the rules pages' footer (`rules_pages.cpp moreRulesLine`) knows Brawl's too.
+
+Checked 2026-12-08 (harness templates of vBrawl 0.0.7 and Cobalt 1.34, a plugin of this change, Dolphin of main
+2f097e3ca without the setup-key change, which was only compiled): on vBrawl the SPECIAL page shows Brawl's own box
+("Metal Brawl", HEAD, CURRY / REFLECT, SLOW / FAST, CAMERA FIXED / ANGLED), and every one of the 16 values played a
+whole room game between two Dolphins with both machines' setups the same and no checksum mismatch
+(`test_special_mode_in_a_room_game`, all 16; stamina without P+'s stamina type, the set rule's `+7` left 0); on Cobalt
+the box shows WAR / ALL-STAR and a War game played in sync (1,692 confirmed frames).
+
 ## 6. Tests
 
 - Server: `common` (wire shape, validation), `mm` (`the_host_edits_the_rooms_format`).

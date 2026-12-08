@@ -560,6 +560,13 @@ namespace OnlineMenu {
     // 0x80588300 + 0x70 * port has the CSS ids), each placed coin one character. A RANDOM coin's
     // entry (0x3D) is drawn here, as the lock-in's own: P+ would draw it in the match setup with
     // the game's random numbers. None placed since All-Star came on: the locked-in character.
+    // The room's rules play P+'s All-Star (OTHER 2), on a build with P+'s Special Versus: on one of
+    // Brawl's own Special Brawl (vBrawl) OTHER 2 is the Angled camera, and nothing of All-Star runs.
+    static bool allStarOn(const PPOM::Session& se)
+    {
+        return se.rules.valid && se.special.rows[PPOM::SR_OTHER] == 2 && Build::pplusSpecial();
+    }
+
     static void allStarRoster(PPOM::Picks& p, int css, int costume)
     {
         const u8* a = (const u8*)(0x80588000 + LOCAL_PORT * 0xA0);
@@ -711,7 +718,7 @@ namespace OnlineMenu {
             ex.ex.hp = RoomCss::myHp();
             s.lockedStocks = (u8)(ex.ex.hp / 10);   // the HP box's count
         }
-        const bool allStar = roomCss() && se.rules.valid && se.special.rows[PPOM::SR_OTHER] == 2;
+        const bool allStar = roomCss() && allStarOn(se);
         if (allStar) allStarRoster(ex, css, costume);
         saveAllStarTables(allStar);
         PPOM::writeLockIn(true, (u8)coin, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
@@ -835,7 +842,7 @@ namespace OnlineMenu {
         // All-Star: the tables as this CSS leaves them, also without a lock-in (a player sitting
         // out watches the room's game, whose match setup writes the tables too).
         const PPOM::Session& se = PPOM::g_block.session;
-        if (roomCss() && se.rules.valid && se.special.rows[PPOM::SR_OTHER] == 2) saveAllStarTables(true);
+        if (roomCss() && allStarOn(se)) saveAllStarTables(true);
         u32 mgr = *(u32*)0x805A0060;
         if (!isPtr(mgr)) return;
         *(int*)(mgr + 0x284) = code;
@@ -1500,7 +1507,7 @@ namespace OnlineMenu {
         const PPOM::Session& se = PPOM::g_block.session;
         const PPOM::Rules& ru = se.rules;
         if (!ru.valid || !ru.stockControl || staminaOn()) return false;
-        return ru.style == PPOM::STYLE_STOCK || se.special.rows[PPOM::SR_ATTACK] == 2;
+        return ru.style == PPOM::STYLE_STOCK || (se.special.rows[PPOM::SR_ATTACK] == 2 && Build::pplusSpecial());
     }
 
     void applyRules(int stageKind)
@@ -1533,7 +1540,8 @@ namespace OnlineMenu {
             // special codes read; with stamina, P+'s STAMINA TYPE in the stage choice byte (+7).
             const PPOM::Special& sp = PPOM::g_block.session.special;
             for (int i = 0; i < PPOM::SPECIAL_ROWS; i++) r[SPECIAL_ROWS_AT + i] = sp.rows[i] <= 2 ? sp.rows[i] : 0;
-            if (sp.rows[PPOM::SR_STAMINA] == 2 && sp.staminaType >= 1 && sp.staminaType <= 5) r[7] = sp.staminaType - 1;
+            if (sp.rows[PPOM::SR_STAMINA] == 2 && sp.staminaType >= 1 && sp.staminaType <= 5 && Build::pplusSpecial())
+                r[7] = sp.staminaType - 1;
             m[0] = ru.itemFrequency;
             memcpy(m + ITEM_SWITCH, ru.itemSwitch, sizeof(ru.itemSwitch));
             // (the match's stage's own when the rules give it one: hazardStages)
@@ -3790,7 +3798,7 @@ namespace OnlineMenu {
             unlock();
         s_teamsKindSeen = teamsKind;
         // All-Star: the first coin placed after a match starts a new roster.
-        if (in && specialRowIs(PPOM::SR_OTHER, 2) && !roomLocked()) allStarFreshStart();
+        if (in && allStarOn(se) && !roomLocked()) allStarFreshStart();
         if (rulesOpen) {
             s_headerPress = 0;
             s.roomKickPort = -1;

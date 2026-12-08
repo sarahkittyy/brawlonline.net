@@ -79,6 +79,13 @@ namespace Build {
     // on the stage select, L 0x40, R 0x20, Z 0x10). False, and nothing written, on a build
     // without P+'s code for them: the word it keeps them in is the game's own code there.
     bool setStageAlternate(u16 buttons);
+    // P+'s Special Versus (P+, its mods, REX: its codes in Brawl's Special setup, "Reflect is
+    // Bunny" at 0x806DF23C among them): Turbo for Curry, Regen and Element for the flower and
+    // Bunny, Meter / War and All-Star for the camera, STAMINA TYPE, FRAME CONTROL with Regen.
+    // False on a build that plays Brawl's own Special Brawl (vBrawl): its rows are Brawl's (HEAD
+    // Flower / Bunny, STATUS Curry / Reflect, SPEED Slow / Fast, CAMERA Fixed / Angled), with no
+    // All-Star, stamina type or frame control.
+    bool pplusSpecial();
 
     // The build's stage select tables (build.cpp, "Stage select"). Two designs of P+'s
     // Random.asm / StageTable.asm are known: P+ v3.2's (and its mods'), five pages of {u8 count,

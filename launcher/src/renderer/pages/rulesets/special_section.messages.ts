@@ -1,11 +1,17 @@
+import { gameSpecialHelp, gameSpecialRow, gameSpecialValue, pplusSpecial } from "@common/game_special";
+import type { GameRef } from "@common/game_stages";
 import type { SpecialRow } from "@common/rulesets";
 
+/** The words are each game's own box's (common/game_special.ts); P+'s without a game. */
 export const SpecialMessages = {
-  intro: () =>
-    "P+'s Special Versus modes, as its Special Versus box has them. Players see them on the SPECIAL page of the room's rules.",
+  intro: (game?: GameRef) =>
+    pplusSpecial(game)
+      ? "P+'s Special Versus modes, as its Special Versus box has them. Players see them on the SPECIAL page of the room's rules."
+      : "Brawl's Special Brawl modes, as its Special Brawl box has them. Players see them on the SPECIAL page of the room's rules.",
   off: () => "Off",
-  row: (row: SpecialRow) =>
-    ({
+  row: (row: SpecialRow, game?: GameRef) =>
+    gameSpecialRow(game, row) ??
+    {
       stamina: "Stamina",
       size: "Size",
       attack: "Attack",
@@ -14,9 +20,10 @@ export const SpecialMessages = {
       gravity: "Gravity",
       speed: "Speed",
       other: "Other",
-    }[row]),
-  value: (value: string) =>
-    ({
+    }[row],
+  value: (value: string, game?: GameRef) =>
+    gameSpecialValue(game, value) ??
+    {
       "300": "300%",
       stamina: "Stamina",
       mega: "Mega",
@@ -33,10 +40,12 @@ export const SpecialMessages = {
       fast: "Fast",
       meter: "Meter",
       "all-star": "All-Star",
-    }[value] ?? value),
+    }[value] ??
+    value,
   /** P+'s own descriptions (its Special Versus box), with what online adds. */
-  help: (value: string) =>
-    ({
+  help: (value: string, game?: GameRef) =>
+    gameSpecialHelp(game, value) ??
+    {
       "300": "Start with 300% damage! One-hit KOs!",
       stamina: "When your stamina runs out, you're KO'd! Each player picks their HP on their character panel.",
       mega: "Fight a huge battle while giant sized!",
@@ -55,7 +64,8 @@ export const SpecialMessages = {
       meter: "Charge a Final Smash while fighting!",
       "all-star":
         "Fight with a different character per stock! Each player places their coin on every character of their roster; X with the coin in hand takes the last one off.",
-    }[value] ?? ""),
+    }[value] ??
+    "",
   staminaType: () => "Stamina type",
   /** P+'s description of each stamina type, as the game's footer shows it. */
   staminaTypeHelp: (type: number) =>

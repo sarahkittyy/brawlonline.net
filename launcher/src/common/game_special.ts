@@ -1,0 +1,88 @@
+import type { GameRef } from "./game_stages";
+import { isPPlus } from "./game_stages";
+
+/**
+ * Each plugin game's Special Versus box (docs/design/special-rules.md), as its own card has it: the box's eight rows
+ * are the same bytes on every build, but a build's own code says what they do. Read off each card's
+ * `pf/menu2/mu_menumain.pac` (MenuMain_en's msbin: lines 0-31 the words, 34 + 3 * row + value the descriptions),
+ * 2026-12-08:
+ * - Project+, and Project+ Ex until its card is read: P+'s box (Turbo, Regen, Meter, All-Star...).
+ * - Cobalt 1.34: P+'s, but OTHER's first value is War ("KO players to steal their stocks!").
+ * - REX 0.5 and REX Raturdays TE 1.2.0: P+'s, but OTHER's first value is "Final Smash Meter".
+ * - vBrawl V4: Brawl's own Special Brawl (no P+ special codes on its card): HEAD Flower / Bunny, STATUS Curry /
+ *   Reflect, SPEED Slow / Fast, CAMERA Fixed / Angled; no stamina type, no frame control, no All-Star.
+ *
+ * A ruleset keeps P+'s names for the values (`common/rulesets.ts` SPECIAL_ROWS: the box's positions); these are only
+ * the words a game shows for them.
+ */
+
+/** Whether a game plays P+'s Special Versus (its stamina types, Regen's frame control, All-Star). */
+export function pplusSpecial(game: GameRef): boolean {
+  return !BRAWL_SPECIAL.has(tableOf(game));
+}
+
+const BRAWL_SPECIAL = new Set(["vbrawl-v4"]);
+
+const tableOf = (game: GameRef) => (game == null || isPPlus(game) ? "pplus" : game);
+
+/** Brawl's own words for P+'s values (vBrawl's box). */
+const BRAWL_VALUES: Record<string, string> = {
+  element: "Flower",
+  regen: "Bunny",
+  turbo: "Curry",
+  bunny: "Reflect",
+  wild: "Slow",
+  meter: "Fixed",
+  "all-star": "Angled",
+};
+
+const BRAWL_HELP: Record<string, string> = {
+  element: "Fight wearing a flower, building up damage.",
+  regen: "Wear a Bunny Hood, boosting performance.",
+  turbo: "Play with spicy, flaming curry breath!",
+  bunny: "Play while reflecting all projectiles.",
+  wild: "Play in slow motion!",
+  meter: "Keep the camera from zooming or scrolling!",
+  "all-star": "Fight with the camera tilted at a slight angle.",
+};
+
+const BRAWL_ROWS: Record<string, string> = { attack: "Head", other: "Camera" };
+
+/** A game's own word for one of P+'s values, or undefined where it is P+'s. */
+export function gameSpecialValue(game: GameRef, value: string): string | undefined {
+  const t = tableOf(game);
+  if (BRAWL_SPECIAL.has(t)) {
+    return BRAWL_VALUES[value];
+  }
+  if (value === "meter") {
+    if (t === "cobalt-1.34") {
+      return "War";
+    }
+    if (t === "rex-0.5" || t === "rex-raturdays-1.2.0") {
+      return "Final Smash Meter";
+    }
+  }
+  return undefined;
+}
+
+/** A game's own description of one of P+'s values, or undefined where it is P+'s. */
+export function gameSpecialHelp(game: GameRef, value: string): string | undefined {
+  const t = tableOf(game);
+  if (BRAWL_SPECIAL.has(t)) {
+    return BRAWL_HELP[value];
+  }
+  if (value === "meter") {
+    if (t === "cobalt-1.34") {
+      return "KO players to steal their stocks!";
+    }
+    if (t === "rex-0.5" || t === "rex-raturdays-1.2.0") {
+      return "Fill your meter to unleash Final Smashes!";
+    }
+  }
+  return undefined;
+}
+
+/** A game's own name for one of P+'s rows, or undefined where it is P+'s. */
+export function gameSpecialRow(game: GameRef, row: string): string | undefined {
+  return BRAWL_SPECIAL.has(tableOf(game)) ? BRAWL_ROWS[row] : undefined;
+}

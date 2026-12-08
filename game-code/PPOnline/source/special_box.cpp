@@ -19,6 +19,7 @@
 
 #include <mu/mu_msg.h>
 
+#include "build.h"
 #include "online.h"
 #include "ppom.h"
 #include "rules_pages.h"
@@ -193,6 +194,50 @@ namespace SpecialBox {
             return s.buf + off;
         }
         return NULL;
+    }
+
+    // A line of the box's msbin as plain text (its printable bytes, trailing spaces dropped), up to
+    // max - 1 characters: the title words. A colour tag (0x12 0x02 0x0C r g b a, REX's title words)
+    // is skipped whole, its colour bytes being any value. False when it has no such line.
+    static bool msbinText(int line, char* out, int max)
+    {
+        u32 size = 0;
+        const u8* m = entry(ROLE_MESSAGES, &size);
+        if (!m || size < 8 || *(const u32*)m > size) return false;
+        int len = 0;
+        const u8* t = (const u8*)Online::msbinLine(m, line, &len);
+        if (!t || len < 0 || (u32)(t - m) + (u32)len > size) return false;
+        int n = 0;
+        for (int i = 0; i < len && n < max - 1; i++) {
+            if (t[i] == 0x12 && i + 2 < len && t[i + 1] == 0x02 && t[i + 2] == 0x0C) {
+                i += 6;
+                continue;
+            }
+            if (t[i] >= 0x20 && t[i] < 0x7F) out[n++] = (char)t[i];
+        }
+        while (n > 0 && out[n - 1] == ' ') n--;
+        out[n] = 0;
+        return n > 0;
+    }
+
+    // The title's word for a row's value from the build's own msbin (P+'s "Meter", Cobalt's
+    // "War", REX's "Final Smash Meter", Brawl's "Flower"): lines 2 * row + value - 1, P+'s
+    // spelling; Brawl's own lines there are in capitals (FLOWER), its title's spelling 16 lines
+    // on (Flower). P+'s word when the msbin has none.
+    static void titleWord(int r, int v, char* out, int max)
+    {
+        static const char* const WORDS[8][2] = {
+            {"300%", "Stamina"}, {"Mega", "Mini"}, {"Random Element", "Regen"}, {"Metal", "Clear"},
+            {"Turbo Mode", "Bunny"}, {"Light", "Heavy"}, {"Wild", "Fast"}, {"Meter", "All-Star"}};
+        const int line = 2 * r + v - 1;
+        if (msbinText(line, out, max)) {
+            bool lower = false;
+            for (const char* c = out; *c; c++) lower = lower || (*c >= 'a' && *c <= 'z');
+            if (lower || !msbinText(16 + line, out, max)) msbinText(line, out, max);
+            return;
+        }
+        strncpy(out, WORDS[r][v - 1], max - 1);
+        out[max - 1] = 0;
     }
 
     // ---- The box ------------------------------------------------------------------------------
@@ -377,20 +422,20 @@ namespace SpecialBox {
             else s.msg->printf(0, " ");
             s.printed = line;
         }
-        // The title as P+ makes it: each row that is on's word, then "Versus" ("Normal Versus").
+        // The title as the build's own page makes it: each row that is on's word, then the msbin's
+        // "Versus" (Brawl's "Brawl"), or "Normal Versus" with none.
         u32 key = 1;
         for (int r = 0; r < 8; r++) key = key * 3 + s.rows[r];
         if (s.msg && key != s.titleKey) {
-            static const char* const WORDS[8][2] = {
-                {"300%", "Stamina"}, {"Mega", "Mini"}, {"Random Element", "Regen"}, {"Metal", "Clear"},
-                {"Turbo Mode", "Bunny"}, {"Light", "Heavy"}, {"Wild", "Fast"}, {"Meter", "All-Star"}};
-            char title[128];
+            char title[200], word[24];
             int n = 0;
             for (int r = 0; r < 8; r++) {
-                if (s.rows[r] == 1 || s.rows[r] == 2) n += sprintf(title + n, "%s ", WORDS[r][s.rows[r] - 1]);
+                if (s.rows[r] != 1 && s.rows[r] != 2) continue;
+                titleWord(r, s.rows[r], word, sizeof(word));
+                n += sprintf(title + n, "%s ", word);
             }
-            if (n == 0) n = sprintf(title, "Normal ");
-            sprintf(title + n, "Versus");
+            if (n == 0) n = sprintf(title, "%s ", msbinText(32, word, sizeof(word)) ? word : "Normal");
+            sprintf(title + n, "%s", msbinText(33, word, sizeof(word)) ? word : "Versus");
             s.msg->printf(1, "%s", title);
             s.titleKey = key;
         }
@@ -468,7 +513,7 @@ namespace SpecialBox {
                 s.edited = true;
                 playSE(SE_TOGGLE);
             }
-        } else if (r == PPOM::SR_STAMINA && s.rows[r] == 2 && (bits & (IN_Y | IN_X))) {
+        } else if (r == PPOM::SR_STAMINA && s.rows[r] == 2 && (bits & (IN_Y | IN_X)) && Build::pplusSpecial()) {
             if (!canEdit) {
                 playSE(SE_ERROR);
             } else {
@@ -532,7 +577,7 @@ namespace SpecialBox {
         static char buf[120];
         if (!s.written) return "Loading Special Versus...";
         if (s.cursorRow == OK_ROW) return s.canEdit ? "B: back to the rules." : "The room's special rules (the host sets them).";
-        if (s.cursorRow == PPOM::SR_STAMINA && s.rows[0] == 2) {
+        if (s.cursorRow == PPOM::SR_STAMINA && s.rows[0] == 2 && Build::pplusSpecial()) {
             sprintf(buf, "Type %d: %s (Y)", s.staminaType, STAMINA_TYPES[s.staminaType - 1]);
             return buf;
         }

@@ -1,3 +1,4 @@
+import { pplusSpecial } from "@common/game_special";
 import type { Ruleset } from "@common/rulesets";
 import { picksUsed, SPECIAL_ROWS, specialOn, stageName } from "@common/rulesets";
 import Typography from "@mui/material/Typography";
@@ -44,7 +45,7 @@ function ruleRows(r: Ruleset): [string, string][] {
     rows.push([Messages.stocks(), String(m.stocks)]);
   }
   // (as the game plays it: stock matches, or any style with regen's frame control; not with stamina)
-  const regen = m.special?.attack === "regen";
+  const regen = m.special?.attack === "regen" && pplusSpecial(r.game);
   if (m.stockControl && (m.style === "stock" || regen) && m.special?.stamina !== "stamina") {
     rows.push([regen ? Messages.frameControl() : Messages.stockControl(), Messages.stockControlOn()]);
   }
@@ -69,10 +70,10 @@ function ruleRows(r: Ruleset): [string, string][] {
 function specialRows(r: Ruleset): [string, string][] {
   const on = specialOn(r.rules.special);
   const rows: [string, string][] = SPECIAL_ROWS.filter((row) => on[row.key]).map((row) => [
-    SpecialMessages.row(row.key),
-    SpecialMessages.value(on[row.key] ?? ""),
+    SpecialMessages.row(row.key, r.game),
+    SpecialMessages.value(on[row.key] ?? "", r.game),
   ]);
-  if (on.stamina === "stamina") {
+  if (on.stamina === "stamina" && pplusSpecial(r.game)) {
     const type = r.rules.staminaType ?? 1;
     rows.push([Messages.staminaType(), `${type}: ${SpecialMessages.staminaTypeHelp(type)}`]);
   }

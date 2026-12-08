@@ -316,6 +316,10 @@ namespace Build {
     // `stw r0,0x20(r30)`), so the word is written only where the hook is.
     static const u32 ASL_HOOK = 0x800B99FC, ASL_BUTTONS = 0x800B9EA2;
     static bool stageAlternates() { return (*(const u32*)ASL_HOOK >> 26) == 18; }
+
+    // (build.h) A branch at P+'s "Reflect is Bunny" hook in sqSpMelee (sora_scene, loaded for good).
+    static const u32 PPLUS_SPECIAL_HOOK = 0x806DF23C;
+    bool pplusSpecial() { return (*(const u32*)PPLUS_SPECIAL_HOOK >> 26) == 18; }
     bool setStageAlternate(u16 buttons)
     {
         if (!stageAlternates()) return false;

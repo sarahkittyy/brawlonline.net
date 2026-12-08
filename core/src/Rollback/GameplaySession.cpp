@@ -1278,6 +1278,9 @@ std::vector<PeerData::ReplayCodeMenuLine> ReplayCodeMenuLines(const Guest& g,
 constexpr u32 SPECIAL_ROWS_AT = 0x18, SPECIAL_ROWS = 8, SPECIAL_OTHER = 7, OTHER_ALL_STAR = 2;
 constexpr u32 ALL_STAR_TABLE = 0x80588000, ALL_STAR_SIZE = 4 * 0xA0;
 constexpr u32 ALL_STAR_TABLE2 = 0x80588300, ALL_STAR_SIZE2 = 4 * 0x70;
+// P+'s special codes ("Reflect is Bunny", a branch in sqSpMelee; the plugin's Build::pplusSpecial):
+// a build without them (vBrawl) plays Brawl's own Special Brawl, whose OTHER 2 is the Angled camera.
+constexpr u32 PPLUS_SPECIAL_HOOK = 0x806DF23C;
 void AppendSpecialModes(const Guest& g, u32 game_global, const u8* mm, std::vector<u8>& key)
 {
   const auto rule = g.Ptr32(game_global + GG_SET_RULE);
@@ -1295,7 +1298,8 @@ void AppendSpecialModes(const Guest& g, u32 game_global, const u8* mm, std::vect
     key.insert(key.end(), pl + 0x48, pl + 0x4C);
   }
   key.insert(key.end(), mm + 0x50, mm + 0x54);
-  if (r[SPECIAL_OTHER] == OTHER_ALL_STAR)
+  const auto hook = g.Ptr32(PPLUS_SPECIAL_HOOK);
+  if (r[SPECIAL_OTHER] == OTHER_ALL_STAR && hook && (*hook >> 26) == 18)
   {
     if (const u8* t = g.Ptr(ALL_STAR_TABLE, ALL_STAR_SIZE))
       key.insert(key.end(), t, t + ALL_STAR_SIZE);
