@@ -1,4 +1,4 @@
-import { DISCORD_INVITE_URL } from "@common/product";
+import { DISCORD_INVITE_URL, PRODUCT_NAME } from "@common/product";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import KeyboardDoubleArrowLeftRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
 import KeyboardDoubleArrowRightRoundedIcon from "@mui/icons-material/KeyboardDoubleArrowRightRounded";
@@ -40,7 +40,6 @@ import { useAccount } from "@/lib/hooks/use_account";
 import { useAppUpdate } from "@/lib/hooks/use_app_update";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
-import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useRouteMemory } from "@/lib/hooks/use_route_memory";
 import { useNotificationSounds, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
@@ -50,7 +49,6 @@ import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_
 import { useServices } from "@/services";
 
 import logo from "./images/logo.png";
-import { fitName, LOGO_FONT_PX } from "./logo_fit";
 import { QueueBox } from "./queue_box";
 import { ShellMessages as Messages } from "./shell.messages";
 import styles from "./sidebar.module.css";
@@ -482,75 +480,8 @@ const EmissarySetupStatus = ({ folded }: { folded: boolean }) => {
   );
 };
 
-/**
- * The game the client is switched to, "Brawl Online" for Project+ or a mod's own ("Cobalt Online"; folded: the
- * app icon's ball). It opens the game menu (docs/design/pplus-mods.md §8): the games, and the launcher and
- * Dolphin update check the logo did before, as Slippi's logo does.
- */
-let measureCanvas: HTMLCanvasElement | null = null;
-/** A text's width in px at `px` in the element's own font (family and weight). */
-function textWidth(el: HTMLElement, text: string, px: number): number {
-  measureCanvas ??= document.createElement("canvas");
-  const ctx = measureCanvas.getContext("2d");
-  if (!ctx) {
-    return 0;
-  }
-  const style = getComputedStyle(el);
-  ctx.font = `${style.fontStyle} ${style.fontWeight} ${px}px ${style.fontFamily}`;
-  return ctx.measureText(text).width;
-}
-
-/**
- * The game's name in the title font, as large as fits beside the menu's arrow: "Brawl Online" at the full size, a
- * longer name ("Cobalt Online") a little smaller rather than cut off, and one that would be much smaller on one line
- * ("Raturdays Online") on two. Measured whenever the box's or the text's width changes, so also once the title font
- * has come from the disc (after the first screen).
- */
-const FittedName = ({ text }: { text: string }) => {
-  const boxRef = useRef<HTMLSpanElement>(null);
-  const textRef = useRef<HTMLSpanElement>(null);
-  const [shape, setShape] = useState<{ lines: string[]; size: number }>({ lines: [text], size: LOGO_FONT_PX });
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    const inner = textRef.current;
-    if (!box || !inner) {
-      return;
-    }
-    const fit = () => {
-      const room = box.clientWidth;
-      if (room <= 0) {
-        return;
-      }
-      const next = fitName(text, room, (s, px) => textWidth(inner, s, px));
-      setShape((prev) => (prev.size === next.size && prev.lines.join("|") === next.lines.join("|") ? prev : next));
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(box);
-    observer.observe(inner);
-    // The title font comes from the disc after the first screen: measure again once it is there.
-    void document.fonts?.ready.then(fit);
-    return () => observer.disconnect();
-  }, [text]);
-  return (
-    <span ref={boxRef} className={styles.logoName}>
-      <span
-        ref={textRef}
-        className={clsx(styles.logoText, shape.lines.length > 1 && styles.logoTwoLines)}
-        style={{ fontSize: shape.size }}
-      >
-        {shape.lines.map((line, i) => (
-          <span key={i} className={styles.logoLine}>
-            {line}
-          </span>
-        ))}
-      </span>
-    </span>
-  );
-};
-
+/** The product name (folded: the app icon's ball): it checks for launcher and Dolphin updates, as Slippi's logo does. */
 const LogoButton = ({ folded }: { folded: boolean }) => {
-  const { game } = useOnlineGame();
   const { dolphinService } = useServices();
   const { updateDolphin } = useDolphinActions(dolphinService);
   const { checkForAppUpdates } = useAppUpdate();
@@ -585,14 +516,10 @@ const LogoButton = ({ folded }: { folded: boolean }) => {
         className={clsx(styles.logo, folded && styles.logoIcon)}
         onClick={check}
         disabled={checking}
-        aria-label={folded ? game.onlineName : undefined}
+        aria-label={folded ? PRODUCT_NAME : undefined}
         data-testid="sidebar-logo"
       >
-        {folded ? (
-          <img src={logo} alt="" width={32} height={32} draggable={false} />
-        ) : (
-          <FittedName text={game.onlineName} />
-        )}
+        {folded ? <img src={logo} alt="" width={32} height={32} draggable={false} /> : PRODUCT_NAME}
       </ButtonBase>
     </Tooltip>
   );

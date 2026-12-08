@@ -450,7 +450,8 @@ changes (`User::SetRankedGame`). The match history keeps every game's sets toget
 **The switcher (launcher).** The logo is the menu (`sidebar.tsx LogoButton`): Brawl Online
 (Project+) and each game of mm's table with an `onlineName` ("Cobalt Online", "REX Online";
 `common/online_games.ts`), then "Check for updates", what a click on the logo did before. The pick
-is Settings `onlineGame` (mm's id; `pplus`), and the logo shows its name. In a mod: Play and the
+is Settings `onlineGame` (mm's id; `pplus`). (The logo no longer shows the game's name: it always says Brawl
+Online, docs/design/every-game.md 6.1.) In a mod: Play and the
 queues and room clicks that start the game start the player's game of it in Other Games
 (`mods_playOnlineGame`: the first whose card is a supported release, in EmissaryRecomp when Project+
 plays there; "Add Cobalt 1.34 in Other Games to play it online." without one), and a click is handed

@@ -115,13 +115,7 @@
   margin-top: 2px;
 }
 
-/* The logo: the client's game's name ("Brawl Online", "REX Online" with REX ticked alone on Home), a click checks for
-   updates. A longer name is set a little smaller rather than cut off (FittedName). */
 .logo {
-  display: flex;
-  align-items: center;
-  max-width: 100%;
-  box-sizing: border-box;
   font-family: var(--font-title, system-ui, sans-serif);
   font-size: 19px;
   white-space: nowrap;
@@ -140,34 +134,11 @@
   outline-offset: 2px;
 }
 
-.logoName {
-  min-width: 0;
-  overflow: hidden;
-  text-align: left;
-}
-
-.logoText {
-  display: inline-block;
-  vertical-align: middle;
-}
-
-.logoLine {
-  display: block;
-}
-
-/* A long name on two lines ("Raturdays" / "Online"), close together. */
-.logoTwoLines {
-  line-height: 1.02;
-  white-space: nowrap;
-}
-
 /* Folded: the app icon's ball, in a box as wide as the pages' icons. */
 .logoIcon {
-  position: relative;
   width: 36px;
   height: 36px;
   padding: 0;
-  justify-content: center;
   border-radius: 8px;
 }
 

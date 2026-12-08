@@ -212,9 +212,11 @@ changed under her. What the chips do now:
   (`HOME_GAMES_FOLDED`).
 - **The launcher's colour no longer follows the game.** `themeColor` is the chips' colour only; the launcher is PM's
   blue unless the player picks a colour in Settings.
-- **Names:** REX Raturdays' `onlineName` is "Raturdays Online"; the sidebar title goes onto two lines (at its last
-  space) when one line would be under 16 px (`logo_fit.ts`). The sidebar's download button names any game's download
-  by the catalog's short name, on one line with an ellipsis.
+- **Names:** REX Raturdays' `onlineName` is "Raturdays Online". The sidebar's download button names any game's
+  download by the catalog's short name, on one line with an ellipsis.
+- **The sidebar logo always says "Brawl Online"** (board card, 2026-12-08). It showed the switched-to game's
+  `onlineName` ("Cobalt Online", "Raturdays Online"), set smaller or on two lines to fit (`logo_fit.ts`, removed);
+  the per-game label was dropped, so the logo is the product name again, as before the switcher.
 
 Fixed with it:
 - **Joining another game's room started Project+:** `usePlay` read the game from its last render, and a room join
