@@ -812,6 +812,7 @@ struct State
     u32 sound = 0;   // nw4r::snd::detail::BasicSound*
     u32 handle = 0;  // nw4r::snd::SoundHandle* of the game object
     u64 gen = 0;     // which allocation of that sound object (pool objects are reused)
+    bool stream = false;  // a song (SoundIsStream): never stopped as mispredicted
   };
   std::array<std::vector<SndEntry>, 64> snd_played;
   std::array<s64, 64> snd_tag{};
@@ -12099,33 +12100,51 @@ constexpr u32 SND_VT_STOP = 0x18;
 // A mispredicted run's sound fades out over this many sound frames (game frames) when it is
 // stopped: Stop(0) cut it off mid-waveform, which clicks.
 constexpr u32 SND_STOP_FADE_FRAMES = 3;
-constexpr std::array<u32, 3> SND_MANAGERS{0x38, 0x60, 0x88};
+constexpr u32 SND_STRM_MANAGER = 0x60;  // SND_MANAGERS' stream instances
+constexpr std::array<u32, 3> SND_MANAGERS{0x38, SND_STRM_MANAGER, 0x88};
 
 u32 ReadGuest(const Core::CPUThreadGuard& guard, u32 addr)
 {
   return PowerPC::MMU::HostIsRAMAddress(guard, addr) ? PowerPC::MMU::HostRead<u32>(guard, addr) : 0;
 }
 
-// The sound object is allocated (in one of the player's instance lists).
-bool SoundIsAllocated(const Core::CPUThreadGuard& guard, u32 sound)
+// The sound object is a stream: a song (Brawl streams only its music). The music is the sound
+// system's, which no rollback or keyframe puts back: sndSystem's current song (+0x6E0/+0x6E4)
+// and the stage song object that starts it (*0x805A01D8, in the Sound heap) run on through every
+// pass. A song one run starts is therefore not started again by a re-run of its frame, and the
+// bookkeeping never stops one as mispredicted (bug report #505: P+'s last-stock song,
+// <song>_b.brstm, started in a frame's first run and was faded out when a rollback re-ran that
+// frame, after P+ had stopped the stage's song for it: no music for the rest of the match).
+// SoundInManager: the sound object is in that instance manager's list of allocated sounds.
+bool SoundInManager(const Core::CPUThreadGuard& guard, u32 sound, u32 manager)
 {
   if (!s.snd_player)
     return false;
-  for (u32 off : SND_MANAGERS)
+  const u32 sentinel = s.snd_player + manager + 8;
+  u32 node = ReadGuest(guard, sentinel);
+  for (int n = 0; node && node != sentinel && n < 256; ++n)
   {
-    const u32 sentinel = s.snd_player + off + 8;
-    u32 node = ReadGuest(guard, sentinel);
-    for (int n = 0; node && node != sentinel && n < 256; ++n)
-    {
-      if (node - SND_PRIORITY_LINK == sound)
-        return true;
-      node = ReadGuest(guard, node);
-    }
+    if (node - SND_PRIORITY_LINK == sound)
+      return true;
+    node = ReadGuest(guard, node);
   }
   return false;
 }
 
-// The allocated sounds, {sound object, sound id} each.
+bool SoundIsStream(const Core::CPUThreadGuard& guard, u32 sound)
+{
+  return SoundInManager(guard, sound, SND_STRM_MANAGER);
+}
+
+// The sound object is allocated (in one of the player's instance lists).
+bool SoundIsAllocated(const Core::CPUThreadGuard& guard, u32 sound)
+{
+  return std::any_of(SND_MANAGERS.begin(), SND_MANAGERS.end(),
+                     [&](u32 manager) { return SoundInManager(guard, sound, manager); });
+}
+
+// The allocated sounds, {sound object, sound id} each, but the music (streams, SoundIsStream): what
+// a replay seek may stop.
 std::vector<std::pair<u32, u32>> AllocatedSounds(const Core::CPUThreadGuard& guard)
 {
   std::vector<std::pair<u32, u32>> out;
@@ -12133,6 +12152,8 @@ std::vector<std::pair<u32, u32>> AllocatedSounds(const Core::CPUThreadGuard& gua
     return out;
   for (u32 off : SND_MANAGERS)
   {
+    if (off == SND_STRM_MANAGER)
+      continue;
     const u32 sentinel = s.snd_player + off + 8;
     u32 node = ReadGuest(guard, sentinel);
     for (int n = 0; node && node != sentinel && n < 256; ++n)
@@ -12197,7 +12218,10 @@ void CommitSoundPass()
   if (!s.snd_first_run && DedupeSounds())
   {
     for (const auto& e : s.snd_remaining)
-      s.snd_to_stop.push_back(e);
+    {
+      if (!e.stream)  // the music plays on (SoundIsStream)
+        s.snd_to_stop.push_back(e);
+    }
   }
   s.snd_remaining.clear();
   s.snd_played[slot] = s.snd_new;
@@ -12278,7 +12302,6 @@ u32 SoundLoadPending(const Core::CPUThreadGuard& guard)
 // #215). As for the file IO, the main thread waits at the loop top while a stream is set up and
 // active but not prepared (nor failed). StrmPlayer's flags at StrmSound +0x190: setup, active,
 // started, prepared; +0x194 the task error flag.
-constexpr u32 SND_STRM_MANAGER = 0x60;  // SND_MANAGERS' stream instances
 constexpr u32 STRM_PLAYER_FLAGS = 0x190;
 constexpr u32 STRM_PLAYER_TASK_ERROR = 0x194;
 
@@ -12624,7 +12647,7 @@ SoundAllocDecision OnSoundAlloc(const Core::CPUThreadGuard& guard, u32 sound_id,
   return {SoundAllocAction::Reattach, e.sound};
 }
 
-void OnSoundAttached(const Core::CPUThreadGuard&, u32 handle, u32 sound, u32 sound_id)
+void OnSoundAttached(const Core::CPUThreadGuard& guard, u32 handle, u32 sound, u32 sound_id)
 {
   if (s.phase != Phase::Running || !s.snd_pass_open)
     return;
@@ -12638,7 +12661,7 @@ void OnSoundAttached(const Core::CPUThreadGuard&, u32 handle, u32 sound, u32 sou
   {
     gen = ++s.snd_gen[sound];  // a new allocation of this pool object
   }
-  s.snd_new.push_back({sound_id, sound, handle, gen});
+  s.snd_new.push_back({sound_id, sound, handle, gen, SoundIsStream(guard, sound)});
 }
 
 bool OnSoundStop(const Core::CPUThreadGuard&, u32 sound)
