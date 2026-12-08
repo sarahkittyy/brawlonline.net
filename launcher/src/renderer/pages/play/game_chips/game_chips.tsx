@@ -1,11 +1,11 @@
 import { withoutIpcPrefix } from "@common/disk_space";
-import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import { gameDownloadBytes } from "@dolphin/games/types";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { usePlay } from "@/lib/dolphin/use_play";
 import { installGame, removeGame, useGames } from "@/lib/games/use_games";
+import { onlineGameOf } from "@/lib/home_games/home_game";
 import { tickedAfter, tickedFirst, useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGames } from "@/lib/home_games/use_home_games";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
@@ -46,19 +46,22 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   const { showError } = useToasts();
   const failed = (err: unknown) => showError(withoutIpcPrefix(err instanceof Error ? err.message : String(err)));
   /**
-   * Project+ here, as the sidebar's Play offline (its own card and save); with a mod's chip ticked alone (the client
-   * switched to it) Project+'s chip is ticked alone first, so Play starts Project+ and Home is about it. Any other
-   * game on the Games page, as Home's Launch of a machine game (its download first, its files checked there).
+   * A plugin game (Project+ and the mods of it: every chip) plays offline here, as Play does with no account checks:
+   * Project+ on its own card and save, a mod on its card through P+'s online flow (downloaded first when it is not
+   * here), each in EmissaryRecomp when Settings > Game plays Project+ there. Its chip is ticked alone first when the
+   * client is on another game, so Home is about the game that starts. A machine game (no chip is one) plays offline on
+   * the Games page, as Home's Launch of one.
    */
   const playOffline = async (item: GameItem) => {
-    if (!item.pplus) {
+    const game = onlineGameOf(item)?.id;
+    if (!game) {
       const state: OtherGamesLocationState = { game: item.key, play: "offline" };
       navigate(OTHER_GAMES_PATH, { state });
       return;
     }
-    if (online.id !== PPLUS_ONLINE_GAME) {
+    if (online.id !== game) {
       setTicked([item.key]);
-      await setGame(PPLUS_ONLINE_GAME);
+      await setGame(game);
     }
     await play({ offlineOnly: true, bootGame: true });
   };
