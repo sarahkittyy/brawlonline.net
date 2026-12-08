@@ -28,6 +28,11 @@ export type CopyOptions = {
    * not implement it); the chunked copy is used then.
    */
   clone?: (src: string, dst: string) => Promise<void>;
+  /**
+   * Run with the file's size when there is no clone, before the chunked copy writes anything: a check that throws
+   * stops the copy at once (the free-space check, which a clone does not need).
+   */
+  beforeCopy?: (bytes: number) => Promise<void>;
 };
 
 const forceClone = (src: string, dst: string) => fs.promises.copyFile(src, dst, fs.constants.COPYFILE_FICLONE_FORCE);
@@ -48,6 +53,7 @@ export async function copyFileWithProgress(src: string, dst: string, options: Co
   } catch {
     // Not supported here: copy the bytes.
   }
+  await options.beforeCopy?.(stat.size);
   await chunkedCopy(src, dst, stat, chunkSize, onProgress, options.syncEvery ?? 0);
   return "copied";
 }

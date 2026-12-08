@@ -12,7 +12,8 @@ import path from "path";
 import type { ByteProgress, CopyOptions } from "utils/copy_file";
 import { copyFileWithProgress } from "utils/copy_file";
 
-import { asDiskSpaceError } from "./disk_space";
+import type { FreeBytes } from "./disk_space";
+import { asDiskSpaceError, ensureFreeSpace } from "./disk_space";
 import type { PluginLocation } from "./paths";
 import { PLUGIN_SD_PATH } from "./paths";
 
@@ -84,6 +85,8 @@ export type SdInstallOptions = {
   onProgress?: ByteProgress;
   /** Test hook: the copy-on-write clone tried before the chunked copy. */
   clone?: CopyOptions["clone"];
+  /** Test hook: the free bytes on the copy's disk, checked before a copy that is not a clone. */
+  freeBytes?: FreeBytes;
   /** Test hook: the free space below which P+'s replays are pruned, and the space to prune to. */
   prune?: { lowFreeBytes: number; targetFreeBytes: number };
   /**
@@ -419,6 +422,9 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
       how = await copyFileWithProgress(opts.sourceImage, partial, {
         onProgress: opts.onProgress,
         clone: opts.clone,
+        // Checked before the bytes are copied, so a full disk says so at once, not after the 30 to 45 s it took to
+        // fill it with most of a mod's 8.8 GB card (a staging Ranked click on Cobalt, 2026-12-08).
+        beforeCopy: (bytes) => ensureFreeSpace(opts.outputDir, bytes, "the SD card copy", opts.freeBytes),
         syncEvery: SD_COPY_SYNC_BYTES,
       });
       const { size } = await fs.promises.stat(partial);
@@ -434,7 +440,7 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
       how = `${how} in ${copiedIn} s`;
     } catch (err) {
       await fs.promises.rm(partial, { force: true }).catch(() => undefined);
-      // Measured after the partial copy is gone. Not checked before: a clone needs no space.
+      // Measured after the partial copy is gone (a disk that filled up during the copy anyway).
       throw await asDiskSpaceError(err, opts.outputDir, "the SD card copy", { needBytes: srcStat.size });
     }
     await fs.promises.rename(partial, image);

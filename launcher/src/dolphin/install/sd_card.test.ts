@@ -6,6 +6,7 @@ import os from "os";
 import path from "path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { DiskSpaceError } from "./disk_space";
 import { PLUGIN_SD_PATH } from "./paths";
 import type { PluginBinary } from "./sd_card";
 import {
@@ -353,6 +354,34 @@ describe("installPluginOnSdCard", () => {
     expect(res.action).toBe("copied");
     expect(await readFileHashFromImage(res.image, PLUGIN_SD_PATH)).toBe(p.sha256);
     expect(fs.existsSync(path.join(out, "sd.raw.partial"))).toBe(false);
+  });
+
+  it("says a disk without room for the copy is full before copying anything; a clone needs no room", async () => {
+    const p = plugin(15);
+    const progress: number[] = [];
+    const full = installPluginOnSdCard({
+      ...opts(p),
+      clone: async () => {
+        throw new Error("no clone");
+      },
+      freeBytes: async () => 1024,
+      onProgress: (d) => progress.push(d),
+    });
+    await expect(full).rejects.toBeInstanceOf(DiskSpaceError);
+    await expect(full).rejects.toThrow(/Not enough disk space .* for the SD card copy/);
+    expect(progress).toEqual([]);
+    expect(fs.existsSync(path.join(out, "sd.raw.partial"))).toBe(false);
+    expect(fs.existsSync(path.join(out, "sd.raw"))).toBe(false);
+
+    const cloned = await installPluginOnSdCard({
+      ...opts(p),
+      clone: async (s, d) => {
+        await fs.promises.copyFile(s, d);
+      },
+      freeBytes: async () => 1024,
+    });
+    expect(cloned.action).toBe("copied");
+    expect(await readFileHashFromImage(cloned.image, PLUGIN_SD_PATH)).toBe(p.sha256);
   });
 
   it("fails clearly without a source card", async () => {
