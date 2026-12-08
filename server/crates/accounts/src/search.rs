@@ -10,6 +10,12 @@
 //! character on its CSS, and mm pairs the two with each other first (its reserved pair). A search that waits
 //! [`MAX_WAIT`], or whose launcher is gone for [`GONE_GRACE`], ends.
 //!
+//! A launcher search also meets a player already waiting in mm's queue in one of its games (a search of one game,
+//! or one from the in-game UI; mm's status lists them with their game): the pair is recorded the same way, only the
+//! launcher's player is told (the other is in that game's queue already), and mm holds the waiting player for them.
+//! Before this, the two queues never met (board card, 2026-12-08: two staging launchers, one searching Cobalt alone in
+//! the game and one searching Project+ and Cobalt from the launcher, waited side by side).
+//!
 //! The launcher asks `GET /v1/me/search` now and then and when its social stream comes back, so a `search-found` or
 //! `search-ended` sent while the stream was down is not lost. `DELETE /v1/me/search` (a cancel, or a launcher that
 //! could not hand its game off) also ends the player's pair on mm (`search_pairs.ended_at`): both search with anyone.
@@ -42,6 +48,9 @@ pub const GONE_GRACE: Duration = Duration::from_secs(30);
 pub const FOUND_KEPT: Duration = Duration::from_secs(60);
 /// How often old `search_pairs` rows are deleted.
 const PRUNE_EVERY: Duration = Duration::from_secs(60 * 60);
+/// How long a player waiting in mm's queue, once paired with a launcher search, is not paired again before mm's
+/// status says they are held (mm reads the pairs every second; its status is cached for a second).
+pub const LENT_FOR: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone)]
 pub struct Entry {
@@ -73,11 +82,40 @@ pub struct Pair {
     pub game: String,
 }
 
+/// A player waiting in mm's Unranked or Ranked queue (its status's `searching`), for a launcher search to meet.
+#[derive(Debug, Clone)]
+pub struct Waiter {
+    pub uid: Uuid,
+    /// `unranked` or `ranked`.
+    pub mode: String,
+    /// mm's id of the ticket's game (`pplus` for Project+).
+    pub game: String,
+    /// How long the ticket has waited.
+    pub waited: Duration,
+    /// Ranked: the player's rating in `game`.
+    pub rating: f64,
+}
+
+/// A launcher search paired with a player waiting in mm's queue, and the game (the waiting player's).
+#[derive(Debug, Clone)]
+pub struct WaiterPair {
+    pub a: Entry,
+    pub b: Waiter,
+}
+
 #[derive(Default)]
 pub struct SearchBook {
     entries: Mutex<Vec<Entry>>,
     /// Each paired player's `search-found`, for [`FOUND_KEPT`] (`GET /v1/me/search`).
     found: Mutex<HashMap<Uuid, (Instant, serde_json::Value)>>,
+    /// Players waiting in mm's queue paired lately with a launcher search, for [`LENT_FOR`].
+    lent: Mutex<HashMap<Uuid, Instant>>,
+}
+
+/// Whether a Ranked gap is within mm's band after the longer of two waits.
+fn within_band(gap: f64, longer: Duration, band: RankedBand) -> bool {
+    let steps = if band.step_secs > 0.0 { (longer.as_secs_f64() / band.step_secs).floor() } else { 0.0 };
+    gap <= band.band + band.step * steps
 }
 
 /// A player's search as `GET /v1/me/search` tells it.
@@ -125,6 +163,12 @@ impl SearchBook {
         }
     }
 
+    /// The (mode, game) pairs some search has (a waiting player in another is of no use to any).
+    pub fn wanted(&self) -> std::collections::HashSet<(String, String)> {
+        let v = self.entries.lock().unwrap();
+        v.iter().flat_map(|e| e.games.iter().map(|g| (e.mode.clone(), g.clone()))).collect()
+    }
+
     pub fn len(&self) -> usize {
         self.entries.lock().unwrap().len()
     }
@@ -166,13 +210,10 @@ impl SearchBook {
                     }
                     let Some(game) = a.games.iter().find(|g| b.games.contains(g)) else { continue };
                     let gap = if a.mode == "ranked" { (a.rating(game) - b.rating(game)).abs() } else { 0.0 };
-                    if a.mode == "ranked" {
-                        let longer = now.saturating_duration_since(a.since.min(b.since));
-                        let steps =
-                            if band.step_secs > 0.0 { (longer.as_secs_f64() / band.step_secs).floor() } else { 0.0 };
-                        if gap > band.band + band.step * steps {
-                            continue;
-                        }
+                    if a.mode == "ranked"
+                        && !within_band(gap, now.saturating_duration_since(a.since.min(b.since)), band)
+                    {
+                        continue;
                     }
                     if best.as_ref().is_none_or(|(_, _, g)| gap < *g) {
                         best = Some((j, game.clone(), gap));
@@ -188,6 +229,61 @@ impl SearchBook {
             break;
         }
         out
+    }
+
+    /// Pairs the searches left with players waiting in mm's queue (`waiting`): oldest search first; with it the
+    /// waiting player of its mode in one of its games with, in Ranked, the closest rating within mm's band (after the
+    /// longer of the two waits), else the one waiting longest. A waiting player who is in the book, or was paired in
+    /// the last [`LENT_FOR`], is left out. A search whose launcher is gone waits.
+    pub fn pair_waiting(&self, now: Instant, band: RankedBand, waiting: &[Waiter]) -> Vec<WaiterPair> {
+        let mut v = self.entries.lock().unwrap();
+        let mut lent = self.lent.lock().unwrap();
+        lent.retain(|_, at| now.saturating_duration_since(*at) < LENT_FOR);
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < v.len() {
+            let a = &v[i];
+            let mut best: Option<(&Waiter, f64)> = None;
+            if a.gone_since.is_none() {
+                for w in waiting {
+                    if w.mode != a.mode
+                        || w.uid == a.uid
+                        || !a.games.contains(&w.game)
+                        || lent.contains_key(&w.uid)
+                        || v.iter().any(|e| e.uid == w.uid)
+                    {
+                        continue;
+                    }
+                    let gap = if a.mode == "ranked" { (a.rating(&w.game) - w.rating).abs() } else { 0.0 };
+                    if a.mode == "ranked" {
+                        let longer = now.saturating_duration_since(a.since).max(w.waited);
+                        if !within_band(gap, longer, band) {
+                            continue;
+                        }
+                    }
+                    let better = match best {
+                        None => true,
+                        Some((b, g)) => gap < g || (gap == g && w.waited > b.waited),
+                    };
+                    if better {
+                        best = Some((w, gap));
+                    }
+                }
+            }
+            match best {
+                Some((w, _)) => {
+                    lent.insert(w.uid, now);
+                    out.push(WaiterPair { a: v.remove(i), b: w.clone() });
+                }
+                None => i += 1,
+            }
+        }
+        out
+    }
+
+    /// Frees a waiting player [`SearchBook::pair_waiting`] lent (their pair could not be recorded).
+    pub fn unlend(&self, uid: Uuid) {
+        self.lent.lock().unwrap().remove(&uid);
     }
 }
 
@@ -288,45 +384,121 @@ async fn end_pairs(state: &AppState, uid: Uuid) -> u64 {
     }
 }
 
-/// mm's Ranked band (its status), mm's defaults while it does not answer.
-async fn ranked_band(state: &AppState) -> RankedBand {
-    match state.mm_status.get().await {
-        Ok(s) => s.ranked_band.unwrap_or_default(),
-        Err(_) => RankedBand::default(),
+/// The players waiting in mm's Unranked and Ranked queues in a game some launcher search of that mode has (not a
+/// 2v2 party, not held for another launcher search), with their Ranked rating in that game.
+async fn waiters(state: &AppState, status: &common::rooms::MmStatus) -> Vec<Waiter> {
+    let wanted = state.search.wanted();
+    let wall = chrono::Utc::now();
+    let mut out = Vec::new();
+    for s in &status.searching {
+        if s.held || s.partner.is_some() || !wanted.contains(&(s.mode.clone(), s.game.clone())) {
+            continue;
+        }
+        let Ok(uid) = Uuid::parse_str(&s.uid) else { continue };
+        let waited = chrono::DateTime::parse_from_rfc3339(&s.since)
+            .ok()
+            .and_then(|t| (wall - t.with_timezone(&chrono::Utc)).to_std().ok())
+            .unwrap_or_default();
+        let rating = if s.mode == "ranked" {
+            let game = if s.game == "pplus" { crate::ranked::PPLUS } else { s.game.as_str() };
+            match crate::ranked::standing(&state.pool, uid, game).await {
+                Ok(st) => st.rating,
+                Err(e) => {
+                    tracing::warn!("reading a waiting player's rating failed: {e}");
+                    continue;
+                }
+            }
+        } else {
+            0.0
+        };
+        out.push(Waiter { uid, mode: s.mode.clone(), game: s.game.clone(), waited, rating });
+    }
+    out
+}
+
+/// Records a pair for mm (`search_pairs`); its id. mm's game id is empty for Project+.
+async fn record_pair(state: &AppState, a: Uuid, b: Uuid, mode: &str, game: &str) -> Option<i64> {
+    let game = if game == "pplus" { "" } else { game };
+    match common::db::insert_search_pair(&state.pool, a, b, mode, game).await {
+        Ok(id) => Some(id),
+        Err(e) => {
+            // Not recorded: mm would not hold them together.
+            tracing::warn!("recording a search pair failed: {e}");
+            None
+        }
     }
 }
 
-/// Pairs what can be paired: records each pair for mm and tells both launchers (`search-found`).
+/// Tells a launcher its search found `opponent` (`search-found`) and keeps it for `GET /v1/me/search`.
+fn tell_found(state: &AppState, now: Instant, me: &Entry, pair: i64, game: &str, opponent: serde_json::Value) {
+    let event = json!({
+        "type": "search-found",
+        "pair": pair,
+        "mode": me.mode,
+        "game": game,
+        "opponent": opponent,
+    });
+    state.social.notify(&me.uid.to_string(), event.to_string());
+    state.search.found(me.uid, now, event);
+}
+
+/// Pairs what can be paired: records each pair for mm and tells both launchers (`search-found`); then the searches
+/// left with players waiting in mm's queue (only the launcher's player is told).
 pub async fn pair_now(state: &AppState) {
     if state.search.is_empty() {
         return;
     }
-    let band = ranked_band(state).await;
+    let status = state.mm_status.get().await.ok();
+    let band = status.as_ref().and_then(|s| s.ranked_band).unwrap_or_default();
     let now = Instant::now();
     for p in state.search.pair(now, band) {
-        let game = if p.game == "pplus" { "" } else { p.game.as_str() };
-        let id = match common::db::insert_search_pair(&state.pool, p.a.uid, p.b.uid, &p.a.mode, game).await {
-            Ok(id) => id,
-            Err(e) => {
-                // Not recorded: mm would not hold them together. Both search again as before.
-                tracing::warn!("recording a search pair failed: {e}");
-                state.search.start(p.a);
-                state.search.start(p.b);
-                continue;
-            }
+        let Some(id) = record_pair(state, p.a.uid, p.b.uid, &p.a.mode, &p.game).await else {
+            // Both search again as before.
+            state.search.start(p.a);
+            state.search.start(p.b);
+            continue;
         };
         tracing::info!(a = %p.a.uid, b = %p.b.uid, mode = %p.a.mode, game = %p.game, "launcher search paired");
         for (me, them) in [(&p.a, &p.b), (&p.b, &p.a)] {
-            let event = json!({
-                "type": "search-found",
-                "pair": id,
-                "mode": me.mode,
-                "game": p.game,
-                "opponent": {"uid": them.uid, "displayName": them.display_name, "connectCode": them.connect_code},
-            });
-            state.social.notify(&me.uid.to_string(), event.to_string());
-            state.search.found(me.uid, now, event);
+            let opponent = json!({"uid": them.uid, "displayName": them.display_name, "connectCode": them.connect_code});
+            tell_found(state, now, me, id, &p.game, opponent);
         }
+    }
+    let Some(status) = status else { return };
+    if state.search.is_empty() {
+        return;
+    }
+    let waiting = waiters(state, &status).await;
+    if waiting.is_empty() {
+        return;
+    }
+    for p in state.search.pair_waiting(Instant::now(), band, &waiting) {
+        let user = match crate::store::user_by_uid(&state.pool, p.b.uid).await {
+            Ok(Some(u)) => u,
+            Ok(None) => {
+                state.search.unlend(p.b.uid);
+                state.search.start(p.a);
+                continue;
+            }
+            Err(e) => {
+                tracing::warn!("reading a waiting player failed: {e}");
+                state.search.unlend(p.b.uid);
+                state.search.start(p.a);
+                continue;
+            }
+        };
+        let Some(id) = record_pair(state, p.a.uid, p.b.uid, &p.a.mode, &p.b.game).await else {
+            state.search.unlend(p.b.uid);
+            state.search.start(p.a);
+            continue;
+        };
+        tracing::info!(a = %p.a.uid, b = %p.b.uid, mode = %p.a.mode, game = %p.b.game, "launcher search paired with a player in the queue");
+        let opponent = json!({
+            "uid": p.b.uid,
+            "displayName": user.display_name,
+            "connectCode": user.connect_code.unwrap_or_default(),
+        });
+        tell_found(state, now, &p.a, id, &p.b.game, opponent);
     }
 }
 
@@ -440,6 +612,62 @@ mod tests {
         assert!(book.pair(t0, RankedBand::default()).is_empty(), "200 apart");
         let wide = RankedBand { band: 250.0, step: 0.0, step_secs: 10.0 };
         assert_eq!(book.pair(t0, wide).len(), 1);
+    }
+
+    fn waiter(mode: &str, game: &str, rating: f64, waited: u64) -> Waiter {
+        Waiter {
+            uid: Uuid::new_v4(),
+            mode: mode.into(),
+            game: game.into(),
+            waited: Duration::from_secs(waited),
+            rating,
+        }
+    }
+
+    /// A launcher search meets a player waiting in mm's queue in one of its games (board card, 2026-12-08: a launcher
+    /// search of Project+ and Cobalt and a search of Cobalt alone in the game never met).
+    #[test]
+    fn a_launcher_search_meets_a_player_waiting_in_mms_queue() {
+        let t0 = Instant::now();
+        let book = SearchBook::default();
+        let a = entry("ranked", &["pplus", "cobalt-1.34"], &[1500.0, 1500.0], t0);
+        book.start(a.clone());
+        let other_mode = waiter("unranked", "cobalt-1.34", 0.0, 60);
+        let other_game = waiter("ranked", "rex-0.5", 1500.0, 60);
+        let far = waiter("ranked", "cobalt-1.34", 1800.0, 0);
+        let near = waiter("ranked", "cobalt-1.34", 1400.0, 0);
+        let waiting = [other_mode, other_game, far, near.clone()];
+        let pairs = book.pair_waiting(t0, RankedBand::default(), &waiting);
+        assert_eq!(pairs.len(), 1);
+        assert_eq!((pairs[0].a.uid, pairs[0].b.uid, pairs[0].b.game.as_str()), (a.uid, near.uid, "cobalt-1.34"));
+        assert!(book.is_empty(), "the search is paired");
+        // The waiting player is lent: another search does not take them before mm holds them.
+        let b = entry("ranked", &["cobalt-1.34"], &[1400.0], t0);
+        book.start(b.clone());
+        assert!(book
+            .pair_waiting(t0 + Duration::from_secs(1), RankedBand::default(), std::slice::from_ref(&near))
+            .is_empty());
+        assert_eq!(book.pair_waiting(t0 + LENT_FOR, RankedBand::default(), std::slice::from_ref(&near)).len(), 1);
+    }
+
+    #[test]
+    fn a_waiting_player_is_met_within_the_band_after_the_longer_wait() {
+        let t0 = Instant::now();
+        let book = SearchBook::default();
+        let a = entry("ranked", &["pplus"], &[1400.0], t0);
+        book.start(a.clone());
+        assert!(book.pair_waiting(t0, RankedBand::default(), &[waiter("ranked", "pplus", 1700.0, 0)]).is_empty());
+        // 300 apart is within the band after 30 s of the waiting player's wait.
+        assert_eq!(book.pair_waiting(t0, RankedBand::default(), &[waiter("ranked", "pplus", 1700.0, 30)]).len(), 1);
+        // Unranked: the one waiting longest; a search whose launcher is gone waits.
+        let u = entry("unranked", &["pplus"], &[], t0);
+        book.start(u.clone());
+        let (short, long) = (waiter("unranked", "pplus", 0.0, 5), waiter("unranked", "pplus", 0.0, 50));
+        book.sweep(t0, |_| false);
+        assert!(book.pair_waiting(t0, RankedBand::default(), &[short.clone(), long.clone()]).is_empty());
+        book.sweep(t0, |_| true);
+        let pairs = book.pair_waiting(t0, RankedBand::default(), &[short, long.clone()]);
+        assert_eq!(pairs.iter().map(|p| p.b.uid).collect::<Vec<_>>(), vec![long.uid]);
     }
 
     /// `GET /v1/me/search`'s answer: searching, then the pair's event for a minute, then nothing.

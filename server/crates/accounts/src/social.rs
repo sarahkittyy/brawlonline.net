@@ -1463,6 +1463,8 @@ mod tests {
             mode: "ranked".into(),
             since: since.clone(),
             partner: None,
+            game: "pplus".into(),
+            held: false,
         };
         // A's search is in the snapshot before A's launcher connects: `welcome` has it.
         hub.update_queues(queue_states(std::slice::from_ref(&search), &[]));
@@ -1542,6 +1544,8 @@ mod tests {
             mode: "twos".into(),
             since: "2026-11-14T21:00:00.000Z".into(),
             partner: Some(qp(&b)),
+            game: "pplus".into(),
+            held: false,
         };
         let s = queue_states(&[search], std::slice::from_ref(&m));
         let json = serde_json::to_value(&s[&a.uid]).unwrap();

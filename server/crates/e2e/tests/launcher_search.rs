@@ -167,3 +167,53 @@ async fn a_cancel_after_the_pair_frees_both_on_mm() {
     assert_eq!((opponent(&ra), opponent(&rc)), (carla.uid.clone(), anna.uid.clone()));
     stack.shutdown().await;
 }
+
+/// A launcher search meets a player already waiting in mm's queue in one of its games (board card, 2026-12-08: a
+/// launcher search of Project+ and Cobalt and a search of Cobalt alone in the game waited side by side). Only the
+/// launcher's player is told; mm holds the waiting player for them, so a third player searching meanwhile is not
+/// paired with the waiting one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_launcher_search_meets_a_player_waiting_in_the_queue() {
+    let engine =
+        mm::engine::EngineConfig { rulesets: mm::ruleset::Rulesets::load(None).unwrap(), ..Default::default() };
+    let stack = Stack::start(StackOptions { engine, ..Default::default() }).await.unwrap();
+    let (sa, anna) = stack.create_player("anna@example.test", "anna", "an").await;
+    let (sb, boris) = stack.create_player("boris@example.test", "boris", "bo").await;
+    let (_, carla) = stack.create_player("carla@example.test", "carla", "ca").await;
+    let mut la = connect(&stack, &sa, &anna).await;
+    let mut lb = connect(&stack, &sb, &boris).await;
+
+    // Boris searches Project+ in the game.
+    let boris_search = unranked(&stack, &boris, Duration::from_secs(25));
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // Anna searches REX and Project+ from the launcher: she meets boris in Project+.
+    let (status, body) =
+        stack.post("/v1/me/search", Some(&sa), json!({"mode": "unranked", "games": ["rex-0.5", "pplus"]})).await;
+    assert_eq!(status, 200, "{body}");
+    let ev = la.next_of("search-found").await;
+    let (pair, mode, game): (i64, String, String) =
+        sqlx::query_as("SELECT id, mode, game FROM search_pairs ORDER BY id DESC LIMIT 1")
+            .fetch_one(&stack.pool)
+            .await
+            .unwrap();
+    assert_eq!((mode.as_str(), game.as_str()), ("unranked", ""));
+    assert_eq!(
+        ev,
+        json!({"type": "search-found", "pair": pair, "mode": "unranked", "game": "pplus",
+               "opponent": {"uid": boris.uid, "displayName": boris.display_name, "connectCode": boris.connect_code}})
+    );
+    // Boris's launcher is not told: he is searching in the game already.
+    let told = tokio::time::timeout(Duration::from_secs(2), lb.next_of("search-found")).await;
+    assert!(told.is_err(), "{told:?}");
+
+    // Carla searches Project+ now: mm holds boris for anna, so carla is not paired with him.
+    let carla_search = unranked(&stack, &carla, Duration::from_secs(6));
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let anna_search = unranked(&stack, &anna, Duration::from_secs(20));
+    let (ra, rb) = (anna_search.await.unwrap().unwrap(), boris_search.await.unwrap().unwrap());
+    assert!(ra.status == mmclient::Status::Matched && rb.status == mmclient::Status::Matched, "{ra:?} {rb:?}");
+    assert_eq!((opponent(&ra), opponent(&rb)), (boris.uid.clone(), anna.uid.clone()));
+    let rc = carla_search.await.unwrap();
+    assert!(rc.as_ref().map(|r| r.status != mmclient::Status::Matched).unwrap_or(true), "{rc:?}");
+    stack.shutdown().await;
+}

@@ -1370,6 +1370,8 @@ impl Engine {
                     mode: w.mode.name().to_string(),
                     since: w.started.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
                     partner,
+                    game: if w.game.is_empty() { "pplus".to_string() } else { w.game.clone() },
+                    held: self.reserved.contains_key(&w.user.uid),
                 }
             })
             .collect()
@@ -5217,6 +5219,30 @@ mod tests {
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
         assert!(h.e.reserved.is_empty(), "made: it holds no more");
+    }
+
+    /// A launcher search accounts paired with a player already waiting (board card, 2026-12-08): mm's status lists
+    /// the waiting player's game and, once the pair is read, that they are held; the launcher's player's ticket then
+    /// meets them, though a closer opponent searched in between.
+    #[test]
+    fn a_waiting_player_held_for_a_launcher_search_is_listed_and_met() {
+        let mut h = Harness::new(default_rules());
+        let u = h.rated(&[1400.0, 1900.0, 1420.0]);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        assert!(matches(&h.ranked(2, &u[1])).is_empty());
+        let s = h.e.status(Utc::now());
+        assert_eq!((s.searching[0].game.as_str(), s.searching[0].held), ("pplus", false));
+        let json = serde_json::to_value(&s).unwrap();
+        assert_eq!(json["searching"][0]["game"], "pplus");
+        assert!(json["searching"][0].get("held").is_none());
+        h.input(search_pair(1, &u[0], &u[1], "ranked", 0.0, false));
+        assert!(h.e.status(Utc::now()).searching[0].held);
+        assert!(matches(&h.ranked(3, &u[2])).is_empty(), "u[1] waits for its partner");
+        let m = matches(&h.ranked(1, &u[0]));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
     }
 
     fn search_pair(id: i64, a: &MmUser, b: &MmUser, mode: &str, age_secs: f64, ended: bool) -> Input {

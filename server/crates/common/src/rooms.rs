@@ -1189,6 +1189,13 @@ pub struct QueueSearcher {
     /// 2v2: the other player of the party searching with them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partner: Option<QueuePlayer>,
+    /// The ticket's game: mm's id of its build, `pplus` for Project+ (accounts pairs a launcher search with a
+    /// player waiting in one of its games; docs/design/every-game.md §6).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub game: String,
+    /// The player is held for a launcher search's partner (a reserved pair): not paired with another.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
 }
 
 /// One player of a [`QueueMatch`].

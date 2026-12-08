@@ -186,6 +186,19 @@ or a search from the in-game UI, works as before. Unranked lands on that game's 
   anyone. The pair plays by the queue's rules but the rating band: region and ping limit (with their widening), the
   rematch hold, and in Ranked the kept-apart pairs (#226). Two who can never play in the hold (netcode, kept apart,
   could not connect, a ping above the highest limit, a rematch hold longer than the hold has left) are let go.
+- **A player already in the queue** (board card, 2026-12-08): a launcher search also meets a player waiting in mm's
+  Unranked or Ranked queue in one of its games (a search of one game, or one from the game's menus). mm's status lists
+  each waiting ticket's `game` and whether mm `held` it for a launcher search already; every second, after pairing the
+  launcher searches with each other, accounts pairs each one left (oldest first) with such a player of its mode: in
+  Ranked the closest rating within mm's band (widened by the longer of the two waits), else the one waiting longest;
+  never a 2v2 party or a held player, nor one paired in the last 5 s (`LENT_FOR`, before mm's status shows the hold).
+  The pair goes into `search_pairs` the same way, so mm holds the waiting player for the launcher's; only the launcher's
+  player gets `search-found` (the other is in that game's queue already; a `search-found` to a launcher not searching
+  would end the pair). Until then the two queues never met: two staging launchers, one searching Cobalt alone in the
+  game and one searching Project+ and Cobalt from the launcher, waited side by side. Tested: accounts
+  `a_launcher_search_meets_a_player_waiting_in_mms_queue`, `a_waiting_player_is_met_within_the_band_after_the_longer_wait`;
+  mm `a_waiting_player_held_for_a_launcher_search_is_listed_and_met`; e2e
+  `a_launcher_search_meets_a_player_waiting_in_the_queue`.
 - **Ending a pair early** (migration 0058 `search_pairs.ended_at`): `DELETE /v1/me/search` ends the player's pair
   that still holds; mm reads it within a second and both search with anyone. The launcher sends it when a
   `search-found` comes after its search ended (a cancel in the same second, or one that failed), and when the
