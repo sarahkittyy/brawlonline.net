@@ -96,7 +96,7 @@ describe("buildVersionGames", () => {
     expect(list[2].rows[0]).toMatchObject({ installed: true, action: { kind: "update" } });
   });
 
-  it("gives a card put aside of a release the store does not know its own row", () => {
+  it("does not list a card put aside of a release it has no files for", () => {
     const list = buildVersionGames({
       pplus: pplus({ asideCards: [{ release: "v3.1.5", path: "sd (Project+ v3.1.5).raw", bytes: 2 * GB }] }),
       disk: [],
@@ -106,7 +106,6 @@ describe("buildVersionGames", () => {
     expect(list[0].rows.map((r) => [r.release, r.note?.kind, r.action.kind])).toEqual([
       ["v3.2.1", undefined, "none"],
       ["v3.2.0", "update", "remove"],
-      ["v3.1.5", "aside", "remove"],
     ]);
   });
 

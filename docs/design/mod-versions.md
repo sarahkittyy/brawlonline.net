@@ -18,7 +18,7 @@ and MUI parts; numbers made up; drawn before the one-row change, so they show a 
 | `m3-pplus-only.png` | a Project+-only player: today's Older Project+ Versions, moved |
 | `m4-remove-release.png` | Remove on an older release: the Games page's "Delete X?" Yes / No |
 | `m5-delete-game.png` | Delete locally on a whole game: the same dialog, listing its releases |
-| `built-0-with-aside-card.png` .. `built-3-remove-older.png` | the built page in a launcher build on staging profile a (Project+ with its kept v3.2.0, a test card put aside on v3.1.5 as its own row, Cobalt X, REX Raturdays TE 1.1.1 with Update), a release's Remove, Remove older versions |
+| `built-0-with-aside-card.png` .. `built-3-remove-older.png` | the built page in a launcher build on staging profile a (Project+ with its kept v3.2.0, Cobalt X, REX Raturdays TE 1.1.1 with Update), a release's Remove, Remove older versions. built-0 and built-2 show a 13-byte test file named as a v3.1.5 card put aside, listed as its own row then; such cards are no longer listed |
 
 ## 1. What is on a player's disk today, and how it got there
 
@@ -56,8 +56,9 @@ kept by an update; it comes back only through a replay. P+ is the other way roun
 - **One row per release, whatever it is made of.** A Project+ release's kept files, its replay card and a card of it
   put aside (`sd (Project+ v3.2.0).raw`) are one row: its size is theirs together and its Remove deletes them all. A
   card put aside on a release the store keeps gives that release its files (`pplusVersionStates`, once a run, and
-  before a download: only what it lacks is fetched). A card put aside on a release the store does not know is that
-  release's row, with the existing line "Your {0} SD card is kept next to the new one.". The card put aside is not
+  before a download: only what it lacks is fetched). The card shows only in the row's size and in Remove's dialog
+  (its path, since Remove deletes it): no line or row of its own, which read as a version of its own. A card put
+  aside on a release Brawl Online has no files for is not listed (it is no version for replays). The card put aside is not
   used as the replay card: the replay card is made again from the player's own card whenever that card or the plugin
   changes, so both stay until the release is removed.
 

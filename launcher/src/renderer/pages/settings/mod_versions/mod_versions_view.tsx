@@ -15,7 +15,6 @@ import { clsx } from "clsx";
 import { useState } from "react";
 
 import { PlayButtonMessages } from "@/app/header/play_button/play_button.messages";
-import { PPlusBuildDialogMessages } from "@/lib/pplus/pplus_build_dialog.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { ModsMessages } from "@/pages/home/mods/mods.messages";
@@ -65,8 +64,6 @@ const noteText = (game: VersionGame, row: VersionRow): string | null => {
       return Messages.keptOnUpdate(game.name, row.note.to, date(row.note.at));
     case "replay":
       return Messages.downloadedForReplay(date(row.note.at));
-    case "aside":
-      return PPlusBuildDialogMessages.kept(row.release);
     default:
       return null;
   }

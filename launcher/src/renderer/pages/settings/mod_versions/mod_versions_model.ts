@@ -1,6 +1,7 @@
 // Settings > Mod Versions (docs/design/mod-versions.md): what the page lists, made from main's states. One card per
 // game (Project+ first, then the biggest first), one row per release: the newest, the older ones kept for replays
-// (P+'s files and replay card and a card of it put aside are one row), and older ones the player has replays of.
+// (P+'s files, its replay card and a card of it put aside are one row, the card only in its size), and older ones the
+// player has replays of.
 import { gameOfBuild } from "@common/game_stages";
 import { buildCatalogRelease, PPLUS_ONLINE_GAME } from "@common/online_games";
 import type { GameEntry, GameJob, GameOnDisk, GamesState } from "@dolphin/games/types";
@@ -8,11 +9,7 @@ import type { PPlusVersionInfo, PPlusVersionsInfo } from "@dolphin/types";
 import type { ReplayVersionCount } from "@replays/types";
 
 /** What a row says under its name: how its files came here. */
-export type VersionNote =
-  | { kind: "update"; to: string; at: string }
-  | { kind: "replay"; at: string }
-  /** A card of this release put aside next to the player's (bug report #74's flow). */
-  | { kind: "aside" };
+export type VersionNote = { kind: "update"; to: string; at: string } | { kind: "replay"; at: string };
 
 export type VersionAction =
   | { kind: "remove" }
@@ -124,8 +121,6 @@ function pplusGame(pplus: PPlusVersionsInfo, replays: Map<string, number> | null
         ? { kind: "update", to: s.kept.to, at: s.kept.at }
         : kept && s.kept?.reason === "replay"
         ? { kind: "replay", at: s.kept.at }
-        : mine.length
-        ? { kind: "aside" }
         : undefined;
     rows.push({
       key: `pplus|${s.release}`,
@@ -139,22 +134,7 @@ function pplusGame(pplus: PPlusVersionsInfo, replays: Map<string, number> | null
       target: { kind: "pplus", release: s.release },
     });
   }
-  // Cards put aside of a release the store does not know: still that release's row.
-  const known = new Set([pplus.current, ...older.map((s) => s.release)]);
-  const others = [...new Set(asides.map((a) => a.release))].filter((r) => !known.has(r));
-  for (const release of others) {
-    const mine = asides.filter((a) => a.release === release);
-    rows.push({
-      key: `pplus|${release}`,
-      release,
-      bytes: mine.reduce((n, a) => n + a.bytes, 0),
-      replays: count(release),
-      note: { kind: "aside" },
-      action: { kind: "remove" },
-      asidePaths: mine.map((a) => a.path),
-      target: { kind: "pplus", release },
-    });
-  }
+  // (a card put aside of a release Brawl Online has no files for is no version for replays: not listed)
   return {
     key: "pplus",
     name: "Project+",
