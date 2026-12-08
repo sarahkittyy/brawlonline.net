@@ -490,18 +490,27 @@ pub struct QueueSearchRecord {
     pub matched: bool,
     /// 2v2: the search started again by itself after its group broke up.
     pub requeue: bool,
+    /// mm's id of the ticket's build, as `mm_matches.game`: empty for Project+.
+    pub game: String,
+    /// Its Ranked ladder, as `mm_matches.ladder` (the same across a mod's releases): empty for P+.
+    pub ladder: String,
 }
 
 /// Stored with the time it is written as its end (`ended_at`), a few milliseconds after it ended.
 pub async fn record_queue_search(pool: &sqlx::PgPool, r: &QueueSearchRecord) -> sqlx::Result<()> {
-    sqlx::query("INSERT INTO queue_searches (uid, mode, waited_ms, matched, requeue) VALUES ($1, $2, $3, $4, $5)")
-        .bind(r.uid)
-        .bind(r.mode)
-        .bind(r.waited_ms.min(i32::MAX as u32) as i32)
-        .bind(r.matched)
-        .bind(r.requeue)
-        .execute(pool)
-        .await?;
+    sqlx::query(
+        "INSERT INTO queue_searches (uid, mode, waited_ms, matched, requeue, game, ladder)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+    )
+    .bind(r.uid)
+    .bind(r.mode)
+    .bind(r.waited_ms.min(i32::MAX as u32) as i32)
+    .bind(r.matched)
+    .bind(r.requeue)
+    .bind(&r.game)
+    .bind(&r.ladder)
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

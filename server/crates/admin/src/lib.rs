@@ -1044,6 +1044,6 @@ pub async fn speed_summary(pool: &PgPool, days: i64, engine: Option<&str>) -> an
 }
 /// The searches and waits `stats` prints (shared with accounts' `queueEta`).
 pub use accounts::queue_stats::{
-    hourly_waits, join_queue_searches, queue_searches, wait_quantile, HourWait, QueueSearch, QueueSearchRow,
+    hourly_waits, join_queue_searches, queue_searches, searches_by_game, wait_quantile, HourWait, QueueSearch, QueueSearchRow,
     MIN_SEARCHES, QUEUE_REJOIN_SECS, TWOS_REQUEUE_JOIN_SECS,
 };

@@ -2,7 +2,7 @@
 //! `queueEta`): mm records every Unranked, Ranked and 2v2 ticket that ends (`queue_searches`);
 //! tickets are joined into searches, and each UTC hour of the day gets the wait by which half of
 //! its searches were matched, with the searches given up counted as still waiting when they
-//! stopped.
+//! stopped. Each game's searches are its own (`queue_searches.game`): the ETA is Project+'s.
 
 use chrono::Duration;
 use sqlx::PgPool;
@@ -62,15 +62,36 @@ pub fn join_queue_searches(mut rows: Vec<QueueSearchRow>) -> Vec<QueueSearch> {
     out
 }
 
-pub async fn queue_searches(pool: &PgPool, days: i64) -> anyhow::Result<Vec<QueueSearch>> {
+/// The searches of the last `days` in one game: `game` is mm's id of a build (`cobalt-1.34`) or
+/// a Ranked ladder (every release of a mod), empty for Project+ (`queue_searches.game`, 0060).
+pub async fn queue_searches(pool: &PgPool, days: i64, game: &str) -> anyhow::Result<Vec<QueueSearch>> {
     let rows: Vec<QueueSearchRow> = sqlx::query_as(
         "SELECT uid, mode, waited_ms, matched, requeue, ended_at FROM queue_searches
-          WHERE ended_at > now() - make_interval(days => $1::int)",
+          WHERE ended_at > now() - make_interval(days => $1::int) AND (game = $2 OR ladder = $2)",
+    )
+    .bind(days as i32)
+    .bind(game)
+    .fetch_all(pool)
+    .await?;
+    Ok(join_queue_searches(rows))
+}
+
+/// Each game's searches of the last `days` (tickets joined into searches), by its Ranked ladder
+/// (empty for Project+), the most first: `pp-admin stats`' list of games.
+pub async fn searches_by_game(pool: &PgPool, days: i64) -> anyhow::Result<Vec<(String, usize)>> {
+    let ladders: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT ladder FROM queue_searches WHERE ended_at > now() - make_interval(days => $1::int)",
     )
     .bind(days as i32)
     .fetch_all(pool)
     .await?;
-    Ok(join_queue_searches(rows))
+    let mut out = Vec::new();
+    for (ladder,) in ladders {
+        let n = queue_searches(pool, days, &ladder).await?.len();
+        out.push((ladder, n));
+    }
+    out.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    Ok(out)
 }
 
 /// The wait by which a share `q` of `searches` (seconds waited, matched) would have been matched,
@@ -189,9 +210,10 @@ impl EtaCache {
         *self.table.write().unwrap_or_else(|e| e.into_inner()) = Some(table);
     }
 
-    /// Reads the searches and replaces the table.
+    /// Reads the searches and replaces the table: Project+'s alone, so the few and long searches
+    /// of the other games do not move its ETA.
     pub async fn refresh(&self, pool: &PgPool) -> anyhow::Result<()> {
-        let searches = queue_searches(pool, ETA_DAYS).await?;
+        let searches = queue_searches(pool, ETA_DAYS, "").await?;
         self.set(EtaTable::of(&searches));
         Ok(())
     }

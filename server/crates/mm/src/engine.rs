@@ -871,6 +871,8 @@ fn search_ended(now: Instant, w: &Waiting, matched: bool) -> Option<Output> {
             waited_ms: now.saturating_duration_since(w.since).as_millis().min(u32::MAX as u128) as u32,
             matched,
             requeue: w.requeue,
+            game: w.game.clone(),
+            ladder: w.ladder.clone(),
         })
     })
 }
@@ -7376,6 +7378,30 @@ mod tests {
             });
             self.raw(conn, v.to_string().as_bytes())
         }
+    }
+
+    #[test]
+    fn a_search_records_its_game_and_ladder() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        for c in 1..=2 {
+            h.connect(c, 41000 + c as u16);
+        }
+        let record = |out: Vec<Output>| {
+            out.into_iter()
+                .find_map(|o| match o {
+                    Output::QueueSearch(r) => Some((r.game, r.ladder)),
+                    _ => None,
+                })
+                .expect("a search record")
+        };
+        // Cobalt's search: its build and its ladder (the id itself when games.json names none).
+        h.ticket_of(1, &u[0], "", 1, COBALT);
+        let ladder = h.e.cfg.games.ladder("cobalt-1.34");
+        assert_eq!(record(h.input(Input::Disconnected { conn: 1 })), ("cobalt-1.34".to_string(), ladder));
+        // P+'s: both empty, as every row before the columns.
+        h.ticket_of(2, &u[1], "", 1, PPLUS);
+        assert_eq!(record(h.input(Input::Disconnected { conn: 2 })), (String::new(), String::new()));
     }
 
     #[test]

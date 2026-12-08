@@ -227,8 +227,17 @@ async fn mm_queries_work_as_pp_mm() {
         .unwrap();
     assert_eq!(db::take_saved_rooms(&pool, within).await.unwrap(), None);
 
-    // A queue search that ended (0031, `pp-admin stats`): written, never read back.
-    let search = db::QueueSearchRecord { uid: a, mode: "unranked", waited_ms: 20_000, matched: true, requeue: false };
+    // A queue search that ended (0031, `pp-admin stats`), with its game (0060): written, never
+    // read back.
+    let search = db::QueueSearchRecord {
+        uid: a,
+        mode: "unranked",
+        waited_ms: 20_000,
+        matched: true,
+        requeue: false,
+        game: "cobalt-1.34".into(),
+        ladder: "cobalt".into(),
+    };
     db::record_queue_search(&pool, &search).await.unwrap();
     let err = sqlx::query("SELECT waited_ms FROM queue_searches").execute(&pool).await.unwrap_err();
     assert!(err.to_string().contains("permission denied"), "{err}");

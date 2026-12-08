@@ -114,6 +114,10 @@ enum Cmd {
         /// mm's status listener, as accounts reads it.
         #[arg(long, env = "MM_STATUS_URL", default_value = "http://127.0.0.1:43181/status")]
         mm_status_url: String,
+        /// The game whose waits to print: mm's id of a build (`cobalt-1.34`) or its Ranked ladder
+        /// (every release of the mod). Project+ when not given (`pplus`).
+        #[arg(long, default_value = "pplus")]
+        game: String,
     },
 }
 
@@ -580,8 +584,9 @@ async fn print_rooms(pool: &PgPool, mm_status_url: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `stats`: mm's counts now, then the estimated wait per mode by hour of day.
-async fn print_stats(pool: &PgPool, days: i64, offset: i64, mm_status_url: &str) -> anyhow::Result<()> {
+/// `stats`: mm's counts now (all games, then each game's), each game's searches, then one game's
+/// estimated wait per mode by hour of day (`game`: `pplus` or empty for Project+).
+async fn print_stats(pool: &PgPool, days: i64, offset: i64, mm_status_url: &str, game: &str) -> anyhow::Result<()> {
     use chrono::Timelike;
     const MODES: [(&str, &str); 3] = [("unranked", "Unranked"), ("ranked", "Ranked"), ("twos", "2v2")];
     match accounts::rooms::MmStatusSource::new(mm_status_url).get().await {
@@ -595,10 +600,25 @@ async fn print_stats(pool: &PgPool, days: i64, offset: i64, mm_status_url: &str)
             for ((_, name), (queue, playing)) in MODES.iter().zip(counts) {
                 println!("  {name:<9} {queue:>4} in queue  {playing:>4} in game");
             }
+            // Each game's (Home's game chips), searching + in a match per mode.
+            for (id, c) in &s.by_game {
+                let (q, p) = (&c.queues, &c.playing);
+                println!(
+                    "  {id:<22} unranked {}+{}  ranked {}+{}  2v2 {}+{}",
+                    q.unranked, p.unranked, q.ranked, p.ranked, q.twos, p.twos
+                );
+            }
         }
         Err(e) => println!("mm's counts: not available ({mm_status_url}: {e})"),
     }
-    let searches = admin::queue_searches(pool, days).await?;
+    let game = if game == "pplus" { "" } else { game };
+    let by_game = admin::searches_by_game(pool, days).await?;
+    if !by_game.is_empty() {
+        let list: Vec<String> =
+            by_game.iter().map(|(g, n)| format!("{} {n}", if g.is_empty() { "pplus" } else { g })).collect();
+        println!("searches by game, last {days} days: {}", list.join(", "));
+    }
+    let searches = admin::queue_searches(pool, days, game).await?;
     let hours: Vec<Vec<admin::HourWait>> = MODES.iter().map(|(m, _)| admin::hourly_waits(&searches, m)).collect();
     use admin::MIN_SEARCHES;
     let mmss = |s: Option<f64>| s.map_or("never".to_string(), |s| format!("{}:{:02}", s as u64 / 60, s as u64 % 60));
@@ -612,7 +632,8 @@ async fn print_stats(pool: &PgPool, days: i64, offset: i64, mm_status_url: &str)
         Some(f) if span < days as f64 => format!(", recorded since {}", f.format("%Y-%m-%d %H:%M UTC")),
         _ => String::new(),
     };
-    println!("estimated wait by hour of day, last {days} days{since}, {} searches", searches.len());
+    let name = if game.is_empty() { "pplus" } else { game };
+    println!("{name}: estimated wait by hour of day, last {days} days{since}, {} searches", searches.len());
     println!("ETA = the median wait, 3/4 = 3 in 4 matched by then, /day = searches a day in that hour;");
     println!("searches given up count as still waiting (never = most gave up), - = under {MIN_SEARCHES} searches");
     print!("{:12}", "");
@@ -896,8 +917,8 @@ async fn main() -> anyhow::Result<()> {
         Cmd::Changelog(cmd) => changelog::run(&pool, &actor, cmd).await?,
         Cmd::Badge(cmd) => badges::badge(&pool, &actor, cmd).await?,
         Cmd::MainIcon(cmd) => badges::main_icon(&pool, &actor, cmd).await?,
-        Cmd::Stats { days, offset, mm_status_url } => {
-            print_stats(&pool, days.clamp(1, 365), offset, &mm_status_url).await?
+        Cmd::Stats { days, offset, mm_status_url, game } => {
+            print_stats(&pool, days.clamp(1, 365), offset, &mm_status_url, &game).await?
         }
         Cmd::Speed(SpeedCmd::Summary { days, engine }) => {
             let days = days.clamp(1, 365);

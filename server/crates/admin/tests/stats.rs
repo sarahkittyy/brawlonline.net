@@ -17,9 +17,30 @@ async fn run(url: &str, args: &[&str]) -> (bool, String) {
     (out.status.success(), text)
 }
 
-/// A search of `mode` that ended `end_secs` after 03:00 UTC yesterday.
+/// A Project+ search of `mode` that ended `end_secs` after 03:00 UTC yesterday.
 async fn search(pool: &sqlx::PgPool, uid: uuid::Uuid, mode: &'static str, waited_s: u32, matched: bool, end_secs: i32) {
-    let r = QueueSearchRecord { uid, mode, waited_ms: waited_s * 1000, matched, requeue: false };
+    search_in(pool, "", uid, mode, waited_s, matched, end_secs).await
+}
+
+/// [`search`] in the game `game` (mm's id of a build; its own ladder).
+async fn search_in(
+    pool: &sqlx::PgPool,
+    game: &str,
+    uid: uuid::Uuid,
+    mode: &'static str,
+    waited_s: u32,
+    matched: bool,
+    end_secs: i32,
+) {
+    let r = QueueSearchRecord {
+        uid,
+        mode,
+        waited_ms: waited_s * 1000,
+        matched,
+        requeue: false,
+        game: game.to_string(),
+        ladder: game.to_string(),
+    };
     db::record_queue_search(pool, &r).await.unwrap();
     sqlx::query(
         "UPDATE queue_searches
@@ -77,11 +98,17 @@ async fn counts_and_estimated_waits() {
     search(&pool, retry, "unranked", 15, true, 1124).await;
     // Ranked at 03: too few searches for an estimate.
     search(&pool, one(), "ranked", 30, true, 600).await;
+    // Cobalt at 03: five long Unranked searches of its own, none of them in P+'s numbers.
+    for end in [600, 700, 800, 900, 1000] {
+        search_in(&pool, "cobalt-1.34", one(), "unranked", 300, true, end).await;
+    }
 
     let (ok, text) = run(&url, &["stats", "--days", "7", "--mm-status-url", &mm]).await;
     assert!(ok, "{text}");
     // Recorded since yesterday 03:09 (the first search): searches a day over the day or two since.
-    assert!(text.contains("last 7 days, recorded since ") && text.contains(" 03:09 UTC, 7 searches"), "{text}");
+    assert!(text.contains("pplus: estimated wait by hour of day, last 7 days, recorded since "), "{text}");
+    assert!(text.contains(" 03:09 UTC, 7 searches"), "{text}");
+    assert!(text.contains("searches by game, last 7 days: pplus 7, cobalt-1.34 5"), "{text}");
     // Half matched by 30 s, 3 in 4 by 49 s (the given-up one still waiting at 50 s); Ranked: too
     // few for an estimate; 03 UTC is 22 at UTC-5.
     let line = hour_line(&text, 3);
@@ -89,8 +116,15 @@ async fn counts_and_estimated_waits() {
     assert!(line.ends_with("      -      -|   0.0      -      -"), "{line}");
     assert!(hour_line(&text, 4).contains("|   0.0      -      -|"), "{text}");
 
-    // accounts' `queueEta` (GET /v1/rooms) reads the same rows the same way: at 03 UTC Unranked's
-    // is the median, 30 s; Ranked's null (under 5 searches); at 04 neither has any.
+    // Cobalt's own table: its five searches, 5:00 each.
+    let (ok, text) = run(&url, &["stats", "--days", "7", "--game", "cobalt-1.34", "--mm-status-url", &mm]).await;
+    assert!(ok, "{text}");
+    assert!(text.contains("cobalt-1.34: estimated wait by hour of day") && text.contains(", 5 searches"), "{text}");
+    assert!(hour_line(&text, 3).contains("   5:00   5:00|"), "{text}");
+
+    // accounts' `queueEta` (GET /v1/rooms) reads the same rows the same way, P+'s alone: at 03 UTC
+    // Unranked's is the median, 30 s (Cobalt's 5:00s left out); Ranked's null (under 5 searches);
+    // at 04 neither has any.
     let cache = accounts::queue_stats::EtaCache::default();
     cache.refresh(&pool).await.unwrap();
     let at = |h: u32| {
