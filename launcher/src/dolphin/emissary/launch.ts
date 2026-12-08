@@ -42,6 +42,44 @@ import { brawlSaveDir, isUsableBrawlSave, listBrawlSaveFiles } from "../install/
 export const PPLUS_FOLDER = "Project+";
 export const netplayCodeset = (folder: string) => `/${folder}/NETPLAY.GCT`;
 export const netplayGeckoConfig = (folder: string) => `/${folder}/gc.txt`;
+/** The card-wide Gecko loader settings a loader reads when its folder has none (vBrawl's: `sd:/gameconfig.txt`). */
+export const CARD_GAME_CONFIG = "/gameconfig.txt";
+
+/**
+ * The loader settings a boot file uses when the card has none: USB Loader GX's built-in
+ * `gameconfig.txt` text in the file (`RSBE??:` or `RSB?01:`, then `codeliststart = ...`, the
+ * hook type and the pokes). vBrawl V4's launchers have it (list at 0x80566528-0x80597800,
+ * hooktype 7) and its card has no gc.txt; REX's and P+'s carry one too. Null when there is none.
+ */
+export function bootFileGameConfig(boot: Buffer): Buffer | null {
+  const text = boot.toString("latin1");
+  const m = /RSB[A-Z?][0-9?]{2}:\r?\ncodeliststart\s*=\s*[0-9A-Fa-f]{8}[\r\n\x20-\x7e]*/.exec(text);
+  return m ? Buffer.from(m[0].trimEnd() + "\r\n", "latin1") : null;
+}
+
+/**
+ * The Gecko loader settings (gc.txt: where the code list goes, the hook, the pokes) for the
+ * folder's codeset, as the game's own launcher finds them: the folder's `gc.txt` (P+, its mods,
+ * REX), else the card's `/gameconfig.txt`, else the boot file's built-in text (vBrawl V4). The
+ * recomp has no launcher to run: without these it would put the codes at its own default list
+ * (0x800022A8, 3.4 KB) where a mod's do not fit, and start the game without them.
+ */
+export async function netplayGeckoConfigOf(card: FatImage, folder: string, bootFile?: string): Promise<Buffer> {
+  for (const file of [netplayGeckoConfig(folder), CARD_GAME_CONFIG]) {
+    if (await card.exists(file)) {
+      return card.readFile(file);
+    }
+  }
+  const boot = bootFile ? await fs.promises.readFile(bootFile).catch(() => null) : null;
+  const builtIn = boot && bootFileGameConfig(boot);
+  if (builtIn) {
+    return builtIn;
+  }
+  throw new Error(
+    `${folder}'s codes can't be loaded in EmissaryRecomp: the card has no ${netplayGeckoConfig(folder)} ` +
+      `or ${CARD_GAME_CONFIG}${bootFile ? `, and ${path.basename(bootFile)} names no code list` : ""}.`,
+  );
+}
 
 export type EmissaryLaunchInput = {
   /** The recomp's UserData (`<emissary-recomp>/UserData`). */
@@ -261,7 +299,7 @@ export async function prepareEmissaryLaunch(
     );
     await fs.promises.writeFile(
       path.join(userData, "Codes", "gc.txt"),
-      await card.readFile(netplayGeckoConfig(folder)),
+      await netplayGeckoConfigOf(card, folder, input.bootFile),
     );
   } finally {
     await card.close();
