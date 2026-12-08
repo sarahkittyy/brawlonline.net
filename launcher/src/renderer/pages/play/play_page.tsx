@@ -149,6 +149,7 @@ const LaunchButton = ({ home }: { home: HomeGames }) => {
   const downloads = useChipDownloads(home.library.items);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { showError } = useToasts();
+  const { dolphinService } = useServices();
   const chip = home.chips.find((c) => c.item.key === picked) ?? home.chips.find((c) => c.item.pplus) ?? null;
   const online = chip ? onlineGameOf(chip.item) : null;
   const launch = async () => {
@@ -162,6 +163,8 @@ const LaunchButton = ({ home }: { home: HomeGames }) => {
     if (game.id !== id) {
       await setGame(id);
     }
+    // One game launched: its searches play it alone (docs/design/game-switch.md §4.6).
+    await dolphinService.prepareSearchGames([]).catch(() => undefined);
     await play({});
   };
   if (!launchGame || !chip) {

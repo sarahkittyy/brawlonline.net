@@ -88,6 +88,28 @@ export function gameKey(folder: string, bootSha256: string | null, codesetSha256
   return `${folder}:${sha256(text).slice(0, 32)}`;
 }
 
+/**
+ * The key of the build in `folder` of the card `sdPath` booted from `bootFile` (as Dolphin's GameBuild names it to mm),
+ * or null when the card or the boot file can't be read. Only read.
+ */
+export async function cardKey(sdPath: string, folder: string, bootFile: string): Promise<string | null> {
+  let fat: FatImage | null = null;
+  try {
+    const bootSha = sha256(await fs.promises.readFile(bootFile));
+    fat = await FatImage.open(sdPath);
+    const codesets: (string | null)[] = [];
+    for (const name of CODESETS) {
+      const entry = await fat.stat(`/${folder}/${name}`);
+      codesets.push(entry && !entry.isDirectory ? sha256(await fat.readFile(`/${folder}/${name}`)) : null);
+    }
+    return gameKey(folder, bootSha, codesets);
+  } catch {
+    return null;
+  } finally {
+    await fat?.close().catch(() => undefined);
+  }
+}
+
 /** Where our plugin goes on a build's card (sy_core loads every plugin of the folder). */
 export function plusFamilyPluginPath(folder: string): string {
   return `/${folder}/pf/plugins/${PLUGIN_FILE_NAME}`;

@@ -7,11 +7,13 @@ import {
   ipc_cancelRender,
   ipc_cancelRoomLaunch,
   ipc_checkPlayKeyExists,
+  ipc_closeNetplayForSwitch,
   ipc_closeNetplayIfIdle,
   ipc_configureDolphin,
   ipc_dolphinEvent,
   ipc_downloadDolphin,
   ipc_findMissingDlls,
+  ipc_gameSwitchRequest,
   ipc_getChatKey,
   ipc_getDolphinPaths,
   ipc_getPPlusVersions,
@@ -26,6 +28,7 @@ import {
   ipc_playHighlights,
   ipc_preparePPlusRelease,
   ipc_prepareRoomLaunch,
+  ipc_prepareSearchGames,
   ipc_removePlayKeyFile,
   ipc_removePPlusRelease,
   ipc_removeProjectPlus,
@@ -153,6 +156,17 @@ const dolphinApi: DolphinService = {
   async closeNetplayIfIdle() {
     const { result } = await ipc_closeNetplayIfIdle.renderer!.trigger({});
     return result.closed;
+  },
+  async prepareSearchGames(ids: readonly string[]) {
+    const { result } = await ipc_prepareSearchGames.renderer!.trigger({ ids: [...ids] });
+    return result.names;
+  },
+  async gameSwitchRequest() {
+    const { result } = await ipc_gameSwitchRequest.renderer!.trigger({});
+    return result.request;
+  },
+  async closeNetplayForSwitch() {
+    await ipc_closeNetplayForSwitch.renderer!.trigger({});
   },
   async joinRoomInGame(code: string, ruleset?: string, isPrivate?: boolean) {
     const { result } = await ipc_joinRoomInGame.renderer!.trigger({ code, ruleset, isPrivate });

@@ -568,6 +568,15 @@ export interface DolphinService {
   joinRoomInGame(code: string, ruleset?: string, isPrivate?: boolean): Promise<RoomHandOffResult>;
   /** Closes the netplay Dolphin if it is open without a game; true when none is open now. */
   closeNetplayIfIdle(): Promise<boolean>;
+  /**
+   * The games an Unranked / Ranked search from the game plays (docs/design/game-switch.md §4.6), by mm's ids: each
+   * one's card is set up and the list written for the game; empty clears it. Returns the games' names.
+   */
+  prepareSearchGames(ids: readonly string[]): Promise<string[]>;
+  /** A search's match in a game the running one could not switch to by itself (game-status `switchTo`), or null. */
+  gameSwitchRequest(): Promise<{ gameId: string; mode: "unranked" | "ranked"; at: string } | null>;
+  /** Closes the netplay game for that switch. */
+  closeNetplayForSwitch(): Promise<void>;
   /** Leaves a room request (a create with its ruleset code, if any) for the game that Play is about to start. */
   prepareRoomLaunch(code: string, ruleset?: string, isPrivate?: boolean): Promise<{ id: string }>;
   /** Takes a prepared room request back. */

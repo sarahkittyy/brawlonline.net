@@ -8,11 +8,12 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
+import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useBrawlbackCrossplay, useHideBrawlbackOnHome } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { isPlayableNow, searchableGames, useLauncherSearch } from "@/lib/queue/use_launcher_search";
+import { isPlayableNow, searchableGames } from "@/lib/queue/use_launcher_search";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { GameArt } from "@/pages/home/mods/game_art";
@@ -60,7 +61,9 @@ export const PlayButtons = React.memo(function PlayButtons({
   const { showError } = useToasts();
   const navigate = useNavigate();
   const { game, ranked, setGame } = useOnlineGame();
-  const { backendService } = useServices();
+  const { dolphinService } = useServices();
+  /** The game Launch starts (its menu's pick): a search of several games trains in it. */
+  const launchGame = useGameChips((s) => s.launchGame);
   /** The pick of the game, when a row's search is in several ticked games. */
   const [pick, setPick] = useState<{ anchor: HTMLElement; queue: QueueTarget; games: readonly HomeGame[] } | null>(
     null,
@@ -91,21 +94,25 @@ export const PlayButtons = React.memo(function PlayButtons({
     if (g.caps.online.id !== game.id) {
       await setGame(g.caps.online.id);
     }
+    // A search of this game alone: the game's searches play it alone too (docs/design/game-switch.md §4.6).
+    await dolphinService.prepareSearchGames([]).catch(showError);
     await play(queue);
   };
   /**
-   * Unranked or Ranked in several plugin games: one search of them all from the launcher (docs/design/every-game.md
-   * §6); the player waits in the launcher and is brought into the first game that finds someone.
+   * Unranked or Ranked in several plugin games (docs/design/game-switch.md §4.1): the game Launch starts (its menu's
+   * pick; else the first of them) goes to that mode's character select, where the player picks and trains in the
+   * waiting room while one search plays all of them (the list each game's card is set up for). A match in another of
+   * them switches the game there.
    */
   const searchMany = async (queue: QueueTarget, list: readonly HomeGame[]) => {
-    const mode = queue === QUEUE_RANKED ? "ranked" : "unranked";
     setStarting(queue);
     try {
-      await backendService.startSearch(
-        mode,
-        list.map((g) => g.caps.online!.id),
-      );
-      useLauncherSearch.getState().set({ mode, games: list, since: Date.now(), coversUrl });
+      const training = list.find((g) => (launchGame ? g.item.key === launchGame : g.item.pplus)) ?? list[0];
+      await dolphinService.prepareSearchGames(list.map((g) => g.caps.online!.id));
+      if (training.caps.online!.id !== game.id) {
+        await setGame(training.caps.online!.id);
+      }
+      await handOff(queue);
     } catch (e) {
       showError(e);
     } finally {

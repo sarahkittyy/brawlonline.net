@@ -144,6 +144,20 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   unthrottled, low priority) per game; each snapshot kept with a fingerprint (Dolphin version, game release, the
   save and the settings that go into a state) and made again when it changes.
 - The queue box mirrors game-status's search.
+- **Built (2026-12-08):**
+  - Play unranked / ranked with several plugin games ticked (every-game.md §6's row) no longer starts the
+    launcher-side search: DolphinManager.prepareSearchGames sets up each game's card with the plugin (a mod's
+    first copy can take a while), writes search-games.json (key, name, card, boot), and the Launch menu's game (else
+    the first of them) goes to that mode's character select (the `queue` hand-off). A Play of one game, and Launch,
+    clear the list.
+  - The queue box already shows the game's own search (mm's status through the social stream), so the search of
+    several games shows there as any search does (no game pictures yet).
+  - `switchTo` (no snapshot of that game yet): SocialRoot asks once a second (gameSwitchRequest, the key read back to
+    mm's id); a new one closes the game as for a Brawlback match (closeNetplayForSwitch) and starts that game with
+    the paired Play. That game's Dolphin then keeps its snapshot at its menus for next time.
+  - Not done: the snapshots made ahead while the launcher is idle (§4.4's first plan: the release has no
+    DolphinNoGUI), the hand-off switching an open Dolphin of another game to the Launch menu's game (it still says
+    "Close <game> first"), the games' pictures in the queue box.
 
 ### 4.5 Plugin
 

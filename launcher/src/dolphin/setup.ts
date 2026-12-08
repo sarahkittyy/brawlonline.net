@@ -13,11 +13,13 @@ import {
   ipc_cancelRender,
   ipc_cancelRoomLaunch,
   ipc_checkPlayKeyExists,
+  ipc_closeNetplayForSwitch,
   ipc_closeNetplayIfIdle,
   ipc_configureDolphin,
   ipc_dolphinEvent,
   ipc_downloadDolphin,
   ipc_findMissingDlls,
+  ipc_gameSwitchRequest,
   ipc_getChatKey,
   ipc_getDolphinPaths,
   ipc_getPPlusVersions,
@@ -32,6 +34,7 @@ import {
   ipc_playHighlights,
   ipc_preparePPlusRelease,
   ipc_prepareRoomLaunch,
+  ipc_prepareSearchGames,
   ipc_removePlayKeyFile,
   ipc_removePPlusRelease,
   ipc_removeProjectPlus,
@@ -318,6 +321,19 @@ export default function setupDolphinIpc({ dolphinManager }: { dolphinManager: Do
 
   ipc_closeNetplayIfIdle.main!.handle(async () => {
     return { closed: await dolphinManager.closeNetplayIfIdle() };
+  });
+
+  ipc_prepareSearchGames.main!.handle(async ({ ids }) => {
+    return { names: await dolphinManager.prepareSearchGames(ids) };
+  });
+
+  ipc_gameSwitchRequest.main!.handle(async () => {
+    return { request: await dolphinManager.gameSwitchRequest() };
+  });
+
+  ipc_closeNetplayForSwitch.main!.handle(async () => {
+    await dolphinManager.closeNetplayForSwitch();
+    return { success: true };
   });
 
   ipc_joinRoomInGame.main!.handle(async ({ code, ruleset, isPrivate }) => {

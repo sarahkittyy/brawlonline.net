@@ -36,7 +36,7 @@ export const SocialRoot = React.memo(function SocialRoot() {
   const pendingRoom = useSocial((s) => s.pendingRoom);
   const newRoom = useSocial((s) => arrivedRoom(s.pendingRoom, s.state.room));
   const { setGame } = useOnlineGame();
-  const { backendService } = useServices();
+  const { backendService, dolphinService } = useServices();
   const launcherSearch = useLauncherSearch((s) => s.search != null);
   const launcherSearchSince = useLauncherSearch((s) => s.search?.since ?? null);
   const gameQueue = useSocial((s) => s.state.queue != null);
@@ -90,6 +90,31 @@ export const SocialRoot = React.memo(function SocialRoot() {
     },
     [backendService, handOff, setGame],
   );
+
+  // A search of several games whose match is in a game the running one could not switch to by itself (no snapshot of
+  // it yet, docs/design/game-switch.md §4.3): that game starts with the paired Play of the mode, the opponent held.
+  const switchHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loggedIn) {
+      return;
+    }
+    const timer = setInterval(() => {
+      void dolphinService
+        .gameSwitchRequest()
+        .then(async (request) => {
+          if (!request || request.at === switchHandled.current) {
+            return;
+          }
+          switchHandled.current = request.at;
+          log.info(`The search's match is in ${request.gameId}: starting it`);
+          await dolphinService.closeNetplayForSwitch();
+          await setGame(request.gameId);
+          await handOff(request.mode === "ranked" ? QUEUE_RANKED_PAIRED : QUEUE_UNRANKED_PAIRED);
+        })
+        .catch((e) => log.warn("Starting the game of a search's match failed", e));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [loggedIn, dolphinService, setGame, handOff]);
 
   // While the launcher searches, it asks the server now and then: a match or an end sent while the social stream was
   // down would be lost. A search the server can't be asked about ends a while after the server's own limit.

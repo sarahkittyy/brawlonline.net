@@ -107,6 +107,7 @@ import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
 import type { PlusFamilyCard } from "./mods/plus_family";
 import {
+  cardKey,
   identifyPlusFamilyCard,
   modIdFromRelease,
   modReleaseKey,
@@ -133,7 +134,7 @@ import type { RenderDolphin, RenderKey } from "./render_queue";
 import { RenderQueue } from "./render_queue";
 import type { NetplayStart } from "./repeat_play";
 import { repeatsStart, SharedStart } from "./repeat_play";
-import { clearRoomRequest } from "./room_handoff";
+import { clearRoomRequest, readGameStatus } from "./room_handoff";
 import { RoomWatchFiles } from "./room_watch_files";
 import { createProgressThrottle, runWithProgress } from "./setup_progress";
 import type {
@@ -347,16 +348,29 @@ export class DolphinManager {
    * gone.
    */
   async closeNetplayForBrawlback(closingTimeoutMs = 1500): Promise<void> {
+    await this._closeNetplayOnPurpose("A Brawlback match was found", closingTimeoutMs);
+  }
+
+  /**
+   * A search of several games found its match in a game this Dolphin could not switch to by itself (no snapshot of
+   * it yet, docs/design/game-switch.md §4.3): the game closes as for a Brawlback match, and the launcher starts that
+   * game with the paired Play.
+   */
+  async closeNetplayForSwitch(): Promise<void> {
+    await this._closeNetplayOnPurpose("A search's match is in another game", 1500);
+  }
+
+  private async _closeNetplayOnPurpose(why: string, closingTimeoutMs: number): Promise<void> {
     const instance = this.netplayDolphinInstance;
     if (!instance) {
       return;
     }
     this.netplayClosedOnPurpose = instance;
     if (this.netplayIsEmissary) {
-      log.info("A Brawlback match was found: closing EmissaryRecomp");
+      log.info(`${why}: closing EmissaryRecomp`);
       await this._closeEmissary(instance);
     } else {
-      log.info("A Brawlback match was found: closing the netplay Dolphin");
+      log.info(`${why}: closing the netplay Dolphin`);
       const dir = this.netplayOnlineDir();
       await mkdir(dir, { recursive: true });
       // The other player is waiting, and the player is looking at a desktop meanwhile. A game that
@@ -1716,6 +1730,78 @@ export class DolphinManager {
     } catch (err) {
       throw await asDiskSpaceError(err, this.netplayFolder(), "the game");
     }
+  }
+
+  /**
+   * The games an Unranked or Ranked search started from the launcher plays (docs/design/game-switch.md §4.6): each
+   * one's SD card with the online plugin (made now when it is not there yet: a first copy of a mod's card can take a
+   * while), its boot file and its key, in `<User>/Online/search-games.json`, which the game reads for every search
+   * and its character select's games button changes. A game that can't be set up is left out. Returns the names of
+   * the games in the list. Empty `ids`: the list is cleared (a Launch or a search of one game).
+   */
+  /**
+   * The match a search of several games found in a game this Dolphin could not switch to by itself (game-status.json
+   * `switchTo`, docs/design/game-switch.md §4.3), as mm's id of that game and the mode, or null. `at` tells one
+   * request from the next.
+   */
+  async gameSwitchRequest(): Promise<{ gameId: string; mode: "unranked" | "ranked"; at: string } | null> {
+    if (!this.netplayDolphinInstance) {
+      return null;
+    }
+    const read = await readGameStatus(this.netplayOnlineDir());
+    if (read.kind !== "fresh") {
+      return null;
+    }
+    const s = (read.status as { switchTo?: { game?: unknown; mode?: unknown; at?: unknown } }).switchTo;
+    if (!s || typeof s.game !== "string" || typeof s.at !== "string") {
+      return null;
+    }
+    const gameId = s.game.startsWith("Project+:") ? PPLUS_ONLINE_GAME : replayModBuild(s.game)?.id;
+    if (!gameId) {
+      return null;
+    }
+    return { gameId, mode: s.mode === "ranked" ? "ranked" : "unranked", at: s.at };
+  }
+
+  async prepareSearchGames(ids: readonly string[]): Promise<string[]> {
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    const inUse = this.playbackDolphinInstances.size > 0;
+    const games: { key: string; name: string; card: string; boot: string }[] = [];
+    for (const id of ids) {
+      try {
+        if (id === PPLUS_ONLINE_GAME) {
+          const boot = installation.netplayLauncherDol;
+          const card = await this._installOnlinePlugin(installation, false, inUse);
+          const key = card ? await cardKey(card, "Project+", boot) : null;
+          if (card && key) {
+            games.push({ key, name: onlineGame(PPLUS_ONLINE_GAME).name, card, boot });
+          }
+          continue;
+        }
+        for (const build of this.modBuilds?.() ?? []) {
+          if (build.missing || !build.sdPath) {
+            continue;
+          }
+          const card = await identifyPlusFamilyCard(build, installation.netplayLauncherDol);
+          if (card?.build.id !== id) {
+            continue;
+          }
+          const sdCardImage = await this._preparePlusFamilySdCard(build.sdPath, card, DolphinLaunchType.NETPLAY, inUse);
+          games.push({ key: card.key, name: card.build.name, card: sdCardImage, boot: card.bootFile });
+          break;
+        }
+      } catch (err) {
+        log.warn(`${id} is left out of the search: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    const dir = this.netplayOnlineDir();
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, "search-games.json");
+    const tmp = `${file}.tmp`;
+    await writeFile(tmp, JSON.stringify({ version: 1, games, onlyThis: false }));
+    await rename(tmp, file);
+    log.info(`Search of ${games.map((g) => g.name).join(", ") || "this game only"}`);
+    return games.map((g) => g.name);
   }
 
   private async _launchPlusFamilyDolphin(

@@ -205,6 +205,19 @@ class MockDolphinClient implements DolphinService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
+  async prepareSearchGames(ids: readonly string[]): Promise<string[]> {
+    return [...ids];
+  }
+
+  async gameSwitchRequest(): Promise<{ gameId: string; mode: "unranked" | "ranked"; at: string } | null> {
+    return null;
+  }
+
+  async closeNetplayForSwitch(): Promise<void> {
+    return;
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
   async prepareRoomLaunch(_code: string, _ruleset?: string, _isPrivate?: boolean): Promise<{ id: string }> {
     return { id: "mock-request" };
   }
