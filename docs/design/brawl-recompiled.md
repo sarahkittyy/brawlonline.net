@@ -1109,3 +1109,51 @@ line above, then "Graphics device: ... on direct3d12", and the game runs; on a c
 and the file is gone by the first picture. Not checked: the player's own PC or HudSight. Takes the next
 EmissaryRecomp release. A player on an older release can't reach the in-game menu's Graphics API, but
 `graphics_api = "direct3d12"` under `[video]` in `<netplay>/emissary-recomp/UserData/Config.toml` does the same.
+
+## 41. A paired value lost its second half where it met a scalar: desyncs against Dolphin (bug report #517, 2026-12-08)
+
+Bug report #517 (LIV#184, launcher 0.2.34, v0.7.13, Linux): a desync in a Direct set against a Dolphin player, "the
+second time I've had a desync on the recomp and I've never had one on dolphin". Game 9 (Toon Link against Wolf)
+desynced at frame 11397 after 3 rollbacks in the whole game, each 1 frame deep. The fighters agreed; the recomp's
+mtRand was 6 draws ahead, a fighter effect spawning with random offsets (sora_melee 0x807A3338, six `randf`) on one
+machine only. Every earlier desync log with a recomp player has those same 6 draws (#371, #401, #408 twice), and in
+the 14 days to 2026-12-08 prod games with a recomp player desynced 0.28-0.47% against 0.09% for Dolphin-only games.
+The recomp logs no RNG calls of its own (Dolphin's trace hook is not in it), so its side of each log read "0 calls".
+
+The reporter's replay, played with no rollbacks, splits the same way: Dolphin 0.2.34 differs from the recording at
+frame 11397 with the Dolphin player's checksum, and the v0.7.13 release follows the recording. With
+`BRAWL_NO_CODE_VARIANTS=1` the release gives Dolphin's checksum; JIT off, the classic interpreter and `G3D_NATIVE=0`
+do not. A 4-way bisect with `BRAWL_CODE_VARIANTS_RANGE` over the 297 variants at 0x80700000 and above that ran found
+one: 0x80884F00 alone gives the recording, every variant but it gives Dolphin's checksum.
+
+0x80884F00 (sora_melee `fn_27_17A4EC`) holds Project+'s hooks at 0x805595D8 and 0x8057A090. In the second, two paths
+meet at 0x8057A204: one loads f2 with `lfs` (a scalar), the other with `psq_l f2,8(r4)` (a pair), and 0x8057A218 is
+`ps_mul f1,f1,f2`. The translator keeps each FPR in one of two forms, a scalar (ps0 as a double) or a pair (two
+floats), and `ComputePairedFlowStates` is a must-analysis: a register is a pair at a join only if it is one on every
+path in. So f2 was a scalar there, the pair's edge narrowed it (`PPC_PsToScalarInline`), and `ps_mul` took
+(ps0, ps0) of f2 where Dolphin and the interpreter take (ps0, ps1). The hook stores the second component it computes,
+and the game went another way from there.
+
+Fixed in recomp windows-build 9cc7233 (`Translator.Core/CodeGen/CxxLinearCodeGenerator.Locals.cs`): a backward
+analysis (`ComputePairDemandIn`) marks the FPRs whose ps1 a paired read (a paired-single helper's operand, `psq_st`
+W=0) may use before they are written again; a copy passes the demand to its source, and a guest or indirect call ends
+f1's (its return value). `ComputePairedFlowStates` runs its transfer twice, first as a may-analysis (a pair on some
+path in), then as the must-analysis the representation follows, which now also keeps a pair where the may-analysis has
+one and a paired read follows. The scalar edges into such a join are widened (`PPC_PsFromScalarInline`, ps1 = ps0,
+which is what `lfs` and the single-precision ops leave). A join read only as a scalar stays a scalar, so a double
+on a scalar path is not rounded to a float.
+
+With the shipped P+ spec, 3 of the 1,170 translated variants change (0x80884F00; 0x801933CC, `ps_merge01`/`ps_sub`/
+`ps_sel`; 0x8094E770, a `ps_sub`/`ps_sel` min/max loop on f28-f31 that dropped ps1 at its latch), and 14 of the 120,675
+base functions, Brawl's own code: the same min/max loops (0x800A2D38, 0x801127D0, 0x8094E770, 0x8094F0FC), `ps_sum0`,
+which reads its third operand's ps1 (0x80094780, 0x80163084, 0x80165768, 0x8016B9F0, 0x8016C870, 0x94529630), and
+f12/f28 joins (0x80088FB8, 0x801764BC, 0x80176C6C, 0x801773C4). Every diff was read: each widened value comes from
+`lfs`, a copy of one or a single-precision op, and each pair kept is read as a pair after its join.
+
+Checked: the reporter's replay on a build of the fix with the shipped P+ spec and the locked core (0.2.34) gives
+Dolphin's checksum at frame 11397 with every variant on. Translator tests: three new in `PairedFlowCodeGenTests`
+(a pair kept for a paired read, a join read as a scalar left scalar, no widening of f1 for a read after a guest call);
+two tests that asserted the old narrowing now assert the pair; the suite otherwise fails the same 14 as before.
+The 50-replay corpus (recorded on Dolphin) on that build: 50 of 50 to their ends, every frame checked, no desync. Not checked: a live match between a recomp and a Dolphin on the fixed build, or that the other desyncs
+in prod were this one (their logs have the same 6 draws, but without the recomp's own RNG calls). Takes the next
+EmissaryRecomp release.
