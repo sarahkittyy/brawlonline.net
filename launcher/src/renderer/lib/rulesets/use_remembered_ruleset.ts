@@ -1,4 +1,5 @@
 import type { RulesetView } from "@accounts/types";
+import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAccount } from "@/lib/hooks/use_account";
@@ -45,4 +46,12 @@ export const useRememberedRuleset = () => {
 export function rulesetTitle(view: RulesetView): string {
   const r = view.ruleset;
   return `${r.name} v${r.version}${r.by ? ` by ${r.by}` : ""}`;
+}
+
+/**
+ * The remembered ruleset when it is one of `game`'s (mm's id; a ruleset's stage ids are of one build), else null: a
+ * room of that game starts with its own default (mm takes no other game's ruleset, rooms.rs `apply_ruleset`).
+ */
+export function rulesetForGame(view: RulesetView | null, game: string): RulesetView | null {
+  return view && (view.ruleset.game || PPLUS_ONLINE_GAME) === game ? view : null;
 }

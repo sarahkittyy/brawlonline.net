@@ -297,4 +297,23 @@ describe("PublicRoomsView", () => {
     cleanup();
     expect(codeView(vi.fn(), { kind: "logged-out" }).queryByTestId("room-code")).toBeNull();
   });
+
+  it("shows the picture of the game Create room opens in place of its +", () => {
+    const create = (createArt?: React.ReactNode) =>
+      render(
+        <PublicRoomsView
+          state={{ kind: "ready", online: 1, rooms: [] }}
+          onJoin={vi.fn()}
+          onRetry={vi.fn()}
+          onLogIn={vi.fn()}
+          onCreate={vi.fn()}
+          createArt={createArt}
+        />,
+      ).getByTestId("create-room");
+    const withArt = create(<img data-testid="cobalt-art" alt="" />);
+    expect(withArt.querySelector("[data-testid=cobalt-art]")).toBeTruthy();
+    expect(withArt.querySelector("[data-testid=AddRoundedIcon]")).toBeNull();
+    cleanup();
+    expect(create().querySelector("[data-testid=AddRoundedIcon]")).toBeTruthy();
+  });
 });

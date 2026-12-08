@@ -45,6 +45,8 @@ export type PublicRoomsViewProps = {
   onCreate?: () => void;
   /** A create is being handed to the game. */
   creating?: boolean;
+  /** The picture of the game Create room opens, in place of its + (Home's game chips). */
+  createArt?: React.ReactNode;
   /** Shown left of Create room: the ruleset box (ruleset_box.tsx). */
   rulesetBox?: React.ReactNode;
   /** The player has never created a room from here: "Create room" glows until they do. */
@@ -82,6 +84,7 @@ export const PublicRoomsView = ({
   onLogIn,
   onCreate,
   creating = false,
+  createArt,
   rulesetBox,
   highlightCreate = false,
   onShowRuleset,
@@ -120,7 +123,9 @@ export const PublicRoomsView = ({
                       color="inherit"
                       disableElevation={true}
                       disabled={creating || joiningCode != null}
-                      startIcon={creating ? <CircularProgress color="inherit" size={14} /> : <AddRoundedIcon />}
+                      startIcon={
+                        creating ? <CircularProgress color="inherit" size={14} /> : createArt ?? <AddRoundedIcon />
+                      }
                       onClick={onCreate}
                       className={clsx(styles.createButton, highlightCreate && !creating && styles.createHighlight)}
                       data-testid="create-room"

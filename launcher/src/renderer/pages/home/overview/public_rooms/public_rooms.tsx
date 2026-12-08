@@ -1,5 +1,5 @@
 import type { PublicModRoom, PublicRoom } from "@accounts/types";
-import { PPLUS_ONLINE_GAME } from "@common/online_games";
+import { onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import type { Ruleset } from "@common/rulesets";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +10,7 @@ import { useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
-import { useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
+import { rulesetForGame, useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
 import { useCreateRoom } from "@/lib/social/use_create_room";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useRoomName } from "@/lib/social/use_room_name";
@@ -112,14 +112,22 @@ export const PublicRooms = React.memo(function PublicRooms({
   // A room is created in the client's game: with several plugin games ticked, the first of them unless the client
   // already plays one of them (the last Play's).
   const createIn = pluginTicked.find((g) => g.caps.online!.id === clientGame.id) ?? pluginTicked[0];
-  // The room starts with the ruleset in the box (docs/rulesets-protocol.md §4).
+  const createGame = createIn ? onlineGame(createIn.caps.online!.id) : clientGame;
+  // The game Create room opens, as a picture on the button (several games can be ticked; a machine game alone makes
+  // a lobby of it).
+  const createItem = createIn ?? lobbyTicked[0];
+  const createArt = createItem ? (
+    <GameArt item={createItem.item} coversUrl={home?.library.coversUrl ?? null} size={20} />
+  ) : undefined;
+  // The room starts with the ruleset in the box (docs/rulesets-protocol.md §4): the remembered one only when it is
+  // the room's game's (mm refuses another game's), else the game's default.
   const create = () => {
     setHasCreatedRoom(true);
     void (async () => {
-      if (createIn && createIn.caps.online!.id !== clientGame.id) {
-        await setGame(createIn.caps.online!.id);
+      if (createGame.id !== clientGame.id) {
+        await setGame(createGame.id);
       }
-      await createRoom(ruleset?.code);
+      await createRoom(rulesetForGame(ruleset, createGame.id)?.code);
     })();
   };
 
@@ -207,7 +215,8 @@ export const PublicRooms = React.memo(function PublicRooms({
             : undefined
         }
         creating={creating}
-        rulesetBox={!home || pluginTicked.length === 1 ? <RulesetChip /> : undefined}
+        createArt={home ? createArt : undefined}
+        rulesetBox={!home || pluginTicked.length === 1 ? <RulesetChip game={createGame} /> : undefined}
         highlightCreate={!hasCreatedRoom}
         onShowRuleset={(room) => {
           if (room.ruleset?.code) {
