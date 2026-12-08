@@ -461,6 +461,42 @@ async fn a_lone_report_counts_after_the_grace_period() {
     stack.shutdown().await;
 }
 
+/// Bug report #519 (2026-12-08): the loser's game left 0.4 s after the winner's report of the
+/// deciding game, without reporting it. Its own "left" settles the set at once, not after the
+/// grace period, and the match history has the lone report's game at once too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_lone_report_counts_at_once_when_the_other_player_left() {
+    let stack = Stack::start(StackOptions {
+        engine: engine(),
+        ranked_report_grace_secs: Some(600),
+        ranked_sweep_secs: Some(1),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let (session, a) = stack.create_player("hal@example.test", "hal", "ha").await;
+    let b = &players(&stack, &["ivy"]).await[0];
+    let a = &a;
+    let id = direct_set(&stack, a, b, 1).await;
+    both(&stack, a, b, &id, 1, b).await;
+    both(&stack, a, b, &id, 2, a).await;
+    let (_, s) = report(&stack, a, &id, 3, Some(a)).await;
+    assert_eq!(s["status"], "ASSIGNED");
+    let (st, s) = leave(&stack, b, &id, "left").await;
+    assert_eq!(st, 200, "{s}");
+    let r = result(&stack, a, &id).await;
+    assert_eq!(r["status"], "COMPLETE", "{r}");
+    assert_eq!(r["winner"], json!(a.uid));
+    let (st, page) = stack.get("/v1/me/matches", Some(&session)).await;
+    assert_eq!(st, 200, "{page}");
+    let m = page["matches"].as_array().unwrap().iter().find(|m| m["matchId"] == json!(id)).unwrap();
+    let wins = |u: &UserJson| {
+        m["players"].as_array().unwrap().iter().find(|p| p["uid"] == json!(u.uid)).unwrap()["wins"].clone()
+    };
+    assert_eq!((wins(a), wins(b)), (json!(2), json!(1)), "{m}");
+    stack.shutdown().await;
+}
+
 /// Waits for the background sweep to settle `id`; its status (`ASSIGNED` if it never did).
 async fn settled(stack: &Stack, by: &UserJson, id: &str) -> String {
     let mut status = String::new();

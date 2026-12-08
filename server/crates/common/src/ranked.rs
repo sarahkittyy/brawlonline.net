@@ -509,7 +509,8 @@ impl Outcome {
 ///   same result (`seen`; another result: `ERROR`), or once `report_grace` has passed while the
 ///   other player's game is not connected to mm (it crashed or was closed after the game; also
 ///   when mm recorded nothing), or at once when the other player's game had stopped running
-///   (`seen.stalled`) before the report: connected to mm, but frozen. While the other's game is
+///   (`seen.stalled`) before the report: connected to mm, but frozen, or has reported
+///   [`Leave::Left`] (it left the set and reports no more games). While the other's game is
 ///   connected, running and said nothing, the lone report waits: it may be for a game still being
 ///   played. Waiting `stale_after` voids the set as `ORPHANED`. Games count in order: a game
 ///   still waiting for its second report holds back the ones after it. A draw counts for nobody
@@ -563,6 +564,7 @@ pub fn resolve(
     let games: Vec<&GameReport> =
         games.iter().filter(|g| idx(g.reporter).is_some() && g.winner.is_none_or(|w| idx(w).is_some())).collect();
     let leaves: Vec<&LeaveReport> = leaves.iter().filter(|l| idx(l.reporter).is_some()).collect();
+    let left_by = |p: Uuid| leaves.iter().any(|l| l.reporter == p && l.kind == Leave::Left);
 
     let mut wins = [0u32; 2];
     let mut waiting = false;
@@ -594,6 +596,10 @@ pub fn resolve(
                         };
                     }
                     None if seen.stalled_by(other, r.at) => r.winner,
+                    // The other player's own game said it left the set: it reports no more games
+                    // (bug report #519: closed on its last stock, 0.4 s after the winner's report
+                    // of the deciding game, which then waited the grace period for nothing).
+                    None if left_by(other) => r.winner,
                     None if !seen.online(other) && now - r.at >= timing.report_grace => r.winner,
                     None if now - r.at >= timing.stale_after => {
                         return Outcome::Void {
@@ -1315,6 +1321,31 @@ mod tests {
         let mut s = Set::new();
         s.online(0, true).online(1, true).both(1, Some(0), 5).game(0, 2, Some(0), 10).stalled(1, 11);
         assert_eq!(s.at_min(12), Outcome::InProgress { wins: [1, 0] });
+    }
+
+    /// Bug report #519 (2026-12-08): the loser closed their game on their last stock, its "left"
+    /// 0.4 s after the winner's report of game 3 and no game 3 report of its own. The set waited
+    /// the grace period (the history showing 1-1 meanwhile); with the "left" first it was the
+    /// leaver's abandon at once. Their own "left" says no report of theirs is coming.
+    #[test]
+    fn a_lone_report_counts_at_once_when_the_other_player_left() {
+        let mut s = Set::new();
+        s.online(0, true).online(1, true).both(1, Some(1), 3).both(2, Some(0), 7);
+        s.game(0, 3, Some(0), 10).leave(1, Leave::Left, 10);
+        assert_eq!(s.at_min(10), Outcome::Complete { winner: s.p[0], loser: s.p[1], wins: [2, 1] });
+        // A lone report against its own reporter counts as well: the game the leaver won.
+        let mut s = Set::new();
+        s.online(0, true).online(1, true).both(1, Some(1), 3).game(0, 2, Some(1), 7).leave(1, Leave::Left, 7);
+        assert_eq!(s.at_min(7), Outcome::Complete { winner: s.p[1], loser: s.p[0], wins: [0, 2] });
+        // What the leaver's game told mm still decides against the report.
+        let mut s = Set::new();
+        s.online(0, true).online(1, true).both(1, Some(1), 3).game(0, 2, Some(0), 7).told_mm(1, 2, Some(1));
+        s.leave(1, Leave::Left, 7);
+        assert!(matches!(s.at_min(7), Outcome::Void { status: "ERROR", .. }));
+        // The reporter's own "left" proves nothing about the other's game: it waits, as before.
+        let mut s = Set::new();
+        s.online(0, true).online(1, true).both(1, Some(0), 3).game(0, 2, Some(0), 7).leave(0, Leave::Left, 7);
+        assert_eq!(s.at_min(7), Outcome::InProgress { wins: [1, 0] });
     }
 
     #[test]

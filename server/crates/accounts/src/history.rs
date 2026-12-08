@@ -20,7 +20,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::Json;
 use chrono::{DateTime, Utc};
-use common::ranked::{self, GameReport, Timing, HIGH_PING_NOT_PLAYED, LEFT_BEFORE_STAGE_SELECT};
+use common::ranked::{self, GameReport, Leave, LeaveReport, Timing, HIGH_PING_NOT_PLAYED, LEFT_BEFORE_STAGE_SELECT};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -141,18 +141,20 @@ pub fn room_wins(players: &[Uuid], games: &BTreeMap<u32, BTreeMap<Uuid, u32>>) -
 
 /// Games won per player, in the order of `players`: [`ranked::resolve`]'s count for a ranked
 /// set (the rules that settle it, without what mm saw: a lone report counts after the grace
-/// period here), [`ranked::count_wins`] for the other modes.
+/// period here, or at once when the other player's game said it left: `leaves`),
+/// [`ranked::count_wins`] for the other modes.
 pub fn wins(
     mode: i16,
     players: &[Uuid],
     created: DateTime<Utc>,
     games: &[GameReport],
+    leaves: &[LeaveReport],
     now: DateTime<Utc>,
     timing: Timing,
 ) -> Vec<u32> {
     if mode == MODE_RANKED {
         if let Ok(p) = <[Uuid; 2]>::try_from(players) {
-            return ranked::resolve(p, created, games, &[], &Default::default(), now, timing).wins().to_vec();
+            return ranked::resolve(p, created, games, leaves, &Default::default(), now, timing).wins().to_vec();
         }
     }
     ranked::count_wins(players, games)
@@ -386,6 +388,20 @@ pub async fn matches(
     .bind(&ids)
     .fetch_all(&mut *tx)
     .await?;
+    // Ranked: each player's own "left" (a lone report of the other's counts at once, as in the
+    // settle; bug report #519).
+    let ranked_ids: Vec<&str> = rows.iter().filter(|r| r.mode == MODE_RANKED).map(|r| r.match_id.as_str()).collect();
+    let lefts: Vec<(String, Uuid, DateTime<Utc>, bool)> = if ranked_ids.is_empty() {
+        Vec::new()
+    } else {
+        sqlx::query_as(
+            "SELECT match_id, reporter, created_at, before_stage_select FROM leave_reports
+              WHERE match_id = ANY($1) AND kind = 'left'",
+        )
+        .bind(&ranked_ids)
+        .fetch_all(&mut *tx)
+        .await?
+    };
     let room_ids: Vec<&str> = rows.iter().filter(|r| r.mode == MODE_ROOM).map(|r| r.match_id.as_str()).collect();
     let room_reports: Vec<(String, i32, Uuid, Option<serde_json::Value>)> = if room_ids.is_empty() {
         Vec::new()
@@ -459,6 +475,11 @@ pub async fn matches(
     for (id, g, reporter, winner, at) in reports {
         games.entry(id).or_default().push(GameReport { game_index: g.max(0) as u32, reporter, winner, at });
     }
+    let mut leaves: HashMap<String, Vec<LeaveReport>> = HashMap::new();
+    for (id, reporter, at, before_stage_select) in lefts {
+        let l = LeaveReport { reporter, kind: Leave::Left, at, before_stage_select, early: None, cause: None };
+        leaves.entry(id).or_default().push(l);
+    }
     let mut place_reports: HashMap<String, Vec<(u32, Uuid, serde_json::Value)>> = HashMap::new();
     for (id, g, reporter, players) in room_reports {
         place_reports.entry(id).or_default().push((g.max(0) as u32, reporter, players.unwrap_or_default()));
@@ -495,7 +516,9 @@ pub async fn matches(
             } else if let Some((wins, _)) = &twos {
                 wins.clone()
             } else {
-                wins(r.mode, &r.players, r.created_at, games.get(&r.match_id).map_or(&[], Vec::as_slice), now, timing)
+                let games = games.get(&r.match_id).map_or(&[][..], Vec::as_slice);
+                let leaves = leaves.get(&r.match_id).map_or(&[][..], Vec::as_slice);
+                wins(r.mode, &r.players, r.created_at, games, leaves, now, timing)
             };
             let last = places.values().next_back();
             // The room's slots and teams, one per player.
@@ -831,10 +854,20 @@ mod tests {
         let lone = [GameReport { game_index: 1, reporter: p[0], winner: Some(p[0]), at: t0 }];
         let timing = Timing::default();
         // Ranked: a lone report waits for the grace period.
-        assert_eq!(wins(0, &p, t0, &lone, t0, timing), vec![0, 0]);
-        assert_eq!(wins(0, &p, t0, &lone, t0 + timing.report_grace, timing), vec![1, 0]);
+        assert_eq!(wins(0, &p, t0, &lone, &[], t0, timing), vec![0, 0]);
+        assert_eq!(wins(0, &p, t0, &lone, &[], t0 + timing.report_grace, timing), vec![1, 0]);
+        // Or not, when the other player's game said it left (bug report #519).
+        let left = [LeaveReport {
+            reporter: p[1],
+            kind: Leave::Left,
+            at: t0,
+            before_stage_select: false,
+            early: None,
+            cause: None,
+        }];
+        assert_eq!(wins(0, &p, t0, &lone, &left, t0, timing), vec![1, 0]);
         // Unranked and Direct count it at once.
-        assert_eq!(wins(1, &p, t0, &lone, t0, timing), vec![1, 0]);
-        assert_eq!(wins(2, &p, t0, &lone, t0, timing), vec![1, 0]);
+        assert_eq!(wins(1, &p, t0, &lone, &[], t0, timing), vec![1, 0]);
+        assert_eq!(wins(2, &p, t0, &lone, &[], t0, timing), vec![1, 0]);
     }
 }
