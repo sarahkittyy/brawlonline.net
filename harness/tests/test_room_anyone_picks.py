@@ -1,6 +1,6 @@
-"""Anyone picks (Sarah's board, 2026-10-29: "a pick option for lobbies where anyone can pick ... sync
-the cursors up on the map screen ... first to pick gets to play, they say p1 p2 p3 p4 on them";
-docs/design/room-rules.md, docs/game-code.md §11).
+"""Anyone picks (2026-10-29: a pick option for rooms where anyone picks the stage, the cursors synced
+on the stage select and labelled P1-P4, the first pick played; docs/design/room-rules.md,
+docs/game-code.md §11).
 
 A room whose ruleset has the stage choice `anyone-picks` (no set): every player of the next game,
 game 1 too, goes to the stage select once everyone is locked in, and each sees the others' cursors

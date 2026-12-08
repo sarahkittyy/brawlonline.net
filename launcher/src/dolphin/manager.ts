@@ -465,8 +465,7 @@ export class DolphinManager {
 
   /**
    * The launcher is quitting: in its Launch Project+ mode (`launchGameOnPlay`) the open netplay
-   * Dolphin closes with it, game or not (the user, 2026-10-24: "When you close out of the launcher
-   * from this mode, have it exit dolphin as well"). It is asked first, so it leaves its room and
+   * Dolphin closes with it, game or not (2026-10-24). It is asked first, so it leaves its room and
    * writes its saves as when its window is closed; one that has not closed by then is ended. In the
    * Launch Dolphin mode, and for a playback Dolphin (a replay, a spectated game), nothing changes.
    */
@@ -932,9 +931,9 @@ export class DolphinManager {
       const name = plusFamilyBuild(modId)?.name ?? modId;
       throw new Error(`Could not find ${name}'s SD card. Add ${name} in Games, then try again.`);
     }
-    // "Play Project+ with: EmissaryRecomp": replays, highlights and spectated games in it too (Sarah's
-    // board: "trying to spectate a game in the spectate tab opens dolphin even though i have emissary
-    // set"). A render (the recomp can't make videos) and Configure stay Dolphin's.
+    // "Play Project+ with: EmissaryRecomp": replays, highlights and spectated games in it too (a
+    // spectated game opened Dolphin with EmissaryRecomp set). A render (the recomp can't make
+    // videos) and Configure stay Dolphin's.
     const engine =
       !render && id !== "configure" && this.settingsManager.get().settings.playProjectPlusWith === "emissary"
         ? "emissary"

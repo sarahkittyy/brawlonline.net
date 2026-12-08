@@ -249,8 +249,7 @@
   overflow: hidden;
 }
 
-/* Open, the sidebar is exactly as wide as its two Add buttons side by side (Sarah's board, 2026-12-02: "we could
-   fit these on one line and ensure the sidebar is always exactly the width required to fit them"): the foot gives
+/* Open, the sidebar is exactly as wide as its two Add buttons side by side, on one line: the foot gives
    the width, and the head and the list take it without adding to it (a long name wraps). */
 .railOpen {
   width: max-content;
@@ -476,9 +475,8 @@
   font-size: 15px;
 }
 
-/* The star, on the top left corner of the game's picture (Sarah's board, 2026-12-02: "star should be on the top
-   left of the actual game icon"): gold on a starred game; hollow, and only while the row is hovered, on another;
-   gold under the pointer either way. */
+/* The star, on the top left corner of the game's picture: gold on a starred game; hollow, and only while the row
+   is hovered, on another; gold under the pointer either way. */
 .star {
   all: unset;
   position: absolute;

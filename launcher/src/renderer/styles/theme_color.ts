@@ -206,8 +206,7 @@ const CLIP_AWAY_FROM_GOLD = { from: 52, split: 100, to: 125 } as const;
 
 /**
  * The playback Dolphin's clip mode (the clip on the seek bar, Render): the colour opposite the launcher's accent,
- * which is the bar's played part (Sarah's board, 2026-11-24: "should use color theory to be the complimentary
- * color to the launcher color that's used as the scrubber"). The highlights' stars and spans are gold, so an
+ * which is the bar's played part (its complementary colour, 2026-11-24). The highlights' stars and spans are gold, so an
  * opposite near it moves out of CLIP_AWAY_FROM_GOLD: a blue theme's clip is orange, a violet one's lime. All at one lightness and chroma, the old fixed clip blue's (#3d8bff, white text on it). A grey
  * accent, which has no opposite, keeps that blue.
  */

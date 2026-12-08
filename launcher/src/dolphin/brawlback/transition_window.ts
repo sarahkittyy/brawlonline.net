@@ -1,6 +1,6 @@
-// The hand-over window (Sarah's board, 2026-12-01: "it suddenly closes your own client and then
-// just sits on the desktop like it crashed for 5 seconds before loading brawlback ... maybe show
-// some sort of prompt like our update prompt as it transfers you"). From the moment Brawlback's
+// The hand-over window (2026-12-01: our client closed and the desktop sat there for 5 seconds,
+// like a crash, before Brawlback loaded; now a prompt like the update prompt shows the transfer).
+// From the moment Brawlback's
 // side has the match until its Dolphin runs the game, a small window in the middle of the screen
 // says what is happening, as the installer's "Updating Brawl Online..." box does during an update:
 // over our closing game, over the desktop in between, and over Brawlback's Dolphin while it still

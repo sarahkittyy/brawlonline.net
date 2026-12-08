@@ -33,19 +33,18 @@
 //!   order). The rating is the hidden Unranked one ([`common::unranked`], the Ranked rating until
 //!   a player's first rated Unranked game) and the band works as Ranked's: `unranked_band`
 //!   points, widened by `unranked_band_step` for every `unranked_band_interval` the
-//!   longer-waiting of the two has waited (±150, +50 every 15 s; the user's, 2026-10-31: "no hard
-//!   mmr limits for unranked-- just a longer wait the bigger the rating difference is"), and gone
-//!   once that one has waited `unranked_band_max_wait` (30 s; 45 s from 2026-11-03: "the max wait
-//!   should be around 45 seconds", after the top-rated players' median wait went from 12 s to
-//!   104 s; 2026-11-04: "for unranked and 2v2, we can definitely shorten it ... no need to be super
-//!   strict about elo there"). Slippi's
+//!   longer-waiting of the two has waited (±150, +50 every 15 s; 2026-10-31: no hard limit in
+//!   Unranked, only a longer wait the bigger the gap), and gone
+//!   once that one has waited `unranked_band_max_wait` (30 s; 45 s from 2026-11-03, after the
+//!   top-rated players' median wait went from 12 s to 104 s; shortened again 2026-11-04, as
+//!   Unranked and 2v2 need not be strict about rating). Slippi's
 //!   tickets carry no region field, so the region comes from the ticket's source address
 //!   ([`crate::region`]); with no region table there is one bucket.
 //! - **Ranked**: like Unranked, but the oldest ticket takes the closest-rated opponent whose
 //!   rating is within the rating band: `ranked_band` points, widened by `ranked_band_step` for
 //!   every `ranked_band_interval` the longer-waiting of the two has waited (±150, +50 every 10 s,
-//!   with no cap; design 2.3's +50 every 15 s until 2026-11-05, Sarah: "+50 every 10 seconds for
-//!   elo, don't change the ping band"). The ratings are the accounts' Elo ([`common::ranked`]).
+//!   with no cap; design 2.3's +50 every 15 s until 2026-11-05, the ping band unchanged). The
+//!   ratings are the accounts' Elo ([`common::ranked`]).
 //!
 //! - **2v2** (`docs/design/2v2.md`, 2026-11-02): four players on two teams. A ticket may name the
 //!   player's 2v2 party (a room of kind `twos`, [`crate::rooms`]); a party's players search as one
@@ -66,8 +65,8 @@
 //! `ranked_ping_limit_max` in Ranked (100 ms, +20 every 20 s, 200 at most in Unranked and 150 in
 //! Ranked: a 140 ms pair waits until both have searched 40 s, a 150 ms one 60 s and a 200 ms
 //! Unranked one 100 s, for someone closer, and a pair above the cap is never made; 2026-10-29,
-//! after a 182 ms Ranked set between Alberta and Tokyo: "lower the cap to 150 and widen more
-//! slowly ... unranked can stay at a higher cap"; +20 every 10 s and 200 for both from
+//! after a 182 ms Ranked set between Alberta and Tokyo: Ranked's cap lowered to 150 and widened
+//! more slowly, Unranked's kept higher; +20 every 10 s and 200 for both from
 //! 2026-10-27). The shorter wait, so
 //! a new search does not take a far opponent at once just because that one has searched a while
 //! (2026-10-21). Players set no limit of their own (an older build's `pingLimit` is ignored). A
@@ -76,16 +75,14 @@
 //! players who just played each other (each one's last Unranked or Ranked opponent, within
 //! `rematch_memory`) are held back the same way until both have waited `rematch_hold` (60 s), so
 //! anyone else searching meanwhile is paired first, and one who searches a minute after the other
-//! still waits a minute (2026-11-09, Sarah: "it should be until both players have waited 60
-//! seconds"; the longer-waiting's 60 s until then). Two whose last two or more matches were
+//! still waits a minute (2026-11-09; the longer-waiting's 60 s until then). Two whose last two or more matches were
 //! with each other wait until both have waited `rematch_repeat_hold` (5 min) instead (bug report
 //! #273: one player was paired with the same opponent for three Ranked sets in a row, each after
 //! the 60 s, as nobody else searched in that minute; a week of prod Ranked searches replayed with
 //! 5 min for a third match in a row: third-or-later matches 46 -> 17 a week, median and p90 waits
 //! unchanged, p99 301 -> 313 s). A match whose P2P connect failed (a search
 //! again within `FAILED_REQUEUE` of it) was never played, so it makes nobody a last opponent: each
-//! of the two goes back to the one before (Sarah: "if you don't connect, that shouldn't be your
-//! last opponent"; prod 2026-11-09, one of two who had just played failed to connect to someone
+//! of the two goes back to the one before (prod 2026-11-09, one of two who had just played failed to connect to someone
 //! else and was paired with the first again 30 s later). Two Ranked players
 //! whose set ended in its ping check (bug report #226: the real round trip was one the game's
 //! match quality aborts a game for, and either chose not to play it) are not paired again for
@@ -656,9 +653,9 @@ struct Online {
     pair_room: bool,
 }
 
-// Whose end a Ranked set's trouble was on (the user's, 2026-10-29: a player losing a set must not
-// get it voided by slowing their game down or pulling the cable, and only when it is "for a fact
-// their fault"): mm is a third party to the players' link, so trouble on only one player's
+// Whose end a Ranked set's trouble was on (2026-10-29: a player losing a set must not get it
+// voided by slowing their game down or pulling the cable, and only when it is certainly their
+// fault): mm is a third party to the players' link, so trouble on only one player's
 // connection to mm is that player's own (`common::ranked::NetTrouble`, `ranked_net_events`).
 //
 // - A silence: a Ranked game's `game-alive` came SILENCE_MIN or more after it was due (its network
@@ -6739,8 +6736,8 @@ mod tests {
         assert!(seen.is_empty(), "{seen:?}");
     }
 
-    /// The user's, 2026-10-29: "a ranked cooldown after 3 low quality aborts, only when we know for
-    /// a fact its their fault". The account query says until when (common::db).
+    /// 2026-10-29: a Ranked cooldown after 3 low quality aborts, only when they are certainly the
+    /// player's fault. The account query says until when (common::db).
     #[test]
     fn a_ranked_search_in_a_cooldown_is_refused() {
         let mut h = Harness::new(default_rules());

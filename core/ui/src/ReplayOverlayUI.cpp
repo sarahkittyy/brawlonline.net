@@ -48,8 +48,7 @@ s64 s_clip_first = 0;
 int s_clip_handle = 0;
 // A live game's bar in clip mode: its end held at the live edge when Clip was clicked (or at the
 // clip's end, once its handle is let go past that), so the clip does not drift left as the game
-// goes on (Sarah's board, 2026-11-22: "the current latest live position keeps moving right, so the
-// CLIP bounds keep slowly shifting to the left").
+// goes on.
 s64 s_clip_bar_end = 0;
 float s_handle_press_x = 0;
 s64 s_handle_press_frame = 0;
@@ -94,8 +93,8 @@ constexpr ImU32 GOLD_LIT = IM_COL32(255, 226, 122, 255);
 constexpr ImU32 GOLD_SPAN = IM_COL32(255, 200, 60, 115);
 constexpr ImU32 GOLD_SPAN_LIT = IM_COL32(255, 200, 60, 217);
 // Clip mode's colour (the clip on the bar, Render, the star being watched): the launcher's, the
-// colour opposite its own (Sarah's board, 2026-11-24: "should use color theory to be the
-// complimentary color to the launcher color that's used as the scrubber"), this blue without it.
+// colour opposite its own (its complement, so it stands out from the scrubber's), this blue
+// without it.
 constexpr ImU32 DEFAULT_CLIP = IM_COL32(61, 139, 255, 255);
 constexpr ImU32 DEFAULT_CLIP_HOVER = IM_COL32(90, 160, 255, 255);
 ImU32 s_clip_col = DEFAULT_CLIP;
@@ -466,9 +465,8 @@ void TipAbove(ImVec2 anchor, const std::string& text, float scale, float min_x, 
 }
 
 // The fold button at the bar's right end: a chevron down that folds it to a thin line, a chevron up
-// on that line that opens it again (the user, 2026-11-01: "so moving my mouse doesn't keep showing
-// it all the time and i can hide it for my stream"). Kept in [Online] SeekBarCollapsed. True when
-// clicked.
+// on that line that opens it again (so the bar can stay hidden, e.g. on a stream, while the mouse
+// moves). Kept in [Online] SeekBarCollapsed. True when clicked.
 bool FoldButton(ImVec2 p, float s, float scale, bool collapsed)
 {
   const bool pressed =
@@ -697,8 +695,7 @@ void Display(float scale)
   // A click on the game (not on the overlay) pauses or plays, whether the overlay shows or not.
   // A double click (Dolphin's fullscreen) is two clicks: it toggles twice. Held at the end, where
   // Play ends the replay, a click does nothing (the button and Space still end it). Catching up to
-  // live, a click stops the catch-up and plays on from there (the user, 2026-10-21: "Click to
-  // watch"), not paused.
+  // live, a click stops the catch-up and plays on from there, not paused.
   // Not a click on another window (the chat, drawn before this, has already made the item under it
   // active, which IsWindowHovered alone takes as not hovered), nor one that closes a menu.
   const bool catching_up = info.live && !info.ended && info.catching_up;
@@ -881,8 +878,7 @@ void Display(float scale)
       SetStop(s_clip_end);
     }
 
-    // A star's highlight being watched: reached (not on the way there: Sarah's board, 2026-11-20,
-    // "the render button appears when im skimming to a clip even though i havent reached it yet"),
+    // A star's highlight being watched: reached (not on the way there, while skimming towards it),
     // playing or paused at its end, until it is left or played past. Its star is outlined in blue,
     // and the row has its Render (or that render's state).
     int watching = -1;
@@ -931,11 +927,10 @@ void Display(float scale)
 
     // Clip mode: the clip's ends are grips on the bar, each its own button over the whole grip
     // drawn (and a little past its sides), submitted first so it wins over the stars and the track
-    // under it. (Sarah's board, 2026-11-24: "i tried to clip something at the start of spectate and
-    // i couldn't drag the left hand scrubber ... it took me like a few tries": only the part of a
-    // grip over the seek area took the press, so a grip at the bar's end, as a clip's start is in a
-    // game's first 20 s, had its outer half and top dead.) Grips nearer each other than their reach
-    // share the space between them at its middle.
+    // under it. (Before, the left grip was hard to drag at the start of a spectated game: only the
+    // part of a grip over the seek area took the press, so a grip at the bar's end, as a clip's
+    // start is in a game's first 20 s, had its outer half and top dead.) Grips nearer each other
+    // than their reach share the space between them at its middle.
     const float handle_grab = 9.0f * scale;
     const float handle_reach_y = 15.0f * scale;
     int handle_hovered = 0, handle_active = 0, handle_activated = 0;
@@ -1085,8 +1080,8 @@ void Display(float scale)
       dl->AddRectFilled(ImVec2(bar_x, t0.y), ImVec2(xs, t1.y), IM_COL32(0, 0, 0, 115));
       dl->AddRectFilled(ImVec2(xe, t0.y), ImVec2(bar_x + bar_w, t1.y), IM_COL32(0, 0, 0, 115));
       // (Filled rectangles on whole pixels, not a stroked rounded one: its anti-aliased edges
-      // stepped a pixel partway along at fractional positions, Sarah's board 2026-11-20: "the
-      // seek rectangle is ... askew a little bit". Its sides are under the grips.)
+      // stepped a pixel partway along at fractional positions, so the rectangle looked askew. Its
+      // sides are under the grips.)
       const float bt = std::max(1.0f, std::round(2.0f * scale));
       const ImVec2 b0(xs, track_y - std::round(9.0f * scale));
       const ImVec2 b1(xe, track_y + std::round(9.0f * scale));
@@ -1117,8 +1112,7 @@ void Display(float scale)
       const bool lit = static_cast<int>(i) == mark_hovered || static_cast<int>(i) == s_mark_held;
       const float r = lit ? mark_r * 1.3f : mark_r;
       const ImVec2 c(x_of(mark.start), stars_y);
-      // (Sarah's board, 2026-11-20: "a blue outline on the star on the last clip you selected
-      // that you're currently on / rendering"; clip mode's colour since.)
+      // (The star of the clip being watched or rendered is outlined, in clip mode's colour.)
       const auto* job = render_of(mark.start, mark.end);
       const bool outlined =
           static_cast<int>(i) == watching || (job && (job->state == "queued" || job->state == "rendering"));
@@ -1212,7 +1206,7 @@ void Display(float scale)
     if (s_clip_mode)
     {
       // Cancel clip, Save as highlight, and Render (w/ Music) with a menu for Render (No Music)
-      // (the user, 2026-11-20: "rendering should be an option from Clip mode only").
+      // (rendering is offered from Clip mode only).
       constexpr const char* CANCEL = "Cancel clip";
       constexpr const char* SAVE = "Save as highlight";
       rx = RenderSplit(rx, bty, bh, scale, [first = info.first](bool music) {
@@ -1322,11 +1316,10 @@ void Display(float scale)
       {
         // A star's highlight being watched (played from its star or the launcher's list, on its
         // way there, playing, or paused at its end): Render too, until it is left or played past
-        // (Sarah's board, 2026-11-20: "the render button should appear when you click on a star
-        // ... when our ui state machine knows for sure the user is watching a specific starred
-        // replay"). Asked once per highlight shown.
+        // (only once it is sure the player is watching that starred highlight). Asked once per
+        // highlight shown.
         // Once rendered (or rendering), its state instead ("Rendering 42%", "Saved" and a folder
-        // button: Sarah's board, 2026-11-20); Render again once it failed or was cancelled.
+        // button); Render again once it failed or was cancelled.
         if (watching >= 0)
         {
           const s64 start = info.clip_start;
@@ -1364,8 +1357,7 @@ void Display(float scale)
         const auto scissors = [](ImDrawList* d, ImVec2 c, float s, ImU32 col) { IconScissors(d, c, s, col); };
         if (TextButton("##replayclip", CLIP, ImVec2(rx, bty), bh, ButtonLook::Ghost, scissors, scale))
         {
-          // Ends at the frame shown, starts 20 s before it; paused at its start (the user,
-          // 2026-10-24: "creating a clip should seek to the start of the clip"), so Play plays it
+          // Ends at the frame shown, starts 20 s before it; paused at its start, so Play plays it
           // and pauses at its end.
           s_clip_mode = true;
           s_clip_handle = 0;

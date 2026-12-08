@@ -37,7 +37,7 @@ export function replayShown(gameBuild: string | null | undefined, hidden: readon
 }
 
 /**
- * The Replays and Highlights tabs' game chips (Sarah's board, card 1298: "like, the filter bubbles"): one per game the
+ * The Replays and Highlights tabs' game chips (card 1298, filter bubbles): one per game the
  * list's replays were played on, Home's chips' look, all ticked at first; a click leaves a game's replays out or
  * brings them back (one stays ticked). Their own, not Home's ticks. None with replays of one game only.
  */

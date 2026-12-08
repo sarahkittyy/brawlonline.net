@@ -95,8 +95,7 @@ describe("the games of the page", () => {
     });
     expect(items.map((i) => [i.key, i.name, i.inQueue, i.inGame])).toEqual([
       // The one waiting alone in AAAA is in queue, not also in game. The one alone in DDDD plays release 1: a search
-      // never meets them (Sarah's board, 2026-12-02: "we should only match people with builds on their exact
-      // version"), so in game.
+      // never meets them (players are matched only on their exact build), so in game.
       ["catalog:rex", "REX", 1, 4],
       ["catalog:cobalt", "COBALT", 0, 2],
     ]);
@@ -167,7 +166,7 @@ describe("the games of the page", () => {
   });
 
   it("counts only Project+'s own rooms for it, not Unranked's players", () => {
-    // Sarah's board, 2026-12-02: "this shouldn't queue you into unranked ... count only whole machine players".
+    // Never queued into Unranked; only whole-machine players count.
     const pplus = build("pplus", { builtIn: true });
     const [item] = buildGameItems({
       ...base,
@@ -232,7 +231,7 @@ describe("the games of the page", () => {
       joinable: true,
     });
     expect(roomGame(rexRoom, { builds: [pplus, brawl], entries: [] })).toBeNull();
-    // Sarah's board, 2026-12-02: "these all say rex lol".
+    // Rooms of a mod the player lacks are not their REX.
     expect(roomGame(otherRoom, { builds: [pplus, brawl, rex], entries: [] })).toBeNull();
     // Unless the player picked REX for that mod's rooms.
     expect(
@@ -512,7 +511,7 @@ describe("the room a search joins", () => {
   });
 
   it("is none when nobody waits alone: the search opens a room", () => {
-    // Sarah's board, 2026-12-02: "play should only join rooms with 1 player".
+    // Play joins only rooms with one player.
     expect(roomToJoin(item, [room("TWO4", rex, 2, 4), room("THR4", rex, 3, 4)], null)).toBeNull();
     expect(roomToJoin(item, [room("FULL", rex, 2, 2), room("OTHR", build("minus"), 1, 2)], null)).toBeNull();
     // Another card (another release, or the host's own changes), or a room that does not say its parts.

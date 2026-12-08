@@ -1,5 +1,5 @@
-"""The stage select's automatic A has a port (Sarah's board, 2026-11-18: "Stage select's automatic A
-reads past the pad table (port -1)"; kalomaze's a3393d88c on his fork; docs/game-code.md "That A's
+"""The stage select's automatic A has a port (Sarah's board, 2026-11-18: it read
+past the pad table with port -1; kalomaze's a3393d88c on his fork; docs/game-code.md "That A's
 port").
 
 The stage select that leaves by itself (anyone picks, Ranked) decides with the port the plugin

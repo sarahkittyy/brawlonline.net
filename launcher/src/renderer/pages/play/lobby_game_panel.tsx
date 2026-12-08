@@ -13,8 +13,7 @@ import styles from "./play_page.module.css";
 
 /**
  * Home's panel for a ticked machine game when only machine games are ticked (docs/design/every-game.md §3): its
- * picture, Create room and how many play it in rooms. Rooms only, no search (Sarah's board, 2026-12-07: "i'd drop the
- * play. just rooms only for other games"), and nothing of P+'s online flow, which such a game has not.
+ * picture, Create room and how many play it in rooms. Rooms only, no search (2026-12-07), and nothing of P+'s online flow, which such a game has not.
  */
 export const LobbyGamePanel = React.memo(function LobbyGamePanel({
   game,

@@ -1,16 +1,11 @@
 # Brawlback crossplay
 
-Sarah's board, 2026-12-01: "so! brawlback is finally out. ... what would it take to get account
-linking and crossplay on our end. so that anyone queueing into unranked gets to play with people on
-either client. if it requires shipping their own dolphin and plugin, we could have it be an
-add-on, that's downloaded automatically when they auth." Then: "uses their dolphin. unranked
-launches their dolphin. ... dual queue, first match cancels the other. i have permission, it's ok
-if the api breaks later." And after the first build: "how does it work with emissary? the ui will
-need to be obvious that we can't use emissary. we'll need options to toggle between queueing with
-brawlback and brawl online, versus queueing brawl online only. ... brawlback rooms are also sorta
-equivalent to our "other games" rooms ... would be cool if we can have ui and integration where
-their rooms show up in other games, maybe in a separate section", "we also need to automatically
-handle future brawlback updates", "Be sure to test things with sound off".
+The goal (2026-12-01): account linking and crossplay, so that anyone searching Unranked can play
+people on either client. Brawlback's Dolphin is an add-on, downloaded automatically once the
+account is connected; Unranked searches both queues and the first match cancels the other (we have
+permission; its API may change later). The UI makes plain that EmissaryRecomp can't play
+Brawlback, the player can search Brawl Online only, Brawlback's rooms show up in Other Games in a
+section of their own, and Brawlback's updates are followed automatically.
 
 Brawlback v1.0.0 (github.com/Brawlback-Team/brawlback-client) is another rollback client for Brawl
 and Project+. A rollback match needs both players on one emulator build, one SD card image and one
@@ -34,23 +29,18 @@ its client's source (`protocol.ts` names the files) and checked against its rele
 3. **Ready.** From then on, when the game searches **Unranked**, the launcher searches
    Brawlback's Project+ queue too (the sidebar's search line gets Brawlback's mark). The choice is
    on Home, beside the Unranked button after its ETA: **Brawlback's logo as a small button, crossed
-   out while it is off** (Sarah, 2026-12-01, of the two-sided bar that was there first: "i don't
-   like that this slider's here. maybe a separate icon button that's brawlback's logo, and it's
-   either crossed out or not, default to not crossed out when you set up brawlback"). The card has
+   out while it is off** (in place of the two-sided bar that was there first; not crossed out once
+   Brawlback is set up). The card has
    the same as a switch (setting `brawlbackCrossplay`, on by default and turned on again whenever
    an account is connected). Neither disconnects the account. A player who is not connected (or
    whose set-up has not finished) sees the same button crossed out; a click opens Settings >
-   Add-ons, scrolled to Brawlback's card, which flashes gold twice (Sarah, 2026-12-02: "show the
-   brawlback icon on the main menu next to unranked. if you don't have it linked, it opens settings
-   > addons and gives a little glow flash to the brawlback add-on."). Other Games' "Set up" goes
+   Add-ons, scrolled to Brawlback's card, which flashes gold twice. Other Games' "Set up" goes
    there the same way. Only where Brawlback has no release (macOS) is there nothing on Home. The
    card's last switch, in every state, "Hide Brawlback on homepage" (setting `hideBrawlbackOnHome`,
-   off by default; Sarah, 2026-12-02), takes the button and the lines under Unranked's row off Home;
+   off by default), takes the button and the lines under Unranked's row off Home;
    Unranked's search still follows the switch above it.
    Once set up, the card's right side, under Disconnect, has the match settings of Brawlback's own
-   client ("Advanced settings" there): Delay, Buffer frames and Max ping (Sarah, 2026-12-04: "let's
-   add the delay, buffer frames, and max ping from the original brawlback launcher here, on the
-   right, under disconnect."). Their choices are its client's: Delay 0-10 frames and Buffer frames
+   client ("Advanced settings" there): Delay, Buffer frames and Max ping. Their choices are its client's: Delay 0-10 frames and Buffer frames
    1-10 (its "Rollback"), both also "Automatic" (the default: their Dolphin picks them from the
    ping); Max ping 75-300 ms, 150 by default. Their client has one "Override" switch for delay and
    rollback together; here each has its own "Automatic". Delay is the ticket's
@@ -79,8 +69,8 @@ recomp, beside Brawlback's; when Brawlback's side finds the match (or a room's h
 launcher closes the recomp and opens Brawlback's Dolphin, as it closes our Dolphin. The UI says so
 only while EmissaryRecomp is picked and Unranked also searches Brawlback, in full and in the
 warning colour: on Brawlback's card and under EmissaryRecomp in Settings > Game. Not under
-Home's Unranked row: it is self-explanatory once one opens (Sarah's board, 2026-12-02). The words are Sarah's, "Emissary does not support Brawlback." and "Dolphin will
-be used.", each on a line of its own ("this should be two lines").
+Home's Unranked row: it is self-explanatory once one opens. The words are "Emissary does not
+support Brawlback." and "Dolphin will be used.", each on a line of its own.
 
 ### One Dolphin at a time
 
@@ -99,9 +89,8 @@ public, so ours can't be made to speak to it (nor theirs to ours).
 
 ### What the UI leaves out
 
-An independent pass over the UI (Sarah: "it should be self explanatory, obvious, easy, and fit our
-existing style. it shouldn't clutter the ui, so buttons and icons and stuff should be absolutely
-minimal") took out: the set-up's three-step row (one line: what, how far, Cancel), the online count
+An independent pass over the UI (self-explanatory, in the existing style, with as few buttons and
+icons as possible) took out: the set-up's three-step row (one line: what, how far, Cancel), the online count
 on the card, and buttons that were not the state's own. On the card Remove shows only after
 Disconnect, and Retry only where there is something to try again. The mark is Home's button, and
 stands in the two section titles and in the sidebar, where it is the only sign that a search runs
@@ -120,9 +109,7 @@ through the social link's `queue` (`ourSearchOf`: mode `unranked`, and only whil
 | is cancelled, or the game closes | `queue_leave`, disconnect |
 | matched (`playing`) | `queue_leave`, disconnect |
 
-The head start (Sarah, 2026-12-02: "should the brawlback crossplay have some sort of extra cooldown so
-there's a chance you actually match with a brawlonline player?" then "i'd wait like 10 seconds"):
-our players first get a chance to meet each other, and two of ours who are both searching are less
+The head start (10 seconds): our players first get a chance to meet each other, and two of ours who are both searching are less
 likely to be paired by Brawlback's server into a match in Brawlback's Dolphin. Prod's Unranked,
 2026-11-18..12-02: 25% of searches matched within a second, 33% within 10 s, 53% within 30 s. A
 search that matches or ends within the head start never joins Brawlback's queue; each new search
@@ -149,9 +136,8 @@ Brawlback requires Project+ v3.2.1's `sd.raw` byte for byte (2,097,152,000 bytes
 `c0bb317a…`): the same file that is inside the Project+ release zip our launcher installs from, and
 whose netplay launcher DOL is the one Brawlback ships. The player's own card can't be used as it
 is: the launcher and the game have written to it. So Brawlback gets a card of its own,
-`<netplay>/brawlback/sd.raw`, and it is **built on the player's PC**, not downloaded whole (Sarah,
-2026-12-01, watching it download 1.8 GB: "why am i downloading an sd card? can't i build it
-locally?"):
+`<netplay>/brawlback/sd.raw`, and it is **built on the player's PC**, not downloaded whole (2026-12-01:
+the player already has the card Brawlback wants, so a 1.8 GB download of it is a waste):
 
 1. From the card in the netplay User folder (`card_build.ts`). A card that was played on differs
    from the unchanged one in about 80 MB of its 2 GB (the file tables, the files added or
@@ -276,12 +262,11 @@ never put into ours.
 
 ## 9. When Brawlback changes
 
-"it's ok if the api breaks later", and "we also need to automatically handle future brawlback
-updates" (Sarah). What the launcher follows by itself:
+Brawlback's API may change, and its updates are followed automatically. What the launcher follows
+by itself:
 
-- **A new release** is looked for **before every search and every room join** (Sarah, 2026-12-01:
-  "Brawlback update check should be automatic before you queue, you should never be allowed to
-  queue brawlback without updating to their latest version"), and also at the launcher's start
+- **A new release** is looked for **before every search and every room join** (no one searches
+  Brawlback on an older release than its latest), and also at the launcher's start
   and every six hours so that the look before a search rarely finds anything. A look counts for
   one minute. Brawlback's queue is joined only when the installed Dolphin is the release just
   looked up: a newer one is installed first (the search on Brawlback's side waits for it; ours
@@ -304,7 +289,7 @@ updates" (Sarah). What the launcher follows by itself:
   refuses, the status is `outdated`: no search, no rooms, and the card and Other Games' section
   show that Dolphin's own words, nothing of ours (the sentence that was there first, "Brawlback
   changed. Update the launcher to play with it again.", read as if every Brawlback update needed a
-  launcher update: Sarah, 2026-12-01). Our own play is untouched. The answer is kept, so it is not
+  launcher update). Our own play is untouched. The answer is kept, so it is not
   asked again until one side changes.
 - **Its game configs** (frame boundary, Gecko codes, the discs it pairs, vanilla Brawl's files)
   are read from each release, never from the launcher.
@@ -317,10 +302,10 @@ that is no longer WorkOS, and source files that move (then the three settings ab
 
 - Card: "Unranked also searches Brawlback" (the line while signed out, and the switch),
   "Your disc image is not one Brawlback's players use.",
-  "Emissary does not support Brawlback. Dolphin will be used." (Sarah's own; also under
+  "Emissary does not support Brawlback. Dolphin will be used." (also under
   EmissaryRecomp in Settings > Game),
-  "Updating Brawlback" (Sarah's own; an update's progress line, and under Home's Unranked row).
-- Card, at its right (Sarah's words, 2026-12-04): "Delay", "Buffer frames", "Max ping"; their
+  "Updating Brawlback" (an update's progress line, and under Home's Unranked row).
+- Card, at its right: "Delay", "Buffer frames", "Max ping"; their
   choices reuse Settings > Game's "Automatic" and "N frames", and "150 ms".
 - A join that can't be made, said by the launcher itself (the server's own reasons are shown as
   they come): "Brawlback is not set up yet.", "This launcher can't start that game.",
@@ -333,9 +318,8 @@ that is no longer WorkOS, and source files that move (then the three settings ab
 
 ## 11. The player's controls
 
-Sarah, 2026-12-01: "can we make sure the dolphin like, controller configs are 1-1? like, that the
-dolphins use the same controller config and stuff?" The player sets nothing up for Brawlback: what
-they play ours with is what plays there (`controls.ts`).
+Both Dolphins use the same controller setup. The player sets nothing up for Brawlback: what they
+play ours with is what plays there (`controls.ts`).
 
 - **Which controller.** Our game plays whichever controller the player presses with. Brawlback's
   Dolphin reads **port 1 only** (tried with its real Dolphin: a keyboard mapping on port 1 moves
@@ -394,11 +378,9 @@ real Wii Remote (no hardware in tests).
 
 ## 12. The hand-over
 
-Sarah, 2026-12-01: "any way to get the transition to brawlback dolphin to not be so jarring? it
-suddenly closes your own client and then just sits on the desktop like it crashed for 5 seconds
-before loading brawlback. it needs to load faster, and maybe show some sort of prompt like our
-update prompt as it transfers you." And: "find out what the longest wait time is for the
-transition and see how much we can minimize it."
+The hand-over from our game to Brawlback's Dolphin used to close our game and leave the desktop
+bare for about 5 seconds, as if it had crashed. It now says what is happening at once (a small
+window like our update prompt), and the longest wait was measured and cut.
 
 **Measured** (the built launcher against staging, the other player on Brawlback's own client, a
 watcher logging each process and window by the millisecond; `match found` is 0):
@@ -456,8 +438,7 @@ tried with a real adapter or with EmissaryRecomp as our game (it closes in 0.4 s
 
 ## 13. The sign-in's way back
 
-Sarah, 2026-12-02: "staging isnt connecting my account when i auth. stuck on connect acc". Her
-three tries left one line each in the log ("Cancelled") and nothing else: the launcher had waited
+On staging (2026-12-02), connecting an account stayed on "Connect account". Her three tries left one line each in the log ("Cancelled") and nothing else: the launcher had waited
 for the browser, and she had cancelled each time.
 
 The sign-in ends with the browser coming back to a listener of the launcher on `127.0.0.1`

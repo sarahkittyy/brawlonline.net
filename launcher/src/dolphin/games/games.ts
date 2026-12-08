@@ -5,8 +5,7 @@
 // name>`, `sd.raw`, and `save/data/` (the catalog's save of it, its makers' own, when the catalog has one). `installed.json` is written with `complete: false` before its files are touched and
 // `complete: true` after, so a download that stopped (a cancel, a crash, the power) is seen as one and carried on.
 // A game the player added themselves that is a catalog game file for file is that game, used where its files are
-// (`own` in `installed.json`): nothing is downloaded or copied (Sarah's board, 2026-12-02: "if a player adds a mod
-// manually, and it's exactly identical to a built-in mod, it should be used and take its row").
+// (`own` in `installed.json`): nothing is downloaded or copied, and it takes the catalog game's row.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -523,7 +522,7 @@ export class Games {
         await this.seedFromOwn(game, record, sdPath);
       }
       // A card here already (an older release, or a download that stopped): our store first, which fetches only the
-      // chunks that differ (Sarah's board, 2026-12-02: "definitely need to download card diffs"), where a makers'
+      // chunks that differ, where a makers'
       // download is the whole card again. Else its makers' downloads first, our store last. A failure goes on to
       // the next one; only the last one's reaches the player.
       const store: Route[] =

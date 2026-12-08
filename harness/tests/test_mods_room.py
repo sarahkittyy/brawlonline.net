@@ -347,7 +347,7 @@ def test_a_join_goes_on_when_the_player_sending_the_game_leaves(backend: OnlineB
     (PPR_MACHINE_IMAGE_KBPS), and leaves partway: by quitting, or by its process dying (its links
     then time out). The player decides the join in its place, sends the image again, and both
     play on. While the game stands still the players see "Sending <joiner> the game state... N%"
-    at the top left (Sarah's board, 2026-11-14: "not in the chat, but in a toast"), and the chat
+    at the top left (a toast, not a chat line), and the chat
     window has no such lines."""
     tag = "Q" if how == "quits" else "K"
     host_user = backend.create_user("hostt" + tag.lower(), "HT" + tag)
@@ -829,8 +829,7 @@ def test_a_host_alone_plays_its_own_saves(backend: OnlineBackend,
 
 def test_a_lobby_starts_any_wii_games_whole_save(backend: OnlineBackend,
                                                 dolphin: Callable[..., DolphinInstance]) -> None:
-    """Bug report #485 (Sarah's board, 2026-12-05: "games other than brawl should also send the save
-    to everyone"): a lobby's start save goes into the game's NAND whole, its sub-folders and
+    """Bug report #485 (games other than Brawl send the whole save to everyone too): a lobby's start save goes into the game's NAND whole, its sub-folders and
     Dolphin's escaped host names too (`__3a__` is ':'), as the build's store has them. Here a
     host alone with a start save that is not its store's (so it is played as with others)."""
     save = paths.template_user_dir() / "Wii" / "title" / "00010000" / "52534245" / "data"

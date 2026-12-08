@@ -722,8 +722,8 @@ void MirrorAtEnd(const picojson::object& st)
   s_state = "ended";
   if (s_request.auto_play)
   {
-    // Auto play: "Next game in N s." with an X (the overlay's), held while in clip mode (the user,
-    // 2026-11-20: "if you're in clip mode it waits to count down until you leave clip mode"); then
+    // Auto play: "Next game in N s." with an X (the overlay's), held while in clip mode (the
+    // countdown waits until clip mode is left, 2026-11-20); then
     // "next", and the launcher plays the next live game (or says in the banner that it waits).
     s_close_at.reset();
     Session::SetPlaybackBanner(s_next_cancelled ? std::string() : s_request.banner);

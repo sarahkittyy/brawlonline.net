@@ -87,8 +87,7 @@ export type NavItem = {
  * tooltips, the player's stock icon in the card's box, and the tools one under another. In a window too short for
  * that column the tools are one menu button whose popup rolls up over everything with the five in it; the bottom
  * group (the arrows, the search, the card, the tools) always shows and only the pages' icons scroll, faded where they
- * are cut off (Sarah's board: "at smaller vertical heights, replace it with a menu button that rolls up a vertical pop
- * up over everything that has the 5 buttons in it").
+ * are cut off (at smaller heights a menu button opens a vertical pop-up over everything with the 5 buttons).
  */
 export const Sidebar = ({ items }: { items: readonly NavItem[] }) => {
   const openLogin = useLoginModal((store) => store.openModal);
@@ -261,8 +260,7 @@ const useFoldedFit = (folded: boolean) => {
 
 /**
  * Settings, Theme Color, Report a bug, Discord and the bell; in a column (folded, or the folded menu's popup) the other
- * way up, the bell on top and Settings at the bottom (Sarah's board: "flip the order. settings on the bottom, notifs on
- * top").
+ * way up, the bell on top and Settings at the bottom.
  */
 const Tools = ({ placement, openSettings }: { placement?: "right"; openSettings: () => void }) => {
   // Settings glows until Add-ons has been seen, the first step of EmissaryRecomp's hint (use_emissary_hint.ts).

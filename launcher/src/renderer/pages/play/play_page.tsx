@@ -63,8 +63,8 @@ export const PlayPage = React.memo(function PlayPage() {
     navigate(OTHER_GAMES_PATH, { state });
   };
   const lobbyFocus = focus && !focus.caps.online ? focus : null;
-  // Only machine games ticked: rooms only (Sarah's board, 2026-12-07: "i'd drop the play. just rooms only for other
-  // games"), a panel with Create room for each instead of the Play rows.
+  // Only machine games ticked: rooms only (Sarah's board, 2026-12-07), a panel with Create room for each instead of
+  // the Play rows.
   const lobbyGames =
     known && home.tickedGames.length > 0 && home.tickedGames.every((g) => !g.caps.online) ? home.tickedGames : null;
   const hasRanked = !known || home.tickedGames.some((g) => g.caps.ranked);

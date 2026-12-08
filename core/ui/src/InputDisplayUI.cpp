@@ -354,8 +354,7 @@ void Display(float scale)
                            Config::INPUT_DISPLAY_MAX_WIDTH);
     // Several players' boxes (a replay, a spectated game) at opposite sides of the picture, in
     // port order (bug report #407: "spectating in a room for 1v1s shows the input controllers
-    // correctly but right next to one another"; Sarah: "it should show the inputs at opposite
-    // sides ... for 4p it could show one in each corner"): two at the setting's height, left and
+    // correctly but right next to one another"): two at the setting's height, left and
     // right; three or four in the corners, the first two at the top. Each is as far from its
     // edges as the one box is from its nearer ones, at least GAP widths apart, smaller when they
     // would not fit.

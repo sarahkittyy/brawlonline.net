@@ -584,7 +584,7 @@ def test_launcher_comm_file_saves_manual_clips(backend: OnlineBackend,
     replay buttons only, asked of the launcher the same way. The replay plays on to its end with no
     checksum differing.
 
-    2026-11-20 (Sarah's board): a replay played gets its stars once the launcher has them (its
+    2026-11-20: a replay played gets its stars once the launcher has them (its
     highlights, hotkey and manual clips: `marks` with each one's `path`, the same request written
     again), only its own path's, a saved clip among them one star, and a star plays there and pauses
     at its end; clip mode's Render (w/ Music) / Render (No Music) saves the clip and asks the
@@ -956,15 +956,15 @@ def test_recording_keeps_its_frames_when_the_game_stops_running(backend: OnlineB
 def test_recording_keeps_the_buttons_pressed_on_game_set(backend: OnlineBackend,
                                                          dolphin: Callable[..., DolphinInstance],
                                                          gpu_backend: str) -> None:
-    """Sarah's board, 2026-11-14: the Manual Clip Hotkey "does not work once the game has ended,
-    like, since inputs stop being recorded". The session (and its replay) ends 20 frames after game
-    set, while the game still shows GAME! before going back to the CSS; a press there is in no
-    recorded frame. Now the recorder keeps the recording player's buttons through that until the
-    game leaves the match and puts them in the file (an AFTR chunk before ENDG), and the launcher
-    makes a press there a clip of the match's end (lrz_clips.ts). Here player A holds L+R+Z from
-    the session's end until the CSS: A's file has the press after its last frame and still ends
-    ENDG-then-trailer. A's Dolphin has the hotkey (ClipHotkey, as the launcher writes it): the
-    press there says "Clip Saved" once (Sarah's board, 2026-12-04)."""
+    """2026-11-14: the Manual Clip Hotkey did nothing once the game had ended, as inputs were no
+    longer recorded. The session (and its replay) ends 20 frames after game set, while the game
+    still shows GAME! before going back to the CSS; a press there is in no recorded frame. Now the
+    recorder keeps the recording player's buttons through that until the game leaves the match and
+    puts them in the file (an AFTR chunk before ENDG), and the launcher makes a press there a clip
+    of the match's end (lrz_clips.ts). Here player A holds L+R+Z from the session's end until the
+    CSS: A's file has the press after its last frame and still ends ENDG-then-trailer. A's Dolphin
+    has the hotkey (ClipHotkey, as the launcher writes it): the press there says "Clip Saved" once
+    (2026-12-04)."""
     a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "replay-after", ("rita", "seth"),
                                    stocks=1, dolphin_ini=({"Online": {"ClipHotkey": 0x70}}, None))
     held: dict[str, Any] = {}
@@ -1010,11 +1010,11 @@ def test_recording_keeps_the_buttons_pressed_on_game_set(backend: OnlineBackend,
 @pytest.mark.slow
 def test_clip_hotkey_says_clip_saved(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                      gpu_backend: str) -> None:
-    """Sarah's board, 2026-12-04: "the clip hotkey should show a little dolphin toast in the top
-    left, like 'Clip Saved'". A's Dolphin has the Manual Clip Hotkey (ClipHotkey, L+R+Z, as the
-    launcher writes it); B's has none. A press mid-game says "Clip Saved" (an OSD message, top
-    left), a second press within 5 s doesn't (lrz_clips.ts makes no clip of it either), and B shows
-    nothing. The file has A's buttons down on the frame the toast names."""
+    """2026-12-04: the clip hotkey shows a Dolphin toast, "Clip Saved", at the top left. A's Dolphin
+    has the Manual Clip Hotkey (ClipHotkey, L+R+Z, as the launcher writes it); B's has none. A press
+    mid-game says "Clip Saved" (an OSD message, top left), a second press within 5 s doesn't
+    (lrz_clips.ts makes no clip of it either), and B shows nothing. The file has A's buttons down on
+    the frame the toast names."""
     a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "replay-clip-toast", ("tova", "umar"),
                                    test_rules=False, dolphin_ini=({"Online": {"ClipHotkey": 0x70}}, None))
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,

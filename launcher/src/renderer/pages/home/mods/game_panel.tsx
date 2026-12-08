@@ -45,10 +45,9 @@ export type GamePanelProps = {
 
 /**
  * The picked game (docs/design/play-anything.md): its picture, name and release, and how many play it in rooms ("3 in
- * game"). Its games are rooms only (Sarah's board, 2026-12-07: "i'd drop the play. just rooms only for other games"):
- * Create room is in the public rooms' bar, as Home's. A catalog game not on this computer, or a release behind, has
- * Download (a player's suggestion on Sarah's board, 2026-12-03: "a Download button instead of a Play button when the
- * game in Other Games isn't installed") and what it downloads; while it downloads: the bar, how far it is, and Cancel.
+ * game"). Its games are rooms only (no Play): Create room is in the public rooms' bar, as Home's. A catalog game not
+ * on this computer, or a release behind, has Download (in Play's place) and what it downloads; while it downloads:
+ * the bar, how far it is, and Cancel.
  */
 export const GamePanel = (props: GamePanelProps) => {
   const { item, job } = props;

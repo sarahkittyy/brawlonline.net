@@ -7,7 +7,7 @@ the in-game ports are the session's players, not this machine's controllers. The
 the local player's port's rumble to the controller they locked in with and drops every other
 port's (online.cpp, setRumblePorts).
 
-And (Sarah's board, 2026-10-25: "atm it only works in the waiting room for me"): whether a player
+And (2026-10-25: it worked only in the waiting room): whether a player
 rumbles at all came from the save's per-port Rumble option of their in-game port, since the match
 has no name tags, while the waiting room's fighter has the tag. Now the local player's port gets
 their own setting, as offline: their tag's Rumble, or with no tag (as here) the save's option of

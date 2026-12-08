@@ -3,9 +3,8 @@
  * on their own machine, so they need the same save; with none a Brawl game makes one with Brawl's own rules, items
  * on, and no name tags, in every room (bug report #461, TREV#867: "Still forced to toggle items off every time I boot
  * up a room"), and every other game starts from nothing (bug report #485, TAY#4: "save files in other games are being
- * ignored"). Sarah's board, 2026-12-04: "let's just go back to sending the host's save on room start, with no
- * warning", and "no collect.vff" for every Brawl mod; 2026-12-05: "games other than brawl should also send the save to
- * everyone. like, nsmbwii and stuff."
+ * ignored"). Since 2026-12-04 the host's save is sent at the room's start, with no warning, without collect.vff for
+ * every Brawl mod; since 2026-12-05 every game's, not only Brawl's (New Super Mario Bros. Wii and the rest).
  *
  * So the host's launcher packs the host's save of the game and puts it on the accounts server under its SHA-256, which
  * the room lists (`build.save`). A Wii game's save is its title's `data` folder, sub-folders included; a GameCube

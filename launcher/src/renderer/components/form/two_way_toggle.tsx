@@ -1,6 +1,5 @@
-// A two-sided toggle bar: two labels side by side and a highlight that slides under the chosen one
-// (Sarah's board: "a two state toggle bar. like a left and right side and the highlighted part moves
-// back and forth"). Both halves are as wide as the wider label, so the highlight's slide is exactly one
+// A two-sided toggle bar: two labels side by side and a highlight that slides under the chosen one.
+// Both halves are as wide as the wider label, so the highlight's slide is exactly one
 // half. First used for the EmissaryRecomp card's Dolphin / Emissary choice.
 import { css } from "@emotion/react";
 import { alpha, useTheme } from "@mui/material/styles";

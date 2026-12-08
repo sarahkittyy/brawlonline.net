@@ -1,5 +1,5 @@
-"""Pausing in an online match under rollback (the user's report, prod 2026-10-12: "i paused and it
-crashed!", game 2 of a room set, 180 ms ping, rollbacks on 40% of the frames).
+"""Pausing in an online match under rollback (a crash after a pause on prod, 2026-10-12: game 2 of
+a room set, 180 ms ping, rollbacks on 40% of the frames).
 
 Every pause makes sora_melee preload Brawl's HOME Menu archive (/system/homebutton/home_eng.pac,
 0xD0260 bytes and a 0x1D000 buffer, an asynchronous read of about 40 frames into the Network heap);

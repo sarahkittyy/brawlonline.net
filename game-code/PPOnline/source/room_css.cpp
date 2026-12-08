@@ -98,7 +98,7 @@ namespace RoomCss {
     // r15; apply kept its panel view there, so with All-Star on it read the view at 0xAC ("Invalid
     // read from 0x000000ac"), the panel looked changed again on every frame, and every frame's
     // setChar / setCharPic made P+'s AsyncRSP copy the 0.9 MB portrait byte by byte: the room CSS
-    // at 45 fps (Sarah's board, 2026-10-29: "why am i 45 fps after one game in all-star mode").
+    // at 45 fps after one game in All-Star (2026-10-29).
     __attribute__((naked)) static void setChar(u8* area, int css)
     {
         asm volatile(
@@ -193,9 +193,9 @@ namespace RoomCss {
         char name[NAME_SIZE];
     };
 
-    // SIT OUT (the user's, 2026-10-18: "the sitting out player's portrait nameplate turns grey,
-    // like as if they were a CPU"): the card in a CPU's grey, which Brawl's own showTeam
-    // (0x80698A1C) draws for an area whose player kind (area+0x1B4, m_playerKind) is 2, CPU: the
+    // SIT OUT (2026-10-18: the sitting-out player's name plate grey, as a CPU's): the card in a
+    // CPU's grey, which Brawl's own showTeam (0x80698A1C) draws for an area whose player kind
+    // (area+0x1B4, m_playerKind) is 2, CPU: the
     // backplate, the franchise icon and the name plate (a CPU's plate is more than a colour frame:
     // set by hand, colour, texture pattern and visibility frames left the plate in the port's
     // colour, probes 2026-10-18). showTeamAt gives showTeam that kind for a card that sits out.
@@ -396,7 +396,7 @@ namespace RoomCss {
 
     // A 2v2 party's CSS (setTwos): its closed slots are not shown; the open one asks for a code.
     static bool s_twos = false;
-    // (Sarah's "(A) Enter Code": the plates' font has no brackets of any kind, ASCII or fullwidth,
+    // (for "(A) Enter Code": the plates' font has no brackets of any kind, ASCII or fullwidth,
     // they print as its ■; it has : - ! + ' and /)
     static const char TWOS_OPEN_PLATE[] = "A: Enter Code";
     void setTwos(bool on) { s_twos = on; }
@@ -575,8 +575,8 @@ namespace RoomCss {
     };
     static const HeaderLabel HEADER[2] = {
         {Build::CSS_ITEM, "MenSelchrWifi00Button11", {"PRIVATE", "PUBLIC", "FRIENDS", NULL, NULL}, 0, 0},
-        // RANDOM in the font ran its O and M together in the 40 texels (Sarah's board, 2026-11-30:
-        // "why does it say ramdon lol").
+        // RANDOM in the font ran its O and M together in the 40 texels (2026-11-30: it read
+        // "RAMDON").
         {Build::CSS_STAGE, "MenSelchrWifi00Button12", {"FFA", "TEAMS", "TEAMS", "RANDOM", "RANDOM"}, 1 << 1 | 1 << 3,
          1 << 3 | 1 << 4},
     };

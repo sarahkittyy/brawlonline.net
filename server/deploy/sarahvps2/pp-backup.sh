@@ -26,8 +26,8 @@ mv "$tmp" "$out"
 find "$dir" -maxdepth 1 -name 'pp-*.dump' -mtime +"$((keep - 1))" -print -delete
 find "$dir" -maxdepth 1 -name '.pp-*.partial' -mmin +60 -delete
 
-# Of those, one dump per two days (Sarah's board, 2026-12-04: "we also probably
-# only need to keep at most one backup every 2 days for 2 weeks"): the newest in
+# Of those, one dump per two days (2026-12-04: at most one backup every 2 days
+# for 2 weeks): the newest in
 # each two-day window (UTC, counted from the epoch). Dumps under a day old are
 # all kept, so one pp-release or a by-hand run takes before a change is still
 # there for a day after the next nightly.

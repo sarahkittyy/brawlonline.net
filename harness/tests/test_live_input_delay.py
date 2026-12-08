@@ -1,5 +1,5 @@
-"""The launcher's Input Delay, changed while the game runs (the user's, 2026-10-20: "just being able
-to use the launcher option while dolphin is open", everywhere: Play's modes and Other Games rooms).
+"""The launcher's Input Delay, changed while the game runs (2026-10-20: the launcher's option while Dolphin is
+open, everywhere: Play's modes and Other Games rooms).
 
 The launcher writes ``input-delay.json`` (``{version, id, inputDelay, createdAt}``) into Dolphin's
 online folder; the rooms thread takes it within half a second, keeps the setting and hands it to the

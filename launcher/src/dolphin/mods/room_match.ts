@@ -33,8 +33,7 @@ export type RoomMatch = {
    * SD card: joined with that disc alone (the launcher adds it as its own game, `ModsManager`). */
   discOnly?: boolean;
   /** The player's games that can join the room, `build` first: every game on its disc with a
-   * card as the room's (the room list's "Joins with" menu; Sarah's board, 2026-11-01: "we
-   * should also probably have an option to pick which brawl mod to join with anyway"). */
+   * card as the room's (the room list's "Joins with" menu, 2026-11-01: the player picks which Brawl mod joins). */
   choices: ModBuild[];
   /** `build` is surely the room's game: the player picked it, or it is the room's mod (the same
    * launcher) or has the room's card, or it is the only one. Otherwise Join asks first. */
@@ -95,7 +94,7 @@ export function matchRoom(
   const chosen = chosenId ? sameDisc.find((b) => b.id === chosenId && sdOf(b) !== "wrong") : undefined;
   // A room of the plain disc, and the player's games on it all have a card or a launcher (Brawl
   // Online's P+ is on every player's Brawl disc): its disc alone plays the room, no card to turn
-  // off by hand (Sarah's board, 2026-10-30: "if there's no sd card, can't we just turn it off?").
+  // off by hand (2026-10-30).
   if (!chosen && best && !roomCard && best.hash !== room.hash && discAlone?.(room.disc) === room.hash) {
     return {
       build: best,

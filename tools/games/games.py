@@ -272,8 +272,7 @@ def card_chunks(folder: Path):
 #
 # card.index cuts the card into 64 KiB chunks from its first byte, and no two releases of a mod share one: a card
 # made again starts its files elsewhere (Raturdays 1.1.1 and 1.2.0 BETA: 0 of 76,788 chunks). So a release is also
-# described by its files (Sarah's board, 2026-12-07: "could we diff by files on the sd card or something, rather than
-# blocks in a specific order?"). Each file of the card is cut into 1 MiB pieces from its own first byte, wherever it
+# described by its files. Each file of the card is cut into 1 MiB pieces from its own first byte, wherever it
 # is on the card; whatever no file holds (the FAT, the folders, free space, the ends of files' last clusters) is cut
 # along the card's 64 KiB boundaries. A piece is named by the hash of its bytes, and is where the card has it (its
 # runs; a file in clusters here and there is several). Between those two releases 9,377 of 10,461 files are the

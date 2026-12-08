@@ -70,7 +70,7 @@
 }
 
 /* A room's row: its name, players and Join on the top line, the host and game under it, then one line of
-   chips (Sarah's board: the rows were chunky, the count and Join each kept a column the whole row's height). */
+   chips (the rows were chunky: the count and Join each kept a column the whole row's height). */
 .roomRow {
   all: unset;
   box-sizing: border-box;
@@ -971,7 +971,7 @@
   border: none;
 }
 
-/* Just wide enough for a room code (Sarah's board, 2026-12-04: "it doesnt need to be that big"). */
+/* Just wide enough for a room code. */
 .codeBox > div {
   width: 76px;
 }

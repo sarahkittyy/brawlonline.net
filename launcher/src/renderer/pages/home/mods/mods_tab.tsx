@@ -122,8 +122,7 @@ export const ModsTab = React.memo(function ModsTab() {
   // The game whose save is being read: an answer for another one (opened before) is dropped.
   const saveFor = useRef<string | null>(null);
   // The page is open: a Play that downloads first starts its room only if the player is still here once the
-  // download is whole (Sarah's board, 2026-12-02: "the download should probably continue when you leave and come
-  // back, but the play should not").
+  // download is whole (the download goes on when the player leaves and comes back, the Play does not).
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -266,7 +265,7 @@ export const ModsTab = React.memo(function ModsTab() {
     async (build: ModBuild, run: () => Promise<void>) => {
       setError(null);
       // A file the player picked that is gone (moved, renamed): the game's edit window, that field red, to pick it
-      // again (Sarah's board, 2026-12-02), not a line over the page.
+      // again, not a line over the page.
       const files = build.builtIn ? null : await checkFiles(build);
       if (files && files.missing.length > 0) {
         openEdit(files.build, undefined, files.missing);
@@ -372,7 +371,7 @@ export const ModsTab = React.memo(function ModsTab() {
 
   /**
    * Create room: the player's own room of the game, after its download if it needs one. Other games are rooms only
-   * (Sarah's board, 2026-12-07: "i'd drop the play. just rooms only for other games"): no search of rooms any more.
+   * (2026-12-07): no search of rooms any more.
    */
   const createRoom = async (item: GameItem, isPublic: boolean) => {
     if (starting) {
@@ -410,7 +409,7 @@ export const ModsTab = React.memo(function ModsTab() {
   };
 
   /**
-   * "Play offline" (the games sidebar's right click; Sarah's board, 2026-12-02): the game alone, nothing online, so no
+   * "Play offline" (the games sidebar's right click): the game alone, nothing online, so no
    * login. Project+ is the Play offline of the sidebar's Play (P+'s own card and save); any other game plays on its
    * rooms' save (mods_manager.ts playOffline), what is here as it is, a catalog game not here downloaded first.
    */

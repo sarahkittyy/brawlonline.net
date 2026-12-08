@@ -2,8 +2,7 @@ import type { MatchHistoryItem } from "@/services/backend/types";
 
 /**
  * A Match history row: one match, a room's best-of set, or a room's single games played back to back by the same
- * players (bug report #387, Sarah's board: "games where the players are the same for many runs in a row, like, no one
- * joins in or leaves or anything"; "actual room sets, like bo3/5/7 should stay separate"). Either shows as one row
+ * players, nobody joining or leaving (bug report #387; a room's best-of set stays its own row). Either shows as one row
  * like a set: each player's wins added up, the first game's time, every game's replays.
  */
 export type MatchHistoryRow = MatchHistoryItem & {

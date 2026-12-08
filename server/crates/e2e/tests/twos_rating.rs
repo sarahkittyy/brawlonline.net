@@ -130,8 +130,8 @@ async fn twos_games_move_the_hidden_rating_once_each() {
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM twos_rated_games").fetch_one(&stack.pool).await.unwrap();
     assert_eq!(n, 2);
 
-    // The match history (Sarah's board, 2026-11-03: "can we add a 2v2 filter to the match history
-    // page?"): the match under `twos` and `all`, not under Unranked; its two rated games, and each
+    // The match history's 2v2 filter (2026-11-03): the match under `twos` and `all`, not under
+    // Unranked; its two rated games, and each
     // player's wins (Ben left game 2 with stocks: his team's win is not his).
     let (st, body) = stack.get("/v1/me/matches?mode=twos", Some(&sessions[0])).await;
     assert_eq!(st, 200, "{body}");

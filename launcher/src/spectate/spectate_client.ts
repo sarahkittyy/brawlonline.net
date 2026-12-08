@@ -300,7 +300,7 @@ export class SpectateClient {
       // Auto play overrides "Close Dolphin after a spectated game ends" (the user, 2026-10-13).
       closeOnEnd: this.deps.closeOnEnd() && !autoPlay,
       // At the stream's end Dolphin counts down "Next game in N s." (its X stays, clip mode holds it), then says
-      // `next` (Sarah's board, 2026-11-20: "we wouldn't want the user to be dragged away while they're clipping").
+      // `next` (2026-11-20: a player who is clipping is not dragged away).
       autoPlay: autoPlay || undefined,
       banner: this.state.waitingForGame ? "Waiting for the next live game..." : undefined,
     };

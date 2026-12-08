@@ -1,6 +1,6 @@
 """A Wii controller's input in P+'s online games is read by Dolphin at the loop top (the host decode
-of Wii controllers, Gprb::WiiHostDecodeRead; the user's, 2026-11-30: "i feel like the wiimote and
-classic and nunchuck controllers also need this improvement").
+of Wii controllers, Gprb::WiiHostDecodeRead; 2026-11-30: the Wii Remote, Classic Controller and
+Nunchuk get the same improvement as GameCube controllers).
 
 The decode writes the buttons, sticks and triggers the game's own pad code would make of the Wii
 Remote's report, so this holds every control of each controller type in an Unranked match and

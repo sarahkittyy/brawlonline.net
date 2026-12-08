@@ -214,9 +214,9 @@ namespace SpecialBox {
         *(float*)(a + 0x1C) = rate;
     }
 
-    // P+'s OK button under the box hides nothing but the footer, where the stamina type is (Sarah's
-    // board, 2026-10-27: "remove the OK button, as it serves no purpose and hides the stamina mode
-    // blast zone setting beneath"): its nodes (okN, ok, okbase1, okbase2) in our copy of the frame's
+    // P+'s OK button under the box hides nothing but the footer, where the stamina type is
+    // (2026-10-27: it did nothing and hid the stamina mode's blast zone setting): its nodes (okN,
+    // ok, okbase1, okbase2) in our copy of the frame's
     // MDL0 made invisible (ResNodeData +0x14 flags, 0x100 visible) and scaled to nothing (+0x20),
     // before the model is made. The cursor never goes to it (input).
     static void hideOkButton(u8* brres, u32 size)
@@ -356,8 +356,8 @@ namespace SpecialBox {
     static void frames()
     {
         // The rows' models: STAMINA..STATUS 0003..0007, then GRAVITY 0010, SPEED 0008, OTHER 0009
-        // (P+'s box has them in that order on screen; Sarah's board, 2026-10-27: "the gravity setting
-        // controls speed, speed controls other, and other controls gravity" with 0008-0010 in order).
+        // (P+'s box has them in that order on screen; 2026-10-27: with 0008-0010 in order, the
+        // GRAVITY row changed speed, SPEED other and OTHER gravity).
         static const int ROW_MODEL[8] = {2, 3, 4, 5, 6, 9, 7, 8};
         for (int r = 0; r < 8; r++) {
             u8* o = s.obj[ROW_MODEL[r]];

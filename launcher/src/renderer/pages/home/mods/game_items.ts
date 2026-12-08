@@ -32,16 +32,15 @@ export type GameItem = {
   pplus: boolean;
   /**
    * What Play matches rooms on: this very release of the game (its build and its card). A catalog game's is the
-   * catalog's release, so a search never meets another release (Sarah's board, 2026-12-02: "we should only match
-   * people with builds on their exact version"). Absent while it is not known (a game not checked yet).
+   * catalog's release, so a search never meets another release (players are matched only on their exact build).
+   * Absent while it is not known (a game not checked yet).
    */
   search?: SearchIdentity;
   /** A game whose files were on this computer and are gone: Play downloads it again. */
   missing?: boolean;
   /**
    * Players waiting alone in a public room of exactly this release (what a search would meet), and the other
-   * players in its public rooms: one player is never both (Sarah's board, 2026-12-02: "1 in queue · 1 in game" for
-   * a lone host).
+   * players in its public rooms: one player is never both (a lone host is not counted twice).
    */
   inQueue: number;
   inGame: number;
@@ -98,8 +97,7 @@ export type RoomMod = { entry?: GameEntry; art?: Art; by: "card" | "launcher" };
  * The mod a public room plays, as the catalog knows it: by its card (a catalog game's root, or an `icons` rule's),
  * else by its launcher file. A room does not say its launcher, but its build hash is its disc, its launcher and
  * whether it has a card (build_hash.ts), not the card's contents: a host who changed a few files of Cobalt's card
- * still plays Cobalt (Sarah's board, 2026-12-02: "if they're using, like, cobalt but with a few changes, we
- * automatically know it's cobalt"). A launcher the catalog gives to two mods (REX's offline one, which REX Raturdays
+ * still plays Cobalt (a Cobalt with a few changes is still known as Cobalt). A launcher the catalog gives to two mods (REX's offline one, which REX Raturdays
  * TE boots with too) tells the mod its rule without a card names, else none.
  */
 export function roomMod(
@@ -141,13 +139,13 @@ export function roomMod(
 
 /**
  * The game of the list a public room is of, and whether that game can join it: its players count for that game
- * (Sarah's board, 2026-12-02: "player count should show even when the game isn't downloaded"), and it gives the
+ * (the player count shows even when the game isn't downloaded), and it gives the
  * room its picture. A catalog game by its card, on this computer or not. Else the player's game that is the room's
  * mod: its launcher on the disc (the room's build hash) or the room's card, or the one the player picked for it.
  * Else a catalog game by its launcher (`roomMod`). Else the player's game of the same title on another disc (the one
  * to fix), when that is surely the room's game: a disc alone, or the same launcher. Never a guess among the
- * player's mods on the disc: a room of a mod they lack is not their REX (Sarah's board, 2026-12-02: "these all
- * say rex lol"), and the two built-in games only for a room that is exactly theirs.
+ * player's mods on the disc: a room of a mod they lack is not their REX (every such room had shown as REX), and the
+ * two built-in games only for a room that is exactly theirs.
  */
 export function roomGame(room: PublicModRoom, input: RoomGameInput): { key: string; joinable: boolean } | null {
   const mod = roomMod(room, input.entries, input.icons, input.catalogDisc);
@@ -253,7 +251,7 @@ export function buildGameItems(input: {
   // A game the player added themselves. By its card first: a catalog game's card is that game (their own copy of
   // it), and so is a card the catalog's `icons` name. Then by its launcher file: the `icons`' rule for it, else the
   // catalog game with the same launcher. The card first, because two mods can boot with the same file (REX
-  // Raturdays TE and REX's offline build; Sarah's board, 2026-12-02: "raturdays thumbnail is not the one i gave").
+  // Raturdays TE and REX's offline build, which had shown the wrong picture for Raturdays).
   const cardArt = new Map<string, Art>();
   const launcherArt = new Map<string, Art>();
   for (const e of games?.games ?? []) {
@@ -278,8 +276,7 @@ export function buildGameItems(input: {
     (build.parts?.launcher ? launcherArt.get(build.parts.launcher) : undefined);
   // A game the player added that is a catalog game file for file (its card and launcher are the catalog's) is that
   // game: one row, the catalog's, which downloads it (from that copy, while its files are there) and is never
-  // edited (Sarah's board, 2026-12-02: "it's the built in rex raturdays ... i'd rather just redownload it, i don't
-  // know why it's letting me edit a built-in mod"). A copy with any other card or launcher is the player's own.
+  // edited (a built-in mod is downloaded again, never edited). A copy with any other card or launcher is the player's own.
   const isCatalogCopy = (build: ModBuild) =>
     !build.builtIn &&
     !build.catalogId &&
@@ -327,7 +324,7 @@ export function buildGameItems(input: {
     const key = buildKey(build);
     seen.add(key);
     // Project+ too: its Play here is a whole-machine room, so only the players of those count, not Unranked's
-    // (Sarah's board, 2026-12-02: "this shouldn't queue you into unranked ... count only whole machine players").
+    // (it never queues into Unranked; only whole-machine players count).
     const live = playing(key);
     const art = entry?.game.art ?? ownArt(build);
     const search = ids.get(key);
@@ -377,8 +374,8 @@ export function buildGameItems(input: {
 export const playersOf = (item: GameItem) => item.inQueue + item.inGame;
 
 /**
- * Starred games first, always; then the games on this computer before the ones that are not (Sarah's board,
- * 2026-12-02: "i think not-installed mods should go at the bottom of the list"); then by the order picked. Equal
+ * Starred games first, always; then the games on this computer before the ones that are not; then by the order
+ * picked. Equal
  * games keep the list's own order.
  */
 export function sortGameItems(items: GameItem[], order: GameOrder): GameItem[] {
@@ -411,8 +408,7 @@ export function needsDownload(item: GameItem): "install" | "update" | null {
 }
 
 /**
- * The public room a search of this game joins (Sarah's board, 2026-12-02: "play should only join rooms with 1
- * player"): one of exactly its release where one player waits and a seat is free, another search's first (Play's
+ * The public room a search of this game joins (only rooms with one player): one of exactly its release where one player waits and a seat is free, another search's first (Play's
  * rooms are for two); null when there is none (the search opens a room and waits in the game).
  */
 export function roomToJoin(

@@ -316,8 +316,7 @@ const ProfileActions = ({ profile, onDone }: { profile: PlayerProfile; onDone: (
 
 /**
  * The buttons themselves (also the stories'): Invite to game and Message a pair of main buttons, and Ignore user quiet
- * and grey on the web link's row, as the player's own Switch account and Log out (Sarah's board: "these buttons at
- * the bottom are ugly"). The icons are the right-click menu's.
+ * and grey on the web link's row, as the player's own Switch account and Log out. The icons are the right-click menu's.
  */
 export const ProfileButtons = ({
   ignored,

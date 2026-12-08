@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "launcher" / "node_modules" / "flag-icons" / "country.json"
 
-# Sarah's board, 2026-11-09: "United States of America should just be United States".
+# Shorter names than the list's (2026-11-09), e.g. "United States" for "United States of America".
 SHORT_NAMES = {
     "us": "United States",
     "cd": "DR Congo",

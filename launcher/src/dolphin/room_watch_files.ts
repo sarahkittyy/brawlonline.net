@@ -1,6 +1,5 @@
 /**
- * Room watch's clips (Online/RoomWatch.h; Sarah's board, 2026-11-26: "it should be in room watch, along with
- * render"). A player sitting out in a room watches the room's game in their own netplay game (Dolphin or
+ * Room watch's clips (Online/RoomWatch.h; 2026-11-26, with Render). A player sitting out in a room watches the room's game in their own netplay game (Dolphin or
  * EmissaryRecomp), whose seek bar has Clip, "Save as highlight" and Render as the playback Dolphin's has. The game
  * keeps a clipped game in `<Online>/RoomWatch/<uid>.brep` (a game nobody clipped is never written) and says what was
  * clipped in `<Online>/room-watch-clips.json`:

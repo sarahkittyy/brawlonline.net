@@ -1882,7 +1882,7 @@ def test_room_pair_whose_session_never_connects(backend: OnlineBackend, dolphin:
     """Prod, 2026-12-07 (room WZBV, a 2v2 of four): every player's connect worked, but the
     sessions of P2 and P4 never heard each other. After 20 s each gave up ("Could not connect to
     players"), back on the room's CSS, while P1 and P3, who heard everyone, played the match on
-    without them ("we got into separate lobbies"). Here four games, P2 and P4 dropping each other's
+    without them, as if in separate lobbies. Here four games, P2 and P4 dropping each other's
     session datagrams only (PPR_GPRB_TEST_BLOCK_PORTS): no one plays the match (P2 and P4 never
     leave the CSS: one of them used to play it alone, unsynced), everyone is back on the room's CSS
     with the room waiting, P2 and P4 told whom they could not reach."""

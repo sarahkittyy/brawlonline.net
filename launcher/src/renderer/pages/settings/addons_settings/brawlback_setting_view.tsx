@@ -220,8 +220,7 @@ export const BrawlbackSettingView = ({
         )}
 
         {/* The card's own settings at the left; the match settings in a column at the right, under Disconnect
-            (Sarah's board, 2026-12-04: "let's add the delay, buffer frames, and max ping from the original brawlback
-            launcher here, on the right, under disconnect."). */}
+            (Sarah's board, 2026-12-04: the delay, buffer frames and max ping of Brawlback's own launcher). */}
         <div className={styles.body}>
           <div className={styles.main}>
             {signedIn && (
@@ -254,15 +253,15 @@ export const BrawlbackSettingView = ({
               </div>
             )}
 
-            {/* The card's switches together, above its buttons (Sarah's board, 2026-12-02: "put these switches next to
-            eachother instead of the button being in the middle"). */}
+            {/* The card's switches together, above its buttons, not split by the button (Sarah's board,
+            2026-12-02). */}
             {done && (
               <div className={styles.toggle} data-testid="brawlback-crossplay">
                 <Toggle value={crossplay} onChange={onCrossplay} label={Messages.crossplay()} />
               </div>
             )}
-            {/* In every state: Home's button shows before an account is connected too (Sarah's board, 2026-12-02: "add a
-            switch on the addons to hide the brawlback button. "Hide Brawlback on homepage.", default off."). */}
+            {/* In every state: Home's button shows before an account is connected too, unless the card's
+            "Hide Brawlback on homepage." switch (default off) hides it (Sarah's board, 2026-12-02). */}
             <div className={styles.toggle} data-testid="brawlback-hide-home">
               <Toggle value={hideOnHome} onChange={onHideOnHome} label={Messages.hideOnHome()} />
             </div>

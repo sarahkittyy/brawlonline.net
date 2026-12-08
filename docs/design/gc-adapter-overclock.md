@@ -1,9 +1,9 @@
 # GameCube adapter overclock (research, 2026-11-24)
 
-Status: research only, nothing built. Sarah's board: "investigate online for the commonly
-recommended / posted about methods to overclock your GCC adapter ... see what it would take to
-integrate it directly into our launcher / installer. it'd have to be optional but visible,
-available to fresh installs but also as a one click setup and verification thing in the launcher".
+Status: research only, nothing built. The question: what the commonly recommended methods to
+overclock a GameCube controller adapter are, and what it would take to build one into the launcher
+or installer: optional but visible, offered on fresh installs and as a one-click setup and check in
+the launcher.
 
 ## What players do now
 
@@ -82,7 +82,7 @@ The guide's pain points come from old builds and no longer apply to the driver w
    The states: no adapter seen / no driver (install it: the launcher doesn't run
    gc-driver-install.exe today) / already 1000 Hz natively / overclocked, measured N Hz, undo /
    125 Hz, overclock / overclocked but still low (Mayflash firmware, hub, clone). The button gives
-   one UAC prompt. To make it "visible", the row could be pointed to when the launcher sees a
+   one UAC prompt. To make it visible, the row could be pointed to when the launcher sees a
    125 Hz adapter (Dolphin's reading or the helper's). On macOS and Linux the row shows the rate
    and links the guides. All wording would be Sarah's.
 5. **Testing**: on Sarah's GC Pocket+, *down*clock to 250 Hz (README: if the rate drops, the

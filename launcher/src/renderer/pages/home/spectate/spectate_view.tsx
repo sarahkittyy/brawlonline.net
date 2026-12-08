@@ -72,19 +72,17 @@ export type SpectateViewProps = {
    * on top and the logo beside their names. */
   streams?: readonly TwitchStream[];
   /** At the Twitch row's right: Connect account, for a player who hasn't connected theirs. With it the row shows
-   * without streams too, its heading only (Sarah's board: "weird that the twitch "connect account" button usually on
-   * spectate doesn't show when there's no streams. i think it should be there, somewhere"). */
+   * without streams too, its heading only (so Connect account is there even when no one streams). */
   twitchAction?: React.ReactNode;
-  /** The Twitch row collapsed by the arrow left of its logo: only its heading shows (Sarah's board: "collapsed it just
-   * shows twitch and nothing else"). */
+  /** The Twitch row collapsed by the arrow left of its logo: only its heading shows. */
   twitchCollapsed?: boolean;
   onTwitchCollapsedChange?: (collapsed: boolean) => void;
 };
 
 /**
  * The time now (ms), for the games' clocks only: the rows don't take it, so a second's tick redraws the clocks and
- * not every row with its tooltips (Sarah's board: "the spectate list feels sluggish to scroll down"; with ~100 live
- * games each tick re-rendered all of them, a 40-70 ms frame every second while scrolling).
+ * not every row with its tooltips (the list scrolled sluggishly: with ~100 live games each tick re-rendered all of
+ * them, a 40-70 ms frame every second while scrolling).
  */
 const NowContext = React.createContext(0);
 
@@ -208,8 +206,8 @@ export const SpectateView = ({
   // The search filters the list only: the featured game and the Twitch row stay as they are (Sarah's board).
   const featured = showFeatured && state.kind === "ready" ? pickFeatured(state.games, uid) : null;
   const watchedId = watching && watching.status !== "idle" && watching.status !== "error" ? watching.stream : null;
-  // With the Twitch row's cards showing, the featured game is a card beside them, one band for both (Sarah's board:
-  // "there is so little room for the live games at the bottom"); else the wide box under the row's heading.
+  // With the Twitch row's cards showing, the featured game is a card beside them, one band for both (so the live
+  // games below keep their room); else the wide box under the row's heading.
   const twitchCards = streams.length > 0 && !twitchCollapsed;
   const twitchRow = (streams.length > 0 || twitchAction) && renderTwitchRow();
   const featuredGame = featured && (
@@ -262,9 +260,7 @@ export const SpectateView = ({
             </>
           )}
           {/* The list's own bar, under the Twitch row and the featured game, with its search and sort; it stays at the
-            top while the page scrolls, so the list gets the page (Sarah's board: "the sort and search features should
-            be below the stream + featured game, and maybe we should bring the "Live Games" header back-- we can make
-            it thinner than it used to be"). */}
+            top while the page scrolls, so the list gets the page. */}
           <div className={styles.bar}>
             <h2 className={styles.barHeading}>{Messages.liveGames()}</h2>
             {state.kind === "ready" && renderListControls()}
@@ -305,8 +301,7 @@ export const SpectateView = ({
           <h2 className={clsx(styles.heading, streams.length > 0 && styles.headingBeforeCount)}>
             {TwitchMessages.twitch()}
           </h2>
-          {/* How many are live, in a bubble after the heading, collapsed too (Sarah's board: "there should be a
-              number here in a little bubble or something so it shows how many streams are running"). */}
+          {/* How many are live, in a bubble after the heading, collapsed too. */}
           {streams.length > 0 && (
             <span className={styles.streamCount} data-testid="twitch-count">
               {streams.length}

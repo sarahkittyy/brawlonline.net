@@ -142,8 +142,8 @@ export const PublicRooms = React.memo(function PublicRooms({
         }
       }
     }
-    // The rooms one can join first, every game's mixed; full rooms below all the others (Sarah's board, 2026-12-07:
-    // "we probably want full rooms below all other rooms of all other games"); each kind in the server's order.
+    // The rooms one can join first, every game's mixed; full rooms below all the others, of every game (2026-12-07);
+    // each kind in the server's order.
     const rank = (r: PublicRoom) => (!r.joinable ? 2 : r.status === "in-game" ? 1 : 0);
     rooms = rooms
       .map((room, at) => ({ room, at }))

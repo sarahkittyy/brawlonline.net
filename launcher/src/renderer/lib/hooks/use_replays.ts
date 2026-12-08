@@ -11,8 +11,8 @@ import { buildReplayFilters, useReplayFilter } from "./use_replay_filter";
 const REPLAY_BATCH_SIZE = 50;
 
 /**
- * The folder the replay browser starts on: the replay folder itself, with every month's folder in it (Sarah's board:
- * "folder in replays should default to the main parent folder with everything"). A folder picked stays for the session.
+ * The folder the replay browser starts on: the replay folder itself, with every month's folder in it. A folder picked
+ * stays for the session.
  */
 const getInitialFolder = (): string => useSettings.getState().settings.rootSlpPath;
 

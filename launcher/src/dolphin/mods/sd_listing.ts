@@ -1,7 +1,7 @@
 /**
  * An Other Games room's SD card, asked about before Dolphin starts (docs/design/brawl-mods.md
- * §6.5; the user's, 2026-10-19: "it needs to be in the launcher, before ever starting dolphin",
- * with the files and the size that differ). A host's launcher puts its card's listing (the
+ * §6.5; 2026-10-19: in the launcher, before Dolphin ever starts, with the files and the size that
+ * differ). A host's launcher puts its card's listing (the
  * manifest: a hash per 64 KiB chunk; and the card's files) on the accounts server when it hosts
  * (`DolphinTool sdhash --listing`). A joiner's launcher fetches it by the room's card root and
  * compares it with its own card (`DolphinTool sdcompare`, the session's own rule), then asks.

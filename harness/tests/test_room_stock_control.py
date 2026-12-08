@@ -452,7 +452,7 @@ HANDICAP_BOX, HP_BOX = "MenSelchrChandicap4_TopN", "MenSelchrChp4_TopN"
 
 
 def test_stamina_hp_box_counts_to_990(game: Game) -> None:
-    """Sarah's board, 2026-10-29: "hp x10 at 990 visually says 30". The room CSS's areas are made
+    """Board, 2026-10-29: HP x10 at 990 showed 30. The room CSS's areas are made
     before its stamina is known, with P+'s STOCKS box, whose count goes to 30; with stamina each
     area's box is now Brawl's own HP box (as the Special Brawl CSS started in stamina makes it),
     which shows the HP itself up to 1000. We pick 990 (99 on Brawl's list), alice is ready with

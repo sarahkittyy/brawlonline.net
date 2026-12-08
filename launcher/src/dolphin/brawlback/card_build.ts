@@ -1,6 +1,5 @@
-// Brawlback's SD card built on this computer instead of downloaded whole (Sarah's board,
-// 2026-12-01, watching "SD card · Downloading 1.2 GB / 1.8 GB": "why am i downloading an sd card?
-// can't i build it locally?").
+// Brawlback's SD card built on this computer instead of downloaded whole (2026-12-01: it was a
+// 1.8 GB download of a card the player mostly has already).
 //
 // Brawlback wants Project+'s sd.raw byte for byte. The player has that card already, as the
 // launcher's own Project+ card, but the launcher and the game have written to theirs since: a card

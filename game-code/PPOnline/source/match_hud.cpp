@@ -238,9 +238,8 @@ namespace MatchHud {
     }
     static const float NAME_MAX_W = 130.0f;   // four panels are about 147 apart: a gap between names
     static const float NAME_TOP = 449.0f;
-    // 0.45 of the system font (0.55 until 2026-10-23; Sarah: "is there a smaller font we can use
-    // for the usernames below the players in the vod, that's still readable even at 480? like
-    // slippi's looks a lot cleaner"). The game's other resident fonts (kinds 2 and 7) are bolder or
+    // 0.45 of the system font (0.55 until 2026-10-23: smaller and cleaner, as Slippi's, and still
+    // readable in a 480p replay). The game's other resident fonts (kinds 2 and 7) are bolder or
     // miss glyphs; the system font at 0.45 still reads in a 480p render (1x internal resolution).
     static const float NAME_SCALE = 0.45f;
 
@@ -302,14 +301,10 @@ namespace MatchHud {
     }
 
     // ---- Unranked's quit hint, drawn as the pause screen's top -----------------------------------
-    // Sarah's board, 2026-11-22 (card 748; first asked on bug #290's card, 2026-11-14: "get the full
-    // start-menu UI to show up on the screen instead of the placeholder text ... it wouldn't actually
-    // affect the camera or allow controls ... it would basically be drawing only the pause menu hud
-    // overlay"; then "we can hide all the camera controls and just have it be the START + LRASTART
-    // thing at the top", and "make sure the camera controls graphic is gone no matter what
-    // controller they're using, so it's only the L+R+A+START equivalent and START button
-    // equivalent for that controller"). The hint is the pause screen's own top for the player's
-    // controller, from the pictures the pause screen draws it with, where it draws them: "Quit:"
+    // Card 748, 2026-11-22 (first asked on bug #290's card, 2026-11-14): the pause screen's own HUD
+    // in place of the placeholder text, drawn only (no camera, no controls), with the camera
+    // controls graphic gone on every controller, so only its START and L+R+A+START. The hint is the
+    // pause screen's own top for the player's controller, from the pictures the pause screen draws it with, where it draws them: "Quit:"
     // and that controller's quit buttons at the top left, "Back:" and its START (PLUS on a Wii
     // Remote or Classic Controller) at the top right. GameCube: L + R + A + START; Classic
     // Controller: L + R + a + PLUS; Wii Remote alone: B + 1 + 2 + PLUS; with a Nunchuk: Z + B + 1 +
@@ -694,9 +689,8 @@ namespace MatchHud {
         quad(-8.0f, -8.0f, SCREEN_W + 8.0f, SCREEN_H + 8.0f, alpha);   // black, this alpha
     }
 
-    // A 2v2 party's pair room's banner (OnlineMatch::pairRoomLine; Sarah's, 2026-11-03: "definitely
-    // will also want the banner back"), as the waiting room's own (Brawl's banner there, which
-    // only the room's operator has): a dark band across the screen, the line moving through it
+    // A 2v2 party's pair room's banner (OnlineMatch::pairRoomLine; 2026-11-03), as the waiting room's
+    // own (Brawl's banner there, which only the room's operator has): a dark band across the screen, the line moving through it
     // from right to left and coming round again. Drawn only, by the frame hook: nothing of it is
     // in the game's state. Its place follows the match's game frame, so a rollback's frames run
     // again move it as they did the first time.
@@ -726,8 +720,7 @@ namespace MatchHud {
     // tag model shows for the whole match. Dolphin's default
     // shader mode leaves out a draw whose shader is still compiling ("Skip Drawing"), so with
     // those shaders not cached yet (a first run, a new Dolphin, every harness instance) the tag
-    // came out as an empty grey box for the whole match, offline too (Sarah: "oftentimes the
-    // 'skip drawing' thing makes the tags not show up in the first game. it's a known bug").
+    // came out as an empty grey box for the whole match, offline too.
     // Around the call the plugin sets a BP register no GX code uses (0x7F, BPMEM_NO_SKIP_DRAWS in
     // Dolphin's BPMemory.h) through the FIFO, so it reaches Dolphin's GPU thread in order with
     // the tag's own draws: while it holds NO_SKIP_DRAWS_ON, Dolphin compiles a missing shader
@@ -755,9 +748,8 @@ namespace MatchHud {
         writeBP(BP_NO_SKIP_DRAWS, 0);
     }
 
-    // Ranked's ping check popup over the CSS (OnlineMenu::pingPopup; bug report #226, Sarah's
-    // board 2026-11-05: "a popup would be nice ... just 'Play anyway?'"): the screen dimmed, a box
-    // with the round trip in a dark red band (P+'s red), "Play anyway?" with the seconds left and
+    // Ranked's ping check popup over the CSS (OnlineMenu::pingPopup; bug report #226, 2026-11-05):
+    // the screen dimmed, a box with the round trip in a dark red band (P+'s red), "Play anyway?" with the seconds left and
     // PLAY / CANCEL, the cursor's button red; once this player has answered, the line instead
     // (waiting for the other player, or how it ended). Drawn only: online_menu.cpp takes the
     // controllers while it is up.

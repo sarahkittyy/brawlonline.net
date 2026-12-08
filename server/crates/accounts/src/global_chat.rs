@@ -3,11 +3,10 @@
 //! sent with `POST /v1/social/chat` and delivered on every launcher's social stream as
 //! `chat {line}`; `chat-delete {id}` takes one back. The hub ([`crate::social::SocialHub`]) keeps
 //! the last [`CHAT_HISTORY`] lines for a new stream's `welcome`; `global_chat_lines` keeps every
-//! line a week (Sarah: "we should not store endless chat history, but we should store maybe the
-//! last week"), for moderation and for `GET /v1/social/chat?before=`, which a launcher reads as
-//! its player scrolls up.
+//! line a week (no endless history), for moderation and for `GET /v1/social/chat?before=`, which
+//! a launcher reads as its player scrolls up.
 //!
-//! Moderation (Sarah's board, 2026-12-02):
+//! Moderation (2026-12-02):
 //! - Every line goes through the name filter ([`crate::slur_filter`], [`What::ChatMessage`])
 //!   before anyone sees it, for at most [`FILTER_WAIT`]. A flagged line goes nowhere and the
 //!   author's launcher drops it too (`422 filtered`). When the model is slower than that, the
@@ -17,7 +16,7 @@
 //!   launcher gets their lines.
 //! - An admin deletes any line (`DELETE /v1/admin/chat/{id}`): it disappears for everyone. So does
 //!   a Discord moderator, by deleting the line's message in #logs (the bot calls the same endpoint,
-//!   Sarah's board, 2026-12-04).
+//!   2026-12-04).
 
 use std::time::{Duration, Instant};
 
@@ -231,8 +230,8 @@ pub struct ReportBody {
     pub reason: String,
 }
 
-/// `POST /v1/social/chat/{id}/report {reason?}` → 204: a player reports a line (Sarah's board,
-/// 2026-12-04: "report message ... for global chat and in-launcher dms. goes to chat reports").
+/// `POST /v1/social/chat/{id}/report {reason?}` → 204: a player reports a line (2026-12-04;
+/// DMs have their own report, both go to the board's Chat reports).
 /// Stored in `chat_reports` as group `global-chat`, the line with up to
 /// [`crate::live::REPORT_CONTEXT`] lines everyone saw before it, from accounts' own copy (so every
 /// line counts as verified, as for spectator chat), named "name (code): text"; `admin

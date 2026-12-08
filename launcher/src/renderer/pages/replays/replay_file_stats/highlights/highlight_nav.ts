@@ -11,8 +11,8 @@
  * it, and Dolphin's count and stars follow it at once.
  *
  * The Replays tab's replays are a list too (`REPLAY_LIST`, its folder as filtered and sorted, a
- * replay an entry): Dolphin shows "12/340  << >>" (the user, 2026-10-24: "replays should get those
- * buttons too, just two of them, for next and previous replay, and count of all replays").
+ * replay an entry): Dolphin shows "12/340  << >>" (2026-10-24: two buttons, the next and previous replay, and
+ * the count of all replays).
  *
  * The store lives as long as the launcher's window, so the buttons work with the Highlights page
  * closed: `useHighlightNavigation` (highlight_playlist.ts, mounted once in app/create.tsx) answers

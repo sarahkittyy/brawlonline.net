@@ -4,11 +4,9 @@ Branch `every-game` (worktree `D:\code\eg-wt`). Mockups: `run/design/game-chips/
 picks). Base: PR #87 (AlephZeroChill, contains #59) merged unchanged, card 1267's research
 (`docs/design/plugin-every-build.md`), then this.
 
-Sarah's words (2026-12-06): "go full steam ahead and impress me. do a full thorough implementation of all
-these features. the user UX comes first. get the plugins working for all of these games-- remember all of
-the features the plugin provides. replays, spectating, leaderboard, ranked, stage picking, stage layout,
-etc. it either all needs to work, or those non-working parts need to be unavailable for those games, so you
-don't get confused." And: "be sure to test on windows, linux, and mac".
+The goal: every feature the plugin provides (replays, spectating, leaderboard, Ranked, stage picking, stage
+layout) works in every game, or is unavailable for a game where it does not; the player's UX first; tested on
+Windows, Linux and macOS.
 
 ## 1. The model: the game is a filter, not a place
 
@@ -21,8 +19,7 @@ don't get confused." And: "be sure to test on windows, linux, and mac".
   - **Machine games**: everything else (whole-machine rollback, `docs/design/brawl-mods.md`): lobbies
     (rooms) and Play (the client-side search of `play-anything.md`).
 - **What a game can do** (`capabilities`) comes from its kind and its games-table entry (`modes`), never
-  from its name. A feature a game cannot do is not shown for it (Sarah: "those non-working parts need to be
-  unavailable for those games").
+  from its name. A feature a game cannot do is not shown for it.
 - **Chips** are the player's starred games (the same stars as the library's). The **ticked** chips are the
   filter: Home's searches and rooms, the Leaderboard (one at a time), Match history, Spectate.
   - One ticked game: the launcher takes its look and name ("REX Online"), its Launch, its ladder, its rooms
@@ -44,7 +41,7 @@ Syringe, no P+ codes) is a machine game.
 
 | | Project+ | Cobalt X 1.34, REX 0½ HF1, REX Raturdays TE 1.2.0, P+ Ex 1.8, vBrawl V4 | machine games |
 |---|---|---|---|
-| Unranked | yes | yes | no: rooms only (Sarah, 2026-12-07: "i'd drop the play. just rooms only for other games") |
+| Unranked | yes | yes | no: rooms only |
 | Ranked + leaderboard | yes | yes (each game its own ladder); REX Raturdays off, see below | no |
 | 2v2 queue | yes | yes | no |
 | Direct (connect code) | yes | yes | no |
@@ -54,12 +51,10 @@ Syringe, no P+ codes) is a machine game.
 | Potato mode, Project Punch | yes | no | no |
 | EmissaryRecomp | yes | card 1285 | no |
 
-Every mode a mod plays is its games-table entry's `modes`, the switch Sarah asked for (2026-12-07: "i'd like them
-to all have the capability to play those modes though! we could maybe have a switch to turn them on or off"); all
-are on today. A small game's Play rows show one count, "X in game", its searches and matches together.
+Every mode a mod plays is its games-table entry's `modes`, a switch per mode, so every mod can play every mode;
+all are on today. A small game's Play rows show one count, "X in game", its searches and matches together.
 
-**REX Raturdays TE 1.2.0** (Sarah, 2026-12-07: "can we also get this to work for REX raturdays alongside regular
-REX?"): its own entry (`rex-raturdays-1.2.0`, folder `rex_` as REX, its own keys: the catalog's "REX Rauncher (Brawl
+**REX Raturdays TE 1.2.0**: its own entry (`rex-raturdays-1.2.0`, folder `rex_` as REX, its own keys: the catalog's "REX Rauncher (Brawl
 Online).elf" and REX's offline launcher), so it is its own game, ladder and queue beside REX. Its stage select holds
 20 stages (PPOM BUILD, read from the running game; names from its own `Source/Project+/StageTable.asm` and
 `pf/stage/stageslot`, card 1297): Battlefield 0x01, No Destination 0x02 (its Final Destination), Q*bert 0x07, Lumine
@@ -84,7 +79,7 @@ Halberd, Frigate Orpheon; Direct and 2v2 those ten; Unranked those and Pokémon 
 modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard switch most likely does
 nothing there: hazards play as in vanilla. Ranked is off on vBrawl and P+ Ex until it is played there.
 
-**vBrawl's releases** (2026-12-07, from card 1294: "can we pull from a public link?"): vBrawl has its own repo,
+**vBrawl's releases** (2026-12-07, from card 1294): vBrawl has its own repo,
 github.com/djpvstv/vBrawl (no license file), and Brawlback's client takes its card from there. Its releases are
 tagged `v0.0.N`; each has `vBrawl_V4.raw` (the card), `Launcher.7z` (the two launcher DOLs, "vBrawl Netplay
 Launcher.dol" and "vBrawl Offline Launcher.dol") and `gameconfig.7z` (Brawlback's GameConfig: the card, codes.ini
@@ -107,7 +102,7 @@ v1.0.0's) was 0.0.6; Brawlback 1.0.2's zips no longer carry the card.
 
 ## 4. Delay: "How do you want to play?"
 
-Sarah's design and words (rounds 2-3): a popup once (first install, and everyone once after the update)
+The design (rounds 2-3): a popup once (first install, and everyone once after the update)
 "How do you want to play?" with "Lowest input delay possible" (checked, "Recommended") and "Match offline
 always", "You can change this later in Settings > Game", "Ok". Settings > Game > Input Delay gets the two
 buttons "Lowest Input Delay Possible" / "Match Offline" over today's Automatic/Fixed slider; a button moves
@@ -150,9 +145,8 @@ Tested (2026-12-06/07, this branch's DolphinNoGUI `run/bin/eg`, the one plugin):
 
 ## 6. Several games in one search (Sarah, 2026-12-07: option A)
 
-"i like (a), where you just wait in the launcher and you're brought into the first game that succeeds. if you
-queue just one game, or if you're just queuing from the in-game UI, nothing changes." And for Unranked: "maybe
-you're sent into the game on the css and then you can lock in".
+The player waits in the launcher and is brought into the first game whose search succeeds; one game queued,
+or a search from the in-game UI, works as before. Unranked lands on that game's CSS, to lock in there.
 
 - **When**: Play unranked / Play ranked on Home with two or more ticked plugin games that have that search and are
   on this computer and current (and no machine game among them; a row with a machine game keeps the pick menu). A

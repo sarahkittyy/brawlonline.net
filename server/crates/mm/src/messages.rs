@@ -59,8 +59,7 @@ pub const REPLACED: &str = "Replaced by a newer search.";
 /// A connection that never sent a ticket.
 pub const NO_REQUEST: &str = "No search received. Try again.";
 /// An Unranked or Ranked ticket that found nobody within its time (`ticket_ttl`), on two lines
-/// (Sarah's board, 2026-10-29, with Ranked's ping cap lowered to 150 ms: "no opponent in
-/// range<br>try making a room").
+/// (2026-10-29, with Ranked's ping cap lowered to 150 ms).
 pub const NO_OPPONENT: &str = "No opponent in range\nTry making a room";
 
 /// Rooms (`docs/rooms-protocol.md`): a code that is no live room, or not a room code at all.

@@ -488,8 +488,8 @@ namespace RulesPages {
     // P+'s rows turn with CHR animations of their own (MenMainIcon01xx_TopN__0..__5, slot +0x0C of
     // the MuObject's animations): __0 / __2 come in from the right, __1 / __3 go out to the left,
     // and there are none the other way, so its turn back (MORE RULES -> RULES) moves the same way
-    // as its turn forward (Sarah's board, 2026-10-27: "pressing L to go back ALSO plays the same
-    // swipe-right animation"). Mirrored here: right after P+ gave each model its __0 (coming in)
+    // as its turn forward (Sarah's board, 2026-10-27: L back played the same swipe-right
+    // animation). Mirrored here: right after P+ gave each model its __0 (coming in)
     // or __1 (going out), each gets the other, played backwards (frame from its last to 0, the
     // rate 0 and the frame ours): RULES comes in from the left, MORE RULES goes out to the right.
     typedef void (*ChangeAnimFn)(u8* obj, const char* name);

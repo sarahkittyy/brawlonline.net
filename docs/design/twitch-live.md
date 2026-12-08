@@ -5,7 +5,7 @@ in `run/design/twitch-live`, round 1 and her notes on it).
 
 ## Who is live
 
-**Connected, not typed** (Sarah's board: "make the profile connect only"). Anyone can type anyone's handle, so a
+**Connected, not typed**. Anyone can type anyone's handle, so a
 profile shows Twitch only for a connected account, and edit mode has no Twitch text box. A handle typed before (64
 of 1,237 profiles on 2026-11-24) stays stored but is never shown: it only gives that player the hint to connect
 (below); an old launcher can still store one the same way. A player connects their Twitch account through Twitch's own sign-in (OAuth authorization
@@ -34,21 +34,20 @@ without Twitch (the typed handle, or the name, becomes the account).
 ## Where it shows (Sarah's picks)
 
 - **Online list:** Twitch's logo beside the flag (it opens the stream). Folded rail: the logo over the friend's
-  picture's top-right corner. Always Twitch's purple on nothing, never in a square ("you'd just use the purple
-  fg / transparent bg big icon for both").
+  picture's top-right corner. Always Twitch's purple on nothing, never in a square (the big purple icon on a
+  transparent background in both).
 - **Hover card and profile:** the stream (picture with the live dot and viewers, Twitch name, title, category)
   under the mains; both open the stream. The hover card stays while the cursor moves onto it (2026-12-03).
 - **Spectate:** a Twitch row at the top, above the featured game, while there are streams; cards most
   viewers first; "(logo) Twitch" on the left and Connect account on the right for a player who hasn't connected.
-  Without streams the row shows for that player too, its heading and Connect account only (Sarah's board: the
-  button "should be there, somewhere"). That Connect account is in Twitch's purple (a tint and a purple border, as
+  Without streams the row shows for that player too, its heading and Connect account only. That Connect account is in Twitch's purple (a tint and a purple border, as
   the stream panels), 28 px, no taller than the heading, not the theme's outlined button (bug report #375).
   The logo after live players' names in the list and the featured game. The featured game is a little smaller.
-  2026-11-28 (Sarah's board, "so little room for the live games"): while the row's cards show, the featured game
+  2026-11-28 (the live games had too little room): while the row's cards show, the featured game
   is a card beside them (200 px, a little bigger than a stream's; the stage cropped past its frame, clock and
   watchers in a pill, Watch in the corner, players and game under it); collapsed or without streams it is the wide
   box under the row. The search filters the list only, never the featured game or the streams.
-  2026-11-30 (Sarah's board): the search and sort sit on a thin "Live games" bar under the streams and the featured
+  2026-11-30: the search and sort sit on a thin "Live games" bar under the streams and the featured
   game (15 px heading, a line under it), not on the title's line; the bar stays at the top while the whole page
   scrolls, so the list gets the page. A second's clock tick redraws the clocks only, not every row (~100 live games
   made scrolling stutter once a second).

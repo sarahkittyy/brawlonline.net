@@ -86,7 +86,7 @@ export const WARM_UP_WAIT_MS = 150_000;
 /**
  * The listener the browser comes back to, and whether it can be reached at all.
  *
- * Sarah's board, 2026-12-02: "staging isnt connecting my account when i auth. stuck on connect acc".
+ * 2026-12-02: on staging, connecting an account never finished.
  * Her PC keeps connections away from a program it has not seen before for its first minutes: each
  * one hangs 21 seconds and fails (measured on the freshly built staging launcher: the first five
  * connections to this listener, 105 seconds in all; then every one gets through, to this listener

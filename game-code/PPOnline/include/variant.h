@@ -1,7 +1,7 @@
 #pragma once
 
 // What the plugin carries for builds other than Project+ itself (docs/design/plugin-every-build.md).
-// Since 2026-12-06 (card 1266, Sarah: "get the plugins working for all of these games") there is one
+// Since 2026-12-06 (card 1266: the plugin working for every game) there is one
 // plugin for every build: PPOnline.rel with every switch below on. Until then the one source was built
 // three times (pplus, pex, rex) only to keep REX's code out of Project+'s Network heap; PR #87's loader
 // gives the plugin a pool of its own in IOS-reserved MEM2, so that reason is gone, and the full plugin

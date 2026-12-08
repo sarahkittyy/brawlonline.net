@@ -113,7 +113,7 @@ export const InputDelaySetting = () => {
     }
   };
 
-  // The two ways to play (Sarah's board, 2026-12-06: "the buttons in settings should update the slider below them"):
+  // The two ways to play (2026-12-06: the buttons set the slider below them):
   // Lowest is Automatic, Normal; Match Offline is Fixed at MATCH_OFFLINE_FRAMES. A slider moved anywhere else is the
   // player's own: neither lit.
   const offline = inputDelayFromFrames(MATCH_OFFLINE_FRAMES);

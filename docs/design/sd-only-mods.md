@@ -1,6 +1,6 @@
 # Mods that are only an SD card
 
-_2026-12-04. Sarah's board: "how did old original brawl mods work when they didn't have any sort of boot / game .elf/.dol? a lot of people wanna play old mods but ALL they have is an sd.raw"; then "could we make the launcher optional, and when it does, we could look in the sd.raw for the launch codes??? do we need to bundle some sort of gecko or loader for that, or can we do it ourselves? can we make it support other games rooms, and even potentially ship it through the catalog?"; on the recommendations below: "i agree with all your recommendations"._
+_2026-12-04. Many old Brawl mods are only an `sd.raw`, with no boot `.elf`/`.dol`. The questions: how did they run; can the launcher be optional, its codes read from the card instead; does that need a bundled Gecko loader; can such mods be played in Other Games rooms and shipped through the catalog. The recommendations below were accepted._
 
 ## 1. How those mods ran
 

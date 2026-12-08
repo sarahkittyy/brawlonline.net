@@ -2,7 +2,7 @@
 
 Status: implemented on 2026-10-12 (branch `replays`); §0 says what was built and where it differs from the draft below (2026-10-08), which is kept for its reasoning. The UI is designed separately in `docs/design/launcher-profile-ux.md`; this document is the system behind it.
 
-User requirement: "all matches should be saved somewhere local and play-backable, with a ui, probably integrated with the rank / profile display." And (2026-10-12): replays in every online mode (Ranked, Unranked, Direct, rooms, 2-4 players), a column in the match history that leads to the game's replays, file names that say which game it was, replays that play whatever the game or Dolphin settings are now, and pause, rewind and fast-forward for capturing clips with OBS.
+Requirement: every match saved locally and playable back, with a UI, likely part of the rank / profile display. And (2026-10-12): replays in every online mode (Ranked, Unranked, Direct, rooms, 2-4 players), a column in the match history that leads to the game's replays, file names that say which game it was, replays that play whatever the game or Dolphin settings are now, and pause, rewind and fast-forward for capturing clips with OBS.
 
 ## 0. What was built (2026-10-12)
 

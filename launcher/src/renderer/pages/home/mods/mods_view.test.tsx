@@ -114,7 +114,7 @@ describe("ModsView", () => {
     expect(within(getByTestId("game-panel")).getByText(minus.name)).toBeTruthy();
     fireEvent.click(getByTestId("game-create"));
     expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ build: minus }), true);
-    // Rooms only (Sarah's board, 2026-12-07: "i'd drop the play. just rooms only for other games").
+    // Rooms only (2026-12-07): no Play for other games.
     expect(queryByTestId("game-play")).toBeNull();
     expect(queryByTestId("game-download-button")).toBeNull();
     // One box, by the public rooms (not one per game).
@@ -635,7 +635,7 @@ describe("ModsView", () => {
   });
 
   it("names a room's players over its count", async () => {
-    // Sarah's board, 2026-12-04: "let me hover this to see the names of the people in the room".
+    // 2026-12-04: hovering the count shows the names of the room's players.
     const p = props(
       { builds: [minus], running: false, status: null },
       {
@@ -715,7 +715,7 @@ describe("ModsView", () => {
   });
 
   it("says which game joins a room, and asks first when that is only a guess (Joins with)", async () => {
-    // Sarah's board, 2026-11-01: a REX room offered as "Start Dolphin with Project+ v3.2.1".
+    // 2026-11-01: a REX room offered as "Start Dolphin with Project+ v3.2.1".
     const disc = "d".repeat(40);
     const card = "5".repeat(64);
     const roomHash = "a".repeat(64);
@@ -842,7 +842,7 @@ describe("ModsView", () => {
   });
 
   it("joins a room of the plain disc with the disc of a game with a card, no SD card chip", () => {
-    // Sarah's board, 2026-10-30: "SD card: - x" on a plain Brawl room for a player with only P+.
+    // 2026-10-30: "SD card: - x" on a plain Brawl room for a player with only P+.
     const disc = "d".repeat(40);
     const plainHash = "a".repeat(64);
     const pplus: ModBuild = {
@@ -950,7 +950,7 @@ describe("ModsView", () => {
       builtIn: true,
       parts: { disc: "d".repeat(40), launcher: "l".repeat(64), sd: true, sdCard: "c".repeat(64) },
     };
-    // Only its whole-machine rooms count, not Unranked (Sarah's board, 2026-12-02: "count only whole machine players").
+    // Only its whole-machine rooms count, not Unranked.
     const of = { hash: pplus.hash!, name: pplus.name, disc: pplus.parts!.disc, sd: pplus.parts!.sdCard ?? "" };
     const rooms = [
       { code: "PPA1", build: of, hostName: "Dee", players: 1, open: 2 },
@@ -961,7 +961,7 @@ describe("ModsView", () => {
       { publicRooms: { kind: "ready", rooms }, onCreate: vi.fn() },
     );
     const { getByText, getByLabelText, getByTestId, queryByText } = render(<ModsView {...p} />);
-    // No words of ours under its name (Sarah's board, 2026-12-02: "we can get rid of that text").
+    // No words of ours under its name.
     expect(getByTestId("game-panel").textContent).not.toMatch(/Emissary/);
     expect(getByTestId("game-status").textContent).toBe("3 in game");
     // Create room opens a room of it, as for any game.

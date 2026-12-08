@@ -10,8 +10,8 @@
 // The colour blend state the flash sets is rolled back with the landing and never feeds what the
 // match computes or its checksum, so a player with it on plays anyone (test_online_red_flash.py).
 // Whose fighter: online (a match or the waiting room) this player's own; offline every human
-// player's, all of them at this machine, never a CPU's (Sarah's board, 2026-12-01: "doesn't seem
-// like these codes apply in offline games, only online ... should work everywhere, no?"). Never in
+// player's, all of them at this machine, never a CPU's (2026-12-01: these codes work offline
+// too, not only online). Never in
 // a replay or a watched game.
 #include <ft/fighter.h>
 #include <sy_core.h>

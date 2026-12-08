@@ -7,8 +7,8 @@
  *
  * game-status.json cannot tell: the rooms thread keeps writing it, with the last screen the game
  * showed, until Dolphin exits, so a Dolphin whose game was stopped looks like one in the menus
- * (the user, 2026-10-18: "it says 'sending you there', and then i have to close dolphin and click
- * again"). Dolphins before the answer only delete the request (and close without a game), so for
+ * (2026-10-18: it said "sending you there", and Dolphin had to be closed and the click made again).
+ * Dolphins before the answer only delete the request (and close without a game), so for
  * them the wait runs out while a game runs.
  *
  * `force` (the launcher is quitting in its Launch Project+ mode, closeNetplayForQuit) asks a Dolphin

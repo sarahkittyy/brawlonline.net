@@ -14,9 +14,8 @@
 // - the Brawl save template (`<netplay>/pplus/NetplaySave`) as `UserData/NAND`, fresh each start,
 //   with the netplay Dolphin's own Brawl save in it: `title/00010000/52534245/data` is a link
 //   (a junction on Windows) to that folder of the netplay NAND, so the name tags, rules and records
-//   are the same in both engines and what either game writes is in the other's next start (Sarah's
-//   board: "the recomp should share the sd card or whatever as dolphin, so the name tags are on
-//   both"). Dolphin plays online on that save too (only Other Games' whole-machine sessions run on a
+//   are the same in both engines and what either game writes is in the other's next start, so the
+//   name tags are on both. Dolphin plays online on that save too (only Other Games' whole-machine sessions run on a
 //   temporary NAND), and nothing online reads the save beyond what the session syncs
 //   (docs/game-code.md, "Online determinism"). Without a save P+ boots with there, the template's
 //   own copy plays, as before;

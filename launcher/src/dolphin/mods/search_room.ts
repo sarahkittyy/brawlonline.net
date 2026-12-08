@@ -14,9 +14,9 @@ export function roomIsExact(room: Pick<ModRoomBuild, "hash" | "disc" | "sd">, id
 }
 
 /**
- * A search's own room is for two (Sarah's board, 2026-12-02: "queue matchmaking rooms should be 2player"): the
- * slots its host closes once the room is open. One seat stays beside the host's, the one a player already has or
- * else the first free one; every other free slot is closed. None for a room this player does not host.
+ * A search's own room is for two: the slots its host closes once the room is open. One seat stays beside the host's,
+ * the one a player already has or else the first free one; every other free slot is closed. None for a room this player
+ * does not host.
  */
 export function searchRoomSlotsToClose(room: Pick<ModRoom, "host" | "you" | "slots">): number[] {
   if (room.you !== room.host) {
@@ -42,10 +42,9 @@ export type SearchRoom = {
 export const isLoneSearchRoom = (room: Pick<SearchRoom, "players" | "open">) => room.players === 1 && room.open === 2;
 
 /**
- * The room a search waiting alone in its own room moves to (Sarah's board, 2026-12-02: "2 people alone in a room
- * with an identical mod that specifically both launched through matchmaking should have one join the other"):
- * another search's room of exactly its game where its player waits alone. Of two such rooms the one with the later
- * code moves to the other, so the two never cross. Null when this room stays (it is not alone, its slots are not
+ * The room a search waiting alone in its own room moves to (two searches alone in rooms of the very same game become
+ * one room): another search's room of exactly its game where its player waits alone. Of two such rooms the one with the
+ * later code moves to the other, so the two never cross. Null when this room stays (it is not alone, its slots are not
  * closed yet, or there is no such room).
  */
 export function searchMoveTarget(own: SearchRoom, rooms: readonly SearchRoom[]): SearchRoom | null {

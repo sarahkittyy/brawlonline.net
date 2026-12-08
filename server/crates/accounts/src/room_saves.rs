@@ -1,6 +1,6 @@
 //! The saves Other Games lobbies start from (`docs/design/room-lobby.md` decision 5,
-//! `migrations/0053_room_saves.sql`; Sarah's board, 2026-12-04, bug report #461: "let's just go
-//! back to sending the host's save on room start, with no warning", without collect.vff).
+//! `migrations/0053_room_saves.sql`; 2026-12-04, bug report #461: the host's save is sent again on
+//! room start, with no warning, without collect.vff).
 //!
 //! - `PUT /v1/room-saves/{key}` (logged in), the pack as the body: a host's launcher, when it
 //!   hosts a game with a save. Stored once per key, after checking that the pack's SHA-256 is `key` and

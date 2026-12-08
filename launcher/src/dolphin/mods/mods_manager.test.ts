@@ -146,8 +146,8 @@ function manager(
 
 describe("playOffline", () => {
   it("plays the game alone on its rooms' save: a Wii game's store as its NAND, a GameCube game's card", async () => {
-    // Sarah's board, 2026-12-02: "you should be able to right click any game in the "other games" tab and click
-    // "Play Offline"". Never the User folder's NAND: its Brawl save is P+'s.
+    // Sarah's board, 2026-12-02: any game in Other Games has "Play Offline" on its right-click menu.
+    // Never the User folder's NAND: its Brawl save is P+'s.
     const wii = await oldBuild("rex");
     wii.hashKey = await buildHashKey(wii);
     const gc = await oldBuild("melee", { platform: "gamecube", gameId: "GALE01" });
@@ -173,8 +173,8 @@ describe("playOffline", () => {
 });
 
 describe("lobby saves of every game", () => {
-  // Bug report #485 (TAY#4, launcher 0.2.32: "save files in other games are being ignored"); Sarah's board,
-  // 2026-12-05: "games other than brawl should also send the save to everyone. like, nsmbwii and stuff."
+  // Bug report #485 (TAY#4, launcher 0.2.32: "save files in other games are being ignored"); since
+  // 2026-12-05 every game's lobby sends the host's save, not only Brawl's.
   function saveServer(): { store: RoomSaveStore; server: Map<string, Uint8Array> } {
     const server = new Map<string, Uint8Array>();
     return {
@@ -709,8 +709,8 @@ describe("Brawl Online's own Project+", () => {
   });
 
   it("keeps a copy of P+ the player added from elsewhere with another SD card", async () => {
-    // Sarah's board, 2026-11-01: "this thing that i didnt put here is eating my new folder
-    // configs". The build hash leaves the card out; rooms tell games by it.
+    // Sarah's board, 2026-11-01: a game she had not added took over her new folder's
+    // configs. The build hash leaves the card out; rooms tell games by it.
     const iso = await installPPlus();
     const elsewhere = path.join(tmp, "P+ Dolphin", "User");
     await mkdir(path.join(elsewhere, "Launcher"), { recursive: true });
@@ -762,7 +762,7 @@ describe("Brawl Online's own Project+", () => {
 
   it("plays a room of the plain Brawl disc with the built-in Brawl", async () => {
     // Sarah's board, 2026-10-30: a plain Brawl room showed "SD card: - x" to a player whose only
-    // game on the disc was P+ ("if there's no sd card, can't we just turn it off?"). Since
+    // game on the disc was P+ (with no SD card it could simply be off). Since
     // 2026-11-24 Brawl itself is built in, so no game is added for it.
     const iso = await installPPlus();
     const hash = combineBuildHash({ disc: BRAWL_NTSC_U_DISC, launcher: null, sd: false });
@@ -1056,8 +1056,8 @@ describe("Brawl Online's own Project+", () => {
   });
 
   it("start their save from the catalog's, once, over a save their rooms made before it (items on)", async () => {
-    // Sarah's board, 2026-12-03: "the built in brawl mods don't use the default save on first boot, so people get
-    // items on and stuff".
+    // Sarah's board, 2026-12-03: the built-in Brawl mods did not start from their default save on first boot, so
+    // items were on.
     const iso = await installPPlus();
     const folder = path.join(tmp, "netplay", "games", "rex");
     const launcherPath = path.join(folder, "launcher", "REX Launcher.elf");
@@ -1119,8 +1119,8 @@ describe("Brawl Online's own Project+", () => {
 
   it("start their lobbies from the host's save, sent to the starters without collect.vff", async () => {
     // Bug report #461 (TREV#867): "Still forced to toggle items off every time I boot up a room". A lobby's game
-    // started with no save, so with Brawl's own rules (items on). Sarah's board, 2026-12-04: "let's just go back to
-    // sending the host's save on room start, with no warning", without collect.vff (Stage Builder stages).
+    // started with no save, so with Brawl's own rules (items on). Since 2026-12-04 the host's save
+    // goes out on room start, with no warning, without collect.vff (Stage Builder stages).
     const iso = await installPPlus();
     const folder = path.join(tmp, "netplay", "games", "rex");
     const launcherPath = path.join(folder, "launcher", "REX Launcher.elf");

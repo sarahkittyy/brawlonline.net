@@ -42,12 +42,10 @@ export type GameChipsViewProps = {
 };
 
 /**
- * The game chips (docs/design/every-game.md §1; Sarah's board, 2026-12-05: "i do like the filter bubbles a lot"):
+ * The game chips (docs/design/every-game.md §1):
  * the player's starred games, each ticked or not; the ticked ones are what Home's searches and rooms are about.
  * The "+" at the row's left edge opens into one panel over the row: the search where the + was, every game of
- * the library with its star (a star adds or removes a chip), and the library's two Add buttons (Sarah's board,
- * 2026-12-06: "the game (+) button should live on the left edge, so it expands to the search menu", "we're also
- * missing 'add mod folder'").
+ * the library with its star (a star adds or removes a chip), and the library's two Add buttons (2026-12-06).
  */
 export const GameChipsView = ({
   chips,

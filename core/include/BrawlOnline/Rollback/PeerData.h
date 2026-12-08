@@ -476,9 +476,8 @@ QualityCause IntervalCause(double ratio, double avg_ping_ms, bool lenient, bool 
 // debt of each cause since the debt was last 0); a tie is the link (blames nobody).
 QualityCause RunCause(const std::array<int, QUALITY_CAUSES>& debt);
 
-// The set's first seconds (the user's, 2026-10-29: "games that are slow from the start of game 1
-// are obviously like, not intentional ... maybe after 10-15s after the start of the first game
-// that it becomes potentially intentional"): an abort or a lost link before the first game's
+// The set's first seconds (2026-10-29: a game slow from the start of game 1 is not on purpose;
+// only after 10-15 s can it be): an abort or a lost link before the first game's
 // frame QUALITY_EARLY_FRAMES is reported early (server: void, not the culprit's loss), and so is
 // any later one when QUALITY_EARLY_BAD of the first game's intervals by then were bad (debt
 // added): poor from its start. One hitch is not (a 2 s freeze alone is a severe interval).

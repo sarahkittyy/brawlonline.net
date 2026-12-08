@@ -2649,7 +2649,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     // The match starts loading only once this player has heard every other one: a joiner that has
     // the host's setup but never heard another player (its connect to them failed) went into the
     // match with its session still connecting, and played it alone, unsynced, when the session gave
-    // up (prod 2026-12-07, room WZBV: "we all left but one guy was still in there").
+    // up (prod 2026-12-07, room WZBV: one player stayed in the match after the others left).
     session[S_STATE] = lobby.setup_ready && lobby.connected ? 2 : 1;
     session[S_MODE] = lobby.pair_room ? MODE_PAIR : s_search_mode;
     session[S_GAME] = static_cast<u8>(lobby.game);

@@ -1,7 +1,6 @@
-// The other players' cursors on an online stage select (Sarah's board, 2026-10-29: "sync the
-// cursors up on the map screen ... multiple cursors on the one screen ... they say p1 p2 p3 p4 on
-// them"): a room where anyone picks (every player on the stage select at once, the first pick
-// plays) and Ranked's strikes (and a room set's steps), where the opponent is on it too.
+// The other players' cursors on an online stage select (every player's cursor on the one screen,
+// marked P1-P4): a room where anyone picks (every player on the stage select at once, the first
+// pick plays) and Ranked's strikes (and a room set's steps), where the opponent is on it too.
 //
 // Each machine writes its own cursor into LOCAL (ownCursor: sel_stage's cursor MuObject, task+0x200,
 // its position +0x3C / +0x40, and P+'s page 0x80496000) every frame of an online stage select;
@@ -79,7 +78,7 @@ namespace SssCursors {
     static Cursor s_cur[PPOM::SESSION_PLAYERS_LOCAL];
     static u8* s_task = NULL;
     static u32 s_res = 0;   // the stage select's brres (a ResFile value)
-    // The shared page (Sarah's board, 2026-10-29: "keep everyone on the same page"): this stage
+    // The shared page (everyone stays on the same page): this stage
     // select's page turns (sent with the cursor), its last page, and the page it steps to (P+'s
     // page button, stage_legal.cpp) after the player with the most turns (the lower port of a
     // tie), -1 none.

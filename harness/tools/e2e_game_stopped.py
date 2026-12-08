@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""The launcher's game buttons with Dolphin open but its game stopped, end to end (the user,
-2026-10-18: "many times i close the game but not dolphin ... do an action in the client, it says
-'sending you there', and then i have to close dolphin and click again"; and "they also need to
-distinguish between the replay / playback dolphin and the actual game dolphin").
+"""The launcher's game buttons with Dolphin open but its game stopped, end to end (2026-10-18:
+with the game closed but Dolphin open, a button said 'sending you there' and nothing happened
+until Dolphin was closed by hand; and a replay / playback Dolphin is not the game's Dolphin).
 
     launcher (its own profile) -> log in -> Play -> the game's menus
       1. Stop (the harness's stop_game: Dolphin's own Stop, as its toolbar button or closing the game

@@ -1,6 +1,6 @@
 # Blog (brawlonline.net/blog)
 
-Sarah's board, 2026-11-12: "i'd like to create a blog ... on the brawlonline net homepage, create a `blog` button to the right of `credits` ... easy for me to add and remove articles at a whim. markdown is probably fine, but i'll need to support images too ... ctrl-v them into the blog as i'm writing it". From the mockups she picked the index with **the latest post up top and older posts below** and the split-pane editor (without the squashed logo). Her other picks: posts in the database with a web editor; videos too, with a file upload button; no RSS feed; and a **generic login** (a site-wide session, not part of the blog), so a later `/admin` page can use the same login.
+2026-11-12: a blog on brawlonline.net, a `blog` button right of `credits`; articles easy to add and remove, in markdown with images pasted in while writing. From the mockups she picked the index with **the latest post up top and older posts below** and the split-pane editor (without the squashed logo). Her other picks: posts in the database with a web editor; videos too, with a file upload button; no RSS feed; and a **generic login** (a site-wide session, not part of the blog), so a later `/admin` page can use the same login.
 
 ## 1. Pages
 

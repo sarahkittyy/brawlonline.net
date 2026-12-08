@@ -6,7 +6,7 @@ Ranked's match quality aborts a game at a round trip of 180 ms or more, and pair
 sets were voided about 20 s into game 1, 21 of 28 in a week, often against the same opponent again
 and again. Now both machines measure the round trip before game 1's characters and, at one the
 match quality would abort for, both players are asked in a popup over the CSS: "High ping: N ms /
-Play anyway?" (Sarah's board, 2026-11-05: "a popup would be nice ... just 'Play anyway?'").
+Play anyway?" (2026-11-05).
 
 - Both PLAY (``test_both_play_at_a_high_ping``): the set goes on, and its match quality no longer
   counts the round trip. The two games' P2P traffic crosses netsim at 100 ms each way (a game round

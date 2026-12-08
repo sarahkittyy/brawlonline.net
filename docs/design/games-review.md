@@ -1,12 +1,10 @@
 # Every game, reviewed (card 1294, 2026-12-07)
 
-Sarah's board: "review all the code related to other games, emissary for other games, getting all those brawl mods
-on the home page. any weird quirks i should know about? any edge cases? how do stage selects look in all of them?
-how do those stage selects look in ranked and stuff, or when we have custom rulesets with stage striking? what about
-stage striking in vanilla brawl? how about rulesets? any differences in rules between these? do server-side replay
-stores need to be game-dependent? how about the in-game rules page? do replays work? how do we handle replays of
-older versions when mods update frequently? are we purposefully neglecting any of those features? are they
-difficult?"
+A review of the code for Other Games, EmissaryRecomp for other games and the Brawl mods on the home page: quirks
+and edge cases; stage selects in each game, in Ranked and with custom rulesets and stage striking (vanilla Brawl
+too); rulesets and rule differences; whether server-side replay stores and the in-game rules page depend on the game;
+whether replays work, also of older releases of mods that update often; and which features are left out on purpose
+and how hard they would be.
 
 What was read: main (99f106179), branch `every-game` (D:\code\eg-wt, 0457cb08f + card 1266's uncommitted Raturdays
 entry), branch `emissary-mods` (D:\code\emods-wt). Code reading only: nothing was played for this review. File

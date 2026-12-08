@@ -954,7 +954,7 @@ namespace OnlineMatch {
         if (mode == PPOM::MODE_RANKED) {
             for (u32 pad = 0; pad < 4; pad++) *(volatile u32*)(PPLUS_PAUSE_HOLD + 8 * pad) = 0;
         } else if (mode == PPOM::MODE_UNRANKED || mode == PPOM::MODE_TWOS || mode == PPOM::MODE_PAIR) {
-            // (2v2 the same, the user's, 2026-11-02: "no pause, just the local L+R+A+START overlay")
+            // (2v2 the same, 2026-11-02: no pause, just the local L+R+A+START overlay)
             *(volatile u32*)PPLUS_PAUSE_OFF = 0;
             for (u32 pad = 0; pad < 4; pad++) {
                 *(volatile u32*)(PPLUS_PAUSE_HOLD + 8 * pad) = PPLUS_PAUSE_HOLD_FRAMES;
@@ -964,8 +964,8 @@ namespace OnlineMatch {
         }
     }
 
-    // The HOME Menu is banned for the whole online match (the user's crash, 2026-10-12: "i paused
-    // and it crashed!"). sora_melee lifts its own ban (bit 1) and calls gfHomeMenu's preload
+    // The HOME Menu is banned for the whole online match (a crash on pausing, 2026-10-12).
+    // sora_melee lifts its own ban (bit 1) and calls gfHomeMenu's preload
     // (0x800377D4) on every pause (text+0x256F24) and at the match's end (text+0x2574A8), and
     // bans it again with an unload (0x80037BE4) on the unpause: an asynchronous read of
     // /system/homebutton/home_eng.pac (0xD0260 bytes, about 40 frames) into the Network heap,
@@ -1418,8 +1418,8 @@ namespace OnlineMatch {
     }
 
     // ---- A 2v2 party's pair room (docs/design/2v2.md, "The pair room") ----
-    // No pause and no quit hint (Sarah's, 2026-11-03: "no pause menu for either player, nor an
-    // L+R+A+START prompt"): either player holding START for PAIR_HOLD_START_FRAMES (the waiting
+    // No pause and no quit hint (2026-11-03: no pause menu for either player, no L+R+A+START
+    // prompt): either player holding START for PAIR_HOLD_START_FRAMES (the waiting
     // room's half second, OnlineMenu's ROOM_HOLD_START_FRAMES) ends the room for both, back on the
     // CSS and out of the queue (Dolphin ends the search with it). From the session's inputs in
     // gfPadSystem's first pad array, as clientPause reads them, so every machine and every
@@ -1458,8 +1458,8 @@ namespace OnlineMatch {
         }
     }
 
-    // ---- No countdown in the pair room (Sarah's board, 2026-11-03: "it does the 3..2..1..
-    // countdown. can we cleanly remove that from just this training room thing?") ----
+    // ---- No countdown in the pair room (2026-11-03: the 3..2..1.. countdown, removed from
+    // this training room alone) ----
     // stOperatorReadyGo (scMelee's m_operatorReadyGo, scMelee+0x48, the task "OperatorGo";
     // sora_melee): a state byte at +0x40, 1 the countdown to start (it waits for its HUD, +0x74),
     // 3 the 3-2-1 (IfMngr's count, the announcer), 4 GO!, 5 over: isEnd (text+0x246AAC) is
@@ -1472,8 +1472,8 @@ namespace OnlineMatch {
     // Its start (state 1) also starts the match's song: it waits for the song to be ready (the BGM
     // operator at +0x74, StOperatorBgm: its state at +0x40 3, text+0x2423E4) and calls its start
     // (text+0x242404: +0x5C = 1), and the song plays a few frames later (its state 4).
-    // In the pair room it does that and no more: the song as soon as it is ready (Sarah's,
-    // 2026-11-03, on the first build without the countdown: "i don't hear the music?"; the scene
+    // In the pair room it does that and no more: the song as soon as it is ready (2026-11-03:
+    // the first build without the countdown had no music; the scene
     // calls this every frame, also once it is over, so a song that is late to load still starts),
     // and GO's start-up without its HUD, announcer and GO! at game frame PAIR_GO_FRAME, once every
     // fighter exists (the last at frame 92), then it is over; until then it waits, silent. Each

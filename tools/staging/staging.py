@@ -1160,8 +1160,8 @@ def dedupe_path() -> None:
 
     cmd refuses a line over 8191 characters and can't search a PATH that long, and this PC's
     machine and user PATHs list many folders twice, about 7,700 characters together (4,900 without
-    the repeats). Anything that adds to PATH went over (Sarah's board, card 818: ""build everything"
-    failed"): vcvars64.bat puts its folders in front in one `set` line ("The input line is too
+    the repeats). Anything that adds to PATH went over (board card 818, "Build
+    everything" failed): vcvars64.bat puts its folders in front in one `set` line ("The input line is too
     long." then "The syntax of the command is incorrect.", exit 255, at `cmake --build`), and
     `npm run` puts node_modules/.bin folders in front ("'node' is not recognized", at
     `npm run stage:plugin`)."""

@@ -1,7 +1,6 @@
 /**
- * The room list's "Joins with" (Sarah's board, 2026-11-01: "we should also probably have an option
- * to pick which brawl mod to join with anyway,, esp because i think it's an impossible task to
- * perfectly know which one they intend to use"): under a room, which of the player's games joins
+ * The room list's "Joins with" (2026-11-01; which of several Brawl mods a player means to join
+ * with can't be known for sure, so they pick): under a room, which of the player's games joins
  * it, and a menu of every game that can, best first, each with what joining with it downloads of
  * the room's SD card. A pick is kept for every room of that mod (the room's build hash), or for
  * that room alone.

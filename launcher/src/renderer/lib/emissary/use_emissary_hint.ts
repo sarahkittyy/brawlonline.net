@@ -15,9 +15,8 @@ const startingValue = (() => {
 
 /**
  * Whether this client has been to Settings > Add-ons since EmissaryRecomp came to it. Until then the way there glows
- * gold, one step at a time (Sarah's board, 2026-11-24: "the settings glowing, and then add-ons glowing, and then the
- * recomp card glowing, and this glow happening once ever for new installs and fresh updates and then never again once
- * you land on the add-ons page"): the sidebar's Settings button, then Settings' Add-ons entry, then the card, which
+ * gold, one step at a time, once ever (new installs and updates alike, never again once the player has been to
+ * Add-ons): the sidebar's Settings button, then Settings' Add-ons entry, then the card, which
  * glows on that first visit only (addons_settings.tsx). The same gold as the profile hint (use_own_profile_hint.ts).
  */
 export const useEmissaryHint = create(

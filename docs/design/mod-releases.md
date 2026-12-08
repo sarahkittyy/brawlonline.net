@@ -1,8 +1,8 @@
 # Older releases of catalog mods: cards as files, kept releases, shared ladders
 
 Board card "Replays of older mod releases: keep old catalog releases + shared ladders" (from the card 1294 review,
-`games-review.md` section 6), 2026-12-07. Sarah, on the first proposal: "could we diff by files on the sd card or
-something, rather than blocks in a specific order? i also have a cloudflare bucket now", then "go ahead".
+`games-review.md` section 6), 2026-12-07. After the first proposal: releases differ by the SD card's files rather
+than by blocks in their order, and a Cloudflare bucket is available.
 
 ## 1. Why: card.index shares nothing between releases
 

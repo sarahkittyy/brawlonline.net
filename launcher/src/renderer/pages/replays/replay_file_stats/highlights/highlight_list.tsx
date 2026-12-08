@@ -417,7 +417,7 @@ export const HighlightRows = ({
                   } ${row.kind === "manual" ? styles.removable : ""}`}
                 >
                   {/* The stage (rows of many games), the players, then when in the game it plays and the game's
-                      stage and date (Sarah's board, 2026-11-15: a design pass, "i don't like how cluttered it is"). */}
+                      stage and date (2026-11-15: a design pass, less cluttered). */}
                   <button
                     type="button"
                     data-row={i}
@@ -609,7 +609,7 @@ const GameWho = ({ data, stocks }: { data: ReplayHighlights; stocks: Map<number,
 /**
  * X vs Y: each later side with its "vs" in front, so a line too narrow for them all breaks before a "vs", never
  * inside a name (Sarah's board: names must not be cut off at the smallest window). In teams every team is one line,
- * never more (Sarah's board, 2026-11-15: "2 max, one team on each line"), the first with a hidden "vs" so the teams'
+ * never more (2026-11-15: two lines at most, one team on each), the first with a hidden "vs" so the teams'
  * names start in one column; a line too narrow shortens the longest names instead.
  */
 const Sides = ({

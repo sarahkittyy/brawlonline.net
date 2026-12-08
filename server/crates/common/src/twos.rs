@@ -1,6 +1,6 @@
-//! The 2v2 queue's hidden rating (`docs/design/2v2.md`, Sarah's board, 2026-11-02: "separate
-//! hidden 2v2 mmr, starting from the unranked mmr, and you can rate a pair that queues higher than
-//! its average").
+//! The 2v2 queue's hidden rating (`docs/design/2v2.md`, 2026-11-02: a hidden 2v2 rating of its
+//! own, starting from the Unranked one, and a pair that queues together may be rated above its
+//! average).
 //!
 //! Every player has their own 2v2 rating, an Elo on Ranked's scale moved after every 2v2 game,
 //! read only by matchmaking and never shown. A player's first 2v2 game starts them at their
@@ -12,8 +12,8 @@
 //! [`PAIR_BONUS`] for two who queued together (they know each other's play), and every player
 //! moves by their own K times their result minus their team's expected score. A player who left
 //! the game takes a loss whatever their team did, unless they were already out of stocks when they
-//! left (Sarah's, 2026-11-02: "if you're already fully dead you can leave and receive the regular
-//! mmr change whether your teammate wins or loses"); everyone else gets their team's result, so a
+//! left (a player out of stocks may leave and gets the team's rating change whether the teammate
+//! wins or loses); everyone else gets their team's result, so a
 //! player who wins 1v2 after their teammate left still wins.
 
 use uuid::Uuid;

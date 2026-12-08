@@ -451,8 +451,8 @@ def slow_create_game(dolphin_exe):
 
 
 def test_room_buttons_after_a_slow_create(slow_create_game: Game) -> None:
-    """WITH FRIENDS > Create Room on a slow connection (a player's report, 2026-10-24: "if you
-    create a room from the ingame menu ... private and team/ffa options don't appear"): the CSS is
+    """WITH FRIENDS > Create Room on a slow connection (a player's report, 2026-10-24: after
+    Create Room in the in-game menu, the private and team/FFA options did not appear): the CSS is
     up seconds before Dolphin says the room is there. PUBLIC / FFA are hidden while there is no
     room and show once there is one (they stayed hidden: hideHeaderArt only skipped them)."""
     g = slow_create_game
@@ -1232,7 +1232,7 @@ KANA_RULESET = "ルール"   # 9 bytes as UTF-8
 
 def test_kana_names_on_the_plates(play_game: Game) -> None:
     """Display names and ruleset names may have Hiragana and Katakana (the server's is_name_char:
-    what the game's font draws), and the plates showed them as "?" (board card 2026-10-24: "??w??").
+    what the game's font draws), and the plates showed them as "?" (board card 2026-10-24).
     The plugin prints them as UTF-8, a 15-kana name (45 bytes) whole."""
     g = play_game
     g.c.game_bridge_config(enabled=False)
@@ -1538,8 +1538,7 @@ def plate_colours_of(im: Any) -> list[str]:
 
 
 def test_colour_on_a_joiners_panel_at_p3(game: Game) -> None:
-    """Sarah's board (2026-10-26): "pressing R on my own port 3 portrait in a room changes the port 1
-    visual". A room's CSS shows the local card (area 0) at the player's slot, and P+'s L / R / Z
+    """Board, 2026-10-26: R on the player's own P3 card in a room recoloured P1's. A room's CSS shows the local card (area 0) at the player's slot, and P+'s L / R / Z
     step the line of the area under the hand, P1's, while the cards were drawn in their slots'
     lines: joined at P3, R recoloured P1's card, and then the player's own. Now each card is drawn
     in its own area's line and the lines hold the slots' colours. Joined at P3 of a free-for-all
@@ -1603,8 +1602,8 @@ def test_colour_on_a_joiners_panel_at_p3(game: Game) -> None:
 
 
 def test_colour_in_a_team_room_leaves_the_partners_card(game: Game) -> None:
-    """Sarah's board (2026-10-31): "changing my player / tag / shield / badge color in a teams room
-    also changes my partner's color". A team room's cards are drawn in the lines of the teams'
+    """Board, 2026-10-31: a colour change on the player's card in a team room changed the
+    partner's too. A team room's cards are drawn in the lines of the teams'
     ports (the red team's in P1's), and P+'s team battle byte (0x804E0304), set where Brawl's CSS
     switches team battle, stayed off in a room, so P+ read the lines' values and its L / R / Z
     stepped P1's: a red player's R turned their own card and their red partner's blue. Now the

@@ -7,12 +7,11 @@ import { BrawlbackMark } from "./brawlback_mark";
 
 /**
  * Whether Unranked also searches Brawlback, beside Home's Unranked button (docs/design/brawlback-crossplay.md):
- * Brawlback's logo as a small button of its own, crossed out while it is off (Sarah's board, 2026-12-01: "a separate
- * icon button that's brawlback's logo, and it's either crossed out or not"). Once Brawlback's set-up is done it is the
+ * Brawlback's logo as a small button of its own, crossed out while it is off. Once Brawlback's set-up is done it is the
  * same setting as the switch on Settings > Add-ons' Brawlback card (`brawlbackCrossplay`), on for a newly connected
  * account. Before that (no account, the set-up, Brawlback's Dolphin refusing ours) `onSetUp` is given instead: it is
- * crossed out and a click goes to that card (Sarah's board, 2026-12-02: "if you don't have it linked, it opens
- * settings > addons and gives a little glow flash to the brawlback add-on."). No words: its name is its tooltip.
+ * crossed out and a click opens Settings > Add-ons with a glow on
+ * that card. No words: its name is its tooltip.
  */
 export const BrawlbackToggle = (
   props: { disabled?: boolean } & (

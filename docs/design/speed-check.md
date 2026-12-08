@@ -4,11 +4,11 @@ Status (2026-10-22):
 - **Built, committed locally, not pushed:** both measurements, mm's records and `pp-admin speed`.
 - **Log only.** Nothing is refused. The rule below is computed and shown, never applied. Turning it on is a later decision, after looking at the numbers.
 
-## 0. What the user asked for
+## 0. The goal
 
-2026-10-21: "would we be able to restrict people with terrible PCs from playing the game somehow?? network is one thing, it seems stupid to allow people getting 45fps to join ranked."
+2026-10-21: keep PCs too slow to hold full speed (45 fps, say) out of Ranked, as the network already is.
 
-After the proposal: "Build it: the waiting-room speed check before Ranked queues, plus slow reports to mm with a Ranked lock after two slow games in a row. Log only for now, no blocking, until we've seen the numbers."
+Built after the proposal: the waiting-room speed check before Ranked queues, plus slow reports to mm with a Ranked lock after two slow games in a row. Log only for now, no blocking, until the numbers are in.
 
 ## 1. Why it matters
 

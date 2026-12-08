@@ -6868,9 +6868,9 @@ picojson::array ControllerNames(const std::array<Controller, MAX_PLAYERS>& c)
 
 // At an epoch that admits a joiner, every wait loop iteration (every player): the game stands
 // still until the joiner has the machine, so a line at the top left says why, with the joiner's
-// progress at every tenth it reports, whatever the chat window shows (Sarah's board, 2026-11-14:
-// "since the game freezes during a game data send, we should show that not in the chat, but in a
-// toast in the top left, similar to the sd card one"). The log keeps each tenth.
+// progress at every tenth it reports, whatever the chat window shows (2026-11-14: the game is
+// frozen during the send, so a toast at the top left like the SD card's, not a chat line). The
+// log keeps each tenth.
 void ShowJoinProgress()
 {
   const int joiner = s.plan.admit;

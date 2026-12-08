@@ -1,6 +1,6 @@
 # Disc images: any format, and Brawl Rev 1 with Rev 2 in Other Games rooms (design)
 
-Status: implemented on 2026-10-21. The user's request (2026-10-21): "i'd love support for rvz, wbfs. i've seen some people have more luck with the dolphin conversion than nkit in prod rn. and i'd love it if people running alt brawl mods could play on different brawl disks. like some guy with rex and rev1 could play with some guy with rex and rev2/wbfs/somethin else".
+Status: implemented on 2026-10-21. The request (2026-10-21): accept RVZ and WBFS images (some players do better with Dolphin's conversion than with NKit), and let players of the same Brawl mod play together on different Brawl discs (REX on Rev 1 with REX on Rev 2, a WBFS or another format).
 
 ## 1. The problem
 

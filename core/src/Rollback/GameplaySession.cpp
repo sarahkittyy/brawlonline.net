@@ -986,8 +986,8 @@ struct State
     bool stop_armed = false;
     bool clip_ff = false;
     // A replay's long seek forward (past the frames played, so no keyframe near it): its
-    // fast-forward is shown and muted as a highlight's is (the user, 2026-10-24: "skimming through
-    // replays no longer shows the game fast forwarding? it just freezes until it's done").
+    // fast-forward is shown and muted as a highlight's is (2026-10-24: skimming through a
+    // replay had frozen until the seek was done, with no fast-forward shown).
     bool seek_ff = false;
     bool clip_record = false;
     bool clip_recording = false;
@@ -12305,8 +12305,8 @@ u32 StreamPreparePending(const Core::CPUThreadGuard& guard)
 
 // The wait runs unthrottled (CoreTimingManager::SetRollbackLoadWait): no game frame runs during
 // it and the loads finish between the same two frames whatever the host's speed, so only its
-// wall-clock length changes (Sarah's board, 2026-10-29, All-Star: "there is SO much lag between
-// stocks when changing character", 0.3-0.7 s a change at the console's speed). The audio holds
+// wall-clock length changes (2026-10-29, All-Star: a long stall between stocks at each change of
+// character, 0.3-0.7 s a change at the console's speed). The audio holds
 // during it (SystemTimers' AudioDMACallback). A file the host reads slowly (the SD image, a cold
 // disk cache) still takes its time. PPR_GPRB_LOAD_WAIT=throttled keeps the console's speed
 // (comparisons).

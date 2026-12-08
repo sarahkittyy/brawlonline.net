@@ -1,7 +1,7 @@
 // Ranked's stage select shows who plays whom (the user's, 2026-10-16: game 1's strikes start the
 // moment the queue pops, so the opponent's character was never seen before striking). Left and
-// right of the stage preview stands each player's card as the CSS shows it (the user's: "it
-// should ideally use the same in-game elements"), in the colour of the port that player gets in
+// right of the stage preview stands each player's card as the CSS shows it (the game's own
+// elements), in the colour of the port that player gets in
 // the match, the account name on its plate; this player on the left. Games 2+ show the last
 // game's characters. Ranked only.
 //

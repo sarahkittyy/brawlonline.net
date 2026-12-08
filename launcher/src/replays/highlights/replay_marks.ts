@@ -1,8 +1,7 @@
 /**
  * A replay's stars on the playback Dolphin's seek bar when it is played as a replay (not from a
  * highlights list): every highlight found in it, every hotkey (L+R+Z) clip and every manual clip
- * of it (Sarah's board, 2026-11-20: "all of the stars should be there for all highlights, hotkeys,
- * and manual clips"). A star plays its clip in the running match and pauses at its end
+ * of it (Sarah's board, 2026-11-20). A star plays its clip in the running match and pauses at its end
  * (Core/Rollback/ReplayPlayback.h, `marks`).
  */
 import type { PlaybackMark } from "@dolphin/types";

@@ -8,14 +8,12 @@
  *
  * A press meant as a clip is a tap: the user's 7 in 122 replays (2026-10-24) were down 6 to 16
  * frames, none 30 (half a second, the first threshold, which found none of them). Any press counts
- * (the user, 2026-10-24: "i can't imagine an actual game situation where you press all 3 and dont
- * intend to clip"); in those replays nothing else had the three down at all, and over the first
- * research's 167 replays they were down together in play 5 times, 4 frames at most.
+ * (no game situation presses all three without meaning a clip); in those replays nothing else had
+ * the three down at all, and over the first research's 167 replays they were down together in play 5 times, 4 frames at most.
  *
  * A press after the match's last frame, while the game still shows its end (GAME!, before it goes
- * back to the CSS), clips the match's last CLIP_BEFORE frames (Sarah's board, 2026-11-14: "a
- * hotkey press in between the game ending and returning to css clips the last N seconds of the
- * match like normal"). Those buttons are not in the match's pads: Dolphin keeps the recording
+ * back to the CSS), clips the match's last CLIP_BEFORE frames as a press in the match does
+ * (2026-11-14). Those buttons are not in the match's pads: Dolphin keeps the recording
  * player's after the end and adds them to the file (Timeline.after, the AFTR chunk). The hold
  * and the lockout run on across the end, so a press held over it or right after a clip near the
  * end makes no second clip.

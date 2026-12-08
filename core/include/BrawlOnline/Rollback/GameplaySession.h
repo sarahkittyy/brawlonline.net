@@ -315,7 +315,7 @@ struct ConnectOptions
 // MAX_LOBBY_PLAYERS players, by in-game port (gaps allowed).
 constexpr int MAX_LOBBY_PLAYERS = 4;
 // 2v2 (ConnectOptions::twos_splits): the seconds after a game's end within which every player
-// readies up for the next one (Sarah's board, 2026-11-02: "45 second ready up timer is great").
+// readies up for the next one.
 constexpr int TWOS_READY_SECONDS = 45;
 // A lock-in's team (gmPlayerInitData::m_teamNo: 0 red, 1 blue, 2 green; Brawl's three team
 // colours, Online::GameSetup::NUM_TEAMS), or none (free-for-all).
@@ -401,8 +401,7 @@ struct Restore
 // than only ending it (DESYNC DETECTED, no result: Unranked, Direct, a room's game without a set).
 // Every machine of a session sets the same.
 void SetDesyncRecovery(bool on);
-// A Ranked set is cancelled at its `limit`th desync (Sarah's board, card 1012, 2026-11-29: "for
-// ranked, after anyone desyncs 3 times, the game is cancelled"): that desync does not start the
+// A Ranked set is cancelled at its `limit`th desync (card 1012, 2026-11-29): that desync does not start the
 // game again (SetDesyncRecovery); its GameResult says `cancelled`, the game shows
 // DESYNC_CANCEL_TEXT where DESYNC DETECTED would be (Lobby.desync_cancelled), and
 // Online/Ranked.cpp ends the set. Counted per session (a Ranked set is one session). 0: no limit.
@@ -658,7 +657,7 @@ void SetPlaybackBanner(std::string text);
 // `end` of the armed replay. A seek to `start` (a fast-forward, or a keyframe put back when it is
 // behind; while the match is still loading, it runs once frames do), then play, paused at `end`
 // (PlaybackStatus' `clip_done`; a clip past the replay's last frame holds there, `at_end`). `end`
-// is a line (the user, 2026-10-24: "whenever the end of a highlight is hit ... it should pause"):
+// is a line:
 // playing pauses each time it reaches it, also after a seek back to before it; a seek past it, or
 // Play once paused there, plays on (until another clip). While
 // the fast-forward runs the game is muted and every CLIP_SHOW_EVERY-th frame is presented, so the

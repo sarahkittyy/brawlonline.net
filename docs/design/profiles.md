@@ -1,6 +1,6 @@
 # Player profiles
 
-_Built 2026-11-09 from Sarah's board card ("let's create some user features ..."). Replaces the launcher's "Profile & match history" page: the match history is its own page now, and the name, rank and rating are on a profile anyone can open, in the launcher and on the website._
+_Built 2026-11-09 from Sarah's board card on user features. Replaces the launcher's "Profile & match history" page: the match history is its own page now, and the name, rank and rating are on a profile anyone can open, in the launcher and on the website._
 
 ## 1. What there is
 
@@ -114,13 +114,13 @@ Data: the server adds what to show beside each name (`profile::NameTag`: `countr
 
 ## 10. Badges and custom main icons (2026-11-17)
 
-Sarah's board: "i'd like to be able to manually, as admin, customize people's names and stuff. like how i have the </> logo". Her picks: `pp-admin` only for now, PNG only, the server decides (the player's own "Show next to name" switches don't apply), a badge still shows when the name beside it is cut short, and each badge has its own hover text (as the `</>` said "Dev"). The `</>` is no longer tied to `users.role = 'admin'`: it is a badge like any other, given by hand on prod. Badge icons live only on prod (in its database), not in the repository.
+Admins customise a player's name by hand, as the `</>` logo is. The picks: `pp-admin` only for now, PNG only, the server decides (the player's own "Show next to name" switches don't apply), a badge still shows when the name beside it is cut short, and each badge has its own hover text (as the `</>` said "Dev"). The `</>` is no longer tied to `users.role = 'admin'`: it is a badge like any other, given by hand on prod. Badge icons live only on prod (in its database), not in the repository.
 
 **What there is**
 
 - **Icons**: PNG files (animated ones too), at most 64 KiB and 256x256 (`common::badges::check_png`), uploaded once with `pp-admin icon add` and kept in the database (`icons`, migration 0037), each under a name for pp-admin and an id, the start of its SHA-256. accounts serves them at `/v1/icons/<id>.png`, cached for good (a new file is a new address). The launcher builds that address from the id alone (on the accounts server it talks to), so nothing the server sends can point it anywhere else. The `/v1/` location already goes to accounts, so nginx needs no change.
 - **Badges**: up to 8 a player (`user_badges`), in order, each an icon, hover text (at most 60 characters; MUI's tooltip in the launcher, `title` on the web page) and where it shows. They go **before the name**.
-- **Custom main icon** (`user_main_icons`): one icon that is the player's primary main: shown wherever the primary main's stock icon shows beside their name, whether or not they show their main, and first in their Mains (the profile, the hover card, the web page) with the player's own mains after it, none of those marked primary (Sarah, 2026-11-17: "just show it where his main is normally shown. he can have his other mains too, just have claude be the primary"). Its hover text (`--label`, migration 0038) is a tooltip as a badge's, as a stock icon shows its character's name; in the Mains it reads "<label> (primary)". The player's own picker edits only their own mains: the icon stays first, in edit mode too, until `pp-admin main-icon clear`.
+- **Custom main icon** (`user_main_icons`): one icon that is the player's primary main: shown wherever the primary main's stock icon shows beside their name, whether or not they show their main, and first in their Mains (the profile, the hover card, the web page) with the player's own mains after it, none of those marked primary. Its hover text (`--label`, migration 0038) is a tooltip as a badge's, as a stock icon shows its character's name; in the Mains it reads "<label> (primary)". The player's own picker edits only their own mains: the icon stays first, in edit mode too, until `pp-admin main-icon clear`.
 
 **Where** (`common::badges::Place`; a badge with no places listed shows in all of them; `pp-admin badge add --places`):
 

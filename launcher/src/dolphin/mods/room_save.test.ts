@@ -54,8 +54,8 @@ describe("packRoomSave", () => {
   });
 
   it("packs any Wii game's whole save, upper case, sub-folders and empty folders, as a version 2 pack", async () => {
-    // Bug report #485 (TAY#4: "save files in other games are being ignored"); Sarah's board, 2026-12-05: "games
-    // other than brawl should also send the save to everyone. like, nsmbwii and stuff."
+    // Bug report #485 (TAY#4: "save files in other games are being ignored"): games other than
+    // Brawl send the host's save to everyone too (2026-12-05).
     const dir = await saveFolder({ "GameData.bin": "stars", "banner.bin": "banner", __3a__x: "escaped" });
     await mkdir(path.join(dir, "sub", "empty"), { recursive: true });
     await writeFile(path.join(dir, "sub", "a.dat"), "deeper");

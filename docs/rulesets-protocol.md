@@ -54,7 +54,7 @@ Each published version counts the games played with it, for the public list's or
 - **In a set**, each game both sides report the same (`room-result`, `Reported::Counted`), however short. A quit (void) or a salty runback is no game; a game lost by leaving mid-game is not counted either.
 - **Without a set**, a game that lasted 30 s (`COUNT_GAME_AFTER`, from the match start, loading included) once everyone is back. A runback restarts the same match: one game. A game that ran past `game_max` without its end reported counts nothing.
 - **Never** once the host edits the room's rules, stages or best-of (the room plays Custom), nor in Ranked, Unranked, Direct, a P+-default room or Other Games rooms. One game is one count, whatever the number of players; watchers add nothing.
-- **A new version starts at 0**: its predecessors' games stay theirs (the user's: a version with one rule changed "doesn't deserve the plays").
+- **A new version starts at 0**: its predecessors' games stay theirs (a version with one rule changed has not earned them).
 
 Counting is best effort (a database error is logged). The migration seeded every version **once** with the estimate the match records gave: every room match recorded with its code since `0009_match_rulesets.sql` (2026-10-11), one per match, so a whole set counted as one game and quick quits counted too. From then on only mm adds.
 

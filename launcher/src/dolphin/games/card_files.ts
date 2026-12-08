@@ -1,5 +1,4 @@
-// A built-in game's SD card as the files on it (tools/games/games.py writes the format, `card.files`; Sarah's
-// board, 2026-12-07: "could we diff by files on the sd card or something, rather than blocks in a specific order?").
+// A built-in game's SD card as the files on it (tools/games/games.py writes the format, `card.files`).
 //
 // card.index (pack.ts) cuts the card into 64 KiB chunks from its first byte, and two releases of a mod share none
 // of them: a card made again starts its files elsewhere. card.files cuts each file of the card into 1 MiB pieces

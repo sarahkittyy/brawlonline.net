@@ -1,6 +1,5 @@
-//! Unranked's hidden rating: an Elo that only matchmaking reads (the user's, 2026-10-31: "silent
-//! and on the backend only ... it doesn't need all the same protection and void features as
-//! regular ranked elo, since players never see it").
+//! Unranked's hidden rating: an Elo that only matchmaking reads (2026-10-31: silent, server side
+//! only; players never see it, so it needs none of Ranked's protection and void features).
 //!
 //! The same Elo as Ranked ([`crate::ranked::expected`], on the same scale), but updated after
 //! every Unranked game rather than every set, as Unranked has no sets: two players play game after

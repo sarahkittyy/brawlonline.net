@@ -85,7 +85,7 @@ for another release closes it and starts it again on that release's card (about 
 a cold start). Within a release nothing changes, so highlights stay instant.
 
 **Renderer** (`lib/pplus`). `withReplayVersion` asks with `ReplayVersionDialog` whenever a release's files are
-missing (the user's wording, 2026-10-20: "You can download a small patch to have access to replays
+missing (its text, 2026-10-20: "You can download a small patch to have access to replays
 from v3.2.0.").
 It shows the download (in its compressed bytes) and the card being made. On a failure it says why
 (offline, damaged, not that release's card) and offers Try again, Play on <current> anyway, and

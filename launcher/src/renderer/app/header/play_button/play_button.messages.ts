@@ -17,6 +17,6 @@ export const PlayButtonMessages = {
   checkingGame: (name: string) => "Checking {0}",
   downloadingGame: (name: string) => "Downloading {0}",
   unpackingGame: (name: string) => "Unpacking {0}",
-  // Play's EmissaryRecomp update before the game starts (Sarah's board, 2026-12-01: "it should say emissary").
+  // Play's EmissaryRecomp update before the game starts (named Emissary).
   updatingEmissary: () => "Updating Emissary",
 };

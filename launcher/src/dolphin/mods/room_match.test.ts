@@ -71,7 +71,7 @@ describe("matchRoom", () => {
   });
 
   it("lists every game that can join, the pick first, and is sure only of the room's own", () => {
-    // Sarah's board, 2026-11-01: a REX room offered with P+ ("its right in front of you").
+    // 2026-11-01: a REX room was offered with P+ although REX was right there.
     const pplus = build("pplus", {
       builtIn: true,
       parts: { disc: DISC, launcher: "l".repeat(64), sd: true, sdCard: OTHER_CARD },

@@ -852,7 +852,7 @@ pub async fn dm(State(state): State<AppState>, headers: HeaderMap, Json(body): J
 }
 
 /// `POST /v1/social/dm/report {from, reason?, messages}` → 204: a player reports DMs `from` sent
-/// them (Sarah's board, 2026-12-04: "report message ... for global chat and in-launcher dms").
+/// them (Sarah's board, 2026-12-04: Report message for global chat and launcher DMs).
 /// `messages` is mm's `chat-report` list (`docs/chat-protocol.md` §3: `{seq, text, sig}`, at most
 /// 20, the text as it came out of the box) in the conversation's group, which accounts names
 /// itself (`dm-<lo>-<hi>`), so a report only ever proves lines of the reporter's own conversation.

@@ -1,9 +1,9 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// The input display's source in every game but Brawl (Sarah's board: "input display doesnt work on
-// 'other games'"): Brawl's display reads the game's own pad records (gfPadSystem, Online/
-// InputView.h), which no other game has. Here, what the hardware hands the game, as the SI's
+// The input display's source in every game but Brawl (it did not work in Other Games): Brawl's
+// display reads the game's own pad records (gfPadSystem, Online/InputView.h), which no other game
+// has. Here, what the hardware hands the game, as the SI's
 // GameCube controllers and the Bluetooth stack's Wii Remotes give it (a whole-machine session's
 // inputs included: the session's frame, input delay and all), is turned into those records'
 // buttons, sticks and triggers. Display only: nothing here changes what the game reads.

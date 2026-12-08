@@ -14,8 +14,7 @@ import { TwitchMessages as Messages } from "./twitch.messages";
 import styles from "./twitch.module.css";
 
 /**
- * Twitch around the launcher (docs/design/twitch-live.md). Its logo is always Twitch's purple on nothing (Sarah's board:
- * "you'd just use the purple fg / transparent bg big icon for both").
+ * Twitch around the launcher (docs/design/twitch-live.md). Its logo is always Twitch's purple on nothing.
  */
 export const TwitchGlyph = ({ size = 14, className }: { size?: number; className?: string }) => (
   <svg
@@ -110,8 +109,7 @@ export const TwitchStreamPanel = ({ stream, size }: { stream: TwitchStream; size
 
 /**
  * Spectate's Twitch row: one stream, its picture over the player and the title. The picture and the title open the
- * stream; the player's name is a name as anywhere else (Sarah's board: "the profile names should be hoverable /
- * clickable / right clickable under the twitch streams"): their hover card, their profile on a click, the player menu
+ * stream; the player's name is a name as anywhere else: their hover card, their profile on a click, the player menu
  * on a right click. The card is no button then, as a button can't hold the name's.
  */
 export const TwitchStreamCard = ({ stream }: { stream: TwitchStream }) => {

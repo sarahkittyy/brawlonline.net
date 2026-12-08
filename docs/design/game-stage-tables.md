@@ -38,8 +38,7 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
 - `gameOfBuild` turns a build into mm's id: Project+ for none or P+'s folder, a listed build's game, another
   release of a mod whose folder is its own (for names), else unknown (no names: REX and Raturdays share `rex_`).
 - A mod's replay row shows the mod's name where an older P+ release's shows "Project+ vX".
-- **Game chips on Replays and Highlights** (Sarah's board, card 1298: "do we wanna put the replays in separate tabs
-  maybe? like, the filter bubbles?"): one chip per game the folder's replays (or the highlights' replays) were played
+- **Game chips on Replays and Highlights** (card 1298): one chip per game the folder's replays (or the highlights' replays) were played
   on, Home's chips' look, all ticked at first; a click leaves that game's replays out or brings them back, one stays
   ticked. They are the page's own, not Home's ticks (shared by the two tabs, kept until the launcher closes). No row
   with one game's replays. Kept as the games left out (a negated `game` filter), so a replay of a build no game names

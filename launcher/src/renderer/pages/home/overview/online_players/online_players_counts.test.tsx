@@ -51,7 +51,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-// Sarah's board: "the numbers should always show" (they hid on the tab not open when the rail was narrow).
+// The numbers always show (they hid on the tab not open when the rail was narrow).
 describe("OnlinePlayers tab counts", () => {
   it.each(["online", "friends"] as const)("shows both tabs' counts with the %s tab open", (open) => {
     renderHeader(open);

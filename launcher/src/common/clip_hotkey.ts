@@ -6,8 +6,7 @@
  * The setting keeps every hotkey the player has set, with when it was set: a replay is searched
  * with the hotkey of the time it was played. A new hotkey makes clips in the games played after
  * it, and the clips of earlier games (made with the old one) stay; nothing in an old game turns
- * into a clip because it holds the new buttons (Sarah's board, 2026-11-03: "i don't think anyone
- * would want their old clips to go away").
+ * into a clip because it holds the new buttons (no one wants their old clips to go away).
  */
 
 /**

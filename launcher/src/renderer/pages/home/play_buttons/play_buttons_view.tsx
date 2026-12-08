@@ -30,8 +30,7 @@ export type PlayButtonsViewProps = {
   games?: { unranked?: React.ReactNode; ranked?: React.ReactNode; twos?: React.ReactNode };
   /**
    * A row's players as one number, searching and playing together ("4 in game"), in place of its ETA: the queues
-   * of games other than Project+, which are small (Sarah's board, 2026-12-07: "JUST 'X in game' and that includes
-   * queue and playing combined"). Absent: Project+'s ETA.
+   * of games other than Project+, which are small (2026-12-07). Absent: Project+'s ETA.
    */
   counts?: { unranked?: number; ranked?: number; twos?: number };
   /** Players searching 2v2 (`GET /v1/rooms` `queues.twos`); absent while unknown (logged out, the list not read yet). */

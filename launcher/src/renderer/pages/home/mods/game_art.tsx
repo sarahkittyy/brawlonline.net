@@ -18,8 +18,7 @@ type ArtSource = { url: string; cover: boolean };
 /**
  * Where a game's picture may be, best first: the catalog's (its own as a catalog game, or the one for the mod's
  * launcher file), Project+'s logo, else its disc's box art: ours in the store if we serve one, then GameTDB's
- * (Sarah's board, 2026-12-02: "have the launcher ask gametdb for the disk image, unless we serve one from prod, then
- * use that"; a disc holds no box art). The catalog decides, so a wrong picture is changed there
+ * (a disc holds no box art). The catalog decides, so a wrong picture is changed there
  * (tools/games/games.py art / icon / covers) and not in a launcher release. GameTDB's answers keep 30 days in the
  * HTTP cache.
  */
@@ -47,7 +46,7 @@ export function gameArtSources(item: GameItem, coversUrl: string | null): ArtSou
 export const isPlayersOwn = (item: GameItem) => !!item.build && !item.build.builtIn && !item.build.catalogId;
 
 /**
- * A game's picture (Sarah's board, 2026-12-02: "i like the game disk thumbnails for sure"): a mod's logo on a dark
+ * A game's picture: a mod's logo on a dark
  * tile, a disc's box art as it is, a disc mark where there is none (or none loaded).
  */
 export const GameArt = ({
@@ -63,8 +62,7 @@ export const GameArt = ({
   className?: string;
   /**
    * A game the player added has its picture in a dashed frame, so their own copy of a mod reads apart from ours
-   * with the same picture (Sarah's board, 2026-12-02: "subtly distinguish whether a mod is a built in version or a
-   * custom version of the same mod, imported", then "i like the dashed frame").
+   * with the same picture.
    */
   markOwn?: boolean;
 }) => {
@@ -73,7 +71,7 @@ export const GameArt = ({
   const [loaded, setLoaded] = useState<string | null>(null);
   const shown = sources.find((source) => !failed.includes(source.url)) ?? null;
   // The disc mark stays until the picture is in: a site that is slow or down (GameTDB timed out for a while on
-  // 2026-12-02, Sarah's board: "nothing on prod for tvc") leaves the mark, not an empty frame, while the browser waits.
+  // 2026-12-02) leaves the mark, not an empty frame, while the browser waits.
   const ready = !!shown && loaded === shown.url;
   return (
     <span

@@ -342,7 +342,7 @@
   gap: 10px;
 }
 
-/* Teams: a line each and never more (Sarah's board: "2 max, one team on each line"), "vs" before every team but the
+/* Teams: a line each and never more (two lines at most, one team on each), "vs" before every team but the
    first (there it only holds the column), the players in columns across the teams (--team-size of them). The columns
    grow alike up to their names' widths, so where a line is too narrow only the longest names shorten. */
 .who.teams {
@@ -370,7 +370,7 @@
 }
 
 /* A narrow list (the smallest window with the players' rail open): every row tighter, so a 1v1 stays on one line
-   where it can (Sarah's board: "this 1v1 wrapping might be too aggressive? i think it could fit, if just barely?":
+   where it can (a 1v1 that just fits should not wrap:
    sarahkitty vs KoF_comatoast in a 425 px row needed 327 px of 317; ~22 px less now) and a team's names shorten as
    little as can be. */
 @container (max-width: 600px) {

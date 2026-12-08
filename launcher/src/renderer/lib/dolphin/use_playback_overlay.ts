@@ -1,8 +1,7 @@
 /**
  * The playback Dolphin's seek bar, the launcher's side (`<comm>.overlay.json`, Core/Rollback/ReplayPlayback.h):
- * the launcher's colour for the bar's played part (Sarah's board, 2026-11-20: "the played part should be your
- * launcher's color"), and clip mode's Render (w/ Music) / Render (No Music): Dolphin asks (status
- * `renderRequests`), this queues the render as the Highlights tab's Render does (the clip is a Manual Clip by
+ * the launcher's colour for the bar's played part, and clip mode's Render (w/ Music) / Render (No Music): Dolphin
+ * asks (status `renderRequests`), this queues the render as the Highlights tab's Render does (the clip is a Manual Clip by
  * then; a star's highlight playing has Render too, named from the replay's highlight), and the render's progress
  * shows in the game, at its top right.
  *

@@ -4,7 +4,7 @@ import path from "path";
  * Windows answers CreateProcess with "access denied" (Node: spawn EPERM; UNKNOWN for some policy
  * refusals) when an antivirus or another security program blocks or holds the executable; EACCES
  * is "needs administrator" there and "not executable" on macOS/Linux. The bare "spawn EPERM" told
- * the player nothing (Sarah's board, 2026-10-29: "i got this error trying to rebind controls?").
+ * the player nothing (Sarah's board, 2026-10-29: seen when rebinding controls).
  * Returns the error to show instead, or null for any other error.
  */
 export function spawnRefusedError(

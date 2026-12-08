@@ -5,14 +5,12 @@ import type { GameItem } from "@/pages/home/mods/game_items";
 
 /**
  * What a game of the library can do online (docs/design/every-game.md §3). A feature a game can't do is not shown
- * for it (Sarah's board, 2026-12-06: "it either all needs to work, or those non-working parts need to be unavailable
- * for those games, so you don't get confused").
+ * for it, so nothing that can't work is offered (Sarah's board, 2026-12-06).
  */
 export type GameCaps = {
   /** A plugin game: P+'s online flow (the game's own online menus, mm's queues and rooms). */
   online: OnlineGame | null;
-  /** Unranked's search. Never a machine game's: its rooms alone (Sarah's board, 2026-12-07: "i'd drop the play. just
-   * rooms only for other games"). */
+  /** Unranked's search. Never a machine game's: its rooms alone (Sarah's board, 2026-12-07). */
   unranked: boolean;
   ranked: boolean;
   twos: boolean;

@@ -1,8 +1,8 @@
 #!/bin/bash
 # pp-cdn-sync: copy the site's big downloads to the Cloudflare R2 bucket behind cdn.brawlonline.net
 # and point nginx at them, so players download installers and Other Games packs from Cloudflare
-# instead of this server's 1 Gbit link (Sarah's board, 2026-12-06: "i think we are saturating the
-# vps's upload on every update"). Installed to /usr/local/sbin/pp-cdn-sync (root:root 0755); run by
+# instead of this server's 1 Gbit link, which every update saturated (2026-12-06). Installed to
+# /usr/local/sbin/pp-cdn-sync (root:root 0755); run by
 # pp-cdn-sync.timer every 5 minutes and by pp-release client while it publishes.
 #
 #   sudo pp-cdn-sync            upload, rewrite the redirect map, reload nginx, delete stale objects

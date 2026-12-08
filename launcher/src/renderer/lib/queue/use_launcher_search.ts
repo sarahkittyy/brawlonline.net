@@ -6,9 +6,9 @@ import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { needsDownload } from "@/pages/home/mods/game_items";
 
 /**
- * A search of several games from the launcher (docs/design/every-game.md §6, Sarah's board 2026-12-07: "i like (a),
- * where you just wait in the launcher and you're brought into the first game that succeeds. if you queue just one
- * game, or if you're just queuing from the in-game UI, nothing changes").
+ * A search of several games from the launcher (docs/design/every-game.md §6, option (a), 2026-12-07: the
+ * player waits in the launcher and is brought into the first game that succeeds; a search of one game, or one from
+ * the in-game UI, is unchanged).
  *
  * Play unranked / Play ranked with several ticked plugin games that have it start one (`POST /v1/me/search`); the
  * player waits in the launcher (the sidebar's queue box, with the games' pictures and a cancel). accounts pairs two

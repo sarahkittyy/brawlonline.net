@@ -1,4 +1,4 @@
-"""The input display in Other Games (Sarah's board: "input display doesnt work on 'other games'").
+"""The input display in Other Games (it did not show there before).
 
 Brawl's display reads Brawl's own pad records (gfPadSystem, Online/InputView.h), which no other
 game has, and which a whole-machine session's Brawl build never gets sampled from (its frame-end

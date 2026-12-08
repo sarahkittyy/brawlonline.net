@@ -23,7 +23,7 @@ import { PlayerMenu } from "./player_menu";
 import { SocialMessages as Messages } from "./social.messages";
 import socialStyles from "./social.module.css";
 
-/** Folded to its header, remembered on this computer (open by default: Sarah, "uncollapsed by default"). */
+/** Folded to its header, remembered on this computer (open by default). */
 export const GLOBAL_CHAT_FOLDED_KEY = "GLOBAL_CHAT_FOLDED";
 /** Its share of the rail's height, as the player dragged it. */
 const HEIGHT_KEY = "GLOBAL_CHAT_HEIGHT";

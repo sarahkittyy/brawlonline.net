@@ -1,6 +1,6 @@
-//! A search of several games from the launcher (docs/design/every-game.md §5; Sarah's board, 2026-12-07: "i like
-//! (a), where you just wait in the launcher and you're brought into the first game that succeeds. if you queue just
-//! one game, or if you're just queuing from the in-game UI, nothing changes").
+//! A search of several games from the launcher (docs/design/every-game.md §5, option (a), 2026-12-07): the player
+//! waits in the launcher and is brought into the first game that finds a match. A search of one game, or one from
+//! the in-game UI, is as before.
 //!
 //! The launcher asks for Unranked or Ranked in a list of games (`POST /v1/me/search`) and waits in the launcher, its
 //! game closed. accounts pairs two searches whose lists meet: the first game of the older search's list that the

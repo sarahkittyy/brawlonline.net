@@ -142,10 +142,9 @@ const PICKED_KEY = "OTHER_GAMES_PICKED";
 const RAIL_KEY = "OTHER_GAMES_RAIL";
 /**
  * The open sidebar stands beside the rooms while the picked game's panel still has Play on its name's line with it
- * there; on a narrower page it lies over them (Sarah's board, 2026-12-02: "it should float at smaller widths and
- * be fixed at bigger widths", then "the sidebar should float before the width forces play onto the next line",
- * then, of a rule that closed it in the window's usual size, "it's weird how it's collapsed / floating by default
- * at regular size": the panel is Play alone since, so the usual window has room for both). The panel's line
+ * there; on a narrower page it lies over them (floating at smaller widths, fixed at bigger ones, and floating before
+ * the width forces Play onto the next line; a rule that closed it at the window's usual size went: the panel is Play
+ * alone since, so the usual window has room for both). The panel's line
  * without Play: its edges, its picture, the gaps and the least its name takes (games.module.css .panel,
  * .panelMain), and the rooms column's scrollbar.
  */
@@ -460,8 +459,7 @@ export const ModsView = (props: ModsViewProps) => {
               )
             }
           />
-          {/* Brawlback's rooms under ours, and only for a player who connected Brawlback (Sarah's board, 2026-12-02:
-              "below all the brawlonline rooms, and you can scroll to them, and only when you're integrated"). */}
+          {/* Brawlback's rooms under ours (scrolled to), and only for a player who connected Brawlback. */}
           {props.brawlback && brawlbackConnected(props.brawlback.state) && <BrawlbackRoomsView {...props.brawlback} />}
         </div>
         {/* A closed sidebar's place is kept while the open one lies over the rooms. */}

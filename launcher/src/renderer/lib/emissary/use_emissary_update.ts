@@ -10,9 +10,8 @@ import { ADDONS_SETTINGS_PATH } from "@/pages/settings/addons_settings/paths";
 import { installEmissary, useEmissary } from "./use_emissary";
 
 /**
- * EmissaryRecomp's update in the sidebar, as the launcher's own (Sarah's board, 2026-12-01: "there's no feedback when
- * emissary is updating, there should be the update feedback on the left, like there is for a normal brawl online
- * update-- it should say emissary though"): "Update" and "Emissary v0.7.6 → v0.7.8" while Play plays with it and a
+ * EmissaryRecomp's update in the sidebar, as the launcher's own (2026-12-01: an EmissaryRecomp update showed nothing):
+ * "Update" and "Emissary v0.7.6 → v0.7.8" while Play plays with it and a
  * newer release is out, filled while it downloads (Play's update before a start, the auto-update, Update Now or this
  * button). A click downloads it (staged while the game is open); one already downloaded and waiting for the game to
  * close opens Settings > Add-ons, which says so. Null while there is nothing to update.

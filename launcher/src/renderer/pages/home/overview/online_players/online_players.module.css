@@ -9,7 +9,7 @@
 /*
  * The header: Online / Friends as Home's own tabs (pages/home/tabs), each with its players online
  * after the chat's green dot, the Friends tab with its requests in the unread amber. Both counts
- * always show (Sarah's board: "the numbers should always show"), so the header is spaced to hold
+ * always show, so the header is spaced to hold
  * them in the 272 px players rail beside the Friends tab's three icons, in the disc's menu font
  * too: 14 px names 8 px apart, 24 px icons, 6 px between the tabs and the icons.
  */

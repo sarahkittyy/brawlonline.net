@@ -414,8 +414,7 @@ mod tests {
         let g = Games::default();
         let (pplus, pex) = (g.get("pplus"), g.get("pex-1.8"));
         let (cobalt, rex) = (g.get("cobalt-1.34"), g.get("rex-0.5"));
-        // Every game plays every mode (Sarah's board, 2026-12-07: "i'd like them to all have the capability
-        // to play those modes"); the table's `modes` are each game's switch (docs/design/every-game.md).
+        // Every game can play every mode (2026-12-07); the table's `modes` are each game's switch (docs/design/every-game.md).
         // Ranked stays off on P+ Ex and vBrawl V4 until it is played there (card 1297).
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
             for game in [pplus, pex, cobalt, rex, g.get("vbrawl-v4")] {
@@ -476,7 +475,7 @@ mod tests {
 
     #[test]
     fn rex_plays_pplus_stages_by_its_own_kinds() {
-        // REX 0.5 plays P+'s lists (the user's, 2026-11-16: "Use the P+ legal stage list"), the
+        // REX 0.5 plays P+'s lists (P+'s legal stage list, 2026-11-16), the
         // same stages by name in REX's own slots (its StageTable.asm): Temple of Time is REX's
         // 0x29 (P+ 0x09), Fountain of Dreams 0x07 (P+ 0x1F), Metal Cavern 0x79 (P+ 0x05),
         // Bowser's Castle 0x6B (P+ 0x06); the rest have P+'s kinds.

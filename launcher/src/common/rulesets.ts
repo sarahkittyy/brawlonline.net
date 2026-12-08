@@ -220,8 +220,8 @@ export function withStageHazards(m: MatchRules, id: number): MatchRules {
 export const NEW_RULESET_HAZARD_STAGES = [0x1f];
 
 /**
- * What New ruleset starts from: P+ default with Fountain of Dreams' hazards on (the user's, 2026-10-27: "when you're
- * creating a brand new ruleset FOD hazards show as off"). Only here, not in `defaultRuleset`: that is also the value of
+ * What New ruleset starts from: P+ default with Fountain of Dreams' hazards on (2026-10-27: a new ruleset showed them
+ * off). Only here, not in `defaultRuleset`: that is also the value of
  * a missing key, and every published ruleset without `hazardStages` must keep playing FoD without hazards.
  */
 export function newRuleset(game?: string): Ruleset {

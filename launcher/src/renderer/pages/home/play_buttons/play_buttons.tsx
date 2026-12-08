@@ -30,8 +30,7 @@ import { PlayButtonsView } from "./play_buttons_view";
  * Brawlback crossplay: Brawlback's button beside Unranked's. Once its set-up is done (also while a newer Brawlback
  * release is being installed) it is the `brawlbackCrossplay` setting, the same as the switch on Settings > Add-ons'
  * card. In any other state (no account, the set-up, "outdated") it is crossed out and opens that card, which flashes
- * (Sarah's board, 2026-12-02: "if you don't have it linked, it opens settings > addons and gives a little glow flash
- * to the brawlback add-on."). Nothing where Brawlback can't be used (macOS), before main has said which, or with
+ * with a glow. Nothing where Brawlback can't be used (macOS), before main has said which, or with
  * Settings > Add-ons' "Hide Brawlback on homepage" on (`hideBrawlbackOnHome`).
  * Nor while the client is switched to a mod (that crossplay is Project+'s only). A game without the 2v2 queue (Cobalt,
  * REX) has no Play 2v2.

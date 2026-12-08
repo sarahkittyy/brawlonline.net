@@ -54,7 +54,7 @@ The rating stays plain Elo (`server/crates/common/src/ranked.rs`). The rank is c
 
 ## 2. Cutoffs
 
-Revised after the user's review (2026-10-14: "Legendary 1875 seems low ... Master 9 % and Legendary 6 % way too high"). The user was right that ratings keep spreading as people play more. Simulated, the 95th percentile rises from about 1800 on a young ladder to 1900-1950 on a mature one and about 2035 on a very mature one; the 99th from about 1970 to 2130-2230 to about 2330.
+Revised after the user's review (2026-10-14: Legendary at 1875 too low, Master's 9 % and Legendary's 6 % too many). The review was right that ratings keep spreading as people play more. Simulated, the 95th percentile rises from about 1800 on a young ladder to 1900-1950 on a mature one and about 2035 on a very mature one; the 99th from about 1970 to 2130-2230 to about 2330.
 
 The cutoffs aim at the grown ladder: Bronze to Diamond about a fifth of the players each, Master a few percent, Legendary about one. Division 3 is each tier's lowest; divisions split a tier in thirds, so they widen toward the top, and a rank-up there takes longer. Legendary has no divisions.
 
@@ -82,7 +82,7 @@ Each player has a **held rank**, which changes only after a rated set:
   - Each further division down needs the rating another division's width below.
   - Someone who really declines does keep dropping.
 - 50 points is about 3 more even-set losses than wins in a row: one division in the lower tiers, less than half of one in Diamond and Master.
-- **Was 100 until 2026-10-16** (the user's: "shrink the buffer to like 50"). With 100, and placement at the 5th set's rating, a player who peaked in placement kept that rank for a long time: sarahkitty placed at 1509 (Emerald 3) and still showed Emerald 3 at 1391, beside Gold 1 players rated 1405-1437. On prod then, 36 of 77 placed players showed a rank above their rating's; with 50, 30, and 23 players dropped one division on the deploy (none rose).
+- **Was 100 until 2026-10-16** (then 50). With 100, and placement at the 5th set's rating, a player who peaked in placement kept that rank for a long time: sarahkitty placed at 1509 (Emerald 3) and still showed Emerald 3 at 1391, beside Gold 1 players rated 1405-1437. On prod then, 36 of 77 placed players showed a rank above their rating's; with 50, 30, and 23 players dropped one division on the deploy (none rose).
 
 ## 4. Placement (5 sets)
 

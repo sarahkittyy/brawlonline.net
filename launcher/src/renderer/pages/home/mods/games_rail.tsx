@@ -63,16 +63,14 @@ const ORDERS: { order: GameOrder; label: () => string; icon: ReactNode }[] = [
 ];
 
 /**
- * The games sidebar (docs/design/play-anything.md; Sarah's board, 2026-12-02: "i like the sidebar. i think it
- * should float at smaller widths and be fixed at bigger widths. starred games above all. 3 sorting options: player
- * count, a-z, and most recent ... buttons at the bottom of the sidebar should have text ... should also show player
- * count even when you don't have it downloaded ... deleting them just in a right click menu"). Closed it is the
+ * The games sidebar (docs/design/play-anything.md, 2026-12-02: floating at smaller widths and fixed at bigger ones,
+ * starred games first, three sorts, labelled buttons at its bottom, player counts for games not downloaded too,
+ * deleting only in the right-click menu). Closed it is the
  * games' pictures, each with how many play it in the corner; open it is their names. A click picks a game for the
  * panel; the star on its picture's top left corner (hollow, while the row is hovered) pins it to the top; a right click has
- * Play offline (Sarah's board, 2026-12-02: "you should be able to right click any game in the "other games" tab and
- * click "Play Offline""), its folder and, for a downloaded game, Delete locally. Under them, a game on this computer
- * shows its disc's hash in grey, as a room's row says it ("Brawl: 1a2b3c"), not a button (Sarah's board, 2026-12-04:
- * "after all the options, a separator, and then the disk hash, grey so its not a button").
+ * Play offline (any game, 2026-12-02), its folder and, for a downloaded game, Delete locally. Under them, after a
+ * separator, a game on this computer shows its disc's hash in grey, as a room's row says it ("Brawl: 1a2b3c"), not a
+ * button (2026-12-04).
  */
 export const GamesRail = (props: GamesRailProps) => {
   const { items, open } = props;

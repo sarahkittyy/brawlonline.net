@@ -1,8 +1,8 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// The input display (Sarah's board, card 775: "the kind streamers and players use to show their
-// inputs"): the controller a player plays on, drawn over the game with what it holds this frame:
+// The input display (card 775, the kind streamers and players use to show their inputs): the
+// controller a player plays on, drawn over the game with what it holds this frame:
 // a GameCube controller, a Wii Remote held sideways, a Wii Remote with a Nunchuk or a Classic
 // Controller, each with its buttons, sticks (where they point), triggers (how far, on GameCube and
 // Classic) and D-pad. Online and offline this machine's own controller; in a replay or a spectated

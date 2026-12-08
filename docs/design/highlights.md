@@ -31,8 +31,8 @@ for a 1.5-minute game with the file read). L+R+Z: over those 768 k player-frames
 never down together. The threshold was 30 frames (half a second) until 2026-10-24: the user's
 clips never showed, as a press meant as a clip is a tap. In 122 replays (2.6 M player-frames) their
 7 presses were down 6 to 16 frames, an opponent's 28 and 131, and nothing else 3 frames or more,
-so 5 frames it was; then any press (the user: "i can't imagine an actual game situation where you
-press all 3 and dont intend to clip"). The clips come from the replay's pads, so a lower threshold
+so 5 frames it was; then any press (nobody presses all three in a game without meaning a clip).
+The clips come from the replay's pads, so a lower threshold
 finds the presses of every replay already recorded (a DETECTOR_VERSION bump has the cached ones
 looked at again).
 
@@ -49,8 +49,7 @@ selected one (Play all went 2026-10-24: the playback Dolphin's list buttons, §3
 A row ends with its favorite star and a Play button, which plays it without touching the selection
 (2026-10-24, the user; since the design pass of 2026-11-15, §10, both show when the row is pointed
 at, selected or playing, the star always once starred).
-Since 2026-11-08 (the user: "it should say the stage you were on, the time the highlight starts, and
-the stock count of each player") a row also shows, after the star, when in the game it starts
+Since 2026-11-08 a row also shows, after the star, when in the game it starts
 (m:ss, the header's and the Stats tab's clock), and on each player's chip their stocks at that
 moment as pips in the player's color (filled left, hollow lost; past 5, "×N"). The results keep the
 replay's stage and everyone's stock changes for this (`stageId`, `stocks`; DETECTOR_VERSION 6). A
@@ -80,8 +79,7 @@ Manual Clip Hotkey's Configure (2026-11-03, Sarah's board) shows a GameCube cont
 buttons are clicked into and out of the hotkey (the picked ones glow), then Apply. Nothing reads
 the player's controller: the hotkey is GameCube buttons, whatever Dolphin maps to them (a keyboard,
 another pad), on every platform. (A first version read the controller through a DolphinTool
-`pads` command; Sarah: "how are we reading controller inputs in the launcher? ... people might
-rebind their keyboard to a gc controller and that's all in dolphin".) The setting `clipHotkeys`
+`pads` command, which missed a keyboard or pad mapped to the GameCube controller in Dolphin.) The setting `clipHotkeys`
 keeps every hotkey set with when: a game is searched with the hotkey of its start, so a new one
 makes clips in later games and earlier games keep the clips of theirs (nothing old turns into a
 clip, nothing old goes). The cache's `mode` names the hotkey when it isn't L+R+Z, so rows from
@@ -90,9 +88,7 @@ before stay. The controller and the icons are Zacksly's "GameCube Button Icons a
 its drawing, L, R and Z their icons above the shoulders. Wii Remote and Classic Controller hotkeys
 don't exist yet.
 
-A press says "Clip Saved" in the game, Dolphin's OSD message at the top left (Sarah's board,
-2026-12-04: "the clip hotkey should show a little dolphin toast in the top left, like 'Clip
-Saved'"). The launcher writes the hotkey to Dolphin.ini `[Online] ClipHotkey` (its buttons, 0 when
+A press says "Clip Saved" in the game, Dolphin's OSD message at the top left (2026-12-04). The launcher writes the hotkey to Dolphin.ini `[Online] ClipHotkey` (its buttons, 0 when
 Enable is off) and, changed while the game runs, to `clip-hotkey.json` in the online folder (from
 the next game: a game goes by the hotkey of its start, as here). The recorder
 (`ReplayRecorder.cpp` ClipWatch) watches the recording player's buttons in the frames it records
@@ -116,7 +112,7 @@ for its own `commandId`.
 
 The playback Dolphin's overlay is the replay one (the same seek bar, buttons and hotkeys): a
 highlight is its replay with a seek to the clip's start and a pause at its end. The end is a line
-(2026-10-24, the user: "whenever the end of a highlight is hit ... it should pause"): playing
+(2026-10-24): playing
 pauses each time it gets there, also after a seek back to before it, and the bar shows it as a
 white line while it is ahead; a seek past it, or Play once paused there, plays on (the replay,
 until another highlight). Each highlight of the replay playing is marked on the bar with a gold
@@ -146,8 +142,8 @@ list's first or last). The launcher answers with any page open (`useHighlightNav
 for the whole window). A replay of another Project+ release asks as a row's click does, in the
 launcher's window. Spectating has no list buttons.
 
-**The Replays tab's replays** (2026-10-24, the user: "replays should get those buttons too, just
-two of them, for next and previous replay, and count of all replays"). A replay played from the
+**The Replays tab's replays** (2026-10-24): two of the buttons, next and previous replay, and the
+count of all replays. A replay played from the
 Replays list (a row's play button, or the play button of its stats page) is a `queue` request with
 `nav` and `"clips": false`: the title row ends with "12/340  << >>", the count of the folder's
 replays as the browser lists them (its filters and sort, every one, not only the rows loaded:
@@ -192,8 +188,7 @@ for every file system, and ` (2)`, ` (3)`... when taken.
 Project+ versions (pplus-versions.md): a render request is decided as a play request is
 (`DolphinManager.decideRenderReleases`), so a v3.2.0 replay asks first ("This clip is from Project+
 v3.2.0", "Download and render"), with no "anyway": a clip renders on its own release or not at all
-(`withRenderVersion`). A combo is always one movie (the user, 2026-10-21: "I don't want two video
-files"). When its replays are on different releases (the Highlights tab's), each run of clips of
+(`withRenderVersion`). A combo is always one movie (2026-10-21). When its replays are on different releases (the Highlights tab's), each run of clips of
 one release in the list's order is a piece rendered in that release's Dolphin (a Dolphin plays one
 release's card) to `<name>.mp4.pieceN.mp4`, and the pieces are joined into `<name>.mp4` without
 re-encoding (`mp4_concat.ts`), then deleted.
@@ -377,11 +372,9 @@ Harness: `test_replay.py::test_launcher_comm_file_renders_whole_match`.
 
 ## 9. Manual clips (2026-10-24)
 
-The user's request: "clipping to highlights / replays / spectator views ... as segments. like you
-click a "clip" button, and then the replay ui shows you a left and right point, ending at the point
-you clicked "clip" and starting 20s earlier by default, when you're in clip mode the buttons become
-"cancel clip", "save as highlight" -- we can categorize them in the highlights menu as "Manual
-Clips"".
+Clips of highlights, replays and spectated games as segments: a Clip button opens clip mode with
+a start and end point, ending where Clip was clicked and starting 20 s earlier; in clip mode the
+buttons are Cancel clip and Save as highlight; the highlights menu lists them as Manual Clips.
 
 **Dolphin** (`VideoCommon/ReplayOverlayUI.cpp`). The replay overlay's time row has a **Clip**
 button left of the time, in the launcher's playback Dolphin whenever a replay of its request is
@@ -449,11 +442,9 @@ playing on with no checksum differing).
 
 ## 10. Design pass (2026-11-15)
 
-Sarah's board: "could you actually do a full design pass on this entire highlights page? i don't
-like how cluttered it is. that manual clip icon is completely unnecessary in the manual clips
-category ... our free space budget has changed a lot with the new two sidebars in the launcher, so
-maybe a sidebar for all the highlight categories doesn't make sense anymore, but it's up to you",
-using the UI design skills the launcher redesign card researched (Impeccable's Operate mode for app
+A full design pass on the highlights page, which was cluttered (the manual clip icon repeated in
+the Manual Clips category; a categories sidebar beside the launcher's two new sidebars), using the
+UI design skills the launcher redesign card researched (Impeccable's Operate mode for app
 screens, Anthropic's frontend-design, Vercel's interface guidelines, ibelick's baseline-ui).
 
 What made it cluttered (at 1232x723 with the players' rail open, the list had ~565 px):
@@ -488,22 +479,20 @@ The page now:
 - **Section headings** only in a list of several kinds (All highlights, Favorites), sentence case,
   13 px, dim.
 - **The render bar** shows only with rows selected (a click selects one), with the keys' hint.
-- **The smallest window** (980 px with the players' rail open, ~450 px of list; Sarah's board: names
-  must not be cut off): under 600 px of toolbar the category select is its icon only (the name in
+- **The smallest window** (980 px with the players' rail open, ~450 px of list; names must not be cut
+  off): under 600 px of toolbar the category select is its icon only (the name in
   the menu); under 520 px of list the rows drop the stage picture (its name stays on line 2). Each
   later side is "vs" + side kept together, so players that don't fit on one line break before a
   "vs" ("KoF_comatoast" / "vs sarahkitty"), never inside a name; the 1v1 that shortened names
   (adaebbd9) is gone. Less room is kept at the right for the hidden buttons (78 px, 110 with
   remove). Under 600 px of list every row is tighter (gaps around "vs" 8 px, in a player 4 px,
-  between pips 2 px; Sarah's board: "this 1v1 wrapping might be too aggressive? i think it could
-  fit, if just barely?"): sarahkitty vs KoF_comatoast needed 327 px and now 305, so it stays on one
+  between pips 2 px, so a 1v1 that just fits does not wrap): sarahkitty vs KoF_comatoast needed 327 px and now 305, so it stays on one
   line in a 425 px row (323 px for the players).
-- **Teams** (Sarah's board, 2026-11-15: "the order / layout of the players makes no sense": the
+- **Teams** (2026-11-15; the order and layout of the players made no sense: the
   second team wrapped inside its "vs", one player a line beside it): a line per team, the first
   with an invisible "vs" so the names start in one column, the players in columns across the teams
   (a grid of `--team-size` columns), "vs" centred on its line. A team is never more than one line
-  (Sarah's board, 2026-11-15: "it should never be allowed to fold into this 3 line design. 2 max,
-  one team on each line"): the columns grow alike up to their names' widths, so a line too narrow
+  (two lines at most, one team on each): the columns grow alike up to their names' widths, so a line too narrow
   shortens the longest names (an ellipsis); under 600 px of list the gaps are tighter. At 980 px with
   the rail open, 2v2 names of 13 characters still fit whole. The order is unchanged: a highlight's
   attacker's team first, the attacker first in it (as X vs Y in a 1v1); a clip's teams by team.
@@ -514,7 +503,7 @@ selection, a replay's own Highlights tab.
 
 ## 11. The seek bar's redesign, stars in every replay, Render from clip mode (2026-11-20)
 
-Sarah's board card: the in-game replay / spectate seek bar was "more functional than pretty";
+The in-game replay / spectate seek bar was more functional than pretty;
 highlights showed only when a replay was started from a highlight; nothing could be rendered from
 the game; and Auto play could drag a spectator away from a game they wanted to clip. She approved
 a mockup (run/scratch/overlay-mock, not in the repo) and answered: the played part in the
@@ -538,7 +527,7 @@ window's bottom and a chevron up at the bottom left. Clip mode: the bar outside 
 blue box over it with a grip at each end; the row says "Clip 2:13 - 2:33 (20 s)" and has Cancel
 clip, Save as highlight (star) and Render (w/ Music) with a menu (the chevron right of it) for
 Render (No Music). Text is the chat's Noto Sans at 14.5 px (scaled). Every word is one the overlay
-or the launcher already had, but "Next game in {} s." (Sarah's).
+or the launcher already had, but "Next game in {} s." (Sarah's wording).
 
 **The launcher's side** (`<comm>.overlay.json`, written by `dolphin/instance.ts` writeOverlay for
 every playback Dolphin, from `renderer/lib/dolphin/use_playback_overlay.ts`): `accent` (the page's
@@ -564,9 +553,9 @@ copied first), then queues the render as the Highlights tab's Render does (the f
 manual clip's, `<date> Clip - <players>.mp4`; the version and update checks as always), and the
 toast follows its RENDER_PROGRESS.
 
-**Second round** (Sarah, 2026-11-20, on the build): "the render button should appear when you click
-on a star ... when our ui state machine knows for sure the user is watching a specific starred
-replay"; the seek bar froze while a seek ran; the clip's box looked "askew a little bit".
+**Second round** (2026-11-20, on the build): Render should show on a star once the overlay knows
+for sure the player is watching that starred highlight; the seek bar froze while a seek ran; the
+clip's box looked a little askew.
 - **Render on a star**: while a star's highlight is being watched (from its star, a list's row or
   < >: reached and playing, or paused at its end; not on its way there, third round) the row has
   Render (w/ Music) and its menu left of Clip; a seek away from it or playing past its end hides
@@ -607,10 +596,9 @@ ignored; Auto play's countdown on a finished stream, held in clip mode, then `ne
 
 ## 12. Clip and Render in room watch (2026-11-26)
 
-Sarah's board: "i wasn't seeing the clip game while sitting out in a room with friends", then "it
-should be in room watch, along with render. games you watch while sitting out can be saved to file
-somewhere but probably not saved to replays unless you actually clip something. they should get
-discarded if you didn't."
+Clip was missing while watching a room's game sitting out. Room watch gets Clip and Render; a game
+watched sitting out is written to a file only once something of it is clipped, reaches the replays
+only then, and is discarded otherwise.
 
 A room's game watched while sitting out (or after joining during it, `rooms.md` §1.3) plays in the
 player's own netplay game (Dolphin, or EmissaryRecomp: the same core), not in the launcher's
@@ -631,7 +619,7 @@ button are room watch's (`Online/RoomWatch.h`), with the overlay unchanged:
   hands it on as a playback status of its own: Manual Clips keeps each clip as a spectated game's
   (§9: a copy in `<Root Replay Folder>/Spectated`, "… Spectated Room G2 - A vs B", followed while it
   grows; the clip in Replays > Highlights > Manual Clips), and the renders go to the render queue
-  as the playback Dolphin's do (§11). So only a clipped game reaches the replays, as Sarah asked.
+  as the playback Dolphin's do (§11). So only a clipped game reaches the replays.
 - **The seek bar's launcher side.** The launcher writes the playback Dolphins' overlay (its colour,
   clip mode's, the renders' progress and folder buttons) to `<Online>/room-watch-overlay.json` too;
   the game reads it in the same file step. Room watch's bar now has the launcher's colour as well.

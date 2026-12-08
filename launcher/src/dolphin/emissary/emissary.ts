@@ -1112,8 +1112,8 @@ export class EmissaryRecomp {
    * `dest` holds `versionDir`'s files as hard links (linkTree), linked from `done` (linkStamp);
    * false when it can't be made so now. The game starts from the same folder whatever its version:
    * Windows keeps a program's volume in its mixer by the program's path, so a folder of its own
-   * per version started every update at full volume again (Sarah's board: "every time we update
-   * emissary either on staging or on prod it resets window's stored per-app volume for it").
+   * per version started every update at full volume again (Windows' stored per-app volume was reset
+   * on every update, staging or prod).
    * Never relinked while a game may run from it (`inUse` and it exists: false, nothing touched;
    * Windows renames a folder whose program runs, and deleting its files would pull them from under
    * the game), and otherwise linked beside it and swapped in by renames, so it is always whole.

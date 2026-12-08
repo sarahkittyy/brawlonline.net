@@ -612,7 +612,7 @@ namespace TrainingRoom {
             "bctr\n\t");
     }
 
-    // ---- The room's song (Sarah, 2026-10-24: "the original brawl online waiting room music") ----
+    // ---- The room's song (2026-10-24: Brawl's own online waiting room music) ----
     // Brawl's own "With Anyone" room plays "Online Training Room" (X07, snd_bgm_X07_ONLINE). On P+
     // the stage's song comes from its tracklist (Training_Room.tlst: seven songs, X07 one of
     // them), read to 0x8053F200 with the stage's files: "TLST", +4 the count, entries from +0xC

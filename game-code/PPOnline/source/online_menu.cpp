@@ -597,17 +597,16 @@ namespace OnlineMenu {
     // setup writes every player's roster into them in session order (AllStar::writeTables), so
     // after a match the local panel's table (port 0) held P1's roster on every machine: the next
     // lock-in took it for the player's own, and both players started game 2 as P1's first
-    // character (Sarah's board, 2026-10-29: "we ended up as the same character next game, like
-    // even though he never picked kirby"). The CSS gets them back on the way from the match
+    // character (2026-10-29). The CSS gets them back on the way from the match
     // (restoreCss), as it gets the coin: the player's own roster, played again if no coin is placed.
     // The first coin placed after the match starts a new roster (allStarFreshStart): appended, the
-    // new picks would come after the old ones, past the stocks of the match (Sarah, 2026-10-29:
-    // "picking 4 new characters starts that game with those 4").
+    // new picks would come after the old ones, past the stocks of the match (2026-10-29: four new
+    // characters picked start that game with those four).
     // The saved tables stay until the next lock-in saves others: every way back to the CSS puts
     // them back. Where anyone picks, a player whose pick was not played comes back from the stage
     // select (restoreCss) and does not lock in again; when that used up the save, nothing put
-    // their tables back after the match and P2's next roster was P1's again (Sarah's board,
-    // 2026-10-30: "in game 2, he got my picks"; her room's every game was anyone picks).
+    // their tables back after the match and P2's next roster was P1's again (2026-10-30, a
+    // room whose every game was anyone picks: game 2 gave one player the other's roster).
     static u8 s_allStarTable[4 * 0xA0];
     static u8 s_allStarTwin[4 * 0x70];
     static bool s_allStarSaved = false;
@@ -620,8 +619,8 @@ namespace OnlineMenu {
     void allStarTablesWritten() { s_allStarMatched = true; }
 
     // A lock-in keeps the first coin's new roster to come: locked in with the kept roster and
-    // taken back with B, the next coin still starts a new one (Sarah's board, 2026-10-30: Roy
-    // kept and locked in, B, then Game & Watch placed, "got half g&w half roy").
+    // taken back with B, the next coin still starts a new one (2026-10-30: Roy kept and
+    // locked in, B, then Game & Watch placed gave a roster half Game & Watch, half Roy).
     static void saveAllStarTables(bool on)
     {
         s_allStarSaved = on;
@@ -1760,7 +1759,7 @@ namespace OnlineMenu {
     static const float WRAP_SCALE = 0.7f;
     // A text too wide for one line at scale 1 is one line, smaller (down to this), rather than
     // two lines at WRAP_SCALE (staging feedback 2026-10-12: "Press START to select stage" on two
-    // lines in a room). Down to the two lines' own size (the user's, 2026-10-19: "sarahkitty3 quit
+    // lines in a room). Down to the two lines' own size (2026-10-19: "sarahkitty3 quit
     // - Press START" broke onto two lines at 0.75; two lines are only for what one line at that
     // size can't hold).
     static const float ONE_LINE_MIN = WRAP_SCALE;
@@ -2489,8 +2488,8 @@ namespace OnlineMenu {
         // screen is black (tickRoomLeave): the frame frozen on the screen while the room loads
         // is black, not the CSS (the user's, 2026-10-16, after Brawlback's Quickplay).
         // A 2v2 pair whose partner's game plays the pair room: it waits for that on the party's
-        // CSS (tickPairWait), not in the room alone (Sarah's board, 2026-11-03: "the solo room
-        // should be skipped entirely").
+        // CSS (tickPairWait), not in the room alone (2026-11-03: the solo room is skipped
+        // entirely).
         s.pairWait = pairRoomPartner();
         s.pairWaitFrames = 0;
         if (usesWaitingRoom() && !TrainingRoom::active() && !s.pairWait) enterWaitingRoom();
@@ -3604,9 +3603,8 @@ namespace OnlineMenu {
         PPOM::writeLockIn(false, (u8)coin, kind, (u8)selectedCostume(), 0xFFFF, 0, (u8)roomGame(), NULL, s.startPad);
     }
 
-    // A 2v2 session's CSS (Sarah's board, 2026-11-03: "like in ranked, when you match up with
-    // someone, you're taken back to the css, where you can see this window-- usernames, teams, and
-    // everyone can pick their character and see what everyone else picked"): the four players'
+    // A 2v2 session's CSS (2026-11-03: as in Ranked, the match goes back to the CSS, where everyone
+    // sees the names and teams, picks a character and sees everyone else's): the four players'
     // panels as a room's, from SESSION's room fields (Dolphin's PutTwosLobby, RF_TWOS without
     // RF_IN): each player's name, the character they locked in or have placed, READY, and the team
     // colour of the next game. The teams are shown only: nothing here changes them (the CSS's
@@ -4405,8 +4403,8 @@ namespace OnlineMenu {
         s.roomHoldStart = (startHeld && s.roomStartUp) ? s.roomHoldStart + 1 : 0;
         if (s.pingNoticeFrames) --s.pingNoticeFrames;
         updateStatus();
-        // The banner names the mode searched for (Sarah's board, 2026-11-02: "UNRANKED - Searching
-        // for opponent - Hold START to cancel", same with RANKED).
+        // The banner names the mode searched for (2026-11-02: "UNRANKED - Searching for opponent -
+        // Hold START to cancel", the same with RANKED).
         {
             const char* mode = s.mode == PPOM::MODE_RANKED ? "RANKED" :
                                s.mode == PPOM::MODE_TWOS   ? "2V2" :

@@ -115,12 +115,12 @@ def match_names(g: Game) -> list[str]:
 
 def test_tags_over_the_fighters(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                 gpu_backend: str) -> None:
-    """Sarah, 2026-10-23: "can we get the tags you pick in the css to show up above everyone's
-    head". A Direct match where A picked NoTap and B NTap2: on both machines each port's match
-    player has its player's tag as its name (Brawl's own name tag over the fighter), from the
-    lock-ins' port values. The shots show the tags drawn in full on a fresh instance (no shader
-    cache: before the plugin marked the tag render for Dolphin, Skip Drawing left an empty grey
-    box). Screenshots: run/artifacts/game-bridge/tags-over-fighters/."""
+    """2026-10-23: the tags picked on the CSS show over every fighter's head. A Direct match where A
+    picked NoTap and B NTap2: on both machines each port's match player has its player's tag as its
+    name (Brawl's own name tag over the fighter), from the lock-ins' port values. The shots show the
+    tags drawn in full on a fresh instance (no shader cache: before the plugin marked the tag render
+    for Dolphin, Skip Drawing left an empty grey box). Screenshots:
+    run/artifacts/game-bridge/tags-over-fighters/."""
     a, b, ua, ub = _connected_direct(backend, dolphin, gpu_backend, "tags-over-fighters", ("tagov", "tagow"),
                                      stocks=4, tags=(1, 2))
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,

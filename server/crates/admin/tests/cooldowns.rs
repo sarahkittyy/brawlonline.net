@@ -1,6 +1,5 @@
-//! `admin cooldown list/add/remove` against a fresh database (Sarah's board, card 1012: "a generic
-//! cooldown manager, like sudo pp-admin cooldown (list,add,remove) ... formatted in human time,
-//! like 12h or 24h or 5h30m or 60s"). Runs the real `admin` executable; mm's account query reads
+//! `admin cooldown list/add/remove` against a fresh database (card 1012), its times in human form
+//! (12h, 24h, 5h30m, 60s). Runs the real `admin` executable; mm's account query reads
 //! what it wrote.
 
 use accounts::store;

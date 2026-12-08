@@ -209,9 +209,8 @@ pub const CONNECTION_BROKE: &str = "the connection between the players broke";
 /// The end reason of a set cancelled at its [`DESYNC_LIMIT`]th desync ([`Leave::Desync`]).
 pub const DESYNCED: &str = "cancelled: desynced";
 
-/// A Ranked set is cancelled at its third desync, nobody rated (Sarah's board, card 1012,
-/// 2026-11-29: "for ranked, after anyone desyncs 3 times, the game is cancelled. the first time,
-/// it's just voided"). The games count them (Gprb::Session::SetDesyncLimit); a desync before that
+/// A Ranked set is cancelled at its third desync, nobody rated (card 1012, 2026-11-29). The games
+/// count them (Gprb::Session::SetDesyncLimit); a desync before that
 /// plays the game again from the state both machines agreed on.
 pub const DESYNC_LIMIT: u32 = 3;
 /// A player whose Ranked sets were cancelled so against [`DESYNC_OPPONENTS`] different opponents
@@ -278,17 +277,15 @@ impl Fault {
 pub const CONNECTION_LOST: &str = "connection lost";
 
 /// A trouble or an abort counts against the player whose own end caused it as a set loss only
-/// after the first [`EARLY_SECONDS`] of the set's first game (the user's, 2026-10-29: "games that
-/// are slow from the start of game 1 are obviously like, not intentional ... maybe after 10-15s
-/// after the start of the first game that it becomes potentially intentional"). Before that, or
+/// after the first [`EARLY_SECONDS`] of the set's first game (2026-10-29: a game slow from the
+/// start of game 1 is not on purpose; only after 10-15 s can it be). Before that, or
 /// when a game says the set's first game was already poor in that time, the set is void, but it
 /// still counts toward their cooldown ([`COOLDOWN_FAULTS`]). Dolphin decides it (the reports'
 /// `early`).
 pub const EARLY_SECONDS: u32 = 15;
 
 /// Faults ([`Outcome::fault`]) in [`COOLDOWN_WINDOW`] that keep a player out of Ranked for
-/// [`COOLDOWN`] after the last of them (the user's, 2026-10-29: "a ranked cooldown after 3 low
-/// quality aborts, only when we know for a fact its their fault").
+/// [`COOLDOWN`] after the last of them (2026-10-29: only faults known for a fact to be theirs).
 pub const COOLDOWN_FAULTS: i64 = 3;
 pub const COOLDOWN_WINDOW: Duration = Duration::hours(24);
 pub const COOLDOWN: Duration = Duration::hours(1);
@@ -535,7 +532,7 @@ impl Outcome {
 ///   were. It ended on a player's own end when their own game says its PC could not keep up
 ///   ([`Cause::OwnPc`]) or mm saw only their connection in trouble; without either it waits a
 ///   little for the other game's report (its cause), then is void as `TERMINATED` with nobody
-///   rated (the user's, 2026-10-29: "no loss to either player"). Not when a player had left before
+///   rated (2026-10-29: no loss to either player). Not when a player had left before
 ///   it: that player abandoned the set.
 /// - A [`Leave::PingDeclined`] from either player with no game played (the set ended in its ping
 ///   check: a round trip the match quality would abort a game for, and a player chose not to play
@@ -1499,9 +1496,8 @@ mod tests {
         assert_eq!(Leave::PingDeclined.as_str(), "ping_declined");
     }
 
-    /// The user's, 2026-10-29: "if the game starts fast and then they decide to manually slow it
-    /// down, it should be aborted as a loss for them. games that are slow from the start of game 1
-    /// are obviously like, not intentional."
+    /// 2026-10-29: a game that starts fast and is slowed down on purpose is that player's loss; a
+    /// game slow from the start of game 1 is not on purpose.
     #[test]
     fn an_abort_on_ones_own_pc_is_their_loss_after_the_first_seconds() {
         // Player 1 won game 1; player 0's PC falls behind in game 2 and its game says so.
@@ -1631,9 +1627,8 @@ mod tests {
         assert_eq!(s.at_sec(392).fault(), Some(s.p[0]));
     }
 
-    /// The user's, 2026-10-29: "it's when they decide to pull the network cable or something like
-    /// maybe after 10-15s after the start of the first game that it becomes potentially
-    /// intentional."
+    /// 2026-10-29: a connection lost on a player's own end (a pulled cable) can be on purpose only
+    /// after the first game's first 10-15 s.
     #[test]
     fn a_connection_lost_on_ones_own_end_is_their_loss() {
         // Player 1 pulls the cable in game 2: mm sees their connection go, and both games say the

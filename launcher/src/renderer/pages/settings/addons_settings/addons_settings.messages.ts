@@ -2,8 +2,7 @@ import type { EmissaryStatus } from "@dolphin/emissary/types";
 
 export const AddonsSettingsMessages = {
   emissary: () => "EmissaryRecomp",
-  // Its short name: Home's version line and the sidebar's update (Sarah's board, 2026-12-01: "it should also say
-  // "Emissary", not "EmissaryRecomp"").
+  // Its short name: Home's version line and the sidebar's update.
   emissaryShort: () => "Emissary",
   beta: () => "BETA",
   by: () => "by",

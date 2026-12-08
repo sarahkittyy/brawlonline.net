@@ -9,7 +9,7 @@ the way to play every other build.
 Scope (the user's, 2026-11-14 and 15): Cobalt 1.34 and Project+ Ex 1.8; 1v1 matchmaking (Unranked,
 Direct) and rooms. The 2v2 queue and potato mode are P+'s alone; Ranked came to Cobalt and REX on
 2026-12-04 with a rating and leaderboard of their own (section 8). REX 0½ Hotfix 1 joined on
-2026-11-16 ("Use the P+ legal stage list. Bring this all the way to parity."), with the Network heap
+2026-11-16 (P+'s legal stage list, at full parity), with the Network heap
 in memory IOS keeps (Dolphin only) and the MMU off for it; what it needed is `docs/game-code.md`
 section 11, "REX 0½ Hotfix 1 on the plugin".
 
@@ -404,11 +404,9 @@ is running.
 
 ## 8. Ranked per game and the game switcher (2026-12-04)
 
-The user's request: "the Brawl Online logo at the top left, instead of having it be clicked to
-update, clicking it makes a dropdown where you can pick different games. So instead there will be
-Cobalt Online or there will be Rex Online. And clicking it switches the client to be in Cobalt mode
-or Rex mode ... I think we should be turning ranked on and having a ranked leaderboard there."
-Their picks: a follow-up to the PR of sections 0-7, a separate rating per game, Ranked for Cobalt
+The request: the Brawl Online logo at the top left opens a menu of games (instead of updating
+when clicked), so the launcher can be Cobalt Online or REX Online, each with Ranked and a Ranked
+leaderboard of its own. The picks: a follow-up to the PR of sections 0-7, a separate rating per game, Ranked for Cobalt
 and REX (not Project+ Ex), and Project+, Cobalt and REX in the menu.
 
 **Ranked per game (server).** A mod's Ranked is P+'s Ranked with a game: `ratings` and

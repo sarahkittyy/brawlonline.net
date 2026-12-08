@@ -401,8 +401,7 @@ pub enum StageChoice {
     /// A random stage every game.
     Random,
     /// Every player of the game picks on the stage select at once, game 1 too, each seeing the
-    /// others' cursors; the first pick the game's host sees is played (Sarah's board, 2026-10-29:
-    /// "first stage anyone picks gets to play"). Any stage; P+'s random (START) draws from the
+    /// others' cursors; the first pick the game's host sees is played (2026-10-29). Any stage; P+'s random (START) draws from the
     /// stage list. Players who sit out do not pick.
     AnyonePicks,
 }

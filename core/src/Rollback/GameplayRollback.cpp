@@ -267,8 +267,8 @@ std::vector<Range> ReadSoundGroupTable(const Guest& g)
   // (SoundHeap's dispose callback). The table sits outside the sound heaps: a rollback across an
   // All-Star fighter change put the heaps and sndHeapSys back with the old fighter's group in them
   // while the table still had the new fighter's group at that address, so the re-run's load was
-  // skipped and the new fighter played the old one's sounds from it (board 2026-10-30: Captain
-  // Falcon after Jigglypuff, "his neutral b plays the jigglypuff sing sound").
+  // skipped and the new fighter played the old one's sounds from it (2026-10-30: Captain Falcon
+  // after Jigglypuff played Sing's sound on his neutral B).
   std::vector<Range> out;
   const auto snd = g.Ptr32(Addr::SND_SYSTEM_PTR);
   const auto table = snd ? g.Ptr32(*snd + Addr::SND_ARCHIVE_PLAYER + Addr::SAP_GROUP_TABLE) : std::nullopt;
@@ -294,7 +294,7 @@ FighterFields ReadFighterFields(const Guest& g)
   // fighter pointers, on that machine only (another machine that never played 4 players has none
   // there). Read as the match's fighters, they made the confirmed checksum differ from session
   // frame 0 between a machine that had played offline 4-player Versus and one that had not
-  // (staging, 2026-10-10: "desync at frame 0"). So only the match's own entries count: the first
+  // (staging, 2026-10-10: a desync at frame 0). So only the match's own entries count: the first
   // n, n = the players in the match's setup (gmGlobalModeMelee, state human or CPU), each for a
   // port the setup has, the first entry for a port winning, and never a freed one (entry id -1:
   // the 2-player match's entries 2 and 3 above; docs/gameplay-rollback-status.md, Phase 15).

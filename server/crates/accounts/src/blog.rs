@@ -510,8 +510,8 @@ fn rescale_field(buf: &mut [u8], at: usize, long: bool, from: u32) -> bool {
 ///
 /// ffmpeg 8 writes the tracks' common multiple as the movie timescale (47952000 for 59.94 fps
 /// video with 48 kHz audio), and Firefox then shows a video's first frame only while its time and
-/// sound run on (Sarah's board, 2026-11-12: "i also see the video frozen ... it's stuck on one
-/// frame"). The tracks' own timescales (the samples' times) are untouched.
+/// sound run on (2026-11-12: the video stuck on one frame). The tracks' own timescales (the
+/// samples' times) are untouched.
 pub fn normalize_movie_timescale(moov: &mut [u8]) -> bool {
     let kids = mp4_boxes(moov);
     let Some(&(_, at, hdr, size)) = kids.iter().find(|b| &b.0 == b"mvhd") else { return false };

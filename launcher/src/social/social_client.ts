@@ -1343,8 +1343,8 @@ export class SocialClient {
 
   /**
    * A line to the global chat (`POST /v1/social/chat`): shown at once as pending, then the server's line in its place.
-   * A line the server refuses goes again; one the name filter flags goes without a word (Sarah: "line should be
-   * removed if it breaks the filter, including on the client side").
+   * A line the server refuses goes again; one the name filter flags goes without a word (removed, on the client side
+   * too).
    */
   async sendGlobal(typed: string): Promise<SendResult> {
     const me = this.uid;
@@ -1412,7 +1412,7 @@ export class SocialClient {
 
   /**
    * Reports a global chat line (`POST /v1/social/chat/<id>/report`): the server stores it with the lines before it in
-   * its chat reports (Sarah's board, 2026-12-04: "report message ... goes to chat reports").
+   * its chat reports (2026-12-04).
    */
   async reportGlobal(id: number): Promise<SendResult> {
     if (!Number.isSafeInteger(id) || id <= 0) {

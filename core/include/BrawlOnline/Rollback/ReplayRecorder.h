@@ -205,8 +205,8 @@ int AfterEndPad();
 void OnAfterEnd(u32 frame_counter, u16 buttons);
 void EndAfter();
 
-// The Manual Clip Hotkey's "Clip Saved" (Sarah's board, 2026-12-04: "the clip hotkey should show a
-// little dolphin toast in the top left"): a saved game's recording player pressing [Online]
+// The Manual Clip Hotkey's "Clip Saved" (Sarah's board, 2026-12-04: a small Dolphin toast at the
+// top left): a saved game's recording player pressing [Online]
 // ClipHotkey (the hotkey at the game's start) gets an OSD message on the presses the launcher's
 // lrz_clips.ts makes clips of: the first frame all of them are down, at most one every 5 s, and
 // once after the end (OnAfterEnd's frames, which clip the match's last seconds).

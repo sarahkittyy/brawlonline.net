@@ -93,15 +93,14 @@ export const MAX_MATCH_PING_MS = BRAWLBACK_DEFAULT_MAX_PING_MS;
 const RECONNECT_MS = [1000, 2000, 5000, 10_000];
 /**
  * How long a look at Brawlback's latest release counts: a search or a room join later than this
- * looks again first (Sarah, 2026-12-01: "you should never be allowed to queue brawlback without
- * updating to their latest version").
+ * looks again first: nobody queues Brawlback on an older version than its latest (2026-12-01).
  */
 export const LATEST_FRESH_MS = 60 * 1000;
 /** How long until a look that failed is tried again while a search waits for it. */
 export const LATEST_RETRY_MS = 15 * 1000;
 /**
  * How long our own Unranked search runs alone before Brawlback's queue is joined too, so that our
- * players first have a chance to meet each other (Sarah, 2026-12-02: "i'd wait like 10 seconds").
+ * players first have a chance to meet each other (2026-12-02).
  */
 export const OUR_QUEUE_HEAD_START_MS = 10 * 1000;
 /** How often the room list is asked for while a page shows it. */

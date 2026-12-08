@@ -167,9 +167,8 @@ def test_quick_chat_on_the_online_css_after_a_set(backend: OnlineBackend,
                                                   dolphin: Callable[..., DolphinInstance]) -> None:
     """After a Direct, Unranked or Ranked set the connection closes, the match's chat stays for gg
     (Chat.cpp: until the next search or leaving the CSS) and the game is on its online CSS with the
-    search idle (LOCAL.screen OnlineCss, not OnlineBusy). Quick chat is used there too (Sarah's
-    board: "I saw someone trying to quick send a message after game and it moved their cursor
-    instead")."""
+    search idle (LOCAL.screen OnlineCss, not OnlineBusy). Quick chat is used there too (a player's
+    quick chat after a game moved their cursor instead)."""
     ua = backend.create_user("pia", "PIAA")
     ub = backend.create_user("uli", "ULII")
     a = boot(dolphin, "qc-pia", backend, ua, window=True, video="D3D11")

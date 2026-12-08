@@ -30,7 +30,7 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
   const r = value;
   const set = (patch: Partial<Ruleset>) => onChange({ ...r, ...patch });
   const setRules = (patch: Partial<MatchRules>) => onChange({ ...r, rules: { ...r.rules, ...patch } });
-  // Under the rules, tabs (Sarah's board, 2026-10-27: "Where Items is now ... tabs: Items, Stages, Special").
+  // Under the rules, tabs: Items, Stages, Special (2026-10-27).
   const [tab, setTab] = useState<"stages" | "items" | "special">("stages");
   // P+'s STOCK CONTROL: stock matches, or any style as regen's FRAME CONTROL; with stamina the box is the HP.
   const regen = r.rules.special?.attack === "regen";

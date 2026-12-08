@@ -10,8 +10,7 @@
 /* Wider than 1200px the columns would drift apart: the list stays 1200px wide, centered. Clipped 10px out from its
    edges, not at them: the Twitch row's cards reach 3px past the page's left edge for their hover outline (.twitchCards)
    and its collapse arrow's button 10px (its arrow lines up with the edge), and clipped at the edge the first card's
-   outline and the button's hover circle lost their left side (Sarah's board: "left highlight edge is cut off", "the
-   collapse circle being cut off too"). The page's 20px padding has room for it. */
+   outline and the button's hover circle lost their left side. The page's 20px padding has room for it. */
 .block {
   --live-red: #e5534b;
 
@@ -427,8 +426,8 @@
   }
 }
 
-/* The game above the list; a little smaller since the Twitch row (Sarah's board: "maybe we can make the top game
-   smaller as well? just a little bit, so the list of live games gets some more room"). */
+/* The game above the list; a little smaller since the Twitch row, so the list of live games gets more
+   room. */
 .featured {
   display: flex;
   align-items: center;
@@ -625,8 +624,8 @@
   background-color: rgb(145 70 255 / 18%);
 }
 
-/* With the Twitch row's cards showing, the featured game is a card beside them: one band (Sarah's board: "it should
-   be bigger than a twitch stream but not by much"). */
+/* With the Twitch row's cards showing, the featured game is a card beside them: one band, a little bigger than a
+   Twitch stream's card. */
 .strip {
   display: flex;
   align-items: flex-start;

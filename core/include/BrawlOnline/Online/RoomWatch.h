@@ -21,8 +21,7 @@
 // - A launcher click while watching is not refused as busy: it ends the watch (Abort) and goes ahead
 //   once the game is back on the room CSS.
 // - The seek bar's Clip, then "Save as highlight" or Render (w/ Music) / Render (No Music), as in
-//   the launcher's playback Dolphin (Sarah's board, 2026-11-26: "it should be in room watch, along
-//   with render"). The replay overlay asks Gprb::Replay::Playback, which asks here when it follows
+//   the launcher's playback Dolphin (2026-11-26). The replay overlay asks Gprb::Replay::Playback, which asks here when it follows
 //   no comm file (the netplay Dolphin, EmissaryRecomp). A watched game is kept in memory only;
 //   once one of its clips is saved it is written to <Online>/RoomWatch/<uid>.brep, and then on as
 //   it comes, until its end ("games you watch while sitting out can be saved to file somewhere but

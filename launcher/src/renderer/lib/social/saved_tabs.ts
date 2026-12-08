@@ -6,8 +6,7 @@ import { findPlayer, useSocial } from "./use_social";
 /**
  * The chat tabs along the bottom are kept per account in localStorage, so the launcher reopens the
  * chats that were up when it closed: the same tabs in the same order, each window open or minimized
- * as it was (Sarah's board: "the launcher should remember what dmschats you had opened when you
- * close and reopen it"). Each keeps the player as last seen, since someone offline with no message
+ * as it was. Each keeps the player as last seen, since someone offline with no message
  * this session is in neither the online list nor the conversations (see ChatTab).
  */
 const KEY_PREFIX = "chatTabs:";

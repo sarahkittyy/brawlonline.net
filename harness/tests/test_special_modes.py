@@ -374,10 +374,9 @@ def css_fps(g: Game, secs: float = 4.0) -> float:
 def test_all_star_room_css_and_next_game(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                          gpu_backend: str) -> None:
     """The All-Star room CSS runs at full speed, and the next game starts from each player's own
-    roster (Sarah's board, 2026-10-29: "why am i 45 fps after one game in all-star mode", "we also
-    ended up as the same character next game, like even though he never picked kirby"): the one
-    they kept, or the new one the first coin placed after the game starts ("picking 4 new
-    characters starts that game with those 4"). P+'s
+    roster (board, 2026-10-29: 45 fps after one All-Star game, and both players on the same
+    character the next game): the one they kept, or the new one the first coin placed after the
+    game starts (four new characters picked start that game with those four). P+'s
     All-Star code in the CSS's setChar leaves 0xAC in r15, where RoomCss kept the other panel's
     view: every frame that panel was set up again, and P+'s AsyncRSP copied its portrait (0.9 MB,
     byte by byte); the CSS ran at about 47 frames a second before and after a game. The match
@@ -415,8 +414,8 @@ def test_all_star_room_css_and_next_game(backend: OnlineBackend, dolphin: Callab
         assert g.c.read_mem(ALL_STAR_TWIN, 0x70) == own[g.name][1]
         g.shot("back-on-css")
     # Game 2: A keeps its roster (no new coin); B places Pikachu then Roy, a new roster of those two,
-    # after locking in with the kept one and taking it back with B (Sarah's board, 2026-10-30: Roy
-    # kept, locked in, B, then Game & Watch: "got half g&w half roy").
+    # after locking in with the kept one and taking it back with B (board, 2026-10-30: Roy
+    # kept, locked in, B, then Game & Watch played half Game & Watch, half Roy).
     b.steps("tap START 8")
     _wait(lambda: lock_of(b)["ready"], 20, "B locked in with its kept roster")
     b.steps("wait 30", "tap B 8")
@@ -446,9 +445,9 @@ def test_all_star_room_css_and_next_game(backend: OnlineBackend, dolphin: Callab
 
 def test_all_star_next_game_where_anyone_picks(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                                gpu_backend: str) -> None:
-    """Where anyone picks, the next All-Star game starts from each player's own roster too (Sarah's
-    board, 2026-10-30: "i SWEAR we already fixed the all-star character selection stuff. yet in game
-    2, he got my picks"; every game of her room was anyone picks). Both players go to the stage
+    """Where anyone picks, the next All-Star game starts from each player's own roster too (board,
+    2026-10-30: in game 2 the other player got this player's picks; every game of that room was
+    anyone picks). Both players go to the stage
     select and A's pick is played: B comes back from its stage select to the CSS without locking in
     again, and that return used up B's saved tables, so after the match nothing put them back and
     B's next roster was A's (P1's, from the match setup). Two games, B never the picker."""

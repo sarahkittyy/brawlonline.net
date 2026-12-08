@@ -344,14 +344,14 @@ impl Room {
         m.sitting_out || self.set.as_ref().is_some_and(|s| s.on() && s.side_of(m.info.uid).is_none())
     }
     /// Played the room's game going on: one who is back on the CSS before the others (`room-back`,
-    /// no longer `in_game`) still never watches it (the user, 2026-10-24: "my room game ended and
-    /// then suddenly i was spectating my own room").
+    /// no longer `in_game`) still never watches it (2026-10-24: a player whose room game ended
+    /// was suddenly spectating their own room).
     fn played_game(&self, m: &Member) -> bool {
         matches!(&self.phase, Phase::InGame { players, .. } if players.iter().any(|(_, uid)| *uid == m.info.uid))
     }
     /// The slots of the members who play the next game.
     /// A member watching the room's game (a few seconds behind its players) is not waited for (the
-    /// user's, 2026-10-19: "finish, never block"): the next game starts without them.
+    /// user's, 2026-10-19: a game never blocks on them): the next game starts without them.
     fn playing(&self) -> Vec<usize> {
         self.members().filter(|(_, m)| !self.sits_out(m) && m.watching.is_none()).map(|(i, _)| i).collect()
     }
@@ -387,7 +387,7 @@ impl Room {
     /// a random partner, two random colours of red, blue and green): two players on a colour each,
     /// three as a random two against one (P+ gives each their own team), four as a random two
     /// against two. Two who are teammates now (the last game's, or the last deal's) are never dealt
-    /// together again (Sarah's board, 2026-11-30: "you never get the same partner twice in a row").
+    /// together again (Sarah's board, 2026-11-30).
     fn deal_teams(&mut self) {
         if !(self.teams && self.random_teams) {
             return;
@@ -2434,8 +2434,8 @@ impl RoomBook {
     /// The connection's `room-watch` `want` in the room it is in now. A member who goes straight
     /// from one room to another keeps it: the game sends `want` once per connection, so a new
     /// member's `false` left a player who joined a room from inside another never watching its
-    /// games (Sarah's board, 2026-11-24: "im sitting out in a room, and im not automatically
-    /// brought in to spectate when their game starts?").
+    /// games (Sarah's board, 2026-11-24: a player sitting out was not brought in to spectate
+    /// when the others' game started).
     fn wants_watch(&self, conn: ConnId) -> bool {
         let Some(room) = self.member_of.get(&conn).and_then(|c| self.rooms.get(c)) else { return false };
         room.slot_of(conn).and_then(|i| room.slots[i].as_ref()).is_some_and(|m| m.watch)
@@ -4032,7 +4032,7 @@ mod tests {
     }
 
     /// A room of four open slots with two players starts as soon as both are ready (the user's,
-    /// 2026-10-18: "you can always play with open slots"); a third who joins during the game plays
+    /// 2026-10-18: open slots never hold a game back); a third who joins during the game plays
     /// the next one, which waits for them.
     #[test]
     fn two_players_start_with_open_slots_empty() {
@@ -4158,7 +4158,7 @@ mod tests {
 
     /// A member who is not in the room's game and wants it (`room-watch`) is a watch target with
     /// the game's match (the live book sends it); one watching it is not waited for: the next game
-    /// starts without them (the user's, 2026-10-19: "finish, never block"), and once they are back
+    /// starts without them (the user's, 2026-10-19: never block), and once they are back
     /// they are waited for again. Stopping or leaving ends the watch.
     #[test]
     fn a_member_watching_the_game_is_not_waited_for() {
