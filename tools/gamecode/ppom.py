@@ -374,8 +374,9 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
 # of server/config/games.json). Named by the header's words at 0x1C (offset, size); the groups
 # in its order: (name, the `set` bit, the index of its first value, how many).
 H_LAYOUT_OFF = 0x1C
-LAYOUT_GROUPS = (("sssLine", 1, 0, 5), ("cardPlates", 2, 5, 3), ("cssBar", 4, 8, 14), ("cssButtons", 8, 22, 28))
-LAYOUT_VALUES = 50
+LAYOUT_GROUPS = (("sssLine", 1, 0, 5), ("cardPlates", 2, 5, 3), ("cssBar", 4, 8, 14), ("cssButtons", 8, 22, 28),
+                 ("sssCards", 16, 50, 5))
+LAYOUT_VALUES = 55
 
 
 def layout_of(folder: str) -> dict:

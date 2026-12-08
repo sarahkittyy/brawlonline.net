@@ -970,6 +970,10 @@ pub struct Layout {
     /// Brawl's online art: per button the window's x1, x2, y and the hand's left, right, top, bottom.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub css_buttons: Option<[[f32; 7]; 4]>,
+    /// Ranked's stage select cards, where the build's stage icons leave room for them: this
+    /// player's (left) x, y, the other's (right) x, y, and their scale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sss_cards: Option<[f32; 5]>,
 }
 
 impl Layout {
@@ -980,6 +984,7 @@ impl Layout {
             && self.card_plates.as_ref().map_or(true, |v| ok(v))
             && self.css_bar.as_ref().map_or(true, |v| ok(v))
             && self.css_buttons.as_ref().map_or(true, |rows| rows.iter().all(|r| ok(r)))
+            && self.sss_cards.as_ref().map_or(true, |v| ok(v))
     }
 }
 

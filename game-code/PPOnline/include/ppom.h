@@ -931,7 +931,10 @@ namespace PPOM {
     // says which; the others stay P+'s), then `seq` (0 while Dolphin has written none). Named by the header's layoutOff /
     // layoutSize, which were reserved, and the block's last section: no version change, and no
     // size or offset of the other sections changed.
-    enum { LAYOUT_SSS_LINE = 1, LAYOUT_CARD_PLATES = 2, LAYOUT_CSS_BAR = 4, LAYOUT_CSS_BUTTONS = 8 };
+    // sssCards (2026-12-07) is at the end: a core writes it only into a LAYOUT as big as its end
+    // (layoutSize), and an older core, which knows 0xD0 bytes, writes the first four groups.
+    enum { LAYOUT_SSS_LINE = 1, LAYOUT_CARD_PLATES = 2, LAYOUT_CSS_BAR = 4, LAYOUT_CSS_BUTTONS = 8,
+           LAYOUT_SSS_CARDS = 16 };
     struct Layout {
         u32 seq;
         u32 set;                  // LAYOUT_* bits
@@ -939,7 +942,8 @@ namespace PPOM {
         f32 cardPlates[3];        // +0x1C
         f32 cssBar[14];           // +0x28
         f32 cssButtons[4][7];     // +0x60
-    };                            // 0xD0
+        f32 sssCards[5];          // +0xD0
+    };                            // 0xE4
 
     // Offsets are from the header's own address.
     struct Header {

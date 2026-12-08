@@ -46,6 +46,7 @@
 
 #include <mu/mu_msg.h>
 
+#include "layout.h"
 #include "online.h"
 #include "online_menu.h"
 #include "ppom.h"
@@ -66,8 +67,8 @@ extern "C" struct SssPortraitsDebug {
     u8 port[2];          // per side: the in-game port (its colour), 0xFF none
     u8 state;            // 0 idle, 1 reading, 2 decompressing, 3 ready, 4 shown
     u8 remake;           // nonzero: delete the cards and make them again (cleared)
-    float pos[2][3];     // per side: where the card stands (the stage select's units)
-    float scale;
+    float pos[2][3];     // per side: where the card stands (the stage select's units); set from
+    float scale;         // the build's layout (g_sssCards) when the cards are made, then free to tune
     s32 plateFrame;      // Cplynm4's PAT0 frame (-1: the port's)
     u32 objs;            // the card objects alive
     u32 obj[2][8];       // per side: the card's MuObjects (PARTS order)
@@ -630,6 +631,14 @@ namespace SssPortraits {
                 s_picRes[side] = (u32)s_picRead[side].buf;
             }
             s_task = task;
+            // Where this build's stage select has room for them (layout.h g_sssCards: P+'s
+            // beside the stage preview; REX's and vBrawl's icons are there).
+            for (int side = 0; side < 2; side++) {
+                g_sssPortraits.pos[side][0] = g_sssCards[2 * side];
+                g_sssPortraits.pos[side][1] = g_sssCards[2 * side + 1];
+                g_sssPortraits.pos[side][2] = 0.0f;
+            }
+            g_sssPortraits.scale = g_sssCards[4];
             makeCard(task, 0);
             makeCard(task, 1);
             g_sssPortraits.state = 4;

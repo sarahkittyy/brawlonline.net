@@ -143,10 +143,13 @@ constexpr u32 CUR_STATE = 0, CUR_PAGE = 1, CUR_TURNS = 2, CUR_X = 4, CUR_Y = 6;
 constexpr u32 L_POTATO = 0xF0;
 // Still v11 (it was padding): where the build's stage select has room for the turn line and
 // where its cards' name plates are, from mm (Online/GameBuild.h Places; ppom.h Local.places).
-// LAYOUT (the plugin's ppom.h Layout): named by two header words that were reserved, 0xD0 bytes.
+// LAYOUT (the plugin's ppom.h Layout): named by two header words that were reserved, 0xD0 bytes
+// (the first four groups); 0xE4 with Ranked's stage select cards (2026-12-07). A group is written
+// only into a LAYOUT that holds it.
 constexpr u32 H_LAYOUT_OFF = 0x1C, H_LAYOUT_SIZE = 0x1E;
 constexpr u32 LAYOUT_SEQ = 0x00, LAYOUT_SET = 0x04, LAYOUT_VALUES = 0x08;
-constexpr u32 LAYOUT_SIZE = LAYOUT_VALUES + 4 * static_cast<u32>(GameBuild::Layout::VALUES);
+constexpr u32 LAYOUT_MIN_SIZE = LAYOUT_VALUES + 4 * static_cast<u32>(GameBuild::Layout::SSS_CARDS_AT);
+static_assert(LAYOUT_MIN_SIZE == 0xD0);
 // Still v11 (they were padding): a 2v2 session between games (docs/design/2v2.md), the seconds
 // left to ready up for the next game (0: none running) and the ports locked in for it (bits, this
 // player's included); 0 outside one (ppom.h Local.readySeconds / readyPorts).
@@ -417,6 +420,7 @@ struct Located
   u32 build = 0;  // BUILD, 0 when the plugin has none
   u32 build_size = 0;
   u32 layout = 0;  // LAYOUT, 0 when the plugin has none
+  u32 layout_size = 0;
 };
 
 std::mutex s_mutex;
@@ -752,11 +756,11 @@ std::optional<Located> Locate(const Core::CPUThreadGuard& guard)
           // LAYOUT, likewise.
           const u32 la_off = R16(guard, a + H_LAYOUT_OFF);
           const u32 la_size = R16(guard, a + H_LAYOUT_SIZE);
-          const bool has_layout = la_off >= HEADER_SIZE && la_size >= LAYOUT_SIZE &&
+          const bool has_layout = la_off >= HEADER_SIZE && la_size >= LAYOUT_MIN_SIZE &&
                                   la_off + la_size <= block_size;
           return Located{a, a + mb_off, a + lo_off, a + se_off, module, version,
                          has_build ? a + bu_off : 0, has_build ? bu_size : 0,
-                         has_layout ? a + la_off : 0};
+                         has_layout ? a + la_off : 0, has_layout ? la_size : 0};
         }
       }
       return std::nullopt;
@@ -1953,18 +1957,22 @@ void PutLayout(const Core::CPUThreadGuard& guard, const Located& loc)
   // Only the groups the build's entry has: the plugin put P+'s places there when it was loaded,
   // and a group without numbers of the build's own stays P+'s.
   using L = GameBuild::Layout;
+  // A group past the end of an older plugin's LAYOUT stays its own.
+  u32 written = 0;
   for (const auto& [bit, at, count] :
        {std::tuple<u32, size_t, size_t>{L::SSS_LINE, L::SSS_LINE_AT, 5}, {L::CARD_PLATES, L::CARD_PLATES_AT, 3},
-        {L::CSS_BAR, L::CSS_BAR_AT, 14}, {L::CSS_BUTTONS, L::CSS_BUTTONS_AT, 28}})
+        {L::CSS_BAR, L::CSS_BAR_AT, 14}, {L::CSS_BUTTONS, L::CSS_BUTTONS_AT, 28},
+        {L::SSS_CARDS, L::SSS_CARDS_AT, 5}})
   {
-    if (!(layout.set & bit))
+    if (!(layout.set & bit) || LAYOUT_VALUES + 4 * (at + count) > loc.layout_size)
       continue;
     for (size_t i = at; i < at + count; ++i)
       W32(guard, std::bit_cast<u32>(layout.values[i]), loc.layout + LAYOUT_VALUES + static_cast<u32>(4 * i));
+    written |= bit;
   }
-  if (layout.set != 0)
+  if (written != 0)
   {
-    W32(guard, R32(guard, loc.layout + LAYOUT_SET) | layout.set, loc.layout + LAYOUT_SET);
+    W32(guard, R32(guard, loc.layout + LAYOUT_SET) | written, loc.layout + LAYOUT_SET);
     W32(guard, serial, loc.layout + LAYOUT_SEQ);
   }
   s_layout_serial = serial;

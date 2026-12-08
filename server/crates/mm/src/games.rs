@@ -390,6 +390,9 @@ mod tests {
         let rex = g.get("rex-0.5").layout.clone().unwrap();
         assert!(rex.sss_line.is_some() && rex.css_bar.is_some() && rex.card_plates.is_none());
         assert_eq!(rex.css_buttons.unwrap()[3][1], 527.0);
+        // Ranked's stage select cards beside REX's full-width stage page; P+'s for Cobalt.
+        assert_eq!(rex.sss_cards.map(|c| c[4]), Some(0.52));
+        assert!(cobalt.sss_cards.is_none());
         assert!(g.get("rex-0.5").own_launcher && !g.get("cobalt-1.34").own_launcher);
         // one plugin for every build (game-code/PPOnline/include/variant.h): an older table's file name is ignored
         let named = r#"{"games": [{"id": "pplus", "name": "P+", "folder": "Project+", "plugin": "rex"}]}"#;
@@ -404,6 +407,7 @@ mod tests {
             .is_err()
         };
         assert!(bad(r#"{"sssLine": [1, 2, 3, 4]}"#) && bad(r#"{"cardPlates": [1, 2, 1e9]}"#) && bad(r#"{"row": 1}"#));
+        assert!(bad(r#"{"sssCards": [1, 2, 3, 4]}"#) && !bad(r#"{"sssCards": [-36.7, -6, 37, -6, 0.52]}"#));
         assert!(!bad(r#"{"cardPlates": [1, 2, 3]}"#));
         assert_eq!(g.get("").id, "pplus");
         assert_eq!(g.get("gone-9.9").id, "pplus");

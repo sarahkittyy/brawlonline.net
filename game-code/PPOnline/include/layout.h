@@ -7,7 +7,7 @@
 // numbers, and Dolphin writes them into PPOM's LAYOUT (ppom.h). So a build with other art needs
 // no change here: its places are data of its entry.
 //
-// The four groups, each P+'s unless the build's entry has it (in the units each is used in). They
+// The five groups, each P+'s unless the build's entry has it (in the units each is used in). They
 // are PPOM's LAYOUT itself (ppom.h Layout: no second copy; the plugin's memory is the Network
 // heap's, which the biggest costumes need too): layout.cpp puts P+'s there when the plugin is
 // loaded, and Dolphin writes the build's own over the groups its entry has:
@@ -20,8 +20,13 @@
 //   g_cssTextButtons  the room's buttons as words, on a character select without Brawl's online
 //                     art: per button (RULES, PUBLIC, SIT OUT, FFA) the window's x1 x2 y and the
 //                     hand's rect (rules_button.cpp)
+//   g_sssCards        Ranked's stage select cards: where this player's (left) and the other's
+//                     (right) stand, x y each, and their scale, in the stage select's units
+//                     (sss_portraits.cpp). P+'s are beside its stage preview; a build whose
+//                     stage icons are there has its own
 #include "ppom.h"
 #define g_sssLine (PPOM::g_block.layout.sssLine)
 #define g_cardPlates (PPOM::g_block.layout.cardPlates)
 #define g_cssPlaces (PPOM::g_block.layout.cssBar)
 #define g_cssTextButtons (PPOM::g_block.layout.cssButtons)
+#define g_sssCards (PPOM::g_block.layout.sssCards)

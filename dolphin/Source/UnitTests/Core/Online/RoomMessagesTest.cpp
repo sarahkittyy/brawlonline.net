@@ -597,6 +597,12 @@ TEST(RoomMessages, OtherMessages)
   EXPECT_FLOAT_EQ(m.layout.values[L::CSS_BUTTONS_AT + 7], 8.0f);
   EXPECT_FLOAT_EQ(m.layout.values[L::CSS_BUTTONS_AT + 27], 28.0f);
   EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"cssButtons": [[1, 2, 3, 4, 5, 6, 7]]}})").layout.set, 0u);
+  // Ranked's stage select cards: left x y, right x y, scale
+  m = Parse(R"({"type": "hello-resp", "layout": {"sssCards": [-40, 6, 40.5, 6, 0.7]}})");
+  EXPECT_EQ(m.layout.set, L::SSS_CARDS);
+  EXPECT_FLOAT_EQ(m.layout.values[L::SSS_CARDS_AT + 2], 40.5f);
+  EXPECT_FLOAT_EQ(m.layout.values[L::SSS_CARDS_AT + 4], 0.7f);
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"sssCards": [1, 2, 3]}})").layout.set, 0u);
   m = Parse(R"({"type": "hello-resp", "error": "Update to 0.2.1 to play online.", "latestVersion": "0.2.1"})");
   EXPECT_EQ(m.error, "Update to 0.2.1 to play online.");
   EXPECT_EQ(m.latest_version, "0.2.1");
