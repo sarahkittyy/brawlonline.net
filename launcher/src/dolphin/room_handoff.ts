@@ -23,7 +23,9 @@
  * `public: false` makes the room private (the website's CREATE PRIVATE ROOM), absent public).
  * `QUEUE_UNRANKED` / `QUEUE_RANKED` / `QUEUE_TWOS` make a queue request (`{version, id, kind: "queue",
  * queue, createdAt}`, Home's Play unranked / Play ranked / Play 2v2): the game goes to that mode's
- * character select (2v2's: the player's party, docs/design/2v2.md).
+ * character select (2v2's: the player's party, docs/design/2v2.md). `QUEUE_UNRANKED_PAIRED` /
+ * `QUEUE_RANKED_PAIRED` (a launcher search found the opponent, docs/design/every-game.md §6) add
+ * `paired: true`: its search skips the waiting room. A Dolphin without it reads a plain queue request.
  *
  * Dolphin builds without this (everything before the rooms phase) write no status. Then the
  * launcher still writes the request, and when nothing answers it within a few seconds it takes
@@ -42,6 +44,7 @@ import {
   QUEUE_RANKED,
   QUEUE_TWOS,
   QUEUE_UNRANKED,
+  queueOf,
 } from "./hand_off_target";
 
 export { CREATE_ROOM, isRoomCode, QUEUE_RANKED, QUEUE_TWOS, QUEUE_UNRANKED };
@@ -63,7 +66,14 @@ export type RoomRequest =
   | { version: 1; id: string; code: string; createdAt: string }
   | { version: 1; id: string; kind: "direct"; connectCode: string; createdAt: string }
   | { version: 1; id: string; kind: "create"; ruleset?: string; public?: false; createdAt: string }
-  | { version: 1; id: string; kind: "queue"; queue: QueueTarget; createdAt: string };
+  | {
+      version: 1;
+      id: string;
+      kind: "queue";
+      queue: "unranked" | "ranked" | "twos";
+      paired?: true;
+      createdAt: string;
+    };
 
 export type GameStatus = {
   version: number;
@@ -157,7 +167,7 @@ export async function writeRoomRequest(
           createdAt,
         }
       : isQueueTarget(code)
-      ? { version: 1, id, kind: "queue", queue: code, createdAt }
+      ? queueRequest(id, code, createdAt)
       : isRoomCode(code)
       ? { version: 1, id, code, createdAt }
       : { version: 1, id, kind: "direct", connectCode: code, createdAt };
@@ -166,6 +176,11 @@ export async function writeRoomRequest(
   await writeFile(tmp, JSON.stringify(req, null, 2));
   await rename(tmp, file);
   return req;
+}
+
+function queueRequest(id: string, code: QueueTarget, createdAt: string): RoomRequest {
+  const { queue, paired } = queueOf(code);
+  return { version: 1, id, kind: "queue", queue, ...(paired ? { paired: true as const } : {}), createdAt };
 }
 
 /** Removes `join-room.json` if it is still this request (or any request, without `id`). */

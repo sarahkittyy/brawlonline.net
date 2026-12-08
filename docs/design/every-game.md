@@ -180,8 +180,11 @@ or a search from the in-game UI, works as before. Unranked lands on that game's 
   its stream was down isn't lost; it gives up 16 minutes in if the server can't be asked.
 - **Found**: the pair goes into `search_pairs` (migration 0057) and both launchers get `search-found {pair, mode,
   game, opponent}` (acted on once per `pair`). Each switches to that game (Settings `onlineGame`) and sends it to that
-  mode's character select (the `queue` hand-off, started first if closed): the player picks a character there and
-  searches, as Ranked's character select already does. mm reads the pairs of the last 180 s every second and holds
+  mode's character select (the `queue` hand-off with `paired: true`, started first if closed): the player picks a
+  character there and searches, as Ranked's character select already does; Ranked's search starts by itself once a
+  character is placed. That search waits on the character select, not in the waiting room (board card, 2026-12-08:
+  on Cobalt the player picked, went to training, and was sent straight back to the character select to pick again).
+  mm reads the pairs of the last 180 s every second and holds
   the two for each other for what is left of the 180 s (`engine.rs` `reserved`): in that mode and game they are
   paired with each other first and with nobody else meanwhile; in another mode or game the hold keeps nobody from
   anyone. The pair plays by the queue's rules but the rating band: region and ping limit (with their widening), the

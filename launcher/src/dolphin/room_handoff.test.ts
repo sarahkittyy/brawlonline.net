@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { QUEUE_RANKED_PAIRED, QUEUE_UNRANKED_PAIRED } from "./hand_off_target";
 import type { GameStatus, RoomRequest } from "./room_handoff";
 import {
   clearRoomRequest,
@@ -136,6 +137,23 @@ describe("room hand-off", () => {
     }
     await expect(writeRoomRequest(dir, QUEUE_RANKED, new Date(), "KFQBTR")).rejects.toThrow();
     await expect(writeRoomRequest(dir, "Ranked", new Date())).rejects.toThrow();
+  });
+
+  it("marks the queue request of a launcher search that found the opponent as paired", async () => {
+    for (const [code, queue] of [
+      [QUEUE_UNRANKED_PAIRED, QUEUE_UNRANKED],
+      [QUEUE_RANKED_PAIRED, QUEUE_RANKED],
+    ] as const) {
+      const req = await writeRoomRequest(dir, code, new Date("2026-12-08T12:00:00Z"));
+      expect(await readRequest()).toEqual({
+        version: 1,
+        id: req.id,
+        kind: "queue",
+        queue,
+        paired: true,
+        createdAt: "2026-12-08T12:00:00.000Z",
+      });
+    }
   });
 
   it("hands a create with its ruleset to a running game", async () => {

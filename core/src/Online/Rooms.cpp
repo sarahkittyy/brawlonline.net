@@ -165,6 +165,7 @@ struct Launch
                           // "unranked" or "ranked" (Queue)
   std::string ruleset;    // Create: the launcher box's ruleset code (normalised), "" none
   bool is_public = true;  // Create: false for a private room ("public": false)
+  bool paired = false;    // Queue: a launcher search found the opponent ("paired": true)
   s64 created_ms = 0;     // its createdAt
   bool answered = false;  // "accepted" already (held during the game's boot)
 };
@@ -243,7 +244,8 @@ struct State
   u8 direct_seq = 0;        // bumped on an accepted Direct invite (LOCAL.directJoin)
   std::string direct_code;  // its connect code (LOCAL.directPrefix / directNumber)
   // Or the launcher's Play unranked / Play ranked (join-room.json kind "queue"), with direct_seq
-  // and no code: 1 Unranked, 2 Ranked, 0 a Direct invite (LOCAL.directNumber, zero prefix).
+  // and no code: 1 Unranked, 2 Ranked, 0 a Direct invite (LOCAL.directNumber, zero prefix);
+  // DIRECT_QUEUE_PAIRED added when a launcher search found the opponent ("paired": true).
   u8 direct_queue = 0;
   u8 create_seq = 0;        // bumped on an accepted launcher create (LOCAL.roomCreate)
   // A launcher create from a room: room-leave goes out right before the pending create (the
@@ -790,7 +792,8 @@ void PollJoinRequest()
   }
   // "kind": absent or "room" is a room to join ("code"); "direct" a Direct invite
   // ("connectCode", the other player's connect code); "create" a new room (no code); "queue"
-  // the Unranked or Ranked CSS ("queue": "unranked" or "ranked"). docs/rooms-protocol.md §5.
+  // the Unranked or Ranked CSS ("queue": "unranked" or "ranked"; "paired": true when a launcher
+  // search found the opponent, docs/design/every-game.md §6). docs/rooms-protocol.md §5.
   if (kind && (!kind->is<std::string>() ||
                (kind->get<std::string>() != "room" && kind->get<std::string>() != "direct" &&
                 kind->get<std::string>() != "create" && kind->get<std::string>() != "queue")))
@@ -808,6 +811,7 @@ void PollJoinRequest()
   std::optional<std::string> target;
   std::string ruleset;
   bool is_public = true;
+  bool paired = false;
   if (launch_kind == LaunchKind::Create)
   {
     target = std::string();
@@ -839,6 +843,10 @@ void PollJoinRequest()
       Log("join-room.json: a queue request without \"unranked\", \"ranked\" or \"twos\": ignored");
       return;
     }
+    // The opponent is held for this player already: the game searches from the CSS, not from the
+    // waiting room (2v2 keeps its party's CSS either way).
+    if (const picojson::value* p = get("paired"); p && p->is<bool>() && *target != "twos")
+      paired = p->get<bool>();
   }
   else if (launch_kind == LaunchKind::Direct)
   {
@@ -875,12 +883,13 @@ void PollJoinRequest()
     return;
   }
   s.launch = Launch{CleanText(id->get<std::string>(), 100), launch_kind, *target, ruleset, is_public,
-                    *at};
+                    paired, *at};
   const char* what = launch_kind == LaunchKind::Direct ? "play Direct with " :
                      launch_kind == LaunchKind::Create ? "create a room" :
                      launch_kind == LaunchKind::Queue  ? "go to the CSS of " :
                                                          "join ";
-  Log(fmt::format("launcher asks to {}{} (request {})", what, *target, s.launch->id));
+  Log(fmt::format("launcher asks to {}{}{} (request {})", what, *target, paired ? " (paired)" : "",
+                  s.launch->id));
 }
 
 // input-delay.json (docs/rooms-protocol.md §5): the player changed the launcher's Input Delay
@@ -1046,11 +1055,14 @@ void DecideLaunch(const DolphinBusy& busy, bool logged_in, const std::string& ow
     if (l.kind == LaunchKind::Queue)
     {
       s.direct_code.clear();
-      // LOCAL.directNumber (ppom.h DirectQueue): 1 Unranked, 2 Ranked, 4 the 2V2 CSS.
+      // LOCAL.directNumber (ppom.h DirectQueue): 1 Unranked, 2 Ranked, 4 the 2V2 CSS;
+      // DIRECT_QUEUE_PAIRED with it: its search skips the waiting room.
       s.direct_queue = l.code == "ranked" ? 2 : l.code == "twos" ? 4 : 1;
+      if (l.paired)
+        s.direct_queue |= DIRECT_QUEUE_PAIRED;
       ++s.direct_seq;
-      Log(fmt::format("launcher Play: the game goes to the {} CSS (direct {})", l.code,
-                      s.direct_seq));
+      Log(fmt::format("launcher Play: the game goes to the {} CSS{} (direct {})", l.code,
+                      l.paired ? ", its search paired" : "", s.direct_seq));
       ++s.serial;
       return;
     }

@@ -262,6 +262,124 @@ def test_waiting_room_again_after_unranked(backend: OnlineBackend, dolphin: Call
     _logs_clean(a)
 
 
+def _queue_paired(g: Game, queue: str) -> str:
+    """The launcher's hand-off after its search of several games found the opponent (join-room.json
+    kind "queue" with "paired": true, docs/rooms-protocol.md §5)."""
+    import os
+    import uuid
+    from datetime import datetime, timezone
+    rid = str(uuid.uuid4())
+    created = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    d = Path(g.inst.user_dir) / "Online"
+    tmp = d / "join-room.json.tmp"
+    tmp.write_text(json.dumps({"version": 1, "id": rid, "kind": "queue", "queue": queue, "paired": True,
+                               "createdAt": created}))
+    os.replace(tmp, d / "join-room.json")
+    return rid
+
+
+def _paired_css(g: Game, queue: str, mode_state: int) -> None:
+    """From the ONLINE page, the launcher's paired hand-off takes the game to `queue`'s CSS
+    (directNumber with QUEUE_PAIRED)."""
+    from test_rooms_game import launcher_answer, menu_state, until_view
+    j = until_view(g, lambda v: True, "the room view")["direct_join"]
+    rid = _queue_paired(g, queue)
+    assert launcher_answer(g, rid)["result"] == "accepted"
+    v = until_view(g, lambda v: v["direct_join"] == (j + 1) & 0xFF, f"on the {queue} CSS", timeout=60)
+    assert v["direct_queue"] == (2 if queue == "ranked" else 1) | 0x80, v
+    assert "its search paired" in " ".join(g.c.call("rooms_status")["log"])
+    _wait(lambda: g.scene() == "scSelctCharacter", 60, "on the CSS")
+    _wait(lambda: menu_state(g) == mode_state, 10, f"the CSS is {queue}'s")
+    g.steps("wait 60")
+
+
+def _stays_on_css(g: Game, seconds: float) -> None:
+    """The search goes on with the CSS on screen: no waiting room (training_room.cpp's step 0)."""
+    end = time.time() + seconds
+    while time.time() < end:
+        assert g.scene() == "scSelctCharacter" and _room(g) & 0xF == 0, (g.scene(), hex(_room(g)))
+        time.sleep(0.2)
+
+
+def test_launcher_paired_unranked_search_waits_on_the_css(backend: OnlineBackend,
+                                                          dolphin: Callable[..., DolphinInstance],
+                                                          gpu_backend: str) -> None:
+    """Board card, 2026-12-08: after a launcher search of several games found the opponent, the
+    game went to the CSS, the player picked, went into the waiting room and straight back out of it.
+    The launcher's paired hand-off now searches from the CSS: A (paired) picks and presses START and
+    stays on the CSS; B searches from its own room; game 1 starts from A's CSS."""
+    from test_rooms_game import pick
+    test = "paired-unranked"
+    ua, ub = backend.create_user("pia", "PIA"), backend.create_user("quin", "QUIN")
+    a = _boot(dolphin, "pq-a", backend, ua, gpu_backend, test, "gameplay")
+    b = _boot(dolphin, "pq-b", backend, ub, gpu_backend, test, "gameplay")
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _paired_css(a, "unranked", 2)
+    b.to_css("unranked")
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+
+    pick(a)
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "FIND_OPPONENT")
+    _find_logged(a, 1, "")
+    _stays_on_css(a, 3)
+    a.shot("01-paired-search-on-the-css")
+    _search(b, 1)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    online_set.play_set([a, b], games=1, mode="unranked")
+    assert _room(a) & 0xF == 0, hex(_room(a))   # never in the room
+    assert _room(b) & 0xF0F == 0x100 | ROOM_ENDED, hex(_room(b))   # B's ended into the match
+    for g in (a, b):
+        assert g.bridge()["lost"] == 0
+        g.c.mm_cancel()
+
+
+def test_launcher_paired_ranked_search_starts_on_the_css(backend: OnlineBackend,
+                                                         dolphin: Callable[..., DolphinInstance],
+                                                         gpu_backend: str) -> None:
+    """The same for Ranked: on the paired hand-off's Ranked CSS the search starts by itself once a
+    character is placed (no START), stays on the CSS, and game 1's character step comes there with
+    the opponent's name, so the player picks once; both then reach the stage select."""
+    from test_online_ranked import SSS, _both_on, _search_ranked
+    from test_rooms_game import pick
+    test = "paired-ranked"
+    ua, ub = backend.create_user("rory", "RORY"), backend.create_user("sage", "SAGE")
+    a = _boot(dolphin, "pr-a", backend, ua, gpu_backend, test, "gameplay")
+    b = _boot(dolphin, "pr-b", backend, ub, gpu_backend, test, "gameplay")
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _paired_css(a, "ranked", 1)
+    b.to_css("ranked")
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+
+    n = a.finds()
+    _stays_on_css(a, 2)
+    assert a.finds() == n, "nothing searched before a character is placed"
+    pick(a)
+    _wait(lambda: a.finds() > n, 5, "the search, with no START")
+    _find_logged(a, 0, "")
+    _stays_on_css(a, 3)
+    a.shot("01-paired-ranked-search-on-the-css")
+    _search_ranked(b)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    v = _wait_view(a, lambda v: v["game"] == 1 and v["type"] == 3, "game 1's character step")
+    assert v["my_turn"] and v["text"].startswith(f"Opponent: {b.name} - Press START ("), v
+    assert a.scene() == "scSelctCharacter" and _room(a) & 0xF == 0, (a.scene(), hex(_room(a)))
+    a.steps("wait 30")
+    a.shot("02-character-step-on-the-same-css")
+    _both_on([a, b], SSS, "game 1: both on the stage select")
+    assert _room(a) & 0xF == 0, hex(_room(a))
+    for g in (a, b):
+        g.c.mm_cancel()
+
+
 def _x07_tracklist() -> bytes:
     """A P+ tracklist (tools/sdcard/tlst.py's format) whose one song is the room's own, X07, a
     vanilla song (no file name: 0xFFFF)."""

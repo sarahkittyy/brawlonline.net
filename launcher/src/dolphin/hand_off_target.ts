@@ -9,10 +9,41 @@ export const QUEUE_RANKED = "ranked";
 /** The 2v2 queue (docs/design/2v2.md): the game opens its 2V2 character select (the player's party). */
 export const QUEUE_TWOS = "twos";
 
-export type QueueTarget = typeof QUEUE_UNRANKED | typeof QUEUE_RANKED | typeof QUEUE_TWOS;
+/**
+ * A launcher search of several games found the opponent (docs/design/every-game.md §6): that mode's character select,
+ * as `QUEUE_UNRANKED` / `QUEUE_RANKED`, but its search waits on the character select, not in the waiting room
+ * (training), since mm holds the pair for it; Ranked's starts by itself once a character is picked.
+ */
+export const QUEUE_UNRANKED_PAIRED = "unranked-paired";
+export const QUEUE_RANKED_PAIRED = "ranked-paired";
+
+export type QueueTarget =
+  | typeof QUEUE_UNRANKED
+  | typeof QUEUE_RANKED
+  | typeof QUEUE_TWOS
+  | typeof QUEUE_UNRANKED_PAIRED
+  | typeof QUEUE_RANKED_PAIRED;
 
 export function isQueueTarget(code: string): code is QueueTarget {
-  return code === QUEUE_UNRANKED || code === QUEUE_RANKED || code === QUEUE_TWOS;
+  return (
+    code === QUEUE_UNRANKED ||
+    code === QUEUE_RANKED ||
+    code === QUEUE_TWOS ||
+    code === QUEUE_UNRANKED_PAIRED ||
+    code === QUEUE_RANKED_PAIRED
+  );
+}
+
+/** The queue a queue target opens (`join-room.json`'s `queue`) and whether a launcher search paired it already. */
+export function queueOf(code: QueueTarget): { queue: "unranked" | "ranked" | "twos"; paired: boolean } {
+  switch (code) {
+    case QUEUE_UNRANKED_PAIRED:
+      return { queue: QUEUE_UNRANKED, paired: true };
+    case QUEUE_RANKED_PAIRED:
+      return { queue: QUEUE_RANKED, paired: true };
+    default:
+      return { queue: code, paired: false };
+  }
 }
 
 /** Room codes: 4 letters without vowels (and without Y). */

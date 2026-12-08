@@ -96,6 +96,10 @@ void SetScreen(u8 screen);
 void SetLocalLock(bool ready, u32 game, u8 char_kind, u8 costume, u8 stocks, u16 hp = 0);
 
 // What GameBridge writes into the PPOM block.
+// Snapshot::direct_queue's bit for a queue request a launcher search paired already (ppom.h
+// QUEUE_PAIRED, the same bit of LOCAL.directNumber).
+constexpr u8 DIRECT_QUEUE_PAIRED = 0x80;
+
 struct Snapshot
 {
   Phase phase = Phase::None;
@@ -108,7 +112,8 @@ struct Snapshot
   u8 direct_seq = 0;
   std::string direct_code;
   // Or the launcher's Play unranked / Play ranked (kind "queue"), bumping direct_seq with no
-  // code: 1 the Unranked CSS, 2 the Ranked CSS; 0 for a Direct invite.
+  // code: 1 the Unranked CSS, 2 the Ranked CSS; 0 for a Direct invite. DIRECT_QUEUE_PAIRED with
+  // it: a launcher search found the opponent ("paired": true), its search skips the waiting room.
   u8 direct_queue = 0;
   // The launcher's create (join-room.json kind "create"): bumped when Dolphin accepted one and
   // sent room-create itself; the game goes to the room CSS as Create Room without sending one.

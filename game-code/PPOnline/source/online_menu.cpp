@@ -210,6 +210,10 @@ namespace OnlineMenu {
         char pingNotice[PPOM::ERROR_LEN];
         u32 pingNoticeFrames;
         bool pingRequeue;
+        // The launcher's paired Play (LOCAL.directNumber QUEUE_PAIRED): a launcher search found the
+        // opponent and mm holds the two for each other, so the next search of this CSS waits on it
+        // (no waiting room), and Ranked's starts by itself once a character is placed.
+        bool paired;
     };
     static State s;
     bool roomCss();
@@ -2318,6 +2322,7 @@ namespace OnlineMenu {
         s.mode = mode;
         s.phase = PH_IDLE;
         s.pingUp = s.pingRequeue = false;
+        s.paired = false;
         s.pingNotice[0] = 0;
         s.pingNoticeFrames = 0;
         s.rankText[0] = 0;
@@ -2501,7 +2506,12 @@ namespace OnlineMenu {
         // entirely).
         s.pairWait = pairRoomPartner();
         s.pairWaitFrames = 0;
-        if (usesWaitingRoom() && !TrainingRoom::active() && !s.pairWait) enterWaitingRoom();
+        // A launcher search found the opponent (s.paired): the match comes at once, so it waits on
+        // the CSS, as Direct does; the waiting room would only load to leave again (board card,
+        // 2026-12-08). Once: a search after a cancel goes to the room as usual.
+        const bool paired = s.paired;
+        s.paired = false;
+        if (usesWaitingRoom() && !TrainingRoom::active() && !s.pairWait && !paired) enterWaitingRoom();
     }
 
     int currentMode() { return s.mode; }
@@ -4259,17 +4269,30 @@ namespace OnlineMenu {
     // The launcher's Play unranked / Play ranked: LOCAL.directJoin bumped with a zero prefix and
     // directNumber 1 / 2 (docs/rooms-game-interface.md). That mode, else -1 (a Direct invite).
     static const int QUEUE_PLAYBACK = 100;   // launcherQueue: a replay (PPOM v8)
-    static int launcherQueue()
+    static bool launcherInviteNoPrefix()
     {
         const PPOM::Local& l = PPOM::g_block.local;
         for (int k = 0; k < 4; k++) {
-            if (l.directPrefix[k]) return -1;
+            if (l.directPrefix[k]) return false;
         }
-        if (l.directNumber == PPOM::QUEUE_PLAYBACK) return QUEUE_PLAYBACK;
-        return l.directNumber == PPOM::QUEUE_UNRANKED ? PPOM::MODE_UNRANKED :
-               l.directNumber == PPOM::QUEUE_RANKED   ? PPOM::MODE_RANKED :
-               l.directNumber == PPOM::QUEUE_TWOS     ? PPOM::MODE_TWOS :
-                                                        -1;
+        return true;
+    }
+    static int launcherQueue()
+    {
+        if (!launcherInviteNoPrefix()) return -1;
+        const u16 n = PPOM::g_block.local.directNumber;
+        if (n == PPOM::QUEUE_PLAYBACK) return QUEUE_PLAYBACK;
+        const u16 q = n & ~(u16)PPOM::QUEUE_PAIRED;
+        if ((n & PPOM::QUEUE_PAIRED) && q != PPOM::QUEUE_UNRANKED && q != PPOM::QUEUE_RANKED) return -1;
+        return q == PPOM::QUEUE_UNRANKED ? PPOM::MODE_UNRANKED :
+               q == PPOM::QUEUE_RANKED   ? PPOM::MODE_RANKED :
+               q == PPOM::QUEUE_TWOS     ? PPOM::MODE_TWOS :
+                                           -1;
+    }
+    // The launcher's Play was a launcher search's match (QUEUE_PAIRED): see s.paired.
+    static bool launcherPaired()
+    {
+        return launcherInviteNoPrefix() && (PPOM::g_block.local.directNumber & PPOM::QUEUE_PAIRED);
     }
 
     // A replay: the CSS of the mode it was played in (SESSION's), which then starts its match.
@@ -4338,6 +4361,7 @@ namespace OnlineMenu {
         if (onJumpPage(scene)) {
             if (!decideOnlineCss()) return;
             enterLauncherMode(mode);
+            s.paired = queue >= 0 && launcherPaired();
             s_directSeen = j;
             s_jumpPage = NULL;
             PPOM::g_block.debug.scratch[9] += 0x1000000;   // tests: launcher Direct invites / Plays taken
@@ -4351,10 +4375,12 @@ namespace OnlineMenu {
             if (mode == PPOM::MODE_TWOS && twosParty()) return;   // already on the 2V2 CSS
             if (s.mode == mode && !room && mode != PPOM::MODE_TWOS) {
                 if (mode == PPOM::MODE_DIRECT) presetCode();   // already on Direct's CSS: only the code changes
+                s.paired = queue >= 0 && launcherPaired();
                 return;
             }
             // A room's CSS: Dolphin has left the room; its panels go with the CSS built again.
             enterLauncherMode(mode);
+            s.paired = queue >= 0 && launcherPaired();
             if (room && mode != PPOM::MODE_TWOS) RoomCss::releaseRecords();
             if (mode == PPOM::MODE_TWOS) s.roomReload = true;   // the party's panels
             leaveCss(1);   // OnlineMatch: no match armed -> back to the CSS (restoreCss)
@@ -4962,6 +4988,13 @@ namespace OnlineMenu {
                 startSearch();
                 g_pingPopup.requeues++;
             }
+        }
+        // A launcher search's match (s.paired): Ranked searches as soon as a character is placed,
+        // with no START: its lock-in is for no game, and game 1's character step comes on this CSS
+        // once the opponent shows, so the player picks once (board card, 2026-12-08).
+        if (s.mode == PPOM::MODE_RANKED && s.paired && s.phase == PH_IDLE && !CodeEntry::active() &&
+            selectedChar() >= 0) {
+            startSearch();
         }
         // 2v2: the group ended on the plain CSS: search again (once SESSION has the party's code
         // back), or back to the party's CSS (built again, as for a launcher join).

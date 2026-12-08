@@ -1,4 +1,4 @@
-import { QUEUE_RANKED, QUEUE_UNRANKED } from "@dolphin/hand_off_target";
+import { QUEUE_RANKED_PAIRED, QUEUE_UNRANKED_PAIRED } from "@dolphin/hand_off_target";
 import type { SearchFound } from "@social/types";
 import log from "electron-log";
 import React, { useCallback, useEffect, useRef } from "react";
@@ -75,14 +75,15 @@ export const SocialRoot = React.memo(function SocialRoot() {
   }, [pendingRoom, showWarning]);
 
   // The search of several games found someone: that game, on that mode's character select, where the player picks and
-  // searches; mm pairs the two first (docs/design/every-game.md §6).
+  // searches; mm pairs the two first (docs/design/every-game.md §6). The paired targets keep that search on the
+  // character select (no waiting room: the opponent is already there).
   const onSearchFound = useCallback(
     async (event: SearchFound) => {
       await takeSearchFound(event, {
         handled: handledPairs.current,
         game: () => useOnlineGameStore.getState().id,
         setGame,
-        handOff: (mode) => handOff(mode === "ranked" ? QUEUE_RANKED : QUEUE_UNRANKED),
+        handOff: (mode) => handOff(mode === "ranked" ? QUEUE_RANKED_PAIRED : QUEUE_UNRANKED_PAIRED),
         endPair: () =>
           void backendService.cancelSearch().catch((e) => log.warn("Ending the launcher search's pair failed", e)),
       });

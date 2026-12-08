@@ -126,7 +126,10 @@ namespace PPOM {
     // replay playback.
     // QUEUE_TWOS (still v11): the launcher's Play 2v2, the 2V2 character select (a plugin without
     // it reads it as a plain Direct CSS).
-    enum DirectQueue { QUEUE_UNRANKED = 1, QUEUE_RANKED = 2, QUEUE_PLAYBACK = 3, QUEUE_TWOS = 4 };
+    // QUEUE_PAIRED with QUEUE_UNRANKED / QUEUE_RANKED (still v14; a launcher search of several
+    // games found the opponent, docs/design/every-game.md §6): that CSS, and its search waits on it,
+    // not in the waiting room. Only a launcher with this plugin asks for it.
+    enum DirectQueue { QUEUE_UNRANKED = 1, QUEUE_RANKED = 2, QUEUE_PLAYBACK = 3, QUEUE_TWOS = 4, QUEUE_PAIRED = 0x80 };
     const int NAME_LEN = 16;
     const int ERROR_LEN = 120;
     const int TAG_CHARS = 5;  // a name tag's characters (the save's tag records, PortValues)

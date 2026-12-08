@@ -311,6 +311,8 @@ What the launcher shows (suggested): `accepted`: "Creating a room in your game."
 
 `queue` is `"unranked"`, `"ranked"` or `"twos"` (Play 2v2, 2026-11-02: the 2V2 CSS, the player's own 2v2 party, `docs/design/2v2.md`; LOCAL `directNumber` 4) (anything else, or absent: the file is ignored). The game goes to that mode's character select, as ONLINE > WITH ANYONE > Unranked / Ranked / 2V2 does; it does not search (the player picks a character and presses START). The rules are the Direct invite's: 3 minutes from `createdAt`, `refused` while busy or on other screens, `accepted` at once and held while the game boots until it shows its menus; Dolphin leaves any room first. The game side: `docs/rooms-game-interface.md` (LOCAL `directJoin`, `directNumber` 1 / 2). The launcher says "Your game is going to Ranked."; no answer in 5 s: "Your game didn't respond. In game: Online > With Anyone > Ranked."
 
+`"paired": true` (2026-12-08, with `"unranked"` or `"ranked"`; ignored with `"twos"`) says a launcher search of several games found the opponent (`docs/design/every-game.md` §6, mm holds the two for each other): LOCAL `directNumber` gets bit 0x80 (`QUEUE_PAIRED`), and the game's search on that CSS waits on the CSS instead of the waiting room (training); on Ranked's it starts by itself once a character is placed. Absent or `false`: the plain request. A Dolphin before it ignores the field (a plain request).
+
 **`game-status.json`**, game → launcher, written atomically by Dolphin on every change and at least every 5 s:
 
 ```json

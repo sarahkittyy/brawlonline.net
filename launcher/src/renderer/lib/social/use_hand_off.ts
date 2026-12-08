@@ -1,4 +1,4 @@
-import { CREATE_ROOM, isQueueTarget, QUEUE_RANKED, QUEUE_TWOS } from "@dolphin/hand_off_target";
+import { CREATE_ROOM, isQueueTarget, QUEUE_RANKED, QUEUE_TWOS, queueOf } from "@dolphin/hand_off_target";
 import log from "electron-log";
 import { useCallback, useRef } from "react";
 
@@ -11,7 +11,7 @@ import { useServices } from "@/services";
 /**
  * Sends the game to a room (a room code), to a Direct 1v1 with a player (their connect code) or
  * to a new room of its own (`CREATE_ROOM`) or to the Unranked, Ranked or 2v2 character select (`QUEUE_UNRANKED`,
- * `QUEUE_RANKED`, `QUEUE_TWOS`), the way clicking a public room does (docs/rooms-protocol.md §5): a running game gets the code,
+ * `QUEUE_RANKED`, `QUEUE_TWOS`; `QUEUE_UNRANKED_PAIRED` / `QUEUE_RANKED_PAIRED` after a launcher search), the way clicking a public room does (docs/rooms-protocol.md §5): a running game gets the code,
  * else the launcher leaves it for the game and starts it like Play. A create can carry a ruleset code
  * (docs/rulesets-protocol.md §4) and make the room private. Resolves to whether the game took it (or is starting with it).
  * When starting it opens EmissaryRecomp's popup to set it up first, the popup's Play does this hand-off again
@@ -28,7 +28,8 @@ export const useHandOff = () => {
     async (code: string, ruleset?: string, isPrivate?: boolean, resume?: EmissaryResume): Promise<boolean> => {
       const kind =
         code === CREATE_ROOM ? "create" : isQueueTarget(code) ? "queue" : code.includes("#") ? "direct" : "room";
-      const queue = code === QUEUE_RANKED ? "Ranked" : code === QUEUE_TWOS ? "2v2" : "Unranked";
+      const target = isQueueTarget(code) ? queueOf(code).queue : undefined;
+      const queue = target === QUEUE_RANKED ? "Ranked" : target === QUEUE_TWOS ? "2v2" : "Unranked";
       const text = {
         accepted: {
           queue: Messages.goingToQueue(queue),
