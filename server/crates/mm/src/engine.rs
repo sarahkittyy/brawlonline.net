@@ -978,7 +978,7 @@ impl Engine {
         let hello_limiter = RateLimiter::new(&[cfg.hello_window]);
         let mut rooms_cfg = cfg.rooms.clone();
         rooms_cfg.rules = cfg.rulesets.for_mode(Mode::Direct);
-        // A room's default draws its random stages from the game's casual list (Unranked's).
+        // A room on its game's default lists draws its random stages from the casual list (Unranked's).
         rooms_cfg.casual = cfg.rulesets.for_mode(Mode::Unranked).stages;
         // Each mod of P+: its Direct rules and its default ruleset's stages (`crate::games`).
         rooms_cfg.games = cfg
@@ -990,6 +990,7 @@ impl Engine {
                     rules: cfg.games.rules(g, Mode::Direct, &cfg.rulesets),
                     starters: g.starters.clone(),
                     counterpicks: g.counterpicks.clone(),
+                    casual: cfg.games.rules(g, Mode::Unranked, &cfg.rulesets).stages,
                     stage_select: g.stage_select.clone(),
                 };
                 (g.id.clone(), d)

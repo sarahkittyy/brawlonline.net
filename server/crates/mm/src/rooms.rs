@@ -70,8 +70,8 @@ pub struct RoomsConfig {
     pub request_windows: Vec<Window>,
     /// Stages and items sent with a room's game (Direct's: rooms play like Direct).
     pub rules: ModeRules,
-    /// P+'s casual list (Unranked's stages): what a room on P+ default draws its random stages
-    /// from, the starters and the rest as counterpicks (empty: Ranked's nine, [`Ruleset::default`]).
+    /// P+'s casual list (Unranked's stages): what a room on P+ default's stage lists draws its
+    /// single games' random stages from ([`RoomBook::random_stages`]; empty: the lists themselves).
     pub casual: Vec<u16>,
     /// The same for a room of a mod of P+ (`crate::games`), by the game's id: its name, its
     /// Direct rules and the stages of its default ruleset (none: P+'s).
@@ -92,19 +92,6 @@ fn default_name(game: &str) -> String {
     }
 }
 
-/// P+ default's stages: its starters, and as counterpicks the rest of P+'s casual list (in that
-/// list's order), so that its random stages are the casual list's; without a casual list, the
-/// counterpicks given.
-fn casual_lists(starters: &[u16], counterpicks: &[u16], casual: &[u16]) -> StageLists {
-    if casual.is_empty() {
-        return StageLists { starters: starters.to_vec(), counterpicks: counterpicks.to_vec() };
-    }
-    StageLists {
-        starters: starters.to_vec(),
-        counterpicks: casual.iter().copied().filter(|s| !starters.contains(s)).collect(),
-    }
-}
-
 /// What a room of a mod of P+ plays until its host picks a ruleset ([`RoomsConfig::games`]).
 #[derive(Debug, Clone, Default)]
 pub struct GameDefaults {
@@ -112,6 +99,8 @@ pub struct GameDefaults {
     pub rules: ModeRules,
     pub starters: Vec<u16>,
     pub counterpicks: Vec<u16>,
+    /// Its casual list (its Unranked stages), as [`RoomsConfig::casual`].
+    pub casual: Vec<u16>,
     /// Every stage its stage select offers (`crate::games::Game::stage_select`; empty: not known).
     pub stage_select: Vec<u16>,
 }
@@ -1180,19 +1169,17 @@ impl RoomBook {
     /// A room of a mod of P+ (`game`, `crate::games`) plays that mod's Direct rules, and its own
     /// starters and counterpicks when it has some (the strikes then fit its starters), under the
     /// mod's name ("Cobalt 1.34 default", as the launcher's "Cobalt 1.34 default rules").
-    /// Every game's default draws its random stages from that game's casual list (its Unranked
-    /// stages, as Direct's random): Ranked's starters, then the rest of the casual list as
-    /// counterpicks (a mod's table entry lists them so, `crate::games`).
+    /// Its stage lists are the game's Ranked ones (a set on it strikes and counterpicks as P+'s
+    /// always did); its single games' random stages come from the game's casual list
+    /// ([`RoomBook::random_stages`]).
     fn pplus_default(&self, game: &str) -> Ruleset {
         let Some(g) = self.cfg.games.get(game) else {
-            let mut r = Ruleset {
+            return Ruleset {
                 rules: self.cfg.rules.rules.clone(),
                 alternate_stages: true,
                 game: game.into(),
                 ..Default::default()
             };
-            r.stages = casual_lists(&r.stages.starters, &r.stages.counterpicks, &self.cfg.casual);
-            return r;
         };
         let mut r = Ruleset {
             name: default_name(&g.name),
@@ -1204,11 +1191,34 @@ impl RoomBook {
         if !g.starters.is_empty() {
             r.strikes = room_set::default_strikes(g.starters.len());
             r.stages = StageLists { starters: g.starters.clone(), counterpicks: g.counterpicks.clone() };
-        } else {
-            // (a mod without lists of its own, P+ Ex: P+'s numbers, P+'s casual list)
-            r.stages = casual_lists(&r.stages.starters, &r.stages.counterpicks, &self.cfg.casual);
         }
         r
+    }
+
+    /// The stages a room's game draws a random stage from (its ticket's `stages`): its ruleset's
+    /// lists, but a room on its game's default stage lists (no published ruleset, the lists as the
+    /// default has them) draws its single games' stages from the game's casual list, as Unranked
+    /// and Direct do (Sarah's board, 2026-12-08: a room's random stages are the casual ones; a set
+    /// on the default keeps the Ranked lists, as P+'s always did). A set, strikes and a loser who
+    /// picks from the list play the lists themselves.
+    fn random_stages(&self, room: &Room) -> Vec<u16> {
+        let r = &room.ruleset;
+        let lists: Vec<u16> = r.stages.all().collect();
+        let single = r.best_of == 0
+            && !room.set.as_ref().is_some_and(|s| s.on())
+            && matches!(r.stage_choice, StageChoice::LoserPicks | StageChoice::Random | StageChoice::AnyonePicks);
+        if !single || room.ruleset_code.is_some() || room.based_on.is_some() {
+            return lists;
+        }
+        if r.stages != self.pplus_default(&room.game).stages {
+            return lists;
+        }
+        let casual = self.cfg.games.get(&room.game).map_or(&self.cfg.casual, |g| &g.casual);
+        if casual.is_empty() {
+            lists
+        } else {
+            casual.clone()
+        }
     }
 
     /// The build of the game a room plays (empty: P+).
@@ -2573,6 +2583,7 @@ impl RoomBook {
         code: &str,
     ) -> Result<TicketOutcome, &'static str> {
         let items = self.items_of(self.game_of(code).unwrap_or_default());
+        let stages = self.rooms.get(code).map(|r| self.random_stages(r)).unwrap_or_default();
         let room = self.rooms.get_mut(code).ok_or(msg::ROOM_NOT_FOUND)?;
         let slot = room.members().find(|(_, m)| m.info.uid == uid).map(|(i, _)| i).ok_or(msg::NOT_A_MEMBER)?;
         let (match_id, tickets, old, member_slots, host) = {
@@ -2637,7 +2648,7 @@ impl RoomBook {
                     match_id: Some(match_id.clone()),
                     is_host: Some(*i == host),
                     players: Some(ps),
-                    stages: Some(room.ruleset.stages.all().collect()),
+                    stages: Some(stages.clone()),
                     items: Some(items),
                     rules: Some(room.ruleset.rules.clone()),
                     set: set_ticket.clone(),
@@ -2667,7 +2678,7 @@ impl RoomBook {
             match_id: match_id.clone(),
             players: in_game.iter().map(|(_, m)| m.info.uid).collect(),
             host: room.slots[host].as_ref().map_or(Uuid::nil(), |m| m.info.uid),
-            stages: room.ruleset.stages.all().collect(),
+            stages,
             game: room.game.clone(),
             room: common::db::MatchRoom {
                 code: code.to_string(),
@@ -3408,6 +3419,51 @@ mod tests {
 
     /// A mod's room starts with its own default under its own name, and takes only rulesets whose
     /// stages its stage select has (card 1297: a ruleset marked vBrawl's that holds P+'s numbers).
+    /// A room on its game's default lists (2026-12-08): its single games draw their random stage from
+    /// the game's casual list; a set on it, or other lists, play its own lists (the Ranked ones for
+    /// the default, as P+'s always did).
+    #[test]
+    fn a_default_rooms_random_stages_are_the_casual_list_but_a_set_keeps_its_lists() {
+        let p_casual = vec![1, 2, 4, 5, 6, 9, 12, 13, 28, 31, 33, 35, 45, 46];
+        let vb_casual = vec![1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20];
+        let mut cfg = RoomsConfig { casual: p_casual.clone(), ..RoomsConfig::default() };
+        cfg.games.insert(
+            "vbrawl-v4".into(),
+            GameDefaults {
+                name: "vBrawl V4".into(),
+                starters: vec![1, 2, 33, 13, 46],
+                counterpicks: vec![19, 25, 3, 14, 12],
+                casual: vb_casual.clone(),
+                ..Default::default()
+            },
+        );
+        let mut t = T { book: RoomBook::new(cfg), now: Instant::now() };
+        let create = RoomRequest::Create { public: true, ruleset: None, remembered: false };
+        let mut out = vec![];
+        t.book.request(t.now, 1, &info(1), create.clone(), &mut out);
+        let p = last_state(&out, 1)["code"].as_str().unwrap().to_string();
+        let vb = MemberInfo { game: "vbrawl-v4".into(), ..info(2) };
+        t.book.request(t.now, 2, &vb, create, &mut out);
+        let v = last_state(&out, 2)["code"].as_str().unwrap().to_string();
+        let random = |t: &T, code: &str| t.book.random_stages(&t.book.rooms[code]);
+        assert_eq!(random(&t, &p), p_casual);
+        assert_eq!(random(&t, &v), vb_casual);
+        // The default's lists are Ranked's nine.
+        let nine: Vec<u16> = t.book.rooms[&p].ruleset.stages.all().collect();
+        assert_eq!(nine.len(), 9);
+        // A set on the default: its lists.
+        t.book.rooms.get_mut(&p).unwrap().ruleset.best_of = 3;
+        assert_eq!(random(&t, &p), nine);
+        t.book.rooms.get_mut(&p).unwrap().ruleset.best_of = 0;
+        // Loser picks from the list: the list.
+        t.book.rooms.get_mut(&p).unwrap().ruleset.stage_choice = StageChoice::LoserPicksList;
+        assert_eq!(random(&t, &p), nine);
+        t.book.rooms.get_mut(&p).unwrap().ruleset.stage_choice = StageChoice::LoserPicks;
+        // Other lists (the host's STAGE SWITCH): those.
+        t.book.rooms.get_mut(&p).unwrap().ruleset.stages.counterpicks.pop();
+        assert_eq!(random(&t, &p).len(), 8);
+    }
+
     #[test]
     fn a_mods_room_takes_only_stages_of_its_stage_select() {
         let mut cfg = RoomsConfig::default();
@@ -3418,6 +3474,7 @@ mod tests {
                 rules: ModeRules::default(),
                 starters: vec![1, 2, 33, 13, 46],
                 counterpicks: vec![19, 25, 3, 14, 12],
+                casual: vec![1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
                 stage_select: vec![1, 2, 3, 12, 13, 14, 19, 20, 25, 33, 46],
             },
         );

@@ -31,8 +31,9 @@
 //! - `rulesets`: per mode, in place of `config/rulesets.json`'s entry (the same shape); a mode
 //!   without one plays the shared entry.
 //! - `starters`, `counterpicks`: the stages of a room's default ruleset, in place of P+'s: its
-//!   Ranked starters, and as counterpicks the rest of its casual list (its Unranked stages), so
-//!   that a room's random stages are the casual list, as Unranked's and Direct's are.
+//!   Ranked lists, as P+ default's are P+'s Ranked nine (a set on it strikes and counterpicks
+//!   within them). Its single games draw their random stages from the casual list (its Unranked
+//!   stages), as Unranked and Direct do (`rooms::RoomBook::random_stages`).
 //! - `layout`: where the game code's own things go on a build whose menu art is not P+'s.
 //! - `ownLauncher`: for the launcher, which reads this table too.
 //! - `retired`: an older release, kept so its replays are known (with `catalogRelease`, the
@@ -465,16 +466,16 @@ mod tests {
         // 0x09 (two that count as one: game 1 strikes Castle Siege, Temple of Time is picked
         // with the counterpicks), Smashville 0x21, Battlefield 0x01, Pokémon Stadium 2 0x2E,
         // Luigi's Mansion 0x04; counterpicks Green Hill Zone 0x23, Frigate Husk 0x0C, Final
-        // Destination 0x02, Skyworld 0x1E. 2v2 plays those ten. The casual list (Unranked,
-        // Direct, a room's default: its starters and counterpicks) adds the rest of Cobalt's
-        // stage select's first page, as P+'s Unranked plays more than its Ranked.
+        // Destination 0x02, Skyworld 0x1E. 2v2 and a room's default lists are those ten. The
+        // casual list (Unranked, Direct, a room's default's random stages) adds the rest of
+        // Cobalt's stage select's first page, as P+'s Unranked plays more than its Ranked.
         let starters = [0x19, 0x21, 0x01, 0x2E, 0x04];
         let counterpicks = [0x09, 0x23, 0x0C, 0x02, 0x1E];
         let page_one = [0x2A, 0x06, 0x43, 0x47, 0x49, 0x1D, 0x0D, 0x1C, 0x1F, 0x05, 0x2D, 0x03];
         let ranked_ten: Vec<u16> = starters.iter().chain(&counterpicks).copied().collect();
         let casual: Vec<u16> = ranked_ten.iter().chain(&page_one).copied().collect();
         assert_eq!(cobalt.starters, starters);
-        assert_eq!(cobalt.counterpicks, casual[5..]);
+        assert_eq!(cobalt.counterpicks, counterpicks);
         assert_eq!(cobalt.stage_select.len(), 61);
         let ranked = g.rules(cobalt, Mode::Ranked, &shared);
         assert_eq!(ranked.starters, starters);
@@ -493,8 +494,9 @@ mod tests {
         assert!(pex.starters.is_empty() && pplus.starters.is_empty());
     }
 
-    /// One casual list per game (2026-12-08): Unranked's stages are what Direct draws from and what
-    /// a room's default draws from (its starters and counterpicks), on every game.
+    /// One casual list per game (2026-12-08): Unranked's stages are what Direct draws from (and a
+    /// room's default, `rooms::RoomBook::random_stages`); a room's default lists are the game's
+    /// Ranked ones, as P+ default's are P+'s Ranked nine.
     #[test]
     fn every_game_draws_its_casual_stages_from_one_list() {
         let g = Games::default();
@@ -509,8 +511,8 @@ mod tests {
             assert_eq!(sorted(g.rules(game, Mode::Direct, &shared).stages), casual, "{}: Direct", game.id);
             if !game.starters.is_empty() {
                 let room: Vec<u16> = game.starters.iter().chain(&game.counterpicks).copied().collect();
-                assert_eq!(sorted(room), casual, "{}: a room's default", game.id);
                 let ranked = g.rules(game, Mode::Ranked, &shared);
+                assert_eq!(sorted(room), sorted(ranked.stages.clone()), "{}: a room's default", game.id);
                 assert_eq!(sorted(game.starters.clone()), sorted(ranked.starters), "{}: starters", game.id);
             }
         }
@@ -534,10 +536,8 @@ mod tests {
         };
         let starters: Vec<u16> = common::rules::PPLUS_STARTERS.iter().map(|&k| to_rex(k)).collect();
         assert_eq!(rex.starters, starters);
-        // A room's default: the starters, then the rest of the casual list (Unranked's).
-        let casual = g.rules(rex, Mode::Unranked, &shared).stages;
-        let rest: Vec<u16> = casual.iter().copied().filter(|s| !starters.contains(s)).collect();
-        assert_eq!(rex.counterpicks, rest);
+        let counterpicks: Vec<u16> = common::rules::PPLUS_COUNTERPICKS.iter().map(|&k| to_rex(k)).collect();
+        assert_eq!(rex.counterpicks, counterpicks);
         // P+'s Yoshi's Island (0x0D) and Dead Line (0x44) are not in REX: its 0x0D is Flower Garden
         // and its 0x44 Gaur Plain, so they are left out.
         assert!(!rex.stage_select.is_empty());
@@ -570,8 +570,7 @@ mod tests {
         assert_eq!(ranked.stages.len(), 10);
         let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !vb.starters.contains(s)).collect();
         assert_eq!(counterpicks, [0x13, 0x19, 0x03, 0x0E, 0x0C]);
-        // A room's default draws from the casual list: those and Pokémon Stadium 2.
-        assert_eq!(vb.counterpicks, [0x13, 0x19, 0x03, 0x0E, 0x0C, 0x14]);
+        assert_eq!(vb.counterpicks, counterpicks);
         // Unranked adds Pokémon Stadium 2. No Fountain of Dreams: no stage keeps its hazards.
         assert!(g.rules(vb, Mode::Unranked, &shared).stages.contains(&0x14));
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
@@ -586,7 +585,8 @@ mod tests {
     /// Fountain of Dreams and Frigate Husk. Its lists (the user's Ranked list, 2026-12-07):
     /// starters Battlefield 0x01, REX 0x5E, Malt Shop 0x4D, Lumine Hall 0x0C, Pokémon Stadium 2
     /// 0x2E; counterpicks Green Hill Zone 0x23, Dive to the Heart 0x4F, High Charity 0x75, Fancy
-    /// Ruins 0x76. 2v2 plays those nine. The casual list (Unranked, Direct, a room's default)
+    /// Ruins 0x76. 2v2 and a room's default lists are those nine. The casual list (Unranked,
+    /// Direct, a room's default's random stages)
     /// adds Ratura 0x72, Q*bert 0x07, Dream Land 0x2D, Yoshi's Story 0x2A, Golden Temple 0x77 and
     /// Metal Cavern 0x79.
     #[test]
@@ -600,7 +600,7 @@ mod tests {
         let ranked_nine: Vec<u16> = starters.iter().chain(&counterpicks).copied().collect();
         let casual: Vec<u16> = ranked_nine.iter().chain(&casual_more).copied().collect();
         assert_eq!(rat.starters, starters);
-        assert_eq!(rat.counterpicks, casual[5..]);
+        assert_eq!(rat.counterpicks, counterpicks);
         assert!(g.plays(rat, Mode::Ranked));
         let ranked = g.rules(rat, Mode::Ranked, &shared);
         assert_eq!(ranked.starters, starters);

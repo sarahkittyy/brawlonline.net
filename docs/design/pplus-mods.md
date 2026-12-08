@@ -264,9 +264,10 @@ REX plays P+'s lists: the same stages by name, in REX's own slots (its `StageTab
 Time is REX's `0x29` (P+ `0x09`), Fountain of Dreams `0x07` (P+ `0x1F`), Metal Cavern `0x79` (P+
 `0x05`), Bowser's Castle `0x6B` (P+ `0x06`); the rest have P+'s kinds. So REX's entry is P+'s
 Ranked, Direct and Unranked lists mapped, Fountain of Dreams with its hazards as on P+
-(`hazardStages: [7]`); `mm::games`' test holds it to P+'s lists. Since 2026-12-08 its room default
-(`starters`, `counterpicks`) and Direct are its casual list, Unranked's thirteen, as every game's are
-(`mm::games` `every_game_draws_its_casual_stages_from_one_list`). Its `layout` has the turn line's
+(`hazardStages: [7]`); `mm::games`' test holds it to P+'s lists. Since 2026-12-08 its Direct is its
+casual list, Unranked's thirteen, which a room's default (`starters`, `counterpicks`: Ranked's nine)
+draws its single games' random stages from too, as every game's do
+(`mm::games` `every_game_draws_its_casual_stages_from_one_list`, `rooms::RoomBook::random_stages`). Its `layout` has the turn line's
 place (the strip along the top between BACK and "STAGE SELECT"), its bar's windows and its
 buttons as words; its cards are P+'s.
 
@@ -285,8 +286,9 @@ two stages is two that count as one:
 
 - Ranked strikes game 1 among the five first-named starters (1-2-1); Temple of Time, Castle
   Siege's partner, is picked with the counterpicks.
-- 2v2 plays the same ten. The casual list (Unranked, Direct and a room's default: the five starters,
-  then everything else as counterpicks) is those ten and the rest of Cobalt's first stage-select page
+- 2v2 plays the same ten, and a room's default has them as its lists (since 2026-12-08, as P+ default
+  has P+'s Ranked nine; until then the casual list). The casual list (Unranked, Direct, and a room's
+  default's single games' random stages) is those ten and the rest of Cobalt's first stage-select page
   (Midair Stadium, Bowser's Castle, Sky Sanctuary Zone, Last Corridor, Phendrana, Distant Planet,
   Yoshi's Island, Wario Land, Sectonia's Gem `0x1F`, Metal Cavern, Dream Land, Delfino's Secret): 22
   kinds, Skyworld being the one from page 2.

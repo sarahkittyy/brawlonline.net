@@ -175,7 +175,7 @@ async fn public_list_private_rooms_and_online_count() {
             "joinable": true,
             "ruleset": {"code": null, "name": "P+ default", "version": 0, "by": "", "basedOn": null,
                         "bestOf": 0, "stageChoice": "loser-picks", "alternateStages": true,
-                        "stages": {"starters": [1, 4, 9, 33, 46], "counterpicks": [2, 5, 6, 12, 13, 28, 31, 35, 45]}},
+                        "stages": {"starters": [1, 4, 9, 33, 46], "counterpicks": [12, 31, 35, 45]}},
         })
     );
     // A player's flag and primary main beside their name once they set them (docs/design/profiles.md

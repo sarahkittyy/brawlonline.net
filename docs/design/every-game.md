@@ -84,8 +84,8 @@ Q*bert and Lumine Hall there (the first lists, from `documentation/StageList.txt
 Luigi's Mansion, Temple, Smashville, Frigate or Fountain. Its lists (Sarah's Ranked list, 2026-12-07; until then P+'s
 legal stages by name with Ranked off): starters Battlefield 0x01, REX 0x5E, Malt Shop 0x4D, Lumine Hall 0x0C, Pokémon
 Stadium 2 0x2E; counterpicks Green Hill Zone 0x23, Dive to the Heart 0x4F, High Charity 0x75, Fancy Ruins 0x76.
-Ranked and 2v2 play those nine. The casual list (Unranked, Direct and a room's default, whose counterpicks are all but
-the starters, as P+'s Unranked plays more than its Ranked) adds Ratura 0x72, Q*bert 0x07, Dream Land 0x2D, Yoshi's
+Ranked, 2v2 and a room's default's lists are those nine. The casual list (Unranked, Direct and a room's default's
+single games' random stages, as P+'s Unranked plays more than its Ranked) adds Ratura 0x72, Q*bert 0x07, Dream Land 0x2D, Yoshi's
 Story 0x2A, Golden Temple 0x77 and Metal Cavern 0x79. No stage keeps its hazards (hazards off). REX's own stage select has no hazard switch, and REX plays every stage
 with hazards on (`Source/Netplay/Net-StageFiles.asm`, `muSelectStageTask::dispPreview`: "Hazard Switch removed, default
 = hazards on"), so hazards off online is a state REX itself never plays; not yet checked on Malt Shop's moving
@@ -98,8 +98,8 @@ stages on three pages; names from `pf/stage/stageslot/<kind>.asl`). P+ put its o
 lists are other stages there: 0x09 is Pirate Ship, 0x05 Mushroomy Kingdom, 0x07 75m, 0x1F Mario Bros., 0x2E Pokémon
 Stadium 1 (0x14 is Stadium 2). Its lists are vanilla's competitive ones: Ranked starters Battlefield, Final
 Destination, Smashville, Yoshi's Island, Pokémon Stadium; counterpicks Lylat Cruise, Castle Siege, Delfino Plaza,
-Halberd, Frigate Orpheon; 2v2 those ten; Unranked those and Pokémon Stadium 2, the casual list, which Direct and a
-room's default draw their random stages from too (2026-12-08; until then Direct and a room's default had the ten).
+Halberd, Frigate Orpheon; 2v2 and a room's default lists those ten; Unranked those and Pokémon Stadium 2, the casual
+list, which Direct and a room's default's single games draw their random stages from too (2026-12-08).
 vBrawl's card has no stage
 modules of its own (only `lavaGameTweaks.rel`), so its stages are the disc's and P+'s hazard switch most likely does
 nothing there: hazards play as in vanilla. Ranked is off on P+ Ex until it is played there; vBrawl's is on since
