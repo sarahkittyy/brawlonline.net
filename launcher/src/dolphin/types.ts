@@ -281,7 +281,7 @@ export type PPlusPrepareReason = "replay" | "download";
 export type PPlusVersionsInfo = {
   current: string;
   states: PPlusVersionInfo[];
-  /** The player's own card (on `current`): its size. */
+  /** The player's own card (on `current`) and the copy Play boots: their size (0: Project+ is not here). */
   currentCardBytes?: number;
   /** Cards of another release put aside next to the player's (`sd (Project+ v3.2.0).raw`): each is its release's. */
   asideCards?: { release: string; path: string; bytes: number }[];
@@ -547,6 +547,10 @@ export interface DolphinService {
    */
   preparePPlusRelease(release: string, importFrom?: string, reason?: PPlusPrepareReason): Promise<PPlusPrepareResult>;
   removePPlusRelease(release: string): Promise<void>;
+  /** Removes Project+'s own release: its SD card and the copy Play boots (Settings > Mod Versions). */
+  removeProjectPlus(): Promise<void>;
+  /** Gets Project+'s files again after removeProjectPlus, as start-up gets them. */
+  getProjectPlus(): Promise<void>;
   /**
    * `bootGame`: boot P+ even when the Play button is set to open Dolphin only. Not started when the
    * SD card is on another Project+ release (`wrongPPlusBuild`): replaceProjectPlusCard first.

@@ -39,8 +39,9 @@ kept by an update; it comes back only through a replay. P+ is the other way roun
   "Remove older versions (size)" button with the replay icon: removes every row marked "For replays" (one Yes / No first).
 - **One card per game**, Project+ first, then the rest by size (biggest first, so the space goes where it shows).
   The card's head: the game's picture (the chips' art), its name, its total size, "Open game folder" (folder icon) and
-  "Delete locally" (not on Project+, which the launcher needs). Project+'s card keeps today's sentence "These versions
-  are kept to play replays from older versions, online play is always on Project+ {0}."
+  "Delete locally" (not on Project+: its own release has Remove on its row, section 3). Project+'s card keeps today's
+  sentence "These versions are kept to play replays from older versions, online play is always on Project+ {0}." Its
+  size is left out when nothing of it is here (the size string's least is "1 MB").
 - **One row per release**, under its game:
   - the release's name (P+: "Project+ {0}"; a mod: the catalog's release name);
   - tags: "Latest" for the newest; "Installed" for an older newest-on-this-PC with "Update (size)" beside it; **"For
@@ -69,7 +70,11 @@ kept by an update; it comes back only through a replay. P+ is the other way roun
   replays stay; playing one asks to download it again.
 - **A whole game** (m5): "Delete locally" gives the same dialog for the game, listing every release here. It is
   `Games.remove(id)` (the folder, older releases included; room saves stay, as now).
-- Project+'s newest cannot be removed. A P+ older release's Remove is `removePPlusRelease` (files, replay card, cards
+- **Project+'s own release** (board card, 2026-12-08: a player who wants Brawl Online for another game asked how to
+  delete P+, which start-up downloads unasked): Remove on its row too, the same dialog. It is `removeProjectPlus`
+  (section 7). Removed, the row says "Not downloaded" with Download (`getProjectPlus`, its progress on the Play
+  button as at start-up). "Remove older versions" never takes it.
+- A P+ older release's Remove is `removePPlusRelease` (files, replay card, cards
   put aside); a replay Dolphin playing on it is closed first, as before. A mod's older release plays from a copy of
   its card (`_preparePlusFamilySdCard`), so nothing of it is open while it plays.
 - **Remove older versions** asks with the launcher's ConfirmationModal, listing every older release here.
@@ -96,6 +101,9 @@ kept by an update; it comes back only through a replay. P+ is the other way roun
   replay dialog's disk line points to Settings > Mod Versions.
 
 ## 5. New text (for review)
+
+(Removing Project+'s own release, section 7, adds none: it reuses Remove, "Delete {name}?", "Not downloaded" and
+Download.)
 
 Everything else on the mockups is an existing string (`ReplaySettingsMessages`, `ModsMessages`,
 `AddonsSettingsMessages`, `ReplayBrowserMessages.totalSize`, `PPlusBuildDialogMessages.kept`).
@@ -125,3 +133,36 @@ own P+ folder or a card put aside (those show the tag alone).
    as today.
 6. P+'s 2 GB replay card is made without a question when the release's files are already here (kept by the update).
    With this page showing it, keep that, or ask first? Built: as today.
+
+## 7. Removing Project+ itself
+
+Start-up gets Project+'s release whatever game the player came for (the 2 GB card from P+'s official zip). Removing it
+makes Project+ one more game that is here or not:
+
+- **What goes:** the player's card `<User>/Wii/sd.raw` (with what the game wrote to it: P+'s settings and its own
+  replays on the card), the copy Play boots `pponline-sd/` (another 2 GB, the plugin on it), and EmissaryRecomp's
+  hard links to that copy (`<recomp>/UserData/sd.raw`, `playback/UserData/sd.raw`, only when they are the same file:
+  a mod's card linked there stays). The row's size is the card plus that copy.
+- **What stays:** what the other games need of P+'s release (its two launcher DOLs, the Brawl save template and the
+  marker, about 17 MB: `pplus_boot_files.ts`), the older releases kept for replays (their own rows), the mods.
+- **The launcher's look keeps its P+ part.** The look is extracted from the player's disc and P+'s card
+  (`brawl_assets/extract.ts`); the card gives the teal background and its grid, the stock icons of P+'s own
+  characters, the stage select and ITEM SWITCH icons, and replaces most of the rest. Before the card goes,
+  `keepSdFiles` runs the extraction against the card with every file it reads recorded, and writes those files (6,
+  about 15 MB on v3.2.1) as a card folder, `<userData>/game-assets/pplus-card/Project+/pf/...`, which `SdSource` reads
+  as it reads the card. The look's sources are then the disc and that folder, and it extracts the same files (checked:
+  every file and the manifest identical, `integration.test.ts` and a real launcher). With no disc set the sound
+  effects' files are not found (their groups come from the disc's sound archive): those sounds would then be Brawl's.
+  When the card comes back, the look is extracted from it again.
+- **Start-up no longer gets it:** `<netplay>/pplus/removed.json` is written; while it is there, start-up (and
+  switching games) gets only the mods' share of P+'s release, as for a player switched to a mod. Anything that plays
+  Project+ gets the whole release again and deletes the file: Play on Project+ (in the game's own search too, which
+  starts from Play), a P+ replay or spectated game, an older release's replay card (made from the player's card),
+  Project Punch (it asks for Play first, as before), Mod Versions' Download. A mod's replay no longer gets P+'s card
+  (only the mods' share, as a mod's Play).
+- **Not while it plays:** with the netplay Dolphin or EmissaryRecomp open it says so (`netplayOpenMessage`); replays
+  and spectated games on the card are closed first.
+- Code: `DolphinManager.removeProjectPlus` / `getProjectPlus`, `projectPlusLook` (set by `game_assets/setup.ts`),
+  `pplus_release.ts` `markProjectPlusRemoved`; tests `remove_project_plus.test.ts`, `integration.test.ts` (kept files),
+  `mod_versions_view.test.tsx`. Real launcher (2026-12-08): `built-4-pplus-here.png` .. `built-7-pplus-downloaded-again.png`
+  (before the size fix: a removed Project+ read "1 MB").

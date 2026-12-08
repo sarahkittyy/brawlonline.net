@@ -85,7 +85,9 @@ export const ModVersionsPage = React.memo(function ModVersionsPage() {
   const removeRows = (rows: VersionRow[]) =>
     void run(async () => {
       for (const row of rows) {
-        if (row.target.kind === "pplus") {
+        if (row.target.kind === "pplus" && row.target.own) {
+          await window.electron.dolphin.removeProjectPlus();
+        } else if (row.target.kind === "pplus") {
           await window.electron.dolphin.removePPlusRelease(row.target.release);
         } else {
           await removeGameRelease(row.target.id, row.target.release);
@@ -96,7 +98,10 @@ export const ModVersionsPage = React.memo(function ModVersionsPage() {
   const download = (row: VersionRow) =>
     void run(async () => {
       const target = row.target;
-      if (target.kind === "pplus") {
+      if (target.kind === "pplus" && target.own) {
+        // (its progress shows on the Play button, as at start-up)
+        await window.electron.dolphin.getProjectPlus();
+      } else if (target.kind === "pplus") {
         const state = pplus.states.find((s) => s.release === target.release);
         if (pplus.current) {
           await ensureReplayRelease(

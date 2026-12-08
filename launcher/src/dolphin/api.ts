@@ -15,6 +15,7 @@ import {
   ipc_getChatKey,
   ipc_getDolphinPaths,
   ipc_getPPlusVersions,
+  ipc_getProjectPlus,
   ipc_getRenderJobs,
   ipc_hardResetDolphin,
   ipc_installRosetta,
@@ -27,6 +28,7 @@ import {
   ipc_prepareRoomLaunch,
   ipc_removePlayKeyFile,
   ipc_removePPlusRelease,
+  ipc_removeProjectPlus,
   ipc_renderHighlights,
   ipc_replaceProjectPlusCard,
   ipc_setChatKey,
@@ -134,6 +136,12 @@ const dolphinApi: DolphinService = {
   },
   async removePPlusRelease(release: string) {
     await ipc_removePPlusRelease.renderer!.trigger({ release });
+  },
+  async removeProjectPlus() {
+    await ipc_removeProjectPlus.renderer!.trigger({});
+  },
+  async getProjectPlus() {
+    await ipc_getProjectPlus.renderer!.trigger({});
   },
   async launchNetplayDolphin(opts?: { bootGame?: boolean }) {
     const { result } = await ipc_launchNetplayDolphin.renderer!.trigger({ bootGame: opts?.bootGame });

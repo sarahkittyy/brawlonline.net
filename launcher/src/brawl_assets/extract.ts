@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import fs from "fs";
+import os from "os";
 import path from "path";
 
 import type { FontRole, Slice, SoundRole, TextureCandidate, TextureRole } from "./catalog";
@@ -26,7 +27,7 @@ import { extractItemIcons } from "./items";
 import { encodePng } from "./png";
 import { SoundLibrary } from "./sounds";
 import type { GameFileSource } from "./sources";
-import { DiscFolderSource, DiscIsoSource, SdSource } from "./sources";
+import { DiscFolderSource, DiscIsoSource, PPLUS_ROOT, SdSource } from "./sources";
 import { extractStageIcons } from "./stages";
 import { encodeWav } from "./wav";
 
@@ -583,4 +584,64 @@ export async function extractMissingSounds(
   }
   await writeFile(opts.cacheDir, "manifest.json", JSON.stringify(manifest, null, 2));
   return manifest;
+}
+
+/** A disc with no files: the SD card's own reads when no disc is set (keepSdFiles). */
+const NO_DISC: GameFileSource = {
+  kind: "disc",
+  label: "(no disc)",
+  read: async () => null,
+  close: async () => undefined,
+};
+
+/**
+ * Copies the files of a Project+ SD card that the launcher's look is extracted from (every file runExtraction reads
+ * from it) into `destDir` as a card folder (`<destDir>/Project+/pf/...`), which SdSource opens as it opens the card:
+ * the look stays the same once the card is gone. With the disc, the sound effects' files too (their groups are found
+ * through the disc's sound archive); without it, the rest. `destDir` is replaced whole. Returns what was kept.
+ */
+export async function keepSdFiles(opts: {
+  disc?: DiscInput;
+  sdRawPath: string;
+  destDir: string;
+  tmpDir?: string;
+}): Promise<{ files: number; bytes: number }> {
+  const disc = opts.disc ? await openDisc(opts.disc, opts.tmpDir) : NO_DISC;
+  const kept = new Map<string, Buffer>();
+  let sd: SdSource | null = null;
+  const scratch = await fs.promises.mkdtemp(path.join(opts.tmpDir ?? os.tmpdir(), "pplus-look-"));
+  try {
+    sd = await SdSource.open(opts.sdRawPath);
+    const card = sd;
+    const recorder: GameFileSource = {
+      kind: "sd",
+      label: card.label,
+      read: async (relPath) => {
+        const data = await card.read(relPath);
+        if (data) {
+          kept.set(relPath.replace(/\\/g, "/").replace(/^\/+/, ""), data);
+        }
+        return data;
+      },
+      close: async () => undefined,
+    };
+    await runExtraction(disc, recorder, { cacheDir: scratch });
+  } finally {
+    await sd?.close();
+    await disc.close();
+    await fs.promises.rm(scratch, { recursive: true, force: true });
+  }
+  const partial = `${opts.destDir}.partial`;
+  await fs.promises.rm(partial, { recursive: true, force: true });
+  let bytes = 0;
+  for (const [rel, data] of kept) {
+    const file = path.join(partial, ...PPLUS_ROOT.split("/").filter(Boolean), ...rel.split("/"));
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(file, data);
+    bytes += data.length;
+  }
+  await fs.promises.mkdir(partial, { recursive: true });
+  await fs.promises.rm(opts.destDir, { recursive: true, force: true });
+  await fs.promises.rename(partial, opts.destDir);
+  return { files: kept.size, bytes };
 }

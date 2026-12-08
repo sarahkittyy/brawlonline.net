@@ -134,6 +134,10 @@ export const ipc_preparePPlusRelease = makeEndpoint.main(
   <PPlusPrepareResult>_,
 );
 
+export const ipc_removeProjectPlus = makeEndpoint.main("removeProjectPlus", <EmptyPayload>_, <SuccessPayload>_);
+
+export const ipc_getProjectPlus = makeEndpoint.main("getProjectPlus", <EmptyPayload>_, <SuccessPayload>_);
+
 export const ipc_removePPlusRelease = makeEndpoint.main(
   "removePPlusRelease",
   <{ release: string }>_,

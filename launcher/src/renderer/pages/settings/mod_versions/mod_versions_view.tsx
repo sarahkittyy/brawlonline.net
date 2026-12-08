@@ -250,7 +250,8 @@ export const ModVersionsView = ({
             <div className={styles.cardTitle}>
               <div className={styles.nameLine}>
                 <span className={styles.name}>{game.name}</span>
-                <span className={styles.muted}>{size(game.bytes)}</span>
+                {/* (none: Project+ removed with nothing older kept; the size would say 1 MB) */}
+                {game.bytes > 0 && <span className={styles.muted}>{size(game.bytes)}</span>}
               </div>
               {game.pplus && (
                 <div className={styles.note}>{Messages.olderVersionsDescription(game.rows[0]?.release ?? "")}</div>

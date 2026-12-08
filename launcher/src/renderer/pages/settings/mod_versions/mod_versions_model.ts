@@ -20,8 +20,10 @@ export type VersionAction =
   | { kind: "unsupported" }
   | { kind: "none" };
 
-/** What an action is done to. */
-export type VersionTarget = { kind: "pplus"; release: string } | { kind: "game"; id: string; release: string };
+/** What an action is done to. `own`: Project+'s own release (its card), not an older one kept for replays. */
+export type VersionTarget =
+  | { kind: "pplus"; release: string; own?: boolean }
+  | { kind: "game"; id: string; release: string };
 
 export type VersionRow = {
   key: string;
@@ -99,15 +101,19 @@ const newestFirst = (a: PPlusVersionInfo, b: PPlusVersionInfo) =>
 function pplusGame(pplus: PPlusVersionsInfo, replays: Map<string, number> | null): VersionGame {
   const asides = pplus.asideCards ?? [];
   const count = (release: string) => (replays ? replays.get(release) ?? 0 : undefined);
+  // Its own release can be removed like any game's (its card; the launcher's look keeps its part): it comes back with
+  // Download here, or when something plays Project+.
+  const ownBytes = pplus.currentCardBytes ?? 0;
+  const own = ownBytes > 0;
   const rows: VersionRow[] = [
     {
       key: `pplus|${pplus.current}`,
       release: pplus.current,
-      bytes: pplus.currentCardBytes ?? 0,
+      bytes: own ? ownBytes : null,
       latest: true,
       replays: count(pplus.current),
-      action: { kind: "none" },
-      target: { kind: "pplus", release: pplus.current },
+      action: own ? { kind: "remove" } : { kind: "download" },
+      target: { kind: "pplus", release: pplus.current, own: true },
     },
   ];
   const older = pplus.states.filter((s) => !s.current && s.release !== pplus.current).sort(newestFirst);
@@ -226,7 +232,7 @@ export function buildVersionGames(input: VersionsInput): VersionGame[] {
   return [...(input.pplus ? [pplusGame(input.pplus, counts?.pplus ?? null)] : []), ...games];
 }
 
-/** The rows "Remove older versions" removes: every older release here (P+'s and the games'). */
+/** The rows "Remove older versions" removes: every older release here (P+'s and the games'), not Project+'s own. */
 export function olderRows(games: VersionGame[]): VersionRow[] {
-  return games.flatMap((g) => g.rows.filter((r) => r.action.kind === "remove"));
+  return games.flatMap((g) => g.rows.filter((r) => r.action.kind === "remove" && !r.latest));
 }

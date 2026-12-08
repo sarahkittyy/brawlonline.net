@@ -6,7 +6,7 @@ import os from "os";
 import path from "path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { extractBrawlAssets } from "./extract";
+import { extractBrawlAssets, keepSdFiles } from "./extract";
 import { FatImage } from "./fat32";
 import { readTtf } from "./font/ttf";
 import { decodeTex0 } from "./formats/brres";
@@ -115,6 +115,39 @@ describe.skipIf(!hasDisc || !hasSd)("full extraction (disc folder + sd.raw)", ()
     expect(ttf.advance(ttf.glyphFor(0x41))).toBe(26 * 64);
     expect(ttf.contours(ttf.glyphFor(0x6f)).length).toBe(2); // "o" has a hole
   }, 120_000);
+});
+
+describe.skipIf(!hasDisc || !hasSd)("the look's files kept from the card (keepSdFiles)", () => {
+  it("extracts the same look from the kept files as from the card", async () => {
+    const disc = { kind: "folder" as const, path: DISC };
+    const kept = path.join(tmpRoot, "kept-card");
+    const { files, bytes } = await keepSdFiles({ disc, sdRawPath: SD, destDir: kept });
+    expect(files).toBeGreaterThan(0);
+    expect(bytes).toBeLessThan(200 * 1024 * 1024);
+    const fromCard = await extractBrawlAssets({ disc, sdRawPath: SD, cacheDir: path.join(tmpRoot, "from-card") });
+    const fromKept = await extractBrawlAssets({ disc, sdRawPath: kept, cacheDir: path.join(tmpRoot, "from-kept") });
+    const look = (m: typeof fromCard) => {
+      const { extractedAt: _at, sources: _sources, ...rest } = m;
+      return rest;
+    };
+    expect(look(fromKept)).toEqual(look(fromCard));
+    for (const t of Object.values(fromCard.textures)) {
+      expect(fs.readFileSync(path.join(tmpRoot, "from-kept", t.file))).toEqual(
+        fs.readFileSync(path.join(tmpRoot, "from-card", t.file)),
+      );
+    }
+  }, 240_000);
+
+  it("keeps the card's files without a disc too (all but the sound effects')", async () => {
+    const kept = path.join(tmpRoot, "kept-no-disc");
+    const { files } = await keepSdFiles({ sdRawPath: SD, destDir: kept });
+    expect(files).toBeGreaterThan(0);
+    const disc = { kind: "folder" as const, path: DISC };
+    const fromKept = await extractBrawlAssets({ disc, sdRawPath: kept, cacheDir: path.join(tmpRoot, "no-disc-look") });
+    expect(fromKept.textures.background?.origin).toBe("sd");
+    expect(fromKept.stocks.roy?.origin).toBe("sd");
+    expect(Object.keys(fromKept.stages ?? {}).length).toBeGreaterThan(0);
+  }, 240_000);
 });
 
 describe.skipIf(!hasIso)("ISO through DolphinTool", () => {

@@ -21,6 +21,7 @@ import {
   ipc_getChatKey,
   ipc_getDolphinPaths,
   ipc_getPPlusVersions,
+  ipc_getProjectPlus,
   ipc_getRenderJobs,
   ipc_hardResetDolphin,
   ipc_installRosetta,
@@ -33,6 +34,7 @@ import {
   ipc_prepareRoomLaunch,
   ipc_removePlayKeyFile,
   ipc_removePPlusRelease,
+  ipc_removeProjectPlus,
   ipc_renderHighlights,
   ipc_replaceProjectPlusCard,
   ipc_setChatKey,
@@ -292,6 +294,16 @@ export default function setupDolphinIpc({ dolphinManager }: { dolphinManager: Do
 
   ipc_removePPlusRelease.main!.handle(async ({ release }) => {
     await dolphinManager.removePPlusRelease(release);
+    return { success: true };
+  });
+
+  ipc_removeProjectPlus.main!.handle(async () => {
+    await dolphinManager.removeProjectPlus();
+    return { success: true };
+  });
+
+  ipc_getProjectPlus.main!.handle(async () => {
+    await dolphinManager.getProjectPlus();
     return { success: true };
   });
 

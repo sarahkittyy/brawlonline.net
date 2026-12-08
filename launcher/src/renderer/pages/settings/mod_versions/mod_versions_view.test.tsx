@@ -75,7 +75,7 @@ describe("buildVersionGames", () => {
     // Project+'s v3.2.0: its files, its replay card and its card put aside are one row.
     const [current, older] = list[0].rows;
     expect(list[0].rows).toHaveLength(2);
-    expect(current).toMatchObject({ release: "v3.2.1", latest: true, bytes: 2 * GB, action: { kind: "none" } });
+    expect(current).toMatchObject({ release: "v3.2.1", latest: true, bytes: 2 * GB, action: { kind: "remove" } });
     expect(older).toMatchObject({
       release: "v3.2.0",
       forReplays: true,
@@ -104,7 +104,7 @@ describe("buildVersionGames", () => {
       counts: null,
     });
     expect(list[0].rows.map((r) => [r.release, r.note?.kind, r.action.kind])).toEqual([
-      ["v3.2.1", undefined, "none"],
+      ["v3.2.1", undefined, "remove"],
       ["v3.2.0", "update", "remove"],
     ]);
   });
@@ -133,6 +133,27 @@ describe("buildVersionGames", () => {
   it("lists every older release for Remove older versions", () => {
     const list = buildVersionGames({ pplus: pplus(), disk, games: games(), counts: null });
     expect(olderRows(list).map((r) => r.key)).toEqual(["pplus|v3.2.0", "rex-raturdays|1.1.1"]);
+  });
+
+  it("lets Project+'s own release be removed, and downloaded again once it is gone", () => {
+    const here = buildVersionGames({ pplus: pplus(), disk, games: games(), counts: null })[0].rows[0];
+    expect(here).toMatchObject({
+      key: "pplus|v3.2.1",
+      latest: true,
+      bytes: 2 * GB,
+      action: { kind: "remove" },
+      target: { kind: "pplus", release: "v3.2.1", own: true },
+    });
+    const gone = buildVersionGames({ pplus: pplus({ currentCardBytes: 0 }), disk, games: games(), counts: null })[0];
+    expect(gone.rows[0]).toMatchObject({
+      key: "pplus|v3.2.1",
+      latest: true,
+      bytes: null,
+      action: { kind: "download" },
+    });
+    // Its older releases stay, and its card's size no longer counts.
+    expect(gone.rows.map((r) => r.key)).toEqual(["pplus|v3.2.1", "pplus|v3.2.0"]);
+    expect(gone.bytes).toBe(69e6 + 2 * GB + 2 * GB);
   });
 });
 
@@ -176,6 +197,29 @@ describe("ModVersionsView", () => {
     expect(props.onRemove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Yes"));
     expect(props.onRemove).toHaveBeenCalledWith([expect.objectContaining({ key: "rex-raturdays|1.1.1" })]);
+  });
+
+  it("asks before removing Project+'s own release, then removes it", () => {
+    const { props } = view();
+    const pplusCard = screen.getAllByTestId("version-game")[0];
+    const own = within(pplusCard).getAllByTestId("version-row")[0];
+    fireEvent.click(within(own).getByText("Remove"));
+    // (the test build leaves the messages' {0} as it is)
+    expect(screen.getByText(/^Delete Project\+ .*\?$/)).toBeTruthy();
+    fireEvent.click(screen.getByText("Yes"));
+    expect(props.onRemove).toHaveBeenCalledWith([
+      expect.objectContaining({ key: "pplus|v3.2.1", target: { kind: "pplus", release: "v3.2.1", own: true } }),
+    ]);
+  });
+
+  it("offers Project+'s own release again once it is removed", () => {
+    const { props } = view({
+      games: buildVersionGames({ pplus: pplus({ currentCardBytes: 0 }), disk, games: games(), counts: null }),
+    });
+    const own = within(screen.getAllByTestId("version-game")[0]).getAllByTestId("version-row")[0];
+    expect(within(own).getByText("Not downloaded")).toBeTruthy();
+    fireEvent.click(within(own).getByText("Download"));
+    expect(props.onDownload).toHaveBeenCalledWith(expect.objectContaining({ key: "pplus|v3.2.1" }));
   });
 
   it("asks before deleting a game, then deletes it", () => {

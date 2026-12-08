@@ -129,6 +129,27 @@ export function netplaySaveStore(storeDir: string): string {
   return path.join(storeDir, NETPLAY_SAVE_DIR);
 }
 
+/**
+ * Written when the player removes Project+ (Settings > Mod Versions): start-up then gets only what the other games
+ * need of its release (pplus_boot_files.ts), not its card again. Anything that plays Project+ gets it again, which
+ * deletes this file.
+ */
+const REMOVED_NAME = "removed.json";
+
+export async function projectPlusRemoved(storeDir: string): Promise<boolean> {
+  return exists(path.join(storeDir, REMOVED_NAME));
+}
+
+export async function markProjectPlusRemoved(storeDir: string, release: string): Promise<void> {
+  await fs.promises.mkdir(storeDir, { recursive: true });
+  const note = { release, removedAt: new Date().toISOString() };
+  await fs.promises.writeFile(path.join(storeDir, REMOVED_NAME), JSON.stringify(note, null, 2) + "\n");
+}
+
+export async function clearProjectPlusRemoved(storeDir: string): Promise<void> {
+  await fs.promises.rm(path.join(storeDir, REMOVED_NAME), { force: true });
+}
+
 export async function readMarker(storeDir: string): Promise<PPlusMarker | null> {
   try {
     return JSON.parse(await fs.promises.readFile(path.join(storeDir, MARKER_NAME), "utf8"));

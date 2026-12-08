@@ -81,12 +81,15 @@ import { otherProjectPlusBuild } from "./install/pplus_builds";
 import type { PPlusProgress, PPlusRelease, PPlusTarget } from "./install/pplus_release";
 import {
   asideProjectPlusCards,
+  clearProjectPlusRemoved,
   ensureNetplaySave,
   installProjectPlusFiles,
+  markProjectPlusRemoved,
   missingProjectPlusFiles,
   NETPLAY_SAVE_DIR,
   netplaySaveStore,
   PPLUS_RELEASE,
+  projectPlusRemoved,
   setAsideProjectPlusCard,
 } from "./install/pplus_release";
 import type { PPlusVersionState, PrepareProgress } from "./install/pplus_versions";
@@ -195,6 +198,11 @@ export class DolphinManager {
   modBuilds: (() => ModBuild[]) | null = null;
   /** Older releases of catalog games kept for replays (games/setup.ts): a replay of one plays on it. */
   gameReleases: (() => Promise<KeptRelease[]>) | null = null;
+  /**
+   * The launcher's look (game_assets/setup.ts): `keep` copies what of it comes from Project+'s card before the card is
+   * removed (removeProjectPlus), `refresh` extracts it again after.
+   */
+  projectPlusLook: { keep: (card: string) => Promise<void>; refresh: () => Promise<unknown> } | null = null;
   private pplusVersionStore: PPlusVersions | null = null;
   /** Cards put aside whose files were already taken for their release this run (pplusVersionStates). */
   private readonly asideCardsRead = new Set<string>();
@@ -734,8 +742,9 @@ export class DolphinManager {
       if (dolphinType === DolphinLaunchType.NETPLAY) {
         await this.ensureNetplayUserFolder();
         // Switched to a mod (the logo's menu): only what a mod needs of P+'s files; P+'s card when it is switched back
-        // (the page asks for this set-up again then), or when something of Project+'s own needs it.
-        await (this._switchedToMod()
+        // (the page asks for this set-up again then), or when something of Project+'s own needs it. The same after the
+        // player removed Project+ (Settings > Mod Versions): it comes back when something plays it (Play, a replay).
+        await (this._switchedToMod() || (await this.projectPlusRemoved())
           ? this._ensureModBootFiles(dolphinInstall)
           : this._ensureProjectPlusFiles(dolphinInstall));
       }
@@ -971,8 +980,13 @@ export class DolphinManager {
         modCard && (await fileExists(modCard.mod.discPath)) ? modCard.mod.discPath : await this._getIsoPath();
       Preconditions.checkExists(isoPath, "No Brawl disc image set. Choose one in Settings > Game.");
       await this.ensureNetplayUserFolder();
-      await this._ensureProjectPlusFiles(netplayInstallation);
-      await netplayInstallation.assertProjectPlusFiles();
+      if (modCard) {
+        // A mod's replay plays on its own card: of Project+'s release only what a mod needs, as its Play gets.
+        await this._ensureModBootFiles(netplayInstallation);
+      } else {
+        await this._ensureProjectPlusFiles(netplayInstallation);
+        await netplayInstallation.assertProjectPlusFiles();
+      }
       // The template is in the netplay folder (also when Settings moved it), not in userData
       const storeDir = projectPlusStoreFolder(this.netplayFolder());
       await this._ensureBrawlSave(playbackInstallation, storeDir);
@@ -2496,11 +2510,89 @@ export class DolphinManager {
           });
         }
         await ensureNetplaySave(storeDir, installation.userFolder);
+        // Got again after the player removed it: start-up keeps it up to date again.
+        await clearProjectPlusRemoved(storeDir);
       })().finally(() => {
         this.projectPlusInstall = null;
       });
     }
     return this.projectPlusInstall;
+  }
+
+  /** The player removed Project+ (removeProjectPlus) and nothing has played it since. */
+  async projectPlusRemoved(): Promise<boolean> {
+    return projectPlusRemoved(projectPlusStoreFolder(this.netplayFolder()));
+  }
+
+  /**
+   * Settings > Mod Versions' Remove on Project+'s own release: deletes its SD card (`<User>/Wii/sd.raw`, what the game
+   * wrote to it with it) and the copy Play boots (`pponline-sd`, and EmissaryRecomp's links to it). What the other
+   * games need of its release stays (its launcher files, the Brawl save template), and so do the older releases kept
+   * for replays (their own rows). The launcher's look keeps the card's part of it (projectPlusLook). Start-up then no
+   * longer gets the card; anything that plays Project+ gets it again (_ensureProjectPlusFiles).
+   */
+  async removeProjectPlus(): Promise<void> {
+    if (this.netplayDolphinInstance) {
+      throw new Error(this.netplayOpenMessage());
+    }
+    this._assertNotMoving();
+    await this.sdCardStarts.runExclusive(async () => {
+      // A download of it running finishes first (its files would come back after).
+      await this.projectPlusInstall?.catch(() => undefined);
+      // Replays and spectated games on its card close (an older release's replay card is its own).
+      for (const [id, instance] of [...this.playbackDolphinInstances.entries()]) {
+        const release = this.playbackReleases.get(id) ?? null;
+        if (release === null || release === this.pplusVersions().currentRelease) {
+          await this._stopPlayback(id, instance);
+        }
+      }
+      const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+      const card = installation.sdCardImage;
+      const storeDir = projectPlusStoreFolder(this.netplayFolder());
+      if (await fileExists(card)) {
+        try {
+          await this.projectPlusLook?.keep(card);
+        } catch (err) {
+          // The look then has Brawl's own parts where it had the card's: not a reason to keep 2 GB.
+          log.warn(`Could not keep the launcher's look from ${card}: ${err instanceof Error ? err.message : err}`);
+        }
+      }
+      await markProjectPlusRemoved(storeDir, this._pplusRelease().version);
+      const copy = patchedSdCardFolder(this.netplayFolder());
+      const cards = [card, path.join(copy, "sd.raw")];
+      const ids = await Promise.all(cards.map((c) => fileId(c)));
+      for (const link of this._emissaryCardLinks()) {
+        const id = await fileId(link);
+        if (id && ids.includes(id)) {
+          await fs.promises.rm(link, { force: true });
+          log.info(`Removed EmissaryRecomp's link to Project+'s card: ${link}`);
+        }
+      }
+      await fs.promises.rm(copy, { recursive: true, force: true });
+      await fs.promises.rm(card, { force: true });
+      log.info(`Removed Project+ ${this._pplusRelease().version}: ${card} and ${copy}`);
+    });
+    await this.projectPlusLook?.refresh().catch((err: unknown) => log.warn(err));
+  }
+
+  /** Mod Versions' Download on Project+ after it was removed: its files, as start-up gets them. */
+  async getProjectPlus(): Promise<void> {
+    this._assertNotMoving();
+    await this.sdCardStarts.runExclusive(async () => {
+      try {
+        await this._ensureProjectPlusFiles(this.getInstallation(DolphinLaunchType.NETPLAY));
+      } catch (err) {
+        throw await asDiskSpaceError(err, this.netplayFolder(), "Project+'s game files");
+      } finally {
+        this._onComplete(DolphinLaunchType.NETPLAY, this._cachedVersion(DolphinLaunchType.NETPLAY));
+      }
+    });
+  }
+
+  /** EmissaryRecomp's SD card links (its play and playback User data): links of the card it last started on. */
+  private _emissaryCardLinks(): string[] {
+    const emissary = this.emissary?.();
+    return emissary ? [emissary.userData, emissary.playbackUserData].map((dir) => path.join(dir, "sd.raw")) : [];
   }
 
   /** The client is switched to a mod of Project+ (Settings `onlineGame`, the logo's menu). */
@@ -2710,10 +2802,16 @@ export class DolphinManager {
     if (took) {
       states = await versions.states();
     }
-    const currentCardBytes = await fs.promises.stat(installation.sdCardImage).then(
-      (s) => s.size,
-      () => 0,
-    );
+    const size = (file: string) =>
+      fs.promises.stat(file).then(
+        (s) => s.size,
+        () => 0,
+      );
+    // With the copy Play boots (the plugin on it), which removeProjectPlus deletes with it.
+    let currentCardBytes = await size(installation.sdCardImage);
+    if (currentCardBytes > 0) {
+      currentCardBytes += await size(path.join(patchedSdCardFolder(this.netplayFolder()), "sd.raw"));
+    }
     return { current: versions.currentRelease, states, currentCardBytes, asideCards };
   }
 
@@ -3268,6 +3366,12 @@ export type MainFolderMoveResult = {
   replaysError: string | null;
   leftBehind: string[];
 } | null;
+
+/** A file's identity on its drive (hard links of one file share it); null when there is no file. */
+async function fileId(file: string): Promise<string | null> {
+  const s = await fs.promises.stat(file, { bigint: true }).catch(() => null);
+  return s && s.ino !== 0n ? `${s.dev}:${s.ino}` : null;
+}
 
 /** Moving back to `<userData>/netplay`: files left there (the launcher's own) are replaced. */
 async function defaultGameFilesTarget(defaultFolder: string, current: string): Promise<GameFilesTarget> {

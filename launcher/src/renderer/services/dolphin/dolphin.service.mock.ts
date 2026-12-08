@@ -175,6 +175,16 @@ class MockDolphinClient implements DolphinService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
+  async removeProjectPlus(): Promise<void> {
+    return;
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
+  async getProjectPlus(): Promise<void> {
+    return;
+  }
+
+  @delayAndMaybeError(SHOULD_ERROR)
   async launchNetplayDolphin(_opts?: { bootGame?: boolean }): Promise<NetplayLaunchResult> {
     throw new Error("Method not implemented.");
   }
