@@ -77,6 +77,8 @@ export const ModsMessages = {
   // The room.
   yourRoom: () => "Your room",
   opening: () => "Starting Dolphin…",
+  /** The room panel until Dolphin's room file says the room: no window opens before the host's Start. */
+  openingRoom: () => "Opening the room…",
   joiningRoom: () => "Joining the room…",
   inRoom: (code: string) => `Room ${code}`,
   copyCode: () => "Copy code",

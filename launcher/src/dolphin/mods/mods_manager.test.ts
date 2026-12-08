@@ -254,6 +254,40 @@ describe("lobby saves of every game", () => {
     }
   });
 
+  it("open the room without waiting for the save's upload", async () => {
+    // Create room held on the upload of the host's save to the accounts server, Dolphin not started, until the
+    // upload failed (board card, 2026-12-08): the room opens now, the upload going on beside it.
+    const NSMBW = "00010000534d4e45";
+    const build = await oldBuild("nsmbw", { gameId: "SMNE01", titleId: NSMBW });
+    build.hashKey = await buildHashKey(build);
+    const server = new Map<string, Uint8Array>();
+    let land: () => void = () => undefined;
+    const store: RoomSaveStore = {
+      upload: (_uid, key, pack) =>
+        new Promise<void>((resolve) => {
+          land = () => {
+            server.set(key, pack);
+            resolve();
+          };
+        }),
+      fetch: async (_uid, key) => server.get(key) ?? null,
+    };
+    const m = manager([build], undefined, null, undefined, undefined, undefined, {
+      store,
+      collectVff: async () => null,
+    });
+    const data = titleDataDir(saveStoreDir(path.join(tmp, "netplay", "User"), build.hash!), NSMBW);
+    await mkdir(data, { recursive: true });
+    await writeFile(path.join(data, "nsmb.dat"), "world 9 open");
+    await m.mods.host({ buildId: build.id, public: true, uid: "host" });
+    const host = hostArg(m.launches[0]);
+    expect(host).toMatchObject({ lobby: true, start_save: expect.any(String) });
+    expect(server.size).toBe(0);
+    land();
+    expect(unpackRoomSave(server.get(host.build.save!)!, host.build.save!).map((f) => f.name)).toEqual(["nsmb.dat"]);
+    await m.closeAll();
+  });
+
   it("start with none when the save cannot go whole", async () => {
     const TVC = "0001000053544b45";
     const user = path.join(tmp, "netplay", "User");

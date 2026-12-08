@@ -450,6 +450,14 @@ describe("ModsView", () => {
     );
     const { getByText, queryByText } = render(<ModsView {...p} />);
     expect(getByText(Messages.checking(10))).toBeTruthy();
+    expect(queryByText(Messages.openingRoom())).toBeNull();
+  });
+
+  it("says the room is opening, not Dolphin, until Dolphin's room file says the room", () => {
+    // A lobby's Dolphin opens no window before the host's Start (board card, 2026-12-08).
+    const p = props({ builds: [minus], running: true, status: null });
+    const { getByText, queryByText } = render(<ModsView {...p} />);
+    expect(getByText(Messages.openingRoom())).toBeTruthy();
     expect(queryByText(Messages.opening())).toBeNull();
   });
 

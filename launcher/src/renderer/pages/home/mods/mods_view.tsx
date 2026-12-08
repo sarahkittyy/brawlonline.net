@@ -1247,7 +1247,7 @@ export const RoomPanel = ({
   } else if (status?.kind === "join") {
     title = Messages.joiningRoom();
   } else if (!status) {
-    title = Messages.opening();
+    title = Messages.openingRoom();
   }
   return (
     <section className={styles.roomPanel} data-testid="mods-room-panel">

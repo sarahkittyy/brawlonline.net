@@ -1437,8 +1437,16 @@ export class ModsManager {
         log.warn(`${build.name}'s room starts with no save: P+'s empty collect.vff is not in NetplaySave`);
         return null;
       }
-      await this.roomSaves.upload(uid, packed.key, new Uint8Array(packed.pack));
       const dir = await writeStartSave(user, packed.pack, packed.key, vff);
+      // The upload goes on while Dolphin opens the room, so Create room waits for no server (a stalled upload held it
+      // until the upload failed, up to its 5 min timeout). A save that never gets there makes the members join after
+      // the start, as any save the server lacks (withRoomSave).
+      const started = Date.now();
+      void this.roomSaves.upload(uid, packed.key, new Uint8Array(packed.pack)).then(
+        () => log.info(`${build.name}'s room save is on the server (${Date.now() - started} ms)`),
+        (err) =>
+          log.warn(`${build.name}'s room save did not reach the server: ${err}: its members join after the start`),
+      );
       log.info(`${build.name}'s room starts from the save in ${source} (${packed.pack.length} bytes packed)`);
       return { key: packed.key, dir, store: source === own };
     }
