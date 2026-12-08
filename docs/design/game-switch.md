@@ -66,20 +66,72 @@ already connects again when the key changes (Rooms.cpp, "the game is now ...").
 
 Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphin are unchanged.
 
-## 4. What it would take to ship
+## 4. Design (decided 2026-12-08)
 
-1. **Plugin:** the Online Training room for a launcher search (the room and banner shown while the launcher's search
-   runs, hold START to cancel it), and leaving it for the matched mode's character select.
-2. **Launcher:** start the search with the open game as the home game; run the snapshot maker for the other games
-   (DolphinNoGUI, Null video, unthrottled, low priority, the same User folder settings that go into a state), keep the
-   snapshots per game release + Dolphin version + save/settings fingerprint; on `search-found` in another game, send
-   the switch in the hand-off (`join-room.json` `kind: "queue"` with the card, snapshot and boot file), or fall back to
-   today's behaviour when there is no snapshot.
-3. **Dolphin:** take the switch from the hand-off file (not only the harness); a fade around it; the window title and
-   Discord activity follow the new build; the switch also for the recomp (EmissaryRecomp keeps the whole game in its
-   own memory; not looked at).
-4. **mm/accounts:** pair a search in the player's home game first when both players' lists share it, so most matches
-   need no switch.
+### 4.1 What the player sees
+
+1. Several games are ticked; the game picked in Play's Launch menu is the training game (the menu's footnote says
+   so). Play unranked / Play ranked opens Dolphin on the training game's Unranked or Ranked character select, or
+   switches the open Dolphin to it first. On that character select the rating box reads WAITING / ROOM on two lines
+   (each game has its own rating) and the header names the mode and the games.
+2. START: the Online Training room, its banner naming the mode and the games. The launcher's queue box mirrors the
+   game's search (mode, time, games); holding START cancels it in every game, as does the launcher's cancel.
+3. Found in the training game: the match starts as today, with the character trained with (Ranked's game 1
+   character step still lets the player change it).
+4. Found in another game: a short fade to black, that game's name card fades in, the switch (~0.1 s), the card fades
+   out onto that game's character select with the opponent named and the cursor on the same character if that game
+   has it (else nothing picked). Never locked in for the player: Unranked locks in with START, Ranked has game 1's
+   character step. A partner already in that game waits in their training room until then.
+5. Afterwards the player stays in that game: Unranked, 2v2 and rooms at once, Ranked after its set.
+6. No snapshot of that game (after an update, before the maker ran): a loading card while Dolphin boots that game;
+   mm holds the opponent meanwhile.
+
+### 4.2 Server: one search over several games (mm)
+
+- The ticket names the other games (`search.games`, mm's keys); the running game is the first. Each is checked as
+  the running one is (known, plays the mode); one that is not is left out, not refused.
+- Two tickets pair when their games meet, by the queue's usual rules. The game played: the training game of both
+  if they share it; else one player's training game that the other searches (the older ticket's first); else the
+  first game of the older ticket's list the other searches. Ranked compares ratings on that game's ladder
+  (`MmUser::ranked_standing`); Unranked's hidden rating as now.
+- Both in that game: the match, as now. Otherwise the ticket of each player not in it ends with a new answer,
+  `play-in` (game, mode, opponent), and the two are held for each other in that game (mm's `reserved`, as a
+  launcher search pair: 180 s); a player already in it keeps waiting. The switched player's search there pairs them.
+- The launcher-side search of several games (accounts' SearchBook, every-game.md §6) is replaced by this one.
+
+### 4.3 Dolphin
+
+- The search carries its games: the launcher's `queue` hand-off names them, and the in-game search takes the
+  session's list (4.6).
+- `play-in`: the switch (Online/GameSwitch) from the launcher's snapshot of that game (a file of game key -> card,
+  boot file, snapshot), with the fade and name card, then that game's character select as a paired search
+  (QUEUE_PAIRED) with the character placed. Qt Dolphin and NoGUI; the window title and Discord activity follow.
+- No snapshot: the loading card and a boot of that game in the open window.
+
+### 4.4 Launcher
+
+- Play with several games: Dolphin on the training game, the hand-off naming the mode and the games.
+- The snapshot maker, while the launcher sits idle and no game runs: a hidden DolphinNoGUI (no video, muted,
+  unthrottled, low priority) per game; each snapshot kept with a fingerprint (Dolphin version, game release, the
+  save and the settings that go into a state) and made again when it changes.
+- The queue box mirrors game-status's search.
+
+### 4.5 Plugin
+
+- WAITING / ROOM in the rating box; the mode and games in the header and the training room's banner; the
+  character placed after a switch; the games toggle (4.6).
+
+### 4.6 Which games a search from the game's own menus covers (proposed)
+
+- Dolphin keeps the session's list: Play with several games sets it to those, a Launch of one game to that game
+  only. Every later search in that Dolphin (search again, out to the menus and back, after a Ranked set) uses it: it
+  never resets without the player seeing it.
+- The Unranked / Ranked character select always shows it (the header), and one button switches between "this game
+  only" and the list. Ticking games in the launcher while Dolphin is open changes the list.
+
+### 4.7 EmissaryRecomp
+
+The same flow in the recomp, with its own switch from a snapshot (a board card of its own).
 
 ## 5. Open questions and risks
 
