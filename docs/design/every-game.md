@@ -54,7 +54,13 @@ Syringe, no P+ codes) is a machine game.
 | EmissaryRecomp | yes | card 1285 | no |
 
 Every mode a mod plays is its games-table entry's `modes`, a switch per mode, so every mod can play every mode;
-all are on today. A small game's Play rows show one count, "X in game", its searches and matches together.
+all are on today. Home's Play rows with games ticked (board card, 2026-12-08; mockups run/design/player-count):
+Unranked and Ranked show Project+'s ETA whenever P+ is ticked (a launcher search of several games plays the first
+that finds someone, which is nearly always P+), and none without it; after it, each ticked game's picture, every game
+but P+ with a badge of its players in that mode (searching and in a match, mm's `byGame`; none at 0). P+ alone has
+no pictures, as before the chips. 2v2 always has its count: P+'s "X in queue · Y in game" (its own, `byGame.pplus`)
+while it is ticked, else every ticked game's players together, "X in game". The ETA is P+'s searches alone
+(`queue_searches.game`, migration 0060); `pp-admin stats --game` shows another game's.
 
 **REX Raturdays TE 1.2.0**: its own entry (`rex-raturdays-1.2.0`, folder `rex_` as REX, its own keys: the catalog's "REX Rauncher (Brawl
 Online).elf" and REX's offline launcher), so it is its own game, ladder and queue beside REX. Its stage select holds

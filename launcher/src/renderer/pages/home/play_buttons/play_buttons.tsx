@@ -20,6 +20,7 @@ import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/ad
 import { useServices } from "@/services";
 
 import styles from "./play_buttons.module.css";
+import type { RowGame } from "./play_buttons_view";
 import { PlayButtonsView } from "./play_buttons_view";
 
 /**
@@ -111,38 +112,42 @@ export const PlayButtons = React.memo(function PlayButtons({
       setStarting(undefined);
     }
   };
-  const several = games != null && games.length > 1;
-  // A row's players as one number for any game but Project+ alone (its queues are small): each of the row's games'
-  // searches and matches (mm's `byGame`), a machine game's lobby players.
   const byGame = uid && !query.isError ? query.data?.byGame : undefined;
-  const countOf = (queue: QueueTarget): number | undefined => {
+  const fieldOf = (queue: QueueTarget) =>
+    queue === QUEUE_RANKED ? "ranked" : queue === QUEUE_TWOS ? "twos" : "unranked";
+  /** A game's players in a mode, searching and in a match (mm's `byGame`); a machine game's lobby players. */
+  const playersIn = (g: HomeGame, queue: QueueTarget): number => {
+    if (!g.caps.online) {
+      return g.item.inQueue + g.item.inGame;
+    }
+    const c = byGame?.[g.caps.online.id];
+    const field = fieldOf(queue);
+    return c ? (c.queues[field] ?? 0) + (c.playing[field] ?? 0) : 0;
+  };
+  const hasPplus = (queue: QueueTarget) => all(queue).some((g) => g.item.pplus);
+  /**
+   * A row's games as pictures, each but Project+ with its players as a badge (board card, 2026-12-08): none for
+   * Project+ alone (its ETA says it all). 2v2's count already says a lone game's players: no picture there either.
+   */
+  const rowGames = (queue: QueueTarget): RowGame[] | undefined => {
     const list = all(queue);
-    if (!games || list.length === 0 || (list.length === 1 && list[0].item.pplus)) {
+    const alone = list.length === 1 && (list[0].item.pplus || queue === QUEUE_TWOS);
+    if (!games || list.length === 0 || alone) {
       return undefined;
     }
-    const field = queue === QUEUE_RANKED ? "ranked" : queue === QUEUE_TWOS ? "twos" : "unranked";
-    return list.reduce((n, g) => {
-      if (!g.caps.online) {
-        return n + g.item.inQueue + g.item.inGame;
-      }
-      const c = byGame?.[g.caps.online.id];
-      return n + (c ? (c.queues[field] ?? 0) + (c.playing[field] ?? 0) : 0);
-    }, 0);
-  };
-  const arts = (queue: QueueTarget) => {
-    const list = all(queue);
-    return list.length > 0 ? (
-      <span className={styles.games}>
-        {list.map((g) => (
-          <GameArt key={g.item.key} item={g.item} coversUrl={coversUrl} size={18} className={styles.gameArt} />
-        ))}
-      </span>
-    ) : undefined;
+    return list.map((g) => ({
+      key: g.item.key,
+      art: <GameArt item={g.item} coversUrl={coversUrl} size={22} className={styles.gameArt} />,
+      players: g.item.pplus ? undefined : playersIn(g, queue),
+    }));
   };
 
   const known = uid && !query.isError;
-  const queues = known ? query.data?.queues : undefined;
-  const playing = known ? query.data?.playing : undefined;
+  // With the ticked games known, 2v2's counts are Project+'s own where mm says each game's (`byGame.pplus`); else
+  // every game's, as before the chips.
+  const pplusCounts = games ? byGame?.pplus : undefined;
+  const queues = known ? pplusCounts?.queues ?? query.data?.queues : undefined;
+  const playing = known ? pplusCounts?.playing ?? query.data?.playing : undefined;
   return (
     <>
       <PlayButtonsView
@@ -153,11 +158,14 @@ export const PlayButtons = React.memo(function PlayButtons({
             ? { unranked: blockedRow("unranked"), ranked: blockedRow(QUEUE_RANKED), twos: blockedRow(QUEUE_TWOS) }
             : undefined
         }
-        games={several ? { unranked: arts("unranked"), ranked: arts(QUEUE_RANKED), twos: arts(QUEUE_TWOS) } : undefined}
-        counts={
+        games={
           games
-            ? { unranked: countOf("unranked"), ranked: countOf(QUEUE_RANKED), twos: countOf(QUEUE_TWOS) }
+            ? { unranked: rowGames("unranked"), ranked: rowGames(QUEUE_RANKED), twos: rowGames(QUEUE_TWOS) }
             : undefined
+        }
+        noEta={games ? { unranked: !hasPplus("unranked"), ranked: !hasPplus(QUEUE_RANKED) } : undefined}
+        twosCount={
+          games && !hasPplus(QUEUE_TWOS) ? all(QUEUE_TWOS).reduce((n, g) => n + playersIn(g, QUEUE_TWOS), 0) : undefined
         }
         // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown.
         twosQueue={queues ? queues.twos ?? 0 : undefined}

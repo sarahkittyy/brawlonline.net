@@ -61,6 +61,42 @@ export const BrawlbackLive = () => {
   );
 };
 
+/** A stand-in for a game's picture (the real ones come from the catalog). */
+const art = (color: string) => <span style={{ display: "block", width: 22, height: 22, background: color }} />;
+const pic = (key: string, color: string, players?: number) => ({ key, art: art(color), players });
+
+/**
+ * Project+, vBrawl and REX ticked on Home: Project+'s ETA, then each game's picture with its players as a badge (none
+ * at 0); 2v2 keeps Project+'s counts.
+ */
+export const SeveralGames = () => (
+  <PlayButtonsView
+    etas={{ unranked: 28, ranked: 105 }}
+    games={{
+      unranked: [pic("pplus", "#111"), pic("vbrawl", "#b8343a", 3), pic("rex", "#7b55bc", 2)],
+      ranked: [pic("pplus", "#111"), pic("vbrawl", "#b8343a", 0), pic("rex", "#7b55bc", 1)],
+      twos: [pic("pplus", "#111"), pic("vbrawl", "#b8343a", 0)],
+    }}
+    twosQueue={2}
+    twosPlaying={8}
+    onPlay={noop}
+  />
+);
+
+/** vBrawl and REX ticked (no Project+): no ETA, the badges; 2v2 every ticked game's players together. */
+export const SeveralGamesWithoutPplus = () => (
+  <PlayButtonsView
+    etas={{ unranked: 28, ranked: 105 }}
+    games={{
+      unranked: [pic("vbrawl", "#b8343a", 3), pic("rex", "#7b55bc", 2)],
+      ranked: [pic("vbrawl", "#b8343a", 0), pic("rex", "#7b55bc", 1)],
+    }}
+    noEta={{ unranked: true, ranked: true }}
+    twosCount={0}
+    onPlay={noop}
+  />
+);
+
 /** Three-digit counts: the widest they get in practice. */
 export const BigCounts = () => <PlayButtonsView twosQueue={23} twosPlaying={148} onPlay={noop} />;
 

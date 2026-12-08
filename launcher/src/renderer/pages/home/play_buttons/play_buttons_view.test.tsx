@@ -55,6 +55,57 @@ describe("PlayButtonsView", () => {
   });
 });
 
+describe("PlayButtonsView with several games ticked", () => {
+  afterEach(cleanup);
+
+  const art = (key: string) => <i data-art={key} />;
+  const row = (players: Record<string, number | undefined>) =>
+    Object.entries(players).map(([key, n]) => ({ key, art: art(key), players: n }));
+  const badges = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll("[data-game]")).map((p) => `${p.getAttribute("data-game")}:${p.textContent}`);
+
+  it("keeps Project+'s ETA while it is ticked, the other games' players as badges on their pictures, none at 0", () => {
+    const { getByTestId } = render(
+      <PlayButtonsView
+        etas={{ unranked: 28, ranked: 105 }}
+        games={{
+          unranked: row({ pplus: undefined, vbrawl: 3, rex: 2 }),
+          ranked: row({ pplus: undefined, vbrawl: 0, rex: 1 }),
+          twos: row({ pplus: undefined, vbrawl: 0 }),
+        }}
+        twosQueue={2}
+        twosPlaying={8}
+        onPlay={vi.fn()}
+      />,
+    );
+    expect(getByTestId("play-unranked-eta").textContent).toBe("0:28");
+    expect(badges(getByTestId("play-unranked-games"))).toEqual(["pplus:", "vbrawl:3", "rex:2"]);
+    expect(getByTestId("play-ranked-eta").textContent).toBe("1:45");
+    expect(badges(getByTestId("play-ranked-games"))).toEqual(["pplus:", "vbrawl:", "rex:1"]);
+    // 2v2: Project+'s counts, and the others' badges.
+    expect(getByTestId("play-twos-count").textContent).toBe("2 in queue · 8 in game");
+    expect(badges(getByTestId("play-twos-games"))).toEqual(["pplus:", "vbrawl:"]);
+  });
+
+  it("has no ETA without Project+, only the games' badges, and 2v2 every game's players together", () => {
+    const { getByTestId, queryByTestId } = render(
+      <PlayButtonsView
+        etas={{ unranked: 28, ranked: 105 }}
+        games={{ unranked: row({ vbrawl: 3 }), ranked: row({ vbrawl: 0, rex: 1 }) }}
+        noEta={{ unranked: true, ranked: true }}
+        twosCount={4}
+        onPlay={vi.fn()}
+      />,
+    );
+    expect(queryByTestId("play-unranked-eta")).toBeNull();
+    expect(queryByTestId("play-ranked-eta")).toBeNull();
+    expect(badges(getByTestId("play-unranked-games"))).toEqual(["vbrawl:3"]);
+    expect(badges(getByTestId("play-ranked-games"))).toEqual(["vbrawl:", "rex:1"]);
+    expect(getByTestId("play-twos-count").textContent).toBe("4 in game");
+    expect(queryByTestId("play-twos-games")).toBeNull();
+  });
+});
+
 describe("PlayButtonsView with Brawlback crossplay", () => {
   afterEach(cleanup);
 

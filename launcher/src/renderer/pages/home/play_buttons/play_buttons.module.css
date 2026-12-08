@@ -72,15 +72,42 @@
   color: var(--text-secondary);
 }
 
-/* With several games ticked on Home: the row's games as small pictures after its status (docs/design/every-game.md). */
+/* With games ticked on Home: the row's games as small pictures after its status (docs/design/every-game.md), each
+   with its players as a badge at its corner (mockup run/design/player-count a-badges). */
 .games {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
+}
+
+.pic {
+  position: relative;
+  display: inline-flex;
+  flex: none;
 }
 
 .gameArt {
-  border-radius: 4px;
+  border-radius: 5px;
   overflow: hidden;
   flex: none;
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background-color: var(--text-primary);
+  color: var(--raised);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--raised);
+  pointer-events: none;
 }

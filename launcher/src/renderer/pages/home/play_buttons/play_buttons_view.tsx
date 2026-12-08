@@ -18,21 +18,27 @@ export type PlayButtonsBrawlback =
   | { on: boolean; updating?: boolean; onChange: (on: boolean) => void }
   | { onSetUp: () => void };
 
+/** A ticked game's picture after a row's status, and its players in that mode (a badge; none at 0 or absent). */
+export type RowGame = { key: string; art: React.ReactNode; players?: number };
+
 export type PlayButtonsViewProps = {
   /** The switched-to game has the 2v2 queue (Project+; not Cobalt or REX, too few players for one). Default true. */
   twos?: boolean;
   /** Ranked is there (a game without it: P+ Ex, vBrawl, the machine games; docs/design/every-game.md §3). Default true. */
   ranked?: boolean;
   /**
-   * With several games ticked on Home (docs/design/every-game.md §1): each row's games, as pictures after its status.
-   * A row none of them has is not there.
+   * With games ticked on Home (docs/design/every-game.md §1): each row's games, as pictures after its status, each
+   * game but Project+ with a badge of its players (searching and in a match). Absent: no pictures (Project+ alone).
+   * A row none of the ticked games has is not there.
    */
-  games?: { unranked?: React.ReactNode; ranked?: React.ReactNode; twos?: React.ReactNode };
+  games?: { unranked?: readonly RowGame[]; ranked?: readonly RowGame[]; twos?: readonly RowGame[] };
   /**
-   * A row's players as one number, searching and playing together ("4 in game"), in place of its ETA: the queues
-   * of games other than Project+, which are small (2026-12-07). Absent: Project+'s ETA.
+   * Rows without Project+ among their ticked games: no ETA (it is Project+'s wait; the other games' players are their
+   * badges).
    */
-  counts?: { unranked?: number; ranked?: number; twos?: number };
+  noEta?: { unranked?: boolean; ranked?: boolean };
+  /** 2v2's players as one number ("X in game") when Project+ is not among its ticked games; absent: Project+'s counts. */
+  twosCount?: number;
   /** Players searching 2v2 (`GET /v1/rooms` `queues.twos`); absent while unknown (logged out, the list not read yet). */
   twosQueue?: number;
   /** Players in a 2v2 match (`playing.twos`); absent while unknown or from an older server (then not shown). */
@@ -57,7 +63,10 @@ export type PlayButtonsViewProps = {
  * Play's three buttons, stacked on the left of the ranked card (docs/design/launcher-redesign.md §8): each with its
  * status on its right. Unranked and Ranked show the stopwatch and the hour's ETA (players searching is 0-2 at most
  * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game"). A game
- * without the 2v2 queue (Cobalt, REX: too few players for one) has no 2v2 row.
+ * without the 2v2 queue (Cobalt, REX: too few players for one) has no 2v2 row. With games ticked on Home other than
+ * Project+ alone (board card, 2026-12-08): Unranked and Ranked keep Project+'s ETA while it is ticked, and each row's
+ * games follow as pictures, every game but P+ with its players in that mode as a badge; 2v2 always has its count
+ * (Project+'s, else every ticked game's together).
  *
  * Brawlback crossplay (docs/design/brawlback-crossplay.md): Brawlback's logo is a small button after Unranked's ETA,
  * crossed out while Unranked does not search Brawlback: the one thing of Brawlback's here. A player without a
@@ -69,7 +78,8 @@ export const PlayButtonsView = ({
   twos = true,
   ranked = true,
   games,
-  counts,
+  noEta,
+  twosCount,
   twosQueue,
   twosPlaying,
   etas,
@@ -90,21 +100,21 @@ export const PlayButtonsView = ({
       />
       {brawlback ? (
         <span className={styles.status}>
-          <Status eta={etas?.unranked} count={counts?.unranked} testId="play-unranked-eta" />
+          {!noEta?.unranked && <Eta seconds={etas?.unranked} testId="play-unranked-eta" />}
           {"onChange" in brawlback ? (
             <BrawlbackToggle on={brawlback.on} disabled={starting != null} onChange={brawlback.onChange} />
           ) : (
             <BrawlbackToggle onSetUp={brawlback.onSetUp} />
           )}
-          {games?.unranked}
+          <Pictures games={games?.unranked} testId="play-unranked-games" />
         </span>
       ) : games?.unranked ? (
         <span className={styles.status}>
-          <Status eta={etas?.unranked} count={counts?.unranked} testId="play-unranked-eta" />
-          {games.unranked}
+          {!noEta?.unranked && <Eta seconds={etas?.unranked} testId="play-unranked-eta" />}
+          <Pictures games={games.unranked} testId="play-unranked-games" />
         </span>
       ) : (
-        <Status eta={etas?.unranked} count={counts?.unranked} testId="play-unranked-eta" />
+        <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
       )}
     </div>
     <BrawlbackLines brawlback={setUp(brawlback)} />
@@ -120,11 +130,11 @@ export const PlayButtonsView = ({
         />
         {games?.ranked ? (
           <span className={styles.status}>
-            <Status eta={etas?.ranked} count={counts?.ranked} testId="play-ranked-eta" />
-            {games.ranked}
+            {!noEta?.ranked && <Eta seconds={etas?.ranked} testId="play-ranked-eta" />}
+            <Pictures games={games.ranked} testId="play-ranked-games" />
           </span>
         ) : (
-          <Status eta={etas?.ranked} count={counts?.ranked} testId="play-ranked-eta" />
+          <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
         )}
       </div>
     )}
@@ -139,9 +149,9 @@ export const PlayButtonsView = ({
           testId="play-twos"
         />
         <span className={styles.status}>
-          {counts?.twos != null ? (
+          {twosCount != null ? (
             <span className={styles.count} data-testid="play-twos-count">
-              {Messages.inGame(counts.twos)}
+              {Messages.inGame(twosCount)}
             </span>
           ) : (
             // Kept in the layout while unknown, so the row does not move when the count comes in.
@@ -154,7 +164,7 @@ export const PlayButtonsView = ({
               {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
             </span>
           )}
-          {games?.twos}
+          <Pictures games={games?.twos} testId="play-twos-games" />
         </span>
       </div>
     )}
@@ -177,15 +187,18 @@ const BrawlbackLines = ({ brawlback }: { brawlback: ReturnType<typeof setUp> }) 
   );
 };
 
-/** A row's status: its players as one number when given, else the stopwatch and the ETA. */
-const Status = ({ eta, count, testId }: { eta: number | null | undefined; count?: number; testId: string }) =>
-  count != null ? (
-    <span className={styles.count} data-testid={testId}>
-      {Messages.inGame(count)}
+/** A row's ticked games: their pictures, each with its players as a badge (none at 0). */
+const Pictures = ({ games, testId }: { games?: readonly RowGame[]; testId: string }) =>
+  games && games.length > 0 ? (
+    <span className={styles.games} data-testid={testId}>
+      {games.map((g) => (
+        <span key={g.key} className={styles.pic} data-game={g.key}>
+          {g.art}
+          {g.players != null && g.players > 0 && <span className={styles.badge}>{g.players}</span>}
+        </span>
+      ))}
     </span>
-  ) : (
-    <Eta seconds={eta} testId={testId} />
-  );
+  ) : null;
 
 /** The stopwatch and the ETA; nothing while it is unknown. */
 const Eta = ({ seconds, testId }: { seconds: number | null | undefined; testId: string }) => (
