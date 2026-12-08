@@ -80,13 +80,15 @@ describe("the ruleset editor's tabs", () => {
   it("lists a mod's own stages for its ruleset, its lists first (card 1298)", () => {
     render(<Editor start={newRuleset("cobalt-1.34")} />);
     const tile = (id: number) => screen.getByTestId("stages-section").querySelector(`[data-stage="${id}"]`);
-    // Cobalt's 0x07 is Dive to the Heart (P+'s Kongo Jungle), a counterpick of mm's list; Battlefield a starter.
-    expect(tile(0x07)!.textContent).toContain("Dive to the Heart");
-    expect(tile(0x07)!.getAttribute("data-role")).toBe("counterpick");
-    expect(tile(0x01)!.getAttribute("data-role")).toBe("starter");
-    // Its other stages are Cobalt's (Last Corridor at P+'s Golden Temple, 0x47), under Other stages.
-    fireEvent.click(screen.getByTestId("other-stages-toggle"));
+    // mm's lists: Temple of Time and Last Corridor (P+'s Golden Temple, 0x47) counterpicks, Battlefield a starter.
+    expect(tile(0x09)!.textContent).toContain("Temple of Time");
+    expect(tile(0x09)!.getAttribute("data-role")).toBe("counterpick");
     expect(tile(0x47)!.textContent).toContain("Last Corridor");
+    expect(tile(0x47)!.getAttribute("data-role")).toBe("counterpick");
+    expect(tile(0x01)!.getAttribute("data-role")).toBe("starter");
+    // Its other stages are Cobalt's, under Other stages: 0x07 is Dive to the Heart (P+'s Kongo Jungle).
+    fireEvent.click(screen.getByTestId("other-stages-toggle"));
+    expect(tile(0x07)!.textContent).toContain("Dive to the Heart");
     expect(screen.queryByText("Kongo Jungle")).toBeNull();
   });
 });

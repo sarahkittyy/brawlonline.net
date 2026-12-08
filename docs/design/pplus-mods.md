@@ -150,7 +150,7 @@ launcher never starts a mod in one (section 4).
   {"id": "pex-1.8", "name": "Project+ Ex 1.8", "folder": "P+Ex", "codes": ["812d…", "1107…"]},
   {"id": "cobalt-1.34", "name": "Cobalt 1.34", "folder": "Cobalt", "codes": ["fe22…", "ee8a…"],
    "layout": {"sssLine": [220, -137, 540, -177, 0.8], "cardPlates": [-22.6, 14.5, 4.3]},
-   "starters": [1, 46, 33, 25, 74], "counterpicks": [19, 42, 7, 4, 2, 76, 12, 35, 68, 30],
+   "stageSelect": [1, 2, 3, …], "starters": [25, 33, 1, 46, 4], "counterpicks": [9, 35, 12, 2, 30],
    "rulesets": {"direct": {…}, "unranked": {…}}},
   {"id": "rex-0.5", "name": "REX 0.5", "folder": "rex_", "codes": ["747b…", "2ca7…"],
    "ownLauncher": true, "layout": {"sssLine": […], "cssBar": […], "cssButtons": [[…], …]},
@@ -245,27 +245,34 @@ on P+ (`hazardStages: [7]`); `mm::games`' test holds it to P+'s lists. Its `layo
 place (the strip along the top between BACK and "STAGE SELECT"), its bar's windows and its
 buttons as words; its cards are P+'s.
 
-### Cobalt 1.34's stages (the user's list, 2026-11-15)
+### Cobalt 1.34's stages (the user's Ranked list, 2026-12-07)
 
-Stage kinds as Cobalt's stage slots number them. Each line of the list is one stage, or two that
-count as one:
+Stage kinds as Cobalt's stage slots number them (launcher `common/game_stages.ts`). A line with
+two stages is two that count as one:
 
 | | | |
 |---|---|---|
-| Starters | Battlefield `0x01` / Zoness `0x13` | Pokémon Stadium 2 `0x2E` / Midair Stadium `0x2A` |
-| | Smashville `0x21` | Castle Siege `0x19` / Dive to the Heart `0x07` |
-| | Radical Highway `0x4A` / Luigi's Mansion `0x04` | |
-| Counterpicks | Final Destination `0x02` / High Entia Tomb `0x4C` | Frigate Husk `0x0C` |
-| | Green Hill Zone `0x23` / Dead Line `0x44` | Skyworld `0x1E` |
+| Starters | Castle Siege `0x19` / Temple of Time `0x09` | Smashville `0x21` |
+| | Battlefield `0x01` | Pokémon Stadium 2 `0x2E` |
+| | Luigi's Mansion `0x04` | |
+| Counterpicks | Green Hill Zone `0x23` | Frigate Husk `0x0C` |
+| | Final Destination `0x02` | Skyworld `0x1E` |
 
-- Unranked draws from all fifteen kinds, and Direct's list is the same.
-- A room's default ruleset has the five first-named starters (struck 1-2-1 in a set) and the other
-  ten as counterpicks.
+- Ranked strikes game 1 among the five first-named starters (1-2-1); Temple of Time, Castle
+  Siege's partner, is picked with the counterpicks.
+- 2v2 plays the same ten. The casual list (Unranked, Direct and a room's default: the five starters,
+  then everything else as counterpicks) is those ten and the rest of Cobalt's first stage-select page
+  (Midair Stadium, Bowser's Castle, Sky Sanctuary Zone, Last Corridor, Phendrana, Distant Planet,
+  Yoshi's Island, Wario Land, Sectonia's Gem `0x1F`, Metal Cavern, Dream Land, Delfino's Secret): 22
+  kinds, Skyworld being the one from page 2.
+- `stageSelect` is Cobalt's 61 kinds, so mm refuses a list or a room ruleset with a stage Cobalt's
+  stage select lacks.
 - "Any PS2 variant" needs nothing: an alternate is the same kind with a button held.
-- Sectonia's Gem, Frigate Husk's partner, is Fountain of Dreams' slot (`0x1F`) with L held. A
-  stage list is a list of kinds and can't name one alternate, so that slot is not in the lists: it
-  can be picked where the pick is free (Direct, a room's loser) and is never drawn or offered from
-  a list.
+- The list before (2026-11-15) paired each starter and counterpick with another stage: Battlefield /
+  Zoness, Pokémon Stadium 2 / Midair Stadium, Castle Siege / Dive to the Heart, Radical Highway /
+  Luigi's Mansion, Final Destination / High Entia Tomb, Green Hill Zone / Dead Line, and Frigate
+  Husk / Sectonia's Gem (Fountain of Dreams' slot `0x1F` with L held, which a list of kinds can't
+  name).
 
 ## 4. The launcher (main process)
 

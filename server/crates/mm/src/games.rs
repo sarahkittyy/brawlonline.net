@@ -389,7 +389,7 @@ mod tests {
         // REX's own stage select header and bar, its buttons as words, P+'s card; its own launcher.
         let rex = g.get("rex-0.5").layout.clone().unwrap();
         assert!(rex.sss_line.is_some() && rex.css_bar.is_some() && rex.card_plates.is_none());
-        assert_eq!(rex.css_buttons.unwrap()[3][1], 561.0);
+        assert_eq!(rex.css_buttons.unwrap()[3][1], 527.0);
         assert!(g.get("rex-0.5").own_launcher && !g.get("cobalt-1.34").own_launcher);
         // one plugin for every build (game-code/PPOnline/include/variant.h): an older table's file name is ignored
         let named = r#"{"games": [{"id": "pplus", "name": "P+", "folder": "Project+", "plugin": "rex"}]}"#;
@@ -425,7 +425,7 @@ mod tests {
         assert_eq!(g.mode_names(rex), vec!["ranked", "unranked", "direct", "teams", "twos"]);
         // Their Ranked plays their own stages, never P+'s ids.
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
-        assert_eq!(g.rules(cobalt, Mode::Ranked, &shared).starters, vec![1, 46, 33, 25, 74]);
+        assert_eq!(g.rules(cobalt, Mode::Ranked, &shared).starters, vec![25, 33, 1, 46, 4]);
         assert_eq!(g.rules(rex, Mode::Ranked, &shared).starters, vec![1, 4, 41, 33, 46]);
         let all = Games::parse(
             r#"{"games": [{"id": "a", "name": "A", "folder": "A"},
@@ -446,23 +446,29 @@ mod tests {
             assert_eq!(g.rules(pplus, mode, &shared), shared.for_mode(mode));
             assert_eq!(g.rules(pex, mode, &shared), shared.for_mode(mode));
         }
-        // Cobalt's (the user's list, 2026-11-15; srStageKind as Cobalt's stage slots number them).
-        // Each line of the list is one stage or two that count as one: starters Battlefield 0x01
-        // / Zoness 0x13, Pokémon Stadium 2 0x2E / Midair Stadium 0x2A, Smashville 0x21, Castle
-        // Siege 0x19 / Dive to the Heart 0x07, Radical Highway 0x4A / Luigi's Mansion 0x04;
-        // counterpicks Final Destination 0x02 / High Entia Tomb 0x4C, Frigate Husk 0x0C, Green
-        // Hill Zone 0x23 / Dead Line 0x44, Skyworld 0x1E. A room strikes game 1 among the five
-        // first-named starters (1-2-1); their partners are picked with the counterpicks.
-        // (Sectonia's Gem, Frigate Husk's partner, is Fountain of Dreams' slot 0x1F with L held:
-        // a list of stage kinds can't name one alternate, so that slot is not in it.)
-        let starters = [0x01, 0x2E, 0x21, 0x19, 0x4A];
-        let counterpicks = [0x13, 0x2A, 0x07, 0x04, 0x02, 0x4C, 0x0C, 0x23, 0x44, 0x1E];
+        // Cobalt's (the user's Ranked list, 2026-12-07; srStageKind as Cobalt's stage slots
+        // number them, launcher game_stages.ts). Starters Castle Siege 0x19 / Temple of Time
+        // 0x09 (two that count as one: game 1 strikes Castle Siege, Temple of Time is picked
+        // with the counterpicks), Smashville 0x21, Battlefield 0x01, Pokémon Stadium 2 0x2E,
+        // Luigi's Mansion 0x04; counterpicks Green Hill Zone 0x23, Frigate Husk 0x0C, Final
+        // Destination 0x02, Skyworld 0x1E. 2v2 plays those ten. The casual list (Unranked,
+        // Direct, a room's default: its starters and counterpicks) adds the rest of Cobalt's
+        // stage select's first page, as P+'s Unranked plays more than its Ranked.
+        let starters = [0x19, 0x21, 0x01, 0x2E, 0x04];
+        let counterpicks = [0x09, 0x23, 0x0C, 0x02, 0x1E];
+        let page_one = [0x2A, 0x06, 0x43, 0x47, 0x49, 0x1D, 0x0D, 0x1C, 0x1F, 0x05, 0x2D, 0x03];
+        let ranked_ten: Vec<u16> = starters.iter().chain(&counterpicks).copied().collect();
+        let casual: Vec<u16> = ranked_ten.iter().chain(&page_one).copied().collect();
         assert_eq!(cobalt.starters, starters);
-        assert_eq!(cobalt.counterpicks, counterpicks);
-        let all: Vec<u16> = starters.iter().chain(&counterpicks).copied().collect();
+        assert_eq!(cobalt.counterpicks, casual[5..]);
+        assert_eq!(cobalt.stage_select.len(), 61);
+        let ranked = g.rules(cobalt, Mode::Ranked, &shared);
+        assert_eq!(ranked.starters, starters);
+        assert_eq!(ranked.stages.len(), 10);
+        assert_eq!(g.rules(cobalt, Mode::Twos, &shared).stages, ranked_ten);
         for mode in [Mode::Unranked, Mode::Direct] {
             let r = g.rules(cobalt, mode, &shared);
-            assert_eq!(r.stages, all, "{mode:?}");
+            assert_eq!(r.stages, casual, "{mode:?}");
             assert_eq!(r.items, 0);
             // No Fountain of Dreams in Cobalt's list: no stage keeps its hazards.
             assert!(r.rules.hazard_stages.is_empty());
@@ -535,17 +541,35 @@ mod tests {
 
     /// REX Raturdays TE 1.2.0's own stage table (its Source/Project+/StageTable.asm and
     /// pf/stage/stageslot): 0x07 is Q*bert, 0x0C Lumine Hall and 0x1F Brinstar there, not REX's
-    /// Fountain of Dreams and Frigate Husk. P+'s stages it has by name: Battlefield, No Destination
-    /// (its Final Destination), Metal Cavern 0x79, Green Hill Zone, Dream Land, Pokémon Stadium 2.
+    /// Fountain of Dreams and Frigate Husk. Its lists (the user's Ranked list, 2026-12-07):
+    /// starters Battlefield 0x01, REX 0x5E, Malt Shop 0x4D, Lumine Hall 0x0C, Pokémon Stadium 2
+    /// 0x2E; counterpicks Green Hill Zone 0x23, Dive to the Heart 0x4F, High Charity 0x75, Fancy
+    /// Ruins 0x76. 2v2 plays those nine. The casual list (Unranked, Direct, a room's default)
+    /// adds Ratura 0x72, Q*bert 0x07, Dream Land 0x2D, Yoshi's Story 0x2A, Golden Temple 0x77 and
+    /// Metal Cavern 0x79.
     #[test]
     fn raturdays_plays_its_own_numbers() {
         let g = Games::default();
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
         let rat = g.get("rex-raturdays-1.2.0");
-        assert!(!g.plays(rat, Mode::Ranked));
+        let starters = [0x01, 0x5E, 0x4D, 0x0C, 0x2E];
+        let counterpicks = [0x23, 0x4F, 0x75, 0x76];
+        let casual_more = [0x72, 0x07, 0x2D, 0x2A, 0x77, 0x79];
+        let ranked_nine: Vec<u16> = starters.iter().chain(&counterpicks).copied().collect();
+        let casual: Vec<u16> = ranked_nine.iter().chain(&casual_more).copied().collect();
+        assert_eq!(rat.starters, starters);
+        assert_eq!(rat.counterpicks, casual[5..]);
+        assert!(g.plays(rat, Mode::Ranked));
+        let ranked = g.rules(rat, Mode::Ranked, &shared);
+        assert_eq!(ranked.starters, starters);
+        assert_eq!(ranked.stages.len(), 9);
+        assert_eq!(g.rules(rat, Mode::Twos, &shared).stages, ranked_nine);
         for mode in [Mode::Unranked, Mode::Direct, Mode::Twos] {
             let r = g.rules(rat, mode, &shared);
-            assert!(r.stages.iter().all(|s| [0x01, 0x02, 0x79, 0x23, 0x2D, 0x2E].contains(s)), "{mode:?}");
+            if mode != Mode::Twos {
+                assert_eq!(r.stages, casual, "{mode:?}");
+            }
+            // 0x07 is Q*bert here, not Fountain of Dreams: no stage keeps its hazards.
             assert!(r.rules.hazard_stages.is_empty(), "{mode:?}");
         }
     }

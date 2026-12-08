@@ -16,8 +16,8 @@ use mmclient::{SearchOptions, SearchResult, Status};
 use serde_json::{json, Value};
 
 const COBALT: &str = "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f";
-/// Cobalt 1.34's stages (`config/games.json`): its five starters, their partners, its counterpicks.
-const COBALT_STAGES: [u16; 15] = [1, 46, 33, 25, 74, 19, 42, 7, 4, 2, 76, 12, 35, 68, 30];
+/// Cobalt 1.34's casual stages (`config/games.json` Unranked): Ranked's five starters and five counterpicks, then the rest of its first page.
+const COBALT_STAGES: [u16; 22] = [25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3];
 const WAIT: Duration = Duration::from_secs(5);
 
 async fn search(opts: SearchOptions) -> SearchResult {
@@ -153,7 +153,7 @@ async fn a_mods_ranked_set_rates_its_own_leaderboard() {
     let t = ra.ticket_response.as_ref().unwrap();
     let id = t.match_id.clone().unwrap();
     assert!(id.starts_with("mode.ranked-"), "{id}");
-    assert_eq!(t.starters.as_deref(), Some(&[1, 46, 33, 25, 74][..]), "Cobalt's starters");
+    assert_eq!(t.starters.as_deref(), Some(&[25, 33, 1, 46, 4][..]), "Cobalt's starters");
     let mut recorded = false;
     for _ in 0..50 {
         let game: Option<String> = sqlx::query_scalar("SELECT game FROM mm_matches WHERE match_id = $1")

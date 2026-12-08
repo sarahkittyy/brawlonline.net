@@ -7401,7 +7401,7 @@ mod tests {
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[3].uid));
         assert_eq!(m[0].game, "cobalt-1.34");
-        let cobalt = json!([1, 46, 33, 25, 74, 19, 42, 7, 4, 2, 76, 12, 35, 68, 30]);
+        let cobalt = json!([25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3]);
         assert_eq!(serde_json::to_value(&m[0].stages).unwrap(), cobalt);
         for g in [&sent(&out, 2)[0], &sent(&out, 4)[1]] {
             assert_eq!(g["type"], "get-ticket-resp");
@@ -7486,7 +7486,7 @@ mod tests {
         let m = matches(&out);
         assert_eq!((m.len(), m[0].mode, m[0].game.as_str()), (1, Mode::Ranked, "cobalt-1.34"));
         let g = &sent(&out, 2)[1];
-        assert_eq!(g["starters"], json!([1, 46, 33, 25, 74]));
+        assert_eq!(g["starters"], json!([25, 33, 1, 46, 4]));
         for p in g["players"].as_array().unwrap() {
             let want = if p["uid"] == cob[0].uid.to_string() { 1600.0 } else { 1650.0 };
             assert_eq!(p["rank"]["rating"].as_f64().unwrap(), want);
@@ -7519,7 +7519,7 @@ mod tests {
         h.ticket_of(3, &a, "BB#22", 2, COBALT);
         let out = h.ticket_of(4, &b, "AAAA#1", 2, COBALT);
         let m = matches(&out);
-        assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.34", 15));
+        assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.34", 22));
         let rules: common::rules::MatchRules = serde_json::from_value(sent(&out, 3)[0]["rules"].clone()).unwrap();
         assert_eq!(rules, common::rules::MatchRules::default());
     }
@@ -7585,7 +7585,7 @@ mod tests {
         h.ticket_of(11, &a, &code, 3, COBALT);
         let out = h.ticket_of(12, &c, &code, 3, COBALT);
         let resp = sent(&out, 11).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
-        assert_eq!(resp["stages"], json!([1, 46, 33, 25, 74, 19, 42, 7, 4, 2, 76, 12, 35, 68, 30]));
+        assert_eq!(resp["stages"], json!([25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3]));
         assert_eq!(resp["rules"], serde_json::to_value(common::rules::MatchRules::default()).unwrap());
         let rec = matches(&out);
         assert_eq!((rec.len(), rec[0].game.as_str(), rec[0].mode), (1, "cobalt-1.34", Mode::Teams));

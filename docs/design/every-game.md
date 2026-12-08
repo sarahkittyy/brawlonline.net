@@ -62,11 +62,15 @@ Hall 0x0C, Brinstar 0x1F, Green Hill Zone 0x23, Yoshi's Story 0x2A, Dream Land 0
 Cavern 0x79 and ten more (Malt Shop, Dive to the Heart, Hammer Express, REX, Rival Arena, Ratura, High Charity, Fancy
 Ruins, Golden Temple, Kanto Tour). Its numbers are not REX's: REX's 0x07 Fountain of Dreams and 0x0C Frigate Husk are
 Q*bert and Lumine Hall there (the first lists, from `documentation/StageList.txt`, took them for REX's). It has no
-Luigi's Mansion, Temple, Smashville, Frigate or Fountain. Its lists are P+'s legal stages by name, as far as Raturdays
-has them: Unranked BF, FD, Metal Cavern, Green Hill, Dream Land, PS2; Direct BF, Green Hill, Dream Land, PS2; 2v2 BF,
-FD, Dream Land, PS2; no stage keeps its hazards. Ranked needs five starters (1-2-1 strikes), so it is off until
-Raturdays' own list is known; rooms strike from a placeholder five (BF, FD, Green Hill, Dream Land, PS2; counterpick
-Metal Cavern). Tested: build profile passes; a Direct set
+Luigi's Mansion, Temple, Smashville, Frigate or Fountain. Its lists (Sarah's Ranked list, 2026-12-07; until then P+'s
+legal stages by name with Ranked off): starters Battlefield 0x01, REX 0x5E, Malt Shop 0x4D, Lumine Hall 0x0C, Pokémon
+Stadium 2 0x2E; counterpicks Green Hill Zone 0x23, Dive to the Heart 0x4F, High Charity 0x75, Fancy Ruins 0x76.
+Ranked and 2v2 play those nine. The casual list (Unranked, Direct and a room's default, whose counterpicks are all but
+the starters, as P+'s Unranked plays more than its Ranked) adds Ratura 0x72, Q*bert 0x07, Dream Land 0x2D, Yoshi's
+Story 0x2A, Golden Temple 0x77 and Metal Cavern 0x79. No stage keeps its hazards (hazards off). REX's own stage select has no hazard switch, and REX plays every stage
+with hazards on (`Source/Netplay/Net-StageFiles.asm`, `muSelectStageTask::dispPreview`: "Hazard Switch removed, default
+= hazards on"), so hazards off online is a state REX itself never plays; not yet checked on Malt Shop's moving
+platforms. Tested before the lists changed: build profile passes; a Direct set
 plays in sync (7,298 and 518 confirmed frames, 0 mismatches); its Final Destination has no alternate stage, so the
 set test's alternate check and the tests' own Smashville list do not apply to it.
 
