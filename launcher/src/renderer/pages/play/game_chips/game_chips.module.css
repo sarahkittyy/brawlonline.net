@@ -139,10 +139,60 @@
   color: var(--text-very-dim);
 }
 
-/* Its "Download?": the question stands out from the grey. */
-.chip.absent.asking {
+/* Its "Download?": a layer over the chip, as wide as the chip or the question, whichever is wider. It grows out
+   over the chips after it and shrinks back without moving them; the question stands out from the grey. */
+.chip.absent {
+  position: relative;
+}
+
+.chip.asking {
+  z-index: 2;
+}
+
+.askLayer {
+  position: absolute;
+  top: -1.5px;
+  left: -1.5px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  height: 32px;
+  min-width: calc(100% + 3px);
+  padding: 0 11px 0 4px;
+  border-radius: 16px;
   border: 1.5px dashed var(--accent-primary);
+  background-color: var(--raised);
   color: var(--text-primary);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease-in-out,
+    visibility 0s linear 0.16s;
+}
+
+.askShown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.1s ease-in-out;
+}
+
+/* The question's room: none until asked, its whole width when asked. */
+.askGrow {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 0.16s ease-out;
+}
+
+.askShown .askGrow {
+  grid-template-columns: 1fr;
+}
+
+.askGrow > span {
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Waiting for another game's download. */
@@ -174,25 +224,6 @@
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* A chip's name over its "Download?" (in data-hold, unseen): as wide as the wider, so a click keeps the chip's
-   width. */
-.labelHold {
-  display: inline-grid;
-}
-
-.labelHold > span,
-.labelHold::after {
-  grid-area: 1 / 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.labelHold::after {
-  content: attr(data-hold);
-  visibility: hidden;
 }
 
 /* A chip's download mark holds the room of "99%": its icon, hourglass and percent take the same width. */

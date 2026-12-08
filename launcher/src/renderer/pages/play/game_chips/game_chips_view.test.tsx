@@ -77,8 +77,11 @@ describe("GameChipsView", () => {
     const onDownload = vi.fn();
     const { getByTestId, props } = view({ downloads: { "catalog:rex": { kind: "needed", bytes: null } }, onDownload });
     const chip = getByTestId("game-chip-catalog:rex");
+    // Its "Download?" is a layer over it, so the chip keeps its own width (and its name, unseen under it).
+    expect(chip.textContent).toBe("REXDownload?");
+    expect(chip.lastElementChild?.getAttribute("aria-hidden")).toBe("true");
     fireEvent.click(chip);
-    expect(chip.textContent).toBe("Download?");
+    expect(chip.lastElementChild?.getAttribute("aria-hidden")).toBe("false");
     expect(props.onTick).not.toHaveBeenCalled();
     fireEvent.click(chip);
     expect(onDownload).toHaveBeenCalledWith(rex);

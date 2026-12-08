@@ -74,12 +74,11 @@ function downloadStyle(on: boolean, color: string, dl: ChipDownload | undefined)
 
 /**
  * The download's own mark at a chip's end: its icon, the percent, or the wait's hourglass.
- * On a chip (`held`) it keeps the room of its widest, so the chip is as wide whichever it shows, and `hidden`
- * keeps that room under the chip's "Download?".
+ * On a chip (`held`) it keeps the room of its widest, so the chip is as wide whichever it shows.
  */
-const DownloadMark = ({ dl, held, hidden }: { dl: ChipDownload; held?: boolean; hidden?: boolean }) =>
+const DownloadMark = ({ dl, held }: { dl: ChipDownload; held?: boolean }) =>
   held ? (
-    <span className={styles.markHold} style={hidden ? { visibility: "hidden" } : undefined} aria-hidden={hidden}>
+    <span className={styles.markHold}>
       <DownloadMark dl={dl} />
     </span>
   ) : dl.kind === "running" ? (
@@ -182,22 +181,10 @@ export const GameChipsView = ({
         data-testid={measure ? undefined : `game-chip-${item.key}`}
       >
         <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
+        {!iconOnly && <span className={styles.label}>{label}</span>}
         {!iconOnly &&
           (dl ? (
-            // Its name and its "Download?" in one place as wide as the wider of them: the chip keeps its width when
-            // clicked, and the chips after it stay where they are.
-            <span
-              className={clsx(styles.label, styles.labelHold)}
-              data-hold={asking ? label : ModsMessages.downloadAsk()}
-            >
-              <span>{asking ? ModsMessages.downloadAsk() : label}</span>
-            </span>
-          ) : (
-            <span className={styles.label}>{label}</span>
-          ))}
-        {!iconOnly &&
-          (dl ? (
-            <DownloadMark dl={dl} held={true} hidden={asking} />
+            <DownloadMark dl={dl} held={true} />
           ) : (
             playing > 0 && (
               <span className={styles.count}>
@@ -206,6 +193,15 @@ export const GameChipsView = ({
               </span>
             )
           ))}
+        {/* Its "Download?" over it: grows out over the chips after it, which stay where they are. */}
+        {!iconOnly && !measure && dl?.kind === "needed" && (
+          <span className={clsx(styles.askLayer, asking && styles.askShown)} aria-hidden={!asking}>
+            <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
+            <span className={styles.askGrow}>
+              <span>{ModsMessages.downloadAsk()}</span>
+            </span>
+          </span>
+        )}
       </button>
     );
     return iconOnly ? (
