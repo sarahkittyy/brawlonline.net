@@ -4,7 +4,7 @@ import type { GameItem } from "@/pages/home/mods/game_items";
 import { playableHere } from "@/pages/home/mods/game_items";
 
 import { chipLabel, gameCaps, onlineGameOf } from "./home_game";
-import { tickedAfter, tickedChips, tickedFirst } from "./use_game_chips";
+import { LAUNCH_GAME_KEY, ROOM_GAME_KEY, tickedAfter, tickedChips, tickedFirst, useGameChips } from "./use_game_chips";
 import { chipItems, PPLUS_CHIP } from "./use_library";
 
 const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
@@ -126,5 +126,17 @@ describe("what a game can do", () => {
       rooms: "lobby",
     });
     expect(chipLabel(catalog("brawl-minus"))).toBe("BRAWL-MINUS");
+  });
+});
+
+describe("Launch's and Create room's games", () => {
+  it("are none until picked, then kept on this computer", () => {
+    expect(useGameChips.getState().launchGame).toBeNull();
+    expect(useGameChips.getState().roomGame).toBeNull();
+    useGameChips.getState().setLaunchGame("catalog:cobalt-x");
+    useGameChips.getState().setRoomGame("catalog:rex");
+    expect(useGameChips.getState().launchGame).toBe("catalog:cobalt-x");
+    expect(localStorage.getItem(LAUNCH_GAME_KEY)).toBe("catalog:cobalt-x");
+    expect(localStorage.getItem(ROOM_GAME_KEY)).toBe("catalog:rex");
   });
 });

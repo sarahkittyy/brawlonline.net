@@ -1,0 +1,73 @@
+/* One frame round both parts: the parts fill it, so each is clicked anywhere in its half. */
+.split {
+  padding: 0 !important;
+  min-width: 0 !important;
+  align-items: stretch !important;
+  cursor: default !important;
+  white-space: nowrap;
+  text-transform: none !important;
+}
+
+.part {
+  font: inherit !important;
+  color: inherit !important;
+  align-self: stretch;
+}
+
+.part:disabled {
+  opacity: 0.5;
+}
+
+.part:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.part:hover {
+  background-color: rgb(255 255 255 / 6%);
+}
+
+.main {
+  flex: 1;
+  gap: 8px;
+}
+
+/* As tall as a plain button of the variant: the contained one's frame gives its height, the outlined one's padding. */
+.contained .main {
+  padding: 0 10px 0 12px !important;
+}
+
+.outlined .main {
+  padding: 5px 14px !important;
+}
+
+.icon {
+  display: inline-flex;
+  margin-left: -2px;
+}
+
+.menuPart {
+  gap: 2px;
+}
+
+.menuEnd {
+  padding: 0 4px !important;
+}
+
+.menuStart {
+  padding: 0 2px 0 12px !important;
+}
+
+.arrow {
+  font-size: 22px !important;
+}
+
+/* The thin line between the parts. */
+.line {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 60%;
+  background-color: currentcolor;
+  opacity: 0.3;
+}

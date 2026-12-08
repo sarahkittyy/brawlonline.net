@@ -8,14 +8,18 @@ import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
-import React from "react";
+import React, { useState } from "react";
 
+import { ShellMessages } from "@/app/shell/shell.messages";
 import { CharacterIcon, useHasStockIcons } from "@/components/profile/character_icon";
 import { RoomNameMessages } from "@/components/room_name/room_name.messages";
 import { RoomNameField } from "@/components/room_name/room_name_field";
 import { FriendsIcon } from "@/components/social/friend_icons";
 import { SocialMessages } from "@/components/social/social.messages";
+import { SplitButton } from "@/components/split_button/split_button";
 import { UserName } from "@/components/user_name/user_name";
+import type { GamePickItem } from "@/pages/play/game_pick_menu";
+import { GamePickMenu } from "@/pages/play/game_pick_menu";
 import type { PublicRoom, RoomMode, YourRoom } from "@/services/backend/types";
 
 import { JoinCodeBox } from "./join_code_box";
@@ -47,6 +51,11 @@ export type PublicRoomsViewProps = {
   creating?: boolean;
   /** The picture of the game Create room opens, in place of its + (Home's game chips). */
   createArt?: React.ReactNode;
+  /**
+   * Several games to make a room in (Home with several ticked): the picture on Create room is its own part, with an
+   * arrow, and opens their menu (each with the rules its room starts with); picking one only picks.
+   */
+  createPick?: { items: readonly GamePickItem[]; picked: string; onPick: (key: string) => void };
   /** Shown left of Create room: the ruleset box (ruleset_box.tsx). */
   rulesetBox?: React.ReactNode;
   /** The player has never created a room from here: "Create room" glows until they do. */
@@ -85,6 +94,7 @@ export const PublicRoomsView = ({
   onCreate,
   creating = false,
   createArt,
+  createPick,
   rulesetBox,
   highlightCreate = false,
   onShowRuleset,
@@ -95,6 +105,7 @@ export const PublicRoomsView = ({
   forceEditText,
   roomArt,
 }: PublicRoomsViewProps) => {
+  const [pickAnchor, setPickAnchor] = useState<HTMLElement | null>(null);
   return (
     <section className={styles.block}>
       <div className={styles.bar}>
@@ -118,22 +129,50 @@ export const PublicRoomsView = ({
                   disableInteractive={true}
                 >
                   <span className={styles.createRoom}>
-                    <Button
-                      variant="outlined"
-                      color="inherit"
-                      disableElevation={true}
-                      disabled={creating || joiningCode != null}
-                      startIcon={
-                        creating ? <CircularProgress color="inherit" size={14} /> : createArt ?? <AddRoundedIcon />
-                      }
-                      onClick={onCreate}
-                      className={clsx(styles.createButton, highlightCreate && !creating && styles.createHighlight)}
-                      data-testid="create-room"
-                    >
-                      {Messages.createRoom()}
-                    </Button>
+                    {createPick ? (
+                      <SplitButton
+                        variant="outlined"
+                        menuSide="start"
+                        menuContent={creating ? <CircularProgress color="inherit" size={14} /> : createArt}
+                        label={Messages.createRoom()}
+                        onClick={onCreate}
+                        disabled={creating || joiningCode != null}
+                        menuDisabled={creating || joiningCode != null}
+                        menuLabel={ShellMessages.otherGames()}
+                        onMenu={setPickAnchor}
+                        menuOpen={pickAnchor !== null}
+                        className={clsx(styles.createButton, highlightCreate && !creating && styles.createHighlight)}
+                        testId="create-room"
+                        menuTestId="create-room-pick"
+                      />
+                    ) : (
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        disableElevation={true}
+                        disabled={creating || joiningCode != null}
+                        startIcon={
+                          creating ? <CircularProgress color="inherit" size={14} /> : createArt ?? <AddRoundedIcon />
+                        }
+                        onClick={onCreate}
+                        className={clsx(styles.createButton, highlightCreate && !creating && styles.createHighlight)}
+                        data-testid="create-room"
+                      >
+                        {Messages.createRoom()}
+                      </Button>
+                    )}
                   </span>
                 </Tooltip>
+                {createPick && (
+                  <GamePickMenu
+                    anchor={pickAnchor}
+                    items={createPick.items}
+                    picked={createPick.picked}
+                    onPick={createPick.onPick}
+                    onClose={() => setPickAnchor(null)}
+                    testId="create-room-menu"
+                  />
+                )}
               </>
             )}
           </div>

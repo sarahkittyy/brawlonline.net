@@ -316,4 +316,41 @@ describe("PublicRoomsView", () => {
     cleanup();
     expect(create().querySelector("[data-testid=AddRoundedIcon]")).toBeTruthy();
   });
+
+  it("with several games, the picture and arrow on Create room pick the game and only the label creates", () => {
+    const onCreate = vi.fn();
+    const onPick = vi.fn();
+    const { getByTestId, queryByTestId, getByText } = render(
+      <PublicRoomsView
+        state={{ kind: "ready", online: 1, rooms: [] }}
+        onJoin={vi.fn()}
+        onRetry={vi.fn()}
+        onLogIn={vi.fn()}
+        onCreate={onCreate}
+        createArt={<img data-testid="cobalt-art" alt="" />}
+        createPick={{
+          items: [
+            { key: "game:pplus", label: "Project+", art: null, sub: "Weekly v3" },
+            { key: "catalog:cobalt-x", label: "Cobalt X", art: null, sub: "Cobalt 1.34 default rules" },
+          ],
+          picked: "catalog:cobalt-x",
+          onPick,
+        }}
+      />,
+    );
+    const pickPart = getByTestId("create-room-pick");
+    expect(pickPart.querySelector("[data-testid=cobalt-art]")).toBeTruthy();
+    expect(queryByTestId("create-room-menu")).toBeNull();
+    fireEvent.click(pickPart);
+    expect(onCreate).not.toHaveBeenCalled();
+    // One game per line, each with the rules its room starts with; the picked one checked.
+    expect(getByText("Weekly v3")).toBeTruthy();
+    expect(getByTestId("game-pick-catalog:cobalt-x").querySelector("[data-testid=CheckRoundedIcon]")).toBeTruthy();
+    expect(getByTestId("game-pick-game:pplus").querySelector("[data-testid=CheckRoundedIcon]")).toBeNull();
+    fireEvent.click(getByTestId("game-pick-game:pplus"));
+    expect(onPick).toHaveBeenCalledWith("game:pplus");
+    expect(onCreate).not.toHaveBeenCalled();
+    fireEvent.click(getByTestId("create-room"));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
 });

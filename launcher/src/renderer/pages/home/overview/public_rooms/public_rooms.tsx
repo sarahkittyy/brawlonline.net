@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useGames } from "@/lib/games/use_games";
+import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame, HomeGames } from "@/lib/home_games/use_home_games";
 import { useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
@@ -18,7 +19,7 @@ import { GameArt } from "@/pages/home/mods/game_art";
 import { playableHere, roomGame } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
-import { RulesetChip } from "@/pages/play/ruleset_chip";
+import { roomRulesName, RulesetChip } from "@/pages/play/ruleset_chip";
 import { RulesetPreviewDialog } from "@/pages/rulesets/ruleset_preview_dialog";
 
 import { PublicRoomsMessages as Messages } from "./public_rooms.messages";
@@ -110,16 +111,36 @@ export const PublicRooms = React.memo(function PublicRooms({
     const g = room.lobby ? lobbies.get(room.code) : pluginOf(room);
     return g ? <GameArt item={g.item} coversUrl={home?.library.coversUrl ?? null} size={28} /> : null;
   };
-  // A room is created in the client's game: with several plugin games ticked, the first of them unless the client
-  // already plays one of them (the last Play's).
-  const createIn = pluginTicked.find((g) => g.caps.online!.id === clientGame.id) ?? pluginTicked[0];
+  // The game Create room makes a room in: the one picked in its menu while it is ticked (board card, 2026-12-08);
+  // else, as before, the ticked plugin game the client plays (the last Play's), the first ticked plugin game, else a
+  // machine game alone (a lobby of it).
+  const roomPick = useGameChips((s) => s.roomGame);
+  const setRoomPick = useGameChips((s) => s.setRoomGame);
+  const createItem =
+    ticked.find((g) => g.item.key === roomPick) ??
+    pluginTicked.find((g) => g.caps.online!.id === clientGame.id) ??
+    pluginTicked[0] ??
+    lobbyTicked[0];
+  const createIn = createItem?.caps.online ? createItem : undefined;
   const createGame = createIn ? onlineGame(createIn.caps.online!.id) : clientGame;
-  // The game Create room opens, as a picture on the button (several games can be ticked; a machine game alone makes
-  // a lobby of it).
-  const createItem = createIn ?? lobbyTicked[0];
+  // Its picture on the button; with several games ticked, the picture and an arrow open the menu of them, each with
+  // the rules its room starts with.
   const createArt = createItem ? (
     <GameArt item={createItem.item} coversUrl={home?.library.coversUrl ?? null} size={20} />
   ) : undefined;
+  const createPick =
+    home && several && createItem
+      ? {
+          items: ticked.map((g) => ({
+            key: g.item.key,
+            label: g.label,
+            art: <GameArt item={g.item} coversUrl={home.library.coversUrl} size={28} />,
+            ...(g.caps.online ? { sub: roomRulesName(ruleset, g.caps.online) } : {}),
+          })),
+          picked: createItem.item.key,
+          onPick: setRoomPick,
+        }
+      : undefined;
   // The room starts with the ruleset in the box (docs/rulesets-protocol.md §4): the remembered one only when it is
   // the room's game's (mm refuses another game's), else the game's default.
   const create = () => {
@@ -206,16 +227,17 @@ export const PublicRooms = React.memo(function PublicRooms({
         onCreate={
           !home || createIn
             ? create
-            : lobbyTicked[0] && onCreateLobby
+            : createItem && onCreateLobby
             ? () => {
                 setHasCreatedRoom(true);
-                onCreateLobby(lobbyTicked[0]);
+                onCreateLobby(createItem);
               }
             : undefined
         }
         creating={creating}
         createArt={home ? createArt : undefined}
-        rulesetBox={!home || pluginTicked.length === 1 ? <RulesetChip game={createGame} /> : undefined}
+        createPick={createPick}
+        rulesetBox={!home || createIn ? <RulesetChip game={createGame} /> : undefined}
         highlightCreate={!hasCreatedRoom}
         onShowRuleset={(room) => {
           if (room.ruleset?.code) {

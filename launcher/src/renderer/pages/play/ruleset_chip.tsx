@@ -1,3 +1,4 @@
+import type { RulesetView } from "@accounts/types";
 import type { OnlineGame } from "@common/online_games";
 import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import RuleOutlinedIcon from "@mui/icons-material/RuleOutlined";
@@ -13,6 +14,17 @@ import { RulesetBoxMessages } from "@/pages/home/overview/public_rooms/ruleset_b
 import styles from "./play_page.module.css";
 
 /**
+ * The name of the rules a room of `game` starts with: the remembered ruleset when it is that game's, else the game's
+ * own rules (P+'s, or the mod's from mm's games table).
+ */
+export function roomRulesName(remembered: RulesetView | null | undefined, game: OnlineGame): string {
+  const r = rulesetForGame(remembered ?? null, game.id)?.ruleset;
+  return r
+    ? `${r.name} v${r.version}`
+    : RulesetBoxMessages.defaultRules(game.id === PPLUS_ONLINE_GAME ? "P+" : game.name);
+}
+
+/**
  * The ruleset new rooms start with, left of Create room (docs/design/launcher-redesign.md §7, §8): its icon and name,
  * no box, so the Public rooms row stays on one line (the name gives way first, then all but the icon). A click opens
  * Rulesets, where Use picks another. `game` is the game Create room makes the room in (default: the client's): the
@@ -25,10 +37,7 @@ export const RulesetChip = ({ game: roomGame }: { game?: OnlineGame } = {}) => {
   const game = roomGame ?? clientGame;
   const navigate = useNavigate();
   const r = rulesetForGame(remembered, game.id)?.ruleset;
-  // Without a ruleset a room starts with its game's own rules: P+'s, or the mod's (mm's games table).
-  const name = r
-    ? `${r.name} v${r.version}`
-    : RulesetBoxMessages.defaultRules(game.id === PPLUS_ONLINE_GAME ? "P+" : game.name);
+  const name = roomRulesName(remembered, game);
   const tooltip = r ? PublicRoomsMessages.rulesetTooltip(r.name, r.version, r.by ?? "") : name;
   return (
     <Tooltip title={tooltip} placement="top" enterDelay={400} disableInteractive={true}>

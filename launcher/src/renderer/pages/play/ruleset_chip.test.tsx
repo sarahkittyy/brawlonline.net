@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { rememberedRulesetKey, rulesetForGame } from "@/lib/rulesets/use_remembered_ruleset";
 import { RulesetBoxMessages } from "@/pages/home/overview/public_rooms/ruleset_box.messages";
 
-import { RulesetChip } from "./ruleset_chip";
+import { roomRulesName, RulesetChip } from "./ruleset_chip";
 
 const mod = ONLINE_GAMES.find((g) => g.id !== PPLUS_ONLINE_GAME)!;
 const view = (game?: string): RulesetView => ({
@@ -70,5 +70,14 @@ describe("rulesetForGame", () => {
     expect(rulesetForGame(view(mod.id), mod.id)?.code).toBe("BCDFGH");
     expect(rulesetForGame(view(mod.id), PPLUS_ONLINE_GAME)).toBeNull();
     expect(rulesetForGame(null, PPLUS_ONLINE_GAME)).toBeNull();
+  });
+});
+
+describe("roomRulesName", () => {
+  it("names the remembered ruleset for its own game and the game's default for the others", () => {
+    expect(roomRulesName(view(), onlineGame(PPLUS_ONLINE_GAME))).toBe("Weekly v3");
+    expect(roomRulesName(view(), mod)).toBe(RulesetBoxMessages.defaultRules(mod.name));
+    expect(roomRulesName(view(mod.id), mod)).toBe("Weekly v3");
+    expect(roomRulesName(null, onlineGame(PPLUS_ONLINE_GAME))).toBe(RulesetBoxMessages.defaultRules("P+"));
   });
 });

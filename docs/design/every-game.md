@@ -27,8 +27,17 @@ Windows, Linux and macOS.
   filter: Home's searches and rooms, the Leaderboard (one at a time), Match history, Spectate.
   - One ticked game: the launcher takes its look and name ("REX Online"), its ladder, its rooms
     (what PR #87's switcher did, now chosen with a chip).
-  - The Play page's top button is always "Launch Project+" (2026-12-08): it switches the client back to Project+
-    and starts it; the other games start from their chip's Play offline and their Play rows.
+  - The Play page's top button is Launch with a game's picture and name, and an arrow part (one frame, a thin line
+    between) whose menu lists the chips' games (players, a download mark for one not here). Picking only picks, and
+    is kept on this computer (`HOME_LAUNCH_GAME`); a game not here starts downloading and Launch waits for it. The
+    button's own part switches the client to that game and starts it. Project+ until another is picked; the ticks
+    never change it (2026-12-08: it had followed the client's game, so it said "Launch Cobalt 1.34" with Project+
+    ticked).
+  - Create room with several games ticked: its picture and an arrow are one part of the button (the label is the
+    other) and open the ticked games, one per line with the rules its room starts with (`roomRulesName`). The pick
+    is kept (`HOME_ROOM_GAME`) while that game stays ticked, else the ticked plugin game the client plays, the first
+    one, else a machine game (a lobby). The ruleset chip beside it shows the picked game's rules (it was hidden with
+    several ticked); none for a machine game.
   - Several ticked: each Play row covers the ticked games that have that search (their pictures beside it);
     the rooms list shows every ticked game's rooms, each with its picture.
 - **The "+" chip** sits at the row's left edge and opens the Games page (2026-12-08; it was a panel of the library

@@ -1,0 +1,61 @@
+.paper {
+  min-width: 240px;
+}
+
+.item {
+  gap: 10px;
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+.check {
+  display: inline-flex;
+  width: 18px;
+  color: var(--accent-primary);
+}
+
+.check svg {
+  font-size: 18px;
+}
+
+.art {
+  display: inline-flex;
+}
+
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.label {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.players {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.players svg {
+  font-size: 14px;
+}
+
+.download {
+  margin-left: 12px;
+  font-size: 16px !important;
+  color: var(--text-secondary);
+}

@@ -7,6 +7,9 @@ import { create } from "zustand";
  */
 export const STARRED_KEY = "OTHER_GAMES_STARRED";
 export const TICKED_KEY = "HOME_GAMES_TICKED";
+/** The game Play's Launch starts, and the one Create room makes a room in (picked in their menus). */
+export const LAUNCH_GAME_KEY = "HOME_LAUNCH_GAME";
+export const ROOM_GAME_KEY = "HOME_ROOM_GAME";
 
 function read(key: string): string[] {
   try {
@@ -14,6 +17,23 @@ function read(key: string): string[] {
     return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
   } catch {
     return [];
+  }
+}
+
+function readOne(key: string): string | null {
+  try {
+    const value = localStorage.getItem(key);
+    return value && value.length > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeOne(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // (as write)
   }
 }
 
@@ -36,6 +56,12 @@ type GameChipsStore = {
   setTicked: (keys: string[]) => void;
   /** Ticks this chip alone (a chip's double click, or the library's Play). */
   tickOnly: (key: string) => void;
+  /** The game Launch starts (`GameItem.key`); null: Project+. Picked in Launch's menu, kept until another is. */
+  launchGame: string | null;
+  setLaunchGame: (key: string) => void;
+  /** The game Create room makes a room in, when several are ticked; null (or not ticked): the first ticked. */
+  roomGame: string | null;
+  setRoomGame: (key: string) => void;
 };
 
 export const useGameChips = create<GameChipsStore>((set, get) => ({
@@ -62,6 +88,16 @@ export const useGameChips = create<GameChipsStore>((set, get) => ({
   tickOnly: (key) => {
     write(TICKED_KEY, [key]);
     set({ ticked: [key] });
+  },
+  launchGame: readOne(LAUNCH_GAME_KEY),
+  setLaunchGame: (key) => {
+    writeOne(LAUNCH_GAME_KEY, key);
+    set({ launchGame: key });
+  },
+  roomGame: readOne(ROOM_GAME_KEY),
+  setRoomGame: (key) => {
+    writeOne(ROOM_GAME_KEY, key);
+    set({ roomGame: key });
   },
 }));
 
