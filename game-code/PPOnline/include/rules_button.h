@@ -31,3 +31,14 @@ namespace SitOutButton {
     // True once per A press on it (the game's own handling of that press is skipped).
     bool pressed();
 }
+
+namespace GamesButton {
+    // The Unranked / Ranked CSS's games button (docs/design/game-switch.md §4.6; rules_button.cpp):
+    // where the room's PUBLIC is. It reads "3 GAMES" while the search plays the launcher's list
+    // (`count` games, this one included) and "1 GAME" while it plays this game only (`onlyThis`);
+    // enabled = false greys it (while a search runs). Every frame of an online CSS (show = false
+    // elsewhere). RulesButton::install installs it too.
+    void tick(bool show, bool enabled, int count, bool onlyThis);
+    // True once per A press on it (the game's own handling of that press is skipped).
+    bool pressed();
+}

@@ -214,6 +214,17 @@ namespace OnlineMenu {
         // opponent and mm holds the two for each other, so the next search of this CSS waits on it
         // (no waiting room), and Ranked's starts by itself once a character is placed.
         bool paired;
+        // A search of several games (docs/design/game-switch.md §4.6; SEARCH_GAMES, asked once a
+        // second on the Unranked / Ranked CSS): the launcher's list (gamesCount games, this one
+        // included; 0 none, or a Dolphin before it), the player's "this game only" (gamesOnly),
+        // their names; the games line's window (3, the room's ruleset line's) is attached.
+        u8 gamesCount;
+        u8 gamesOnly;
+        u32 gamesFrames;
+        char gamesOwn[32];
+        char gamesNames[200];
+        bool gamesShown;
+        char gamesPrinted[256];
     };
     static State s;
     bool roomCss();
@@ -236,6 +247,7 @@ namespace OnlineMenu {
     static const int KICK_HOLD_DELAY = 0x30;         // a room host's hold A to remove a player (48 frames)
     static const u32 START_GUARD_FRAMES = 45;        // START ignored after a room code (codeEntered)
     static const int SE_BACK = 2, SE_ERROR = 3;      // Brawl menu sounds (cancel, buzzer)
+    static const int SE_DECIDE_CSS = 1;              // (decide)
     static const int LOCAL_PORT = 0;                 // the online CSS has one local player area
 
     // P+ resident module bases (see netmenu.cpp).
@@ -1928,6 +1940,15 @@ namespace OnlineMenu {
     // there): the Elo number and, after a set, its change, e.g. "1523 (+14)"; "????" while placing.
     static const u32 OWN_WINDOW = 1;
     static char s_roomTop[24];
+    // The Unranked / Ranked CSS of a search (not a room's, a replay's or a paired search's, which
+    // plays the one game mm holds the opponent in).
+    static bool queueCss()
+    {
+        return (s.mode == PPOM::MODE_UNRANKED || s.mode == PPOM::MODE_RANKED) && !roomCss() && !s.playback &&
+               !s.paired;
+    }
+    // Its search plays several games (the launcher's list, not cut to this game only).
+    static bool severalGames() { return queueCss() && s.gamesCount > 1 && !s.gamesOnly; }
     static const char* ownText()
     {
         if (roomCss()) {
@@ -1948,10 +1969,40 @@ namespace OnlineMenu {
             return s.ownCode;
         }
         if (usesCode()) return s.ownCode;
+        // A search of several games: no one rating (each game has its own), and the search waits
+        // in the waiting room (docs/design/game-switch.md §4.1).
+        if (severalGames()) return "WAITING\nROOM";
         if (s.mode == PPOM::MODE_RANKED) return s.rankText;
         return "";
     }
     static void printCssStatus();
+    // How WAITING / ROOM sits in the own window (its scale, from the window's own, and a nudge
+    // down), and the games line (how far below the room's ruleset line, under Brawl's READY TO
+    // FIGHT banner, which covers that one as soon as a character is placed; its scale). A table so
+    // that tests can try other values without a build (harness/tests/test_search_games.py).
+    extern "C" float g_gamesLook[4] = {0.56f, 9.0f, 70.0f, 0.6f};
+    static float s_ownBaseScale = 0.0f;
+    static float s_ownLook[2] = {0.0f, 0.0f};
+    // The own window's scale and place for `text`: WAITING / ROOM's two lines smaller.
+    static bool ownLook(WindowSetting* ws, const char* text)
+    {
+        bool two = false;
+        for (const char* q = text; *q; q++) if (*q == '\n') two = true;
+        const float* place = cssPlace();
+        float scale = s_ownBaseScale * (two ? g_gamesLook[0] : 1.0f);
+        float dy = two ? g_gamesLook[1] : 0.0f;
+        if (scale == s_ownLook[0] && dy == s_ownLook[1]) return false;
+        s_ownLook[0] = scale;
+        s_ownLook[1] = dy;
+        ws->scaleX = ws->scaleY = scale;
+        ws->y1 = s.windowY1 + place[6] + dy;
+        ws->y2 = s.windowY2 + place[6] + dy;
+        return true;
+    }
+    static WindowSetting* ownWindow()
+    {
+        return (WindowSetting*)(*(u32*)((u8*)s.cssMsg + 0xC) + 0x48 * OWN_WINDOW);
+    }
     static void showOwnCode()
     {
         // The build's places changed (tests move them): every window of the bar again.
@@ -1963,7 +2014,7 @@ namespace OnlineMenu {
         const char* text = ownText();
         if (!s.cssMsg || !text[0]) return;
         if (s.ownShown) {
-            if (strcmp(text, s.ownPrinted) != 0) {
+            if (ownLook(ownWindow(), text) || strcmp(text, s.ownPrinted) != 0) {
                 s.cssMsg->printf(OWN_WINDOW, "%s", text);
                 strncpy(s.ownPrinted, text, sizeof(s.ownPrinted) - 1);
             }
@@ -1991,6 +2042,9 @@ namespace OnlineMenu {
         ws->y1 = s.windowY1 + place[6];
         ws->y2 = s.windowY2 + place[6];
         if (place[13] != 1.0f) ws->scaleX = ws->scaleY = place[13];
+        s_ownBaseScale = ws->scaleX;
+        s_ownLook[0] = s_ownLook[1] = -1.0f;
+        ownLook(ws, text);
         m->setAlignMode(OWN_WINDOW, MuMsg::Align_Right);
         m->setFontColor(OWN_WINDOW, 0xFF, 0xFF, 0xFF, 0xFF);
         m->printf(OWN_WINDOW, "%s", text);
@@ -2794,6 +2848,91 @@ namespace OnlineMenu {
         return line;
     }
 
+    // ----------------------------------------------------------------------------------------
+    // A search of several games (docs/design/game-switch.md §4.6): on the Unranked / Ranked CSS,
+    // the games line under the grid ("Ranked: Project+, Cobalt X"; "Ranked: Cobalt X only") and
+    // the games button where a room's PUBLIC is ("3 GAMES" / "1 GAME"), which switches the search
+    // between the launcher's list and this game only. Dolphin keeps the choice (SearchGames) for
+    // every later search, and the launcher shows it. Only with a list of more than one game.
+    static const u32 GAMES_WINDOW = 3;   // (the room's ruleset line's: no room on this CSS)
+    static const float GAMES_HALF = 20.0f;
+    static float s_gamesLineLook[2] = {0.0f, 0.0f};
+
+    static void showGamesLine()
+    {
+        MuMsg* m = s.cssMsg;
+        if (!m || !s.haveWindow) return;
+        char line[sizeof(s.gamesNames) + 32];
+        line[0] = 0;
+        if (queueCss() && s.gamesCount > 1) {
+            const char* mode = s.mode == PPOM::MODE_RANKED ? "Ranked" : "Unranked";
+            if (s.gamesOnly) sprintf(line, "%s: %s only", mode, s.gamesOwn);
+            else sprintf(line, "%s: %s", mode, s.gamesNames);
+        }
+        if (!s.gamesShown) {
+            if (!line[0]) return;
+            u8* task = cssTask();
+            u32 obj = (u32)Build::cssModel(task, RULE_MODEL);
+            u32 mdl = isPtr(obj) ? *(u32*)(obj + 0x10) : 0;
+            u8* message = (u8*)m->m_message;
+            u32 bufs = isPtr((u32)message) ? *(u32*)(message + 0x1D8) : 0;
+            if (!isPtr(mdl) || !isPtr(bufs) || *(u32*)((u8*)m + 0x10) <= GAMES_WINDOW) return;
+            float size = *(float*)(*(u32*)bufs + 0x28);
+            typedef void (*AttachFn)(MuMsg*, u32, u32 scnMdl, u32 node, float size);
+            ((AttachFn)0x800B8C90)(m, GAMES_WINDOW, mdl, 0, size);
+            WindowSetting* wp = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * GAMES_WINDOW);
+            const float* place = cssPlace();
+            wp->x1 = place[10];
+            wp->x2 = place[11];
+            s_gamesLineLook[0] = s_gamesLineLook[1] = -1.0f;
+            m->setAlignMode(GAMES_WINDOW, MuMsg::Align_Center);
+            m->setFontColor(GAMES_WINDOW, 0xFF, 0xFF, 0xFF, 0xFF);
+            s.gamesPrinted[0] = 1;   // not printed yet
+            s.gamesShown = true;
+        }
+        bool moved = false;
+        if (g_gamesLook[2] != s_gamesLineLook[0] || g_gamesLook[3] != s_gamesLineLook[1]) {
+            WindowSetting* wp = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * GAMES_WINDOW);
+            const float* place = cssPlace();
+            float mid = (s.windowY1 + s.windowY2) * 0.5f + place[12] + g_gamesLook[2];
+            wp->y1 = mid + GAMES_HALF * place[13];
+            wp->y2 = mid - GAMES_HALF * place[13];
+            wp->scaleX = wp->scaleY = g_gamesLook[3] * place[13];
+            s_gamesLineLook[0] = g_gamesLook[2];
+            s_gamesLineLook[1] = g_gamesLook[3];
+            moved = true;
+        }
+        if (!moved && strcmp(line, s.gamesPrinted) == 0) return;
+        m->printf(GAMES_WINDOW, "%s", line);
+        strncpy(s.gamesPrinted, line, sizeof(s.gamesPrinted) - 1);
+        PPOM::g_block.debug.scratch[12] |= 0x40000000u;   // tests: the games line was printed
+    }
+
+    static void tickGames()
+    {
+        const bool queue = queueCss();
+        if (queue) {
+            if (s.gamesFrames > 0) {
+                s.gamesFrames--;
+            } else {
+                u8 ask = PPOM::SG_ASK;
+                PPOM::post(PPOM::CMD_SEARCH_GAMES, &ask, 1);
+                s.gamesFrames = 60;
+            }
+        }
+        const bool show = queue && s.gamesCount > 1 && !CodeEntry::active();
+        // Not while a search runs: it plays the games it started with.
+        GamesButton::tick(show, s.phase == PH_IDLE, s.gamesCount, s.gamesOnly != 0);
+        if (GamesButton::pressed() && show && s.phase == PH_IDLE) {
+            s.gamesOnly = s.gamesOnly ? 0 : 1;   // (shown at once; Dolphin's answer follows)
+            u8 action = s.gamesOnly ? PPOM::SG_THIS_ONLY : PPOM::SG_LIST;
+            PPOM::post(PPOM::CMD_SEARCH_GAMES, &action, 1);
+            s.gamesFrames = 30;
+            playSE(SE_DECIDE_CSS);
+        }
+        showGamesLine();
+    }
+
     // Ranked: GET_RANK once a second on the CSS, so the rating appears as soon as Dolphin has it
     // and the change shows up once the server has rated a finished set.
     static void pollRank()
@@ -2815,6 +2954,20 @@ namespace OnlineMenu {
         // Responses to different commands share the one slot: route them by command.
         if (r->cmd == PPOM::CMD_FETCH_CODE_SUGGESTION) {
             CodeEntry::onSuggestion(*r);
+            return;
+        }
+        if (r->cmd == PPOM::CMD_SEARCH_GAMES) {
+            const PPOM::SearchGamesInfo& g = *(const PPOM::SearchGamesInfo*)r->payload;
+            if (r->status != 0) {
+                s.gamesCount = 0;   // (a Dolphin before it: no list)
+                return;
+            }
+            s.gamesCount = g.count;
+            s.gamesOnly = g.only;
+            memcpy(s.gamesOwn, g.own, sizeof(s.gamesOwn));
+            s.gamesOwn[sizeof(s.gamesOwn) - 1] = 0;
+            memcpy(s.gamesNames, g.names, sizeof(s.gamesNames));
+            s.gamesNames[sizeof(s.gamesNames) - 1] = 0;
             return;
         }
         if (r->cmd == PPOM::CMD_GET_RANK) {
@@ -4488,7 +4641,14 @@ namespace OnlineMenu {
             const char* mode = s.mode == PPOM::MODE_RANKED ? "RANKED" :
                                s.mode == PPOM::MODE_TWOS   ? "2V2" :
                                                              "UNRANKED";
-            char banner[sizeof(s.status) + 48];
+            // A search of several games names them too (docs/design/game-switch.md §4.1):
+            // "RANKED (Project+, Cobalt X) - Searching for opponent - Hold START to cancel".
+            char modeGames[sizeof(s.gamesNames) + 16];
+            if (severalGames()) {
+                sprintf(modeGames, "%s (%s)", mode, s.gamesNames);
+                mode = modeGames;
+            }
+            char banner[sizeof(s.status) + sizeof(modeGames) + 48];
             if (s.phase == PH_SEARCHING || s.phase == PH_CONNECTING)
                 sprintf(banner, "%s - %s - Hold START to cancel", mode, s.status);
             else
@@ -5061,6 +5221,7 @@ namespace OnlineMenu {
             leaveCss(1);
             PPOM::g_block.debug.scratch[5] |= 0x200000;   // tests: the CSS built again for the four
         }
+        tickGames();
         if (CodeEntry::active()) {
             CodeEntry::tick(pressed & BTN_START);
         } else if (roomCss()) {
@@ -5140,7 +5301,8 @@ namespace OnlineMenu {
               Online::msbinLineContains(msbin, (int)line, "beat 'em up"))) {
             return NULL;
         }
-        if (msg != s.cssMsg || window != s.cssWindow) s.haveWindow = s.ownShown = s.roomBtnsShown = false;   // a new CSS
+        if (msg != s.cssMsg || window != s.cssWindow)
+            s.haveWindow = s.ownShown = s.roomBtnsShown = s.gamesShown = false;   // a new CSS
         s.cssMsg = msg;
         s.cssWindow = window;
         s.statusDirty = true;   // re-printed by the next tick with our colour

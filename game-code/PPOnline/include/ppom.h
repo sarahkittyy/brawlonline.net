@@ -86,6 +86,20 @@ namespace PPOM {
         CMD_RULESETS = 0xD1,      // v6: the Ruleset line's list, answered with RulesetList
         CMD_SPECIAL_ASSETS = 0xD2,  // v9: the Special Versus box's models, SpecialAssetsRequest
         CMD_MENU_ARCHIVE = 0xD3,    // the rules menu's archive (room_rules.cpp), SpecialAssetsRequest
+        CMD_SEARCH_GAMES = 0xD4,    // the games of an Unranked / Ranked search, SearchGamesInfo
+    };
+
+    // CMD_SEARCH_GAMES (docs/design/game-switch.md §4.6; Dolphin's Online/SearchGames.h): the games
+    // an Unranked or Ranked search plays, the launcher's list, which the player can cut to this game
+    // only with the character select's games button. Request {u8 action}: SG_ASK, or the button's
+    // SG_THIS_ONLY / SG_LIST. A Dolphin before it answers status 0xFF: no list.
+    enum SearchGamesAction { SG_ASK = 0, SG_THIS_ONLY = 1, SG_LIST = 2 };
+    struct SearchGamesInfo {
+        u8 count;         // the list's games, this one included (1: none other)
+        u8 only;          // 1: this game only
+        u8 _pad[2];
+        char own[32];     // this game's name (UTF-8, NUL ended)
+        char names[200];  // every game of the list, this one first, ", " between
     };
 
     // CMD_SPECIAL_ASSETS (v9, docs/design/special-rules.md §5): the game's buffer for the box's

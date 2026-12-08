@@ -27,6 +27,7 @@
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Engine.h"
 #include "BrawlOnline/Online/GameBuild.h"
+#include "BrawlOnline/Online/SearchGames.h"
 #include "BrawlOnline/Online/Ipv6.h"
 #include "BrawlOnline/Online/Timeouts.h"
 #include "BrawlOnline/Online/User.h"
@@ -922,6 +923,20 @@ void Matchmaking::StartMatchmaking()
       search["after"] = picojson::value(m_search_settings.after);
     }
   }
+  // A search of several games (Online/SearchGames.h, docs/design/game-switch.md §4.2): the other
+  // games of the launcher's list, unless the player chose this game only on the character select.
+  if (m_search_settings.mode == Mode::Unranked || m_search_settings.mode == Mode::Ranked)
+  {
+    const std::vector<std::string> keys = SearchGames::TicketGames(GameBuild::Key());
+    if (!keys.empty())
+    {
+      picojson::array games;
+      for (const std::string& key : keys)
+        games.emplace_back(key);
+      search["games"] = picojson::value(std::move(games));
+      INFO_LOG_FMT(NETPLAY, "[Matchmaking] Searching {} more game(s): {}", keys.size(), fmt::join(keys, ", "));
+    }
+  }
   picojson::object request;
   request["type"] = picojson::value(CREATE_TICKET);
   request["user"] = picojson::value(std::move(user));
@@ -1126,6 +1141,21 @@ void Matchmaking::HandleMatchmaking()
     ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Received error from server for get ticket: {}", err);
     m_state = State::ErrorEncountered;
     SetError(ErrorSource::GetTicket, err);
+    return;
+  }
+
+  // A search of several games found its opponent in another game (docs/design/game-switch.md
+  // §4.2): mm holds the two for each other there. The switch to that game is not built yet: the
+  // search ends saying where.
+  if (const auto play_in = get_resp.find("playIn");
+      play_in != get_resp.end() && play_in->second.is<picojson::object>())
+  {
+    const auto& p = play_in->second.get<picojson::object>();
+    const std::string name = GetStr(p, "name");
+    NOTICE_LOG_FMT(NETPLAY, "[Matchmaking] Opponent {} found in {} ({})", GetStr(p, "opponentCode"), name,
+                   GetStr(p, "game"));
+    m_state = State::ErrorEncountered;
+    SetError(ErrorSource::GetTicket, fmt::format("Opponent found in {}", name.empty() ? "another game" : name));
     return;
   }
 

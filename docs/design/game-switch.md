@@ -127,13 +127,29 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 - WAITING / ROOM in the rating box; the mode and games in the header and the training room's banner; the
   character placed after a switch; the games toggle (4.6).
 
-### 4.6 Which games a search from the game's own menus covers (proposed)
+### 4.6 Which games a search from the game's own menus covers (decided 2026-12-08)
 
 - Dolphin keeps the session's list: Play with several games sets it to those, a Launch of one game to that game
   only. Every later search in that Dolphin (search again, out to the menus and back, after a Ranked set) uses it: it
   never resets without the player seeing it.
 - The Unranked / Ranked character select always shows it (the header), and one button switches between "this game
   only" and the list. Ticking games in the launcher while Dolphin is open changes the list.
+- **Built (2026-12-08, game and Dolphin; the launcher does not write the file yet):**
+  - `<User>/Online/search-games.json` `{version 1, games: [{key, name}], onlyThis}`: the launcher's list (core
+    `Online/SearchGames`), read again at most once a second; the running game is always searched (matched by the
+    key's folder), the others go into Unranked / Ranked tickets' `search.games` unless `onlyThis`.
+  - PPOM `CMD_SEARCH_GAMES` (0xD4): the plugin asks once a second on the Unranked / Ranked character select (not a
+    room's, a replay's or a paired search's); the answer is the count, `onlyThis`, this game's name and all names.
+    A Dolphin before it answers "unsupported": nothing shows.
+  - With more than one game: WAITING / ROOM in the own window (where Ranked shows the rating), the games line
+    ("Ranked: Project+, Cobalt X, REX"; "Ranked: Project+ only") under Brawl's READY TO FIGHT banner, and the games
+    button where a room's PUBLIC is (rules_button.cpp, a copy of ITEM: "3 GAMES" / "1 GAME"). A press sends
+    SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Not on a CSS
+    without Brawl's online art (REX's word buttons): no games button there yet.
+  - `get-ticket-resp` `playIn` ends the search with "Opponent found in <game>" until the switch is built.
+  - `g_gamesLook` (online_menu.cpp): WAITING / ROOM's scale and nudge, the line's place and scale, so tests can try
+    looks without a build. Test: harness/tests/test_search_games.py (screenshots in
+    run/artifacts/game-bridge/search-games/).
 
 ### 4.7 EmissaryRecomp
 

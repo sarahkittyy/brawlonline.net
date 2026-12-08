@@ -71,6 +71,9 @@ struct ButtonDebug {
 // FFA (STAGE), both one button's width to the left.
 extern "C" ButtonDebug g_rulesButton = {0, 0, 0, {0, 0, 0, 0}, {-5.3f, 0.0f, 0.0f}};
 extern "C" ButtonDebug g_sitOutButton = {0, 0, 0, {0, 0, 0, 0}, {-5.3f, -2.5f, 0.0f}};
+// The Unranked / Ranked CSS's games button (docs/design/game-switch.md §4.6): where the room's
+// PUBLIC is, ITEM's own place (that CSS shows no ITEM).
+extern "C" ButtonDebug g_gamesButton = {0, 0, 0, {0, 0, 0, 0}, {0.0f, 0.0f, 0.0f}};
 // The room's PUBLIC and FFA buttons where a hand finds them (left, right, top, bottom in hand
 // units; ITEM's and STAGE's colL / colR, or the text buttons' rects), for tests.
 extern "C" __attribute__((used)) float g_headerRects[2][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}};
@@ -80,7 +83,8 @@ namespace {
     bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
 
     // Hand button numbers Brawl does not use: its table has 2-0x1A, the panels 0x1B-0x26.
-    const int BUTTON_RULES = 0x30, BUTTON_SIT_OUT = 0x31;
+    const int BUTTON_RULES = 0x30, BUTTON_SIT_OUT = 0x31, BUTTON_GAMES = 0x32;
+    const int BUTTONS = 3;
     const int BRAWL_RULES = 4;                // Brawl's own (buttonProcInAllArea: openRules, text+0x7C34)
     // muSelCharTask's ITEM and STAGE (MenSelchrState0005 / 0006: P+ v3.2's +0x420 / +0x424, found by
     // name as their offsets differ between builds, Build::cssModel).
@@ -123,12 +127,18 @@ namespace {
         bool lit;          // its highlight playing
         u8* label[2][2];   // our TEX0s (32-byte aligned): [state][grey]
         u32 fromWord;      // the label image the model had when it was made
+        u32 oldWords[4];   // labels of words it showed before (GAMES' count changed): pointLabel
+                           // moves the model off them
     };
-    Button s_buttons[2] = {
+    // GAMES' two words: the list's count ("3 GAMES") and this game only.
+    char s_gamesWords[2][12] = {"GAMES", "1 GAME"};
+    Button s_buttons[BUTTONS] = {
         {BUTTON_RULES, {"RULES", "RULES"}, &g_rulesButton, NULL, NULL, false, true, false, true, false, false,
          {{NULL, NULL}, {NULL, NULL}}, 0},
         {BUTTON_SIT_OUT, {"SIT OUT", "PLAY"}, &g_sitOutButton, NULL, NULL, false, true, false, true, false, false,
          {{NULL, NULL}, {NULL, NULL}}, 0},
+        {BUTTON_GAMES, {s_gamesWords[0], s_gamesWords[1]}, &g_gamesButton, NULL, NULL, false, true, false, true, false,
+         false, {{NULL, NULL}, {NULL, NULL}}, 0},
     };
     HitFn s_origHit = NULL;
     DtorFn s_origDtor = NULL;
@@ -202,8 +212,11 @@ namespace {
         u8* bound = Labels::boundTexture(mdl, LABEL_TEX);
         u32 to = imageWord(want);
         // What the model may point at now: the game's label, or any of ours.
-        u32 from[6] = {b.fromWord, bound ? imageWord(bound) : 0, 0, 0, 0, 0};
+        u32 from[10] = {b.fromWord, bound ? imageWord(bound) : 0, 0, 0, 0, 0, 0, 0, 0, 0};
         int n = 2;
+        for (int k = 0; k < 4; k++) {
+            if (b.oldWords[k]) from[n++] = b.oldWords[k];
+        }
         for (int st = 0; st < 2; st++) {
             for (int k = 0; k < 2; k++) {
                 if (b.label[st][k]) from[n++] = imageWord(b.label[st][k]);
@@ -266,7 +279,9 @@ namespace {
         float* pos = (float*)(b.obj + 0x3C);
         const float* want = b.dbg->place;
         float own[3];
-        if (ButtonArt::offset(task, b.id == BUTTON_RULES ? WordButtons::RULES : WordButtons::SIT_OUT, own)) want = own;
+        if (b.id != BUTTON_GAMES &&
+            ButtonArt::offset(task, b.id == BUTTON_RULES ? WordButtons::RULES : WordButtons::SIT_OUT, own))
+            want = own;
         if (pos[0] == want[0] && pos[1] == want[1] && pos[2] == want[2]) return;
         float p[3] = {want[0], want[1], want[2]};
         SET_POS(b.obj, p);
@@ -329,8 +344,10 @@ namespace {
         b.enabled = enabled;
         b.state = state;
         const int word = b.id == BUTTON_RULES ? WordButtons::RULES : WordButtons::SIT_OUT;
-        WordButtons::button(word, task, show, enabled, state, &b.dbg->made);
+        // (GAMES has no word in the bar: a CSS without Brawl's online art, REX, shows no games button)
+        if (b.id != BUTTON_GAMES) WordButtons::button(word, task, show, enabled, state, &b.dbg->made);
         if (!task) return;
+        if (b.id == BUTTON_GAMES && WordButtons::on(task)) return;
         if (ButtonArt::pending(task)) {
             // (Brawl's buttons on their way from the disc: nothing yet)
             for (int k = 0; k < 4; k++) b.dbg->rect[k] = 0.0f;
@@ -390,14 +407,25 @@ namespace {
             if (word) return word;
             return hit == BRAWL_RULES && live(rules, task) ? 0 : hit;
         }
+        // The games button (the Unranked / Ranked CSS, docs/design/game-switch.md §4.6) is drawn over
+        // the bar, where Brawl's own test finds something of its own: it is hit first.
+        Button& games = s_buttons[2];
+        if (games.obj && live(games, task)) {
+            float r[4];
+            GET_RECT(games.obj, r, "colL", "colR");
+            if (r[0] <= pos[0] && r[1] >= pos[0] && r[3] <= pos[1] && r[2] >= pos[1]) {
+                for (int k = 0; k < 4; k++) rect[k] = r[k];
+                return BUTTON_GAMES;
+            }
+        }
         // Brawl's ITEM and STAGE made from the disc's (button_art.h): drawn over what is under them.
         int art = ButtonArt::at(task, pos, rect);
         if (art) return art;
         if (hit == BRAWL_RULES && rules.obj && rules.task == task && rules.show) hit = 0;
         if (hit) return hit;
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < BUTTONS; i++) {
             Button& b = s_buttons[i];
-            if (!live(b, task)) continue;
+            if (!live(b, task) || !b.obj) continue;
             float r[4];
             GET_RECT(b.obj, r, "colL", "colR");
             if (r[0] <= pos[0] && r[1] >= pos[0] && r[3] <= pos[1] && r[2] >= pos[1]) {
@@ -415,7 +443,7 @@ namespace {
         WordButtons::taskGone(task);   // (the words are the CSS's)
         RoomCss::taskGone(task);   // (stamina's HP boxes: the areas' own STOCKS boxes they stood in for)
         RulesRebuild::taskGone(task);   // (the rules menu made for a CSS without one)
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < BUTTONS; i++) {
             Button& b = s_buttons[i];
             if (task && task == b.task && b.obj) {
                 // Deleted as the task deletes its own: the scene group (task+0x6C) is already
@@ -434,7 +462,7 @@ namespace {
 
 extern "C" void pponline_rulesPressed(u8* task, int id)
 {
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < BUTTONS; i++) {
         Button& b = s_buttons[i];
         if (b.id == id && live(b, task)) {
             b.pressed = true;
@@ -456,6 +484,8 @@ namespace RulesButton {
             "cmpwi 29, 0x30\n\t"   // BUTTON_RULES
             "beq 2f\n\t"
             "cmpwi 29, 0x31\n\t"   // BUTTON_SIT_OUT
+            "beq 2f\n\t"
+            "cmpwi 29, 0x32\n\t"   // BUTTON_GAMES
             "beq 2f\n\t"
             "cmpwi 29, 2\n\t"
             "lis 12, 0x8068\n\t"
@@ -483,7 +513,7 @@ namespace RulesButton {
 
     bool under(u8* task, const float* pos)
     {
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < BUTTONS; i++) {
             const Button& b = s_buttons[i];
             if (!b.obj || !live(b, task)) continue;
             float r[4];
@@ -497,8 +527,9 @@ namespace RulesButton {
     void forgetCopies()
     {
         ButtonArt::forgetCopies();
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < BUTTONS; i++) {
             for (int st = 0; st < 2; st++) s_buttons[i].label[st][0] = s_buttons[i].label[st][1] = NULL;
+            for (int k = 0; k < 4; k++) s_buttons[i].oldWords[k] = 0;
         }
     }
 
@@ -537,4 +568,34 @@ namespace SitOutButton {
         WordButtons::tick();
     }
     bool pressed() { return takePressed(s_buttons[1]); }
+}
+
+namespace GamesButton {
+    void tick(bool show, bool enabled, int count, bool onlyThis)
+    {
+        Button& b = s_buttons[2];
+        char want[12];
+        if (count < 2) count = 2;
+        if (count > 9) count = 9;
+        sprintf(want, "%d GAMES", count);
+        if (strcmp(want, s_gamesWords[0]) != 0) {
+            // Another count: the list's label drawn again (the model is moved off the old one).
+            strcpy(s_gamesWords[0], want);
+            for (int k = 0; k < 2; k++) {
+                if (!b.label[0][k]) continue;
+                for (int j = 0; j < 4; j++) {
+                    if (!b.oldWords[j]) {
+                        b.oldWords[j] = imageWord(b.label[0][k]);
+                        break;
+                    }
+                }
+                b.label[0][k] = NULL;
+            }
+            u8* task = cssTask();
+            u8* item = task && b.obj && task == b.task ? itemObj(task) : NULL;
+            if (isPtr((u32)item)) makeLabels(b, *(u8**)(item + 8));
+        }
+        tickButton(b, show, enabled, onlyThis);
+    }
+    bool pressed() { return takePressed(s_buttons[2]); }
 }

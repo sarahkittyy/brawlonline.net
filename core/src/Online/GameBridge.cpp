@@ -3,6 +3,7 @@
 
 #include "BrawlOnline/Online/GameBridge.h"
 #include "BrawlOnline/Online/GameBuild.h"
+#include "BrawlOnline/Online/SearchGames.h"
 
 #include <algorithm>
 #include <array>
@@ -346,6 +347,13 @@ constexpr u8 CMD_SPECIAL_ASSETS = 0xD2;
 // SpecialAssetsRequest, answered as CMD_SPECIAL_ASSETS ({state, written, pad[2], size}); a buffer
 // smaller than the archive is not written, and the size tells the game what to allocate.
 constexpr u8 CMD_MENU_ARCHIVE = 0xD3;
+// The games an Unranked / Ranked search plays (Online/SearchGames.h; docs/design/game-switch.md
+// §4.6), for the character select's games line and button. Request {action u8}: 0 ask, 1 this game
+// only, 2 the list's games. Answered {count u8 (the list's games, the running one included), only
+// u8, pad[2], own name[SG_NAME] (UTF-8, NUL ended), names[SG_NAMES] (all of them, ", " between)}.
+// A Dolphin before it answers STATUS_UNSUPPORTED: the game shows no list.
+constexpr u8 CMD_SEARCH_GAMES = 0xD4;
+constexpr u32 SG_OWN = 4, SG_NAME = 32, SG_NAMES_AT = SG_OWN + SG_NAME, SG_NAMES = 200;
 constexpr u32 RL_ENTRIES = 4, RL_ENTRY = 32, RL_CODE = 0, RL_NAME = 8, RL_NAME_LEN = 24;
 // RoomRequest payload: op, arg, arg2, pad, code u16[9]. RoomStatus: phase, error, localPort, pad,
 // serial u32, text u16[64].
@@ -1306,6 +1314,8 @@ const char* CmdName(u8 cmd)
     return "SPECIAL_ASSETS";
   case CMD_MENU_ARCHIVE:
     return "MENU_ARCHIVE";
+  case CMD_SEARCH_GAMES:
+    return "SEARCH_GAMES";
   default:
     return "?";
   }
@@ -1594,6 +1604,33 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
       r.summary = fmt::format("SPECIAL_ASSETS state={} size={}{}", static_cast<int>(state), size,
                               wrote ? " written" : "");
       request = fmt::format("SPECIAL_ASSETS {:08x} {}", addr, capacity);
+      response = r;
+      break;
+    }
+    case CMD_SEARCH_GAMES:
+    {
+      const u8 action = R8(guard, payload);
+      if (action == 1 || action == 2)
+        SearchGames::SetOnlyThis(action == 1);
+      size_t count = 0;
+      std::string own;
+      const std::string names = SearchGames::Names(GameBuild::Key(), &count, &own);
+      const bool only = SearchGames::Get().only_this;
+      Response r;
+      r.cmd = CMD_SEARCH_GAMES;
+      r.status = STATUS_OK;
+      r.payload[0] = static_cast<u8>(std::min<size_t>(count, 255));
+      r.payload[1] = only ? 1 : 0;
+      for (size_t i = 0; i < own.size() && i + 1 < SG_NAME; ++i)
+        r.payload[SG_OWN + i] = static_cast<u8>(own[i]);
+      // Cut at a whole character: the game prints it as UTF-8.
+      size_t n = std::min<size_t>(names.size(), SG_NAMES - 1);
+      while (n > 0 && n < names.size() && (static_cast<u8>(names[n]) & 0xC0) == 0x80)
+        --n;
+      for (size_t i = 0; i < n; ++i)
+        r.payload[SG_NAMES_AT + i] = static_cast<u8>(names[i]);
+      r.summary = fmt::format("SEARCH_GAMES {} ({}){}", names, count, only ? " this game only" : "");
+      request = fmt::format("SEARCH_GAMES {}", action);
       response = r;
       break;
     }

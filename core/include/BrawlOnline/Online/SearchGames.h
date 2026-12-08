@@ -1,0 +1,55 @@
+// Copyright 2026 Dolphin Emulator Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// The games an Unranked or Ranked search plays (docs/design/game-switch.md §4.6): the list the
+// launcher leaves for the game in <User>/Online/search-games.json, and the player's choice on the
+// character select between that list and this game only.
+//
+//   {"version": 1, "games": [{"key": "Cobalt:ee8a...", "name": "Cobalt X"}, ...], "onlyThis": false}
+//
+// The launcher writes it when Play starts a search of several games (those games) and when a
+// Launch starts one game (that game alone), and the game keeps it for every later search: search
+// again, out to the menus and back, after a Ranked set. The character select shows it, and its
+// games button switches between the list and this game only (`onlyThis`, written back to the file
+// so the launcher shows the same). The running game is always searched; the list's other games go
+// into the ticket's `search.games` (mm, game-switch.md §4.2).
+
+#pragma once
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace Online::SearchGames
+{
+struct Game
+{
+  std::string key;   // the build's key (Online/GameBuild.h: "<folder>:<hash>")
+  std::string name;  // what the player reads ("Cobalt X")
+};
+
+struct List
+{
+  std::vector<Game> games;  // the launcher's list, in its order
+  bool only_this = false;   // the player chose this game only
+};
+
+// The list as the file has it now (read again at most once a second). Any thread.
+List Get();
+
+// The keys of the list's games but the running one (`running`: GameBuild::Key(); a game is the
+// running one when its folder, the key's part before ':', is the same), none with only_this: what
+// a ticket names in `search.games`. Any thread.
+std::vector<std::string> TicketGames(std::string_view running);
+
+// What the character select shows: the list's games with the running one first (its name from the
+// list, else its folder), joined with ", ", whatever only_this is; their count; and the running
+// one's name alone (`own`). Any thread.
+std::string Names(std::string_view running, size_t* count, std::string* own);
+
+// The games button: this game only, or the list. Written to the file at once. Any thread.
+void SetOnlyThis(bool only_this);
+
+// For tests: the file's path.
+std::string FilePath();
+}  // namespace Online::SearchGames

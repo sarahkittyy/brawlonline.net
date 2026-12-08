@@ -313,6 +313,8 @@ What the launcher shows (suggested): `accepted`: "Creating a room in your game."
 
 `"paired": true` (2026-12-08, with `"unranked"` or `"ranked"`; ignored with `"twos"`) says a launcher search of several games found the opponent (`docs/design/every-game.md` §6, mm holds the two for each other): LOCAL `directNumber` gets bit 0x80 (`QUEUE_PAIRED`), and the game's search on that CSS waits on the CSS instead of the waiting room (training); on Ranked's it starts by itself once a character is placed. Absent or `false`: the plain request. A Dolphin before it ignores the field (a plain request).
 
+**`search-games.json`**, launcher ↔ game (2026-12-08, docs/design/game-switch.md §4.6): the games an Unranked or Ranked search plays, `{"version": 1, "games": [{"key": "Cobalt:…", "name": "Cobalt X"}], "onlyThis": false}`. The launcher writes the list; the game reads it for every search and writes `onlyThis` back when the player presses the character select's games button. Not deleted after reading: the game keeps using it.
+
 **`game-status.json`**, game → launcher, written atomically by Dolphin on every change and at least every 5 s:
 
 ```json
