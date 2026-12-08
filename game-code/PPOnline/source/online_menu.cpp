@@ -1281,6 +1281,9 @@ namespace OnlineMenu {
     // colour it put on P1's line. The offline CSSs read the same record and lines, and come up as
     // without it.
     static bool s_selKept;
+    static int s_switchKind = -1;   // a game switch's character to place (launcherKind), -1 none
+    // Tests (harness/tests/test_search_games.py): the CSS id + 1 a game switch placed, 0x100 none.
+    extern "C" u32 g_switchPlaced = 0;
     static u8 s_selKeep[4];
     static int s_restoredColour = -2;
 
@@ -1297,7 +1300,23 @@ namespace OnlineMenu {
         u8* sel = *(u8**)(gg + 0x10);
         u8* rec = sel + 0xB8 + slot * 0x5C;
 
-        const PPOM::CssPick& pick = PPOM::g_block.local.cssPicks[pad];
+        PPOM::CssPick pick = PPOM::g_block.local.cssPicks[pad];
+        // After a game switch: the character the player locked in before it, where this game's
+        // roster has it (by character, not slot: the slots differ between builds); none if it has
+        // not. Its colour if the pad's own pick is that character, else the first. Once.
+        if (s_switchKind >= 0) {
+            int want = -1;
+            for (int c = 0; c < Build::CSS_IDS && want < 0; c++) {
+                if (c == Build::CSS_NONE || c == Build::CSS_RANDOM) continue;
+                if (charKindOf(c) == (u8)s_switchKind && Build::rosterHas(task, plainCss(c))) want = c;
+            }
+            const bool same = pick.present == 1 && pick.css == want;
+            pick.present = 1;
+            pick.css = want >= 0 ? (u8)want : (u8)Build::CSS_NONE;
+            if (!same) pick.costume = 0;
+            s_switchKind = -1;
+            g_switchPlaced = want >= 0 ? want + 1 : 0x100;   // tests: the character placed (css + 1), or none
+        }
         u8& coin = sel[0x0A + slot * 4];
         if (!s_selKept) {
             s_selKeep[0] = coin;
@@ -4478,7 +4497,8 @@ namespace OnlineMenu {
         if (!launcherInviteNoPrefix()) return -1;
         const u16 n = PPOM::g_block.local.directNumber;
         if (n == PPOM::QUEUE_PLAYBACK) return QUEUE_PLAYBACK;
-        const u16 q = n & ~(u16)PPOM::QUEUE_PAIRED;
+        // (the high byte: a game switch's character, launcherKind)
+        const u16 q = n & 0xFF & ~(u16)PPOM::QUEUE_PAIRED;
         if ((n & PPOM::QUEUE_PAIRED) && q != PPOM::QUEUE_UNRANKED && q != PPOM::QUEUE_RANKED) return -1;
         return q == PPOM::QUEUE_UNRANKED ? PPOM::MODE_UNRANKED :
                q == PPOM::QUEUE_RANKED   ? PPOM::MODE_RANKED :
@@ -4489,6 +4509,14 @@ namespace OnlineMenu {
     static bool launcherPaired()
     {
         return launcherInviteNoPrefix() && (PPOM::g_block.local.directNumber & PPOM::QUEUE_PAIRED);
+    }
+    // A game switch's paired Play (Dolphin's Rooms::QueueSelf, docs/design/game-switch.md §4.3):
+    // the character the player last locked in, in the game before the switch (gmCharacterKind),
+    // in directNumber's high byte + 1; -1 none.
+    static int launcherKind()
+    {
+        if (!launcherPaired()) return -1;
+        return (int)(PPOM::g_block.local.directNumber >> 8) - 1;
     }
 
     // A replay: the CSS of the mode it was played in (SESSION's), which then starts its match.
@@ -4558,6 +4586,7 @@ namespace OnlineMenu {
             if (!decideOnlineCss()) return;
             enterLauncherMode(mode);
             s.paired = queue >= 0 && launcherPaired();
+            s_switchKind = queue >= 0 ? launcherKind() : -1;
             s_directSeen = j;
             s_jumpPage = NULL;
             PPOM::g_block.debug.scratch[9] += 0x1000000;   // tests: launcher Direct invites / Plays taken
@@ -4572,11 +4601,13 @@ namespace OnlineMenu {
             if (s.mode == mode && !room && mode != PPOM::MODE_TWOS) {
                 if (mode == PPOM::MODE_DIRECT) presetCode();   // already on Direct's CSS: only the code changes
                 s.paired = queue >= 0 && launcherPaired();
+                s_switchKind = queue >= 0 ? launcherKind() : -1;
                 return;
             }
             // A room's CSS: Dolphin has left the room; its panels go with the CSS built again.
             enterLauncherMode(mode);
             s.paired = queue >= 0 && launcherPaired();
+            s_switchKind = queue >= 0 ? launcherKind() : -1;
             if (room && mode != PPOM::MODE_TWOS) RoomCss::releaseRecords();
             if (mode == PPOM::MODE_TWOS) s.roomReload = true;   // the party's panels
             leaveCss(1);   // OnlineMatch: no match armed -> back to the CSS (restoreCss)

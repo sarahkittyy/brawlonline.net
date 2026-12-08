@@ -108,6 +108,10 @@ void SetEnabled(bool enabled);
 // Whether FIND_OPPONENT hands the connected match to the session backend (default true).
 void SetHandOff(bool hand_off);
 
+// The character (gmCharacterKind) of the player's last lock-in, 0xFF none: a game switch places it
+// on the new game's character select (docs/design/game-switch.md §4.3). Any thread.
+u8 LastLockKind();
+
 // For the harness (`game_bridge_status`).
 picojson::object Status();
 }  // namespace Online::GameBridge

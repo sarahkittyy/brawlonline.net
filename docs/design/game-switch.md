@@ -113,6 +113,29 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   boot file, snapshot), with the fade and name card, then that game's character select as a paired search
   (QUEUE_PAIRED) with the character placed. Qt Dolphin and NoGUI; the window title and Discord activity follow.
 - No snapshot: the loading card and a boot of that game in the open window.
+- **Built (2026-12-08, Dolphin and the shared core; tested with two Dolphins and mm):**
+  - Snapshots are made by the player's own Dolphin, not a separate maker (the release has no DolphinNoGUI): the
+    first time a build sits idle at its menus for 2 s outside any session (GameBridge -> Engine::AtMenus ->
+    Online/GameSwitch AtMenus), State::SaveAs into `<User>/Online/game-switch/<key>.sav`, with `<key>.json`:
+    the fingerprint (Dolphin's revision, the key, the SD card's size and time, the Brawl save's newest time) and
+    the launcher-Play counter of then (`directSeq`). A build never run in this Dolphin has none: the fallback.
+  - `playIn` (Matchmaking): the list's entry for that key (its card and boot file) -> Engine::SwitchGame ->
+    GameSwitch::SwitchToKept: the card fades in (150 ms), the switch, the counter put back before the new game's
+    first frame (else the game in the snapshot took the last Play, unpaired, and built its CSS before the
+    paired one came), then Rooms::QueueSelf: the paired Play of the mode, the character of the last lock-in
+    (GameBridge::LastLockKind) in LOCAL.directNumber's high byte. The plugin places that character where this
+    build's roster has it (by character kind, the slots differ between builds; none if it has not).
+  - The card (OnScreenUI): black over the picture with the game's name, held until Rooms sees the online CSS (at
+    most 4 s after the switch), faded out over 300 ms. Harness screenshots do not show Dolphin's on-screen layer.
+  - No snapshot or no card/boot in the list: game-status.json `switchTo` {game, name, mode, at} for the launcher
+    to start that build with the paired Play, and the search ends with "Opponent found in <game>." / "Starting
+    it..." (new strings, for review).
+  - game-status.json `search` {mode, games, startedAt} while an Unranked / Ranked search runs, for the launcher's
+    queue box.
+  - Test: harness/tests/test_search_games.py test_a_match_in_another_game_switches_to_it (PPHARNESS_SG_COBALT, a
+    Cobalt card with this plugin; PPHARNESS_SG_COBALT_BOOT): A runs Cobalt once (snapshot kept), then Project+ with
+    the list Project+ and Cobalt; B searches Cobalt alone; A's search is paired in Cobalt, A switches in 139-175 ms,
+    lands on Cobalt's Unranked CSS paired with its Fox placed, START, the match runs on both (nothing lost).
 
 ### 4.4 Launcher
 

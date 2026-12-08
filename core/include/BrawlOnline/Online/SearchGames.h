@@ -5,7 +5,11 @@
 // launcher leaves for the game in <User>/Online/search-games.json, and the player's choice on the
 // character select between that list and this game only.
 //
-//   {"version": 1, "games": [{"key": "Cobalt:ee8a...", "name": "Cobalt X"}, ...], "onlyThis": false}
+//   {"version": 1, "games": [{"key": "Cobalt:ee8a...", "name": "Cobalt X", "card": "C:/.../sd.raw",
+//                             "boot": "C:/.../Cobalt Launcher.dol"}, ...], "onlyThis": false}
+//
+// `card` and `boot` (the build's SD card image and the file Dolphin boots it from) let the game
+// switch to that build when a match is found there (docs/design/game-switch.md §4.3).
 //
 // The launcher writes it when Play starts a search of several games (those games) and when a
 // Launch starts one game (that game alone), and the game keeps it for every later search: search
@@ -16,6 +20,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +31,8 @@ struct Game
 {
   std::string key;   // the build's key (Online/GameBuild.h: "<folder>:<hash>")
   std::string name;  // what the player reads ("Cobalt X")
+  std::string card;  // its SD card image ("" not given)
+  std::string boot;  // the file it boots from ("" not given)
 };
 
 struct List
@@ -49,6 +56,9 @@ std::string Names(std::string_view running, size_t* count, std::string* own);
 
 // The games button: this game only, or the list. Written to the file at once. Any thread.
 void SetOnlyThis(bool only_this);
+
+// The list's entry with this key (as a ticket named it, so as mm's `playIn` names it back).
+std::optional<Game> Find(std::string_view key);
 
 // For tests: the file's path.
 std::string FilePath();

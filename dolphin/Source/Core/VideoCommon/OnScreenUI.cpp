@@ -18,6 +18,7 @@
 #include "Core/Config/NetplaySettings.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/Movie.h"
+#include "Core/Online/GameSwitch.h"
 #include "Core/System.h"
 #include "InputCommon/GCAdapter.h"
 
@@ -370,6 +371,22 @@ void OnScreenUI::DrawDebugText()
   BrawlOnline::UI::InputDisplay::Display(m_backbuffer_scale);
   OnlineChatUI::Display(m_backbuffer_scale);
   ReplayOverlayUI::Display(m_backbuffer_scale);
+
+  // A game switch's card (Online/GameSwitch.h; docs/design/game-switch.md §4.1): black over the
+  // whole picture with the game's name, from before the switch until the new game is on its
+  // character select.
+  if (const Online::GameSwitch::Card card = Online::GameSwitch::GetCard(); card.alpha > 0.0f)
+  {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    const auto a = static_cast<int>(card.alpha * 255.0f);
+    dl->AddRectFilled(ImVec2(0, 0), size, IM_COL32(0, 0, 0, a));
+    ImFont* font = ImGui::GetFont();
+    const float px = size.y * 0.07f;
+    const ImVec2 text = font->CalcTextSizeA(px, size.x, 0.0f, card.name.c_str());
+    dl->AddText(font, px, ImVec2((size.x - text.x) * 0.5f, (size.y - text.y) * 0.5f),
+                IM_COL32(255, 255, 255, a), card.name.c_str());
+  }
 
   if (g_ActiveConfig.bOverlayProjStats)
     g_stats.DisplayProj();

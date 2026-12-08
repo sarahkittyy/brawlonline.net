@@ -226,6 +226,21 @@ public:
   // whether it paced there (the session then reads the local controller again after it); false for
   // an engine that paces its loop top itself (EmissaryRecomp's RunLoop, before the session's hook).
   virtual bool PaceLoopTop() { return false; }
+
+  // ---- A search of several games (docs/design/game-switch.md §4.3) ----
+
+  // mm found the opponent in another build of the game (its `key`; `name` what the player reads):
+  // become it, from the snapshot of it this engine kept at its menus (AtMenus), with its SD card
+  // and boot file. True: the running game is that build now, at its menus. False: no usable
+  // snapshot, nothing changed (the launcher starts that build instead). Not on the game's thread.
+  virtual bool SwitchGame(const std::string& /*key*/, const std::string& /*name*/, const std::string& /*card*/,
+                          const std::string& /*boot*/)
+  {
+    return false;
+  }
+  // The running game (build `key`) sits idle at its menus, outside any session: the engine may
+  // keep a snapshot of it for a later SwitchGame. On the game's thread, at the frame's end.
+  virtual void AtMenus(const std::string& /*key*/) {}
 };
 
 // The process's engine (Dolphin registers its own at start-up; EmissaryRecomp its own).

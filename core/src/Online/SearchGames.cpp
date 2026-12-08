@@ -21,6 +21,7 @@ constexpr auto REREAD = std::chrono::seconds(1);
 constexpr size_t MAX_GAMES = 9;        // the running one and mm's 8 others
 constexpr size_t MAX_KEY = 96;         // as mm's games::MAX_KEY_LEN
 constexpr size_t MAX_NAME = 32;
+constexpr size_t MAX_PATH_LEN = 1024;
 
 std::mutex s_mutex;
 List s_list;                    // (under s_mutex)
@@ -80,6 +81,12 @@ List Read()
     Game game{Clean(key->second.get<std::string>(), MAX_KEY), ""};
     if (name != go.end() && name->second.is<std::string>())
       game.name = Clean(name->second.get<std::string>(), MAX_NAME);
+    for (const auto& [field, out] : {std::pair{"card", &game.card}, std::pair{"boot", &game.boot}})
+    {
+      const auto it = go.find(field);
+      if (it != go.end() && it->second.is<std::string>())
+        *out = Clean(it->second.get<std::string>(), MAX_PATH_LEN);
+    }
     if (game.key.empty() || game.key.find(':') == std::string::npos)
       continue;
     if (game.name.empty())
@@ -97,6 +104,10 @@ void Write(const List& list)
     picojson::object o;
     o["key"] = picojson::value(g.key);
     o["name"] = picojson::value(g.name);
+    if (!g.card.empty())
+      o["card"] = picojson::value(g.card);
+    if (!g.boot.empty())
+      o["boot"] = picojson::value(g.boot);
     games.emplace_back(std::move(o));
   }
   picojson::object root;
@@ -165,6 +176,16 @@ std::string Names(std::string_view running, size_t* count, std::string* own)
   if (own)
     *own = mine;
   return out;
+}
+
+std::optional<Game> Find(std::string_view key)
+{
+  for (const Game& g : Get().games)
+  {
+    if (g.key == key)
+      return g;
+  }
+  return std::nullopt;
 }
 
 void SetOnlyThis(bool only_this)

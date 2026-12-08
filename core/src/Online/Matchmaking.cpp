@@ -28,6 +28,8 @@
 #include "BrawlOnline/Engine.h"
 #include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/SearchGames.h"
+#include "BrawlOnline/Online/GameBridge.h"
+#include "BrawlOnline/Online/Rooms.h"
 #include "BrawlOnline/Online/Ipv6.h"
 #include "BrawlOnline/Online/Timeouts.h"
 #include "BrawlOnline/Online/User.h"
@@ -1145,17 +1147,32 @@ void Matchmaking::HandleMatchmaking()
   }
 
   // A search of several games found its opponent in another game (docs/design/game-switch.md
-  // §4.2): mm holds the two for each other there. The switch to that game is not built yet: the
-  // search ends saying where.
+  // §4.2, §4.3): mm holds the two for each other there. The engine becomes that game from the
+  // snapshot it kept of it (its card and boot file from the launcher's list), and the new game goes
+  // to this mode's character select with its search paired, the character last locked in placed.
+  // No snapshot: the launcher starts that game (game-status `switchTo`).
   if (const auto play_in = get_resp.find("playIn");
       play_in != get_resp.end() && play_in->second.is<picojson::object>())
   {
     const auto& p = play_in->second.get<picojson::object>();
-    const std::string name = GetStr(p, "name");
-    NOTICE_LOG_FMT(NETPLAY, "[Matchmaking] Opponent {} found in {} ({})", GetStr(p, "opponentCode"), name,
-                   GetStr(p, "game"));
+    const std::string key = GetStr(p, "game");
+    std::string name = GetStr(p, "name");
+    if (name.empty())
+      name = "another game";
+    const std::string mode = m_search_settings.mode == Mode::Ranked ? "ranked" : "unranked";
+    NOTICE_LOG_FMT(NETPLAY, "[Matchmaking] Opponent {} found in {} ({})", GetStr(p, "opponentCode"), name, key);
+    const std::optional<SearchGames::Game> game = SearchGames::Find(key);
+    const bool switched = game && !game->card.empty() && !game->boot.empty() &&
+                          BrawlOnline::GetEngine().SwitchGame(key, name, game->card, game->boot);
     m_state = State::ErrorEncountered;
-    SetError(ErrorSource::GetTicket, fmt::format("Opponent found in {}", name.empty() ? "another game" : name));
+    if (switched)
+    {
+      Rooms::QueueSelf(mode, GameBridge::LastLockKind());
+      SetError(ErrorSource::GetTicket, fmt::format("Switched to {}", name));
+      return;
+    }
+    Rooms::AskLauncherSwitch(key, name, mode);
+    SetError(ErrorSource::GetTicket, fmt::format("Opponent found in {}.\nStarting it...", name));
     return;
   }
 

@@ -35,6 +35,7 @@
 #include "BrawlOnline/Online/Matchmaking.h"
 #include "Core/Online/ModsRoom.h"
 #include "BrawlOnline/Online/OnlineClient.h"
+#include "BrawlOnline/Online/SearchGames.h"
 #include "BrawlOnline/Online/Ranked.h"
 #include "BrawlOnline/Online/RoomWatch.h"
 #include "Core/Online/SpeedCheck.h"
@@ -166,6 +167,7 @@ struct Launch
   std::string ruleset;    // Create: the launcher box's ruleset code (normalised), "" none
   bool is_public = true;  // Create: false for a private room ("public": false)
   bool paired = false;    // Queue: a launcher search found the opponent ("paired": true)
+  u8 char_kind = 0xFF;    // Queue from QueueSelf: the character to place (0xFF none)
   s64 created_ms = 0;     // its createdAt
   bool answered = false;  // "accepted" already (held during the game's boot)
 };
@@ -247,6 +249,7 @@ struct State
   // and no code: 1 Unranked, 2 Ranked, 0 a Direct invite (LOCAL.directNumber, zero prefix);
   // DIRECT_QUEUE_PAIRED added when a launcher search found the opponent ("paired": true).
   u8 direct_queue = 0;
+  u8 direct_kind = 0;   // QueueSelf's character (kind + 1)
   u8 create_seq = 0;        // bumped on an accepted launcher create (LOCAL.roomCreate)
   // A launcher create from a room: room-leave goes out right before the pending create (the
   // outbox would send it after, and leave the new room).
@@ -260,6 +263,11 @@ struct State
   picojson::value last_request;  // null or {id, result, message}
   std::string delay_request;     // the id of the last input-delay.json taken
   std::string status_written;
+  // A search of several games (docs/design/game-switch.md §4.4): when the running search started
+  // (game-status `search`, "" none), and the build a match was found in that this Dolphin could not
+  // switch to by itself (game-status `switchTo`, null none): the launcher starts it.
+  std::string search_since;
+  picojson::value switch_to;
   Clock::time_point status_at{};
   u64 requests_seen = 0;
 
@@ -883,7 +891,7 @@ void PollJoinRequest()
     return;
   }
   s.launch = Launch{CleanText(id->get<std::string>(), 100), launch_kind, *target, ruleset, is_public,
-                    paired, *at};
+                    paired, 0xFF, *at};
   const char* what = launch_kind == LaunchKind::Direct ? "play Direct with " :
                      launch_kind == LaunchKind::Create ? "create a room" :
                      launch_kind == LaunchKind::Queue  ? "go to the CSS of " :
@@ -1060,6 +1068,7 @@ void DecideLaunch(const DolphinBusy& busy, bool logged_in, const std::string& ow
       s.direct_queue = l.code == "ranked" ? 2 : l.code == "twos" ? 4 : 1;
       if (l.paired)
         s.direct_queue |= DIRECT_QUEUE_PAIRED;
+      s.direct_kind = l.paired && l.char_kind < 0xFF ? static_cast<u8>(l.char_kind + 1) : 0;
       ++s.direct_seq;
       Log(fmt::format("launcher Play: the game goes to the {} CSS{} (direct {})", l.code,
                       l.paired ? ", its search paired" : "", s.direct_seq));
@@ -1068,6 +1077,7 @@ void DecideLaunch(const DolphinBusy& busy, bool logged_in, const std::string& ow
     }
     s.direct_code = l.code;
     s.direct_queue = 0;
+    s.direct_kind = 0;
     ++s.direct_seq;
     Log(fmt::format("Direct invite: the game plays {} (direct {})", l.code, s.direct_seq));
     ++s.serial;
@@ -1132,6 +1142,33 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
   const int delay_setting = Config::Get(Config::ONLINE_INPUT_DELAY);
   const int machine_delay = Machine::CurrentInputDelay();
   const int current = machine_delay >= 0 ? machine_delay : Gprb::Session::CurrentInputDelay();
+  // The running Unranked / Ranked search, for the launcher's queue box (asked before s_mutex: the
+  // client and the build have locks of their own): its mode, the games it plays (SearchGames: the
+  // list's, this game first; this game alone with "this game only").
+  const auto search_mode = busy.searching ? Client::SearchMode() : std::nullopt;
+  const bool searching_queue =
+      search_mode == Matchmaking::Mode::Unranked || search_mode == Matchmaking::Mode::Ranked;
+  picojson::array search_games;
+  if (searching_queue)
+  {
+    size_t count = 0;
+    std::string own;
+    const std::string all = SearchGames::Names(GameBuild::Key(), &count, &own);
+    if (SearchGames::Get().only_this)
+    {
+      search_games.emplace_back(own);
+    }
+    else
+    {
+      size_t at = 0;
+      while (at <= all.size())
+      {
+        const size_t comma = std::min(all.find(", ", at), all.size());
+        search_games.emplace_back(all.substr(at, comma - at));
+        at = comma + 2;
+      }
+    }
+  }
   {
     std::lock_guard lk(s_mutex);
     const Screen screen = static_cast<Screen>(s.screen);
@@ -1175,6 +1212,23 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
     o["room"] = s.phase == Phase::In && s.view ? picojson::value(s.view->code) : picojson::value();
     o["pid"] = picojson::value(static_cast<double>(Pid()));
     o["lastRequest"] = s.last_request;
+    // (and when it started)
+    if (searching_queue)
+    {
+      if (s.search_since.empty())
+        s.search_since = IsoUtcNow();
+      picojson::object search;
+      search["mode"] = picojson::value(search_mode == Matchmaking::Mode::Ranked ? "ranked" : "unranked");
+      search["games"] = picojson::value(search_games);
+      search["startedAt"] = picojson::value(s.search_since);
+      o["search"] = picojson::value(search);
+    }
+    else
+    {
+      s.search_since.clear();
+    }
+    if (!s.switch_to.is<picojson::null>())
+      o["switchTo"] = s.switch_to;
     // The Input Delay setting this Dolphin plays with (0: automatic), the running game's delay
     // (null: none runs), and the last input-delay.json taken.
     picojson::object delay;
@@ -2202,6 +2256,7 @@ Snapshot GetSnapshot()
   snap.direct_seq = s.direct_seq;
   snap.direct_code = s.direct_code;
   snap.direct_queue = s.direct_queue;
+  snap.direct_kind = s.direct_kind;
   snap.create_seq = s.create_seq;
   snap.game_active = s.rg.active;
   if (s.back_wins)
@@ -2217,6 +2272,47 @@ Snapshot GetSnapshot()
   snap.error = error;
   snap.serial = s.serial;
   return snap;
+}
+
+void AskLauncherSwitch(const std::string& key, const std::string& name, const std::string& mode)
+{
+  std::lock_guard lk(s_mutex);
+  picojson::object o;
+  o["game"] = picojson::value(key);
+  o["name"] = picojson::value(name);
+  o["mode"] = picojson::value(mode);
+  o["at"] = picojson::value(IsoUtcNow());
+  s.switch_to = picojson::value(o);
+  Log(fmt::format("game switch: no snapshot of {} here: the launcher starts it", name));
+}
+
+u8 DirectSeq()
+{
+  std::lock_guard lk(s_mutex);
+  return s.direct_seq;
+}
+
+void SetDirectSeq(u8 seq)
+{
+  std::lock_guard lk(s_mutex);
+  s.direct_seq = seq;
+  ++s.serial;
+}
+
+void QueueSelf(const std::string& mode, u8 char_kind)
+{
+  std::lock_guard lk(s_mutex);
+  Launch l;
+  l.id = fmt::format("game-switch-{}", UnixMs());
+  l.kind = LaunchKind::Queue;
+  l.code = mode == "ranked" ? "ranked" : "unranked";
+  l.paired = true;
+  l.char_kind = char_kind;
+  l.created_ms = UnixMs();
+  l.answered = true;   // (no launcher waits for an answer)
+  s.launch = l;
+  Log(fmt::format("game switch: the game goes to the {} CSS, its search paired (character {})", l.code,
+                  char_kind < 0xFF ? fmt::format("{:#x}", char_kind) : std::string("none")));
 }
 
 Screen GetScreen()

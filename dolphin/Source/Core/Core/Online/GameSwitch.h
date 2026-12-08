@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 
 namespace Core
@@ -47,6 +48,35 @@ void Forget();
 // Puts the build whose card is `card` (an SD card image) and whose boot file is `boot_file` into
 // the running machine from `state_file`. On failure the machine and the card are put back as
 // they were and `error` says why. Not on the CPU thread.
+// `after_load`: run once the state is in, before the CPU thread goes on (no frame of the new game
+// has run yet).
 bool Switch(Core::System& system, const std::string& card, const std::string& state_file,
-            const std::string& boot_file, Timings* timings, std::string* error);
+            const std::string& boot_file, Timings* timings, std::string* error,
+            const std::function<void()>& after_load = {});
+
+// ---- A search of several games (docs/design/game-switch.md §4.3) ----
+//
+// Kept snapshots: each build this Dolphin ran keeps one, saved the first time it sat idle at its
+// menus for 2 s (AtMenus), in <User>/Online/game-switch/<key>.sav, with what it was made from
+// (Dolphin's revision, the build's key, its SD card's size and time, the Brawl save's time) in
+// <key>.json. A snapshot whose fingerprint is not the one of now is not used (and is made again).
+
+// The running build (`key`) sits idle at its menus: keeps a snapshot of it if it has none that is
+// current. The engine's AtMenus; CPU thread.
+void AtMenus(Core::System& system, const std::string& key);
+
+// mm found the opponent in build `key`: the switch to it from its kept snapshot, with the black
+// card naming it (`name`) over the screen from before the switch until the new game is on its
+// character select. False (nothing changed): no current snapshot of it. The engine's SwitchGame;
+// not on the CPU thread.
+bool SwitchToKept(Core::System& system, const std::string& key, const std::string& name,
+                  const std::string& card, const std::string& boot);
+
+// The switch's card as it is drawn now: `alpha` 0 none .. 1 opaque, the game's name.
+struct Card
+{
+  float alpha = 0.0f;
+  std::string name;
+};
+Card GetCard();
 }  // namespace Online::GameSwitch

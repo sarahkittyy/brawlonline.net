@@ -184,3 +184,139 @@ def test_search_games_unranked_and_the_room_banner(backend: OnlineBackend, dolph
     g.press_until("START", lambda: g.finds() > n, "FIND_OPPONENT")
     time.sleep(4)
     g.shot("21-unranked-room-banner")
+
+
+# ---- A match found in another game: the switch (docs/design/game-switch.md §4.3) ------------------
+# PPHARNESS_SG_COBALT: a Cobalt X SD card image with this plugin on it (/Cobalt/pf/plugins);
+# PPHARNESS_SG_COBALT_BOOT: its boot file ("Cobalt Launcher.dol"). Both players use the one card
+# (Dolphin opens it shared; writes are off here, so its time, part of a snapshot's fingerprint, stays).
+COBALT_KEY = "Cobalt:ee8a6422b0cd2077861a51574b09e742"   # Cobalt Launcher.dol's build key
+PPLUS_KEY = "Project+:bc298983bc1e2e55afc2156e77069341"
+
+
+def _boot_game(dolphin: Callable[..., DolphinInstance], name: str, be: OnlineBackend, user, video: str,
+               card: str | None, boot: str | None, before=None) -> Game:
+    """test_online_game._boot with the build's own card and boot file (None: P+'s, the plugin put
+    on the instance's card)."""
+    import shutil
+    import patch_sd
+    from test_online import _logged_in
+    from test_online_game import ARTIFACTS, PLUGIN
+    from ppharness.instance import InstanceConfig
+    ini = {"Online": {"UseDevServer": True, "MatchmakingPort": be.mm_port, "DevAccountsUrl": be.accounts_url},
+           "Core": {"WiiSDCardAllowWrites": False}}
+    cfg = InstanceConfig(cpu_thread=True, video_backend=video, dolphin_ini=ini, standard_controllers=(0, 1),
+                         config_args=(f"Dolphin.General.WiiSDCardPath={card}",) if card else ())
+    inst = dolphin(name, config=cfg, client_timeout=60.0, boot=boot or "offline")
+    d = inst.create()
+    patch_sd.patch_image(d / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    user.write_user_json(d)
+    if before:
+        before(d)
+    inst.launch()
+    inst.connect()
+    out = ARTIFACTS / TEST / name
+    shutil.rmtree(out, ignore_errors=True)
+    g = Game(inst, user, out)
+    g.c.online_session_backend("gameplay")
+    _logged_in(inst, user)
+    return g
+
+
+def _relaunch(g: Game, card: str | None, boot: str | None) -> Game:
+    """The same instance (its User folder, so its kept snapshots) started again on another build."""
+    from test_online import _logged_in
+    inst = g.inst
+    inst.stop()
+    inst.process = None   # (launch() starts a new process, in the same User folder)
+    inst.client = None
+    inst.config.config_args = [f"Dolphin.General.WiiSDCardPath={card}"] if card else []
+    inst.boot = boot or "offline"
+    inst.launch()
+    inst.connect()
+    g2 = Game(inst, g.user, g.out)
+    g2.c.online_session_backend("gameplay")
+    _logged_in(inst, g.user)
+    return g2
+
+
+def _queue(g: Game, queue: str) -> None:
+    """The launcher's Play unranked / ranked (join-room.json kind "queue"): that mode's CSS."""
+    import os
+    import uuid
+    from datetime import datetime, timezone
+    created = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    d = Path(g.inst.user_dir) / "Online"
+    tmp = d / "join-room.json.tmp"
+    tmp.write_text(json.dumps({"version": 1, "id": str(uuid.uuid4()), "kind": "queue", "queue": queue,
+                               "createdAt": created}))
+    os.replace(tmp, d / "join-room.json")
+    _wait(lambda: g.scene() == "scSelctCharacter", 60, f"the {queue} CSS")
+    g.steps("wait 60")
+
+
+def _at_menus(g: Game) -> None:
+    _wait(lambda: g.bridge().get("found") and g.bridge().get("build"), 60, "the plugin and the build")
+    _wait(lambda: g.scene() == "muMenuMain", 60, "the menus")
+
+
+def test_a_match_in_another_game_switches_to_it(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                               gpu_backend: str) -> None:
+    import os
+    cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
+    if not cobalt or not cobalt_boot:
+        pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
+    from test_rooms_game import pick
+    ua, ub = backend.create_user("ann", "ANN"), backend.create_user("ben", "BEN")
+
+    # A ran Cobalt once: Dolphin kept a snapshot of it at its menus.
+    a = _boot_game(dolphin, "sg-sw-a", backend, ua, gpu_backend, cobalt, cobalt_boot)
+    mark = a.mark()
+    _at_menus(a)
+    assert a.bridge()["build"] == COBALT_KEY, a.bridge()["build"]
+    a.inst.wait_for_log(r"GameSwitch: kept a snapshot of " + COBALT_KEY, timeout=30, since=mark)
+    a.shot("10-cobalt-menus-kept")
+
+    # A plays Project+ now, its search's list Project+ and Cobalt (with their cards and boot files).
+    pplus_card = str(Path(a.inst.user_dir) / "Wii" / "sd.raw")
+    a = _relaunch(a, None, None)
+    (Path(a.inst.user_dir) / "Online" / "search-games.json").write_text(json.dumps({"version": 1, "onlyThis": False,
+        "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
+                  {"key": COBALT_KEY, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
+    _at_menus(a)
+
+    # B: Cobalt alone, searching Unranked from its waiting room.
+    b = _boot_game(dolphin, "sg-sw-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
+    _at_menus(b)
+    _queue(b, "unranked")
+    pick(b)
+    n = b.finds()
+    b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")
+    time.sleep(2)
+
+    # A searches Project+ and Cobalt: mm pairs them in Cobalt, A becomes Cobalt and lands on its
+    # Unranked CSS with its search paired and its character (Fox) placed; START plays B.
+    _queue(a, "unranked")
+    pick(a)
+    a.shot("11-pplus-css")
+    mark = a.mark()
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's FIND_OPPONENT")
+    a.inst.wait_for_log(r"GameSwitch: " + COBALT_KEY + r" from its snapshot in", timeout=30, since=mark)
+    time.sleep(0.3)
+    a.shot("12-switch-card")
+    _wait(lambda: a.bridge().get("build") == COBALT_KEY, 15, "Cobalt's build on A")
+    _wait(lambda: a.scene() == "scSelctCharacter", 30, "Cobalt's CSS on A")
+    a.steps("wait 90")
+    a.shot("13-cobalt-css-paired")
+    placed = _u32(a, ppom_sym(a, "g_switchPlaced"))
+    assert 0 < placed < 0x100, hex(placed)   # the character A locked in, placed (in Cobalt's roster)
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's search in Cobalt")
+    _wait(lambda: a.scene() == "scMelee" and b.scene() == "scMelee", 90, "the match on both")
+    time.sleep(8)
+    a.shot("14-match-a")
+    b.shot("14-match-b")
+    for g in (a, b):
+        assert g.bridge()["lost"] == 0
+        assert g.bridge()["build"] == COBALT_KEY

@@ -16,6 +16,7 @@
 #include "Core/HW/CPU.h"
 #include "Core/HW/SystemTimers.h"
 #include "Core/HW/VideoInterface.h"
+#include "Core/Online/GameSwitch.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/Rollback/PresentStats.h"
@@ -221,6 +222,16 @@ public:
   void FlushGpuAtLoopTop() override { Core::System::GetInstance().GetFifo().RunGpuAtLoopTop(); }
   void SetResimRenderSkip(bool on) override { Rollback::PresentStats::SetResimRenderSkip(on); }
   bool PaceLoopTop() override { return Timing().PaceLoopTop(); }
+  // A search of several games (docs/design/game-switch.md §4.3): the switch from a kept snapshot.
+  bool SwitchGame(const std::string& key, const std::string& name, const std::string& card,
+                  const std::string& boot) override
+  {
+    return Online::GameSwitch::SwitchToKept(Core::System::GetInstance(), key, name, card, boot);
+  }
+  void AtMenus(const std::string& key) override
+  {
+    Online::GameSwitch::AtMenus(Core::System::GetInstance(), key);
+  }
   // The picture comes a frame sooner with the frame-end present: a frame more for the profiles
   // (PR #83's reason), when this Dolphin shows it at the frame's end (immediate XFB, EFB copies to
   // VRAM, not turned off for A/B runs). Asked when a game's delay is picked, before it runs.

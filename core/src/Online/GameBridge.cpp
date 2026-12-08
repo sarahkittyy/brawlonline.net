@@ -470,6 +470,7 @@ u32 s_session_seq = 0;
 u32 s_local_seq = 0;
 u32 s_lock_seq = 0;
 picojson::object s_lock_seen;
+u8 s_last_lock_kind = 0xFF;   // the character of the last lock-in (LastLockKind), 0xFF none
 // The running session's players' names by in-game port, as SESSION orders them: Ranked's stage
 // select players (GameStepResponse).
 std::array<std::string, 4> s_port_names;
@@ -2020,13 +2021,15 @@ void PutLayout(const Core::CPUThreadGuard& guard, const Located& loc)
 // counter still moves, so the game goes to a plain Direct CSS). The launcher's Play unranked /
 // Play ranked (`queue` 1 / 2) is a zero prefix with the number 1 / 2: that mode's CSS (a plugin
 // without it reads a zero prefix as a plain Direct CSS).
-void PutDirectInvite(std::vector<u8>& local, u8 seq, const std::string& code, u8 queue)
+void PutDirectInvite(std::vector<u8>& local, u8 seq, const std::string& code, u8 queue, u8 kind)
 {
   local[L_DIRECT_JOIN] = seq;
   for (u32 i = L_DIRECT_PREFIX; i < L_DIRECT_NUMBER + 2; ++i)
     local[i] = 0;
   if (queue != 0)
   {
+    // The high byte: a game switch's paired queue (Rooms::QueueSelf), the character to place + 1.
+    local[L_DIRECT_NUMBER] = kind;
     local[L_DIRECT_NUMBER + 1] = queue;
     return;
   }
@@ -2346,7 +2349,7 @@ bool SyncRoomWatch(const Core::CPUThreadGuard& guard, const Located& loc,
   local[L_QUIT_LEFT] = pv.quit_left ? 1 : 0;
   local[L_ROOM_JOIN] = room.join_seq;
   local[L_ROOM] = static_cast<u8>(room.phase);
-  PutDirectInvite(local, room.direct_seq, room.direct_code, room.direct_queue);
+  PutDirectInvite(local, room.direct_seq, room.direct_code, room.direct_queue, room.direct_kind);
   local[L_ROOM_CREATE] = room.create_seq;
   WriteBlock(guard, loc.local, local, &s_local_written, &s_local_seq);
   if (pv.in_match || pv.stopping)
@@ -2460,6 +2463,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
         SetLastTag(tag);
       }
       std::lock_guard lk(s_mutex);
+      if (l.ready && Gprb::PeerData::ValidCharKind(l.char_kind))
+        s_last_lock_kind = l.char_kind;
       s_lock_seen.clear();
       s_lock_seen["seq"] = picojson::value(static_cast<double>(lock_seq));
       s_lock_seen["ready"] = picojson::value(l.ready);
@@ -2675,7 +2680,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   {
     local[L_ROOM_JOIN] = room.join_seq;
     local[L_ROOM] = static_cast<u8>(room.phase);
-    PutDirectInvite(local, room.direct_seq, room.direct_code, room.direct_queue);
+    PutDirectInvite(local, room.direct_seq, room.direct_code, room.direct_queue, room.direct_kind);
     local[L_ROOM_CREATE] = room.create_seq;
   }
   WriteBlock(guard, loc.local, local, &s_local_written, &s_local_seq);
@@ -3044,6 +3049,15 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
   if (frame % 30 == 0)
     Rooms::SetScene(Gprb::CurrentSceneName(Gprb::Guest(guard.GetSystem().GetMemory())));
 
+  // The game idle at its menus (docs/design/game-switch.md §4.3): the engine may keep a snapshot
+  // of this build for a later switch to it. Twice a second; never in a session.
+  if (frame % 30 == 15 && Rooms::GetScreen() == Rooms::Screen::Menus && !Gprb::Session::IsRunning() &&
+      !Machine::IsArmed())
+  {
+    if (const std::string key = GameBuild::Key(); !key.empty())
+      BrawlOnline::GetEngine().AtMenus(key);
+  }
+
   // Quick chat's CSS (Online/QuickChat.h): a room's or a set's CSS with the rules menu closed.
   if (frame % 4 == 0)
     QuickChat::SetOnCss(QuickChatCss(guard));
@@ -3129,6 +3143,12 @@ u32 SessionSize()
 void SetHandOff(bool hand_off)
 {
   s_hand_off = hand_off;
+}
+
+u8 LastLockKind()
+{
+  std::lock_guard lk(s_mutex);
+  return s_last_lock_kind;
 }
 
 picojson::object Status()
