@@ -716,6 +716,54 @@ def test_a_lobby_boots_its_players_together(backend: OnlineBackend,
     assert host.client.call("mods_status")["room"]["start"] == [1, 2]
 
 
+def test_desync_diagnostics_name_the_memory(backend: OnlineBackend,
+                                           dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #518 (a Cobalt room whose two starters differed for good in memory the game never
+    wrote again; the log said only that the checksums differed): the starters say their first
+    frames are the same and which Dolphin each runs; then a write into the starter's memory from
+    outside (no dirty mark, as a tool's) differs only in its checksum slice, and both logs name
+    the granule with both machines' bytes, in a few lines."""
+    host_user = backend.create_user("diagh", "DGH")
+    join_user = backend.create_user("diagj", "DGJ")
+    host = _boot(dolphin, backend, "mods-diag-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-diag-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    for inst, other in ((host, 2), (joiner, 1)):
+        log = _log(inst)
+        assert re.search(r"first boundary \(\w+\): this machine's first frame [0-9a-f]{8}", log), log[-3000:]
+        assert f"player {other}'s first frame is the same as this one's" in log, log[-3000:]
+        assert f"player {other} runs the same Dolphin" in log, log[-3000:]
+    # The end of MEM2's Network heap, which nothing uses while nobody pauses.
+    addr = 0x90FD0040
+    poke = bytes.fromhex("deadbeef") * 4
+    joiner.client.write_mem(addr, poke)
+    for inst in (host, joiner):
+        _wait(lambda: f"{addr:08X} player" in _log(inst), 90, f"{inst.name}'s bytes of the other", interval=1)
+    host_log, join_log = _log(host), _log(joiner)
+    for log, other in ((host_log, 2), (join_log, 1)):
+        assert re.search(r"desync at frame \d+ \(local [0-9a-f]{8}, remote [0-9a-f]{8}; slice 9[0-9A-F]{7}-", log), \
+            log[-3000:]
+        assert re.search(rf"memory differs from player {other}'s in 1 of 64 blocks: 9[0-9A-F]{{7}}-", log), log[-3000:]
+        assert f"{addr:08X} player {other}: " in log, log[-3000:]
+        assert f"{addr:08X} here:" in log, log[-3000:]
+        # A few lines, not one a frame.
+        assert sum("desync diagnostics" in line for line in log.splitlines()) < 12, log[-3000:]
+    assert f"{addr:08X} player 2: deadbeef deadbeef deadbeef deadbeef" in host_log, host_log[-3000:]
+    assert f"{addr:08X} here:     deadbeef deadbeef deadbeef deadbeef" in join_log, join_log[-3000:]
+    # Left alone, it is the same difference every slice round, said once.
+    for inst in (host, joiner):
+        _wait(lambda: "desync diagnostics: the same difference" in _log(inst), 60, f"{inst.name}'s static note",
+              interval=1)
+        assert _log(inst).count("desync diagnostics: the same difference") == 1
+
+
 def test_a_lobby_starts_from_the_hosts_save(backend: OnlineBackend,
                                             dolphin: Callable[..., DolphinInstance]) -> None:
     """docs/design/room-lobby.md decision 5, bug report #461 ("Still forced to toggle items off

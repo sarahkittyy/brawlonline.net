@@ -1375,6 +1375,53 @@ u32 RollbackManager::FullChecksum() const
   return sum ? sum : 1;
 }
 
+RollbackManager::SliceSpan RollbackManager::SliceAt(s64 frame) const
+{
+  SliceSpan span;
+  if (!m_initialized || frame < 0)
+    return span;
+  const u32 mem1_pages = static_cast<u32>(m_mem1_size / ROLLBACK_PAGE_SIZE);
+  const u32 total = mem1_pages + static_cast<u32>(m_mem2_size / ROLLBACK_PAGE_SIZE);
+  const u32 per = (total + CHECK_SLICES - 1) / CHECK_SLICES;
+  span.mem1_granules = mem1_pages;
+  span.first = std::min(total, static_cast<u32>(frame % CHECK_SLICES) * per);
+  span.last = std::min(total, span.first + per);
+  return span;
+}
+
+std::vector<u32> RollbackManager::SliceGranuleCRCs(const SliceSpan& span) const
+{
+  std::vector<u32> out;
+  if (!m_initialized || span.last <= span.first)
+    return out;
+  out.reserve(span.last - span.first);
+  const CountedRAM ram = CountedRam();
+  for (u32 g = span.first; g < span.last; ++g)
+  {
+    RunCRC crc;
+    FeedCountedGranules(ram, g, g + 1, crc, nullptr, nullptr);
+    out.push_back(crc.Finish());
+  }
+  return out;
+}
+
+std::vector<u32> RollbackManager::SliceCRCs() const
+{
+  std::vector<u32> out;
+  if (!m_initialized)
+    return out;
+  out.reserve(CHECK_SLICES);
+  const CountedRAM ram = CountedRam();
+  for (u32 k = 0; k < CHECK_SLICES; ++k)
+  {
+    const SliceSpan span = SliceAt(k);
+    RunCRC crc;
+    FeedCountedGranules(ram, span.first, span.last, crc, nullptr, nullptr);
+    out.push_back(crc.Finish());
+  }
+  return out;
+}
+
 std::vector<std::pair<u32, u32>> RollbackManager::LastSaveDigest() const
 {
   std::vector<std::pair<u32, u32>> out;

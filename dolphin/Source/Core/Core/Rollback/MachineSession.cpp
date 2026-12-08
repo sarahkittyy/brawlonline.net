@@ -42,6 +42,7 @@
 #include "Common/Swap.h"
 #include "Common/Thread.h"
 #include "Common/UPnP.h"
+#include "Common/Version.h"
 #include "Core/ARDecrypt.h"
 #include "Core/Brawlback/include/brawlback-common/BrawlbackConstants.h"
 #include "Core/Brawlback/include/gekkonet/GekkoLib/include/gekkonet.h"
@@ -1007,6 +1008,562 @@ void BroadcastControl(const picojson::object& msg)
   }
 }
 
+// Desync diagnostics: which memory differs between two machines, and with what (bug report #518,
+// 2026-12-08: a Cobalt room whose two starters differed for good in memory the game never wrote
+// again, and the log could only say that the checksums differed). A desync arms a capture of one
+// checksum slice: the desynced frame's slice CHECK_SLICES frames later, which holds a difference
+// the game leaves alone again. Every player with this build captures the same frame (slice_watch),
+// they swap a CRC per block of it (slice_blocks), then per granule of the blocks that differ
+// (slice_granules), then the bytes of the granules that differ (slice_bytes), and each logs where
+// and both sides' bytes: a few lines a player. A capture that finds the memory the same (a
+// difference that went, or a player that does not answer) does not count: SLICE_DIFF_MAX_CAPTURES
+// that find one a session, SLICE_DIFF_EVERY apart, out of at most SLICE_DIFF_MAX_ARMS tries.
+// The starters' first frames are compared the same way, a CRC per slice (boot_sums). Each
+// player's hello names its Dolphin. A build without these ignores the messages.
+constexpr u32 SLICE_DIFF_BLOCKS = 64;
+constexpr size_t SLICE_DIFF_MAX_BLOCKS = 4;    // blocks whose granules go to a player
+constexpr size_t SLICE_DIFF_MAX_GRANULES = 8;  // granules logged and sent, per player
+constexpr int SLICE_DIFF_MAX_CAPTURES = 2;
+constexpr int SLICE_DIFF_MAX_ARMS = 8;
+constexpr auto SLICE_DIFF_EVERY = std::chrono::minutes(2);    // after a capture that found one
+constexpr auto SLICE_DIFF_EXPIRE = std::chrono::seconds(30);  // a capture's answers
+constexpr size_t BOOT_DIFF_MAX_SLICES = 8;                    // slices named in the log
+
+struct SliceDiff
+{
+  // Under net_mutex: the frame to capture (also in `s_slice_watch_frame` for the CPU thread's
+  // check), the captures armed this session and those that found memory that differs, when the
+  // last was armed and whether it found any.
+  s64 watch = -1;
+  int arms = 0;
+  int captures = 0;
+  Clock::time_point armed_at{};
+  bool found = false;
+  // The capture (CPU thread): the frame's last run, final (`final_frame`) once it is confirmed.
+  s64 frame = -1;
+  s64 final_frame = -1;
+  Rollback::RollbackManager::SliceSpan span;
+  std::vector<u32> crcs;  // per granule of the span
+  std::vector<u8> bytes;  // the span's bytes
+  std::vector<u32> blocks;
+  // Under net_mutex: what each player sent for `watch`, for the CPU thread (StepSliceDiff).
+  struct Stash
+  {
+    std::vector<u32> blocks;
+    std::vector<std::pair<u32, std::vector<u32>>> granules;  // block, its granules' CRCs
+    std::vector<std::pair<u32, std::string>> bytes;          // granule index, hex
+  };
+  std::array<Stash, MAX_PLAYERS> stash;
+  // The same difference CHECK_SLICES frames apart (NoteDesyncDifference): memory nothing writes.
+  u32 last_xor = 0;
+  s64 last_frame = -1;
+  int same = 0;
+  bool told = false;
+  // Under net_mutex: this starter's first frame (EnterFirstBoundary) and the others'.
+  u32 boot_sum = 0;
+  std::vector<u32> boot_slices;
+  std::array<u32, MAX_PLAYERS> peer_boot_sum{};
+  std::array<std::vector<u32>, MAX_PLAYERS> peer_boot_slices;
+  std::array<bool, MAX_PLAYERS> boot_compared{};
+  // Under net_mutex: the Dolphin each player's hello named, as logged.
+  std::array<std::optional<std::string>, MAX_PLAYERS> engine;
+};
+SliceDiff s_slice_diff;
+std::atomic<s64> s_slice_watch_frame{-1};
+
+void ResetSliceDiff()
+{
+  // net_mutex held
+  s_slice_diff = {};
+  s_slice_watch_frame.store(-1, std::memory_order_relaxed);
+}
+
+// A granule's guest address (MEM1's from 0x80000000, MEM2's from 0x90000000).
+u32 GranuleAddress(u32 g, u32 mem1_granules)
+{
+  return g < mem1_granules ? 0x80000000u + g * static_cast<u32>(ROLLBACK_PAGE_SIZE) :
+                             0x90000000u + (g - mem1_granules) * static_cast<u32>(ROLLBACK_PAGE_SIZE);
+}
+
+std::string GranulesText(u32 first, u32 last, u32 mem1_granules)
+{
+  return fmt::format("{:08X}-{:08X}", GranuleAddress(first, mem1_granules),
+                     GranuleAddress(last - 1, mem1_granules) + ROLLBACK_PAGE_SIZE);
+}
+
+// The memory a frame's checksum slice reads, for the desync lines.
+std::string SliceText(s64 frame)
+{
+  const auto span = Rollback::RollbackManager::Get().SliceAt(frame);
+  return span.last > span.first ? GranulesText(span.first, span.last, span.mem1_granules) : "?";
+}
+
+std::string HexWords(std::span<const u32> words)
+{
+  std::string out;
+  out.reserve(words.size() * 8);
+  for (const u32 w : words)
+    out += fmt::format("{:08x}", w);
+  return out;
+}
+
+std::optional<std::vector<u32>> ParseHexWords(const std::string& hex, size_t max_words)
+{
+  if (hex.size() % 8 != 0 || hex.size() / 8 > max_words)
+    return std::nullopt;
+  std::vector<u32> out;
+  out.reserve(hex.size() / 8);
+  for (size_t i = 0; i < hex.size(); i += 8)
+  {
+    u32 w = 0;
+    for (size_t j = 0; j < 8; ++j)
+    {
+      const char c = hex[i + j];
+      const int d = c >= '0' && c <= '9' ? c - '0' :
+                    c >= 'a' && c <= 'f' ? c - 'a' + 10 :
+                    c >= 'A' && c <= 'F' ? c - 'A' + 10 :
+                                           -1;
+      if (d < 0)
+        return std::nullopt;
+      w = (w << 4) | static_cast<u32>(d);
+    }
+    out.push_back(w);
+  }
+  return out;
+}
+
+bool ParseHexBytes(const std::string& hex, std::span<u8> out)
+{
+  if (hex.size() != out.size() * 2)
+    return false;
+  for (size_t i = 0; i < out.size(); ++i)
+  {
+    const auto w = ParseHexWords(hex.substr(i * 2, 2) + "000000", 1);
+    if (!w)
+      return false;
+    out[i] = static_cast<u8>((*w)[0] >> 24);
+  }
+  return true;
+}
+
+// 64 bytes as 16 big-endian words (as the game reads them).
+std::string GranuleBytesText(const u8* p)
+{
+  std::string out;
+  for (size_t i = 0; i < ROLLBACK_PAGE_SIZE; i += 4)
+  {
+    if (i)
+      out += ' ';
+    out += fmt::format("{:02x}{:02x}{:02x}{:02x}", p[i], p[i + 1], p[i + 2], p[i + 3]);
+  }
+  return out;
+}
+
+// Arms a capture of `frame`'s slice (net_mutex held); `broadcast`: the others capture it too.
+void ArmSliceDiff(s64 frame, bool broadcast, const char* why)
+{
+  SliceDiff& d = s_slice_diff;
+  const auto now = Clock::now();
+  if (frame < 0 || frame == d.watch)
+    return;
+  if (d.watch >= 0 && now - d.armed_at < SLICE_DIFF_EXPIRE)
+    return;  // one at a time
+  if (d.arms >= SLICE_DIFF_MAX_ARMS || d.captures >= SLICE_DIFF_MAX_CAPTURES ||
+      (d.found && now - d.armed_at < SLICE_DIFF_EVERY))
+  {
+    return;
+  }
+  d.arms++;
+  d.armed_at = now;
+  d.found = false;
+  d.watch = frame;
+  d.stash = {};
+  s_slice_watch_frame.store(frame, std::memory_order_relaxed);
+  AddLog(fmt::format("desync diagnostics: frame {}'s memory {} will be compared with the "
+                     "players' ({})",
+                     frame, SliceText(frame), why));
+  if (broadcast)
+  {
+    picojson::object m;
+    m["type"] = picojson::value("slice_watch");
+    m["frame"] = picojson::value(static_cast<double>(frame));
+    BroadcastControl(m);
+  }
+}
+
+// Each desync (CPU thread): the same difference (local XOR remote) on frames a whole number of
+// slices apart means the frames' own changes agree and one slice holds memory that differs and is
+// not written again: said once, with where, as the players are told "desync" every 30 s.
+void NoteDesyncDifference(s64 frame, u32 local, u32 remote)
+{
+  SliceDiff& d = s_slice_diff;
+  const u32 x = local ^ remote;
+  if (frame == d.last_frame)
+    return;  // another player's line for the same frame
+  const bool same = d.last_frame >= 0 && x == d.last_xor &&
+                    (frame - d.last_frame) % Rollback::RollbackManager::CHECK_SLICES == 0;
+  d.same = same ? d.same + 1 : 0;
+  d.last_xor = x;
+  d.last_frame = frame;
+  if (d.same == 2 && !d.told)
+  {
+    d.told = true;
+    AddLog(fmt::format("desync diagnostics: the same difference ({:08x}) every {} frames: only the "
+                       "memory at {} differs, and the game does not write it (each frame's own "
+                       "changes agree)",
+                       x, Rollback::RollbackManager::CHECK_SLICES, SliceText(frame)));
+  }
+}
+
+// After a save of `frame` (CPU thread): the capture, on each run of the frame watched.
+void CaptureSliceDiff(Core::System& system, s64 frame)
+{
+  if (frame < 0 || frame != s_slice_watch_frame.load(std::memory_order_relaxed))
+    return;
+  SliceDiff& d = s_slice_diff;
+  auto& rb = Rollback::RollbackManager::Get();
+  d.frame = frame;
+  d.span = rb.SliceAt(frame);
+  d.crcs = rb.SliceGranuleCRCs(d.span);
+  d.bytes.assign(static_cast<size_t>(d.span.last - d.span.first) * ROLLBACK_PAGE_SIZE, 0);
+  auto& memory = system.GetMemory();
+  for (u32 g = d.span.first; g < d.span.last; ++g)
+  {
+    const u8* src = g < d.span.mem1_granules ?
+                        memory.GetRAM() + static_cast<size_t>(g) * ROLLBACK_PAGE_SIZE :
+                        memory.GetEXRAM() +
+                            static_cast<size_t>(g - d.span.mem1_granules) * ROLLBACK_PAGE_SIZE;
+    std::memcpy(d.bytes.data() + static_cast<size_t>(g - d.span.first) * ROLLBACK_PAGE_SIZE, src,
+                ROLLBACK_PAGE_SIZE);
+  }
+}
+
+u32 SliceDiffBlockSize(size_t granules)
+{
+  return static_cast<u32>((granules + SLICE_DIFF_BLOCKS - 1) / SLICE_DIFF_BLOCKS);
+}
+
+// Every save (CPU thread): the capture is final once its frame is confirmed; then the players'
+// answers are compared with it.
+void StepSliceDiff()
+{
+  SliceDiff& d = s_slice_diff;
+  const s64 watch = s_slice_watch_frame.load(std::memory_order_relaxed);
+  if (watch < 0)
+    return;
+  std::array<SliceDiff::Stash, MAX_PLAYERS> got;
+  {
+    std::lock_guard lk(s.net_mutex);
+    if (d.watch != watch)
+      return;
+    if (Clock::now() - d.armed_at > SLICE_DIFF_EXPIRE)
+    {
+      if (d.final_frame != watch)
+        AddLog(fmt::format("desync diagnostics: frame {} was never captured here", watch));
+      d.watch = -1;
+      s_slice_watch_frame.store(-1, std::memory_order_relaxed);
+      return;
+    }
+    if (d.final_frame != watch)
+    {
+      if (d.frame != watch || !s.gekko || gekko_confirmed_frame(s.gekko) < 0 ||
+          s.frame_base + gekko_confirmed_frame(s.gekko) < watch || d.crcs.empty())
+      {
+        return;
+      }
+      d.final_frame = watch;
+      const u32 per = SliceDiffBlockSize(d.crcs.size());
+      d.blocks.clear();
+      for (size_t i = 0; i < d.crcs.size(); i += per)
+      {
+        const size_t n = std::min<size_t>(per, d.crcs.size() - i);
+        d.blocks.push_back(Common::ComputeCRC32(reinterpret_cast<const u8*>(d.crcs.data() + i),
+                                                static_cast<u32>(n * sizeof(u32))));
+      }
+      picojson::object m;
+      m["type"] = picojson::value("slice_blocks");
+      m["frame"] = picojson::value(static_cast<double>(watch));
+      m["first"] = picojson::value(static_cast<double>(d.span.first));
+      m["n"] = picojson::value(static_cast<double>(d.crcs.size()));
+      m["sums"] = picojson::value(HexWords(d.blocks));
+      BroadcastControl(m);
+    }
+    got.swap(d.stash);
+  }
+  const u32 per = SliceDiffBlockSize(d.crcs.size());
+  const u32 m1 = d.span.mem1_granules;
+  for (int slot = 0; slot < MAX_PLAYERS; ++slot)
+  {
+    SliceDiff::Stash& st = got[slot];
+    // Its blocks: which differ; their granules' CRCs go to it.
+    if (!st.blocks.empty())
+    {
+      std::vector<u32> differ;
+      for (u32 b = 0; b < d.blocks.size() && b < st.blocks.size(); ++b)
+      {
+        if (d.blocks[b] != st.blocks[b])
+          differ.push_back(b);
+      }
+      if (differ.empty())
+      {
+        AddLog(fmt::format("desync diagnostics: frame {}'s memory {} is the same as player {}'s",
+                           watch, GranulesText(d.span.first, d.span.last, m1), slot + 1));
+      }
+      else
+      {
+        {
+          std::lock_guard lk(s.net_mutex);
+          if (d.watch == watch && !d.found)
+          {
+            d.found = true;
+            d.captures++;
+          }
+        }
+        std::string where;
+        for (size_t i = 0; i < differ.size() && i < SLICE_DIFF_MAX_GRANULES; ++i)
+        {
+          const u32 a = d.span.first + differ[i] * per;
+          const u32 b = std::min<u32>(d.span.last, a + per);
+          where += fmt::format("{}{}", i ? ", " : "", GranulesText(a, b, m1));
+        }
+        AddLog(fmt::format("desync diagnostics: frame {}'s memory differs from player {}'s in {} "
+                           "of {} blocks: {}{}",
+                           watch, slot + 1, differ.size(), d.blocks.size(), where,
+                           differ.size() > SLICE_DIFF_MAX_GRANULES ? ", ..." : ""));
+        picojson::object m;
+        m["type"] = picojson::value("slice_granules");
+        m["frame"] = picojson::value(static_cast<double>(watch));
+        picojson::array blocks;
+        std::vector<u32> sums;
+        for (size_t i = 0; i < differ.size() && i < SLICE_DIFF_MAX_BLOCKS; ++i)
+        {
+          blocks.emplace_back(static_cast<double>(differ[i]));
+          const size_t a = static_cast<size_t>(differ[i]) * per;
+          const size_t n = std::min<size_t>(per, d.crcs.size() - a);
+          sums.insert(sums.end(), d.crcs.begin() + a, d.crcs.begin() + a + n);
+        }
+        m["blocks"] = picojson::value(blocks);
+        m["sums"] = picojson::value(HexWords(sums));
+        std::lock_guard lk(s.net_mutex);
+        SendControl(slot, m);
+      }
+    }
+    // Its granules of those blocks: the ones that differ, logged with this machine's bytes, whose
+    // bytes go to it.
+    std::vector<u32> differ;
+    for (const auto& [b, sums] : st.granules)
+    {
+      for (size_t i = 0; i < sums.size(); ++i)
+      {
+        const size_t g = static_cast<size_t>(b) * per + i;
+        if (g < d.crcs.size() && sums[i] != d.crcs[g] && differ.size() < SLICE_DIFF_MAX_GRANULES)
+          differ.push_back(static_cast<u32>(g));
+      }
+    }
+    if (!differ.empty())
+    {
+      picojson::object m;
+      m["type"] = picojson::value("slice_bytes");
+      m["frame"] = picojson::value(static_cast<double>(watch));
+      picojson::array granules;
+      for (const u32 g : differ)
+      {
+        const u8* p = d.bytes.data() + static_cast<size_t>(g) * ROLLBACK_PAGE_SIZE;
+        AddLog(fmt::format("desync diagnostics:   {:08X} here:     {}",
+                           GranuleAddress(d.span.first + g, m1), GranuleBytesText(p)));
+        std::string hex;
+        for (size_t i = 0; i < ROLLBACK_PAGE_SIZE; ++i)
+          hex += fmt::format("{:02x}", p[i]);
+        picojson::array e;
+        e.emplace_back(static_cast<double>(g));
+        e.emplace_back(hex);
+        granules.emplace_back(e);
+      }
+      m["granules"] = picojson::value(granules);
+      std::lock_guard lk(s.net_mutex);
+      SendControl(slot, m);
+    }
+    // Its bytes of granules that differ.
+    for (const auto& [g, hex] : st.bytes)
+    {
+      if (g >= d.crcs.size() || hex.size() != ROLLBACK_PAGE_SIZE * 2)
+        continue;
+      std::array<u8, ROLLBACK_PAGE_SIZE> p{};
+      if (!ParseHexBytes(hex, p))
+        continue;
+      AddLog(fmt::format("desync diagnostics:   {:08X} player {}: {}",
+                         GranuleAddress(d.span.first + g, m1), slot + 1,
+                         GranuleBytesText(p.data())));
+    }
+  }
+}
+
+// A player's slice_* message (net thread, net_mutex held): kept for StepSliceDiff.
+void OnSliceDiffMessage(int slot, const std::string& type, const picojson::object& msg)
+{
+  SliceDiff& d = s_slice_diff;
+  const auto num = [&](const char* key) {
+    const auto it = msg.find(key);
+    return it != msg.end() && it->second.is<double>() ? it->second.get<double>() : -1.0;
+  };
+  const auto str = [&](const char* key) {
+    const auto it = msg.find(key);
+    return it != msg.end() && it->second.is<std::string>() ? it->second.get<std::string>() :
+                                                              std::string();
+  };
+  const s64 frame = static_cast<s64>(num("frame"));
+  if (type == "slice_watch")
+  {
+    ArmSliceDiff(frame, false, fmt::format("player {} asked", slot + 1).c_str());
+    return;
+  }
+  if (frame < 0 || frame != d.watch)
+    return;
+  SliceDiff::Stash& st = d.stash[slot];
+  if (type == "slice_blocks")
+  {
+    // Only a capture of the same memory compares.
+    const auto span = Rollback::RollbackManager::Get().SliceAt(frame);
+    if (num("first") != span.first || num("n") != span.last - span.first)
+      return;
+    if (auto w = ParseHexWords(str("sums"), SLICE_DIFF_BLOCKS))
+      st.blocks = std::move(*w);
+  }
+  else if (type == "slice_granules")
+  {
+    const auto bit = msg.find("blocks");
+    const auto w = ParseHexWords(str("sums"), SLICE_DIFF_MAX_BLOCKS * 256);
+    if (bit == msg.end() || !bit->second.is<picojson::array>() || !w)
+      return;
+    const auto span = Rollback::RollbackManager::Get().SliceAt(frame);
+    const u32 n = span.last - span.first;
+    const u32 per = SliceDiffBlockSize(n);
+    size_t at = 0;
+    st.granules.clear();
+    for (const auto& b : bit->second.get<picojson::array>())
+    {
+      if (!b.is<double>() || st.granules.size() >= SLICE_DIFF_MAX_BLOCKS)
+        return;
+      const double bd = b.get<double>();
+      if (bd < 0 || bd >= SLICE_DIFF_BLOCKS)
+        return;
+      const u32 block = static_cast<u32>(bd);
+      const size_t count = std::min<size_t>(per, n > block * per ? n - block * per : 0);
+      if (at + count > w->size())
+        return;
+      st.granules.emplace_back(block, std::vector<u32>(w->begin() + at, w->begin() + at + count));
+      at += count;
+    }
+  }
+  else if (type == "slice_bytes")
+  {
+    const auto git = msg.find("granules");
+    if (git == msg.end() || !git->second.is<picojson::array>())
+      return;
+    st.bytes.clear();
+    for (const auto& e : git->second.get<picojson::array>())
+    {
+      if (st.bytes.size() >= SLICE_DIFF_MAX_GRANULES || !e.is<picojson::array>())
+        return;
+      const auto& a = e.get<picojson::array>();
+      if (a.size() != 2 || !a[0].is<double>() || !a[1].is<std::string>() || a[0].get<double>() < 0)
+        return;
+      st.bytes.emplace_back(static_cast<u32>(a[0].get<double>()), a[1].get<std::string>());
+    }
+  }
+}
+
+// A starter's first frame against another's (net_mutex held), once both are known: the same, or
+// the slices that differ, whose first is then compared granule by granule two slice rounds in.
+void CompareBootSums(int slot)
+{
+  SliceDiff& d = s_slice_diff;
+  if (d.boot_compared[slot] || d.boot_sum == 0 || d.peer_boot_sum[slot] == 0)
+    return;
+  d.boot_compared[slot] = true;
+  if (d.peer_boot_sum[slot] == d.boot_sum)
+  {
+    AddLog(fmt::format("player {}'s first frame is the same as this one's ({:08x})", slot + 1,
+                       d.boot_sum));
+    return;
+  }
+  std::vector<u32> differ;
+  const auto& theirs = d.peer_boot_slices[slot];
+  for (u32 k = 0; k < d.boot_slices.size() && k < theirs.size(); ++k)
+  {
+    if (theirs[k] != d.boot_slices[k])
+      differ.push_back(k);
+  }
+  std::string where;
+  for (size_t i = 0; i < differ.size() && i < BOOT_DIFF_MAX_SLICES; ++i)
+    where += fmt::format("{}{}", i ? ", " : "", SliceText(differ[i]));
+  WARN_LOG_FMT(BRAWLBACK,
+               "machine: player {}'s first frame differs from this one's ({:08x}, here {:08x}): "
+               "the games booted differently, in {} of {} slices: {}{}",
+               slot + 1, d.peer_boot_sum[slot], d.boot_sum, differ.size(), d.boot_slices.size(),
+               where.empty() ? "?" : where, differ.size() > BOOT_DIFF_MAX_SLICES ? ", ..." : "");
+  if (!differ.empty())
+  {
+    ArmSliceDiff(static_cast<s64>(differ[0]) + 2 * Rollback::RollbackManager::CHECK_SLICES, true,
+                 "the first frames differed");
+  }
+}
+
+// A player's boot_sums (net thread, net_mutex held).
+void OnBootSums(int slot, const picojson::object& msg)
+{
+  SliceDiff& d = s_slice_diff;
+  const auto sum = msg.find("sum");
+  const auto slices = msg.find("slices");
+  if (sum == msg.end() || !sum->second.is<double>() || slices == msg.end() ||
+      !slices->second.is<std::string>())
+  {
+    return;
+  }
+  auto w = ParseHexWords(slices->second.get<std::string>(), Rollback::RollbackManager::CHECK_SLICES);
+  if (!w)
+    return;
+  d.peer_boot_sum[slot] = static_cast<u32>(sum->second.get<double>());
+  d.peer_boot_slices[slot] = std::move(*w);
+  d.boot_compared[slot] = false;
+  CompareBootSums(slot);
+}
+
+// Once every peer is connected at the first boundary (CPU thread): this starter's first frame
+// goes to the others.
+void SendBootSums()
+{
+  std::lock_guard lk(s.net_mutex);
+  SliceDiff& d = s_slice_diff;
+  if (d.boot_sum == 0)
+    return;
+  picojson::object m;
+  m["type"] = picojson::value("boot_sums");
+  m["sum"] = picojson::value(static_cast<double>(d.boot_sum));
+  m["slices"] = picojson::value(HexWords(d.boot_slices));
+  BroadcastControl(m);
+  for (int slot = 0; slot < MAX_PLAYERS; ++slot)
+    CompareBootSums(slot);
+}
+
+// A player's hello (net thread, net_mutex held): the Dolphin it runs, logged when it changes.
+void NoteEngine(int slot, const picojson::object& msg)
+{
+  const auto e = msg.find("engine");
+  const std::string theirs =
+      e != msg.end() && e->second.is<std::string>() ? e->second.get<std::string>().substr(0, 64) : "";
+  auto& logged = s_slice_diff.engine[slot];
+  if (logged && *logged == theirs)
+    return;
+  logged = theirs;
+  const std::string& ours = Common::GetScmDescStr();
+  if (theirs == ours)
+    AddLog(fmt::format("player {} runs the same Dolphin ({})", slot + 1, ours));
+  else
+    AddLog(fmt::format("player {} runs Dolphin {} (this one: {})", slot + 1,
+                       theirs.empty() ? "of a build before 2026-12-08" : theirs, ours));
+}
+
 // ENetPeer::data: the peer's slot + 1 (0: not known yet), with OUTGOING for a connection this
 // side started; PROBE for the endpoint probe's connection to mm.
 constexpr intptr_t OUTGOING = 0x100;
@@ -1238,6 +1795,7 @@ void KeepLink(PeerLink& p, ENetPeer* peer, const picojson::object& msg, bool six
                         root->second.get<std::string>().size() == 64 ?
                     root->second.get<std::string>() :
                     "";
+    NoteEngine(slot, msg);
   }
   // Whether it plays in its session now: one that does not is a joiner (a room's joiner learns
   // who the session's players are this way).
@@ -1311,6 +1869,17 @@ void HandleControl(ENetPeer* peer, const u8* data, size_t size)
     return it != msg.end() && it->second.is<double>() ? it->second.get<double>() : def;
   };
   const int epoch = static_cast<int>(num("epoch", -1));
+  if (type == "slice_watch" || type == "slice_blocks" || type == "slice_granules" ||
+      type == "slice_bytes")
+  {
+    OnSliceDiffMessage(slot, type, msg);
+    return;
+  }
+  if (type == "boot_sums")
+  {
+    OnBootSums(slot, msg);
+    return;
+  }
   if (type == "sd_sync")
   {
     // A joiner whose SD card differs gets the session's from the players: everyone hears it (a
@@ -3186,6 +3755,8 @@ void NetThread()
           hello["epoch_pass"] = picojson::value(1.0);
           hello["sd_card"] = picojson::value(Config::Get(Config::MAIN_WII_SD_CARD));
           hello["sd"] = picojson::value(s.sd_root);
+          // Which Dolphin (NoteEngine: a difference between two machines may be a version's).
+          hello["engine"] = picojson::value(Common::GetScmDescStr());
           const std::string text = picojson::value(hello).serialize();
           enet_peer_send(ev.peer, CHANNEL_CONTROL,
                          enet_packet_create(text.data(), text.size(), ENET_PACKET_FLAG_RELIABLE));
@@ -4705,12 +5276,22 @@ void ProcessSessionEvents()
       // A line a frame while the games differ (60 a second) filled a player's log within an hour
       // and pushed out how the session began (bug report #214): the first frames of a burst, then
       // their count at the next notice.
+      // With the memory the frame's checksum slice read (the slice alone differs when the frames'
+      // own changes agree), and the diagnostics' capture of that slice a round later.
+      NoteDesyncDifference(s.last_desync_frame, e.data.desynced.local_checksum,
+                           e.data.desynced.remote_checksum);
+      {
+        std::lock_guard lk(s.net_mutex);
+        ArmSliceDiff(s.last_desync_frame + Rollback::RollbackManager::CHECK_SLICES, true,
+                     "a desync");
+      }
       if (s.desync_lines < DESYNC_LINES_PER_NOTICE)
       {
         s.desync_lines++;
-        WARN_LOG_FMT(BRAWLBACK, "machine: desync at frame {} (local {:08x}, remote {:08x})",
+        WARN_LOG_FMT(BRAWLBACK,
+                     "machine: desync at frame {} (local {:08x}, remote {:08x}; slice {})",
                      s.last_desync_frame, e.data.desynced.local_checksum,
-                     e.data.desynced.remote_checksum);
+                     e.data.desynced.remote_checksum, SliceText(s.last_desync_frame));
       }
       else
       {
@@ -5278,6 +5859,8 @@ void PerformQueuedSave(Core::System& system)
   }
   if (s.queued_save.checksum)
     *s.queued_save.checksum = sum;
+  CaptureSliceDiff(system, s.queued_save.frame);
+  StepSliceDiff();
   // Record the frame's inputs with its checksum (the pass that ran it last is the one that counts).
   const s64 frame = s.queued_save.frame;
   HistoryEntry& e = s.history[static_cast<size_t>(frame) % HISTORY_SIZE];
@@ -8367,6 +8950,7 @@ Wait WaitForFrames(Core::System& system)
         }
         s.phase = Phase::Starting;
         AddLog("every peer connected; GekkoNet handshake");
+        SendBootSums();
       }
     }
     if (s.phase == Phase::Joining)
@@ -9312,6 +9896,7 @@ bool Arm(const Options& options, std::string* error)
     s.image_rx = {};
     s.image_tx.clear();
     s.image_to = -1;
+    ResetSliceDiff();
   }
   s.speed = 1.0;
   s.last_timesync_frame = -1;
@@ -10386,6 +10971,20 @@ bool EnterFirstBoundary(const char* where)
   rb.SetChecksumMasks(s.boundary == Boundary::BrawlLoop ? BRAWL_DISC_REVISION :
                                                          std::vector<Rollback::MemoryRegion>{});
   rb.m_full_ios_in_snapshots = true;
+  if (!s.opts.join)
+  {
+    // Players who start together boot alone up to here and are taken to be the same; each says
+    // what its first frame is (SendBootSums), a CRC per checksum slice (~3 ms, once).
+    std::vector<u32> slices = rb.SliceCRCs();
+    u32 sum = Common::StartCRC32();
+    for (const u32 c : slices)
+      sum = Common::UpdateCRC32(sum, reinterpret_cast<const u8*>(&c), sizeof(c));
+    sum = sum ? sum : 1;
+    AddLog(fmt::format("first boundary ({}): this machine's first frame {:08x}", where, sum));
+    std::lock_guard lk(s.net_mutex);
+    s_slice_diff.boot_sum = sum;
+    s_slice_diff.boot_slices = std::move(slices);
+  }
   s.journal_marks.clear();
   if (!rb.m_frame_save_enabled.load(std::memory_order_relaxed))
     rb.ToggleFrameSave();

@@ -82,6 +82,17 @@ public:
   // All of guest RAM (MEM1, MEM2) with the same exclusions: two machines in the same state agree
   // (a whole-machine session's epoch barrier compares it, and a joiner's loaded image).
   u32 FullChecksum() const;
+  // Diagnostics (a desync's memory, MachineSession): the granules [first, last) of all guest RAM
+  // (MEM1's, then MEM2's) that SaveChecksumWithSlice reads at `frame`, with MEM1's granule count
+  // (to name their addresses); each one's CRC32 as the checksums read it (one they leave out: the
+  // CRC of nothing); and the CRC of every slice in order, as FullChecksum reads them.
+  struct SliceSpan
+  {
+    u32 first = 0, last = 0, mem1_granules = 0;
+  };
+  SliceSpan SliceAt(s64 frame) const;
+  std::vector<u32> SliceGranuleCRCs(const SliceSpan& span) const;
+  std::vector<u32> SliceCRCs() const;
   // The granules LastSaveChecksum covers: (physical address, CRC32 of the 64 bytes), for finding
   // what differs between two machines whose checksums differ (diagnostics).
   std::vector<std::pair<u32, u32>> LastSaveDigest() const;
