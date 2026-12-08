@@ -11,9 +11,9 @@ import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/
 import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
-import { useBrawlbackCrossplay, useHideBrawlbackOnHome } from "@/lib/hooks/use_settings";
+import { useBrawlbackCrossplay, useHideBrawlbackOnHome, usePlayProjectPlusWith } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { isPlayableNow, searchableGames } from "@/lib/queue/use_launcher_search";
+import { isPlayableNow, searchableGames, useLauncherSearch } from "@/lib/queue/use_launcher_search";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { GameArt } from "@/pages/home/mods/game_art";
@@ -61,7 +61,8 @@ export const PlayButtons = React.memo(function PlayButtons({
   const { showError } = useToasts();
   const navigate = useNavigate();
   const { game, ranked, setGame } = useOnlineGame();
-  const { dolphinService } = useServices();
+  const { backendService, dolphinService } = useServices();
+  const [playWith] = usePlayProjectPlusWith();
   /** The game Launch starts (its menu's pick): a search of several games trains in it. */
   const launchGame = useGameChips((s) => s.launchGame);
   /** The pick of the game, when a row's search is in several ticked games. */
@@ -107,6 +108,17 @@ export const PlayButtons = React.memo(function PlayButtons({
   const searchMany = async (queue: QueueTarget, list: readonly HomeGame[]) => {
     setStarting(queue);
     try {
+      // EmissaryRecomp's released core has neither the list nor the switch yet: there the launcher searches the games
+      // itself and the player waits in the launcher, as before (docs/design/every-game.md §6).
+      if (playWith === "emissary") {
+        const mode = queue === QUEUE_RANKED ? "ranked" : "unranked";
+        await backendService.startSearch(
+          mode,
+          list.map((g) => g.caps.online!.id),
+        );
+        useLauncherSearch.getState().set({ mode, games: list, since: Date.now(), coversUrl });
+        return;
+      }
       const training = list.find((g) => (launchGame ? g.item.key === launchGame : g.item.pplus)) ?? list[0];
       await dolphinService.prepareSearchGames(list.map((g) => g.caps.online!.id));
       if (training.caps.online!.id !== game.id) {
