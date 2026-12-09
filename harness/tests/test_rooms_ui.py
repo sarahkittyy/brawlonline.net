@@ -874,7 +874,7 @@ def test_room_ruleset_and_set(play_game: Game) -> None:
     v = RoomPlayView(g)
     g.hand_to(20.0, 12.0, tol=0.5)
     g.wait(10)
-    assert v.line() == "Ruleset: P+ default   Loser picks the stage", v.line()
+    assert v.line() == "Ruleset: P+ default   Loser picks", v.line()
     g.shot("01-room-css")
 
     # RULESET (the STAGE CHOICE row) shows the room's; right: the list (CMD_RULESETS); A picks.
@@ -1301,7 +1301,7 @@ def test_room_play_line_as_a_column(play_game: Game) -> None:
     assert "cssText" in layout["set"] and layout["cssText"][3] == 1.0, layout
     view = RoomPlayView(g)
     g.wait(30)
-    assert view.line() == "Ruleset:\nP+ default\nLoser picks the stage", view.line()
+    assert view.line() == "Ruleset:\nP+ default\nLoser picks", view.line()
     sim = g.sim
     sim.name = LONG_NAMES[0]
     r = sim.room

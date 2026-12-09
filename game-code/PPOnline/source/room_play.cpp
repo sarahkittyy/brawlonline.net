@@ -478,7 +478,7 @@ namespace RoomPlay {
         } else if (p.bestOf) {
             sprintf(out + n, "\nBest of %d", p.bestOf);
         } else {
-            static const char* const CHOICE[5] = {"Loser picks the stage", "Stages struck every game",
+            static const char* const CHOICE[5] = {"Loser picks", "Stages struck every game",
                                                   "Random stage", "Loser picks from the list",
                                                   "Anyone picks the stage"};
             if (p.stageChoice < 5) sprintf(out + n, "\n%s", CHOICE[p.stageChoice]);
