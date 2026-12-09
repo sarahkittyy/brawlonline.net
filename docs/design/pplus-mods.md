@@ -374,6 +374,22 @@ both); Brawl Minus and Legacy TE have no Code Menu. A Cobalt player on an older 
 the mechanics on, and nothing in the setup tells the two apart: a match between them desyncs once
 one of them is used. A Cobalt replay recorded before this plays back with them off.
 
+**The waiting room's stage** (`mods/room_stage.ts`, board card 2026-12-09). Unranked's and Ranked's
+waiting room is Brawl's own one-player match on stage kind `0x37` (Online Training), which P+'s
+stage files load as the card has it: `pf/stage/stageslot/37.asl` names a param for each held button
+(`Training`, `Training_L`, ...), each `stageinfo/<name>.param` (STEX) the stage file
+(`pf/stage/melee/STG<name>[_<substage>].pac`), module and tracklist. P+, REX 0.5 and Cobalt have
+the Training Room's files. REX Raturdays TE 1.2.0 took the stage out of its stage select and its
+files off the card but kept the ASL and the params (`TRAININGROOM`, `st_mansion.rel`): the room
+loaded no stage and was a black void. `roomStageFix` reads the source card and, when the room's
+`Training.param` names a stage file the card does not have (and it is not Brawl's own
+`ONLINETRAINING`, on the disc), gives the copy Hammer Express's param in place of each param the
+ASL names (Raturdays: six), as `installPluginOnSdCard`'s `files` beside the add-ons'. The room
+stays stage kind `0x37`, which Dolphin, EmissaryRecomp and the plugin know it by
+(`GameplayRollback.cpp` `IsWaitingRoom`), so nothing else changes; on such a card nothing else
+plays kind `0x37`, as its stage select has no Training Room. Nothing for a card without the ASL
+(vBrawl: the disc's Online Training) or without Hammer Express.
+
 With Settings > Game > "Play Project+ with: EmissaryRecomp", Cobalt, Project+ Ex and REX play in
 the recomp instead, as Play does (`_launchEmissary`): the same card copy as its `sd.raw`, the
 folder's `NETPLAY.GCT` and `gc.txt` as its codes (`emissary/launch.ts`), and

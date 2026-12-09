@@ -133,6 +133,7 @@ import {
   replayPlaysOn,
 } from "./mods/plus_family";
 import { clearModRoomFiles } from "./mods/room_files";
+import { roomStageFix } from "./mods/room_stage";
 import { clearTemplateSeededSaves } from "./mods/template_saves";
 import type { ModBuild } from "./mods/types";
 import type { RenderDolphinSettings } from "./netplay_args";
@@ -3548,9 +3549,11 @@ export class DolphinManager {
       const plugin = await loadPlugin(defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }));
       const outputDir = plusFamilySdCardFolder(env.netplayFolder, card.build.id);
       // Add-ons built for data.cmnu on a card whose netplay menu has its lines elsewhere (Cobalt X): the copy points them at dnet.cmnu.
+      // And a card whose waiting room stage has no files (Raturdays): the copy plays the room on another stage.
       // And a mod's netplay random stage switch (Cobalt ships P+'s): the copy has the mod's own casual list on.
       const files = [
         ...(await netplayMenuFix(sourceImage, card.build.folder, (message) => log.info(message))),
+        ...(await roomStageFix(sourceImage, card.build.folder, (message) => log.info(message))),
         ...(await netplayStageSwitchFix(sourceImage, card.build.folder, card.build.id, (message) => log.info(message))),
       ];
       const step = async (onProgress?: (current: number, total: number) => void) => {

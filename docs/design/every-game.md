@@ -104,7 +104,9 @@ default = hazards on"); its stages do not read the hazard bit either (REX's Foun
 set, 2026-12-08), so REX and Raturdays have no hazard switch online either (games.json `layout.hazards` 1, pplus-mods.md
 section 3): hazards on everywhere, in every mode. Tested before the lists changed: build profile passes; a Direct set
 plays in sync (7,298 and 518 confirmed frames, 0 mismatches); its Final Destination has no alternate stage, so the
-set test's alternate check and the tests' own Smashville list do not apply to it.
+set test's alternate check and the tests' own Smashville list do not apply to it. Its card has no Training Room
+stage files (only the params), so the online card's copy plays the waiting room on Hammer Express (pplus-mods.md, "The
+waiting room's stage").
 
 **vBrawl V4's stages** (card 1297): vanilla Brawl's, in vanilla's slots (its `pf/stage/switch/SwitchFF.rss`: 41
 stages on three pages; names from `pf/stage/stageslot/<kind>.asl`). P+ put its own stages in vanilla slots, so P+'s
