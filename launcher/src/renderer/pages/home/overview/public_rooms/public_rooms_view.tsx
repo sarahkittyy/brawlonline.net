@@ -260,6 +260,7 @@ export const PublicRoomsView = ({
       <li key={room.code}>
         <OwnRoomRow
           room={room}
+          art={roomArt?.(room)}
           host={yourRoom.host || onAdminRenameRoom != null}
           onRename={yourRoom.host ? onRenameRoom : onAdminRenameRoom}
           onShowRuleset={onShowRuleset}
@@ -370,12 +371,15 @@ const FriendsOnlyMark = ({ room }: { room: PublicRoom }) =>
 /** The player's own room: not a button (they are in it), marked, and its host's pencil names it. */
 const OwnRoomRow = ({
   room,
+  art,
   host,
   onRename,
   onShowRuleset,
   forceEditText,
 }: {
   room: PublicRoom;
+  /** The room's game, before its name, as on the other rooms. */
+  art?: React.ReactNode;
   host: boolean;
   onRename?: (code: string, name: string) => Promise<void>;
   onShowRuleset?: (room: PublicRoom) => void;
@@ -384,7 +388,7 @@ const OwnRoomRow = ({
   const inGame = room.status === "in-game";
   return (
     <div className={clsx(styles.row, styles.own)} data-room={room.code} data-own-room="true">
-      <div className={styles.main}>
+      <RoomMainCell art={art}>
         <div className={styles.hostLine}>
           <FriendsOnlyMark room={room} />
           <div className={styles.host}>
@@ -398,7 +402,7 @@ const OwnRoomRow = ({
           </div>
         </div>
         <PlayerNames room={room} />
-      </div>
+      </RoomMainCell>
       <RulesetCell room={room} onShow={onShowRuleset} />
       <span className={styles.mode}>{modeLabel(room.mode)}</span>
       <RoomPlayers room={room} />
@@ -412,6 +416,17 @@ const OwnRoomRow = ({
     </div>
   );
 };
+
+/** A row's first cell: its name and players, with the room's game as a picture before them when there is one. */
+const RoomMainCell = ({ art, children }: { art?: React.ReactNode; children: React.ReactNode }) =>
+  art != null ? (
+    <div className={clsx(styles.main, styles.mainWithArt)}>
+      <span className={styles.roomArt}>{art}</span>
+      <div className={styles.mainText}>{children}</div>
+    </div>
+  ) : (
+    <div className={styles.main}>{children}</div>
+  );
 
 /** A room row's name line and its players. */
 const RoomMain = ({
@@ -489,18 +504,9 @@ export const RoomRow = React.memo(function RoomRow({
           }
         }}
       >
-        {art != null ? (
-          <div className={clsx(styles.main, styles.mainWithArt)}>
-            <span className={styles.roomArt}>{art}</span>
-            <div className={styles.mainText}>
-              <RoomMain room={room} onRename={onRename} />
-            </div>
-          </div>
-        ) : (
-          <div className={styles.main}>
-            <RoomMain room={room} onRename={onRename} />
-          </div>
-        )}
+        <RoomMainCell art={art}>
+          <RoomMain room={room} onRename={onRename} />
+        </RoomMainCell>
         {room.lobby ? <span className={styles.ruleset} /> : <RulesetCell room={room} onShow={onShowRuleset} />}
         <span className={styles.mode} style={room.lobby ? { visibility: "hidden" } : undefined}>
           {modeLabel(room.mode)}

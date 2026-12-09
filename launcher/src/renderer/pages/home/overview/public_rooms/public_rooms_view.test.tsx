@@ -374,8 +374,11 @@ describe("PublicRoomsView", () => {
         onRetry={vi.fn()}
         onLogIn={vi.fn()}
         yourRoom={{ kind: "pplus", code: "PLNX", host: false, name: null }}
+        roomArt={(r) => <img data-testid={`art-${r.code}`} alt="" />}
       />,
     );
     expect(codes(container).slice(1)).toEqual(["KFQB", "|", "HBPL"]);
+    // Its game's picture too, as every other room has.
+    expect(container.querySelector("[data-own-room] [data-testid=art-PLNX]")).toBeTruthy();
   });
 });
