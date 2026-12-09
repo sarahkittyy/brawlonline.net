@@ -312,6 +312,25 @@ void PadsClearCurrent();
 void PadsKeepLocalAfterEnd(int local_pad, int port);
 u32 PadsInjectedCount();
 
+// Rumble in a network session's match: only this player's in-game port `port` rumbles, on their
+// controller `local_pad` (0-3 a GameCube port, 4-7 a Wii Remote: no GameCube motor), every other
+// port's motor commands go nowhere. The P+ plugin does the same in the game (online.cpp
+// hkPadControlMotor), but an engine that runs the SDK's PADControlMotor natively skips the
+// plugin's patch (EmissaryRecomp): a hit on the other player rumbled the controller plugged into
+// their port number on this machine (bug report #536). Set when a network session starts; after
+// its end it holds until the match scene ends (MotorRouteEnding, PadsOnLoopTop), as the plugin's
+// does. Only for such an engine: Dolphin runs the plugin's patch, and routing its already routed
+// commands again would drop the player's own. Any thread.
+void SetMotorRoute(int port, int local_pad);
+void MotorRouteEnding();
+// The local GameCube controller in-game port `chan`'s motor command goes to: `chan` itself
+// outside a network session's match, else the player's own controller for their own port and -1
+// (nowhere) for every other.
+int MotorPadOf(int chan);
+// Bumped whenever the route changes: the motors started under the old one are to be stopped, as
+// their stops would now go elsewhere or nowhere (the plugin's setRumblePorts does the same).
+u32 MotorRouteGeneration();
+
 // ---------------------------------------------------------------------------------------------
 // Host controller reads on the throttle's schedule (network sessions; bug report #70: "against
 // players over 100 ping my L button feels unresponsive half the time ... full hopping when I try

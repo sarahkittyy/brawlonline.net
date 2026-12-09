@@ -1464,6 +1464,49 @@ void ClearHostPadPlaysPort()
     p.store(-1, std::memory_order_relaxed);
 }
 
+namespace
+{
+// The rumble route (SetMotorRoute): -1 none, else port << 8 | the player's controller (0-7).
+std::atomic<int> s_motor_route{-1};
+// The session that set it ended: it holds until the match scene ends (PadsOnLoopTop).
+std::atomic<bool> s_motor_route_ending{false};
+std::atomic<u32> s_motor_route_generation{0};
+
+void StoreMotorRoute(int route)
+{
+  if (s_motor_route.exchange(route, std::memory_order_relaxed) != route)
+    s_motor_route_generation.fetch_add(1, std::memory_order_relaxed);
+}
+}  // namespace
+
+void SetMotorRoute(int port, int local_pad)
+{
+  if (port < 0 || port >= 4 || local_pad < 0 || local_pad >= 8)
+    return;
+  s_motor_route_ending.store(false, std::memory_order_relaxed);
+  StoreMotorRoute(port << 8 | local_pad);
+}
+
+void MotorRouteEnding()
+{
+  if (s_motor_route.load(std::memory_order_relaxed) >= 0)
+    s_motor_route_ending.store(true, std::memory_order_relaxed);
+}
+
+int MotorPadOf(int chan)
+{
+  const int route = s_motor_route.load(std::memory_order_relaxed);
+  if (route < 0)
+    return chan;
+  const int pad = route & 0xFF;
+  return chan == (route >> 8) && pad < 4 ? pad : -1;
+}
+
+u32 MotorRouteGeneration()
+{
+  return s_motor_route_generation.load(std::memory_order_relaxed);
+}
+
 void HostPadOriginReported(int chan, u8 stick_x, u8 stick_y, u8 substick_x, u8 substick_y,
                            u8 trigger_left, u8 trigger_right)
 {
@@ -2190,6 +2233,13 @@ void PadsOnLoopTop(Core::System& system)
   auto& memory = system.GetMemory();
   const Guest g(memory);
   const u32 frame = g.U32(Addr::GAME_FRAME + 4).value_or(0) + 1;
+  // An ended session's rumble route, once the match scene is over ("GAME!" done, or the session
+  // ended outside a match): the motors are the game's again.
+  if (s_motor_route_ending.load(std::memory_order_relaxed) && !IsSceneMelee(g))
+  {
+    s_motor_route_ending.store(false, std::memory_order_relaxed);
+    StoreMotorRoute(-1);
+  }
   std::lock_guard lk(s_pads.mutex);
   if (s_pads.after_end)
   {

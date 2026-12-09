@@ -4536,6 +4536,9 @@ bool CreateGekko(bool stress, int num_players)
     ClearHostPadPlaysPort();
     if (s.mode == Mode::Network && s.local_pad < 4)
       SetHostPadPlaysPort(s.local_pad, s.local_slot);
+    // Rumble: only this player's in-game port, on their controller (bug report #536).
+    if (s.mode == Mode::Network)
+      SetMotorRoute(s.local_slot, s.local_pad);
     // Input suggestions (Gprb::Suggest): the peers' predict this player's GameCube controller
     // with them; this machine predicts the peers' with theirs, and stops following a peer whose
     // suggestions keep doing worse than its last input.
@@ -5094,6 +5097,7 @@ void EndRunning(Core::System& system, const std::string& reason)
   if (s.mode == Mode::Network && reason == "game set" && s.local_slot >= 0 && s.local_slot < 4)
     PadsKeepLocalAfterEnd(s.local_pad, s.local_slot);
   ClearHostPadPlaysPort();
+  MotorRouteEnding();
   SetHostPadsScheduled(false);
   auto& ct = BrawlOnline::GetEngine();
   ct.ResetThrottleToNow();  // drops a rollback burst still pending

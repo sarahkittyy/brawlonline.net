@@ -967,9 +967,23 @@ already running stops.
 
 **Checked:** `pad.cpp` and `brawl_online_core.cpp` compile with the build's flags. The exe was not built or run.
 
-**Not fixed, same cause:** in an online match the plugin's other rule (only this player's port, sent to their
-controller) does not run in the recomp either. So a recomp player at P2 whose controller is in port 1 likely feels
-P1's rumble, and none of their own (the 2026-10-20 report `test_online_rumble.py` covers in Dolphin). Not tested.
+**Same cause, the online match (bug report #536, 2026-12-09):** the plugin's other rule (only this player's port,
+sent to their controller) did not run in the recomp either. A player whose friend had a second controller plugged
+into the player's port number on the friend's recomp felt nothing, but that controller rumbled whenever the player
+was hit; a recomp player at P2 on controller port 1 got P1's rumble and none of their own (the 2026-10-20 report
+`test_online_rumble.py` covers in Dolphin).
+
+**Fixed (recomp windows-build 99fc357, core `Gprb::SetMotorRoute`):** the core keeps the rule's route. A network
+session's start sets it (in-game port `local_slot` to the controller `local_pad`); after the session's end it holds
+until the match scene ends, as the plugin's does from `tickMatch` until `offMatch`. `PAD__ControlMotor_HLE` asks
+`Gprb::MotorPadOf(chan)` (over the bridge's `CoreMotorPad`): outside a match the port itself, in one the player's
+own controller for their own port and nothing for any other (a Wii Remote player's GameCube ports rumble nothing;
+`WPADControlMotor` is a native no-op here anyway). When the route changes, all four motors stop first, as the
+plugin's `setRumblePorts` does. Dolphin does not use the route: the plugin already maps its commands, and mapping
+them twice would drop the player's own.
+
+**Checked:** the changed core and runtime files compile with the build's flags. The exe was not built or run, and
+nothing measured a motor in the recomp (its harness has no `rumble_status`).
 
 ## 36. First time settings (2026-12-04)
 
