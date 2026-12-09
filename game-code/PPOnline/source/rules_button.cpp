@@ -131,11 +131,13 @@ namespace {
         bool lit;          // its highlight playing
         u8* label[2][2];   // our TEX0s (32-byte aligned): [state][grey]
         u32 fromWord;      // the label image the model had when it was made
-        u32 oldWords[4];   // labels of words it showed before (GAMES' count changed): pointLabel
+        u32 oldWords[8];   // labels of words it showed before (GAMES' count or name changed): pointLabel
                            // moves the model off them
     };
-    // GAMES' two words: the list's count ("3 GAMES") and this game only.
-    char s_gamesWords[2][12] = {"GAMES", "1 GAME"};
+    // GAMES' two words: the list's count ("3 GAMES") and this game only, by its name ("PROJECT+",
+    // "COBALT"; "1 GAME" until Dolphin has named it).
+    const int GAMES_WORD = 12;
+    char s_gamesWords[2][GAMES_WORD] = {"GAMES", "1 GAME"};
     Button s_buttons[BUTTONS] = {
         {BUTTON_RULES, {"RULES", "RULES"}, &g_rulesButton, NULL, NULL, false, true, false, true, false, false,
          {{NULL, NULL}, {NULL, NULL}}, 0},
@@ -250,9 +252,9 @@ namespace {
         u8* bound = Labels::boundTexture(mdl, LABEL_TEX);
         u32 to = imageWord(want);
         // What the model may point at now: the game's label, or any of ours.
-        u32 from[10] = {b.fromWord, bound ? imageWord(bound) : 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        u32 from[14] = {b.fromWord, bound ? imageWord(bound) : 0};
         int n = 2;
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 8; k++) {
             if (b.oldWords[k]) from[n++] = b.oldWords[k];
         }
         for (int st = 0; st < 2; st++) {
@@ -567,7 +569,7 @@ namespace RulesButton {
         ButtonArt::forgetCopies();
         for (int i = 0; i < BUTTONS; i++) {
             for (int st = 0; st < 2; st++) s_buttons[i].label[st][0] = s_buttons[i].label[st][1] = NULL;
-            for (int k = 0; k < 4; k++) s_buttons[i].oldWords[k] = 0;
+            for (int k = 0; k < 8; k++) s_buttons[i].oldWords[k] = 0;
         }
     }
 
@@ -609,30 +611,57 @@ namespace SitOutButton {
 }
 
 namespace GamesButton {
-    void tick(bool show, bool enabled, int count, bool onlyThis)
+    // The button's word for this game only: the launcher's name for it (SearchGamesInfo.own) in
+    // capitals, as the bar's other words. vBrawl is BRAWL (its game) and REX Raturdays RATURDAYS
+    // (REX is REX 0.5's word). "1 GAME" for a name the label cannot hold: none yet, too long, or a
+    // letter the bar's words are not drawn with.
+    void ownWord(const char* own, char* out)
+    {
+        strcpy(out, "1 GAME");
+        if (!own || !own[0]) return;
+        if (strcmp(own, "vBrawl") == 0) own = "Brawl";
+        else if (strcmp(own, "REX Raturdays") == 0) own = "Raturdays";
+        char word[GAMES_WORD];
+        int n = 0;
+        for (const char* p = own; *p; p++) {
+            char c = *p;
+            if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+            bool ok = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '+' || c == '-' ||
+                      c == '.' || c == '!' || c == '&';
+            if (!ok || n >= GAMES_WORD - 3) return;   // (at most 9 letters: the label's box)
+            word[n++] = c;
+        }
+        word[n] = 0;
+        strcpy(out, word);
+    }
+
+    // State `st`'s word is now `want`: its labels drawn again (the model is moved off the old ones).
+    void setWord(Button& b, int st, const char* want)
+    {
+        if (strcmp(want, s_gamesWords[st]) == 0) return;
+        strcpy(s_gamesWords[st], want);
+        // (oldest first out: the model points at none of the first ones any more)
+        for (int k = 0; k < 2; k++) {
+            if (!b.label[st][k]) continue;
+            for (int j = 0; j < 7; j++) b.oldWords[j] = b.oldWords[j + 1];
+            b.oldWords[7] = imageWord(b.label[st][k]);
+            b.label[st][k] = NULL;
+        }
+        u8* task = cssTask();
+        u8* item = task && b.obj && task == b.task ? itemObj(task) : NULL;
+        if (isPtr((u32)item)) makeLabels(b, *(u8**)(item + 8));
+    }
+
+    void tick(bool show, bool enabled, int count, bool onlyThis, const char* own)
     {
         Button& b = s_buttons[2];
-        char want[12];
+        char want[GAMES_WORD];
         if (count < 2) count = 2;
         if (count > 9) count = 9;
         sprintf(want, "%d GAMES", count);
-        if (strcmp(want, s_gamesWords[0]) != 0) {
-            // Another count: the list's label drawn again (the model is moved off the old one).
-            strcpy(s_gamesWords[0], want);
-            for (int k = 0; k < 2; k++) {
-                if (!b.label[0][k]) continue;
-                for (int j = 0; j < 4; j++) {
-                    if (!b.oldWords[j]) {
-                        b.oldWords[j] = imageWord(b.label[0][k]);
-                        break;
-                    }
-                }
-                b.label[0][k] = NULL;
-            }
-            u8* task = cssTask();
-            u8* item = task && b.obj && task == b.task ? itemObj(task) : NULL;
-            if (isPtr((u32)item)) makeLabels(b, *(u8**)(item + 8));
-        }
+        setWord(b, 0, want);
+        ownWord(own, want);
+        setWord(b, 1, want);
         tickButton(b, show, enabled, onlyThis);
     }
     bool pressed() { return takePressed(s_buttons[2]); }

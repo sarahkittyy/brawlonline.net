@@ -35,10 +35,12 @@ namespace SitOutButton {
 namespace GamesButton {
     // The Unranked / Ranked CSS's games button (docs/design/game-switch.md §4.6; rules_button.cpp):
     // next to LEAVE, left of the own window (RANKED / QUEUE, the rating). It reads "3 GAMES" while the search plays the launcher's list
-    // (`count` games, this one included) and "1 GAME" while it plays this game only (`onlyThis`);
+    // (`count` games, this one included) and this game's name while it plays this game only
+    // (`onlyThis`): `own`, the launcher's name for it, in capitals ("PROJECT+", "COBALT"; vBrawl's
+    // BRAWL, REX Raturdays' RATURDAYS), or "1 GAME" for none or one the label cannot hold;
     // enabled = false greys it (while a search runs). Every frame of an online CSS (show = false
     // elsewhere). RulesButton::install installs it too.
-    void tick(bool show, bool enabled, int count, bool onlyThis);
+    void tick(bool show, bool enabled, int count, bool onlyThis, const char* own);
     // True once per A press on it (the game's own handling of that press is skipped).
     bool pressed();
 }

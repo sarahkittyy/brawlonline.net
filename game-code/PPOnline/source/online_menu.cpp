@@ -2904,7 +2904,7 @@ namespace OnlineMenu {
     // ----------------------------------------------------------------------------------------
     // A search of several games (docs/design/game-switch.md §4.6): on the Unranked / Ranked CSS,
     // the games line under the grid ("Ranked: Project+, Cobalt X"; none for this game only) and
-    // the games button next to LEAVE ("3 GAMES" / "1 GAME"), which switches the search
+    // the games button next to LEAVE ("3 GAMES" / "PROJECT+"), which switches the search
     // between the launcher's list and this game only. Dolphin keeps the choice (SearchGames) for
     // every later search, and the launcher shows it. Only with a list of more than one game.
     static const u32 GAMES_WINDOW = 3;   // (the room's ruleset line's: no room on this CSS)
@@ -3049,7 +3049,7 @@ namespace OnlineMenu {
         }
         const bool show = gamesButtonShown();
         // Not while a search runs: it plays the games it started with.
-        GamesButton::tick(show, s.phase == PH_IDLE, s.gamesCount, s.gamesOnly != 0);
+        GamesButton::tick(show, s.phase == PH_IDLE, s.gamesCount, s.gamesOnly != 0, s.gamesOwn);
         if (GamesButton::pressed() && show && s.phase == PH_IDLE) {
             s.gamesOnly = s.gamesOnly ? 0 : 1;   // (shown at once; Dolphin's answer follows)
             u8 action = s.gamesOnly ? PPOM::SG_THIS_ONLY : PPOM::SG_LIST;

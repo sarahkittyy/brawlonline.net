@@ -243,12 +243,14 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     when the list is long (2026-12-08: five games ran behind P1's card); on a build whose room lines are a column
     (Cobalt, vBrawl: `layout.cssText`) the games are that column instead, "Unranked:" and one game a line, in the
     room text's colour (black on vBrawl). And the games
-    button next to LEAVE, left of the own window (rules_button.cpp, a copy of ITEM: "3 GAMES" / "1 GAME"). It was
+    button next to LEAVE, left of the own window (rules_button.cpp, a copy of ITEM: "3 GAMES" / this game's name,
+    the launcher's in capitals: PROJECT+, COBALT, REX, and vBrawl's BRAWL, REX Raturdays' RATURDAYS; "1 GAME" for a
+    name the label cannot hold, longer than 9 letters or with other letters; board card 2026-12-09). It was
     where a room's PUBLIC is, at the bar's right end, until board card 2026-12-09: the status line runs across the
     whole bar off a room, so any line longer than "Press START to search" (errors, the ping check's notice) ran
     under it. Nothing else is drawn next to LEAVE on that CSS; while the button shows, the own window starts right
-    of it (`g_gamesLook[5]`, -530 window units) and a rating with its change ("1523 (-114)", only with 1 GAME
-    after a set) is drawn smaller to fit there. A press sends
+    of it (`g_gamesLook[5]`, -530 window units) and a rating with its change ("1523 (-114)", only with this
+    game only, after a set) is drawn smaller to fit there. A press sends
     SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Once the
     search has found its opponent (connecting or connected: Ranked's set steps, Unranked's game) the button, the
     games line and RANKED / UNRANKED are gone, since that character select is for a match in this game (board card,
