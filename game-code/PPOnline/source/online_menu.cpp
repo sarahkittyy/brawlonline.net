@@ -1973,6 +1973,11 @@ namespace OnlineMenu {
     }
     // Its search plays several games (the launcher's list, not cut to this game only).
     static bool severalGames() { return queueCss() && s.gamesCount > 1 && !s.gamesOnly; }
+    // The search has found its opponent (a Ranked set's steps, an Unranked game being set up): the
+    // character select is for the match in this game, so the games button, the games line and
+    // WAITING / ROOM are gone (board card, 2026-12-09: the button covered Ranked game 1's
+    // "Opponent: <name> - Press START (29)" in the bar).
+    static bool searchMatched() { return s.phase == PH_CONNECTING || s.phase == PH_CONNECTED; }
     static const char* ownText()
     {
         if (roomCss()) {
@@ -1995,7 +2000,7 @@ namespace OnlineMenu {
         if (usesCode()) return s.ownCode;
         // A search of several games: no one rating (each game has its own), and the search waits
         // in the waiting room (docs/design/game-switch.md §4.1).
-        if (severalGames()) return "WAITING\nROOM";
+        if (severalGames() && !searchMatched()) return "WAITING\nROOM";
         if (s.mode == PPOM::MODE_RANKED) return s.rankText;
         return "";
     }
@@ -2960,7 +2965,7 @@ namespace OnlineMenu {
         line[0] = 0;
         int lines = 1;
         // One game (this game only): no line, as the waiting room's banner names none.
-        if (severalGames()) {
+        if (severalGames() && !searchMatched()) {
             const char* mode = s.mode == PPOM::MODE_RANKED ? "Ranked" : "Unranked";
             sprintf(line, "%s: %s", mode, s.gamesNames);
             if (roomPlayColumn()) {
@@ -3021,7 +3026,7 @@ namespace OnlineMenu {
                 s.gamesFrames = 60;
             }
         }
-        const bool show = queue && s.gamesCount > 1 && !CodeEntry::active();
+        const bool show = queue && s.gamesCount > 1 && !searchMatched() && !CodeEntry::active();
         // Not while a search runs: it plays the games it started with.
         GamesButton::tick(show, s.phase == PH_IDLE, s.gamesCount, s.gamesOnly != 0);
         if (GamesButton::pressed() && show && s.phase == PH_IDLE) {

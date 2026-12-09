@@ -243,7 +243,10 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     (Cobalt, vBrawl: `layout.cssText`) the games are that column instead, "Unranked:" and one game a line, in the
     room text's colour (black on vBrawl). And the games
     button where a room's PUBLIC is (rules_button.cpp, a copy of ITEM: "3 GAMES" / "1 GAME"). A press sends
-    SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Not on a CSS
+    SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Once the
+    search has found its opponent (connecting or connected: Ranked's set steps, Unranked's game) the button, the
+    games line and WAITING / ROOM are gone, since that character select is for a match in this game (board card,
+    2026-12-09: the button covered Ranked game 1's "Opponent: <name> - Press START (29)"). Not on a CSS
     without Brawl's online art (REX's word buttons): no games button there yet.
   - `get-ticket-resp` `playIn` ends the search with "Opponent found in <game>" until the switch is built.
   - The waiting room's banner keeps the one-game line's letter width however many games it names (board card,
