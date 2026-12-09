@@ -261,23 +261,59 @@ export async function assembleCard(options: {
   }
 }
 
+/**
+ * A request that gets no byte for this long is dropped and asked again on a new connection. A connection that died
+ * under a request (the player's internet gone for a moment) sends nothing and says nothing: Node's fetch waits 300 s
+ * for it, and the download sat at 0% all that time with its four requests on dead connections (bug #545).
+ */
+export const STALL_MS = 20_000;
+
+/** The response's body, `onBytes` called at each piece that arrives. */
+async function readBody(response: Response, onBytes: () => void): Promise<Buffer> {
+  if (!response.body) {
+    return Buffer.alloc(0);
+  }
+  const reader = response.body.getReader();
+  const pieces: Uint8Array[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    pieces.push(value);
+    onBytes();
+  }
+  return Buffer.concat(pieces);
+}
+
 /** A RangeFetch over HTTP: a 206 with exactly the bytes asked for (a 200 only when that is the whole file). */
-export function httpRangeFetch(fetchFn: typeof fetch = fetch, userAgent?: string): RangeFetch {
+export function httpRangeFetch(fetchFn: typeof fetch = fetch, userAgent?: string, stallMs = STALL_MS): RangeFetch {
   return async (url, first, last, signal) => {
     let lastError: unknown = null;
     // A request that fails is asked again, more slowly each time: a card is thousands of requests, and one lost
     // connection must not cost the download (it would go on from where it was, but the player would have to ask).
     for (let attempt = 0; attempt < 8; attempt++) {
       signal?.throwIfAborted();
+      const request = new AbortController();
+      const cancel = () => request.abort(signal?.reason);
+      signal?.addEventListener("abort", cancel, { once: true });
+      const stalled = new PackError(`The download server sent nothing for ${Math.round(stallMs / 1000)} s.`);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const wait = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => request.abort(stalled), stallMs);
+      };
       try {
+        wait();
         const response = await fetchFn(url, {
           headers: { Range: `bytes=${first}-${last}`, ...(userAgent ? { "User-Agent": userAgent } : {}) },
-          signal,
+          signal: request.signal,
         });
         if (response.status !== 206 && response.status !== 200) {
+          await response.body?.cancel().catch(() => undefined);
           throw new PackError(`The download server answered ${response.status}.`);
         }
-        const data = Buffer.from(await response.arrayBuffer());
+        const data = await readBody(response, wait);
         if (response.status === 200 && (first !== 0 || data.length !== last + 1)) {
           throw new PackError("The download server does not answer partial requests.");
         }
@@ -289,9 +325,12 @@ export function httpRangeFetch(fetchFn: typeof fetch = fetch, userAgent?: string
         if (signal?.aborted) {
           throw err;
         }
-        lastError = err;
-        await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, 500 * 2 ** attempt)));
+        lastError = request.signal.aborted ? stalled : err;
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
       }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, 500 * 2 ** attempt)));
     }
     throw lastError instanceof Error ? lastError : new PackError(String(lastError));
   };
