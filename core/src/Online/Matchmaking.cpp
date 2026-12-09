@@ -29,6 +29,7 @@
 #include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/SearchGames.h"
 #include "BrawlOnline/Online/GameBridge.h"
+#include "BrawlOnline/Online/GameSwitchKept.h"
 #include "BrawlOnline/Online/Rooms.h"
 #include "BrawlOnline/Online/Ipv6.h"
 #include "BrawlOnline/Online/Timeouts.h"
@@ -1174,6 +1175,8 @@ void Matchmaking::HandleMatchmaking()
       Rooms::QueueSelf(mode, GameBridge::LastLockKind());
       return;
     }
+    // The same card as a switch's, held: the launcher's takes it over before it closes this game.
+    GameSwitchKept::BeginCard(name);
     Rooms::AskLauncherSwitch(key, name, mode);
     SetError(ErrorSource::GetTicket, fmt::format("Opponent found in {}.\nStarting it...", name));
     return;

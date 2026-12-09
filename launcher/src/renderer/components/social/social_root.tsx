@@ -112,7 +112,8 @@ export const SocialRoot = React.memo(function SocialRoot() {
           await handOff(request.mode === "ranked" ? QUEUE_RANKED_PAIRED : QUEUE_UNRANKED_PAIRED);
         })
         .catch((e) => log.warn("Starting the game of a search's match failed", e));
-    }, 1000);
+      // Often: the game already shows its switch card (switch_card_window.ts) and waits under it.
+    }, 250);
     return () => clearInterval(timer);
   }, [loggedIn, dolphinService, setGame, handOff]);
 

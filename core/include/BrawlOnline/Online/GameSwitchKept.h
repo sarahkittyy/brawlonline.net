@@ -55,7 +55,9 @@ std::optional<u8> TakeDirectSeq();
 // From before the switch until the new game is on its online character select (at most 4 s after
 // the switch): BeginCard fades it in (150 ms; the caller waits CARD_IN_MS before it loads), Switched
 // notes the switch, Failed fades it out at once. Drawn by both engines' overlays
-// (BrawlOnline::UI, OSD::DrawGameSwitchCard).
+// (BrawlOnline::UI, OSD::DrawGameSwitchCard). With no snapshot to switch from, the card fades in the same way
+// and stays (the launcher closes this game under it and holds its own card over the screen until the other game
+// is on its character select: launcher switch_card_window.ts); a card never switched goes after 15 s.
 constexpr int CARD_IN_MS = 150;
 void BeginCard(const std::string& name);
 void Switched();

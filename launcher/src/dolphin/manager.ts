@@ -25,6 +25,7 @@ import { isSubdirectory } from "utils/is_subdirectory";
 import { removeTree } from "utils/remove_tree";
 
 import { isBrawlOnlineDolphinVersion, notBrawlOnlineDolphinMessage } from "./brawl_online_build";
+import { ourGameGeometry, qtGeometryRect } from "./brawlback/qt_geometry";
 import { IniFile } from "./config/ini_file";
 import { isAbnormalExit, keepCrashLog, keepEmissaryLog } from "./crash_log";
 import { dolphinToolNextTo } from "./dolphin_tool";
@@ -137,6 +138,7 @@ import { repeatsStart, SharedStart } from "./repeat_play";
 import { clearRoomRequest, readGameStatus } from "./room_handoff";
 import { RoomWatchFiles } from "./room_watch_files";
 import { createProgressThrottle, runWithProgress } from "./setup_progress";
+import { cardArea, SwitchCardWindow } from "./switch_card_window";
 import type {
   DolphinEvent,
   DolphinSetupPhase,
@@ -357,7 +359,58 @@ export class DolphinManager {
    * game with the paired Play.
    */
   async closeNetplayForSwitch(): Promise<void> {
+    const instance = this.netplayDolphinInstance;
+    // The card naming that game (switch_card_window.ts): the game has faded to it, the launcher's takes over before
+    // it closes and stays until the new game is on its character select.
+    const read = instance ? await readGameStatus(this.netplayOnlineDir()) : null;
+    const name = read?.kind === "fresh" ? read.status.switchTo?.name : undefined;
+    if (instance && typeof name === "string" && name) {
+      // The games' own OSD font (Dolphin's and the recomp's Sys/Resources), so both cards read the same.
+      const font = await fs.promises
+        .readFile(path.join(this.netplayFolder(), "Sys", "Resources", "OSD_Font.ttf"))
+        .catch(() => null);
+      await this.switchCard.show(name, cardArea(this.gameWindowRect()), font);
+    }
     await this._closeNetplayOnPurpose("A search's match is in another game", 1500);
+    this.switchCard.holdUntilShown(
+      instance?.pid ?? null,
+      async () => {
+        const status = await readGameStatus(this.netplayOnlineDir());
+        return status.kind === "fresh"
+          ? { pid: status.status.pid ?? null, screen: status.status.screen ?? null }
+          : null;
+      },
+      () => this.netplayDolphinInstance != null,
+    );
+  }
+
+  private readonly switchCard = new SwitchCardWindow((message) => log.info(message));
+
+  /** Where the netplay game's window is, as it last saved it (Dolphin's Qt geometry, the recomp's Config.toml). */
+  private gameWindowRect(): Electron.Rectangle | null {
+    try {
+      if (this.netplayIsEmissary && this.emissary) {
+        const toml = fs.readFileSync(path.join(this.emissary().userData, "Config.toml"), "utf8");
+        const value = (key: string) => {
+          const m = new RegExp(`^\\s*${key}\\s*=\\s*(-?\\d+)`, "m").exec(toml);
+          return m ? Number(m[1]) : null;
+        };
+        const [x, y, width, height] = ["window_x", "window_y", "window_width", "window_height"].map(value);
+        return x != null && y != null ? { x, y, width: width ?? 1280, height: height ?? 720 } : null;
+      }
+      const config = path.join(this.netplayUserFolder(), "Config");
+      const read = (name: string) => {
+        try {
+          return fs.readFileSync(path.join(config, name), "utf8");
+        } catch {
+          return "";
+        }
+      };
+      const raw = ourGameGeometry(read("Qt.ini"), read("Dolphin.ini"));
+      return raw === null ? null : qtGeometryRect(raw);
+    } catch {
+      return null;
+    }
   }
 
   private async _closeNetplayOnPurpose(why: string, closingTimeoutMs: number): Promise<void> {
