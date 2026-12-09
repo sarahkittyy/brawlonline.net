@@ -91,7 +91,7 @@ describe("PlayButtonsView with several games ticked", () => {
     const { getByTestId, queryByTestId } = render(
       <PlayButtonsView
         etas={{ unranked: 28, ranked: 105 }}
-        games={{ unranked: row({ vbrawl: 3 }), ranked: row({ vbrawl: 0, rex: 1 }) }}
+        games={{ unranked: row({ vbrawl: 3, rex: 0 }), ranked: row({ vbrawl: 0, rex: 1 }) }}
         noEta={{ unranked: true, ranked: true }}
         twosCount={4}
         onPlay={vi.fn()}
@@ -99,10 +99,37 @@ describe("PlayButtonsView with several games ticked", () => {
     );
     expect(queryByTestId("play-unranked-eta")).toBeNull();
     expect(queryByTestId("play-ranked-eta")).toBeNull();
-    expect(badges(getByTestId("play-unranked-games"))).toEqual(["vbrawl:3"]);
+    expect(badges(getByTestId("play-unranked-games"))).toEqual(["vbrawl:3", "rex:"]);
     expect(badges(getByTestId("play-ranked-games"))).toEqual(["vbrawl:", "rex:1"]);
     expect(getByTestId("play-twos-count").textContent).toBe("4 in game");
     expect(queryByTestId("play-twos-games")).toBeNull();
+  });
+
+  it("says a lone game's players beside each row in words, as Project+'s 2v2, with no pictures", () => {
+    const { container, getByTestId, queryByTestId } = render(
+      <PlayButtonsView
+        etas={{ unranked: 28, ranked: 105 }}
+        games={{}}
+        counts={{ unranked: { queue: 1, playing: 4 }, ranked: { queue: 0, playing: 2 } }}
+        noEta={{ unranked: true, ranked: true }}
+        twosQueue={0}
+        twosPlaying={6}
+        onPlay={vi.fn()}
+      />,
+    );
+    expect(getByTestId("play-unranked-count").textContent).toBe("1 in queue · 4 in game");
+    expect(getByTestId("play-ranked-count").textContent).toBe("0 in queue · 2 in game");
+    expect(getByTestId("play-twos-count").textContent).toBe("0 in queue · 6 in game");
+    expect(queryByTestId("play-unranked-eta")).toBeNull();
+    expect(queryByTestId("play-ranked-eta")).toBeNull();
+    expect(container.querySelector("[data-game]")).toBeNull();
+  });
+
+  it("keeps a lone game's count's space while mm's counts are unknown", () => {
+    const { getByTestId } = render(
+      <PlayButtonsView games={{}} counts={{ unranked: null }} noEta={{ unranked: true }} onPlay={vi.fn()} />,
+    );
+    expect(getByTestId("play-unranked-count").style.visibility).toBe("hidden");
   });
 });
 

@@ -21,23 +21,34 @@ export type PlayButtonsBrawlback =
 /** A ticked game's picture after a row's status, and its players in that mode (a badge; none at 0 or absent). */
 export type RowGame = { key: string; art: React.ReactNode; players?: number };
 
+/** A row's lone game's players in that mode: searching, and in a match (absent: not shown). */
+export type RowCount = { queue: number; playing?: number };
+
 export type PlayButtonsViewProps = {
   /** The switched-to game has the 2v2 queue (Project+; not Cobalt or REX, too few players for one). Default true. */
   twos?: boolean;
   /** Ranked is there (a game without it: P+ Ex, vBrawl, the machine games; docs/design/every-game.md §3). Default true. */
   ranked?: boolean;
   /**
-   * With games ticked on Home (docs/design/every-game.md §1): each row's games, as pictures after its status, each
-   * game but Project+ with a badge of its players (searching and in a match). Absent: no pictures (Project+ alone).
-   * A row none of the ticked games has is not there.
+   * With games ticked on Home (docs/design/every-game.md §1): each row's games when it has two or more, as pictures
+   * after its status, each game but Project+ with a badge of its players (searching and in a match). Absent: no
+   * pictures (a row of one game). A row none of the ticked games has is not there.
    */
   games?: { unranked?: readonly RowGame[]; ranked?: readonly RowGame[]; twos?: readonly RowGame[] };
+  /**
+   * A row whose one ticked game is not Project+: that game's players, "X in queue · Y in game" as 2v2's, in place of
+   * the ETA; absent while unknown (the space kept). 2v2's lone game gives its counts as twosQueue / twosPlaying.
+   */
+  counts?: { unranked?: RowCount | null; ranked?: RowCount | null };
   /**
    * Rows without Project+ among their ticked games: no ETA (it is Project+'s wait; the other games' players are their
    * badges).
    */
   noEta?: { unranked?: boolean; ranked?: boolean };
-  /** 2v2's players as one number ("X in game") when Project+ is not among its ticked games; absent: Project+'s counts. */
+  /**
+   * 2v2's players as one number ("X in game") when two or more ticked games have it, none of them Project+; absent:
+   * twosQueue / twosPlaying (Project+'s, or the lone game's).
+   */
   twosCount?: number;
   /** Players searching 2v2 (`GET /v1/rooms` `queues.twos`); absent while unknown (logged out, the list not read yet). */
   twosQueue?: number;
@@ -64,9 +75,10 @@ export type PlayButtonsViewProps = {
  * status on its right. Unranked and Ranked show the stopwatch and the hour's ETA (players searching is 0-2 at most
  * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game"). A game
  * without the 2v2 queue (Cobalt, REX: too few players for one) has no 2v2 row. With games ticked on Home other than
- * Project+ alone (board card, 2026-12-08): Unranked and Ranked keep Project+'s ETA while it is ticked, and each row's
- * games follow as pictures, every game but P+ with its players in that mode as a badge; 2v2 always has its count
- * (Project+'s, else every ticked game's together).
+ * Project+ alone (board card, 2026-12-08): Unranked and Ranked keep Project+'s ETA while it is ticked, and a row of
+ * two or more games has their pictures after it, every game but P+ with its players in that mode as a badge. A row of
+ * one game other than P+ has that game's "X in queue · Y in game" in place of the ETA, as P+'s 2v2 (a later board
+ * card, 2026-12-08); 2v2 always has its count (Project+'s or the lone game's, else every ticked game's together).
  *
  * Brawlback crossplay (docs/design/brawlback-crossplay.md): Brawlback's logo is a small button after Unranked's ETA,
  * crossed out while Unranked does not search Brawlback: the one thing of Brawlback's here. A player without a
@@ -78,6 +90,7 @@ export const PlayButtonsView = ({
   twos = true,
   ranked = true,
   games,
+  counts,
   noEta,
   twosCount,
   twosQueue,
@@ -100,7 +113,7 @@ export const PlayButtonsView = ({
       />
       {brawlback ? (
         <span className={styles.status}>
-          {!noEta?.unranked && <Eta seconds={etas?.unranked} testId="play-unranked-eta" />}
+          <RowStatus count={counts?.unranked} noEta={noEta?.unranked} seconds={etas?.unranked} testId="play-unranked" />
           {"onChange" in brawlback ? (
             <BrawlbackToggle on={brawlback.on} disabled={starting != null} onChange={brawlback.onChange} />
           ) : (
@@ -108,10 +121,10 @@ export const PlayButtonsView = ({
           )}
           <Pictures games={games?.unranked} testId="play-unranked-games" />
         </span>
-      ) : games?.unranked ? (
+      ) : games?.unranked || counts?.unranked !== undefined ? (
         <span className={styles.status}>
-          {!noEta?.unranked && <Eta seconds={etas?.unranked} testId="play-unranked-eta" />}
-          <Pictures games={games.unranked} testId="play-unranked-games" />
+          <RowStatus count={counts?.unranked} noEta={noEta?.unranked} seconds={etas?.unranked} testId="play-unranked" />
+          <Pictures games={games?.unranked} testId="play-unranked-games" />
         </span>
       ) : (
         <Eta seconds={etas?.unranked} testId="play-unranked-eta" />
@@ -128,10 +141,10 @@ export const PlayButtonsView = ({
           onClick={(anchor) => onPlay(QUEUE_RANKED, anchor)}
           testId="play-ranked"
         />
-        {games?.ranked ? (
+        {games?.ranked || counts?.ranked !== undefined ? (
           <span className={styles.status}>
-            {!noEta?.ranked && <Eta seconds={etas?.ranked} testId="play-ranked-eta" />}
-            <Pictures games={games.ranked} testId="play-ranked-games" />
+            <RowStatus count={counts?.ranked} noEta={noEta?.ranked} seconds={etas?.ranked} testId="play-ranked" />
+            <Pictures games={games?.ranked} testId="play-ranked-games" />
           </span>
         ) : (
           <Eta seconds={etas?.ranked} testId="play-ranked-eta" />
@@ -154,15 +167,10 @@ export const PlayButtonsView = ({
               {Messages.inGame(twosCount)}
             </span>
           ) : (
-            // Kept in the layout while unknown, so the row does not move when the count comes in.
-            <span
-              className={styles.count}
-              data-testid="play-twos-count"
-              style={{ visibility: twosQueue == null ? "hidden" : undefined }}
-            >
-              {Messages.inQueue(twosQueue ?? 0)}
-              {twosQueue != null && twosPlaying != null && ` · ${Messages.inGame(twosPlaying)}`}
-            </span>
+            <Counts
+              count={twosQueue != null ? { queue: twosQueue, playing: twosPlaying } : undefined}
+              testId="play-twos-count"
+            />
           )}
           <Pictures games={games?.twos} testId="play-twos-games" />
         </span>
@@ -199,6 +207,35 @@ const Pictures = ({ games, testId }: { games?: readonly RowGame[]; testId: strin
       ))}
     </span>
   ) : null;
+
+/**
+ * Unranked's or Ranked's status before its pictures: a lone game's counts (`count` given, null while unknown), else
+ * Project+'s ETA unless `noEta`.
+ */
+const RowStatus = ({
+  count,
+  noEta,
+  seconds,
+  testId,
+}: {
+  count: RowCount | null | undefined;
+  noEta: boolean | undefined;
+  seconds: number | null | undefined;
+  testId: string;
+}) =>
+  count !== undefined ? (
+    <Counts count={count ?? undefined} testId={`${testId}-count`} />
+  ) : noEta ? null : (
+    <Eta seconds={seconds} testId={`${testId}-eta`} />
+  );
+
+/** "X in queue · Y in game" ("X in queue" without Y); kept in the layout while unknown, so the row does not move. */
+const Counts = ({ count, testId }: { count: RowCount | undefined; testId: string }) => (
+  <span className={styles.count} data-testid={testId} style={{ visibility: count ? undefined : "hidden" }}>
+    {Messages.inQueue(count?.queue ?? 0)}
+    {count?.playing != null && ` · ${Messages.inGame(count.playing)}`}
+  </span>
+);
 
 /** The stopwatch and the ETA; nothing while it is unknown. */
 const Eta = ({ seconds, testId }: { seconds: number | null | undefined; testId: string }) => (
