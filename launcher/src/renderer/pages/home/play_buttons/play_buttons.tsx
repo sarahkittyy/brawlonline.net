@@ -17,7 +17,7 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 import { isPlayableNow, searchableGames, useLauncherSearch } from "@/lib/queue/use_launcher_search";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { useRoomList } from "@/lib/social/use_room_list";
-import { GameArt } from "@/pages/home/mods/game_art";
+import { GameArt, gameArtUrl } from "@/pages/home/mods/game_art";
 import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/addons_settings/paths";
 import { useServices } from "@/services";
 
@@ -123,7 +123,17 @@ export const PlayButtons = React.memo(function PlayButtons({
         return;
       }
       const training = list.find((g) => (launchGame ? g.item.key === launchGame : g.item.pplus)) ?? list[0];
-      await dolphinService.prepareSearchGames(list.map((g) => g.caps.online!.id));
+      // Each game's chip picture and colour, for the banner a switch to it shows (game-switch.md §4.8).
+      const looks = Object.fromEntries(
+        list.map((g) => {
+          const art = gameArtUrl(g.item, coversUrl);
+          return [g.caps.online!.id, { ...(art ? { art } : {}), ...(g.color ? { color: g.color } : {}) }];
+        }),
+      );
+      await dolphinService.prepareSearchGames(
+        list.map((g) => g.caps.online!.id),
+        looks,
+      );
       if (training.caps.online!.id !== game.id) {
         await setGame(training.caps.online!.id);
       }

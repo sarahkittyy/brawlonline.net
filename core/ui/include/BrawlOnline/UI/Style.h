@@ -21,6 +21,7 @@ struct Fonts
 {
   ImFont* osd = nullptr;   // the messages and every window's text but the chat's
   ImFont* chat = nullptr;  // the chat and the replay overlay (names in any script); null: none
+  ImFont* card = nullptr;  // a game switch's card (Barlow Condensed Black Italic); null: none
 };
 
 // Adds the fonts to `atlas`: the OSD font (`user_osd_font`, a player's own (Dolphin:

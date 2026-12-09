@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "Common/CommonTypes.h"
@@ -47,6 +48,12 @@ struct Hooks
   // A texture for a message's icon (the engine's own type, opaque here), on the thread that draws.
   // Unset or null: the message is drawn without it.
   std::function<std::unique_ptr<IconTexture>(const void* icon)> make_icon;
+  // A texture of a PNG file (a game switch's picture of the game, OSD::DrawGameSwitchCard), on the
+  // thread that draws. Unset or null: the card is drawn without it.
+  std::function<std::unique_ptr<IconTexture>(const std::string& png_path)> make_image;
+  // A small picture (a PNG) the game switch's card shows in its corner while it waits for the new
+  // game (EmissaryRecomp: its emblem). Empty: none.
+  std::string card_mark;
   // Every message added (any thread), as OSD::AddMessage got it: the recomp also logs them.
   std::function<void(std::string_view text, u32 ms, u32 argb)> message_added;
 };

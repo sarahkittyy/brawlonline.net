@@ -16,6 +16,7 @@
 
 #include "BrawlOnline/Engine.h"
 #include "BrawlOnline/Online/Rooms.h"
+#include "BrawlOnline/Online/SearchGames.h"
 #include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
@@ -29,8 +30,11 @@ namespace
 using Clock = std::chrono::steady_clock;
 constexpr int MENUS_CALLS = 4;   // 2 s at the menus (twice a second)
 constexpr auto CARD_IN = std::chrono::milliseconds(CARD_IN_MS);
-constexpr auto CARD_OUT = std::chrono::milliseconds(300);
+constexpr auto CARD_OUT = std::chrono::milliseconds(CARD_OUT_MS);
 constexpr auto CARD_HOLD_MAX = std::chrono::seconds(4);   // after the switch, at most
+// On the new character select this long before the card leaves: Brawl builds the screen over its
+// first frames (a grey, half-drawn picture the leaving banner showed).
+constexpr auto CARD_CSS_SETTLE = std::chrono::milliseconds(500);
 
 std::mutex s_mutex;
 std::map<std::string, int> s_menus_seen;   // (under s_mutex) AtMenus calls in a row, by key
@@ -39,10 +43,15 @@ std::optional<u8> s_direct_seq;             // (under s_mutex) BeforeLoad's, for
 
 std::mutex s_card_mutex;
 std::string s_card_name;   // "" none
+std::string s_card_art;    // the game's picture (a PNG), "" none
+u32 s_card_color = 0;      // 0xRRGGBB (s_card_has_color)
+bool s_card_has_color = false;
 Clock::time_point s_card_start, s_card_switched, s_card_release;
 bool s_card_switched_set = false, s_card_released = false;
 bool s_card_reboot = false;   // Rebooting: held until the new boot's online CSS
 bool s_card_booted = false;   // that boot has started (OnBoot)
+bool s_card_css_set = false;  // the new game was seen on its character select, since s_card_css
+Clock::time_point s_card_css;
 
 std::string Safe(const std::string& text)
 {
@@ -180,13 +189,19 @@ std::optional<u8> TakeDirectSeq()
 
 void BeginCard(const std::string& name)
 {
+  // Its look: the launcher's picture and colour of the search list's game of that name.
+  const std::optional<SearchGames::Game> game = SearchGames::FindByName(name);
   std::lock_guard lk(s_card_mutex);
   s_card_name = name;
+  s_card_art = game ? game->art : "";
+  s_card_has_color = game && game->color.size() == 7;
+  s_card_color = s_card_has_color ? static_cast<u32>(std::strtoul(game->color.c_str() + 1, nullptr, 16)) : 0;
   s_card_start = Clock::now();
   s_card_switched_set = false;
   s_card_released = false;
   s_card_reboot = false;
   s_card_booted = false;
+  s_card_css_set = false;
 }
 
 void Rebooting()
@@ -194,6 +209,7 @@ void Rebooting()
   std::lock_guard lk(s_card_mutex);
   s_card_switched = Clock::now();
   s_card_switched_set = true;
+  s_card_css_set = false;
   s_card_reboot = true;
   s_card_booted = false;
 }
@@ -210,6 +226,7 @@ void Switched()
   std::lock_guard lk(s_card_mutex);
   s_card_switched = Clock::now();
   s_card_switched_set = true;
+  s_card_css_set = false;
 }
 
 void Failed()
@@ -222,11 +239,23 @@ void Failed()
   }
 }
 
+bool RebootBeforeBoot()
+{
+  std::lock_guard lk(s_card_mutex);
+  return s_card_reboot && !s_card_booted && !s_card_released && !s_card_name.empty();
+}
+
 bool RebootHolding()
 {
   GetCard();   // (releases it once the new game is on its character select)
   std::lock_guard lk(s_card_mutex);
   return s_card_reboot && !s_card_released && !s_card_name.empty();
+}
+
+bool CardShown()
+{
+  std::lock_guard lk(s_card_mutex);
+  return !s_card_name.empty();
 }
 
 Card GetCard()
@@ -235,29 +264,44 @@ Card GetCard()
   if (s_card_name.empty())
     return {};
   const auto now = Clock::now();
-  // Held until the new game is on its online character select (or for CARD_HOLD_MAX), then faded out.
+  // Held until the new game is on its online character select (CARD_CSS_SETTLE, or for CARD_HOLD_MAX), then it
+  // leaves.
   // (A reboot's: the new boot's online CSS, not the old game's; longer, a boot takes seconds.)
   const bool on_new_css = Rooms::GetScreen() == Rooms::Screen::OnlineCss && (!s_card_reboot || s_card_booted);
+  // (Kept once seen: a paired Ranked search starts on its own at once, and the screen is a search's.)
+  if (on_new_css && s_card_switched_set && !s_card_css_set)
+  {
+    s_card_css_set = true;
+    s_card_css = now;
+  }
+  const bool css_settled = s_card_css_set && now - s_card_css >= CARD_CSS_SETTLE;
   const auto hold_max = s_card_reboot ? std::chrono::duration_cast<Clock::duration>(std::chrono::seconds(REBOOT_HOLD_MAX_S)) :
                                         std::chrono::duration_cast<Clock::duration>(CARD_HOLD_MAX);
-  if (s_card_switched_set && !s_card_released && (on_new_css || now - s_card_switched > hold_max))
+  if (s_card_switched_set && !s_card_released && (css_settled || now - s_card_switched > hold_max))
   {
     s_card_released = true;
     s_card_release = now;
   }
-  float alpha = std::min(1.0f, std::chrono::duration<float>(now - s_card_start) /
-                                   std::chrono::duration<float>(CARD_IN));
+  Card card;
+  card.name = s_card_name;
+  card.art = s_card_art;
+  card.color = s_card_color;
+  card.has_color = s_card_has_color;
+  card.held = std::chrono::duration<float>(now - s_card_start).count();
+  card.in = std::min(1.0f, std::chrono::duration<float>(now - s_card_start) / std::chrono::duration<float>(CARD_IN));
+  card.alpha = card.in;
+  if (s_card_css_set)
+    card.landed = std::chrono::duration<float>(now - s_card_css).count();
   if (s_card_released)
   {
-    const float out =
-        std::chrono::duration<float>(now - s_card_release) / std::chrono::duration<float>(CARD_OUT);
-    if (out >= 1.0f)
+    card.out = std::chrono::duration<float>(now - s_card_release) / std::chrono::duration<float>(CARD_OUT);
+    if (card.out >= 1.0f)
     {
       s_card_name.clear();
       return {};
     }
-    alpha = std::min(alpha, 1.0f - out);
+    card.alpha = std::min(card.alpha, 1.0f - card.out);
   }
-  return {alpha, s_card_name};
+  return card;
 }
 }  // namespace Online::GameSwitchKept

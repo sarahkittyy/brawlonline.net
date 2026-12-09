@@ -79,8 +79,8 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
    game's search (mode, time, games); holding START cancels it in every game, as does the launcher's cancel.
 3. Found in the training game: the match starts as today, with the character trained with (Ranked's game 1
    character step still lets the player change it).
-4. Found in another game: a short fade to black, that game's name card fades in, the switch (~0.1 s), the card fades
-   out onto that game's character select with the opponent named and the cursor on the same character if that game
+4. Found in another game: that game's banner swipes in (§4.8), the switch (~0.1 s), the picture on it slams with
+   the game's confirm sound as the new game is up, and the banner swipes out onto that game's character select with the opponent named and the cursor on the same character if that game
    has it (else nothing picked). Never locked in for the player: Unranked locks in with START, Ranked has game 1's
    character step. A partner already in that game waits in their training room until then.
 5. Afterwards the player stays in that game: Unranked, 2v2 and rooms at once, Ranked after its set.
@@ -148,8 +148,8 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     paired one came), then Rooms::QueueSelf: the paired Play of the mode, the character of the last lock-in
     (GameBridge::LastLockKind) in LOCAL.directNumber's high byte. The plugin places that character where this
     build's roster has it (by character kind, the slots differ between builds; none if it has not).
-  - The card (core/ui OSD::DrawGameSwitchCard, drawn by Dolphin's OnScreenUI and the recomp's overlay): black over the picture with the game's name, held until Rooms sees the online CSS (at
-    most 4 s after the switch), faded out over 300 ms. Harness screenshots do not show Dolphin's on-screen layer.
+  - The card (core/ui OSD::DrawGameSwitchCard, drawn by Dolphin's OnScreenUI and the recomp's overlay): the game's
+    banner (§4.8), held until Rooms sees the online CSS and 500 ms more (at most 4 s after the switch). Harness screenshots do not show Dolphin's on-screen layer.
   - No snapshot or no card/boot in the list: game-status.json `switchTo` {game, name, mode, at} for the launcher
     to start that build with the paired Play, and the search ends with "Opponent found in <game>." / "Starting
     it..." (new strings, for review).
@@ -324,6 +324,48 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   `snapshotMaker`: the AURORA_HIDDEN_WINDOW marker), each game the Dolphin makers do (§4.4) gets an EmissaryRecomp
   snapshot too, one at a time, while no game runs; none before EmissaryRecomp is installed, and none from a release
   whose window could not be hidden.
+
+### 4.8 The switch's banner (board card 1403, 2026-12-09)
+
+Sarah's design: the black card with the game's name became a banner with the game's art across the screen, which
+swipes in from the left very fast and, once the new game is ready, swipes out to the right; no Smash Ball (EmissaryRecomp
+shows its Meta Knight mask instead); the confirm chime of P+'s character select (START to the stage select) as the logo
+hits, with a few ms of shake.
+
+- **Look** (core/ui `OSD::DrawGameSwitchCard`, both engines): the screen goes dark in the game's colour; a banner
+  rising to the right, its ends cut on the slant, with a bright stripe above it running ahead and one below
+  trailing, swipes in from the left in 150 ms (CARD_IN_MS, ease-out). On it, the game's picture (the chip's: a
+  catalog logo, a disc's box art turned a little and bigger than the banner) on a glow of its colour, and its name in
+  Barlow Condensed Black Italic (EmissaryRecomp's menu font, OFL, now also in Dolphin's Sys/Resources) in the
+  banner's lower right corner. A game with no picture shows its name large in the middle. While it waits a light runs
+  along the banner every 1.6 s; EmissaryRecomp's mask breathes in the corner (UI hook `card_mark`; Dolphin has none).
+  When the new game shows its online character select (GameSwitchKept Card `landed`) the picture slams: a 16% pop
+  that settles in 12 drawn frames with a shake and a flash of the glow, counted in frames drawn because the new
+  CSS's first frames stall and Dolphin may skip presenting the late ones after it. 500 ms later (CARD_CSS_SETTLE:
+  Brawl builds the screen over its first frames) the banner swipes out to the right in 260 ms (ease-in), the stripes
+  the other way round, the dark going with it.
+- **The game's picture and colour:** Home's search of several games sends each game's chip picture and colour
+  (`prepareSearchGames(ids, looks)`; play_buttons.tsx, `gameArtUrl`). The launcher keeps the picture as a PNG at most
+  960x480 in `<User>/Online/search-games-art/<id>-<hash>.png` (search_game_art.ts, Electron's nativeImage) and names
+  it in search-games.json's entry with the colour (`art`, `color`). The engine finds them by the card's name
+  (SearchGames::FindByName) and loads the PNG through the UI hook `make_image` (Dolphin: Common::LoadPNG; the recomp:
+  aurora_load_png_rgba, one texture per file for the process).
+- **The chime** is the new game's own: its plugin plays SE 0x13 (SND_SE_SYSTEM_FIXED_L, the big confirm of START on
+  the CSS) from its own card when a paired Play's character select comes up (online_menu.cpp `s_pairedChime`, also
+  for a launcher search's paired Play), the frame the core sees the CSS and the picture slams. The old game could not
+  play it: the switch replaces the machine, its sound with it. The old game no longer buzzes at "Opponent found in
+  <game>" (it is an error to the plugin).
+- **Drawn moving:** Dolphin presents repeated pictures while the card shows (Present.cpp, CardShown), else on a still
+  character select or a loading screen the banner was drawn only when the game drew a new picture and popped in
+  and out. The snapshot read no longer puts "Decompressing State..." on screen (State::ReadFile quiet).
+- **Reboot (no snapshot):** Qt's card between the games paints the same banner (MainWindow SwitchCardPicture, held
+  state). Two fixes found on the way: the switch's own Play (QueueSelf) was refused as busy when it was decided while
+  the old game was still stopping ("Finish your current game first.", so the new game never went to the paired CSS):
+  Rooms now holds it until the new boot (GameSwitchKept::RebootBeforeBoot); and the boot's fast-forward, which drops
+  audio, now ends as the new game shows its online CSS rather than when the card leaves, so its chime is heard.
+- **Tested** (harness, scratch test, real mm pairing, the window recorded with Windows Graphics Capture): Dolphin
+  NoGUI from a snapshot, Qt Dolphin rebooting into Cobalt 1.35, and EmissaryRecomp from a snapshot. The plugin's
+  playSE returned a sound handle on the switch and on the reboot.
 
 ## 5. Open questions and risks
 

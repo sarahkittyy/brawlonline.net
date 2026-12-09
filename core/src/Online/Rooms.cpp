@@ -171,6 +171,7 @@ struct Launch
   u8 char_kind = 0xFF;    // Queue from QueueSelf: the character to place (0xFF none)
   s64 created_ms = 0;     // its createdAt
   bool answered = false;  // "accepted" already (held during the game's boot)
+  bool game_switch = false;  // QueueSelf's (a game switch's own Play)
 };
 
 struct State
@@ -992,6 +993,10 @@ void DecideLaunch(const DolphinBusy& busy, bool logged_in, const std::string& ow
   const Launch l = *s.launch;
   const Screen screen = static_cast<Screen>(s.screen);
   const bool dolphin_busy = busy.searching || busy.session || busy.in_match || s.rg.active;
+  // A game switch's reboot: its own Play waits for the new game's boot (the old game, still
+  // stopping, shows its search's screen, which would refuse it; board card 1403, 2026-12-09).
+  if (l.game_switch && GameSwitchKept::RebootBeforeBoot())
+    return;
   // The game is still booting (docs/rooms-protocol.md §5 step 2, a click that launched the game,
   // or one during its boot): the request is accepted at once and kept until the game first shows
   // its menus, at most REQUEST_MAX_AGE_MS from its createdAt. What the game reports before that
@@ -2331,6 +2336,7 @@ void QueueSelf(const std::string& mode, u8 char_kind)
   l.kind = LaunchKind::Queue;
   l.code = mode == "ranked" ? "ranked" : "unranked";
   l.paired = true;
+  l.game_switch = true;
   l.char_kind = char_kind;
   l.created_ms = UnixMs();
   l.answered = true;   // (no launcher waits for an answer)

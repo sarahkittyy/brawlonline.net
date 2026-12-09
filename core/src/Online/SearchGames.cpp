@@ -94,11 +94,18 @@ List Read()
     Game game{Clean(key->second.get<std::string>(), MAX_KEY), ""};
     if (name != go.end() && name->second.is<std::string>())
       game.name = Clean(name->second.get<std::string>(), MAX_NAME);
-    for (const auto& [field, out] : {std::pair{"card", &game.card}, std::pair{"boot", &game.boot}})
+    for (const auto& [field, out] : {std::pair{"card", &game.card}, std::pair{"boot", &game.boot},
+                                     std::pair{"art", &game.art}})
     {
       const auto it = go.find(field);
       if (it != go.end() && it->second.is<std::string>())
         *out = Clean(it->second.get<std::string>(), MAX_PATH_LEN);
+    }
+    if (const auto color = go.find("color"); color != go.end() && color->second.is<std::string>())
+    {
+      const std::string& c = color->second.get<std::string>();
+      if (c.size() == 7 && c[0] == '#' && c.find_first_not_of("0123456789abcdefABCDEF", 1) == std::string::npos)
+        game.color = c;
     }
     if (game.key.empty() || game.key.find(':') == std::string::npos)
       continue;
@@ -121,6 +128,10 @@ void Write(const List& list)
       o["card"] = picojson::value(g.card);
     if (!g.boot.empty())
       o["boot"] = picojson::value(g.boot);
+    if (!g.art.empty())
+      o["art"] = picojson::value(g.art);
+    if (!g.color.empty())
+      o["color"] = picojson::value(g.color);
     games.emplace_back(std::move(o));
   }
   picojson::object root;
@@ -189,6 +200,16 @@ std::string Names(std::string_view running, size_t* count, std::string* own)
   if (own)
     *own = mine;
   return out;
+}
+
+std::optional<Game> FindByName(std::string_view name)
+{
+  for (const Game& g : Get().games)
+  {
+    if (g.name == name)
+      return g;
+  }
+  return std::nullopt;
 }
 
 std::optional<Game> Find(std::string_view key)

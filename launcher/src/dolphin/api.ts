@@ -52,6 +52,7 @@ import type {
   ReplayListPlay,
   ReplayPlayChoice,
   ReplayQueueItem,
+  SearchGameLook,
 } from "./types";
 
 const dolphinApi: DolphinService = {
@@ -157,8 +158,11 @@ const dolphinApi: DolphinService = {
     const { result } = await ipc_closeNetplayIfIdle.renderer!.trigger({});
     return result.closed;
   },
-  async prepareSearchGames(ids: readonly string[]) {
-    const { result } = await ipc_prepareSearchGames.renderer!.trigger({ ids: [...ids] });
+  async prepareSearchGames(ids: readonly string[], looks?: Readonly<Record<string, SearchGameLook>>) {
+    const { result } = await ipc_prepareSearchGames.renderer!.trigger({
+      ids: [...ids],
+      ...(looks ? { looks: { ...looks } } : {}),
+    });
     return result.names;
   },
   async gameSwitchRequest() {

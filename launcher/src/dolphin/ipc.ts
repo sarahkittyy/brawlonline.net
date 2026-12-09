@@ -21,6 +21,7 @@ import type {
   ReplayPlayChoice,
   ReplayPlayResult,
   ReplayQueueItem,
+  SearchGameLook,
 } from "./types";
 
 // Handlers
@@ -161,10 +162,13 @@ export const ipc_replaceProjectPlusCard = makeEndpoint.main(
 /** Closes the netplay Dolphin if it is open without a game (quit_if_idle.ts); `closed`: none is open now. */
 export const ipc_closeNetplayIfIdle = makeEndpoint.main("closeNetplayIfIdle", <EmptyPayload>_, <{ closed: boolean }>_);
 
-/** The games a search from the game plays (docs/design/game-switch.md §4.6): `ids` mm's ids; empty clears it. */
+/**
+ * The games a search from the game plays (docs/design/game-switch.md §4.6): `ids` mm's ids; empty clears it. `looks`:
+ * each one's picture and colour for a game switch's banner (§4.8), by id.
+ */
 export const ipc_prepareSearchGames = makeEndpoint.main(
   "prepareSearchGames",
-  <{ ids: string[] }>_,
+  <{ ids: string[]; looks?: Record<string, SearchGameLook> }>_,
   <{ names: string[] }>_,
 );
 

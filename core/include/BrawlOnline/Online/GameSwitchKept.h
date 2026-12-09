@@ -60,10 +60,13 @@ std::optional<u8> TakeDirectSeq();
 
 // ---- The card ----
 // From before the switch until the new game is on its online character select (at most 4 s after
-// the switch): BeginCard fades it in (150 ms; the caller waits CARD_IN_MS before it loads), Switched
-// notes the switch, Failed fades it out at once. Drawn by both engines' overlays
-// (BrawlOnline::UI, OSD::DrawGameSwitchCard).
+// the switch): BeginCard brings it in (150 ms; the caller waits CARD_IN_MS before it loads), Switched
+// notes the switch, Failed sends it out at once. Drawn by both engines' overlays
+// (BrawlOnline::UI, OSD::DrawGameSwitchCard): a banner with the game's picture swipes in from the
+// left and out to the right (docs/design/game-switch.md §4.8). Its picture and colour are those of
+// the search list's game of that name (SearchGames::FindByName), if any.
 constexpr int CARD_IN_MS = 150;
+constexpr int CARD_OUT_MS = 260;
 void BeginCard(const std::string& name);
 void Switched();
 void Failed();
@@ -76,10 +79,26 @@ void OnBoot();
 // A reboot's card is up (until the new game is on its online character select): nothing of the game
 // shows, so the engine boots it as fast as it can (its load fast-forward).
 bool RebootHolding();
+// A reboot's card is up and the new game has not started booting yet (OnBoot): the old game is
+// still stopping. Rooms holds the switch's own Play (QueueSelf) meanwhile: the old game's screen
+// (its search's) would refuse it as busy. Any thread.
+bool RebootBeforeBoot();
 struct Card
 {
-  float alpha = 0.0f;  // 0 none .. 1 opaque
+  float alpha = 0.0f;  // 0 none .. 1 opaque (in, then 1 - out)
   std::string name;
+  std::string art;          // the game's picture, a PNG ("" none)
+  u32 color = 0;            // the game's colour, 0xRRGGBB (has_color)
+  bool has_color = false;
+  float in = 0.0f;          // 0 .. 1: its way in (CARD_IN_MS)
+  float out = 0.0f;         // 0 .. 1: its way out once released (CARD_OUT_MS); 0 before
+  float held = 0.0f;        // seconds since BeginCard
+  // Seconds since the new game showed its online character select (the picture slams then, as
+  // that game's plugin plays its confirm sound); < 0 not yet.
+  float landed = -1.0f;
 };
 Card GetCard();
+// The card is up (from BeginCard until it is out): the engine keeps drawing frames meanwhile, a
+// repeated picture too (Dolphin skips presenting those), so the banner is seen moving. Any thread.
+bool CardShown();
 }  // namespace Online::GameSwitchKept

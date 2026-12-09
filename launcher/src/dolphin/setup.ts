@@ -323,8 +323,8 @@ export default function setupDolphinIpc({ dolphinManager }: { dolphinManager: Do
     return { closed: await dolphinManager.closeNetplayIfIdle() };
   });
 
-  ipc_prepareSearchGames.main!.handle(async ({ ids }) => {
-    return { names: await dolphinManager.prepareSearchGames(ids) };
+  ipc_prepareSearchGames.main!.handle(async ({ ids, looks }) => {
+    return { names: await dolphinManager.prepareSearchGames(ids, looks) };
   });
 
   ipc_gameSwitchRequest.main!.handle(async () => {

@@ -109,6 +109,7 @@ bool LoadFromBuffer(Core::System& system, std::span<u8> buffer, std::string* fai
 std::size_t SaveToBuffer(Core::System& system, Common::UniqueBuffer<u8>& buffer);
 // A state file's payload, decompressed, for LoadFromBuffer: checked as LoadAs checks it (the
 // running game's ID, this build's state version). `buffer` is left empty on failure. Any thread.
+// No on-screen messages (Brawl Online's game switch reads its snapshot under its card).
 void ReadFile(const std::string& filename, Common::UniqueBuffer<u8>& buffer);
 
 void LoadLastSaved(Core::System& system, int i = 1);

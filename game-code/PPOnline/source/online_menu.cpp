@@ -248,6 +248,7 @@ namespace OnlineMenu {
     static const u32 START_GUARD_FRAMES = 45;        // START ignored after a room code (codeEntered)
     static const int SE_BACK = 2, SE_ERROR = 3;      // Brawl menu sounds (cancel, buzzer)
     static const int SE_DECIDE_CSS = 1;              // (decide)
+    static const int SE_FIXED_L = 0x13;              // the big confirm (START on the CSS, to the stage select)
     static const int LOCAL_PORT = 0;                 // the online CSS has one local player area
 
     // P+ resident module bases (see netmenu.cpp).
@@ -380,6 +381,13 @@ namespace OnlineMenu {
         PPOM::g_block.debug.scratch[15] += 0x1000000u;   // tests: Code Menu opens refused
     }
 
+    static bool startsWith(const char* s, const char* prefix)
+    {
+        while (*prefix) {
+            if (*s++ != *prefix++) return false;
+        }
+        return true;
+    }
     static void playSE(int id)
     {
         typedef void (*PlaySEFn)(void*, int, int, int, int, int);
@@ -2721,8 +2729,11 @@ namespace OnlineMenu {
         }
         }
         // Slippi's CSS sounds (HandleInputsOnCSS.asm:39-78): error on entering the error
-        // state, back when a connection goes away.
-        if (s.phase == PH_ERROR && before != PH_ERROR) playSE(SE_ERROR);
+        // state, back when a connection goes away. Not for "Opponent found in <game>": a search
+        // of several games found the match in another game, and the game switch's card comes up
+        // (docs/design/game-switch.md §4.8; the new game plays the confirm sound).
+        if (s.phase == PH_ERROR && before != PH_ERROR && !startsWith(s.error, "Opponent found in"))
+            playSE(SE_ERROR);
         if (before == PH_CONNECTED && s.phase != PH_CONNECTED && s.phase != PH_ERROR) playSE(SE_BACK);
     }
 
@@ -4378,6 +4389,11 @@ namespace OnlineMenu {
         roomButtons(in, host);
     }
 
+    // A paired Play (a game switch's, docs/design/game-switch.md §4.8; a launcher search's) plays
+    // the big confirm sound as its character select comes up: the engine's switch card lands the
+    // game's picture on its banner then. The game's own sound, from its own card.
+    static bool s_pairedChime = false;
+
     // LOCAL.screen (rooms-game-interface.md §2): where the game is, for the launcher's joins.
     static u32 s_jumpFrame = 0;     // the last frame a menu page we can jump from ran
     static u8* s_jumpPage = NULL;
@@ -4394,6 +4410,10 @@ namespace OnlineMenu {
         } else if (g_onlineCss && s.mode >= 0 && strcmp(scene, "scSelctCharacter") == 0) {
             if (roomCss()) screen = PPOM::SCREEN_ROOM;
             else screen = s.phase == PH_IDLE ? PPOM::SCREEN_ONLINE_CSS : PPOM::SCREEN_ONLINE_BUSY;
+            if (s_pairedChime && screen != PPOM::SCREEN_ROOM) {
+                s_pairedChime = false;
+                playSE(SE_FIXED_L);
+            }
         } else if (g_onlineCss && s.mode >= 0) {
             screen = PPOM::SCREEN_ONLINE_BUSY;   // the online stage select, the loading screens
         } else if (strncmp(scene, "sc", 2) == 0) {
@@ -4694,6 +4714,7 @@ namespace OnlineMenu {
             if (!decideOnlineCss()) return;
             enterLauncherMode(mode);
             s.paired = queue >= 0 && launcherPaired();
+            s_pairedChime = s.paired;
             s_switchKind = queue >= 0 ? launcherKind() : -1;
             s_directSeen = j;
             s_jumpPage = NULL;
@@ -4709,12 +4730,14 @@ namespace OnlineMenu {
             if (s.mode == mode && !room && mode != PPOM::MODE_TWOS) {
                 if (mode == PPOM::MODE_DIRECT) presetCode();   // already on Direct's CSS: only the code changes
                 s.paired = queue >= 0 && launcherPaired();
+                s_pairedChime = s.paired;
                 s_switchKind = queue >= 0 ? launcherKind() : -1;
                 return;
             }
             // A room's CSS: Dolphin has left the room; its panels go with the CSS built again.
             enterLauncherMode(mode);
             s.paired = queue >= 0 && launcherPaired();
+            s_pairedChime = s.paired;
             s_switchKind = queue >= 0 ? launcherKind() : -1;
             if (room && mode != PPOM::MODE_TWOS) RoomCss::releaseRecords();
             if (mode == PPOM::MODE_TWOS) s.roomReload = true;   // the party's panels

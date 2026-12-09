@@ -41,6 +41,22 @@ export function gameArtSources(item: GameItem, coversUrl: string | null): ArtSou
 }
 
 /**
+ * The address of a game's picture as its chip shows it, made whole (Project+'s logo is the page's own file), for the
+ * game switch's banner (docs/design/game-switch.md §4.8); null when it has none.
+ */
+export function gameArtUrl(item: GameItem, coversUrl: string | null): string | null {
+  const source = gameArtSources(item, coversUrl)[0];
+  if (!source) {
+    return null;
+  }
+  try {
+    return new URL(source.url, window.location.href).href;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A game the player added themselves (Add game / Add mod folder): not built in and not a download of the catalog's.
  */
 export const isPlayersOwn = (item: GameItem) => !!item.build && !item.build.builtIn && !item.build.catalogId;

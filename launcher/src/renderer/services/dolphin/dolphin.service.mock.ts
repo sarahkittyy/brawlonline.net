@@ -22,6 +22,7 @@ import type {
   ReplayPlayChoice,
   ReplayPlayResult,
   ReplayQueueItem,
+  SearchGameLook,
 } from "@dolphin/types";
 import { DolphinEventType } from "@dolphin/types";
 import type { HighlightListView, HighlightPlayItem } from "@replays/highlights/types";
@@ -205,7 +206,10 @@ class MockDolphinClient implements DolphinService {
   }
 
   @delayAndMaybeError(SHOULD_ERROR)
-  async prepareSearchGames(ids: readonly string[]): Promise<string[]> {
+  async prepareSearchGames(
+    ids: readonly string[],
+    _looks?: Readonly<Record<string, SearchGameLook>>,
+  ): Promise<string[]> {
     return [...ids];
   }
 

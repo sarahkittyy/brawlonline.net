@@ -11,6 +11,7 @@
 #include "Common/Config/Config.h"
 #include "Common/Logging/Log.h"
 #include "BrawlOnline/Online/GameSwitchKept.h"
+#include "BrawlOnline/Online/Rooms.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
@@ -132,8 +133,12 @@ void OnLoopTop(const Core::CPUThreadGuard& guard)
     return;
   }
   const std::string scene = SceneName(Gprb::Guest(system.GetMemory()));
-  // A game switch's reboot: on until the new game is on its online character select (its card up).
-  if (!IsBootScene(scene) && !Online::GameSwitchKept::RebootHolding())
+  // A game switch's reboot: on until the new game is on its online character select (its card up),
+  // and not a frame past it: its plugin plays the confirm sound then, as the card's picture slams
+  // (docs/design/game-switch.md §4.8), and a sound played unthrottled is lost.
+  const bool reboot_running = Online::GameSwitchKept::RebootHolding() &&
+                              Online::Rooms::GetScreen() != Online::Rooms::Screen::OnlineCss;
+  if (!IsBootScene(scene) && !reboot_running)
   {
     End(system, scene);
     return;

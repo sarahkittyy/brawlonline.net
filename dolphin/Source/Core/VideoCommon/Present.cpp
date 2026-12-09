@@ -13,6 +13,7 @@
 #include "Core/Rollback/PresentStats.h"
 #include "Core/Host.h"
 #include "BrawlOnline/Online/GameBridge.h"
+#include "BrawlOnline/Online/GameSwitchKept.h"
 #include "Core/System.h"
 
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
@@ -232,7 +233,9 @@ void Presenter::ViSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height,
   video_events.before_present_event.Trigger(present_info);
 
   m_last_swap_ticks = ticks;
-  if (!is_duplicate || !g_ActiveConfig.bSkipPresentingDuplicateXFBs)
+  // A game switch's card moves over a picture that may not (a character select, a loading
+  // screen): its frames are presented while it shows, repeated ones too, so it is drawn moving.
+  if (!is_duplicate || !g_ActiveConfig.bSkipPresentingDuplicateXFBs || Online::GameSwitchKept::CardShown())
   {
     Present(&present_info);
     ProcessFrameDumping(ticks);

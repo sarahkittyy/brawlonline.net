@@ -775,7 +775,8 @@ static bool ValidateHeaders(const StateHeader& header)
   return success;
 }
 
-static void LoadFileStateData(const std::string& filename, Common::UniqueBuffer<u8>& ret_data)
+static void LoadFileStateData(const std::string& filename, Common::UniqueBuffer<u8>& ret_data,
+                              bool quiet = false)
 {
   File::IOFile f;
   f.Open(filename, "rb");
@@ -804,7 +805,8 @@ static void LoadFileStateData(const std::string& filename, Common::UniqueBuffer<
   {
   case CompressionType::LZ4:
   {
-    Core::DisplayMessage("Decompressing State...", OSD::Duration::SHORT);
+    if (!quiet)
+      Core::DisplayMessage("Decompressing State...", OSD::Duration::SHORT);
     if (!DecompressLZ4(buffer, extended_header.base_header.uncompressed_size, f))
       return;
 
@@ -907,7 +909,7 @@ static void LoadAsFromCore(Core::System& system, std::string filename)
 void ReadFile(const std::string& filename, Common::UniqueBuffer<u8>& buffer)
 {
   buffer.reset();
-  LoadFileStateData(filename, buffer);
+  LoadFileStateData(filename, buffer, /*quiet=*/true);
 }
 
 void LoadAs(Core::System& system, std::string filename)

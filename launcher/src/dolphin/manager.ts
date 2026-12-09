@@ -147,6 +147,7 @@ import type { NetplayStart } from "./repeat_play";
 import { repeatsStart, SharedStart } from "./repeat_play";
 import { clearRoomRequest, readGameStatus } from "./room_handoff";
 import { RoomWatchFiles } from "./room_watch_files";
+import { keepSearchGameArt, SEARCH_GAME_ART_FOLDER } from "./search_game_art";
 import { createProgressThrottle, runWithProgress } from "./setup_progress";
 import type { SnapshotTarget } from "./snapshot_makers";
 import {
@@ -169,6 +170,7 @@ import type {
   ReplayPlaybackStatus,
   ReplayPlayChoice,
   ReplayPlayResult,
+  SearchGameLook,
   SpectatorChatFile,
   SpectatorListFile,
 } from "./types";
@@ -2235,19 +2237,41 @@ export class DolphinManager {
     return true;
   }
 
-  async prepareSearchGames(ids: readonly string[]): Promise<string[]> {
-    const games: { key: string; name: string; card: string; boot: string }[] = [];
+  async prepareSearchGames(
+    ids: readonly string[],
+    looks: Readonly<Record<string, SearchGameLook>> = {},
+  ): Promise<string[]> {
+    const games: { key: string; name: string; card: string; boot: string; art?: string; color?: string }[] = [];
+    const dir = this.netplayOnlineDir();
+    const artDir = path.join(dir, SEARCH_GAME_ART_FOLDER);
     for (const id of ids) {
       try {
         const game = await this._onlineGameSetup(id);
         if (game) {
-          games.push({ key: game.key, name: game.name, card: game.card, boot: game.boot });
+          // Its banner on a game switch to it (docs/design/game-switch.md §4.8): its chip's picture and colour.
+          const look = looks[id] ?? {};
+          let art: string | null = null;
+          if (look.art) {
+            await mkdir(artDir, { recursive: true });
+            art = await keepSearchGameArt(look.art, artDir, id).catch((err) => {
+              log.warn(`${id}'s picture for the game switch could not be kept: ${err}`);
+              return null;
+            });
+          }
+          const color = look.color && /^#[0-9a-fA-F]{6}$/.test(look.color) ? look.color : undefined;
+          games.push({
+            key: game.key,
+            name: game.name,
+            card: game.card,
+            boot: game.boot,
+            ...(art ? { art } : {}),
+            ...(color ? { color } : {}),
+          });
         }
       } catch (err) {
         log.warn(`${id} is left out of the search: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    const dir = this.netplayOnlineDir();
     await mkdir(dir, { recursive: true });
     const file = path.join(dir, "search-games.json");
     const tmp = `${file}.tmp`;

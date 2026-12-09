@@ -8,6 +8,7 @@
 #include <imgui_internal.h>  // ImFontAtlasGetFontLoaderForStbTruetype
 #endif
 
+#include "BrawlOnline/UI/OnScreenDisplay.h"
 #include "Common/FileUtil.h"
 
 namespace BrawlOnline::UI
@@ -67,6 +68,15 @@ Fonts AddFonts(ImFontAtlas* atlas, const std::string& user_osd_font, const std::
       atlas->AddFontFromFileTTF((resources + "NotoSansJP-Regular.ttf").c_str(), 0.0f, &merge);
     }
   }
+  // A game switch's card's lettering (OSD::DrawGameSwitchCard): Barlow Condensed Black Italic,
+  // EmissaryRecomp's menus' (OFL), in both engines' resources.
+  if (File::Exists(resources + "BarlowCondensed-BlackItalic.ttf"))
+  {
+    const ImFontConfig config = Config();
+    fonts.card = atlas->AddFontFromFileTTF((resources + "BarlowCondensed-BlackItalic.ttf").c_str(),
+                                           0.0f, &config);
+  }
+  OSD::SetCardFont(fonts.card);
   return fonts;
 }
 

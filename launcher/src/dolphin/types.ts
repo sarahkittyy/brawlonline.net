@@ -6,6 +6,14 @@ import type { EmissaryFallback } from "./emissary/types";
 import type { DolphinVersionResponse } from "./install/fetch_latest_version";
 import type { RoomHandOffResult } from "./room_handoff";
 
+/** A game's look on a game switch's banner (docs/design/game-switch.md §4.8): its chip's picture and colour. */
+export type SearchGameLook = {
+  /** Its picture's address, as its chip shows it (a catalog picture, a disc's box art, Project+'s logo). */
+  art?: string;
+  /** Its chip's colour, "#rrggbb". */
+  color?: string;
+};
+
 export type ReplayCommunication = {
   /**
    * Ours, `highlights`: the queue's replays from each item's startFrame to its endFrame (ReplayPlayback.h);
@@ -570,9 +578,10 @@ export interface DolphinService {
   closeNetplayIfIdle(): Promise<boolean>;
   /**
    * The games an Unranked / Ranked search from the game plays (docs/design/game-switch.md §4.6), by mm's ids: each
-   * one's card is set up and the list written for the game; empty clears it. Returns the games' names.
+   * one's card is set up and the list written for the game; empty clears it. `looks`: each one's picture and colour
+   * for a game switch's banner (§4.8), by id. Returns the games' names.
    */
-  prepareSearchGames(ids: readonly string[]): Promise<string[]>;
+  prepareSearchGames(ids: readonly string[], looks?: Readonly<Record<string, SearchGameLook>>): Promise<string[]>;
   /** A search's match in a game the running one could not switch to by itself (game-status `switchTo`), or null. */
   gameSwitchRequest(): Promise<{ gameId: string; mode: "unranked" | "ranked"; at: string } | null>;
   /** Closes the netplay game for that switch. */
