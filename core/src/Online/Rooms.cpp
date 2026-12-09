@@ -24,6 +24,7 @@
 #include "Common/Logging/Log.h"
 #include "Common/Thread.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
+#include "BrawlOnline/Rollback/GameplayRollback.h"
 #include "BrawlOnline/Engine.h"
 #include "Core/Core.h"
 #include "BrawlOnline/Online/Chat.h"
@@ -279,6 +280,8 @@ struct State
 
 std::mutex s_mutex;
 State s;
+// s.screen, for readers that must not wait for s_mutex (OnlineScreen).
+std::atomic<u8> s_screen_now{0};
 std::thread s_thread;
 std::atomic<bool> s_run{false};
 std::mutex s_start_mutex;
@@ -906,7 +909,8 @@ void PollJoinRequest()
 // input-delay.json (docs/rooms-protocol.md §5): the player changed the launcher's Input Delay
 // while this Dolphin runs. The setting is Dolphin's from now on (Dolphin.ini, which the launcher
 // writes too: Dolphin's own save of its settings keeps it), and a running game takes it from its
-// next frame, a P+ game or an Other Games room's session alike. Read and deleted.
+// next frame, a P+ game or an Other Games room's session alike. With `offlineDelay` (0-9 frames,
+// optional) the offline input delay too, from the controllers' next read. Read and deleted.
 void PollInputDelayRequest()
 {
   const std::string path = OnlineDir() + "input-delay.json";
@@ -930,30 +934,58 @@ void PollInputDelayRequest()
   const picojson::value* version = get("version");
   const picojson::value* id = get("id");
   const picojson::value* delay = get("inputDelay");
+  const picojson::value* offline = get("offlineDelay");
+  if (offline && (!offline->is<double>() ||
+                  offline->get<double>() != static_cast<int>(offline->get<double>()) ||
+                  offline->get<double>() < 0 ||
+                  offline->get<double>() > Gprb::Session::MAX_INPUT_DELAY))
+  {
+    Log("input-delay.json: an offlineDelay that is not 0-9 frames: ignored");
+    offline = nullptr;
+  }
+  // `inputDelay` may be left out when `offlineDelay` is there: the offline delay alone changed
+  // (the online delay a running game plays is not touched).
+  const bool delay_ok = delay && delay->is<double>() &&
+                        delay->get<double>() == static_cast<int>(delay->get<double>()) &&
+                        delay->get<double>() >= Gprb::Session::MIN_DELAY_SETTING &&
+                        delay->get<double>() <= Gprb::Session::MAX_INPUT_DELAY;
   if (!version || !version->is<double>() || version->get<double>() != 1 || !id ||
       !id->is<std::string>() || id->get<std::string>().empty() ||
-      id->get<std::string>().size() > 100 || !delay || !delay->is<double>() ||
-      delay->get<double>() != static_cast<int>(delay->get<double>()) ||
-      delay->get<double>() < Gprb::Session::MIN_DELAY_SETTING ||
-      delay->get<double>() > Gprb::Session::MAX_INPUT_DELAY)
+      id->get<std::string>().size() > 100 || !(delay_ok || (!delay && offline)))
   {
-    Log("input-delay.json: not version 1 with an id and an inputDelay of -3-9: ignored");
+    Log("input-delay.json: not version 1 with an id and an inputDelay of -3-9 (or an "
+        "offlineDelay of 0-9 alone): ignored");
     return;
   }
+  s.delay_request = CleanText(id->get<std::string>(), 100);
   // 1-9 frames or -3 for 0, else a profile: 0 Normal, -1 Aggressive, -2 Smooth
   // (Gprb::Session::DELAY_*).
-  const int setting = static_cast<int>(delay->get<double>());
-  s.delay_request = CleanText(id->get<std::string>(), 100);
-  const std::optional<int> frames = Gprb::Session::DelayFramesFromSetting(setting);
-  Log(!frames ? fmt::format("launcher: input delay {} (request {})",
-                            Gprb::Session::DelayLevelName(Gprb::Session::DelayLevel(setting)),
-                            s.delay_request) :
-                fmt::format("launcher: input delay {} (request {})", *frames, s.delay_request));
+  const std::optional<int> setting =
+      delay ? std::optional<int>(static_cast<int>(delay->get<double>())) : std::nullopt;
+  if (setting)
+  {
+    const std::optional<int> frames = Gprb::Session::DelayFramesFromSetting(*setting);
+    Log(!frames ? fmt::format("launcher: input delay {} (request {})",
+                              Gprb::Session::DelayLevelName(Gprb::Session::DelayLevel(*setting)),
+                              s.delay_request) :
+                  fmt::format("launcher: input delay {} (request {})", *frames, s.delay_request));
+  }
+  const std::optional<int> offline_frames =
+      offline ? std::optional<int>(static_cast<int>(offline->get<double>())) : std::nullopt;
+  if (offline_frames)
+  {
+    Log(fmt::format("launcher: offline input delay {} (request {})", *offline_frames,
+                    s.delay_request));
+  }
   // Outside s_mutex: the config's change callbacks run here.
   lk.unlock();
-  Config::SetBaseOrCurrent(Config::ONLINE_INPUT_DELAY, setting);
-  Gprb::Session::SetInputDelay(setting);
-  Machine::SetInputDelay(Machine::DelayFromSetting(setting));
+  if (offline_frames)
+    Config::SetBaseOrCurrent(Config::ONLINE_OFFLINE_INPUT_DELAY, *offline_frames);
+  if (!setting)
+    return;
+  Config::SetBaseOrCurrent(Config::ONLINE_INPUT_DELAY, *setting);
+  Gprb::Session::SetInputDelay(*setting);
+  Machine::SetInputDelay(Machine::DelayFromSetting(*setting));
 }
 
 bool BusyScreen(u8 screen)
@@ -1154,6 +1186,8 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
   picojson::object o;
   std::string content_key;
   const int delay_setting = Config::Get(Config::ONLINE_INPUT_DELAY);
+  const int offline_setting = Config::Get(Config::ONLINE_OFFLINE_INPUT_DELAY);
+  const int offline_now = Gprb::OfflineInputDelayFrames();
   const int machine_delay = Machine::CurrentInputDelay();
   const int current = machine_delay >= 0 ? machine_delay : Gprb::Session::CurrentInputDelay();
   // The running Unranked / Ranked search, for the launcher's queue box (asked before s_mutex: the
@@ -1246,10 +1280,13 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
     if (!s.make_snapshot.is<picojson::null>())
       o["makeSnapshot"] = s.make_snapshot;
     // The Input Delay setting this Dolphin plays with (0: automatic), the running game's delay
-    // (null: none runs), and the last input-delay.json taken.
+    // (null: none runs), the offline input delay's frames and those its controllers have now (0
+    // while anything online runs), and the last input-delay.json taken.
     picojson::object delay;
     delay["setting"] = picojson::value(static_cast<double>(delay_setting));
     delay["current"] = current >= 0 ? picojson::value(static_cast<double>(current)) : picojson::value();
+    delay["offline"] = picojson::value(static_cast<double>(offline_setting));
+    delay["offlineNow"] = picojson::value(static_cast<double>(offline_now));
     delay["request"] = s.delay_request.empty() ? picojson::value() : picojson::value(s.delay_request);
     o["inputDelay"] = picojson::value(delay);
     // EmissaryRecomp only (mm tells no other engine): the release to update to, and when the
@@ -2095,6 +2132,7 @@ void OnBoot()
     std::lock_guard lk(s_mutex);
     s.reached_menus = false;
     s.screen = static_cast<u8>(Screen::Unknown);
+    s_screen_now.store(s.screen, std::memory_order_relaxed);
     s.away_since.reset();
   }
   std::lock_guard alk(s_activity_mutex);
@@ -2260,6 +2298,7 @@ void SetScreenLocked(u8 screen)
   if (v != s.screen)
   {
     s.screen = v;
+    s_screen_now.store(v, std::memory_order_relaxed);
     RestartAway();
   }
 }
@@ -2378,6 +2417,13 @@ Screen GetScreen()
 {
   std::lock_guard lk(s_mutex);
   return static_cast<Screen>(s.screen);
+}
+
+bool OnlineScreen()
+{
+  const u8 screen = s_screen_now.load(std::memory_order_relaxed);
+  return screen == static_cast<u8>(Screen::OnlineCss) || screen == static_cast<u8>(Screen::Room) ||
+         screen == static_cast<u8>(Screen::OnlineBusy);
 }
 
 EmissaryUpdate GetEmissaryUpdate()

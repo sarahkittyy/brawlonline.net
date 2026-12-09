@@ -152,6 +152,9 @@ void AskLauncherSwitch(const std::string& key, const std::string& name, const st
 // build's snapshot now (docs/design/game-switch.md §4.7); the engine switches once it is there. Empty `key`: none.
 void AskLauncherSnapshot(const std::string& key, const std::string& name, const std::string& card,
                          const std::string& boot);
+// The game is on an online screen (an online CSS, searching or connected, a room): lock-free, for
+// the controller reads (Gprb::OfflineInputDelayFrames).
+bool OnlineScreen();
 
 // EmissaryRecomp's update (mm's `emissary-update`, docs/design/brawl-recompiled.md §16): the
 // latest release's version while this recomp is older (empty otherwise), whether the game is busy

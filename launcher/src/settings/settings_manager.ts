@@ -1,5 +1,5 @@
 import { currentClipButtons } from "@common/clip_hotkey";
-import { normalizeInputDelay } from "@common/input_delay";
+import { normalizeInputDelay, offlineDelayFrames } from "@common/input_delay";
 import type { InputDisplaySettings } from "@common/input_display";
 import { normalizeInputDisplay } from "@common/input_display";
 import { normalizeQuickChat } from "@common/quick_chat";
@@ -137,6 +137,12 @@ export class SettingsManager extends EventEmitter {
 
   getInputDelay(): number {
     return normalizeInputDelay(this.get().settings.inputDelay);
+  }
+
+  /** The frames offline play adds (common/input_delay.ts `offlineDelayFrames`): Dolphin.ini `[Online] OfflineInputDelay`. */
+  getOfflineDelayFrames(): number {
+    const s = this.get().settings;
+    return offlineDelayFrames(this.getInputDelay(), s.offlineInputDelay ?? true, s.lastOnlineInputDelay ?? null);
   }
 
   getEnableMusic(): boolean {

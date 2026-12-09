@@ -43,6 +43,7 @@ import {
 } from "./emissary/launch";
 import type { EmissaryFallback, EmissaryJob } from "./emissary/types";
 import type { KeptRelease } from "./games/types";
+import type { InputDelayChange } from "./input_delay_handoff";
 import { clearInputDelayRequest, writeInputDelayRequest } from "./input_delay_handoff";
 import { brawlSaveDir, ensureBrawlSave, isUsableBrawlSave, listBrawlSaveFiles } from "./install/brawl_save";
 import {
@@ -619,17 +620,22 @@ export class DolphinManager {
   }
 
   /**
-   * The Input Delay setting changed: a running netplay Dolphin (Play, a room, Other Games) takes
-   * it from the next frame of its game (input_delay_handoff.ts). Its Dolphin.ini has it already.
+   * The Input Delay setting or the offline delay changed: a running netplay Dolphin (Play, a room,
+   * Other Games, Project Punch) takes it from the next frame of its game (input_delay_handoff.ts).
+   * Its Dolphin.ini has it already.
    */
-  async sendInputDelayToGame(inputDelay: number): Promise<void> {
+  async sendInputDelayToGame(change: InputDelayChange): Promise<void> {
     if (!this.netplayDolphinInstance) {
       return;
     }
     const dir = this.netplayOnlineDir();
     await mkdir(dir, { recursive: true });
-    const req = await writeInputDelayRequest(dir, inputDelay);
-    log.info(`Input delay ${inputDelay} sent to the running game (request ${req.id})`);
+    const req = await writeInputDelayRequest(dir, change);
+    log.info(
+      `Input delay ${change.inputDelay ?? "unchanged"}, offline ${
+        change.offlineDelay ?? "unchanged"
+      } sent to the running game (request ${req.id})`,
+    );
   }
 
   /**
@@ -3836,6 +3842,8 @@ export class DolphinManager {
       enableNetplayReplays: this.settingsManager.getEnableNetplayReplays(),
       enableMonthlySubfolders: this.settingsManager.getEnableMonthlySubfolders(),
       inputDelay: this.settingsManager.getInputDelay(),
+      // Only the games this PC plays: replays and spectated games are played by their recordings.
+      offlineInputDelay: launchType === DolphinLaunchType.NETPLAY ? this.settingsManager.getOfflineDelayFrames() : 0,
       enableMusic: this.settingsManager.getEnableMusic(),
       disableChat: this.settingsManager.getDisableChat(),
       // Only the games this PC plays: replays, spectated games and clips draw the whole stage.

@@ -1,3 +1,5 @@
+import CheckBoxOutlineBlankRoundedIcon from "@mui/icons-material/CheckBoxOutlineBlankRounded";
+import CheckBoxRoundedIcon from "@mui/icons-material/CheckBoxRounded";
 import RadioButtonCheckedRoundedIcon from "@mui/icons-material/RadioButtonCheckedRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 import Button from "@mui/material/Button";
@@ -17,13 +19,17 @@ export type Way = "lowest" | "offline";
 export const HowToPlayDialogView = ({
   open,
   initial = "lowest",
+  initialOffline = true,
   onDone,
 }: {
   open: boolean;
   initial?: Way;
-  onDone: (way: Way) => void;
+  /** "Same delay offline" checked at first (the offline input delay's switch, on by default). */
+  initialOffline?: boolean;
+  onDone: (way: Way, offline: boolean) => void;
 }) => {
   const [way, setWay] = useState<Way>(initial);
+  const [offline, setOffline] = useState(initialOffline);
   const choice = (w: Way, label: string, tag?: string) => (
     <button
       type="button"
@@ -50,10 +56,25 @@ export const HowToPlayDialogView = ({
           {choice("lowest", Messages.howToPlayLowest(), Messages.howToPlayRecommended())}
           {choice("offline", Messages.howToPlayOffline())}
         </div>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={offline}
+          className={clsx(styles.offline, offline && styles.offlineOn)}
+          onClick={() => setOffline(!offline)}
+          data-testid="how-to-play-offline-too"
+        >
+          {offline ? (
+            <CheckBoxRoundedIcon className={styles.radioOn} />
+          ) : (
+            <CheckBoxOutlineBlankRoundedIcon className={styles.radio} />
+          )}
+          <span className={styles.label}>{Messages.howToPlayOfflineToo()}</span>
+        </button>
       </DialogContent>
       <DialogActions className={styles.actions}>
         <span className={styles.later}>{Messages.howToPlayLater()}</span>
-        <Button variant="contained" onClick={() => onDone(way)} data-testid="how-to-play-ok">
+        <Button variant="contained" onClick={() => onDone(way, offline)} data-testid="how-to-play-ok">
           {Messages.howToPlayOk()}
         </Button>
       </DialogActions>

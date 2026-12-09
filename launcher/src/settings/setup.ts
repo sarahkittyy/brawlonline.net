@@ -1,4 +1,5 @@
 import { getLauncherUpdateMode } from "@common/launcher_update";
+import { watchLastOnlineDelay } from "@dolphin/last_online_delay";
 import type { DolphinManager } from "@dolphin/manager";
 import { DolphinEventType, DolphinLaunchType } from "@dolphin/types";
 import { withOwnReplayFolder } from "@replays/own_replay_folder";
@@ -20,6 +21,8 @@ export default function setupSettingsIpc({
   // NEW: Subscribe to setting changes for side effects
   // This inverts the dependency - SettingsManager doesn't need to know about DolphinManager
   setupSettingsSubscriptions(settingsManager, dolphinManager);
+  // The last online game's delay, for the offline input delay on Automatic.
+  watchLastOnlineDelay(dolphinManager, settingsManager);
   // "Play Button Action" (Launch Project+ / Launch Dolphin) is gone: Play always boots the game
   // (Settings > Game > "Play Project+ with" picks the engine), and Configure Dolphin opens Dolphin
   // without one. Whoever had Launch Dolphin gets Play's game again.
@@ -83,10 +86,21 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
 
   settingsManager.onSettingChange("inputDelay", async (inputDelay) => {
     const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
-    await installation.updateSettings({ inputDelay });
+    const offlineDelay = settingsManager.getOfflineDelayFrames();
+    await installation.updateSettings({ inputDelay, offlineInputDelay: offlineDelay });
     // A running game changes it at once, mid-game too.
-    await dolphinManager.sendInputDelayToGame(inputDelay);
+    await dolphinManager.sendInputDelayToGame({ inputDelay, offlineDelay });
   });
+
+  // The offline input delay follows the switch, and on Automatic the delay of the last online game
+  // (common/input_delay.ts): only the offline frames change, never the online delay of a game running.
+  const sendOfflineDelay = async () => {
+    const offlineDelay = settingsManager.getOfflineDelayFrames();
+    await dolphinManager.getInstallation(DolphinLaunchType.NETPLAY).updateSettings({ offlineInputDelay: offlineDelay });
+    await dolphinManager.sendInputDelayToGame({ offlineDelay });
+  };
+  settingsManager.onSettingChange("offlineInputDelay", sendOfflineDelay);
+  settingsManager.onSettingChange("lastOnlineInputDelay", sendOfflineDelay);
 
   // Replays and spectated games play with the same music setting as the game.
   settingsManager.onSettingChange("enableMusic", async (enableMusic) => {
