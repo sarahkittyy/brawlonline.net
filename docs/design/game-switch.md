@@ -170,6 +170,9 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   RebootHolding): 3.2 s from the boot to Cobalt's paired CSS (14.1 s at normal speed). Between the old game's stop
   and the new game's first frame Qt shows the card itself (a native label in the OSD font over the render widget);
   one frame at the new swapchain's start is black without the name (the flip-model swapchain covers child windows).
+  Not on macOS: the label, a child of a paint-on-screen window, has no paint engine there and QMacStyle's painting
+  crashed Dolphin in its first paint; the window keeps the old game's last frame, the card faded in, until the new
+  game draws.
   The new build keeps its snapshot at its menus as usual, so the next switch to it is instant. Tests:
   test_a_match_in_a_game_with_no_snapshot_reboots_in_place (NoGUI: same process, Cobalt's paired CSS, the match on
   both); the harness command `reboot_game` (card, boot, key, name) runs RebootInto alone (Qt Dolphin: Cobalt named

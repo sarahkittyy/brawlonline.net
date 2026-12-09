@@ -1076,6 +1076,14 @@ void MainWindow::ShowSwitchCardGap(bool show)
       m_switch_card->hide();
     return;
   }
+#ifdef __APPLE__
+  // No label on macOS: a child of the render widget paints on screen (its window has
+  // WA_PaintOnScreen) with no paint engine, and QMacStyle's painting dereferences that engine
+  // (QMacCGContext), so Dolphin crashed in the label's first paint (board card, 2026-12-08: Ranked's
+  // match in vBrawl, no vBrawl snapshot yet, Dolphin crashed as the queue popped). The window keeps
+  // the old game's last frame, its card faded in, until the new game draws its own.
+  return;
+#endif
   const Online::GameSwitchKept::Card card = Online::GameSwitchKept::GetCard();
   if (card.name.empty() || !m_render_widget || !m_render_widget->isVisible())
     return;
