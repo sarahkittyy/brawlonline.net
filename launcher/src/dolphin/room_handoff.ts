@@ -85,8 +85,6 @@ export type GameStatus = {
   updatedAt: string;
   pid?: number;
   lastRequest?: { id: string; result: "accepted" | "refused" | "failed"; message?: string } | null;
-  /** A search's match is in a game this one can't switch to by itself: the launcher starts it (game-switch.md §4.3). */
-  switchTo?: { game?: string; name?: string; mode?: string; at?: string } | null;
 };
 
 /** What happened to a room click while the game runs. */

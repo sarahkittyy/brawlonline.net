@@ -28,9 +28,6 @@ constexpr int MENUS_CALLS = 4;   // 2 s at the menus (twice a second)
 constexpr auto CARD_IN = std::chrono::milliseconds(CARD_IN_MS);
 constexpr auto CARD_OUT = std::chrono::milliseconds(300);
 constexpr auto CARD_HOLD_MAX = std::chrono::seconds(4);   // after the switch, at most
-// Never switched: the launcher closes this game for the other one (HoldForLauncher) and puts its own card over it,
-// or a switch is still waiting for the game's threads. Past this, the game shows itself again.
-constexpr auto CARD_UNSWITCHED_MAX = std::chrono::seconds(15);
 
 std::mutex s_mutex;
 std::map<std::string, int> s_menus_seen;   // (under s_mutex) AtMenus calls in a row, by key
@@ -186,11 +183,6 @@ Card GetCard()
   // Held until the new game is on its online character select (or for CARD_HOLD_MAX), then faded out.
   if (s_card_switched_set && !s_card_released &&
       (Rooms::GetScreen() == Rooms::Screen::OnlineCss || now - s_card_switched > CARD_HOLD_MAX))
-  {
-    s_card_released = true;
-    s_card_release = now;
-  }
-  if (!s_card_switched_set && !s_card_released && now - s_card_start > CARD_UNSWITCHED_MAX)
   {
     s_card_released = true;
     s_card_release = now;

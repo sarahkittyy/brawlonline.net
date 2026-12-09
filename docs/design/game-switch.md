@@ -132,8 +132,7 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     most 4 s after the switch), faded out over 300 ms. Harness screenshots do not show Dolphin's on-screen layer.
   - No snapshot or no card/boot in the list: game-status.json `switchTo` {game, name, mode, at} for the launcher
     to start that build with the paired Play, and the search ends with "Opponent found in <game>." / "Starting
-    it..." (new strings, for review). The card fades in as for a switch and stays (no switch releases it; 15 s at
-    most): the launcher's takes over before this game closes (§4.4).
+    it..." (new strings, for review).
   - game-status.json `search` {mode, games, startedAt} while an Unranked / Ranked search runs, for the launcher's
     queue box.
   - Test: harness/tests/test_search_games.py test_a_match_in_another_game_switches_to_it (PPHARNESS_SG_COBALT, a
@@ -156,16 +155,9 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     clear the list.
   - The queue box already shows the game's own search (mm's status through the social stream), so the search of
     several games shows there as any search does (no game pictures yet).
-  - `switchTo` (no snapshot of that game yet): SocialRoot asks four times a second (gameSwitchRequest, the key read
-    back to mm's id); a new one closes the game as for a Brawlback match (closeNetplayForSwitch) and starts that game
-    with the paired Play. That game's engine then keeps its snapshot at its menus for next time.
-  - The card across the restart (launcher dolphin/switch_card_window.ts, 2026-12-08): the game has faded to its card
-    naming the new game; before closing it, closeNetplayForSwitch puts the same card (the games' OSD_Font.ttf, white,
-    7% of the height, on black) over the whole screen the game's window was on (Dolphin's Qt geometry, the recomp's
-    Config.toml window), always on top, unfocusable, in no taskbar. It stays while the game closes and the other one
-    boots, and fades out over 300 ms once that game's game-status says it is on its online character select (or
-    searching, or in a match); on any other screen for 5 s, with no game for 15 s, or after 60 s, it goes as well. So
-    the player sees the in-place switch's fade and card, only longer, and never the desktop or a window opening.
+  - `switchTo` (no snapshot of that game yet): SocialRoot asks once a second (gameSwitchRequest, the key read back to
+    mm's id); a new one closes the game as for a Brawlback match (closeNetplayForSwitch) and starts that game with
+    the paired Play. That game's Dolphin then keeps its snapshot at its menus for next time.
   - Not done: the snapshots made ahead while the launcher is idle (§4.4's first plan: the release has no
     DolphinNoGUI), the hand-off switching an open Dolphin of another game to the Launch menu's game (it still says
     "Close <game> first"), the games' pictures in the queue box.
