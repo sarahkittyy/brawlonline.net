@@ -674,6 +674,163 @@ TEST_F(OnlineChatUITest, TitleNamesTheChatKey)
   EXPECT_EQ(Frame().title, "Chat (#)");
 }
 
+// ---- Copying from the lines: text selected with the mouse ----
+
+// The lines' text pieces this frame ("bob:", "hello", ...), and a clipboard to copy to.
+class OnlineChatCopyTest : public OnlineChatUITest
+{
+protected:
+  void SetUp() override
+  {
+    OnlineChatUITest::SetUp();
+    UI::SetClipboard(
+        {[this] { return m_clipboard; }, [this](const std::string& text) { m_clipboard = text; }});
+    UI::InstallClipboard();
+  }
+  void TearDown() override
+  {
+    UI::SetClipboard({});
+    OnlineChatUITest::TearDown();
+  }
+
+  // The piece with this text on the last frame.
+  UI::TestFrame::Text Piece(const std::string& text)
+  {
+    for (const UI::TestFrame::Text& t : m_frames.back().texts)
+    {
+      if (t.text == text)
+        return t;
+    }
+    ADD_FAILURE() << "no piece " << text;
+    return {};
+  }
+
+  // Pressed at `from`, moved to `to` over a few frames, let go there.
+  void Drag(ImVec2 from, ImVec2 to)
+  {
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(from.x, from.y);
+    Frame();
+    io.AddMouseButtonEvent(0, true);
+    Frame();
+    for (int i = 1; i <= 4; ++i)
+    {
+      io.AddMousePosEvent(from.x + (to.x - from.x) * i / 4, from.y + (to.y - from.y) * i / 4);
+      Frame();
+    }
+    io.AddMouseButtonEvent(0, false);
+    Frame();
+  }
+
+  void CtrlC()
+  {
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddKeyEvent(ImGuiMod_Ctrl, true);
+    io.AddKeyEvent(ImGuiKey_C, true);
+    Frame();
+    io.AddKeyEvent(ImGuiKey_C, false);
+    io.AddKeyEvent(ImGuiMod_Ctrl, false);
+    Frame();
+  }
+
+  std::string m_clipboard;
+};
+
+TEST_F(OnlineChatCopyTest, DraggingOverTheLinesSelectsThemAndCtrlCCopies)
+{
+  JoinWithBob();
+  BobSays("second");
+  for (int i = 0; i < 5; ++i)
+    Frame();
+  const UI::TestFrame before = m_frames.back();
+  std::vector<std::string> pieces;
+  for (const UI::TestFrame::Text& t : before.texts)
+    pieces.push_back(t.text);
+  ASSERT_EQ(pieces, (std::vector<std::string>{"bob:", "hello", "bob:", "second"}));
+
+  // From the left of "hello"'s first letter to past the end of "second".
+  const UI::TestFrame::Text hello = Piece("hello");
+  const UI::TestFrame::Text second = Piece("second");
+  m_frames.clear();
+  Drag({hello.x0 + 0.5f, (hello.y0 + hello.y1) / 2}, {second.x1 + 20, (second.y0 + second.y1) / 2});
+  EXPECT_EQ(m_frames.back().selection, "hello\nbob: second");
+  EXPECT_FALSE(m_frames.back().member_menu_open);  // dragged over Bob's name: no menu
+  for (const UI::TestFrame& f : m_frames)
+  {
+    EXPECT_EQ(f.x, before.x);  // the drag selects, it doesn't move the window
+    EXPECT_EQ(f.y, before.y);
+  }
+  EXPECT_EQ(m_clipboard, "");
+  CtrlC();
+  EXPECT_EQ(m_clipboard, "hello\nbob: second");
+
+  // Backwards, from the right of the first line to the left of "bob:": the whole first line.
+  const UI::TestFrame::Text bob = Piece("bob:");
+  Drag({hello.x1 + 20, (hello.y0 + hello.y1) / 2}, {bob.x0 - 2, (bob.y0 + bob.y1) / 2});
+  EXPECT_EQ(m_frames.back().selection, "bob: hello");
+
+  // A click elsewhere lets it go; Ctrl+C then copies nothing new.
+  Click(1200, 700, 0);
+  EXPECT_EQ(Frame().selection, "");
+  CtrlC();
+  EXPECT_EQ(m_clipboard, "hello\nbob: second");
+}
+
+TEST_F(OnlineChatCopyTest, DoubleClickSelectsAWordAndTripleClickTheLine)
+{
+  JoinWithBob();
+  BobSays("good game");
+  for (int i = 0; i < 5; ++i)
+    Frame();
+  const UI::TestFrame::Text gg = Piece("good game");
+  const float x = gg.x1 - 3, y = (gg.y0 + gg.y1) / 2;  // in "game"
+  Click(x, y, 0);
+  EXPECT_EQ(m_frames.back().selection, "");
+  Click(x, y, 0);
+  EXPECT_EQ(m_frames.back().selection, "game");
+  Click(x, y, 0);
+  EXPECT_EQ(m_frames.back().selection, "bob: good game");
+  CtrlC();
+  EXPECT_EQ(m_clipboard, "bob: good game");
+}
+
+TEST_F(OnlineChatCopyTest, RightClickCopiesTheSelectionOrTheLine)
+{
+  JoinWithBob();
+  BobSays("second");
+  for (int i = 0; i < 5; ++i)
+    Frame();
+  // No selection: the line clicked.
+  const UI::TestFrame::Text second = Piece("second");
+  Click((second.x0 + second.x1) / 2, (second.y0 + second.y1) / 2, 1);
+  Frame();
+  ASSERT_NE(Frame().copy_item, (std::array<float, 4>{}));
+  EXPECT_FALSE(m_frames.back().member_menu_open);
+  ClickItem(m_frames.back().copy_item);
+  EXPECT_EQ(m_clipboard, "bob: second");
+  EXPECT_EQ(m_frames.back().copy_item, (std::array<float, 4>{}));  // closed
+
+  // A word selected: that, wherever the right click is.
+  const UI::TestFrame::Text hello = Piece("hello");
+  const float x = (hello.x0 + hello.x1) / 2, y = (hello.y0 + hello.y1) / 2;
+  Click(x, y, 0);
+  Click(x, y, 0);
+  ASSERT_EQ(m_frames.back().selection, "hello");
+  Click((second.x0 + second.x1) / 2, (second.y0 + second.y1) / 2, 1);
+  Frame();
+  ASSERT_NE(Frame().copy_item, (std::array<float, 4>{}));
+  EXPECT_EQ(m_frames.back().selection, "hello");
+  ClickItem(m_frames.back().copy_item);
+  EXPECT_EQ(m_clipboard, "hello");
+
+  // A right click on a name still opens the player's menu.
+  const UI::TestFrame::Name name = m_frames.back().names.at(1);
+  Click((name.x0 + name.x1) / 2, (name.y0 + name.y1) / 2, 1);
+  Frame();
+  EXPECT_TRUE(Frame().member_menu_open);
+  EXPECT_EQ(m_frames.back().copy_item, (std::array<float, 4>{}));
+}
+
 TEST(OnlineChatKeyLabel, NamesTheKeyAsTheLauncherDoes)
 {
   EXPECT_EQ(UI::KeyLabel("T"), "T");

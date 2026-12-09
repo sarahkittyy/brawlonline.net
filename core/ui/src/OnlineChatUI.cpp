@@ -177,6 +177,30 @@ struct UiState
   ImGuiID name_press_id = 0;
   int name_press_button = -1;
 
+  // Text selected in the lines with the mouse: where the press was and where the mouse is (a
+  // line's id, a byte in its CopyText), the mouse held (by characters; a double or triple click's
+  // word or line is not dragged), and the line a right click was on (its menu's Copy without a
+  // selection). The runs drawn this frame, for the mouse and the highlight.
+  struct SelPoint
+  {
+    u64 id = 0;
+    size_t offset = 0;
+  };
+  std::optional<SelPoint> sel_anchor;
+  SelPoint sel_head;
+  bool selecting = false;
+  bool selecting_chars = false;
+  u64 menu_line = 0;
+  struct Run
+  {
+    size_t line = 0;    // index in view->lines
+    size_t offset = 0;  // byte in the line's CopyText where `text` starts
+    std::string text;
+    ImVec2 pos;  // top left, screen pixels
+    float width = 0;
+  };
+  std::vector<Run> runs;
+
   std::string notice;
   u64 notice_until = 0;
   // Quick chat's last send that failed, shown under its messages while they are open.
@@ -396,9 +420,9 @@ bool ControlKeyDown()
 // is never a widget label). Clicking another player's name opens their menu: on release over the
 // name, whatever else holds ImGui's active item (the box keeps it after a message is sent) or
 // whatever popup is open. The button covers the drawn text (drawn `y_offset` lower on the menu
-// bar).
+// bar). On a line (`line`: its index), the name is selectable text too (Run).
 void NameButton(std::string_view text, ImU32 color, const std::string& uid, bool clickable,
-                float y_offset = 0.0f)
+                float y_offset = 0.0f, std::optional<size_t> line = std::nullopt)
 {
   const ImVec2 size = ImGui::CalcTextSize(text.data(), text.data() + text.size());
   ImVec2 pos = ImGui::GetCursorScreenPos();
@@ -407,9 +431,10 @@ void NameButton(std::string_view text, ImU32 color, const std::string& uid, bool
   const ImGuiID id = ImGui::GetItemID();
   // Also over a menu already open: clicking another name opens that player's menu instead of
   // only closing the open one.
-  const bool hovered =
-      clickable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem |
-                                        ImGuiHoveredFlags_AllowWhenBlockedByPopup);
+  // Not while text is selected with the mouse held: the drag goes over names.
+  const bool hovered = clickable && !s.selecting &&
+                       ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem |
+                                            ImGuiHoveredFlags_AllowWhenBlockedByPopup);
   bool clicked = false;
   for (const ImGuiMouseButton button : {ImGuiMouseButton_Left, ImGuiMouseButton_Right})
   {
@@ -429,6 +454,14 @@ void NameButton(std::string_view text, ImU32 color, const std::string& uid, bool
   // Through GetColorU32: the window's alpha (faded in a match) applies to drawn text too.
   const ImU32 col = ImGui::GetColorU32(color);
   draw->AddText(pos, col, text.data(), text.data() + text.size());
+  if (line)
+  {
+    const float width = ImGui::GetFont()
+                            ->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, text.data(),
+                                            text.data() + text.size())
+                            .x;
+    s.runs.push_back({*line, 0, std::string(text), pos, width});
+  }
   if (hovered)
     draw->AddLine({pos.x, pos.y + size.y}, {pos.x + size.x, pos.y + size.y}, col);
   if (s_recording && clickable)
@@ -445,25 +478,87 @@ void NameButton(std::string_view text, ImU32 color, const std::string& uid, bool
   }
 }
 
-void DrawText(const std::string& text, ImU32 color)
+// A line's text as it is copied: "bob: hello", "bob:" for an ignored player's hidden message, a
+// system line's own text.
+std::string CopyText(const Line& line)
 {
-  ImGui::PushStyleColor(ImGuiCol_Text, color);
-  ImGui::PushTextWrapPos(0.0f);
-  ImGui::TextUnformatted(text.data(), text.data() + text.size());
-  ImGui::PopTextWrapPos();
-  ImGui::PopStyleColor();
+  if (line.kind == Line::Kind::System)
+    return line.text;
+  const bool hidden = line.kind != Line::Kind::Own && !s.revealed.contains(line.id) && [&] {
+    const Online::Chat::Member* m = FindMember(line.uid);
+    return m ? m->hidden : Online::Chat::IsHidden(line.uid);
+  }();
+  return hidden ? line.name + ":" : line.name + ": " + line.text;
 }
 
-void DrawLine(const Line& line, float scale)
+// Where a line's text starts in its CopyText.
+size_t TextOffset(const Line& line)
+{
+  return line.kind == Line::Kind::System ? 0 : line.name.size() + 2;
+}
+
+// What TextUnformatted draws with the wrap position at the window's edge (PushTextWrapPos(0)),
+// laid out here with ImGui's own wrapping (ImFont::CalcWordWrapPosition, blanks skipped where a
+// row wraps) so each row is a Run of line `line` the mouse can select.
+void DrawText(const std::string& text, ImU32 color, size_t line, size_t offset)
+{
+  ImGuiWindow* const window = ImGui::GetCurrentWindow();
+  ImFont* const font = ImGui::GetFont();
+  const float size = ImGui::GetFontSize();
+  const ImVec2 at(window->DC.CursorPos.x,
+                  window->DC.CursorPos.y + window->DC.CurrLineTextBaseOffset);
+  const float wrap = ImGui::CalcWrapWidthForPos(window->DC.CursorPos, 0.0f);
+  const size_t first_run = s.runs.size();
+  const char* const begin = text.data();
+  const char* const end = begin + text.size();
+  float y = at.y;
+  float widest = 0.0f;
+  const char* p = begin;
+  do
+  {
+    const char* const newline = std::find(p, end, '\n');
+    const char* row = p;
+    do
+    {
+      const char* const eol = font->CalcWordWrapPosition(size, row, newline, wrap);
+      const float w = font->CalcTextSizeA(size, FLT_MAX, 0.0f, row, eol).x;
+      widest = std::max(widest, w);
+      s.runs.push_back({line, offset + static_cast<size_t>(row - begin), std::string(row, eol),
+                        ImVec2(at.x, y), w});
+      y += size;
+      row = eol;
+      while (row < newline && (*row == ' ' || *row == '\t'))
+        ++row;
+    } while (row < newline);
+    p = newline < end ? newline + 1 : end;
+  } while (p < end);
+
+  // As TextEx: the item's size (the width rounded up, as CalcTextSize does), then drawn.
+  const ImVec2 text_size(std::trunc(widest + 0.99999f), y - at.y);
+  const ImRect bb(at, ImVec2(at.x + text_size.x, at.y + text_size.y));
+  ImGui::ItemSize(text_size, 0.0f);
+  if (!ImGui::ItemAdd(bb, 0))
+    return;
+  // Through GetColorU32, as TextUnformatted applies the window's alpha to the text colour.
+  const ImU32 col = ImGui::GetColorU32(color);
+  ImDrawList* const draw = ImGui::GetWindowDrawList();
+  for (size_t i = first_run; i < s.runs.size(); ++i)
+  {
+    const UiState::Run& r = s.runs[i];
+    draw->AddText(font, size, r.pos, col, r.text.data(), r.text.data() + r.text.size());
+  }
+}
+
+void DrawLine(const Line& line, size_t index, float scale)
 {
   if (line.kind == Line::Kind::System)
   {
-    DrawText(line.text, SYSTEM_COLOR);
+    DrawText(line.text, SYSTEM_COLOR, index, 0);
     return;
   }
   ImGui::PushID(static_cast<int>(line.id));
   const bool own = line.kind == Line::Kind::Own;
-  NameButton(line.name + ":", ColorOf(line.color), line.uid, !own);
+  NameButton(line.name + ":", ColorOf(line.color), line.uid, !own, 0.0f, index);
   ImGui::SameLine(0.0f, ImGui::CalcTextSize(" ").x);
 
   // A sender who has left the group is no member any more: ask Chat (rare).
@@ -487,9 +582,288 @@ void DrawLine(const Line& line, float scale)
   }
   else
   {
-    DrawText(line.text, ImGui::GetColorU32(ImGuiCol_Text));
+    DrawText(line.text, ImGui::GetColorU32(ImGuiCol_Text), index, TextOffset(line));
   }
   ImGui::PopID();
+}
+
+// ---- Text selected in the lines with the mouse ----
+
+const Line* FindLine(u64 id)
+{
+  const auto it = std::ranges::find(s.view->lines, id, &Line::id);
+  return it == s.view->lines.end() ? nullptr : &*it;
+}
+
+// The width of a run's first `bytes` bytes, as AddText draws them.
+float RunWidth(const UiState::Run& r, size_t bytes)
+{
+  return ImGui::GetFont()
+      ->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, r.text.data(),
+                      r.text.data() + std::min(bytes, r.text.size()))
+      .x;
+}
+
+// The byte of a run nearest `x` (from the run's left), between two characters.
+size_t RunByteAt(const UiState::Run& r, float x)
+{
+  float left = 0.0f;
+  size_t pos = 0;
+  while (pos < r.text.size())
+  {
+    size_t next = pos + 1;
+    while (next < r.text.size() && (static_cast<u8>(r.text[next]) & 0xC0) == 0x80)
+      ++next;
+    const float right = RunWidth(r, next);
+    if (x < (left + right) / 2.0f)
+      return pos;
+    left = right;
+    pos = next;
+  }
+  return r.text.size();
+}
+
+// The line and byte at the mouse, or nearest it: above the lines, the first's start; below them,
+// the last's end; left or right of a row, its start or end.
+std::optional<UiState::SelPoint> HitTest(ImVec2 m)
+{
+  if (s.runs.empty())
+    return std::nullopt;
+  const auto point = [](const UiState::Run& r, size_t at) {
+    return UiState::SelPoint{s.view->lines[r.line].id, r.offset + at};
+  };
+  const UiState::Run& last = s.runs.back();
+  if (m.y < s.runs.front().pos.y)
+    return point(s.runs.front(), 0);
+  if (m.y >= last.pos.y + ImGui::GetFontSize())
+    return point(last, last.text.size());
+  // The row: the last one starting above the mouse (the space under a row is that row's).
+  size_t i = s.runs.size() - 1;
+  while (i > 0 && s.runs[i].pos.y > m.y)
+    --i;
+  size_t first = i;
+  while (first > 0 && s.runs[first - 1].pos.y == s.runs[i].pos.y)
+    --first;
+  for (size_t k = first; k <= i; ++k)
+  {
+    const UiState::Run& r = s.runs[k];
+    if (m.x < r.pos.x)
+    {
+      if (k == first)
+        return point(r, 0);
+      // Between "bob:" and the message: the nearer one.
+      const UiState::Run& prev = s.runs[k - 1];
+      return m.x - (prev.pos.x + prev.width) < r.pos.x - m.x ? point(prev, prev.text.size()) :
+                                                               point(r, 0);
+    }
+    if (m.x < r.pos.x + r.width)
+      return point(r, RunByteAt(r, m.x - r.pos.x));
+  }
+  return point(s.runs[i], s.runs[i].text.size());
+}
+
+// The selection in view order (lines' indices and bytes in their CopyText), none when empty or
+// when a line it ends on has left the chat.
+struct Selected
+{
+  size_t from_line = 0, from = 0, to_line = 0, to = 0;
+};
+std::optional<Selected> Selection()
+{
+  if (!s.sel_anchor)
+    return std::nullopt;
+  const auto index = [](u64 id) -> std::optional<size_t> {
+    const Line* line = FindLine(id);
+    if (!line)
+      return std::nullopt;
+    return static_cast<size_t>(line - s.view->lines.data());
+  };
+  const auto a = index(s.sel_anchor->id);
+  const auto b = index(s.sel_head.id);
+  if (!a || !b)
+  {
+    s.sel_anchor.reset();
+    return std::nullopt;
+  }
+  Selected sel{*a, s.sel_anchor->offset, *b, s.sel_head.offset};
+  if (std::pair(sel.to_line, sel.to) < std::pair(sel.from_line, sel.from))
+    sel = {sel.to_line, sel.to, sel.from_line, sel.from};
+  if (sel.from_line == sel.to_line && sel.from == sel.to)
+    return std::nullopt;
+  return sel;
+}
+
+// What Copy takes: each line's part, one line of text each.
+std::string SelectedText(const Selected& sel)
+{
+  std::string out;
+  for (size_t i = sel.from_line; i <= sel.to_line; ++i)
+  {
+    const std::string text = CopyText(s.view->lines[i]);
+    const size_t from = std::min(i == sel.from_line ? sel.from : 0, text.size());
+    const size_t to = std::min(i == sel.to_line ? sel.to : text.size(), text.size());
+    if (from < to)
+      out.append(text, from, to - from);
+    if (i < sel.to_line)
+      out += '\n';
+  }
+  return out;
+}
+
+// The selection's background, under the text (the lines' draw list's channel 0), in the box's
+// selection colour. A row selected past its end reaches the next piece of its row, or a space
+// further for the line's end.
+void DrawSelection(const Selected& sel)
+{
+  ImDrawList* const draw = ImGui::GetWindowDrawList();
+  const ImU32 col = ImGui::GetColorU32(ImGuiCol_TextSelectedBg);
+  const float h = ImGui::GetFontSize();
+  const float space = ImGui::GetFont()->CalcTextSizeA(h, FLT_MAX, 0.0f, " ").x;
+  for (size_t k = 0; k < s.runs.size(); ++k)
+  {
+    const UiState::Run& r = s.runs[k];
+    if (r.line < sel.from_line || r.line > sel.to_line)
+      continue;
+    const size_t from = r.line == sel.from_line ? sel.from : 0;
+    const size_t to = r.line == sel.to_line ? sel.to : SIZE_MAX;
+    const size_t end = r.offset + r.text.size();
+    const size_t a = std::max(from, r.offset);
+    const size_t b = std::min(to, end);
+    const bool through = to > end;
+    if (a > end || (a >= b && !through))
+      continue;
+    const float x0 = r.pos.x + RunWidth(r, a - r.offset);
+    float x1 = r.pos.x + RunWidth(r, b - r.offset);
+    if (through)
+    {
+      const bool next_on_row = k + 1 < s.runs.size() && s.runs[k + 1].pos.y == r.pos.y;
+      x1 = next_on_row ? s.runs[k + 1].pos.x : x1 + space;
+    }
+    draw->AddRectFilled({x0, r.pos.y}, {x1, r.pos.y + h}, col);
+  }
+}
+
+void CopySelection()
+{
+  if (const auto sel = Selection())
+    ImGui::SetClipboardText(SelectedText(*sel).c_str());
+}
+
+// The mouse on the lines, after they are drawn (in the lines' child window): a press on text
+// starts a selection (a double click selects a word, a triple click the line), dragging extends
+// it (scrolling past the top or bottom), a press anywhere else clears it, Ctrl+C copies it and a
+// right click opens a menu with Copy. Names and an ignored player's hidden messages, drawn first,
+// keep their clicks; the space under the last line still moves the window.
+void SelectText()
+{
+  ImGuiWindow* const window = ImGui::GetCurrentWindow();
+  const ImGuiIO& io = ImGui::GetIO();
+  bool pressed = false;
+  if (!s.runs.empty())
+  {
+    const ImGuiID id = window->GetID("##select");
+    const ImRect rows(window->InnerRect.Min.x, s.runs.front().pos.y, window->InnerRect.Max.x,
+                      s.runs.back().pos.y + ImGui::GetFontSize());
+    if (ImGui::ItemAdd(rows, id, nullptr, ImGuiItemFlags_NoNav))
+    {
+      bool hovered = false;
+      bool held = false;
+      pressed = ImGui::ButtonBehavior(rows, id, &hovered, &held,
+                                      ImGuiButtonFlags_MouseButtonLeft |
+                                          ImGuiButtonFlags_MouseButtonRight |
+                                          ImGuiButtonFlags_PressedOnClick);
+    }
+  }
+  const auto at = pressed ? HitTest(io.MousePos) : std::nullopt;
+  if (at && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+  {
+    const int clicks = ImGui::GetMouseClickedCount(ImGuiMouseButton_Left);
+    s.sel_anchor = *at;
+    s.sel_head = *at;
+    s.selecting = true;
+    s.selecting_chars = clicks < 2;
+    if (clicks >= 2)
+    {
+      const std::string text = CopyText(*FindLine(at->id));
+      size_t a = std::min(at->offset, text.size());
+      size_t b = a;
+      if (clicks == 2)
+      {
+        while (a > 0 && text[a - 1] != ' ')
+          --a;
+        while (b < text.size() && text[b] != ' ')
+          ++b;
+      }
+      else
+      {
+        a = 0;
+        b = text.size();
+      }
+      s.sel_anchor->offset = a;
+      s.sel_head.offset = b;
+    }
+  }
+  else if (at && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+  {
+    s.menu_line = at->id;
+    ImGui::OpenPopup("##linesmenu");
+  }
+  else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsPopupOpen("##linesmenu"))
+  {
+    s.sel_anchor.reset();
+  }
+
+  if (s.selecting && ImGui::IsMouseDown(ImGuiMouseButton_Left))
+  {
+    if (s.selecting_chars)
+    {
+      if (const auto p = HitTest(io.MousePos))
+        s.sel_head = *p;
+    }
+    // Held above or below the lines: they scroll that way, faster further out.
+    const ImRect inner = window->InnerRect;
+    const float out = io.MousePos.y < inner.Min.y ? io.MousePos.y - inner.Min.y :
+                      io.MousePos.y > inner.Max.y ? io.MousePos.y - inner.Max.y :
+                                                    0.0f;
+    if (out != 0.0f)
+    {
+      const float speed = (std::abs(out) + ImGui::GetFontSize()) * 8.0f * io.DeltaTime;
+      ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + std::copysign(speed, out), 0.0f,
+                                   ImGui::GetScrollMaxY()));
+    }
+  }
+  else
+  {
+    s.selecting = false;
+  }
+
+  // Not while the box has the keyboard: its own Ctrl+C copies what is selected there.
+  if (!s.was_typing && ControlKeyDown() && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_C, false))
+    CopySelection();
+}
+
+// The lines' right-click menu: Copy the selection, or without one the line clicked.
+void DrawLinesMenu()
+{
+  if (!ImGui::BeginPopup("##linesmenu"))
+    return;
+  const bool copy = ImGui::MenuItem("Copy", fmt::format("{}C", SHORTCUT_PREFIX).c_str());
+  if (s_recording)
+  {
+    const ImVec2 a = ImGui::GetItemRectMin();
+    const ImVec2 b = ImGui::GetItemRectMax();
+    s_frame.copy_item = {a.x, a.y, b.x, b.y};
+  }
+  if (copy)
+  {
+    if (Selection())
+      CopySelection();
+    else if (const Line* line = FindLine(s.menu_line))
+      ImGui::SetClipboardText(CopyText(*line).c_str());
+  }
+  if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    ImGui::CloseCurrentPopup();
+  ImGui::EndPopup();
 }
 
 // A padlock drawn from shapes (no icon font), the height of a text line, at the cursor; hovering
@@ -1478,6 +1852,9 @@ namespace
 {
 void DisplayFrame(float scale)
 {
+  // Let go of while the lines weren't drawn (folded, hidden): no selection is being dragged.
+  if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
+    s.selecting = false;
   if (auto view = Online::Chat::GetView(s.serial))
   {
     s.serial = view->serial;
@@ -1679,8 +2056,29 @@ void DisplayFrame(float scale)
     if (ImGui::BeginChild("##lines", ImVec2(0.0f, -input_h), ImGuiChildFlags_None,
                           ImGuiWindowFlags_NoNav))
     {
-      for (const Line& line : s.view->lines)
-        DrawLine(line, scale);
+      // The text on channel 1, the selection's background under it on channel 0.
+      s.runs.clear();
+      ImDrawList* const draw = ImGui::GetWindowDrawList();
+      draw->ChannelsSplit(2);
+      draw->ChannelsSetCurrent(1);
+      for (size_t i = 0; i < s.view->lines.size(); ++i)
+        DrawLine(s.view->lines[i], i, scale);
+      SelectText();
+      draw->ChannelsSetCurrent(0);
+      const auto selected = Selection();
+      if (selected)
+        DrawSelection(*selected);
+      draw->ChannelsMerge();
+      if (s_recording)
+      {
+        for (const UiState::Run& r : s.runs)
+        {
+          s_frame.texts.push_back(
+              {r.text, r.pos.x, r.pos.y, r.pos.x + r.width, r.pos.y + ImGui::GetFontSize()});
+        }
+        s_frame.selection = selected ? SelectedText(*selected) : "";
+      }
+      DrawLinesMenu();
       if (s.scroll_to_bottom)
       {
         ImGui::SetScrollHereY(1.0f);

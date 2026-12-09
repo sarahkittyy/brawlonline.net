@@ -22,7 +22,8 @@ struct ImFont;
 
 namespace VideoCommon::OnlineChatUI
 {
-// The system clipboard, for the box's Cut, Copy and Paste (menu and Ctrl+X/C/V). Without one,
+// The system clipboard, for the box's Cut, Copy and Paste (menu and Ctrl+X/C/V) and the lines'
+// Copy (text selected with the mouse: right-click menu and Ctrl+C). Without one,
 // ImGui's own: Win32's on Windows, else a clipboard inside Dolphin only. DolphinQt gives Qt's.
 // Both functions are called on the thread that draws ImGui, under the ImGui lock, and must not
 // block on the GUI thread.
@@ -77,6 +78,16 @@ struct TestFrame
   int mouse_down = 0;  // bit 0 left, 1 right, 2 middle
   bool shown = false;  // the window was drawn
   std::vector<Name> names;  // the clickable names
+  // The lines' text the mouse can select, one piece per row drawn ("bob:", then the message's
+  // rows), what is selected (as Copy takes it), and the lines' right-click menu's Copy item.
+  struct Text
+  {
+    std::string text;
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // screen pixels
+  };
+  std::vector<Text> texts;
+  std::string selection;
+  std::array<float, 4> copy_item{};
   bool member_menu_open = false;
   std::string menu_uid;
   std::array<float, 4> ignore_item{};  // the menu's Ignore / Unignore item (x0, y0, x1, y1)

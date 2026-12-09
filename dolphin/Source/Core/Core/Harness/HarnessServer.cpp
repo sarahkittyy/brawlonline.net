@@ -2442,6 +2442,17 @@ Result CmdChatUi(const Args& args)
     o["quick_chat"] = num(f.quick_chat);
     o["quick_chat_group"] = num(f.quick_chat_group);
     o["quick_chat_rect"] = rect(f.quick_chat_rect);
+    picojson::array texts;
+    for (const auto& t : f.texts)
+    {
+      picojson::object to;
+      to["text"] = picojson::value(t.text);
+      to["rect"] = rect({t.x0, t.y0, t.x1, t.y1});
+      texts.emplace_back(std::move(to));
+    }
+    o["texts"] = picojson::value(texts);
+    o["selection"] = picojson::value(f.selection);
+    o["copy_item"] = rect(f.copy_item);
     frames.emplace_back(std::move(o));
   }
   VideoCommon::OnlineChatUI::SetRecording(GetBool(args, "record", true));
