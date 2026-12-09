@@ -163,6 +163,18 @@ namespace OnlineMatch {
     // +0x18..+0x1F) made into the match, with P+'s hooks for its special modes inside it (stamina,
     // regen, random element, All-Star). Its first argument is not read either.
     static const u32 SP_SETUP = 0x806DEE98;
+    // The match's Pokemon and Assist Trophy lists (gmGlobalModeMelee +0x38 / +0x3C) are the
+    // stage's row of Brawl's item table (fn_80055998, which both setups call), with each of the
+    // six unlockable Assist Trophies taken out while this machine's save has not unlocked it:
+    // unlock ids 0-5 (fn_8004F3BC: bit id of the global record's +0x26C words), Assist Trophy
+    // bits 0x8, 0x80000, 0x800000, 0x2, 0x4, 0x200000. P+ makes that check always true, so its
+    // lists never depend on the save; vBrawl keeps Brawl's, so a player who had not unlocked them
+    // got other lists than the other player and every match was refused at the barrier (bug
+    // report #539: Assist Trophies 07ffffff against 0777fff5). The setup runs with the six ids
+    // unlocked and the save's word put back after it: every machine has the stage's whole row,
+    // as a save with everything unlocked has.
+    static const u32 RECORD_UNLOCKS = 0x26C;    // gmGlobalRecord (GameGlobal+0x24): unlock bits
+    static const u32 ASSIST_UNLOCKS = 0x3F;     // unlock ids 0-5: the unlockable Assist Trophies
     static const u32 PLAYER_HP = 0x24;         // gmPlayerInitData: hitPointMax (stamina), u16; the CSS's default 150
 
     // gfCameraManager (made once at boot, *0x8059FFC0) and its aspect setter (fn_8001A108: 0
@@ -551,7 +563,12 @@ namespace OnlineMatch {
             }
             AllStar::writeTables(se);
         }
+        u8* record = gg(0x24);
+        u32* unlocks = record ? (u32*)(record + RECORD_UNLOCKS) : NULL;
+        const u32 savedUnlocks = unlocks ? *unlocks : 0;
+        if (unlocks) *unlocks = savedUnlocks | ASSIST_UNLOCKS;
         ((VsSetupFn)(special ? SP_SETUP : VS_SETUP))(seq, se.stageKind);
+        if (unlocks) *unlocks = savedUnlocks;
         // The match's controller numbers follow the in-game ports on both machines: the pad + 1
         // (gmPlayerInitData +0x07: GameCube 1-4, Wii Remotes 5-8).
         for (int i = 0; i < se.numPlayers && i < 4; i++) {
