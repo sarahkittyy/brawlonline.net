@@ -71,6 +71,42 @@ fn unranked(
     tokio::task::spawn_blocking(move || mmclient::search(&opts))
 }
 
+/// A player's game running: online on mm, sending `game-alive` every second until dropped. mm holds a player for a
+/// partner whose game it sees running (docs/design/game-switch.md §4.2), not for one it cannot see.
+struct RunningGame {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pump: Option<std::thread::JoinHandle<()>>,
+}
+
+impl RunningGame {
+    fn start(stack: &Stack, u: &UserJson) -> Self {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let (mut game, hello) =
+            mmclient::room::OnlineClient::connect_game_alive(stack.mm_addr, &creds(u), "0.1.0").unwrap();
+        assert_eq!(hello["type"], "hello-resp");
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let pump = {
+            let stop = stop.clone();
+            std::thread::spawn(move || {
+                while !stop.load(Ordering::Relaxed) {
+                    game.send_game_alive();
+                    game.drain(Duration::from_millis(1000));
+                }
+            })
+        };
+        Self { stop, pump: Some(pump) }
+    }
+}
+
+impl Drop for RunningGame {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(p) = self.pump.take() {
+            let _ = p.join();
+        }
+    }
+}
+
 fn opponent(r: &mmclient::SearchResult) -> String {
     let t = r.ticket_response.as_ref().expect("a ticket response");
     t.players.as_ref().unwrap().iter().find(|p| !p.is_local_player).unwrap().uid.clone()
@@ -117,9 +153,11 @@ async fn two_launcher_searches_meet_in_their_shared_game_and_mm_pairs_them_first
     let (status, body) = stack.get("/v1/me/search", Some(&sa)).await;
     assert_eq!((status, &body["state"], &body["found"]["pair"]), (200, &json!("found"), &json!(pair)), "{body}");
 
-    // mm reads the pair (it polls every second).
+    // mm reads the pair (it polls every second). Boris's game starts.
+    let _boris_game = RunningGame::start(&stack, &boris);
     tokio::time::sleep(Duration::from_millis(2500)).await;
-    // Carla searches Project+ first, then anna: mm holds anna for boris, so carla is not paired with her.
+    // Carla searches Project+ first, then anna: mm holds anna for boris, whose game runs, so carla is not paired
+    // with her.
     let carla_search = unranked(&stack, &carla, Duration::from_secs(6));
     tokio::time::sleep(Duration::from_millis(800)).await;
     let anna_search = unranked(&stack, &anna, Duration::from_secs(20));
@@ -206,7 +244,9 @@ async fn a_launcher_search_meets_a_player_waiting_in_the_queue() {
     let told = tokio::time::timeout(Duration::from_secs(2), lb.next_of("search-found")).await;
     assert!(told.is_err(), "{told:?}");
 
-    // Carla searches Project+ now: mm holds boris for anna, so carla is not paired with him.
+    // Anna's game starts. Carla searches Project+ now: mm holds boris for anna, whose game runs, so carla is not
+    // paired with him.
+    let _anna_game = RunningGame::start(&stack, &anna);
     let carla_search = unranked(&stack, &carla, Duration::from_secs(6));
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let anna_search = unranked(&stack, &anna, Duration::from_secs(20));
