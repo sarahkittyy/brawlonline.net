@@ -47,6 +47,11 @@ void InitSRAM(Sram* sram, const std::string& filename)
   }
 }
 
+void InitDefaultSRAM(Sram* sram)
+{
+  *sram = sram_dump;
+}
+
 void SetCardFlashID(Sram* sram, const u8* buffer, ExpansionInterface::Slot card_slot)
 {
   u8 card_index;

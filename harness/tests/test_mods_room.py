@@ -716,6 +716,56 @@ def test_a_lobby_boots_its_players_together(backend: OnlineBackend,
     assert host.client.call("mods_status")["room"]["start"] == [1, 2]
 
 
+def _sram(flash_id_a: bytes) -> bytes:
+    """A GC/SRAM.raw (Core/HW/Sram.h, 0x44 bytes): Dolphin's own template with this slot A memory
+    card flash ID and its checksum, as SetCardFlashID leaves them after a boot with a card in slot
+    A (Dolphin's default GCI folder: the ID comes from the card header's format time)."""
+    settings = bytes.fromhex("002cffd0" "00000000" "00000000" "00000000" "00" "00" "00" "2c")
+    assert len(flash_id_a) == 12
+    flash_id_b = b"DOLPHINSLOTB"
+    checksums = bytes([(sum(flash_id_a) & 0xFF) ^ 0xFF, (sum(flash_id_b) & 0xFF) ^ 0xFF])
+    ex = flash_id_a + flash_id_b + bytes(4) + bytes(8) + bytes(2) + checksums + bytes(4)
+    sram = bytes(4) + settings + ex
+    assert len(sram) == 0x44
+    return sram
+
+
+def test_starters_with_other_srams_boot_the_same(backend: OnlineBackend,
+                                                 dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #524 (a Brawl lobby whose two starters desynced from their first frame, in every
+    room they started together, and played in sync once a third player loaded one's machine): a
+    session took each PC's own GC/SRAM.raw, which Dolphin writes back after every game (a boot with
+    a card in slot A rewrites the card's flash ID there) and the game's OS copies into RAM at boot.
+    Here the host's is Dolphin's template and the starter's has another flash ID, as on two players'
+    PCs. Starters whose files differ now boot the same: 0 desyncs."""
+    def sram(data: bytes) -> Callable[[Path], None]:
+        def write(user_dir: Path) -> None:
+            (user_dir / "GC").mkdir(parents=True, exist_ok=True)
+            (user_dir / "GC" / "SRAM.raw").write_bytes(data)
+        return write
+
+    host_user = backend.create_user("sramh", "SRMH")
+    join_user = backend.create_user("sramj", "SRMJ")
+    host = _boot(dolphin, backend, "mods-sram-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"},
+                 prepare=sram(_sram(b"DOLPHINSLOTA")))
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-sram-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True},
+                   prepare=sram(_sram(bytes.fromhex("c3 5e 07 9a 41 e8 2d 70 b6 19 f4 8b"))))
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    for inst in (host, joiner):
+        assert "notice: Desync" not in _log(inst), _log(inst)[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+        assert status.get("players") == 3, status
+
+
 def test_desync_diagnostics_name_the_memory(backend: OnlineBackend,
                                            dolphin: Callable[..., DolphinInstance]) -> None:
     """Bug report #518 (a Cobalt room whose two starters differed for good in memory the game never

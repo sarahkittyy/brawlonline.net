@@ -135,5 +135,7 @@ static_assert(sizeof(Sram) == 0x44);
 #pragma pack(pop)
 
 void InitSRAM(Sram* sram, const std::string& filename);
+// Dolphin's own template (as with no SRAM file): a machine session's, the same on every machine.
+void InitDefaultSRAM(Sram* sram);
 void SetCardFlashID(Sram* sram, const u8* buffer, ExpansionInterface::Slot card_slot);
 void FixSRAMChecksums(Sram* sram);

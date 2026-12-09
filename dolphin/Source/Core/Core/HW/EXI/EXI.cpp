@@ -111,6 +111,17 @@ void ExpansionInterfaceManager::Init(const Sram* override_sram)
     sram = *override_sram;
     m_using_overridden_sram = true;
   }
+  else if (Machine::IsArmed())
+  {
+    // A machine session's SRAM is Dolphin's template on every machine, never the player's
+    // GC/SRAM.raw: that file keeps what the player's other games left in it (a memory card's
+    // format writes its flash ID there), and the game's OS copies SRAM into RAM at boot, so
+    // starters whose files differed booted different machines and desynced from their first frame
+    // (bug report #524). Nothing of a session's goes back to the file (Dolphin netplay sends the
+    // host's SRAM instead; a session's machines boot together or load one's image).
+    InitDefaultSRAM(&sram);
+    m_using_overridden_sram = true;
+  }
   else
   {
     InitSRAM(&sram, SConfig::GetInstance().m_strSRAM);
