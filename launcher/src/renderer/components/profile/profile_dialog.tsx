@@ -18,7 +18,6 @@ import { SocialMessages } from "@/components/social/social.messages";
 import { useAccount } from "@/lib/hooks/use_account";
 import type { AccountDialog } from "@/lib/hooks/use_account_dialogs";
 import { useAccountDialogs } from "@/lib/hooks/use_account_dialogs";
-import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useOwnProfileHint } from "@/lib/hooks/use_own_profile_hint";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -54,16 +53,16 @@ export const ProfileDialog = React.memo(function ProfileDialog() {
 
 const ProfileDialogBody = ({ uid, seedName, onClose }: { uid: string; seedName?: string; onClose: () => void }) => {
   const { backendService } = useServices();
-  // The rank of the game the client is switched to (the logo's menu).
-  const { ranked: game } = useOnlineGame();
+  // Project+'s rank whatever game the client is switched to (the logo's menu), as the website's page and the
+  // sidebar's badge show (board card, 2026-12-09).
   const { showSuccess } = useToasts();
   const myUid = useAccount((s) => s.user?.uid);
   const [editMode, setEditMode] = useState(false);
   const editing = useProfileEditing(uid);
   // Fresh each time it opens (the rating changes after every set).
   const { data, error, isLoading } = useQuery({
-    queryKey: game ? ["profile", uid, game] : ["profile", uid],
-    queryFn: () => backendService.fetchProfile(uid, game),
+    queryKey: ["profile", uid],
+    queryFn: () => backendService.fetchProfile(uid),
     refetchOnMount: "always",
   });
   const own = myUid != null && myUid === uid;

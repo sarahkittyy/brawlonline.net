@@ -1,8 +1,10 @@
+import { ONLINE_GAMES, PPLUS_ONLINE_GAME } from "@common/online_games";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useAccountDialogs } from "@/lib/hooks/use_account_dialogs";
+import { useOnlineGameStore } from "@/lib/hooks/use_online_game";
 import { useOwnProfileHint } from "@/lib/hooks/use_own_profile_hint";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
 import { useSocial } from "@/lib/social/use_social";
@@ -106,6 +108,19 @@ describe("ProfileDialog", () => {
     useSocial.setState({ tabs: [] });
     useAccountDialogs.setState({ open: null });
     useOwnProfileHint.setState({ opened: true });
+  });
+
+  it("shows Project+'s rank while the client is switched to another game", async () => {
+    const mod = ONLINE_GAMES.find((g) => g.id !== PPLUS_ONLINE_GAME && g.ranked);
+    expect(mod).toBeTruthy();
+    useOnlineGameStore.setState({ id: mod!.id });
+    try {
+      const { findByTestId } = open("them");
+      await findByTestId("profile-name");
+      expect(fetchProfile.mock.calls.at(-1)).toEqual(["them"]);
+    } finally {
+      useOnlineGameStore.setState({ id: PPLUS_ONLINE_GAME });
+    }
   });
 
   it("shows someone's rank, Ranked numbers and web page, with Message and Ignore user", async () => {

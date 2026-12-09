@@ -10,7 +10,6 @@ import { MainIcon, NameBadges } from "@/components/name_badges/name_badges";
 import { RankBadge } from "@/components/rank_badge/rank_badge";
 import { RankBadgeMessages } from "@/components/rank_badge/rank_badge.messages";
 import { TwitchStreamPanel } from "@/components/twitch/twitch";
-import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { formatRating, HIDDEN_RATING } from "@/lib/ranked_format";
 import { useTwitchStream } from "@/lib/twitch/use_twitch";
 import { useServices } from "@/services";
@@ -54,12 +53,12 @@ const stopEvent = (e: React.SyntheticEvent) => e.stopPropagation();
 
 const MiniProfile = ({ uid }: { uid: string }) => {
   const { backendService } = useServices();
-  // The rank of the game the client is switched to (the logo's menu).
-  const { ranked: game } = useOnlineGame();
+  // Project+'s rank whatever game the client is switched to (the logo's menu), as the website's page and the
+  // sidebar's badge show (board card, 2026-12-09).
   const icons = useHasStockIcons();
   const { data } = useQuery({
-    queryKey: game ? ["profile", uid, game] : ["profile", uid],
-    queryFn: () => backendService.fetchProfile(uid, game),
+    queryKey: ["profile", uid],
+    queryFn: () => backendService.fetchProfile(uid),
     staleTime: 5 * 60_000,
   });
   const stream = useTwitchStream(uid);
