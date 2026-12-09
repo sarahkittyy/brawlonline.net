@@ -15,7 +15,8 @@
 //     default) and the menu closes; "Enter code" closes it and opens the keypad's 6-letter mode
 //     (code_entry.cpp). The ruleset is locked during a set (rules.md §2).
 //   - SET: the STOCK CONTROL row (MenMainIcon0124 at +0x50, line 2; handicap is left out,
-//     decision 19): label MenMainRule00font.04, value strip MenMainRule03Sel02 (I4 480x40). It
+//     decision 19): label MenMainRule00font.04, value strip MenMainRule03Sel02 (I4 480x40; vBrawl's,
+//     vanilla Brawl's HANDICAP row, is 480x32, so the text's box is the strip's height). It
 //     shows the set ("No set", "Best of 3", "Bo3 1-0", "Paused 1-0"). During a set (not finished)
 //     the host's left / right go to "End set" and A ends it with no result (ROOM_SET 0, the
 //     user's of 2026-10-12; the server drops the set). With no set on (or after one
@@ -102,13 +103,14 @@ namespace RoomPlay {
         const char* label;
         const char* labelTex;
         const char* valueTex;
-        s16 box[4];         // the value cell in the strip (texels: the strips' cells are 160 wide)
+        s16 box[2];         // the value cell's x in the strip (texels: the strips' cells are 160 wide;
+                            // its y is the strip's height less 2 at each edge)
         s16 labelW;         // the label's box width (left-aligned, as P+'s labels)
     };
     enum { ROW_RULESET = 0, ROW_SET = 1 };
     static const Row ROWS[2] = {
-        {0x58, "RULESET", "MenMainRule00font.06", "MenMainRule03Sel03", {4, 2, 156, 38}, 118},
-        {0x50, "SET", "MenMainRule00font.04", "MenMainRule03Sel02", {4, 2, 156, 38}, 52},
+        {0x58, "RULESET", "MenMainRule00font.06", "MenMainRule03Sel03", {4, 156}, 118},
+        {0x50, "SET", "MenMainRule00font.04", "MenMainRule03Sel02", {4, 156}, 52},
     };
 
     struct RowTex {
@@ -153,8 +155,10 @@ namespace RoomPlay {
             int h = *(u16*)(T.label + 0x1E);
             T.labelDrawn = Labels::render(T.label, R.label, 2, 1, R.labelW, h - 1, 0);
         }
+        // (P+'s strips are 40 tall; vBrawl's SET strip 32: a box 38 tall lost the letters' bottoms)
+        int valueH = *(u16*)(T.value[0] + 0x1E);
         if (strcmp(T.text, value) != 0 &&
-            Labels::render(T.value[T.shown ^ 1], value, R.box[0], R.box[1], R.box[2], R.box[3], 0)) {
+            Labels::render(T.value[T.shown ^ 1], value, R.box[0], 2, R.box[1], valueH - 2, 0)) {
             T.shown ^= 1;
             strncpy(T.text, value, sizeof(T.text) - 1);
             T.text[sizeof(T.text) - 1] = 0;
