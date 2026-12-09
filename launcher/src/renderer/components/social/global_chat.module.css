@@ -169,9 +169,14 @@
   color: var(--accent-primary-bright);
 }
 
+/* The page's `*` rule makes every element unselectable (`.lines` saying otherwise doesn't reach its children), so the
+   message says so itself. Only the text: lines copied together read one message per line, without the names run into
+   them. */
 .text {
   color: var(--text-secondary);
   white-space: pre-wrap;
+  user-select: text;
+  cursor: text;
 }
 
 /* An admin's delete button, on the hovered line's top right. */
