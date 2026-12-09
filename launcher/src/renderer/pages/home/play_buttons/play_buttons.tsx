@@ -148,20 +148,21 @@ export const PlayButtons = React.memo(function PlayButtons({
   const fieldOf = (queue: QueueTarget) =>
     queue === QUEUE_RANKED ? "ranked" : queue === QUEUE_TWOS ? "twos" : "unranked";
   /**
-   * A game's players in a match in a mode (mm's `byGame`); a machine game's lobby players in a game. Not its searchers:
-   * the same number its row says alone, "X in game" (board card, 2026-12-09: vBrawl's badge said 3 beside Cobalt X and
-   * its row 2 when it was ticked alone).
+   * A game's players in a mode, searching and in a match (mm's `byGame`); a machine game's lobby players. The badge
+   * beside the others and its row's "X in game" alone are both this number (board cards, 2026-12-09).
    */
   const playersIn = (g: HomeGame, queue: QueueTarget): number => {
     if (!g.caps.online) {
-      return g.item.inGame;
+      return g.item.inQueue + g.item.inGame;
     }
-    return byGame?.[g.caps.online.id]?.playing[fieldOf(queue)] ?? 0;
+    const c = byGame?.[g.caps.online.id];
+    const field = fieldOf(queue);
+    return c ? (c.queues[field] ?? 0) + (c.playing[field] ?? 0) : 0;
   };
   const hasPplus = (queue: QueueTarget) => all(queue).some((g) => g.item.pplus);
   /**
    * A row's games as pictures, each but Project+ with its players as a badge (board card, 2026-12-08), only when the
-   * row has two or more: a lone game's row says its players in a match instead (rowInGame), P+'s its ETA. A plugin
+   * row has two or more: a lone game's row says the same number instead (rowInGame), P+'s its ETA. A plugin
    * game Play leaves out for now (`of`) is dimmed (board card, 2026-12-08: Ranked played with Cobalt X still being
    * checked, and the row still showed it as one of its games).
    */
@@ -199,10 +200,10 @@ export const PlayButtons = React.memo(function PlayButtons({
     const field = fieldOf(queue);
     return { queue: c?.queues[field] ?? 0, playing: c?.playing[field] ?? 0 };
   };
-  /** Unranked's and Ranked's lone game: its players in a match alone, "X in game" (not its searchers). */
+  /** Unranked's and Ranked's lone game: its players searching and in a match together, "X in game" (as its badge). */
   const rowInGame = (queue: QueueTarget): number | null | undefined => {
     const lone = rowLone(queue);
-    return lone === undefined ? undefined : lone?.playing ?? null;
+    return lone === undefined ? undefined : lone ? lone.queue + lone.playing : null;
   };
   /** 2v2's lone game: "X in queue · Y in game", as Project+'s. */
   const twosLone = rowLone(QUEUE_TWOS);

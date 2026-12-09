@@ -126,7 +126,7 @@ describe("PlayButtonsView with several games ticked", () => {
     expect(onPlay).toHaveBeenCalledWith("ranked", expect.anything());
   });
 
-  it("says a lone game's players in a match beside Unranked and Ranked, 2v2 its counts, with no pictures", () => {
+  it("says a lone game's players beside Unranked and Ranked, 2v2 its counts, with no pictures", () => {
     const { container, getByTestId, queryByTestId } = render(
       <PlayButtonsView
         etas={{ unranked: 28, ranked: 105 }}

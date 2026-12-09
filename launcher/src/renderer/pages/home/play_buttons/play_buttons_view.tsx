@@ -31,14 +31,14 @@ export type PlayButtonsViewProps = {
   ranked?: boolean;
   /**
    * With games ticked on Home (docs/design/every-game.md §1): each row's games when it has two or more, as pictures
-   * after its status, each game but Project+ with a badge of its players in a match (not its searchers, as a lone game's "X in game").
-   * Absent: no
-   * pictures (a row of one game). A row none of the ticked games has is not there.
+   * after its status, each game but Project+ with a badge of its players (searching and in a match, as a lone game's
+   * "X in game"). Absent: no pictures (a row of one game). A row none of the ticked games has is not there.
    */
   games?: { unranked?: readonly RowGame[]; ranked?: readonly RowGame[]; twos?: readonly RowGame[] };
   /**
-   * A row whose one ticked game is not Project+: that game's players in a match, "X in game", in place of the ETA (not
-   * its searchers); null while unknown (the space kept). 2v2's lone game gives its counts as twosQueue / twosPlaying.
+   * A row whose one ticked game is not Project+: that game's players, searching and in a match together, "X in game",
+   * in place of the ETA (the number its badge says beside other games); null while unknown (the space kept). 2v2's
+   * lone game gives its counts as twosQueue / twosPlaying.
    */
   inGame?: { unranked?: number | null; ranked?: number | null };
   /**
@@ -77,10 +77,10 @@ export type PlayButtonsViewProps = {
  * hours, so it told nothing; Sarah's board, 2026-11-14); 2v2 keeps its counts ("2 in queue · 8 in game"). A game
  * without the 2v2 queue (Cobalt, REX: too few players for one) has no 2v2 row. With games ticked on Home other than
  * Project+ alone (board card, 2026-12-08): Unranked and Ranked keep Project+'s ETA while it is ticked, and a row of
- * two or more games has their pictures after it, every game but P+ with its players in a match in that mode as a badge. A row of
- * one game other than P+ has that game's players in a match, "X in game", in place of the ETA (later board cards,
- * 2026-12-08); 2v2 always has its count ("X in queue · Y in game", Project+'s or the lone game's, else every ticked
- * game's together).
+ * two or more games has their pictures after it, every game but P+ with its players in that mode as a badge
+ * (searching and in a match). A row of one game other than P+ has that same number, "X in game", in place of the
+ * ETA (board cards, 2026-12-08 and 2026-12-09); 2v2 always has its count ("X in queue · Y in game", Project+'s or the
+ * lone game's, else every ticked game's together).
  *
  * Brawlback crossplay (docs/design/brawlback-crossplay.md): Brawlback's logo is a small button after Unranked's ETA,
  * crossed out while Unranked does not search Brawlback: the one thing of Brawlback's here. A player without a

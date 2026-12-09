@@ -83,7 +83,7 @@ export const SeveralGames = () => (
   />
 );
 
-/** Cobalt X alone ticked: each row says its players in a match ("X in game"); no pictures. */
+/** Cobalt X alone ticked: each row says its players, searching and in a match ("X in game"); no pictures. */
 export const OneOtherGame = () => (
   <PlayButtonsView
     etas={{ unranked: 28, ranked: 105 }}
