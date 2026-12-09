@@ -118,3 +118,6 @@ Nothing is left to do after the push. Later (optional, once 0.2.34 is gone): dro
 The server's part: 1.34's card.files and packs are made on the server from its `card.index` pack (`games.py files`;
 zlib 1.3.1 here and there, so byte-identical; checked by SHA-256 before use), so only 1.35's own files go up
 (about 76 MB). Script: `run/scratch/cobalt-next/prod_publish.py` (`check` is read-only; `files`, `catalog`, `all`).
+
+**On the site since 2026-12-09 04:13 UTC** (before the push): 1.35 first, 1.34 after it; the catalog before it is
+`/var/backups/pp-games/catalog-20261209T041322Z.json`. 1.34's card.files made on the server matched ours byte for byte.
