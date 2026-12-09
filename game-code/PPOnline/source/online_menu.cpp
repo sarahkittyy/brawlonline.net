@@ -1978,6 +1978,11 @@ namespace OnlineMenu {
     // RANKED / QUEUE are gone (board card, 2026-12-09: the button covered Ranked game 1's
     // "Opponent: <name> - Press START (29)" in the bar).
     static bool searchMatched() { return s.phase == PH_CONNECTING || s.phase == PH_CONNECTED; }
+    // The games button is up: a list of more than one game, no match found, no code being typed.
+    static bool gamesButtonShown()
+    {
+        return queueCss() && s.gamesCount > 1 && !searchMatched() && !CodeEntry::active();
+    }
     static const char* ownText()
     {
         if (roomCss()) {
@@ -2013,10 +2018,17 @@ namespace OnlineMenu {
     // [4]: the line's place on REX's character select (a build whose layout places the room's
     // buttons as words, g_cssTextButtons), whose own READY TO FIGHT is smaller and the REX logo
     // close under it: the line between the two.
-    extern "C" float g_gamesLook[5] = {0.5f, 3.0f, 70.0f, 0.6f, 56.0f};
+    // [5]: the own window's left edge (x1, window units) while the games button shows: the button
+    // sits left of it, next to LEAVE (rules_button.cpp g_gamesButton), so a rating with its change
+    // ("1523 (+14)") is drawn smaller to fit there instead of running under the button. Used when it is
+    // right of the build's own x1 (cssPlace() [4]).
+    extern "C" float g_gamesLook[6] = {0.5f, 3.0f, 70.0f, 0.6f, 56.0f, -530.0f};
     static float s_ownBaseScale = 0.0f;
-    static float s_ownLook[2] = {0.0f, 0.0f};
-    // The own window's scale and place for `text`: RANKED / QUEUE's two lines smaller.
+    static float s_ownLook[3] = {0.0f, 0.0f, 0.0f};
+    static int widestLine(const char* text);
+    // The own window's scale and place for `text`: RANKED / QUEUE's two lines smaller. While the
+    // games button shows, the window starts right of it and a wider text is drawn smaller to fit
+    // (the window itself does not narrow it: "1523 (-114)" ran on over the button and LEAVE).
     static bool ownLook(WindowSetting* ws, const char* text)
     {
         bool two = false;
@@ -2024,9 +2036,17 @@ namespace OnlineMenu {
         const float* place = cssPlace();
         float scale = s_ownBaseScale * (two ? g_gamesLook[0] : 1.0f);
         float dy = two ? g_gamesLook[1] : 0.0f;
-        if (scale == s_ownLook[0] && dy == s_ownLook[1]) return false;
+        float x1 = place[4];
+        if (gamesButtonShown() && g_gamesLook[5] > place[4]) {
+            x1 = g_gamesLook[5];
+            const int widest = widestLine(text);
+            if (widest > 0 && widest * scale > place[5] - x1) scale = (place[5] - x1) / (float)widest;
+        }
+        if (scale == s_ownLook[0] && dy == s_ownLook[1] && x1 == s_ownLook[2]) return false;
         s_ownLook[0] = scale;
         s_ownLook[1] = dy;
+        s_ownLook[2] = x1;
+        ws->x1 = x1;
         ws->scaleX = ws->scaleY = scale;
         ws->y1 = s.windowY1 + place[6] + dy;
         ws->y2 = s.windowY2 + place[6] + dy;
@@ -2076,7 +2096,7 @@ namespace OnlineMenu {
         ws->y2 = s.windowY2 + place[6];
         if (place[13] != 1.0f) ws->scaleX = ws->scaleY = place[13];
         s_ownBaseScale = ws->scaleX;
-        s_ownLook[0] = s_ownLook[1] = -1.0f;
+        s_ownLook[0] = s_ownLook[1] = s_ownLook[2] = -1.0f;
         ownLook(ws, text);
         m->setAlignMode(OWN_WINDOW, MuMsg::Align_Right);
         m->setFontColor(OWN_WINDOW, 0xFF, 0xFF, 0xFF, 0xFF);
@@ -2884,7 +2904,7 @@ namespace OnlineMenu {
     // ----------------------------------------------------------------------------------------
     // A search of several games (docs/design/game-switch.md §4.6): on the Unranked / Ranked CSS,
     // the games line under the grid ("Ranked: Project+, Cobalt X"; none for this game only) and
-    // the games button where a room's PUBLIC is ("3 GAMES" / "1 GAME"), which switches the search
+    // the games button next to LEAVE ("3 GAMES" / "1 GAME"), which switches the search
     // between the launcher's list and this game only. Dolphin keeps the choice (SearchGames) for
     // every later search, and the launcher shows it. Only with a list of more than one game.
     static const u32 GAMES_WINDOW = 3;   // (the room's ruleset line's: no room on this CSS)
@@ -3027,7 +3047,7 @@ namespace OnlineMenu {
                 s.gamesFrames = 60;
             }
         }
-        const bool show = queue && s.gamesCount > 1 && !searchMatched() && !CodeEntry::active();
+        const bool show = gamesButtonShown();
         // Not while a search runs: it plays the games it started with.
         GamesButton::tick(show, s.phase == PH_IDLE, s.gamesCount, s.gamesOnly != 0);
         if (GamesButton::pressed() && show && s.phase == PH_IDLE) {

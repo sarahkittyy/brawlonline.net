@@ -34,7 +34,7 @@ namespace SitOutButton {
 
 namespace GamesButton {
     // The Unranked / Ranked CSS's games button (docs/design/game-switch.md §4.6; rules_button.cpp):
-    // where the room's PUBLIC is. It reads "3 GAMES" while the search plays the launcher's list
+    // next to LEAVE, left of the own window (RANKED / QUEUE, the rating). It reads "3 GAMES" while the search plays the launcher's list
     // (`count` games, this one included) and "1 GAME" while it plays this game only (`onlyThis`);
     // enabled = false greys it (while a search runs). Every frame of an online CSS (show = false
     // elsewhere). RulesButton::install installs it too.
