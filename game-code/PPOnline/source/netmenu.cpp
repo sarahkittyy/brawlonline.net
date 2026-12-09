@@ -166,13 +166,23 @@ namespace NetMenu {
 
 
     // A TEX0 of our own: `src`'s header and image copied (its name offset is left as it was).
+    // The image's size by its format's blocks (32 bytes each, RGBA8's 64): P+'s labels are
+    // RGB5A3, vanilla Brawl's (vBrawl's menus) IA4, the icons I4. Sized as I4 for anything but
+    // RGB5A3, vBrawl's IA4 label copy got half its image, and the label drawn into it ran on into
+    // the next copies' heap blocks (the icon showed the label's letters, the heap broke).
     static u8* copyTex(u8** slot, const u8* src)
     {
         u32 data = *(u32*)(src + 0x10);
         int w = *(u16*)(src + 0x1C), h = *(u16*)(src + 0x1E);
         u32 fmt = *(u32*)(src + 0x20);
-        int bw = fmt == 5 ? 4 : 8, bh = fmt == 5 ? 4 : 8, bpp = fmt == 5 ? 16 : 4;
-        u32 bytes = (u32)(((w + bw - 1) / bw) * ((h + bh - 1) / bh) * bw * bh * bpp / 8);
+        int bw, bh;
+        switch (fmt) {
+        case 0: case 14: bw = 8; bh = 8; break;   // I4, CMPR
+        case 1: case 2: bw = 8; bh = 4; break;    // I8, IA4
+        case 3: case 4: case 5: case 6: bw = 4; bh = 4; break;   // IA8, RGB565, RGB5A3, RGBA8
+        default: return NULL;
+        }
+        u32 bytes = (u32)(((w + bw - 1) / bw) * ((h + bh - 1) / bh) * (fmt == 6 ? 64 : 32));
         if (data != 0x40 || bytes > 0x10000) return NULL;
         // Exactly its size, once per menu (the same texture every time): the Network heap must
         // keep room for the costumes Brawl decompresses there (Labels::copyBlock, bug #75).
@@ -378,7 +388,9 @@ namespace NetMenu {
             u8* tex = Labels::boundTexture(*(u8**)(obj + 8), BUTTONS[i].tex);
             const s16* b = BUTTONS[i].box;
             const char* text = g_anyonePage ? ANYONE_TEXT[i] : BUTTONS[i].text;
-            if (tex && Labels::render(tex, text, b[0], b[1], b[2], b[3], 2)) drawn++;
+            // Black letters on a white rim whatever the label's format: P+'s are RGB5A3, vanilla
+            // Brawl's (vBrawl's menus: "Basic Brawl") IA4 with black letters.
+            if (tex && Labels::render(tex, text, b[0], b[1], b[2], b[3], 2, true)) drawn++;
         }
         PPOM::g_block.debug.scratch[6] = (PPOM::g_block.debug.scratch[6] & 0xFFFF) | ((u32)drawn << 16);
     }

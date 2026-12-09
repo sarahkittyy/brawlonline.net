@@ -76,15 +76,18 @@ namespace AnyoneMenu {
     }
 
     // ------------------------------------------------------------------------------------
-    // The page's descriptions (main menu lines 0x32 + cursor: Brawl's "Watch someone else fight",
-    // "...quick fight with someone", "Form a team with someone"), Slippi's for its modes.
+    // The page's descriptions (main menu lines 0x32 + cursor: P+'s "Watch someone else fight",
+    // "...quick fight with someone", "Form a team with someone"; vanilla Brawl's, on vBrawl,
+    // "Enjoy watching someone else fight!", "...quick brawl with someone, somewhere", "Form a team
+    // with someone, somewhere ..."), Slippi's for its modes.
     const char* line(MuMsg* msg, u32 window, u32 lineIdx, const void* msbin)
     {
         (void)msg;
         (void)window;
         if (!g_anyonePage) return NULL;
-        if (Online::msbinLineContains(msbin, (int)lineIdx, "Watch someone else fight")) return "Play unranked matches.";
-        if (Online::msbinLineContains(msbin, (int)lineIdx, "quick fight with someone")) return "Play ranked matches.";
+        if (Online::msbinLineContains(msbin, (int)lineIdx, "someone else fight")) return "Play unranked matches.";
+        if (Online::msbinLineContains(msbin, (int)lineIdx, "quick fight with someone") ||
+            Online::msbinLineContains(msbin, (int)lineIdx, "quick brawl with someone")) return "Play ranked matches.";
         if (Online::msbinLineContains(msbin, (int)lineIdx, "Form a team with someone")) return "Play 2v2 with random teams.";
         return NULL;
     }

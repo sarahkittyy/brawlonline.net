@@ -5371,9 +5371,12 @@ namespace Text {
         {"muMenuMain", "registered as Friends", "Play a specific person."},
         {"muMenuMain", "Play against random people", "Compete against online opponents."},
         // WITH FRIENDS page (Brawl's WITH ANYONE page): Create Room (its SPECTATOR button),
-        // Direct 1v1 (BASIC VERSUS), Join Room (TEAM BATTLE); labels drawn by netmenu.cpp
-        {"muMenuMain", "Watch someone else fight", "Make a room for 2 to 4 players."},
+        // Direct 1v1 (BASIC VERSUS), Join Room (TEAM BATTLE); labels drawn by netmenu.cpp.
+        // Vanilla Brawl's lines (vBrawl): "Enjoy watching someone else fight!", "...quick brawl
+        // with someone, somewhere", "Form a team with someone, somewhere ...".
+        {"muMenuMain", "someone else fight", "Make a room for 2 to 4 players."},
         {"muMenuMain", "quick fight with someone", "Play a specific person."},
+        {"muMenuMain", "quick brawl with someone", "Play a specific person."},
         {"muMenuMain", "Form a team with someone", "Join a room with its code."},
     };
 

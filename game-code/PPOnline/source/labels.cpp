@@ -258,7 +258,7 @@ namespace Labels {
     }
 
     static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
-                           bool pixel);
+                           bool pixel, bool darkIA4 = false);
 
     static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -274,9 +274,9 @@ namespace Labels {
         }
     };
 
-    bool render(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim)
+    bool render(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool darkIA4)
     {
-        return renderImpl(tex0, text, x0, y0, x1, y1, rim, 0, false);
+        return renderImpl(tex0, text, x0, y0, x1, y1, rim, 0, false, darkIA4);
     }
 
     bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool pixel)
@@ -363,7 +363,7 @@ namespace Labels {
     }
 
     static bool renderImpl(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, int boxOnly,
-                           bool pixel)
+                           bool pixel, bool darkIA4)
     {
         if (!isPtr((u32)tex0) || *(u32*)tex0 != 0x54455830 /* TEX0 */) return false;
         if (!findFont()) return false;
@@ -462,7 +462,8 @@ namespace Labels {
             DCFlushRange(data, (u32)(bpr * bpc * 32));
         } else if (fmt == 2) {
             // IA4, 8x4 blocks, a texel a byte {alpha 4, intensity 4}: white letters, a black rim
-            // (P+'s switch labels, MenMainSwitch11Panel "TOGGLE PAGE").
+            // (P+'s switch labels, MenMainSwitch11Panel "TOGGLE PAGE"); dark: black letters on a
+            // white rim, as RGB5A3's (vanilla Brawl's WITH ANYONE buttons, "Basic Brawl").
             grow(buf, rimBuf, mw, mh, rim);
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
@@ -470,6 +471,7 @@ namespace Labels {
                     if (o > 255) o = 255;
                     int a = m > o ? m : o;
                     int i = a ? m * 255 / a : 0;   // the letter's share of the coverage: white
+                    if (darkIA4) i = 255 - m;
                     u32 blk = (u32)((y >> 2) * bpr + (x >> 3));
                     data[blk * 32 + (y & 3) * 8 + (x & 7)] = (u8)(((a >> 4) << 4) | (i >> 4));
                 }
