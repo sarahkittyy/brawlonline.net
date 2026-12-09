@@ -119,7 +119,8 @@ named after the mod, and mm checks a build's lists and a room's ruleset against 
 ## 4. Rules: what differs between games
 
 - **What mm sets is the same for every plugin game:** 4 stocks, 8 minutes, items off, hazards off, hold-START pause
-  (normal pause in Direct). Only `hazardStages` differs.
+  (normal pause in Direct). Only `hazardStages` differs, and Cobalt plays auto L-cancel on (set rule +0xB, which
+  Cobalt's `L-Cancel.asm` reads as P+'s does; board card 2026-12-09), in every mode and in its rooms' default.
 - **Gameplay rules are each build's own:**
   - **The build's Code Menu.** Every line is pinned to the build's file default online (`online_menu.cpp:988-1015`).
     Ledge rules and the like are the build's own codes.

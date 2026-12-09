@@ -7716,7 +7716,9 @@ mod tests {
             assert_eq!(g["type"], "get-ticket-resp");
             assert_eq!(g["stages"], cobalt);
             let rules: common::rules::MatchRules = serde_json::from_value(g["rules"].clone()).unwrap();
-            assert_eq!(rules, common::rules::MatchRules { pause: common::rules::Pause::Hold, ..Default::default() });
+            // (auto L-cancel on: Cobalt's default, board card 2026-12-09)
+            let hold = common::rules::Pause::Hold;
+            assert_eq!(rules, common::rules::MatchRules { pause: hold, auto_l_cancel: true, ..Default::default() });
         }
         // P+ named by its key pairs with the P+ that named nothing (a build before the field);
         // P+Ex plays P+'s stage lists.
@@ -7830,7 +7832,7 @@ mod tests {
         let m = matches(&out);
         assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.35", 22));
         let rules: common::rules::MatchRules = serde_json::from_value(sent(&out, 3)[0]["rules"].clone()).unwrap();
-        assert_eq!(rules, common::rules::MatchRules::default());
+        assert_eq!(rules, common::rules::MatchRules { auto_l_cancel: true, ..Default::default() });
     }
 
     #[test]
@@ -7897,7 +7899,8 @@ mod tests {
         let out = h.ticket_of(12, &c, &code, 3, COBALT);
         let resp = sent(&out, 11).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
         assert_eq!(resp["stages"], json!([25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3]));
-        assert_eq!(resp["rules"], serde_json::to_value(common::rules::MatchRules::default()).unwrap());
+        let direct = common::rules::MatchRules { auto_l_cancel: true, ..Default::default() };
+        assert_eq!(resp["rules"], serde_json::to_value(direct).unwrap());
         let rec = matches(&out);
         assert_eq!((rec.len(), rec[0].game.as_str(), rec[0].mode), (1, "cobalt-1.35", Mode::Teams));
     }

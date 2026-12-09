@@ -4,7 +4,7 @@
  * can say what is wrong before publishing; the server checks again and has the last word.
  */
 
-import { gameCompetitiveLists, gameHazards, gameStageInfo, HAZARDS_NONE } from "./game_stages";
+import { gameAutoLCancel, gameCompetitiveLists, gameHazards, gameStageInfo, HAZARDS_NONE } from "./game_stages";
 
 export type RuleStyle = "time" | "stock" | "coin";
 export type RulePause = "normal" | "hold";
@@ -239,6 +239,8 @@ export function newRuleset(game?: string): Ruleset {
         ...r.rules,
         hazards: gameHazards(game) === HAZARDS_NONE || r.rules.hazards,
         hazardStages: lists.hazardStages,
+        // (Cobalt plays auto L-cancel on by default: mm's rules of it)
+        autoLCancel: gameAutoLCancel(game),
       },
     };
   }

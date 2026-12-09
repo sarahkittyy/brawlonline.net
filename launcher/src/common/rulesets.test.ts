@@ -253,6 +253,11 @@ describe("rulesets", () => {
       counterpicks: [9, 35, 12, 2, 30],
     });
     expect(newRuleset("vbrawl-v4").stages.counterpicks).toEqual([19, 25, 3, 14, 12]);
+    // Auto L-cancel as mm plays the game: on for Cobalt 1.35, off elsewhere (P+ default's).
+    expect(newRuleset("cobalt-1.35").rules.autoLCancel).toBe(true);
+    for (const game of ["rex-0.5", "vbrawl-v4", "pplus", undefined]) {
+      expect(newRuleset(game).rules.autoLCancel).toBe(false);
+    }
     // Project+ (and a game without lists) as before: no `game`.
     expect("game" in newRuleset()).toBe(false);
     expect("game" in newRuleset("pplus")).toBe(false);

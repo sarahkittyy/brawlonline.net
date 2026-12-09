@@ -499,6 +499,14 @@ mod tests {
         }
         assert_eq!(g.rules(cobalt, Mode::Unranked, &shared).rules.pause, common::rules::Pause::Hold);
         assert_eq!(g.rules(cobalt, Mode::Direct, &shared).rules.pause, common::rules::Pause::Normal);
+        // Cobalt plays auto L-cancel on in every mode, rooms too (they play Direct's rules; board
+        // card, 2026-12-09); P+ and the other games keep it off.
+        for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
+            assert!(g.rules(cobalt, mode, &shared).rules.auto_l_cancel, "{mode:?}");
+            for other in ["pplus", "pex-1.8", "rex-0.5", "rex-raturdays-1.2.0", "vbrawl-v4"] {
+                assert!(!g.rules(g.get(other), mode, &shared).rules.auto_l_cancel, "{other} {mode:?}");
+            }
+        }
         assert!(pex.starters.is_empty() && pplus.starters.is_empty());
     }
 

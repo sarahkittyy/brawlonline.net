@@ -344,7 +344,10 @@ type CatalogGame = {
   codes?: string[];
   starters?: number[];
   counterpicks?: number[];
-  rulesets?: Record<string, { stages?: number[]; starters?: number[]; rules?: { hazardStages?: number[] } }>;
+  rulesets?: Record<
+    string,
+    { stages?: number[]; starters?: number[]; rules?: { hazardStages?: number[]; autoLCancel?: boolean } }
+  >;
   layout?: { hazards?: number[] };
 };
 
@@ -363,6 +366,18 @@ export function gameHazards(game: GameRef): number {
   }
   const g = (catalog.games as CatalogGame[]).find((x) => x.id === game);
   return g?.layout?.hazards?.[0] ?? HAZARDS_PER_STAGE;
+}
+
+/**
+ * Whether a game plays with auto L-cancel by default: its Ranked rules in mm's games table (Cobalt's are on, board
+ * card 2026-12-09), for a new ruleset of it. Project+ and a game without them: off, as P+ default.
+ */
+export function gameAutoLCancel(game: GameRef): boolean {
+  if (!game || isPPlus(game)) {
+    return false;
+  }
+  const g = (catalog.games as CatalogGame[]).find((x) => x.id === game);
+  return (g?.rulesets?.ranked ?? g?.rulesets?.direct)?.rules?.autoLCancel ?? false;
 }
 
 /**
