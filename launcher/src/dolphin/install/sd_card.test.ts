@@ -130,6 +130,52 @@ describe("installPluginOnSdCard", () => {
     expect((await installPluginOnSdCard(opts(p2))).action).toBe("unchanged");
   });
 
+  it("writes the listed files over the card's own, keeps them, and gives the card's own back once unlisted", async () => {
+    const menu = "/Project+/pf/menu3/dnet.cmnu";
+    const own = Buffer.from("the card's netplay menu");
+    const fixed = Buffer.from("the card's offline menu, as the netplay one");
+    await writeOnCard(source, menu, own);
+    const p = plugin(11);
+    const withFiles = { ...opts(p), files: [{ sdPath: menu, data: fixed }] };
+
+    const first = await installPluginOnSdCard(withFiles);
+    expect(first.action).toBe("copied");
+    expect((await readOnCard(first.image, menu))!.equals(fixed)).toBe(true);
+    expect((await readOnCard(source, menu))!.equals(own)).toBe(true);
+    const manifest = JSON.parse(await fs.promises.readFile(first.manifest, "utf8"));
+    expect(manifest.files).toEqual([{ sdPath: menu, sha256: sha256(fixed) }]);
+    expect((await installPluginOnSdCard(withFiles)).action).toBe("unchanged");
+
+    // Overwritten on the copy (by hand, or an older launcher's copy): written again.
+    await writeOnCard(first.image, menu, own);
+    expect((await installPluginOnSdCard(withFiles)).action).toBe("repaired");
+    expect((await readOnCard(first.image, menu))!.equals(fixed)).toBe(true);
+
+    // A copy made without the files (the launcher before them) gets them in place.
+    await writeOnCard(first.image, menu, own);
+    expect((await installPluginOnSdCard(opts(p))).action).toBe("replaced");
+    expect((await readOnCard(first.image, menu))!.equals(own)).toBe(true);
+    expect(JSON.parse(await fs.promises.readFile(first.manifest, "utf8")).files).toBeUndefined();
+    expect((await installPluginOnSdCard(withFiles)).action).toBe("replaced");
+    expect((await readOnCard(first.image, menu))!.equals(fixed)).toBe(true);
+
+    // No longer listed: the card's own again.
+    expect((await installPluginOnSdCard(opts(p))).action).toBe("replaced");
+    expect((await readOnCard(first.image, menu))!.equals(own)).toBe(true);
+    expect((await installPluginOnSdCard(opts(p))).action).toBe("unchanged");
+  });
+
+  it("refuses to change the listed files on a copy another Dolphin has open", async () => {
+    const menu = "/Project+/pf/menu3/dnet.cmnu";
+    await writeOnCard(source, menu, Buffer.from("own"));
+    const p = plugin(12);
+    await installPluginOnSdCard(opts(p));
+    await expect(
+      installPluginOnSdCard({ ...opts(p), inUse: true, files: [{ sdPath: menu, data: Buffer.from("fixed") }] }),
+    ).rejects.toBeInstanceOf(SdCardInUseError);
+    expect((await installPluginOnSdCard({ ...opts(p), inUse: true })).action).toBe("unchanged");
+  });
+
   it("re-copies when the source card changes", async () => {
     const p = plugin(5);
     const first = await installPluginOnSdCard(opts(p));

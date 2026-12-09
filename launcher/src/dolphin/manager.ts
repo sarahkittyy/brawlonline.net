@@ -116,6 +116,7 @@ import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
 import { findModTextures } from "./mods/mod_textures";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
+import { netplayMenuFix } from "./mods/netplay_menu";
 import type { PlusFamilyCard } from "./mods/plus_family";
 import {
   cardKey,
@@ -3529,6 +3530,8 @@ export class DolphinManager {
       // The one plugin of every build.
       const plugin = await loadPlugin(defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }));
       const outputDir = plusFamilySdCardFolder(env.netplayFolder, card.build.id);
+      // Add-ons built for data.cmnu on a card whose netplay menu has its lines elsewhere (Cobalt X): the copy points them at dnet.cmnu.
+      const files = await netplayMenuFix(sourceImage, card.build.folder, (message) => log.info(message));
       const step = async (onProgress?: (current: number, total: number) => void) => {
         let running = this.plusFamilySdCardJobs.get(outputDir);
         while (running) {
@@ -3548,6 +3551,7 @@ export class DolphinManager {
           plugin,
           sdPath: plusFamilyPluginPath(card.build.folder),
           protectedPaths: template ? [template] : [],
+          files,
           log: (message) => log.info(message),
           onProgress: (current, total) => watchers.forEach((watch) => watch(current, total)),
           inUse,

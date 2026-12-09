@@ -341,6 +341,39 @@ menus and names its build to mm itself. One start at a time, as Play: a second c
 game while it starts gets that start's result, and Play or a playback waits for it (the first
 start copies a card of several GB).
 
+**The netplay Code Menu's add-ons** (`mods/netplay_menu.ts`, board card 2026-12-09). Booted for
+netplay (P+'s Netplay Launcher, `NETPLAY.GCT`), as every online game and the plugin's own offline
+play are, the game loads `pf/menu3/dnet.cmnu` to `0x804E0000` instead of `data.cmnu`. Code Menu
+Builder add-ons find their lines through addresses fixed when the menu is built: the add-on's index
+(`Source/CM_Addons/<addon>/idx.dat`, one line address each), which Cobalt's `lavaGameTweaks.rel`
+reads for its Mechanics Hub (each player's Hitfalling, Parries, wavedash and walljump rules...: a
+value at a line's `+8` that is not 0 turns the mechanic on), and the table of add-on line addresses
+at the menu's end, whose slots the codesets read (`AddonAliases.asm`). Cobalt X (1.34, 1.35) builds
+both from `data.cmnu`, and its `dnet.cmnu` is another build of the menu with its lines elsewhere
+(Volume Ratio and Raycast Display swapped, the gameplay modifiers `0x58` bytes earlier, the add-on
+lines `0x68` earlier, the table `0x64` earlier, the file `0x70` bytes shorter), while
+`NETPLAY.GCT`'s own Code Menu codes are built for `dnet.cmnu`. Online, the hub read other lines'
+bytes: in the waiting room (harness, Netplay Launcher) Hitfalling, Parries, Magic Series, Focus
+Attacks, Wavedash out of Jumpsquat, Full-Horizontal Wavedashes, Actionable Airdodges, Button
+Walljumps, Walljump from Special Fall, the same-direction walljump rule, Non-Shrinking Shields and
+Reduced Shieldbreak Stun were on for all four players (Hitfalling read Tilt Cancels' option count,
+1; the others text or pointers), where every one is off by default and offline. The codesets' add-on
+slots (`0x804E3D70..0x804E3D80`: Melee Finish Freeze, Raycast Display, Parry Taunts, Universal
+Walljumps, Volume Ratio) were past `dnet.cmnu`'s end. Cobalt's own netplay boots the same files.
+`netplayMenuFix` reads the source card and, when an add-on index's addresses are lines of
+`data.cmnu` that `dnet.cmnu` has elsewhere, gives the copy that index pointing at `dnet.cmnu`'s same
+lines (the k-th line of a text in one is the k-th line of that text in the other) and a `dnet.cmnu`
+with `data.cmnu`'s add-on table at `data.cmnu`'s place holding `dnet.cmnu`'s lines (the file `0x64`
+bytes longer; its lines and values unchanged, so the setup key is too). They are
+`installPluginOnSdCard`'s `files`: written after the plugin, read back, listed in the copy's
+manifest, and the card's own given back once no longer listed. With them the hub reads 0 for every
+player online, as offline. Checked on every card on hand: only Cobalt matches. P+ has no add-ons and
+its `dnet.cmnu` is its own netplay build; vBrawl, REX, REX Raturdays, PM Reload and Project+
+All-Stars keep `data.cmnu`'s lines in place in `dnet.cmnu` (vBrawl's and PM Reload's indexes fit
+both); Brawl Minus and Legacy TE have no Code Menu. A Cobalt player on an older launcher still has
+the mechanics on, and nothing in the setup tells the two apart: a match between them desyncs once
+one of them is used. A Cobalt replay recorded before this plays back with them off.
+
 With Settings > Game > "Play Project+ with: EmissaryRecomp", Cobalt, Project+ Ex and REX play in
 the recomp instead, as Play does (`_launchEmissary`): the same card copy as its `sd.raw`, the
 folder's `NETPLAY.GCT` and `gc.txt` as its codes (`emissary/launch.ts`), and

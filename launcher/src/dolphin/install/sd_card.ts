@@ -50,6 +50,8 @@ export type PatchedSdManifest = {
   plugin: { sha256: string; size: number; sdPath: string; from: string };
   /** The copy's `variant` (another Project+ release's files on it, pplus_versions.ts); absent: none. */
   variant?: string;
+  /** The files written over the card's own on the copy (`SdInstallOptions.files`); absent: none. */
+  files?: { sdPath: string; sha256: string }[];
   updatedAt: string;
 };
 
@@ -101,6 +103,11 @@ export type SdInstallOptions = {
    * for replays, pplus_versions.ts). `id` names them: a copy made with another id is made again.
    */
   variant?: { id: string; apply: (image: string) => Promise<void> };
+  /**
+   * Files the copy has in place of the card's own (a mod's netplay Code Menu, netplay_menu.ts), written after the
+   * plugin and read back like it. One the last install wrote and this one does not list gets the card's own back.
+   */
+  files?: { sdPath: string; data: Buffer }[];
 };
 
 export class SdCardError extends Error {}
@@ -352,6 +359,8 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
   const manifestFile = path.join(opts.outputDir, PATCHED_SD_MANIFEST_NAME);
   const protectedPaths = [opts.sourceImage, ...(opts.protectedPaths ?? [])];
   const plugin = opts.plugin;
+  const files = opts.files ?? [];
+  const filesKey = files.map((f) => ({ sdPath: f.sdPath, sha256: sha256(f.data) }));
 
   let srcStat: fs.Stats;
   try {
@@ -398,11 +407,37 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
         source,
         plugin: { sha256: plugin.sha256, size: plugin.data.length, sdPath, from: plugin.source },
         ...(opts.variant ? { variant: opts.variant.id } : {}),
+        ...(filesKey.length ? { files: filesKey } : {}),
         updatedAt: new Date().toISOString(),
       };
       await writeJsonAtomic(manifestFile, next);
     }
     return { image, manifest: manifestFile, action };
+  };
+
+  const sameFiles = JSON.stringify(manifest?.files ?? []) === JSON.stringify(filesKey);
+
+  // The listed files, and the card's own back for one the copy had from an earlier install and no longer lists.
+  const writeFiles = async (img: string, previous: { sdPath: string }[]) => {
+    for (const f of files) {
+      await patchImage(img, f.data, f.sdPath, { protectedPaths, log });
+    }
+    const listed = new Set(files.map((f) => f.sdPath.toLowerCase()));
+    const dropped = previous.filter((f) => !listed.has(f.sdPath.toLowerCase()));
+    if (dropped.length === 0) {
+      return;
+    }
+    const card = await FatImage.open(opts.sourceImage);
+    try {
+      for (const f of dropped) {
+        if (await card.exists(f.sdPath)) {
+          await patchImage(img, await card.readFile(f.sdPath), f.sdPath, { protectedPaths, log });
+          log(`SD card copy: ${f.sdPath} is the card's own again`);
+        }
+      }
+    } finally {
+      await card.close();
+    }
   };
 
   const freshCopy = async (): Promise<SdInstallResult> => {
@@ -437,6 +472,7 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
         await opts.variant.apply(partial);
       }
       await patchImage(partial, plugin.data, sdPath, { protectedPaths, log });
+      await writeFiles(partial, []);
       how = `${how} in ${copiedIn} s`;
     } catch (err) {
       await fs.promises.rm(partial, { force: true }).catch(() => undefined);
@@ -456,13 +492,22 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
       imageExists &&
       !sourceChanged &&
       manifest!.plugin.sha256 === plugin.sha256 &&
-      manifest!.plugin.sdPath === sdPath
+      manifest!.plugin.sdPath === sdPath &&
+      sameFiles
     ) {
       return finish("unchanged");
     }
     throw new SdCardInUseError(
       `The SD card copy ${image} needs an update, but another Dolphin has it open ` +
-        `(${!imageExists ? "no copy" : sourceChanged ? "the source card changed" : "the plugin changed"}).`,
+        `(${
+          !imageExists
+            ? "no copy"
+            : sourceChanged
+            ? "the source card changed"
+            : !sameFiles
+            ? "its netplay files changed"
+            : "the plugin changed"
+        }).`,
     );
   }
 
@@ -485,6 +530,7 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
     try {
       const removePaths = manifest && manifest.plugin.sdPath !== sdPath ? [manifest.plugin.sdPath] : [];
       await patchImage(image, plugin.data, sdPath, { protectedPaths, removePaths, log });
+      await writeFiles(image, manifest?.files ?? []);
     } catch (err) {
       if (isBusy(err)) {
         // Open in another process: a fresh copy would fail to remove it the same way.
@@ -497,13 +543,20 @@ export async function installPluginOnSdCard(opts: SdInstallOptions): Promise<SdI
     return finish(action);
   };
 
-  if (manifest!.plugin.sha256 !== plugin.sha256 || manifest!.plugin.sdPath !== sdPath) {
+  if (manifest!.plugin.sha256 !== plugin.sha256 || manifest!.plugin.sdPath !== sdPath || !sameFiles) {
     return patchInPlace("replaced");
   }
   const onCard = await readFileHashFromImage(image, sdPath);
   if (onCard !== plugin.sha256) {
     log(`The plugin on ${image} does not match (${onCard ?? "missing"}); rewriting it`);
     return patchInPlace("repaired");
+  }
+  for (const f of filesKey) {
+    const has = await readFileHashFromImage(image, f.sdPath);
+    if (has !== f.sha256) {
+      log(`${f.sdPath} on ${image} does not match (${has ?? "missing"}); rewriting it`);
+      return patchInPlace("repaired");
+    }
   }
   return finish("unchanged");
 }
