@@ -528,7 +528,12 @@ IPCReply SDIOSlot0Device::GetStatus(const IOCtlRequest& request)
   // Evaluate whether a card is currently inserted (config value).
   // Make sure we don't modify m_status so we don't lose track of whether the card is SDHC.
   const bool sd_card_inserted = Config::Get(Config::MAIN_WII_SD_CARD);
-  const bool sd_card_locked = !Config::Get(Config::MAIN_ALLOW_SD_WRITES);
+  // A whole-machine session refuses SD writes (its settings), but the card says it is not
+  // write-protected: games read a protected card's files as if it failed now and then. Legacy TE's
+  // file loading gave up on files the card has (its character select's portraits, its results
+  // stage, its music), so the game fell back to Brawl's own files or crashed (board card, 2026-12-09).
+  // A write the game tries is still refused (WRITE_MULTIPLE_BLOCK).
+  const bool sd_card_locked = !Config::Get(Config::MAIN_ALLOW_SD_WRITES) && !Machine::IsArmed();
   const u32 status = sd_card_inserted ?
                          (m_status | CARD_INSERTED | (sd_card_locked ? CARD_LOCKED : 0)) :
                          CARD_NOT_EXIST;
