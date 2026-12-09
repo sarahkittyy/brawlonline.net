@@ -1157,3 +1157,43 @@ two tests that asserted the old narrowing now assert the pair; the suite otherwi
 The 50-replay corpus (recorded on Dolphin) on that build: 50 of 50 to their ends, every frame checked, no desync. Not checked: a live match between a recomp and a Dolphin on the fixed build, or that the other desyncs
 in prod were this one (their logs have the same 6 draws, but without the recomp's own RNG calls). Takes the next
 EmissaryRecomp release.
+
+## 42. Cobalt's character select crashed: a store through a null pointer landed in low memory (board card 1411, 2026-12-09)
+
+Prod launcher 0.2.35, v0.7.14: the game switch from vBrawl V4 into Cobalt X 1.35 crashed as Cobalt's character select
+loaded ("tried to execute guest address 0x0", LR 0x801ABFD0 in `fn_801ABE70`, pc 0x8069016C in sora_menu_sel_char,
+through `nw4r::g3d::ScnMdl::Pushback` with "MenSelchrBg_TopN"). Not the switch: Cobalt 1.35 booted cold on the same
+build crashes at the same place, and so does Cobalt 1.34. Dolphin plays both.
+
+Cobalt patches the CSS's background loop (0x806900D8-0x80690174): the four words that load r22 (`lwz r22,0x234(r26)`)
+and use it are NOPs, so the `Pushback` at 0x8069016C takes `*(r22 + 0x10)` with r22 as the function was entered with.
+Dolphin's GDB stub stopped there shows r22 = 0x80000000 too, and `*(0x80000010)` = 0, so `fn_801ABE70` sees a null
+node and returns. The recomp had 0xC2540000 (-53.0f) at 0x80000008 and 0x80000010 from the first frames of the boot,
+and made a virtual call through it.
+
+The writer is Cobalt's netplay codes: the hook at 0x801CAD70 (its body at 0x8056CCD0) loads a Code Menu line pointer
+from 0x804E3D80 and does `stb r0,4(r11)`, `psq_st f1,0x8(r11)` and `psq_st f1,0x10(r11)`. The netplay Code Menu
+(`pf/menu3/dnet.cmnu`, 0x3D20 bytes at 0x804E0000) ends before 0x804E3D80, so the pointer is 0 (1.35's NETPLAY.GCT
+differs from 1.34's only in these pointers, each 0x20 later; 1.34's 0x804E3D60 is past the end as well). Dolphin's
+BATs map nothing below 0x80000000 for a Wii title with translation on, so it drops those stores ("Invalid write to
+0x00000004, PC = 0x8056cd28" with the MASTER log on). The recomp's lean window masks every address with 0x3FFFFFFF,
+so 0x00000008 is 0x80000008's byte.
+
+Fixed in recomp windows-build 16ed9c7 (89ff972, `runtime/src/memory.cpp`): `WriteResolvedFallback` and its
+Float32/Float64 forms, where every guest store the lean store policy sends off the inline path ends (translated code,
+the interpreter, the JIT's fault-based stores), drop a store below 0x80000000 and log the first 16 ("[memory] a guest
+store of N byte(s) to 0x... was dropped"). `RefreshLeanStorePolicy` flags window page 0, so a store through a null
+pointer plus less than 4 KiB always gets there; the cached view's stores to 0x80000000-0x80000FFF take the fallback's
+fast exit. Limits: a physical-view store to any other page still folds where its cached page is not flagged, and loads
+there still read MEM1 (Dolphin reads 0).
+
+The change also drops three stores of the recomp's own, through null bases HLE stubs leave behind: entries 7 and 8
+of OSExceptionInit's handler table (0x1C, 0x20, which overwrote the OS globals at 0x8000001C/0x80000020) and the
+callback field at 0x8A4 of WPAD's per-channel Bluetooth control block (`WPADInit`'s HLE never makes the blocks; the
+readers, 0x80218E24 and 0x80219DB4, are Bluetooth paths the HLE replaces).
+
+Checked on a dev build of the fix (no P+ code variants): Cobalt 1.35's netplay card booted cold reaches its CSS and
+stays there with 0x80000008-0x80000017 zero; the harness's `test_unranked_pairs_strangers_on_a_server_stage` with two
+recomps, 2 games, 0 checksum mismatches. Not checked: a Cobalt match against a Dolphin, the game switch itself on the
+fixed build. Game-switch snapshots of Cobalt made by v0.7.14 carry the -53.0 values; they name v0.7.14 in their
+fingerprint, so the next release makes new ones. Takes the next EmissaryRecomp release.
