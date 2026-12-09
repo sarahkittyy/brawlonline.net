@@ -30,6 +30,7 @@
 #include "BrawlOnline/Online/GameAlive.h"
 #include "BrawlOnline/Online/GameBuild.h"
 #include "BrawlOnline/Online/GameSetup.h"
+#include "BrawlOnline/Online/GameSwitchKept.h"
 #include "BrawlOnline/Online/InputView.h"
 #include "BrawlOnline/Online/QuickChat.h"
 #include "BrawlOnline/Online/Matchmaking.h"
@@ -2052,6 +2053,7 @@ void Start()
 
 void OnBoot()
 {
+  GameSwitchKept::OnBoot();
   {
     std::lock_guard lk(s_mutex);
     s.reached_menus = false;

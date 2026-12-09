@@ -10,6 +10,7 @@
 #include "Common/CommonTypes.h"
 #include "Common/Config/Config.h"
 #include "Common/Logging/Log.h"
+#include "BrawlOnline/Online/GameSwitchKept.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
@@ -32,6 +33,7 @@ using Clock = std::chrono::steady_clock;
 // speed: a save prompt waiting for a press, a launcher that never starts the game
 // (CoreTimingManager::Throttle ends it then, with no loop top running).
 constexpr u32 BOOT_SECONDS = 20;
+constexpr u32 REBOOT_SECONDS = 60;
 
 // The log's name for the frames with no scene.
 constexpr std::string_view NO_SCENE = "(no scene)";
@@ -110,8 +112,10 @@ void OnBoot(Core::System& system)
     return;
   auto& ct = system.GetCoreTiming();
   const s64 now = static_cast<s64>(ct.GetTicks());
+  // (A game switch's reboot runs fast to the new game's character select: longer.)
+  const s64 seconds = Online::GameSwitchKept::RebootHolding() ? s64{REBOOT_SECONDS} : s64{BOOT_SECONDS};
   s_boot = {.on = true,
-            .until = now + s64{BOOT_SECONDS} * system.GetSystemTimers().GetTicksPerSecond(),
+            .until = now + seconds * system.GetSystemTimers().GetTicksPerSecond(),
             .since = Clock::now(),
             .since_ticks = now};
   ct.SetLoadFastForward(true, s_boot.until);
@@ -128,7 +132,8 @@ void OnLoopTop(const Core::CPUThreadGuard& guard)
     return;
   }
   const std::string scene = SceneName(Gprb::Guest(system.GetMemory()));
-  if (!IsBootScene(scene))
+  // A game switch's reboot: on until the new game is on its online character select (its card up).
+  if (!IsBootScene(scene) && !Online::GameSwitchKept::RebootHolding())
   {
     End(system, scene);
     return;

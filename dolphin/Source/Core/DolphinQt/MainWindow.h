@@ -19,6 +19,7 @@
 #include "Core/Boot/Boot.h"
 #include "DolphinQt/FIFO/FIFOPlayerWindow.h"
 
+class QLabel;
 class QMenu;
 class QStackedWidget;
 class QString;
@@ -263,6 +264,10 @@ private:
   bool m_is_screensaver_inhibited = false;
   u32 m_state_slot = 1;
   std::unique_ptr<BootParameters> m_pending_boot;
+  // A game switch's reboot: the card over the game window between the old game's stop and the new
+  // game's first frame, when no video backend draws it (ShowSwitchCardGap).
+  QLabel* m_switch_card = nullptr;
+  void ShowSwitchCardGap(bool show);
   // An Other Games lobby's game (Online::ModsRoom::DefersBoot, docs/design/room-lobby.md): it
   // boots once the room starts, and the window shows then.
   bool m_mods_boot_waits = false;

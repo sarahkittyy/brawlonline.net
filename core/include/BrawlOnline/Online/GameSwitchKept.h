@@ -39,6 +39,13 @@ bool Current(const std::string& key, const std::string& fingerprint);
 // now (Rooms::DirectSeq), which the switch puts back.
 void Noted(const std::string& key, const std::string& fingerprint);
 
+// A snapshot maker (docs/design/game-switch.md §4.4): an engine the launcher starts hidden, signed out, with its own
+// user folder, to keep the snapshot of one build for the player's engine before a switch needs it.
+// BRAWL_ONLINE_SNAPSHOT_MAKER names the player's Brawl save folder, which goes into the fingerprint (the maker plays a
+// copy of it). Once the snapshot is kept (Noted), the maker's game stops; the launcher moves the snapshot into the
+// player's folder.
+bool Maker();
+
 // The build `key` sits at its menus (Engine::AtMenus, twice a second): true once, when it has been
 // there for 2 s in a row; the engine then makes its snapshot unless Current. Any thread.
 bool LongAtMenus(const std::string& key);
@@ -60,6 +67,15 @@ constexpr int CARD_IN_MS = 150;
 void BeginCard(const std::string& name);
 void Switched();
 void Failed();
+// Instead of Switched: the engine boots the new game in its window (Engine::RebootGame). The card stays
+// over the boot until the new game is on its online character select (at most REBOOT_HOLD_MAX_S).
+constexpr int REBOOT_HOLD_MAX_S = 60;
+void Rebooting();
+// A boot started (Rooms::OnBoot): a rebooting card now waits for this boot's character select.
+void OnBoot();
+// A reboot's card is up (until the new game is on its online character select): nothing of the game
+// shows, so the engine boots it as fast as it can (its load fast-forward).
+bool RebootHolding();
 struct Card
 {
   float alpha = 0.0f;  // 0 none .. 1 opaque

@@ -68,4 +68,16 @@ void AtMenus(Core::System& system, const std::string& key);
 // SwitchGame; not on the CPU thread.
 bool SwitchToKept(Core::System& system, const std::string& key, const std::string& name,
                   const std::string& card, const std::string& boot);
+
+// No snapshot of build `key` yet: Dolphin boots it in its own window (the engine's RebootGame). The
+// card naming it (`name`) fades in and stays; the game stops; `card` goes into the slot and `boot`
+// boots through the frontend's handler (SetRebootHandler) once the old game has stopped; the card
+// fades out on the new game's online character select. False (nothing changed): no handler, a
+// session running, or a missing card or boot file. Not on the CPU thread.
+bool RebootInto(Core::System& system, const std::string& key, const std::string& name,
+                const std::string& card, const std::string& boot);
+// The frontend's boot of `boot` (a file) in the window the game ran in, on the host thread.
+void SetRebootHandler(std::function<bool(const std::string& boot)> handler);
+// A reboot is on its way: a frontend that closes when its game stops does not.
+bool RebootPending();
 }  // namespace Online::GameSwitch

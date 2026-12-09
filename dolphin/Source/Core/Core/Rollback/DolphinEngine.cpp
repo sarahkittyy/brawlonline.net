@@ -228,6 +228,11 @@ public:
   {
     return Online::GameSwitch::SwitchToKept(Core::System::GetInstance(), key, name, card, boot);
   }
+  bool RebootGame(const std::string& key, const std::string& name, const std::string& card,
+                  const std::string& boot) override
+  {
+    return Online::GameSwitch::RebootInto(Core::System::GetInstance(), key, name, card, boot);
+  }
   void AtMenus(const std::string& key) override
   {
     Online::GameSwitch::AtMenus(Core::System::GetInstance(), key);

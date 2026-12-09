@@ -1176,6 +1176,14 @@ void Matchmaking::HandleMatchmaking()
       Rooms::QueueSelf(mode, GameBridge::LastLockKind());
       return;
     }
+    // No snapshot of it yet: the engine boots that game in its own window, under the card.
+    const u8 kind = GameBridge::LastLockKind();
+    if (game && !game->card.empty() && !game->boot.empty() &&
+        BrawlOnline::GetEngine().RebootGame(key, name, game->card, game->boot))
+    {
+      Rooms::QueueSelf(mode, kind);
+      return;
+    }
     Rooms::AskLauncherSwitch(key, name, mode);
     SetError(ErrorSource::GetTicket, fmt::format("Opponent found in {}.\nStarting it...", name));
     return;

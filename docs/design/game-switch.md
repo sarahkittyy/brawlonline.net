@@ -158,6 +158,22 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     Cobalt card with this plugin; PPHARNESS_SG_COBALT_BOOT): A runs Cobalt once (snapshot kept), then Project+ with
     the list Project+ and Cobalt; B searches Cobalt alone; A's search is paired in Cobalt, A switches in 139-175 ms,
     lands on Cobalt's Unranked CSS paired with its Fox placed, START, the match runs on both (nothing lost).
+- **No snapshot yet: the reboot in place (built 2026-12-08).** The game never closes for a switch. With no current
+  snapshot of the matched build, Matchmaking asks Engine::RebootGame before the launcher (whose restart is now only
+  for an engine that cannot do either). Dolphin's (Online/GameSwitch RebootInto): the card fades in and stays
+  (GameSwitchKept::Rebooting: held until the new boot's online CSS, at most 60 s), the game stops, and once it has
+  the build's card goes into the slot (the stop clears the current-run config layer, so not before) and its boot
+  file boots through the frontend's handler in the same window (NoGUI: BootCore with its window; Qt:
+  MainWindow::StartGame, the render widget kept as it is, fullscreen or not, and no batch-mode exit). The paired
+  Play queued meanwhile (Rooms::QueueSelf, kept across the boot) takes the new game to the mode's CSS with the
+  character placed. The boot runs unthrottled under the card (LoadFastForward keeps on while GameSwitchKept
+  RebootHolding): 3.2 s from the boot to Cobalt's paired CSS (14.1 s at normal speed). Between the old game's stop
+  and the new game's first frame Qt shows the card itself (a native label in the OSD font over the render widget);
+  one frame at the new swapchain's start is black without the name (the flip-model swapchain covers child windows).
+  The new build keeps its snapshot at its menus as usual, so the next switch to it is instant. Tests:
+  test_a_match_in_a_game_with_no_snapshot_reboots_in_place (NoGUI: same process, Cobalt's paired CSS, the match on
+  both); the harness command `reboot_game` (card, boot, key, name) runs RebootInto alone (Qt Dolphin: Cobalt named
+  2.4 s after it, the window captured every 0.3 s shows the card throughout).
 
 ### 4.4 Launcher
 
@@ -179,9 +195,23 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   - `switchTo` (no snapshot of that game yet): SocialRoot asks once a second (gameSwitchRequest, the key read back to
     mm's id); a new one closes the game as for a Brawlback match (closeNetplayForSwitch) and starts that game with
     the paired Play. That game's Dolphin then keeps its snapshot at its menus for next time.
-  - Not done: the snapshots made ahead while the launcher is idle (§4.4's first plan: the release has no
-    DolphinNoGUI), the hand-off switching an open Dolphin of another game to the Launch menu's game (it still says
+  - Not done: the hand-off switching an open Dolphin of another game to the Launch menu's game (it still says
     "Close <game> first"), the games' pictures in the queue box.
+- **Snapshots made ahead (built 2026-12-08, dolphin/snapshot_makers.ts).** A minute after the launcher starts and
+  every 30 s after, while no game, replay, render or Brawlback match runs: Project+ and each installed mod that
+  plays online (their cards set up as Play does: the plugin added, a mod's online copy made the first time) get a
+  snapshot each, one at a time, at below-normal priority. The maker is the netplay Dolphin itself, hidden: `-b
+  --render` (no window at all), `-v Null`, unthrottled, no sound, no controllers, no Bluetooth, no Discord, card
+  writes off, with a User folder of its own (`<netplay>/snapshot-maker/User`: the player's Dolphin.ini, GFX.ini,
+  Logger.ini and GameSettings, a copy of the NAND without its big files) and no Online/user.json, so it never signs
+  in as the player. BRAWL_ONLINE_SNAPSHOT_MAKER names the player's Brawl save: core GameSwitchKept puts it in the
+  fingerprint (the maker plays a copy) and stops the game once the snapshot is kept; the launcher moves the .sav,
+  then the .json, into the player's `Online/game-switch/dolphin/`. Any launch stops a maker first (the launch gate).
+  A snapshot is made again when what went into it changes (launcher record `game-switch/made.json`: the engine's
+  file, the card and boot file, Dolphin.ini and GFX.ini, the Brawl save's newest time); one that failed waits an
+  hour for the same inputs. Measured: Cobalt's from start to exit 5.2 s with the Qt Dolphin (2.6 s of game in
+  NoGUI). Tests: snapshot_makers.test.ts (5); test_a_snapshot_made_ahead_switches (a signed-out Null-video maker's
+  Cobalt snapshot, then A on Project+ switches to it in place and plays the match). EmissaryRecomp's makers: §4.7.
 
 ### 4.5 Plugin
 

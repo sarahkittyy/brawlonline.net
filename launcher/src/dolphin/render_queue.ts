@@ -133,6 +133,11 @@ export class RenderQueue {
 
   constructor(private readonly deps: RenderQueueDeps) {}
 
+  /** A render runs (its Dolphin, unthrottled): the launcher's background work waits. */
+  get busy(): boolean {
+    return this.running;
+  }
+
   /** Queues `jobs`; their states come as `emit` calls (and from `jobs()`). */
   add(jobs: RenderJob[]): RenderJobInfo[] {
     const added = jobs.map((job) => {

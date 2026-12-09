@@ -7,6 +7,7 @@
 #include <chrono>
 #include <map>
 #include <mutex>
+#include <atomic>
 #include <thread>
 #include <utility>
 
@@ -218,4 +219,80 @@ bool SwitchToKept(Core::System& system, const std::string& key, const std::strin
   NOTICE_LOG_FMT(CORE, "GameSwitch: {} from its snapshot in {:.0f} ms", key, t.total_ms);
   return true;
 }
+
+namespace
+{
+std::mutex s_reboot_mutex;
+std::function<bool(const std::string&)> s_reboot_handler;  // (under s_reboot_mutex)
+std::string s_reboot_boot;                                 // (under s_reboot_mutex)
+std::string s_reboot_card;                                 // (under s_reboot_mutex)
+std::atomic<bool> s_reboot_pending{false};
+
+void BootPending()
+{
+  std::function<bool(const std::string&)> handler;
+  std::string boot, card;
+  {
+    std::lock_guard lk(s_reboot_mutex);
+    handler = s_reboot_handler;
+    boot = s_reboot_boot;
+    card = s_reboot_card;
+  }
+  // The card now, not before the stop: the stop clears the current-run layer, and a frontend's
+  // config callback then put the command line's card (-C) back.
+  SetCard(card);
+  const bool ok = handler && handler(boot);
+  s_reboot_pending = false;
+  if (!ok)
+  {
+    ERROR_LOG_FMT(CORE, "GameSwitch: {} did not boot", boot);
+    Online::GameSwitchKept::Failed();
+  }
+}
+}  // namespace
+
+void SetRebootHandler(std::function<bool(const std::string& boot)> handler)
+{
+  std::lock_guard lk(s_reboot_mutex);
+  s_reboot_handler = std::move(handler);
+}
+
+bool RebootPending()
+{
+  return s_reboot_pending;
+}
+
+bool RebootInto(Core::System& system, const std::string& key, const std::string& name,
+                const std::string& card, const std::string& boot)
+{
+  {
+    std::lock_guard lk(s_reboot_mutex);
+    if (!s_reboot_handler)
+      return false;
+  }
+  if (s_reboot_pending || NetPlay::IsNetPlayRunning() || Machine::IsArmed() || Gprb::Session::IsRunning() ||
+      !Core::IsRunning(system) || !File::Exists(card) || !File::Exists(boot))
+  {
+    return false;
+  }
+  // Once, for the process: the boot follows the stop (on the host thread, as the frontend's own boots).
+  static const Common::EventHook s_hook = Core::AddOnStateChangedCallback([](Core::State state) {
+    if (state == Core::State::Uninitialized && s_reboot_pending)
+      Core::QueueHostJob([](Core::System&) { BootPending(); }, true);
+  });
+  Online::GameSwitchKept::BeginCard(name);
+  // The card fully in before the picture stops: the window keeps its last one until the new game draws.
+  std::this_thread::sleep_for(std::chrono::milliseconds(Online::GameSwitchKept::CARD_IN_MS + 50));
+  Online::GameSwitchKept::Rebooting();
+  {
+    std::lock_guard lk(s_reboot_mutex);
+    s_reboot_boot = boot;
+    s_reboot_card = card;
+  }
+  s_reboot_pending = true;
+  Core::QueueHostJob([](Core::System& sys) { Core::Stop(sys); }, false);
+  NOTICE_LOG_FMT(CORE, "GameSwitch: no snapshot of {}: booting {} here with card {}", key, boot, card);
+  return true;
+}
+
 }  // namespace Online::GameSwitch

@@ -1186,6 +1186,19 @@ Result CmdSwitchGame(const Args& args)
   return r;
 }
 
+// A game switch's reboot (Online/GameSwitch RebootInto, as a search's match in a build with no
+// snapshot does): `card`, `boot`, `key` and `name` (the card's text).
+Result CmdRebootGame(const Args& args)
+{
+  RequireRunning();
+  if (!Online::GameSwitch::RebootInto(Sys(), GetString(args, "key", ""), GetString(args, "name", "a game"),
+                                      GetString(args, "card"), GetString(args, "boot")))
+  {
+    Fail("no reboot (no frontend handler, a session running, or a missing card or boot file)");
+  }
+  return {};
+}
+
 Result CmdNetPlayHost(const Args& args)
 {
   const u64 port = GetU64(args, "port");
@@ -2604,6 +2617,7 @@ const std::vector<std::pair<std::string_view, Handler>>& Handlers()
       {"load_state", CmdLoadState},
       {"game_switch_prepare", CmdGameSwitchPrepare},
       {"switch_game", CmdSwitchGame},
+      {"reboot_game", CmdRebootGame},
       {"netplay_host", CmdNetPlayHost},
       {"netplay_join", CmdNetPlayJoin},
       {"netplay_start", CmdNetPlayStart},

@@ -238,6 +238,16 @@ public:
   {
     return false;
   }
+  // No usable snapshot of build `key` (SwitchGame false): boot it in this engine's own window, the
+  // card naming it up meanwhile (GameSwitchKept::BeginCard, Rebooting), with its SD card and boot
+  // file. True: the boot is on its way (the game queued meanwhile, Rooms::QueueSelf, reaches the new
+  // game at its menus). False: the engine can't (the launcher starts that build instead). Not on the
+  // game's thread.
+  virtual bool RebootGame(const std::string& /*key*/, const std::string& /*name*/, const std::string& /*card*/,
+                          const std::string& /*boot*/)
+  {
+    return false;
+  }
   // The running game (build `key`) sits idle at its menus, outside any session: the engine may
   // keep a snapshot of it for a later SwitchGame. On the game's thread, at the frame's end.
   virtual void AtMenus(const std::string& /*key*/) {}

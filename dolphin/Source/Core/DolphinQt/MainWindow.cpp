@@ -11,6 +11,8 @@
 #include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QFontDatabase>
+#include <QLabel>
 #include <QFileInfo>
 #include <QIcon>
 #include <QMimeData>
@@ -40,6 +42,7 @@
 #endif
 
 #include "Common/Config/Config.h"
+#include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
 #include "Common/ScopeGuard.h"
 #include "Common/Version.h"
@@ -73,6 +76,8 @@
 #include "Core/NetPlayClient.h"
 #include "Core/NetPlayProto.h"
 #include "Core/NetPlayServer.h"
+#include "BrawlOnline/Online/GameSwitchKept.h"
+#include "Core/Online/GameSwitch.h"
 #include "Core/Online/ModsRoom.h"
 #include "Core/Online/NetPlaySession.h"
 #include "BrawlOnline/Online/OnlineClient.h"
@@ -288,6 +293,15 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
   if (m_mods_boot_waits)
     m_mods_boot_waits = Online::ModsRoom::DefersBoot();
   ConnectHotkeys();
+
+  // A search's match in a build with no snapshot yet (docs/design/game-switch.md §4.3): that build
+  // boots in this window (Online/GameSwitch RebootInto), on the host thread (this one).
+  Online::GameSwitch::SetRebootHandler([this](const std::string& file) {
+    StartGame(BootParameters::GenerateFromFile(file));
+    // The new game draws the card itself from its first frames.
+    QTimer::singleShot(1000, this, [this] { ShowSwitchCardGap(false); });
+    return true;
+  });
 
   // The launcher's controller menu asked for the Controllers settings over a Brawl Mods room's
   // game ("Configure", Online::ModsRoom).
@@ -1054,6 +1068,49 @@ void MainWindow::TogglePause()
   }
 }
 
+void MainWindow::ShowSwitchCardGap(bool show)
+{
+  if (!show)
+  {
+    if (m_switch_card)
+      m_switch_card->hide();
+    return;
+  }
+  const Online::GameSwitchKept::Card card = Online::GameSwitchKept::GetCard();
+  if (card.name.empty() || !m_render_widget || !m_render_widget->isVisible())
+    return;
+  static const QString family = [] {
+    const int id = QFontDatabase::addApplicationFont(
+        QString::fromStdString(File::GetSysDirectory() + RESOURCES_DIR DIR_SEP "OSD_Font.ttf"));
+    const QStringList families = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
+    return families.isEmpty() ? QFontDatabase::systemFont(QFontDatabase::FixedFont).family() : families.front();
+  }();
+  if (!m_switch_card)
+  {
+    m_switch_card = new QLabel(m_render_widget);
+    // A window of its own over the game's: the render widget paints nothing itself (the video
+    // backend draws into it), so a plain child would not show.
+    m_switch_card->setAttribute(Qt::WA_NativeWindow);
+    m_switch_card->setAutoFillBackground(true);
+    m_switch_card->setAlignment(Qt::AlignCenter);
+    m_switch_card->setStyleSheet(QStringLiteral("background: black; color: white;"));
+  }
+  else if (m_switch_card->parent() != m_render_widget)
+  {
+    m_switch_card->setParent(m_render_widget);
+  }
+  // As core/ui OSD::DrawGameSwitchCard: white, 7% of the height, on black.
+  QFont font(family);
+  font.setPixelSize(std::max(12, static_cast<int>(m_render_widget->height() * 0.07)));
+  m_switch_card->setFont(font);
+  m_switch_card->setText(QString::fromStdString(card.name));
+  m_switch_card->setGeometry(m_render_widget->rect());
+  m_switch_card->raise();
+  m_switch_card->show();
+  m_switch_card->repaint();
+  NOTICE_LOG_FMT(CORE, "GameSwitch: the card over the window while the next game boots");
+}
+
 void MainWindow::OnStopComplete()
 {
   m_stop_requested = false;
@@ -1063,6 +1120,13 @@ void MainWindow::OnStopComplete()
   // Dolphin, 2026-10-21). Dolphin closes with its game, and the launcher starts it again.
   if (Gprb::Replay::Playback::Following() && m_pending_boot == nullptr)
     m_exit_requested = true;
+  // A game switch's reboot (Online/GameSwitch RebootInto): the next game boots in this window, as it
+  // is (fullscreen or not), its card still on it; Dolphin does not close for it in batch mode.
+  if (Online::GameSwitch::RebootPending() && !m_exit_requested)
+  {
+    ShowSwitchCardGap(true);
+    return;
+  }
   HideRenderWidget(!m_exit_requested, m_exit_requested);
 #ifdef USE_DISCORD_PRESENCE
   if (!m_netplay_dialog->isVisible())
@@ -1394,8 +1458,10 @@ void MainWindow::StartGame(std::unique_ptr<BootParameters>&& parameters)
     return;
   }
 
-  // We need the render widget before booting.
-  ShowRenderWidget();
+  // We need the render widget before booting. (A game switch's reboot boots in the one that showed the
+  // game before it, as it is.)
+  if (!(Online::GameSwitch::RebootPending() && m_render_widget->isVisible()))
+    ShowRenderWidget();
 
   // Boot up, show an error if it fails to load the game. (Rendering clips to video: no window,
   // the video backend draws to its own textures only.)

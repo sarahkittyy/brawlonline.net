@@ -46,6 +46,8 @@ export function installModules(flags: ConfigFlags) {
   setupSettingsIpc({ settingsManager, dolphinManager });
   const mods = setupModsIpc({ settingsManager, dolphinManager, accountsManager });
   setupGamesIpc({ dolphinManager, mods, site: serviceUrls.accountsApi });
+  // Game switch snapshots made ahead in the background (dolphin/snapshot_makers.ts), a minute after the start.
+  void app.whenReady().then(() => setTimeout(() => dolphinManager.startSnapshotMakers(), 60_000));
   const isoGameData = isoGameDataReader(dolphinManager);
   setupGameAssetsIpc({
     settingsManager,

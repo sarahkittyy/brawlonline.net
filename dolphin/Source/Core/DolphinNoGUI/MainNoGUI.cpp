@@ -25,6 +25,7 @@
 #include "Core/Harness/Harness.h"
 #include "Core/Rollback/ReplayPlayback.h"
 #include "Core/Host.h"
+#include "Core/Online/GameSwitch.h"
 #include "Core/Online/ModsRoom.h"
 #include "BrawlOnline/Online/OnlineSession.h"
 #include "Core/Rollback/GameplayOnlineBackend.h"
@@ -324,10 +325,18 @@ int main(const int argc, char* argv[])
     }
   }
 
+  // A search's match in a build with no snapshot yet (docs/design/game-switch.md §4.3): that build
+  // boots in this window (Online/GameSwitch RebootInto).
+  Online::GameSwitch::SetRebootHandler([](const std::string& file) {
+    return BootManager::BootCore(Core::System::GetInstance(), BootParameters::GenerateFromFile(file),
+                                 s_platform->GetWindowSystemInfo());
+  });
+
   auto core_state_changed_hook = Core::AddOnStateChangedCallback([](const Core::State state) {
     // Under the harness the process outlives individual emulation sessions (netplay can stop and
-    // restart the game); it exits when the harness client sends quit.
-    if (state == Core::State::Uninitialized && !Harness::IsActive())
+    // restart the game); it exits when the harness client sends quit. A game switch's reboot
+    // boots the next game in this window.
+    if (state == Core::State::Uninitialized && !Harness::IsActive() && !Online::GameSwitch::RebootPending())
       s_platform->Stop();
   });
 

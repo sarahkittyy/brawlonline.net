@@ -370,3 +370,130 @@ def test_a_match_in_another_game_switches_to_it(backend: OnlineBackend, dolphin:
     for g in (a, b):
         assert g.bridge()["lost"] == 0
         assert g.bridge()["build"] == COBALT_KEY
+
+
+# ---- A snapshot made ahead by a maker (docs/design/game-switch.md §4.4) ------------------------------
+def _make_snapshot(dolphin: Callable[..., DolphinInstance], name: str, card: str, boot: str, player: Path) -> Path:
+    """What the launcher's snapshot maker does: a hidden engine of its own (Null video, unthrottled, signed out:
+    no user.json, so it never signs in as the player), on `card` and `boot`, with BRAWL_ONLINE_SNAPSHOT_MAKER naming
+    the player's Brawl save. It keeps its snapshot at its menus and stops; the snapshot moves into `player`'s folder.
+    Returns the .sav there."""
+    import shutil
+    from ppharness.instance import InstanceConfig
+    save = Path(player) / "Wii" / "title" / "00010000" / "52534245" / "data"
+    cfg = InstanceConfig(cpu_thread=True, video_backend="Null", emulation_speed=0.0, standard_controllers=(),
+                         dolphin_ini={"Core": {"WiiSDCardAllowWrites": False}},
+                         config_args=(f"Dolphin.General.WiiSDCardPath={card}",))
+    maker = dolphin(name, config=cfg, boot=boot, env={"BRAWL_ONLINE_SNAPSHOT_MAKER": str(save)})
+    t0 = time.monotonic()
+    maker.launch()
+    maker.connect()
+    # (Under the harness the process outlives its game: the maker's own end is its log line.)
+    maker.wait_for_log(r"snapshot maker: kept ", timeout=120)
+    took = time.monotonic() - t0
+    maker.stop()
+    made = Path(maker.user_dir) / "Online" / "game-switch" / "dolphin"
+    files = sorted(made.glob("*.sav"))
+    assert files, f"the maker kept no snapshot ({maker.user_dir})"
+    dest = Path(player) / "Online" / "game-switch" / "dolphin"
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in made.iterdir():
+        shutil.move(str(f), dest / f.name)
+    print(f"snapshot maker: {files[0].name} in {took:.1f} s")
+    return dest / files[0].name
+
+
+def test_a_snapshot_made_ahead_switches(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                       gpu_backend: str) -> None:
+    """A never ran Cobalt: a snapshot maker made A's Cobalt snapshot before A started. A, on Project+ with the list
+    Project+ and Cobalt, is paired in Cobalt and switches to it in place, and the match plays."""
+    import os
+    cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
+    if not cobalt or not cobalt_boot:
+        pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
+    from test_rooms_game import pick
+    ua, ub = backend.create_user("annm", "ANNM"), backend.create_user("benm", "BENM")
+    made: list[Path] = []
+    a = _boot_game(dolphin, "sg-mk-a", backend, ua, gpu_backend, None, None,
+                   before=lambda d: made.append(_make_snapshot(dolphin, "sg-mk-maker", cobalt, cobalt_boot, d)))
+    assert made and made[0].name.startswith("Cobalt"), made
+    pplus_card = _card(a)
+    (Path(a.inst.user_dir) / "Online" / "search-games.json").write_text(json.dumps({"version": 1, "onlyThis": False,
+        "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
+                  {"key": COBALT_KEY, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
+    _at_menus(a)
+    b = _boot_game(dolphin, "sg-mk-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
+    _at_menus(b)
+    _queue(b, "unranked")
+    pick(b)
+    _queue(a, "unranked")
+    pick(a)
+    n = b.finds()
+    b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")
+    time.sleep(2)
+    mark = a.mark()
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's FIND_OPPONENT")
+    a.inst.wait_for_log(SWITCH_LOG + COBALT_KEY + r" from its snapshot", timeout=60, since=mark)
+    _wait(lambda: a.bridge().get("build") == COBALT_KEY, 15, "Cobalt's build on A")
+    _wait(lambda: a.scene() == "scSelctCharacter", 30, "Cobalt's CSS on A")
+    a.steps("wait 90")
+    a.shot("31-maker-snapshot-cobalt-css")
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's search in Cobalt")
+    _wait(lambda: a.scene() == "scMelee" and b.scene() == "scMelee", 90, "the match on both")
+    time.sleep(8)
+    a.shot("32-maker-snapshot-match")
+    for g in (a, b):
+        assert g.bridge()["lost"] == 0
+        assert g.bridge()["build"] == COBALT_KEY
+
+
+def test_a_match_in_a_game_with_no_snapshot_reboots_in_place(backend: OnlineBackend,
+                                                            dolphin: Callable[..., DolphinInstance],
+                                                            gpu_backend: str) -> None:
+    """A never ran Cobalt and has no snapshot of it: paired in Cobalt, A's Dolphin boots Cobalt in its own window
+    (Online/GameSwitch RebootInto, the card up meanwhile) and goes to Cobalt's Unranked CSS paired; the match plays."""
+    import os
+    cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
+    if not cobalt or not cobalt_boot:
+        pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
+    from test_rooms_game import pick
+    ua, ub = backend.create_user("annr", "ANNR"), backend.create_user("benr", "BENR")
+    a = _boot_game(dolphin, "sg-rb-a", backend, ua, gpu_backend, None, None)
+    pid = a.inst.process.pid
+    pplus_card = _card(a)
+    (Path(a.inst.user_dir) / "Online" / "search-games.json").write_text(json.dumps({"version": 1, "onlyThis": False,
+        "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
+                  {"key": COBALT_KEY, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
+    _at_menus(a)
+    b = _boot_game(dolphin, "sg-rb-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
+    _at_menus(b)
+    _queue(b, "unranked")
+    pick(b)
+    _queue(a, "unranked")
+    pick(a)
+    n = b.finds()
+    b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")
+    time.sleep(2)
+    mark = a.mark()
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's FIND_OPPONENT")
+    a.inst.wait_for_log(SWITCH_LOG + r"no snapshot of " + COBALT_KEY + r": booting", timeout=60, since=mark)
+    t0 = time.monotonic()
+    # (No screenshot of the card: the harness's screenshot does not take the on-screen layer it is drawn on, and one
+    # asked while the old game stops finds the video backend going away.)
+    _wait(lambda: a.bridge().get("build") == COBALT_KEY, 60, "Cobalt's build on A")
+    _wait(lambda: a.scene() == "scSelctCharacter", 60, "Cobalt's CSS on A")
+    print(f"reboot: Cobalt's CSS {time.monotonic() - t0:.1f} s after the boot started")
+    assert a.inst.process.pid == pid and a.inst.process.poll() is None   # the same process, still running
+    a.steps("wait 90")
+    a.shot("42-reboot-cobalt-css")
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's search in Cobalt")
+    _wait(lambda: a.scene() == "scMelee" and b.scene() == "scMelee", 90, "the match on both")
+    time.sleep(8)
+    a.shot("43-reboot-match")
+    for g in (a, b):
+        assert g.bridge()["lost"] == 0
+        assert g.bridge()["build"] == COBALT_KEY

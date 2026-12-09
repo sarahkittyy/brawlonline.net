@@ -12,6 +12,7 @@ import { readReplayHeader } from "@replays/replay_format";
 import { defaultAppSettings } from "@settings/default_settings";
 import type { SettingsManager } from "@settings/settings_manager";
 import { Mutex } from "async-mutex";
+import { spawn } from "child_process";
 import { randomUUID } from "crypto";
 import type { MessageBoxOptions } from "electron";
 import { app, BrowserWindow, dialog } from "electron";
@@ -19,6 +20,7 @@ import electronLog from "electron-log";
 import fs, { existsSync } from "fs";
 import { mkdir, readdir, rename, rm, rmdir, writeFile } from "fs/promises";
 import { Observable, Subject } from "observable-fns";
+import os from "os";
 import path from "path";
 import { fileExists } from "utils/file_exists";
 import { isSubdirectory } from "utils/is_subdirectory";
@@ -138,6 +140,15 @@ import { repeatsStart, SharedStart } from "./repeat_play";
 import { clearRoomRequest, readGameStatus } from "./room_handoff";
 import { RoomWatchFiles } from "./room_watch_files";
 import { createProgressThrottle, runWithProgress } from "./setup_progress";
+import type { SnapshotTarget } from "./snapshot_makers";
+import {
+  contentStamp,
+  fileStamp,
+  folderStamp,
+  SNAPSHOT_MAKER_TIMEOUT_MS,
+  snapshotKeyFile,
+  SnapshotMakers,
+} from "./snapshot_makers";
 import type {
   DolphinEvent,
   DolphinSetupPhase,
@@ -253,7 +264,10 @@ export class DolphinManager {
   private eventSubject = new Subject<DolphinEvent>();
   private shouldSendProgress = createProgressThrottle(PROGRESS_INTERVAL_MS);
   /** Runs before a new Dolphin starts and throws to stop it (the launcher's update check). */
-  private launchGate: () => Promise<void> = async () => undefined;
+  // Any launch stops a snapshot maker first (snapshot_makers.ts).
+  private launchGate: () => Promise<void> = async () => {
+    await this.snapshotMakers?.stop();
+  };
   /**
    * Play and the playback Dolphin start one at a time: both may copy or patch the SD card copy
    * (pponline-sd/sd.raw). Bug report #19 (2026-10-15): Spectate clicked again during the first
@@ -321,7 +335,10 @@ export class DolphinManager {
 
   /** No new Dolphin (Play, replays, Configure) starts while `gate` throws. A running one is left alone. */
   setLaunchGate(gate: () => Promise<void>): void {
-    this.launchGate = gate;
+    this.launchGate = async () => {
+      await this.snapshotMakers?.stop();
+      await gate();
+    };
   }
 
   /**
@@ -1764,32 +1781,222 @@ export class DolphinManager {
     return { gameId, mode: s.mode === "ranked" ? "ranked" : "unranked", at: s.at };
   }
 
-  async prepareSearchGames(ids: readonly string[]): Promise<string[]> {
+  /**
+   * Game `id` (mm's) ready to play online as Play would set it up: its card with the online plugin, its boot file and
+   * its build key, and the Dolphin settings a build with its own launcher boots with (a game switch can boot it in the
+   * open Dolphin, so they are written ahead). Null when it is not installed.
+   */
+  private async _onlineGameSetup(
+    id: string,
+  ): Promise<{ key: string; name: string; card: string; boot: string } | null> {
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     const inUse = this.playbackDolphinInstances.size > 0;
+    if (id === PPLUS_ONLINE_GAME) {
+      const boot = installation.netplayLauncherDol;
+      const card = await this._installOnlinePlugin(installation, false, inUse);
+      const key = card ? await cardKey(card, "Project+", boot) : null;
+      return card && key ? { key, name: onlineGame(PPLUS_ONLINE_GAME).name, card, boot } : null;
+    }
+    for (const build of this.modBuilds?.() ?? []) {
+      if (build.missing || !build.sdPath) {
+        continue;
+      }
+      const card = await identifyPlusFamilyCard(build, installation.netplayLauncherDol);
+      if (card?.build.id !== id) {
+        continue;
+      }
+      const settings = plusFamilyGameSettings(card);
+      if (settings) {
+        const file = path.join(installation.userFolder, settings.file);
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, settings.text);
+      }
+      const sdCardImage = await this._preparePlusFamilySdCard(build.sdPath, card, DolphinLaunchType.NETPLAY, inUse);
+      return { key: card.key, name: plainBuildName(card.build), card: sdCardImage, boot: card.bootFile };
+    }
+    return null;
+  }
+
+  private snapshotMakers: SnapshotMakers | null = null;
+
+  /**
+   * Game switch snapshots made ahead (snapshot_makers.ts, docs/design/game-switch.md §4.4): while no game runs, each
+   * installed game that plays online gets one, made by a hidden Dolphin of its own. Once the launcher is up.
+   */
+  startSnapshotMakers(): void {
+    if (this.snapshotMakers) {
+      return;
+    }
+    const dir = () => path.join(this.netplayUserFolder(), "Online", "game-switch");
+    this.snapshotMakers = new SnapshotMakers({
+      busy: () =>
+        this.netplayDolphinInstance != null ||
+        this.playbackDolphinInstances.size > 0 ||
+        this.brawlbackMatch() ||
+        (this.renderQueue?.busy ?? false),
+      targets: () => this._snapshotTargets(),
+      inputs: (target) => this._snapshotInputs(target),
+      snapshotPath: (target) => path.join(dir(), target.engine, `${snapshotKeyFile(target.key)}.sav`),
+      make: (target, signal) => this._makeDolphinSnapshot(target, signal),
+      recordFile: () => path.join(dir(), "made.json"),
+      log: (message) => log.info(message),
+    });
+    this.snapshotMakers.start();
+  }
+
+  /** Project+ and each installed mod that plays online, set up as Play would (their cards with the plugin). */
+  private async _snapshotTargets(): Promise<SnapshotTarget[]> {
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    const ids = [PPLUS_ONLINE_GAME];
+    for (const build of this.modBuilds?.() ?? []) {
+      if (build.missing || !build.sdPath) {
+        continue;
+      }
+      const card = await identifyPlusFamilyCard(build, installation.netplayLauncherDol).catch(() => null);
+      if (card && !ids.includes(card.build.id)) {
+        ids.push(card.build.id);
+      }
+    }
+    const targets: SnapshotTarget[] = [];
+    for (const id of ids) {
+      if (this.netplayDolphinInstance) {
+        break;
+      }
+      try {
+        const game = await this._onlineGameSetup(id);
+        if (game) {
+          targets.push({ engine: "dolphin", ...game });
+        }
+      } catch (err) {
+        log.info(`No game switch snapshot of ${id}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    return targets;
+  }
+
+  /** What else goes into a snapshot: the Dolphin, its settings and the Brawl save. */
+  private async _snapshotInputs(_target: SnapshotTarget): Promise<string[]> {
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    const config = path.join(installation.userFolder, "Config");
+    return [
+      await fileStamp(await installation.findDolphinExecutable()),
+      await contentStamp(path.join(config, "Dolphin.ini")),
+      await contentStamp(path.join(config, "GFX.ini")),
+      await folderStamp(brawlSaveDir(await installation.nandRoot())),
+    ];
+  }
+
+  /**
+   * A hidden Dolphin (`-b --render`, Null video, unthrottled, no sound, no controllers) with a User folder of its own:
+   * the player's settings and a copy of the NAND (the Brawl save), signed out (no Online/user.json: it never signs in
+   * as the player). It boots `target`, keeps the snapshot at its menus and quits (core GameSwitchKept's maker,
+   * BRAWL_ONLINE_SNAPSHOT_MAKER: the fingerprint names the player's save); the snapshot moves into the player's folder.
+   */
+  private async _makeDolphinSnapshot(target: SnapshotTarget, signal: AbortSignal): Promise<boolean> {
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    const exe = await installation.findDolphinExecutable();
+    const nand = await installation.nandRoot();
+    const user = path.join(this.netplayFolder(), "snapshot-maker", "User");
+    await rm(user, { recursive: true, force: true });
+    await mkdir(path.join(user, "Config"), { recursive: true });
+    for (const name of ["Dolphin.ini", "GFX.ini", "Logger.ini"]) {
+      await fs.promises
+        .copyFile(path.join(installation.userFolder, "Config", name), path.join(user, "Config", name))
+        .catch(() => undefined);
+    }
+    const settings = path.join(installation.userFolder, "GameSettings");
+    if (existsSync(settings)) {
+      await fs.promises.cp(settings, path.join(user, "GameSettings"), { recursive: true });
+    }
+    // The NAND without its big files (card images): the save and the system files Brawl reads.
+    await fs.promises.cp(nand, path.join(user, "Wii"), {
+      recursive: true,
+      filter: (src) => {
+        try {
+          return fs.statSync(src).isDirectory() || fs.statSync(src).size < 64 * 1024 * 1024;
+        } catch {
+          return false;
+        }
+      },
+    });
+    const args = [
+      ...buildNetplayDolphinArgs({
+        userArgs: ["-u", user],
+        sdCardImage: target.card,
+        bootFile: target.boot,
+        testMode: { active: false, harnessPort: null, dolphinExtraArgs: [] },
+      }),
+      "-b",
+      "--render",
+      "-v",
+      "Null",
+      ...[
+        "Core.EmulationSpeed=0",
+        "DSP.Backend=No Audio Output",
+        "Core.WiiSDCardAllowWrites=False",
+        "Core.SIDevice0=0",
+        "Core.SIDevice1=0",
+        "Core.SIDevice2=0",
+        "Core.SIDevice3=0",
+        "BluetoothPassthrough.Enabled=False",
+        "General.UseDiscordPresence=False",
+        `General.NANDRootPath=${path.join(user, "Wii")}`,
+      ].flatMap((c) => ["-C", `Dolphin.${c}`]),
+    ];
+    const child = spawn(exe, args, {
+      cwd: path.dirname(exe),
+      env: { ...process.env, BRAWL_ONLINE_SNAPSHOT_MAKER: brawlSaveDir(nand) },
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    try {
+      if (child.pid) {
+        os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+      }
+    } catch {
+      // (its normal priority, then)
+    }
+    const exited = await new Promise<boolean>((resolve) => {
+      const done = (ok: boolean) => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
+        resolve(ok);
+      };
+      const onAbort = () => {
+        child.kill();
+        done(false);
+      };
+      const timer = setTimeout(() => {
+        log.warn(`The game switch snapshot maker of ${target.name} took too long: ended`);
+        child.kill();
+        done(false);
+      }, SNAPSHOT_MAKER_TIMEOUT_MS);
+      signal.addEventListener("abort", onAbort);
+      child.once("exit", (code) => done(code === 0));
+      child.once("error", () => done(false));
+    });
+    if (!exited || signal.aborted) {
+      return false;
+    }
+    const made = path.join(user, "Online", "game-switch", "dolphin", snapshotKeyFile(target.key));
+    const dest = path.join(installation.userFolder, "Online", "game-switch", "dolphin", snapshotKeyFile(target.key));
+    if (!existsSync(`${made}.sav`) || !existsSync(`${made}.json`)) {
+      return false;
+    }
+    await mkdir(path.dirname(dest), { recursive: true });
+    // The notes last: a switch reads them first, then the snapshot they name.
+    await rename(`${made}.sav`, `${dest}.sav`);
+    await rename(`${made}.json`, `${dest}.json`);
+    return true;
+  }
+
+  async prepareSearchGames(ids: readonly string[]): Promise<string[]> {
     const games: { key: string; name: string; card: string; boot: string }[] = [];
     for (const id of ids) {
       try {
-        if (id === PPLUS_ONLINE_GAME) {
-          const boot = installation.netplayLauncherDol;
-          const card = await this._installOnlinePlugin(installation, false, inUse);
-          const key = card ? await cardKey(card, "Project+", boot) : null;
-          if (card && key) {
-            games.push({ key, name: onlineGame(PPLUS_ONLINE_GAME).name, card, boot });
-          }
-          continue;
-        }
-        for (const build of this.modBuilds?.() ?? []) {
-          if (build.missing || !build.sdPath) {
-            continue;
-          }
-          const card = await identifyPlusFamilyCard(build, installation.netplayLauncherDol);
-          if (card?.build.id !== id) {
-            continue;
-          }
-          const sdCardImage = await this._preparePlusFamilySdCard(build.sdPath, card, DolphinLaunchType.NETPLAY, inUse);
-          games.push({ key: card.key, name: plainBuildName(card.build), card: sdCardImage, boot: card.bootFile });
-          break;
+        const game = await this._onlineGameSetup(id);
+        if (game) {
+          games.push(game);
         }
       } catch (err) {
         log.warn(`${id} is left out of the search: ${err instanceof Error ? err.message : String(err)}`);
