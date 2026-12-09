@@ -30,7 +30,8 @@ enum class MessageType
   CompilingShaders,
   // A room session's notice while the chat window doesn't show it (Rollback/MachineSession.cpp).
   MachineNotice,
-  // A room's joiner waiting for a link to a member, with the seconds left (MachineSession.cpp).
+  // A room's joiner waiting for a link to a member, or a starter at its first frame waiting for the
+  // others, with the seconds left (MachineSession.cpp JoinNoLinkStep, ShowStartWait).
   MachineJoinWait,
   // A room's players standing still while a joiner gets the game state, with its progress
   // (MachineSession.cpp ShowJoinProgress).

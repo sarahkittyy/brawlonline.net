@@ -8867,6 +8867,48 @@ bool BoundarySleep(Core::System& system, CoreTiming::CoreTimingManager& ct, Cloc
   }
 }
 
+// A starter at its first frame, waiting for the others (Connecting: a link to each; Starting:
+// GekkoNet's handshake, which a player whose game still loads holds up): on screen, as a joiner's
+// wait for a link (JoinNoLinkStep), once it has lasted a second, with the seconds left of `limit`.
+// Without it the game stood still on the boot's last frame, black, until the limit's "Session
+// ended" with nothing saying why (bug report #525, RZ#654, launcher 0.2.34: a vanilla Brawl lobby
+// whose other player's link dropped during the boot; earlier the same evening, the same pair's
+// handshake waited 32 s for that player's game, and RZ#654 closed theirs).
+void ShowStartWait(Phase phase, Clock::duration waited_for, Clock::duration limit)
+{
+  static Clock::time_point shown_at;
+  const auto now = Clock::now();
+  if (waited_for < std::chrono::seconds(1) || now - shown_at < std::chrono::milliseconds(250))
+    return;
+  shown_at = now;
+  // Connecting: the players with no link. Starting: those whose first frame has not come
+  // (SendBootSums is sent on reaching it), else every other player.
+  std::vector<std::string> names, others;
+  {
+    std::lock_guard lk(s.net_mutex);
+    for (const PeerLink& p : s.peers)
+    {
+      if (p.slot < 0 || !((s.players >> p.slot) & 1) || p.left)
+        continue;
+      others.push_back(NameOf(p.slot));
+      if (phase == Phase::Connecting ? !p.hello : s_slice_diff.peer_boot_sum[p.slot] == 0)
+        names.push_back(NameOf(p.slot));
+    }
+  }
+  if (names.empty())
+    names = std::move(others);
+  if (names.empty())
+    return;
+  const auto left =
+      std::max<s64>(0, std::chrono::ceil<std::chrono::seconds>(limit - waited_for).count());
+  const std::string text =
+      phase == Phase::Connecting ?
+          fmt::format("Can't connect to {} yet: {} s left.", fmt::join(names, ", "), left) :
+          fmt::format("Waiting for {} ({})", fmt::join(names, ", "), left);
+  // Refreshed while the wait lasts, gone a second after it ends.
+  OSD::AddTypedMessage(OSD::MessageType::MachineJoinWait, text, 1000, OSD::Color::YELLOW);
+}
+
 Wait WaitForFrames(Core::System& system)
 {
   // A peer that sends nothing for this long is gone (GekkoNet drops one after 5 s of silence; a
@@ -9008,6 +9050,8 @@ Wait WaitForFrames(Core::System& system)
           EnterEpoch();
       }
     }
+    if (s.phase == timed_phase && (s.phase == Phase::Connecting || s.phase == Phase::Starting))
+      ShowStartWait(s.phase, Clock::now() - since, CONNECT_LIMIT);
     RedrawWhileWaiting(system, Clock::now() - since);
     waited = true;
     // The lock is let go while sleeping, so status and control requests get through. OnLoopTop

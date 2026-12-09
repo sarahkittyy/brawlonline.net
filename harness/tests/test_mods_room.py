@@ -716,6 +716,94 @@ def test_a_lobby_boots_its_players_together(backend: OnlineBackend,
     assert host.client.call("mods_status")["room"]["start"] == [1, 2]
 
 
+def _lobby_start(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], tag: str,
+                 host_kw: dict[str, Any], join_kw: dict[str, Any]) -> tuple[DolphinInstance, DolphinInstance]:
+    """A lobby of two starters (users <tag>h and <tag>j; a 3-letter tag), started by its host."""
+    host_user = backend.create_user(f"{tag}h", f"{tag.upper()}H")
+    join_user = backend.create_user(f"{tag}j", f"{tag.upper()}J")
+    host = _boot(dolphin, backend, f"mods-{tag}-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"},
+                 **{k: v(join_user) if callable(v) else v for k, v in host_kw.items()})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, f"mods-{tag}-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True},
+                   **{k: v(host_user) if callable(v) else v for k, v in join_kw.items()})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    return host, joiner
+
+
+def test_lobby_starters_say_who_they_cannot_reach(backend: OnlineBackend,
+                                                  dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #525 (and #527): a lobby's starters each wait at the game's first frame (Brawl's
+    scBoot) for a link to the others; one whose link never came (or dropped during the boot) stood
+    still on the boot's last frame, black, saying nothing until "Session ended: Could not connect
+    to the players" 60 s later. Here the two drop each other's packets (PPR_TEST_P2P_BLOCK). Each
+    names the other on screen from a second into the wait, with the seconds left, as a joiner does
+    (test_joiner_says_who_it_cannot_reach). Then, as before, the first to reach its limit ends its
+    session and leaves the room, and the other starts without it."""
+    host, joiner = _lobby_start(backend, dolphin, "nlk", {"block": lambda u: u.connect_code},
+                                {"block": lambda u: u.connect_code})
+    seen: dict[str, dict[str, float]] = {"host": {}, "join": {}}
+    for inst in (host, joiner):
+        _wait(lambda: "first boundary" in _log(inst), 120, f"{inst.name} at its first frame", interval=1)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 90 and not (
+            any(k.startswith("osd: Session ended") for s in seen.values() for k in s)
+            and any("machine: running" in _log(inst) for inst in (host, joiner))):
+        _watch(host, seen["host"], t0)
+        _watch(joiner, seen["join"], t0)
+        time.sleep(0.5)
+    print({who: {k: round(v, 1) for k, v in s.items()} for who, s in seen.items()})
+    for who, other in (("host", "nlkj"), ("join", "nlkh")):
+        s = seen[who]
+        countdown = {k: v for k, v in s.items() if k.startswith(f"osd: Can't connect to {other} yet: ")}
+        assert len(countdown) >= 30, s
+        assert min(countdown.values()) <= 5, s
+        assert any(f"yet: {n} s left." in k for k in countdown for n in range(50, 59)), s
+        assert any(f"yet: {n} s left." in k for k in countdown for n in range(1, 10)), s
+        assert not any(k.startswith("osd: Waiting for") for k in s), s
+    assert any("osd: Session ended: Could not connect to the players" in s for s in seen.values()), seen
+    assert any("left before its game connected; starting without it" in _log(inst) for inst in (host, joiner))
+
+
+def test_a_lobby_starter_says_who_still_loads(backend: OnlineBackend,
+                                              dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #525: a lobby's starters linked, and one waited at its first frame for the
+    other's game, still loading, to come to the handshake (32 s, until the player closed it). Here
+    the starter's emulation is paused once the two have linked, until the host has waited 10 s at
+    its first frame. The host names it on screen while it waits ("Waiting for <name> (N)", N
+    counting down to the limit), and the session then starts."""
+    host, joiner = _lobby_start(backend, dolphin, "slw", {}, {})
+    _wait(lambda: "peer 0 connected" in _log(joiner), 60, "the starter linked", interval=0.2)
+
+    def paused() -> bool:
+        try:
+            joiner.client.call("pause")
+            return True
+        except Exception:  # noqa: BLE001  (its emulation has not started yet)
+            return False
+    _wait(paused, 60, "the starter's emulation paused", interval=0.2)
+    _wait(lambda: "first boundary" in _log(host), 120, "the host at its first frame", interval=0.5)
+    seen: dict[str, float] = {}
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 10:
+        _watch(host, seen, t0)
+        time.sleep(0.5)
+    assert "first boundary" not in _log(joiner)
+    joiner.client.call("resume")
+    while time.monotonic() - t0 < 90 and "machine: running" not in _log(host):
+        _watch(host, seen, t0)
+        time.sleep(0.5)
+    print({k: round(v, 1) for k, v in seen.items()})
+    waiting = {k: v for k, v in seen.items() if k.startswith("osd: Waiting for slwj (")}
+    assert len(waiting) >= 5, seen
+    assert any(f"slwj ({n})" in k for k in waiting for n in range(50, 59)), seen
+    assert not any(k.startswith("osd: Can't connect") for k in seen), seen
+    _wait(lambda: "machine: running" in _log(joiner), 60, "the starter's session running", interval=1)
+
+
 def _sram(flash_id_a: bytes) -> bytes:
     """A GC/SRAM.raw (Core/HW/Sram.h, 0x44 bytes): Dolphin's own template with this slot A memory
     card flash ID and its checksum, as SetCardFlashID leaves them after a boot with a card in slot
