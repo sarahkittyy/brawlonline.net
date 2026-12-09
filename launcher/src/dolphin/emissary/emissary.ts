@@ -431,6 +431,12 @@ export type EmissaryFeatures = {
    * snapshot is kept (BRAWL_ONLINE_SNAPSHOT_MAKER). Absent in records from before it was read.
    */
   snapshotMaker?: boolean;
+  /**
+   * Its core's game switch snapshots hold the Brawl save by its bytes (GameSwitchKept SaveStamp, 2026-12-09): a
+   * session's save leaves them current. Before it, the save's newest time counted, and the launcher must make its
+   * snapshots again whenever that changes. Absent in records from before it was read.
+   */
+  saveContent?: boolean;
 };
 
 const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
@@ -441,6 +447,7 @@ const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
   plusFamily: "BRAWL_ONLINE_BOOT_FILE",
   gameSwitch: "game switch: kept a snapshot of",
   snapshotMaker: "AURORA_HIDDEN_WINDOW",
+  saveContent: "save content {:016x}",
 };
 
 /** Whether `file` holds each of `markers` (read in chunks: the program is about 240 MB). */
@@ -476,6 +483,7 @@ export async function releaseFeatures(programDir: string): Promise<EmissaryFeatu
     plusFamily: false,
     gameSwitch: false,
     snapshotMaker: false,
+    saveContent: false,
   };
   const names = await fs.promises.readdir(programDir).catch(() => [] as string[]);
   const targets = names.filter((n) =>
@@ -597,6 +605,8 @@ export class EmissaryRecomp {
   private readonly plusFamilyFeature = new Map<string, boolean>();
   /** The snapshotMaker feature of releases whose record is from before it was read (by version). */
   private readonly makerFeature = new Map<string, boolean>();
+  /** The saveContent feature of releases whose record is from before it was read (by version). */
+  private readonly saveContentFeature = new Map<string, boolean>();
   /** A snapshot maker runs from EMISSARY_MAKER_FOLDER: not removed or relinked meanwhile. */
   private makerRunning = false;
   /**
@@ -1096,6 +1106,24 @@ export class EmissaryRecomp {
       return { why: `${current.version} could not be linked for the snapshot maker` };
     }
     return { exe: path.join(linked, program), version: current.version };
+  }
+
+  /**
+   * Whether the installed version's game switch snapshots hold the Brawl save by its bytes (EmissaryFeatures
+   * saveContent), so the launcher reckons the save the same way when it makes them (manager._snapshotInputs).
+   */
+  async savesByContent(): Promise<boolean> {
+    const current = await this.readJson<Current>("current.json");
+    const exe = await this.engine();
+    if (!current || !exe) {
+      return false;
+    }
+    let by = current.features?.saveContent ?? this.saveContentFeature.get(current.version);
+    if (by === undefined) {
+      by = (await releaseFeatures(path.dirname(exe))).saveContent === true;
+      this.saveContentFeature.set(current.version, by);
+    }
+    return by;
   }
 
   /** The playback program's portable root (EMISSARY_PLAYBACK_FOLDER). */

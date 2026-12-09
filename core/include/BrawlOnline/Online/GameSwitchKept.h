@@ -12,9 +12,10 @@
 //   <User>/Online/game-switch/<engine>/<key>.sav    the engine's snapshot
 //   <User>/Online/game-switch/<engine>/<key>.json   {key, fingerprint, directSeq}
 //
-// The fingerprint: the engine and its version, the build's key, its SD card's size and time, and the
-// newest time in the Brawl save the engine plays with. One that is not now's is not used (and the
-// engine makes a new one at the build's menus).
+// The fingerprint: the engine and its version, the build's key, its SD card's size and time, and what
+// of the Brawl save the engine plays with a snapshot holds (its bytes, without the counters and online
+// rules every session writes). One that is not now's is not used (and the engine makes a new one at the
+// build's menus).
 
 #pragma once
 

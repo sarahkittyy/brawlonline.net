@@ -1216,6 +1216,7 @@ describe("release manifest and features", () => {
         plusFamily: false,
         gameSwitch: false,
         snapshotMaker: false,
+        saveContent: false,
       });
       await fs.promises.writeFile(path.join(dir, "WiiCompiled.exe"), "BRAWL_ONLINE_IPC BRAWL_SD_VOLATILE_WRITES");
       expect(await releaseFeatures(dir)).toEqual({
@@ -1226,6 +1227,7 @@ describe("release manifest and features", () => {
         plusFamily: false,
         gameSwitch: false,
         snapshotMaker: false,
+        saveContent: false,
       });
       // The switch may be in a DLL (CI's engine_usa.dll has the core).
       await fs.promises.writeFile(
@@ -1240,6 +1242,7 @@ describe("release manifest and features", () => {
         plusFamily: false,
         gameSwitch: false,
         snapshotMaker: false,
+        saveContent: false,
       });
       // A core that names a mod's build (BRAWL_ONLINE_BOOT_FILE) plays mods of Project+.
       await fs.promises.writeFile(path.join(dir, "engine_usa.dll"), "BRAWL_ONLINE_CORE BRAWL_ONLINE_BOOT_FILE");
@@ -1251,6 +1254,7 @@ describe("release manifest and features", () => {
         plusFamily: true,
         gameSwitch: false,
         snapshotMaker: false,
+        saveContent: false,
       });
       // A recomp whose engine keeps game switch snapshots (its log line) plays a search of several games itself.
       await fs.promises.writeFile(
@@ -1261,6 +1265,9 @@ describe("release manifest and features", () => {
       // One whose window can be kept hidden (AURORA_HIDDEN_WINDOW) makes the snapshots unseen, ahead.
       await fs.promises.writeFile(path.join(dir, "WiiCompiled.exe"), "BRAWL_SD_VOLATILE_WRITES AURORA_HIDDEN_WINDOW");
       expect((await releaseFeatures(dir)).snapshotMaker).toBe(true);
+      // One whose core reckons the Brawl save by its bytes (GameSwitchKept SaveStamp's format).
+      await fs.promises.writeFile(path.join(dir, "engine_usa.dll"), "BRAWL_ONLINE_CORE save content {:016x}");
+      expect((await releaseFeatures(dir)).saveContent).toBe(true);
       // macOS: Emissary.app/Contents/MacOS/Emissary.
       const macos = path.join(dir, "MacOS");
       await fs.promises.mkdir(macos);
@@ -1273,6 +1280,7 @@ describe("release manifest and features", () => {
         plusFamily: false,
         gameSwitch: false,
         snapshotMaker: false,
+        saveContent: false,
       });
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true });

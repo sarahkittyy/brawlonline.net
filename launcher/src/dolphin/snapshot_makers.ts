@@ -16,6 +16,18 @@ import path from "path";
 /** A maker that failed waits this long before the same snapshot is tried again. */
 const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
 
+/**
+ * Makers start only once no game has run for this long: never one after the other as a game closes (bug report #538
+ * and Discord, 2026-12-09: players saw Dolphin start and quit again and again once they left a game).
+ */
+export const SNAPSHOT_IDLE_MS = 2 * 60 * 1000;
+
+/**
+ * A snapshot is made at most this often, whatever changed (a failed one too): whatever keeps changing what goes into
+ * it, its maker does not run again and again.
+ */
+export const SNAPSHOT_REMAKE_MS = 10 * 60 * 1000;
+
 /** A maker that has not kept its snapshot by then is ended. */
 export const SNAPSHOT_MAKER_TIMEOUT_MS = 120_000;
 
@@ -52,6 +64,10 @@ export type SnapshotMakersOptions = {
   log: (message: string) => void;
   /** How often to look (ms). */
   intervalMs?: number;
+  /** How long no game must have run before a maker starts (ms; SNAPSHOT_IDLE_MS). */
+  idleMs?: number;
+  /** The clock (tests). */
+  now?: () => number;
 };
 
 /** A file's size and time, or "none": a change of either makes a new snapshot. */
@@ -92,6 +108,45 @@ export async function contentStamp(file: string): Promise<string> {
 }
 
 /**
+ * What of the Brawl save in `dir` a snapshot holds, as the core reckons it (GameSwitchKept SaveStamp, which the
+ * engine checks before a switch): autosv0/1.bin by their bytes without those every session changes (the record's
+ * counters, the play time, the online games' rules, the padding before the checksum (zeros from Dolphin, 0xCC from
+ * EmissaryRecomp) and the checksum), the other files by size and time. A session's
+ * save makes no snapshot stale; a new name tag, a control or an option does. Until 2026-12-09 the save's newest time
+ * counted, and nearly every game made every snapshot again once it closed.
+ */
+export const SAVE_SESSION_BYTES: readonly (readonly [number, number])[] = [
+  [0x2a0, 0x320],
+  [0x7f0, 0x810],
+  [0x81c, 0x82c],
+  [0xc660, Infinity],
+];
+
+export async function saveStamp(dir: string): Promise<string> {
+  let names: string[];
+  try {
+    names = (await fs.promises.readdir(dir)).sort();
+  } catch {
+    return "none";
+  }
+  const hash = createHash("sha256");
+  for (const name of names) {
+    hash.update(`${name}/`);
+    const file = path.join(dir, name);
+    if (name === "autosv0.bin" || name === "autosv1.bin") {
+      const bytes = await fs.promises.readFile(file).catch(() => Buffer.from("unread"));
+      for (const [from, to] of SAVE_SESSION_BYTES) {
+        bytes.fill(0, Math.min(from, bytes.length), Math.min(to, bytes.length));
+      }
+      hash.update(bytes);
+    } else {
+      hash.update(await fileStamp(file));
+    }
+  }
+  return hash.digest("hex").slice(0, 16);
+}
+
+/**
  * The order the makers go in: the games of the last search of several games first (a match there switches to one of
  * them), and among those as among the rest the engine Play plays with first; otherwise as given. A new engine release
  * makes every snapshot of it again, and a search started meanwhile stops the makers: the snapshot a switch needs should
@@ -122,8 +177,27 @@ export class SnapshotMakers {
   private pass: Promise<void> | null = null;
   /** A maker that failed is not tried again for the same inputs for a while. */
   private readonly failed = new Map<string, { stamp: string; at: number }>();
+  /** When each snapshot's maker last ran (SNAPSHOT_REMAKE_MS). */
+  private readonly lastRun = new Map<string, number>();
+  /** When a game was last seen running (or about to): makers wait SNAPSHOT_IDLE_MS after it. */
+  private lastBusy: number;
 
-  constructor(private readonly opts: SnapshotMakersOptions) {}
+  constructor(private readonly opts: SnapshotMakersOptions) {
+    // The launcher just opened: the player may be about to play.
+    this.lastBusy = this.now();
+  }
+
+  private now(): number {
+    return this.opts.now?.() ?? Date.now();
+  }
+
+  private idle(): boolean {
+    if (this.opts.busy()) {
+      this.lastBusy = this.now();
+      return false;
+    }
+    return this.now() - this.lastBusy >= (this.opts.idleMs ?? SNAPSHOT_IDLE_MS);
+  }
 
   start(): void {
     if (this.timer) {
@@ -143,7 +217,7 @@ export class SnapshotMakers {
 
   /** Looks for snapshots to make now (nothing when busy or already looking). */
   kick(): void {
-    if (this.pass || this.opts.busy()) {
+    if (this.pass || !this.idle()) {
       return;
     }
     this.pass = this.run()
@@ -157,6 +231,7 @@ export class SnapshotMakers {
 
   /** A launch: the maker running stops at once (its snapshot is not kept); resolves once it has. */
   async stop(): Promise<void> {
+    this.lastBusy = this.now();
     this.running?.abort();
     await this.pass;
   }
@@ -182,7 +257,7 @@ export class SnapshotMakers {
     const targets = await this.opts.targets();
     const record = await this.readRecord();
     for (const target of targets) {
-      if (this.opts.busy()) {
+      if (!this.idle()) {
         return;
       }
       const id = `${target.engine}/${target.key}`;
@@ -193,9 +268,14 @@ export class SnapshotMakers {
         continue;
       }
       const failure = this.failed.get(id);
-      if (failure && failure.stamp === stamp && Date.now() - failure.at < RETRY_AFTER_FAILURE_MS) {
+      if (failure && failure.stamp === stamp && this.now() - failure.at < RETRY_AFTER_FAILURE_MS) {
         continue;
       }
+      const ran = this.lastRun.get(id);
+      if (ran !== undefined && this.now() - ran < SNAPSHOT_REMAKE_MS) {
+        continue;
+      }
+      this.lastRun.set(id, this.now());
       const controller = new AbortController();
       this.running = controller;
       const t0 = Date.now();
@@ -211,7 +291,7 @@ export class SnapshotMakers {
       }
       if (!made) {
         this.opts.log(`Game switch snapshot of ${target.name} (${target.engine}) was not made`);
-        this.failed.set(id, { stamp, at: Date.now() });
+        this.failed.set(id, { stamp, at: this.now() });
         continue;
       }
       this.failed.delete(id);

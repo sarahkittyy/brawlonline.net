@@ -134,12 +134,12 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   (QUEUE_PAIRED) with the character placed. Qt Dolphin and NoGUI; the window title and Discord activity follow.
 - No snapshot: the loading card and a boot of that game in the open window.
 - **Built (2026-12-08, Dolphin and the shared core; tested with two Dolphins and mm):**
-  - Snapshots are made by the player's own Dolphin, not a separate maker (the release has no DolphinNoGUI): the
-    first time a build sits idle at its menus for 2 s outside any session (GameBridge -> Engine::AtMenus ->
-    Online/GameSwitch AtMenus), State::SaveAs into `<User>/Online/game-switch/<engine>/<key>.sav`, with
-    `<key>.json`: the fingerprint (the engine and its version, the key, the SD card's size and time, the Brawl
-    save's newest time) and the launcher-Play counter of then (`directSeq`). A build never run in this Dolphin has
-    none: the fallback. Where they go, whether one is current, the counter and the card are the shared core's
+  - Snapshots are made by the player's own Dolphin, not a separate maker (the release has no DolphinNoGUI): the first
+    time a build sits idle at its menus for 2 s outside any session (GameBridge -> Engine::AtMenus ->
+    Online/GameSwitch AtMenus), State::SaveAs into `<User>/Online/game-switch/<engine>/<key>.sav`, with `<key>.json`:
+    the fingerprint (the engine and its version, the key, the SD card's size and time, the Brawl save as a snapshot
+    holds it: below) and the launcher-Play counter of then (`directSeq`). A build never run in this Dolphin has none:
+    the fallback. Where they go, whether one is current, the counter and the card are the shared core's
     (Online/GameSwitchKept), so the recomp keeps its own the same way (4.7).
   - `playIn` (Matchmaking): the search ends first (the game leaves its training room for its CSS, which the
     recomp's switch needs), then the list's entry for that key (its card and boot file) -> Engine::SwitchGame ->
@@ -201,21 +201,35 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     the paired Play. That game's Dolphin then keeps its snapshot at its menus for next time.
   - Not done: the hand-off switching an open Dolphin of another game to the Launch menu's game (it still says
     "Close <game> first"), the games' pictures in the queue box.
-- **Snapshots made ahead (built 2026-12-08, dolphin/snapshot_makers.ts).** A minute after the launcher starts and
-  every 30 s after, while no game, replay, render or Brawlback match runs: Project+ and each installed mod that
-  plays online (their cards set up as Play does: the plugin added, a mod's online copy made the first time) get a
-  snapshot each, one at a time, at below-normal priority. The maker is the netplay Dolphin itself, hidden: `-b
-  --render` (no window at all), `-v Null`, unthrottled, no sound, no controllers, no Bluetooth, no Discord, card
-  writes off, with a User folder of its own (`<netplay>/snapshot-maker/User`: the player's Dolphin.ini, GFX.ini,
-  Logger.ini and GameSettings, a copy of the NAND without its big files) and no Online/user.json, so it never signs
-  in as the player. BRAWL_ONLINE_SNAPSHOT_MAKER names the player's Brawl save: core GameSwitchKept puts it in the
-  fingerprint (the maker plays a copy) and stops the game once the snapshot is kept; the launcher moves the .sav,
-  then the .json, into the player's `Online/game-switch/dolphin/`. Any launch stops a maker first (the launch gate).
-  A snapshot is made again when what went into it changes (launcher record `game-switch/made.json`: the engine's
-  file, the card and boot file, Dolphin.ini and GFX.ini, the Brawl save's newest time); one that failed waits an
-  hour for the same inputs. Measured: Cobalt's from start to exit 5.2 s with the Qt Dolphin (2.6 s of game in
-  NoGUI). Tests: snapshot_makers.test.ts (5); test_a_snapshot_made_ahead_switches (a signed-out Null-video maker's
-  Cobalt snapshot, then A on Project+ switches to it in place and plays the match). EmissaryRecomp's makers: §4.7.
+- **Snapshots made ahead (built 2026-12-08, dolphin/snapshot_makers.ts).** Checked every 30 s; a maker starts once no
+  game, replay, render or Brawlback match has run for 2 minutes (and 3 minutes after the launcher starts): Project+
+  and each installed mod that plays online (their cards set up as Play does: the plugin added, a mod's online copy
+  made the first time) get a snapshot each, one at a time, at below-normal priority. The maker is the netplay Dolphin
+  itself, hidden: `-b --render` (no window at all), `-v Null`, unthrottled, no sound, no controllers, no Bluetooth, no
+  Discord, card writes off, with a User folder of its own (`<netplay>/snapshot-maker/User`: the player's Dolphin.ini,
+  GFX.ini, Logger.ini and GameSettings, a copy of the NAND without its big files) and no Online/user.json, so it never
+  signs in as the player. BRAWL_ONLINE_SNAPSHOT_MAKER names the player's Brawl save: core GameSwitchKept puts it in
+  the fingerprint (the maker plays a copy) and stops the game once the snapshot is kept; the launcher moves the .sav,
+  then the .json, into the player's `Online/game-switch/dolphin/`. Any launch stops a maker first (the launch gate). A
+  snapshot is made again when what went into it changes (launcher record `game-switch/made.json`: the engine's file,
+  the card and boot file, Dolphin.ini and GFX.ini, the Brawl save as below); one that failed waits an hour for the
+  same inputs, and no snapshot is made more often than every 10 minutes, whatever changes. Each maker's start, end and
+  failure is a warning in the launcher's log, which a bug report sends. **The save in the fingerprint (2026-12-09).**
+  Core `GameSwitchKept` SaveStamp and the launcher's `saveStamp` reckon the save the same way: `autosv0/1.bin` by
+  their bytes without those every session writes (the record's counters 0x2A0..0x320, play time 0x7F0..0x810, the
+  Versus rules and items the online games set 0x81C..0x82C, and from 0xC660 the padding, zeros from Dolphin and 0xCC
+  from EmissaryRecomp, and the checksum); the folder's other files by size and time. Until then the save folder's
+  newest time counted. Brawl writes the save at every return to the main menu and as the game closes, so nearly every
+  game made every snapshot stale: the made-ahead ones could not be used for the rest of that session, and the launcher
+  made them all again once the game closed, one hidden Dolphin after the other (bug report #538 and a Discord report:
+  Dolphin starting and quitting over and over, with no window). Measured on a player's save: two sessions of online
+  games apart (vBrawl, Cobalt), only those bytes differed. What is left out may be older in a snapshot than on disk,
+  and Brawl writes it back from the snapshot's memory: a switched game can set the boot count and play time back by
+  the sessions since its snapshot was made. An EmissaryRecomp whose core is from before (no `saveContent` marker) is
+  still reckoned by the save's newest time. Measured: Cobalt's from start to exit 5.2 s with the Qt Dolphin (2.6 s of
+  game in NoGUI). Tests: snapshot_makers.test.ts (12); test_a_snapshot_made_ahead_switches (a signed-out Null-video
+  maker's Cobalt snapshot, then A on Project+ switches to it in place and plays the match). EmissaryRecomp's makers:
+  §4.7.
 
 ### 4.5 Plugin
 
@@ -381,6 +395,7 @@ hits, with a few ms of shake.
 
 - **Saves and settings in a snapshot:** a snapshot holds the save the build read at its boot (rules, names, unlocks).
   It must be made again when the NAND save or the player's settings change, or the switched game plays old ones.
+  Not for what every session writes (4.4, the save in the fingerprint).
 - **Mods with a different NAND** (a build's own save store, Other Games): not this path; the online Dolphin's builds
   share the netplay User folder's NAND. The switch does not change the NAND root.
 - **Builds with Dolphin-side codes** (SD-only mods' CardCodes) are not online plugin games today; they would need the

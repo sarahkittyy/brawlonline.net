@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <utility>
+#include <vector>
 
 #include <fmt/format.h>
 #include <picojson.h>
@@ -74,19 +76,53 @@ std::string Stamp(const std::string& path)
   return fmt::format("{}@{}", size, ec ? 0 : time.time_since_epoch().count());
 }
 
-// The newest change in the save folder: a snapshot holds the save the game read at its boot.
+// What of the Brawl save a snapshot holds (it holds the save the game read at its boot), as the launcher reckons it
+// too (snapshot_makers.ts saveStamp). autosv0/1.bin by their bytes, without those every session changes: the record's
+// counters (0x2A0..0x320: the boots, play time), the play time at 0x7F0..0x810, the Versus rules and items the online
+// games set (0x81C..0x82C, the record's menu data), and from 0xC660 the padding (zeros from Dolphin, 0xCC from
+// EmissaryRecomp) and the checksum after it. Name tags, controls, options,
+// trophies and unlocks count. The save's other files (Subspace, the album) by size and time. Until 2026-12-09 the
+// newest time of any file counted: a session's save, written at every return to the main menu and at the game's
+// close, made every snapshot stale, and the launcher made them all again after almost every game (bug reports #538
+// and Discord: hidden Dolphins starting one after the other once a game closed).
+constexpr std::pair<size_t, size_t> SAVE_SESSION_BYTES[] = {
+    {0x2A0, 0x320}, {0x7F0, 0x810}, {0x81C, 0x82C}, {0xC660, ~size_t{0}}};
+
 std::string SaveStamp(const std::string& dir)
 {
   std::error_code ec;
-  long long newest = 0;
+  std::vector<std::filesystem::path> files;
   for (const auto& e : std::filesystem::directory_iterator(StringToPath(dir), ec))
+    files.push_back(e.path());
+  std::sort(files.begin(), files.end());
+  u64 hash = 0xcbf29ce484222325ULL;  // FNV-1a
+  const auto mix = [&hash](const void* data, size_t size) {
+    for (size_t i = 0; i < size; ++i)
+    {
+      hash ^= static_cast<const u8*>(data)[i];
+      hash *= 0x100000001b3ULL;
+    }
+  };
+  for (const auto& file : files)
   {
-    std::error_code ec2;
-    const auto t = e.last_write_time(ec2);
-    if (!ec2)
-      newest = std::max<long long>(newest, t.time_since_epoch().count());
+    const std::string name = PathToString(file.filename());
+    mix(name.data(), name.size() + 1);
+    std::string bytes;
+    if (name == "autosv0.bin" || name == "autosv1.bin")
+    {
+      if (!File::ReadFileToString(PathToString(file), bytes))
+        bytes = "unread";
+      for (const auto& [from, to] : SAVE_SESSION_BYTES)
+        for (size_t i = from; i < std::min(to, bytes.size()); ++i)
+          bytes[i] = 0;
+    }
+    else
+    {
+      bytes = Stamp(PathToString(file));
+    }
+    mix(bytes.data(), bytes.size());
   }
-  return fmt::format("{}", newest);
+  return fmt::format("save content {:016x}", hash);
 }
 
 // BRAWL_ONLINE_SNAPSHOT_MAKER: the player's save folder (a snapshot maker, Maker()), or none.

@@ -4,7 +4,14 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { SnapshotTarget } from "./snapshot_makers";
-import { orderSnapshotTargets, snapshotKeyFile, SnapshotMakers } from "./snapshot_makers";
+import {
+  orderSnapshotTargets,
+  saveStamp,
+  SNAPSHOT_IDLE_MS,
+  SNAPSHOT_REMAKE_MS,
+  snapshotKeyFile,
+  SnapshotMakers,
+} from "./snapshot_makers";
 
 const COBALT: SnapshotTarget = {
   engine: "dolphin",
@@ -23,7 +30,19 @@ describe("game switch snapshots made ahead", () => {
     await fs.promises.rm(dir, { recursive: true, force: true });
   });
 
-  function makers(state: { busy: boolean; inputs: string; made: string[]; ok: boolean; hold?: boolean }) {
+  type State = {
+    busy: boolean;
+    inputs: string;
+    made: string[];
+    ok: boolean;
+    hold?: boolean;
+    /** The clock (ms). */
+    now?: number;
+    /** SNAPSHOT_IDLE_MS's stand-in: none unless given. */
+    idleMs?: number;
+  };
+
+  function makers(state: State) {
     const sav = (t: SnapshotTarget) => path.join(dir, t.engine, `${snapshotKeyFile(t.key)}.sav`);
     return new SnapshotMakers({
       busy: () => state.busy,
@@ -45,6 +64,8 @@ describe("game switch snapshots made ahead", () => {
       },
       recordFile: () => path.join(dir, "made.json"),
       log: () => undefined,
+      idleMs: state.idleMs ?? 0,
+      now: () => state.now ?? 0,
     });
   }
 
@@ -58,24 +79,70 @@ describe("game switch snapshots made ahead", () => {
   });
 
   it("makes a missing snapshot once, and again when what went into it changes", async () => {
-    const state = { busy: false, inputs: "save 1", made: [] as string[], ok: true };
+    const state: State = { busy: false, inputs: "save 1", made: [], ok: true, now: 0 };
     const m = makers(state);
     await pass(m);
     await pass(m);
     expect(state.made).toEqual([COBALT.key]);
     state.inputs = "save 2";
+    state.now = SNAPSHOT_REMAKE_MS;
     await pass(m);
     expect(state.made).toEqual([COBALT.key, COBALT.key]);
   });
 
+  it("makes one snapshot at most every ten minutes, whatever keeps changing", async () => {
+    const state: State = { busy: false, inputs: "save 1", made: [], ok: true, now: 0 };
+    const m = makers(state);
+    await pass(m);
+    state.inputs = "save 2";
+    state.now = SNAPSHOT_REMAKE_MS - 1;
+    await pass(m);
+    expect(state.made).toEqual([COBALT.key]);
+    // A failed one too, its inputs changed meanwhile.
+    state.ok = false;
+    state.now = SNAPSHOT_REMAKE_MS;
+    await pass(m);
+    state.inputs = "save 3";
+    state.now = 2 * SNAPSHOT_REMAKE_MS - 1;
+    await pass(m);
+    expect(state.made).toEqual([COBALT.key, COBALT.key]);
+    state.now = 2 * SNAPSHOT_REMAKE_MS;
+    await pass(m);
+    expect(state.made).toEqual([COBALT.key, COBALT.key, COBALT.key]);
+  });
+
+  it("waits two minutes after a game before a maker starts", async () => {
+    // The launcher opened at 0.
+    const state: State = { busy: false, inputs: "x", made: [], ok: true, now: 0, idleMs: SNAPSHOT_IDLE_MS };
+    const m = makers(state);
+    state.now = SNAPSHOT_IDLE_MS - 1;
+    m.kick();
+    await m.stop();
+    expect(state.made).toEqual([]);
+    // A game ran until 10 s later; a launch (stop) counts as one too.
+    state.now = SNAPSHOT_IDLE_MS;
+    state.busy = true;
+    m.kick();
+    state.now += 10_000;
+    m.kick();
+    state.busy = false;
+    state.now += SNAPSHOT_IDLE_MS - 1;
+    m.kick();
+    expect(state.made).toEqual([]);
+    state.now += 1;
+    m.kick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(state.made).toEqual([COBALT.key]);
+  });
+
   it("makes nothing while a game runs", async () => {
-    const state = { busy: true, inputs: "x", made: [] as string[], ok: true };
+    const state: State = { busy: true, inputs: "x", made: [], ok: true };
     await pass(makers(state));
     expect(state.made).toEqual([]);
   });
 
   it("does not try a failed one again for the same inputs", async () => {
-    const state = { busy: false, inputs: "x", made: [] as string[], ok: false };
+    const state: State = { busy: false, inputs: "x", made: [], ok: false };
     const m = makers(state);
     await pass(m);
     await pass(m);
@@ -83,7 +150,7 @@ describe("game switch snapshots made ahead", () => {
   });
 
   it("stops the maker running when a game starts", async () => {
-    const state = { busy: false, inputs: "x", made: [] as string[], ok: true, hold: true };
+    const state: State = { busy: false, inputs: "x", made: [], ok: true, hold: true };
     const m = makers(state);
     m.kick();
     for (let i = 0; i < 50 && state.made.length === 0; i++) {
@@ -92,6 +159,52 @@ describe("game switch snapshots made ahead", () => {
     await m.stop();
     expect(state.made).toEqual([COBALT.key]);
     expect(fs.existsSync(path.join(dir, "made.json"))).toBe(false);
+  });
+});
+
+describe("the Brawl save as a snapshot holds it", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "snapshot-save-"));
+  });
+  afterEach(async () => {
+    await fs.promises.rm(dir, { recursive: true, force: true });
+  });
+
+  async function save(edit: (b: Buffer) => void = () => undefined) {
+    const b = Buffer.alloc(0xc680, 0x11);
+    edit(b);
+    await fs.promises.writeFile(path.join(dir, "autosv0.bin"), b);
+    await fs.promises.writeFile(path.join(dir, "autosv1.bin"), b);
+    return saveStamp(dir);
+  }
+
+  it("stays the same over what a session writes: counters, play time, online rules, padding, the checksum", async () => {
+    await fs.promises.writeFile(path.join(dir, "collect.vff"), "album");
+    const before = await save();
+    const same = await save((b) => {
+      b.writeUInt32BE(0x398, 0x2bc); // the boots
+      b.writeUInt32BE(0x3b673, 0x2dc);
+      b.writeUInt32BE(0x7c604, 0x800); // play time
+      b[0x821] = 6; // the rules an online game set
+      b.fill(0xcc, 0xc660, 0xc67c); // EmissaryRecomp's padding
+      b.writeUInt32BE(0xf6f95114, 0xc67c); // the checksum
+    });
+    expect(same).toBe(before);
+  });
+
+  it("changes with a name tag, an option or the save's other files", async () => {
+    await fs.promises.writeFile(path.join(dir, "collect.vff"), "album");
+    const before = await save();
+    expect(await save((b) => b.write("ｋ", 0x44b0, "utf16le"))).not.toBe(before);
+    expect(await save((b) => (b[0x82c] = 0))).not.toBe(before); // a pad's rumble
+    expect(await save()).toBe(before);
+    await fs.promises.writeFile(path.join(dir, "collect.vff"), "album 2");
+    expect(await save()).not.toBe(before);
+  });
+
+  it("is none without a save", async () => {
+    expect(await saveStamp(path.join(dir, "nothing"))).toBe("none");
   });
 });
 

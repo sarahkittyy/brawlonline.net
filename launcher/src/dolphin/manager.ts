@@ -157,6 +157,7 @@ import {
   fileStamp,
   folderStamp,
   orderSnapshotTargets,
+  saveStamp,
   SNAPSHOT_MAKER_TIMEOUT_MS,
   snapshotKeyFile,
   SnapshotMakers,
@@ -1874,7 +1875,8 @@ export class DolphinManager {
           ? this._makeEmissarySnapshot(target, signal)
           : this._makeDolphinSnapshot(target, signal),
       recordFile: () => path.join(dir(), "made.json"),
-      log: (message) => log.info(message),
+      // In the log a bug report sends (warnings): when makers ran and how they ended.
+      log: (message) => log.warn(message),
     });
     this.snapshotMakers.start();
     setInterval(() => void this._snapshotRequest().catch((err) => log.error(err)), 500);
@@ -1997,18 +1999,23 @@ export class DolphinManager {
     }
   }
 
-  /** What else goes into a snapshot: the engine, its settings and the Brawl save. */
+  /**
+   * What else goes into a snapshot: the engine, its settings and the Brawl save, the save as the engine reckons it
+   * (saveStamp; an EmissaryRecomp from before it, by the save's newest time).
+   */
   private async _snapshotInputs(target: SnapshotTarget): Promise<string[]> {
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     const config = path.join(installation.userFolder, "Config");
     const emissaryExe = target.engine === "emissary" ? await this.emissary?.()?.engine() : null;
+    const save = brawlSaveDir(await installation.nandRoot());
+    const byContent = target.engine === "dolphin" || ((await this.emissary?.()?.savesByContent()) ?? false);
     return [
       target.engine === "emissary"
         ? await fileStamp(emissaryExe ?? "")
         : await fileStamp(await installation.findDolphinExecutable()),
       await contentStamp(path.join(config, "Dolphin.ini")),
       await contentStamp(path.join(config, "GFX.ini")),
-      await folderStamp(brawlSaveDir(await installation.nandRoot())),
+      byContent ? await saveStamp(save) : await folderStamp(save),
     ];
   }
 
@@ -2098,8 +2105,16 @@ export class DolphinManager {
         done(false);
       }, SNAPSHOT_MAKER_TIMEOUT_MS);
       signal.addEventListener("abort", onAbort);
-      child.once("exit", (code) => done(code === 0));
-      child.once("error", () => done(false));
+      child.once("exit", (code, sig) => {
+        if (code !== 0 && !signal.aborted) {
+          log.warn(`The game switch snapshot maker of ${target.name} quit with ${code ?? sig}`);
+        }
+        done(code === 0);
+      });
+      child.once("error", (err) => {
+        log.warn(`The game switch snapshot maker of ${target.name} did not start: ${err.message}`);
+        done(false);
+      });
     });
     if (!exited || signal.aborted) {
       return false;
@@ -2107,6 +2122,7 @@ export class DolphinManager {
     const made = path.join(user, "Online", "game-switch", "dolphin", snapshotKeyFile(target.key));
     const dest = path.join(installation.userFolder, "Online", "game-switch", "dolphin", snapshotKeyFile(target.key));
     if (!existsSync(`${made}.sav`) || !existsSync(`${made}.json`)) {
+      log.warn(`The game switch snapshot maker of ${target.name} quit without keeping ${snapshotKeyFile(target.key)}`);
       return false;
     }
     await mkdir(path.dirname(dest), { recursive: true });
