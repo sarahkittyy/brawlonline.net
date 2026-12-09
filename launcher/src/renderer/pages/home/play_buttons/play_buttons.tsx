@@ -164,22 +164,32 @@ export const PlayButtons = React.memo(function PlayButtons({
   };
 
   /**
-   * A row's lone game other than Project+: its players in a match in that mode, "X in game" (later board cards,
-   * 2026-12-08; not its searchers); null while mm's counts are unknown. Undefined: not such a row (P+'s ETA, or the
-   * pictures).
+   * A row's lone game other than Project+, searching and in a match in that mode (later board cards, 2026-12-08);
+   * null while mm's counts are unknown. Undefined: not such a row (P+'s ETA or counts, or the pictures).
    */
-  const rowInGame = (queue: QueueTarget): number | null | undefined => {
+  const rowLone = (queue: QueueTarget): { queue: number; playing: number } | null | undefined => {
     const list = all(queue);
     if (!games || list.length !== 1 || list[0].item.pplus) {
       return undefined;
     }
     const g = list[0];
     if (!g.caps.online) {
-      return g.item.inGame;
+      return { queue: g.item.inQueue, playing: g.item.inGame };
     }
-    return byGame ? byGame[g.caps.online.id]?.playing[fieldOf(queue)] ?? 0 : null;
+    if (!byGame) {
+      return null;
+    }
+    const c = byGame[g.caps.online.id];
+    const field = fieldOf(queue);
+    return { queue: c?.queues[field] ?? 0, playing: c?.playing[field] ?? 0 };
   };
-  const twosLone = rowInGame(QUEUE_TWOS);
+  /** Unranked's and Ranked's lone game: its players in a match alone, "X in game" (not its searchers). */
+  const rowInGame = (queue: QueueTarget): number | null | undefined => {
+    const lone = rowLone(queue);
+    return lone === undefined ? undefined : lone?.playing ?? null;
+  };
+  /** 2v2's lone game: "X in queue · Y in game", as Project+'s. */
+  const twosLone = rowLone(QUEUE_TWOS);
 
   const known = uid && !query.isError;
   // With the ticked games known, 2v2's counts are Project+'s own where mm says each game's (`byGame.pplus`); else
@@ -205,16 +215,14 @@ export const PlayButtons = React.memo(function PlayButtons({
         inGame={games ? { unranked: rowInGame("unranked"), ranked: rowInGame(QUEUE_RANKED) } : undefined}
         noEta={games ? { unranked: !hasPplus("unranked"), ranked: !hasPplus(QUEUE_RANKED) } : undefined}
         twosCount={
-          twosLone !== undefined
-            ? twosLone ?? undefined
-            : games && !hasPplus(QUEUE_TWOS)
+          games && twosLone === undefined && !hasPplus(QUEUE_TWOS)
             ? all(QUEUE_TWOS).reduce((n, g) => n + playersIn(g, QUEUE_TWOS), 0)
             : undefined
         }
-        // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown. A lone game's count while
+        // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown. A lone game's counts while
         // unknown: neither (the space kept).
-        twosQueue={twosLone === undefined && queues ? queues.twos ?? 0 : undefined}
-        twosPlaying={twosLone === undefined ? playing?.twos : undefined}
+        twosQueue={twosLone !== undefined ? twosLone?.queue : queues ? queues.twos ?? 0 : undefined}
+        twosPlaying={twosLone !== undefined ? twosLone?.playing : playing?.twos}
         etas={known ? query.data?.queueEta : undefined}
         starting={starting}
         brawlback={

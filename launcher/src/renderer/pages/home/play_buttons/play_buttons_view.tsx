@@ -34,7 +34,7 @@ export type PlayButtonsViewProps = {
   games?: { unranked?: readonly RowGame[]; ranked?: readonly RowGame[]; twos?: readonly RowGame[] };
   /**
    * A row whose one ticked game is not Project+: that game's players in a match, "X in game", in place of the ETA (not
-   * its searchers); null while unknown (the space kept). 2v2's lone game gives its number as twosCount.
+   * its searchers); null while unknown (the space kept). 2v2's lone game gives its counts as twosQueue / twosPlaying.
    */
   inGame?: { unranked?: number | null; ranked?: number | null };
   /**
@@ -43,8 +43,8 @@ export type PlayButtonsViewProps = {
    */
   noEta?: { unranked?: boolean; ranked?: boolean };
   /**
-   * 2v2's players as one number ("X in game") when Project+ is not among its ticked games (a lone game: its players in
-   * a match); absent: twosQueue / twosPlaying (Project+'s).
+   * 2v2's players as one number ("X in game") when two or more ticked games have it, none of them Project+; absent:
+   * twosQueue / twosPlaying (Project+'s, or the lone game's).
    */
   twosCount?: number;
   /** Players searching 2v2 (`GET /v1/rooms` `queues.twos`); absent while unknown (logged out, the list not read yet). */
@@ -75,7 +75,8 @@ export type PlayButtonsViewProps = {
  * Project+ alone (board card, 2026-12-08): Unranked and Ranked keep Project+'s ETA while it is ticked, and a row of
  * two or more games has their pictures after it, every game but P+ with its players in that mode as a badge. A row of
  * one game other than P+ has that game's players in a match, "X in game", in place of the ETA (later board cards,
- * 2026-12-08); 2v2 always has its count (Project+'s, the lone game's "X in game", else every ticked game's together).
+ * 2026-12-08); 2v2 always has its count ("X in queue · Y in game", Project+'s or the lone game's, else every ticked
+ * game's together).
  *
  * Brawlback crossplay (docs/design/brawlback-crossplay.md): Brawlback's logo is a small button after Unranked's ETA,
  * crossed out while Unranked does not search Brawlback: the one thing of Brawlback's here. A player without a

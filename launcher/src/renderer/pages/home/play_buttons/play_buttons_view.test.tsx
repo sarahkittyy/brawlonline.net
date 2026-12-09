@@ -105,20 +105,21 @@ describe("PlayButtonsView with several games ticked", () => {
     expect(queryByTestId("play-twos-games")).toBeNull();
   });
 
-  it("says a lone game's players in a match beside each row, not its searchers, with no pictures", () => {
+  it("says a lone game's players in a match beside Unranked and Ranked, 2v2 its counts, with no pictures", () => {
     const { container, getByTestId, queryByTestId } = render(
       <PlayButtonsView
         etas={{ unranked: 28, ranked: 105 }}
         games={{}}
         inGame={{ unranked: 4, ranked: 2 }}
         noEta={{ unranked: true, ranked: true }}
-        twosCount={6}
+        twosQueue={1}
+        twosPlaying={6}
         onPlay={vi.fn()}
       />,
     );
     expect(getByTestId("play-unranked-count").textContent).toBe("4 in game");
     expect(getByTestId("play-ranked-count").textContent).toBe("2 in game");
-    expect(getByTestId("play-twos-count").textContent).toBe("6 in game");
+    expect(getByTestId("play-twos-count").textContent).toBe("1 in queue · 6 in game");
     expect(queryByTestId("play-unranked-eta")).toBeNull();
     expect(queryByTestId("play-ranked-eta")).toBeNull();
     expect(container.querySelector("[data-game]")).toBeNull();
