@@ -101,11 +101,11 @@ describe("what a game can do", () => {
     expect(gameCaps(pplus)).toMatchObject({ unranked: true, ranked: true, twos: true, rooms: "pplus" });
     expect(chipLabel(pplus)).toBe("Project+");
 
-    // The catalog's REX and Cobalt X are mm's rex-0.5 and cobalt-1.34: every mode (the table's `modes`).
+    // The catalog's REX and Cobalt X are mm's rex-0.5 and cobalt-1.35: every mode (the table's `modes`).
     expect(onlineGameOf(catalog("rex"))?.id).toBe("rex-0.5");
     expect(gameCaps(catalog("cobalt-x"))).toMatchObject({ unranked: true, ranked: true, twos: true, rooms: "pplus" });
     // The server's `gameModes` are each game's switch: a mode it turned off is not there.
-    expect(gameCaps(catalog("cobalt-x"), { "cobalt-1.34": ["unranked", "direct"] })).toMatchObject({
+    expect(gameCaps(catalog("cobalt-x"), { "cobalt-1.35": ["unranked", "direct"] })).toMatchObject({
       unranked: true,
       ranked: false,
       twos: false,

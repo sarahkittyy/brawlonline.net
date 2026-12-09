@@ -111,13 +111,14 @@ describe("LeaderboardPage own row", () => {
 describe("LeaderboardPage per game", () => {
   it("shows the leaderboard of the game the client is switched to (the logo's menu), named under the title", async () => {
     const { useOnlineGameStore } = await import("@/lib/hooks/use_online_game");
-    useOnlineGameStore.setState({ id: "cobalt-1.34" });
+    useOnlineGameStore.setState({ id: "cobalt-1.35" });
     try {
       fetchLeaderboard.mockClear();
       const { container } = renderPage();
       await waitFor(() => expect(names(container)).toEqual(["ann", "bob", "annie"]));
+      // Its ladder is its first release's (mm's `ladder`).
       expect(fetchLeaderboard).toHaveBeenCalledWith(undefined, undefined, "cobalt-1.34");
-      expect(container.querySelector("[data-testid=leaderboard-subtitle]")?.textContent).toContain("Cobalt 1.34");
+      expect(container.querySelector("[data-testid=leaderboard-subtitle]")?.textContent).toContain("Cobalt 1.35");
     } finally {
       useOnlineGameStore.setState({ id: "pplus" });
     }

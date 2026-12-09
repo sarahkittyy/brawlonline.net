@@ -282,11 +282,24 @@ const VBRAWL: StageRow[] = [
 
 const rows = (list: StageRow[]): readonly StageInfo[] => list.map(([id, name, icon]) => ({ id, name, icon }));
 
+/**
+ * Cobalt 1.35 (2026-12-08): 1.34's stage select (its SwitchFF.rss is the same) with two stages renamed in their name
+ * images: 0x29 Mementos is "Entrance" (new icon, the same stage files), and 0x52 Venom is "Velvet Room" (a new stage
+ * in that slot: stageslot/52.asl names Velvet where it named Venom and Venom_R).
+ */
+const COBALT_1_35: StageRow[] = COBALT.map(([id, name, icon]): StageRow => {
+  if (id === 0x29) {
+    return [id, "Entrance", icon];
+  }
+  return id === 0x52 ? [id, "Velvet Room", icon] : [id, name, icon];
+});
+
 /** The games whose stage select is known, by mm's id (server/config/games.json). */
 const TABLES: Record<string, readonly StageInfo[]> = {
   [PPLUS_ONLINE_GAME]: PPLUS_STAGES,
   "pex-1.8": PPLUS_STAGES,
   "cobalt-1.34": rows(COBALT),
+  "cobalt-1.35": rows(COBALT_1_35),
   "rex-0.5": rows(REX),
   "rex-raturdays-1.2.0": rows(RATURDAYS),
   "vbrawl-v4": rows(VBRAWL),

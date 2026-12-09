@@ -927,6 +927,9 @@ def publish(args) -> None:
         entry["tagline"] = args.tagline
     if previous and "art" in previous and "art" not in entry:
         entry["art"] = previous["art"]
+    # The makers' save is the game's, not a release's (`games.py save`): a new release starts from it too.
+    if previous and "save" in previous:
+        entry["save"] = previous["save"]
     games = [g for g in catalog["games"] if g["id"] != args.id]
     position = catalog["games"].index(previous) if previous else len(games)
     games.insert(position, entry)

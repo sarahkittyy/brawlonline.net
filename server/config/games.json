@@ -13,12 +13,57 @@
       "modes": ["direct", "unranked", "teams", "twos"]
     },
     {
+      "id": "cobalt-1.35",
+      "name": "Cobalt 1.35",
+      "onlineName": "Cobalt Online",
+      "themeColor": "#058eaf",
+      "catalogId": "cobalt-x",
+      "folder": "Cobalt",
+      "codes": ["ddf5a650825fa98d7a81d83351f091aa", "76f206408cd31b2404112978161fe302"],
+      "ladder": "cobalt-1.34",
+      "layout": {
+        "sssLine": [220, -137, 540, -177, 0.8],
+        "cardPlates": [-22.6, 14.5, 4.3],
+        "cssBar": [-318, 330, 158, 378, -640, -395, 0, -905, -690, 95, -905, -690, 170, 1.0],
+        "cssText": [255, 255, 255, 1, 0]
+      },
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"],
+      "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82],
+      "starters": [25, 33, 1, 46, 4],
+      "counterpicks": [9, 35, 12, 2, 30],
+      "rulesets": {
+        "ranked": {
+          "stages": [9, 35, 12, 2, 30, 25, 33, 1, 46, 4],
+          "starters": [25, 33, 1, 46, 4],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+        },
+        "direct": {
+          "stages": [25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": false}
+        },
+        "unranked": {
+          "stages": [25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+        },
+        "twos": {
+          "stages": [25, 33, 1, 46, 4, 9, 35, 12, 2, 30],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
+        }
+      }
+    },
+    {
       "id": "cobalt-1.34",
       "name": "Cobalt 1.34",
       "onlineName": "Cobalt Online",
       "themeColor": "#058eaf",
       "catalogId": "cobalt-x",
       "folder": "Cobalt",
+      "retired": true,
+      "catalogRelease": "1.34",
       "codes": ["fe22b89a8cf4cdaac89bc39227111c9f", "ee8a6422b0cd2077861a51574b09e742"],
       "layout": {
         "sssLine": [220, -137, 540, -177, 0.8],

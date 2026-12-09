@@ -100,8 +100,8 @@ STARTERS = [0x01, 0x04, 0x09, 0x21, 0x2E]
 COUNTERPICKS = [0x0C, 0x1F, 0x23, 0x2D]
 OTHER_STAGES = [0x02, 0x13, 0x2A, 0x1D, 0x0D, 0x2F, 0x29, 0x0E, 0x30, 0x2C]
 # The mods some fake matches and rulesets are of (mm's ids, server/config/games.json), so the launcher's per-game
-# parts show on staging: Match history's "Cobalt 1.34 - Unranked" row, a mod's stages, a mod's published rulesets.
-MOD_GAMES = ["cobalt-1.34", "rex-0.5", "vbrawl-v4"]
+# parts show on staging: Match history's "Cobalt 1.35 - Unranked" row, a mod's stages, a mod's published rulesets.
+MOD_GAMES = ["cobalt-1.35", "rex-0.5", "vbrawl-v4"]
 GAMES_JSON = staging.ROOT / "server" / "config" / "games.json"
 
 
@@ -249,7 +249,7 @@ RULESETS = {
     "catfight": ("Ferrum", {"name": "Catfight BO5", "bestOf": 5, "strikes": [1, 2, 1], "bans": 1, "dsr": True}),
     "doubles": ("mintleaf", {"name": "Friday Doubles", "bestOf": 3, "strikes": [1, 2, 1], "dsr": True}),
     # A mod's: `game` is its id, and publish_rulesets gives it the game's own starters and counterpicks.
-    "cobalt": ("Marlo", {"name": "Cobalt Weekly", "game": "cobalt-1.34", "bestOf": 3, "strikes": [1, 2, 1],
+    "cobalt": ("Marlo", {"name": "Cobalt Weekly", "game": "cobalt-1.35", "bestOf": 3, "strikes": [1, 2, 1],
                          "dsr": True}),
     "rex": ("Knuckles", {"name": "REX Saturdays", "game": "rex-0.5", "bestOf": 0, "stageChoice": "loser-picks-list"}),
     "vbrawl": ("Pixel", {"name": "vBrawl Classic", "game": "vbrawl-v4", "bestOf": 3, "strikes": [1, 2, 1]}),

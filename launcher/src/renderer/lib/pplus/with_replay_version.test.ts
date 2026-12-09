@@ -6,12 +6,12 @@ import { withRenderVersion, withReplayVersion } from "./with_replay_version";
 
 const cobalt: ReplayPlayResult = {
   status: "unplayable",
-  release: "Cobalt 1.34",
+  release: "Cobalt 1.35",
   current: "3.2.1",
   mod: true,
-  game: "cobalt-1.34",
+  game: "cobalt-1.35",
 };
-const playing: ReplayPlayResult = { status: "playing", release: "mod:cobalt-1.34", skipped: 0 };
+const playing: ReplayPlayResult = { status: "playing", release: "mod:cobalt-1.35", skipped: 0 };
 
 /** Answers the dialog's next question with `answer`, and records what it showed. */
 function answerDialog(answers: string[], shown: unknown[]) {
@@ -27,12 +27,17 @@ function answerDialog(answers: string[], shown: unknown[]) {
 
 describe("a replay of a mod that isn't on this PC (card 1298)", () => {
   const install = vi.fn();
+  const installRelease = vi.fn();
   let unsubscribe: () => void = () => undefined;
 
   beforeEach(() => {
     install.mockReset();
     install.mockResolvedValue({ games: [] });
-    (window as any).electron = { games: { install, getState: vi.fn().mockResolvedValue({ games: [] }) } };
+    installRelease.mockReset();
+    installRelease.mockResolvedValue({ games: [] });
+    (window as any).electron = {
+      games: { install, installRelease, getState: vi.fn().mockResolvedValue({ games: [] }) },
+    };
   });
   afterEach(() => {
     unsubscribe();
@@ -51,6 +56,20 @@ describe("a replay of a mod that isn't on this PC (card 1298)", () => {
     expect(install).toHaveBeenCalledWith("cobalt-x");
     expect(calls).toEqual(["auto", "auto"]);
     expect(result).toEqual(playing);
+  });
+
+  it("gets an older release the catalog keeps for a replay played on it (a retired entry of mm's table)", async () => {
+    const shown: any[] = [];
+    unsubscribe = answerDialog(["download"], shown);
+    const calls: ReplayPlayChoice[] = [];
+    const older: ReplayPlayResult = { ...cobalt, release: "Cobalt 1.34", game: "cobalt-1.34" };
+    await withReplayVersion(async (choice) => {
+      calls.push(choice);
+      return calls.length === 1 ? older : playing;
+    });
+    expect(shown[0]).toMatchObject({ kind: "unplayable", mod: true, download: true });
+    expect(installRelease).toHaveBeenCalledWith("cobalt-x", "1.34", "replay");
+    expect(install).not.toHaveBeenCalled();
   });
 
   it("offers the download once: another release of the mod stays unplayable", async () => {

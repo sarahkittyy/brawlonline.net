@@ -30,7 +30,7 @@ pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu]
 TEST = "search-games"
 GAMES = [
     {"key": "Project+:bc298983bc1e2e55afc2156e77069341", "name": "Project+"},
-    {"key": "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f", "name": "Cobalt X"},
+    {"key": "Cobalt:ddf5a650825fa98d7a81d83351f091aa", "name": "Cobalt X"},
     {"key": "rex_:747b3fc31200c2aea36293fa91b2c657", "name": "REX"},
 ]
 BUTTON_GAMES = 0x32            # rules_button.cpp: the games button's hand button number

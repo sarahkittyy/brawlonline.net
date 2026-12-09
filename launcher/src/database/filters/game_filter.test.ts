@@ -21,9 +21,12 @@ describe("Game filter", () => {
   const files: [string, string | null][] = [
     ["old-pplus", null],
     ["pplus", "Project+:0123456789abcdef0123456789abcdef"],
-    ["cobalt", key("cobalt-1.34")],
-    ["cobalt-offline", key("cobalt-1.34", 1)],
+    ["cobalt", key("cobalt-1.35")],
+    ["cobalt-offline", key("cobalt-1.35", 1)],
+    ["cobalt-1.34", key("cobalt-1.34")],
     ["cobalt-older", "Cobalt:00000000000000000000000000000000"],
+    ["pex", key("pex-1.8")],
+    ["pex-older", "P+Ex:00000000000000000000000000000000"],
     ["rex", key("rex-0.5")],
     ["raturdays", key("rex-raturdays-1.2.0")],
     ["rex-older", "rex_:00000000000000000000000000000000"],
@@ -57,7 +60,12 @@ describe("Game filter", () => {
   });
 
   it("lists a mod's replays of every boot file, and its other releases when its folder is its own", async () => {
-    expect(await listed(["cobalt-1.34"])).toEqual(["cobalt", "cobalt-offline", "cobalt-older"]);
+    expect(await listed(["cobalt-1.35"])).toEqual(["cobalt", "cobalt-offline"]);
+    expect(await listed(["pex-1.8"])).toEqual(["pex", "pex-older"]);
+  });
+
+  it("keeps a mod's releases in mm's table apart (Cobalt 1.34, retired)", async () => {
+    expect(await listed(["cobalt-1.34"])).toEqual(["cobalt-1.34"]);
   });
 
   it("keeps two games of one folder apart (REX and Raturdays: rex_)", async () => {
@@ -71,10 +79,19 @@ describe("Game filter", () => {
 
   it("leaves a game's replays out when negated", async () => {
     const query = applyFilters(db.selectFrom("file").innerJoin("game", "game.file_id", "file._id"), [
-      { ...gameFilterOf(["cobalt-1.34", "rex-0.5"]), negate: true },
+      { ...gameFilterOf(["cobalt-1.35", "rex-0.5"]), negate: true },
     ]);
     const names = (await query.select("file.name").execute()).map((r) => r.name).sort();
-    expect(names).toEqual(["old-pplus", "pplus", "raturdays", "rex-older"]);
+    expect(names).toEqual([
+      "cobalt-1.34",
+      "cobalt-older",
+      "old-pplus",
+      "pex",
+      "pex-older",
+      "pplus",
+      "raturdays",
+      "rex-older",
+    ]);
   });
 
   it("lists nothing for a game no replay is of", async () => {

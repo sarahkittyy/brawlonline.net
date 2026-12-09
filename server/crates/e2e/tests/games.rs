@@ -15,8 +15,8 @@ use mmclient::room::OnlineClient;
 use mmclient::{SearchOptions, SearchResult, Status};
 use serde_json::{json, Value};
 
-const COBALT: &str = "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f";
-/// Cobalt 1.34's casual stages (`config/games.json` Unranked): Ranked's five starters and five counterpicks, then the rest of its first page.
+const COBALT: &str = "Cobalt:ddf5a650825fa98d7a81d83351f091aa";
+/// Cobalt's casual stages (`config/games.json` Unranked): Ranked's five starters and five counterpicks, then the rest of its first page.
 const COBALT_STAGES: [u16; 22] = [25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3];
 const WAIT: Duration = Duration::from_secs(5);
 
@@ -79,7 +79,7 @@ async fn a_mod_meets_only_its_own_build_in_unranked() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     let (mode, stages, game) = row.expect("match recorded");
-    assert_eq!((mode, game.as_str()), (1, "cobalt-1.34"));
+    assert_eq!((mode, game.as_str()), (1, "cobalt-1.35"));
     assert_eq!(stages, COBALT_STAGES.iter().map(|s| *s as i16).collect::<Vec<_>>());
 
     // Its games are reported and in the history with the build, and move no Unranked rating.
@@ -107,7 +107,7 @@ async fn a_mod_meets_only_its_own_build_in_unranked() {
     let m = &page["matches"][0];
     assert_eq!(
         (m["matchId"].as_str(), m["mode"].as_str(), m["game"].as_str()),
-        (Some(match_id.as_str()), Some("unranked"), Some("cobalt-1.34"))
+        (Some(match_id.as_str()), Some("unranked"), Some("cobalt-1.35"))
     );
 
     // A build mm does not know: refused with what to do. (A mode a game's switch has off is mm's engine
@@ -162,7 +162,7 @@ async fn a_mods_ranked_set_rates_its_own_leaderboard() {
             .await
             .unwrap();
         if let Some(game) = game {
-            assert_eq!(game, "cobalt-1.34");
+            assert_eq!(game, "cobalt-1.35");
             recorded = true;
             break;
         }
@@ -177,7 +177,8 @@ async fn a_mods_ranked_set_rates_its_own_leaderboard() {
         }
     }
 
-    // Cobalt's rating moved, P+'s did not.
+    // Cobalt's rating moved, P+'s did not. Cobalt 1.35 plays on its first release's ladder (games.json `ladder`):
+    // its ratings, events and leaderboard are cobalt-1.34's.
     let rank = |game: &'static str, x: &UserJson| {
         let path = format!("/user/{}?additionalFields=rank{game}", x.uid);
         let stack = &stack;
@@ -219,23 +220,13 @@ async fn a_mods_ranked_set_rates_its_own_leaderboard() {
     stack.shutdown().await;
 }
 
-/// A new release of Cobalt (`cobalt-1.35`, its own key) on 1.34's ladder, 1.34 kept retired for its replays.
-const COBALT_NEXT: &str = "Cobalt:0123456789abcdef0123456789abcdef";
+/// Cobalt 1.34's netplay key: retired since Cobalt 1.35 (`config/games.json`), kept for its replays.
+const COBALT_1_34: &str = "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f";
 
+/// A new release of Cobalt (`cobalt-1.35`, its own key) on 1.34's ladder, 1.34 kept retired for its replays.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_new_release_of_a_mod_rates_on_its_older_releases_ladder() {
-    let mut table: Value = serde_json::from_str(mm::games::DEFAULT_GAMES).unwrap();
-    let games = table["games"].as_array_mut().unwrap();
-    let at = games.iter().position(|g| g["id"] == "cobalt-1.34").unwrap();
-    let mut next = games[at].clone();
-    next["id"] = json!("cobalt-1.35");
-    next["name"] = json!("Cobalt 1.35");
-    next["codes"] = json!([COBALT_NEXT.split_once(':').unwrap().1]);
-    next["ladder"] = json!("cobalt-1.34");
-    games[at]["retired"] = json!(true);
-    games.insert(at + 1, next);
-    let engine = EngineConfig { games: mm::games::Games::parse(&table.to_string()).unwrap(), ..engine() };
-    let stack = Stack::start(StackOptions { engine, ..Default::default() }).await.unwrap();
+    let stack = Stack::start(StackOptions { engine: engine(), ..Default::default() }).await.unwrap();
     let u = players(&stack, &["fern", "gus"]).await;
     let (a, b) = (&u[0].1, &u[1].1);
     let ranked = |x: &UserJson, game: &str| {
@@ -244,9 +235,9 @@ async fn a_new_release_of_a_mod_rates_on_its_older_releases_ladder() {
         o
     };
     // The retired release no longer plays.
-    let old = search(ranked(a, COBALT)).await;
+    let old = search(ranked(a, COBALT_1_34)).await;
     assert_ne!(old.status, Status::Matched, "{old:?}");
-    let (ra, rb) = tokio::join!(search(ranked(a, COBALT_NEXT)), search(ranked(b, COBALT_NEXT)));
+    let (ra, rb) = tokio::join!(search(ranked(a, COBALT)), search(ranked(b, COBALT)));
     assert_eq!(ra.status, Status::Matched, "{ra:?}");
     assert_eq!(rb.status, Status::Matched, "{rb:?}");
     let id = ra.ticket_response.as_ref().unwrap().match_id.clone().unwrap();
@@ -316,7 +307,7 @@ async fn a_room_takes_only_its_own_build() {
         let (st, body) = stack.get("/v1/rooms", Some(&u[1].0)).await;
         assert_eq!(st, 200, "{body}");
         if let Some(r) = body["rooms"].as_array().and_then(|rs| rs.iter().find(|r| r["code"] == code.as_str())) {
-            assert_eq!((r["game"].as_str(), r["gameName"].as_str()), (Some("cobalt-1.34"), Some("Cobalt 1.34")), "{r}");
+            assert_eq!((r["game"].as_str(), r["gameName"].as_str()), (Some("cobalt-1.35"), Some("Cobalt 1.35")), "{r}");
             break;
         }
         assert!(std::time::Instant::now() < deadline, "the room never listed: {body}");
@@ -336,8 +327,8 @@ async fn a_room_takes_only_its_own_build() {
         }
         json!({ "ruleset": r })
     };
-    let (st, own) = stack.post("/v1/rulesets", Some(&u[0].0), weekly("Cobalt Weekly", Some("cobalt-1.34"))).await;
-    assert_eq!((st, own["ruleset"]["game"].as_str()), (201, Some("cobalt-1.34")), "{own}");
+    let (st, own) = stack.post("/v1/rulesets", Some(&u[0].0), weekly("Cobalt Weekly", Some("cobalt-1.35"))).await;
+    assert_eq!((st, own["ruleset"]["game"].as_str()), (201, Some("cobalt-1.35")), "{own}");
     let (st, pplus) = stack.post("/v1/rulesets", Some(&u[0].0), weekly("P+ Weekly", None)).await;
     assert_eq!(st, 201, "{pplus}");
     assert!(pplus["ruleset"].get("game").is_none(), "{pplus}");

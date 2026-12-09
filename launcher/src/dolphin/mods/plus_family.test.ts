@@ -67,12 +67,14 @@ describe("gameKey", () => {
 describe("the supported builds", () => {
   it("are mm's games table without Project+ (server/config/games.json)", () => {
     // (the list is made from the table: this holds what the launcher relies on in it)
+    // Retired releases last: a card whose codes two entries share is the current release's build.
     expect(PLUS_FAMILY_BUILDS.map((b) => b.id)).toEqual([
       "pex-1.8",
-      "cobalt-1.34",
+      "cobalt-1.35",
       "rex-0.5",
       "rex-raturdays-1.2.0",
       "vbrawl-v4",
+      "cobalt-1.34",
     ]);
     for (const b of PLUS_FAMILY_BUILDS) {
       expect(b.codes.length, b.id).toBeGreaterThan(0);

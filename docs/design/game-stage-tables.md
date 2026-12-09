@@ -13,6 +13,7 @@ stage ids, names and icons, in the stage select's order. A stage id means nothin
 |---|---|---|
 | Project+ | 61 | `stages.ts` (P+ v3.2's `SwitchFF.rss`) |
 | Cobalt 1.34 | 61 | `pf/stage/switch/SwitchFF.rss`: P+'s slots, ids and icons; names from its `MenSelmapFrontStname` images |
+| Cobalt 1.35 | 61 | 1.34's (the same `SwitchFF.rss`) but two name images: 0x29 "Entrance" (was Mementos) and 0x52 "Velvet Room" (a new stage in Venom's slot) |
 | REX 0.5 | 111 | `Source/Project+/StageTable.asm` (TABLE_STAGES: id, icon) in TABLE_1..3's order; names from the images |
 | REX Raturdays TE 1.2.0 | 20 | the same |
 | vBrawl V4 | 41 | `SwitchFF.rss`; the icon from the slot's cosmetic as P+ maps it (35-49 are 80-94, 61-64 are 95-98) |

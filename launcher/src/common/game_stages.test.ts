@@ -27,6 +27,11 @@ describe("game stages", () => {
   it("names a mod's stage by its own stage select, not P+'s", () => {
     expect(gameStageInfo("cobalt-1.34", 0x07)?.name).toBe("Dive to the Heart");
     expect(gameStageInfo("cobalt-1.34", 0x4a)?.name).toBe("Radical Highway");
+    // A release's own names: Cobalt 1.35 renamed two (0x52 is a new stage in Venom's slot).
+    expect(gameStageInfo("cobalt-1.34", 0x52)?.name).toBe("Venom");
+    expect(gameStageInfo("cobalt-1.35", 0x52)?.name).toBe("Velvet Room");
+    expect(gameStageInfo("cobalt-1.35", 0x29)?.name).toBe("Entrance");
+    expect(gameStageInfo("cobalt-1.35", 0x07)?.name).toBe("Dive to the Heart");
     expect(gameStageInfo("rex-0.5", 0x07)?.name).toBe("Fountain of Dreams");
     expect(gameStageInfo("rex-0.5", 0x79)?.name).toBe("Metal Cavern");
     expect(gameStageInfo("rex-raturdays-1.2.0", 0x07)?.name).toBe("Q*bert");
@@ -37,6 +42,7 @@ describe("game stages", () => {
   it("has every stage once, with an icon each, in each game's table", () => {
     const sizes: Record<string, number> = {
       "cobalt-1.34": 61,
+      "cobalt-1.35": 61,
       "rex-0.5": 111,
       "rex-raturdays-1.2.0": 20,
       "vbrawl-v4": 41,
@@ -78,8 +84,10 @@ describe("game stages", () => {
         expect(gameOfBuild(`${g.folder}:${code}`)).toBe(g.id);
       }
     }
-    // Another Cobalt release: Cobalt's folder is Cobalt's alone.
-    expect(gameOfBuild("Cobalt:00000000000000000000000000000000")).toBe("cobalt-1.34");
+    // Another release of a mod whose folder is its own: P+ Ex's.
+    expect(gameOfBuild("P+Ex:00000000000000000000000000000000")).toBe("pex-1.8");
+    // Cobalt's folder has two releases in the table (1.34 retired): an unlisted one is neither.
+    expect(gameOfBuild("Cobalt:00000000000000000000000000000000")).toBeNull();
     // REX and Raturdays share rex_: an unlisted release of either is neither.
     expect(gameOfBuild("rex_:00000000000000000000000000000000")).toBeNull();
     expect(gameOfBuild("SomeMod:00000000000000000000000000000000")).toBeNull();

@@ -79,3 +79,42 @@ ladder's id. Without `ladder`, the release is its own ladder, as before.
   nothing is published yet.
 - **Size shown before an older release's download:** the replay dialog's "Download and play" has no size (the
   catalog has `card.download`; a string is not added without review).
+
+## 7. Cobalt 1.35 (2026-12-08): a release that waits for the next launcher
+
+A new Cobalt card (board card 1388; a Google Drive file named `SD.raw`, 8 GiB, card root `78dc5d5f...`). Nothing on
+the card names its version: "1.35" is ours, after 1.34.
+
+**What changed** (file diff of the two cards, `tools/sdcard/fat32.py`): 25 files added, 12 removed, 47 changed.
+`NETPLAY.GCT` changed (eight pointer offsets moved by 0x20), so the build's keys are new: netplay
+`ddf5a650825fa98d7a81d83351f091aa` (P+'s Netplay Launcher), offline `76f206408cd31b2404112978161fe302` (the catalog's
+"Cobalt Launcher.dol", P+'s Offline Launcher). The netplay stage select (`pf/stage/switch/SwitchFF.rss`) is the same:
+same 61 stages, so mm's lists stay; two name images changed: 0x29 is "Entrance" (was Mementos; new icon, same stage
+files) and 0x52 is "Velvet Room" (`stageslot/52.asl` names Velvet where it named Venom; `STGVENOM*.pac` are gone).
+Fighters (Sora, Lyn, Isaac, Shadow, Marth's costume and more), music and menu archives changed besides.
+
+**In the repo:** games.json `cobalt-1.35` (the new keys, `"ladder": "cobalt-1.34"`, everything else 1.34's) before
+`cobalt-1.34`, now `"retired": true, "catalogRelease": "1.34"`; the launcher's stage table and Cobalt's War word
+for the new id (`game_stages.ts`, `game_special.ts`). Ruleset files keep their game's id: one made for
+`cobalt-1.34` is that release's, not 1.35's (none were ever published: mod rulesets ship with the same release).
+
+**Store:** `games.py publish --id cobalt-x --release 1.35` on the staging store. From 1.34 the update is 72 MB of new
+pieces (card.files); a first install 7.17 GB. 1.34 is kept in `releases` with its card.files (7.17 GB of pieces).
+
+**On the site, ahead of the launcher.** The site's catalog is read by released launchers at every start, and the
+release that plays 1.35 online is the next one (mm learns its keys with the same push). So 1.35 goes into the site's
+catalog before the push, in a form released launchers cannot read:
+
+- the new entry comes FIRST, as our launcher file, `card.index`, card.files and its packs, with no `card.parts` and no
+  makers' download. 0.2.34 (`origin/main` 68627b363) drops an entry with a launcher file and no parts
+  (`(launcherUrl !== null) !== parts.length > 0`); vBrawl's entry on the site relies on the same rule.
+- 1.34's entry stays after it, unchanged. Both launchers keep the first entry of an id they can read, so 0.2.34 keeps
+  1.34 (and its Other Games rooms), and the next release takes 1.35, updating from the player's 1.34 by its pieces.
+- Checked by running both parsers on the composed catalog (0.2.34's `catalog.ts` from `origin/main` and today's).
+
+Nothing is left to do after the push. Later (optional, once 0.2.34 is gone): drop the second `cobalt-x` entry and
+1.34's `card.index` pack (7.27 GB) from the server. Until the Mac build is out, Mac players on 0.2.34 stay on 1.34.
+
+The server's part: 1.34's card.files and packs are made on the server from its `card.index` pack (`games.py files`;
+zlib 1.3.1 here and there, so byte-identical; checked by SHA-256 before use), so only 1.35's own files go up
+(about 76 MB). Script: `run/scratch/cobalt-next/prod_publish.py` (`check` is read-only; `files`, `catalog`, `all`).

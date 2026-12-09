@@ -16,7 +16,7 @@ describe("watching a mod's game (card 1298)", () => {
   const mods = (has: boolean) => ({ hasOnlineGame: vi.fn().mockResolvedValue(has) });
 
   it("downloads a mod the player hasn't from the catalog first", async () => {
-    expect(await ensureWatchGame(mods(false), "cobalt-1.34")).toBe(true);
+    expect(await ensureWatchGame(mods(false), "cobalt-1.35")).toBe(true);
     expect(install).toHaveBeenCalledWith("cobalt-x");
   });
 

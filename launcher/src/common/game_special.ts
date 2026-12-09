@@ -22,6 +22,8 @@ export function pplusSpecial(game: GameRef): boolean {
 }
 
 const BRAWL_SPECIAL = new Set(["vbrawl-v4"]);
+/** Cobalt's releases (mm's ids): its OTHER 1 is War. */
+const COBALT = new Set(["cobalt-1.34", "cobalt-1.35"]);
 
 const tableOf = (game: GameRef) => (game == null || isPPlus(game) ? "pplus" : game);
 
@@ -55,7 +57,7 @@ export function gameSpecialValue(game: GameRef, value: string): string | undefin
     return BRAWL_VALUES[value];
   }
   if (value === "meter") {
-    if (t === "cobalt-1.34") {
+    if (COBALT.has(t)) {
       return "War";
     }
     if (t === "rex-0.5" || t === "rex-raturdays-1.2.0") {
@@ -72,7 +74,7 @@ export function gameSpecialHelp(game: GameRef, value: string): string | undefine
     return BRAWL_HELP[value];
   }
   if (value === "meter") {
-    if (t === "cobalt-1.34") {
+    if (COBALT.has(t)) {
       return "KO players to steal their stocks!";
     }
     if (t === "rex-0.5" || t === "rex-raturdays-1.2.0") {
