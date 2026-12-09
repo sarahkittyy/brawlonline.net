@@ -1,7 +1,7 @@
 """A search of several games on the Unranked / Ranked character select (docs/design/game-switch.md
 §4.6): the launcher's list in ``<User>/Online/search-games.json``, the games line under the grid,
 RANKED (UNRANKED) where Ranked shows the rating, and the games button next to
-LEAVE ("3 GAMES" / "PROJECT+", this game's name), which cuts the search to this game only and back; the choice is written
+LEAVE ("3 GAMES" / "P+", this game's name), which cuts the search to this game only and back; the choice is written
 back to the file, and a search's ticket names the list's other games (Dolphin's log).
 
 Instances are named ``sg-*``. Screenshots go to ``run/artifacts/game-bridge/search-games/``. Needs

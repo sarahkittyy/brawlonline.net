@@ -134,7 +134,7 @@ namespace {
         u32 oldWords[8];   // labels of words it showed before (GAMES' count or name changed): pointLabel
                            // moves the model off them
     };
-    // GAMES' two words: the list's count ("3 GAMES") and this game only, by its name ("PROJECT+",
+    // GAMES' two words: the list's count ("3 GAMES") and this game only, by its name ("P+",
     // "COBALT"; "1 GAME" until Dolphin has named it).
     const int GAMES_WORD = 12;
     char s_gamesWords[2][GAMES_WORD] = {"GAMES", "1 GAME"};
@@ -612,15 +612,16 @@ namespace SitOutButton {
 
 namespace GamesButton {
     // The button's word for this game only: the launcher's name for it (SearchGamesInfo.own) in
-    // capitals, as the bar's other words. vBrawl is BRAWL (its game) and REX Raturdays RATURDAYS
-    // (REX is REX 0.5's word). "1 GAME" for a name the label cannot hold: none yet, too long, or a
+    // capitals, as the bar's other words. Shorter for three, so the small label draws them larger:
+    // Project+ is P+, vBrawl BRAWL (its game) and REX Raturdays RATURDAY (REX is REX 0.5's word). "1 GAME" for a name the label cannot hold: none yet, too long, or a
     // letter the bar's words are not drawn with.
     void ownWord(const char* own, char* out)
     {
         strcpy(out, "1 GAME");
         if (!own || !own[0]) return;
-        if (strcmp(own, "vBrawl") == 0) own = "Brawl";
-        else if (strcmp(own, "REX Raturdays") == 0) own = "Raturdays";
+        if (strcmp(own, "Project+") == 0) own = "P+";
+        else if (strcmp(own, "vBrawl") == 0) own = "Brawl";
+        else if (strcmp(own, "REX Raturdays") == 0) own = "Raturday";
         char word[GAMES_WORD];
         int n = 0;
         for (const char* p = own; *p; p++) {

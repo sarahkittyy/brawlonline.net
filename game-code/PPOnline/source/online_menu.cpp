@@ -2904,7 +2904,7 @@ namespace OnlineMenu {
     // ----------------------------------------------------------------------------------------
     // A search of several games (docs/design/game-switch.md §4.6): on the Unranked / Ranked CSS,
     // the games line under the grid ("Ranked: Project+, Cobalt X"; none for this game only) and
-    // the games button next to LEAVE ("3 GAMES" / "PROJECT+"), which switches the search
+    // the games button next to LEAVE ("3 GAMES" / "P+"), which switches the search
     // between the launcher's list and this game only. Dolphin keeps the choice (SearchGames) for
     // every later search, and the launcher shows it. Only with a list of more than one game.
     static const u32 GAMES_WINDOW = 3;   // (the room's ruleset line's: no room on this CSS)

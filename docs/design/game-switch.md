@@ -244,7 +244,8 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     (Cobalt, vBrawl: `layout.cssText`) the games are that column instead, "Unranked:" and one game a line, in the
     room text's colour (black on vBrawl). And the games
     button next to LEAVE, left of the own window (rules_button.cpp, a copy of ITEM: "3 GAMES" / this game's name,
-    the launcher's in capitals: PROJECT+, COBALT, REX, and vBrawl's BRAWL, REX Raturdays' RATURDAYS; "1 GAME" for a
+    the launcher's in capitals: COBALT, REX, and shorter for Project+ (P+), vBrawl (BRAWL) and REX Raturdays
+    (RATURDAY), since the label draws a longer word smaller; "1 GAME" for a
     name the label cannot hold, longer than 9 letters or with other letters; board card 2026-12-09). It was
     where a room's PUBLIC is, at the bar's right end, until board card 2026-12-09: the status line runs across the
     whole bar off a room, so any line longer than "Press START to search" (errors, the ping check's notice) ran
