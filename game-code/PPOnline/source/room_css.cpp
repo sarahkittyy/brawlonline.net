@@ -443,7 +443,11 @@ namespace RoomCss {
     {
         int w = *(u16*)(tex + 0x1C), h = *(u16*)(tex + 0x1E);
         u32 fmt = *(u32*)(tex + 0x20);
-        if (fmt != 0 && fmt != 14) return 0;   // I4 and CMPR: 8x8 blocks of 32 bytes
+        // I4 and CMPR: 8x8 blocks of 32 bytes; IA4: 8x4 (vBrawl's states, vanilla Brawl's, are
+        // IA4 where P+'s and Cobalt's are CMPR: without it vBrawl's empty seats said "Selecting
+        // Stage...").
+        if (fmt == 2) return (u32)(((w + 7) / 8) * ((h + 3) / 4) * 32);
+        if (fmt != 0 && fmt != 14) return 0;
         return (u32)(((w + 7) / 8) * ((h + 7) / 8) * 32);
     }
 
