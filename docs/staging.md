@@ -53,6 +53,12 @@ real install. Releases never contain that file.
 
 A second account on the same machine: `win run --profile b` (or `mac run --profile b`).
 
+The Brawl disc: with `brawl_iso` in `config.json`, every `win run` points the profile's Settings
+disc (and each mod build that read the same image) at that file before the launcher starts, so
+Dolphin and EmissaryRecomp read it. Keep it on an internal drive: EmissaryRecomp reads the disc on
+the game's thread, so a slow or sleeping USB disk freezes the window until the read finishes. A
+fresh profile still picks its disc by hand in the first run; the next `win run` moves it.
+
 ## Accounts
 
 Each `run` starts the client logged in to a staging account of its own, so the board's runs (each

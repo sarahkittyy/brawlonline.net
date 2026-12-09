@@ -898,6 +898,37 @@ def set_play_with(profile: Path, engine: str) -> None:
     f.write_text(with_play_with(f.read_text(encoding="utf-8") if f.exists() else "", engine), encoding="utf-8")
 
 
+def with_disc(settings: str, iso: str) -> str | None:
+    """A launcher Settings file's text with its Brawl disc (settings.isoPath, and every mod build
+    that read the same image) moved to iso; None when it already reads iso or has no disc yet (a
+    fresh profile picks its own in the first run)."""
+    data = json.loads(settings) if settings.strip() else {}
+    old = data.get("settings", {}).get("isoPath")
+    if not old or os.path.normcase(os.path.normpath(old)) == os.path.normcase(os.path.normpath(iso)):
+        return None
+    data["settings"]["isoPath"] = iso
+    for build in data.get("modBuilds") or []:
+        if isinstance(build, dict) and build.get("discPath") == old:
+            build["discPath"] = iso
+    return json.dumps(data, indent=2)
+
+
+def set_disc_win(profile: Path, cfg: dict) -> None:
+    """Points a Windows profile at config.json's brawl_iso, as if picked in Settings (the stage's
+    Dolphin and EmissaryRecomp then read that image)."""
+    iso = cfg.get("brawl_iso")
+    f = profile / "Settings"
+    if not iso or not f.exists():
+        return
+    if not Path(iso).is_file():
+        say(f"warning: config.json brawl_iso {iso} does not exist; the profile keeps its own disc")
+        return
+    text = with_disc(f.read_text(encoding="utf-8"), str(Path(iso)))
+    if text is not None:
+        f.write_text(text, encoding="utf-8")
+        say(f"the Brawl disc is now {Path(iso)} (config.json brawl_iso)")
+
+
 def emissary_release() -> str | None:
     """The tag `emissary build` last kept for this stage."""
     if not EMISSARY_RELEASES.exists():
@@ -1601,6 +1632,7 @@ def win_run(args: argparse.Namespace) -> None:
     profile.mkdir(parents=True, exist_ok=True)
     seed_pplus_win(profile)
     share_games_win(profile)
+    set_disc_win(profile, cfg)
     account = run_account(args, "win")
     login = account_login(cfg, account) if account else None
     if login:
