@@ -7,7 +7,8 @@
 // asks at every start and shows an every-start changelog (the agent board's "show on staging") each time.
 // With Play on EmissaryRecomp, its patch notes are in the same feed (wantsEmissaryNotes), and the feed
 // is asked for at every start: a recomp release comes without a launcher update. They are published
-// once their release is out, so the launcher's build time does not hold them back.
+// once their release is out, so the launcher's build time does not hold them back. Shown, the
+// launcher's go above EmissaryRecomp's of the same push (changelog_order.ts).
 import log from "electron-log";
 import React from "react";
 
@@ -17,6 +18,7 @@ import { ChangelogDialogView } from "./changelog_dialog_view";
 import type { FeedPage } from "./changelog_feed";
 import { fetchFeedPage, useChangelogFeed, wantsEmissaryNotes } from "./changelog_feed";
 import { isNewChangelog } from "./changelog_html";
+import { launcherNotesFirst } from "./changelog_order";
 
 const markShown = (seenAt?: string) =>
   window.electron.settings.updateSettings([
@@ -99,7 +101,7 @@ export const ChangelogDialog = React.memo(function ChangelogDialog() {
 /** The popup over a feed from its first page on. */
 export const Feed = ({ open, first, onClose }: { open: boolean; first: FeedPage; onClose: () => void }) => {
   const { entries, hasMore, loadMore } = useChangelogFeed(first);
-  return (
-    <ChangelogDialogView open={open} entries={entries} hasMore={hasMore} onLoadMore={loadMore} onClose={onClose} />
-  );
+  // The launcher's patch notes above EmissaryRecomp's of the same push (changelog_order.ts).
+  const shown = React.useMemo(() => launcherNotesFirst(entries), [entries]);
+  return <ChangelogDialogView open={open} entries={shown} hasMore={hasMore} onLoadMore={loadMore} onClose={onClose} />;
 };
