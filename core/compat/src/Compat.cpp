@@ -17,6 +17,7 @@
 #include "Common/FileUtil.h"
 #include "Common/HookableEvent.h"
 #include "Common/IniFile.h"
+#include "Common/StringUtil.h"
 #include "Common/Swap.h"
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
@@ -122,8 +123,16 @@ void InitCompat(const std::string& user_dir)
   // launcher passes in BRAWL_ONLINE_BOOT_FILE, as the codes the program installs are the ones
   // that file loads (docs/design/pplus-mods.md section 2). Without it the key's boot is "-",
   // which no listed mod has: P+ plays as before, a mod is refused by mm.
+#ifdef _WIN32
+  // In UTF-8, as the core's file calls take paths: getenv gives the ANSI code page's bytes, and a
+  // boot file in a folder whose name has a letter outside ASCII could not be opened, so its key's
+  // boot was "-" and mm refused the build (bug report #537: "REX Release 0½ Hotfix 1 - Dolphin").
+  const wchar_t* wide = _wgetenv(L"BRAWL_ONLINE_BOOT_FILE");
+  Online::GameBuild::OnBoot(wide ? WStringToUTF8(wide) : std::string());
+#else
   const char* boot_file = std::getenv("BRAWL_ONLINE_BOOT_FILE");
   Online::GameBuild::OnBoot(boot_file ? boot_file : "");
+#endif
 }
 
 void ShutdownCompat()
