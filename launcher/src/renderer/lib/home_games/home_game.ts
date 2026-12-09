@@ -1,3 +1,4 @@
+import type { RoomList } from "@accounts/types";
 import type { OnlineGame } from "@common/online_games";
 import { buildCatalogRelease, ONLINE_GAMES, PPLUS_ONLINE_GAME } from "@common/online_games";
 
@@ -71,4 +72,30 @@ export function gameCaps(item: GameItem, serverModes?: Readonly<Record<string, r
 /** A chip's short name: the game's own name without its release. */
 export function chipLabel(item: GameItem): string {
   return item.pplus ? "Project+" : item.name;
+}
+
+/**
+ * Everyone playing a chip's game (its person count): searching and in a match in each of its modes (mm's `byGame`,
+ * the numbers its Play rows show), the players of its public rooms, and its whole-machine lobbies' (`inQueue` and
+ * `inGame`, all a machine game has). Before the room list answers (or without an account): the lobbies alone.
+ */
+export function chipPlayers(item: GameItem, list?: Pick<RoomList, "byGame" | "rooms">): number {
+  const lobbies = item.inQueue + item.inGame;
+  const online = onlineGameOf(item);
+  if (!online || !list) {
+    return lobbies;
+  }
+  const c = list.byGame?.[online.id];
+  const mm = c
+    ? c.queues.unranked +
+      c.queues.ranked +
+      (c.queues.twos ?? 0) +
+      c.playing.unranked +
+      c.playing.ranked +
+      (c.playing.twos ?? 0)
+    : 0;
+  const rooms = (list.rooms ?? [])
+    .filter((r) => (r.game || PPLUS_ONLINE_GAME) === online.id)
+    .reduce((n, r) => n + r.players, 0);
+  return lobbies + mm + rooms;
 }

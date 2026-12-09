@@ -23,6 +23,8 @@ export type ChipGame = {
   label: string;
   /** The game's own colour (a plugin game's `themeColor`): a ticked chip is filled with it (else the accent). */
   color?: string;
+  /** Everyone playing it (`chipPlayers`); absent: its whole-machine lobbies' players alone (`playersOf`). */
+  players?: number;
 };
 
 /**
@@ -195,9 +197,9 @@ export const GameChipsView = ({
     }
   };
 
-  const chip = ({ item, label, color }: ChipGame, measure: boolean) => {
+  const chip = ({ item, label, color, players }: ChipGame, measure: boolean) => {
     const on = ticked.includes(item.key);
-    const playing = playersOf(item);
+    const playing = players ?? playersOf(item);
     const dl = downloads[item.key];
     const asking = !measure && armed === item.key && dl?.kind === "needed";
     const fill = fillOf(color);

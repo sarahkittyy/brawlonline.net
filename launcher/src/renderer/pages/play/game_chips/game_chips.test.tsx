@@ -38,6 +38,7 @@ vi.mock("@/lib/games/use_games", () => ({
 }));
 vi.mock("@/services", () => ({ useServices: () => ({ modsService: {} }) }));
 vi.mock("@/lib/hooks/use_toasts", () => ({ useToasts: () => ({ showError: vi.fn() }) }));
+vi.mock("@/lib/social/use_room_list", () => ({ useRoomList: () => ({ uid: undefined, query: {} }) }));
 
 // The menu's Play offline, as its click calls it.
 let menuPlayOffline: ((item: GameItem) => void) | null = null;

@@ -5,12 +5,13 @@ import { useNavigate } from "react-router-dom";
 
 import { usePlay } from "@/lib/dolphin/use_play";
 import { installGame, removeGame, useGames } from "@/lib/games/use_games";
-import { onlineGameOf } from "@/lib/home_games/home_game";
+import { chipPlayers, onlineGameOf } from "@/lib/home_games/home_game";
 import { chipOrderKey, inSavedOrder, tickedAfter, useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGames } from "@/lib/home_games/use_home_games";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { useRoomList } from "@/lib/social/use_room_list";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { needsDownload } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
@@ -40,8 +41,15 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   const [folded, setFolded] = useLocalStorage(FOLDED_KEY, false);
   const downloads = useChipDownloads(home.library.items);
   const keys = home.chips.map((c) => c.item.key);
-  // In the order the player dragged them into (the + stays first); ticking one does not move it.
-  const chips = useMemo(() => inSavedOrder(home.chips, order), [home.chips, order]);
+  const { uid, query } = useRoomList();
+  const list = uid && !query.isError ? query.data : undefined;
+  // In the order the player dragged them into (the + stays first); ticking one does not move it. Each with everyone
+  // playing it: its Play rows' numbers (mm's searches and matches) and its rooms' players (board card, 2026-12-09:
+  // the chips counted whole-machine lobbies alone, so a game with players in its rows had none on its chip).
+  const chips = useMemo(
+    () => inSavedOrder(home.chips, order).map((c) => ({ ...c, players: chipPlayers(c.item, list) })),
+    [home.chips, order, list],
+  );
   const [menu, setMenu] = useState<ChipMenuAt | null>(null);
   const play = usePlay();
   const { game: online, setGame } = useOnlineGame();

@@ -20,7 +20,7 @@ import { SplitButton } from "@/components/split_button/split_button";
 import { usePlay } from "@/lib/dolphin/use_play";
 import { useEmissary } from "@/lib/emissary/use_emissary";
 import { installGame } from "@/lib/games/use_games";
-import { onlineGameOf } from "@/lib/home_games/home_game";
+import { chipPlayers, onlineGameOf } from "@/lib/home_games/home_game";
 import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame, HomeGames } from "@/lib/home_games/use_home_games";
 import { useFollowFocus, useHomeGames } from "@/lib/home_games/use_home_games";
@@ -32,7 +32,6 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 import { formatPosition, formatProfileRating } from "@/lib/ranked_format";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { GameArt } from "@/pages/home/mods/game_art";
-import { playersOf } from "@/pages/home/mods/game_items";
 import type { OtherGamesLocationState } from "@/pages/home/mods/mods_tab";
 import { OTHER_GAMES_PATH } from "@/pages/home/mods/paths";
 import { PublicRooms } from "@/pages/home/overview/public_rooms/public_rooms";
@@ -147,6 +146,8 @@ const LaunchButton = ({ home }: { home: HomeGames }) => {
   const picked = useGameChips((s) => s.launchGame);
   const setPicked = useGameChips((s) => s.setLaunchGame);
   const downloads = useChipDownloads(home.library.items);
+  const rooms = useRoomList();
+  const list = rooms.uid && !rooms.query.isError ? rooms.query.data : undefined;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { showError } = useToasts();
   const { dolphinService } = useServices();
@@ -211,7 +212,7 @@ const LaunchButton = ({ home }: { home: HomeGames }) => {
           key: c.item.key,
           label: c.label,
           art: <GameArt item={c.item} coversUrl={home.library.coversUrl} size={28} />,
-          players: playersOf(c.item),
+          players: chipPlayers(c.item, list),
           download: downloads[c.item.key] != null,
         }))}
         picked={chip.item.key}

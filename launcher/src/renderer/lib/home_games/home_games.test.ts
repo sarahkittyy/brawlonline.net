@@ -1,9 +1,10 @@
+import type { RoomList } from "@accounts/types";
 import { describe, expect, it } from "vitest";
 
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { playableHere } from "@/pages/home/mods/game_items";
 
-import { chipLabel, gameCaps, onlineGameOf } from "./home_game";
+import { chipLabel, chipPlayers, gameCaps, onlineGameOf } from "./home_game";
 import {
   chipOrderKey,
   inSavedOrder,
@@ -93,6 +94,33 @@ describe("game chips", () => {
     expect(onlineGameOf(PPLUS_CHIP)?.id).toBe("pplus");
     // No library yet: no chips (Home as before the chips).
     expect(chipItems([])).toEqual([]);
+  });
+});
+
+describe("a chip's players", () => {
+  const counts = (u: number, r: number, t: number, pu: number, pr: number, pt: number) => ({
+    queues: { unranked: u, ranked: r, twos: t },
+    playing: { unranked: pu, ranked: pr, twos: pt },
+  });
+  const list = {
+    byGame: { "rex-0.5": counts(1, 0, 0, 2, 0, 0), pplus: counts(3, 1, 2, 4, 2, 4) },
+    rooms: [
+      { players: 2, game: "rex-0.5" },
+      { players: 3, game: null },
+      { players: 4, game: "cobalt-1.35" },
+    ] as RoomList["rooms"],
+  };
+
+  it("are its Play rows' players in every mode, its rooms' and its lobbies'", () => {
+    // REX: 1 searching and 2 in a match (Unranked), 2 in its room.
+    expect(chipPlayers(catalog("rex"), list)).toBe(5);
+    // Project+: its own counts (`pplus`) and its rooms (no game), with its whole-machine lobbies.
+    expect(chipPlayers(item("p", { pplus: true, inGame: 2 }), list)).toBe(16 + 3 + 2);
+    // Nothing from mm yet: the lobbies alone, as before.
+    expect(chipPlayers(catalog("rex"))).toBe(0);
+    expect(chipPlayers(item("p", { pplus: true, inQueue: 1 }))).toBe(1);
+    // A machine game: its lobbies only.
+    expect(chipPlayers(item("kart", { inQueue: 1, inGame: 3 }), list)).toBe(4);
   });
 });
 
