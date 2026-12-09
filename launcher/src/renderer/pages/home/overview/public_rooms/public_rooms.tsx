@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useGames } from "@/lib/games/use_games";
+import { chipLabel, gameCaps } from "@/lib/home_games/home_game";
 import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame, HomeGames } from "@/lib/home_games/use_home_games";
 import { useIsAdmin } from "@/lib/hooks/use_account";
@@ -55,8 +56,9 @@ function lobbyRow(room: PublicModRoom): PublicRoom {
 
 /**
  * Players online and the public rooms, polled every few seconds while Home > Overview is open. With Home's game
- * chips (`home`, docs/design/every-game.md §1): the rooms of the ticked games only, the lobbies of ticked machine
- * games among them, and each room's game as a picture when several games are ticked.
+ * chips (`home`, docs/design/every-game.md §1): the rooms of the ticked games first, the lobbies of ticked machine
+ * games among them, then under a separator every other game's rooms and lobbies (board card, 2026-12-09: they were
+ * hidden). Each room's game is a picture before it when several games are ticked, and always below the separator.
  */
 export const PublicRooms = React.memo(function PublicRooms({
   home,
@@ -88,10 +90,13 @@ export const PublicRooms = React.memo(function PublicRooms({
   const pluginTicked = ticked.filter((g) => g.caps.online);
   const lobbyTicked = ticked.filter((g) => !g.caps.online);
   const several = ticked.length > 1;
+  const isTicked = (g: HomeGame | undefined) => !!g && !!home?.ticked.includes(g.item.key);
+  // A room's game among the chips, ticked or not (a plugin game no chip has is not listed).
   const pluginOf = (room: PublicRoom) =>
-    pluginTicked.find((g) => g.caps.online!.id === (room.game || PPLUS_ONLINE_GAME));
-  const lobbyGameOf = (room: PublicModRoom) => {
-    if (!home || lobbyTicked.length === 0) {
+    home?.chips.find((g) => g.caps.online?.id === (room.game || PPLUS_ONLINE_GAME));
+  // A lobby's game: a machine game's chip, else any machine game of the library (the Games page joins it).
+  const lobbyGameOf = (room: PublicModRoom): HomeGame | undefined => {
+    if (!home) {
       return undefined;
     }
     const lib = home.library;
@@ -103,13 +108,25 @@ export const PublicRooms = React.memo(function PublicRooms({
       roomGames: lib.mods.roomGames,
       icons: gamesState?.icons,
     });
-    return game ? lobbyTicked.find((g) => g.item.key === game.key) : undefined;
+    if (!game) {
+      return undefined;
+    }
+    const chip = home.chips.find((g) => g.item.key === game.key);
+    if (chip) {
+      return chip.caps.online ? undefined : chip;
+    }
+    const item = lib.items.find((i) => i.key === game.key);
+    const caps = item && gameCaps(item, query.data?.gameModes);
+    return item && caps && !caps.online ? { item, label: chipLabel(item), caps } : undefined;
   };
   // A room's game: what its picture shows, and which game the client plays to join it.
   const lobbies = new Map<string, HomeGame>();
+  const gameOf = (room: PublicRoom) => (room.lobby ? lobbies.get(room.code) : pluginOf(room));
   const artOf = (room: PublicRoom) => {
-    const g = room.lobby ? lobbies.get(room.code) : pluginOf(room);
-    return g ? <GameArt item={g.item} coversUrl={home?.library.coversUrl ?? null} size={28} /> : null;
+    const g = gameOf(room);
+    return g && (several || !isTicked(g)) ? (
+      <GameArt item={g.item} coversUrl={home?.library.coversUrl ?? null} size={28} />
+    ) : null;
   };
   // The game Create room makes a room in: the one picked in its menu while it is ticked (board card, 2026-12-08);
   // else, as before, the ticked plugin game the client plays (the last Play's), the first ticked plugin game, else a
@@ -162,6 +179,7 @@ export const PublicRooms = React.memo(function PublicRooms({
   } else if (query.data && !outdated) {
     // A name just given shows at once, before mm has it in the list.
     let rooms: PublicRoom[] = query.data.rooms.map((r) => ({ ...r, name: shown(r.code, r.name) }));
+    let others: PublicRoom[] = [];
     if (home) {
       rooms = rooms.filter((r) => pluginOf(r));
       for (const room of query.data.modRooms ?? []) {
@@ -171,13 +189,21 @@ export const PublicRooms = React.memo(function PublicRooms({
           rooms.push(lobbyRow(room));
         }
       }
+      // The ticked games' rooms on top; the other games' below the separator.
+      others = rooms.filter((r) => !isTicked(gameOf(r)));
+      rooms = rooms.filter((r) => isTicked(gameOf(r)));
     }
     // Each room's game: on this computer, or a download first (room_order.ts).
-    rooms = orderRooms(rooms, (r) => {
-      const g = r.lobby ? lobbies.get(r.code) : pluginOf(r);
+    const here = (r: PublicRoom) => {
+      const g = gameOf(r);
       return !g || playableHere(g.item);
-    });
-    state = { kind: "ready", online: query.data.online, rooms };
+    };
+    state = {
+      kind: "ready",
+      online: query.data.online,
+      rooms: orderRooms(rooms, here),
+      others: orderRooms(others, here),
+    };
   } else if (query.isError) {
     state = { kind: "unreachable" };
   } else {
@@ -212,7 +238,7 @@ export const PublicRooms = React.memo(function PublicRooms({
             await join(room.code);
           })();
         }}
-        roomArt={several ? artOf : undefined}
+        roomArt={home ? artOf : undefined}
         onJoinCode={async (code) => {
           setJoiningByCode(true);
           try {

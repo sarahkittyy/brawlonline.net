@@ -24,7 +24,7 @@ Windows, Linux and macOS.
   Raturdays (`use_library.ts` `chipItems`; 2026-12-08, replacing the player's stars), whatever they starred or added;
   one the catalog does not have yet shows once it does. Every other game (Brawl's own disc, Brawl Minus, games the
   player added, ...) is on the Games page only. The library's stars only order the Games page. The **ticked** chips are the
-  filter: Home's searches and rooms, the Leaderboard (one at a time), Match history, Spectate.
+  filter: Home's searches, the rooms list's order (below), the Leaderboard (one at a time), Match history, Spectate.
   - One ticked game: the launcher takes its look and name ("REX Online"), its ladder, its rooms
     (what PR #87's switcher did, now chosen with a chip).
   - The Play page's top button is Launch with a game's picture and name, and an arrow part (one frame, a thin line
@@ -41,6 +41,10 @@ Windows, Linux and macOS.
     several ticked); none for a machine game.
   - Several ticked: each Play row covers the ticked games that have that search (their pictures beside it);
     the rooms list shows every ticked game's rooms, each with its picture.
+  - The rooms list hides no game (board card, 2026-12-09: the ticks used to filter it). The ticked games' rooms come
+    first; under a line, the rooms and lobbies of every other game, each with its picture (a chip's game, or a machine
+    game of the library). No line when the ticked games have no rooms. The player's own room is first wherever it
+    is. Each part keeps `room_order.ts`'s order.
 - **The "+" chip** sits at the row's left edge and opens the Games page (2026-12-08; it was a panel of the library
   with stars that added or removed chips, round 3).
 

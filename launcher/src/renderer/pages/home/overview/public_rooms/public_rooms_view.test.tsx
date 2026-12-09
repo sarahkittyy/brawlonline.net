@@ -353,4 +353,29 @@ describe("PublicRoomsView", () => {
     fireEvent.click(getByTestId("create-room"));
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
+
+  it("lists the other games' rooms below a separator, with none when the ticked games have no rooms", () => {
+    const codes = (c: HTMLElement) =>
+      Array.from(c.querySelectorAll("ul > li")).map((li) =>
+        li.getAttribute("role") === "separator" ? "|" : li.querySelector("[data-room]")?.getAttribute("data-room"),
+      );
+    const both = view({ kind: "ready", online: 1, rooms: [rooms[0]], others: [rooms[1], rooms[2]] });
+    expect(codes(both.container)).toEqual(["KFQB", "|", "PLNX", "HBPL"]);
+    cleanup();
+    const onlyOthers = view({ kind: "ready", online: 1, rooms: [], others: [rooms[1]] });
+    expect(codes(onlyOthers.container)).toEqual(["PLNX"]);
+    expect(onlyOthers.queryByText(Messages.noRooms())).toBeNull();
+    cleanup();
+    // The player's own room is first even when it is another game's.
+    const { container } = render(
+      <PublicRoomsView
+        state={{ kind: "ready", online: 1, rooms: [rooms[0]], others: [rooms[2], rooms[1]] }}
+        onJoin={vi.fn()}
+        onRetry={vi.fn()}
+        onLogIn={vi.fn()}
+        yourRoom={{ kind: "pplus", code: "PLNX", host: false, name: null }}
+      />,
+    );
+    expect(codes(container).slice(1)).toEqual(["KFQB", "|", "HBPL"]);
+  });
 });

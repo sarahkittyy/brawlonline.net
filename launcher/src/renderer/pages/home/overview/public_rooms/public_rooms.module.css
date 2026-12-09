@@ -598,7 +598,7 @@
   border-color: var(--accent-primary);
 }
 
-/* A room's game before its name (Home with several games ticked, docs/design/every-game.md). */
+/* A room's game before its name (Home: several games ticked, or another game's room; docs/design/every-game.md). */
 .mainWithArt {
   display: flex;
   align-items: center;
@@ -619,4 +619,12 @@
 
 .disabled .roomArt {
   opacity: 0.45;
+}
+
+/* Home: the line between the ticked games' rooms and the other games' (board card, 2026-12-09). */
+.list > li.separator {
+  display: block;
+  height: 1px;
+  margin: 6px 12px;
+  background-color: var(--line-soft);
 }

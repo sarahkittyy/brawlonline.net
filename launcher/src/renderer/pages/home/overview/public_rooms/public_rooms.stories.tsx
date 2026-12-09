@@ -227,6 +227,30 @@ export const CreateRoomGameArt = () => (
   </>
 );
 
+/**
+ * Home with Project+ ticked: its rooms first, then under a line the other games' rooms, each with its game's picture
+ * (board card, 2026-12-09). With no Project+ room, the other games' rooms are listed with no line above them.
+ */
+export const OtherGamesRooms = () => {
+  const games: Record<string, GameItem> = {
+    TRZM: { key: "catalog:vbrawl", name: "vBrawl" } as GameItem,
+    QWRT: { key: "catalog:cobalt-x", name: "Cobalt X" } as GameItem,
+    HBPL: { key: "catalog:rex", name: "REX" } as GameItem,
+  };
+  const art = (room: PublicRoom) => {
+    const item = games[room.code];
+    return item ? <GameArt item={item} coversUrl={null} size={28} /> : null;
+  };
+  const mine = mockRooms.filter((r) => !games[r.code]);
+  const others = mockRooms.filter((r) => games[r.code]);
+  return (
+    <>
+      <Frame state={{ kind: "ready", online: 128, rooms: mine, others }} roomArt={art} />
+      <Frame state={{ kind: "ready", online: 128, rooms: [], others }} roomArt={art} />
+    </>
+  );
+};
+
 export const Loading = () => <Frame state={{ kind: "loading" }} />;
 
 export const Unreachable = () => <Frame state={{ kind: "unreachable" }} />;

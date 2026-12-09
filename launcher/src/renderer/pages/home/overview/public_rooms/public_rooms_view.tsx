@@ -32,7 +32,16 @@ export type PublicRoomsState =
   | { kind: "logged-out" }
   | { kind: "loading" }
   | { kind: "unreachable" }
-  | { kind: "ready"; online: number; rooms: PublicRoom[] };
+  | {
+      kind: "ready";
+      online: number;
+      rooms: PublicRoom[];
+      /**
+       * Home: the rooms of the games not ticked, listed below the ticked games' under a separator (no separator when
+       * the ticked games have none).
+       */
+      others?: PublicRoom[];
+    };
 
 export type PublicRoomsViewProps = {
   state: PublicRoomsState;
@@ -72,7 +81,7 @@ export type PublicRoomsViewProps = {
   onAdminRenameRoom?: (code: string, name: string) => Promise<void>;
   /** Stories and screenshots: your room's name box open with this text. */
   forceEditText?: string;
-  /** Each room's game as a picture before its name (Home with several games ticked, docs/design/every-game.md). */
+  /** A room's game as a picture before its name (Home: several games ticked, or another game's room; every-game.md). */
   roomArt?: (room: PublicRoom) => React.ReactNode;
 };
 
@@ -210,8 +219,9 @@ export const PublicRoomsView = ({
             </Button>
           </div>
         );
-      case "ready":
-        if (state.rooms.length === 0) {
+      case "ready": {
+        const others = state.others ?? [];
+        if (state.rooms.length === 0 && others.length === 0) {
           return (
             <div className={styles.centered}>
               <MeetingRoomOutlinedIcon style={{ fontSize: 48 }} />
@@ -228,37 +238,48 @@ export const PublicRoomsView = ({
             </div>
           );
         }
+        // The player's own room is first even when it is another game's.
+        const own = others.find((r) => r.code === yourRoom?.code);
+        const top = pinOwn(own ? [own, ...state.rooms] : state.rooms, yourRoom?.code);
+        const below = own ? others.filter((r) => r !== own) : others;
         return (
           <ul className={styles.list}>
-            {pinOwn(state.rooms, yourRoom?.code).map((room) =>
-              room.code === yourRoom?.code ? (
-                <li key={room.code}>
-                  <OwnRoomRow
-                    room={room}
-                    host={yourRoom.host || onAdminRenameRoom != null}
-                    onRename={yourRoom.host ? onRenameRoom : onAdminRenameRoom}
-                    onShowRuleset={onShowRuleset}
-                    forceEditText={forceEditText}
-                  />
-                </li>
-              ) : (
-                <li key={room.code}>
-                  <RoomRow
-                    room={room}
-                    art={roomArt?.(room)}
-                    joining={joiningCode === room.code}
-                    busy={joiningCode != null}
-                    onJoin={onJoin}
-                    onShowRuleset={onShowRuleset}
-                    onRename={onAdminRenameRoom}
-                    forceState={forceRowState?.code === room.code ? forceRowState.state : undefined}
-                  />
-                </li>
-              ),
+            {top.map(renderRoom)}
+            {top.length > 0 && below.length > 0 && (
+              <li className={styles.separator} role="separator" data-testid="other-games-rooms" />
             )}
+            {below.map(renderRoom)}
           </ul>
         );
+      }
     }
+  }
+
+  function renderRoom(room: PublicRoom) {
+    return room.code === yourRoom?.code ? (
+      <li key={room.code}>
+        <OwnRoomRow
+          room={room}
+          host={yourRoom.host || onAdminRenameRoom != null}
+          onRename={yourRoom.host ? onRenameRoom : onAdminRenameRoom}
+          onShowRuleset={onShowRuleset}
+          forceEditText={forceEditText}
+        />
+      </li>
+    ) : (
+      <li key={room.code}>
+        <RoomRow
+          room={room}
+          art={roomArt?.(room)}
+          joining={joiningCode === room.code}
+          busy={joiningCode != null}
+          onJoin={onJoin}
+          onShowRuleset={onShowRuleset}
+          onRename={onAdminRenameRoom}
+          forceState={forceRowState?.code === room.code ? forceRowState.state : undefined}
+        />
+      </li>
+    );
   }
 };
 
