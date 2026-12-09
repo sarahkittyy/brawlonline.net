@@ -1796,6 +1796,8 @@ export class DolphinManager {
    */
   private async _onlineGameSetup(
     id: string,
+    /** False for the snapshots made ahead: a card copy it makes is not shown on the Play button. */
+    shown = true,
   ): Promise<{ key: string; name: string; card: string; boot: string; folder?: string } | null> {
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     const inUse = this.playbackDolphinInstances.size > 0;
@@ -1819,7 +1821,13 @@ export class DolphinManager {
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, settings.text);
       }
-      const sdCardImage = await this._preparePlusFamilySdCard(build.sdPath, card, DolphinLaunchType.NETPLAY, inUse);
+      const sdCardImage = await this._preparePlusFamilySdCard(
+        build.sdPath,
+        card,
+        DolphinLaunchType.NETPLAY,
+        inUse,
+        shown,
+      );
       return {
         key: card.key,
         name: plainBuildName(card.build),
@@ -1954,7 +1962,7 @@ export class DolphinManager {
         break;
       }
       try {
-        const game = await this._onlineGameSetup(id);
+        const game = await this._onlineGameSetup(id, false);
         if (game) {
           targets.push({ engine: "dolphin", ...game });
           if (recomp) {
@@ -3447,32 +3455,68 @@ export class DolphinManager {
   }
 
   /**
+   * Each mod's SD card copy being made or checked now (by its folder), and who shows its progress: one at a time per
+   * copy, as two would write the same `.partial` (each deletes it first).
+   */
+  private readonly plusFamilySdCardJobs = new Map<
+    string,
+    { done: Promise<unknown>; watchers: Set<(current: number, total: number) => void> }
+  >();
+
+  /**
    * Installs the matching plugin variant on the launcher-managed SD card copy for a supported mod
-   * (`<netplay>/pponline-sd-<id>/sd.raw`). Shared by netplay and playback/render launches.
+   * (`<netplay>/pponline-sd-<id>/sd.raw`). Shared by netplay and playback/render launches, and the game switch
+   * snapshots made ahead, which pass `shown` false: that copy (a new release's whole card, ~30 s) is not the Play
+   * button's "Preparing SD card" (board card, 2026-12-08: it showed once EmissaryRecomp closed). A Play that comes
+   * while it runs waits for it with its progress shown, then checks the copy itself.
    */
   private async _preparePlusFamilySdCard(
     sourceImage: string,
     card: PlusFamilyCard,
     launchType: DolphinLaunchType,
     inUse: boolean,
+    shown = true,
   ): Promise<string> {
     const env = this._pathEnv();
     const template = defaultUserTemplate(env);
     try {
       // The one plugin of every build.
       const plugin = await loadPlugin(defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }));
-      const result = await this._withProgress(launchType, "prepareSdCard", (onProgress) =>
-        installPluginOnSdCard({
+      const outputDir = plusFamilySdCardFolder(env.netplayFolder, card.build.id);
+      const step = async (onProgress?: (current: number, total: number) => void) => {
+        let running = this.plusFamilySdCardJobs.get(outputDir);
+        while (running) {
+          if (onProgress) {
+            running.watchers.add(onProgress);
+          }
+          await running.done.catch(() => undefined);
+          if (onProgress) {
+            running.watchers.delete(onProgress);
+          }
+          running = this.plusFamilySdCardJobs.get(outputDir);
+        }
+        const watchers = new Set<(current: number, total: number) => void>(onProgress ? [onProgress] : []);
+        const done = installPluginOnSdCard({
           sourceImage,
-          outputDir: plusFamilySdCardFolder(env.netplayFolder, card.build.id),
+          outputDir,
           plugin,
           sdPath: plusFamilyPluginPath(card.build.folder),
           protectedPaths: template ? [template] : [],
           log: (message) => log.info(message),
-          onProgress,
+          onProgress: (current, total) => watchers.forEach((watch) => watch(current, total)),
           inUse,
-        }),
-      );
+        });
+        const job = { done, watchers };
+        this.plusFamilySdCardJobs.set(outputDir, job);
+        try {
+          return await done;
+        } finally {
+          if (this.plusFamilySdCardJobs.get(outputDir) === job) {
+            this.plusFamilySdCardJobs.delete(outputDir);
+          }
+        }
+      };
+      const result = shown ? await this._withProgress(launchType, "prepareSdCard", step) : await step();
       log.info(`Online plugin ${plugin.sha256.slice(0, 12)} on ${result.image} (${card.build.id}): ${result.action}`);
       return result.image;
     } catch (err) {
