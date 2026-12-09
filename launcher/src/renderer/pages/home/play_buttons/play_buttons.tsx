@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { brawlbackSetUpDone, brawlbackUpdating, useBrawlbackState } from "@/lib/brawlback/use_brawlback";
+import { useEmissary } from "@/lib/emissary/use_emissary";
 import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame } from "@/lib/home_games/use_home_games";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
@@ -63,6 +64,8 @@ export const PlayButtons = React.memo(function PlayButtons({
   const { game, ranked, setGame } = useOnlineGame();
   const { backendService, dolphinService } = useServices();
   const [playWith] = usePlayProjectPlusWith();
+  /** The installed EmissaryRecomp plays a search of several games itself (game-switch.md §4.7). */
+  const emissarySwitches = useEmissary((s) => s.state?.installed?.switchesGames === true);
   /** The game Launch starts (its menu's pick): a search of several games trains in it. */
   const launchGame = useGameChips((s) => s.launchGame);
   /** The pick of the game, when a row's search is in several ticked games. */
@@ -108,9 +111,9 @@ export const PlayButtons = React.memo(function PlayButtons({
   const searchMany = async (queue: QueueTarget, list: readonly HomeGame[]) => {
     setStarting(queue);
     try {
-      // EmissaryRecomp's released core has neither the list nor the switch yet: there the launcher searches the games
-      // itself and the player waits in the launcher, as before (docs/design/every-game.md §6).
-      if (playWith === "emissary") {
+      // An EmissaryRecomp from before the list and the switch: the launcher searches the games itself and the player
+      // waits in the launcher, as before (docs/design/every-game.md §6).
+      if (playWith === "emissary" && !emissarySwitches) {
         const mode = queue === QUEUE_RANKED ? "ranked" : "unranked";
         await backendService.startSearch(
           mode,

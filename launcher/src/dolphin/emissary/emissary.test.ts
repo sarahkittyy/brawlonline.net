@@ -686,7 +686,12 @@ describe("EmissaryRecomp", () => {
     latest = { tag: "v0.7.0", zip: await ciZip("0.7.0"), manifest };
     const em = make();
     const s = await em.install();
-    expect(s.installed).toMatchObject({ version: "v0.7.0", playsOnline: true, brawlOnline: "0.2.6" });
+    expect(s.installed).toMatchObject({
+      version: "v0.7.0",
+      playsOnline: true,
+      brawlOnline: "0.2.6",
+      switchesGames: false,
+    });
     const version = path.join(em.root, "versions", "v0.7.0");
     expect(await em.engineForPlay()).toBe(path.join(version, "WiiCompiled.exe"));
     expect(fs.existsSync(path.join(version, "Sys", "files.txt"))).toBe(true);
@@ -1209,6 +1214,7 @@ describe("release manifest and features", () => {
         playback: false,
         discImages: false,
         plusFamily: false,
+        gameSwitch: false,
       });
       await fs.promises.writeFile(path.join(dir, "WiiCompiled.exe"), "BRAWL_ONLINE_IPC BRAWL_SD_VOLATILE_WRITES");
       expect(await releaseFeatures(dir)).toEqual({
@@ -1217,6 +1223,7 @@ describe("release manifest and features", () => {
         playback: false,
         discImages: false,
         plusFamily: false,
+        gameSwitch: false,
       });
       // The switch may be in a DLL (CI's engine_usa.dll has the core).
       await fs.promises.writeFile(
@@ -1229,6 +1236,7 @@ describe("release manifest and features", () => {
         playback: true,
         discImages: true,
         plusFamily: false,
+        gameSwitch: false,
       });
       // A core that names a mod's build (BRAWL_ONLINE_BOOT_FILE) plays mods of Project+.
       await fs.promises.writeFile(path.join(dir, "engine_usa.dll"), "BRAWL_ONLINE_CORE BRAWL_ONLINE_BOOT_FILE");
@@ -1238,7 +1246,14 @@ describe("release manifest and features", () => {
         playback: false,
         discImages: false,
         plusFamily: true,
+        gameSwitch: false,
       });
+      // A recomp whose engine keeps game switch snapshots (its log line) plays a search of several games itself.
+      await fs.promises.writeFile(
+        path.join(dir, "engine_usa.dll"),
+        "BRAWL_ONLINE_CORE game switch: kept a snapshot of {} at its menus ({})",
+      );
+      expect((await releaseFeatures(dir)).gameSwitch).toBe(true);
       // macOS: Emissary.app/Contents/MacOS/Emissary.
       const macos = path.join(dir, "MacOS");
       await fs.promises.mkdir(macos);
@@ -1249,6 +1264,7 @@ describe("release manifest and features", () => {
         playback: false,
         discImages: false,
         plusFamily: false,
+        gameSwitch: false,
       });
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true });

@@ -412,6 +412,13 @@ export type EmissaryFeatures = {
    * before it was read.
    */
   plusFamily?: boolean;
+  /**
+   * It plays a search of several games (docs/design/game-switch.md §4.7): it keeps a snapshot of each build it runs at
+   * its menus and, when mm pairs the player in another of the list's builds, becomes that build from it (its
+   * RecompEngine's AtMenus / SwitchGame, whose log line is the marker). Before it, the launcher searches the games
+   * itself. Absent in records from before it was read.
+   */
+  gameSwitch?: boolean;
 };
 
 const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
@@ -420,6 +427,7 @@ const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
   playback: "BRAWL_ONLINE_REPLAY_COMM",
   discImages: "--probe-disc",
   plusFamily: "BRAWL_ONLINE_BOOT_FILE",
+  gameSwitch: "game switch: kept a snapshot of",
 };
 
 /** Whether `file` holds each of `markers` (read in chunks: the program is about 240 MB). */
@@ -453,6 +461,7 @@ export async function releaseFeatures(programDir: string): Promise<EmissaryFeatu
     playback: false,
     discImages: false,
     plusFamily: false,
+    gameSwitch: false,
   };
   const names = await fs.promises.readdir(programDir).catch(() => [] as string[]);
   const targets = names.filter((n) =>
@@ -872,6 +881,7 @@ export class EmissaryRecomp {
             installedAt: program.installedAt,
             playsOnline: playsOnline(program),
             brawlOnline: program.manifest?.brawlOnline ?? null,
+            switchesGames: program.features?.gameSwitch === true,
           }
         : null,
       gameFiles: files ? { bytes: files.image ? 0 : files.bytes } : null,
@@ -1444,7 +1454,7 @@ export class EmissaryRecomp {
     this.log(
       `EmissaryRecomp ${release.version}: ${program}, read-only card ${record.features?.readOnlyCard}, ` +
         `Brawl Online core ${record.features?.core}, playback ${record.features?.playback}, ` +
-        `mods of Project+ ${record.features?.plusFamily}` +
+        `mods of Project+ ${record.features?.plusFamily}, game switch ${record.features?.gameSwitch}` +
         (release.manifest
           ? `, built from Brawl Online ${release.manifest.brawlOnline}, protocol ${release.manifest.protocol}`
           : ", no manifest"),

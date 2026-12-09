@@ -48,6 +48,7 @@ const installed = (version: string) => ({
   installedAt: "2026-11-12T20:00:00.000Z",
   playsOnline: true,
   brawlOnline: null,
+  switchesGames: false,
 });
 const files = { bytes: 7_296_000_000 };
 
