@@ -71,9 +71,9 @@ Unranked and Ranked show Project+'s ETA whenever P+ is ticked (a launcher search
 that finds someone, which is nearly always P+), and none without it; after it, each ticked game's picture, every game
 but P+ with a badge of its players in that mode (searching and in a match, mm's `byGame`; none at 0). Pictures only
 in a row of two or more games: P+ alone has its ETA, as before the chips, and another game alone has its players in
-words in place of the ETA, "X in queue · Y in game" as P+'s 2v2 (a later board card, 2026-12-08). 2v2 always has its
-count: P+'s "X in queue · Y in game" (its own, `byGame.pplus`) while it is ticked, the lone game's the same way, else
-every ticked game's players together, "X in game". The ETA is P+'s searches alone
+a match in place of the ETA, "X in game" (not its searchers; later board cards, 2026-12-08). 2v2 always has its
+count: P+'s "X in queue · Y in game" (its own, `byGame.pplus`) while it is ticked, a lone game's "X in game" (in a
+match), else every ticked game's players together, "X in game". The ETA is P+'s searches alone
 (`queue_searches.game`, migration 0060); `pp-admin stats --game` shows another game's.
 
 **REX Raturdays TE 1.2.0**: its own entry (`rex-raturdays-1.2.0`, folder `rex_` as REX, its own keys: the catalog's "REX Rauncher (Brawl

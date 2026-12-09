@@ -105,21 +105,20 @@ describe("PlayButtonsView with several games ticked", () => {
     expect(queryByTestId("play-twos-games")).toBeNull();
   });
 
-  it("says a lone game's players beside each row in words, as Project+'s 2v2, with no pictures", () => {
+  it("says a lone game's players in a match beside each row, not its searchers, with no pictures", () => {
     const { container, getByTestId, queryByTestId } = render(
       <PlayButtonsView
         etas={{ unranked: 28, ranked: 105 }}
         games={{}}
-        counts={{ unranked: { queue: 1, playing: 4 }, ranked: { queue: 0, playing: 2 } }}
+        inGame={{ unranked: 4, ranked: 2 }}
         noEta={{ unranked: true, ranked: true }}
-        twosQueue={0}
-        twosPlaying={6}
+        twosCount={6}
         onPlay={vi.fn()}
       />,
     );
-    expect(getByTestId("play-unranked-count").textContent).toBe("1 in queue · 4 in game");
-    expect(getByTestId("play-ranked-count").textContent).toBe("0 in queue · 2 in game");
-    expect(getByTestId("play-twos-count").textContent).toBe("0 in queue · 6 in game");
+    expect(getByTestId("play-unranked-count").textContent).toBe("4 in game");
+    expect(getByTestId("play-ranked-count").textContent).toBe("2 in game");
+    expect(getByTestId("play-twos-count").textContent).toBe("6 in game");
     expect(queryByTestId("play-unranked-eta")).toBeNull();
     expect(queryByTestId("play-ranked-eta")).toBeNull();
     expect(container.querySelector("[data-game]")).toBeNull();
@@ -127,7 +126,7 @@ describe("PlayButtonsView with several games ticked", () => {
 
   it("keeps a lone game's count's space while mm's counts are unknown", () => {
     const { getByTestId } = render(
-      <PlayButtonsView games={{}} counts={{ unranked: null }} noEta={{ unranked: true }} onPlay={vi.fn()} />,
+      <PlayButtonsView games={{}} inGame={{ unranked: null }} noEta={{ unranked: true }} onPlay={vi.fn()} />,
     );
     expect(getByTestId("play-unranked-count").style.visibility).toBe("hidden");
   });

@@ -83,12 +83,12 @@ export const SeveralGames = () => (
   />
 );
 
-/** Cobalt X alone ticked: each row says its players in words, as Project+'s 2v2; no pictures. */
+/** Cobalt X alone ticked: each row says its players in a match ("X in game"); no pictures. */
 export const OneOtherGame = () => (
   <PlayButtonsView
     etas={{ unranked: 28, ranked: 105 }}
     games={{}}
-    counts={{ unranked: { queue: 1, playing: 4 }, ranked: { queue: 0, playing: 2 } }}
+    inGame={{ unranked: 4, ranked: 2 }}
     noEta={{ unranked: true, ranked: true }}
     twos={false}
     onPlay={noop}

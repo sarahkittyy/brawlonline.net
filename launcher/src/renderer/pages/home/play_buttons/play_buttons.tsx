@@ -22,7 +22,7 @@ import { ADDONS_SETTINGS_PATH, BRAWLBACK_FLASH_STATE } from "@/pages/settings/ad
 import { useServices } from "@/services";
 
 import styles from "./play_buttons.module.css";
-import type { RowCount, RowGame } from "./play_buttons_view";
+import type { RowGame } from "./play_buttons_view";
 import { PlayButtonsView } from "./play_buttons_view";
 
 /**
@@ -149,7 +149,7 @@ export const PlayButtons = React.memo(function PlayButtons({
   const hasPplus = (queue: QueueTarget) => all(queue).some((g) => g.item.pplus);
   /**
    * A row's games as pictures, each but Project+ with its players as a badge (board card, 2026-12-08), only when the
-   * row has two or more: a lone game's row says its players in words instead (rowCount), P+'s its ETA.
+   * row has two or more: a lone game's row says its players in a match instead (rowInGame), P+'s its ETA.
    */
   const rowGames = (queue: QueueTarget): RowGame[] | undefined => {
     const list = all(queue);
@@ -164,26 +164,22 @@ export const PlayButtons = React.memo(function PlayButtons({
   };
 
   /**
-   * A row's lone game other than Project+: its players in that mode, as P+'s 2v2 (a later board card, 2026-12-08);
-   * null while mm's counts are unknown. Undefined: not such a row (P+'s ETA, or the pictures).
+   * A row's lone game other than Project+: its players in a match in that mode, "X in game" (later board cards,
+   * 2026-12-08; not its searchers); null while mm's counts are unknown. Undefined: not such a row (P+'s ETA, or the
+   * pictures).
    */
-  const rowCount = (queue: QueueTarget): RowCount | null | undefined => {
+  const rowInGame = (queue: QueueTarget): number | null | undefined => {
     const list = all(queue);
     if (!games || list.length !== 1 || list[0].item.pplus) {
       return undefined;
     }
     const g = list[0];
     if (!g.caps.online) {
-      return { queue: g.item.inQueue, playing: g.item.inGame };
+      return g.item.inGame;
     }
-    if (!byGame) {
-      return null;
-    }
-    const c = byGame[g.caps.online.id];
-    const field = fieldOf(queue);
-    return { queue: c?.queues[field] ?? 0, playing: c?.playing[field] ?? 0 };
+    return byGame ? byGame[g.caps.online.id]?.playing[fieldOf(queue)] ?? 0 : null;
   };
-  const twosLone = rowCount(QUEUE_TWOS);
+  const twosLone = rowInGame(QUEUE_TWOS);
 
   const known = uid && !query.isError;
   // With the ticked games known, 2v2's counts are Project+'s own where mm says each game's (`byGame.pplus`); else
@@ -206,16 +202,19 @@ export const PlayButtons = React.memo(function PlayButtons({
             ? { unranked: rowGames("unranked"), ranked: rowGames(QUEUE_RANKED), twos: rowGames(QUEUE_TWOS) }
             : undefined
         }
-        counts={games ? { unranked: rowCount("unranked"), ranked: rowCount(QUEUE_RANKED) } : undefined}
+        inGame={games ? { unranked: rowInGame("unranked"), ranked: rowInGame(QUEUE_RANKED) } : undefined}
         noEta={games ? { unranked: !hasPplus("unranked"), ranked: !hasPplus(QUEUE_RANKED) } : undefined}
         twosCount={
-          games && twosLone === undefined && !hasPplus(QUEUE_TWOS)
+          twosLone !== undefined
+            ? twosLone ?? undefined
+            : games && !hasPplus(QUEUE_TWOS)
             ? all(QUEUE_TWOS).reduce((n, g) => n + playersIn(g, QUEUE_TWOS), 0)
             : undefined
         }
-        // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown.
-        twosQueue={twosLone !== undefined ? twosLone?.queue : queues ? queues.twos ?? 0 : undefined}
-        twosPlaying={twosLone !== undefined ? twosLone?.playing : playing?.twos}
+        // A server before 2v2 sends no twos: 0 in queue, the in-game count not shown. A lone game's count while
+        // unknown: neither (the space kept).
+        twosQueue={twosLone === undefined && queues ? queues.twos ?? 0 : undefined}
+        twosPlaying={twosLone === undefined ? playing?.twos : undefined}
         etas={known ? query.data?.queueEta : undefined}
         starting={starting}
         brawlback={
