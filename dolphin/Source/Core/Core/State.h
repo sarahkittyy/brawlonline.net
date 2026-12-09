@@ -97,7 +97,8 @@ u64 GetUnixTimeOfSlot(int slot);
 void Save(Core::System& system, int slot);
 void Load(Core::System& system, int slot);
 
-void SaveAs(Core::System& system, std::string filename);
+// quiet: no on-screen messages (Brawl Online's game switch snapshot, saved unseen).
+void SaveAs(Core::System& system, std::string filename, bool quiet = false);
 // Blocks until any savestate that has already been handed to the compression/writer thread has
 // been written to disk.
 void WaitForPendingSaves();

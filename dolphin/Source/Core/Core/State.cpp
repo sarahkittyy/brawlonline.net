@@ -91,6 +91,8 @@ struct CompressAndDumpStateArgs
   Common::UniqueBuffer<u8> buffer;
   std::string filename;
   std::shared_lock<decltype(s_state_saves_in_progress)> task_lock;
+  // Brawl Online: no on-screen messages (the game switch's snapshot, saved unseen at the menus).
+  bool quiet = false;
 };
 
 // Queue for compressing and writing savestates to disk.
@@ -410,6 +412,12 @@ static void CompressAndDumpState(Core::System& system, const CompressAndDumpStat
 {
   const auto& buffer = save_args.buffer;
   const std::string& filename = save_args.filename;
+  const auto show = [quiet = save_args.quiet](const std::string& message, u32 ms) {
+    if (quiet)
+      NOTICE_LOG_FMT(CORE, "State: {}", message);
+    else
+      Core::DisplayMessage(message, ms);
+  };
 
   // Find free temporary filename.
 
@@ -426,7 +434,7 @@ static void CompressAndDumpState(Core::System& system, const CompressAndDumpStat
   File::IOFile f(temp_filename, "wb");
   if (!f)
   {
-    Core::DisplayMessage("Failed to create state file", 2000);
+    show("Failed to create state file", 2000);
     return;
   }
 
@@ -438,7 +446,7 @@ static void CompressAndDumpState(Core::System& system, const CompressAndDumpStat
     f.WriteBytes(buffer.data(), buffer.size());
 
   if (!f.IsGood())
-    Core::DisplayMessage("Failed to write state file", 2000);
+    show("Failed to write state file", 2000);
 
   const std::string last_state_filename = File::GetUserPath(D_STATESAVES_IDX) + "lastState.sav";
   const std::string last_state_dtmname = last_state_filename + ".dtm";
@@ -454,12 +462,12 @@ static void CompressAndDumpState(Core::System& system, const CompressAndDumpStat
 
     if (!File::Rename(filename, last_state_filename))
     {
-      Core::DisplayMessage("Failed to move previous state to state undo backup", 1000);
+      show("Failed to move previous state to state undo backup", 1000);
     }
     else if (File::Exists(dtmname))
     {
       if (!File::Rename(dtmname, last_state_dtmname))
-        Core::DisplayMessage("Failed to move previous state's dtm to state undo backup", 1000);
+        show("Failed to move previous state's dtm to state undo backup", 1000);
     }
   }
 
@@ -473,21 +481,20 @@ static void CompressAndDumpState(Core::System& system, const CompressAndDumpStat
   // TODO: This should also be atomic. This is possible on all systems, but needs a special
   // implementation of IOFile on Windows.
   if (!f.Close())
-    Core::DisplayMessage("Failed to close state file", 2000);
+    show("Failed to close state file", 2000);
 
   if (!File::Rename(temp_filename, filename))
   {
-    Core::DisplayMessage("Failed to rename state file", 2000);
+    show("Failed to rename state file", 2000);
   }
   else
   {
     const std::filesystem::path temp_path(StringToPath(filename));
-    Core::DisplayMessage(fmt::format("Saved State to {}", PathToString(temp_path.filename())),
-                         2000);
+    show(fmt::format("Saved State to {}", PathToString(temp_path.filename())), 2000);
   }
 }
 
-static void SaveAsFromCore(Core::System& system, std::string filename)
+static void SaveAsFromCore(Core::System& system, std::string filename, bool quiet = false)
 {
   // Try with a buffer a bit larger than the previous state.
   // This will often avoid the "Measure" step.
@@ -503,9 +510,15 @@ static void SaveAsFromCore(Core::System& system, std::string filename)
         .buffer = std::move(buffer),
         .filename = std::move(filename),
         .task_lock = GetStateSaveTaskLock(),
+        .quiet = quiet,
     };
-    Core::DisplayMessage("Saving State...", 1000);
+    if (!quiet)
+      Core::DisplayMessage("Saving State...", 1000);
     s_compress_and_dump_thread.EmplaceItem(std::move(dump_args));
+  }
+  else if (quiet)
+  {
+    ERROR_LOG_FMT(CORE, "State: unable to save {}: internal DoState error", filename);
   }
   else
   {
@@ -518,12 +531,12 @@ void WaitForPendingSaves()
   s_compress_and_dump_thread.WaitForCompletion();
 }
 
-void SaveAs(Core::System& system, std::string filename)
+void SaveAs(Core::System& system, std::string filename, bool quiet)
 {
-  Core::RunOnCPUThread(
-      system, [&system, filename = std::move(filename), lock = GetStateSaveTaskLock()]() mutable {
-        SaveAsFromCore(system, std::move(filename));
-      });
+  Core::RunOnCPUThread(system, [&system, filename = std::move(filename), quiet,
+                                lock = GetStateSaveTaskLock()]() mutable {
+    SaveAsFromCore(system, std::move(filename), quiet);
+  });
 }
 
 static bool GetVersionFromLZO(StateHeader& header, File::IOFile& f)

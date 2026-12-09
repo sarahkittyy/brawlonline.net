@@ -184,7 +184,7 @@ void AtMenus(Core::System& system, const std::string& key)
     return;
   const std::string sav = Online::GameSwitchKept::Path(key, ".sav");
   File::CreateFullPath(sav);
-  State::SaveAs(system, sav);
+  State::SaveAs(system, sav, /*quiet=*/true);
   Online::GameSwitchKept::Noted(key, fingerprint);
   {
     std::lock_guard lk(s_mutex);
