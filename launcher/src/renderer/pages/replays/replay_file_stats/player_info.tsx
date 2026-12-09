@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { UserName } from "@/components/user_name/user_name";
 import { getColor } from "@/lib/player_colors";
-import { getCharacterIcon } from "@/lib/utils";
+import { useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 import { useServices } from "@/services";
 
 import styles from "./player_info.module.css";
@@ -14,6 +14,8 @@ type PlayerInfoProps = {
   teamId?: number;
   characterId?: number;
   characterColor?: number;
+  /** The recording's build (replay_format.ts `gameBuild`): a mod's own fighter shows the game's picture. */
+  gameBuild?: string | null;
   connectCode?: string;
   displayName?: string;
   tag?: string;
@@ -53,10 +55,11 @@ export const PlayerInfo = ({
   connectCode,
   displayName,
   tag,
+  gameBuild,
 }: PlayerInfoProps) => {
   const port = playerIndex + 1;
   const backupName = type === 1 ? "CPU" : `Player ${port}`;
-  const charIcon = getCharacterIcon(characterId, characterColor);
+  const charIcon = useRecordingCharacterIcon(gameBuild)(characterId, characterColor);
   const uid = useUidForCode(connectCode);
   const name = displayName || tag || backupName;
   return (

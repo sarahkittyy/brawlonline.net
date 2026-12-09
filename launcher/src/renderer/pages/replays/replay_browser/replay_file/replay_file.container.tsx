@@ -198,10 +198,11 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
           variant: player.connectCode ? "code" : "tag",
           text: player.connectCode || player.tag || backupName,
           isWinner: player.isWinner,
+          gameBuild: game.gameBuild,
         };
       });
     });
-  }, [game.isTeams, game.players]);
+  }, [game.isTeams, game.players, game.gameBuild]);
 
   return (
     <div>

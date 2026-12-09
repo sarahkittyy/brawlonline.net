@@ -149,6 +149,7 @@ export const ReplayFileStats = (props: ReplayFileStatsProps) => {
       <GameProfileHeader
         players={file.game.players}
         isTeams={file.game.isTeams}
+        gameBuild={file.game.gameBuild}
         index={props.index}
         total={props.total}
         gameDetails={{

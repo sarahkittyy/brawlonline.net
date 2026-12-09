@@ -1,5 +1,5 @@
 import type { OnlineGame } from "@common/online_games";
-import { ONLINE_GAMES, PPLUS_ONLINE_GAME } from "@common/online_games";
+import { buildCatalogRelease, ONLINE_GAMES, PPLUS_ONLINE_GAME } from "@common/online_games";
 
 import type { GameItem } from "@/pages/home/mods/game_items";
 
@@ -30,6 +30,19 @@ export function onlineGameOf(item: GameItem): OnlineGame | null {
   const byCatalog = catalogId ? ONLINE_GAMES.find((g) => g.catalogId === catalogId) : undefined;
   const plusFamily = item.build?.plusFamily;
   return byCatalog ?? (plusFamily ? ONLINE_GAMES.find((g) => g.id === plusFamily) ?? null : null);
+}
+
+/**
+ * A game of mm's table in the library: the game it is, else the catalog game of its build (an older release no longer
+ * on the menu, as Cobalt 1.34). For its picture (Spectate, Replays).
+ */
+export function gameItemOfOnline(items: readonly GameItem[], game: string): GameItem | undefined {
+  const own = items.find((i) => onlineGameOf(i)?.id === game);
+  if (own) {
+    return own;
+  }
+  const catalogId = buildCatalogRelease(game)?.catalogId;
+  return catalogId ? items.find((i) => onlineGameOf(i)?.catalogId === catalogId) : undefined;
 }
 
 /**

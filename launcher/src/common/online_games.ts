@@ -85,3 +85,15 @@ export function buildCatalogRelease(id: string): { catalogId: string; release: s
 export function buildName(id: string): string | null {
   return (catalog.games as CatalogGame[]).find((g) => g.id === id)?.name ?? null;
 }
+
+/**
+ * The builds of mm's games table that are the same game as this one (its catalog game's releases: Cobalt 1.34 and
+ * 1.35), this one first; just this one for a game the catalog has not (Project+, P+ Ex).
+ */
+export function sameGameIds(id: string): string[] {
+  const catalogId = buildCatalogRelease(id)?.catalogId;
+  const others = catalogId
+    ? (catalog.games as CatalogGame[]).filter((g) => g.id !== id && g.catalogId === catalogId).map((g) => g.id)
+    : [];
+  return [id, ...others];
+}

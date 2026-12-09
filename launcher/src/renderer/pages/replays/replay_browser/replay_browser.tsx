@@ -15,7 +15,7 @@ import { useReplayBrowserList, useReplayBrowserNavigation } from "@/lib/hooks/us
 import { useReplayFilter } from "@/lib/hooks/use_replay_filter";
 import { useReplayPresenter, useReplays } from "@/lib/hooks/use_replays";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { ReplayGameChips, replayGamesOf } from "@/pages/replays/replay_game_chips";
+import { replayGamesOf, usePublishReplayGames } from "@/pages/replays/replay_game_chips";
 import { useServices } from "@/services";
 
 import { FileList } from "./file_list/file_list";
@@ -47,9 +47,10 @@ export const ReplayBrowser = React.memo(() => {
   const currentFolder = useReplays((store) => store.currentFolder);
   const folderTree = useReplays((store) => store.folderTree);
   const totalFilesInFolder = useReplays((store) => store.totalFilesInFolder);
-  // The games the folder's replays were played on: its game chips.
+  // The games the folder's replays were played on: the game filter's icons (on the tabs' line).
   const folderGameBuilds = useReplays((store) => store.folderGameBuilds);
   const folderGames = React.useMemo(() => replayGamesOf(folderGameBuilds), [folderGameBuilds]);
+  usePublishReplayGames(folderGames);
 
   const showLoading = useDelayedLoading(loading, 300, 500);
   const { showError, showSuccess } = useToasts();
@@ -136,7 +137,6 @@ export const ReplayBrowser = React.memo(() => {
         >
           {/* The bar and the count start where the rows do: 28 px in, as the page's title (file_list.tsx). */}
           <div style={{ padding: "16px 28px 0" }}>
-            <ReplayGameChips games={folderGames} />
             <FilterToolbar
               folderSelect={
                 <FolderSelect

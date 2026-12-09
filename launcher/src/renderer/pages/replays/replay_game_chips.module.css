@@ -1,0 +1,23 @@
+/* The Replays page's game filter, right of its tabs: the games' pictures alone, as Spectate's (spectate.module.css
+   .gameFilter), a little smaller than Home's chips. */
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.filter .toggle {
+  width: 30px;
+  height: 30px;
+}
+
+.art {
+  display: inline-flex;
+}
+
+/* Without the games' pictures (tests, stories): the name's first letter. */
+.initial {
+  font-size: 12px;
+  font-weight: 700;
+}

@@ -1,10 +1,11 @@
+import { gameOfBuild, isPPlus } from "@common/game_stages";
 import Typography from "@mui/material/Typography";
 import type { FileResult } from "@replays/types";
 import type { ActionCountsType, OverallType, RatioType, StatsType } from "@slippi/slippi-js";
 import React from "react";
 
 import { ErrorBoundary } from "@/components/error_boundary";
-import { getCharacterIcon } from "@/lib/utils";
+import { useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 
 import styles from "./game_profile.module.css";
 import { buildKillEvents } from "./kill_table/build_kill_events";
@@ -33,8 +34,9 @@ const StatSection = (props: React.PropsWithChildren<{ title: string }>) => (
 export const GameProfile = ({ file, stats, onPlay }: GameProfileProps) => {
   const [firstPlayer, secondPlayer] = file.game.players;
 
+  const iconOf = useRecordingCharacterIcon(file.game.gameBuild);
   const playerInfo: PlayerDisplayInfo[] = file.game.players.map((p) => ({
-    characterIconUrl: getCharacterIcon(p.characterId, p.characterColor),
+    characterIconUrl: iconOf(p.characterId, p.characterColor),
     name: p.displayName || p.tag || `Player ${p.playerIndex + 1}`,
   }));
 
@@ -42,7 +44,9 @@ export const GameProfile = ({ file, stats, onPlay }: GameProfileProps) => {
     buildPlayerStatSummary(stats.overall[i], stats.actionCounts[i]),
   );
 
-  const sections = buildSections(playerStats[0], playerStats[1]);
+  const sections = buildSections(playerStats[0], playerStats[1], {
+    pplus: isPPlus(gameOfBuild(file.game.gameBuild)),
+  });
 
   return (
     <div className={styles.root}>

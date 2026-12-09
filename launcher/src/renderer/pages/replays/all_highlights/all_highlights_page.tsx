@@ -33,7 +33,7 @@ import { favoriteKey, useFavoriteHighlights } from "@/pages/replays/replay_file_
 import type { HighlightEntry } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
 import { comboOfManyName, HighlightRows } from "@/pages/replays/replay_file_stats/highlights/highlight_list";
 import { manualClipEntry, useManualClips } from "@/pages/replays/replay_file_stats/highlights/manual_clips";
-import { ReplayGameChips, replayGamesOf, replayShown } from "@/pages/replays/replay_game_chips";
+import { replayGamesOf, replayShown, usePublishReplayGames } from "@/pages/replays/replay_game_chips";
 import { useServices } from "@/services";
 
 import { AllHighlightsMessages as Messages } from "./all_highlights_page.messages";
@@ -232,6 +232,7 @@ export const AllHighlightsPage = React.memo(() => {
       ]),
     [games, manualClips],
   );
+  usePublishReplayGames(highlightGames);
 
   const finding = progress != null && progress.done < progress.total;
   const searchWords = [...tagged.map((p) => p.connectCode), search.trim()].filter(Boolean).join(", ");
@@ -328,11 +329,6 @@ export const AllHighlightsPage = React.memo(() => {
                 variant={progress && finding ? "determinate" : "indeterminate"}
                 value={progress && progress.total ? (progress.done / progress.total) * 100 : 0}
               />
-            </div>
-          )}
-          {highlightGames.length > 1 && (
-            <div className={styles.chips}>
-              <ReplayGameChips games={highlightGames} />
             </div>
           )}
           <HighlightRows

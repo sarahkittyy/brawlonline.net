@@ -91,7 +91,20 @@ function lCancelStat(
   };
 }
 
-export function buildSections(p1: PlayerStatSummary, p2: PlayerStatSummary): StatSection[] {
+/**
+ * What a game has of Melee's and P+'s tech. In a mod's game (`pplus` false) the L-cancel row and the wavedash and
+ * waveland counts show only when someone did one: vBrawl (Brawl's own physics) has neither, and its table read
+ * "0% (0 / 0)" and two zeros for everyone. Project+ always shows them.
+ */
+export type SectionOptions = { pplus: boolean };
+
+export function buildSections(
+  p1: PlayerStatSummary,
+  p2: PlayerStatSummary,
+  options: SectionOptions = { pplus: true },
+): StatSection[] {
+  const lCancels = options.pplus || [p1, p2].some((p) => p.lCancelRate.success + p.lCancelRate.fail > 0);
+  const wavedashes = options.pplus || [p1, p2].some((p) => p.wavedashCount + p.wavelandCount > 0);
   return [
     {
       title: "Offense",
@@ -140,11 +153,17 @@ export function buildSections(p1: PlayerStatSummary, p2: PlayerStatSummary): Sta
           p2.beneficialTradeRatio.ratio,
           (a, b) => a > b,
         ),
-        multiStat(
-          "Actions (Wavedash / Waveland / Dash Dance / Ledgegrab)",
-          [p1.wavedashCount, p1.wavelandCount, p1.dashDanceCount, p1.ledgegrabCount],
-          [p2.wavedashCount, p2.wavelandCount, p2.dashDanceCount, p2.ledgegrabCount],
-        ),
+        wavedashes
+          ? multiStat(
+              "Actions (Wavedash / Waveland / Dash Dance / Ledgegrab)",
+              [p1.wavedashCount, p1.wavelandCount, p1.dashDanceCount, p1.ledgegrabCount],
+              [p2.wavedashCount, p2.wavelandCount, p2.dashDanceCount, p2.ledgegrabCount],
+            )
+          : multiStat(
+              "Actions (Dash Dance / Ledgegrab)",
+              [p1.dashDanceCount, p1.ledgegrabCount],
+              [p2.dashDanceCount, p2.ledgegrabCount],
+            ),
       ],
     },
     {
@@ -152,7 +171,7 @@ export function buildSections(p1: PlayerStatSummary, p2: PlayerStatSummary): Sta
       rows: [
         simpleStat("Inputs / Minute", p1.inputsPerMinute, p2.inputsPerMinute, (a, b) => a > b),
         simpleStat("Digital Inputs / Minute", p1.digitalInputsPerMinute, p2.digitalInputsPerMinute, (a, b) => a > b),
-        lCancelStat("L-Cancel Success Rate", p1.lCancelRate, p2.lCancelRate),
+        ...(lCancels ? [lCancelStat("L-Cancel Success Rate", p1.lCancelRate, p2.lCancelRate)] : []),
       ],
     },
   ];

@@ -15,9 +15,10 @@ import { GameProfileHeaderMessages as Messages } from "./game_profile_header.mes
 type PlayerInfoDisplayProps = {
   isTeams?: boolean;
   players: PlayerInfoType[];
+  gameBuild?: string | null;
 };
 
-const PlayerInfoDisplay = ({ isTeams, players }: PlayerInfoDisplayProps) => {
+const PlayerInfoDisplay = ({ isTeams, players, gameBuild }: PlayerInfoDisplayProps) => {
   const teams = Object.values(groupBy(players, (p) => (isTeams ? p.teamId : p.port)));
   const elements: React.ReactNode[] = [];
   teams.forEach((team, idx) => {
@@ -33,6 +34,7 @@ const PlayerInfoDisplay = ({ isTeams, players }: PlayerInfoDisplayProps) => {
         connectCode={player.connectCode}
         displayName={player.displayName}
         tag={player.tag}
+        gameBuild={gameBuild}
       />
     ));
     elements.push(
@@ -56,6 +58,8 @@ const PlayerInfoDisplay = ({ isTeams, players }: PlayerInfoDisplayProps) => {
 type GameProfileHeaderProps = {
   players: PlayerInfoType[];
   isTeams: boolean;
+  /** The recording's build (replay_format.ts `gameBuild`), for a mod's own fighters' pictures. */
+  gameBuild?: string | null;
   index?: number;
   total?: number;
   gameDetails: {
@@ -76,6 +80,7 @@ type GameProfileHeaderProps = {
 export const GameProfileHeader = ({
   players,
   isTeams,
+  gameBuild,
   index,
   total,
   gameDetails,
@@ -97,7 +102,7 @@ export const GameProfileHeader = ({
             </span>
           </Tooltip>
         </div>
-        <PlayerInfoDisplay players={players} isTeams={isTeams} />
+        <PlayerInfoDisplay players={players} isTeams={isTeams} gameBuild={gameBuild} />
       </div>
       <GameDetails {...gameDetails} />
     </div>

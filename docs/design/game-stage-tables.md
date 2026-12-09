@@ -41,7 +41,8 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
   Samus). The fighter behind a cosmetic can be another (REX's Cloud runs on Ike's fighter, 0x22), so the name and
   not the fighter decides. Cobalt 1.34's cosmetics are 1.35's; vBrawl V4 has no BrawlEx fighters; P+ Ex is not read
   (none past 0x40). The cards were read with 7-Zip (`pf/BrawlEx/CosmeticConfig` and `SlotConfig` out of `sd.raw`).
-  Names elsewhere (replays, Discord) are still P+'s.
+  Replays show the same pictures (Replays by game, below). Names elsewhere (replays, Discord) are still P+'s, and a
+  mod's own fighter has none.
 
 ## Replays by game
 
@@ -50,11 +51,20 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
 - `gameOfBuild` turns a build into mm's id: Project+ for none or P+'s folder, a listed build's game, another
   release of a mod whose folder is its own (for names), else unknown (no names: REX and Raturdays share `rex_`).
 - A mod's replay row shows the mod's name where an older P+ release's shows "Project+ vX".
-- **Game chips on Replays and Highlights** (card 1298): one chip per game the folder's replays (or the highlights' replays) were played
-  on, Home's chips' look, all ticked at first; a click leaves that game's replays out or brings them back, one stays
-  ticked. They are the page's own, not Home's ticks (shared by the two tabs, kept until the launcher closes). No row
-  with one game's replays. Kept as the games left out (a negated `game` filter), so a replay of a build no game names
-  is always listed. The folder's builds come with each search's first page (`gameBuilds`).
+- **Game filter on Replays and Highlights** (card 1298; icons since the board card of 2026-12-09): one icon per game
+  the folder's replays (or the highlights' replays) were played on, right of the Replays | Highlights tabs on their
+  line, as Spectate's filter: the games' pictures alone (Home's chips folded), filled with the game's colour when
+  ticked, the name in a tooltip; all ticked at first; a click leaves that game's replays out or brings them back, one
+  stays ticked. A game's releases are one icon (`replayFilterGames`, `sameGameIds`: Cobalt 1.34's and 1.35's replays
+  under Cobalt's, which leaves out both). The open tab says its games (`usePublishReplayGames`). They are the page's
+  own, not Home's ticks (shared by the two tabs, kept until the launcher closes). None with one game's replays. Kept
+  as the games left out (a negated `game` filter), so a replay of a build no game names is always listed. The
+  folder's builds come with each search's first page (`gameBuilds`).
+- **A mod's own fighter** (REX's Cloud, kinds P+ has no icon for) shows the game's picture in place of a stock icon
+  on a replay's row, its stats page and its highlights' rows, as on Spectate (`useRecordingCharacterIcon`,
+  `replay_games.tsx`); a P+ character in a mod's game keeps P+'s icon.
+- **The Stats tab** of a mod's game shows the L-cancel row and the wavedash and waveland counts only when someone in
+  the game did one (vBrawl has neither, and showed "0% (0 / 0)" and zeros); Project+'s always shows them.
 
 ## Rulesets of a mod
 

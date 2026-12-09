@@ -3,11 +3,13 @@ import styled from "@emotion/styled";
 import React from "react";
 
 import { getColor } from "@/lib/player_colors";
-import { getCharacterIcon } from "@/lib/utils";
+import { useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 
 type CommonPlayerBadgeProps = {
   characterId?: number;
   characterColor?: number;
+  /** The recording's build (replay_format.ts `gameBuild`): a mod's own fighter shows the game's picture. */
+  gameBuild?: string | null;
   port: number;
   teamId?: number;
   isWinner?: boolean;
@@ -70,9 +72,10 @@ const InternalPlayerBadge = ({
   characterId,
   teamId,
   isWinner,
+  gameBuild,
   children,
 }: React.PropsWithChildren<CommonPlayerBadgeProps>) => {
-  const charIcon = getCharacterIcon(characterId, characterColor);
+  const charIcon = useRecordingCharacterIcon(gameBuild)(characterId, characterColor);
   const color = getColor(port, teamId);
 
   return (

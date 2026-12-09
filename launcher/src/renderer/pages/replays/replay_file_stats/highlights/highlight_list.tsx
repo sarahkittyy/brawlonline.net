@@ -47,7 +47,7 @@ import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSetting } from "@/lib/hooks/use_settings";
 import { getColor } from "@/lib/player_colors";
 import { convertFrameCountToDurationString, monthDayHourFormat } from "@/lib/time";
-import { getCharacterIcon } from "@/lib/utils";
+import { useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { useServices } from "@/services";
 
@@ -626,7 +626,7 @@ const GameWho = ({ data, stocks }: { data: ReplayHighlights; stocks: Map<number,
   } else {
     sides.push(...data.players.map((p) => [p]));
   }
-  return <Sides sides={sides} isTeams={data.isTeams} stocks={stocks} />;
+  return <Sides sides={sides} isTeams={data.isTeams} stocks={stocks} gameBuild={data.gameBuild} />;
 };
 
 /**
@@ -639,15 +639,24 @@ const Sides = ({
   sides,
   isTeams,
   stocks,
+  gameBuild,
 }: {
   sides: (HighlightPlayer | undefined)[][];
   isTeams: boolean;
   stocks: Map<number, Stocks>;
+  /** The game's build (a mod's own fighter shows the game's picture). */
+  gameBuild?: string | null;
 }) => {
   const side = (players: (HighlightPlayer | undefined)[]) => (
     <span className={styles.side}>
       {players.map((p, i) => (
-        <PlayerChip key={p?.port ?? i} player={p} isTeams={isTeams} stocks={p && stocks.get(p.port)} />
+        <PlayerChip
+          key={p?.port ?? i}
+          player={p}
+          isTeams={isTeams}
+          stocks={p && stocks.get(p.port)}
+          gameBuild={gameBuild}
+        />
       ))}
     </span>
   );
@@ -693,26 +702,36 @@ const HighlightWho = ({
       ...data.players.filter((q) => q.teamId === p.teamId && q.port !== port).map((q) => shown.get(q.port) ?? q),
     ];
   };
-  return <Sides sides={[side(row.attackerPort), side(row.victimPort)]} isTeams={data.isTeams} stocks={stocks} />;
+  return (
+    <Sides
+      sides={[side(row.attackerPort), side(row.victimPort)]}
+      isTeams={data.isTeams}
+      stocks={stocks}
+      gameBuild={data.gameBuild}
+    />
+  );
 };
 
 const PlayerChip = ({
   player,
   isTeams,
   stocks,
+  gameBuild,
 }: {
   player: HighlightPlayer | undefined;
   isTeams: boolean;
   /** At the row's start (a replay from before they were kept: none). */
   stocks?: Stocks;
+  gameBuild?: string | null;
 }) => {
+  const iconOf = useRecordingCharacterIcon(gameBuild);
   if (!player) {
     return null;
   }
   const color = getColor(player.port, isTeams ? player.teamId ?? undefined : undefined);
   return (
     <span className={styles.chip} style={{ borderColor: color, "--port-color": color } as React.CSSProperties}>
-      <img className={styles.charIcon} src={getCharacterIcon(player.characterId, player.costume)} alt="" />
+      <img className={styles.charIcon} src={iconOf(player.characterId, player.costume)} alt="" />
       <span className={styles.name}>{player.displayName || player.connectCode || `P${player.port}`}</span>
       {stocks && <StockPips stocks={stocks} />}
     </span>
