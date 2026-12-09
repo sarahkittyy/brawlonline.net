@@ -657,11 +657,32 @@ void SetLastTag(const std::u16string& tag)
 
 // Each controller has its own file so simultaneous instances using different pads can save
 // independently. Only the local CSS writes these records, even when a room shows other players.
+// A CSS id is a slot of the build's own table, and the mods' slots from 0x40 are their own
+// characters (REX's 0x73 is not Cobalt's), so each game folder on the card has its own files:
+// P+ (and a game of no folder) the first ones, Online/css-picks/<pad>.ini, any other game
+// Online/css-picks/<folder>/<pad>.ini (bug report #531: the P+ pick came back on every Cobalt CSS).
 std::optional<std::array<CssPick, CSS_PADS>> s_css_picks;
+std::string s_css_picks_dir;  // the folder of the files s_css_picks was read from
 
-std::string CssPickPath(size_t pad)
+std::string CssPickDir()
 {
-  return File::GetUserPath(D_ONLINE_IDX) + fmt::format("css-picks/{}.ini", pad + 1);
+  const std::string key = GameBuild::Key();
+  const std::string folder = key.substr(0, key.find(':'));
+  std::string dir = File::GetUserPath(D_ONLINE_IDX) + "css-picks/";
+  if (folder.empty() || folder == "Project+")
+    return dir;
+  for (const char c : folder)
+  {
+    const bool plain = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                       c == '+' || c == '-' || c == '.' || c == '_' || c == ' ';
+    dir += plain ? c : '_';
+  }
+  return dir + "/";
+}
+
+std::string CssPickPath(const std::string& dir, size_t pad)
+{
+  return dir + fmt::format("{}.ini", pad + 1);
 }
 
 bool ValidCssPick(u32 css, u32 costume, u32 slot_colour)
@@ -672,13 +693,18 @@ bool ValidCssPick(u32 css, u32 costume, u32 slot_colour)
 
 void SyncCssPicks(std::vector<u8>& local)
 {
-  if (!s_css_picks)
+  const std::string dir = CssPickDir();
+  // Read once a game (a boot, or another game's folder): its files decide LOCAL's picks, so a
+  // pick the game holds from before (another game's, a kept snapshot's) is not saved as this one's.
+  const bool loaded = !s_css_picks || s_css_picks_dir != dir;
+  if (loaded)
   {
     auto& picks = s_css_picks.emplace();
+    s_css_picks_dir = dir;
     for (size_t pad = 0; pad < picks.size(); ++pad)
     {
       Common::IniFile ini;
-      if (!ini.Load(CssPickPath(pad)))
+      if (!ini.Load(CssPickPath(dir, pad)))
         continue;
       const auto* section = ini.GetSection("Selection");
       u32 css, costume, colour;
@@ -693,7 +719,7 @@ void SyncCssPicks(std::vector<u8>& local)
     CssPick& last = (*s_css_picks)[pad];
     if (std::equal(last.begin(), last.end(), it))
       continue;
-    if (it[0] != 1 || !ValidCssPick(it[1], it[2], it[3]))
+    if (loaded || it[0] != 1 || !ValidCssPick(it[1], it[2], it[3]))
     {
       std::copy(last.begin(), last.end(), it);
       // WriteBlock compares against its last output. The guest may have lost that value since.
@@ -706,7 +732,7 @@ void SyncCssPicks(std::vector<u8>& local)
     section->Set("Character", unsigned(last[1]));
     section->Set("Costume", unsigned(last[2]));
     section->Set("SlotColour", unsigned(last[3]));
-    const std::string path = CssPickPath(pad);
+    const std::string path = CssPickPath(dir, pad);
     File::CreateFullPath(path);
     if (!ini.Save(path))
       ERROR_LOG_FMT(NETPLAY, "Online: unable to save character selection to {}", path);

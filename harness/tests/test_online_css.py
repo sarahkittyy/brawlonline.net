@@ -509,6 +509,134 @@ def test_last_pick_follows_the_controller(backend: OnlineBackend,
     assert online_set.local(g.c)["lock"]["costume"] == 0x41
 
 
+def _find_slot_from(g: Game, port: int, first: int, timeout: int = 2400) -> int:
+    """The hand over the grid until the character under it is a slot ``first`` or later (a mod's
+    own characters); that slot. Presses nothing."""
+    route = (B._serpentine(B.CSS_SCAN_X, B.CSS_SCAN_Y) +
+             B._serpentine(B.CSS_SCAN_X, [y - 1.5 for y in B.CSS_SCAN_Y]))
+    if B.read_css_area(g.c.read_mem, 0).placed:   # (one-frame B: the coin back in the hand)
+        B.tap(g.c, port, ["B"], hold=1, release=8)
+    wp, start, prev, still = 0, B.polls(g.c), None, 0
+    while B.polls(g.c) - start < timeout:
+        a = B.read_css_area(g.c.read_mem, 0)
+        assert a is not None, "left the CSS"
+        if a.hand_target == B.CSS_HAND_GRID_HOLDING and first <= a.character < 0xFF:
+            B.neutral(g.c, port)
+            return a.character
+        tx, ty = route[wp % len(route)]
+        still = still + 1 if prev and abs(a.hand_x - prev[0]) + abs(a.hand_y - prev[1]) < 0.05 else 0
+        if abs(tx - a.hand_x) + abs(ty - a.hand_y) < 2.5 or still > 10:
+            wp, still = wp + 1, 0
+        prev = (a.hand_x, a.hand_y)
+        g.c.pad_set(port, buttons=(), main=B.steer_toward(a.hand_x, a.hand_y, tx, ty, full_tilt_at=3.0))
+        B.step(g.c, 1)
+    B.neutral(g.c, port)
+    raise AssertionError(f"no slot from {first:#x} on this build's grid")
+
+
+@pytest.mark.mods_only
+def test_mod_character_pick_is_kept_per_game(backend: OnlineBackend,
+                                             dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #531: a mod's own characters (slots from 0x40) were never kept, so every online
+    CSS of Cobalt put back the player's last P+ pick. Each game folder keeps its own picks: P+'s
+    file (here Mario) is not this build's, and the mod's character comes back."""
+    import mod_adapt
+
+    def previous_boot(user_dir: Path) -> None:
+        picks = user_dir / "Online" / "css-picks"
+        picks.mkdir(parents=True, exist_ok=True)
+        (picks / "1.ini").write_text("[Selection]\nCharacter = 0\nCostume = 0\nSlotColour = 0\n")
+
+    user = backend.create_user("modpick", "MODP")
+    g = _boot(dolphin, "modpick", backend, user, gpu_backend, "mod-pick", "record",
+              before_launch=previous_boot)
+    g.to_main_menu()
+    g.steps("tap DRIGHT 4", "wait 30", "tap A", "wait 90")  # WITH ANYONE
+
+    def enter() -> B.CssArea:
+        B.tap(g.c, 0, ["A"])
+        B.wait_scene(g.c, [B.Scene.CSS], 800)
+        B.step(g.c, 90)
+        area = B.read_css_area(g.c.read_mem, 0)
+        assert area
+        return area
+
+    def leave() -> None:
+        B.tap(g.c, 0, ["B"], hold=110, release=15)
+        B.wait_scene(g.c, [B.Scene.MAIN_MENU], 800)
+        B.step(g.c, 90)
+
+    picks = g.inst.user_dir / "Online" / "css-picks"
+    assert not enter().placed   # P+'s Mario is not this build's pick
+    css = _find_slot_from(g, 0, 0x40)
+    placed = B.css_pick_character(g.c, 0, css)
+    assert placed.placed and placed.character == css
+    leave()
+    saved = configparser.ConfigParser()
+    saved.read(picks / mod_adapt.MOD_FOLDER / "1.ini")
+    assert int(saved["Selection"]["Character"], 0) == css
+    legacy = configparser.ConfigParser()
+    legacy.read(picks / "1.ini")
+    assert int(legacy["Selection"]["Character"], 0) == 0
+
+    back = enter()
+    assert back.placed and back.character == css, (hex(back.character), hex(css))
+
+    # RANDOM is kept as RANDOM on the mod too (the report: after a game on RANDOM the CSS came
+    # back on the P+ pick).
+    rnd = B.css_pick_character(g.c, 0, B.CSS_RANDOM)
+    assert rnd.placed and rnd.character == B.CSS_RANDOM
+    leave()
+    saved = configparser.ConfigParser()
+    saved.read(picks / mod_adapt.MOD_FOLDER / "1.ini")
+    assert int(saved["Selection"]["Character"], 0) == B.CSS_RANDOM, dict(saved["Selection"])
+    back = enter()
+    assert back.placed and back.character == B.CSS_RANDOM, hex(back.character)
+
+    back = B.css_pick_character(g.c, 0, css)
+    assert back.placed and back.character == css
+    B.tap(g.c, 0, ["START"])
+    _wait(lambda: g.lock_in()["ready"], 5, "restored mod character locked in")
+    assert online_set.local(g.c)["lock"]["css"] == css
+
+
+@pytest.mark.mods_only
+@pytest.mark.slow
+def test_mod_picks_come_back_after_matches(backend: OnlineBackend,
+                                           dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #531 as played: a Direct set on the mod, game 1 on RANDOM, game 2 on one of the
+    mod's own characters. After each match the CSS is back on what the player picked for it."""
+    def on_random(g: Game) -> None:
+        a = B.css_pick_character(g.c, 0, B.CSS_RANDOM)
+        assert a.placed and a.character == B.CSS_RANDOM
+
+    a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "mod-picks-matches", ("mona", "nils"),
+                                       on_css=(on_random, None))
+
+    def back_on_css() -> B.CssArea:
+        online_set.wait(lambda: all(online_set.scene(g.c) == online_set.CSS for g in (a, b)), 120,
+                        "both back on the CSS")
+        a.steps("wait 90")
+        area = B.read_css_area(a.c.read_mem, 0)
+        assert area
+        return area
+
+    online_set.play_game([a, b], 1)
+    after = back_on_css()
+    a.shot("after-random-game")
+    assert after.placed and after.character == B.CSS_RANDOM, hex(after.character)
+
+    css = _find_slot_from(a, 0, 0x40)
+    picked = B.css_pick_character(a.c, 0, css)
+    assert picked.placed and picked.character == css
+    online_set.lock_in_next([a, b], 2, random_stage=True)
+    assert online_set.local(a.c)["lock"]["css"] == css
+    online_set.play_game([a, b], 2)
+    after = back_on_css()
+    a.shot("after-mod-character-game")
+    assert after.placed and after.character == css, (hex(after.character), hex(css))
+
+
 def test_hold_shield_forms_lock_in_as_bowser_and_wario(backend: OnlineBackend,
                                                        dolphin: Callable[..., DolphinInstance],
                                                        gpu_backend: str) -> None:

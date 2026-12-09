@@ -175,7 +175,10 @@ namespace PPOM {
 
     void rememberCssPick(int pad, const CssPick& pick)
     {
-        if (pad < 0 || pad >= CSS_PADS || pick.present != 1 || pick.css == 0x28 || pick.css >= 0x40) return;
+        // Any slot of the build's table but none (0x28) and 0xFF (past Dolphin's MAX_CSS_ID): a
+        // mod's own characters have slots from 0x40 (bug report #531: a Cobalt character from there
+        // was never kept, and the CSS put back the player's last P+ pick after every match).
+        if (pad < 0 || pad >= CSS_PADS || pick.present != 1 || pick.css == 0x28 || pick.css == 0xFF) return;
         CssPick& saved = g_block.local.cssPicks[pad];
         if (sameBytes(&saved, &pick, sizeof(pick))) return;
         saved = pick;
