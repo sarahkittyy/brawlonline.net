@@ -30,7 +30,8 @@
 //                     set each on lines of their own, left-aligned in g_cssPlaces [10] .. [11] from
 //                     [12]; 0: P+'s one line across, two when long) and that column's text size (0:
 //                     the line's own). A build whose grid covers the line or whose art is light
-//                     has its own (online_menu.cpp roomButtons)
+//                     has its own (online_menu.cpp roomButtons). The colour, where not white, is
+//                     the stage select's turn line's too (stage_legal.cpp showTurn)
 #include "ppom.h"
 #define g_sssLine (PPOM::g_block.layout.sssLine)
 #define g_cardPlates (PPOM::g_block.layout.cardPlates)

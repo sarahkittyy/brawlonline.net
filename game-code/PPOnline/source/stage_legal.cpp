@@ -205,6 +205,15 @@ namespace StageLegal {
         ws[3] = place[2];
         ws[4] = place[3];
         ws[12] = ws[13] = place[4];                         // scaleX, scaleY (+0x30)
+        // Its colour: the build's text colour (layout.h g_cssText [0..2]). P+'s white keeps the
+        // window's own; a build with light art (vBrawl) has a dark one (board card, 2026-12-08:
+        // vBrawl's "Strike 1 stage" was white on its white stage select).
+        u8 rgb[3];
+        for (int i = 0; i < 3; i++) {
+            float v = g_cssText[i];
+            rgb[i] = v <= 0.0f ? 0 : v >= 255.0f ? 0xFF : (u8)v;
+        }
+        if ((rgb[0] & rgb[1] & rgb[2]) != 0xFF) s_sssMsg->setFontColor(0, rgb[0], rgb[1], rgb[2], 0xFF);
         s_sssMsg->printf(0, "%s", text);
     }
 

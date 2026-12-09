@@ -219,7 +219,11 @@ launcher never starts a mod in one (section 4).
     not one of the stage select's 29 message windows), so its line is under the Cobalt logo,
     between the two players' cards Ranked shows (until 2026-12-04 it was under the button legend
     right of the preview, where Ranked's second card stands); REX's is the strip along the top
-    between BACK and "STAGE SELECT".
+    between BACK and "STAGE SELECT". vBrawl's stage select has no header strip: at P+'s place the
+    line was white on its white art, under the "(X) STRIKE" the plugin draws above the stage
+    icons (board card, 2026-12-08). Its line is in the empty left third, between P1-P4 and the
+    two cards Ranked shows there, at scale 0.7 (x -320..140, y -262..-302), in `cssText`'s
+    colour (black).
   - `cardPlates` (P1's plate's middle, the step to the next card's, half its width): on a room's
     character select, A on a card's name plate sits that player out, and the pencil beside it
     opens the name tags. P+'s card has the pencil in a strip left of the plate; Brawl's own card,
@@ -245,7 +249,9 @@ launcher never starts a mod in one (section 4).
     the ruleset with the set or the stage choice. P+'s are white, the ruleset line one line
     across the gap between the grid and the cards (`cssBar` [10..12]). Cobalt's grid has a 7th
     row there, which covered the line; vBrawl's (Brawl's) grid reaches the cards too, and its art
-    is white, so the white host lines could not be read. With column 1 the ruleset line is a
+    is white, so the white host lines could not be read. The colour is the stage select's turn
+    line's too (`sssLine`) where it is not white (P+'s white keeps that window's own).
+    With column 1 the ruleset line is a
     column of short lines ("Ruleset:", its name, "Bo3:", the score, or the stage choice),
     left-aligned in `cssBar` [10]..[11] from [12], here under the host's lines in the empty strip
     left of the grid; a line wider than the column is narrowed to fit. Cobalt: white, the column
