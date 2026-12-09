@@ -78,3 +78,29 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
 - **A `.brep` opened from Explorer** (or File > Open) plays on its own release or mod as the Replays tab plays it
   (`decideReplayRelease`); when that needs files or the mod first, the renderer plays it the tab's way, asking.
   It booted P+'s card whatever the replay was.
+
+## A mod's random stage switch online (board card, 2026-12-09)
+
+When the game boots for netplay (every online game, and the plugin's own offline play), P+'s design loads
+`pf/stage/switch/SwitchFF.rss` as the random stage switch (`RSS_EXDATA`: per page 6 bytes, byte 1 the positions
+31.., then a u32 of positions 0..30). The rules menu's RANDOM STAGE SWITCH shows it outside a room and P+'s random
+draws from it; the game never writes it back. Cobalt X ships P+'s file byte for byte, so its switch had P+'s 15 legal
+stages' places on, which are other stages on Cobalt's pages (Bowser's Castle, Wario Land, Sectonia's Gem; Midair
+Stadium and Castle Siege off). vBrawl's had its first five stages on, REX's and Raturdays' nearly every stage.
+
+Our copy of a mod's card now gets that file with the mod's **casual list** on (`netplayStageSwitchFix`,
+`launcher/src/dolphin/mods/netplay_stages.ts`): mm's games table's Unranked stages (`gameCasualStages`), the list
+P+'s own SwitchFF.rss is for P+ and a room's random stages are drawn from, each at its place on the mod's pages
+(`gameStagePages`: the page sizes of the tables above, which match Cobalt's and vBrawl's own page tables). The rest of
+the file stays the card's: the pages' toggle bytes, the hazard switch after them (online, `applyRules` sets the
+match's hazards anyway), P+'s design's page and slot tables. A card whose own page table is not the launcher's (another
+release) or whose list has a stage off its pages keeps its file. Offline play loads the player's own switch and the
+card's presets (`Switch00.rss`.., L/R in the menu), unchanged. A room's STAGE SWITCH still shows the room's lists
+(`stage_switch.cpp`), and Project+'s card is untouched.
+
+| Game | On (its Unranked list) |
+|---|---|
+| Cobalt 1.34 / 1.35 | page 1's 21 stages and Skyworld (22) |
+| vBrawl V4 | page 1 but Rainbow Cruise, Luigi's Mansion, Big Blue, Pirate Ship (11) |
+| REX 0.5 | P+'s 13-stage list in REX's slots |
+| REX Raturdays TE 1.2.0 | page 1 (10) and Metal Cavern, Yoshi's Story, Dream Land, Q*bert, Golden Temple (15) |

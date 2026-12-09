@@ -305,7 +305,32 @@ const TABLES: Record<string, readonly StageInfo[]> = {
   "vbrawl-v4": rows(VBRAWL),
 };
 
+/**
+ * How many stages each page of a mod's stage select has, in TABLES' order (the "Page" comments above): a page's
+ * position n is its n-th stage on the stage select and the n-th bit of its random switch. Cobalt's and vBrawl's match
+ * their SwitchFF.rss page tables (checked 2026-12-09); REX's and Raturdays' are their StageTable.asm TABLE_1..3.
+ */
+const PAGE_SIZES: Record<string, readonly number[]> = {
+  "cobalt-1.34": [21, 21, 19],
+  "cobalt-1.35": [21, 21, 19],
+  "rex-0.5": [37, 37, 37],
+  "rex-raturdays-1.2.0": [10, 10],
+  "vbrawl-v4": [15, 19, 7],
+};
+
 const BY_ID = new Map(Object.entries(TABLES).map(([game, list]) => [game, new Map(list.map((s) => [s.id, s]))]));
+
+/** A mod's stage select page by page (its stage ids); null for Project+ and a game whose pages are not known. */
+export function gameStagePages(game: GameRef): number[][] | null {
+  const key = tableOf(game);
+  const sizes = key ? PAGE_SIZES[key] : undefined;
+  if (!key || !sizes) {
+    return null;
+  }
+  const ids = TABLES[key].map((s) => s.id);
+  let at = 0;
+  return sizes.map((n) => ids.slice(at, (at += n)));
+}
 
 /**
  * A game, as these take it: mm's id; undefined or "" for Project+ (a stream or ruleset from before games, which has
@@ -435,6 +460,20 @@ export function gameFilterOf(games: readonly string[]): {
     // (another release of a mod whose folder is its own)
     folders: mods.filter((g) => all.filter((o) => o.folder === g.folder).length === 1).map((g) => g.folder),
   };
+}
+
+/**
+ * A mod's casual list in mm's games table: its Unranked stages (Direct's and a room's random draws are the same list),
+ * else its Direct ones, else its entry's starters and counterpicks; null for Project+ and a game without them.
+ */
+export function gameCasualStages(game: GameRef): number[] | null {
+  if (!game || isPPlus(game)) {
+    return null;
+  }
+  const g = (catalog.games as CatalogGame[]).find((x) => x.id === game);
+  const list = g?.rulesets?.unranked?.stages ??
+    g?.rulesets?.direct?.stages ?? [...(g?.starters ?? []), ...(g?.counterpicks ?? [])];
+  return list.length ? [...list] : null;
 }
 
 /**
