@@ -103,7 +103,12 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   The hold is mm's `reserved` with its own negative pair ids (accounts' are `search_pairs.id`, from 1). A ticket
   that ends with `playIn` records no `queue_searches` row (the search goes on in that game). The held player's
   ticket in that game skips the per-account ticket limit (one every 2 s): it comes seconds after the one before.
-  Tests: mm `a_search_of_several_games_*`, `a_ranked_search_of_several_games_pairs_by_the_ratings_of_the_game_it_plays`.
+  That ticket also keeps its search's start (`Reserved::since`, taken once), so the waits the pair had served are
+  not served again: two who had just played each other were paired in another game after the 60 s rematch hold,
+  then held a second 60 s from the switched ticket's arrival (staging, 2026-12-08: a Mac in Project+ searching
+  Project+ and vBrawl, a PC in vBrawl; the window was closed while they waited).
+  Tests: mm `a_search_of_several_games_*`, `a_ranked_search_of_several_games_pairs_by_the_ratings_of_the_game_it_plays`,
+  `a_rematch_found_in_another_game_is_made_after_the_switch`.
 
 ### 4.3 Dolphin
 

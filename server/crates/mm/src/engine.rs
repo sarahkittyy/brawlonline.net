@@ -936,6 +936,11 @@ struct Reserved {
     /// mm's id of the build, empty for P+ (as `Waiting::game`).
     game: String,
     until: Instant,
+    /// When this player's search started, for a pair mm made of a search of several games in a game that player
+    /// does not run ([`Engine::play_elsewhere`]): its ticket in that game goes on with this start, taken once, so
+    /// the waits it had served (the rematch hold, the widening ping limit) are not served again. None for a
+    /// launcher search's pair.
+    since: Option<Instant>,
 }
 
 /// Whether a reserved pair, both searching, may play now ([`Engine::hold_check`]).
@@ -1513,7 +1518,10 @@ impl Engine {
                         if let Some(old) = self.reserved.get(&x).map(|r| r.pair).filter(|old| *old != p.id) {
                             self.end_hold(old, "replaced by a newer pair");
                         }
-                        self.reserved.insert(x, Reserved { pair: p.id, partner: y, mode, game: game.clone(), until });
+                        self.reserved.insert(
+                            x,
+                            Reserved { pair: p.id, partner: y, mode, game: game.clone(), until, since: None },
+                        );
                     }
                     tracing::info!(a = %p.uid_a, b = %p.uid_b, mode = mode.name(), game = %p.game, left = left.as_secs(), "launcher search pair reserved");
                     // Both may be searching already.
@@ -2456,8 +2464,17 @@ impl Engine {
         let region = self.cfg.regions.region_of(c.addr);
         let loc = self.cfg.geoip.locate(c.addr);
         let uid = user.uid;
+        // The ticket of a search of several games that switched to its pair's game (`play_elsewhere`): the same
+        // search goes on, from when it started. Else the pair would serve the rematch hold a second time after the
+        // switch (two who had just played each other: a minute more, staging 2026-12-08).
+        let since = self
+            .reserved
+            .get_mut(&uid)
+            .filter(|r| r.until > now && r.mode == p.mode && r.game == p.client.game)
+            .and_then(|r| r.since.take())
+            .unwrap_or(now);
         c.state = State::Waiting(Waiting {
-            since: now,
+            since,
             user,
             code: code.clone(),
             mode: p.mode,
@@ -2918,11 +2935,12 @@ impl Engine {
         self.next_seq += 1;
         let id = -(self.next_seq as i64);
         let until = now + SEARCH_PAIR_HOLD;
-        for (x, y) in [(wa.user.uid, wb.user.uid), (wb.user.uid, wa.user.uid)] {
+        for (x, y, since) in [(wa.user.uid, wb.user.uid, wa.since), (wb.user.uid, wa.user.uid, wb.since)] {
             if let Some(old) = self.reserved.get(&x).map(|r| r.pair) {
                 self.end_hold(old, "replaced by a newer pair");
             }
-            self.reserved.insert(x, Reserved { pair: id, partner: y, mode, game: game.to_string(), until });
+            let since = Some(since);
+            self.reserved.insert(x, Reserved { pair: id, partner: y, mode, game: game.to_string(), until, since });
         }
         let name = self.cfg.games.get(game).name.clone();
         tracing::info!(a = %wa.code, b = %wb.code, mode = mode.name(), %game, a_runs = %wa.game, b_runs = %wb.game,
@@ -7822,6 +7840,36 @@ mod tests {
         assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.34"));
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
         assert!(h.e.reserved.is_empty());
+    }
+
+    /// Two who just played each other, paired in another game once both had waited the rematch hold: the one who
+    /// switched searches on from when its search started, so the pair is made at its ticket in that game, not
+    /// after a second rematch hold.
+    #[test]
+    fn a_rematch_found_in_another_game_is_made_after_the_switch() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(2);
+        h.connect(1, 41001);
+        h.connect(2, 41002);
+        assert!(matches(&h.ticket_of(1, &u[0], "", 1, COBALT)).is_empty());
+        assert_eq!(matches(&h.ticket_of(2, &u[1], "", 1, COBALT)).len(), 1);
+        h.now += Duration::from_secs(300);
+        h.advance(Duration::ZERO);
+        h.connect(3, 41003);
+        h.connect(4, 41004);
+        // u1 trains in P+ and searches P+ and Cobalt; u0 searches Cobalt alone.
+        assert!(matches(&search_of(&mut h, 3, &u[1], 1, PPLUS, &[COBALT])).is_empty());
+        assert!(matches(&h.ticket_of(4, &u[0], "", 1, COBALT)).is_empty());
+        let out = h.advance(Duration::from_secs(59));
+        assert!(play_in(&out, 3).is_none(), "the rematch hold first");
+        let out = h.advance(Duration::from_secs(1));
+        assert_eq!(play_in(&out, 3).unwrap()["game"], COBALT);
+        // u1's game switches to Cobalt and searches there 10 s later: the pair is made at once.
+        h.now += Duration::from_secs(10);
+        h.connect(5, 41005);
+        let m = matches(&h.ticket_of(5, &u[1], "", 1, COBALT));
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.34"));
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
     }
 
     /// Neither runs the game they meet in: both tickets end with `play-in`, each naming the key it sent.
