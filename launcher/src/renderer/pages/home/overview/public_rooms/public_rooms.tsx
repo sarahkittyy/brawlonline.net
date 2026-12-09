@@ -5,7 +5,6 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useGames } from "@/lib/games/use_games";
-import { chipLabel, gameCaps } from "@/lib/home_games/home_game";
 import { useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGame, HomeGames } from "@/lib/home_games/use_home_games";
 import { useIsAdmin } from "@/lib/hooks/use_account";
@@ -58,7 +57,7 @@ function lobbyRow(room: PublicModRoom): PublicRoom {
  * Players online and the public rooms, polled every few seconds while Home > Overview is open. With Home's game
  * chips (`home`, docs/design/every-game.md §1): the rooms of the ticked games first, the lobbies of ticked machine
  * games among them, then under a separator every other game's rooms and lobbies (board card, 2026-12-09: they were
- * hidden). Each room's game is a picture before it, ticked or not (board card, 2026-12-09: with one game ticked its
+ * hidden; the lobbies of machine games no chip has are the Games page's alone). Each room's game is a picture before it, ticked or not (board card, 2026-12-09: with one game ticked its
  * rooms had none, beside the other games' that had theirs).
  */
 export const PublicRooms = React.memo(function PublicRooms({
@@ -95,7 +94,8 @@ export const PublicRooms = React.memo(function PublicRooms({
   // A room's game among the chips, ticked or not (a plugin game no chip has is not listed).
   const pluginOf = (room: PublicRoom) =>
     home?.chips.find((g) => g.caps.online?.id === (room.game || PPLUS_ONLINE_GAME));
-  // A lobby's game: a machine game's chip, else any machine game of the library (the Games page joins it).
+  // A lobby's game: a machine game's chip. A machine game no chip has (Brawl Minus, Brawl's own disc, a game the
+  // player added) is the Games page's alone: its lobbies are listed there, not on Home (board card, 2026-12-09).
   const lobbyGameOf = (room: PublicModRoom): HomeGame | undefined => {
     if (!home) {
       return undefined;
@@ -113,12 +113,7 @@ export const PublicRooms = React.memo(function PublicRooms({
       return undefined;
     }
     const chip = home.chips.find((g) => g.item.key === game.key);
-    if (chip) {
-      return chip.caps.online ? undefined : chip;
-    }
-    const item = lib.items.find((i) => i.key === game.key);
-    const caps = item && gameCaps(item, query.data?.gameModes);
-    return item && caps && !caps.online ? { item, label: chipLabel(item), caps } : undefined;
+    return chip && !chip.caps.online ? chip : undefined;
   };
   // A room's game: what its picture shows, and which game the client plays to join it.
   const lobbies = new Map<string, HomeGame>();

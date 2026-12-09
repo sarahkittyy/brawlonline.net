@@ -45,7 +45,8 @@ Windows, Linux and macOS.
   - Several ticked: each Play row covers the ticked games that have that search (their pictures beside it);
     the rooms list shows every ticked game's rooms.
   - The rooms list hides no game (board card, 2026-12-09: the ticks used to filter it). The ticked games' rooms come
-    first; under a line, the rooms and lobbies of every other game (a chip's game, or a machine game of the library).
+    first; under a line, the rooms of every other chip's game. A machine game no chip has (Brawl Minus, Brawl's own
+    disc, a game the player added) has its lobbies on the Games page only, never on Home (board card, 2026-12-09).
     Every room has its game's picture, the player's own too, with one game ticked as with several (board card,
     2026-12-09). No line when the ticked games have no rooms. The player's own room is first wherever it is. Each
     part keeps `room_order.ts`'s order.
