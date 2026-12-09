@@ -58,7 +58,8 @@ function lobbyRow(room: PublicModRoom): PublicRoom {
  * Players online and the public rooms, polled every few seconds while Home > Overview is open. With Home's game
  * chips (`home`, docs/design/every-game.md §1): the rooms of the ticked games first, the lobbies of ticked machine
  * games among them, then under a separator every other game's rooms and lobbies (board card, 2026-12-09: they were
- * hidden). Each room's game is a picture before it when several games are ticked, and always below the separator.
+ * hidden). Each room's game is a picture before it, ticked or not (board card, 2026-12-09: with one game ticked its
+ * rooms had none, beside the other games' that had theirs).
  */
 export const PublicRooms = React.memo(function PublicRooms({
   home,
@@ -124,9 +125,7 @@ export const PublicRooms = React.memo(function PublicRooms({
   const gameOf = (room: PublicRoom) => (room.lobby ? lobbies.get(room.code) : pluginOf(room));
   const artOf = (room: PublicRoom) => {
     const g = gameOf(room);
-    return g && (several || !isTicked(g)) ? (
-      <GameArt item={g.item} coversUrl={home?.library.coversUrl ?? null} size={28} />
-    ) : null;
+    return g ? <GameArt item={g.item} coversUrl={home?.library.coversUrl ?? null} size={28} /> : null;
   };
   // The game Create room makes a room in: the one picked in its menu while it is ticked (board card, 2026-12-08);
   // else, as before, the ticked plugin game the client plays (the last Play's), the first ticked plugin game, else a

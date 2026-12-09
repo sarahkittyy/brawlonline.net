@@ -43,11 +43,12 @@ Windows, Linux and macOS.
     one, else a machine game (a lobby). The ruleset chip beside it shows the picked game's rules (it was hidden with
     several ticked); none for a machine game.
   - Several ticked: each Play row covers the ticked games that have that search (their pictures beside it);
-    the rooms list shows every ticked game's rooms, each with its picture.
+    the rooms list shows every ticked game's rooms.
   - The rooms list hides no game (board card, 2026-12-09: the ticks used to filter it). The ticked games' rooms come
-    first; under a line, the rooms and lobbies of every other game, each with its picture (a chip's game, or a machine
-    game of the library). No line when the ticked games have no rooms. The player's own room is first wherever it
-    is. Each part keeps `room_order.ts`'s order.
+    first; under a line, the rooms and lobbies of every other game (a chip's game, or a machine game of the library).
+    Every room has its game's picture, the player's own too, with one game ticked as with several (board card,
+    2026-12-09). No line when the ticked games have no rooms. The player's own room is first wherever it is. Each
+    part keeps `room_order.ts`'s order.
 - **The "+" chip** sits at the row's left edge and opens the Games page (2026-12-08; it was a panel of the library
   with stars that added or removed chips, round 3).
 

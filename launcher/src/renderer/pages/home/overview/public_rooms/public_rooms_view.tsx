@@ -81,7 +81,7 @@ export type PublicRoomsViewProps = {
   onAdminRenameRoom?: (code: string, name: string) => Promise<void>;
   /** Stories and screenshots: your room's name box open with this text. */
   forceEditText?: string;
-  /** A room's game as a picture before its name (Home: several games ticked, or another game's room; every-game.md). */
+  /** A room's game as a picture before its name (Home: every room, every-game.md). */
   roomArt?: (room: PublicRoom) => React.ReactNode;
 };
 
