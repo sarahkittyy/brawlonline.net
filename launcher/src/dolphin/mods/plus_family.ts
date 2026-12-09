@@ -72,7 +72,7 @@ export const PLUS_FAMILY_BUILDS: readonly PlusFamilyBuild[] = (
 
 /** The plain names of the catalog's games, by catalog id. */
 const PLAIN_NAMES: Readonly<Record<string, string>> = {
-  vbrawl: "vBrawl",
+  vbrawl: "Brawl",
   rex: "REX",
   "cobalt-x": "Cobalt",
   "rex-raturdays-te": "REX Raturdays",

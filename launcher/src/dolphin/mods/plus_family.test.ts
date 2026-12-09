@@ -263,7 +263,7 @@ describe("replayPlaysOn", () => {
 describe("plainBuildName", () => {
   it("names each game of a search without its release", () => {
     const names = PLUS_FAMILY_BUILDS.filter((b) => !b.retired).map(plainBuildName);
-    expect(names).toEqual(expect.arrayContaining(["vBrawl", "REX", "Cobalt", "REX Raturdays", "Project+ Ex"]));
+    expect(names).toEqual(expect.arrayContaining(["Brawl", "REX", "Cobalt", "REX Raturdays", "Project+ Ex"]));
   });
 
   it("drops the release numbers at the end of a build no catalog game has", () => {

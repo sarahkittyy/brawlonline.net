@@ -18,7 +18,7 @@ import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod 
 import type { CardCodeset } from "../mods/types";
 import type { AssembleSource, CardFiles } from "./card_files";
 import { assembleFromFiles, parseCardFiles } from "./card_files";
-import { parseCatalog, parseCatalogIcons } from "./catalog";
+import { catalogGameName, parseCatalog, parseCatalogIcons } from "./catalog";
 import type { PackIndex, PackProgress, RangeFetch } from "./pack";
 import { assembleCard, httpRangeFetch, parseIndex, plainCardIndex } from "./pack";
 import type {
@@ -267,7 +267,7 @@ export class Games {
       if (record?.complete) {
         games.push({
           id,
-          name: record.name,
+          name: catalogGameName(id, record.name),
           release: record.release,
           ...this.filesOf(id, record),
           ...(record.cardRoot ? { cardRoot: record.cardRoot } : {}),
@@ -277,7 +277,13 @@ export class Games {
           ...((await this.filesHere(id, record)) ? {} : { missing: true }),
         });
       } else if (record) {
-        games.push({ id, name: record.name, release: record.release, ...this.filesOf(id, record), partial: true });
+        games.push({
+          id,
+          name: catalogGameName(id, record.name),
+          release: record.release,
+          ...this.filesOf(id, record),
+          partial: true,
+        });
       }
     }
     return games;

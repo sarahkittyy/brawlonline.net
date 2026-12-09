@@ -351,6 +351,14 @@ describe("the catalog", () => {
     }
   });
 
+  it("calls vBrawl Brawl, whatever the catalog names it", () => {
+    const [vbrawl, rex] = read([
+      { ...game, id: "vbrawl", name: "vBrawl" },
+      { ...game, id: "rex", name: "REX" },
+    ]);
+    expect([vbrawl.name, rex.name]).toEqual(["Brawl", "REX"]);
+  });
+
   it("throws on what is no catalog", () => {
     expect(() => parseCatalog("<html>", "https://host/")).toThrow();
     expect(() => parseCatalog("{}", "https://host/")).toThrow();
@@ -967,6 +975,7 @@ describe("a game from its makers' card file", () => {
     await games.install("vbrawl");
     expect((await readFile((await games.installed())[0].sdPath)).equals(card)).toBe(true);
     expect(store.asked[CARD_URL]).toBe(CHUNK_BYTES);
+    expect((await games.installed())[0].name).toBe("Brawl");
     expect(store.asked["https://store.test/vbrawl/card.pack.000"]).toBeUndefined();
   });
 

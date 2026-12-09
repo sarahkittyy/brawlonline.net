@@ -21,6 +21,19 @@ const MAX_LIST_BYTES = 256 * 1024 ** 2;
 /** A Wii game's save is at most 16 MiB of NAND; a catalog's is never near these. */
 const MAX_SAVE_FILES = 64;
 const MAX_SAVE_BYTES = 64 * 1024 ** 2;
+
+/**
+ * The names the launcher shows for catalog games whose catalog name is not the one players see. vBrawl is Brawl's own
+ * gameplay set up for netplay, so the launcher and the game call it Brawl (board card, 2026-12-09); the catalog, and so
+ * older launchers, still say "vBrawl".
+ */
+const SHOWN_NAMES: Readonly<Record<string, string>> = { vbrawl: "Brawl" };
+
+/** The name the launcher shows for catalog game `id`, the catalog (or an installed record) calling it `name`. */
+export function catalogGameName(id: string, name: string): string {
+  return SHOWN_NAMES[id] ?? name;
+}
+
 /** A save's file name: a file of the title's `data` folder, never a path. */
 const SAVE_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
@@ -387,7 +400,7 @@ export function parseCatalog(json: string, base: string): CatalogGame[] {
     const game = parseGame(entry, base);
     if (game && !seen.has(game.id)) {
       seen.add(game.id);
-      games.push(game);
+      games.push({ ...game, name: catalogGameName(game.id, game.name) });
     }
   }
   return games;
