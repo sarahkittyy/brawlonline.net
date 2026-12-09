@@ -491,6 +491,32 @@ describe("EmissaryRecomp", () => {
     expect(fs.existsSync(path.join(em.root, "versions", "v0.6.0"))).toBe(false);
   });
 
+  // Windows refuses to rename onto a file that is open; elsewhere the rename never fails.
+  it.runIf(process.platform === "win32")(
+    "switches to the staged version once current.json is no longer held open (bug report #540)",
+    async () => {
+      const em = make();
+      await em.install();
+      latest = { tag: "v0.6.1", zip: await releaseZip("0.6.1") };
+      em.setRunning(true);
+      expect((await em.install()).staged).toBe("v0.6.1");
+
+      // An antivirus (or a read of it) has current.json open as the game closes.
+      const held = await fs.promises.open(path.join(em.root, "current.json"), "r");
+      em.setRunning(false);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect((await em.state()).installed?.version).toBe("v0.6.0");
+      await held.close();
+
+      for (let i = 0; i < 200 && (await em.stagedVersion()) != null; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const after = await em.state();
+      expect(after.installed?.version).toBe("v0.6.1");
+      expect(after.staged).toBeNull();
+    },
+  );
+
   it("extracts the game files again for another disc image", async () => {
     const em = make();
     await em.install();

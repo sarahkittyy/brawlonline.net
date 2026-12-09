@@ -683,10 +683,16 @@ export class EmissaryRecomp {
   /** Its game is open (or closed): nothing is removed or switched meanwhile; a staged version is switched to at close. */
   setRunning(running: boolean) {
     this.running = running;
-    if (!running) {
-      void this.applyStaged().catch((err) => this.log(`EmissaryRecomp: could not switch versions: ${err}`));
+    if (running) {
+      void this.emit();
+      return;
     }
-    void this.emit();
+    // Its state is sent after the switch (applyStaged's), not during it: state() reading current.json
+    // while the switch replaced it made Windows refuse the rename (bug report #540).
+    void this.applyStaged().catch((err) => {
+      this.log(`EmissaryRecomp: could not switch versions: ${err}`);
+      return this.emit();
+    });
   }
 
   private async readJson<T extends { v: 1 }>(name: string): Promise<T | null> {
@@ -705,7 +711,14 @@ export class EmissaryRecomp {
     }
     await fs.promises.mkdir(this.opts.root, { recursive: true });
     await fs.promises.writeFile(`${this.file(name)}.tmp`, JSON.stringify(value, null, 2) + "\n");
-    await fs.promises.rename(`${this.file(name)}.tmp`, this.file(name));
+    // Windows refuses to replace a file another program (or this launcher's own read of it) has open:
+    // "EPERM: operation not permitted, rename current.json.tmp -> current.json" left a downloaded
+    // version unswitched (bug report #540). Tried again for ~10 s.
+    await moveTree(`${this.file(name)}.tmp`, this.file(name), {
+      tries: 15,
+      delayMs: 100,
+      log: (m) => this.log(`EmissaryRecomp: ${m}`),
+    });
   }
 
   private async emit() {
