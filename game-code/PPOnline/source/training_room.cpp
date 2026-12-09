@@ -57,6 +57,10 @@ namespace TrainingRoom {
     static char s_banner[128];
     static bool s_bannerRed;
     static bool s_bannerDirty;
+    // fitBanner: the banner whose box and scroll Brawl made (box half width, scroll rate) were read.
+    static MuMsg* s_fitMsg;
+    static float s_fitBox;
+    static float s_fitRate;
 
     // The Sandbag (the Sandbag item, Item_Sandbag 0x31, in the middle of the stage).
     static const u32 SANDBAG_FIRST_FRAME = 30;      // after the room's start
@@ -134,6 +138,7 @@ namespace TrainingRoom {
         s_roomFrames = 0;
         s_stopFrames = 0;
         s_bannerMsg = NULL;
+        s_fitMsg = NULL;
         s_banner[0] = 0;
         s_bannerDirty = true;
         s_sandbagStep = 0;
@@ -211,10 +216,12 @@ namespace TrainingRoom {
         return s_banner[0] ? s_banner : NULL;
     }
 
+    static void fitBanner();
     static void printBanner()
     {
         if (!s_bannerMsg || !s_bannerDirty) return;
         s_bannerDirty = false;
+        fitBanner();
         if (s_bannerRed) s_bannerMsg->setFontColor(s_bannerWindow, 255, 0, 0, 255);
         else s_bannerMsg->setFontColor(s_bannerWindow, 255, 255, 255, 255);
         s_bannerMsg->printf(s_bannerWindow, "%s", s_banner);
@@ -401,6 +408,68 @@ namespace TrainingRoom {
             u32 panel = *(u32*)(hud + 0x1C + 4 * i);
             if (isPtr(panel) && *(u32*)(panel + 8) != 0) ((SetStateFn)0x800FD96C)((void*)panel, 0);
         }
+    }
+
+    // The banner's letters keep one width however long its line is (board card, 2026-12-08: a
+    // search of several games names them all, and the line got narrower with each game).
+    // Brawl fits the line into its message window's box (width mode auto, MuMsg window setting
+    // word 0 bits 0x0C000000 = 0; box +4..+0x10 = 320, -24, -320, 24), squeezing a long line, and
+    // the banner's model scrolls that box across the screen (its node animation). The one-game
+    // search's line, already squeezed into the box, is the normal width: a longer line gets a box
+    // as many times wider as it has letters more. The box alone would put the line's ends on the
+    // screen as the scroll starts and ends; the model alone would scroll its box further and
+    // faster. So the model is scaled in x (ScnLeaf scale, +0xDC) as far as needed for the wider box
+    // to start and end off a 16:9 screen, the box takes the rest, and the animation runs that much
+    // slower (gfModelAnimation update rate) so the line moves at Brawl's speed. Measured in the
+    // room: the box's centre starts 1030 units right of the screen's centre, a 16:9 screen reaches
+    // 694 units each side (720 with a margin). The banner object (HUD +0x18): +0 its MuObject (+0x10
+    // the model, +0x14 its animation), +4 its MuMsg.
+    static const char BANNER_NORMAL[] = "UNRANKED - Searching for opponent - Hold START to cancel";
+    static const float BANNER_START = 1030.0f;
+    static const float SCREEN_HALF = 720.0f;
+
+    static int letters(const char* s)
+    {
+        int n = 0;
+        for (; *s; s++)
+            if (((u8)*s & 0xC0) != 0x80) n++;   // UTF-8: not a continuation byte
+        return n;
+    }
+
+    static void fitBanner()
+    {
+        typedef float (*GetRateFn)(u32 anim);
+        typedef void (*SetRateFn)(u32 anim, float rate);
+        u32 hud = *(u32*)WIFIPR_HUD;
+        if (!isPtr(hud)) return;
+        u32 banner = *(u32*)(hud + 0x18);
+        if (!isPtr(banner) || *(MuMsg**)(banner + 4) != s_bannerMsg) return;
+        u32 object = *(u32*)banner;
+        if (!isPtr(object)) return;
+        u32 model = *(u32*)(object + 0x10);
+        u32 anim = *(u32*)(object + 0x14);
+        u32 windows = *(u32*)((u32)s_bannerMsg + 0xC);   // the window settings, 0x48 bytes each
+        if (!isPtr(model) || !isPtr(anim) || !isPtr(windows)) return;
+        float* box = (float*)(windows + 0x48 * s_bannerWindow);
+        if (s_fitMsg != s_bannerMsg) {
+            s_fitMsg = s_bannerMsg;
+            s_fitBox = box[1];
+            s_fitRate = ((GetRateFn)0x80028744)(anim);   // gfModelAnimation::getUpdateRate
+        }
+        if (!(s_fitBox > 0.0f)) return;
+        const float wider = (float)letters(s_banner) / (float)letters(BANNER_NORMAL);
+        float model_x = 1.0f;
+        if (wider > 1.0f) {
+            model_x = (SCREEN_HALF + s_fitBox * wider) / BANNER_START;
+            if (model_x > wider) model_x = wider;
+            if (model_x < 1.0f) model_x = 1.0f;
+        }
+        const float box_x = wider > 1.0f ? wider / model_x : 1.0f;
+        box[1] = s_fitBox * box_x;
+        box[3] = -s_fitBox * box_x;
+        *(float*)(model + 0xDC) = model_x;
+        if (s_fitRate > 0.0f)
+            ((SetRateFn)0x80028650)(anim, s_fitRate / model_x);   // gfModelAnimation::setUpdateRate
     }
 
     static void noteScene();

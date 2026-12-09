@@ -166,7 +166,7 @@ def test_search_games_on_the_css(backend: OnlineBackend, dolphin: Callable[..., 
     mark = g.mark()
     n = g.finds()
     g.press_until("START", lambda: g.finds() > n, "FIND_OPPONENT")
-    g.inst.wait_for_log(r"\[Matchmaking\] Searching 2 more game\(s\): Cobalt:fe22.*, rex_:747b", timeout=15, since=mark)
+    g.inst.wait_for_log(r"\[Matchmaking\] Searching 2 more game\(s\): Cobalt:ddf5.*, rex_:747b", timeout=15, since=mark)
     time.sleep(2)
     g.shot("13-ranked-searching")
 
@@ -184,6 +184,12 @@ def test_search_games_unranked_and_the_room_banner(backend: OnlineBackend, dolph
     g.press_until("START", lambda: g.finds() > n, "FIND_OPPONENT")
     time.sleep(4)
     g.shot("21-unranked-room-banner")
+    # The banner's letters keep the one-game line's width (training_room.cpp fitBanner): the
+    # three games' line, 82 letters to the one game's 56, has its model 1.15 times wider in x
+    # (HUD 0x805A0300 +0x18 the banner, its MuObject +0x10 the model, ScnLeaf scale +0xDC).
+    obj = _u32(g, _u32(g, _u32(g, 0x805A0300) + 0x18))
+    scale = struct.unpack(">f", g.c.read_mem(_u32(g, obj + 0x10) + 0xDC, 4))[0]
+    assert 1.1 < scale < 1.2, scale
 
 
 # ---- A match found in another game: the switch (docs/design/game-switch.md §4.3) ------------------

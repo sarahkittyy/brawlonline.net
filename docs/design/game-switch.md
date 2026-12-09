@@ -246,6 +246,10 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Not on a CSS
     without Brawl's online art (REX's word buttons): no games button there yet.
   - `get-ticket-resp` `playIn` ends the search with "Opponent found in <game>" until the switch is built.
+  - The waiting room's banner keeps the one-game line's letter width however many games it names (board card,
+    2026-12-08: five games made it narrow). Brawl fits the line into its box, so a longer line gets a wider box
+    and a wider model, its scroll slowed to Brawl's speed and still starting and ending off screen
+    (training_room.cpp fitBanner).
   - `g_gamesLook` (online_menu.cpp): WAITING / ROOM's scale and nudge, the line's place and scale, so tests can try
     looks without a build. Test: harness/tests/test_search_games.py (screenshots in
     run/artifacts/game-bridge/search-games/).
