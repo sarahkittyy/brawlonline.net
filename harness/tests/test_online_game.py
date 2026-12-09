@@ -17,6 +17,7 @@ Needs the real Dolphin build, a working video backend for screenshots, the built
 
 from __future__ import annotations
 
+import calendar
 import concurrent.futures
 import json
 import os
@@ -999,6 +1000,35 @@ def test_direct_set_on_sound_stages(backend: OnlineBackend, dolphin: Callable[..
         if rolled >= 50:
             assert sum(s["resim_sound_allocs"] for s in snd) > 0, (name, rolled, snd)
             assert sum(s["sound_reattached"] for s in snd) > 0, (name, rolled, snd)
+
+
+FANCY_RUINS = 0x76   # REX Raturdays' Fancy Ruins (st_fancyruins.rel)
+
+
+@pytest.mark.needs_files("pf/module/st_fancyruins.rel")
+def test_direct_on_a_stage_that_reads_the_clock(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                                gpu_backend: str) -> None:
+    """A stage that looks at the clock is the same stage on every machine (board card 2026-12-09,
+    game-code stage_clock.cpp). REX Raturdays' Fancy Ruins builds its day version from 6:00 to
+    18:59 and its night version otherwise, from OSGetTime: game-b's Wii clock is 12 hours from
+    game-a's, so one would build each, and the game desynced at frame 0. Online, a stage's
+    OSGetTime is the same fixed 12:30 on both: both build the day version (its own log line says
+    the hour), and the game is played to the end in sync. Run with a Raturdays template
+    (PPHARNESS_TEMPLATE from harness/tools/mod_template.py); skipped on cards without the stage."""
+    off = calendar.timegm(time.localtime()) + 12 * 3600   # Dolphin's custom RTC: local seconds
+    rtc = {"Core": {"EnableCustomRTC": True, "CustomRTCValue": off}}
+    a, b, ua, ub = _connected_direct(backend, dolphin, gpu_backend, "gameplay-stage-clock", ("clka", "clkb"),
+                                     stocks=1, pick_game_1=False, dolphin_ini=(None, rtc))
+    online_set.wait(lambda: all(online_set.scene(g.c) == "scSelStage" for g in (a, b)), 120,
+                    "game 1: both on the stage select")
+    a.steps("wait 40")
+    B.sss_pick_stage(a.c, FANCY_RUINS, 0)
+    rep = online_set.play_set([a, b], games=1, mode="direct")
+    for g in (a, b):
+        g.c.mm_cancel()
+    assert rep["games"][0]["stage"] == FANCY_RUINS, rep["games"][0]
+    hours = [re.findall(r"\[FR\] fancyGetDate OK hour=(\d+)", _log(g)) for g in (a, b)]
+    assert hours == [["12"], ["12"]], hours
 
 
 # Time sync (docs/design/brawl-online-core.md §10.2): the links and the machine differences a set is

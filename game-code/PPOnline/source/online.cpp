@@ -22,6 +22,7 @@
 #include "local_aspect.h"
 #include "screen_shake.h"
 #include "sound_groups.h"
+#include "stage_clock.h"
 #include "online.h"
 #include "online_menu.h"
 #include "netmenu.h"
@@ -287,6 +288,7 @@ namespace Online {
         LocalAspect::install(api);
         ScreenShake::install(api);
         SoundGroups::install(api);
+        StageClock::install(api);
         Text::installFontFallback(api);
     }
 }
