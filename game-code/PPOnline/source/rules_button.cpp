@@ -75,8 +75,9 @@ extern "C" ButtonDebug g_sitOutButton = {0, 0, 0, {0, 0, 0, 0}, {-5.3f, -2.5f, 0
 // of the own window (RANKED / QUEUE, the rating), where nothing else is drawn on that CSS. It was
 // at ITEM's own place (a room's PUBLIC), at the bar's right end, where the status line's longer
 // lines ran under it (board card, 2026-12-09). The own window starts right of it while it shows
-// (online_menu.cpp g_gamesLook[5]).
-extern "C" ButtonDebug g_gamesButton = {0, 0, 0, {0, 0, 0, 0}, {-46.4f, 0.0f, 0.0f}};
+// (online_menu.cpp g_gamesLook[5]). 0.7 below ITEM: centred on the own window's text, as ITEM sits
+// higher in the bar (board card, 2026-12-09).
+extern "C" ButtonDebug g_gamesButton = {0, 0, 0, {0, 0, 0, 0}, {-46.4f, -0.7f, 0.0f}};
 // The room's PUBLIC and FFA buttons where a hand finds them (left, right, top, bottom in hand
 // units; ITEM's and STAGE's colL / colR, or the text buttons' rects), for tests.
 extern "C" __attribute__((used)) float g_headerRects[2][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}};
