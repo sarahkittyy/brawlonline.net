@@ -86,6 +86,11 @@ namespace Build {
     // Flower / Bunny, STATUS Curry / Reflect, SPEED Slow / Fast, CAMERA Fixed / Angled), with no
     // All-Star, stamina type or frame control.
     bool pplusSpecial();
+    // The set rule's +0xC is Brawl's DAMAGE GAUGE (0 hides every player's damage in the match), which
+    // P+ turns into its INPUT ASSIST (the 3-frame buffer) with "Ignore Damage Gauge Setting", the
+    // damage always shown. True on a build with that code (P+ and its mods); false where +0xC is
+    // still Brawl's damage gauge (vBrawl: bug report #528, no damage shown online).
+    bool damageAlwaysShown();
 
     // The build's stage select tables (build.cpp, "Stage select"). Two designs of P+'s
     // Random.asm / StageTable.asm are known: P+ v3.2's (and its mods'), five pages of {u8 count,

@@ -320,6 +320,11 @@ namespace Build {
     // (build.h) A branch at P+'s "Reflect is Bunny" hook in sqSpMelee (sora_scene, loaded for good).
     static const u32 PPLUS_SPECIAL_HOOK = 0x806DF23C;
     bool pplusSpecial() { return (*(const u32*)PPLUS_SPECIAL_HOOK >> 26) == 18; }
+
+    // (build.h) P+'s "Ignore Damage Gauge Setting" (Project+/L-Cancel.asm): `li r3, 1` over the
+    // game's own code at 0x8005063C, so the damage is shown whatever the set rule's +0xC says.
+    static const u32 DAMAGE_GAUGE_READ = 0x8005063C, LI_R3_1 = 0x38600001;
+    bool damageAlwaysShown() { return *(const u32*)DAMAGE_GAUGE_READ == LI_R3_1; }
     bool setStageAlternate(u16 buttons)
     {
         if (!stageAlternates()) return false;

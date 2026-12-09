@@ -265,7 +265,8 @@ namespace RoomRules {
         ru.teamAttack = r[9] ? 1 : 0;
         ru.pause = r[0xA] ? 1 : 0;
         ru.autoLCancel = r[0xB] ? 1 : 0;
-        ru.inputAssist = r[0xC] ? 1 : 0;
+        // (Brawl's damage gauge where the build has no input assist, which applyRules keeps ON)
+        if (Build::damageAlwaysShown()) ru.inputAssist = r[0xC] ? 1 : 0;
         ru.itemFrequency = m[0];
         memcpy(ru.itemSwitch, m + 8, sizeof(ru.itemSwitch));
         StageSwitch::hazards(ru);   // the STAGE SWITCH's Z (every stage, or one)

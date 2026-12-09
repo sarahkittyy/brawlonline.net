@@ -414,6 +414,13 @@ bool CodeMenuLineIsLocal(std::string_view text);
 // still plays this one.
 constexpr u32 LOCAL_CODE_MENU_KEY_VALUE = 0x42480000;
 
+// A Code Menu value line that only says where this machine's game goes once the match has ended, so
+// it never changes the match: "Autoskip Results Screen", which the plugin turns OFF online (bug report
+// #528: vBrawl's netplay menu has it ON, and its End Match code then skipped the plugin's return to
+// the online CSS). In a setup key such a line holds its default from the menu file (the line's
+// +0x10), which is what a build from before that sent: such a build still plays this one.
+bool CodeMenuLineKeysDefault(std::string_view text);
+
 // A replay's Code Menu value lines (docs/design/replays.md §6.1 step 7): what the barrier does with one
 // whose value differs from the recording's. The recorder's machine had the lines its plugin wrote
 // (an older plugin wrote other values: Autosave Replays ON before 2026-10-18).
@@ -421,7 +428,7 @@ enum class ReplayCodeMenuLine : u8
 {
   Compared,  // read by P+'s codes in the match: must be the recording's, as between live peers
   Ours,      // never read in the match (P+'s replay autosave, the menu's activation, a
-             // CodeMenuLineIsLocal line): ours kept
+             // CodeMenuLineIsLocal or CodeMenuLineKeysDefault line): ours kept
   Recorded,  // only drawn (the slot colours): the recording's, written in before the match loads
 };
 // `slot_colour`: the line is one of the four the slot colour pointers (0x804E02F4) point at.

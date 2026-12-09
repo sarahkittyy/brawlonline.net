@@ -1158,6 +1158,8 @@ constexpr u32 SET_RULE_KEY_SIZE = 0x10;
 // u16; P+ reads it in tenths of a stock).
 constexpr u32 SET_RULE_HANDICAP = 5;
 constexpr u8 HANDICAP_STOCK_CONTROL = 2;
+// gmSetRule +0xC: Brawl's DAMAGE GAUGE, P+'s INPUT ASSIST (SetupKey).
+constexpr u32 SET_RULE_DAMAGE_GAUGE = 0xC;
 constexpr u32 MM_PLAYER_HANDICAP = 0x26;
 constexpr u32 MM_HAZARD = 0x29, MM_HAZARD_OFF = 0x20;
 constexpr u32 MM_ITEM_SWITCH = 0x30, ITEM_SWITCH_SIZE = 0x10;
@@ -1174,7 +1176,8 @@ constexpr u32 MM_ITEM_SWITCH = 0x30, ITEM_SWITCH_SIZE = 0x10;
 // (P+ 0x2520 bytes and 85 value lines; Cobalt and P+Ex 158), so nothing here goes by P+'s size;
 // on P+ the walk gives the 85 lines a scan of those 0x2520 bytes gave, in the same order. The
 // per-player Character Select lines are left out: P+ keeps the fighter being played in them.
-constexpr u32 CODE_MENU = 0x804E0000, CODE_MENU_MAX = 0x10000, CODE_MENU_VALUE = 8;
+constexpr u32 CODE_MENU = 0x804E0000, CODE_MENU_MAX = 0x10000, CODE_MENU_VALUE = 8,
+              CODE_MENU_DEFAULT = 0x10;
 constexpr u32 CODE_MENU_MAIN_PAGE = 4, CODE_MENU_PAGE_HEADER = 0x14;
 
 struct CodeMenuLine
@@ -1251,6 +1254,12 @@ void AppendCodeMenuValues(const Guest& g, std::vector<u8>& key)
       for (int shift = 24; shift >= 0; shift -= 8)
         key.push_back(static_cast<u8>((v >> shift) & 0xFF));
     }
+    // A line that only decides what follows the match (Autoskip Results Screen): its default.
+    else if (PeerData::CodeMenuLineKeysDefault(line.text))
+    {
+      if (const u8* v = g.Ptr(line.addr + CODE_MENU_DEFAULT, 4))
+        key.insert(key.end(), v, v + 4);
+    }
     else if (const u8* v = g.Ptr(line.addr + CODE_MENU_VALUE, 4))
       key.insert(key.end(), v, v + 4);
   }
@@ -1316,6 +1325,12 @@ void AppendSpecialModes(const Guest& g, u32 game_global, const u8* mm, std::vect
   }
 }
 
+// P+'s "Ignore Damage Gauge Setting" (Project+/L-Cancel.asm), as the plugin's
+// Build::damageAlwaysShown reads it; gmGlobalModeMelee's flags byte and its damage gauge bit.
+constexpr u32 DAMAGE_GAUGE_READ = 0x8005063C, LI_R3_1 = 0x38600001;
+constexpr u32 MM_FLAGS = 0x0B;
+constexpr u8 MM_DAMAGE_HIDDEN = 0x02;
+
 // gmGlobalModeMelee fields both peers must agree on: rules/stage block and per player the
 // character, state, stocks and costume.
 std::vector<u8> SetupKey(const Guest& g)
@@ -1331,6 +1346,17 @@ std::vector<u8> SetupKey(const Guest& g)
   if (!p)
     return key;
   key.insert(key.end(), p + 0x08, p + 0x08 + 0x20);  // init block: stage kind, rules, time limit
+  // Brawl's DAMAGE GAUGE: the set rule's +0xC, and from it the init block's flags (+0x0B, 0x02: the
+  // damage hidden). P+ and its mods show the damage whatever it says ("Ignore Damage Gauge
+  // Setting", `li r3, 1` at 0x8005063C) and read the rule as their 3-frame buffer, so it is
+  // compared there. On a build without that code (vBrawl) it only hides the HUD's damage: the
+  // plugin turns the gauge on since bug report #528, and the key holds the rule at 0 and the flag
+  // set, as every build before that had them online, so those builds still play this one and
+  // their replays still play.
+  const auto gauge_read = g.Ptr32(DAMAGE_GAUGE_READ);
+  const bool brawl_damage_gauge = !gauge_read || *gauge_read != LI_R3_1;
+  if (brawl_damage_gauge)
+    key[MM_FLAGS - 0x08] |= MM_DAMAGE_HIDDEN;
   for (u32 i = 0; i < 4; ++i)
   {
     const u8* pl = p + 0x98 + i * 0x5C;
@@ -1376,6 +1402,8 @@ std::vector<u8> SetupKey(const Guest& g)
     if (const u8* r = g.Ptr(*rule, SET_RULE_KEY_SIZE))
     {
       key.insert(key.end(), r, r + SET_RULE_KEY_SIZE);
+      if (brawl_damage_gauge)  // (above)
+        key[key.size() - SET_RULE_KEY_SIZE + SET_RULE_DAMAGE_GAUGE] = 0;
       // Stock control (set rule +5 = 2, P+'s "on"): each player's picked count, the match
       // player's +0x26 halfword (tenths of a stock), which P+'s "Handicap = Stock Count" makes
       // that player's stocks when the fighter is made. Only then, so that every other game's key

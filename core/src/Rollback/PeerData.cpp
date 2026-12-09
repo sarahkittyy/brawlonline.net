@@ -712,12 +712,17 @@ bool CodeMenuLineIsLocal(std::string_view text)
   return text.starts_with("Volume Ratio:");
 }
 
+bool CodeMenuLineKeysDefault(std::string_view text)
+{
+  return text.starts_with("Autoskip Results Screen:");
+}
+
 ReplayCodeMenuLine ClassifyReplayCodeMenuLine(std::string_view text, bool slot_colour)
 {
   if (slot_colour)
     return ReplayCodeMenuLine::Recorded;
   // A replay recorded before LOCAL_CODE_MENU_KEY_VALUE has the recorder's own sound setting there.
-  if (CodeMenuLineIsLocal(text))
+  if (CodeMenuLineIsLocal(text) || CodeMenuLineKeysDefault(text))
     return ReplayCodeMenuLine::Ours;
   // P+'s replay autosave writes the game's replay to the SD card after the match (playback keeps
   // its own, OFF: no write to the playback card); the activation only lets the menu open.

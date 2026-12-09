@@ -1430,10 +1430,18 @@ namespace OnlineMenu {
         for (int i = 0; i < 4; i++) setSlotColour(i, colour[i]);
     }
 
+    // "Autoskip Results Screen" (0 OFF, 1 ON) is OFF online too (bug report #528, 2026-12-09).
+    // With it ON the Code Menu's End Match code sends the Wi-Fi sequence to state 13 when the match
+    // scene ends, past state 10 (OnlineMatch::afterMatch), which puts the player's own CSS records
+    // back: the CSS came back with the match's two human panels, both driven by this machine's
+    // controller, and nothing locked in for the next game. P+, Cobalt and REX have it OFF in their
+    // netplay menus; vBrawl's dnet.cmnu has it ON. Dolphin's setup key holds the line's default
+    // (PeerData::CodeMenuLineKeysDefault), so a build from before this still plays this one.
     static void codeMenuOff()
     {
         codeMenuSelect("Code Menu Activation", 2);
         codeMenuSelect("Autosave Replays", 0);
+        codeMenuSelect("Autoskip Results Screen", 0);
     }
 
     // P+'s salty runback and results skip: its "End Match" control code (Net-CodeMenu.asm, hook at
@@ -1609,6 +1617,9 @@ namespace OnlineMenu {
             r[4] = stocks;
             r[8] = stockTime;
         }
+        // Where +0xC is still Brawl's DAMAGE GAUGE (vBrawl), the rules' input assist is not a rule
+        // of the build and 0 hid every player's damage (bug report #528): the gauge is ON.
+        if (!Build::damageAlwaysShown()) r[0xC] = 1;
         // (On the CSS, as when a room's rules menu opens, P1's line has the player's colour.)
         if (strcmp(Online::currentSceneName(), "scSelctCharacter") == 0) noteOwnSlotColour();
         int lines = codeMenuLines(1);                      // every Code Menu line at its default

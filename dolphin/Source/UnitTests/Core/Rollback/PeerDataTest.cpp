@@ -994,6 +994,12 @@ TEST(PeerData, ReplayCodeMenuLinesByKind)
   EXPECT_TRUE(CodeMenuLineIsLocal("Volume Ratio:  "));
   EXPECT_FALSE(CodeMenuLineIsLocal("Hitstun Multiplier:  "));
   EXPECT_EQ(ClassifyReplayCodeMenuLine("Volume Ratio:  ", false), L::Ours);
+  // Autoskip Results Screen only picks where the game goes after the match (bug report #528): the
+  // key holds the menu file's default.
+  EXPECT_TRUE(CodeMenuLineKeysDefault("Autoskip Results Screen:  "));
+  EXPECT_FALSE(CodeMenuLineKeysDefault("Autosave Replays:  "));
+  EXPECT_FALSE(CodeMenuLineIsLocal("Autoskip Results Screen:  "));
+  EXPECT_EQ(ClassifyReplayCodeMenuLine("Autoskip Results Screen:  ", false), L::Ours);
   // Gameplay, the debug displays and everything not known to stay out of the match: compared.
   for (const char* text : {"Hitstun Multiplier:  ", "Automatic L-Cancelling:  ", "Alternate Stages:  ",
                            "Debug Mode:  ", "Save Previous Replay:  ", "Autosave:  ", "HUD:  "})
