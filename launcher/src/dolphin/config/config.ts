@@ -41,6 +41,11 @@ export type SyncedDolphinSettings = {
    * a saved game says "Clip Saved" on a press). Written only.
    */
   clipHotkey?: number;
+  /**
+   * The offline input delay's frames (`[Online] OfflineInputDelay`, 0-9; common/input_delay.ts
+   * `offlineDelayFrames`): what offline play adds to this PC's controllers. Written only.
+   */
+  offlineInputDelay?: number;
 };
 
 export async function addGamePath(iniFile: IniFile, gameDir: string): Promise<void> {
@@ -78,6 +83,9 @@ export async function setOnlineSettings(iniFile: IniFile, options: Partial<Synce
   }
   if (options.inputDelay !== undefined) {
     section.set("InputDelay", String(normalizeInputDelay(options.inputDelay)));
+  }
+  if (options.offlineInputDelay !== undefined) {
+    section.set("OfflineInputDelay", String(Math.min(9, Math.max(0, Math.trunc(options.offlineInputDelay) || 0))));
   }
   if (options.enableMusic !== undefined) {
     section.set("Music", convertBooleanToIniVal(options.enableMusic));

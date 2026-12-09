@@ -17,6 +17,18 @@ describe("How do you want to play?", () => {
     fireEvent.click(getByTestId("how-to-play-offline"));
     expect(getByTestId("how-to-play-offline").getAttribute("aria-checked")).toBe("true");
     fireEvent.click(getByTestId("how-to-play-ok"));
-    expect(onDone).toHaveBeenCalledWith("offline");
+    expect(onDone).toHaveBeenCalledWith("offline", true);
+  });
+
+  it("has Same delay offline checked, and gives it unchecked", () => {
+    const onDone = vi.fn();
+    const { getByTestId } = render(<HowToPlayDialogView open={true} onDone={onDone} />);
+    const box = getByTestId("how-to-play-offline-too");
+    expect(box.textContent).toBe("Same delay offline");
+    expect(box.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(box);
+    expect(box.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(getByTestId("how-to-play-ok"));
+    expect(onDone).toHaveBeenCalledWith("lowest", false);
   });
 });

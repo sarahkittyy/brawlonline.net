@@ -53,3 +53,45 @@ export function normalizeInputDelay(value: unknown): number {
     ? n
     : INPUT_DELAY_NORMAL;
 }
+
+/**
+ * The offline input delay (Settings > Game > Input Delay's "Offline" switch, `offlineInputDelay`, on by default):
+ * offline play (the menus, Training, Subspace, Versus, Project Punch, Other Games' Play offline) gets a delay on this
+ * PC's controllers so practice feels like the player's online games (card 1295). Dolphin adds the
+ * frames `offlineDelayFrames` gives (Dolphin.ini `[Online] OfflineInputDelay`, input-delay.json `offlineDelay`) and
+ * none while anything online runs.
+ *
+ * Offline play already feels like an online game at 1 frame: offline, Brawl's pad thread reads the controller a field
+ * before the frame uses it (17.5 ms), as the loop top's read at 1 frame does online (17.6-17.9 ms with the host
+ * decode; docs/input-latency.md). So offline adds a frame less than the online delay it matches. Measured for P+ in
+ * our Dolphin; Other Games' sessions not.
+ */
+export const OFFLINE_FEELS_LIKE_FRAMES = 1;
+
+/**
+ * The frames an Automatic profile plays at a low ping (under 90 ms, 74% of Normal's 1v1 games): Aggressive and Normal
+ * 1, Smooth 2. What offline matches for a player on Automatic who has played no online game yet.
+ */
+export function profileUsualFrames(profile: number): number {
+  return profile === INPUT_DELAY_SMOOTH ? 2 : 1;
+}
+
+/**
+ * The online delay offline play matches, in frames: a Fixed setting's own; on Automatic, the delay of the player's
+ * last online game (`lastOnline`, from game-status.json), else the profile's usual.
+ */
+export function onlineFramesToMatch(inputDelay: number, lastOnline: number | null): number {
+  const fixed = inputDelayFrames(normalizeInputDelay(inputDelay));
+  if (fixed !== null) {
+    return fixed;
+  }
+  if (lastOnline !== null && Number.isInteger(lastOnline) && lastOnline >= 0 && lastOnline <= 9) {
+    return lastOnline;
+  }
+  return profileUsualFrames(normalizeInputDelay(inputDelay));
+}
+
+/** The frames Dolphin adds offline: none with the switch off, else what makes offline feel like `onlineFramesToMatch`. */
+export function offlineDelayFrames(inputDelay: number, offlineOn: boolean, lastOnline: number | null): number {
+  return offlineOn ? Math.max(0, onlineFramesToMatch(inputDelay, lastOnline) - OFFLINE_FEELS_LIKE_FRAMES) : 0;
+}

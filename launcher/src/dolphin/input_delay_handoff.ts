@@ -2,8 +2,10 @@
  * The Input Delay setting, changed while the game runs (docs/rooms-protocol.md §5).
  *
  * `input-delay.json`, launcher -> game, in Dolphin's online folder (`<User>/Online/`, next to
- * `join-room.json`): `{version, id, inputDelay, createdAt}`, `inputDelay` a profile (0 Normal, -1
- * Aggressive, -2 Smooth; common/input_delay.ts), 1-9 frames or -3 for 0 frames. The game reads
+ * `join-room.json`): `{version, id, inputDelay, offlineDelay, createdAt}`, `inputDelay` a profile (0
+ * Normal, -1 Aggressive, -2 Smooth; common/input_delay.ts), 1-9 frames or -3 for 0 frames;
+ * `offlineDelay` the offline input delay's frames (0-9, `offlineDelayFrames`). Either may be left
+ * out (a Dolphin from before `offlineDelay` ignores a file without `inputDelay`). The game reads
  * it within half a second, deletes it, keeps the setting (its Dolphin.ini, which the launcher
  * writes too) and plays a running game with it from its next frame: a P+ game
  * or an Other Games room alike. `game-status.json` then says `inputDelay: {setting, current,
@@ -20,7 +22,16 @@ import path from "path";
 
 export const INPUT_DELAY_REQUEST_FILE = "input-delay.json";
 
-export type InputDelayRequest = { version: 1; id: string; inputDelay: number; createdAt: string };
+export type InputDelayRequest = {
+  version: 1;
+  id: string;
+  inputDelay?: number;
+  offlineDelay?: number;
+  createdAt: string;
+};
+
+/** What changed: the online setting, the offline delay's frames, or both. */
+export type InputDelayChange = { inputDelay?: number; offlineDelay?: number };
 
 export function inputDelayRequestPath(onlineDir: string): string {
   return path.join(onlineDir, INPUT_DELAY_REQUEST_FILE);
@@ -29,13 +40,29 @@ export function inputDelayRequestPath(onlineDir: string): string {
 /** Writes `input-delay.json` atomically (a reader never sees half a file); a newer one replaces it. */
 export async function writeInputDelayRequest(
   onlineDir: string,
-  inputDelay: number,
+  change: InputDelayChange,
   now = new Date(),
 ): Promise<InputDelayRequest> {
-  if (!Number.isInteger(inputDelay) || inputDelay < INPUT_DELAY_ZERO_FRAMES || inputDelay > 9) {
+  const { inputDelay, offlineDelay } = change;
+  if (inputDelay === undefined && offlineDelay === undefined) {
+    throw new Error("No input delay to send");
+  }
+  if (
+    inputDelay !== undefined &&
+    (!Number.isInteger(inputDelay) || inputDelay < INPUT_DELAY_ZERO_FRAMES || inputDelay > 9)
+  ) {
     throw new Error(`Not an input delay: ${inputDelay}`);
   }
-  const req: InputDelayRequest = { version: 1, id: randomUUID(), inputDelay, createdAt: now.toISOString() };
+  if (offlineDelay !== undefined && (!Number.isInteger(offlineDelay) || offlineDelay < 0 || offlineDelay > 9)) {
+    throw new Error(`Not an offline input delay: ${offlineDelay}`);
+  }
+  const req: InputDelayRequest = {
+    version: 1,
+    id: randomUUID(),
+    ...(inputDelay !== undefined ? { inputDelay } : {}),
+    ...(offlineDelay !== undefined ? { offlineDelay } : {}),
+    createdAt: now.toISOString(),
+  };
   const file = inputDelayRequestPath(onlineDir);
   const tmp = `${file}.${req.id}.tmp`;
   await writeFile(tmp, JSON.stringify(req, null, 2));

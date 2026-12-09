@@ -9,6 +9,8 @@ import {
   inputDelayFromFrames,
   isInputDelayProfile,
   normalizeInputDelay,
+  offlineDelayFrames,
+  onlineFramesToMatch,
 } from "./input_delay";
 
 describe("normalizeInputDelay", () => {
@@ -45,5 +47,27 @@ describe("inputDelayFrames", () => {
     expect(inputDelayFromFrames(0)).toBe(INPUT_DELAY_ZERO_FRAMES);
     expect([0, 1, 2, 8].map(inputDelayFromFrames).map(inputDelayFrames)).toEqual([0, 1, 2, 8]);
     expect([-1, 0, -2].map(inputDelayFrames)).toEqual([null, null, null]);
+  });
+});
+
+describe("the offline input delay", () => {
+  it("matches a Fixed delay, a frame less since offline already plays like 1 frame", () => {
+    expect([0, 1, 2, 3, 8].map((f) => onlineFramesToMatch(inputDelayFromFrames(f), null))).toEqual([0, 1, 2, 3, 8]);
+    expect([0, 1, 2, 3, 8].map((f) => offlineDelayFrames(inputDelayFromFrames(f), true, 5))).toEqual([0, 0, 1, 2, 7]);
+  });
+
+  it("on Automatic matches the last online game, else the profile's usual", () => {
+    expect(onlineFramesToMatch(INPUT_DELAY_NORMAL, 3)).toBe(3);
+    expect(offlineDelayFrames(INPUT_DELAY_NORMAL, true, 3)).toBe(2);
+    expect(onlineFramesToMatch(INPUT_DELAY_NORMAL, null)).toBe(1);
+    expect(onlineFramesToMatch(INPUT_DELAY_AGGRESSIVE, null)).toBe(1);
+    expect(onlineFramesToMatch(INPUT_DELAY_SMOOTH, null)).toBe(2);
+    expect(offlineDelayFrames(INPUT_DELAY_SMOOTH, true, null)).toBe(1);
+    expect(onlineFramesToMatch(INPUT_DELAY_NORMAL, 12)).toBe(1);
+  });
+
+  it("adds nothing with the switch off", () => {
+    expect(offlineDelayFrames(inputDelayFromFrames(4), false, 4)).toBe(0);
+    expect(offlineDelayFrames(INPUT_DELAY_NORMAL, false, 4)).toBe(0);
   });
 });

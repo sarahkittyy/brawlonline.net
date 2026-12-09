@@ -54,6 +54,11 @@ extern const Info<std::string> ONLINE_SESSION_BACKEND;
 // (Gprb::Session::DELAY_*); or 1-9 frames for this player's own inputs, as Slippi's delay frames,
 // in every mode (until 2026-10-23 Direct and rooms only), and -3 for 0 frames.
 extern const Info<int> ONLINE_INPUT_DELAY;
+// The frames of delay offline play adds to every controller of this PC (the launcher's "Offline"
+// choice under Input Delay; 0, the default: none, 1-9 frames): the menus, Training, Subspace, a
+// Versus match, Project Punch and Other Games' Play offline, so practice feels like the player's
+// online games. Never while anything online runs (Gprb::OfflineInputDelayFrames).
+extern const Info<int> ONLINE_OFFLINE_INPUT_DELAY;
 
 // The game's music (the launcher's setting). Off applies P+'s "[P+] Music Off" patch, which
 // zeroes the music volume every frame (docs/gameplay-rollback-status.md, Phase 20).

@@ -26,7 +26,12 @@
 #include "Common/Swap.h"
 #include "Common/Timer.h"
 #include "Core/Core.h"
+#include "BrawlOnline/Config/OnlineSettings.h"
+#include "BrawlOnline/Online/OnlineClient.h"
 #include "BrawlOnline/Online/QuickChat.h"
+#include "BrawlOnline/Online/Rooms.h"
+#include "Core/NetPlayClient.h"
+#include "Core/Rollback/MachineSession.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/InputTrace.h"
 #include "Core/Rollback/InputSuggest.h"
@@ -1192,6 +1197,34 @@ bool HostPadsScheduled()
   return s_host_pads.scheduled.load(std::memory_order_relaxed);
 }
 
+int OfflineInputDelayFrames()
+{
+  const int frames = std::clamp(Config::Get(Config::ONLINE_OFFLINE_INPUT_DELAY), 0,
+                                Session::MAX_INPUT_DELAY);
+  if (frames == 0 || HostPadsScheduled() || Online::Client::SearchMode() ||
+      Online::Rooms::OnlineScreen() || Machine::IsArmed() || NetPlay::IsNetPlayRunning())
+  {
+    return 0;
+  }
+  return frames;
+}
+
+namespace
+{
+// Each SI channel's reads offline, for the offline input delay (CPU thread). Room for a game that
+// polls its controllers several times a field: 512 reads cover 9 frames at up to 56 a frame.
+std::array<InputDelayLine<GCPadStatus, 512>, 4> s_offline_pads;
+
+GCPadStatus DelayOffline(int chan, const GCPadStatus& status)
+{
+  const int frames = OfflineInputDelayFrames();
+  auto& ct = BrawlOnline::GetEngine();
+  const u64 field = ct.GetTicksPerField();
+  return s_offline_pads[chan].Take(ct.GetTicks(), static_cast<u64>(frames) * field,
+                                   ct.GetTicksPerSecond() / 2, status);
+}
+}  // namespace
+
 void SetHostPadsScheduled(bool scheduled)
 {
   if (scheduled)
@@ -1205,10 +1238,12 @@ GCPadStatus ReadHostPad(Core::System& system, int chan, HostPadSource source)
   const Clock::time_point now = Clock::now();
   if (chan < 0 || chan >= 4 || !h.scheduled.load(std::memory_order_relaxed))
   {
-    if (chan >= 0 && chan < 4)
-      h.instant[chan] = now;
-    // Outside a session (the menus): quick chat may take the D-pad on the CSS (Online/QuickChat.h).
-    GCPadStatus status = ReadHostPadNow(chan, source);
+    if (chan < 0 || chan >= 4)
+      return ReadHostPadNow(chan, source);
+    h.instant[chan] = now;
+    // Outside a session (the menus): offline, the controller as it was the offline input delay
+    // before; quick chat may take the D-pad on the CSS (Online/QuickChat.h).
+    GCPadStatus status = DelayOffline(chan, ReadHostPadNow(chan, source));
     Online::QuickChat::FilterPad(chan, &status.button, Common::Timer::NowMs());
     return status;
   }

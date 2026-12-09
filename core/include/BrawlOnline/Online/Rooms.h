@@ -125,6 +125,9 @@ struct Snapshot
 Snapshot GetSnapshot();
 // The screen the game reports (LOCAL.screen, Screen), for the chat window: Match while a match runs.
 Screen GetScreen();
+// The game is on an online screen (an online CSS, searching or connected, a room): lock-free, for
+// the controller reads (Gprb::OfflineInputDelayFrames).
+bool OnlineScreen();
 
 // EmissaryRecomp's update (mm's `emissary-update`, docs/design/brawl-recompiled.md §16): the
 // latest release's version while this recomp is older (empty otherwise), whether the game is busy

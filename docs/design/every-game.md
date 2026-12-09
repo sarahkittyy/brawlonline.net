@@ -62,6 +62,25 @@ always", "You can change this later in Settings > Game", "Ok". Settings > Game >
 buttons "Lowest Input Delay Possible" / "Match Offline" over today's Automatic/Fixed slider; a button moves
 the slider, a slider moved by hand lights neither.
 
+**The offline input delay** (card 1295): practice offline feels like the player's online games. A choice, on by
+default, shown where every player sees it. Offline play (the menus, Training, Subspace, Versus, Project Punch, Other
+Games' Play offline) gets a delay on this PC's controllers that makes it feel like the player's online games; never
+while anything online runs (docs/rooms-protocol.md §5, `offlineDelay`).
+
+- Settings > Game > Input Delay: under the slider, a row "Offline" with a "Match Online" switch (the mirror of the
+  Match Offline button; on by default) and, while on, the frames offline plays like, on the slider's own scale.
+  "How do you want to play?" gets a "Same delay offline" box under its two answers, checked (the same setting).
+- The frames (common/input_delay.ts): a Fixed delay's own; on Automatic, the delay the last online game played
+  (game-status.json `inputDelay.current`, kept as `lastOnlineInputDelay`), else the profile's usual at a low ping
+  (Aggressive and Normal 1, Smooth 2). Dolphin adds a frame less than that (`OFFLINE_FEELS_LIKE_FRAMES`): offline,
+  Brawl's pad thread reads the controller a field before the frame uses it (17.5 ms), as an online game at 1 frame
+  does with the host decode (17.6-17.9 ms). So Match Offline (Fixed 2) plays offline 1 frame slower than before,
+  and a player on Automatic at a low ping plays offline as before.
+- Tested: Dolphin gtests (InputDelayLine.*, HostPadReadTest.TheOfflineDelayIsOffWhileANetworkSessionRuns), and
+  harness/tests/test_offline_input_delay.py on an offline P+ boot: the game sees a stick push exactly 3 frames later
+  with `offlineDelay` 3 and as before with 0. Not tested: Wii Remotes, Other Games, Project Punch's card, the
+  recomp (its GameCube reads go through the same `ReadHostPad`, so a recomp with this core should have it).
+
 ## 5. Built on this branch (2026-12-06)
 
 | Commit | What |
@@ -127,6 +146,8 @@ you're sent into the game on the css and then you can lock in".
 
 - Spectating a plugin game other than P+: the spectator's Dolphin must run that build.
 - What "Match offline" matches (our Dolphin offline, the official P+ Dolphin, console).
+- The offline delay's frame less (`OFFLINE_FEELS_LIKE_FRAMES`) is P+'s in our Dolphin. In a machine game a delay of
+  N online may feel like offline + N (see below), so offline there may play a frame faster than online; not measured.
 - Match Offline in machine games: plugin games (P+, Cobalt, REX, P+ Ex, vBrawl) play through the plugin's own
   frame pipeline, so Fixed 2 means there what it means in P+. Machine games are whole-machine rollback; since the
   relatch (`project-machine-relatch`, 34d9e6e08) a frame's pads reach the game in that frame, so a delay of N there is

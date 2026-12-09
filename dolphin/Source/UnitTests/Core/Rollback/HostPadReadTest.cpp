@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include "BrawlOnline/Config/OnlineSettings.h"
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
 #include "Core/ConfigManager.h"
@@ -19,6 +20,7 @@
 #include "Core/HW/Memmap.h"
 #include "Core/Harness/HarnessInternal.h"
 #include "Core/PowerPC/PowerPC.h"
+#include "Core/Rollback/MachineSession.h"
 #include "BrawlOnline/Rollback/GameplayRollback.h"
 #include "Core/System.h"
 #include "InputCommon/GCPadStatus.h"
@@ -741,4 +743,74 @@ TEST_F(HostPadReadTest, TapeIsTheStateAtEachInstantAsTheDeviceShowsIt)
   // pad_set ends the tape.
   Harness::Internal::PadSet(0, Pad(PAD_TRIGGER_Z));
   EXPECT_EQ(at(t0 + 40ms), std::optional<u16>(PAD_TRIGGER_Z));
+}
+
+// The offline input delay ([Online] OfflineInputDelay): each read gets the controller as it was
+// that long before, in emulated time.
+TEST(InputDelayLine, EachReadGetsTheNewestReadMadeTheDelayBeforeIt)
+{
+  Gprb::InputDelayLine<int, 8> line;
+  constexpr u64 STALE = 1000;
+  // 2 frames of 10 ticks, a read every 5 ticks: until a read 20 ticks old exists, the oldest.
+  EXPECT_EQ(line.Take(100, 20, STALE, 1), 1);
+  EXPECT_EQ(line.Take(105, 20, STALE, 2), 1);
+  EXPECT_EQ(line.Take(110, 20, STALE, 3), 1);
+  EXPECT_EQ(line.Take(115, 20, STALE, 4), 1);
+  EXPECT_EQ(line.Take(120, 20, STALE, 5), 1);  // 100 is exactly 20 before
+  EXPECT_EQ(line.Take(125, 20, STALE, 6), 2);
+  EXPECT_EQ(line.Take(131, 20, STALE, 7), 3);  // 111 and before: 110's
+  EXPECT_EQ(line.Take(140, 20, STALE, 8), 5);
+  EXPECT_LE(line.Count(), 8u);
+}
+
+TEST(InputDelayLine, NoDelayHandsEachReadBackAndForgets)
+{
+  Gprb::InputDelayLine<int, 8> line;
+  EXPECT_EQ(line.Take(100, 20, 1000, 1), 1);
+  EXPECT_EQ(line.Take(110, 20, 1000, 2), 1);
+  EXPECT_EQ(line.Take(120, 0, 1000, 3), 3);
+  EXPECT_EQ(line.Count(), 0u);
+  // On again: held still for the delay's length once, from the first read.
+  EXPECT_EQ(line.Take(130, 20, 1000, 4), 4);
+  EXPECT_EQ(line.Take(140, 20, 1000, 5), 4);
+  EXPECT_EQ(line.Take(150, 20, 1000, 6), 4);
+  EXPECT_EQ(line.Take(160, 20, 1000, 7), 5);
+}
+
+TEST(InputDelayLine, TimeGoingBackOrAGapStartsOver)
+{
+  Gprb::InputDelayLine<int, 8> line;
+  EXPECT_EQ(line.Take(100, 20, 50, 1), 1);
+  EXPECT_EQ(line.Take(130, 20, 50, 2), 1);
+  // A state loaded: emulated time went back. Nothing from after it.
+  EXPECT_EQ(line.Take(90, 20, 50, 3), 3);
+  EXPECT_EQ(line.Take(100, 20, 50, 4), 3);
+  // The game stopped reading for longer than `stale`: nothing from before.
+  EXPECT_EQ(line.Take(200, 20, 50, 5), 5);
+  EXPECT_EQ(line.Count(), 1u);
+}
+
+TEST(InputDelayLine, AFullRingKeepsTheNewestReads)
+{
+  // More reads within the delay than the ring holds: the oldest kept stands in (less delay).
+  Gprb::InputDelayLine<int, 4> line;
+  for (int i = 0; i < 10; ++i)
+    line.Take(100 + i, 50, 1000, i);
+  EXPECT_EQ(line.Count(), 4u);
+  EXPECT_EQ(line.Take(110, 50, 1000, 10), 7);
+}
+
+TEST_F(HostPadReadTest, TheOfflineDelayIsOffWhileANetworkSessionRuns)
+{
+  EXPECT_EQ(Gprb::OfflineInputDelayFrames(), 0);
+  Config::SetCurrent(Config::ONLINE_OFFLINE_INPUT_DELAY, 2);
+  EXPECT_EQ(Gprb::OfflineInputDelayFrames(), 2);
+  Config::SetCurrent(Config::ONLINE_OFFLINE_INPUT_DELAY, 99);
+  EXPECT_EQ(Gprb::OfflineInputDelayFrames(), 9);
+  Gprb::SetHostPadsScheduled(true);
+  EXPECT_EQ(Gprb::OfflineInputDelayFrames(), 0);
+  Gprb::SetHostPadsScheduled(false);
+  EXPECT_EQ(Gprb::OfflineInputDelayFrames(), 9);
+  Config::SetCurrent(Config::ONLINE_OFFLINE_INPUT_DELAY, 0);
+  EXPECT_EQ(Gprb::OfflineInputDelayFrames(), 0);
 }

@@ -56,6 +56,35 @@
   white-space: nowrap;
 }
 
+/* "Same delay offline": a box under the two ways, apart from them (it goes with either). */
+.offline {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.offline:hover {
+  background-color: var(--raised);
+}
+
+.offline:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: 2px;
+}
+
+.offlineOn {
+  color: var(--text-primary);
+}
+
 .actions {
   padding: 8px 24px 18px !important;
   gap: 12px;

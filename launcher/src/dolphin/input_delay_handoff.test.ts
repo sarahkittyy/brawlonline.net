@@ -21,8 +21,8 @@ describe("input delay hand-off", () => {
 
   it("writes the request the game reads, and a newer one replaces it", async () => {
     const now = new Date("2026-10-20T12:00:00.000Z");
-    const first = await writeInputDelayRequest(dir, 4, now);
-    const second = await writeInputDelayRequest(dir, 0, now);
+    const first = await writeInputDelayRequest(dir, { inputDelay: 4 }, now);
+    const second = await writeInputDelayRequest(dir, { inputDelay: 0 }, now);
     expect(second.id).not.toBe(first.id);
     const onDisk = JSON.parse(await readFile(inputDelayRequestPath(dir), "utf8"));
     expect(onDisk).toEqual({ version: 1, id: second.id, inputDelay: 0, createdAt: "2026-10-20T12:00:00.000Z" });
@@ -32,21 +32,45 @@ describe("input delay hand-off", () => {
 
   it("refuses what the game would ignore", async () => {
     for (const bad of [-4, 10, 2.5, Number.NaN]) {
-      await expect(writeInputDelayRequest(dir, bad)).rejects.toThrow();
+      await expect(writeInputDelayRequest(dir, { inputDelay: bad })).rejects.toThrow();
+      await expect(writeInputDelayRequest(dir, { offlineDelay: bad })).rejects.toThrow();
     }
+    for (const bad of [-1, 2.5]) {
+      await expect(writeInputDelayRequest(dir, { inputDelay: 2, offlineDelay: bad })).rejects.toThrow();
+    }
+    await expect(writeInputDelayRequest(dir, {})).rejects.toThrow();
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  it("sends the offline delay alone or with the online one", async () => {
+    const now = new Date("2026-12-07T12:00:00.000Z");
+    const alone = await writeInputDelayRequest(dir, { offlineDelay: 1 }, now);
+    expect(JSON.parse(await readFile(inputDelayRequestPath(dir), "utf8"))).toEqual({
+      version: 1,
+      id: alone.id,
+      offlineDelay: 1,
+      createdAt: "2026-12-07T12:00:00.000Z",
+    });
+    const both = await writeInputDelayRequest(dir, { inputDelay: 3, offlineDelay: 2 }, now);
+    expect(JSON.parse(await readFile(inputDelayRequestPath(dir), "utf8"))).toEqual({
+      version: 1,
+      id: both.id,
+      inputDelay: 3,
+      offlineDelay: 2,
+      createdAt: "2026-12-07T12:00:00.000Z",
+    });
   });
 
   it("takes the profiles (-1 Aggressive, 0 Normal, -2 Smooth) and 0 frames (-3)", async () => {
     for (const profile of [-1, 0, -2, -3]) {
-      const req = await writeInputDelayRequest(dir, profile);
+      const req = await writeInputDelayRequest(dir, { inputDelay: profile });
       expect(JSON.parse(await readFile(inputDelayRequestPath(dir), "utf8")).inputDelay).toBe(profile);
       expect(req.inputDelay).toBe(profile);
     }
   });
 
   it("clears a request, and nothing when there is none", async () => {
-    await writeInputDelayRequest(dir, 2);
+    await writeInputDelayRequest(dir, { inputDelay: 2 });
     await clearInputDelayRequest(dir);
     await clearInputDelayRequest(dir);
     expect(await readdir(dir)).toEqual([]);

@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "BrawlOnline/Rollback/GameplayRollback.h"
 #include "Common/Assert.h"
 #include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
@@ -16,6 +17,7 @@
 #include "Core/Debugger/Debugger_SymbolMap.h"
 #include "Core/HW/Memmap.h"
 #include "Core/HW/SystemTimers.h"
+#include "Core/HW/VideoInterface.h"
 #include "Core/HW/Wiimote.h"
 #include "Core/HW/WiimoteEmu/DesiredWiimoteState.h"
 #include "Core/IOS/Device.h"
@@ -400,6 +402,30 @@ void BluetoothEmuDevice::Update()
       {
         if (next_call[i] != WiimoteDevice::NextUpdateInputCall::None)
           Machine::GetWiimote(i, &wiimote_states[i]);
+      }
+    }
+
+    // Offline: each Wii Remote as it was the offline input delay before (0 frames while anything
+    // online runs: Gprb::OfflineInputDelayFrames), as SI's GameCube controllers (Gprb::ReadHostPad).
+    {
+      // Kept serialized, as netplay sends them (a state's extension is not assignable). 256
+      // updates cover 9 frames at Wiimote::UPDATE_FREQ.
+      static std::array<Gprb::InputDelayLine<WiimoteEmu::SerializedWiimoteState, 256>,
+                        MAX_WIIMOTES>
+          s_offline_wiimotes;
+      const u64 delay = static_cast<u64>(Gprb::OfflineInputDelayFrames()) *
+                        GetSystem().GetVideoInterface().GetTicksPerField();
+      const u64 stale = GetSystem().GetSystemTimers().GetTicksPerSecond() / 2;
+      for (int i = 0; i != MAX_WIIMOTES; ++i)
+      {
+        if (next_call[i] == WiimoteDevice::NextUpdateInputCall::None)
+          continue;
+        if (delay == 0 && s_offline_wiimotes[i].Count() == 0)
+          continue;
+        const WiimoteEmu::SerializedWiimoteState then = s_offline_wiimotes[i].Take(
+            now, delay, stale, WiimoteEmu::SerializeDesiredState(wiimote_states[i]));
+        if (delay != 0)
+          WiimoteEmu::DeserializeDesiredState(&wiimote_states[i], then);
       }
     }
 

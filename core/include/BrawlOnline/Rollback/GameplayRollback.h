@@ -372,6 +372,67 @@ GCPadStatus ReadHostPad(Core::System& system, int chan, HostPadSource source);
 GCPadStatus EngineHostPadRead(Core::System& system, int chan, HostPadSource source,
                               const GCPadStatus& st);
 
+// ---- Offline input delay ([Online] OfflineInputDelay, the launcher's) ----
+// Offline play (the menus, Training, Subspace, Versus, Project Punch, Other Games' Play offline)
+// with a delay on this PC's controllers, so practice feels like the player's online games: each
+// read the game makes gets the controller as it was that many frames (video fields) of emulated
+// time before. ReadHostPad delays the GameCube controllers (a mapped controller or the adapter,
+// an engine's own reads too), Dolphin's Bluetooth the emulated Wii Remotes.
+//
+// The frames to add now: the setting, or 0 while anything online runs (a network session's frames,
+// a search or a connected match, an online CSS or a room, an Other Games session, Dolphin's
+// netplay), where the online delay is the one that counts. Any thread.
+int OfflineInputDelayFrames();
+
+// A controller's reads, each given back as the newest read made `delay` emulated ticks before it
+// (until there is one that old: the oldest kept, so a delay turned on holds the controller still
+// for its length once). A delay of 0 hands each read straight back and forgets the rest; so does a
+// read whose time is before the last one's (a state loaded, a new boot) or more than `stale`
+// after it (the game stopped reading for a while). One thread.
+template <typename T, size_t N>
+class InputDelayLine
+{
+public:
+  T Take(u64 now, u64 delay, u64 stale, const T& state)
+  {
+    if (delay == 0)
+    {
+      m_count = 0;
+      return state;
+    }
+    if (m_count != 0 && (At(m_count - 1).ticks > now || now - At(m_count - 1).ticks > stale))
+      m_count = 0;
+    if (m_count == N)
+      PopOldest();
+    At(m_count++) = {now, state};
+    // Keep the newest read at or before `now - delay` as the oldest, and give it.
+    if (now >= delay)
+    {
+      while (m_count > 1 && At(1).ticks <= now - delay)
+        PopOldest();
+    }
+    return At(0).state;
+  }
+  void Clear() { m_count = 0; }
+  size_t Count() const { return m_count; }
+
+private:
+  struct Entry
+  {
+    u64 ticks = 0;
+    T state{};
+  };
+  Entry& At(size_t i) { return m_ring[(m_head + i) % N]; }
+  void PopOldest()
+  {
+    m_head = (m_head + 1) % N;
+    --m_count;
+  }
+  std::array<Entry, N> m_ring{};
+  size_t m_head = 0;
+  size_t m_count = 0;
+};
+
 struct HostPadReadStats
 {
   u64 on_time = 0;       // read now, on schedule (or ahead of it)

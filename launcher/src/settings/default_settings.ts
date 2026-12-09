@@ -53,6 +53,8 @@ export const defaultAppSettings: AppSettings = {
     brawlbackBuffer: null,
     brawlbackMaxPing: 150,
     inputDelay: INPUT_DELAY_NORMAL,
+    offlineInputDelay: true,
+    lastOnlineInputDelay: null,
     enableMusic: true,
     disableChat: false,
     quickChat: [...DEFAULT_QUICK_CHAT],
