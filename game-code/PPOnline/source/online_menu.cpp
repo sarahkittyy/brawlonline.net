@@ -2869,7 +2869,7 @@ namespace OnlineMenu {
 
     // ----------------------------------------------------------------------------------------
     // A search of several games (docs/design/game-switch.md §4.6): on the Unranked / Ranked CSS,
-    // the games line under the grid ("Ranked: Project+, Cobalt X"; "Ranked: Cobalt X only") and
+    // the games line under the grid ("Ranked: Project+, Cobalt X"; none for this game only) and
     // the games button where a room's PUBLIC is ("3 GAMES" / "1 GAME"), which switches the search
     // between the launcher's list and this game only. Dolphin keeps the choice (SearchGames) for
     // every later search, and the launcher shows it. Only with a list of more than one game.
@@ -2883,10 +2883,10 @@ namespace OnlineMenu {
         if (!m || !s.haveWindow) return;
         char line[sizeof(s.gamesNames) + 32];
         line[0] = 0;
-        if (queueCss() && s.gamesCount > 1) {
+        // One game (this game only): no line, as the waiting room's banner names none.
+        if (severalGames()) {
             const char* mode = s.mode == PPOM::MODE_RANKED ? "Ranked" : "Unranked";
-            if (s.gamesOnly) sprintf(line, "%s: %s only", mode, s.gamesOwn);
-            else sprintf(line, "%s: %s", mode, s.gamesNames);
+            sprintf(line, "%s: %s", mode, s.gamesNames);
         }
         if (!s.gamesShown) {
             if (!line[0]) return;
