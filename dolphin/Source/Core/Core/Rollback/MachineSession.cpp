@@ -9858,6 +9858,10 @@ bool Arm(const Options& options, std::string* error)
     link.code = p.code;
     link.name = p.name;
     link.ips = ResolveIps({&p.host});
+    // The no-link lines (LogNoLink) count from here: the room's view finds this peer already in
+    // its slot and does not start them (bug report #527: a lobby's two starters never linked, and
+    // the starter's log went from "opened our router" to "Could not connect" with nothing between).
+    link.link_wanted = Clock::now();
     if (!p.late && !options.join)
       s.players |= 1u << p.slot;
     s.controller[p.slot] = p.controller;
