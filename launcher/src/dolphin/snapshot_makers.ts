@@ -32,6 +32,8 @@ export type SnapshotTarget = {
   name: string;
   card: string;
   boot: string;
+  /** A mod of Project+'s folder on its card (EmissaryRecomp installs that folder's codes); none: Project+'s. */
+  folder?: string;
 };
 
 export type SnapshotMakersOptions = {

@@ -61,6 +61,12 @@ export const EMISSARY_FOLDER = "emissary-recomp";
  */
 export const EMISSARY_PLAYBACK_FOLDER = "playback";
 /**
+ * `<emissary-recomp>/snapshot-maker/`: the program that makes a game switch's snapshots, hidden
+ * (prepareForSnapshotMaker, docs/design/game-switch.md §4.7), with a portable root of its own as
+ * the playback program has.
+ */
+export const EMISSARY_MAKER_FOLDER = "snapshot-maker";
+/**
  * `<emissary-recomp>/program/` and `playback/program/`: the folder the game starts from, the same
  * one for every version (linkProgram).
  */
@@ -419,6 +425,12 @@ export type EmissaryFeatures = {
    * itself. Absent in records from before it was read.
    */
   gameSwitch?: boolean;
+  /**
+   * It makes a game switch's snapshot unseen (docs/design/game-switch.md §4.7): its window never shows when
+   * AURORA_HIDDEN_WINDOW=1 (and it runs on, where a hidden window pauses the game), and its core stops it once the
+   * snapshot is kept (BRAWL_ONLINE_SNAPSHOT_MAKER). Absent in records from before it was read.
+   */
+  snapshotMaker?: boolean;
 };
 
 const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
@@ -428,6 +440,7 @@ const FEATURE_MARKERS: Record<keyof EmissaryFeatures, string> = {
   discImages: "--probe-disc",
   plusFamily: "BRAWL_ONLINE_BOOT_FILE",
   gameSwitch: "game switch: kept a snapshot of",
+  snapshotMaker: "AURORA_HIDDEN_WINDOW",
 };
 
 /** Whether `file` holds each of `markers` (read in chunks: the program is about 240 MB). */
@@ -462,6 +475,7 @@ export async function releaseFeatures(programDir: string): Promise<EmissaryFeatu
     discImages: false,
     plusFamily: false,
     gameSwitch: false,
+    snapshotMaker: false,
   };
   const names = await fs.promises.readdir(programDir).catch(() => [] as string[]);
   const targets = names.filter((n) =>
@@ -581,6 +595,10 @@ export class EmissaryRecomp {
   private readonly probeRefused = new Set<string>();
   /** Whether a version plays mods of Project+, for records from before current.json said (prepareForPlay). */
   private readonly plusFamilyFeature = new Map<string, boolean>();
+  /** The snapshotMaker feature of releases whose record is from before it was read (by version). */
+  private readonly makerFeature = new Map<string, boolean>();
+  /** A snapshot maker runs from EMISSARY_MAKER_FOLDER: not removed or relinked meanwhile. */
+  private makerRunning = false;
   /**
    * The engine this computer's loader names (missingEngine), asked once while the launcher runs:
    * never written down, so an install moved to another computer is asked again there.
@@ -1015,6 +1033,69 @@ export class EmissaryRecomp {
       this.plusFamilyFeature.set(version, plays);
     }
     return plays;
+  }
+
+  /** The snapshot maker's portable root (EMISSARY_MAKER_FOLDER). */
+  get makerRoot(): string {
+    return path.join(this.opts.root, EMISSARY_MAKER_FOLDER);
+  }
+
+  /** The snapshot maker's settings, save and logs. */
+  get makerUserData(): string {
+    return path.join(this.makerRoot, "UserData");
+  }
+
+  /** A snapshot maker started (true) or ended (false). */
+  setMakerRunning(running: boolean) {
+    this.makerRunning = running;
+  }
+
+  /**
+   * The program for a game switch snapshot maker (manager._makeEmissarySnapshot, docs/design/game-switch.md §4.7),
+   * or why none runs: the installed version as it is (never a download), when it plays online and makes snapshots
+   * unseen (EmissaryFeatures.snapshotMaker). Hard links in `snapshot-maker/` with a portable root of its own, as a
+   * replay's program has, so it never touches the open game's NAND, card or settings.
+   */
+  async prepareForSnapshotMaker(): Promise<{ exe: string; version: string } | { why: string }> {
+    if (!this.supported) {
+      return { why: "it isn't made for this computer" };
+    }
+    if (this.job || this.installing) {
+      return { why: "it is being downloaded" };
+    }
+    const current = await this.readJson<Current>("current.json");
+    const exe = await this.engine();
+    if (!current || !exe) {
+      return { why: "it isn't installed" };
+    }
+    if (!(await this.gameFilesCurrent(await this.readJson<GameFiles>("game.json")))) {
+      return { why: "its game files aren't the Settings disc's" };
+    }
+    if (!playsOnline(current)) {
+      return { why: `${current.version} can't play online` };
+    }
+    let makes = current.features?.snapshotMaker ?? this.makerFeature.get(current.version);
+    if (makes === undefined) {
+      makes = (await releaseFeatures(path.dirname(exe))).snapshotMaker === true;
+      this.makerFeature.set(current.version, makes);
+    }
+    if (!makes) {
+      return { why: `${current.version} can't make game switch snapshots` };
+    }
+    const versionDir = this.versionDir(current.version);
+    const program = path.relative(versionDir, exe);
+    const need = await this.missingEngine(versionDir, program);
+    if (need) {
+      return { why: `${current.version} has no ${need} for this computer yet` };
+    }
+    await fs.promises.mkdir(this.makerUserData, { recursive: true });
+    await fs.promises.writeFile(path.join(this.makerRoot, "portable.txt"), PORTABLE_TEXT);
+    const linked = path.join(this.makerRoot, EMISSARY_PROGRAM_FOLDER);
+    const done = await this.linkStamp(current, path.dirname(exe));
+    if (!(await this.linkProgram(versionDir, linked, done, this.makerRunning))) {
+      return { why: `${current.version} could not be linked for the snapshot maker` };
+    }
+    return { exe: path.join(linked, program), version: current.version };
   }
 
   /** The playback program's portable root (EMISSARY_PLAYBACK_FOLDER). */
@@ -1769,7 +1850,7 @@ export class EmissaryRecomp {
 
   /** Deletes the program, the disc's files, its settings and saves. */
   async remove(): Promise<void> {
-    if (this.running || this.playbackRunning > 0) {
+    if (this.running || this.playbackRunning > 0 || this.makerRunning) {
       throw new EmissaryError("Close EmissaryRecomp first.");
     }
     if (this.job) {
@@ -1780,6 +1861,7 @@ export class EmissaryRecomp {
       await unlinkBrawlSave(path.join(this.userData, "NAND"));
       await unlinkBrawlSave(path.join(this.playbackUserData, "NAND"));
       await unlinkShared(this.playbackUserData);
+      await unlinkBrawlSave(path.join(this.makerUserData, "NAND"));
       await removeTree(this.opts.root);
     });
     this.lastError = null;

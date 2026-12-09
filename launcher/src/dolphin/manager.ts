@@ -32,7 +32,15 @@ import { isAbnormalExit, keepCrashLog, keepEmissaryLog } from "./crash_log";
 import { dolphinToolNextTo } from "./dolphin_tool";
 import { closeEmissary, emissaryIdle } from "./emissary/close";
 import type { EmissaryRecomp } from "./emissary/emissary";
-import { configIniOverrides, prepareEmissaryLaunch, seedPlaybackUserData } from "./emissary/launch";
+import {
+  configIniOverrides,
+  prepareEmissaryLaunch,
+  seedPlaybackUserData,
+  setTomlValue,
+  tomlString,
+  unlinkBrawlSave,
+  unlinkShared,
+} from "./emissary/launch";
 import type { EmissaryFallback, EmissaryJob } from "./emissary/types";
 import type { KeptRelease } from "./games/types";
 import { clearInputDelayRequest, writeInputDelayRequest } from "./input_delay_handoff";
@@ -1788,7 +1796,7 @@ export class DolphinManager {
    */
   private async _onlineGameSetup(
     id: string,
-  ): Promise<{ key: string; name: string; card: string; boot: string } | null> {
+  ): Promise<{ key: string; name: string; card: string; boot: string; folder?: string } | null> {
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     const inUse = this.playbackDolphinInstances.size > 0;
     if (id === PPLUS_ONLINE_GAME) {
@@ -1812,7 +1820,13 @@ export class DolphinManager {
         await writeFile(file, settings.text);
       }
       const sdCardImage = await this._preparePlusFamilySdCard(build.sdPath, card, DolphinLaunchType.NETPLAY, inUse);
-      return { key: card.key, name: plainBuildName(card.build), card: sdCardImage, boot: card.bootFile };
+      return {
+        key: card.key,
+        name: plainBuildName(card.build),
+        card: sdCardImage,
+        boot: card.bootFile,
+        folder: card.build.folder,
+      };
     }
     return null;
   }
@@ -1837,11 +1851,81 @@ export class DolphinManager {
       targets: () => this._snapshotTargets(),
       inputs: (target) => this._snapshotInputs(target),
       snapshotPath: (target) => path.join(dir(), target.engine, `${snapshotKeyFile(target.key)}.sav`),
-      make: (target, signal) => this._makeDolphinSnapshot(target, signal),
+      make: (target, signal) =>
+        target.engine === "emissary"
+          ? this._makeEmissarySnapshot(target, signal)
+          : this._makeDolphinSnapshot(target, signal),
       recordFile: () => path.join(dir(), "made.json"),
       log: (message) => log.info(message),
     });
     this.snapshotMakers.start();
+    setInterval(() => void this._snapshotRequest().catch((err) => log.error(err)), 500);
+  }
+
+  private snapshotRequestAt: string | null = null;
+  private snapshotRequestRunning = false;
+
+  /**
+   * An open EmissaryRecomp asks for the snapshot of the game mm paired the player in (game-status `makeSnapshot`,
+   * core Rooms::AskLauncherSnapshot, docs/design/game-switch.md §4.7): it had none, and holds its card while the
+   * hidden maker makes one, then switches to it in place.
+   */
+  private async _snapshotRequest(): Promise<void> {
+    if (this.snapshotRequestRunning || !this.netplayDolphinInstance || !this.netplayIsEmissary) {
+      return;
+    }
+    const read = await readGameStatus(this.netplayOnlineDir());
+    if (read.kind !== "fresh") {
+      return;
+    }
+    const r = (read.status as { makeSnapshot?: Record<string, unknown> }).makeSnapshot;
+    if (!r || typeof r.game !== "string" || typeof r.at !== "string" || r.at === this.snapshotRequestAt) {
+      return;
+    }
+    if (typeof r.card !== "string" || typeof r.boot !== "string") {
+      return;
+    }
+    this.snapshotRequestAt = r.at;
+    this.snapshotRequestRunning = true;
+    const abort = new AbortController();
+    // (The game gives up on it after 50 s.)
+    const timer = setTimeout(() => abort.abort(), 55_000);
+    try {
+      const target: SnapshotTarget = {
+        engine: "emissary",
+        key: r.game,
+        name: typeof r.name === "string" ? r.name : r.game,
+        card: r.card,
+        boot: r.boot,
+        folder: await this._cardFolder(r.game),
+      };
+      log.info(`EmissaryRecomp asks for a game switch snapshot of ${target.name}`);
+      const started = Date.now();
+      const made = await this._makeEmissarySnapshot(target, abort.signal);
+      log.info(
+        made
+          ? `The game switch snapshot of ${target.name} was made in ${Date.now() - started} ms`
+          : `No game switch snapshot of ${target.name} could be made`,
+      );
+    } finally {
+      clearTimeout(timer);
+      this.snapshotRequestRunning = false;
+    }
+  }
+
+  /** The folder on its card of the mod of Project+ whose build key is `key` (none: Project+'s). */
+  private async _cardFolder(key: string): Promise<string | undefined> {
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    for (const build of this.modBuilds?.() ?? []) {
+      if (build.missing || !build.sdPath) {
+        continue;
+      }
+      const card = await identifyPlusFamilyCard(build, installation.netplayLauncherDol).catch(() => null);
+      if (card?.key === key) {
+        return card.build.folder;
+      }
+    }
+    return undefined;
   }
 
   /** Project+ and each installed mod that plays online, set up as Play would (their cards with the plugin). */
@@ -1857,6 +1941,13 @@ export class DolphinManager {
         ids.push(card.build.id);
       }
     }
+    // EmissaryRecomp's too once Play plays with it and its release makes them unseen.
+    const emissary = this.emissary?.();
+    let recomp = false;
+    if (emissary && this.settingsManager.get().settings.playProjectPlusWith === "emissary") {
+      const prepared = await emissary.prepareForSnapshotMaker().catch((err) => ({ why: String(err) }));
+      recomp = "exe" in prepared;
+    }
     const targets: SnapshotTarget[] = [];
     for (const id of ids) {
       if (this.netplayDolphinInstance) {
@@ -1866,6 +1957,9 @@ export class DolphinManager {
         const game = await this._onlineGameSetup(id);
         if (game) {
           targets.push({ engine: "dolphin", ...game });
+          if (recomp) {
+            targets.push({ engine: "emissary", ...game });
+          }
         }
       } catch (err) {
         log.info(`No game switch snapshot of ${id}: ${err instanceof Error ? err.message : String(err)}`);
@@ -1874,12 +1968,15 @@ export class DolphinManager {
     return targets;
   }
 
-  /** What else goes into a snapshot: the Dolphin, its settings and the Brawl save. */
-  private async _snapshotInputs(_target: SnapshotTarget): Promise<string[]> {
+  /** What else goes into a snapshot: the engine, its settings and the Brawl save. */
+  private async _snapshotInputs(target: SnapshotTarget): Promise<string[]> {
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     const config = path.join(installation.userFolder, "Config");
+    const emissaryExe = target.engine === "emissary" ? await this.emissary?.()?.engine() : null;
     return [
-      await fileStamp(await installation.findDolphinExecutable()),
+      target.engine === "emissary"
+        ? await fileStamp(emissaryExe ?? "")
+        : await fileStamp(await installation.findDolphinExecutable()),
       await contentStamp(path.join(config, "Dolphin.ini")),
       await contentStamp(path.join(config, "GFX.ini")),
       await folderStamp(brawlSaveDir(await installation.nandRoot())),
@@ -1990,13 +2087,137 @@ export class DolphinManager {
     return true;
   }
 
+  /**
+   * A hidden EmissaryRecomp (docs/design/game-switch.md §4.7): the installed release linked into a folder of its own
+   * (EmissaryRecomp.prepareForSnapshotMaker), its window never shown (AURORA_HIDDEN_WINDOW), muted, windowed, with
+   * a copy of the player's Brawl save and a core User folder of its own (the player's Dolphin settings, no
+   * Online/user.json: signed out). It boots `target`, keeps the snapshot at its menus and quits (core GameSwitchKept's
+   * maker, BRAWL_ONLINE_SNAPSHOT_MAKER: the fingerprint names the player's save); the snapshot moves into the player's
+   * folder. Ahead (SnapshotMakers) or while the player's EmissaryRecomp holds its card for it (_snapshotRequest).
+   */
+  private async _makeEmissarySnapshot(target: SnapshotTarget, signal: AbortSignal): Promise<boolean> {
+    const emissary = this.emissary?.();
+    if (!emissary) {
+      return false;
+    }
+    const prepared = await emissary.prepareForSnapshotMaker();
+    if ("why" in prepared) {
+      log.info(`No EmissaryRecomp game switch snapshot of ${target.name}: ${prepared.why}`);
+      return false;
+    }
+    const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    const nand = await installation.nandRoot();
+    const core = path.join(this.netplayFolder(), "snapshot-maker", "EmissaryCore");
+    await rm(core, { recursive: true, force: true });
+    await mkdir(path.join(core, "Config"), { recursive: true });
+    for (const name of ["Dolphin.ini", "GFX.ini", "Logger.ini"]) {
+      await fs.promises
+        .copyFile(path.join(installation.userFolder, "Config", name), path.join(core, "Config", name))
+        .catch(() => undefined);
+    }
+    const userData = emissary.makerUserData;
+    // The player's settings and shader caches, no texture packs (a boot unseen loads none).
+    await seedPlaybackUserData(emissary.userData, userData);
+    await unlinkShared(userData);
+    const env = await prepareEmissaryLaunch(
+      {
+        userData,
+        gameFolder: await emissary.gameRoot(),
+        sdCardImage: target.card,
+        netplaySave: netplaySaveStore(projectPlusStoreFolder(this.netplayFolder())),
+        netplayNand: nand,
+        onlineUserFolder: core,
+        folder: target.folder,
+        bootFile: target.boot || undefined,
+      },
+      (message) => log.info(`(snapshot maker) ${message}`),
+    );
+    // A copy of the player's save, never theirs (prepareEmissaryLaunch links it): the maker writes nothing of theirs.
+    const makerNand = path.join(userData, "NAND");
+    await unlinkBrawlSave(makerNand);
+    if (existsSync(brawlSaveDir(nand))) {
+      await removeTree(brawlSaveDir(makerNand));
+      await fs.promises.cp(brawlSaveDir(nand), brawlSaveDir(makerNand), { recursive: true });
+    }
+    const configFile = path.join(userData, "Config.toml");
+    let config = await fs.promises.readFile(configFile, "utf8").catch(() => "");
+    config = setTomlValue(config, "video", "display_mode", tomlString("windowed"));
+    config = setTomlValue(config, "video", "texture_replacements", "false");
+    config = setTomlValue(config, "audio", "muted", "true");
+    config = setTomlValue(config, "audio", "volume", "0.0");
+    config = setTomlValue(config, "controller", "wii_remotes", "false");
+    await writeFile(configFile, config);
+
+    const exe = prepared.exe;
+    log.info(`Making EmissaryRecomp's game switch snapshot of ${target.name} (${prepared.version}, hidden)`);
+    emissary.setMakerRunning(true);
+    try {
+      const child = spawn(exe, [], {
+        cwd: path.dirname(exe),
+        env: {
+          ...process.env,
+          ...env,
+          AURORA_HIDDEN_WINDOW: "1",
+          BRAWL_ONLINE_SNAPSHOT_MAKER: brawlSaveDir(nand),
+        },
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      try {
+        if (child.pid) {
+          os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+        }
+      } catch {
+        // (its normal priority, then)
+      }
+      const exited = await new Promise<boolean>((resolve) => {
+        const done = (ok: boolean) => {
+          clearTimeout(timer);
+          signal.removeEventListener("abort", onAbort);
+          resolve(ok);
+        };
+        const onAbort = () => {
+          child.kill();
+          done(false);
+        };
+        const timer = setTimeout(() => {
+          log.warn(`EmissaryRecomp's game switch snapshot maker of ${target.name} took too long: ended`);
+          child.kill();
+          done(false);
+        }, SNAPSHOT_MAKER_TIMEOUT_MS);
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        signal.addEventListener("abort", onAbort);
+        child.once("exit", () => done(true));
+        child.once("error", () => done(false));
+      });
+      if (!exited || signal.aborted) {
+        return false;
+      }
+    } finally {
+      emissary.setMakerRunning(false);
+    }
+    const made = path.join(core, "Online", "game-switch", "emissary", snapshotKeyFile(target.key));
+    const dest = path.join(installation.userFolder, "Online", "game-switch", "emissary", snapshotKeyFile(target.key));
+    if (!existsSync(`${made}.sav`) || !existsSync(`${made}.json`)) {
+      return false;
+    }
+    await mkdir(path.dirname(dest), { recursive: true });
+    // The notes last: a switch reads them first, then the snapshot they name.
+    await rename(`${made}.sav`, `${dest}.sav`);
+    await rename(`${made}.json`, `${dest}.json`);
+    return true;
+  }
+
   async prepareSearchGames(ids: readonly string[]): Promise<string[]> {
     const games: { key: string; name: string; card: string; boot: string }[] = [];
     for (const id of ids) {
       try {
         const game = await this._onlineGameSetup(id);
         if (game) {
-          games.push(game);
+          games.push({ key: game.key, name: game.name, card: game.card, boot: game.boot });
         }
       } catch (err) {
         log.warn(`${id} is left out of the search: ${err instanceof Error ? err.message : String(err)}`);

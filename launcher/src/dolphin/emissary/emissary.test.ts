@@ -1215,6 +1215,7 @@ describe("release manifest and features", () => {
         discImages: false,
         plusFamily: false,
         gameSwitch: false,
+        snapshotMaker: false,
       });
       await fs.promises.writeFile(path.join(dir, "WiiCompiled.exe"), "BRAWL_ONLINE_IPC BRAWL_SD_VOLATILE_WRITES");
       expect(await releaseFeatures(dir)).toEqual({
@@ -1224,6 +1225,7 @@ describe("release manifest and features", () => {
         discImages: false,
         plusFamily: false,
         gameSwitch: false,
+        snapshotMaker: false,
       });
       // The switch may be in a DLL (CI's engine_usa.dll has the core).
       await fs.promises.writeFile(
@@ -1237,6 +1239,7 @@ describe("release manifest and features", () => {
         discImages: true,
         plusFamily: false,
         gameSwitch: false,
+        snapshotMaker: false,
       });
       // A core that names a mod's build (BRAWL_ONLINE_BOOT_FILE) plays mods of Project+.
       await fs.promises.writeFile(path.join(dir, "engine_usa.dll"), "BRAWL_ONLINE_CORE BRAWL_ONLINE_BOOT_FILE");
@@ -1247,6 +1250,7 @@ describe("release manifest and features", () => {
         discImages: false,
         plusFamily: true,
         gameSwitch: false,
+        snapshotMaker: false,
       });
       // A recomp whose engine keeps game switch snapshots (its log line) plays a search of several games itself.
       await fs.promises.writeFile(
@@ -1254,6 +1258,9 @@ describe("release manifest and features", () => {
         "BRAWL_ONLINE_CORE game switch: kept a snapshot of {} at its menus ({})",
       );
       expect((await releaseFeatures(dir)).gameSwitch).toBe(true);
+      // One whose window can be kept hidden (AURORA_HIDDEN_WINDOW) makes the snapshots unseen, ahead.
+      await fs.promises.writeFile(path.join(dir, "WiiCompiled.exe"), "BRAWL_SD_VOLATILE_WRITES AURORA_HIDDEN_WINDOW");
+      expect((await releaseFeatures(dir)).snapshotMaker).toBe(true);
       // macOS: Emissary.app/Contents/MacOS/Emissary.
       const macos = path.join(dir, "MacOS");
       await fs.promises.mkdir(macos);
@@ -1265,6 +1272,7 @@ describe("release manifest and features", () => {
         discImages: false,
         plusFamily: false,
         gameSwitch: false,
+        snapshotMaker: false,
       });
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true });

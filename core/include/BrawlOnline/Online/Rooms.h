@@ -147,6 +147,11 @@ void SetDirectSeq(u8 seq);
 // game-status.json `switchTo` {game, name, mode, at} asks the launcher to start that build with
 // the paired Play of `mode` (docs/design/game-switch.md §4.3).
 void AskLauncherSwitch(const std::string& key, const std::string& name, const std::string& mode);
+// An engine that boots a build it has no snapshot of through the launcher's snapshot maker (EmissaryRecomp's
+// Engine::RebootGame): game-status.json `makeSnapshot` {game, name, card, boot, at} asks the launcher to make that
+// build's snapshot now (docs/design/game-switch.md §4.7); the engine switches once it is there. Empty `key`: none.
+void AskLauncherSnapshot(const std::string& key, const std::string& name, const std::string& card,
+                         const std::string& boot);
 
 // EmissaryRecomp's update (mm's `emissary-update`, docs/design/brawl-recompiled.md §16): the
 // latest release's version while this recomp is older (empty otherwise), whether the game is busy

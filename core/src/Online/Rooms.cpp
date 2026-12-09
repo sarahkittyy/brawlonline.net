@@ -269,6 +269,7 @@ struct State
   // switch to by itself (game-status `switchTo`, null none): the launcher starts it.
   std::string search_since;
   picojson::value switch_to;
+  picojson::value make_snapshot;   // game-status `makeSnapshot` (AskLauncherSnapshot), null none
   Clock::time_point status_at{};
   u64 requests_seen = 0;
 
@@ -1230,6 +1231,8 @@ void WriteGameStatus(const DolphinBusy& busy, Clock::time_point now, bool force)
     }
     if (!s.switch_to.is<picojson::null>())
       o["switchTo"] = s.switch_to;
+    if (!s.make_snapshot.is<picojson::null>())
+      o["makeSnapshot"] = s.make_snapshot;
     // The Input Delay setting this Dolphin plays with (0: automatic), the running game's delay
     // (null: none runs), and the last input-delay.json taken.
     picojson::object delay;
@@ -2286,6 +2289,25 @@ void AskLauncherSwitch(const std::string& key, const std::string& name, const st
   o["at"] = picojson::value(IsoUtcNow());
   s.switch_to = picojson::value(o);
   Log(fmt::format("game switch: no snapshot of {} here: the launcher starts it", name));
+}
+
+void AskLauncherSnapshot(const std::string& key, const std::string& name, const std::string& card,
+                         const std::string& boot)
+{
+  std::lock_guard lk(s_mutex);
+  if (key.empty())
+  {
+    s.make_snapshot = picojson::value();
+    return;
+  }
+  picojson::object o;
+  o["game"] = picojson::value(key);
+  o["name"] = picojson::value(name);
+  o["card"] = picojson::value(card);
+  o["boot"] = picojson::value(boot);
+  o["at"] = picojson::value(IsoUtcNow());
+  s.make_snapshot = picojson::value(o);
+  Log(fmt::format("game switch: no snapshot of {} here: the launcher makes one", name));
 }
 
 u8 DirectSeq()

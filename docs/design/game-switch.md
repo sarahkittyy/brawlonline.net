@@ -281,6 +281,28 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   recomp-switch-card.png. The Dolphin run of the same test still passes on the shared core.
 - Not done: the recomp's `brawl_online.lock` is still 68627b363; the release that bumps it to a core with this
   (and its main pushed first, the recomp's CI fetches it) is the one the launcher's feature finds.
+- **No snapshot of the paired game (built 2026-12-08, recomp `brawlonline/game-reboot`).** The game never closes for
+  a switch. A true reboot of the recomp in place would mean putting back every one of the runtime's statics (about
+  470) as a fresh start has them, so the recomp gets its snapshot from a second copy of itself instead:
+  `RecompEngine::RebootGame` puts the card up (the game muted under it) and asks the launcher for that build's
+  snapshot (core `Rooms::AskLauncherSnapshot`: game-status `makeSnapshot` = game, name, card, boot, at). The
+  launcher's watcher (DolphinManager._snapshotRequest, every 500 ms while the recomp runs) starts a hidden
+  EmissaryRecomp maker; once the snapshot is in the player's folder and current, the open recomp loads it under the
+  card as it loads any (SwitchLoad), and the card fades out on the new build's CSS. None in 50 s: the card goes, the
+  sound comes back, and the launcher restarts the game as before (`switchTo`).
+- **The recomp's maker** (manager._makeEmissarySnapshot): the installed release, hard-linked into
+  `<emissary-recomp>/snapshot-maker/program` with a portable root of its own (EmissaryRecomp.prepareForSnapshotMaker,
+  as replays have `playback/`), its window never shown (aurora's AURORA_HIDDEN_WINDOW=1: SDL's window stays hidden,
+  and the game runs on where a hidden window would pause it), windowed, muted, no Wii Remotes, no texture packs, a
+  copy of the player's Brawl save (never the link Play uses), and a core User folder of its own
+  (`<netplay>/snapshot-maker/EmissaryCore`: the player's Dolphin.ini, GFX.ini and Logger.ini, no Online/user.json:
+  signed out). BRAWL_ONLINE_SNAPSHOT_MAKER names the player's save, as for Dolphin's maker; the boot runs
+  fast-forwarded to the snapshot (LoadFastForward stays on in a maker, its cap 120 s of game). The launcher moves the
+  .sav, then the .json, into the player's `Online/game-switch/emissary/`.
+- **Made ahead:** once Play plays with EmissaryRecomp and its release makes snapshots unseen (releaseFeatures
+  `snapshotMaker`: the AURORA_HIDDEN_WINDOW marker), each game the Dolphin makers do (§4.4) gets an EmissaryRecomp
+  snapshot too, one at a time, while no game runs; none before EmissaryRecomp is installed, and none from a release
+  whose window could not be hidden.
 
 ## 5. Open questions and risks
 
@@ -381,4 +403,4 @@ back and forth), chunk hashes after each step:
   threads hold different registers.
 - The host side of sound at a load, so two loads of one snapshot go the same way (then the check can be strict).
 - A switched recomp in an online set against a Dolphin (checksums), Linux and macOS (no program identity there yet:
-  snapshots are refused), a hidden window for a snapshot maker (the recomp has none).
+  snapshots are refused). ~~A hidden window for a snapshot maker~~: built, §4.7 (AURORA_HIDDEN_WINDOW).

@@ -497,3 +497,221 @@ def test_a_match_in_a_game_with_no_snapshot_reboots_in_place(backend: OnlineBack
     for g in (a, b):
         assert g.bridge()["lost"] == 0
         assert g.bridge()["build"] == COBALT_KEY
+
+
+# ---- EmissaryRecomp: snapshots made by a hidden EmissaryRecomp (docs/design/game-switch.md §4.7) -----------------
+# PPHARNESS_RECOMP with PPHARNESS_RECOMP_NAMES matching sg-rr-a, sg-rr-maker, sg-ra-a and sg-ra-maker (A and its makers
+# EmissaryRecomps, B a Dolphin), e.g. "sg-r[ra]-(a|maker)$".
+def _visible_windows(pid: int) -> list[int]:
+    """The visible top-level windows of process `pid`, largest first (Windows; none elsewhere)."""
+    import os
+    if os.name != "nt":
+        return []
+    import ctypes
+    import ctypes.wintypes as wt
+    user32 = ctypes.windll.user32
+    found: list[tuple[int, int]] = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def visit(hwnd, _):
+        owner = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(hwnd):
+            rc = wt.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rc))
+            found.append(((rc.right - rc.left) * (rc.bottom - rc.top), hwnd))
+        return True
+    user32.EnumWindows(visit, 0)
+    return [h for _, h in sorted(found, reverse=True)]
+
+
+def _window_shot(hwnd: int, path: Path) -> None:
+    """The window as the player sees it, the recomp's overlay (the card) included: PrintWindow(PW_RENDERFULLCONTENT).
+    (The harness's screenshot is the game's picture alone.)"""
+    import ctypes
+    import ctypes.wintypes as wt
+    from PIL import Image
+    user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
+    rc = wt.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(rc))
+    w, h = rc.right - rc.left, rc.bottom - rc.top
+    hdc = user32.GetWindowDC(hwnd)
+    mem = gdi32.CreateCompatibleDC(hdc)
+    bmp = gdi32.CreateCompatibleBitmap(hdc, w, h)
+    gdi32.SelectObject(mem, bmp)
+    user32.PrintWindow(hwnd, mem, 2)
+    buf = ctypes.create_string_buffer(w * h * 4)
+    bmi = (ctypes.c_uint32 * 10)(40, w, -h, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)
+    gdi32.GetDIBits(mem, bmp, 0, h, buf, bmi, 0)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.frombuffer("RGBA", (w, h), buf, "raw", "BGRA", 0, 1).convert("RGB").save(path)
+    gdi32.DeleteObject(bmp)
+    gdi32.DeleteDC(mem)
+    user32.ReleaseDC(hwnd, hdc)
+
+
+def _recomp_save(g: Game) -> Path:
+    """The Brawl save an EmissaryRecomp instance plays (its NAND, RecompInstance._prepare_recomp)."""
+    return Path(g.inst.user_dir) / "recomp" / "UserData" / "NAND" / "title" / "00010000" / "52534245" / "data"
+
+
+def _make_recomp_snapshot(dolphin: Callable[..., DolphinInstance], name: str, card: str, boot: str,
+                          player: Game) -> float:
+    """What the launcher's EmissaryRecomp maker does (manager._makeEmissarySnapshot): an EmissaryRecomp of its own,
+    its window never shown (AURORA_HIDDEN_WINDOW), signed out (no user.json), on `card` and `boot`, with
+    BRAWL_ONLINE_SNAPSHOT_MAKER naming the player's Brawl save. It keeps its snapshot at its menus and quits; the
+    snapshot moves into the player's folder. Returns how long it took (s)."""
+    import shutil
+    from ppharness.instance import InstanceConfig
+    from ppharness.recomp import RecompInstance
+    cfg = InstanceConfig(cpu_thread=True, video_backend="Null", standard_controllers=(),
+                         dolphin_ini={"Core": {"WiiSDCardAllowWrites": False}})
+    maker = dolphin(name, config=cfg, boot=boot,
+                    env={"BRAWL_ONLINE_SNAPSHOT_MAKER": str(_recomp_save(player)), "AURORA_HIDDEN_WINDOW": "1"})
+    assert isinstance(maker, RecompInstance), "PPHARNESS_RECOMP_NAMES must match " + name
+    import threading
+    maker.create()
+    t0 = time.monotonic()
+    _launch(maker, card, boot)
+    shown: list[int] = []
+    done = threading.Event()
+
+    def watch() -> None:   # the maker's window must never show
+        while not done.is_set() and maker.process is not None and maker.process.poll() is None:
+            shown.extend(_visible_windows(maker.process.pid))
+            time.sleep(0.1)
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    maker.wait_for_log(r"snapshot maker: kept ", timeout=120)
+    took = time.monotonic() - t0
+    end = time.monotonic() + 20
+    while maker.process.poll() is None and time.monotonic() < end:   # it quits by itself
+        time.sleep(0.2)
+    quit_alone = maker.process.poll() is not None
+    done.set()
+    watcher.join(5)
+    maker.stop()
+    assert quit_alone, "the maker did not quit once its snapshot was kept"
+    assert not shown, f"the maker showed a window ({len(shown)} sightings)"
+    made = Path(maker.user_dir) / "Online" / "game-switch" / "emissary"
+    files = sorted(made.glob("*.sav"))
+    assert files, f"the maker kept no snapshot ({maker.user_dir})"
+    dest = Path(player.inst.user_dir) / "Online" / "game-switch" / "emissary"
+    dest.mkdir(parents=True, exist_ok=True)
+    for ext in (".sav", ".json"):   # (the notes last, as the launcher moves them)
+        for f in made.glob("*" + ext):
+            shutil.move(str(f), dest / f.name)
+    print(f"recomp snapshot maker: {files[0].name} in {took:.1f} s")
+    return took
+
+
+def _recomp_pair(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, n: str,
+                 cobalt: str, cobalt_boot: str) -> tuple[Game, Game]:
+    """A: an EmissaryRecomp on Project+ with the list Project+ and Cobalt, at its menus; B: a Dolphin on Cobalt."""
+    from ppharness.recomp import RecompInstance
+    ua, ub = backend.create_user(f"ann{n}", f"ANN{n.upper()}"), backend.create_user(f"ben{n}", f"BEN{n.upper()}")
+    a = _boot_game(dolphin, f"sg-r{n}-a", backend, ua, gpu_backend, None, None)
+    if not isinstance(a.inst, RecompInstance):
+        pytest.skip(f"PPHARNESS_RECOMP / PPHARNESS_RECOMP_NAMES do not make sg-r{n}-a an EmissaryRecomp")
+    pplus_card = _card(a)
+    (Path(a.inst.user_dir) / "Online" / "search-games.json").write_text(json.dumps({"version": 1, "onlyThis": False,
+        "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
+                  {"key": COBALT_KEY, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
+    _at_menus(a)
+    b = _boot_game(dolphin, f"sg-r{n}-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
+    _at_menus(b)
+    return a, b
+
+
+def _recomp_match(a: Game, b: Game, shot: str) -> None:
+    _wait(lambda: a.bridge().get("build") == COBALT_KEY, 15, "Cobalt's build on A")
+    _wait(lambda: a.scene() == "scSelctCharacter", 30, "Cobalt's CSS on A")
+    a.steps("wait 90")
+    a.shot(shot + "-cobalt-css")
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's search in Cobalt")
+    _wait(lambda: a.scene() == "scMelee" and b.scene() == "scMelee", 90, "the match on both")
+    time.sleep(8)
+    a.shot(shot + "-match")
+    for g in (a, b):
+        assert g.bridge()["lost"] == 0
+        assert g.bridge()["build"] == COBALT_KEY
+
+
+def _recomp_search(a: Game, b: Game) -> None:
+    from test_rooms_game import pick
+    _queue(b, "unranked")
+    pick(b)
+    _queue(a, "unranked")
+    pick(a)
+    n = b.finds()
+    b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")
+    time.sleep(2)
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "A's FIND_OPPONENT")
+
+
+def test_a_recomp_with_no_snapshot_has_one_made_and_switches(backend: OnlineBackend,
+                                                              dolphin: Callable[..., DolphinInstance],
+                                                              gpu_backend: str) -> None:
+    """A (EmissaryRecomp) has no Cobalt snapshot: paired in Cobalt, it holds its card and asks the launcher for one
+    (game-status makeSnapshot); a hidden EmissaryRecomp makes it, and A switches to it in place (the same process,
+    its window never closed) and plays the match."""
+    import os
+    cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
+    if not cobalt or not cobalt_boot:
+        pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
+    a, b = _recomp_pair(backend, dolphin, gpu_backend, "r", cobalt, cobalt_boot)
+    pid = a.inst.process.pid
+    mark = a.mark()
+    _recomp_search(a, b)
+    status = Path(a.inst.user_dir) / "Online" / "game-status.json"
+
+    def request() -> dict | None:
+        try:
+            r = json.loads(status.read_text()).get("makeSnapshot")
+        except (OSError, ValueError):
+            return None
+        return r if isinstance(r, dict) and r.get("game") == COBALT_KEY else None
+    _wait(lambda: request() is not None, 60, "A's makeSnapshot")
+    asked = time.monotonic()
+    r = request()
+    assert r["card"] == cobalt and r["boot"] == cobalt_boot, r
+    # A's window as the player sees it, every 0.5 s until 3 s after the switch: the card throughout.
+    import threading
+    stop = threading.Event()
+    windows = _visible_windows(pid)
+
+    def shots() -> None:
+        i = 0
+        while not stop.is_set() and windows:
+            _window_shot(windows[0], a.out / f"51-window-{i:02d}-{time.monotonic() - asked:04.1f}s.png")
+            i += 1
+            time.sleep(0.5)
+    shooter = threading.Thread(target=shots, daemon=True)
+    shooter.start()
+    _make_recomp_snapshot(dolphin, "sg-rr-maker", r["card"], r["boot"], a)
+    a.inst.wait_for_log(SWITCH_LOG + COBALT_KEY + r" from a snapshot made for it", timeout=60, since=mark)
+    print(f"no snapshot: switched {time.monotonic() - asked:.1f} s after A asked for one")
+    time.sleep(3)
+    stop.set()
+    shooter.join(5)
+    assert a.inst.process.pid == pid and a.inst.process.poll() is None   # the same process, still running
+    _wait(lambda: request() is None, 10, "A's makeSnapshot cleared")
+    _recomp_match(a, b, "52")
+
+
+def test_a_recomp_snapshot_made_ahead_switches(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                              gpu_backend: str) -> None:
+    """A (EmissaryRecomp) never ran Cobalt: a hidden EmissaryRecomp made its Cobalt snapshot while A sat at its menus.
+    Paired in Cobalt, A switches to it at once."""
+    import os
+    cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
+    if not cobalt or not cobalt_boot:
+        pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
+    a, b = _recomp_pair(backend, dolphin, gpu_backend, "a", cobalt, cobalt_boot)
+    _make_recomp_snapshot(dolphin, "sg-ra-maker", cobalt, cobalt_boot, a)
+    mark = a.mark()
+    _recomp_search(a, b)
+    a.inst.wait_for_log(SWITCH_LOG + COBALT_KEY + r" from its snapshot", timeout=60, since=mark)
+    _recomp_match(a, b, "53")
