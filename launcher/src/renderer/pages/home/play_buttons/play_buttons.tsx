@@ -147,14 +147,16 @@ export const PlayButtons = React.memo(function PlayButtons({
   const byGame = uid && !query.isError ? query.data?.byGame : undefined;
   const fieldOf = (queue: QueueTarget) =>
     queue === QUEUE_RANKED ? "ranked" : queue === QUEUE_TWOS ? "twos" : "unranked";
-  /** A game's players in a mode, searching and in a match (mm's `byGame`); a machine game's lobby players. */
+  /**
+   * A game's players in a match in a mode (mm's `byGame`); a machine game's lobby players in a game. Not its searchers:
+   * the same number its row says alone, "X in game" (board card, 2026-12-09: vBrawl's badge said 3 beside Cobalt X and
+   * its row 2 when it was ticked alone).
+   */
   const playersIn = (g: HomeGame, queue: QueueTarget): number => {
     if (!g.caps.online) {
-      return g.item.inQueue + g.item.inGame;
+      return g.item.inGame;
     }
-    const c = byGame?.[g.caps.online.id];
-    const field = fieldOf(queue);
-    return c ? (c.queues[field] ?? 0) + (c.playing[field] ?? 0) : 0;
+    return byGame?.[g.caps.online.id]?.playing[fieldOf(queue)] ?? 0;
   };
   const hasPplus = (queue: QueueTarget) => all(queue).some((g) => g.item.pplus);
   /**

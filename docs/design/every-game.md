@@ -77,7 +77,8 @@ Every mode a mod plays is its games-table entry's `modes`, a switch per mode, so
 all are on today. Home's Play rows with games ticked (board card, 2026-12-08; mockups run/design/player-count):
 Unranked and Ranked show Project+'s ETA whenever P+ is ticked (a launcher search of several games plays the first
 that finds someone, which is nearly always P+), and none without it; after it, each ticked game's picture, every game
-but P+ with a badge of its players in that mode (searching and in a match, mm's `byGame`; none at 0). Pictures only
+but P+ with a badge of its players in a match in that mode (mm's `byGame`; none at 0; not its searchers, the same
+number as its row alone, board card 2026-12-09). Pictures only
 in a row of two or more games: P+ alone has its ETA, as before the chips, and another game alone has its players in
 a match in place of the ETA, "X in game" (not its searchers; later board cards, 2026-12-08). 2v2 always has its
 count: "X in queue · Y in game", P+'s (its own, `byGame.pplus`) while it is ticked or a lone game's, else every
