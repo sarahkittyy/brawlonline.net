@@ -75,27 +75,19 @@ export function chipLabel(item: GameItem): string {
 }
 
 /**
- * Everyone playing a chip's game (its person count): searching and in a match in each of its modes (mm's `byGame`,
- * the numbers its Play rows show), the players of its public rooms, and its whole-machine lobbies' (`inQueue` and
- * `inGame`, all a machine game has). Before the room list answers (or without an account): the lobbies alone.
+ * A chip's person count: its game's players searching and in a match in Unranked, Ranked and 2v2 (mm's `byGame`, the
+ * numbers its Play rows show), nothing else (not its rooms, not whole-machine lobbies). 0 for a game mm does not
+ * play, and before the room list answers (or without an account).
  */
-export function chipPlayers(item: GameItem, list?: Pick<RoomList, "byGame" | "rooms">): number {
-  const lobbies = item.inQueue + item.inGame;
+export function chipPlayers(item: GameItem, list?: Pick<RoomList, "byGame">): number {
   const online = onlineGameOf(item);
-  if (!online || !list) {
-    return lobbies;
-  }
-  const c = list.byGame?.[online.id];
-  const mm = c
+  const c = online ? list?.byGame?.[online.id] : undefined;
+  return c
     ? c.queues.unranked +
-      c.queues.ranked +
-      (c.queues.twos ?? 0) +
-      c.playing.unranked +
-      c.playing.ranked +
-      (c.playing.twos ?? 0)
+        c.queues.ranked +
+        (c.queues.twos ?? 0) +
+        c.playing.unranked +
+        c.playing.ranked +
+        (c.playing.twos ?? 0)
     : 0;
-  const rooms = (list.rooms ?? [])
-    .filter((r) => (r.game || PPLUS_ONLINE_GAME) === online.id)
-    .reduce((n, r) => n + r.players, 0);
-  return lobbies + mm + rooms;
 }

@@ -43,9 +43,9 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   const keys = home.chips.map((c) => c.item.key);
   const { uid, query } = useRoomList();
   const list = uid && !query.isError ? query.data : undefined;
-  // In the order the player dragged them into (the + stays first); ticking one does not move it. Each with everyone
-  // playing it: its Play rows' numbers (mm's searches and matches) and its rooms' players (board card, 2026-12-09:
-  // the chips counted whole-machine lobbies alone, so a game with players in its rows had none on its chip).
+  // In the order the player dragged them into (the + stays first); ticking one does not move it. Each with its Play
+  // rows' players: Unranked, Ranked and 2v2, searching and in a match (board card, 2026-12-09: the chips counted
+  // whole-machine lobbies alone, so a game with players in its rows had none on its chip).
   const chips = useMemo(
     () => inSavedOrder(home.chips, order).map((c) => ({ ...c, players: chipPlayers(c.item, list) })),
     [home.chips, order, list],

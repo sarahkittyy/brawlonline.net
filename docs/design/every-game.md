@@ -28,10 +28,10 @@ Windows, Linux and macOS.
   computer, Project+ kept as `pplus` whichever item stands for it; a game new to the row goes last); ticking or
   unticking a chip never moves it (276d2e264 put the ticked ones first, removed). The **ticked** chips are the
   filter: Home's searches, the rooms list's order (below), the Leaderboard (one at a time), Match history, Spectate.
-  A chip's person count (and the Launch menu's, below) is everyone playing that game (`chipPlayers`): searching and in
-  a match in each of its modes (mm's `byGame`, the numbers its Play rows show), the players of its public rooms, and
-  its whole-machine lobbies' (board card, 2026-12-09: it had counted the lobbies alone, so a game with players in
-  its Play rows showed none on its chip).
+  A chip's person count (and the Launch menu's, below) is its game's players in Unranked, Ranked and 2v2, searching
+  and in a match (`chipPlayers`: mm's `byGame`, the numbers its Play rows show); neither its rooms nor whole-machine
+  lobbies count (board card, 2026-12-09: it had counted the lobbies alone, so a game with players in its Play rows
+  showed none on its chip).
   - One ticked game: the launcher takes its look and name ("REX Online"), its ladder, its rooms
     (what PR #87's switcher did, now chosen with a chip).
   - The Play page's top button is Launch with a game's picture and name, and an arrow part (one frame, a thin line

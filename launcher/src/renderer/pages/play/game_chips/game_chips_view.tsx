@@ -23,7 +23,7 @@ export type ChipGame = {
   label: string;
   /** The game's own colour (a plugin game's `themeColor`): a ticked chip is filled with it (else the accent). */
   color?: string;
-  /** Everyone playing it (`chipPlayers`); absent: its whole-machine lobbies' players alone (`playersOf`). */
+  /** Its Play rows' players (`chipPlayers`); absent: its whole-machine lobbies' players (`playersOf`). */
   players?: number;
 };
 
