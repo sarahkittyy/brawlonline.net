@@ -363,6 +363,10 @@ def server_env(cfg: dict) -> dict[str, str]:
         # Spectating's kill switch (docs/spectate-protocol.md): on in staging unless config.json's
         # "spectate" says otherwise (off, witness).
         "MM_SPECTATE": cfg.get("spectate", "on"),
+        # No rematch hold in staging: two test accounts who just played each other are paired again
+        # at once, not after 60 s (5 min after two in a row). 0 turns both off; config.json
+        # "rematch_hold_secs" sets prod's 60 back.
+        "MM_REMATCH_HOLD_SECS": str(cfg.get("rematch_hold_secs", 0)),
         # Nothing serves the website in staging: accounts serves the profile pages' stylesheet,
         # flags, rank badges and font itself (docs/design/profiles.md §9).
         "WEBSITE_DIR": str(SRC / "website"),
