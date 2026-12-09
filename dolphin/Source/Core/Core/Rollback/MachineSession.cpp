@@ -55,6 +55,7 @@
 #include "Core/Config/WiimoteSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#include "DiscIO/Enums.h"
 #include "Core/CoreTiming.h"
 #include "Core/GeckoCodeConfig.h"
 #include "Core/HW/CPU.h"
@@ -9543,6 +9544,20 @@ T Pinned(const Config::Info<T>& info)
   {
     if (const auto v = layer->template Get<T>(info.GetLocation()))
       return *v;
+  }
+  // Two of Dolphin's defaults are this PC's own: the Wii's language and country come from the
+  // system's locale (DefaultLocale.cpp). A Wii game's SDK reads SYSCONF into RAM at boot, and Brawl
+  // loads its HOME Menu in the Wii's language (gfHomeMenu+0x2C, home_spa.pac or home_eng.pac), so
+  // a Spanish PC in Argentina booted another machine than an English one in the US, and lobby
+  // starters desynced from their first frame (bug report #529). The same on every machine: English
+  // and the United States, as an English US PC had, which the boot still moves to the disc's
+  // region (BootManager: Japanese and Japan for NTSC-J, Korean and Korea, Switzerland for PAL).
+  if constexpr (std::is_same_v<T, u32>)
+  {
+    if (&info == &Config::SYSCONF_LANGUAGE)
+      return static_cast<u32>(DiscIO::Language::English);
+    if (&info == &Config::SYSCONF_COUNTRY)
+      return 0x31;  // United States
   }
   return info.GetDefaultValue();
 }

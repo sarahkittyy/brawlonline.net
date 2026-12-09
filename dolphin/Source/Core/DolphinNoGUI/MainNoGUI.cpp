@@ -4,9 +4,11 @@
 #include "DolphinNoGUI/Platform.h"
 
 #include <OptionParser.h>
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <thread>
 #include <vector>
@@ -55,7 +57,22 @@ static void signal_handler(int)
 
 std::vector<std::string> Host_GetPreferredLocales()
 {
-  return {};
+  // Tests (PPR_TEST_LOCALES, comma-separated, as "es-AR,es"): the locales a player's system gives
+  // Dolphin's defaults (DefaultLocale.cpp: the Wii's language; on Windows the country comes from
+  // the system's region first).
+  std::vector<std::string> locales;
+  if (const char* env = std::getenv("PPR_TEST_LOCALES"))
+  {
+    std::string list = env;
+    for (size_t start = 0; start <= list.size();)
+    {
+      const size_t end = std::min(list.find(',', start), list.size());
+      if (end > start)
+        locales.push_back(list.substr(start, end - start));
+      start = end + 1;
+    }
+  }
+  return locales;
 }
 
 void Host_PPCSymbolsChanged()

@@ -854,6 +854,36 @@ def test_starters_with_other_srams_boot_the_same(backend: OnlineBackend,
         assert status.get("players") == 3, status
 
 
+def test_starters_in_other_languages_boot_the_same(backend: OnlineBackend,
+                                                   dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #529 (a player whose Brawl lobbies desynced from the first frame with every
+    opponent, each opponent's first frame the same as the others'): a session took the Wii's
+    language and country from Dolphin's defaults, which come from the PC's locale, so a Spanish
+    system booted Brawl in Spanish (its HOME Menu from home_spa.pac) where an English one booted it
+    in English. Here the starter's system is Spanish (Argentina): both starters now boot the same
+    first frame and play with 0 desyncs."""
+    host_user = backend.create_user("langh", "LNGH")
+    join_user = backend.create_user("langj", "LNGJ")
+    host = _boot(dolphin, backend, "mods-lang-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc"})
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-lang-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True},
+                   env={"PPR_TEST_LOCALES": "es-AR,es"})
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    for inst, other in ((host, 2), (joiner, 1)):
+        log = _log(inst)
+        assert f"player {other}'s first frame is the same as this one's" in log, log[-3000:]
+        assert "notice: Desync" not in log, log[-3000:]
+        status = inst.client.call("machine_status")
+        assert status.get("desyncs") == 0, status
+
+
 def test_desync_diagnostics_name_the_memory(backend: OnlineBackend,
                                            dolphin: Callable[..., DolphinInstance]) -> None:
     """Bug report #518 (a Cobalt room whose two starters differed for good in memory the game never
