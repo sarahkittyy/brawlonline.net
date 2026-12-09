@@ -68,6 +68,9 @@ void AddTypedMessage(MessageType type, std::string message, u32 ms = Duration::S
 // The messages start below min_top, the bottom edge of the top-left FPS box (0 for none).
 void DrawMessages(float min_top = 0.0f);
 void ClearMessages();
+// A game switch's card (Online/GameSwitchKept.h; docs/design/game-switch.md §4.1): black over the
+// whole picture with the game's name while it shows. Both engines, after their other overlays.
+void DrawGameSwitchCard();
 // The texts of the messages still up (not run out or replaced), for the harness (`osd_messages`):
 // its screenshots don't show them.
 std::vector<std::string> GetMessageTexts();

@@ -190,8 +190,45 @@ def test_search_games_unranked_and_the_room_banner(backend: OnlineBackend, dolph
 # PPHARNESS_SG_COBALT: a Cobalt X SD card image with this plugin on it (/Cobalt/pf/plugins);
 # PPHARNESS_SG_COBALT_BOOT: its boot file ("Cobalt Launcher.dol"). Both players use the one card
 # (Dolphin opens it shared; writes are off here, so its time, part of a snapshot's fingerprint, stays).
+# With PPHARNESS_RECOMP and PPHARNESS_RECOMP_NAMES=sg-sw-a, player A is an EmissaryRecomp (its snapshots are the
+# recomp's game switch's, game_switch.cpp) and B a Dolphin.
 COBALT_KEY = "Cobalt:ee8a6422b0cd2077861a51574b09e742"   # Cobalt Launcher.dol's build key
 PPLUS_KEY = "Project+:bc298983bc1e2e55afc2156e77069341"
+SWITCH_LOG = r"(?:GameSwitch|game switch): "   # Dolphin's log lines, EmissaryRecomp's
+
+
+def _launch(inst: DolphinInstance, card: str | None, boot: str | None) -> None:
+    """inst.launch() on the build of `card` and `boot` (None: Project+). A Dolphin names them on its command line
+    (_boot_game, _relaunch); an EmissaryRecomp (PPHARNESS_RECOMP_NAMES matching the name) plays Wii/sd.raw, so the
+    card is linked in there (Project+'s, with the plugin, kept as Wii/pplus.raw), with that build's codes
+    (PPHARNESS_MOD_FOLDER as it launches) and its boot file as the build's key."""
+    import os
+    from ppharness.recomp import RecompInstance
+    if not isinstance(inst, RecompInstance):
+        inst.launch()
+        return
+    wii = Path(inst.user_dir) / "Wii"
+    pplus = wii / "pplus.raw"
+    if not pplus.exists():
+        os.link(wii / "sd.raw", pplus)
+    (wii / "sd.raw").unlink()
+    os.link(card or pplus, wii / "sd.raw")
+    inst.boot_file = (lambda b=Path(boot): b) if boot else (lambda: None)
+    before = os.environ.get("PPHARNESS_MOD_FOLDER")
+    os.environ["PPHARNESS_MOD_FOLDER"] = "Cobalt" if card else "Project+"
+    try:
+        inst.launch()
+    finally:
+        if before is None:
+            os.environ.pop("PPHARNESS_MOD_FOLDER", None)
+        else:
+            os.environ["PPHARNESS_MOD_FOLDER"] = before
+
+
+def _card(g: Game) -> str:
+    """Project+'s card of this instance (a recomp's is kept as Wii/pplus.raw, _launch)."""
+    wii = Path(g.inst.user_dir) / "Wii"
+    return str(wii / "pplus.raw" if (wii / "pplus.raw").exists() else wii / "sd.raw")
 
 
 def _boot_game(dolphin: Callable[..., DolphinInstance], name: str, be: OnlineBackend, user, video: str,
@@ -213,7 +250,7 @@ def _boot_game(dolphin: Callable[..., DolphinInstance], name: str, be: OnlineBac
     user.write_user_json(d)
     if before:
         before(d)
-    inst.launch()
+    _launch(inst, card, boot)
     inst.connect()
     out = ARTIFACTS / TEST / name
     shutil.rmtree(out, ignore_errors=True)
@@ -232,7 +269,7 @@ def _relaunch(g: Game, card: str | None, boot: str | None) -> Game:
     inst.client = None
     inst.config.config_args = [f"Dolphin.General.WiiSDCardPath={card}"] if card else []
     inst.boot = boot or "offline"
-    inst.launch()
+    _launch(inst, card, boot)
     inst.connect()
     g2 = Game(inst, g.user, g.out)
     g2.c.online_session_backend("gameplay")
@@ -260,49 +297,62 @@ def _at_menus(g: Game) -> None:
     _wait(lambda: g.scene() == "muMenuMain", 60, "the menus")
 
 
+@pytest.mark.parametrize("trains", [False, True], ids=["from-css", "from-waiting-room"])
 def test_a_match_in_another_game_switches_to_it(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
-                                               gpu_backend: str) -> None:
+                                               gpu_backend: str, trains: bool) -> None:
+    """trains: A searches first and trains in Project+'s waiting room (Online Training) until B's search pairs them
+    in Cobalt; else B searches first and A is paired from its CSS."""
     import os
     cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
     if not cobalt or not cobalt_boot:
         pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
     from test_rooms_game import pick
-    ua, ub = backend.create_user("ann", "ANN"), backend.create_user("ben", "BEN")
+    n = "w" if trains else "c"
+    ua, ub = backend.create_user(f"ann{n}", f"ANN{n.upper()}"), backend.create_user(f"ben{n}", f"BEN{n.upper()}")
 
     # A ran Cobalt once: Dolphin kept a snapshot of it at its menus.
-    a = _boot_game(dolphin, "sg-sw-a", backend, ua, gpu_backend, cobalt, cobalt_boot)
+    a = _boot_game(dolphin, "sg-sw-a" + ("w" if trains else ""), backend, ua, gpu_backend, cobalt, cobalt_boot)
     mark = a.mark()
     _at_menus(a)
     assert a.bridge()["build"] == COBALT_KEY, a.bridge()["build"]
-    a.inst.wait_for_log(r"GameSwitch: kept a snapshot of " + COBALT_KEY, timeout=30, since=mark)
+    a.inst.wait_for_log(SWITCH_LOG + r"kept a snapshot of " + COBALT_KEY, timeout=30, since=mark)
     a.shot("10-cobalt-menus-kept")
 
     # A plays Project+ now, its search's list Project+ and Cobalt (with their cards and boot files).
-    pplus_card = str(Path(a.inst.user_dir) / "Wii" / "sd.raw")
+    pplus_card = _card(a)
     a = _relaunch(a, None, None)
     (Path(a.inst.user_dir) / "Online" / "search-games.json").write_text(json.dumps({"version": 1, "onlyThis": False,
         "games": [{"key": PPLUS_KEY, "name": "Project+", "card": pplus_card, "boot": ""},
                   {"key": COBALT_KEY, "name": "Cobalt X", "card": cobalt, "boot": cobalt_boot}]}))
     _at_menus(a)
 
-    # B: Cobalt alone, searching Unranked from its waiting room.
-    b = _boot_game(dolphin, "sg-sw-b", backend, ub, gpu_backend, cobalt, cobalt_boot)
+    # B: Cobalt alone, searching Unranked.
+    b = _boot_game(dolphin, "sg-sw-b" + ("w" if trains else ""), backend, ub, gpu_backend, cobalt, cobalt_boot)
     _at_menus(b)
     _queue(b, "unranked")
     pick(b)
-    n = b.finds()
-    b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")
-    time.sleep(2)
-
-    # A searches Project+ and Cobalt: mm pairs them in Cobalt, A becomes Cobalt and lands on its
-    # Unranked CSS with its search paired and its character (Fox) placed; START plays B.
     _queue(a, "unranked")
     pick(a)
     a.shot("11-pplus-css")
+
+    def search(g: Game, who: str) -> None:
+        n = g.finds()
+        g.press_until("START", lambda: g.finds() > n, f"{who}'s FIND_OPPONENT")
+
+    # A searches Project+ and Cobalt: mm pairs them in Cobalt, A becomes Cobalt and lands on its
+    # Unranked CSS with its search paired and its character (Fox) placed; START plays B.
     mark = a.mark()
-    n = a.finds()
-    a.press_until("START", lambda: a.finds() > n, "A's FIND_OPPONENT")
-    a.inst.wait_for_log(r"GameSwitch: " + COBALT_KEY + r" from its snapshot in", timeout=30, since=mark)
+    if trains:
+        search(a, "A")
+        _wait(lambda: a.scene() == "scMelee", 60, "A's waiting room")
+        time.sleep(5)
+        a.shot("11-pplus-waiting-room")
+        search(b, "B")
+    else:
+        search(b, "B")
+        time.sleep(2)
+        search(a, "A")
+    a.inst.wait_for_log(SWITCH_LOG + COBALT_KEY + r" from its snapshot", timeout=60, since=mark)
     time.sleep(0.3)
     a.shot("12-switch-card")
     _wait(lambda: a.bridge().get("build") == COBALT_KEY, 15, "Cobalt's build on A")

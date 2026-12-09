@@ -3,6 +3,7 @@
 
 #include "BrawlOnline/Online/GameBridge.h"
 #include "BrawlOnline/Online/GameBuild.h"
+#include "BrawlOnline/Online/GameSwitchKept.h"
 #include "BrawlOnline/Online/SearchGames.h"
 
 #include <algorithm>
@@ -3110,6 +3111,10 @@ void Reset()
 
 void OnGameSwitched()
 {
+  // The launcher-Play counter the game in the snapshot has seen (GameSwitchKept::BeforeLoad): put
+  // back before this game's first frame writes LOCAL, so only the switch's own paired Play is new.
+  if (const std::optional<u8> seq = GameSwitchKept::TakeDirectSeq())
+    Rooms::SetDirectSeq(*seq);
   InputView::Reset();
   QuickChat::SetOnCss(false);
   s_draws_for_window.store(false, std::memory_order_relaxed);

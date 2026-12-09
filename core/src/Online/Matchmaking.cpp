@@ -1161,14 +1161,17 @@ void Matchmaking::HandleMatchmaking()
       name = "another game";
     const std::string mode = m_search_settings.mode == Mode::Ranked ? "ranked" : "unranked";
     NOTICE_LOG_FMT(NETPLAY, "[Matchmaking] Opponent {} found in {} ({})", GetStr(p, "opponentCode"), name, key);
+    // The search ends first, so the game says its opponent was found while the switch runs (under
+    // the card). EmissaryRecomp's switch may wait for the game's threads to be where the snapshot's
+    // are: the waiting room's usually are, and the character select it goes back to is.
+    m_state = State::ErrorEncountered;
+    SetError(ErrorSource::GetTicket, fmt::format("Opponent found in {}", name));
     const std::optional<SearchGames::Game> game = SearchGames::Find(key);
     const bool switched = game && !game->card.empty() && !game->boot.empty() &&
                           BrawlOnline::GetEngine().SwitchGame(key, name, game->card, game->boot);
-    m_state = State::ErrorEncountered;
     if (switched)
     {
       Rooms::QueueSelf(mode, GameBridge::LastLockKind());
-      SetError(ErrorSource::GetTicket, fmt::format("Switched to {}", name));
       return;
     }
     Rooms::AskLauncherSwitch(key, name, mode);

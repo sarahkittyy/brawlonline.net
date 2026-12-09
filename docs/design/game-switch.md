@@ -116,16 +116,19 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 - **Built (2026-12-08, Dolphin and the shared core; tested with two Dolphins and mm):**
   - Snapshots are made by the player's own Dolphin, not a separate maker (the release has no DolphinNoGUI): the
     first time a build sits idle at its menus for 2 s outside any session (GameBridge -> Engine::AtMenus ->
-    Online/GameSwitch AtMenus), State::SaveAs into `<User>/Online/game-switch/<key>.sav`, with `<key>.json`:
-    the fingerprint (Dolphin's revision, the key, the SD card's size and time, the Brawl save's newest time) and
-    the launcher-Play counter of then (`directSeq`). A build never run in this Dolphin has none: the fallback.
-  - `playIn` (Matchmaking): the list's entry for that key (its card and boot file) -> Engine::SwitchGame ->
+    Online/GameSwitch AtMenus), State::SaveAs into `<User>/Online/game-switch/<engine>/<key>.sav`, with
+    `<key>.json`: the fingerprint (the engine and its version, the key, the SD card's size and time, the Brawl
+    save's newest time) and the launcher-Play counter of then (`directSeq`). A build never run in this Dolphin has
+    none: the fallback. Where they go, whether one is current, the counter and the card are the shared core's
+    (Online/GameSwitchKept), so the recomp keeps its own the same way (4.7).
+  - `playIn` (Matchmaking): the search ends first (the game leaves its training room for its CSS, which the
+    recomp's switch needs), then the list's entry for that key (its card and boot file) -> Engine::SwitchGame ->
     GameSwitch::SwitchToKept: the card fades in (150 ms), the switch, the counter put back before the new game's
     first frame (else the game in the snapshot took the last Play, unpaired, and built its CSS before the
     paired one came), then Rooms::QueueSelf: the paired Play of the mode, the character of the last lock-in
     (GameBridge::LastLockKind) in LOCAL.directNumber's high byte. The plugin places that character where this
     build's roster has it (by character kind, the slots differ between builds; none if it has not).
-  - The card (OnScreenUI): black over the picture with the game's name, held until Rooms sees the online CSS (at
+  - The card (core/ui OSD::DrawGameSwitchCard, drawn by Dolphin's OnScreenUI and the recomp's overlay): black over the picture with the game's name, held until Rooms sees the online CSS (at
     most 4 s after the switch), faded out over 300 ms. Harness screenshots do not show Dolphin's on-screen layer.
   - No snapshot or no card/boot in the list: game-status.json `switchTo` {game, name, mode, at} for the launcher
     to start that build with the paired Play, and the search ends with "Opponent found in <game>." / "Starting
@@ -179,7 +182,8 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     room's, a replay's or a paired search's); the answer is the count, `onlyThis`, this game's name and all names.
     A Dolphin before it answers "unsupported": nothing shows.
   - With more than one game: WAITING / ROOM in the own window (where Ranked shows the rating), the games line
-    ("Ranked: Project+, Cobalt X, REX"; "Ranked: Project+ only") under Brawl's READY TO FIGHT banner, and the games
+    ("Ranked: Project+, Cobalt X, REX"; none with this game only, as the waiting room's banner then names no game)
+    under Brawl's READY TO FIGHT banner, and the games
     button where a room's PUBLIC is (rules_button.cpp, a copy of ITEM: "3 GAMES" / "1 GAME"). A press sends
     SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Not on a CSS
     without Brawl's online art (REX's word buttons): no games button there yet.
@@ -190,11 +194,38 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 
 ### 4.7 EmissaryRecomp
 
-The same flow in the recomp, with its own switch from a snapshot: §6 (the switch and its check are built; its
-`Engine::AtMenus` / `SwitchGame` are not yet). Its pinned core (`brawl_online.lock`, 68627b363) also predates the
-list, the games button and the switch (5c72d971b, 8933904d7; the new core file SearchGames is not in its fetch list).
-So with Play on EmissaryRecomp, Play with several games keeps the launcher-side search (every-game.md §6) and the
-player waits in the launcher, as before (f19dabee2).
+The same flow in the recomp, with its own switch from a snapshot (§6). **Built 2026-12-08** (recomp
+`brawlonline/game-switch-hooks`, merged into `brawlonline/windows-build`):
+
+- `RecompEngine::AtMenus`: when GameSwitchKept says the build has sat at its menus for 2 s and its kept snapshot is
+  not current, a thread of its own asks the game switch for a snapshot (`SwitchSave`: made at the next loop top,
+  which the game's thread, where AtMenus runs, must reach first) into `<User>/Online/game-switch/emissary/<key>.sav`,
+  then notes it. The fingerprint's save folder is the recomp's NAND's (the bridge's new `BrawlSaveDir`; the launcher
+  links it to the netplay Dolphin's), its card the one the recomp plays (a hard link of the launcher's: the same
+  size and time).
+- `RecompEngine::SwitchGame` (mm's thread): BeforeLoad, the card, then `SwitchLoad` with the list's card and boot
+  file. A load the core asks may wait 600 loop-top passes (about 10 s, the harness's stays at 180) for the game's
+  threads to be the snapshot's; the waiting room's usually are (it loads from there at once), and the search's end
+  sends the game back to its CSS anyway. A load that waits logs each new reason and scene (`[game switch] load
+  waits`). CoreGameSwitched then forgets the old build as Dolphin's switch does and puts the counter back
+  (GameBridge::OnGameSwitched).
+- The switch's check compared the fiber manager's current guest thread, which at the loop top is either none or the
+  main thread (on the scheduler fiber) depending on how the last thread switch came back: a game fresh from its boot
+  notes none, one that has been through a match (the waiting room is one) the main thread. So a snapshot made at the
+  menus never loaded after the waiting room (3 runs of 4). The two now count as the same; the load puts the
+  snapshot's note back with the rest of the fibers'.
+- The card is drawn over the recomp's overlay (brawl_online_ui.cpp, after the messages).
+- Launcher: the recomp scan (releaseFeatures) has `gameSwitch` (the marker: AtMenus's log line), shown as
+  `installed.switchesGames`; Play with several games keeps the launcher-side search (every-game.md §6, f19dabee2)
+  only for a recomp without it.
+- Test: test_a_match_in_another_game_switches_to_it with PPHARNESS_RECOMP and PPHARNESS_RECOMP_NAMES=sg-sw-a (A
+  the recomp, B a Dolphin), two ways: `from-css` (B searches first, A is paired from its CSS) and
+  `from-waiting-room` (A searches first and trains in Project+'s waiting room until B's search pairs them): A's
+  snapshot of Cobalt kept at its menus, A in Project+ paired in Cobalt, the switch in 244-276 ms (its load 87-91 ms,
+  1-12 ms waited for the loop top), Cobalt's Unranked CSS with Fox placed, the match on both with nothing lost. The card in the recomp's window: run/artifacts/game-bridge/search-games/
+  recomp-switch-card.png. The Dolphin run of the same test still passes on the shared core.
+- Not done: the recomp's `brawl_online.lock` is still 68627b363; the release that bumps it to a core with this
+  (and its main pushed first, the recomp's CI fetches it) is the one the launcher's feature finds.
 
 ## 5. Open questions and risks
 
@@ -289,9 +320,7 @@ back and forth), chunk hashes after each step:
 
 ### 6.3 Next
 
-- `RecompEngine::AtMenus` / `SwitchGame` (core main 8933904d7): AtMenus asks for a snapshot at the next loop top
-  (it must not wait: it runs on the game's thread), SwitchGame makes the same load request `switch_game` does; the
-  fade and name card; the recomp's fetch of core/ must list SearchGames.{h,cpp}.
+- ~~`RecompEngine::AtMenus` / `SwitchGame`, the card~~: built, §4.7 (the fetch of core/ takes the whole folder).
 - The held guest registers (vBrawl): a translation that reloads every register from the context after the OS calls a
   thread waits in would leave nothing of the old build on the stacks; or a check that refuses builds whose waiting
   threads hold different registers.

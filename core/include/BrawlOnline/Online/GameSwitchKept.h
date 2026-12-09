@@ -1,0 +1,69 @@
+// Copyright 2026 Dolphin Emulator Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// What both engines share of a game switch (docs/design/game-switch.md §4.3, §6): the snapshots they
+// keep of each build they ran, the launcher-Play counter that goes back with one, and the black card
+// that names the game over the picture while the switch runs.
+//
+// Each engine makes and loads its own snapshots (Dolphin a save state, EmissaryRecomp its splice of
+// the guest state: Engine::AtMenus / SwitchGame); this says where they go, whether one is still
+// current, and keeps what goes with it.
+//
+//   <User>/Online/game-switch/<engine>/<key>.sav    the engine's snapshot
+//   <User>/Online/game-switch/<engine>/<key>.json   {key, fingerprint, directSeq}
+//
+// The fingerprint: the engine and its version, the build's key, its SD card's size and time, and the
+// newest time in the Brawl save the engine plays with. One that is not now's is not used (and the
+// engine makes a new one at the build's menus).
+
+#pragma once
+
+#include <optional>
+#include <string>
+
+#include "BrawlOnline/CommonTypes.h"
+
+namespace Online::GameSwitchKept
+{
+// The snapshot's file (`ext` ".sav") or its notes (".json") for build `key`, in this engine's folder.
+std::string Path(const std::string& key, const char* ext);
+
+// What the snapshot of build `key` must have been made from to be loaded now: its SD card `card` and
+// the folder of the Brawl save (`save_dir`, the NAND's title/00010000/52534245/data) as they are now.
+std::string Fingerprint(const std::string& key, const std::string& card, const std::string& save_dir);
+
+// Whether build `key` has a snapshot made from what `fingerprint` names.
+bool Current(const std::string& key, const std::string& fingerprint);
+
+// The notes of a snapshot just made of build `key`: its fingerprint and the launcher-Play counter of
+// now (Rooms::DirectSeq), which the switch puts back.
+void Noted(const std::string& key, const std::string& fingerprint);
+
+// The build `key` sits at its menus (Engine::AtMenus, twice a second): true once, when it has been
+// there for 2 s in a row; the engine then makes its snapshot unless Current. Any thread.
+bool LongAtMenus(const std::string& key);
+
+// A switch to build `key` is about to load its snapshot: the game in it has seen the launcher-Play
+// counter of when it was made, so Rooms gets that one back when the core forgets the old build
+// (GameBridge::OnGameSwitched, before the new game's first frame ends). Else the game took the last
+// launcher Play (unpaired) and built its character select before the switch's own paired one came.
+void BeforeLoad(const std::string& key);
+// GameBridge::OnGameSwitched's: the counter BeforeLoad kept, once.
+std::optional<u8> TakeDirectSeq();
+
+// ---- The card ----
+// From before the switch until the new game is on its online character select (at most 4 s after
+// the switch): BeginCard fades it in (150 ms; the caller waits CARD_IN_MS before it loads), Switched
+// notes the switch, Failed fades it out at once. Drawn by both engines' overlays
+// (BrawlOnline::UI, OSD::DrawGameSwitchCard).
+constexpr int CARD_IN_MS = 150;
+void BeginCard(const std::string& name);
+void Switched();
+void Failed();
+struct Card
+{
+  float alpha = 0.0f;  // 0 none .. 1 opaque
+  std::string name;
+};
+Card GetCard();
+}  // namespace Online::GameSwitchKept

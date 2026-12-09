@@ -13,6 +13,7 @@
 #include <fmt/format.h>
 #include <imgui.h>
 
+#include "BrawlOnline/Online/GameSwitchKept.h"
 #include "BrawlOnline/UI/Hooks.h"
 #include "Common/CommonTypes.h"
 #include "Common/Timer.h"
@@ -192,6 +193,22 @@ void DrawMessages(float min_top)
     if (draw_messages)
       current_y += DrawMessage(index++, msg, ImVec2(current_x, current_y), time_left);
   }
+}
+
+void DrawGameSwitchCard()
+{
+  const Online::GameSwitchKept::Card card = Online::GameSwitchKept::GetCard();
+  if (card.alpha <= 0.0f)
+    return;
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const ImVec2 size = ImGui::GetIO().DisplaySize;
+  const auto a = static_cast<int>(card.alpha * 255.0f);
+  dl->AddRectFilled(ImVec2(0, 0), size, IM_COL32(0, 0, 0, a));
+  ImFont* font = ImGui::GetFont();
+  const float px = size.y * 0.07f;
+  const ImVec2 text = font->CalcTextSizeA(px, size.x, 0.0f, card.name.c_str());
+  dl->AddText(font, px, ImVec2((size.x - text.x) * 0.5f, (size.y - text.y) * 0.5f), IM_COL32(255, 255, 255, a),
+              card.name.c_str());
 }
 
 void ClearMessages()
