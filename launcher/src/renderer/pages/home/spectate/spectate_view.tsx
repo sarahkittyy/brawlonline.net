@@ -1,5 +1,5 @@
 import type { TwitchStream } from "@accounts/types";
-import { buildName } from "@common/online_games";
+import { buildName, ONLINE_GAMES, PPLUS_ONLINE_GAME } from "@common/online_games";
 import { countryName } from "@common/profile";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
@@ -32,8 +32,11 @@ import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import { openTwitch } from "@/lib/twitch/use_twitch";
-import { getCharacterIcon } from "@/lib/utils";
+import { getGameCharacterIcon } from "@/lib/utils";
+import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
+import { hiddenAfter } from "@/pages/replays/replay_game_chips";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
+import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
 import styles from "./spectate.module.css";
@@ -77,7 +80,38 @@ export type SpectateViewProps = {
   /** The Twitch row collapsed by the arrow left of its logo: only its heading shows. */
   twitchCollapsed?: boolean;
   onTwitchCollapsedChange?: (collapsed: boolean) => void;
+  /**
+   * A game's picture (mm's id, PPLUS_ONLINE_GAME for Project+) at a size: the list's game filter, and the stock of a
+   * mod's character that P+ has no icon for. None in tests of the list: the filter shows the games' initials.
+   */
+  gameArt?: (game: string, size: number) => React.ReactNode;
 };
+
+/** The games' pictures (SpectateViewProps.gameArt), for the rows without a prop each (LiveGameRow is memo). */
+const GameArtContext = React.createContext<SpectateViewProps["gameArt"]>(undefined);
+
+/** A live game's game: mm's id, PPLUS_ONLINE_GAME for Project+ (a stream with no build). */
+export const liveGameOf = (game: LiveGameEntry): string => game.build || PPLUS_ONLINE_GAME;
+
+/** A game's name for the filter's tooltips: "Project+", "REX 0.5". */
+const liveGameName = (id: string): string => (id === PPLUS_ONLINE_GAME ? "Project+" : buildName(id) ?? id);
+
+/** The games of the live games, each once, in the games table's order (Project+ first), unknown ones last. */
+export function liveGamesOf(games: readonly LiveGameEntry[]): string[] {
+  const ids = new Set(games.map(liveGameOf));
+  const order = ONLINE_GAMES.map((g) => g.id);
+  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return [...ids].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+/**
+ * The games left out of the list: those the filter left out that have live games, none when that would be every one
+ * of them (the games still ticked have none live now).
+ */
+export function hiddenLiveGames(games: readonly string[], hidden: readonly string[]): string[] {
+  const out = hidden.filter((id) => games.includes(id));
+  return out.length < games.length ? out : [];
+}
 
 /**
  * The time now (ms), for the games' clocks only: the rows don't take it, so a second's tick redraws the clocks and
@@ -199,10 +233,15 @@ export const SpectateView = ({
   twitchAction,
   twitchCollapsed = false,
   onTwitchCollapsedChange,
+  gameArt,
 }: SpectateViewProps) => {
   const status = watchingStatus(watching);
   const streamOf = useMemo(() => new Map(streams.map((s) => [s.uid, s])), [streams]);
   const [search, setSearch] = useState("");
+  // The games the filter left out (its icons right of the heading), for this visit of the page as the search.
+  const [hiddenGames, setHiddenGames] = useState<readonly string[]>([]);
+  const liveGames = useMemo(() => (state.kind === "ready" ? liveGamesOf(state.games) : []), [state]);
+  const hidden = hiddenLiveGames(liveGames, hiddenGames);
   // The search filters the list only: the featured game and the Twitch row stay as they are (Sarah's board).
   const featured = showFeatured && state.kind === "ready" ? pickFeatured(state.games, uid) : null;
   const watchedId = watching && watching.status !== "idle" && watching.status !== "error" ? watching.stream : null;
@@ -222,52 +261,55 @@ export const SpectateView = ({
   );
   return (
     <NowContext.Provider value={now}>
-      <StreamsContext.Provider value={streamOf}>
-        <div className={styles.block}>
-          <div className={styles.head}>
-            <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
-            {status && <div className={styles.watchStatus}>{status}</div>}
-            <span className={styles.grow} />
-            {state.kind !== "logged-out" && (
-              <Tooltip title={Messages.autoPlayTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
-                <FormControlLabel
-                  className={styles.autoPlay}
-                  sx={{ "& .MuiFormControlLabel-label": { fontSize: 13 } }}
-                  control={
-                    <Switch
-                      size="small"
-                      color="secondary"
-                      checked={autoPlay}
-                      onChange={(e) => onAutoPlayChange(e.target.checked)}
-                      inputProps={{ "aria-label": Messages.autoPlay() }}
-                      data-testid="auto-play"
-                    />
-                  }
-                  label={Messages.autoPlay()}
-                />
-              </Tooltip>
-            )}
-          </div>
-          {twitchCards ? (
-            <div className={styles.strip}>
-              {featuredGame}
-              {twitchRow}
+      <GameArtContext.Provider value={gameArt}>
+        <StreamsContext.Provider value={streamOf}>
+          <div className={styles.block}>
+            <div className={styles.head}>
+              <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
+              {status && <div className={styles.watchStatus}>{status}</div>}
+              <span className={styles.grow} />
+              {state.kind !== "logged-out" && (
+                <Tooltip title={Messages.autoPlayTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
+                  <FormControlLabel
+                    className={styles.autoPlay}
+                    sx={{ "& .MuiFormControlLabel-label": { fontSize: 13 } }}
+                    control={
+                      <Switch
+                        size="small"
+                        color="secondary"
+                        checked={autoPlay}
+                        onChange={(e) => onAutoPlayChange(e.target.checked)}
+                        inputProps={{ "aria-label": Messages.autoPlay() }}
+                        data-testid="auto-play"
+                      />
+                    }
+                    label={Messages.autoPlay()}
+                  />
+                </Tooltip>
+              )}
             </div>
-          ) : (
-            <>
-              {twitchRow}
-              {featuredGame}
-            </>
-          )}
-          {/* The list's own bar, under the Twitch row and the featured game, with its search and sort; it stays at the
+            {twitchCards ? (
+              <div className={styles.strip}>
+                {featuredGame}
+                {twitchRow}
+              </div>
+            ) : (
+              <>
+                {twitchRow}
+                {featuredGame}
+              </>
+            )}
+            {/* The list's own bar, under the Twitch row and the featured game, with its search and sort; it stays at the
             top while the page scrolls, so the list gets the page. */}
-          <div className={styles.bar}>
-            <h2 className={styles.barHeading}>{Messages.liveGames()}</h2>
-            {state.kind === "ready" && renderListControls()}
+            <div className={styles.bar}>
+              <h2 className={styles.barHeading}>{Messages.liveGames()}</h2>
+              {liveGames.length > 1 && renderGameFilter()}
+              {state.kind === "ready" && <div className={styles.barControls}>{renderListControls()}</div>}
+            </div>
+            <div className={styles.body}>{renderBody(featured?.id)}</div>
           </div>
-          <div className={styles.body}>{renderBody(featured?.id)}</div>
-        </div>
-      </StreamsContext.Provider>
+        </StreamsContext.Provider>
+      </GameArtContext.Provider>
     </NowContext.Provider>
   );
 
@@ -317,6 +359,41 @@ export const SpectateView = ({
           </div>
         )}
       </section>
+    );
+  }
+
+  /** The games with live games, as their pictures alone (Home's chips folded): a click leaves a game's games out of
+   * the list or brings them back; one stays ticked. Only with games of two games or more. */
+  function renderGameFilter() {
+    return (
+      <div className={styles.gameFilter} data-testid="live-game-filter">
+        {liveGames.map((id) => {
+          const on = !hidden.includes(id);
+          // Home's chips' fill: the game's colour, Project+'s the launcher's own.
+          const color =
+            id === PPLUS_ONLINE_GAME ? DEFAULT_THEME_COLOR : ONLINE_GAMES.find((g) => g.id === id)?.themeColor;
+          const name = liveGameName(id);
+          return (
+            <Tooltip key={id} title={name} placement="top" enterDelay={300} disableInteractive={true}>
+              <button
+                type="button"
+                className={clsx(chipStyles.chip, chipStyles.iconOnly, on && chipStyles.on, styles.gameToggle)}
+                style={on && color ? { backgroundColor: color, borderColor: color } : undefined}
+                aria-pressed={on}
+                aria-label={name}
+                onClick={() => setHiddenGames(hiddenAfter(liveGames, hidden, id))}
+                data-testid={`live-game-filter-${id}`}
+              >
+                {gameArt ? (
+                  <span className={clsx(chipStyles.art, styles.gameToggleArt)}>{gameArt(id, 22)}</span>
+                ) : (
+                  <span className={styles.gameInitial}>{name.charAt(0)}</span>
+                )}
+              </button>
+            </Tooltip>
+          );
+        })}
+      </div>
     );
   }
 
@@ -398,7 +475,9 @@ export const SpectateView = ({
         }
         // The featured game is out of the list, but a search lists every game it matches, the featured one too.
         const searching = search.trim() !== "";
-        const shown = searchLiveGames(state.games, search).filter((g) => searching || g.id !== featuredId);
+        const shown = searchLiveGames(state.games, search).filter(
+          (g) => (searching || g.id !== featuredId) && !hidden.includes(liveGameOf(g)),
+        );
         if (shown.length === 0 && !searching && featuredId) {
           return null;
         }
@@ -498,6 +577,33 @@ const LivePlayerName = ({ player }: { player: LivePlayer }) => {
   );
 };
 
+/**
+ * A live player's stock icon: P+'s icon of their character, also in a mod's game when P+ has that character; a mod's
+ * own fighter gets the game's picture, faded, in its place.
+ */
+const LiveStock = ({
+  player,
+  game,
+  className,
+  size,
+}: {
+  player: LivePlayer;
+  game: LiveGameEntry;
+  className: string;
+  size: number;
+}) => {
+  const gameArt = React.useContext(GameArtContext);
+  const src = getGameCharacterIcon(game.build, player.characterId, player.costume);
+  if (src) {
+    return <img className={className} src={src} alt="" />;
+  }
+  return (
+    <span className={clsx(className, styles.stockPlaceholder)} data-testid="stock-placeholder">
+      {gameArt?.(liveGameOf(game), size)}
+    </span>
+  );
+};
+
 /** A live player's flag, when their profile shows one (bug report #407). */
 const LiveFlag = ({ player }: { player: LivePlayer }) =>
   player.country ? (
@@ -509,7 +615,7 @@ const LiveFlag = ({ player }: { player: LivePlayer }) =>
  * the second side on the next; or, when a side doesn't fit on a line, each player on a line of their own ("vs" before
  * the second side's first). Never a side half wrapped beside one that isn't: the row measures its widest side.
  */
-const SidesCell = ({ sides }: { sides: LivePlayer[][] }) => {
+const SidesCell = ({ sides, game }: { sides: LivePlayer[][]; game: LiveGameEntry }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [stacked, setStacked] = useState(false);
   const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}:${p.country}`).join("&")).join("|");
@@ -545,7 +651,7 @@ const SidesCell = ({ sides }: { sides: LivePlayer[][] }) => {
           {side.map((p, j) => (
             <span key={p.uid} className={styles.player}>
               {i > 0 && j === 0 && <span className={styles.vs}>{Messages.vs()}</span>}
-              <img className={styles.stock} src={getCharacterIcon(p.characterId, p.costume)} alt="" />
+              <LiveStock player={p} game={game} className={styles.stock} size={20} />
               <LiveFlag player={p} />
               <LivePlayerName player={p} />
               {j < side.length - 1 && <span className={styles.vs}>{Messages.and()}</span>}
@@ -612,7 +718,7 @@ export const LiveGameRow = React.memo(function LiveGameRow({
         ) : (
           <span className={styles.stageThumb} />
         )}
-        <SidesCell sides={sides} />
+        <SidesCell sides={sides} game={game} />
         {/* The game's facts in one column at the right (bug report #407, Sarah's pick "A" of the mockups): the clock
             and the watchers over the mode, game and score; the stage is its picture's. The names get the rest. */}
         <div className={styles.meta}>
@@ -714,7 +820,7 @@ const FeaturedGame = ({
   }, [who]);
   const person = (p: LivePlayer, mirrored: boolean) => {
     const parts = [
-      <img key="stock" className={styles.featuredStock} src={getCharacterIcon(p.characterId, p.costume)} alt="" />,
+      <LiveStock key="stock" player={p} game={game} className={styles.featuredStock} size={28} />,
       <LiveFlag key="flag" player={p} />,
       <LivePlayerName key="name" player={p} />,
     ];

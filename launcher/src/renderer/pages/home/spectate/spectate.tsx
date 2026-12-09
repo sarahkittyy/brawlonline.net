@@ -1,14 +1,19 @@
+import { buildCatalogRelease } from "@common/online_games";
 import type { LiveGameEntry } from "@spectate/types";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { TwitchConnectButton } from "@/components/twitch/twitch";
 import twitchStyles from "@/components/twitch/twitch.module.css";
+import { onlineGameOf } from "@/lib/home_games/home_game";
+import { useLibrary } from "@/lib/home_games/use_library";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useLiveGames, useNow, useSpectateState } from "@/lib/spectate/use_spectate";
 import { ensureWatchGame } from "@/lib/spectate/watch_game";
 import { useTwitchLink, useTwitchStreams } from "@/lib/twitch/use_twitch";
+import { GameArt } from "@/pages/home/mods/game_art";
+import type { GameItem } from "@/pages/home/mods/game_items";
 import { useServices } from "@/services";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
@@ -40,6 +45,16 @@ export const Spectate = React.memo(function Spectate() {
   const freshIds = useFreshIds(query.data?.games);
   const streams = useTwitchStreams();
   const twitch = useTwitchLink();
+  const library = useLibrary();
+  // A game's picture as Home's chips show it: the game filter's icons, and a mod fighter's stock that P+ hasn't.
+  const gameArt = useMemo(() => {
+    const items = library.items;
+    const coversUrl = library.coversUrl;
+    return (game: string, size: number) => {
+      const item = gameItemOf(items, game);
+      return item ? <GameArt item={item} coversUrl={coversUrl} size={size} /> : null;
+    };
+  }, [library.items, library.coversUrl]);
 
   // The main process keeps Auto play for the stream's end (also when this tab isn't showing).
   useEffect(() => {
@@ -110,10 +125,24 @@ export const Spectate = React.memo(function Spectate() {
         }
         twitchCollapsed={twitchCollapsed}
         onTwitchCollapsedChange={setTwitchCollapsed}
+        gameArt={gameArt}
       />
     </div>
   );
 });
+
+/**
+ * A live game's game in the library (mm's id): the game it is, else the catalog game of its build (an older release
+ * no longer on the menu, as Cobalt 1.34).
+ */
+function gameItemOf(items: readonly GameItem[], game: string): GameItem | undefined {
+  const own = items.find((i) => onlineGameOf(i)?.id === game);
+  if (own) {
+    return own;
+  }
+  const catalogId = buildCatalogRelease(game)?.catalogId;
+  return catalogId ? items.find((i) => onlineGameOf(i)?.catalogId === catalogId) : undefined;
+}
 
 /** The games that appeared after the first list this tab got. */
 function useFreshIds(games: readonly LiveGameEntry[] | undefined): ReadonlySet<string> {

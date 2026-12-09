@@ -1,7 +1,9 @@
 import type { LiveGameEntry } from "@spectate/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { useGameAssets } from "@/styles/game_theme";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
 import type { SpectateListState } from "./spectate_view";
@@ -36,6 +38,10 @@ vi.mock("@/lib/utils", async (importOriginal) => {
     getCharacterIcon: (...args: Parameters<typeof actual.getCharacterIcon>) => {
       characterIcons.calls += 1;
       return actual.getCharacterIcon(...args);
+    },
+    getGameCharacterIcon: (...args: Parameters<typeof actual.getGameCharacterIcon>) => {
+      characterIcons.calls += 1;
+      return actual.getGameCharacterIcon(...args);
     },
   };
 });
@@ -499,6 +505,47 @@ describe("SpectateView", () => {
     expect(after(v.getByTestId("twitch-row"), bar)).toBe(true);
     expect(after(bar, v.getAllByRole("listitem")[0])).toBe(true);
     expect(v.getByRole("heading", { level: 1 }).parentElement!.contains(v.getByTestId("search"))).toBe(false);
+  });
+
+  it("filters the list by game with the games' icons right of the heading, one game always ticked", () => {
+    const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
+    const v = view({ kind: "ready", games: [...games, rex] }, { gameArt: (g) => <i data-testid={`art-${g}`} /> });
+    const filter = v.getByTestId("live-game-filter");
+    expect(v.getByRole("heading", { level: 2, name: Messages.liveGames() }).nextElementSibling).toBe(filter);
+    expect(within(filter).getByTestId("art-pplus")).toBeTruthy();
+    expect(within(filter).getByTestId("art-rex-0.5")).toBeTruthy();
+    const shown = () =>
+      v.getAllByRole("listitem").map((li) => li.querySelector("[data-stream]")!.getAttribute("data-stream"));
+    expect(shown()).toContain("dddddddddddd");
+    fireEvent.click(v.getByTestId("live-game-filter-pplus"));
+    expect(v.getByTestId("live-game-filter-pplus").getAttribute("aria-pressed")).toBe("false");
+    expect(shown()).toEqual(["dddddddddddd"]);
+    // The last game ticked stays ticked.
+    fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
+    expect(shown()).toEqual(["dddddddddddd"]);
+    fireEvent.click(v.getByTestId("live-game-filter-pplus"));
+    expect(shown()).toHaveLength(4);
+  });
+
+  it("has no game filter while every live game is one game's", () => {
+    expect(view({ kind: "ready", games }).queryByTestId("live-game-filter")).toBeNull();
+  });
+
+  it("shows a mod's own fighter as its game's picture, and P+'s icon for a character P+ has", () => {
+    const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", {
+      build: "rex-0.5",
+      players: [
+        // Cloud, a REX fighter, and Marth (a kind P+ has).
+        { uid: "c", displayName: "cloud", connectCode: "CL#1", characterId: 0x4f, costume: 0, teamId: null, wins: 0 },
+        { uid: "m", displayName: "marth", connectCode: "MA#1", characterId: 0x13, costume: 0, teamId: null, wins: 0 },
+      ],
+    });
+    useGameAssets.setState({ state: { manifest: { stocks: { marth: { file: "stocks/marth.png" } } } } as never });
+    const v = view({ kind: "ready", games: [rex] }, { gameArt: (g) => <i data-testid={`art-${g}`} /> });
+    useGameAssets.setState({ state: null });
+    const placeholders = v.getAllByTestId("stock-placeholder");
+    expect(placeholders).toHaveLength(1);
+    expect(placeholders[0].contains(v.getByTestId("art-rex-0.5"))).toBe(true);
   });
 
   it("ticks the games' clocks without drawing the rows again", () => {

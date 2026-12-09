@@ -7,6 +7,8 @@ import React, { useState } from "react";
 import { TwitchGlyph } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import twitchStyles from "@/components/twitch/twitch.module.css";
+import { GameArt } from "@/pages/home/mods/game_art";
+import type { GameItem } from "@/pages/home/mods/game_items";
 import { createServiceProvider } from "@/services";
 import type { BackendService, PlayerProfile } from "@/services/backend/types";
 import type { Services } from "@/services/types";
@@ -336,3 +338,75 @@ const ManyGamesPage = () => {
 };
 
 export const ManyGames = () => <ManyGamesPage />;
+
+/** The catalog's pictures of the games (brawlonline.net's store), Project+'s logo for P+. */
+const STORE_ART: Record<string, string> = {
+  "rex-0.5": "art/rex-28cee4fb.png",
+  "vbrawl-v4": "art/vbrawl-8911ff98.png",
+  "cobalt-1.35": "art/cobalt-x-b486e8ac.png",
+};
+const storyGameArt = (game: string, size: number) => {
+  const file = STORE_ART[game];
+  const item = {
+    key: game,
+    pplus: game === "pplus",
+    ...(file ? { art: { url: `https://brawlonline.net/downloads/games/${file}`, cover: game === "vbrawl-v4" } } : {}),
+  } as unknown as GameItem;
+  return <GameArt item={item} coversUrl={null} size={size} />;
+};
+
+/** Games of four games: the filter's icons right of Live games, and REX's own fighters (Cloud, Sephiroth) as its
+ * picture beside a REX Roy with P+'s icon. */
+const severalGames: LiveGameEntry[] = [
+  ...mockGames,
+  {
+    id: "rrrrrrrrrrrr",
+    mode: "unranked",
+    room: null,
+    isTeams: false,
+    startedAt: "2026-10-14T02:07:00Z",
+    spectators: 3,
+    build: "rex-0.5",
+    game: { number: 6, place: 1, startedAt: "2026-10-14T02:08:33Z", stageId: 0x07, state: "playing" },
+    players: [player("r1", "zenkraken", 0x4f, 2), player("r2", "probirrational", 0x95, 1)],
+  },
+  {
+    id: "ssssssssssss",
+    mode: "ranked",
+    room: null,
+    isTeams: false,
+    startedAt: "2026-10-14T02:05:00Z",
+    spectators: 1,
+    build: "rex-0.5",
+    game: { number: 2, place: 1, startedAt: "2026-10-14T02:07:10Z", stageId: 0x07, state: "playing" },
+    players: [player("s1", "Sephiroth Main", 0x8b, 1), player("s2", "Marth Main", 0x13, 0)],
+  },
+  {
+    id: "vvvvvvvvvvvv",
+    mode: "direct",
+    room: null,
+    isTeams: false,
+    startedAt: "2026-10-14T02:06:00Z",
+    spectators: 0,
+    build: "vbrawl-v4",
+    game: { number: 1, place: 1, startedAt: "2026-10-14T02:06:00Z", stageId: 0x09, state: "playing" },
+    players: [player("v1", "vanilla", 0x18), player("v2", "brawler", 0x15)],
+  },
+  {
+    id: "cccccccccccx",
+    mode: "unranked",
+    room: null,
+    isTeams: false,
+    startedAt: "2026-10-14T02:09:00Z",
+    spectators: 0,
+    build: "cobalt-1.35",
+    game: { number: 1, place: 1, startedAt: "2026-10-14T02:09:00Z", stageId: 0x07, state: "playing" },
+    players: [player("k1", "cobalt fan", 0x4f), player("k2", "ike", 0x49)],
+  },
+];
+
+export const SeveralGames = () => (
+  <Frame>
+    <SpectateView {...props({ kind: "ready", games: severalGames }, { showFeatured: true, gameArt: storyGameArt })} />
+  </Frame>
+);
