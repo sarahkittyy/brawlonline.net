@@ -133,7 +133,7 @@ brawl-recompiled/
 - The launcher already has the player's ISO (Settings > Game), verified by game data (`docs/design/disc-images.md`): NTSC-U Rev 1 or Rev 2, ISO / RVZ / WBFS / scrubbed. The recomp needs the files extracted: `DolphinTool extract -i <iso> -o <brawl-recompiled>/game` (we ship DolphinTool). Rev 1 and Rev 2 have the same game files and their `main.dol` differs in one word; the recomp runs its own translated `main.dol`, so **both revisions work**. Until recomp eefe53f the recomp's game folder check took Rev 1 only and turned the launcher's Rev 2 extraction away ("That is Super Smash Bros. Brawl revision 2. This port runs only revision 0"). Now it takes 1 or 2, and `dvd.cpp` hands a Rev 2 disc's ID to the game as Rev 1's: the translated `main.dol` is Rev 1's, whose revision check compares with 1, so guest RAM is then the same as on a Rev 1 disc. Rev 2's extracted partition has the same 5,325 files; only `sys/boot.bin` and `sys/main.dol` differ, by the revision byte each.
 - `current.json.discGameData` remembers which disc the files came from. A changed ISO setting with the same `game_data` changes nothing; a different one re-runs PreparingFiles.
 - **No ISO, or an invalid one:** state `NeedsDisc`. The card says "Brawl Recompiled plays the files of your own Brawl disc. Choose your disc image in Settings > Game first." with a **Choose disc image** button (the same picker). The quick start never asks about the recomp.
-- The image read in place (recomp PR #19, AlephZeroChill, merged into windows-build 2026-11-30): the runtime reads ISO, CISO, WBFS, GCZ, WIA and RVZ (zstd) images directly (Wii partition decryption per 0x8000 cluster; WIA/RVZ via Dolphin's reader), byte for byte as the extraction. A release that has it holds `--probe-disc` (feature `discImages`); the launcher asks `WiiCompiled --probe-disc <Settings disc>` and, at exit code 0, writes `game.json` with `image: true`, gives the recomp the image as `dvd_root` (`gameRoot()`, Play and replays) and extracts nothing. An extraction made before (`game/`, 7.2 GB) is removed at the next Play or by the launcher's 30-minute / 6-hour tick (`useImageForGame`), never while the game or a replay plays from it. Images the program refuses (NKit, WIA/RVZ with LZMA or bzip2) and releases before it are extracted as before; a refused image isn't asked about again while the launcher runs. Read timing (card 1036): no measurable change per frame or per rollback; an image on a slow hard drive can hitch in the first seconds of the first match while the 1 GiB read cache fills.
+- The image read in place (recomp PR #19, AlephZeroChill, merged into windows-build 2026-11-30): the runtime reads ISO, CISO, WBFS, GCZ, WIA and RVZ (zstd) images directly (Wii partition decryption per 0x8000 cluster; WIA/RVZ via Dolphin's reader), byte for byte as the extraction. A release that has it holds `--probe-disc` (feature `discImages`); the launcher asks `WiiCompiled --probe-disc <Settings disc>` and, at exit code 0, writes `game.json` with `image: true`, gives the recomp the image as `dvd_root` (`gameRoot()`, Play and replays) and extracts nothing. An extraction made before (`game/`, 7.2 GB) is removed at the next Play or by the launcher's 30-minute / 6-hour tick (`useImageForGame`), never while the game or a replay plays from it. Images the program refuses (NKit, WIA/RVZ with LZMA or bzip2) and releases before it are extracted as before; a refused image isn't asked about again while the launcher runs. Read timing (card 1036): no measurable change per frame or per rollback; an image on a slow hard drive can hitch in the first seconds of the first match while the read cache fills (up to 1 GiB; less, or none, on a PC short of memory: section 43).
 
 ## 7. EmissaryRecomp's releases
 
@@ -1197,3 +1197,30 @@ stays there with 0x80000008-0x80000017 zero; the harness's `test_unranked_pairs_
 recomps, 2 games, 0 checksum mismatches. Not checked: a Cobalt match against a Dolphin, the game switch itself on the
 fixed build. Game-switch snapshots of Cobalt made by v0.7.14 carry the -53.0 values; they name v0.7.14 in their
 fingerprint, so the next release makes new ones. Takes the next EmissaryRecomp release.
+
+## 43. Not responding for 15 s at a time on a PC short of memory (bug report #530, 2026-12-09)
+
+Prod launcher 0.2.35, v0.7.14, Ryzen 5 5600H laptop with an RTX 3050 Laptop GPU and 7.3 GiB of RAM, Windows 11 26300.
+The report came with no words, 26 s after the launcher logged `EmissaryRecomp exit code: cfffffff` (closed while Not
+responding). The run's console.log has two `hang watch` stacks of 15 s each: one at the entry of `func_80078648`
+during the boot, one in `RuntimeConfigFile::WriteSetting` -> `basic_ofstream` -> `basic_filebuf::open`, called from
+the Options menu's Controls rows (`SetControllerButton`) as a button was bound. The same minutes, Dolphin's
+Controllers window, started from the recomp, sat 27 s in DWrite at its start, Dolphin's log wrote one line in 757 ms
+and could not write game-status.json. The `[dvd] read cache` fill took 23.8 s that run against 2-4 s the day before.
+
+Every dump in the zip (three recomp, two Dolphin) carries Windows' system memory stream (type 21): 0.6-0.9 GiB free of
+7.3 GiB, 9-13 GiB committed (limit 17 GiB), 50-160 MiB of file cache. The recomp itself was 1.1 GiB committed in the
+boot hang's dump and 1.8 GiB a day before, Dolphin 1.1 GiB, so most of the commit is other programs. The PC was paging:
+a page fault on code or on a file's pages waits on the disk, and a thread that takes one in the window's thread stops
+the window.
+
+The read cache (dvd.cpp `StartReadCachePreload`, since the fork) loads up to 1 GiB of the disc into private memory at
+every start, whatever the PC has free. Recomp windows-build bf9da5c sizes it from `GlobalMemoryStatusEx`: at most
+min(1 GiB, free physical memory - 2 GiB), off under 64 MiB (`read cache: off, N MiB of memory free`), and the fill
+stops when the free memory falls under 2 GiB plus the next file (`(stopped: memory running short)`). That player's PC
+gets no cache; one with 16 GiB and a browser open keeps all of it. The disc is then read as the game asks, as for any
+file the cache never held (on an SSD, no measurable change per frame, card 1036).
+
+Not done: the Config.toml write stays on the game's thread (on a PC that pages, anything there can stall);
+the launcher does not tell a player that the PC is short of memory. Checked: dvd.cpp compiles with the release's flags;
+no recomp build or run of the fix. Takes the next EmissaryRecomp release.
