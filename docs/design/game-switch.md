@@ -109,6 +109,20 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   Project+ and vBrawl, a PC in vBrawl; the window was closed while they waited).
   Tests: mm `a_search_of_several_games_*`, `a_ranked_search_of_several_games_pairs_by_the_ratings_of_the_game_it_plays`,
   `a_rematch_found_in_another_game_is_made_after_the_switch`.
+- **A hold keeps a player from others only while the partner is on the way (2026-12-08).** The 180 s hold had kept
+  the waiting player from everyone, whatever became of the partner: a game that crashed or closed during its
+  switch, a player who cancelled, or one who never searched held the other up for the rest of the 180 s. mm now
+  keeps a held player from others only while the partner is searching that game, or has a running game (its
+  online connection's last `game-alive` within 5 s, `HOLD_ALIVE`) that has not searched since the pair, for at
+  most 20 s (`HOLD_ARRIVAL`) after the pair or after that game came online, the later. So a partner's game that
+  closes frees the player at once, one that stops running silently within 5 s, a cancelled search at once, and
+  a live game that never searches after 20 s. Between games (the launcher restarting one) mm sees no partner, so
+  nobody is held up then either. The hold stays a preference until its end: both searching, they pair with each
+  other first. A switched player whose partner left searches as anyone does (its character select, no waiting
+  room). The same rule covers the launcher search's pairs (accounts' `search_pairs`, every-game.md §6), whose
+  partner's game starts after the pair. Tests: mm `a_held_player_*`,
+  `a_launcher_search_pair_whose_partner_has_no_game_holds_nobody_up`, the `a_launcher_search_*` tests (their
+  partner's game now runs).
 
 ### 4.3 Dolphin
 

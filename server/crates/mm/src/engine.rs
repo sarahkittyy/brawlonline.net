@@ -114,7 +114,7 @@
 //! (UWU#684 and RASH#34: 12 failed matches in 6 minutes). Prod 2026-11-10..17: 165 matches of a
 //! pair within 30 min of its third failed connect in a row, 162 of them failed again.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -660,6 +660,8 @@ struct Online {
     rtt: RttWatch,
     /// The game plays a 2v2 party's pair room (its `hello` said so).
     pair_room: bool,
+    /// When the connection came online (a game booted for a held pair is on its way from then, [`HOLD_ARRIVAL`]).
+    since: Instant,
 }
 
 // Whose end a Ranked set's trouble was on (2026-10-29: a player losing a set must not get it
@@ -941,7 +943,27 @@ struct Reserved {
     /// the waits it had served (the rematch hold, the widening ping limit) are not served again. None for a
     /// launcher search's pair.
     since: Option<Instant>,
+    /// When the pair was made (a launcher search's: when accounts made it).
+    made: Instant,
+    /// This player has searched the pair's game since it was made. A player who did and stopped (cancelled, or
+    /// their ticket ended) is not on the way ([`Engine::blocking_hold`]).
+    arrived: bool,
 }
+
+/// A held player is kept from everyone else only while their partner is on the way ([`Engine::blocking_hold`]):
+/// searching the pair's game, or with a running game (an online connection whose last `game-alive` came within
+/// this) that has not searched yet since the pair was made, for at most [`HOLD_ARRIVAL`] after the pair or after
+/// that game came online, the later. A game that closes frees the held player at once, one that stops running
+/// without a word within this, a search cancelled at once; the hold itself stays a preference (both searching,
+/// they pair with each other first) until [`SEARCH_PAIR_HOLD`]. mm sees nothing of a partner between games (a
+/// launcher starting one): nobody is held up then.
+const HOLD_ALIVE: Duration = Duration::from_secs(5);
+
+/// How long after a pair is made (or its partner's game came online, the later) a partner whose game runs but has
+/// not searched keeps the held player from others ([`HOLD_ALIVE`]): a switch from a snapshot searches within a
+/// second or two, a restarted game seconds after it is online (staging 2026-12-08: 10-11 s from the pair in all),
+/// an Unranked search when its player presses START.
+const HOLD_ARRIVAL: Duration = Duration::from_secs(20);
 
 /// Whether a reserved pair, both searching, may play now ([`Engine::hold_check`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1513,15 +1535,24 @@ impl Engine {
                     }
                     let game = if p.game == "pplus" { String::new() } else { p.game.clone() };
                     let until = now + left;
+                    let made = now - SEARCH_PAIR_HOLD.saturating_sub(left);
                     for (x, y) in [(p.uid_a, p.uid_b), (p.uid_b, p.uid_a)] {
                         // A player's newer pair replaces their older one; that one's partner is free again.
                         if let Some(old) = self.reserved.get(&x).map(|r| r.pair).filter(|old| *old != p.id) {
                             self.end_hold(old, "replaced by a newer pair");
                         }
-                        self.reserved.insert(
-                            x,
-                            Reserved { pair: p.id, partner: y, mode, game: game.clone(), until, since: None },
-                        );
+                        let arrived = self.is_searching(mode, x, &game);
+                        let r = Reserved {
+                            pair: p.id,
+                            partner: y,
+                            mode,
+                            game: game.clone(),
+                            until,
+                            since: None,
+                            made,
+                            arrived,
+                        };
+                        self.reserved.insert(x, r);
                     }
                     tracing::info!(a = %p.uid_a, b = %p.uid_b, mode = mode.name(), game = %p.game, left = left.as_secs(), "launcher search pair reserved");
                     // Both may be searching already.
@@ -2467,11 +2498,15 @@ impl Engine {
         // The ticket of a search of several games that switched to its pair's game (`play_elsewhere`): the same
         // search goes on, from when it started. Else the pair would serve the rematch hold a second time after the
         // switch (two who had just played each other: a minute more, staging 2026-12-08).
+        // (Its search of the pair's game: it arrived, [`Engine::blocking_hold`].)
         let since = self
             .reserved
             .get_mut(&uid)
             .filter(|r| r.until > now && r.mode == p.mode && r.game == p.client.game)
-            .and_then(|r| r.since.take())
+            .and_then(|r| {
+                r.arrived = true;
+                r.since.take()
+            })
             .unwrap_or(now);
         c.state = State::Waiting(Waiting {
             since,
@@ -2588,6 +2623,7 @@ impl Engine {
                 ranked_beat: None,
                 rtt: RttWatch::default(),
                 pair_room: p.pair_room,
+                since: now,
             });
         }
         if let Some(Conn { state: State::Online(o), .. }) = self.conns.get(&conn) {
@@ -2935,12 +2971,14 @@ impl Engine {
         self.next_seq += 1;
         let id = -(self.next_seq as i64);
         let until = now + SEARCH_PAIR_HOLD;
-        for (x, y, since) in [(wa.user.uid, wb.user.uid, wa.since), (wb.user.uid, wa.user.uid, wb.since)] {
+        for (x, y, w) in [(wa.user.uid, wb.user.uid, wa), (wb.user.uid, wa.user.uid, wb)] {
             if let Some(old) = self.reserved.get(&x).map(|r| r.pair) {
                 self.end_hold(old, "replaced by a newer pair");
             }
-            let since = Some(since);
-            self.reserved.insert(x, Reserved { pair: id, partner: y, mode, game: game.to_string(), until, since });
+            // One who runs the game searches there already; the other is on the way.
+            let (since, arrived) = (Some(w.since), w.game == game);
+            let r = Reserved { pair: id, partner: y, mode, game: game.to_string(), until, since, made: now, arrived };
+            self.reserved.insert(x, r);
         }
         let name = self.cfg.games.get(game).name.clone();
         tracing::info!(a = %wa.code, b = %wb.code, mode = mode.name(), %game, a_runs = %wa.game, b_runs = %wb.game,
@@ -2982,6 +3020,54 @@ impl Engine {
     /// mode and the ticket's game. A hold for another mode or game keeps nobody from anyone here.
     fn hold_of(&self, mode: Mode, now: Instant, w: &Waiting) -> Option<&Reserved> {
         self.reserved.get(&w.user.uid).filter(|r| r.until > now && r.mode == mode && r.game == w.game)
+    }
+
+    /// A ticket's hold ([`Engine::hold_of`]) that keeps it from everyone else now: only while its partner is on
+    /// the way, so a partner whose game closed, stopped running or never searches holds nobody up
+    /// ([`HOLD_ALIVE`], [`HOLD_ARRIVAL`]). `searching`: the players searching this queue's tickets, by game;
+    /// `running`: the players whose game runs ([`Engine::running_games`]).
+    fn blocking_hold(
+        &self,
+        mode: Mode,
+        now: Instant,
+        w: &Waiting,
+        searching: &HashSet<(Uuid, &str)>,
+        running: &HashMap<Uuid, Instant>,
+    ) -> Option<&Reserved> {
+        let r = self.hold_of(mode, now, w)?;
+        if searching.contains(&(r.partner, r.game.as_str())) {
+            return Some(r);
+        }
+        let partner = self.reserved.get(&r.partner).filter(|p| p.pair == r.pair)?;
+        let online = running.get(&r.partner)?;
+        let on_the_way = !partner.arrived && now.saturating_duration_since(r.made.max(*online)) < HOLD_ARRIVAL;
+        on_the_way.then_some(r)
+    }
+
+    /// The players whose game runs (an online connection whose last `game-alive` came within [`HOLD_ALIVE`]) and
+    /// since when it is online. Empty when nobody is held (nothing to ask it for).
+    fn running_games(&self, now: Instant) -> HashMap<Uuid, Instant> {
+        if self.reserved.is_empty() {
+            return HashMap::new();
+        }
+        self.conns
+            .values()
+            .filter_map(|c| match &c.state {
+                State::Online(o)
+                    if !o.stalled && o.alive.is_some_and(|(at, _)| now.saturating_duration_since(at) < HOLD_ALIVE) =>
+                {
+                    Some((o.user.uid, o.since))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Whether `uid` has a ticket waiting in `mode`'s queue for `game`.
+    fn is_searching(&self, mode: Mode, uid: Uuid, game: &str) -> bool {
+        self.queue(mode).iter().any(|id| {
+            matches!(self.conns.get(id), Some(Conn { state: State::Waiting(w), .. }) if w.user.uid == uid && w.game == game)
+        })
     }
 
     /// Whether a reserved pair, both searching that game, may play now: the rules of any pair of the queue
@@ -3188,6 +3274,10 @@ impl Engine {
         // A reserved pair (a launcher search accounts paired) that are both searching that game: each other
         // first, by the queue's rules but the rating band (accounts checked it).
         let held = |w: &Waiting| self.hold_of(mode, now, w);
+        // A held player waits for their partner only while the partner is on the way (`blocking_hold`).
+        let searching: HashSet<(Uuid, &str)> = queue.iter().map(|(_, w)| (w.user.uid, w.game.as_str())).collect();
+        let running = self.running_games(now);
+        let blocked = |w: &Waiting| self.blocking_hold(mode, now, w, &searching, &running).is_some();
         for (i, (a, wa)) in queue.iter().enumerate() {
             let Some(r) = held(wa) else { continue };
             if let Some((b, _)) = queue[i + 1..].iter().find(|(_, wb)| {
@@ -3199,8 +3289,8 @@ impl Engine {
             }
         }
         for (i, (a, wa)) in queue.iter().enumerate() {
-            // A reserved player waits for their partner (until the hold ends), in this mode and game only.
-            if held(wa).is_some() {
+            // A reserved player waits for their partner while the partner is on the way, in this mode and game only.
+            if blocked(wa) {
                 continue;
             }
             // (ticket, how good the pair is: lower is better); the first of equals wins.
@@ -3210,7 +3300,7 @@ impl Engine {
                 if wa.user.uid == wb.user.uid {
                     continue;
                 }
-                if held(wb).is_some() {
+                if blocked(wb) {
                     continue;
                 }
                 // Games that cannot play each other (`ClientBuild::netcode`) wait for their own.
@@ -5332,7 +5422,7 @@ mod tests {
 
     /// A launcher search of several games (docs/design/every-game.md): accounts paired two players, so their
     /// Ranked searches of that game pair with each other at once, 500 apart and with a closer opponent waiting,
-    /// and that closer one is never given a reserved player.
+    /// and that closer one is never given a reserved player while its partner's game is on its way.
     #[test]
     fn a_launcher_search_pair_is_paired_first_and_with_nobody_else() {
         let mut h = Harness::new(default_rules());
@@ -5340,6 +5430,7 @@ mod tests {
         for c in 1..=3 {
             h.connect(c, 41000 + c as u16);
         }
+        running_game(&mut h, 10, &u[1]);
         h.input(Input::SearchPairs(vec![common::db::SearchPair {
             id: 1,
             uid_a: u[0].uid,
@@ -5418,6 +5509,7 @@ mod tests {
         for c in 1..=3 {
             h.connect(c, 41000 + c as u16);
         }
+        running_game(&mut h, 10, &u[1]);
         h.input(search_pair(1, &u[0], &u[1], "ranked", 0.0, false));
         assert!(matches(&h.ranked(1, &u[0])).is_empty());
         assert!(matches(&h.ranked(3, &u[2])).is_empty());
@@ -5425,6 +5517,21 @@ mod tests {
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
         assert!(h.e.reserved.is_empty());
+    }
+
+    /// A launcher search's partner that mm cannot see (its game not started yet, or never: the launcher or the PC
+    /// died) holds nobody up: the waiting player meets anyone.
+    #[test]
+    fn a_launcher_search_pair_whose_partner_has_no_game_holds_nobody_up() {
+        let mut h = Harness::new(default_rules());
+        let u = h.rated(&[1400.0, 1900.0, 1420.0]);
+        for c in 1..=3 {
+            h.connect(c, 41000 + c as u16);
+        }
+        h.input(search_pair(1, &u[0], &u[1], "ranked", 0.0, false));
+        assert!(matches(&h.ranked(1, &u[0])).is_empty());
+        let m = matches(&h.ranked(3, &u[2]));
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
     }
 
     /// A restarted mm reads the pairs still in their hold, and holds them only for what is left of it.
@@ -5438,11 +5545,17 @@ mod tests {
         // Made longer ago than the hold: nothing.
         h.input(search_pair(1, &u[0], &u[1], "ranked", 181.0, false));
         assert!(h.e.reserved.is_empty());
-        // 170 s ago: 10 s left.
+        // 170 s ago: 10 s left. u[1]'s game has just come online.
+        running_game(&mut h, 10, &u[1]);
         h.input(search_pair(2, &u[2], &u[1], "ranked", 170.0, false));
         assert!(matches(&h.ranked(3, &u[2])).is_empty());
         assert!(matches(&h.ranked(4, &u[3])).is_empty(), "held for its partner");
-        let m = matches(&h.advance(Duration::from_secs(11)));
+        for _ in 0..4 {
+            game_alive(&mut h, 10);
+            assert!(matches(&h.advance(Duration::from_secs(2))).is_empty());
+        }
+        game_alive(&mut h, 10);
+        let m = matches(&h.advance(Duration::from_secs(3)));
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[2].uid, u[3].uid));
     }
@@ -5455,6 +5568,7 @@ mod tests {
         for c in 1..=3 {
             h.connect(c, 41000 + c as u16);
         }
+        running_game(&mut h, 10, &u[1]);
         let now = h.now;
         h.e.ranked_avoid.insert(pair_key(u[0].uid, u[1].uid), now);
         h.input(search_pair(1, &u[0], &u[1], "ranked", 0.0, false));
@@ -7811,6 +7925,35 @@ mod tests {
         assert!(h.e.reserved.is_empty());
     }
 
+    /// `u`'s running game: an online connection on `conn` whose `hello` says it sends `game-alive`.
+    fn running_game(h: &mut Harness, conn: ConnId, u: &MmUser) {
+        h.connect(conn, 40000 + conn as u16);
+        let v = json!({
+            "type": "hello",
+            "user": {"uid": u.uid.to_string(), "playKey": h.secret.derive(u.uid, u.play_key_version)},
+            "appVersion": "3.4.0",
+            "gameAlive": true,
+        });
+        h.raw(conn, v.to_string().as_bytes());
+    }
+
+    /// The game on `conn` runs (`game-alive`).
+    fn game_alive(h: &mut Harness, conn: ConnId) {
+        h.raw(conn, json!({"type": "game-alive"}).to_string().as_bytes());
+    }
+
+    /// u0 searches Cobalt alone; u1 trains in P+ (its game running on connection 10) and searches P+ and Cobalt:
+    /// paired in Cobalt, u1 switches. Connections 3 and up are free.
+    fn switch_to_cobalt(h: &mut Harness, u: &[MmUser]) {
+        for c in 1..=6 {
+            h.connect(c, 41000 + c as u16);
+        }
+        running_game(h, 10, &u[1]);
+        assert!(matches(&h.ticket_of(1, &u[0], "", 1, COBALT)).is_empty());
+        let out = search_of(h, 2, &u[1], 1, PPLUS, &[COBALT]);
+        assert_eq!(play_in(&out, 2).unwrap()["game"], COBALT);
+    }
+
     /// Found in the game one of them runs: the other's ticket ends with `play-in` (that game's key as it named it,
     /// its name, the opponent), the one who runs it keeps waiting, held for the other, who then searches there.
     #[test]
@@ -7820,6 +7963,8 @@ mod tests {
         for c in 1..=4 {
             h.connect(c, 41000 + c as u16);
         }
+        // u1's game runs (it is on its way to Cobalt while it switches).
+        running_game(&mut h, 10, &u[1]);
         // u0 trains in Cobalt and searches Cobalt alone; u1 trains in P+ and searches P+ and Cobalt.
         assert!(matches(&h.ticket_of(1, &u[0], "", 1, COBALT)).is_empty());
         let out = search_of(&mut h, 2, &u[1], 1, PPLUS, &[COBALT]);
@@ -7869,6 +8014,85 @@ mod tests {
         h.connect(5, 41005);
         let m = matches(&h.ticket_of(5, &u[1], "", 1, COBALT));
         assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.34"));
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
+    }
+
+    /// A partner whose game closes while it switches holds nobody up: the held player is free at once.
+    #[test]
+    fn a_held_player_is_free_when_the_partners_game_closes() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(3);
+        switch_to_cobalt(&mut h, &u);
+        h.advance(Duration::from_secs(1));
+        assert!(matches(&h.ticket_of(3, &u[2], "", 1, COBALT)).is_empty(), "u1 is on its way");
+        h.input(Input::Disconnected { conn: 10 });
+        let m = matches(&h.advance(Duration::from_millis(100)));
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
+    }
+
+    /// A partner whose game stops running without a word (no `game-alive`, its connection still up) holds the
+    /// other for at most HOLD_ALIVE after its last one.
+    #[test]
+    fn a_held_player_is_free_when_the_partners_game_stops_running() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(3);
+        switch_to_cobalt(&mut h, &u);
+        assert!(matches(&h.ticket_of(3, &u[2], "", 1, COBALT)).is_empty());
+        game_alive(&mut h, 10);
+        assert!(matches(&h.advance(HOLD_ALIVE - Duration::from_millis(100))).is_empty());
+        let m = matches(&h.advance(Duration::from_millis(100)));
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
+    }
+
+    /// A partner whose game runs but does not search holds the other for at most HOLD_ARRIVAL; when it does
+    /// search, it pairs with whoever is there.
+    #[test]
+    fn a_held_player_waits_for_a_running_partner_only_until_it_should_have_searched() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(4);
+        switch_to_cobalt(&mut h, &u);
+        assert!(matches(&h.ticket_of(3, &u[2], "", 1, COBALT)).is_empty());
+        let mut seen = Vec::new();
+        for _ in 0..9 {
+            game_alive(&mut h, 10);
+            seen.extend(matches(&h.advance(Duration::from_secs(2))));
+        }
+        assert!(seen.is_empty(), "18 s: u1 is still on its way");
+        game_alive(&mut h, 10);
+        let m = matches(&h.advance(Duration::from_secs(2)));
+        assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[2].uid));
+        // u1 searches at last: with anyone.
+        h.connect(7, 41007);
+        h.connect(8, 41008);
+        assert!(matches(&h.ticket_of(7, &u[3], "", 1, COBALT)).is_empty());
+        let m = matches(&h.ticket_of(8, &u[1], "", 1, COBALT));
+        assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[3].uid));
+    }
+
+    /// A partner that searched and stopped (cancelled) holds nobody up, though its game still runs.
+    #[test]
+    fn a_held_player_is_free_when_the_partner_cancels_its_search() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(3);
+        switch_to_cobalt(&mut h, &u);
+        // u0 (the one who stayed) leaves; u1 arrives to nobody, and a stranger is paired with it.
+        h.input(Input::Disconnected { conn: 1 });
+        assert!(matches(&h.ticket_of(3, &u[1], "", 1, COBALT)).is_empty());
+        let m = matches(&h.ticket_of(4, &u[2], "", 1, COBALT));
+        assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[2].uid));
+    }
+
+    /// The one who stayed cancels and searches again while the other is on its way: held again, the stranger who
+    /// came meanwhile does not take it, and the pair is made when the other arrives.
+    #[test]
+    fn a_held_player_searching_again_is_held_again() {
+        let mut h = Harness::new(default_rules());
+        let u = h.users(3);
+        switch_to_cobalt(&mut h, &u);
+        h.input(Input::Disconnected { conn: 1 });
+        assert!(matches(&h.ticket_of(3, &u[2], "", 1, COBALT)).is_empty());
+        assert!(matches(&h.ticket_of(4, &u[0], "", 1, COBALT)).is_empty(), "u1 is on its way");
+        let m = matches(&h.ticket_of(5, &u[1], "", 1, COBALT));
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
     }
 
