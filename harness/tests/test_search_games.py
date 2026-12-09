@@ -1,6 +1,6 @@
 """A search of several games on the Unranked / Ranked character select (docs/design/game-switch.md
 §4.6): the launcher's list in ``<User>/Online/search-games.json``, the games line under the grid,
-RANKED / QUEUE (UNRANKED / QUEUE) where Ranked shows the rating, and the games button next to
+RANKED (UNRANKED) where Ranked shows the rating, and the games button next to
 LEAVE ("3 GAMES" / "1 GAME"), which cuts the search to this game only and back; the choice is written
 back to the file, and a search's ticket names the list's other games (Dolphin's log).
 
@@ -88,7 +88,7 @@ def ppom_sym(g: Game, name: str) -> int:
 
 
 def _look(g: Game, own_scale: float, own_dy: float, line_down: float, line_scale: float) -> None:
-    """online_menu.cpp g_gamesLook: RANKED / QUEUE's scale and nudge, the games line's place and scale."""
+    """online_menu.cpp g_gamesLook: a two-line own text's scale and nudge, the games line's place and scale."""
     g.c.write_mem(ppom_sym(g, "g_gamesLook"), struct.pack(">4f", own_scale, own_dy, line_down, line_scale))
     g.steps("wait 10")
 

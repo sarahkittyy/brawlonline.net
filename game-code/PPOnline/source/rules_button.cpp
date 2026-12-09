@@ -72,7 +72,7 @@ struct ButtonDebug {
 extern "C" ButtonDebug g_rulesButton = {0, 0, 0, {0, 0, 0, 0}, {-5.3f, 0.0f, 0.0f}};
 extern "C" ButtonDebug g_sitOutButton = {0, 0, 0, {0, 0, 0, 0}, {-5.3f, -2.5f, 0.0f}};
 // The Unranked / Ranked CSS's games button (docs/design/game-switch.md §4.6): next to LEAVE, left
-// of the own window (RANKED / QUEUE, the rating), where nothing else is drawn on that CSS. It was
+// of the own window (RANKED / UNRANKED, the rating), where nothing else is drawn on that CSS. It was
 // at ITEM's own place (a room's PUBLIC), at the bar's right end, where the status line's longer
 // lines ran under it (board card, 2026-12-09). The own window starts right of it while it shows
 // (online_menu.cpp g_gamesLook[5]). 0.7 below ITEM: centred on the own window's text, as ITEM sits

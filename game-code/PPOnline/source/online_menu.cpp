@@ -1975,7 +1975,7 @@ namespace OnlineMenu {
     static bool severalGames() { return queueCss() && s.gamesCount > 1 && !s.gamesOnly; }
     // The search has found its opponent (a Ranked set's steps, an Unranked game being set up): the
     // character select is for the match in this game, so the games button, the games line and
-    // RANKED / QUEUE are gone (board card, 2026-12-09: the button covered Ranked game 1's
+    // RANKED / UNRANKED are gone (board card, 2026-12-09: the button covered Ranked game 1's
     // "Opponent: <name> - Press START (29)" in the bar).
     static bool searchMatched() { return s.phase == PH_CONNECTING || s.phase == PH_CONNECTED; }
     // The games button is up: a list of more than one game, no match found, no code being typed.
@@ -2003,15 +2003,15 @@ namespace OnlineMenu {
             return s.ownCode;
         }
         if (usesCode()) return s.ownCode;
-        // A search of several games: no one rating (each game has its own), the mode's queue
-        // (docs/design/game-switch.md §4.1; WAITING / ROOM until board card 2026-12-09).
-        if (severalGames() && !searchMatched())
-            return s.mode == PPOM::MODE_RANKED ? "RANKED\nQUEUE" : "UNRANKED\nQUEUE";
+        // A search of several games: no one rating (each game has its own), the mode instead
+        // (docs/design/game-switch.md §4.1; WAITING / ROOM, then RANKED / QUEUE, until board
+        // card 2026-12-09). One line, at the rating's size (ownLook fits it beside the games button).
+        if (severalGames() && !searchMatched()) return s.mode == PPOM::MODE_RANKED ? "RANKED" : "UNRANKED";
         if (s.mode == PPOM::MODE_RANKED) return s.rankText;
         return "";
     }
     static void printCssStatus();
-    // How RANKED / QUEUE sits in the own window (its scale, from the window's own, and a nudge
+    // How a two-line text sits in the own window (its scale, from the window's own, and a nudge
     // down), and the games line (how far below the room's ruleset line, under Brawl's READY TO
     // FIGHT banner, which covers that one as soon as a character is placed; its scale). A table so
     // that tests can try other values without a build (harness/tests/test_search_games.py).
@@ -2026,7 +2026,7 @@ namespace OnlineMenu {
     static float s_ownBaseScale = 0.0f;
     static float s_ownLook[3] = {0.0f, 0.0f, 0.0f};
     static int widestLine(const char* text);
-    // The own window's scale and place for `text`: RANKED / QUEUE's two lines smaller. While the
+    // The own window's scale and place for `text`: two lines smaller. While the
     // games button shows, the window starts right of it and a wider text is drawn smaller to fit
     // (the window itself does not narrow it: "1523 (-114)" ran on over the button and LEAVE).
     static bool ownLook(WindowSetting* ws, const char* text)
