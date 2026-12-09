@@ -23,7 +23,10 @@ Windows, Linux and macOS.
 - **Chips** are the same five games for every player, in this order: Project+, vBrawl, REX, Cobalt X and REX
   Raturdays (`use_library.ts` `chipItems`; 2026-12-08, replacing the player's stars), whatever they starred or added;
   one the catalog does not have yet shows once it does. Every other game (Brawl's own disc, Brawl Minus, games the
-  player added, ...) is on the Games page only. The library's stars only order the Games page. The **ticked** chips are the
+  player added, ...) is on the Games page only. The library's stars only order the Games page. That order is the
+  row's until the player drags the chips into their own (board card 1408, 2026-12-09; `HOME_GAMES_ORDER` on this
+  computer, Project+ kept as `pplus` whichever item stands for it; a game new to the row goes last); ticking or
+  unticking a chip never moves it (276d2e264 put the ticked ones first, removed). The **ticked** chips are the
   filter: Home's searches, the rooms list's order (below), the Leaderboard (one at a time), Match history, Spectate.
   - One ticked game: the launcher takes its look and name ("REX Online"), its ladder, its rooms
     (what PR #87's switcher did, now chosen with a chip).

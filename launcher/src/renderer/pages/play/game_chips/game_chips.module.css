@@ -90,6 +90,7 @@
   font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
+  user-select: none;
   transition:
     background-color 0.12s ease-in-out,
     color 0.12s ease-in-out,
@@ -125,6 +126,17 @@
   background-color: var(--accent-primary);
   color: #fff;
   filter: brightness(1.08);
+}
+
+/* Held and moved to another place on the row: over the others, under the pointer at once. */
+.chip.dragging {
+  position: relative;
+  z-index: 3;
+  cursor: grabbing;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+  transition:
+    background-color 0.12s ease-in-out,
+    color 0.12s ease-in-out;
 }
 
 /* Its picture alone (folded). */

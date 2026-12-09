@@ -16,6 +16,7 @@ import { ModsMessages } from "@/pages/home/mods/mods.messages";
 import { PlayButtonsMessages } from "@/pages/home/play_buttons/play_buttons.messages";
 
 import styles from "./game_chips.module.css";
+import { useChipDrag } from "./use_chip_drag";
 
 export type ChipGame = {
   item: GameItem;
@@ -44,6 +45,8 @@ export type GameChipsViewProps = {
   folded?: boolean;
   onFold?: (folded: boolean) => void;
   onTick: (key: string) => void;
+  /** The chips dragged into a new order (their keys, the whole row); absent: they do not move. */
+  onReorder?: (keys: string[]) => void;
   /** Gets a game's files (a "needed" one, after its "Download?"). */
   onDownload?: (item: GameItem) => void;
   /** A chip's right click (its game, where the pointer was): its menu (game_chip_menu.tsx). */
@@ -99,6 +102,7 @@ const DownloadMark = ({ dl, held }: { dl: ChipDownload; held?: boolean }) =>
  * A game not on this computer is grey with the download mark: its first click asks "Download?", the second
  * downloads it (and ticks its chip); while it downloads its chip fills from the left. The arrow at the right
  * end (there only when the chips take more than one line) folds them into one line of their pictures.
+ * A chip held and moved is dragged to another place on the row (useChipDrag); ticking one does not move it.
  */
 export const GameChipsView = ({
   chips,
@@ -108,6 +112,7 @@ export const GameChipsView = ({
   folded = false,
   onFold,
   onTick,
+  onReorder,
   onDownload,
   onChipMenu,
   onOpenGames,
@@ -137,6 +142,16 @@ export const GameChipsView = ({
     observer.observe(measure);
     return () => observer.disconnect();
   }, []);
+  const drag = useChipDrag(
+    rowRef,
+    chips.map((c) => c.item.key),
+    onReorder,
+    () => setArmed(null),
+  );
+  /** The chips as drawn: while one is dragged, in the order it makes. */
+  const shown = drag.order
+    ? drag.order.map((k) => chips.find((c) => c.item.key === k)).filter((c): c is ChipGame => !!c)
+    : chips;
   const compact = folded && wraps;
   const askingKey = armed && !compact && downloads[armed]?.kind === "needed" ? armed : null;
   useLayoutEffect(() => {
@@ -201,12 +216,27 @@ export const GameChipsView = ({
           dl?.kind === "queued" && styles.waiting,
           iconOnly && styles.iconOnly,
           asking && styles.asking,
+          !measure && drag.dragging === item.key && styles.dragging,
         )}
         style={style}
         tabIndex={measure ? -1 : undefined}
         aria-pressed={measure ? undefined : on}
         aria-label={iconOnly ? label : undefined}
-        onClick={measure ? undefined : () => (dl?.kind === "needed" ? askOrDownload(item) : onTick(item.key))}
+        onPointerDown={measure ? undefined : (e) => drag.onPointerDown(e, item.key)}
+        onClick={
+          measure
+            ? undefined
+            : () => {
+                if (drag.consumeClick()) {
+                  return;
+                }
+                if (dl?.kind === "needed") {
+                  askOrDownload(item);
+                } else {
+                  onTick(item.key);
+                }
+              }
+        }
         onBlur={asking ? () => setArmed(null) : undefined}
         onContextMenu={
           measure || !onChipMenu
@@ -271,7 +301,7 @@ export const GameChipsView = ({
             <AddRoundedIcon />
           </button>
         </Tooltip>
-        {chips.map((c) => chip(c, false))}
+        {shown.map((c) => chip(c, false))}
       </div>
       {(wraps || folded) && onFold && (
         <Tooltip
@@ -295,7 +325,7 @@ export const GameChipsView = ({
           folded row's pictures alone). */}
       <div className={styles.measure} ref={measureRef} aria-hidden={true}>
         <span className={styles.add} />
-        {chips.map((c) => chip(c, true))}
+        {shown.map((c) => chip(c, true))}
       </div>
     </div>
   );

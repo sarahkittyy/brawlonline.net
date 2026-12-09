@@ -7,6 +7,8 @@ import { create } from "zustand";
  */
 export const STARRED_KEY = "OTHER_GAMES_STARRED";
 export const TICKED_KEY = "HOME_GAMES_TICKED";
+/** The order the player dragged Home's chips into (chipOrderKey of each). */
+export const ORDER_KEY = "HOME_GAMES_ORDER";
 /** The game Play's Launch starts, and the one Create room makes a room in (picked in their menus). */
 export const LAUNCH_GAME_KEY = "HOME_LAUNCH_GAME";
 export const ROOM_GAME_KEY = "HOME_ROOM_GAME";
@@ -56,6 +58,9 @@ type GameChipsStore = {
   setTicked: (keys: string[]) => void;
   /** Ticks this chip alone (a chip's double click, or the library's Play). */
   tickOnly: (key: string) => void;
+  /** The chips' order on Home's row, as the player dragged them (chipOrderKey); empty: never dragged. */
+  order: string[];
+  setOrder: (keys: string[]) => void;
   /** The game Launch starts (`GameItem.key`); null: Project+. Picked in Launch's menu, kept until another is. */
   launchGame: string | null;
   setLaunchGame: (key: string) => void;
@@ -89,6 +94,11 @@ export const useGameChips = create<GameChipsStore>((set, get) => ({
     write(TICKED_KEY, [key]);
     set({ ticked: [key] });
   },
+  order: read(ORDER_KEY),
+  setOrder: (keys) => {
+    write(ORDER_KEY, keys);
+    set({ order: keys });
+  },
   launchGame: readOne(LAUNCH_GAME_KEY),
   setLaunchGame: (key) => {
     writeOne(LAUNCH_GAME_KEY, key);
@@ -119,8 +129,23 @@ export function tickedAfter(chips: readonly string[], ticked: readonly string[],
   return chips.filter((k) => now.includes(k) || k === key);
 }
 
-/** Home's chip row: the ticked chips first, then the rest, each in the row's own order. */
-export function tickedFirst<T extends { item: { key: string } }>(chips: readonly T[], ticked: readonly string[]): T[] {
-  const on = (c: T) => ticked.includes(c.item.key);
-  return [...chips.filter(on), ...chips.filter((c) => !on(c))];
+/**
+ * A chip's key in the saved order: Project+'s is "pplus" whichever item stands for it (PPLUS_CHIP before its files
+ * are here, the library's own after), so its place stays when it downloads.
+ */
+export function chipOrderKey(item: { key: string; pplus?: boolean }): string {
+  return item.pplus ? "pplus" : item.key;
+}
+
+/**
+ * Home's chip row in the order the player dragged it into: the chips the saved order has, in its order, then any it
+ * does not (a game new to the row), in the row's own order. Ticking a chip does not move it.
+ */
+export function inSavedOrder<T extends { item: { key: string; pplus?: boolean } }>(
+  chips: readonly T[],
+  order: readonly string[],
+): T[] {
+  const at = (c: T) => order.indexOf(chipOrderKey(c.item));
+  const known = chips.filter((c) => at(c) >= 0).sort((a, b) => at(a) - at(b));
+  return [...known, ...chips.filter((c) => at(c) < 0)];
 }

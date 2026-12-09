@@ -4,7 +4,15 @@ import type { GameItem } from "@/pages/home/mods/game_items";
 import { playableHere } from "@/pages/home/mods/game_items";
 
 import { chipLabel, gameCaps, onlineGameOf } from "./home_game";
-import { LAUNCH_GAME_KEY, ROOM_GAME_KEY, tickedAfter, tickedChips, tickedFirst, useGameChips } from "./use_game_chips";
+import {
+  chipOrderKey,
+  inSavedOrder,
+  LAUNCH_GAME_KEY,
+  ROOM_GAME_KEY,
+  tickedAfter,
+  tickedChips,
+  useGameChips,
+} from "./use_game_chips";
 import { chipItems, PPLUS_CHIP } from "./use_library";
 
 const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
@@ -36,12 +44,19 @@ describe("game chips", () => {
     expect(tickedAfter(chips, ["kart"], "kart")).toEqual(["kart"]);
   });
 
-  it("show the ticked ones first on Home's row, each part in the row's order", () => {
-    const chips = ["p", "rex", "kart", "cobalt"].map((key) => ({ item: { key } }));
-    const keys = (ticked: string[]) => tickedFirst(chips, ticked).map((c) => c.item.key);
-    expect(keys(["kart"])).toEqual(["kart", "p", "rex", "cobalt"]);
-    expect(keys(["cobalt", "rex"])).toEqual(["rex", "cobalt", "p", "kart"]);
-    expect(keys(["p"])).toEqual(["p", "rex", "kart", "cobalt"]);
+  it("keep the order the player dragged them into, whichever are ticked", () => {
+    const chips = [{ key: "p", pplus: true }, { key: "rex" }, { key: "kart" }, { key: "cobalt" }].map((item) => ({
+      item,
+    }));
+    const keys = (order: string[]) => inSavedOrder(chips, order).map((c) => c.item.key);
+    // Never dragged: the row's own order.
+    expect(keys([])).toEqual(["p", "rex", "kart", "cobalt"]);
+    expect(keys(["kart", "pplus", "cobalt", "rex"])).toEqual(["kart", "p", "cobalt", "rex"]);
+    // A chip the saved order does not have (a game new to the row) goes after the rest; a gone one is skipped.
+    expect(keys(["cobalt", "gone", "rex"])).toEqual(["cobalt", "rex", "p", "kart"]);
+    // Project+ keeps its place whichever item stands for it.
+    expect(chipOrderKey({ key: "game:pplus", pplus: true })).toBe("pplus");
+    expect(chipOrderKey({ key: "catalog:rex" })).toBe("catalog:rex");
   });
 
   it("are Project+, vBrawl, REX, Cobalt X and REX Raturdays in that order, whatever else is in the library", () => {

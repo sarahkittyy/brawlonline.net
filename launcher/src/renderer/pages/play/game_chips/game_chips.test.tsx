@@ -21,8 +21,10 @@ vi.mock("@/lib/hooks/use_online_game", () => ({
 
 const setTicked = vi.fn();
 vi.mock("@/lib/home_games/use_game_chips", () => ({
-  useGameChips: (pick: (s: { setTicked: typeof setTicked }) => unknown) => pick({ setTicked }),
-  tickedFirst: (chips: unknown[]) => chips,
+  useGameChips: (pick: (s: { setTicked: typeof setTicked; order: string[]; setOrder: () => void }) => unknown) =>
+    pick({ setTicked, order: [], setOrder: () => {} }),
+  inSavedOrder: (chips: unknown[]) => chips,
+  chipOrderKey: (item: { key: string }) => item.key,
   tickedAfter: (_keys: string[], ticked: string[]) => ticked,
 }));
 

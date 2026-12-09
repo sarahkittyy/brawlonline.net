@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { GameItem } from "@/pages/home/mods/game_items";
@@ -97,5 +97,68 @@ describe("GameChipsView", () => {
     cleanup();
     view({ folded: false, onFold });
     expect(queryByTestId("game-chips-fold")).toBeNull();
+  });
+
+  it("drags a chip to another place, the click that ends the drag not ticking it", () => {
+    const onReorder = vi.fn();
+    const cobalt = item("catalog:cobalt-x", "Cobalt X");
+    const { getByTestId, props } = view({
+      chips: [
+        { item: pplus, label: "Project+" },
+        { item: rex, label: "REX" },
+        { item: cobalt, label: "Cobalt X" },
+      ],
+      onReorder,
+    });
+    // (jsdom has no layout: each chip 100 px wide on one line, 10 px apart)
+    ["game:pplus", "catalog:rex", "catalog:cobalt-x"].forEach((key, i) => {
+      const el = getByTestId(`game-chip-${key}`);
+      Object.defineProperty(el, "offsetLeft", { value: 40 + i * 110 });
+      Object.defineProperty(el, "offsetWidth", { value: 100 });
+      Object.defineProperty(el, "offsetHeight", { value: 32 });
+    });
+    const pointer = (type: string, x: number) => {
+      const ev = new MouseEvent(type, { clientX: x, clientY: 10, bubbles: true });
+      Object.defineProperty(ev, "pointerId", { value: 1 });
+      return ev;
+    };
+    const chip = getByTestId("game-chip-game:pplus");
+    fireEvent.pointerDown(chip, { button: 0, pointerId: 1, clientX: 90, clientY: 10 });
+    // Over REX's left half: still before it; over Cobalt X's right half: after it.
+    act(() => void window.dispatchEvent(pointer("pointermove", 170)));
+    act(() => void window.dispatchEvent(pointer("pointermove", 340)));
+    const order = () =>
+      Array.from(getByTestId("game-chips").querySelectorAll("[data-chip]")).map((e) => e.getAttribute("data-chip"));
+    expect(order()).toEqual(["catalog:rex", "catalog:cobalt-x", "game:pplus"]);
+    act(() => void window.dispatchEvent(pointer("pointerup", 340)));
+    expect(onReorder).toHaveBeenCalledWith(["catalog:rex", "catalog:cobalt-x", "game:pplus"]);
+    fireEvent.click(chip);
+    expect(props.onTick).not.toHaveBeenCalled();
+    // A click alone still ticks.
+    fireEvent.pointerDown(chip, { button: 0, pointerId: 1, clientX: 90, clientY: 10 });
+    act(() => void window.dispatchEvent(pointer("pointerup", 90)));
+    fireEvent.click(chip);
+    expect(props.onTick).toHaveBeenCalledWith("game:pplus");
+  });
+
+  it("puts the chips back when Escape ends the drag", () => {
+    const onReorder = vi.fn();
+    const { getByTestId } = view({ onReorder });
+    ["game:pplus", "catalog:rex"].forEach((key, i) => {
+      const el = getByTestId(`game-chip-${key}`);
+      Object.defineProperty(el, "offsetLeft", { value: 40 + i * 110 });
+      Object.defineProperty(el, "offsetWidth", { value: 100 });
+      Object.defineProperty(el, "offsetHeight", { value: 32 });
+    });
+    const move = new MouseEvent("pointermove", { clientX: 200, clientY: 10 });
+    Object.defineProperty(move, "pointerId", { value: 1 });
+    fireEvent.pointerDown(getByTestId("game-chip-game:pplus"), { button: 0, pointerId: 1, clientX: 90, clientY: 10 });
+    act(() => void window.dispatchEvent(move));
+    act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    const order = Array.from(getByTestId("game-chips").querySelectorAll("[data-chip]")).map((e) =>
+      e.getAttribute("data-chip"),
+    );
+    expect(order).toEqual(["game:pplus", "catalog:rex"]);
+    expect(onReorder).not.toHaveBeenCalled();
   });
 });

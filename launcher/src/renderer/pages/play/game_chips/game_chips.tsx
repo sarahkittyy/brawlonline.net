@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { usePlay } from "@/lib/dolphin/use_play";
 import { installGame, removeGame, useGames } from "@/lib/games/use_games";
 import { onlineGameOf } from "@/lib/home_games/home_game";
-import { tickedAfter, tickedFirst, useGameChips } from "@/lib/home_games/use_game_chips";
+import { chipOrderKey, inSavedOrder, tickedAfter, useGameChips } from "@/lib/home_games/use_game_chips";
 import type { HomeGames } from "@/lib/home_games/use_home_games";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
@@ -30,15 +30,18 @@ const FOLDED_KEY = "HOME_GAMES_FOLDED";
  * with the "+" that opens the Games page for every other game. A click ticks or unticks a chip (one stays ticked); a
  * game not on this computer asks "Download?" first, and its download ticks its chip.
  * A right click: Play offline, and Delete locally (Remove for a game the player added), as the Games page's sidebar.
+ * The player drags the chips into the order they like (kept on this computer); ticking one does not move it.
  */
 export const GameChips = React.memo(function GameChips({ home }: { home: HomeGames }) {
   const setTicked = useGameChips((s) => s.setTicked);
+  const order = useGameChips((s) => s.order);
+  const setOrder = useGameChips((s) => s.setOrder);
   const navigate = useNavigate();
   const [folded, setFolded] = useLocalStorage(FOLDED_KEY, false);
   const downloads = useChipDownloads(home.library.items);
   const keys = home.chips.map((c) => c.item.key);
-  // The ticked chips lead the row (the + stays first).
-  const chips = useMemo(() => tickedFirst(home.chips, home.ticked), [home.chips, home.ticked]);
+  // In the order the player dragged them into (the + stays first); ticking one does not move it.
+  const chips = useMemo(() => inSavedOrder(home.chips, order), [home.chips, order]);
   const [menu, setMenu] = useState<ChipMenuAt | null>(null);
   const play = usePlay();
   const { game: online, setGame } = useOnlineGame();
@@ -86,6 +89,15 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
         folded={folded}
         onFold={setFolded}
         onTick={(key) => setTicked(tickedAfter(keys, home.ticked, key))}
+        onReorder={(next) => {
+          const byKey = new Map(chips.map((c) => [c.item.key, c.item]));
+          setOrder(
+            next
+              .map((k) => byKey.get(k))
+              .filter((i): i is GameItem => !!i)
+              .map(chipOrderKey),
+          );
+        }}
         onDownload={download}
         onChipMenu={(item, x, y) => setMenu({ item, x, y })}
         onOpenGames={() => navigate(OTHER_GAMES_PATH)}
