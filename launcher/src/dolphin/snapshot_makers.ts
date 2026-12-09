@@ -91,6 +91,25 @@ export async function contentStamp(file: string): Promise<string> {
   }
 }
 
+/**
+ * The order the makers go in: the games of the last search of several games first (a match there switches to one of
+ * them), and among those as among the rest the engine Play plays with first; otherwise as given. A new engine release
+ * makes every snapshot of it again, and a search started meanwhile stops the makers: the snapshot a switch needs should
+ * not wait behind one of a game the player doesn't search (board card, 2026-12-09: Cobalt's was made by the switch
+ * itself, behind REX Raturdays' makers that ran to their timeout).
+ */
+export function orderSnapshotTargets(
+  targets: SnapshotTarget[],
+  searched: readonly string[],
+  playsWith: SnapshotEngine,
+): SnapshotTarget[] {
+  const rank = (t: SnapshotTarget) => (searched.includes(t.key) ? 0 : 2) + (t.engine === playsWith ? 0 : 1);
+  return targets
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
+    .map(({ t }) => t);
+}
+
 /** The record's entry for a target: everything that went into its snapshot. */
 export async function targetStamp(target: SnapshotTarget, extra: string[]): Promise<string> {
   const parts = [target.engine, target.key, await fileStamp(target.card), await fileStamp(target.boot), ...extra];

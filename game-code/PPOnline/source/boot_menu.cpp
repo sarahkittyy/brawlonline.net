@@ -68,14 +68,27 @@ namespace BootMenu {
         return isPtr(name) ? (const char*)name : "";
     }
 
+    // Which boot to the Versus CSS the codes have (bootToCss).
+    enum BootToCss { BOOT_OWN = 0, BOOT_PPLUS = 1, BOOT_REX = 2 };
+
     // BootToCSS v5.4's last port check and its default case, as assembled into the codeset:
     //   blt LOOP_START; addi r4,r21,0x1B54 ("sqVsMelee"); li r5,0; b %END%
     // followed by the Start case: addi r4,r21,0x1C94 ("sqPrizeCheck"); li r5,0x14.
-    static bool bootToCssDefaultAt(u32 addr)
+    // REX's (REX 0.5 and REX Raturdays, NETBOOST.GCT: a C2 at 0x806DD5F8 of 15 lines) is an older
+    // one: its default case is the same sqVsMelee, followed by one held-button case of its own:
+    //   blt LOOP_START; addi r4,r21,0x1B54; li r5,0; b +0xC; addi r4,r20,-0x3F0; li r5,0
+    // and no Start case. Read as no BootToCSS (BOOT_OWN), REX's online boot stayed at its Versus
+    // CSS, where nothing online starts, and the launcher's hidden snapshot makers never saw the
+    // menus (board card, 2026-12-09).
+    static int bootToCssAt(u32 addr)
     {
         const u32* w = (const u32*)addr;
-        return w[0] == 0x41A0FF84 && w[1] == 0x38951B54 && w[2] == 0x38A00000 && w[3] == 0x48000038
-            && w[4] == 0x38951C94 && w[5] == 0x38A00014;
+        if (w[1] != 0x38951B54 || w[2] != 0x38A00000) return BOOT_OWN;
+        if (w[0] == 0x41A0FF84 && w[3] == 0x48000038 && w[4] == 0x38951C94 && w[5] == 0x38A00014)
+            return BOOT_PPLUS;
+        if (w[0] == 0x41A0FFAC && w[3] == 0x4800000C && w[4] == 0x3894FC10 && w[5] == 0x38A00000)
+            return BOOT_REX;
+        return BOOT_OWN;
     }
 
     // NETBOOST.GCT (Netplay Launcher) or BOOST.GCT (Offline Launcher), as loaded (62 KB in v3.2).
@@ -91,18 +104,18 @@ namespace BootMenu {
     static const u32 MAIN_CODESET_START = 0x80566528;
     static const u32 MAIN_CODESET_END = 0x80597800;
 
-    static bool pplusBootsToCss()
+    static int bootToCss()
     {
         static int s_found = -1;   // the codes are in place before sqBoot: look once
-        if (s_found >= 0) return s_found != 0;
-        s_found = 0;
+        if (s_found >= 0) return s_found;
+        s_found = BOOT_OWN;
         for (u32 addr = EXPANSION_CODESET_START; addr + 6 * 4 <= EXPANSION_CODESET_END && !s_found; addr += 4) {
-            if (bootToCssDefaultAt(addr)) s_found = 1;
+            s_found = bootToCssAt(addr);
         }
         for (u32 addr = MAIN_CODESET_START; addr + 6 * 4 <= MAIN_CODESET_END && !s_found; addr += 4) {
-            if (bootToCssDefaultAt(addr)) s_found = 1;
+            s_found = bootToCssAt(addr);
         }
-        return s_found != 0;
+        return s_found;
     }
 
     // What BootToCSS v5.4 passes from sqBoot: its default case (sqVsMelee, 0) and the cases of a
@@ -135,14 +148,16 @@ namespace BootMenu {
                 s_toOnline = false;   // not the way to the menus: leave it alone
             }
         } else if (PPON_OWN_BOOT && strcmp(currentSequence(), "sqBoot") == 0 && strcmp(name, "sqVsMelee") != 0
-                   && !pplusBootsToCss()) {
-            // A build without P+'s BootToCSS (REX) takes the game's own way from the boot to the
-            // title and the menus: the same title skip and ONLINE page on it. (PPON_OWN_BOOT,
-            // variant.h: only a plugin built for such a build takes this way.)
+                   && bootToCss() == BOOT_OWN) {
+            // A build without a BootToCSS takes the game's own way from the boot to the title and
+            // the menus: the same title skip and ONLINE page on it. (PPON_OWN_BOOT, variant.h: only
+            // a plugin built for such a build takes this way.)
             s_toOnline = true;
             note(1);
-        } else if (bootToCssCase(name, arg) && strcmp(currentSequence(), "sqBoot") == 0
-                   && pplusBootsToCss()) {
+        } else if (strcmp(currentSequence(), "sqBoot") == 0
+                   && (bootToCss() == BOOT_PPLUS ? bootToCssCase(name, arg) : bootToCss() == BOOT_REX)) {
+            // (REX's held-button case passes a sequence of its own: every case of its hook goes to
+            // the ONLINE page too.)
             if (strcmp(name, "sqVsMelee") != 0)
                 note(16);   // a held button's case
             // The game's own string, which the Start case passes (0x80701C94).

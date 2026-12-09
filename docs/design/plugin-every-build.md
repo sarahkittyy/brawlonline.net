@@ -56,7 +56,7 @@ that the code can't.
 
 | What the plugin does (P+) | Cobalt 1.34 | P+ Ex 1.8 | REX 0½ HF1 | Why / what it took | vBrawl V4 |
 |---|---|---|---|---|---|
-| Boot straight to the ONLINE page, no save prompt | yes | yes | yes | REX: its own launcher boots to its title; any `sqBoot` next sequence but `sqVsMelee` goes online (`PPON_OWN_BOOT`) | yes (its own launcher, as REX) |
+| Boot straight to the ONLINE page, no save prompt | yes | yes | yes | REX: its NETBOOST.GCT has an older BootToCSS of its own (default `sqVsMelee`, one held-button case, no Start case), taken as P+'s since 2026-12-09: every case of it goes online (boot_menu.cpp `BOOT_REX`; before, REX and Raturdays stayed at their Versus CSS); a build with no BootToCSS: any `sqBoot` next sequence but `sqVsMelee` goes online (`PPON_OWN_BOOT`) | yes (its own launcher, as REX) |
 | ONLINE / WITH FRIENDS / WITH ANYONE pages, WFC login faked, modes locked when logged out | yes | yes | yes | REX moved PLAY ONLINE off its main menu: put back (`restore_online.cpp`) | yes |
 | Connect-code keypad, recent codes | yes | yes | yes | REX's keypad font has ASCII `#`, not `＃` (`other_fonts.cpp`) | a code typed and connected (the Direct set) |
 | Direct 1v1 (sets, loser's pick) | yes | yes | yes | | game 1 in sync (section 5) |

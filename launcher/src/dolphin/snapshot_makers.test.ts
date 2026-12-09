@@ -4,7 +4,7 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { SnapshotTarget } from "./snapshot_makers";
-import { snapshotKeyFile, SnapshotMakers } from "./snapshot_makers";
+import { orderSnapshotTargets, snapshotKeyFile, SnapshotMakers } from "./snapshot_makers";
 
 const COBALT: SnapshotTarget = {
   engine: "dolphin",
@@ -92,5 +92,44 @@ describe("game switch snapshots made ahead", () => {
     await m.stop();
     expect(state.made).toEqual([COBALT.key]);
     expect(fs.existsSync(path.join(dir, "made.json"))).toBe(false);
+  });
+});
+
+describe("the order snapshots are made in", () => {
+  const t = (engine: "dolphin" | "emissary", key: string): SnapshotTarget => ({
+    engine,
+    key,
+    name: key,
+    card: "",
+    boot: "",
+  });
+  const ids = (ts: SnapshotTarget[]) => ts.map((x) => `${x.engine}/${x.key}`);
+
+  it("makes the last search's games first, the engine Play plays with first among them", () => {
+    const targets = [
+      t("dolphin", "Project+"),
+      t("emissary", "Project+"),
+      t("dolphin", "rex_"),
+      t("emissary", "rex_"),
+      t("dolphin", "Cobalt"),
+      t("emissary", "Cobalt"),
+      t("dolphin", "vBrawl"),
+      t("emissary", "vBrawl"),
+    ];
+    expect(ids(orderSnapshotTargets(targets, ["Project+", "vBrawl", "Cobalt"], "emissary"))).toEqual([
+      "emissary/Project+",
+      "emissary/Cobalt",
+      "emissary/vBrawl",
+      "dolphin/Project+",
+      "dolphin/Cobalt",
+      "dolphin/vBrawl",
+      "emissary/rex_",
+      "dolphin/rex_",
+    ]);
+  });
+
+  it("keeps the given order with no search and Dolphin playing", () => {
+    const targets = [t("dolphin", "Project+"), t("dolphin", "rex_"), t("dolphin", "Cobalt")];
+    expect(ids(orderSnapshotTargets(targets, [], "dolphin"))).toEqual(ids(targets));
   });
 });

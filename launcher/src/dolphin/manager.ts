@@ -153,6 +153,7 @@ import {
   contentStamp,
   fileStamp,
   folderStamp,
+  orderSnapshotTargets,
   SNAPSHOT_MAKER_TIMEOUT_MS,
   snapshotKeyFile,
   SnapshotMakers,
@@ -1909,7 +1910,7 @@ export class DolphinManager {
       };
       log.info(`EmissaryRecomp asks for a game switch snapshot of ${target.name}`);
       const started = Date.now();
-      const made = await this._makeEmissarySnapshot(target, abort.signal);
+      const made = await this._makeEmissarySnapshot(target, abort.signal, true);
       log.info(
         made
           ? `The game switch snapshot of ${target.name} was made in ${Date.now() - started} ms`
@@ -1973,7 +1974,18 @@ export class DolphinManager {
         log.info(`No game switch snapshot of ${id}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    return targets;
+    return orderSnapshotTargets(targets, await this._lastSearchKeys(), recomp ? "emissary" : "dolphin");
+  }
+
+  /** The build keys of the last search of several games (search-games.json): the games likeliest to be switched to. */
+  private async _lastSearchKeys(): Promise<string[]> {
+    try {
+      const file = path.join(this.netplayOnlineDir(), "search-games.json");
+      const v = JSON.parse(await fs.promises.readFile(file, "utf8")) as { games?: { key?: unknown }[] };
+      return (v.games ?? []).map((g) => g.key).filter((k): k is string => typeof k === "string");
+    } catch {
+      return [];
+    }
   }
 
   /** What else goes into a snapshot: the engine, its settings and the Brawl save. */
@@ -2102,8 +2114,12 @@ export class DolphinManager {
    * Online/user.json: signed out). It boots `target`, keeps the snapshot at its menus and quits (core GameSwitchKept's
    * maker, BRAWL_ONLINE_SNAPSHOT_MAKER: the fingerprint names the player's save); the snapshot moves into the player's
    * folder. Ahead (SnapshotMakers) or while the player's EmissaryRecomp holds its card for it (_snapshotRequest).
+   * Ahead it runs below normal priority, so it never slows the PC down; with the player `waiting` on it, at normal
+   * priority (it then raises itself above normal, as the game does), so that whatever else keeps the PC busy does
+   * not starve it. On staging (board card, 2026-12-09) a Cobalt switch waited 22 s for a 3.5 s maker run, 18 s of it
+   * before the maker's first line, on a PC busy with other work.
    */
-  private async _makeEmissarySnapshot(target: SnapshotTarget, signal: AbortSignal): Promise<boolean> {
+  private async _makeEmissarySnapshot(target: SnapshotTarget, signal: AbortSignal, waiting = false): Promise<boolean> {
     const emissary = this.emissary?.();
     if (!emissary) {
       return false;
@@ -2172,7 +2188,7 @@ export class DolphinManager {
         windowsHide: true,
       });
       try {
-        if (child.pid) {
+        if (child.pid && !waiting) {
           os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
         }
       } catch {
