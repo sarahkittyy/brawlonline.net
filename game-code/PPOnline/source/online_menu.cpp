@@ -1683,6 +1683,11 @@ namespace OnlineMenu {
                 setStatus(buf, false);
             } else if (selectedChar() < 0) {
                 setStatus("Select your character", false);
+            } else if (s.paired) {
+                // A search's match held here (a launcher search's, or one found in another game and
+                // switched to): the search is on, START takes this character to it (board card,
+                // 2026-12-08; docs/design/game-switch.md §4.3).
+                setStatus("Searching... Press START", false);
             } else {
                 setStatus(usesCode() ? "Press START to enter code" : "Press START to search", false);
             }

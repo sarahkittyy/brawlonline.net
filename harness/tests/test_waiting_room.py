@@ -322,6 +322,8 @@ def test_launcher_paired_unranked_search_waits_on_the_css(backend: OnlineBackend
         ppom.allow_test_rules(g.c)
 
     pick(a)
+    a.steps("wait 30")
+    a.shot("00-paired-searching-press-start")   # "Searching... Press START": the match is held here
     n = a.finds()
     a.press_until("START", lambda: a.finds() > n, "FIND_OPPONENT")
     _find_logged(a, 1, "")
