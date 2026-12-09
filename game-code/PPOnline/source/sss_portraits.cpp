@@ -51,6 +51,7 @@
 #include "online_menu.h"
 #include "ppom.h"
 #include "sss_cursors.h"
+#include "sss_strike_hint.h"
 #include "sss_portraits.h"
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -658,6 +659,7 @@ namespace SssPortraits {
     static void* hkTaskDtor(u8* task, int flags)
     {
         SssCursors::taskGone(task);
+        SssStrikeHint::taskGone(task);
         if (task && task == s_task) {
             deleteCards();
             freeAll();

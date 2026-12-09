@@ -27,6 +27,7 @@
 #include "netmenu.h"
 #include "ppom.h"
 #include "sss_cursors.h"
+#include "sss_strike_hint.h"
 #include "sss_portraits.h"
 #include "stage_legal.h"
 
@@ -151,6 +152,7 @@ namespace Online {
         StageLegal::tick();
         SssPortraits::tick();
         SssCursors::tick();
+        SssStrikeHint::tick();
         Rpc::tick();
         Potato::tick();
     }

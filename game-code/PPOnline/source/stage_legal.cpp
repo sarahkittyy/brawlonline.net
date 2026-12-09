@@ -150,6 +150,20 @@ namespace StageLegal {
         return (PPOM::g_block.debug.cfg & PPOM::CFG_SSS_LEGAL) != 0 || ranked() != NULL || roomPick() == ROOM_LIST;
     }
 
+    // X strikes a stage: a set's strike step (Ranked's, a room set's; X out of turn is refused, as
+    // the step's line says), or, where this file restricts nothing, P+'s own striking, which runs
+    // while gfSceneManager +0x284 is 1 (Versus; an online stage select opens with 0). On a room
+    // loser's list the stages off it are struck and X does nothing.
+    bool xStrikes()
+    {
+        if (active()) {
+            const PPOM::GameStep* st = ranked();
+            return st && st->active && st->type == PPOM::STEP_STRIKE;
+        }
+        u32 mgr = *(u32*)0x805A0060;
+        return mgr >= 0x80000000 && mgr < 0x81800000 && *(int*)(mgr + 0x284) == 1;
+    }
+
     // The stage select's message object: created by sel_stage+0xC38 (43 windows); window 0 is its
     // rule line ("4 VERSUS"), printed by sel_stage+0x635C.
     static MuMsg* s_sssMsg = NULL;

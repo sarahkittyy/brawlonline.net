@@ -180,6 +180,8 @@ room_css.o room_rules.o room_play.o rules_button.o: CXXFLAGS += -Oz
 # no longer loaded (test_online_big_costumes.py). Not stage_switch.o then: at -Oz its cursor frame's
 # place came out wrong (test_room_stage_switch.py; below).
 sss_cursors.o sss_portraits.o labels.o: CXXFLAGS += -Oz
+# P+'s "(X) STRIKE" on a stage select without P+'s legend (2026-12-08): the same.
+sss_strike_hint.o: CXXFLAGS += -Oz
 # Potato mode (2026-11-01): -Oz from the start, for the same heap room.
 potato.o: CXXFLAGS += -Oz
 # Any screen shape (2026-11-13): the same.
