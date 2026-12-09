@@ -990,6 +990,10 @@ TEST(PeerData, ReplayCodeMenuLinesByKind)
   EXPECT_EQ(ClassifyReplayCodeMenuLine("Code Menu Activation:  ", false), L::Ours);
   EXPECT_EQ(ClassifyReplayCodeMenuLine("Player 2:  ", true), L::Recorded);
   EXPECT_EQ(ClassifyReplayCodeMenuLine("Player 2:  ", false), L::Compared);
+  // vBrawl's and Cobalt's Volume Ratio, the save's sound setting: the player's own.
+  EXPECT_TRUE(CodeMenuLineIsLocal("Volume Ratio:  "));
+  EXPECT_FALSE(CodeMenuLineIsLocal("Hitstun Multiplier:  "));
+  EXPECT_EQ(ClassifyReplayCodeMenuLine("Volume Ratio:  ", false), L::Ours);
   // Gameplay, the debug displays and everything not known to stay out of the match: compared.
   for (const char* text : {"Hitstun Multiplier:  ", "Automatic L-Cancelling:  ", "Alternate Stages:  ",
                            "Debug Mode:  ", "Save Previous Replay:  ", "Autosave:  ", "HUD:  "})

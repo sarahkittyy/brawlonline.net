@@ -402,13 +402,26 @@ std::vector<std::string> SetupKeyDiff(const std::vector<u8>& mine, const std::ve
 // each player's handicap), the hazard bit and the item switch. nullopt for a shorter key.
 std::optional<size_t> SetupKeyCodeMenuAt(const std::vector<u8>& key);
 
+// A Code Menu value line that holds this machine's own setting, which the game's codes copy into it
+// on their own, so the plugin's default does not stay in it online. vBrawl's and Cobalt's "Volume
+// Ratio" is Brawl's sound setting from the player's save: their code at 0x801CAD70 writes 100 minus
+// the save's byte into the line whenever the Code Menu is closed, and reads the line only to set the
+// sound when it is open. In a setup key such a line's value is LOCAL_CODE_MENU_KEY_VALUE, so two
+// players whose saves differ still play.
+bool CodeMenuLineIsLocal(std::string_view text);
+// 50.0f: what a save with Brawl's default sound setting puts in Volume Ratio (100 - 50), and so what
+// a build from before CodeMenuLineIsLocal sends for a player who never changed it: such a build
+// still plays this one.
+constexpr u32 LOCAL_CODE_MENU_KEY_VALUE = 0x42480000;
+
 // A replay's Code Menu value lines (docs/design/replays.md §6.1 step 7): what the barrier does with one
 // whose value differs from the recording's. The recorder's machine had the lines its plugin wrote
 // (an older plugin wrote other values: Autosave Replays ON before 2026-10-18).
 enum class ReplayCodeMenuLine : u8
 {
   Compared,  // read by P+'s codes in the match: must be the recording's, as between live peers
-  Ours,      // never read in the match (P+'s replay autosave, the menu's activation): ours kept
+  Ours,      // never read in the match (P+'s replay autosave, the menu's activation, a
+             // CodeMenuLineIsLocal line): ours kept
   Recorded,  // only drawn (the slot colours): the recording's, written in before the match loads
 };
 // `slot_colour`: the line is one of the four the slot colour pointers (0x804E02F4) point at.

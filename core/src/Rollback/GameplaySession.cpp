@@ -1243,7 +1243,15 @@ void AppendCodeMenuValues(const Guest& g, std::vector<u8>& key)
 {
   for (const auto& line : CodeMenuValueLines(g))
   {
-    if (const u8* v = g.Ptr(line.addr + CODE_MENU_VALUE, 4))
+    // A line the game fills from this machine's own save (vBrawl's and Cobalt's Volume Ratio):
+    // its place in the key kept, its value not compared.
+    if (PeerData::CodeMenuLineIsLocal(line.text))
+    {
+      constexpr u32 v = PeerData::LOCAL_CODE_MENU_KEY_VALUE;
+      for (int shift = 24; shift >= 0; shift -= 8)
+        key.push_back(static_cast<u8>((v >> shift) & 0xFF));
+    }
+    else if (const u8* v = g.Ptr(line.addr + CODE_MENU_VALUE, 4))
       key.insert(key.end(), v, v + 4);
   }
 }
