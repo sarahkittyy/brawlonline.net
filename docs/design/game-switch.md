@@ -72,8 +72,9 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 
 1. Several games are ticked; the game picked in Play's Launch menu is the training game (the menu's footnote says
    so). Play unranked / Play ranked opens Dolphin on the training game's Unranked or Ranked character select, or
-   switches the open Dolphin to it first. On that character select the rating box reads WAITING / ROOM on two lines
-   (each game has its own rating) and the header names the mode and the games.
+   switches the open Dolphin to it first. On that character select the rating box reads RANKED / QUEUE (or UNRANKED /
+   QUEUE) on two lines (each game has its own rating; WAITING / ROOM until board card 2026-12-09) and the header
+   names the mode and the games.
 2. START: the Online Training room, its banner naming the mode and the games. The launcher's queue box mirrors the
    game's search (mode, time, games); holding START cancels it in every game, as does the launcher's cancel.
 3. Found in the training game: the match starts as today, with the character trained with (Ranked's game 1
@@ -218,8 +219,8 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 
 ### 4.5 Plugin
 
-- WAITING / ROOM in the rating box; the mode and games in the header and the training room's banner; the
-  character placed after a switch; the games toggle (4.6).
+- RANKED / QUEUE (UNRANKED / QUEUE) in the rating box; the mode and games in the header and the training room's
+  banner; the character placed after a switch; the games toggle (4.6).
 
 ### 4.6 Which games a search from the game's own menus covers (decided 2026-12-08)
 
@@ -236,8 +237,8 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   - PPOM `CMD_SEARCH_GAMES` (0xD4): the plugin asks once a second on the Unranked / Ranked character select (not a
     room's, a replay's or a paired search's); the answer is the count, `onlyThis`, this game's name and all names.
     A Dolphin before it answers "unsupported": nothing shows.
-  - With more than one game: WAITING / ROOM in the own window (where Ranked shows the rating), the games line
-    ("Ranked: Project+, Cobalt X, REX"; none with this game only, as the waiting room's banner then names no game)
+  - With more than one game: RANKED / QUEUE or UNRANKED / QUEUE in the own window (where Ranked shows the rating),
+    the games line ("Ranked: Project+, Cobalt X, REX"; none with this game only, as the waiting room's banner then names no game)
     under Brawl's READY TO FIGHT banner, centred over the other players' cards (P2-P4) and clear of P1's, smaller
     when the list is long (2026-12-08: five games ran behind P1's card); on a build whose room lines are a column
     (Cobalt, vBrawl: `layout.cssText`) the games are that column instead, "Unranked:" and one game a line, in the
@@ -245,15 +246,17 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     button where a room's PUBLIC is (rules_button.cpp, a copy of ITEM: "3 GAMES" / "1 GAME"). A press sends
     SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Once the
     search has found its opponent (connecting or connected: Ranked's set steps, Unranked's game) the button, the
-    games line and WAITING / ROOM are gone, since that character select is for a match in this game (board card,
+    games line and RANKED / QUEUE are gone, since that character select is for a match in this game (board card,
     2026-12-09: the button covered Ranked game 1's "Opponent: <name> - Press START (29)"). Not on a CSS
-    without Brawl's online art (REX's word buttons): no games button there yet.
+    without Brawl's online art (REX's word buttons): no games button there yet. vBrawl's label art is IA4 (vanilla
+    Brawl's), not P+'s CMPR: until board card 2026-12-09 no copy was made of it, so vBrawl had no games button (nor
+    RULES or SIT OUT in its rooms); its word is now drawn into the IA4 copy (Labels::renderInBox).
   - `get-ticket-resp` `playIn` ends the search with "Opponent found in <game>" until the switch is built.
   - The waiting room's banner keeps the one-game line's letter width however many games it names (board card,
     2026-12-08: five games made it narrow). Brawl fits the line into its box, so a longer line gets a wider box
     and a wider model, its scroll slowed to Brawl's speed and still starting and ending off screen
     (training_room.cpp fitBanner).
-  - `g_gamesLook` (online_menu.cpp): WAITING / ROOM's scale and nudge, the line's place and scale, so tests can try
+  - `g_gamesLook` (online_menu.cpp): RANKED / QUEUE's scale and nudge, the line's place and scale, so tests can try
     looks without a build. Test: harness/tests/test_search_games.py (screenshots in
     run/artifacts/game-bridge/search-games/).
 

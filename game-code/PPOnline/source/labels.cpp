@@ -463,10 +463,13 @@ namespace Labels {
         } else if (fmt == 2) {
             // IA4, 8x4 blocks, a texel a byte {alpha 4, intensity 4}: white letters, a black rim
             // (P+'s switch labels, MenMainSwitch11Panel "TOGGLE PAGE"); dark: black letters on a
-            // white rim, as RGB5A3's (vanilla Brawl's WITH ANYONE buttons, "Basic Brawl").
+            // white rim, as RGB5A3's (vanilla Brawl's WITH ANYONE buttons, "Basic Brawl"). In a box
+            // (vanilla Brawl's and vBrawl's CSS buttons, MenSelchrWifi00Button11: a dark border
+            // around clear texels and the word) only the box is drawn, clear around the letters.
             grow(buf, rimBuf, mw, mh, rim);
             for (int y = 0; y < h; y++) {
                 for (int x = 0; x < w; x++) {
+                    if (boxOnly && (x < x0 || y < y0 || x >= x1 || y >= y1)) continue;
                     int m = mask.at(x, y), o = rimMask.at(x, y) * 2;
                     if (o > 255) o = 255;
                     int a = m > o ? m : o;

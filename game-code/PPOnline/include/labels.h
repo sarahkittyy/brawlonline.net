@@ -8,10 +8,11 @@ namespace Labels {
     // (vanilla Brawl's own IA4 button labels, vBrawl's menus, are black); I4: white letters.
     // False if the texture or the font is not there.
     bool render(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool darkIA4 = false);
-    // CMPR only: the label inside the box (4-texel aligned), the texture's own art around it
-    // kept; white letters with a black outline (Brawl's button labels, e.g. the CSS's ITEM). The
-    // texel columns just left and right of the box lose the game's own word there (its bright
-    // texels go dark: the ends of the CSS's "STAGE" stood out as white dashes). `pixel`: the word
+    // CMPR or IA4: the label inside the box (CMPR: 4-texel aligned), the texture's own art around
+    // it kept; white letters with a black outline (Brawl's button labels, e.g. the CSS's ITEM: P+'s
+    // are CMPR, vanilla Brawl's and vBrawl's IA4, clear around the letters). CMPR: the texel
+    // columns just left and right of the box lose the game's own word there (its bright texels go
+    // dark: the ends of the CSS's "STAGE" stood out as white dashes). `pixel`: the word
     // in pixel letters drawn by hand (11 texels tall, as the game's own "STAGE"), for a word too
     // long for the font at this size (RANDOM); false if one of its letters has none.
     bool renderInBox(u8* tex0, const char* text, int x0, int y0, int x1, int y1, int rim, bool pixel = false);

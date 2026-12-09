@@ -1975,7 +1975,7 @@ namespace OnlineMenu {
     static bool severalGames() { return queueCss() && s.gamesCount > 1 && !s.gamesOnly; }
     // The search has found its opponent (a Ranked set's steps, an Unranked game being set up): the
     // character select is for the match in this game, so the games button, the games line and
-    // WAITING / ROOM are gone (board card, 2026-12-09: the button covered Ranked game 1's
+    // RANKED / QUEUE are gone (board card, 2026-12-09: the button covered Ranked game 1's
     // "Opponent: <name> - Press START (29)" in the bar).
     static bool searchMatched() { return s.phase == PH_CONNECTING || s.phase == PH_CONNECTED; }
     static const char* ownText()
@@ -1998,14 +1998,15 @@ namespace OnlineMenu {
             return s.ownCode;
         }
         if (usesCode()) return s.ownCode;
-        // A search of several games: no one rating (each game has its own), and the search waits
-        // in the waiting room (docs/design/game-switch.md §4.1).
-        if (severalGames() && !searchMatched()) return "WAITING\nROOM";
+        // A search of several games: no one rating (each game has its own), the mode's queue
+        // (docs/design/game-switch.md §4.1; WAITING / ROOM until board card 2026-12-09).
+        if (severalGames() && !searchMatched())
+            return s.mode == PPOM::MODE_RANKED ? "RANKED\nQUEUE" : "UNRANKED\nQUEUE";
         if (s.mode == PPOM::MODE_RANKED) return s.rankText;
         return "";
     }
     static void printCssStatus();
-    // How WAITING / ROOM sits in the own window (its scale, from the window's own, and a nudge
+    // How RANKED / QUEUE sits in the own window (its scale, from the window's own, and a nudge
     // down), and the games line (how far below the room's ruleset line, under Brawl's READY TO
     // FIGHT banner, which covers that one as soon as a character is placed; its scale). A table so
     // that tests can try other values without a build (harness/tests/test_search_games.py).
@@ -2015,7 +2016,7 @@ namespace OnlineMenu {
     extern "C" float g_gamesLook[5] = {0.5f, 3.0f, 70.0f, 0.6f, 56.0f};
     static float s_ownBaseScale = 0.0f;
     static float s_ownLook[2] = {0.0f, 0.0f};
-    // The own window's scale and place for `text`: WAITING / ROOM's two lines smaller.
+    // The own window's scale and place for `text`: RANKED / QUEUE's two lines smaller.
     static bool ownLook(WindowSetting* ws, const char* text)
     {
         bool two = false;

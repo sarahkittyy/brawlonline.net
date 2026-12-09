@@ -160,13 +160,46 @@ namespace {
     // the game's font, as room_css.cpp's PUBLIC / FFA); in the grey ones the letters' white is
     // made grey (CMPR: inside the box every 4x4 sub-block is c0 black, c1 white, in 3-colour mode;
     // a grey c1 keeps that mode).
+    // ITEM's label is CMPR on P+ (and REX's, ButtonArt's from the disc made CMPR), IA4 on vBrawl
+    // (vanilla Brawl's own: its letters' outline reaches texel 44, so one more column is cleared;
+    // board card, 2026-12-09: no games button on vBrawl's Unranked / Ranked CSS, nor RULES or SIT
+    // OUT in its rooms). A label of another format is not copied: no button.
+    const u32 FMT_IA4 = 2, FMT_CMPR = 14;
     const int BOX[4] = {4, 4, 44, 20};
+    const int BOX_IA4[4] = {4, 4, 45, 20};
     const u16 GREY_565 = 0x8C51;   // (140, 138, 140)
+    const int GREY_I4 = 9;         // IA4's intensity for the letters' white (9/15: 153)
+
+    const int* box(const u8* tex) { return *(u32*)(tex + 0x20) == FMT_IA4 ? BOX_IA4 : BOX; }
+
+    // The image's bytes (whole blocks: CMPR 8x8, IA4 8x4), 0 for another format.
+    u32 imageBytes(const u8* tex)
+    {
+        int w = *(u16*)(tex + 0x1C), h = *(u16*)(tex + 0x1E);
+        u32 fmt = *(u32*)(tex + 0x20);
+        if (fmt == FMT_CMPR) return (u32)(((w + 7) / 8) * ((h + 7) / 8) * 32);
+        if (fmt == FMT_IA4) return (u32)(((w + 7) / 8) * ((h + 3) / 4) * 32);
+        return 0;
+    }
 
     void greyLetters(u8* tex)
     {
         int w = *(u16*)(tex + 0x1C), h = *(u16*)(tex + 0x1E);
         u8* data = tex + *(u32*)(tex + 0x10);
+        if (*(u32*)(tex + 0x20) == FMT_IA4) {
+            // A texel a byte {alpha 4, intensity 4}: the letters' white (and their edges) scaled
+            // to the grey, their black outline kept.
+            const int* bx = BOX_IA4;
+            int bpr = (w + 7) / 8;
+            for (int y = bx[1]; y < bx[3] && y < h; y++) {
+                for (int x = bx[0]; x < bx[2] && x < w; x++) {
+                    u8* t = data + ((y >> 2) * bpr + (x >> 3)) * 32 + (y & 3) * 8 + (x & 7);
+                    *t = (u8)((*t & 0xF0) | ((*t & 0x0F) * GREY_I4 / 15));
+                }
+            }
+            DCFlushRange(data, imageBytes(tex));
+            return;
+        }
         int bpr = (w + 7) / 8, bpc = (h + 7) / 8;
         for (int by = 0; by < bpc; by++) {
             for (int bx = 0; bx < bpr; bx++) {
@@ -184,16 +217,17 @@ namespace {
     bool makeLabels(Button& b, u8* mdl)
     {
         u8* cur = Labels::boundTexture(mdl, LABEL_TEX);
-        if (!cur || *(u32*)(cur + 0x20) != 14 || *(u32*)(cur + 0x10) != 0x40) return false;   // CMPR
-        int w = *(u16*)(cur + 0x1C), h = *(u16*)(cur + 0x1E);
-        u32 bytes = (u32)(((w + 7) / 8) * ((h + 7) / 8) * 32);
+        if (!cur || *(u32*)(cur + 0x10) != 0x40) return false;
+        u32 bytes = imageBytes(cur);   // (CMPR or IA4)
+        if (!bytes) return false;
+        const int* bx = box(cur);
         for (int st = 0; st < 2; st++) {
             for (int k = 0; k < 2; k++) {
                 if (b.label[st][k]) continue;
                 b.label[st][k] = Labels::copyBlock(0x40 + bytes);
                 if (!b.label[st][k]) return false;
                 memcpy(b.label[st][k], cur, 0x40 + bytes);
-                Labels::renderInBox(b.label[st][k], b.words[st], BOX[0], BOX[1], BOX[2], BOX[3], 1);
+                Labels::renderInBox(b.label[st][k], b.words[st], bx[0], bx[1], bx[2], bx[3], 1);
                 if (k == 1) greyLetters(b.label[st][k]);
             }
         }
