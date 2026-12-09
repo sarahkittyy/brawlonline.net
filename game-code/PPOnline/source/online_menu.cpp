@@ -394,6 +394,14 @@ namespace OnlineMenu {
         void* snd = *(void**)0x805A01D0;   // g_sndSystem
         if (snd) ((PlaySEFn)0x800742b0)(snd, id, -1, 0, 0, -1);
     }
+    // A paired Play (a game switch's, docs/design/game-switch.md §4.8; a launcher search's) plays the
+    // big confirm sound as the game takes it, at its menus: the engine hands a switch's at once after
+    // the switch, and its card's picture slams then. The game's own sound, from its own card, over
+    // the start of its own music.
+    static void pairedChime()
+    {
+        if (s.paired) playSE(SE_FIXED_L);
+    }
 
     // ----------------------------------------------------------------------------------------
     // CSS objects
@@ -4389,11 +4397,6 @@ namespace OnlineMenu {
         roomButtons(in, host);
     }
 
-    // A paired Play (a game switch's, docs/design/game-switch.md §4.8; a launcher search's) plays
-    // the big confirm sound as its character select comes up: the engine's switch card lands the
-    // game's picture on its banner then. The game's own sound, from its own card.
-    static bool s_pairedChime = false;
-
     // LOCAL.screen (rooms-game-interface.md §2): where the game is, for the launcher's joins.
     static u32 s_jumpFrame = 0;     // the last frame a menu page we can jump from ran
     static u8* s_jumpPage = NULL;
@@ -4410,10 +4413,6 @@ namespace OnlineMenu {
         } else if (g_onlineCss && s.mode >= 0 && strcmp(scene, "scSelctCharacter") == 0) {
             if (roomCss()) screen = PPOM::SCREEN_ROOM;
             else screen = s.phase == PH_IDLE ? PPOM::SCREEN_ONLINE_CSS : PPOM::SCREEN_ONLINE_BUSY;
-            if (s_pairedChime && screen != PPOM::SCREEN_ROOM) {
-                s_pairedChime = false;
-                playSE(SE_FIXED_L);
-            }
         } else if (g_onlineCss && s.mode >= 0) {
             screen = PPOM::SCREEN_ONLINE_BUSY;   // the online stage select, the loading screens
         } else if (strncmp(scene, "sc", 2) == 0) {
@@ -4714,7 +4713,7 @@ namespace OnlineMenu {
             if (!decideOnlineCss()) return;
             enterLauncherMode(mode);
             s.paired = queue >= 0 && launcherPaired();
-            s_pairedChime = s.paired;
+            pairedChime();
             s_switchKind = queue >= 0 ? launcherKind() : -1;
             s_directSeen = j;
             s_jumpPage = NULL;
@@ -4730,14 +4729,14 @@ namespace OnlineMenu {
             if (s.mode == mode && !room && mode != PPOM::MODE_TWOS) {
                 if (mode == PPOM::MODE_DIRECT) presetCode();   // already on Direct's CSS: only the code changes
                 s.paired = queue >= 0 && launcherPaired();
-                s_pairedChime = s.paired;
+                pairedChime();
                 s_switchKind = queue >= 0 ? launcherKind() : -1;
                 return;
             }
             // A room's CSS: Dolphin has left the room; its panels go with the CSS built again.
             enterLauncherMode(mode);
             s.paired = queue >= 0 && launcherPaired();
-            s_pairedChime = s.paired;
+            pairedChime();
             s_switchKind = queue >= 0 ? launcherKind() : -1;
             if (room && mode != PPOM::MODE_TWOS) RoomCss::releaseRecords();
             if (mode == PPOM::MODE_TWOS) s.roomReload = true;   // the party's panels

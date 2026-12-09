@@ -34,7 +34,7 @@ constexpr auto CARD_OUT = std::chrono::milliseconds(CARD_OUT_MS);
 constexpr auto CARD_HOLD_MAX = std::chrono::seconds(4);   // after the switch, at most
 // On the new character select this long before the card leaves: Brawl builds the screen over its
 // first frames (a grey, half-drawn picture the leaving banner showed).
-constexpr auto CARD_CSS_SETTLE = std::chrono::milliseconds(500);
+constexpr auto CARD_CSS_SETTLE = std::chrono::milliseconds(350);
 
 std::mutex s_mutex;
 std::map<std::string, int> s_menus_seen;   // (under s_mutex) AtMenus calls in a row, by key
@@ -52,6 +52,8 @@ bool s_card_reboot = false;   // Rebooting: held until the new boot's online CSS
 bool s_card_booted = false;   // that boot has started (OnBoot)
 bool s_card_css_set = false;  // the new game was seen on its character select, since s_card_css
 Clock::time_point s_card_css;
+bool s_card_landed_set = false;  // the new game was handed its paired Play (Landed), since s_card_landed
+Clock::time_point s_card_landed;
 
 std::string Safe(const std::string& text)
 {
@@ -202,6 +204,7 @@ void BeginCard(const std::string& name)
   s_card_reboot = false;
   s_card_booted = false;
   s_card_css_set = false;
+  s_card_landed_set = false;
 }
 
 void Rebooting()
@@ -219,6 +222,21 @@ void OnBoot()
   std::lock_guard lk(s_card_mutex);
   if (s_card_reboot)
     s_card_booted = true;
+}
+
+void Landed()
+{
+  std::lock_guard lk(s_card_mutex);
+  if (s_card_name.empty() || !s_card_switched_set || s_card_landed_set)
+    return;
+  s_card_landed_set = true;
+  s_card_landed = Clock::now();
+}
+
+bool HasLanded()
+{
+  std::lock_guard lk(s_card_mutex);
+  return s_card_landed_set;
 }
 
 void Switched()
@@ -290,7 +308,10 @@ Card GetCard()
   card.held = std::chrono::duration<float>(now - s_card_start).count();
   card.in = std::min(1.0f, std::chrono::duration<float>(now - s_card_start) / std::chrono::duration<float>(CARD_IN));
   card.alpha = card.in;
-  if (s_card_css_set)
+  // (The CSS when no Landed came: a Play the game took some other way.)
+  if (s_card_landed_set)
+    card.landed = std::chrono::duration<float>(now - s_card_landed).count();
+  else if (s_card_css_set)
     card.landed = std::chrono::duration<float>(now - s_card_css).count();
   if (s_card_released)
   {

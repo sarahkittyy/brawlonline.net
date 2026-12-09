@@ -83,6 +83,11 @@ bool RebootHolding();
 // still stopping. Rooms holds the switch's own Play (QueueSelf) meanwhile: the old game's screen
 // (its search's) would refuse it as busy. Any thread.
 bool RebootBeforeBoot();
+// The new game was handed the switch's own paired Play (Rooms, at once after the switch: the game
+// is at its menus): its plugin plays the confirm sound as it takes it, and the card's picture
+// slams then (Card::landed). Once per card. Any thread but under no Rooms lock.
+void Landed();
+bool HasLanded();
 struct Card
 {
   float alpha = 0.0f;  // 0 none .. 1 opaque (in, then 1 - out)
@@ -93,8 +98,8 @@ struct Card
   float in = 0.0f;          // 0 .. 1: its way in (CARD_IN_MS)
   float out = 0.0f;         // 0 .. 1: its way out once released (CARD_OUT_MS); 0 before
   float held = 0.0f;        // seconds since BeginCard
-  // Seconds since the new game showed its online character select (the picture slams then, as
-  // that game's plugin plays its confirm sound); < 0 not yet.
+  // Seconds since the new game was handed its paired Play (Landed: the picture slams then, as that
+  // game's plugin plays its confirm sound), else since it showed its online CSS; < 0 not yet.
   float landed = -1.0f;
 };
 Card GetCard();

@@ -205,10 +205,20 @@ bool SwitchToKept(Core::System& system, const std::string& key, const std::strin
   State::WaitForPendingSaves();
   Online::GameSwitchKept::BeforeLoad(key);
   Online::GameSwitchKept::BeginCard(name);
-  std::this_thread::sleep_for(std::chrono::milliseconds(Online::GameSwitchKept::CARD_IN_MS));
+  // The snapshot is read while the card comes in, so the switch is only its load as the card
+  // stops: the new game takes its Play (and plays its confirm sound) right after. The load starts
+  // when the card is 99% in (its last 30 ms ease the last ~15 px, which the load's freeze hides).
+  const auto card_in = std::chrono::steady_clock::now() +
+                       std::chrono::milliseconds(Online::GameSwitchKept::CARD_IN_MS - 30);
+  std::string prepare_error;
+  if (!Prepare(sav, &prepare_error))
+    WARN_LOG_FMT(CORE, "GameSwitch: {}", prepare_error);
+  std::this_thread::sleep_until(card_in);
   Timings t;
   std::string error;
-  if (!Switch(system, card, sav, boot, &t, &error))
+  const bool switched = Switch(system, card, sav, boot, &t, &error);
+  Forget();   // (the read snapshot, ~100 MB)
+  if (!switched)
   {
     WARN_LOG_FMT(CORE, "GameSwitch: the switch to {} failed: {}", key, error);
     Online::GameSwitchKept::TakeDirectSeq();

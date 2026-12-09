@@ -984,6 +984,11 @@ DolphinBusy QueryBusy()
   return b;
 }
 
+// A game switch's own Play was handed to the game (DecideLaunch, under s_mutex): the loop tells
+// GameSwitchKept after the lock (Landed: the card's picture slams as the game's plugin plays its
+// confirm sound taking it).
+bool s_switch_play_handed = false;
+
 void DecideLaunch(const DolphinBusy& busy, bool logged_in, const std::string& own_code,
                   Clock::time_point now)
 {
@@ -1077,6 +1082,8 @@ void DecideLaunch(const DolphinBusy& busy, bool logged_in, const std::string& ow
         s.direct_queue |= DIRECT_QUEUE_PAIRED;
       s.direct_kind = l.paired && l.char_kind < 0xFF ? static_cast<u8>(l.char_kind + 1) : 0;
       ++s.direct_seq;
+      if (l.game_switch)
+        s_switch_play_handed = true;
       Log(fmt::format("launcher Play: the game goes to the {} CSS{} (direct {})", l.code,
                       l.paired ? ", its search paired" : "", s.direct_seq));
       ++s.serial;
@@ -1994,7 +2001,25 @@ void Thread()
 
     SuperviseGame(now);
 
-    // Files.
+    // Files. A game switch's own Play is decided every tick, not every FILE_POLL: the switched-to
+    // game takes it at once (docs/design/game-switch.md §4.8, the card's picture slams then).
+    bool switch_play = false;
+    {
+      std::lock_guard lk(s_mutex);
+      switch_play = s.launch && s.launch->game_switch;
+    }
+    if (switch_play && now < next_file)
+    {
+      const DolphinBusy busy = QueryBusy();
+      bool handed = false;
+      {
+        std::lock_guard lk(s_mutex);
+        DecideLaunch(busy, logged_in, info.connect_code, now);
+        handed = std::exchange(s_switch_play_handed, false);
+      }
+      if (handed)
+        GameSwitchKept::Landed();
+    }
     if (now >= next_file)
     {
       next_file = now + FILE_POLL;
@@ -2009,10 +2034,14 @@ void Thread()
       // Room watch's clips: the kept games' files, the clips for the launcher (Online/RoomWatch.h).
       RoomWatch::Files(OnlineDir());
       const DolphinBusy busy = QueryBusy();
+      bool handed = false;
       {
         std::lock_guard lk(s_mutex);
         DecideLaunch(busy, logged_in, info.connect_code, now);
+        handed = std::exchange(s_switch_play_handed, false);
       }
+      if (handed)
+        GameSwitchKept::Landed();
       WriteGameStatus(busy, now, false);
     }
 
