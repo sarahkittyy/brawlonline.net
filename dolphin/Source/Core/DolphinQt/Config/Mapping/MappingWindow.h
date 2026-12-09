@@ -91,6 +91,7 @@ private:
   void UpdateProfileIndex();
   void UpdateProfileButtonState();
   void PopulateProfileSelection();
+  int FindCurrentProfileIndex() const;
   void UpdateDeviceList();
 
   void OnDefaultFieldsPressed();

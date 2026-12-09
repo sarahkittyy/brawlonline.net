@@ -564,7 +564,50 @@ void MappingWindow::PopulateProfileSelection()
     }
   }
 
-  m_profiles_combo->setCurrentIndex(-1);
+  m_profiles_combo->setCurrentIndex(FindCurrentProfileIndex());
+}
+
+// The profile whose mappings are the ones this port has now, or -1. Dolphin keeps a port's mappings
+// in its own ini (GCPadNew.ini and the like), not which profile they were loaded from, so an empty
+// Profile box read as "no profile" or as the list's first one, not the profile in use (bug
+// report #543).
+int MappingWindow::FindCurrentProfileIndex() const
+{
+  if (!m_controller)
+    return -1;
+
+  Common::IniFile current_ini;
+  auto* const current = current_ini.GetOrCreateSection("Profile");
+  m_controller->SaveConfig(current);
+  const auto& current_values = current->GetValues();
+
+  for (int i = 0; i < m_profiles_combo->count(); ++i)
+  {
+    const QString path = m_profiles_combo->itemData(i).toString();
+    if (path.isEmpty())  // the separator
+      continue;
+
+    Common::IniFile profile_ini;
+    if (!profile_ini.Load(path.toStdString()))
+      continue;
+    const auto* const profile = profile_ini.GetSection("Profile");
+    if (!profile || profile->GetValues().size() != current_values.size())
+      continue;
+
+    bool same = true;
+    for (const auto& [key, value] : current_values)
+    {
+      std::string profile_value;
+      if (!profile->Get(key, &profile_value) || profile_value != value)
+      {
+        same = false;
+        break;
+      }
+    }
+    if (same)
+      return i;
+  }
+  return -1;
 }
 
 QWidget* MappingWindow::AddWidget(const QString& name, QWidget* widget)
