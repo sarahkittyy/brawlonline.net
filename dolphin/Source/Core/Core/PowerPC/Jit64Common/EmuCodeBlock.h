@@ -63,6 +63,7 @@ public:
   // outside registers_in_use may be clobbered; the default treats all of them as in use.
   // Both skip their marks while Jit64 compiles a store whose granules an earlier instruction of
   // the block already marked (Jit64::m_dirty_marks_covered).
+  bool SkipDirtyMarks() const;
   void EmitJITDirtyBitmapUpdate(Gen::X64Reg reg_addr, s32 offset, u32 size,
                                 BitSet32 registers_in_use = BitSet32::AllTrue(32));
   void EmitJITDirtyBitmapUpdateConst(u32 address, int accessSize, const Gen::OpArg& value);

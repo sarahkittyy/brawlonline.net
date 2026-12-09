@@ -356,6 +356,10 @@ void MemoryManager::TryAddLargePageTableMapping(u32 logical_address, u32 transla
   const bool add_readable =
       TryAddLargePageTableMapping(logical_address, translated_address, m_large_readable_pages);
 
+  // A page that was writable before (its C bit was cleared) must not keep the host page writable.
+  if (!writeable)
+    RemoveLargePageTableMapping(logical_address, m_large_writeable_pages);
+
   const bool add_writeable =
       writeable &&
       TryAddLargePageTableMapping(logical_address, translated_address, m_large_writeable_pages);
@@ -564,9 +568,22 @@ void MemoryManager::DoState(PointerWrap& p)
   p.DoMarker("Memory EXRAM");
 }
 
+std::span<u8> MemoryManager::SetPrivateRange(u32 begin, u32 size)
+{
+  m_private.reset();
+  m_private_begin = m_private_size = 0;
+  if (size == 0 || begin + u64{size} > 0x1'0000'0000ULL)
+    return {};
+  m_private = std::make_unique<u8[]>(size);
+  m_private_begin = begin;
+  m_private_size = size;
+  return GetPrivateRange();
+}
+
 void MemoryManager::Shutdown()
 {
   ShutdownFastmemArena();
+  SetPrivateRange(0, 0);
 
   m_is_initialized = false;
   for (const PhysicalMemoryRegion& region : m_physical_regions)
@@ -733,6 +750,8 @@ std::span<u8> MemoryManager::GetSpanForAddress(u32 address) const
 {
   // TODO: Should we be masking off more bits here?  Can all devices access
   // EXRAM?
+  if (const u32 offset = address - m_private_begin; offset < m_private_size)
+    return std::span(m_private.get() + offset, m_private_size - offset);
   address &= 0x3FFFFFFF;
   if (address < GetRamSizeReal())
     return std::span(m_ram + address, GetRamSizeReal() - address);

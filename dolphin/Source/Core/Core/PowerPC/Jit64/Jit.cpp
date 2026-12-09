@@ -1701,6 +1701,8 @@ void Jit64::PlanDirtyMarks(std::span<const PPCAnalyst::CodeOp> ops,
 
 void Jit64::EmitPlannedDirtyMarks(const DirtyMarkPlan& plan)
 {
+  if (SkipDirtyMarks())
+    return;
   if (gpr.IsImm(plan.base))
   {
     const u32 base = gpr.Imm32(plan.base);

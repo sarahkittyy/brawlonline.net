@@ -57,6 +57,7 @@
 
 #include "VideoCommon/EFBInterface.h"
 
+#include "Core/Rollback/GuestPageTable.h"
 #include "Core/Rollback/MachineSession.h"
 #include "Core/Rollback/RollbackManager.h"
 
@@ -305,6 +306,14 @@ T MMU::ReadFromHardware(u32 em_address)
     T value;
     std::memcpy(&value, &m_memory.GetFakeVMEM()[em_address & m_memory.GetFakeVMemMask()],
                 sizeof(T));
+    return bswap(value);
+  }
+
+  // The page table walk reads the guest page table here.
+  if (const u8* const p = m_memory.GetPrivatePointer(em_address, sizeof(T)))
+  {
+    T value;
+    std::memcpy(&value, p, sizeof(T));
     return bswap(value);
   }
 
@@ -1409,6 +1418,60 @@ void MMU::InvalidateTLBEntry(u32 address)
     m_ppc_state.pagetable_update_pending = true;
 }
 
+bool MMU::SetChangedBitAtFault(uintptr_t host_address)
+{
+  u8* const logical_base = m_memory.GetLogicalBase();
+  if (!logical_base)
+    return false;
+  const uintptr_t base = reinterpret_cast<uintptr_t>(logical_base);
+  if (host_address < base || host_address - base >= 0x1'0000'0000ULL)
+    return false;
+  const u32 address = static_cast<u32>(host_address - base);
+  const u32 page = address & ~static_cast<u32>(HW_PAGE_MASK);
+  const auto it = m_page_mappings.find(page);
+  if (it == m_page_mappings.end() || !it->second.host_mapping)
+    return false;
+  bool wi = false;
+  if (!TranslatePageAddress<XCheckTLBFlag::Write>(EffectiveAddress{address}, &wi).Success())
+    return false;
+
+  // A host page larger than a guest page only becomes writable once every guest page in it is.
+  constexpr u32 guest_page_size = static_cast<u32>(HW_PAGE_SIZE);
+  const u32 host_page_size = std::max(m_memory.GetHostPageSize(), guest_page_size);
+  const u32 first = address & ~(host_page_size - 1);
+  for (u32 other = first; other - first < host_page_size; other += guest_page_size)
+  {
+    if (other == page)
+      continue;
+    const auto sibling = m_page_mappings.find(other);
+    if (sibling != m_page_mappings.end() && sibling->second.host_mapping)
+      TranslatePageAddress<XCheckTLBFlag::Write>(EffectiveAddress{other}, &wi);
+  }
+  return true;
+}
+
+bool MMU::ClearChangedBit(u32 logical_address, u32 table_offset)
+{
+  if (table_offset % 8 != 0 || table_offset + 8 > m_page_table.size())
+    return false;
+  const auto it = m_page_mappings.find(logical_address & ~static_cast<u32>(HW_PAGE_MASK));
+  if (it == m_page_mappings.end())
+    return false;
+  const UPTE_Lo pte1(Common::swap32(m_page_table.data() + table_offset));
+  const u32 priority = (table_offset % 64 / 8) | (pte1.H << 3);
+  u8* const second = m_page_table.data() + table_offset + 4;
+  UPTE_Hi pte2(Common::swap32(second));
+  if (it->second.RPN != pte2.RPN || it->second.priority != priority)
+    return false;
+  pte2.C = 0;
+  const u32 swapped = Common::swap32(pte2.Hex);
+  std::memcpy(second, &swapped, sizeof(swapped));
+  // Mirror of what TranslatePageAddress does when it sets C.
+  if (it->second.host_mapping && pte2.R)
+    m_memory.AddPageTableMapping(it->first, pte2.RPN << 12, false);
+  return true;
+}
+
 void MMU::ClearPageTable()
 {
   // If we've skipped processing any update to the page table, we need to remove all host mappings,
@@ -2028,6 +2091,8 @@ void MMU::UpdateFakeMMUBat(BatTable& bat_table, u32 start_addr)
 
 void MMU::DBATUpdated()
 {
+  Rollback::GuestPages::OnDBATsChanged(m_system);
+
   BatTable new_dbat_table = {};
   UpdateBATs(new_dbat_table, SPR_DBAT0U);
   bool extended_bats = m_system.IsWii() && HID4(m_ppc_state).SBE;

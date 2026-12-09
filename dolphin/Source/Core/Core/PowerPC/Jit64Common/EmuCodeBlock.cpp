@@ -21,6 +21,7 @@
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/System.h"
+#include "Core/Rollback/GuestPageTable.h"
 #include "Core/Rollback/RollbackManager.h"
 
 using namespace Gen;
@@ -151,9 +152,18 @@ static void FailedDirtyBitmapBoundsCheck()
 }
 #endif
 
+bool EmuCodeBlock::SkipDirtyMarks() const
+{
+  // Shared routines keep their marks because they aren't recompiled when tracking stops.
+  return this == static_cast<const EmuCodeBlock*>(&m_jit) &&
+         Rollback::GuestPages::SkipJitMarks(m_jit.m_ppc_state.feature_flags);
+}
+
 void EmuCodeBlock::EmitJITDirtyBitmapUpdate(X64Reg reg_addr, s32 offset, u32 size,
                                             BitSet32 registers_in_use)
 {
+  if (SkipDirtyMarks())
+    return;
   // A store an earlier instruction of the block already marked for (Jit64::PlanDirtyMarks).
   if (m_jit.m_dirty_marks_covered)
     return;
@@ -163,6 +173,8 @@ void EmuCodeBlock::EmitJITDirtyBitmapUpdate(X64Reg reg_addr, s32 offset, u32 siz
 void EmuCodeBlock::EmitJITDirtyBitmapRangeUpdate(X64Reg reg_addr, s32 first, s32 last,
                                                  BitSet32 registers_in_use)
 {
+  if (SkipDirtyMarks())
+    return;
   EmitDirtyBitmapMarks(reg_addr, first, static_cast<u32>(last - first + 1), registers_in_use);
 }
 
@@ -853,6 +865,8 @@ bool EmuCodeBlock::WriteToConstAddress(int accessSize, OpArg arg, u32 address,
 
 void EmuCodeBlock::EmitJITDirtyBitmapUpdateConst(u32 address, int accessSize, const OpArg& value)
 {
+  if (SkipDirtyMarks())
+    return;
   // A store an earlier instruction of the block already marked for (Jit64::PlanDirtyMarks).
   if (m_jit.m_dirty_marks_covered)
     return;
@@ -861,6 +875,8 @@ void EmuCodeBlock::EmitJITDirtyBitmapUpdateConst(u32 address, int accessSize, co
 
 void EmuCodeBlock::EmitJITDirtyBitmapConstRangeUpdate(u32 first_address, u32 last_address)
 {
+  if (SkipDirtyMarks())
+    return;
   // A range of up to a few granules (one store or a group of them; Jit64::PlanDirtyMarks).
   for (u32 at = first_address; at - first_address < last_address - first_address;
        at += ROLLBACK_PAGE_SIZE)

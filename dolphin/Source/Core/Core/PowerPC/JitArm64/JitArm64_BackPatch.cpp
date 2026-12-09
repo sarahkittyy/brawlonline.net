@@ -23,6 +23,7 @@
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/Rollback/DeltaSaveSlot.h"
+#include "Core/Rollback/GuestPageTable.h"
 #include "Core/System.h"
 
 using namespace Arm64Gen;
@@ -152,8 +153,11 @@ void JitArm64::EmitBackpatchRoutine(u32 flags, MemAccessMode mode, ARM64Reg RS, 
 
     // Rollback snapshots copy only the granules marked in JITDirtyBitmap. Jit64 marks its fast
     // stores in EmuCodeBlock::UnsafeWriteRegToReg; slow accesses mark in MMU::Write. Inside the
-    // fast access area, so a backpatched access skips it and the slow path marks instead.
-    if (flags & (BackPatchInfo::FLAG_STORE | BackPatchInfo::FLAG_ZERO_256))
+    // fast access area, so a backpatched access skips it and the slow path marks instead. Guest
+    // page tracking replaces these marks in translated blocks; routines keep theirs.
+    const bool c_bits_track =
+        !emitting_routine && Rollback::GuestPages::SkipJitMarks(m_ppc_state.feature_flags);
+    if ((flags & (BackPatchInfo::FLAG_STORE | BackPatchInfo::FLAG_ZERO_256)) && !c_bits_track)
     {
       const ARM64Reg idx = ARM64Reg::W1;
       const ARM64Reg ptr = emitting_routine ? ARM64Reg::X0 : ARM64Reg::X30;

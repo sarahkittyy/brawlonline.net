@@ -254,6 +254,12 @@ public:
   static void PageTableUpdatedFromJit(MMU* mmu);
   void DBATUpdated();
   void IBATUpdated();
+  // Used by Rollback/GuestPageTable. Sets C for a store that faulted on a read-only page mapping
+  // and makes the mapping writable.
+  bool SetChangedBitAtFault(uintptr_t host_address);
+  // Clears C in the MMU's copy of the table and makes the mapping read-only without remapping.
+  // Returns false if the caller should fall back to PageTableUpdated.
+  bool ClearChangedBit(u32 logical_address, u32 table_offset);
 
   // Result changes based on the BAT registers and MSR.DR.  Returns whether
   // it's safe to optimize a read or write to this address to an unguarded

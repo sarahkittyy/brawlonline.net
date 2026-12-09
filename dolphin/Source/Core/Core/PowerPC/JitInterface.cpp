@@ -18,6 +18,7 @@
 #include "Core/PowerPC/PPCSymbolDB.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/System.h"
+#include "Core/Rollback/GuestPageTable.h"
 #include "Core/Rollback/RollbackManager.h"
 
 #ifdef _M_X86_64
@@ -217,6 +218,9 @@ std::size_t JitInterface::GetBlockCount() const
 
 bool JitInterface::HandleFault(uintptr_t access_address, SContext* ctx)
 {
+  if (Rollback::GuestPages::HandleFault(m_system, access_address))
+    return true;
+
   // Prevent nullptr dereference on a crash with no JIT present
   if (!m_jit)
   {

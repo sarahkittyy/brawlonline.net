@@ -282,7 +282,17 @@ def _one_run(args, inp: Dict[str, Any], mode: str, run: int) -> Dict[str, Any]:
                                                         "region_ranges", "save_count", "save_us_total",
                                                         "save_us_max", "load_count", "load_us_total",
                                                         "load_us_max", "save_granules_total", "save_granules_max",
-                                                        "load_granules_total", "load_granules_max", "frame_cost")}
+                                                        "load_granules_total", "load_granules_max", "frame_cost",
+                                                        "guest_pages_armed", "guest_pages", "guest_pages_collects",
+                                                        "guest_pages_collected_total", "guest_pages_collected_max",
+                                                        "guest_pages_cleared_total", "guest_pages_remaps",
+                                                        "guest_pages_skipped", "guest_pages_untracked",
+                                                        "guest_pages_collect_us_total", "guest_pages_collect_us_max",
+                                                        "guest_pages_c_bit_faults", "guest_pages_abandoned")}
+                with contextlib.suppress(Exception):
+                    t = c.call("rollback_timings", since=0)
+                    rep["save_timings_avg_us"] = {k: round(sum(v) / len(v), 1) for k, v in t.items()
+                                                  if isinstance(v, list) and v}
                 rep.pop("run_t0", None)
                 rep.pop("run_f0", None)
                 rep["trace"] = c.call("frame_trace", since=args.start_frame)["rows"]

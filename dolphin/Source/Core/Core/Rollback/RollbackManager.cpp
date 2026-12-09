@@ -19,12 +19,14 @@
 #include "Common/Hash.h"
 #include "Common/Logging/Log.h"
 #include "Common/Swap.h"
+#include "Core/Core.h"
 #include "Core/CoreTiming.h"
 #include "Core/HW/DSP.h"
 #include "Core/HW/Memmap.h"
 #include "Core/PowerPC/JitInterface.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/Rollback/ChangeCRC.h"
+#include "Core/Rollback/GuestPageTable.h"
 #include "Core/Rollback/MachineSession.h"
 #include "Core/Rollback/Perf.h"
 #include "Core/System.h"
@@ -662,6 +664,7 @@ void RollbackManager::Shutdown()
   m_base_snapshot.mem1.reset();
   m_base_snapshot.mem2.reset();
 
+  GuestPages::Disarm(Core::System::GetInstance());
   JITDirtyBitmap::Get().Clear();
 
   for (int i = 0; i < NUM_SAVE_SLOTS; ++i)
@@ -820,6 +823,22 @@ void RollbackManager::BeginRegionMode(const std::vector<std::pair<uint32_t, uint
     add_runs(mem1_pages, mem2_pages, MEM2_FIRST_PAGE);
   }
   m_region_mode = true;
+  // Only pages with a granule in the region set are tracked; writes elsewhere are never saved.
+  GuestPages::Arm(Core::System::GetInstance(), [this](u32 physical) {
+    const size_t mem1_granules = m_mem1_size / ROLLBACK_PAGE_SIZE;
+    const size_t first = physical < MEM2_BASE ?
+                             physical >> ROLLBACK_PAGE_SHIFT :
+                             mem1_granules + ((physical - MEM2_BASE) >> ROLLBACK_PAGE_SHIFT);
+    const size_t end = std::min(first + GuestPages::PAGE_SIZE / ROLLBACK_PAGE_SIZE,
+                                m_region_mask.size());
+    for (size_t g = first; g < end; ++g)
+    {
+      if (m_region_mask[g])
+        return true;
+    }
+    return false;
+  });
+  m_region_shadow = GuestPages::Active();
   // Fresh ring and base snapshot.
   m_frame_save_enabled.store(false, std::memory_order_relaxed);
   ToggleFrameSave();
@@ -841,6 +860,9 @@ std::vector<std::pair<u32, u32>> RollbackManager::AllRamScanRuns() const
 
 void RollbackManager::ScanDirtyMarks(u32 lo, u32 hi, std::vector<u32>* out)
 {
+  // Save jobs call this off the CPU thread; DeltaSaveSlot collects before starting them.
+  if (Core::IsCPUThread())
+    GuestPages::Collect(Core::System::GetInstance());
   auto& bitmap = JITDirtyBitmap::Get();
   const u8* const mask = RegionMask();
   const u32 mem1_pages = static_cast<u32>(m_mem1_size / ROLLBACK_PAGE_SIZE);
@@ -880,6 +902,7 @@ std::vector<std::pair<u32, u32>> RollbackManager::CensusRanges() const
 
 void RollbackManager::EndRegionMode()
 {
+  GuestPages::Disarm(Core::System::GetInstance());
   if (m_eviction_job)
   {
     job::DrainJobsUntilComplete(m_dispatch_thread, m_eviction_job);
@@ -887,6 +910,7 @@ void RollbackManager::EndRegionMode()
   }
   m_frame_save_enabled.store(false, std::memory_order_relaxed);
   m_region_mode = false;
+  m_region_shadow = false;
   m_region_mask.clear();
   m_region_partial.clear();
   m_region_bytes = 0;
@@ -935,6 +959,7 @@ void RollbackManager::ToggleFrameSave()
     m_last_slice_frame = -1;
 
     Core::System::GetInstance().GetMemory().FlushFakeVMEMWrites();
+    GuestPages::Collect(Core::System::GetInstance());
     JITDirtyBitmap::Get().Clear();
 
 #if ROLLBACK_VALIDATE
@@ -1046,7 +1071,7 @@ void RollbackManager::SaveFrame(Core::System& system, s64 tag, bool full_state, 
     INFO_LOG_FMT(BRAWLBACK, "Captured base snapshot at brawl frame {}",
                  m_base_snapshot.brawl_frame);
   }
-  if (!m_region_mode && !m_shadow_valid)
+  if (ShadowInUse() && !m_shadow_valid)
   {
     if (!m_shadow_mem1)
       m_shadow_mem1 = std::make_unique<uint8_t[]>(m_mem1_size);
@@ -1118,6 +1143,7 @@ void RollbackManager::SaveFrame(Core::System& system, s64 tag, bool full_state, 
   static const bool census = std::getenv("PPR_GPRB_CENSUS") != nullptr;
   if (census && m_region_mode)
   {
+    GuestPages::Collect(Core::System::GetInstance());
     const u8* entries = JITDirtyBitmap::Get().entries;
     const size_t mem1_pages = m_mem1_size / ROLLBACK_PAGE_SIZE;
     const size_t mem2_pages = m_mem2_size / ROLLBACK_PAGE_SIZE;
@@ -1650,6 +1676,7 @@ bool RollbackManager::LoadFrame(Core::System& system, int frames_back)
       // writes before LoadFrame) is still marked in JITDirtyBitmap. Draining it here both covers
       // those granules and eliminates a second full bitmap scan at the end of LoadFrame.
       ScanDirtyMarks(0, UINT32_MAX, &live_dirty);
+      GuestPages::OnStateLoad();
       live_dirty_empty = live_dirty.empty();
       for (const u32 entry : live_dirty)
       {
@@ -1777,7 +1804,7 @@ bool RollbackManager::LoadFrame(Core::System& system, int frames_back)
     const bool need_changed = !m_region_mode;
     if (need_changed)
       restore_changed.resize(total);
-    const bool with_shadow = !m_region_mode && m_shadow_valid;
+    const bool with_shadow = ShadowInUse() && m_shadow_valid;
     const bool has_exclusions = !sorted_exclude_regions->empty();
     const std::array<u8*, 2> shadow_base{with_shadow ? m_shadow_mem1.get() : nullptr,
                                          with_shadow ? m_shadow_mem2.get() : nullptr};
@@ -1820,6 +1847,12 @@ bool RollbackManager::LoadFrame(Core::System& system, int frames_back)
                       static_cast<size_t>(source_entry.local_idx) * ROLLBACK_PAGE_SIZE;
               }
 
+              // The shadow follows the machine back: the restored granules hold the loaded
+              // frame's bytes.
+              u8* const shadow =
+                  shadow_base[isMem2] ?
+                      shadow_base[isMem2] + static_cast<size_t>(local_page) * ROLLBACK_PAGE_SIZE :
+                      nullptr;
               if (m_region_mode)
               {
                 const size_t mask_idx =
@@ -1843,15 +1876,11 @@ bool RollbackManager::LoadFrame(Core::System& system, int frames_back)
                     std::lock_guard lk(m_partial_stats_mutex);
                     ++m_partial_skipped[dst_phys];
                   }
+                  if (shadow)
+                    std::memcpy(shadow, dst, ROLLBACK_PAGE_SIZE);
                   continue;
                 }
               }
-              // The shadow follows the machine back: the restored granules hold the loaded
-              // frame's bytes.
-              u8* const shadow =
-                  shadow_base[isMem2] ?
-                      shadow_base[isMem2] + static_cast<size_t>(local_page) * ROLLBACK_PAGE_SIZE :
-                      nullptr;
               // The shadow holds the newest save's bytes, which are RAM's unless a live mark
               // named the granule.
               if (std::memcmp(dst, src, ROLLBACK_PAGE_SIZE) == 0)

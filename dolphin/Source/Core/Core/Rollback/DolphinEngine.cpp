@@ -19,6 +19,7 @@
 #include "Core/Online/GameSwitch.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
+#include "Core/Rollback/GuestPageTable.h"
 #include "Core/Rollback/PresentStats.h"
 #include "Core/Rollback/RollbackManager.h"
 #include "Core/System.h"
@@ -194,6 +195,7 @@ public:
   {
     const auto& rbm = Rollback::RollbackManager::Get();
     const auto t = rbm.GetTimingStats();
+    const auto g = Rollback::GuestPages::GetStats();
     const auto d = [](auto v) { return static_cast<double>(v); };
     return {
         {"partial_granules", d(rbm.RegionPartialGranules())},
@@ -209,6 +211,19 @@ public:
         {"save_granules_max", d(t.save_granules_max)},
         {"load_granules_total", d(t.load_granules_total)},
         {"load_granules_max", d(t.load_granules_max)},
+        {"guest_pages_armed", d(g.armed)},
+        {"guest_pages", d(g.pages)},
+        {"guest_pages_untracked", d(g.untracked)},
+        {"guest_pages_collects", d(g.collects)},
+        {"guest_pages_collected_total", d(g.collect_pages_total)},
+        {"guest_pages_collected_max", d(g.collect_pages_max)},
+        {"guest_pages_cleared_total", d(g.collect_cleared_total)},
+        {"guest_pages_remaps", d(g.remaps)},
+        {"guest_pages_skipped", d(g.skipped)},
+        {"guest_pages_collect_us_total", d(g.collect_us_total)},
+        {"guest_pages_collect_us_max", d(g.collect_us_max)},
+        {"guest_pages_c_bit_faults", d(g.c_bit_faults)},
+        {"guest_pages_abandoned", d(g.abandoned)},
     };
   }
   std::vector<std::pair<u32, u64>> PartialGranuleSkips() const override

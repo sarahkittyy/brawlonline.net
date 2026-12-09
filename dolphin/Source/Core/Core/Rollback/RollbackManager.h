@@ -317,11 +317,13 @@ public:
   bool m_collect_parts = false;
   mutable ChecksumParts m_parts;
   void UpdateShadowAfterSave(int slot);
-  // The shadow of MEM1 or MEM2 that a save's copy jobs bring up to date, or null (region mode, or
-  // no shadow yet).
+  // Guest page tracking marks whole pages, so region mode keeps the shadow too.
+  bool m_region_shadow = false;
+  bool ShadowInUse() const { return !m_region_mode || m_region_shadow; }
+  // Null when the shadow isn't in use or not taken yet.
   u8* SaveShadow(bool mem2) const
   {
-    if (m_region_mode || !m_shadow_valid)
+    if (!ShadowInUse() || !m_shadow_valid)
       return nullptr;
     return mem2 ? m_shadow_mem2.get() : m_shadow_mem1.get();
   }

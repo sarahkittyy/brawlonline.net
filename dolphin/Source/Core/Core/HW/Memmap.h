@@ -149,6 +149,18 @@ public:
   // Otherwise, returns a 0-length span starting at nullptr.
   std::span<u8> GetSpanForAddress(u32 address) const;
 
+  // Backs `size` bytes of physical address space at `begin` with zeroed memory of its own, for
+  // the guest page table. Only accesses by physical address reach it, and `begin` must be clear
+  // of RAM, EXRAM and MMIO. A size of 0 frees it.
+  std::span<u8> SetPrivateRange(u32 begin, u32 size);
+  std::span<u8> GetPrivateRange() const { return {m_private.get(), m_private_size}; }
+  u8* GetPrivatePointer(u32 address, size_t size) const
+  {
+    const u32 offset = address - m_private_begin;
+    return offset < m_private_size && size <= m_private_size - offset ? m_private.get() + offset :
+                                                                        nullptr;
+  }
+
   // If the specified range is within a single valid memory region, returns a pointer to the start
   // of the corresponding range in host memory. Otherwise, returns nullptr.
   u8* GetPointerForRange(u32 address, size_t size) const;
@@ -255,6 +267,9 @@ private:
   u32 m_exram_size_real = 0;
   u32 m_exram_size = 0;
   u32 m_exram_mask = 0;
+  u32 m_private_begin = 0;
+  u32 m_private_size = 0;
+  std::unique_ptr<u8[]> m_private;
 
   bool m_is_fastmem_arena_initialized = false;
 

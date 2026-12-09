@@ -95,6 +95,9 @@ add_dolphin_test(KeptGranulesTest Rollback/KeptGranulesTest.cpp)
 # A whole-machine load's TMEM, copied back by the pages written since the snapshot
 # (Core/Rollback/WrittenPages.h).
 add_dolphin_test(WrittenPagesTest Rollback/WrittenPagesTest.cpp)
+# Rollback write tracking through the guest's own page table (Core/Rollback/GuestPageTable.h): the
+# table built from the game's data BATs, and C bits set and collected on Dolphin's MMU.
+add_dolphin_test(GuestPageTableTest Rollback/GuestPageTableTest.cpp)
 # What a whole-machine session's JIT compiled each block from, journaled for rollbacks
 # (PowerPC::JitCodeRecord, Core/PowerPC/PPCCache.h).
 add_dolphin_test(JitCodeRecordTest Rollback/JitCodeRecordTest.cpp)

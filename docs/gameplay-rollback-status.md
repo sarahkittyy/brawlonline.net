@@ -1847,6 +1847,66 @@ What is left is the test's own edge: the counter steps at the frames' rate, so w
 
 **Verification.** `harness/tests/test_music_switch_rollback.py`: a sync test (distance 3, bookkeeping on) on Battlefield with a one-song tracklist of Battle with Wario, P+'s switch triggered six times (the switch time set to 0xFFFF, the pinch flag cleared), a song stream must be allocated 150 frames after each. Before (`run/bin/eg`): 4 of 6 switches silent (4 sounds stopped); an earlier scratch series 2 of 5 matches silent. After (`run/bin/b505`, a private NoGUI build of the tree): 3 runs, 18 of 18 switches with music, `_b` opened each time, 0 desyncs. Not tested: a network session, listening, Yoshi's Island (no `_b` song on its tracklist on the stock card; the reporter's seasons may be another stage's switch or the same one).
 
+## Write tracking through the guest's page table (2026-12-08)
+
+`PPR_DIRTY_TRACKING=guest` tracks a region-mode session's writes with C bits in a guest page table instead of JIT marks. When the region set goes on, Dolphin builds a hashed page table at physical 0x30000000, an address no RAM, EXRAM or MMIO uses. The table has a host buffer of its own that only physical accesses reach (the MMU's table walk and Dolphin's own reads and writes), so it doesn't need spare MEM1. Its size is the smallest power of two with an entry for every RAM page, doubled if a group overflows: 256 KiB for a Wii's 88 MiB, 64 KiB for a GameCube. Dolphin points SDR1 at it, gives segments 8 and 9 their VSIDs and turns off the data BATs that map cached RAM (DBAT0, 2 and 4 in Brawl). Before the dirty bitmap is read, every page with C set gets its 64 granules marked. Ending the session puts the BATs, segment registers and SDR1 back. The code is in `Core/Rollback/GuestPageTable.cpp`.
+
+Blocks compiled with data translation on skip their JIT marks. Real-mode blocks keep them, and uncached stores take the slow path, which marks. Clean pages are mapped read-only in fastmem, so the first store faults, `MMU::SetChangedBitAtFault` sets C, and the store runs again on the fast path. If the game writes a cached-RAM BAT during the session, tracking stops, JIT marks come back and the next collection marks everything. Stats are in `gprb_status` under `guest_pages_*`.
+
+The first sync test (`gprb_mispredict.py run --modes ref`, FD Mario and Marth, distance 2, a rollback every frame, dual core, Null video) stalled at game frame 245. The save scans the bitmap on worker threads, and collection only runs on the CPU thread, so saves never saw a C bit. The save now collects before it starts its jobs.
+
+That version ran at 39 ms per frame against 3.86 with JIT marks. Brawl writes about 590 pages between collections, and each one faulted, then got unmapped and remapped by `PageTableUpdated` when its C bit was cleared. What fixed it:
+
+- `MMU::ClearChangedBit` clears C and changes the page's protection in place, with no remap.
+- A written page stays writable and marked for up to 256 collections (`PPR_GUEST_PAGES_KEEP`), with pages taking turns so they don't all fault in one frame.
+- The region-mode save compares marked granules against a shadow of RAM and keeps only the ones that changed.
+- Pages with nothing in the region set are mapped writable and never tracked (5,791 of 20,480).
+- A collection is skipped when no guest code ran since the last one, which is the case for a load right after a save. Loads rewind the ticks, so they always count as new.
+
+Clearing pages early once saves saw no change in them made things worse. Brawl rewrites a lot of pages with the same bytes every frame, and they faulted straight back.
+
+Three alternating runs each, same fixture, about 3,500 frames:
+
+| | JIT marks | guest page table |
+|---|---|---|
+| ms per frame | 4.17, 4.36, 4.16 | 4.95, 4.88, 4.58 |
+| game code per re-run pass | 1.25 to 1.31 ms | 1.21 to 1.30 ms |
+| save per re-run pass | 0.14 to 0.16 ms | 0.39 to 0.46 ms |
+| load | 0.16 to 0.19 ms | 0.12 to 0.17 ms |
+| granules per save | about 6,850 | about 2,690 |
+
+Every guest trace matched the JIT trace (`--ref-json`, about 3,550 frames) with no desyncs. Game code and loads cost the same. The save is the difference, about 0.25 ms each: it compares around 390 pages against the shadow where the JIT path copies the granules it knows were written.
+
+### GameCube, RAM overrides and large host pages
+
+The first version only ran on the Wii with the default 24 MiB of MEM1, because the table lived in the gap between 24 and 32 MiB. With the table in its own buffer that check is gone, and so is the Wii-only one. A GameCube game has four data BATs and no MEM2, and the table then maps MEM1 alone. Unit tests build tables for the GameCube SDK's BATs and for a 64 MiB MEM1 with 256 MiB of MEM2 (a 1 MiB table), and arm the real MMU with four BATs. The harness only drives Brawl, so no GameCube game or RAM override has been run end to end.
+
+Hosts whose pages are bigger than the guest's 4 KiB (16 KiB on Apple Silicon, 64 KiB on Windows without MapViewOfFile3) can only make a host page writable when every guest page in it is. Before, a store to such a page set C on its own guest page, the host page stayed read-only, the store faulted again and the JIT moved it to the slow path for good. Guest pages that share a host page are now one unit. If any of them is in the region set they are all tracked, a fault sets C on all of them, and they take their clearing turn together.
+
+Testing that turned up a hole in `Memmap`'s large page bookkeeping. Clearing C downgraded the host page but left the guest page in the writable list, so a slow store to a neighbour could make the host page writable again while the cleared page's C bit stayed 0, and its writes went unseen. A read-only mapping now takes the page off the writable list. `GuestPagesSharingAHostPageBecomeWritableTogether` fails without that change.
+
+To run this on an x86 Windows machine I forced the 64 KiB fallback with a one-line local change to `MemArenaWin.cpp` (not committed). All 11 MMU tests pass at both page sizes, and the FD fixture matched the JIT reference at both:
+
+| | 4 KiB host pages | 64 KiB host pages |
+|---|---|---|
+| JIT marks, ms per frame | 3.97 | 3.95 |
+| guest page table, ms per frame | 4.57 | 6.06 |
+| guest save | 0.37 ms | 1.00 ms |
+| pages marked per collection | 387 | 1,497 |
+| faults per collection | 1.6 | 0.4 |
+
+At 64 KiB a written host page marks 16 guest pages, so the save compares about four times as many granules. A shorter `PPR_GUEST_PAGES_KEEP` doesn't help. At 8 the marked count only fell to 1,454, because Brawl rewrites most of those host pages every frame, while faults rose to 11 per collection and the frame cost to 6.80 ms. Keeps of 32, 64 and 256 all came in at 6.04 to 6.06 ms. On large-page hosts JIT marks stay the faster choice.
+
+A game that sets up its own page table is still refused, and its session keeps JIT marks.
+
+### Wider coverage
+
+The FD fixture is one match, so I ran `gprb_synctest.py --scenario all,np` (all 28 scenarios: the 2-player ones plus 3 and 4 player free-for-alls and teams, items on and off, the article-heavy characters) for 45 seconds each, once with guest pages and once with JIT marks. Every run had 0 desyncs and tracking stayed on in all of them. Both trackers report a region mismatch on every rollback in this build, in the same chunks (805a0340, 805a7400, 805b4e80 and 80b89dc0 every time, plus heap chunks around 812xx160 that move between runs). Chunks seen under only one tracker turned up in 19 scenarios for guest pages and 21 for JIT marks, so I read that as the matches playing out differently, not as missed writes. The mismatches themselves need a look of their own, but they don't come from this change.
+
+Two-instance sessions through the network simulator, with guest pages on both peers: `typical` and `bad_wifi`, single and dual core, one minute matches to game set. All four had 0 confirmed checksum mismatches and identical traces, with up to 129 rollbacks a peer on `bad_wifi`. A 4-player session (one instance each) matched too. With guest pages on one peer and JIT marks on the other, `bad_wifi` single and dual core both matched over 3,698 confirmed frames with 110 to 155 rollbacks a peer, so the two trackers produce the same game.
+
+Not covered: JitArm64 (its changes haven't been compiled or run, since this machine is x86), a GameCube game, a RAM override in a real game, and a real online match between two machines.
+
 ## Open issues
 
 Resolved in Phase 6: the dual-core divergence (ground-collision list heads, gp-v11), the Peach article crash and the `GXWaitDrawDone` stalls (the GX FIFO ring tail), the 11-frame sync-test bursts (camera quake controller, gp-v12), stopping and re-attaching sounds. Resolved in Phase 8: every failure of the coverage sweep (gp-v13 to gp-v19, the file IO wait). Resolved in Phase 9: the nondeterministic render/effect hang (a load read the base snapshot while the eviction job was still merging into it). Resolved in Phase 12: the Smashville desync from frame 0 (issue 7).

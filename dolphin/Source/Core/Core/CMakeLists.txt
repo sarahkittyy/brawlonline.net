@@ -618,6 +618,8 @@ add_library(core
   Rollback/DolphinEngine.cpp
   Rollback/DolphinEngine.h
   Rollback/FullMemcpySaveSlot.cpp
+  Rollback/GuestPageTable.cpp
+  Rollback/GuestPageTable.h
   Rollback/InputSuggest.cpp
   Rollback/InputSuggest.h
   Rollback/InputSuggestSource.cpp

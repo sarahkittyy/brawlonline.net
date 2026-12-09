@@ -23,6 +23,7 @@
 #include "Core/PowerPC/MMU.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/Rollback/ChangeCRC.h"
+#include "Core/Rollback/GuestPageTable.h"
 #include "Core/Rollback/KeptGranules.h"
 #include "Core/Rollback/Perf.h"
 #include "Core/Rollback/RollbackManager.h"
@@ -731,6 +732,9 @@ void DeltaSaveSlot::Save(Core::System& system, bool full_state, s64 slice_frame,
       std::memcpy(m_l1_cache_snapshot.data(), m_l1_cache_ptr, m_l1_cache_size);
     });
   }
+
+  // The jobs below scan the bitmap on worker threads, so collect C bits here on the CPU thread.
+  Rollback::GuestPages::Collect(system);
 
   job::Job* root_mem1_job = job::KickRootJob(
       dt, [this, &rbm, shadow1, &kept1](job::JobTaskThread& w, job::Job& root) {
