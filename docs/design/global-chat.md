@@ -18,7 +18,7 @@ _2026-12-02, design pass from Sarah's board: where a global chat could go on the
 
 How it works:
 
-- **A line** is the author's main as a stock icon (the Online list's `MainSlot`, including an admin-set custom icon, or the accent dot when they have no main), their name in bold, then the text. Long lines wrap under the icon, Twitch style, which keeps it dense at 272 px. The player's own name is in the accent colour. Hovering a line shows its time.
+- **A line** is the author's main as a stock icon (the Online list's `MainSlot`, including an admin-set custom icon, or the accent dot when they have no main), their name in bold, then the text. Long lines wrap under the icon, Twitch style, which keeps it dense at 272 px. The player's own name is in the accent colour. Hovering the name shows the player's hover card (the one names show elsewhere, `docs/design/profiles.md` §8); hovering the text shows when it was sent (the clock, with the day before it on a line from an earlier day) (board card, 2026-12-09; before, the whole line had a plain title with the clock).
 - **A name is clickable**, as the card asks. A click opens the player menu (Message, View Profile, Invite to game, Add friend, Ignore user, and the admin items for Sarah). It's a menu rather than a DM so a stray click in a busy chat doesn't open a tab. A right click does the same.
 - **Ignored players' lines are not shown at all.** This differs from DMs, which use the spoiler box. In a room-wide chat, a "Click to show" box for every line would be noise.
 - **The box** is the chat window's own input with the placeholder "Message". Enter sends.

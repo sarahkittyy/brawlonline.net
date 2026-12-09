@@ -8,6 +8,7 @@ import type { GlobalChatLine } from "@social/types";
 import { clsx } from "clsx";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { MiniProfileTooltip } from "@/components/profile/mini_profile";
 import { useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -35,13 +36,22 @@ const LOAD_OLDER_PX = 120;
 /** A view this close to the bottom follows new lines. */
 const STICK_PX = 24;
 
-const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+/** A line's time: the clock today, with the day before it on an older line (history goes back a week). */
+export const timeOf = (at: number, now = Date.now()) => {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === new Date(now).toDateString()) {
+    return time;
+  }
+  return `${date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}, ${time}`;
+};
 
 /**
  * The launchers' global chat under the online list (docs/design/global-chat.md). Each line is its author's main, name
- * (a click or a right click opens the player's menu, with Report message for that line; so does a right click on the
- * text) and the text, as plain text (links aren't clickable). The
- * player's own line shows at once, dimmed until the server has it. Ignored players' lines don't show. On an admin
+ * (hovering it shows their hover card; a click or a right click opens the player's menu, with Report message for that
+ * line; so does a right click on the text) and the text, as plain text (links aren't clickable), whose hover shows
+ * when it was sent. The player's own line shows at once, dimmed until the server has it. Ignored players' lines don't
+ * show. On an admin
  * account a hovered line has a delete button. Scrolling up reads older lines; the view follows new lines only while
  * it is at the bottom, and "Back to bottom" shows while it isn't. The line above it drags its height; the arrow folds
  * it to its header, where lines that came meanwhile count.
@@ -245,22 +255,35 @@ const ChatBody = () => {
               <div
                 key={line.key}
                 className={clsx(styles.line, line.pending && styles.pending)}
-                title={timeOf(line.at)}
                 data-testid="global-chat-line"
               >
-                <button
-                  type="button"
-                  className={clsx(styles.author, own && styles.own)}
-                  onClick={(e) => openMenu(line, e)}
-                  onContextMenu={(e) => openMenu(line, e)}
-                  data-testid="global-chat-author"
+                <MiniProfileTooltip uid={line.author.uid}>
+                  <button
+                    type="button"
+                    className={clsx(styles.author, own && styles.own)}
+                    onClick={(e) => openMenu(line, e)}
+                    onContextMenu={(e) => openMenu(line, e)}
+                    data-testid="global-chat-author"
+                  >
+                    <MainSlot
+                      main={line.author.main}
+                      icon={line.author.mainIcon}
+                      iconLabel={line.author.mainIconLabel}
+                    />
+                    <span className={styles.name}>{line.author.displayName}</span>
+                  </button>
+                </MiniProfileTooltip>
+                <Tooltip
+                  title={timeOf(line.at)}
+                  placement="top-start"
+                  enterDelay={300}
+                  enterNextDelay={300}
+                  disableInteractive={true}
                 >
-                  <MainSlot main={line.author.main} icon={line.author.mainIcon} iconLabel={line.author.mainIconLabel} />
-                  <span className={styles.name}>{line.author.displayName}</span>
-                </button>
-                <span className={styles.text} onContextMenu={(e) => openMenu(line, e)}>
-                  {line.text}
-                </span>
+                  <span className={styles.text} onContextMenu={(e) => openMenu(line, e)} data-testid="global-chat-text">
+                    {line.text}
+                  </span>
+                </Tooltip>
                 {admin && !line.pending && (
                   <Tooltip title={Messages.deleteMessage()} placement="top" disableInteractive={true}>
                     <IconButton

@@ -1,6 +1,6 @@
 import type { GlobalChatLine, SocialPlayer, SocialState } from "@social/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useAccount } from "@/lib/hooks/use_account";
@@ -9,13 +9,22 @@ import { useSocial } from "@/lib/social/use_social";
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
 
-import { GlobalChat } from "./global_chat";
+import { GlobalChat, timeOf } from "./global_chat";
 
+const fetchProfile = vi.fn();
 const toasts = { showError: vi.fn(), showInfo: () => {}, showWarning: () => {}, showSuccess: () => {} };
 const { ServiceProvider } = createServiceProvider({
   services: {
     notificationService: toasts,
-    backendService: { adminUser: async () => ({ uid: "bob", muted: false, banned: false, admin: false }) },
+    backendService: {
+      adminUser: async () => ({ uid: "bob", muted: false, banned: false, admin: false }),
+      // The hover card's read: never answered, so the card shows its spinner.
+      fetchProfile: (...args: unknown[]) => {
+        fetchProfile(...args);
+        return new Promise(() => {});
+      },
+      fetchTwitchStreams: async () => [],
+    },
   } as unknown as Services,
 });
 
@@ -100,6 +109,22 @@ describe("GlobalChat", () => {
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.click(bob);
     expect(await screen.findByText("View Profile")).toBeTruthy();
+  });
+
+  it("shows the player's hover card over a name and the line's time over its text", async () => {
+    setChat([line(1, BOB, "hi all")]);
+    renderChat();
+    fireEvent.mouseOver(screen.getByTestId("global-chat-text"));
+    expect((await screen.findByRole("tooltip")).textContent).toBe(timeOf(Date.UTC(2026, 11, 2, 20, 1)));
+    fireEvent.mouseLeave(screen.getByTestId("global-chat-text"));
+    fireEvent.mouseOver(screen.getByTestId("global-chat-author"));
+    await waitFor(() => expect(fetchProfile).toHaveBeenCalledWith("bob"), { timeout: 2000 });
+  });
+
+  it("puts the day before the time of a line from an earlier day", () => {
+    const at = new Date(2026, 11, 2, 20, 5).getTime();
+    expect(timeOf(at, new Date(2026, 11, 2, 23, 0).getTime())).not.toMatch(/Dec/);
+    expect(timeOf(at, new Date(2026, 11, 3, 9, 0).getTime())).toMatch(/Dec/);
   });
 
   it("reports a line from a right click on its name or its text", async () => {
