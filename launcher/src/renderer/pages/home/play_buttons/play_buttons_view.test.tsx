@@ -105,6 +105,27 @@ describe("PlayButtonsView with several games ticked", () => {
     expect(queryByTestId("play-twos-games")).toBeNull();
   });
 
+  it("dims the picture of a game Play leaves out while it downloads, and still plays the row", () => {
+    const onPlay = vi.fn();
+    const { getByTestId } = render(
+      <PlayButtonsView
+        games={{
+          ranked: [
+            { key: "vbrawl", art: art("vbrawl") },
+            { key: "cobalt", art: art("cobalt"), out: true },
+          ],
+        }}
+        blocked={{ ranked: false }}
+        noEta={{ ranked: true }}
+        onPlay={onPlay}
+      />,
+    );
+    const out = Array.from(getByTestId("play-ranked-games").querySelectorAll("[data-out]"));
+    expect(out.map((p) => p.getAttribute("data-game"))).toEqual(["cobalt"]);
+    fireEvent.click(getByTestId("play-ranked"));
+    expect(onPlay).toHaveBeenCalledWith("ranked", expect.anything());
+  });
+
   it("says a lone game's players in a match beside Unranked and Ranked, 2v2 its counts, with no pictures", () => {
     const { container, getByTestId, queryByTestId } = render(
       <PlayButtonsView

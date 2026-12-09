@@ -149,7 +149,9 @@ export const PlayButtons = React.memo(function PlayButtons({
   const hasPplus = (queue: QueueTarget) => all(queue).some((g) => g.item.pplus);
   /**
    * A row's games as pictures, each but Project+ with its players as a badge (board card, 2026-12-08), only when the
-   * row has two or more: a lone game's row says its players in a match instead (rowInGame), P+'s its ETA.
+   * row has two or more: a lone game's row says its players in a match instead (rowInGame), P+'s its ETA. A plugin
+   * game Play leaves out for now (`of`) is dimmed (board card, 2026-12-08: Ranked played with Cobalt X still being
+   * checked, and the row still showed it as one of its games).
    */
   const rowGames = (queue: QueueTarget): RowGame[] | undefined => {
     const list = all(queue);
@@ -160,6 +162,8 @@ export const PlayButtons = React.memo(function PlayButtons({
       key: g.item.key,
       art: <GameArt item={g.item} coversUrl={coversUrl} size={22} className={styles.gameArt} />,
       players: g.item.pplus ? undefined : playersIn(g, queue),
+      // Downloading (or still to download): Play searches the others alone, so its picture says it sits this out.
+      ...(g.caps.online && !isPlayableNow(g) ? { out: true } : {}),
     }));
   };
 

@@ -86,6 +86,12 @@
   flex: none;
 }
 
+/* A game the row's Play leaves out for now (still to download, or downloading; its chip shows the download). */
+.picOut {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
 .gameArt {
   border-radius: 5px;
   overflow: hidden;

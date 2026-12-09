@@ -18,8 +18,11 @@ export type PlayButtonsBrawlback =
   | { on: boolean; updating?: boolean; onChange: (on: boolean) => void }
   | { onSetUp: () => void };
 
-/** A ticked game's picture after a row's status, and its players in that mode (a badge; none at 0 or absent). */
-export type RowGame = { key: string; art: React.ReactNode; players?: number };
+/**
+ * A ticked game's picture after a row's status, and its players in that mode (a badge; none at 0 or absent). `out`:
+ * the row's Play leaves it out of the search now (its files are still to download, or downloading): dimmed.
+ */
+export type RowGame = { key: string; art: React.ReactNode; players?: number; out?: boolean };
 
 export type PlayButtonsViewProps = {
   /** The switched-to game has the 2v2 queue (Project+; not Cobalt or REX, too few players for one). Default true. */
@@ -206,12 +209,17 @@ const BrawlbackLines = ({ brawlback }: { brawlback: ReturnType<typeof setUp> }) 
   );
 };
 
-/** A row's ticked games: their pictures, each with its players as a badge (none at 0). */
+/** A row's ticked games: their pictures, each with its players as a badge (none at 0); one left out dimmed. */
 const Pictures = ({ games, testId }: { games?: readonly RowGame[]; testId: string }) =>
   games && games.length > 0 ? (
     <span className={styles.games} data-testid={testId}>
       {games.map((g) => (
-        <span key={g.key} className={styles.pic} data-game={g.key}>
+        <span
+          key={g.key}
+          className={clsx(styles.pic, g.out && styles.picOut)}
+          data-game={g.key}
+          data-out={g.out ? "" : undefined}
+        >
           {g.art}
           {g.players != null && g.players > 0 && <span className={styles.badge}>{g.players}</span>}
         </span>
