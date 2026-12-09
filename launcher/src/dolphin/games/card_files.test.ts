@@ -148,6 +148,38 @@ describe.each([16, 32] as const)("card.files on FAT%i", (fatType) => {
     expect(served.bytes).toBeGreaterThan(0);
   });
 
+  it("counts the copy from the older release in the check's progress", async () => {
+    const old = one();
+    const first = await makeList(old);
+    const { list, pack } = await makeList(two(), knownOf(first.list));
+    const parsed = parseCardFiles(list);
+    const oldFile = nextFile();
+    await fs.promises.writeFile(oldFile, old);
+    const { fetchRange } = memoryFetch({ p0: first.pack, p1: pack });
+    const checks: { done: number; total: number }[] = [];
+    await assembleFromFiles({
+      file: nextFile(),
+      list: parsed,
+      local: [oldFile],
+      from: {
+        kind: "packs",
+        packs: [
+          { url: "p0", bytes: first.pack.length },
+          { url: "p1", bytes: pack.length },
+        ],
+      },
+      fetchRange,
+      onProgress: (p) => p.phase === "check" && checks.push(p),
+    });
+    const total = checks[0].total;
+    expect(checks.every((p) => p.total === total)).toBe(true);
+    expect(checks.every((p, i) => i === 0 || p.done >= checks[i - 1].done)).toBe(true);
+    // Reading the old card is the first card's worth; the copy from it moves the bar on before the end.
+    expect(total).toBe(2 * parsed.cardBytes);
+    expect(checks.some((p) => p.done > parsed.cardBytes && p.done < total)).toBe(true);
+    expect(checks[checks.length - 1].done).toBe(total);
+  });
+
   it("goes on with a card half made, keeping what is right", async () => {
     const image = two();
     const { list, pack } = await makeList(image);

@@ -326,8 +326,17 @@ export async function assembleFromFiles(options: {
   fetchRange: RangeFetch;
   signal?: AbortSignal;
   onProgress?: (progress: FilesProgress) => void;
-}): Promise<{ fetchedBytes: number; copiedBytes: number; keptBytes: number; missing: number }> {
+}): Promise<{
+  fetchedBytes: number;
+  copiedBytes: number;
+  keptBytes: number;
+  missing: number;
+  /** How long the check (with the copy from the cards here) took, and the download after it. */
+  checkMs: number;
+  downloadMs: number;
+}> {
   const { file, list, local, from, fetchRange, signal, onProgress } = options;
+  const started = Date.now();
   const handle = await open(file, "a+").then(async (created) => {
     await created.close();
     return open(file, "r+");
@@ -340,7 +349,10 @@ export async function assembleFromFiles(options: {
     // Which pieces are right in the file already. A new file is zeros: its all-zero pieces are.
     const need: number[] = [];
     let keptBytes = 0;
-    const checkTotal = (before > 0 ? list.cardBytes : 0) + local.length * list.cardBytes;
+    // Each card here counts twice: once read (its pieces hashed), once for what is copied from it. The copy of a
+    // release before is most of an update (8 GB of Cobalt X 1.34 into 1.35) and showed no progress: the check sat at
+    // 98% (what its files take of the card) for as long as it ran.
+    const checkTotal = (before > 0 ? list.cardBytes : 0) + 2 * local.length * list.cardBytes;
     let checked = 0;
     const tell = (phase: FilesProgress["phase"], done: number, total: number) =>
       onProgress?.({ phase, done: Math.min(done, total), total });
@@ -401,14 +413,23 @@ export async function assembleFromFiles(options: {
         },
       });
       checked = start + list.cardBytes;
+      const copied = start + 2 * list.cardBytes;
       if (have.size === 0) {
+        checked = copied;
         continue;
       }
       const source = await open(card, "r").catch(() => null);
       if (!source) {
+        checked = copied;
         continue;
       }
       try {
+        // What this card gives, for its share of the progress: the bytes written.
+        const toCopy = left.reduce((n, i) => {
+          const piece = list.pieces[i];
+          return have.has(hex(piece.hash)) ? n + piece.bytes * piece.places.length : n;
+        }, 0);
+        let written = 0;
         const still: number[] = [];
         for (const i of left) {
           const piece = list.pieces[i];
@@ -419,6 +440,7 @@ export async function assembleFromFiles(options: {
           }
           signal?.throwIfAborted();
           const data = await readRuns(source, runs, piece.bytes);
+          written += piece.bytes * piece.places.length;
           if (!chunkHash(data).equals(piece.hash)) {
             still.push(i); // (the card changed while it was read)
             continue;
@@ -427,16 +449,20 @@ export async function assembleFromFiles(options: {
             await writeRuns(handle, place, data);
           }
           copiedBytes += piece.bytes;
+          checked = start + list.cardBytes + Math.floor((list.cardBytes * written) / toCopy);
+          tell("check", checked, checkTotal);
         }
         left = still;
       } finally {
         await source.close();
       }
+      checked = copied;
     }
     tell("check", checkTotal, checkTotal);
+    const checkMs = Date.now() - started;
     // The rest, fetched.
     if (left.length > 0 && !from) {
-      return { fetchedBytes: 0, copiedBytes, keptBytes, missing: left.length };
+      return { fetchedBytes: 0, copiedBytes, keptBytes, missing: left.length, checkMs, downloadMs: 0 };
     }
     const wants: Want[] = left.map((i) => {
       const piece = list.pieces[i];
@@ -504,7 +530,14 @@ export async function assembleFromFiles(options: {
     };
     await Promise.all(Array.from({ length: Math.min(PARALLEL, requests.length) }, worker));
     await handle.sync();
-    return { fetchedBytes: total, copiedBytes, keptBytes, missing: 0 };
+    return {
+      fetchedBytes: total,
+      copiedBytes,
+      keptBytes,
+      missing: 0,
+      checkMs,
+      downloadMs: Date.now() - started - checkMs,
+    };
   } finally {
     await handle.close();
   }

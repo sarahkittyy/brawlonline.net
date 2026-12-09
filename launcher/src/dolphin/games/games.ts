@@ -1013,7 +1013,8 @@ export class Games {
     }
     this.log(
       `${game.name} ${game.release}: card made from its list of files: ${result.copiedBytes} bytes copied from ` +
-        `the cards here, ${result.keptBytes} kept, ${result.fetchedBytes} downloaded`,
+        `the cards here, ${result.keptBytes} kept, ${result.fetchedBytes} downloaded (check and copy ` +
+        `${Math.round(result.checkMs / 1000)} s, download ${Math.round(result.downloadMs / 1000)} s)`,
     );
     return fetched + result.fetchedBytes;
   }
