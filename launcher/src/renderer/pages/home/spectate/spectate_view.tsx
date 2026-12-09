@@ -238,7 +238,8 @@ export const SpectateView = ({
   const status = watchingStatus(watching);
   const streamOf = useMemo(() => new Map(streams.map((s) => [s.uid, s])), [streams]);
   const [search, setSearch] = useState("");
-  // The games the filter left out (its icons right of the heading), for this visit of the page as the search.
+  // The games the filter left out (its icons right of the heading), for this visit of the page as the search. Every
+  // game starts ticked, whatever Home's chips tick: Spectate lists every game's live games.
   const [hiddenGames, setHiddenGames] = useState<readonly string[]>([]);
   const liveGames = useMemo(() => (state.kind === "ready" ? liveGamesOf(state.games) : []), [state]);
   const hidden = hiddenLiveGames(liveGames, hiddenGames);

@@ -514,6 +514,12 @@ describe("SpectateView", () => {
     expect(v.getByRole("heading", { level: 2, name: Messages.liveGames() }).nextElementSibling).toBe(filter);
     expect(within(filter).getByTestId("art-pplus")).toBeTruthy();
     expect(within(filter).getByTestId("art-rex-0.5")).toBeTruthy();
+    // Every game starts ticked.
+    expect(
+      within(filter)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-pressed")),
+    ).toEqual(["true", "true"]);
     const shown = () =>
       v.getAllByRole("listitem").map((li) => li.querySelector("[data-stream]")!.getAttribute("data-stream"));
     expect(shown()).toContain("dddddddddddd");
