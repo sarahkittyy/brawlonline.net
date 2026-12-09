@@ -12,6 +12,7 @@ import {
   ipc_spectateGetState,
   ipc_spectateList,
   ipc_spectateSetAutoPlay,
+  ipc_spectateSetAutoPlayHidden,
   ipc_spectateStateChangedEvent,
   ipc_spectateStop,
   ipc_spectateWatch,
@@ -88,6 +89,10 @@ export default function setupSpectateIpc({
   ipc_spectateGetState.main!.handle(async () => ({ state: client.getState() }));
   ipc_spectateSetAutoPlay.main!.handle(async ({ on }) => {
     client.setAutoPlay(on);
+    return { success: true };
+  });
+  ipc_spectateSetAutoPlayHidden.main!.handle(async ({ games }) => {
+    client.setAutoPlayHidden(games);
     return { success: true };
   });
   return client;

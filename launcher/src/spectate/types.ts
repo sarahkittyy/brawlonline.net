@@ -1,4 +1,5 @@
 import type { Rank } from "@accounts/types";
+import { PPLUS_ONLINE_GAME } from "@common/online_games";
 
 /**
  * Spectating (docs/design/spectating.md §3.3, §6; docs/spectate-protocol.md §3): the live games
@@ -53,6 +54,9 @@ export type LiveGameEntry = {
 
 export type LiveList = { games: LiveGameEntry[] };
 
+/** A live game's game: mm's id, PPLUS_ONLINE_GAME for Project+ (a stream with no build). */
+export const liveGameOf = (game: LiveGameEntry): string => game.build || PPLUS_ONLINE_GAME;
+
 export type SpectateStatus =
   /** Nothing watched. */
   | "idle"
@@ -89,5 +93,7 @@ export type SpectateApi = {
   stop(): Promise<void>;
   getState(): Promise<SpectateState>;
   setAutoPlay(on: boolean): Promise<void>;
+  /** The games Spectate's games filter leaves out (liveGameOf's ids): Auto play doesn't pick their games. */
+  setAutoPlayHidden(games: readonly string[]): Promise<void>;
   onStateChange(handle: (state: SpectateState) => void): () => void;
 };

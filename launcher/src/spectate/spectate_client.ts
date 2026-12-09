@@ -6,6 +6,7 @@ import path from "path";
 import { LiveGameFile } from "./live_game_file";
 import type { SpectatorChat } from "./spectator_chat";
 import type { LiveGameEntry, LiveList, SpectateState, WatchResult } from "./types";
+import { liveGameOf } from "./types";
 
 /**
  * Watching a live game (docs/design/spectating.md §3.3, §6.2; docs/spectate-protocol.md §3).
@@ -19,7 +20,8 @@ import type { LiveGameEntry, LiveList, SpectateState, WatchResult } from "./type
  * Joining starts at the game being played (`?game=<place>`); a dropped stream reconnects from
  * the chunk after the newest one. At the stream's end the playback Dolphin holds the last frame
  * and, with "Close Dolphin after a spectated game ends", counts down and asks to be closed. Auto
- * play takes the place of both: it switches to the newest live game at once, or waits for one.
+ * play takes the place of both: it switches to the newest live game at once, or waits for one; a game the Spectate
+ * page's games filter left out is never picked.
  *
  * Spectator chat (spectator_chat.ts) rides on the same watch stream: its events go to the playback Dolphin's chat
  * window, and what the spectator does there comes back in playback's status.
@@ -76,12 +78,22 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * The live game Auto play would watch: not `skip`, none `uid` plays in, not over. The newest game being played; only
- * if none is, the newest waiting for its set's next game (which may be a while: stage striking, or a set that ended).
+ * The live game Auto play would watch: not `skip`, none `uid` plays in, not over, not of a game in `hiddenGames`
+ * (Spectate's games filter left it out). The newest game being played; only if none is, the newest waiting for its
+ * set's next game (which may be a while: stage striking, or a set that ended).
  */
-export function pickAutoPlay(list: LiveList, skip: string | null, uid: string): LiveGameEntry | null {
+export function pickAutoPlay(
+  list: LiveList,
+  skip: string | null,
+  uid: string,
+  hiddenGames: readonly string[] = [],
+): LiveGameEntry | null {
   const candidates = list.games.filter(
-    (g) => g.id !== skip && g.game.state !== "over" && !g.players.some((p) => p.uid === uid),
+    (g) =>
+      g.id !== skip &&
+      g.game.state !== "over" &&
+      !g.players.some((p) => p.uid === uid) &&
+      !hiddenGames.includes(liveGameOf(g)),
   );
   const between = (g: LiveGameEntry) => (g.game.state === "between" ? 1 : 0);
   candidates.sort((a, b) => between(a) - between(b) || Date.parse(b.game.startedAt) - Date.parse(a.game.startedAt));
@@ -140,6 +152,8 @@ export class SpectateClient {
   private waitTimer: NodeJS.Timeout | null = null;
   private listeners = new Set<(s: SpectateState) => void>();
   private playbackSeen = false;
+  /** The games Spectate's filter leaves out: Auto play waits for another game's live game instead. */
+  private autoPlayHidden: readonly string[] = [];
 
   constructor(private readonly deps: SpectateClientDeps) {}
 
@@ -170,6 +184,11 @@ export class SpectateClient {
       // "Close Dolphin…" applies again (or not) from the stream's next comm update.
       this.enqueue(w, () => this.writeComm(w));
     }
+  }
+
+  /** Spectate's games filter, for Auto play (the page sends it as it changes; every game when it opens again). */
+  setAutoPlayHidden(games: readonly string[]) {
+    this.autoPlayHidden = [...games];
   }
 
   async list(uid: string): Promise<LiveList> {
@@ -616,7 +635,7 @@ export class SpectateClient {
   private async autoPlay(w: Watch) {
     let next: LiveGameEntry | null = null;
     try {
-      next = pickAutoPlay(await this.list(w.uid), w.stream, w.uid);
+      next = pickAutoPlay(await this.list(w.uid), w.stream, w.uid, this.autoPlayHidden);
     } catch (err) {
       log.warn(`spectate: auto play: ${err instanceof Error ? err.message : err}`);
     }

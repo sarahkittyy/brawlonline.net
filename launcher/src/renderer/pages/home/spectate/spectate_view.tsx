@@ -22,6 +22,7 @@ import Switch from "@mui/material/Switch";
 import type { TooltipProps } from "@mui/material/Tooltip";
 import Tooltip from "@mui/material/Tooltip";
 import type { LiveGameEntry, LiveMode, LivePlayer, SpectateState } from "@spectate/types";
+import { liveGameOf } from "@spectate/types";
 import { clsx } from "clsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -60,6 +61,8 @@ export type SpectateViewProps = {
   startingId?: string;
   autoPlay: boolean;
   onAutoPlayChange: (on: boolean) => void;
+  /** The games the games filter leaves out, as it opens (none) and each time it changes: Auto play skips them. */
+  onHiddenGamesChange?: (games: readonly string[]) => void;
   onWatch: (game: LiveGameEntry) => void;
   onRetry: () => void;
   onLogIn: () => void;
@@ -89,9 +92,6 @@ export type SpectateViewProps = {
 
 /** The games' pictures (SpectateViewProps.gameArt), for the rows without a prop each (LiveGameRow is memo). */
 const GameArtContext = React.createContext<SpectateViewProps["gameArt"]>(undefined);
-
-/** A live game's game: mm's id, PPLUS_ONLINE_GAME for Project+ (a stream with no build). */
-export const liveGameOf = (game: LiveGameEntry): string => game.build || PPLUS_ONLINE_GAME;
 
 /** A game's name for the filter's tooltips: "Project+", "REX 0.5". */
 const liveGameName = (id: string): string => (id === PPLUS_ONLINE_GAME ? "Project+" : buildName(id) ?? id);
@@ -221,6 +221,7 @@ export const SpectateView = ({
   startingId,
   autoPlay,
   onAutoPlayChange,
+  onHiddenGamesChange,
   onWatch,
   onRetry,
   onLogIn,
@@ -241,6 +242,11 @@ export const SpectateView = ({
   // The games the filter left out (its icons right of the heading), for this visit of the page as the search. Every
   // game starts ticked, whatever Home's chips tick: Spectate lists every game's live games.
   const [hiddenGames, setHiddenGames] = useState<readonly string[]>([]);
+  // Auto play picks from the same games (Sarah's board, 2026-12-09): the ones left out, also once none of theirs is
+  // live (the list then shows them, the filter being gone), so it waits for a ticked game's live game instead.
+  useEffect(() => {
+    onHiddenGamesChange?.(hiddenGames);
+  }, [hiddenGames, onHiddenGamesChange]);
   const liveGames = useMemo(() => (state.kind === "ready" ? liveGamesOf(state.games) : []), [state]);
   const hidden = hiddenLiveGames(liveGames, hiddenGames);
   // The search filters the list only: the featured game and the Twitch row stay as they are (Sarah's board).

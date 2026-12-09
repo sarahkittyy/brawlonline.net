@@ -60,6 +60,10 @@ export const Spectate = React.memo(function Spectate() {
   useEffect(() => {
     void window.electron.spectate.setAutoPlay(autoPlay);
   }, [autoPlay]);
+  // And the games filter's games left out, which Auto play skips (as the filter, every game again when the tab opens).
+  const onHiddenGamesChange = useCallback((games: readonly string[]) => {
+    void window.electron.spectate.setAutoPlayHidden(games);
+  }, []);
 
   const watch = async (game: LiveGameEntry) => {
     if (!uid) {
@@ -110,6 +114,7 @@ export const Spectate = React.memo(function Spectate() {
         startingId={startingId}
         autoPlay={autoPlay}
         onAutoPlayChange={setAutoPlay}
+        onHiddenGamesChange={onHiddenGamesChange}
         onWatch={onWatch}
         onRetry={() => void query.refetch()}
         onLogIn={openLogin}

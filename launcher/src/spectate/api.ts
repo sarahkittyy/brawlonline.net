@@ -3,6 +3,7 @@ import {
   ipc_spectateGetState,
   ipc_spectateList,
   ipc_spectateSetAutoPlay,
+  ipc_spectateSetAutoPlayHidden,
   ipc_spectateStateChangedEvent,
   ipc_spectateStop,
   ipc_spectateWatch,
@@ -27,6 +28,9 @@ const spectateApi: SpectateApi = {
   },
   async setAutoPlay(on) {
     await ipc_spectateSetAutoPlay.renderer!.trigger({ on });
+  },
+  async setAutoPlayHidden(games) {
+    await ipc_spectateSetAutoPlayHidden.renderer!.trigger({ games: [...games] });
   },
   onStateChange(handle) {
     const { destroy } = ipc_spectateStateChangedEvent.renderer!.handle(async ({ state }) => {

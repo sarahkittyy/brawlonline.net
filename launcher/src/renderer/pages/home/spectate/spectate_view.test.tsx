@@ -533,6 +533,17 @@ describe("SpectateView", () => {
     expect(shown()).toHaveLength(4);
   });
 
+  it("tells Auto play the games the filter leaves out, none as it opens", () => {
+    const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
+    const onHiddenGamesChange = vi.fn();
+    const v = view({ kind: "ready", games: [...games, rex] }, { onHiddenGamesChange });
+    expect(onHiddenGamesChange).toHaveBeenLastCalledWith([]);
+    fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
+    expect(onHiddenGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+    fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
+    expect(onHiddenGamesChange).toHaveBeenLastCalledWith([]);
+  });
+
   it("has no game filter while every live game is one game's", () => {
     expect(view({ kind: "ready", games }).queryByTestId("live-game-filter")).toBeNull();
   });

@@ -140,6 +140,15 @@ describe("choosing what to watch", () => {
     expect(pickAutoPlay({ games: [...list.games, waiting] }, null, ME)?.id).toBe("bbbbbbbbbbbb");
     expect(pickAutoPlay({ games: [list.games[0], waiting] }, "aaaaaaaaaaaa", ME)?.id).toBe("eeeeeeeeeeee");
   });
+
+  it("Auto play leaves out the games Spectate's games filter left out, even when they are all that is live", () => {
+    const rex = entry("ffffffffffff", "2026-10-14T01:30:00Z", { build: "rex-0.5" });
+    const list: LiveList = { games: [entry("aaaaaaaaaaaa", "2026-10-14T01:00:00Z"), rex] };
+    expect(pickAutoPlay(list, null, ME)?.id).toBe("ffffffffffff");
+    expect(pickAutoPlay(list, null, ME, ["rex-0.5"])?.id).toBe("aaaaaaaaaaaa");
+    expect(pickAutoPlay(list, null, ME, ["pplus"])?.id).toBe("ffffffffffff");
+    expect(pickAutoPlay({ games: [rex] }, null, ME, ["rex-0.5"])).toBeNull();
+  });
 });
 
 /** A fake accounts server: `/v1/live` and a watch stream whose events the test pushes. */
@@ -326,6 +335,26 @@ describe("SpectateClient", () => {
     expect(server.watchUrls).toHaveLength(1);
     // The countdown ran out.
     setStatus({ commandId: id, state: "next" });
+    await connected(server, 2);
+    expect(server.watchUrls[1]).toContain(`/v1/live/${OTHER}/watch`);
+  });
+
+  it("Auto play skips a game of a game the Spectate filter left out", async () => {
+    const server = new FakeServer();
+    const REX = "bbbbbbbbbbbb";
+    const OTHER = "cccccccccccc";
+    server.list.games.push(entry(REX, "2026-10-14T01:05:00Z", { build: "rex-0.5" }));
+    server.list.games.push(entry(OTHER, "2026-10-14T01:02:00Z"));
+    const { client, comms, setStatus } = make(server);
+    client.setAutoPlayHidden(["rex-0.5"]);
+    const watching = client.watch(ME, STREAM);
+    await connected(server, 1);
+    server.send({ type: "welcome", stream: server.list.games[0], you: ME, chat: [] });
+    await watching;
+    client.setAutoPlay(true);
+    server.send({ type: "over" });
+    await vi.waitFor(() => expect(comms.at(-1)).toMatchObject({ autoPlay: true, streamOver: true }));
+    setStatus({ commandId: comms.at(-1)!.commandId, state: "next" });
     await connected(server, 2);
     expect(server.watchUrls[1]).toContain(`/v1/live/${OTHER}/watch`);
   });
