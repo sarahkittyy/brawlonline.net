@@ -34,6 +34,19 @@ std::string_view Folder(std::string_view key)
   return colon == std::string_view::npos ? key : key.substr(0, colon);
 }
 
+// Whether the list's game `g` is the running one: its key, when the list has the running key; else
+// its folder (a list made for another boot file of the same build). Not the folder alone: REX 0.5
+// and REX Raturdays share theirs (rex_), and each is a game of its own in a search.
+bool IsRunning(const List& list, const Game& g, std::string_view running)
+{
+  for (const Game& other : list.games)
+  {
+    if (other.key == running)
+      return g.key == running;
+  }
+  return Folder(g.key) == Folder(running);
+}
+
 // Printable ASCII and UTF-8 only, no control characters, at most `max` bytes (cut at a character).
 std::string Clean(const std::string& s, size_t max)
 {
@@ -147,7 +160,7 @@ std::vector<std::string> TicketGames(std::string_view running)
     return keys;
   for (const Game& g : list.games)
   {
-    if (Folder(g.key) != Folder(running))
+    if (!IsRunning(list, g, running))
       keys.push_back(g.key);
   }
   return keys;
@@ -159,14 +172,14 @@ std::string Names(std::string_view running, size_t* count, std::string* own)
   std::string mine(Folder(running));
   for (const Game& g : list.games)
   {
-    if (Folder(g.key) == Folder(running))
+    if (IsRunning(list, g, running))
       mine = g.name;
   }
   std::string out = mine;
   size_t n = 1;
   for (const Game& g : list.games)
   {
-    if (Folder(g.key) == Folder(running))
+    if (IsRunning(list, g, running))
       continue;
     out += ", " + g.name;
     ++n;

@@ -111,6 +111,7 @@ import {
   identifyPlusFamilyCard,
   modIdFromRelease,
   modReleaseKey,
+  plainBuildName,
   plusFamilyBuild,
   plusFamilyGameSettings,
   plusFamilyPluginPath,
@@ -1787,7 +1788,7 @@ export class DolphinManager {
             continue;
           }
           const sdCardImage = await this._preparePlusFamilySdCard(build.sdPath, card, DolphinLaunchType.NETPLAY, inUse);
-          games.push({ key: card.key, name: card.build.name, card: sdCardImage, boot: card.bootFile });
+          games.push({ key: card.key, name: plainBuildName(card.build), card: sdCardImage, boot: card.bootFile });
           break;
         }
       } catch (err) {

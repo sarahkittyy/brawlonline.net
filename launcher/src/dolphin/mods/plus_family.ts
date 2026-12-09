@@ -70,6 +70,31 @@ export const PLUS_FAMILY_BUILDS: readonly PlusFamilyBuild[] = (
   // A retired release may have the codes of the release after it: that one is the card's build.
   .sort((a, b) => Number(!!a.retired) - Number(!!b.retired));
 
+/** The plain names of the catalog's games, by catalog id. */
+const PLAIN_NAMES: Readonly<Record<string, string>> = {
+  vbrawl: "vBrawl",
+  rex: "REX",
+  "cobalt-x": "Cobalt",
+  "rex-raturdays-te": "REX Raturdays",
+};
+
+/**
+ * What a search of several games calls a build, in the game (the games line, the waiting room's banner, "Opponent
+ * found in", the switch's card) and the launcher's queue box: the game without its release ("Cobalt", not "Cobalt
+ * 1.34"; docs/design/game-switch.md §4.6). A build of no catalog game: its name less the release numbers at its end.
+ */
+export function plainBuildName(build: Pick<PlusFamilyBuild, "name" | "catalogId">): string {
+  const known = build.catalogId ? PLAIN_NAMES[build.catalogId] : undefined;
+  if (known) {
+    return known;
+  }
+  const words = build.name.split(" ");
+  while (words.length > 1 && /^[vV]?\d[\d.]*$/.test(words[words.length - 1])) {
+    words.pop();
+  }
+  return words.join(" ");
+}
+
 /** The codesets of a build's folder, in the key's order. */
 export const CODESETS = ["NETPLAY.GCT", "NETBOOST.GCT", "RSBE01.GCT", "BOOST.GCT"] as const;
 

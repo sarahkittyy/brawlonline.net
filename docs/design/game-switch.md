@@ -169,7 +169,9 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 - **Built (2026-12-08):**
   - Play unranked / ranked with several plugin games ticked (every-game.md §6's row) no longer starts the
     launcher-side search: DolphinManager.prepareSearchGames sets up each game's card with the plugin (a mod's
-    first copy can take a while), writes search-games.json (key, name, card, boot), and the Launch menu's game (else
+    first copy can take a while), writes search-games.json (key, name, card, boot; the name is the game's without its
+    release, plus_family.ts plainBuildName: "Cobalt", "REX Raturdays", which the games line, the banner, "Opponent
+    found in" and the switch's card all show), and the Launch menu's game (else
     the first of them) goes to that mode's character select (the `queue` hand-off). A Play of one game, and Launch,
     clear the list.
   - The queue box already shows the game's own search (mm's status through the social stream), so the search of
@@ -195,8 +197,9 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   only" and the list. Ticking games in the launcher while Dolphin is open changes the list.
 - **Built (2026-12-08, game and Dolphin; the launcher does not write the file yet):**
   - `<User>/Online/search-games.json` `{version 1, games: [{key, name}], onlyThis}`: the launcher's list (core
-    `Online/SearchGames`), read again at most once a second; the running game is always searched (matched by the
-    key's folder), the others go into Unranked / Ranked tickets' `search.games` unless `onlyThis`.
+    `Online/SearchGames`), read again at most once a second; the running game is always searched (matched by its
+    key, or by the key's folder when no game of the list has that key: REX 0.5 and REX Raturdays share `rex_`), the
+    others go into Unranked / Ranked tickets' `search.games` unless `onlyThis`.
   - PPOM `CMD_SEARCH_GAMES` (0xD4): the plugin asks once a second on the Unranked / Ranked character select (not a
     room's, a replay's or a paired search's); the answer is the count, `onlyThis`, this game's name and all names.
     A Dolphin before it answers "unsupported": nothing shows.

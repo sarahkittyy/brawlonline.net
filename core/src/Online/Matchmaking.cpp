@@ -1156,7 +1156,10 @@ void Matchmaking::HandleMatchmaking()
   {
     const auto& p = play_in->second.get<picojson::object>();
     const std::string key = GetStr(p, "game");
-    std::string name = GetStr(p, "name");
+    const std::optional<SearchGames::Game> game = SearchGames::Find(key);
+    // The launcher's name for it, as the games line and the banner show it ("Cobalt"); mm's names
+    // the release ("Cobalt 1.34").
+    std::string name = game && !game->name.empty() ? game->name : GetStr(p, "name");
     if (name.empty())
       name = "another game";
     const std::string mode = m_search_settings.mode == Mode::Ranked ? "ranked" : "unranked";
@@ -1166,7 +1169,6 @@ void Matchmaking::HandleMatchmaking()
     // are: the waiting room's usually are, and the character select it goes back to is.
     m_state = State::ErrorEncountered;
     SetError(ErrorSource::GetTicket, fmt::format("Opponent found in {}", name));
-    const std::optional<SearchGames::Game> game = SearchGames::Find(key);
     const bool switched = game && !game->card.empty() && !game->boot.empty() &&
                           BrawlOnline::GetEngine().SwitchGame(key, name, game->card, game->boot);
     if (switched)

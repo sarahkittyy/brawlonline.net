@@ -45,7 +45,8 @@ struct List
 List Get();
 
 // The keys of the list's games but the running one (`running`: GameBuild::Key(); a game is the
-// running one when its folder, the key's part before ':', is the same), none with only_this: what
+// running one when its key is, or, when no game of the list has that key, its folder, the key's
+// part before ':'), none with only_this: what
 // a ticket names in `search.games`. Any thread.
 std::vector<std::string> TicketGames(std::string_view running);
 

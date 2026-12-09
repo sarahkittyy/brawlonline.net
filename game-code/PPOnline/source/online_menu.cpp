@@ -1999,7 +1999,10 @@ namespace OnlineMenu {
     // down), and the games line (how far below the room's ruleset line, under Brawl's READY TO
     // FIGHT banner, which covers that one as soon as a character is placed; its scale). A table so
     // that tests can try other values without a build (harness/tests/test_search_games.py).
-    extern "C" float g_gamesLook[4] = {0.5f, 3.0f, 70.0f, 0.6f};
+    // [4]: the line's place on REX's character select (a build whose layout places the room's
+    // buttons as words, g_cssTextButtons), whose own READY TO FIGHT is smaller and the REX logo
+    // close under it: the line between the two.
+    extern "C" float g_gamesLook[5] = {0.5f, 3.0f, 70.0f, 0.6f, 56.0f};
     static float s_ownBaseScale = 0.0f;
     static float s_ownLook[2] = {0.0f, 0.0f};
     // The own window's scale and place for `text`: WAITING / ROOM's two lines smaller.
@@ -2890,6 +2893,7 @@ namespace OnlineMenu {
     static float s_gamesLineLook[2] = {0.0f, 0.0f};
     static bool roomPlayColumn();
     static u8 roomTextColour(int i);
+    static float gamesLineDown() { return g_cssTextButtons[0][1] != 0.0f ? g_gamesLook[4] : g_gamesLook[2]; }
 
     // The widest of `text`'s lines in font units at scale 1 (a window unit each: STATUS_FIT).
     static int widestLine(const char* text)
@@ -2930,7 +2934,7 @@ namespace OnlineMenu {
             wp->scaleX = wp->scaleY = scale * k;
             m->setAlignMode(GAMES_WINDOW, MuMsg::Align_Left);
         } else {
-            mid += place[12] + g_gamesLook[2];
+            mid += place[12] + gamesLineDown();
             wp->x1 = place[10] + GAMES_LEFT;
             wp->x2 = place[11] - GAMES_RIGHT;
             wp->y1 = mid + GAMES_HALF * k;
@@ -2986,8 +2990,9 @@ namespace OnlineMenu {
             s.gamesShown = true;
         }
         bool moved = false;
-        if (g_gamesLook[2] != s_gamesLineLook[0] || g_gamesLook[3] != s_gamesLineLook[1]) {
-            s_gamesLineLook[0] = g_gamesLook[2];
+        const float down = gamesLineDown();
+        if (down != s_gamesLineLook[0] || g_gamesLook[3] != s_gamesLineLook[1]) {
+            s_gamesLineLook[0] = down;
             s_gamesLineLook[1] = g_gamesLook[3];
             moved = true;
         }

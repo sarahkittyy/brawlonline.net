@@ -13,6 +13,7 @@ import {
   identifyPlusFamilyCard,
   modIdFromRelease,
   modReleaseKey,
+  plainBuildName,
   PLUS_FAMILY_BUILDS,
   plusFamilyBuild,
   plusFamilyGameSettings,
@@ -254,5 +255,17 @@ describe("replayPlaysOn", () => {
       release: "REX",
       mod: true,
     });
+  });
+});
+
+describe("plainBuildName", () => {
+  it("names each game of a search without its release", () => {
+    const names = PLUS_FAMILY_BUILDS.filter((b) => !b.retired).map(plainBuildName);
+    expect(names).toEqual(expect.arrayContaining(["vBrawl", "REX", "Cobalt", "REX Raturdays", "Project+ Ex"]));
+  });
+
+  it("drops the release numbers at the end of a build no catalog game has", () => {
+    expect(plainBuildName({ name: "Some Mod v2 1.0.3" })).toBe("Some Mod");
+    expect(plainBuildName({ name: "1.0" })).toBe("1.0");
   });
 });
