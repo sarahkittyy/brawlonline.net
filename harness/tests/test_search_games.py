@@ -149,7 +149,7 @@ def test_search_games_on_the_css(backend: OnlineBackend, dolphin: Callable[..., 
         g.steps("wait 20")
         g.shot(f"look-{i}-{look.replace(',', '_')}")
     if looks:
-        _look(g, 0.56, 9.0, 70.0, 0.6)
+        _look(g, 0.5, 3.0, 70.0, 0.6)
 
     # The games button: this game only (written back for the launcher), and back to the list.
     _press_games(g)

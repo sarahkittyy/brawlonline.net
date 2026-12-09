@@ -202,7 +202,10 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     A Dolphin before it answers "unsupported": nothing shows.
   - With more than one game: WAITING / ROOM in the own window (where Ranked shows the rating), the games line
     ("Ranked: Project+, Cobalt X, REX"; none with this game only, as the waiting room's banner then names no game)
-    under Brawl's READY TO FIGHT banner, and the games
+    under Brawl's READY TO FIGHT banner, centred over the other players' cards (P2-P4) and clear of P1's, smaller
+    when the list is long (2026-12-08: five games ran behind P1's card); on a build whose room lines are a column
+    (Cobalt, vBrawl: `layout.cssText`) the games are that column instead, "Unranked:" and one game a line, in the
+    room text's colour (black on vBrawl). And the games
     button where a room's PUBLIC is (rules_button.cpp, a copy of ITEM: "3 GAMES" / "1 GAME"). A press sends
     SG_THIS_ONLY / SG_LIST, which Dolphin writes into the file at once; greyed while a search runs. Not on a CSS
     without Brawl's online art (REX's word buttons): no games button there yet.

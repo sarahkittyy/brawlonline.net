@@ -1999,7 +1999,7 @@ namespace OnlineMenu {
     // down), and the games line (how far below the room's ruleset line, under Brawl's READY TO
     // FIGHT banner, which covers that one as soon as a character is placed; its scale). A table so
     // that tests can try other values without a build (harness/tests/test_search_games.py).
-    extern "C" float g_gamesLook[4] = {0.56f, 9.0f, 70.0f, 0.6f};
+    extern "C" float g_gamesLook[4] = {0.5f, 3.0f, 70.0f, 0.6f};
     static float s_ownBaseScale = 0.0f;
     static float s_ownLook[2] = {0.0f, 0.0f};
     // The own window's scale and place for `text`: WAITING / ROOM's two lines smaller.
@@ -2875,7 +2875,73 @@ namespace OnlineMenu {
     // every later search, and the launcher shows it. Only with a list of more than one game.
     static const u32 GAMES_WINDOW = 3;   // (the room's ruleset line's: no room on this CSS)
     static const float GAMES_HALF = 20.0f;
+    // Where the line goes across: the room's play line's window (cssPlace() [10] .. [11], the
+    // whole width under the grid) less P1's card on the left and the screen's edge on the right,
+    // so it is centred over the other players' cards (P2-P4), clear of P1's (board card,
+    // 2026-12-08: a list of five games ran behind it). Measured on P+ and REX, whose windows
+    // are the same place on screen.
+    static const float GAMES_LEFT = 335.0f, GAMES_RIGHT = 75.0f;
+    // A build whose room lines are a column (Cobalt, vBrawl: the grid reaches the cards, and the
+    // line squeezed into that column could not be read) lists the games there instead, one a
+    // line under "Unranked:", from where the room's host stands (no room on this CSS).
+    // A name is fitted short of the column's x2: vBrawl's ends where its grid's shadow starts.
+    static const float GAMES_COLUMN_SCALE = 0.6f, GAMES_COLUMN_LINES = 25.0f, GAMES_COLUMN_HALF = 12.0f;
+    static const float GAMES_COLUMN_MARGIN = 30.0f;
     static float s_gamesLineLook[2] = {0.0f, 0.0f};
+    static bool roomPlayColumn();
+    static u8 roomTextColour(int i);
+
+    // The widest of `text`'s lines in font units at scale 1 (a window unit each: STATUS_FIT).
+    static int widestLine(const char* text)
+    {
+        int widest = 0;
+        while (*text) {
+            int n = 0;
+            while (text[n] && text[n] != '\n') n++;
+            int w = statusWidths(text, n, NULL);
+            if (w > widest) widest = w;
+            text += n;
+            if (*text) text++;
+        }
+        return widest;
+    }
+
+    // The window's place, size and colour for `line` (`lines` lines). Smaller, not squeezed, when
+    // the widest line is wider than the window (MuMsg narrows it to fit, which a list of five
+    // games read badly at).
+    static void placeGamesLine(MuMsg* m, const char* line, int lines)
+    {
+        const int widest = widestLine(line);
+        WindowSetting* wp = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * GAMES_WINDOW);
+        const float* place = cssPlace();
+        const float k = place[13];
+        float mid = (s.windowY1 + s.windowY2) * 0.5f;
+        if (roomPlayColumn()) {
+            float scale = g_cssText[4] > 0.0f ? g_cssText[4] : GAMES_COLUMN_SCALE;
+            mid += place[9];
+            wp->x1 = place[10];
+            wp->x2 = place[11];
+            const float fit = wp->x2 - wp->x1 - GAMES_COLUMN_MARGIN;
+            if (widest > 0 && widest * scale * k > fit) scale = fit / (widest * k);
+            float space = GAMES_COLUMN_LINES * k * scale / GAMES_COLUMN_SCALE;
+            wp->y1 = mid + GAMES_COLUMN_HALF * k + space * (float)(lines > 1 ? lines - 1 : 0);   // (y grows down)
+            wp->y2 = mid - GAMES_COLUMN_HALF * k;
+            wp->lineSpace = space;
+            wp->scaleX = wp->scaleY = scale * k;
+            m->setAlignMode(GAMES_WINDOW, MuMsg::Align_Left);
+        } else {
+            mid += place[12] + g_gamesLook[2];
+            wp->x1 = place[10] + GAMES_LEFT;
+            wp->x2 = place[11] - GAMES_RIGHT;
+            wp->y1 = mid + GAMES_HALF * k;
+            wp->y2 = mid - GAMES_HALF * k;
+            float scale = g_gamesLook[3];
+            if (widest > 0 && widest * scale * k > wp->x2 - wp->x1) scale = (wp->x2 - wp->x1) / (widest * k);
+            wp->scaleX = wp->scaleY = scale * k;
+            m->setAlignMode(GAMES_WINDOW, MuMsg::Align_Center);
+        }
+        m->setFontColor(GAMES_WINDOW, roomTextColour(0), roomTextColour(1), roomTextColour(2), 0xFF);
+    }
 
     static void showGamesLine()
     {
@@ -2883,10 +2949,26 @@ namespace OnlineMenu {
         if (!m || !s.haveWindow) return;
         char line[sizeof(s.gamesNames) + 32];
         line[0] = 0;
+        int lines = 1;
         // One game (this game only): no line, as the waiting room's banner names none.
         if (severalGames()) {
             const char* mode = s.mode == PPOM::MODE_RANKED ? "Ranked" : "Unranked";
             sprintf(line, "%s: %s", mode, s.gamesNames);
+            if (roomPlayColumn()) {
+                // "Unranked:\nProject+\nCobalt X": every ", " (and the mode's ": ") a line break.
+                int n = 0;
+                for (const char* q = line; *q; q++) {
+                    if ((*q == ',' || (*q == ':' && n < 9)) && q[1] == ' ') {
+                        if (*q == ':') line[n++] = ':';
+                        line[n++] = '\n';
+                        lines++;
+                        q++;
+                    } else {
+                        line[n++] = *q;
+                    }
+                }
+                line[n] = 0;
+            }
         }
         if (!s.gamesShown) {
             if (!line[0]) return;
@@ -2899,29 +2981,19 @@ namespace OnlineMenu {
             float size = *(float*)(*(u32*)bufs + 0x28);
             typedef void (*AttachFn)(MuMsg*, u32, u32 scnMdl, u32 node, float size);
             ((AttachFn)0x800B8C90)(m, GAMES_WINDOW, mdl, 0, size);
-            WindowSetting* wp = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * GAMES_WINDOW);
-            const float* place = cssPlace();
-            wp->x1 = place[10];
-            wp->x2 = place[11];
             s_gamesLineLook[0] = s_gamesLineLook[1] = -1.0f;
-            m->setAlignMode(GAMES_WINDOW, MuMsg::Align_Center);
-            m->setFontColor(GAMES_WINDOW, 0xFF, 0xFF, 0xFF, 0xFF);
             s.gamesPrinted[0] = 1;   // not printed yet
             s.gamesShown = true;
         }
         bool moved = false;
         if (g_gamesLook[2] != s_gamesLineLook[0] || g_gamesLook[3] != s_gamesLineLook[1]) {
-            WindowSetting* wp = (WindowSetting*)(*(u32*)((u8*)m + 0xC) + 0x48 * GAMES_WINDOW);
-            const float* place = cssPlace();
-            float mid = (s.windowY1 + s.windowY2) * 0.5f + place[12] + g_gamesLook[2];
-            wp->y1 = mid + GAMES_HALF * place[13];
-            wp->y2 = mid - GAMES_HALF * place[13];
-            wp->scaleX = wp->scaleY = g_gamesLook[3] * place[13];
             s_gamesLineLook[0] = g_gamesLook[2];
             s_gamesLineLook[1] = g_gamesLook[3];
             moved = true;
         }
         if (!moved && strcmp(line, s.gamesPrinted) == 0) return;
+        // (again with each text: a column grows down with its lines)
+        placeGamesLine(m, line, lines);
         m->printf(GAMES_WINDOW, "%s", line);
         strncpy(s.gamesPrinted, line, sizeof(s.gamesPrinted) - 1);
         PPOM::g_block.debug.scratch[12] |= 0x40000000u;   // tests: the games line was printed
