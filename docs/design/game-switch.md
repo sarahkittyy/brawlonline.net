@@ -320,6 +320,15 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   anything changes.
 - Not tried: the Qt Dolphin.exe, macOS and Linux, REX and vBrawl (own launchers), a switch from inside the Online
   Training room, two players switching and then playing each other online.
+- Since tried (2026-12-08): the Qt Dolphin on Linux (WSL Arch, Qt 6.10, OpenGL on llvmpipe, Xvfb, signed out,
+  d1eacbe90), with Project+ and vBrawl V4 staging cards. The snapshot maker as the launcher runs it (hidden, Null video,
+  BRAWL_ONLINE_SNAPSHOT_MAKER) exits 0 after 7.2 s with vBrawl's snapshot, under the same key as on Windows and macOS.
+  switch_game from a Project+ game at its menus to that snapshot takes 408-564 ms (load ~290 ms) and lands on vBrawl's
+  online menu. reboot_game from Project+ into vBrawl boots vBrawl in the same window with no crash. Captures every
+  0.2 s for 10 s show the card in all of them but one, black, at 0.6 s, as on Windows. On macOS (staging's Qt 6.6.3
+  Dolphin, Metal) the reboot crashed in the Qt card's paint until d1eacbe90 (§4.3); after it, reboot_game boots the
+  other game with no crash (what the window shows in the gap was not captured). Still not tried there: a signed-in
+  switch from a real match (mm's playIn) and the launcher's makers on Linux.
 
 ## 6. EmissaryRecomp (board card 1375, 2026-12-08)
 
