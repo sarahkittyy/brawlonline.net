@@ -262,22 +262,27 @@ namespace SssPortraits {
 
     // nw4r's dictionaries: the root's at +0x18 ("root" at +0x10), {u32 size, u32 n, then n + 1
     // entries of 0x10}, each entry's name and data offsets (+8, +12) from its dictionary's start.
+    // The offsets are signed (nw4r adds them): a file can keep its names before the dictionary,
+    // as REX Raturdays' sc_selcharacter.pac does (every name offset of its card models'
+    // dictionary is negative), so any offset is taken that lands inside the file.
     static bool bresHas(const u8* b, u32 size, const char* group, const char* name)
     {
         if (size < 0x40 || *(const u32*)(b + 0x10) != 0x726F6F74 /* root */) return false;
+        const u8* end = b + size;
         const u8* root = b + 0x18;
         u32 n = *(const u32*)(root + 4);
         for (u32 i = 1; i <= n && i < 16; i++) {
             const u8* e = root + 8 + 0x10 * i;
             s32 no = *(const s32*)(e + 8), dof = *(const s32*)(e + 12);
-            if (no <= 0 || dof <= 0 || (u32)(root - b) + (u32)dof + 8 > size) continue;
-            if (strcmp((const char*)(root + no), group) != 0) continue;
+            const char* g = (const char*)(root + no);
             const u8* d = root + dof;
+            if (no == 0 || (const u8*)g < b || (const u8*)g >= end || d < b || d + 8 > end) continue;
+            if (strcmp(g, group) != 0) continue;
             u32 m = *(const u32*)(d + 4);
-            for (u32 k = 1; k <= m && k < 1024; k++) {
-                const u8* f = d + 8 + 0x10 * k;
-                s32 fn = *(const s32*)(f + 8);
-                if (fn > 0 && strcmp((const char*)(d + fn), name) == 0) return true;
+            for (u32 k = 1; k <= m && k < 1024 && d + 8 + 0x10 * (k + 1) <= end; k++) {
+                s32 fn = *(const s32*)(d + 8 + 0x10 * k + 8);
+                const char* f = (const char*)(d + fn);
+                if (fn != 0 && (const u8*)f >= b && (const u8*)f < end && strcmp(f, name) == 0) return true;
             }
         }
         return false;

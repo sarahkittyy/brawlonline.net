@@ -237,11 +237,14 @@ launcher never starts a mod in one (section 4).
   - `sssCards` (left x, y, right x, y, scale; 2026-12-07): Ranked's stage select cards, this
     player's on the left. P+'s stand left and right of its stage preview (-29.4 / 30, scale 0.92).
     REX's stage page runs the width of the screen, so there each card covered the grid's outer
-    columns; its cards are in the strips beside the grid at scale 0.52 (REX Raturdays has REX's
-    stage select, same numbers). vBrawl's strike page reaches the right card's place (its
-    Battlefield tile was under the card) and leaves the left third of the screen empty: both
-    cards stand there side by side at full size (-31.6 and -16.4, scale 0.92), this player's
-    on the left, about 60 px clear of the first stage tile.
+    columns; its cards are in the strips beside the grid at scale 0.52. REX Raturdays has the
+    same numbers; its stage select is its own (two rows of five icons in the middle), and there
+    the cards stand at the screen's edges, clear of the icons (seen 2026-12-09, the first time
+    they showed there: see game-code.md, Ranked's stage select, Unpacking). vBrawl's strike
+    page reaches the right card's place (its Battlefield tile was under the card) and leaves
+    the left third of the screen empty: both cards stand there side by side at full size
+    (-31.6 and -16.4, scale 0.92), this player's on the left, about 60 px clear of the first
+    stage tile.
     LAYOUT grew by this group from 0xD0 to 0xE4 bytes; Dolphin writes a group only into a
     LAYOUT that holds it, so an older plugin keeps P+'s place.
   - `cssText` (r, g, b, column, column text size; 2026-12-08): the room's own lines on the
