@@ -35,6 +35,7 @@ import { findModParts } from "./folder_import";
 import { gcSaveDir, importGcSave, summarizeGcSave } from "./gc_save";
 import { knownDiscName, knownModName } from "./known_builds";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods_args";
+import type { CatalogNewest } from "./online_release";
 import { identifyPlusFamilyCard } from "./plus_family";
 import { readModRoomStatus, writeModRoomRequest } from "./room_files";
 import { discLabel, matchRoom } from "./room_match";
@@ -295,6 +296,8 @@ export class ModsManager {
   private builtInRefresh: Promise<void> = Promise.resolve();
   /** The catalog's games on this computer (dolphin/games), once told; null before. */
   private catalogGames: InstalledGame[] | null = null;
+  /** A catalog game's newest release (games.ts `newestRelease`, set by dolphin/games): a mod plays online on it. */
+  catalogNewest: ((catalogId: string) => Promise<CatalogNewest | null>) | null = null;
   /** The catalog games Delete locally took off: they leave the list (any other whose files are gone stays, missing). */
   private readonly removedCatalog = new Set<string>();
   /** The game the running room plays. */

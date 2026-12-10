@@ -121,3 +121,33 @@ zlib 1.3.1 here and there, so byte-identical; checked by SHA-256 before use), so
 
 **On the site since 2026-12-09 04:13 UTC** (before the push): 1.35 first, 1.34 after it; the catalog before it is
 `/var/backups/pp-games/catalog-20261209T041322Z.json`. 1.34's card.files made on the server matched ours byte for byte.
+
+## 8. A release with the same keys: newest release before Play, and `ahead` (2026-12-09)
+
+Cobalt's refresh card (board card, 2026-12-09) changed fighters (Goemon, Waluigi, Shadow, Ridley, Mythra, Greninja,
+Bomberman, Lyn's size) but not `NETPLAY.GCT`, `NETBOOST.GCT`, `RSBE01.gct`, `BOOST.GCT` or the boot file, so its game
+keys are 1.35's. mm pairs by key, so it would pair an old card with a new one, and that match desyncs. The launcher has
+to keep them apart itself.
+
+**Newest release before Play** (`mods/online_release.ts`). The launcher's online Play of a mod (`mods_playOnlineGame`,
+`mods_hasOnlineGame`) takes only a card on the catalog game's newest release: a catalog download whose release is the
+catalog's, or a player's own copy whose card root is not one of the catalog's older releases'. None there:
+`hasOnlineGame` is false, so Play downloads the update and then plays (use_play.ts), and so does a switch to the game
+(online_game_sync.tsx). The launcher's multi-game search never takes a game that needs a download. This holds only while
+the catalog is read: offline, or with the store down, whatever is here plays, as before. A games.json entry with a set
+`catalogRelease` (a retired release, kept for its replays) is not held to the newest.
+
+Only a match started after the update is safe. A Dolphin already open on the old card when the release goes out still
+queues on it until closed; desync recovery handles those few matches.
+
+**`ahead`: a release staged for the next launcher.** The catalog's top-level `ahead` is a list of `{ level, games }`
+blocks. A launcher reads the blocks of its `CATALOG_AHEAD_LEVEL` and below (highest first) before `games`, and keeps
+the first entry of each id it can read. Launchers released before it (origin/main up to 0.2.36) read only `games`.
+A release in `ahead` level 1 is therefore the game for the launcher that reads level 1 and nothing for older ones. It
+is not the section 7 trick (an entry shape old parsers drop), so any entry shape works. The next release with the same
+problem uses level 2 once a launcher reads it.
+
+**Cobalt's refresh card** goes on the site in `ahead` level 1 as release "1.35.1". It keeps 1.35 in `releases`, and
+1.35 stays in `games` for released launchers. Its update from 1.35 is its card.files pieces. After the launcher push
+every launcher reads `ahead` (released ones must update before they play). Later, optionally, its entry can move into
+`games`.

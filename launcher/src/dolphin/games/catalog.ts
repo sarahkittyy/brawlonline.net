@@ -9,6 +9,14 @@ import type { CatalogGame, CatalogIcon, CatalogRelease, CatalogSave, CatalogSour
 
 /** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
 export const CATALOG_FORMAT = 1;
+/**
+ * The newest `ahead` block this launcher reads (docs/design/mod-releases.md section 8). A catalog's `ahead` lists
+ * blocks of games (`{ level, games }`) that launchers from before a block's level do not read: a release staged
+ * there is the game for launchers of that level and up while older launchers keep reading `games`. Launchers before
+ * this one read no `ahead` at all.
+ */
+export const CATALOG_AHEAD_LEVEL = 1;
+const MAX_AHEAD = 8;
 const MAX_GAMES = 200;
 const MAX_CARD_BYTES = 64 * 1024 ** 3;
 const MAX_LAUNCHER_BYTES = 64 * 1024 ** 2;
@@ -394,9 +402,23 @@ export function parseCatalog(json: string, base: string): CatalogGame[] {
   if (!isObject(value) || typeof value.format !== "number" || !Array.isArray(value.games)) {
     throw new Error("The list of games could not be read.");
   }
+  // The `ahead` blocks of this launcher's level and below, the highest first, then `games`: a game's first entry that
+  // can be read is its entry.
+  const ahead = Array.isArray(value.ahead)
+    ? value.ahead
+        .slice(0, MAX_AHEAD)
+        .flatMap((block) => {
+          const level = isObject(block) ? count(block.level, 1_000_000) : null;
+          return isObject(block) && level !== null && level <= CATALOG_AHEAD_LEVEL && Array.isArray(block.games)
+            ? [{ level, games: block.games as unknown[] }]
+            : [];
+        })
+        .sort((a, b) => b.level - a.level)
+        .flatMap((block) => block.games)
+    : [];
   const games: CatalogGame[] = [];
   const seen = new Set<string>();
-  for (const entry of value.games.slice(0, MAX_GAMES)) {
+  for (const entry of [...ahead, ...value.games].slice(0, MAX_GAMES)) {
     const game = parseGame(entry, base);
     if (game && !seen.has(game.id)) {
       seen.add(game.id);

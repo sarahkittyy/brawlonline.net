@@ -66,6 +66,8 @@ export default function setupGamesIpc({
   };
   // Replays of an older release play on it where it is kept (games.ts `releases`).
   dolphinManager.gameReleases = () => games().releases();
+  // A mod plays online on its catalog game's newest release (mods/online_release.ts).
+  mods.catalogNewest = (id) => games().newestRelease(id);
   // A game the player adds that is a catalog game file for file becomes that game: looked for whenever the games'
   // files or hashes change (a game added, or checked).
   let ownCopiesKey = "";

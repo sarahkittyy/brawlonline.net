@@ -15,6 +15,7 @@ import path from "path";
 import zlib from "zlib";
 
 import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod } from "../brawlback/remote_zip";
+import type { CatalogNewest } from "../mods/online_release";
 import type { CardCodeset } from "../mods/types";
 import type { AssembleSource, CardFiles } from "./card_files";
 import { assembleFromFiles, parseCardFiles } from "./card_files";
@@ -363,6 +364,23 @@ export class Games {
     );
     this.running = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * Catalog game `id`'s newest release, the one it plays online on (mods/online_release.ts), and the card roots of its
+   * older ones. Null when the catalog could not be read just now (offline, the store down: the games here play as
+   * before) or does not list the game.
+   */
+  async newestRelease(id: string): Promise<CatalogNewest | null> {
+    const catalog = await this.readCatalog(false);
+    const game = this.catalogOk ? catalog.find((g) => g.id === id) : undefined;
+    if (!game) {
+      return null;
+    }
+    const olderRoots = (game.releases ?? []).flatMap((r) =>
+      r.card.root && r.card.root !== game.card.root ? [r.card.root] : [],
+    );
+    return { release: game.release, olderRoots };
   }
 
   /** The older releases of a game (of every game without `id`) whose files are whole on this computer. */
