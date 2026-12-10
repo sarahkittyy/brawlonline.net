@@ -267,6 +267,7 @@ const TwitchRow = ({ collapsed: initial, live = true }: { collapsed: boolean; li
             ),
             twitchCollapsed: collapsed,
             onTwitchCollapsedChange: setCollapsed,
+            gameArt: storyGameArt,
           },
         )}
       />

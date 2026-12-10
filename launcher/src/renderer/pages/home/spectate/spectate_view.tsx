@@ -5,6 +5,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import LandscapeOutlinedIcon from "@mui/icons-material/LandscapeOutlined";
 import LiveTvOutlinedIcon from "@mui/icons-material/LiveTvOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -94,6 +95,10 @@ export type SpectateViewProps = {
 
 /** The games' pictures (SpectateViewProps.gameArt), for the rows without a prop each (LiveGameRow is memo). */
 const GameArtContext = React.createContext<SpectateViewProps["gameArt"]>(undefined);
+
+/** A game's colour: Home's chips' fill, the launcher's own for Project+ (and a game the launcher doesn't know). */
+const liveGameColor = (id: string): string | undefined =>
+  id === PPLUS_ONLINE_GAME ? DEFAULT_THEME_COLOR : ONLINE_GAMES.find((g) => g.id === id)?.themeColor;
 
 /** A game's name for the filter's tooltips: "Project+", "REX 0.5". */
 const liveGameName = (id: string): string => (id === PPLUS_ONLINE_GAME ? "Project+" : buildName(id) ?? id);
@@ -380,8 +385,7 @@ export const SpectateView = ({
         {filterGames.map((id) => {
           const on = pickedGames.includes(id);
           // Home's chips' fill: the game's colour, Project+'s the launcher's own.
-          const color =
-            id === PPLUS_ONLINE_GAME ? DEFAULT_THEME_COLOR : ONLINE_GAMES.find((g) => g.id === id)?.themeColor;
+          const color = liveGameColor(id);
           const name = liveGameName(id);
           return (
             <Tooltip key={id} title={name} placement="top" enterDelay={300} disableInteractive={true}>
@@ -640,6 +644,39 @@ const LiveStock = ({
   );
 };
 
+/**
+ * In place of a stage's picture when the player has none for it: stage pictures come off the player's own copy of
+ * the game, so a game that isn't on this computer (vBrawl on a Mac with only P+) has none. The game's picture (its
+ * logo, or its box art) on a tile of the game's colour; a landscape where the launcher has no picture of the game.
+ */
+const StagePlaceholder = ({
+  game,
+  className,
+  artSize,
+}: {
+  game: LiveGameEntry;
+  className: string;
+  /** The game's picture's size (it is square): about three quarters of the tile's height. */
+  artSize: number;
+}) => {
+  const gameArt = React.useContext(GameArtContext);
+  const id = liveGameOf(game);
+  const art = gameArt?.(id, artSize);
+  return (
+    <span
+      className={clsx(className, styles.stagePlaceholder)}
+      style={{ "--game": liveGameColor(id) ?? DEFAULT_THEME_COLOR } as React.CSSProperties}
+      data-testid="stage-placeholder"
+    >
+      {art ? (
+        <span className={styles.stagePlaceholderArt}>{art}</span>
+      ) : (
+        <LandscapeOutlinedIcon style={{ fontSize: Math.round(artSize * 0.7) }} />
+      )}
+    </span>
+  );
+};
+
 /** A live player's flag, when their profile shows one (bug report #407). */
 const LiveFlag = ({ player }: { player: LivePlayer }) =>
   player.country ? (
@@ -752,7 +789,7 @@ export const LiveGameRow = React.memo(function LiveGameRow({
         {stageIcon ? (
           <img className={styles.stageThumb} src={stageIcon} alt="" />
         ) : (
-          <span className={styles.stageThumb} />
+          <StagePlaceholder game={game} className={styles.stageThumb} artSize={36} />
         )}
         <SidesCell sides={sides} game={game} />
         {/* The game's facts in one column at the right (bug report #407, Sarah's pick "A" of the mockups): the clock
@@ -915,7 +952,11 @@ const FeaturedGame = ({
     return (
       <section className={styles.featuredCard} data-testid="featured-game" data-stream={game.id}>
         <div className={styles.cardPicture}>
-          {stageIcon && <img className={styles.cardStage} src={stageIcon} alt="" draggable={false} />}
+          {stageIcon ? (
+            <img className={styles.cardStage} src={stageIcon} alt="" draggable={false} />
+          ) : (
+            <StagePlaceholder game={game} className={styles.cardPlaceholder} artSize={68} />
+          )}
           <span className={styles.cardPill}>
             {clock}
             {eye}
@@ -931,7 +972,11 @@ const FeaturedGame = ({
   }
   return (
     <section className={styles.featured} data-testid="featured-game" data-stream={game.id}>
-      {stageIcon && <img className={styles.featuredStage} src={stageIcon} alt="" />}
+      {stageIcon ? (
+        <img className={styles.featuredStage} src={stageIcon} alt="" />
+      ) : (
+        <StagePlaceholder game={game} className={styles.featuredStage} artSize={64} />
+      )}
       <div className={styles.featuredText}>
         <div className={styles.featuredLine}>
           {clock}

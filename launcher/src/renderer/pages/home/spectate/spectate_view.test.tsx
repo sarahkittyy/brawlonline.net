@@ -599,7 +599,35 @@ describe("SpectateView", () => {
     useGameAssets.setState({ state: null });
     const placeholders = v.getAllByTestId("stock-placeholder");
     expect(placeholders).toHaveLength(1);
-    expect(placeholders[0].contains(v.getByTestId("art-rex-0.5"))).toBe(true);
+    expect(within(placeholders[0]).getByTestId("art-rex-0.5")).toBeTruthy();
+  });
+
+  it("shows the game's picture on a tile of its colour where the player has no picture of the stage", () => {
+    // No stage pictures here (none extracted): the game isn't on this computer.
+    const vbrawl = [
+      game("ffffffffffff", "2026-10-14T02:07:00Z", { build: "vbrawl-v4" }),
+      game("gggggggggggg", "2026-10-14T02:06:00Z", { build: "vbrawl-v4" }),
+    ];
+    const v = view(
+      { kind: "ready", games: vbrawl },
+      { showFeatured: true, gameArt: (g, size) => <i data-testid={`art-${g}`} data-size={size} /> },
+    );
+    const tiles = v.getAllByTestId("stage-placeholder");
+    // The featured game's and the other's row.
+    expect(tiles).toHaveLength(2);
+    expect(v.getByTestId("featured-game").contains(tiles[0])).toBe(true);
+    for (const tile of tiles) {
+      expect(within(tile).getByTestId("art-vbrawl-v4")).toBeTruthy();
+      expect(tile.style.getPropertyValue("--game")).toBe("#b8343a");
+    }
+    expect(tiles.map((t) => within(t).getByTestId("art-vbrawl-v4").getAttribute("data-size"))).toEqual(["64", "36"]);
+  });
+
+  it("shows a landscape on the game's colour where the launcher has no picture of the game either", () => {
+    const v = view({ kind: "ready", games: [game("ffffffffffff", "2026-10-14T02:07:00Z", { build: "rex-0.5" })] });
+    const tile = v.getByTestId("stage-placeholder");
+    expect(tile.querySelector("svg")).not.toBeNull();
+    expect(tile.style.getPropertyValue("--game")).toBe("#7b55bc");
   });
 
   it("ticks the games' clocks without drawing the rows again", () => {
