@@ -1419,11 +1419,12 @@ def test_direct_match_on_a_path_that_passes_only_two_datagrams_of_a_burst(
     nearby friend, worked. At the barrier the host's state is 4-6 'F' pieces sent back to back,
     and none of its copies reached those joiners whole (1-2 piece messages did), so the joiner
     dropped the host 7.2 s after the host got there: a copy was lost with any of its pieces.
-    Here netsim passes only the first two large datagrams of a back-to-back train (train_pass 2,
-    both ways): the match starts on both, as the joiner puts the host's state together from the
-    pieces of several copies (one id while the text stays the same, each copy starting a piece
-    further on)."""
-    sims, inis = _p2p_through_netsim(LinkProfile(train_pass=2))
+    Here netsim passes only the first two datagrams of 500 bytes or more of a back-to-back train
+    (train_pass 2, both ways; the pieces are at most PeerData::SMALL_DATAGRAM, 548 bytes, between
+    builds that take them, bug report #574): the match starts on both, as the joiner puts the
+    host's state together from the pieces of several copies (one id while the text stays the
+    same, each copy starting a piece further on)."""
+    sims, inis = _p2p_through_netsim(LinkProfile(train_pass=2, train_min_size=500))
     try:
         a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "gameplay-burst-train",
                                        ("otis", "pia"), dolphin_ini=inis)

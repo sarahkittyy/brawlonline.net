@@ -35,8 +35,8 @@ Timing model (per direction, per client)::
 * ``max_datagram``: a datagram with more payload bytes is dropped ("fragment"), as on a
   path that drops IP fragments (some routers, CGNATs and ISPs do): on a 1500-byte MTU
   anything over 1472 bytes of UDP payload goes as fragments.
-* ``train_pass``: of the large datagrams (TRAIN_MIN_SIZE bytes or more) that arrive back to
-  back (each less than TRAIN_GAP_S after the one before), only the first N pass ("train"), as
+* ``train_pass``: of the large datagrams (``train_min_size`` bytes or more, 1000 by default)
+  that arrive back to back (each less than TRAIN_GAP_S after the one before), only the first N pass ("train"), as
   on a path with a tiny queue or a burst policer for the class they are marked with (bug report
   #336: no host state message of 4-6 pieces reached the far joiners, while 1-2 pieces did).
 
@@ -132,6 +132,7 @@ class LinkProfile:
     order: str = "fifo"                # fifo | none (see module docstring)
     max_datagram: int | None = None    # larger datagrams are dropped (a path that drops fragments)
     train_pass: int | None = None      # of large back-to-back datagrams only the first N pass
+    train_min_size: int = 1000         # what counts as large for train_pass
 
     def __post_init__(self) -> None:
         if self.jitter_dist not in ("normal", "uniform", "pareto"):
@@ -414,8 +415,7 @@ class LinkModel:
     """Fate of packets on one direction of one client's link. Pure apart from its RNG."""
 
     UNIFORMS_PER_PACKET = 6
-    # train_pass: what counts as a large datagram and as back to back.
-    TRAIN_MIN_SIZE = 1000
+    # train_pass: what counts as back to back (LinkProfile.train_min_size: as large).
     TRAIN_GAP_S = 0.003
 
     def __init__(self, rng: random.Random):
@@ -485,7 +485,7 @@ class LinkModel:
 
         if prof.max_datagram and size > prof.max_datagram:
             return Decision([], "fragment")
-        if prof.train_pass and size >= self.TRAIN_MIN_SIZE:
+        if prof.train_pass and size >= prof.train_min_size:
             back_to_back = self.train_at is not None and now - self.train_at < self.TRAIN_GAP_S
             self.train_at = now
             self.train_len = self.train_len + 1 if back_to_back else 1
@@ -998,6 +998,7 @@ _LINK_FLAGS: list[tuple[str, str, type, str]] = [
     ("queue-ms", "queue_ms", float, "max queueing delay before tail drop, ms"),
     ("max-datagram", "max_datagram", int, "drop datagrams over N payload bytes (1472: a path that drops IP fragments)"),
     ("train-pass", "train_pass", int, "of large back-to-back datagrams only the first N pass (a tiny queue)"),
+    ("train-min-size", "train_min_size", int, "what counts as large for --train-pass (bytes, default 1000)"),
 ]
 
 

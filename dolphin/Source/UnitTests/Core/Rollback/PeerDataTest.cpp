@@ -700,6 +700,104 @@ TEST(PeerData, LargeControlMessageIsSplitUnderTheMtuAndPutBackTogether)
   EXPECT_EQ(r.InProgress(), 1u);
 }
 
+TEST(PeerData, UnfinishedMessageIsDescribedForTheSilenceLog)
+{
+  // Bug report #574: the line that drops a silent peer names the pieces of the message that never
+  // came whole (a path that passes only the last, smaller piece has 1 of 5).
+  const std::string text(4 * FRAGMENT_PIECE + 500, 'u');
+  const auto d = ControlDatagrams(text, 7);
+  ASSERT_EQ(d.size(), 5u);
+  ControlReassembler r;
+  EXPECT_EQ(r.ProgressText(3), "");
+  EXPECT_FALSE(r.Add(3, d[4].data(), d[4].size()));
+  EXPECT_EQ(r.ProgressText(3), "id 7, 1 of 5 pieces (have 0x10)");
+  EXPECT_FALSE(r.Add(3, d[0].data(), d[0].size()));
+  EXPECT_EQ(r.ProgressText(3), "id 7, 2 of 5 pieces (have 0x11)");
+  EXPECT_EQ(r.ProgressText(4), "");
+}
+
+TEST(PeerData, SmallPiecesPassAPathThatLosesLargeDatagrams)
+{
+  // Bug report #574: a path that lost every datagram of 1200 bytes. To a player that takes them,
+  // the host's state at the barrier goes in datagrams of at most SMALL_DATAGRAM.
+  EXPECT_LE(SMALL_DATAGRAM + 20 + 8, 576u);
+  std::string text;
+  for (int i = 0; text.size() < 5400; ++i)
+    text += "task" + std::to_string(i) + ",";
+  const auto d = ControlDatagrams(text, 21, 3, SMALL_DATAGRAM);
+  ASSERT_EQ(d.size(), (text.size() + SMALL_FRAGMENT_PIECE - 1) / SMALL_FRAGMENT_PIECE);
+  ControlReassembler r;
+  std::optional<std::string> got;
+  for (const auto& pkt : d)
+  {
+    EXPECT_EQ(pkt[0], 'F');
+    EXPECT_LE(pkt.size(), SMALL_DATAGRAM);
+    EXPECT_FALSE(got);
+    got = r.Add(1, pkt.data(), pkt.size());
+  }
+  ASSERT_TRUE(got);
+  EXPECT_EQ(*got, text);
+  // A message that fits one small datagram is one 'C' packet; one just over it is two pieces.
+  EXPECT_EQ(ControlDatagrams(std::string(SMALL_DATAGRAM - 1, 'c'), 1, 0, SMALL_DATAGRAM).size(), 1u);
+  EXPECT_EQ(ControlDatagrams(std::string(SMALL_DATAGRAM, 'c'), 1, 0, SMALL_DATAGRAM).size(), 2u);
+  // The largest control message, in small pieces.
+  const std::string largest(MAX_CONTROL_SIZE, 'm');
+  const auto dl = ControlDatagrams(largest, 22, 0, SMALL_DATAGRAM);
+  ASSERT_EQ(dl.size(), MAX_FRAGMENTS);
+  got.reset();
+  for (const auto& pkt : dl)
+    got = r.Add(1, pkt.data(), pkt.size());
+  ASSERT_TRUE(got);
+  EXPECT_EQ(*got, largest);
+  // Large pieces still go together as before.
+  const auto db = ControlDatagrams(text, 23);
+  ASSERT_EQ(db.size(), (text.size() + FRAGMENT_PIECE - 1) / FRAGMENT_PIECE);
+  got.reset();
+  for (const auto& pkt : db)
+    got = r.Add(1, pkt.data(), pkt.size());
+  ASSERT_TRUE(got);
+  EXPECT_EQ(*got, text);
+}
+
+TEST(PeerData, PiecesOfOtherSizesAreRefused)
+{
+  // Only MAX_DATAGRAM's and SMALL_DATAGRAM's piece sizes; one message's pieces are all one size,
+  // and its last is no larger than them.
+  const std::string text(3 * SMALL_FRAGMENT_PIECE + 10, 'q');
+  auto d = ControlDatagrams(text, 31, 0, SMALL_DATAGRAM);
+  ASSERT_EQ(d.size(), 4u);
+  ControlReassembler r;
+  auto odd = d[0];
+  odd.push_back('x');  // neither size
+  EXPECT_FALSE(r.Add(1, odd.data(), odd.size()));
+  EXPECT_EQ(r.InProgress(), 0u);
+  // A full-size large piece under the same id and count: another message, so it starts over.
+  std::vector<u8> large(MAX_DATAGRAM, 'L');
+  std::copy(d[1].begin(), d[1].begin() + FRAGMENT_HEADER, large.begin());
+  EXPECT_FALSE(r.Add(1, d[0].data(), d[0].size()));
+  EXPECT_FALSE(r.Add(1, large.data(), large.size()));
+  EXPECT_EQ(r.ProgressText(1), "id 31, 1 of 4 pieces (have 0x2)");
+  // A last piece larger than the message's pieces: the message is dropped.
+  ControlReassembler r2;
+  std::vector<u8> last(FRAGMENT_HEADER + SMALL_FRAGMENT_PIECE + 5, 'z');
+  std::copy(d[3].begin(), d[3].begin() + FRAGMENT_HEADER, last.begin());
+  for (size_t k = 0; k < 3; ++k)
+    EXPECT_FALSE(r2.Add(1, d[k].data(), d[k].size()));
+  EXPECT_FALSE(r2.Add(1, last.data(), last.size()));
+  EXPECT_EQ(r2.InProgress(), 0u);
+  // More small pieces than the largest message has: refused.
+  auto many = d[0];
+  many[6] = static_cast<u8>(MAX_FRAGMENTS + 1);
+  EXPECT_FALSE(r2.Add(1, many.data(), many.size()));
+  // More large pieces than the largest message has: refused, though under MAX_FRAGMENTS.
+  std::vector<u8> big(MAX_DATAGRAM, 'B');
+  big[0] = 'F';
+  big[5] = 0;
+  big[6] = static_cast<u8>((MAX_CONTROL_SIZE + FRAGMENT_PIECE - 1) / FRAGMENT_PIECE + 1);
+  EXPECT_FALSE(r2.Add(1, big.data(), big.size()));
+  EXPECT_EQ(r2.InProgress(), 0u);
+}
+
 TEST(PeerData, CopiesThatLoseTheirLastPiecesStillMakeTheMessage)
 {
   // Bug report #336: a path that passes only the first two datagrams of a burst. Copies of one

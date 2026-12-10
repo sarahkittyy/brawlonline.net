@@ -293,6 +293,14 @@ struct PeerView
   // the other players' inputs logs how many of each came in it (bug reports #233-#237: the
   // peer's state messages every 50 ms, but GekkoNet heard nothing from it for 0.8 to 7 s).
   u64 rx_gekko = 0, rx_other = 0;
+  // What came from it since its last whole control message (last_heard), for the line that drops
+  // it for silence: its datagrams, the pieces of split messages among them, the largest one, and
+  // the session's foreign packets then (bug report #574: a joiner dropped the host 7.2 s after
+  // the host's barrier, and only the joiner's log can tell a dead link from a path that loses
+  // the host's 1200-byte pieces, or a host whose packets now come from another address).
+  u64 rx_pieces = 0;
+  u64 rx_other_at_heard = 0, rx_pieces_at_heard = 0, foreign_at_heard = 0;
+  size_t rx_max_since_heard = 0;
   double rtt_ms = -1;
   // Its pongs, of which those held up together do not count toward rtt_ms (bug report #295).
   PeerData::PongFilter pongs;
@@ -313,6 +321,9 @@ struct PeerView
   bool gekko_bundles = false;
   // Its state says it takes input suggestions ('S', Gprb::Suggest); older builds do not.
   bool suggestions = false;
+  // Its state says it takes control messages in datagrams of PeerData::SMALL_DATAGRAM ("sp",
+  // bug report #574); older builds take only MAX_DATAGRAM's pieces.
+  bool small_pieces = false;
 };
 
 struct FrameRecord
@@ -1996,16 +2007,35 @@ void SendToAll(const std::vector<u8>& data)
 // A control message to every other player, `copies` times: one 'C' packet, or 'F' pieces when
 // one datagram would be fragmented on the way (PeerData::ControlDatagrams). Returns the number
 // of datagrams one copy took.
+// One copy of control message `text` (id `id`, from piece `first` on) to every other player, in
+// the datagrams it takes: small ones to a player whose state says it takes them, else
+// MAX_DATAGRAM's (PeerData::SMALL_DATAGRAM). The number of datagrams the copy took (the most).
+size_t SendControlCopy(std::string_view text, u32 id, size_t first = 0)
+{
+  std::optional<std::vector<std::vector<u8>>> big, small;
+  size_t sent = 0;
+  ForEachPeer([&](int slot, const PeerView& p) {
+    if (p.left)
+      return;
+    auto& d = p.small_pieces ? small : big;
+    if (!d)
+    {
+      d = PeerData::ControlDatagrams(text, id, first,
+                                     p.small_pieces ? PeerData::SMALL_DATAGRAM :
+                                                      PeerData::MAX_DATAGRAM);
+    }
+    for (const auto& pkt : *d)
+      SendRaw(slot, pkt);
+    sent = std::max(sent, d->size());
+  });
+  return sent;
+}
+
 size_t SendControlToAll(std::string_view text, int copies = 1)
 {
   size_t sent = 0;
   for (int i = 0; i < copies; ++i)
-  {
-    const auto datagrams = PeerData::ControlDatagrams(text, s.control_id.fetch_add(1));
-    for (const auto& d : datagrams)
-      SendToAll(d);
-    sent = datagrams.size();
-  }
+    sent = SendControlCopy(text, s.control_id.fetch_add(1));
   return sent;
 }
 
@@ -2967,6 +2997,8 @@ void SendState(bool tick = false)
     o["v"] = picojson::value(1.0);
     // Takes GekkoNet's messages bundled ('B', GekkoBatch).
     o["gb"] = picojson::value(1.0);
+    // Takes control messages in small datagrams (PeerData::SMALL_DATAGRAM).
+    o["sp"] = picojson::value(1.0);
     // Takes input suggestions ('S', Gprb::Suggest).
     if (Suggest::Enabled())
       o["sg"] = picojson::value(1.0);
@@ -3099,16 +3131,16 @@ void SendState(bool tick = false)
   {
     ++s.state_first;
   }
-  const auto pieces = PeerData::ControlDatagrams(text, s.state_id, s.state_first);
-  for (const auto& d : pieces)
-    SendToAll(d);
-  const size_t datagrams = pieces.size();
+  const size_t datagrams = SendControlCopy(text, s.state_id, s.state_first);
   s.state_sent = std::move(text);
   if (datagrams > 1 && !s.split_logged)
   {
     s.split_logged = true;
+    bool small = false;
+    ForEachPeer([&](int, const PeerView& p) { small |= !p.left && p.small_pieces; });
     INFO_LOG_FMT(BRAWLBACK, "gprb: our state message is {} bytes: sent as {} datagrams of at most {}",
-                 s.state_sent.size(), datagrams, PeerData::MAX_DATAGRAM);
+                 s.state_sent.size(), datagrams,
+                 small ? PeerData::SMALL_DATAGRAM : PeerData::MAX_DATAGRAM);
   }
 }
 
@@ -3492,6 +3524,10 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
   const bool first = !p.seen;
   p.seen = true;
   p.last_heard = Clock::now();
+  p.rx_other_at_heard = p.rx_other;
+  p.rx_pieces_at_heard = p.rx_pieces;
+  p.foreign_at_heard = s.foreign_packets;
+  p.rx_max_since_heard = 0;
   auto get = [&](const char* k) -> const picojson::value* {
     const auto it = o.find(k);
     return it == o.end() ? nullptr : &it->second;
@@ -3510,6 +3546,8 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
     p.behind = x->get<bool>();
   if (const auto* x = get("gb"); x && x->is<double>())
     p.gekko_bundles = x->get<double>() >= 1;
+  if (const auto* x = get("sp"); x && x->is<double>())
+    p.small_pieces = x->get<double>() >= 1;
   if (const auto* x = get("sg"); x && x->is<double>() && (x->get<double>() >= 1) != p.suggestions)
   {
     p.suggestions = x->get<double>() >= 1;
@@ -4053,6 +4091,9 @@ void NetThread()
             from_peer.last_packet = Clock::now();
             (six ? from_peer.rx6 : from_peer.rx4) = from_peer.last_packet;
             ++(buf[0] == 'G' || buf[0] == 'B' ? from_peer.rx_gekko : from_peer.rx_other);
+            if (buf[0] == 'F')
+              ++from_peer.rx_pieces;
+            from_peer.rx_max_since_heard = std::max(from_peer.rx_max_since_heard, received);
           }
           if (slot < 0 && buf[0] != 'C' && buf[0] != 'F')
             ++s.foreign_packets;
@@ -4165,7 +4206,26 @@ void NetThread()
       ForEachPeer([&](int slot, PeerView& p) {
         if (p.seen && !p.left && !s.gekko && now - p.last_heard > silence)
         {
-          WARN_LOG_FMT(BRAWLBACK, "gprb: nothing from P{} for {} ms", slot + 1, silence.count());
+          // What did come meanwhile: nothing at all (the link or the peer is gone), its pings and
+          // the pieces of messages that never came whole (a path that loses large datagrams), or
+          // packets from an address that is not its own (its NAT moved it to another port).
+          std::string partial;
+          if (p.ip)
+          {
+            partial = s.reassembler.ProgressText((static_cast<u64>(p.ip->toInteger()) << 16) |
+                                                 p.port);
+          }
+          WARN_LOG_FMT(BRAWLBACK,
+                       "gprb: nothing from P{} for {} ms (no whole message; since then {} other "
+                       "datagrams from it, {} of them pieces of split messages, the largest {} "
+                       "bytes, the last {:.0f} ms ago{}{}; {} packets from addresses no player's)",
+                       slot + 1, silence.count(), p.rx_other - p.rx_other_at_heard,
+                       p.rx_pieces - p.rx_pieces_at_heard, p.rx_max_since_heard,
+                       p.last_packet == Clock::time_point{} ?
+                           -1.0 :
+                           std::chrono::duration<double, std::milli>(now - p.last_packet).count(),
+                       partial.empty() ? "" : "; unfinished: ", partial,
+                       s.foreign_packets - p.foreign_at_heard);
           OnPeerLeft(slot, "peer timed out");
         }
       });

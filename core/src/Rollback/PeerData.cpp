@@ -404,10 +404,13 @@ void SanitizePad(u8* pad)
   }
 }
 
-std::vector<std::vector<u8>> ControlDatagrams(std::string_view text, u32 id, size_t first)
+std::vector<std::vector<u8>> ControlDatagrams(std::string_view text, u32 id, size_t first,
+                                              size_t max_datagram)
 {
   std::vector<std::vector<u8>> out;
-  if (text.size() + 1 <= MAX_DATAGRAM)
+  if (max_datagram != SMALL_DATAGRAM)
+    max_datagram = MAX_DATAGRAM;
+  if (text.size() + 1 <= max_datagram)
   {
     std::vector<u8> pkt(text.size() + 1);
     pkt[0] = 'C';
@@ -415,13 +418,14 @@ std::vector<std::vector<u8>> ControlDatagrams(std::string_view text, u32 id, siz
     out.push_back(std::move(pkt));
     return out;
   }
-  const size_t count = (text.size() + FRAGMENT_PIECE - 1) / FRAGMENT_PIECE;
-  if (count > MAX_FRAGMENTS)
-    return out;  // over MAX_CONTROL_SIZE: the others would refuse it anyway
+  if (text.size() > MAX_CONTROL_SIZE)
+    return out;  // the others would refuse it anyway
+  const size_t piece_size = max_datagram - FRAGMENT_HEADER;
+  const size_t count = (text.size() + piece_size - 1) / piece_size;
   for (size_t k = 0; k < count; ++k)
   {
     const size_t i = (first + k) % count;
-    const std::string_view piece = text.substr(i * FRAGMENT_PIECE, FRAGMENT_PIECE);
+    const std::string_view piece = text.substr(i * piece_size, piece_size);
     std::vector<u8> pkt(FRAGMENT_HEADER + piece.size());
     pkt[0] = 'F';
     for (int b = 0; b < 4; ++b)
@@ -486,9 +490,16 @@ std::optional<std::string> ControlReassembler::Add(u64 source, const u8* data, s
   const u8 index = data[5], count = data[6];
   if (count < 2 || count > MAX_FRAGMENTS || index >= count)
     return std::nullopt;
-  // Every piece but the last is full, so the pieces cannot add up to more than count pieces.
+  // Every piece but the last is full, of MAX_DATAGRAM's or SMALL_DATAGRAM's size, so the pieces
+  // cannot add up to more than count pieces of that size.
   const size_t piece_size = size - FRAGMENT_HEADER;
-  if (index + 1 < count ? piece_size != FRAGMENT_PIECE : piece_size > FRAGMENT_PIECE)
+  const bool last = index + 1 == count;
+  if (last ? piece_size > FRAGMENT_PIECE :
+             piece_size != FRAGMENT_PIECE && piece_size != SMALL_FRAGMENT_PIECE)
+  {
+    return std::nullopt;
+  }
+  if (!last && count > (MAX_CONTROL_SIZE + piece_size - 1) / piece_size)
     return std::nullopt;
 
   auto it = std::find_if(m_partials.begin(), m_partials.end(),
@@ -509,7 +520,7 @@ std::optional<std::string> ControlReassembler::Add(u64 source, const u8* data, s
     it->id = id;
     it->count = count;
   }
-  else if (it->id != id || it->count != count)
+  else if (it->id != id || it->count != count || (!last && it->piece && it->piece != piece_size))
   {
     *it = Partial{};
     it->source = source;
@@ -519,15 +530,33 @@ std::optional<std::string> ControlReassembler::Add(u64 source, const u8* data, s
   it->touched = ++m_clock;
   if (it->have & (1u << index))
     return std::nullopt;  // a duplicate
+  if (!last)
+    it->piece = piece_size;
   it->have |= 1u << index;
   it->pieces[index].assign(reinterpret_cast<const char*>(data) + FRAGMENT_HEADER, piece_size);
   if (it->have != (1u << count) - 1)
     return std::nullopt;
+  // The last piece is no larger than the others.
+  if (it->pieces[count - 1].size() > it->piece)
+  {
+    m_partials.erase(it);
+    return std::nullopt;
+  }
   std::string text;
   for (u8 i = 0; i < count; ++i)
     text += it->pieces[i];
   m_partials.erase(it);
   return text;
+}
+
+std::string ControlReassembler::ProgressText(u64 source) const
+{
+  const auto it = std::find_if(m_partials.begin(), m_partials.end(),
+                               [&](const Partial& p) { return p.source == source; });
+  if (it == m_partials.end())
+    return {};
+  return fmt::format("id {}, {} of {} pieces (have {:#x})", it->id, std::popcount(it->have),
+                     it->count, it->have);
 }
 
 std::string TruncateName(const std::string& name)
