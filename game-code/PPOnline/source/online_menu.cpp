@@ -442,13 +442,16 @@ namespace OnlineMenu {
     // plays that one. A placed coin's character is the sub-slot's own CSS id, unless that is a
     // banned form (Super Sonic, Giga Bowser...: Build::bannedForm), which is played as the slot's
     // own character, as P+'s hold-shield forms are (bug report #546: no L-load was ever played
-    // online, the lock-in took the slot).
+    // online, the lock-in took the slot). On Brawl's own character select (vBrawl) Zelda's and
+    // Pokémon Trainer's cards pick the form likewise: Sheik, or the Pokémon the Trainer starts
+    // with (Build::cardForm; bug report #556: Sheik was played as Zelda).
     static int placedForm(const u8* area)
     {
         int css = placedChar(area);
         if (css < 0) return css;
         int form = Build::subSlotCss(css, *(const int*)(area + 0x1F0));
-        return form != css && Build::playableCharKind(Build::charKindOf(form)) ? form : css;
+        if (form != css && Build::playableCharKind(Build::charKindOf(form))) return form;
+        return Build::cardForm(area, css);
     }
 
     static int selectedChar() { return placedForm(playerArea()); }
@@ -485,14 +488,21 @@ namespace OnlineMenu {
     // Random is drawn here, so that the lock-in Dolphin sends is a real character, as Slippi
     // resolves random before it sends its selections. The draw is from what the build's own RANDOM
     // draws from (Build::randomCss), not from a list of P+'s: a mod's characters are in it.
+    // Pokémon Trainer's slot with no Pokémon picked on its card (Brawl's own character select)
+    // is the Pokémon the panel drew, as the game plays it (Build::trainerPokemon).
     static int resolveCss(int css)
     {
-        if (css != Build::CSS_RANDOM) return css;
+        if (css != Build::CSS_RANDOM) return Build::trainerPokemon(playerArea(), css);
         return Build::randomCss();
     }
     static u8 charKindOf(int css)
     {
         return Build::charKindOf(css);
+    }
+    // The character a placed coin shows the others before the lock-in (a room's, a 2v2 lobby's).
+    static u8 previewKind(int coin)
+    {
+        return charKindOf(coin == Build::CSS_RANDOM ? 0x00 : Build::trainerPokemon(playerArea(), coin));
     }
 
     // The hold-shield slots of Bowser and Wario (P+ 0x38 and 0x36; docs/brawl-memory-map.md):
@@ -740,6 +750,9 @@ namespace OnlineMenu {
     {
         int picked = selectedChar();
         int coin = lockChar();
+        // Brawl's own Samus played as ZSS: shield held on the START that locks in (vBrawl's
+        // character select does it as it is left, which the online one never is; bug report #556).
+        if (picked >= 0 && coin == picked) coin = picked = Build::shieldForm(playerArea(), picked);
         int css = resolveCss(coin);
         if (css < 0) return;
         int costume = picked >= 0 ? selectedCostume() : s.lastCostume;
@@ -1368,6 +1381,11 @@ namespace OnlineMenu {
         if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon)) {
             const int subBase = Build::subSlotBase(icon, NULL);
             if (subBase >= 0) icon = subBase;
+        }
+        // Brawl's forms on one slot (Sheik, ZSS, the Trainer's Pokémon) are on their slot's icon;
+        // the panel's initCharKind puts the form's coin back as that slot and its card.
+        if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon) && Build::formSlot(icon) >= 0) {
+            icon = Build::formSlot(icon);
         }
         if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon)) {
             coin = Build::CSS_NONE;
@@ -3992,7 +4010,7 @@ namespace OnlineMenu {
             return;
         }
         int coin = plainCss(c);
-        u8 kind = charKindOf(coin == 0x29 ? 0x00 : coin);
+        u8 kind = previewKind(coin);
         PPOM::writeLockIn(false, (u8)coin, kind, (u8)selectedCostume(), 0xFFFF, 0, (u8)roomGame(), NULL, s.startPad);
     }
 
@@ -4016,7 +4034,7 @@ namespace OnlineMenu {
                 PPOM::writeLockIn(false, 0xFF, 0xFF, 0, 0xFFFF, 0, 0, NULL, s.startPad);
             } else {
                 int coin = plainCss(c);
-                u8 kind = charKindOf(coin == 0x29 ? 0x00 : coin);
+                u8 kind = previewKind(coin);
                 PPOM::writeLockIn(false, (u8)coin, kind, (u8)selectedCostume(), 0xFFFF, 0, (u8)game, NULL, s.startPad);
             }
         }

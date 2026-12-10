@@ -647,6 +647,20 @@ L_TAP = [{"buttons": ["L"], "l": 255, "hold": 4}, {"hold": 10}]
 L_LOADS = (("ganondorf", 0x14, 0xA4), ("lucas", 0x19, 0xA8), ("sonic", 0x27, 0x8A), ("mario", 0x00, 0xA1))
 
 
+def _cancel_search(g: Game, name: str) -> None:
+    """The Unranked search a lock-in started, cancelled: its waiting room (START held cancels it),
+    back to the CSS."""
+    _wait(lambda: g.scene() == "scMelee", 30, f"{name}: the waiting room")
+    g.steps("wait 60")
+    for _ in range(4):
+        g.steps("tap START 45", "wait 60")
+        if g.scene() != "scMelee":
+            break
+    _wait(lambda: g.scene() == "scSelctCharacter" and g.c.mm_status()["state"] == "idle", 30,
+          f"{name}: the search cancelled")
+    g.steps("wait 30")
+
+
 def _l_load_game() -> str:
     """mm's id of the template's build, for a build with L-loads (else the test is skipped)."""
     import mod_adapt
@@ -707,16 +721,7 @@ def test_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin: Calla
         lock = ppom.read_local(g.c, blk)["lock"]
         want = (alt, alt) if played else (slot, B.CHAR_KIND[name])
         assert lock["ready"] and (lock["css"], lock["char_kind"]) == want, (name, lock)
-        # (the search's waiting room: START held cancels it, back to the CSS)
-        _wait(lambda: g.scene() == "scMelee", 30, f"{name}: the waiting room")
-        g.steps("wait 60")
-        for _ in range(4):
-            g.steps("tap START 45", "wait 60")
-            if g.scene() != "scMelee":
-                break
-        _wait(lambda: g.scene() == "scSelctCharacter" and g.c.mm_status()["state"] == "idle", 30,
-              f"{name}: the search cancelled")
-        g.steps("wait 30")
+        _cancel_search(g, name)
 
 
 @pytest.mark.mods_only
@@ -748,6 +753,110 @@ def test_l_loads_play_and_come_back_after_the_match(backend: OnlineBackend,
     assert online_set.local(a.c)["lock"]["css"] == 0xA4 and online_set.local(b.c)["lock"]["css"] == 0xA8
 
 
+# Brawl's own character select (vBrawl): Zelda's card turns to Sheik (muSelCharPlayerArea+0x1E8, what
+# a click on the card's Sheik half writes), Pokémon Trainer's card picks the Pokémon he starts with
+# (+0x1F0: 1 Charizard, 2 Squirtle, 3 Ivysaur, 0 the one the panel drew), and Samus is Zero Suit
+# Samus while shield is held as the CSS is left.
+AREA_ZELDA, AREA_POKE = 0x1E8, 0x1F0
+CSS_TRAINER = 0x1B
+START_TAP = [{"buttons": ["START"], "hold": 8}, {"hold": 4}]
+
+
+def _brawl_forms_game() -> str:
+    import mod_adapt
+    key = mod_adapt._game_key() if mod_adapt.active() else None
+    games = json.loads((ROOT / "server" / "config" / "games.json").read_text())["games"]
+    gid = next((g["id"] for g in games if key and key.split(":")[-1] in g.get("codes", [])), "")
+    if not gid.startswith("vbrawl"):
+        pytest.skip("Brawl's own character select (vBrawl)")
+    return gid
+
+
+def _card(g: Game, slot: int, field: int = 0, value: int = 0) -> None:
+    B.css_pick_character(g.c, 0, slot)
+    g.steps("wait 10")
+    if field:
+        g.c.write_mem(_area(g) + field, struct.pack(">I", value))
+        g.steps("wait 10")
+
+
+@pytest.mark.mods_only
+def test_brawl_card_forms_lock_in(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                  gpu_backend: str) -> None:
+    """Bug report #556: on vBrawl Sheik was played as Zelda and Zero Suit Samus as Samus. On the
+    Unranked CSS Zelda's card turned to Sheik locks in Sheik, Samus with shield held on START
+    locks in ZSS (without it Samus), and Pokémon Trainer the Pokémon on his card (with none picked
+    the one the panel drew: Brawl plays one of the three, never the Trainer's own kind, which no
+    match can load)."""
+    _brawl_forms_game()
+    u = backend.create_user("nova", "NOVA")
+    g = _boot(dolphin, "forms", backend, u, gpu_backend, "brawl-forms", "record")
+    _shots("brawl-forms", g)
+    g.to_main_menu()
+    g.to_online_page()
+    g.to_css("unranked")
+    blk = ppom.find_block(g.c)
+    cases = (("zelda", B.CSS_ID["zelda"], AREA_ZELDA, 0, START_TAP, {(0x0E, 0x0E)}),
+             ("sheik", B.CSS_ID["zelda"], AREA_ZELDA, 1, START_TAP, {(0x0F, 0x0F)}),
+             ("samus", B.CSS_ID["samus"], 0, 0, START_TAP, {(0x03, 0x03)}),
+             ("zss", B.CSS_ID["samus"], 0, 0, HOLD_L_START, {(0x04, 0x04)}),
+             ("charizard", CSS_TRAINER, AREA_POKE, 1, START_TAP, {(0x1C, 0x1D)}),
+             ("ivysaur", CSS_TRAINER, AREA_POKE, 3, START_TAP, {(0x1E, 0x21)}),
+             # (the coin stays the Trainer's, as RANDOM's does, with the Pokémon the panel drew)
+             ("trainer", CSS_TRAINER, AREA_POKE, 0, START_TAP, {(CSS_TRAINER, k) for k in (0x1D, 0x1F, 0x21)}))
+    for name, slot, field, value, script, want in cases:
+        _card(g, slot, field, value)
+        n = g.finds()
+        g.c.pad_script(0, script)
+        _wait(lambda: g.finds() > n, 10, f"{name}: FIND_OPPONENT")
+        g.steps("wait 40")
+        lock = ppom.read_local(g.c, blk)["lock"]
+        g.shot(name)
+        assert lock["ready"] and (lock["css"], lock["char_kind"]) in want, (name, lock)
+        _cancel_search(g, name)
+
+
+@pytest.mark.mods_only
+@pytest.mark.slow
+def test_brawl_card_forms_play_and_come_back_after_the_match(backend: OnlineBackend,
+                                                             dolphin: Callable[..., DolphinInstance],
+                                                             gpu_backend: str) -> None:
+    """A Direct game of Sheik (Zelda's card turned) against Pokémon Trainer's Charizard plays them on
+    both machines, in sync, and after it each CSS is back on the player's slot with its card."""
+    _brawl_forms_game()
+    a, b, _ua, _ub = _connected_direct(
+        backend, dolphin, gpu_backend, "brawl-forms-match", ("sela", "pato"),
+        on_css=(lambda g: _card(g, B.CSS_ID["zelda"], AREA_ZELDA, 1), lambda g: _card(g, CSS_TRAINER, AREA_POKE, 1)))
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
+                    "the match to run on both")
+    a.steps("wait 120")
+    for g in (a, b):
+        _shots("brawl-forms-match", g)
+        setup = B.read_match_setup(g.c.read_mem)
+        assert sorted(p.character for p in setup.players if p.present) == [0x0F, 0x1D]
+        g.shot("01-match")
+    # (its inputs have down-B: Sheik's transformation, the Trainer's Pokémon change)
+    rep = online_set.play_game([a, b], 1)
+    assert rep["checksums"]["compared"] > 0 and rep["checksums"]["mismatches"] == 0, rep["checksums"]
+    online_set.wait(lambda: all(online_set.scene(g.c) == online_set.CSS for g in (a, b)), 120,
+                    "both back on the CSS")
+    a.steps("wait 90")
+    for g, slot, field in ((a, B.CSS_ID["zelda"], AREA_ZELDA), (b, CSS_TRAINER, AREA_POKE)):
+        g.shot(f"02-back-on-the-css-{g.name}")
+        seen: list[tuple[int, int]] = []
+
+        def card(g: Game = g, field: int = field) -> tuple[int, int]:
+            seen.append((_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + field)))
+            return seen[-1]
+        try:
+            _wait(lambda: card() == (slot, 1), 10, f"{g.name}: the card")
+        except AssertionError:
+            raise AssertionError((g.name, [tuple(hex(v) for v in x) for x in seen[-3:]],
+                                  online_set.local(g.c)["lock"]))
+    online_set.lock_in_next([a, b], 2, random_stage=True)
+    assert online_set.local(a.c)["lock"]["css"] == 0x0F and online_set.local(b.c)["lock"]["css"] == 0x1C
+
+
 def test_hold_shield_forms_lock_in_as_bowser_and_wario(backend: OnlineBackend,
                                                        dolphin: Callable[..., DolphinInstance],
                                                        gpu_backend: str) -> None:
@@ -777,7 +886,7 @@ def test_hold_shield_forms_lock_in_as_bowser_and_wario(backend: OnlineBackend,
             g.shot(f"{name}-{how}")
             assert lock["ready"] and lock["char_kind"] == B.CHAR_KIND[name], (name, how, hex(panel), lock)
             assert lock["css"] == B.CSS_ID[name], (name, how, hex(panel), lock)
-            g.press_until("Z", lambda: g.c.mm_status()["state"] == "idle", "Z to cancel")
+            _cancel_search(g, f"{name} {how}")
 
 
 @pytest.mark.slow

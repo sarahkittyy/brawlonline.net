@@ -83,6 +83,18 @@ namespace Build {
     // The slot whose sub-slot `css` is, and its index there (1-3); -1 when `css` is no slot's
     // sub-slot (or is its own slot).
     int subSlotBase(int css, int* sub);
+    // Brawl's own forms on one slot, as vBrawl's (Brawl's) character select has them (bug report
+    // #556): the CSS id a panel on `css` plays by its card, Sheik on Zelda's slot turned to Sheik,
+    // the Pokémon picked on Pokémon Trainer's (Charizard, Squirtle, Ivysaur); `css` itself
+    // otherwise, or on a build whose character select does not have Brawl's own code for it.
+    int cardForm(const u8* area, int css);
+    // Pokémon Trainer's slot with no Pokémon picked: the one the panel drew, as the game plays it.
+    int trainerPokemon(const u8* area, int css);
+    // Samus's slot as Zero Suit Samus while the panel's controller holds shield, Brawl's own check
+    // as the character select is left (P+ replaces it with its hold-shield code: never there).
+    int shieldForm(const u8* area, int css);
+    // The slot such a form sits on (Sheik Zelda's, ZSS Samus's, the Pokémon Trainer's); -1 none.
+    int formSlot(int css);
     // A character for a coin on RANDOM: one of those the build's own RANDOM draws from (BrawlEx's
     // random list; else the roster the character select shows), the game's RNG.
     int randomCss();
