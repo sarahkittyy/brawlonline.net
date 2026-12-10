@@ -36,8 +36,8 @@ enum class MessageType
   // others, with the seconds left (MachineSession.cpp JoinNoLinkStep, ShowStartWait).
   MachineJoinWait,
   // An online match's way in standing still on the other players (the host's setup, the barriers),
-  // with the seconds left (Rollback/GameplaySession.cpp ShowWait). Drawn in the middle of the
-  // screen, over every window.
+  // with the seconds left (Rollback/GameplaySession.cpp ShowWait). Drawn in the bottom-right
+  // corner (the chat window covers the top-left one).
   MatchStartWait,
   // A room's players standing still while a joiner gets the game state, with its progress
   // (MachineSession.cpp ShowJoinProgress).
