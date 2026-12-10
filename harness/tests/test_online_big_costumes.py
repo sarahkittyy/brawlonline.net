@@ -101,3 +101,42 @@ def test_biggest_costumes_load_online(backend: OnlineBackend, dolphin: Callable[
     assert ck["mismatches"] == 0 and ck["compared"] > 300, ck
     for g in (a, b):
         g.c.mm_cancel()
+
+
+CHARIZARD = B.CSS_ID["charizard_solo"]
+PAST_THE_LIST = 16     # a costume number Charizard's list (15 in P+ v3.2.1) does not have
+
+
+def test_costume_past_the_list_plays_the_first(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                               gpu_backend: str) -> None:
+    """Bug report #575: an opponent's Charizard came with costume 16, one Charizard's list does not
+    have, and the match played costume file 00 with an empty HUD portrait and a "?" for each stock,
+    the same look as the other player's Charizard on 00. Both play Charizard, A on its first
+    costume, B's panel with 16 written into it before START (the CSS itself never shows a number
+    past the list): B locks in with the first, the match gives the two players different costumes
+    of Charizard's list, and the shots show both portraits and stock icons."""
+    def charizard(g: Game) -> None:
+        B.css_pick_character(g.c, 0, CHARIZARD)
+
+    def charizard_past_the_list(g: Game) -> None:
+        area = B.css_pick_character(g.c, 0, CHARIZARD).area
+        g.c.write_mem(area + 0x1BC, PAST_THE_LIST.to_bytes(4, "big"))
+        B.step(g.c, 10)
+        assert g.c.read_u32(area + 0x1BC) == PAST_THE_LIST
+
+    a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "costume-past-the-list", ("czfa", "czfb"),
+                                       on_css=(charizard, charizard_past_the_list))
+    files = costume_files(a, CHARIZARD)
+    assert 0 < len(files) <= PAST_THE_LIST, files
+    online_set.random_pick_where_anyone_picks([a, b], 1)
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
+                    "the match to run on both")
+    assert online_set.local(b.c)["lock"]["costume"] == 0, online_set.local(b.c)["lock"]
+    port_a, port_b = online_set.local(a.c)["local_port"], online_set.local(b.c)["local_port"]
+    a.steps("wait 200")
+    for g in (a, b):
+        c = _mm_costumes(g)
+        assert c[port_a] in files and c[port_b] in files and c[port_a] != c[port_b], (g.name, c, files)
+        g.shot("01-match")
+    for g in (a, b):
+        g.c.mm_cancel()

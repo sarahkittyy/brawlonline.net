@@ -239,6 +239,13 @@ namespace OnlineMatch {
         return *(u8*)(list + 2 * costume + 1);
     }
 
+    u8 listedCostume(u8 charKind, u8 costume)
+    {
+        u8 colours[0x20];
+        int n = costumeList(charKind, colours);
+        return n > 0 && costume >= n ? 0 : costume;
+    }
+
     // A player's costume in a team battle in the teams' costumes (the room's TEAMS, 2026-10-21; until
     // 2026-10-12 every room team battle): the one the CSS would give them for their team. The CSS
     // calls muMenu::findCharTeamColorNo (0x800AF520) with the CSS character, the team and P+'s "team

@@ -163,6 +163,9 @@ namespace OnlineMatch {
     // The costume file (FitX<NN>.pac) a costume number loads, from P+'s costume list; `costume`
     // if the list has none for it. P+'s All-Star roster holds the file, not the number.
     u8 costumeFile(u8 charKind, u8 costume);
+    // `costume` if the character's costume list has it, else its first (0); `costume` if the
+    // character has no list.
+    u8 listedCostume(u8 charKind, u8 costume);
     // Which of the character's costumes of the team's colour `costume` is (P+'s "team set", 0 the
     // first), -1 if it is not of that colour; and the costume of a shade (wrapping round the
     // character's costumes of the colour; `costume` if it has none).

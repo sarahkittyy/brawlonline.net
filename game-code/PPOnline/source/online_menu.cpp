@@ -755,7 +755,13 @@ namespace OnlineMenu {
         if (picked >= 0 && coin == picked) coin = picked = Build::shieldForm(playerArea(), picked);
         int css = resolveCss(coin);
         if (css < 0) return;
-        int costume = picked >= 0 ? selectedCostume() : s.lastCostume;
+        // A costume number of the character's list (bug report #575): an opponent's Charizard came
+        // with costume 16 of Charizard's 15, after two games of Game & Watch on 16. The CSS never
+        // shows one past the list, but the lock-in took it, and the match played costume file 00
+        // with an empty HUD portrait and "?" for each stock, the same look as the other player's
+        // Charizard on 00. Done here, not in the match setup: the setup key holds each player's
+        // costume file, so a replay from before plays as it was recorded.
+        int costume = OnlineMatch::listedCostume(charKindOf(css), (u8)(picked >= 0 ? selectedCostume() : s.lastCostume));
         int tag = picked >= 0 ? selectedTag() : s.lastTag;
         PPOM::PortValues pv;
         portValuesOf(tag, &pv);
