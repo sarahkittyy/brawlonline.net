@@ -1310,3 +1310,25 @@ search, and a local Mario vs Kirby match on Yoshi's Island), Interpolate 120, th
 gfxcapture at up to 240 pictures a second: v0.7.15 drew the banner line in the middle 4 times in 25 s, the fix 0 times
 in 40 s; on Yoshi's Island v0.7.15 drew a bird that is in neither neighbouring picture 91 times in 40 s, the fix none.
 Takes the next EmissaryRecomp release.
+
+## 47. Android: EmissaryRecomp closed 2 s after it started (bug report #565, 2026-12-10)
+
+The Android app (KittenBrix's fork, its own release android-v0.7.15) on a Samsung SM-A156M, Android 16, Mali-G57. Its
+Emissary closed about 2 s after it started, twice; its Dolphin played. The logcat had a SIGTRAP (TRAP_BRKPT) on the SDL
+thread in the downloaded `lib/libmain.so`; that release's library symbolizes the frames (`llvm-symbolizer --obj`) to
+`File::GetSysDirectory` < `BrawlOnlineBridge::CoreUiStart` < `CoreStart` < `BrawlOnlineCore::Start` < `RuntimeMain`.
+
+Recomp d6e95c4 (v0.7.14, the game switch card) has `CoreUiStart` read `File::GetSysDirectory()` for Emissary's mask.
+`CoreStart` called `CoreUiStart` before `BrawlOnline::InitCompat`, and on Android `InitCompat` is where the Sys folder is
+named: the fork's core patch (`tools/android/brawl-online-core-android.patch`) calls `File::SetSysDirectory` there from
+`BRAWL_ONLINE_SYS_DIR`, which the app's `Online.java` sets. Dolphin's `GetSysDirectory` keeps its first answer, and on
+Android it asserts that the folder was set, so the first call ended the program. Desktop builds find Sys beside the
+executable, so nothing changed for them. Every start of the Android build since v0.7.14 makes this call.
+
+Fixed in recomp windows-build 730c94c: `InitCompat` runs before `CoreUiStart`. It adds no on-screen message, so the
+UI hooks are still in place before the first one. Not run on a phone here; the Android build has to take it in (the
+fork merges windows-build), and so does the next EmissaryRecomp release.
+
+The same report's room join was refused by mm with "That room plays another game." The friend's room ran another
+build, and the Android launcher cannot switch games yet: its shim answers `gameSwitchRequest` with "Not available on
+Android yet", and it logs that once a second while signed in.
