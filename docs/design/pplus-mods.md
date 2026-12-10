@@ -336,10 +336,20 @@ two stages is two that count as one:
   Siege's partner, is picked with the counterpicks.
 - 2v2 plays the same ten, and a room's default has them as its lists (since 2026-12-08, as P+ default
   has P+'s Ranked nine; until then the casual list). The casual list (Unranked, Direct, and a room's
-  default's single games' random stages) is those ten and the rest of Cobalt's first stage-select page
-  (Midair Stadium, Bowser's Castle, Sky Sanctuary Zone, Last Corridor, Phendrana, Distant Planet,
-  Yoshi's Island, Wario Land, Sectonia's Gem `0x1F`, Metal Cavern, Dream Land, Delfino's Secret): 22
-  kinds, Skyworld being the one from page 2.
+  default's single games' random stages, and the netplay random switch our card copy writes) is
+  Cobalt's own default random stage switch, stage for stage (bug report #583, 2026-12-10, launcher
+  0.2.42): the stages Cobalt 1.35's `pf/stage/switch/Switch00.rss` has on. That file is the preset 0
+  Cobalt loads offline (`Random.asm` `DEFAULT_RSS_INDEX` 0; the netplay build's is `0xFF`, P+'s copy),
+  with its own page table (27 and 33 stages, not the 21/21/19 of P+'s SwitchFF that the online stage
+  select shows), and the reporter curated it. 29 kinds: Midair Stadium, Castle Siege, Last Corridor,
+  Phendrana, Zoness, Kalos Pokémon League, Arena Ferox, Xenoblade Chronicles, Dive to the Heart,
+  Infinite Glacier, Velvet Room `0x52`, Green Hill Zone, Final Destination, Frigate Husk, Skyworld,
+  High Entia Tomb, Entrance `0x29`, Central Highway, Temple of Time, Smashville, Battlefield, Pokémon
+  Stadium 2, Radical Highway, Sectonia's Gem `0x1F`, Twilight Castle, Death Race, Shadow Moses Island,
+  Old School Building, Remix. Luigi's Mansion, a Ranked starter, is not on it. Until then the list
+  was the Ranked ten and the rest of P+'s first page's places (22 kinds), which on Cobalt put Bowser's
+  Castle, Sky Sanctuary Zone, Distant Planet, Yoshi's Island, Wario Land, Metal Cavern, Dream Land and
+  Delfino's Secret (all on Cobalt's own second page) in Unranked. The retired 1.34 entry keeps that list.
 - `stageSelect` is Cobalt's 61 kinds, so mm refuses a list or a room ruleset with a stage Cobalt's
   stage select lacks.
 - "Any PS2 variant" needs nothing: an alternate is the same kind with a button held.

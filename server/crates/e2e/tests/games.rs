@@ -16,8 +16,8 @@ use mmclient::{SearchOptions, SearchResult, Status};
 use serde_json::{json, Value};
 
 const COBALT: &str = "Cobalt:ddf5a650825fa98d7a81d83351f091aa";
-/// Cobalt's casual stages (`config/games.json` Unranked): Ranked's five starters and five counterpicks, then the rest of its first page.
-const COBALT_STAGES: [u16; 22] = [25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3];
+/// Cobalt's casual stages (`config/games.json` Unranked): its own default random stage switch (bug report #583).
+const COBALT_STAGES: [u16; 29] = [42, 25, 71, 73, 19, 21, 70, 24, 7, 23, 82, 35, 2, 12, 30, 76, 41, 37, 9, 33, 1, 46, 74, 31, 51, 22, 34, 79, 80];
 const WAIT: Duration = Duration::from_secs(5);
 
 async fn search(opts: SearchOptions) -> SearchResult {

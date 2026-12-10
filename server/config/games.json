@@ -39,12 +39,12 @@
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "autoLCancel": true}
         },
         "direct": {
-          "stages": [25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3],
+          "stages": [42, 25, 71, 73, 19, 21, 70, 24, 7, 23, 82, 35, 2, 12, 30, 76, 41, 37, 9, 33, 1, 46, 74, 31, 51, 22, 34, 79, 80],
           "items": 0,
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": false, "autoLCancel": true}
         },
         "unranked": {
-          "stages": [25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3],
+          "stages": [42, 25, 71, 73, 19, 21, 70, 24, 7, 23, 82, 35, 2, 12, 30, 76, 41, 37, 9, 33, 1, 46, 74, 31, 51, 22, 34, 79, 80],
           "items": 0,
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "autoLCancel": true}
         },

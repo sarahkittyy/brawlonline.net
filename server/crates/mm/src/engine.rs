@@ -7740,7 +7740,7 @@ mod tests {
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[3].uid));
         assert_eq!(m[0].game, "cobalt-1.35");
-        let cobalt = json!([25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3]);
+        let cobalt = json!([42, 25, 71, 73, 19, 21, 70, 24, 7, 23, 82, 35, 2, 12, 30, 76, 41, 37, 9, 33, 1, 46, 74, 31, 51, 22, 34, 79, 80]);
         assert_eq!(serde_json::to_value(&m[0].stages).unwrap(), cobalt);
         for g in [&sent(&out, 2)[0], &sent(&out, 4)[1]] {
             assert_eq!(g["type"], "get-ticket-resp");
@@ -7860,7 +7860,7 @@ mod tests {
         h.ticket_of(3, &a, "BB#22", 2, COBALT);
         let out = h.ticket_of(4, &b, "AAAA#1", 2, COBALT);
         let m = matches(&out);
-        assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.35", 22));
+        assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.35", 29));
         let rules: common::rules::MatchRules = serde_json::from_value(sent(&out, 3)[0]["rules"].clone()).unwrap();
         assert_eq!(rules, common::rules::MatchRules { auto_l_cancel: true, ..Default::default() });
     }
@@ -7935,7 +7935,7 @@ mod tests {
         let entry = listed.iter().find(|r| r.code == pplus).unwrap();
         assert_eq!((entry.game.as_deref(), entry.game_name.as_deref()), (None, None));
         assert!(serde_json::to_value(entry).unwrap().get("game").is_none());
-        // The game: Cobalt's 15 stages, its Direct rules; a ticket from a P+ game is refused.
+        // The game: Cobalt's casual stages, its Direct rules; a ticket from a P+ game is refused.
         h.room(1, json!({"type": "room-ready", "ready": true}));
         let out = h.room(3, json!({"type": "room-ready", "ready": true, "character": 3, "costume": 1}));
         assert!(sent(&out, 1).iter().any(|m| m["type"] == "room-start"));
@@ -7947,7 +7947,7 @@ mod tests {
         h.ticket_of(11, &a, &code, 3, COBALT);
         let out = h.ticket_of(12, &c, &code, 3, COBALT);
         let resp = sent(&out, 11).into_iter().find(|m| m["type"] == "get-ticket-resp").unwrap();
-        assert_eq!(resp["stages"], json!([25, 33, 1, 46, 4, 9, 35, 12, 2, 30, 42, 6, 67, 71, 73, 29, 13, 28, 31, 5, 45, 3]));
+        assert_eq!(resp["stages"], json!([42, 25, 71, 73, 19, 21, 70, 24, 7, 23, 82, 35, 2, 12, 30, 76, 41, 37, 9, 33, 1, 46, 74, 31, 51, 22, 34, 79, 80]));
         let direct = common::rules::MatchRules { auto_l_cancel: true, ..Default::default() };
         assert_eq!(resp["rules"], serde_json::to_value(direct).unwrap());
         let rec = matches(&out);
