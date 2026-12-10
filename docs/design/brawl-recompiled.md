@@ -1332,3 +1332,42 @@ fork merges windows-build), and so does the next EmissaryRecomp release.
 The same report's room join was refused by mm with "That room plays another game." The friend's room ran another
 build, and the Android launcher cannot switch games yet: its shim answers `gameSwitchRequest` with "Not available on
 Android yet", and it logs that once a second while signed in.
+
+## 48. REX: a crash in a match = a load through a null pointer read low memory (bug report #571, 2026-12-10)
+
+Prod launcher 0.2.39, v0.7.16, REX Raturdays room set, Green Hill Zone, Fierce Deity against Master Chief (both players
+on EmissaryRecomp). About 4 min (frame ~15,400) into the game the recomp died: `exception 0xc0000005 ... (read
+0x1d964829ea3)`, `guest pc 8005f814 lr 8005fb44 ctr 80026420`, r3 = 0x5D1C9EA3, r4 = 2, r0 = 0x80, r12 = 0. The
+faulting address is in no module (compiled code of the JIT): `fn_8005F814` (an effect manager function) runs in the
+interpreter because REX's codes put hooks at 0x8005FB1C and 0x8005FB44 (the console.log's `code at 0x8005FB1C changed:
+function 0x8005F814 now runs in the interpreter`).
+
+The hook at 0x8005FB44 (`C205FB44` in REX's GCT) runs when the byte at r13-0x42C0 is 0x80. It takes the effect handle
+`*(r1+0x2C)` into r12 and, for i = 0..2, loads an object from `r12 + 8`, `0x10` and `0x18`; for each one not null it
+makes two virtual calls (vtable +0x28, +0x1C). The handle is 0 when the effect was not made (`fn_80064398` fills it).
+On Dolphin, which maps nothing below 0x80000000 for a Wii title with translation on, the three loads read 0 ("Invalid
+read from ...") and the hook does nothing. The lean window masks every address with 0x3FFFFFFF, so the recomp read
+MEM1's low memory: 0x80000008 and 0x80000010 are 0, but 0x80000018 is the disc's Wii magic word 0x5D1C9EA3, so the
+third pass took it as an object and `lwz r8,0(r3)` read 0x5D1C9EA3 (no backing) and crashed. The opponent's recomp left
+mm 9 s later with no game report either.
+
+Fixed in recomp windows-build aa9eaad (457c28d): every guest load of the interpreter and the JIT,
+where mod code and every function a mod patches run, reads 0 below 0x80000000 (`GuestLoadUnmapped` and the
+`GuestLoad*` / `GuestPsqL` helpers in `runtime/src/ppc_interpreter_internal.h`; in `jit_x64_mem.cpp` each load tests the
+effective address's top bit and writes 0 in cold code: integer loads, lmw, lfs/lfd, psq_l through its shim). Translated
+code keeps its masked loads (the game's own code, where Dolphin logs no such read). That completes §42's stores: a
+store below 0x80000000 is still only dropped on the checked path (MEM1's first page, flagged pages).
+
+Tests: since §42 the JIT memory tests crashed in their store-group stage (a group at 0x7FFFFFF0 has
+its stores dropped, then loaded 0x7FFFFFF8, which has no backing); they pass now, with the coverage check updated
+for the slow paths §42 made go on in MEM1's first page, and the frame tests no longer put a stack below 0x80000000
+(it reads back 0, as on Dolphin). New stage `loads below 0x80000000`: every load form at 0x8, 0x18, 0xFFC, MEM1's and
+MEM2's physical views and 0x7FFFFFF0, against the same load of zero bytes, in both engines.
+
+Checked: the runtime's interpreter and JIT test programs on Windows (memory, differential in five configurations,
+interpreter call forms, float, integer, generic, branch: all pass); a full build of the fix (core lock 6e129679c, no
+code variants) in the harness's `test_unranked_crossplay`, against a recomp (2 games, 3,996 checksums) and against a
+Dolphin (2 games, 10,759 checksums), 0 mismatches. Not reproduced: the crash itself (it needs the effect not to be made
+while the hook's byte is 0x80, in a REX match).
+
+Takes the next EmissaryRecomp release. Players on older recomps still crash there; nothing changes for Dolphin.
