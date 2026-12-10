@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { UserName } from "@/components/user_name/user_name";
 import { getColor } from "@/lib/player_colors";
-import { EMPTY_IMAGE, getGameCharacterIcon, useEnsureGameCharacterIcons } from "@/lib/utils";
+import { EMPTY_IMAGE, getGameCharacterIcon, getGameCharacterName, useEnsureGameCharacterIcons } from "@/lib/utils";
 import { useServices } from "@/services";
 
 import styles from "./player_info.module.css";
@@ -62,12 +62,13 @@ export const PlayerInfo = ({
   useEnsureGameCharacterIcons(game);
   const charIcon =
     (characterId != null ? getGameCharacterIcon(game, characterId, characterColor) : null) ?? EMPTY_IMAGE;
+  const charName = characterId != null ? getGameCharacterName(game, characterId) : undefined;
   const uid = useUidForCode(connectCode);
   const name = displayName || tag || backupName;
   return (
     <div className={styles.outer}>
       <div className={styles.iconContainer}>
-        <img src={charIcon} />
+        <img src={charIcon} alt={charName ?? ""} title={charName} />
       </div>
       <div className={styles.infoContainer}>
         <div className={styles.nameRow}>

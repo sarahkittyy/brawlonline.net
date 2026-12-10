@@ -69,6 +69,9 @@ export type GameAssetsState = {
   error?: string;
 };
 
+/** One extracted character from a BrawlEx mod card: its cached portrait path and display name (from CosmeticXX.dat). */
+export type GameCharacterIconEntry = { file: string; name?: string };
+
 export interface GameAssetsApi {
   getState(): Promise<GameAssetsState>;
   /** Re-extract from the current disc and SD card. */
@@ -76,6 +79,6 @@ export interface GameAssetsApi {
   onStateChange(handle: (state: GameAssetsState) => void): () => void;
   /** A plugin game's stage select icons from the player's card of it (ipc.ts ipc_getGameStageIcons). */
   gameStageIcons(game: string): Promise<Record<string, string> | null>;
-  /** A BrawlEx mod's character portraits from the player's card of it (ipc.ts ipc_getGameCharacterIcons). */
-  gameCharacterIcons(game: string): Promise<Record<string, string> | null>;
+  /** A BrawlEx mod's character portraits and names from the player's card of it (ipc.ts ipc_getGameCharacterIcons). */
+  gameCharacterIcons(game: string): Promise<Record<string, GameCharacterIconEntry> | null>;
 }

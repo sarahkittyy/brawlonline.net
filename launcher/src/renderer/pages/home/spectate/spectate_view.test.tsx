@@ -558,14 +558,14 @@ describe("SpectateView", () => {
     expect(placeholders[0].contains(v.getByTestId("art-rex-0.5"))).toBe(true);
   });
 
-  it("shows extracted character portraits from the player's mod card when available", async () => {
+  it("shows extracted character portraits and names from the player's mod card when available", async () => {
     resetGameCharacterIcons();
     const prevElectron = window.electron;
     const gameCharacterIcons = vi.fn(async (id: string) =>
       id === "rex-raturdays-1.2.0"
         ? {
-            "79": "games/rex-raturdays-1.2.0/characters/79.png",
-            "154": "games/rex-raturdays-1.2.0/characters/154.png",
+            "79": { file: "games/rex-raturdays-1.2.0/characters/79.png", name: "Cloud" },
+            "154": { file: "games/rex-raturdays-1.2.0/characters/154.png", name: "Excitebike" },
           }
         : null,
     );
@@ -594,9 +594,23 @@ describe("SpectateView", () => {
       });
       expect(gameCharacterIcons).toHaveBeenCalledWith("rex-raturdays-1.2.0");
       expect(v.queryAllByTestId("stock-placeholder")).toHaveLength(0);
-      const imgs = Array.from(v.container.querySelectorAll("img")).map((img) => img.getAttribute("src"));
-      expect(imgs).toContain("game-asset://cache/games/rex-raturdays-1.2.0/characters/79.png");
-      expect(imgs).toContain("game-asset://cache/games/rex-raturdays-1.2.0/characters/154.png");
+      const imgs = Array.from(v.container.querySelectorAll("img"));
+      expect(
+        imgs.map((img) => ({
+          src: img.getAttribute("src"),
+          title: img.getAttribute("title"),
+          alt: img.getAttribute("alt"),
+        })),
+      ).toEqual(
+        expect.arrayContaining([
+          { src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/79.png", title: "Cloud", alt: "Cloud" },
+          {
+            src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/154.png",
+            title: "Excitebike",
+            alt: "Excitebike",
+          },
+        ]),
+      );
     } finally {
       window.electron = prevElectron;
       useGameAssets.setState({ state: null });
@@ -691,7 +705,7 @@ describe("SpectateView", () => {
     };
     const { container } = view({ kind: "ready", games: [flagged] });
     const row = container.querySelector(`[data-stream="${flagged.id}"]`)!;
-    const flags = Array.from(row.querySelectorAll("[title]")).map((f) => f.getAttribute("title"));
+    const flags = Array.from(row.querySelectorAll('[class*="flag"][title]')).map((f) => f.getAttribute("title"));
     expect(flags).toEqual(["Japan"]);
   });
 

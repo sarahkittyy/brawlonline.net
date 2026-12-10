@@ -44,8 +44,8 @@ describe("GameCharacterIcons", () => {
     const store = new GameCharacterIcons(cacheDir, findCard);
 
     const first = await store.get("rex-0.5");
-    expect(first).toEqual({ "79": "games/rex-0.5/characters/79.png" });
-    const png1 = decodePng(await readFile(path.join(cacheDir, first!["79"])));
+    expect(first).toEqual({ "79": { file: "games/rex-0.5/characters/79.png", name: "Cloud" } });
+    const png1 = decodePng(await readFile(path.join(cacheDir, first!["79"].file)));
     expect(png1.rgba[0]).toBe(0x42);
 
     // Second call serves from characters.json cache without re-reading the card.
@@ -58,7 +58,7 @@ describe("GameCharacterIcons", () => {
     await utimes(cardDir, future, future);
     const third = await store.get("rex-0.5");
     expect(third).toEqual(first);
-    const png2 = decodePng(await readFile(path.join(cacheDir, third!["79"])));
+    const png2 = decodePng(await readFile(path.join(cacheDir, third!["79"].file)));
     expect(png2.rgba[0]).toBe(0x99);
   });
 
@@ -86,7 +86,7 @@ describe("GameCharacterIcons", () => {
     const store = new GameCharacterIcons(cacheDir, findCard);
 
     const [a, b] = await Promise.all([store.get("rex-raturdays-1.2.0"), store.get("rex-raturdays-1.2.0")]);
-    expect(a).toEqual({ "79": "games/rex-raturdays-1.2.0/characters/79.png" });
+    expect(a).toEqual({ "79": { file: "games/rex-raturdays-1.2.0/characters/79.png", name: "Cloud" } });
     expect(b).toEqual(a);
     expect(findCard).toHaveBeenCalledTimes(1);
   });

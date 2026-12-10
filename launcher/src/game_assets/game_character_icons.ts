@@ -6,18 +6,19 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "path";
 
 import type { GameCard } from "./game_stage_icons";
+import type { GameCharacterIconEntry } from "./types";
 
 const log = electronLog.scope("game_assets");
 
 /** Bump when the BrawlEx character extractor changes in a way that needs re-extraction. */
-const EXTRACTION_VERSION = 1;
+const EXTRACTION_VERSION = 2;
 
 type Saved = {
   version: number;
   path: string;
   size: number;
   mtimeMs: number;
-  characters: Record<string, string>;
+  characters: Record<string, GameCharacterIconEntry>;
 };
 
 /**
@@ -27,7 +28,7 @@ type Saved = {
  * folder, which a new theme extraction empties: the renderer asks again after one.
  */
 export class GameCharacterIcons {
-  private readonly inFlight = new Map<string, Promise<Record<string, string> | null>>();
+  private readonly inFlight = new Map<string, Promise<Record<string, GameCharacterIconEntry> | null>>();
 
   constructor(
     private readonly cacheDir: string,
@@ -36,8 +37,8 @@ export class GameCharacterIcons {
     private readonly idle: () => Promise<void> = async () => undefined,
   ) {}
 
-  /** The game's character icons by gmCharacterKind (files in the cache), or null without a card or icons. */
-  async get(game: string): Promise<Record<string, string> | null> {
+  /** The game's character icons and names by gmCharacterKind, or null without a card or icons. */
+  async get(game: string): Promise<Record<string, GameCharacterIconEntry> | null> {
     let p = this.inFlight.get(game);
     if (!p) {
       p = this.load(game).finally(() => this.inFlight.delete(game));
@@ -46,7 +47,7 @@ export class GameCharacterIcons {
     return p;
   }
 
-  private async load(game: string): Promise<Record<string, string> | null> {
+  private async load(game: string): Promise<Record<string, GameCharacterIconEntry> | null> {
     // Only known mod ids: the id names a folder under `<cacheDir>/games/`.
     if (!hasModCharacters(game)) {
       return null;
@@ -74,7 +75,7 @@ export class GameCharacterIcons {
     const started = Date.now();
     await rm(path.join(this.cacheDir, "games", game, "characters"), { recursive: true, force: true });
     const sd = await SdSource.open(card.sdPath, `/${card.folder}/pf/`);
-    let characters: Record<string, string> = {};
+    let characters: Record<string, GameCharacterIconEntry> = {};
     try {
       const r = await extractModCharacterIcons(
         sd,
@@ -85,7 +86,7 @@ export class GameCharacterIcons {
         },
         `${dir}/characters`,
       );
-      characters = Object.fromEntries(Object.entries(r.characters).map(([id, e]) => [id, e.file]));
+      characters = r.characters;
     } finally {
       await sd.close();
     }

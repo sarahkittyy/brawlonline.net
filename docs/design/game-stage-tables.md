@@ -36,8 +36,9 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
     re-extracted when the card changes). Because Cobalt and REX run Stockless / SingleStockIcon (no per-fighter stock
     icons in `StockFaceTex.brres`), portraits are decoded from `info/portrite/InfFace<cosId*50 + costume + 1>.brres`
     (with `StockFaceTex.brres` as fallback), mapped from `gmCharacterKind` via `BrawlEx/CSSSlotConfig/CSSSlotXX.dat`
-    (respecting edit flags at `+0x0C`) and `BrawlEx/CosmeticConfig/CosmeticXX.dat`. Nothing is bundled or hosted, and
-    Chat/Profile pictures remain P+'s own roster.
+    (respecting edit flags at `+0x0C`) and `BrawlEx/CosmeticConfig/CosmeticXX.dat`, keeping each fighter's display name
+    from `CosmeticXX.dat` alongside its cached portrait path in `characters.json` for icon tooltips and rendered
+    highlight/clip filenames. Nothing is bundled or hosted, and Chat/Profile pictures remain P+'s own roster.
   - **Fallback without the mod:** `launcher/src/common/game_characters.ts` (`gameCharacterStock`) gives a game's
     character P+'s stock icon when P+ has that character, else none, and Spectate shows the game's picture, faded, in
     its place. A mod's kinds below 0x40 are P+'s: each card's BrawlEx `SlotConfig/SlotXX.dat` puts the vanilla kinds on
@@ -48,7 +49,7 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
     tables list the fighters from 0x40 whose name is a P+ character's or a form of one (Metal Mario, Mega Lucario,
     Giant D.K., Super Sonic, Suitless Samus). The fighter behind a cosmetic can be another (REX's Cloud runs on Ike's
     fighter, 0x22), so the name and not the fighter decides. Cobalt 1.34's cosmetics are 1.35's; vBrawl V4 has no
-    BrawlEx fighters. Names elsewhere (replays, Discord) are still P+'s.
+    BrawlEx fighters. Discord's small character asset is still P+'s.
 
 ## Replays by game
 

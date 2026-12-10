@@ -1,6 +1,8 @@
+import { STOCK_CHARACTERS } from "@brawl_assets/catalog";
 import { characterStockKeys, gameCharacterStock, hasModCharacters } from "@common/game_characters";
 import type { GameRef } from "@common/game_stages";
 import { isPPlus } from "@common/game_stages";
+import type { GameCharacterIconEntry } from "@game_assets/types";
 import { useEffect } from "react";
 import { create } from "zustand";
 
@@ -9,11 +11,13 @@ import { assetUrl, useGameAssets } from "@/styles/game_theme";
 /** A 1x1 transparent image, for when no stock icon is available (no placeholder art). */
 export const EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
+const STOCK_NAME_BY_KEY = new Map(STOCK_CHARACTERS.map((c) => [c.key, c.name]));
+
 export { characterStockKeys };
 
 type GameCharCacheEntry =
   | { kind: "loading" }
-  | { kind: "ready"; icons: Record<string, string> }
+  | { kind: "ready"; characters: Record<string, GameCharacterIconEntry> }
   | { kind: "none"; at: number };
 
 /** Retry a missing-card lookup after this long so installing a mod populates icons without restarting. */
@@ -48,12 +52,14 @@ function askGameCharacterIcons(game: string, extractedAt: string) {
   void api
     .gameCharacterIcons(game)
     .catch(() => null)
-    .then((icons) => {
+    .then((characters) => {
       if (store.getState().extractedAt !== extractedAt) {
         return;
       }
       const next: GameCharCacheEntry =
-        icons && Object.keys(icons).length > 0 ? { kind: "ready", icons } : { kind: "none", at: Date.now() };
+        characters && Object.keys(characters).length > 0
+          ? { kind: "ready", characters }
+          : { kind: "none", at: Date.now() };
       store.setState((s) => ({ byGame: { ...s.byGame, [game]: next } }));
     });
 }
@@ -89,6 +95,19 @@ export const getCharacterIcon = (characterId: number | undefined, _characterColo
   return stock ? assetUrl(stock.file) : EMPTY_IMAGE;
 };
 
+function getModCharacterEntry(game: GameRef, characterId: number): GameCharacterIconEntry | undefined {
+  if (!hasModCharacters(game)) {
+    return undefined;
+  }
+  const manifest = useGameAssets.getState().state?.manifest;
+  if (!manifest?.extractedAt) {
+    return undefined;
+  }
+  const store = useGameCharacterIconStore.getState();
+  const entry = store.extractedAt === manifest.extractedAt ? store.byGame[game] : undefined;
+  return entry?.kind === "ready" ? entry.characters[String(characterId)] : undefined;
+}
+
 /**
  * A character's icon in a game (mm's id; "" or undefined for Project+):
  *  - For Project+: P+'s stock icon (or EMPTY_IMAGE).
@@ -99,18 +118,29 @@ export const getGameCharacterIcon = (game: GameRef, characterId: number, costume
   if (isPPlus(game)) {
     return getCharacterIcon(characterId, costume);
   }
-  const manifest = useGameAssets.getState().state?.manifest;
-  if (hasModCharacters(game) && manifest?.extractedAt) {
-    const store = useGameCharacterIconStore.getState();
-    const entry = store.extractedAt === manifest.extractedAt ? store.byGame[game] : undefined;
-    const modFile = entry?.kind === "ready" ? entry.icons[String(characterId)] : undefined;
-    if (modFile) {
-      return assetUrl(modFile);
-    }
+  const modFile = getModCharacterEntry(game, characterId)?.file;
+  if (modFile) {
+    return assetUrl(modFile);
   }
+  const manifest = useGameAssets.getState().state?.manifest;
   const key = gameCharacterStock(game, characterId);
   const stock = key && manifest ? manifest.stocks[key] : undefined;
   return stock ? assetUrl(stock.file) : null;
+};
+
+/**
+ * A character's display name in a game (mm's id; "" or undefined for Project+):
+ *  - For a BrawlEx mod with the player's card installed: the fighter's name from `CosmeticXX.dat` when present
+ *    (e.g. "PAC-MAN", "Cloud", "Excitebike", "Mage Ganondorf").
+ *  - Otherwise: the vanilla / P+ roster name when that character maps to a known P+ stock key, else undefined.
+ */
+export const getGameCharacterName = (game: GameRef, characterId: number): string | undefined => {
+  const modName = getModCharacterEntry(game, characterId)?.name;
+  if (modName) {
+    return modName;
+  }
+  const key = gameCharacterStock(game, characterId);
+  return key ? STOCK_NAME_BY_KEY.get(key) : undefined;
 };
 
 /** Stage images: none yet (Slippi bundles Melee stage art; ours would also have to come from the disc). */

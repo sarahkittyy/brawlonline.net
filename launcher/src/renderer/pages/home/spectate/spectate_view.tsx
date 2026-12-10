@@ -32,7 +32,7 @@ import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import { openTwitch } from "@/lib/twitch/use_twitch";
-import { getGameCharacterIcon, useEnsureGameCharacterIcons } from "@/lib/utils";
+import { getGameCharacterIcon, getGameCharacterName, useEnsureGameCharacterIcons } from "@/lib/utils";
 import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
 import { hiddenAfter } from "@/pages/replays/replay_game_chips";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
@@ -597,11 +597,12 @@ const LiveStock = ({
   const gameArt = React.useContext(GameArtContext);
   useEnsureGameCharacterIcons(game.build);
   const src = getGameCharacterIcon(game.build, player.characterId, player.costume);
+  const name = getGameCharacterName(game.build, player.characterId);
   if (src) {
-    return <img className={className} src={src} alt="" />;
+    return <img className={className} src={src} alt={name ?? ""} title={name} />;
   }
   return (
-    <span className={clsx(className, styles.stockPlaceholder)} data-testid="stock-placeholder">
+    <span className={clsx(className, styles.stockPlaceholder)} title={name} data-testid="stock-placeholder">
       {gameArt?.(liveGameOf(game), size)}
     </span>
   );

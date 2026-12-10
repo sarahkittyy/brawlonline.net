@@ -4,7 +4,7 @@ import styled from "@emotion/styled";
 import React from "react";
 
 import { getColor } from "@/lib/player_colors";
-import { EMPTY_IMAGE, getGameCharacterIcon, useEnsureGameCharacterIcons } from "@/lib/utils";
+import { EMPTY_IMAGE, getGameCharacterIcon, getGameCharacterName, useEnsureGameCharacterIcons } from "@/lib/utils";
 
 type CommonPlayerBadgeProps = {
   game?: GameRef;
@@ -80,11 +80,12 @@ const InternalPlayerBadge = ({
   useEnsureGameCharacterIcons(game);
   const charIcon =
     (characterId != null ? getGameCharacterIcon(game, characterId, characterColor) : null) ?? EMPTY_IMAGE;
+  const charName = characterId != null ? getGameCharacterName(game, characterId) : undefined;
   const color = getColor(port, teamId);
 
   return (
     <BadgeContainer color={color} isWinner={!!isWinner}>
-      <CharIcon src={charIcon} />
+      <CharIcon src={charIcon} alt={charName ?? ""} title={charName} />
       <BadgeContent>{children}</BadgeContent>
       {isWinner && (
         <CrownContainer>

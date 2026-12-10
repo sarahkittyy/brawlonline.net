@@ -48,7 +48,7 @@ import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSetting } from "@/lib/hooks/use_settings";
 import { getColor } from "@/lib/player_colors";
 import { convertFrameCountToDurationString, monthDayHourFormat } from "@/lib/time";
-import { EMPTY_IMAGE, getGameCharacterIcon, useEnsureGameCharacterIcons } from "@/lib/utils";
+import { EMPTY_IMAGE, getGameCharacterIcon, getGameCharacterName, useEnsureGameCharacterIcons } from "@/lib/utils";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { useServices } from "@/services";
 
@@ -139,7 +139,7 @@ export const HighlightList = ({ filePath, pplusRelease }: { filePath: string; pp
           : null
       }
       hideRows={entries.length === 0}
-      comboName={(chosen) => comboVideoName(data.players, chosen.length, filePath)}
+      comboName={(chosen) => comboVideoName(data.players, chosen.length, filePath, gameOfBuild(data.gameBuild))}
     />
   );
 };
@@ -318,7 +318,14 @@ export const HighlightRows = ({
           })),
           names: asCombo
             ? [comboName(chosen)]
-            : chosen.map((e) => clipVideoName(e.row, new Map(e.game.players.map((p) => [p.port, p])), e.path)),
+            : chosen.map((e) =>
+                clipVideoName(
+                  e.row,
+                  new Map(e.game.players.map((p) => [p.port, p])),
+                  e.path,
+                  gameOfBuild(e.game.gameBuild),
+                ),
+              ),
           music,
           combo: asCombo,
         });
@@ -552,7 +559,7 @@ export const comboOfManyName = (chosen: HighlightEntry[]) => {
   const paths = new Set(chosen.map((e) => e.path));
   if (paths.size === 1) {
     const e = chosen[0];
-    return comboVideoName(e.game.players, chosen.length, e.path);
+    return comboVideoName(e.game.players, chosen.length, e.path, gameOfBuild(e.game.gameBuild));
   }
   return multiGameComboName(chosen.length, new Date());
 };
@@ -724,9 +731,10 @@ const PlayerChip = ({
   }
   const color = getColor(player.port, isTeams ? player.teamId ?? undefined : undefined);
   const icon = getGameCharacterIcon(game, player.characterId, player.costume) ?? EMPTY_IMAGE;
+  const charName = getGameCharacterName(game, player.characterId);
   return (
     <span className={styles.chip} style={{ borderColor: color, "--port-color": color } as React.CSSProperties}>
-      <img className={styles.charIcon} src={icon} alt="" />
+      <img className={styles.charIcon} src={icon} alt={charName ?? ""} title={charName} />
       <span className={styles.name}>{player.displayName || player.connectCode || `P${player.port}`}</span>
       {stocks && <StockPips stocks={stocks} />}
     </span>
