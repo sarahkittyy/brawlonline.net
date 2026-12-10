@@ -47,8 +47,23 @@ vi.mock("./install/sd_card", async (importOriginal) => ({
 }));
 
 // Nothing to fix on the card, without reading it: opening the missing card.raw took longer than one tick() on the
-// arm64 CI runner, so the copy had not started when the tests looked for it.
-vi.mock("./mods/netplay_menu", () => ({ netplayMenuFix: async () => [] }));
+// CI runners, so the copy had not started when the tests looked for it. Every fix the copy gets is mocked.
+vi.mock("./mods/netplay_menu", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  netplayMenuFix: async () => [],
+}));
+vi.mock("./mods/room_stage", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  roomStageFix: async () => [],
+}));
+vi.mock("./mods/netplay_stages", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  netplayStageSwitchFix: async () => [],
+}));
+vi.mock("./mods/stage_substages", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  substageFix: async () => [],
+}));
 
 class FakeSettings {
   settings: SettingsSchema = structuredClone(defaultAppSettings.settings);
