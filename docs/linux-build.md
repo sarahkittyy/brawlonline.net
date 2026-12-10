@@ -145,6 +145,8 @@ SteamOS 3 is Arch-based, so the Arch image is the closest container. It has newe
 
 What a container cannot check, and needs a real Deck: the GPU backends (Vulkan on the Deck's RDNA2 APU), audio, controllers (Steam Input / evdev), Gaming Mode (gamescope) and performance on its 4-core Zen 2 CPU. The Deck is x86-64, so Jit64 and the dirty-tracking barrier apply: rollback runs with the JIT, and states should stay bit-identical with Windows and Linux PCs as above. For distribution, Flatpak or AppImage is the usual route on the Deck (`ci.yml` already builds both for upstream P+).
 
+Video backend: Dolphin starts on Vulkan on a Steam Deck (DMI `sys_vendor` Valve, `product_name` Jupiter or Galileo) unless the player picked a backend in Graphics; other Linux PCs keep OpenGL. On OpenGL the Deck's GPU faulted on one of Dolphin's shaders (radeonsi, `[gfxhub] page fault` ... `SQC (data)` in the kernel log, a GPU reset, Dolphin killed): bug reports #463 and #591. If Vulkan does not start, the game falls back to OpenGL (`VideoBackendBase::ActivateDefaultBackendAfterFailure`).
+
 ## macOS
 
 What the user needs to do on the Mac (not done here: no Mac available):

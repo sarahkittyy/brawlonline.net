@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -188,11 +189,50 @@ u16 VideoBackendBase::Video_GetBoundingBox(int index)
       [&] { return g_bounding_box->Get(index); });
 }
 
+#if defined(__linux__) && !defined(ANDROID)
+static std::string ReadDmiField(const char* name)
+{
+  // A sysfs file says it holds 4096 bytes whatever it has, so File::ReadFileToString fails on it.
+  std::ifstream file(std::string("/sys/class/dmi/id/") + name);
+  std::string value;
+  std::getline(file, value);
+  while (!value.empty() && value.back() == ' ')
+    value.pop_back();
+  return value;
+}
+
+// The Steam Deck (LCD "Jupiter", OLED "Galileo").
+static bool IsSteamDeck()
+{
+  static const bool is_deck = [] {
+    if (ReadDmiField("sys_vendor") != "Valve")
+      return false;
+    const std::string product = ReadDmiField("product_name");
+    return product == "Jupiter" || product == "Galileo";
+  }();
+  return is_deck;
+}
+#endif
+
 static VideoBackendBase* GetDefaultVideoBackend()
 {
   const auto& backends = VideoBackendBase::GetAvailableBackends();
   if (backends.empty())
     return nullptr;
+#if defined(__linux__) && !defined(ANDROID)
+  // The Steam Deck starts on Vulkan unless the player picked a backend. On OpenGL (radeonsi), a
+  // shader of Dolphin's read a bad address on the Deck's GPU, the kernel reset the GPU and Dolphin
+  // was killed: bug report #591 (REX, Primid in the waiting room, five times in two days, Mesa
+  // 25.3) and #463 (another Deck, the waiting room). Vulkan (RADV) on the same Decks had none
+  // (Brawlback's Dolphin, EmissaryRecomp).
+  if (IsSteamDeck())
+  {
+    const auto vulkan =
+        std::ranges::find(backends, std::string("Vulkan"), &VideoBackendBase::GetConfigName);
+    if (vulkan != backends.end())
+      return vulkan->get();
+  }
+#endif
   return backends.front().get();
 }
 
@@ -281,7 +321,10 @@ void VideoBackendBase::PopulateBackendInfo(const WindowSystemInfo& wsi)
 
 bool VideoBackendBase::ActivateDefaultBackendAfterFailure(const WindowSystemInfo& wsi)
 {
-  VideoBackendBase* const fallback = GetDefaultVideoBackend();
+  VideoBackendBase* fallback = GetDefaultVideoBackend();
+  // The default itself failed (Vulkan on a Steam Deck): the platform's first backend (OpenGL).
+  if (fallback == g_video_backend && !GetAvailableBackends().empty())
+    fallback = GetAvailableBackends().front().get();
   if (!fallback || fallback == g_video_backend)
     return false;
 
