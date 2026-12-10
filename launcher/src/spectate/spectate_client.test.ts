@@ -141,13 +141,14 @@ describe("choosing what to watch", () => {
     expect(pickAutoPlay({ games: [list.games[0], waiting] }, "aaaaaaaaaaaa", ME)?.id).toBe("eeeeeeeeeeee");
   });
 
-  it("Auto play leaves out the games Spectate's games filter left out, even when they are all that is live", () => {
+  it("Auto play picks only the games Spectate's games filter picked, waiting when none of theirs is live", () => {
     const rex = entry("ffffffffffff", "2026-10-14T01:30:00Z", { build: "rex-0.5" });
     const list: LiveList = { games: [entry("aaaaaaaaaaaa", "2026-10-14T01:00:00Z"), rex] };
     expect(pickAutoPlay(list, null, ME)?.id).toBe("ffffffffffff");
-    expect(pickAutoPlay(list, null, ME, ["rex-0.5"])?.id).toBe("aaaaaaaaaaaa");
-    expect(pickAutoPlay(list, null, ME, ["pplus"])?.id).toBe("ffffffffffff");
-    expect(pickAutoPlay({ games: [rex] }, null, ME, ["rex-0.5"])).toBeNull();
+    expect(pickAutoPlay(list, null, ME, ["pplus"])?.id).toBe("aaaaaaaaaaaa");
+    expect(pickAutoPlay(list, null, ME, ["rex-0.5"])?.id).toBe("ffffffffffff");
+    expect(pickAutoPlay(list, null, ME, ["rex-0.5", "pplus"])?.id).toBe("ffffffffffff");
+    expect(pickAutoPlay({ games: [rex] }, null, ME, ["pplus"])).toBeNull();
   });
 });
 
@@ -339,14 +340,14 @@ describe("SpectateClient", () => {
     expect(server.watchUrls[1]).toContain(`/v1/live/${OTHER}/watch`);
   });
 
-  it("Auto play skips a game of a game the Spectate filter left out", async () => {
+  it("Auto play picks only a game of the games the Spectate filter picked", async () => {
     const server = new FakeServer();
     const REX = "bbbbbbbbbbbb";
     const OTHER = "cccccccccccc";
     server.list.games.push(entry(REX, "2026-10-14T01:05:00Z", { build: "rex-0.5" }));
     server.list.games.push(entry(OTHER, "2026-10-14T01:02:00Z"));
     const { client, comms, setStatus } = make(server);
-    client.setAutoPlayHidden(["rex-0.5"]);
+    client.setAutoPlayGames(["pplus"]);
     const watching = client.watch(ME, STREAM);
     await connected(server, 1);
     server.send({ type: "welcome", stream: server.list.games[0], you: ME, chat: [] });

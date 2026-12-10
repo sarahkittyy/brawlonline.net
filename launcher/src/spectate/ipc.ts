@@ -21,8 +21,8 @@ export const ipc_spectateGetState = makeEndpoint.main(
 
 export const ipc_spectateSetAutoPlay = makeEndpoint.main("spectate_setAutoPlay", <{ on: boolean }>_, <SuccessPayload>_);
 
-export const ipc_spectateSetAutoPlayHidden = makeEndpoint.main(
-  "spectate_setAutoPlayHidden",
+export const ipc_spectateSetAutoPlayGames = makeEndpoint.main(
+  "spectate_setAutoPlayGames",
   <{ games: string[] }>_,
   <SuccessPayload>_,
 );

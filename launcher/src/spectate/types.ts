@@ -93,7 +93,7 @@ export type SpectateApi = {
   stop(): Promise<void>;
   getState(): Promise<SpectateState>;
   setAutoPlay(on: boolean): Promise<void>;
-  /** The games Spectate's games filter leaves out (liveGameOf's ids): Auto play doesn't pick their games. */
-  setAutoPlayHidden(games: readonly string[]): Promise<void>;
+  /** The games Spectate's games filter picked (liveGameOf's ids), none for every game: Auto play picks only theirs. */
+  setAutoPlayGames(games: readonly string[]): Promise<void>;
   onStateChange(handle: (state: SpectateState) => void): () => void;
 };

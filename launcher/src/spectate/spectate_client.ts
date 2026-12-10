@@ -78,22 +78,22 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * The live game Auto play would watch: not `skip`, none `uid` plays in, not over, not of a game in `hiddenGames`
- * (Spectate's games filter left it out). The newest game being played; only if none is, the newest waiting for its
+ * The live game Auto play would watch: not `skip`, none `uid` plays in, not over, of a game in `games` when it
+ * has any (the games Spectate's games filter picked; none is every game). The newest game being played; only if none is, the newest waiting for its
  * set's next game (which may be a while: stage striking, or a set that ended).
  */
 export function pickAutoPlay(
   list: LiveList,
   skip: string | null,
   uid: string,
-  hiddenGames: readonly string[] = [],
+  games: readonly string[] = [],
 ): LiveGameEntry | null {
   const candidates = list.games.filter(
     (g) =>
       g.id !== skip &&
       g.game.state !== "over" &&
       !g.players.some((p) => p.uid === uid) &&
-      !hiddenGames.includes(liveGameOf(g)),
+      (games.length === 0 || games.includes(liveGameOf(g))),
   );
   const between = (g: LiveGameEntry) => (g.game.state === "between" ? 1 : 0);
   candidates.sort((a, b) => between(a) - between(b) || Date.parse(b.game.startedAt) - Date.parse(a.game.startedAt));
@@ -152,8 +152,8 @@ export class SpectateClient {
   private waitTimer: NodeJS.Timeout | null = null;
   private listeners = new Set<(s: SpectateState) => void>();
   private playbackSeen = false;
-  /** The games Spectate's filter leaves out: Auto play waits for another game's live game instead. */
-  private autoPlayHidden: readonly string[] = [];
+  /** The games Spectate's filter picked (none: every game): Auto play waits for one of theirs. */
+  private autoPlayGames: readonly string[] = [];
 
   constructor(private readonly deps: SpectateClientDeps) {}
 
@@ -187,8 +187,8 @@ export class SpectateClient {
   }
 
   /** Spectate's games filter, for Auto play (the page sends it as it changes; every game when it opens again). */
-  setAutoPlayHidden(games: readonly string[]) {
-    this.autoPlayHidden = [...games];
+  setAutoPlayGames(games: readonly string[]) {
+    this.autoPlayGames = [...games];
   }
 
   async list(uid: string): Promise<LiveList> {
@@ -635,7 +635,7 @@ export class SpectateClient {
   private async autoPlay(w: Watch) {
     let next: LiveGameEntry | null = null;
     try {
-      next = pickAutoPlay(await this.list(w.uid), w.stream, w.uid, this.autoPlayHidden);
+      next = pickAutoPlay(await this.list(w.uid), w.stream, w.uid, this.autoPlayGames);
     } catch (err) {
       log.warn(`spectate: auto play: ${err instanceof Error ? err.message : err}`);
     }

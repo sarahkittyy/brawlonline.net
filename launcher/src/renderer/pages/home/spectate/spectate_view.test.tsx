@@ -507,41 +507,78 @@ describe("SpectateView", () => {
     expect(v.getByRole("heading", { level: 1 }).parentElement!.contains(v.getByTestId("search"))).toBe(false);
   });
 
-  it("filters the list by game with the games' icons right of the heading, one game always ticked", () => {
+  it("filters the list by the games picked with the games' icons right of the heading, every game with none", () => {
     const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
-    const v = view({ kind: "ready", games: [...games, rex] }, { gameArt: (g) => <i data-testid={`art-${g}`} /> });
+    const cobalt = game("eeeeeeeeeeee", "2026-10-14T02:08:00Z", { build: "cobalt-1.35" });
+    const v = view(
+      { kind: "ready", games: [...games, rex, cobalt] },
+      { gameArt: (g) => <i data-testid={`art-${g}`} /> },
+    );
     const filter = v.getByTestId("live-game-filter");
     expect(v.getByRole("heading", { level: 2, name: Messages.liveGames() }).nextElementSibling).toBe(filter);
     expect(within(filter).getByTestId("art-pplus")).toBeTruthy();
     expect(within(filter).getByTestId("art-rex-0.5")).toBeTruthy();
-    // Every game starts ticked.
-    expect(
+    const pressed = () =>
       within(filter)
         .getAllByRole("button")
-        .map((b) => b.getAttribute("aria-pressed")),
-    ).toEqual(["true", "true"]);
+        .map((b) => b.getAttribute("aria-pressed"));
+    // None picked as it opens, every game listed, and no Reset.
+    expect(pressed()).toEqual(["false", "false", "false"]);
+    expect(v.queryByTestId("live-game-filter-reset")).toBeNull();
     const shown = () =>
       v.getAllByRole("listitem").map((li) => li.querySelector("[data-stream]")!.getAttribute("data-stream"));
-    expect(shown()).toContain("dddddddddddd");
-    fireEvent.click(v.getByTestId("live-game-filter-pplus"));
-    expect(v.getByTestId("live-game-filter-pplus").getAttribute("aria-pressed")).toBe("false");
-    expect(shown()).toEqual(["dddddddddddd"]);
-    // The last game ticked stays ticked.
+    expect(shown()).toHaveLength(5);
+    // A click lists that game's games alone; another adds its game's.
     fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
+    expect(v.getByTestId("live-game-filter-rex-0.5").getAttribute("aria-pressed")).toBe("true");
     expect(shown()).toEqual(["dddddddddddd"]);
+    fireEvent.click(v.getByTestId("live-game-filter-cobalt-1.35"));
+    expect([...shown()].sort()).toEqual(["dddddddddddd", "eeeeeeeeeeee"]);
+    // Reset unpicks them all.
+    fireEvent.click(v.getByTestId("live-game-filter-reset"));
+    expect(pressed()).toEqual(["false", "false", "false"]);
+    expect(shown()).toHaveLength(5);
+    expect(v.queryByTestId("live-game-filter-reset")).toBeNull();
+    // Unpicking the last one picked lists every game again.
     fireEvent.click(v.getByTestId("live-game-filter-pplus"));
-    expect(shown()).toHaveLength(4);
+    expect(shown()).toHaveLength(3);
+    fireEvent.click(v.getByTestId("live-game-filter-pplus"));
+    expect(shown()).toHaveLength(5);
   });
 
-  it("tells Auto play the games the filter leaves out, none as it opens", () => {
+  it("keeps a picked game's icon once its live games end, listing none", () => {
     const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
-    const onHiddenGamesChange = vi.fn();
-    const v = view({ kind: "ready", games: [...games, rex] }, { onHiddenGamesChange });
-    expect(onHiddenGamesChange).toHaveBeenLastCalledWith([]);
+    const v = view({ kind: "ready", games: [...games, rex] });
     fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
-    expect(onHiddenGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+    v.rerender(
+      <SpectateView
+        state={{ kind: "ready", games }}
+        uid={ME}
+        autoPlay={false}
+        onAutoPlayChange={vi.fn()}
+        onWatch={vi.fn()}
+        onRetry={vi.fn()}
+        onLogIn={vi.fn()}
+        now={NOW}
+      />,
+    );
+    expect(v.getByTestId("live-game-filter-rex-0.5").getAttribute("aria-pressed")).toBe("true");
+    expect(v.queryAllByRole("listitem")).toHaveLength(0);
+    expect(v.getByText(Messages.noGames())).toBeTruthy();
+    fireEvent.click(v.getByTestId("live-game-filter-reset"));
+    expect(v.getAllByRole("listitem")).toHaveLength(3);
+    expect(v.queryByTestId("live-game-filter")).toBeNull();
+  });
+
+  it("tells Auto play the games the filter picked, none as it opens", () => {
+    const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
+    const onPickedGamesChange = vi.fn();
+    const v = view({ kind: "ready", games: [...games, rex] }, { onPickedGamesChange });
+    expect(onPickedGamesChange).toHaveBeenLastCalledWith([]);
     fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
-    expect(onHiddenGamesChange).toHaveBeenLastCalledWith([]);
+    expect(onPickedGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+    fireEvent.click(v.getByTestId("live-game-filter-rex-0.5"));
+    expect(onPickedGamesChange).toHaveBeenLastCalledWith([]);
   });
 
   it("has no game filter while every live game is one game's", () => {

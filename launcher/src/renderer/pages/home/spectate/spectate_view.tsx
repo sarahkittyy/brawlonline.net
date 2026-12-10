@@ -7,6 +7,7 @@ import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import LiveTvOutlinedIcon from "@mui/icons-material/LiveTvOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import SearchIcon from "@mui/icons-material/Search";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
@@ -35,7 +36,6 @@ import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import { openTwitch } from "@/lib/twitch/use_twitch";
 import { getGameCharacterIcon } from "@/lib/utils";
 import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
-import { hiddenAfter } from "@/pages/replays/replay_game_chips";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
@@ -61,8 +61,9 @@ export type SpectateViewProps = {
   startingId?: string;
   autoPlay: boolean;
   onAutoPlayChange: (on: boolean) => void;
-  /** The games the games filter leaves out, as it opens (none) and each time it changes: Auto play skips them. */
-  onHiddenGamesChange?: (games: readonly string[]) => void;
+  /** The games the games filter picked, as it opens (none: every game) and each time it changes: Auto play picks
+   * only their games. */
+  onPickedGamesChange?: (games: readonly string[]) => void;
   onWatch: (game: LiveGameEntry) => void;
   onRetry: () => void;
   onLogIn: () => void;
@@ -96,21 +97,20 @@ const GameArtContext = React.createContext<SpectateViewProps["gameArt"]>(undefin
 /** A game's name for the filter's tooltips: "Project+", "REX 0.5". */
 const liveGameName = (id: string): string => (id === PPLUS_ONLINE_GAME ? "Project+" : buildName(id) ?? id);
 
-/** The games of the live games, each once, in the games table's order (Project+ first), unknown ones last. */
-export function liveGamesOf(games: readonly LiveGameEntry[]): string[] {
-  const ids = new Set(games.map(liveGameOf));
+/**
+ * The games of the live games and the games filter's picked ones (a picked game stays in it after its last live game
+ * ends, so it can be unpicked), each once, in the games table's order (Project+ first), unknown ones last.
+ */
+export function liveGamesOf(games: readonly LiveGameEntry[], picked: readonly string[] = []): string[] {
+  const ids = new Set([...games.map(liveGameOf), ...picked]);
   const order = ONLINE_GAMES.map((g) => g.id);
   const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
   return [...ids].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-/**
- * The games left out of the list: those the filter left out that have live games, none when that would be every one
- * of them (the games still ticked have none live now).
- */
-export function hiddenLiveGames(games: readonly string[], hidden: readonly string[]): string[] {
-  const out = hidden.filter((id) => games.includes(id));
-  return out.length < games.length ? out : [];
+/** The games filter after a click on `game`'s icon: picked, or unpicked when it was. None picked shows every game. */
+export function pickedAfter(picked: readonly string[], game: string): string[] {
+  return picked.includes(game) ? picked.filter((id) => id !== game) : [...picked, game];
 }
 
 /**
@@ -221,7 +221,7 @@ export const SpectateView = ({
   startingId,
   autoPlay,
   onAutoPlayChange,
-  onHiddenGamesChange,
+  onPickedGamesChange,
   onWatch,
   onRetry,
   onLogIn,
@@ -239,16 +239,18 @@ export const SpectateView = ({
   const status = watchingStatus(watching);
   const streamOf = useMemo(() => new Map(streams.map((s) => [s.uid, s])), [streams]);
   const [search, setSearch] = useState("");
-  // The games the filter left out (its icons right of the heading), for this visit of the page as the search. Every
-  // game starts ticked, whatever Home's chips tick: Spectate lists every game's live games.
-  const [hiddenGames, setHiddenGames] = useState<readonly string[]>([]);
-  // Auto play picks from the same games (Sarah's board, 2026-12-09): the ones left out, also once none of theirs is
-  // live (the list then shows them, the filter being gone), so it waits for a ticked game's live game instead.
+  // The games the filter picked (its icons right of the heading), for this visit of the page as the search (board
+  // card, 2026-12-09): none picked, as it opens, lists every game's live games; picking games lists only theirs.
+  const [pickedGames, setPickedGames] = useState<readonly string[]>([]);
+  // Auto play picks from the same games: the picked ones, also once none of theirs is live (the list is then empty),
+  // so it waits for a picked game's live game.
   useEffect(() => {
-    onHiddenGamesChange?.(hiddenGames);
-  }, [hiddenGames, onHiddenGamesChange]);
-  const liveGames = useMemo(() => (state.kind === "ready" ? liveGamesOf(state.games) : []), [state]);
-  const hidden = hiddenLiveGames(liveGames, hiddenGames);
+    onPickedGamesChange?.(pickedGames);
+  }, [pickedGames, onPickedGamesChange]);
+  const filterGames = useMemo(
+    () => (state.kind === "ready" ? liveGamesOf(state.games, pickedGames) : []),
+    [state, pickedGames],
+  );
   // The search filters the list only: the featured game and the Twitch row stay as they are (Sarah's board).
   const featured = showFeatured && state.kind === "ready" ? pickFeatured(state.games, uid) : null;
   const watchedId = watching && watching.status !== "idle" && watching.status !== "error" ? watching.stream : null;
@@ -310,7 +312,7 @@ export const SpectateView = ({
             top while the page scrolls, so the list gets the page. */}
             <div className={styles.bar}>
               <h2 className={styles.barHeading}>{Messages.liveGames()}</h2>
-              {liveGames.length > 1 && renderGameFilter()}
+              {filterGames.length > 1 && renderGameFilter()}
               {state.kind === "ready" && <div className={styles.barControls}>{renderListControls()}</div>}
             </div>
             <div className={styles.body}>{renderBody(featured?.id)}</div>
@@ -369,13 +371,13 @@ export const SpectateView = ({
     );
   }
 
-  /** The games with live games, as their pictures alone (Home's chips folded): a click leaves a game's games out of
-   * the list or brings them back; one stays ticked. Only with games of two games or more. */
+  /** The games with live games, as their pictures alone (Home's chips folded): a click picks a game or unpicks it,
+   * and with any picked, Reset (a round arrow after them) unpicks them all. Only with games of two games or more. */
   function renderGameFilter() {
     return (
       <div className={styles.gameFilter} data-testid="live-game-filter">
-        {liveGames.map((id) => {
-          const on = !hidden.includes(id);
+        {filterGames.map((id) => {
+          const on = pickedGames.includes(id);
           // Home's chips' fill: the game's colour, Project+'s the launcher's own.
           const color =
             id === PPLUS_ONLINE_GAME ? DEFAULT_THEME_COLOR : ONLINE_GAMES.find((g) => g.id === id)?.themeColor;
@@ -388,7 +390,7 @@ export const SpectateView = ({
                 style={on && color ? { backgroundColor: color, borderColor: color } : undefined}
                 aria-pressed={on}
                 aria-label={name}
-                onClick={() => setHiddenGames(hiddenAfter(liveGames, hidden, id))}
+                onClick={() => setPickedGames(pickedAfter(pickedGames, id))}
                 data-testid={`live-game-filter-${id}`}
               >
                 {gameArt ? (
@@ -400,6 +402,19 @@ export const SpectateView = ({
             </Tooltip>
           );
         })}
+        {pickedGames.length > 0 && (
+          <Tooltip title={Messages.resetFilter()} placement="top" enterDelay={300} disableInteractive={true}>
+            <IconButton
+              size="small"
+              sx={{ color: "var(--text-secondary)" }}
+              aria-label={Messages.resetFilter()}
+              onClick={() => setPickedGames([])}
+              data-testid="live-game-filter-reset"
+            >
+              <RefreshIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
       </div>
     );
   }
@@ -483,10 +498,23 @@ export const SpectateView = ({
         // The featured game is out of the list, but a search lists every game it matches, the featured one too.
         const searching = search.trim() !== "";
         const shown = searchLiveGames(state.games, search).filter(
-          (g) => (searching || g.id !== featuredId) && !hidden.includes(liveGameOf(g)),
+          (g) =>
+            (searching || g.id !== featuredId) && (pickedGames.length === 0 || pickedGames.includes(liveGameOf(g))),
         );
         if (shown.length === 0 && !searching && featuredId) {
           return null;
+        }
+        if (shown.length === 0 && !searching) {
+          // The picked games have no live game now.
+          return (
+            <div className={styles.centered}>
+              <LiveTvOutlinedIcon style={{ fontSize: 48 }} />
+              <div>
+                <p>{Messages.noGames()}</p>
+                <p>{Messages.noGamesHint()}</p>
+              </div>
+            </div>
+          );
         }
         if (shown.length === 0) {
           return (
