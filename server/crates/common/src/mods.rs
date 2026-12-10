@@ -144,9 +144,14 @@ pub enum ModsRequest {
     /// Host: two slots swap players (either may be empty, but not closed and empty). Sent once the
     /// players' sessions made the swap (at an epoch, the same frame on every machine).
     Move { from: u8, to: u8 },
-    /// Host: the lobby's game starts.
-    Start,
+    /// Host: the lobby's game starts, on the host's clock `rtc` (seconds since 1970, its local
+    /// time; none from an older Dolphin).
+    Start { rtc: Option<u64> },
 }
+
+/// A session clock's range (Dolphin's machine session `Options::rtc`): 2000-01-01 to 2100-01-01.
+pub const RTC_MIN: u64 = 946_684_800;
+pub const RTC_MAX: u64 = 4_102_444_800;
 
 fn valid_hash(h: &str) -> bool {
     hex_of_len(h, BUILD_HASH_LEN)
@@ -301,7 +306,14 @@ impl ModsRequest {
                 }
                 ModsRequest::Move { from, to }
             }
-            MODS_START => ModsRequest::Start,
+            // A clock out of range (or none: an older Dolphin) is none: mm gives the start its own.
+            MODS_START => ModsRequest::Start {
+                rtc: v
+                    .get("rtc")
+                    .and_then(|r| r.as_f64())
+                    .filter(|r| (RTC_MIN as f64..=RTC_MAX as f64).contains(r))
+                    .map(|r| r as u64),
+            },
             _ => return Err(format!("unknown request `{kind}`")),
         })
     }
@@ -350,6 +362,11 @@ pub struct ModsPlayer {
 pub struct ModsStart {
     /// The slots (1-4) whose players booted together: the host's and its starters'.
     pub slots: Vec<u8>,
+    /// The clock every starter's game boots on (seconds since 1970): the host's, else mm's. The
+    /// game seeds its random generators from it, so each start draws differently. Absent (an
+    /// older mm): Dolphin's default clock on every starter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rtc: Option<u64>,
 }
 
 fn started_default() -> bool {
@@ -597,7 +614,15 @@ mod tests {
         let r = ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "starter": true})).unwrap();
         assert!(matches!(r, ModsRequest::Join { starter: true, .. }));
         assert!(ModsRequest::parse(MODS_JOIN, &json!({"code": "KFQB", "build": {"hash": HASH}, "starter": 1})).is_err());
-        assert_eq!(ModsRequest::parse(MODS_START, &json!({})).unwrap(), ModsRequest::Start);
+        assert_eq!(ModsRequest::parse(MODS_START, &json!({})).unwrap(), ModsRequest::Start { rtc: None });
+        assert_eq!(
+            ModsRequest::parse(MODS_START, &json!({"rtc": 1796857731.0})).unwrap(),
+            ModsRequest::Start { rtc: Some(1796857731) }
+        );
+        // Out of range or not a number: none (mm's own clock then).
+        for bad in [json!(12), json!(5_000_000_000u64), json!("1796857731"), json!(-1)] {
+            assert_eq!(ModsRequest::parse(MODS_START, &json!({"rtc": bad})).unwrap(), ModsRequest::Start { rtc: None });
+        }
         // An older mm's state and list: started.
         let st: PublicModRoom = serde_json::from_value(
             json!({"code": "KFQB", "build": {"hash": HASH}, "hostName": "a", "players": 1, "open": 4}),

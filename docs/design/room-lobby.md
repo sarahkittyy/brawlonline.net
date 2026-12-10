@@ -26,8 +26,8 @@ Not built (ask Sarah): going back to the lobby after a game (now: the room's gam
 
 - `mods-create`: `"lobby": true`; `build.codeKeys`: one 64-hex key per `build.codes` name, or none; `build.save`: the SHA-256 of the host's packed save (accounts `PUT/GET /v1/room-saves/{key}`, `room_saves.rs`, migration 0053; nginx location `^/v1/room-saves/[0-9a-f]{64}$`, 5m), or none (decision 5). A pack is version 1 (flat NAND names, every launcher reads it; a Brawl save always fits it) or, since #485, version 2 (paths with sub-folders, upper case and longer names: other games' Wii saves, GameCube .gci names; at most 128 entries, a folder's name ends in `/`). The server takes version 2 from the release that writes it on; an older server refuses the upload and the host's lobby starts with no save. A starter with an older launcher cannot read a version 2 save and joins after the start (warning).
 - `mods-join`: `"starter": true` (kept only while the room has not started).
-- `mods-start` (host): refused once started (`STARTED`) and with no starter (`NO_STARTERS`); the start's slots are the starters'.
-- `mods-state`: `lobby`, `started` (absent from an older mm: true), `start: {slots}` once a lobby started; a player's `starter` while the room has not started.
+- `mods-start` (host): refused once started (`STARTED`) and with no starter (`NO_STARTERS`); the start's slots are the starters'. Since 2026-12-09 it carries the host's clock, `rtc` (seconds since 1970, 2000 to 2100); mm puts it in `start.rtc`, or its own clock when the host's request has none (an older launcher), so every starter boots with the same, fresh clock and the game's random seeds differ from one session to the next.
+- `mods-state`: `lobby`, `started` (absent from an older mm: true), `start: {slots, rtc}` once a lobby started (`rtc` absent from an older mm: starters take the fixed session clock); a player's `starter` while the room has not started.
 - The public list (`PublicModRoom`): `started` (absent: true), `build.codeKeys`, `build.save`.
 
 ## 4. Dolphin

@@ -497,7 +497,7 @@ impl ModRoomBook {
                 }
                 self.broadcast(&code, out);
             }
-            ModsRequest::Start => {
+            ModsRequest::Start { rtc } => {
                 let Some((code, _)) = self.host_request(conn, mods::MODS_START, out) else { return };
                 let room = self.rooms.get_mut(&code).expect("host_request found it");
                 if room.started {
@@ -509,9 +509,17 @@ impl ModRoomBook {
                 if slots.is_empty() {
                     return mods_error(out, conn, mods::MODS_START, NO_STARTERS);
                 }
-                tracing::info!(%code, ?slots, "mod room lobby started");
+                // The game's clock, the same for every starter: the host's (its local time), else
+                // this server's (an older Dolphin sends none). A start of its own each time, so the
+                // game's random draws differ from one start to the next.
+                let rtc = rtc.unwrap_or_else(|| {
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(mods::RTC_MIN, |d| d.as_secs().clamp(mods::RTC_MIN, mods::RTC_MAX))
+                });
+                tracing::info!(%code, ?slots, rtc, "mod room lobby started");
                 room.started = true;
-                room.start = Some(ModsStart { slots });
+                room.start = Some(ModsStart { slots, rtc: Some(rtc) });
                 self.broadcast(&code, out);
             }
             ModsRequest::Controller { controller } => {
@@ -786,18 +794,20 @@ mod tests {
         assert_eq!(s["slots"][1]["player"]["starter"], true);
         assert_eq!(s["slots"][2]["player"].get("starter"), None);
         // Only the host starts it.
-        let out = req(&mut b, 2, 2, ModsRequest::Start);
+        let out = req(&mut b, 2, 2, ModsRequest::Start { rtc: None });
         assert_eq!(msgs(&out, 2)[0]["error"], NOT_HOST);
-        let out = req(&mut b, 1, 1, ModsRequest::Start);
+        // The host's clock goes to every member: every starter's game boots on it.
+        let out = req(&mut b, 1, 1, ModsRequest::Start { rtc: Some(1_796_857_731) });
         for conn in [1, 2, 3] {
             let s = last_state(&out, conn);
             assert_eq!(s["started"], true);
             assert_eq!(s["start"]["slots"], json!([1, 2]));
+            assert_eq!(s["start"]["rtc"], 1_796_857_731u64);
             // Starters are a lobby's before its start only.
             assert_eq!(s["slots"][1]["player"].get("starter"), None);
         }
         assert!(b.public_rooms(10)[0].started);
-        let out = req(&mut b, 1, 1, ModsRequest::Start);
+        let out = req(&mut b, 1, 1, ModsRequest::Start { rtc: None });
         assert_eq!(msgs(&out, 1)[0]["error"], STARTED);
         // A host who took over and is no starter: the room starts with its starters; with none,
         // it cannot start.
@@ -807,12 +817,14 @@ mod tests {
         let join = |starter| ModsRequest::Join { code: lobby.clone(), build: key(HASH), controller: Controller::Gc, slot: None, starter };
         req(&mut c, 2, 2, join(false));
         req(&mut c, 1, 1, ModsRequest::Leave);
-        let out = req(&mut c, 2, 2, ModsRequest::Start);
+        let out = req(&mut c, 2, 2, ModsRequest::Start { rtc: None });
         assert_eq!(msgs(&out, 2)[0]["error"], NO_STARTERS);
         req(&mut c, 3, 3, join(true));
-        let out = req(&mut c, 2, 2, ModsRequest::Start);
-        // (In the slot the first host left.)
+        let out = req(&mut c, 2, 2, ModsRequest::Start { rtc: None });
+        // (In the slot the first host left.) An older Dolphin's start has no clock: mm's.
         assert_eq!(last_state(&out, 2)["start"]["slots"], json!([1]));
+        let rtc = last_state(&out, 2)["start"]["rtc"].as_u64().unwrap();
+        assert!((mods::RTC_MIN..=mods::RTC_MAX).contains(&rtc) && rtc > 1_765_000_000, "{rtc}");
         // A join after the start is no starter, whatever it says; the start stays in the state.
         let out = req(&mut b, 4, 4, starter(true));
         let s = last_state(&out, 4);
@@ -820,7 +832,7 @@ mod tests {
         assert_eq!(s["slots"][3]["player"].get("starter"), None);
         // A room that is no lobby has started from its creation and cannot be started.
         let other = create(&mut b, 5);
-        let out = req(&mut b, 5, 5, ModsRequest::Start);
+        let out = req(&mut b, 5, 5, ModsRequest::Start { rtc: None });
         assert_eq!(msgs(&out, 5)[0]["error"], STARTED);
         assert!(b.public_rooms(10).iter().find(|r| r.code == other).unwrap().started);
         // Saved and put back after a restart: still started, with its start.

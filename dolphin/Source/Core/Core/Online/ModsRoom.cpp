@@ -18,6 +18,7 @@
 #include "Common/FileUtil.h"
 #include "Common/HookableEvent.h"
 #include "Common/Logging/Log.h"
+#include "Common/Timer.h"
 #include "Core/Core.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "BrawlOnline/Online/Ipv6.h"
@@ -74,6 +75,8 @@ struct View
   bool lobby = false;
   bool started = true;
   std::optional<std::vector<int>> start;
+  // The start's session clock (its host's, through mm); none from an older mm.
+  std::optional<u64> start_rtc;
 };
 
 enum class Kind
@@ -197,6 +200,23 @@ const picojson::object* Obj(const picojson::object& o, const char* key)
                                                               nullptr;
 }
 
+// A session clock (Machine::Options::rtc) in `o[key]`: seconds since 1970, 2000 to 2100.
+std::optional<u64> Clock(const picojson::object& o, const char* key)
+{
+  const double v = Num(o, key, 0);
+  if (v < 946684800.0 || v > 4102444800.0)
+    return std::nullopt;
+  return static_cast<u64>(v);
+}
+
+// This PC's clock as Dolphin's emulated RTC reads it outside a session (local time): a room's game
+// gets a clock of its own each time it starts, so what the game seeds from it (Brawl's random
+// generators) differs from one game to the next, and its players see their own time of day.
+u64 LocalClock()
+{
+  return static_cast<u64>(Common::Timer::GetLocalTimeSinceJan1970());
+}
+
 // An endpoint {host, port}; false when it is missing or not valid.
 bool EndpointOf(const picojson::object& o, const char* key, std::string* host, u16* port)
 {
@@ -247,6 +267,7 @@ std::optional<View> ParseState(const picojson::object& o)
       }
     }
     v.start = std::move(slots);
+    v.start_rtc = Clock(*st, "rtc");
   }
   if (v.code.empty() || v.you < 1 || v.you > 4 || v.host < 1 || v.host > 4)
     return std::nullopt;
@@ -429,6 +450,9 @@ std::optional<Machine::Options> ArmNowLocked()
     // others.
     const bool host_alone = s.kind == Kind::Host && v.start->size() == 1;
     opts.fresh_saves = !(host_alone && (opts.start_save.empty() || s.start_save_is_store));
+    // Every starter boots on the start's clock (its host's, which mm hands to all of them); an
+    // older mm has none: then the default one, the same on every starter.
+    opts.rtc = v.start_rtc.value_or(Machine::Options{}.rtc);
     if (s.kind != Kind::Host)
     {
       opts.gecko_codes = s.starter_gecko;
@@ -577,6 +601,10 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
   opts.room = true;
   opts.join = !host;
   opts.sd_sync = *sd_sync;
+  // A room's game runs on its host's clock (the room's "rtc", for the harness, else this PC's): a
+  // joiner takes it from the players' hellos, a lobby's starters from its start (ArmNowLocked).
+  if (host)
+    opts.rtc = Clock(o, "rtc").value_or(LocalClock());
   // The save a lobby's game starts from on this machine (room-lobby.md): the host's, the launcher
   // gives the folder of its files, and the host its key for the room's listing (the starters'
   // launchers fetch it by that). Only a lobby's start uses it (fresh_saves): a game joined while it
@@ -1261,6 +1289,8 @@ std::optional<std::string> Request(const picojson::object& args)
         return "the game has already started";
     }
     m["type"] = picojson::value("mods-start");
+    // The game's clock, which mm hands to every starter (ArmNowLocked).
+    m["rtc"] = picojson::value(static_cast<double>(LocalClock()));
   }
   else if (op == "move")
   {

@@ -9,6 +9,7 @@ is needed: the Null video backend.
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -68,6 +69,12 @@ def _host(dolphin: Callable[..., DolphinInstance], be: OnlineBackend, name: str,
     _wait(lambda: any(s.get("endpoint") for s in host.client.call("mods_status")["room"]["slots"]), 30,
           "the host's endpoint")
     return host, code
+
+
+def _local_clock() -> float:
+    """This PC's local time in seconds since 1970, as a console's clock reads it (a room's host
+    starts its game on it)."""
+    return time.time() + datetime.datetime.now().astimezone().utcoffset().total_seconds()
 
 
 def _log(inst: DolphinInstance) -> str:
@@ -140,6 +147,12 @@ def test_joiner_with_a_link_joins(backend: OnlineBackend, dolphin: Callable[...,
     lines = joiner.client.call("chat_status").get("lines", [])
     assert not st.get("error"), st
     assert not any("Can't connect" in ln.get("text", "") for ln in lines), lines
+    # The room's game runs on its host's clock, this PC's (so its random draws differ from room to
+    # room), and the joiner takes it from the players' hello.
+    host_rtc = int(host.client.call("machine_status")["rtc"])
+    assert abs(host_rtc - _local_clock()) < 600, host_rtc
+    assert int(joiner.client.call("machine_status")["rtc"]) == host_rtc
+    assert f"machine: the session's clock: {host_rtc} (player 1's)" in _log(joiner), _log(joiner)[-3000:]
 
 
 def test_joiners_stop_when_nobody_in_the_room_plays(backend: OnlineBackend,
@@ -714,6 +727,9 @@ def test_a_lobby_boots_its_players_together(backend: OnlineBackend,
         assert status.get("desyncs") == 0, status
         assert status.get("players") == 3, status
     assert host.client.call("mods_status")["room"]["start"] == [1, 2]
+    # Both boot on the start's clock: the host's, this PC's.
+    clocks = {int(inst.client.call("machine_status")["rtc"]) for inst in (host, joiner)}
+    assert len(clocks) == 1 and abs(clocks.pop() - _local_clock()) < 600, clocks
 
 
 def _lobby_start(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], tag: str,

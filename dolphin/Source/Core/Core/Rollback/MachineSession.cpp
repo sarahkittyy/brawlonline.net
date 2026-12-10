@@ -193,6 +193,10 @@ constexpr auto SD_DELAY_WINDOW = std::chrono::milliseconds(500);
 // answer the game's page (WiimoteAnswers), 8 since Sonic Riders Tournament Edition's skinning loop
 // runs in C++ (HLE_RidersSkin). Players of different versions refuse each other's joins.
 constexpr int PROTOCOL_VERSION = 8;
+// A session clock (Options::rtc), seconds since 1970: from 2000-01-01, the console's epoch, to
+// 2100-01-01.
+constexpr u64 RTC_MIN = 946684800;
+constexpr u64 RTC_MAX = 4102444800;
 // The disc revision a Brawl disc leaves in RAM: the only bytes a Rev 1 and a Rev 2 disc leave
 // different (both booted to the same frame and diffed, docs/design/disc-images.md): the disc ID's
 // revision in low memory, in the DVD library's copy and in the game's, and the operand of
@@ -298,6 +302,7 @@ struct PeerLink
   ENetPeer* peer = nullptr;  // the connection kept for this slot
   bool hello = false;        // its hello arrived on `peer`
   int proto = 1;             // its PROTOCOL_VERSION (a hello without one: 1)
+  u64 rtc = 0;               // its session clock (a hello without one: Options' default)
   bool suggestions = false;  // its hello says it takes input suggestions (CHANNEL_SUGGEST)
   // Its hello says it joins while a player's game is that player's own (LoneDigest).
   bool own_games = false;
@@ -1783,6 +1788,10 @@ void KeepLink(PeerLink& p, ENetPeer* peer, const picojson::object& msg, bool six
   {
     const auto pr = msg.find("proto");
     p.proto = pr != msg.end() && pr->second.is<double>() ? static_cast<int>(pr->second.get<double>()) : 1;
+    const auto clock = msg.find("rtc");
+    p.rtc = clock != msg.end() && clock->second.is<double>() ?
+                static_cast<u64>(clock->second.get<double>()) :
+                Options{}.rtc;
     const auto sg = msg.find("sg");
     p.suggestions = sg != msg.end() && sg->second.is<double>() && sg->second.get<double>() >= 1;
     const auto og = msg.find("own_games");
@@ -1806,6 +1815,24 @@ void KeepLink(PeerLink& p, ENetPeer* peer, const picojson::object& msg, bool six
       p.late = true;
     else if (s.opts.join && !LocalPlays())
       p.late = false;
+  }
+  // A joiner plays on the session's clock, its players' (a room's host set it from its own when
+  // the game started): taken from a player's hello before this machine asks to join. A session
+  // without one in its hellos (an older Brawl Online) is on the default clock, this machine's
+  // too. The machine image brings the time base itself; the clock is what the emulated RTC reads.
+  if (s.opts.join && !LocalPlays() && !s.join_sent && !p.late)
+  {
+    const auto rtc = msg.find("rtc");
+    if (rtc != msg.end() && rtc->second.is<double>() && rtc->second.get<double>() >= RTC_MIN &&
+        rtc->second.get<double>() <= RTC_MAX)
+    {
+      const u64 clock = static_cast<u64>(rtc->second.get<double>());
+      if (clock != s.opts.rtc)
+      {
+        s.opts.rtc = clock;
+        AddLog(fmt::format("the session's clock: {} (player {}'s)", clock, slot + 1));
+      }
+    }
   }
   if (p.late && !Plays(slot))
   {
@@ -1945,12 +1972,14 @@ void HandleControl(ENetPeer* peer, const u8* data, size_t size)
                          p.proto));
       return;
     }
-    // The same session clock, or its machine could never run as ours.
+    // The same session clock, or its machine could never run as ours. A joiner takes it from the
+    // players' hellos (KeepLink): one that did not is an older Brawl Online.
     if (num("rtc", 0) != static_cast<double>(s.opts.rtc))
     {
       picojson::object no;
       no["type"] = picojson::value("join_refused");
-      no["why"] = picojson::value("the session's clock differs");
+      no["why"] = picojson::value("this room's players have another version of Brawl Online: "
+                                  "everyone needs the latest");
       SendControl(slot, no);
       return;
     }
@@ -3756,6 +3785,8 @@ void NetThread()
           hello["epoch_pass"] = picojson::value(1.0);
           hello["sd_card"] = picojson::value(Config::Get(Config::MAIN_WII_SD_CARD));
           hello["sd"] = picojson::value(s.sd_root);
+          // The session's clock (Options::rtc): a joiner takes its players' (KeepLink).
+          hello["rtc"] = picojson::value(static_cast<double>(s.opts.rtc));
           // Which Dolphin (NoteEngine: a difference between two machines may be a version's).
           hello["engine"] = picojson::value(Common::GetScmDescStr());
           const std::string text = picojson::value(hello).serialize();
@@ -5916,6 +5947,23 @@ bool StartBarrier()
     return now >= *s.start_at;
   }
   return s.peers[lowest].go == s.epoch;
+}
+
+// A lobby's starters boot together, so each must run the same machine: a starter of another
+// version (another PROTOCOL_VERSION, or another session clock: an older Brawl Online does not take
+// the lobby start's) would differ from the first frame. The first such player's name, or none.
+std::string OtherVersionStarter()
+{
+  if (s.opts.join)
+    return {};
+  std::lock_guard lk(s.net_mutex);
+  for (const PeerLink& p : s.peers)
+  {
+    if (p.slot >= 0 && Plays(p.slot) && p.hello && !p.late &&
+        (p.proto != PROTOCOL_VERSION || p.rtc != s.opts.rtc))
+      return NameOf(p.slot);
+  }
+  return {};
 }
 
 bool PeersConnected()
@@ -8986,6 +9034,12 @@ Wait WaitForFrames(Core::System& system)
     {
       if (PeersConnected())
       {
+        if (const std::string other = OtherVersionStarter(); !other.empty())
+        {
+          Fail(fmt::format("{} has another version of Brawl Online: everyone needs the latest",
+                           other));
+          return Wait::Ended;
+        }
         if (!CreateGekko())
         {
           Fail("GekkoNet could not start");
@@ -9762,7 +9816,7 @@ std::optional<Options> ParseOptions(const picojson::value& json, std::string* er
     opts.sd_sync = *choice;
   }
   const double rtc = num("rtc", static_cast<double>(opts.rtc));
-  if (rtc < 946684800.0 || rtc > 4102444800.0)
+  if (rtc < static_cast<double>(RTC_MIN) || rtc > static_cast<double>(RTC_MAX))
   {
     *error = "rtc must be seconds since 1970 between 2000 and 2100";
     return std::nullopt;
@@ -11471,6 +11525,7 @@ picojson::value Status()
   o["error"] = picojson::value(s.error);
   o["slot"] = picojson::value(static_cast<double>(s.opts.local_slot));
   o["players"] = picojson::value(static_cast<double>(s.players));
+  o["rtc"] = picojson::value(static_cast<double>(s.opts.rtc));
   o["frame"] = picojson::value(static_cast<double>(s.current_frame));
   o["rollbacks"] = picojson::value(static_cast<double>(s.rollbacks));
   o["max_rollback"] = picojson::value(static_cast<double>(s.max_rollback));
