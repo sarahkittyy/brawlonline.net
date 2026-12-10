@@ -959,6 +959,17 @@ pub fn pair_room_rules() -> MatchRules {
 /// How long a party's code is remembered after its player moved to another party ([`RoomBook::moved`]).
 const MOVED_MEMORY: Duration = Duration::from_secs(60);
 
+/// A stage of `ruleset` (its starters, counterpicks or hazard stages) that a build's stage select
+/// `select` lacks: such a ruleset is another build's, whatever its `game` says. `select` empty: the
+/// build lists none, any stage goes.
+pub fn stage_outside(ruleset: &Ruleset, select: &[u16]) -> Option<u16> {
+    if select.is_empty() {
+        return None;
+    }
+    let stages = ruleset.stages.starters.iter().chain(&ruleset.stages.counterpicks);
+    stages.chain(&ruleset.rules.hazard_stages).find(|s| !select.contains(s)).copied()
+}
+
 fn send(out: &mut Vec<Output>, conn: ConnId, m: &impl serde::Serialize) {
     let json = serde_json::to_string(m).expect("room messages serialize");
     out.push(Output::Send { conn, json });
@@ -1290,7 +1301,11 @@ impl RoomBook {
             RoomRequest::CreateTwos => self.create(now, conn, who, false, true, out),
             RoomRequest::Ruleset { code } => self.ruleset_request(conn, who, code, out),
             RoomRequest::RulesetList => {
-                out.push(Output::FetchRulesetList { conn, uid: who.uid });
+                // Only rulesets the room's build can play (as `apply_ruleset` takes them): its own
+                // game's, with stages its stage select has.
+                let game = self.member_of.get(&conn).and_then(|c| self.game_of(c)).unwrap_or(&who.game).to_string();
+                let stages = self.cfg.games.get(&game).map(|g| g.stage_select.clone()).unwrap_or_default();
+                out.push(Output::FetchRulesetList { conn, uid: who.uid, game, stages });
                 Ok(())
             }
             RoomRequest::Join { code } => self.join(now, conn, who, &code, out),
@@ -2404,9 +2419,8 @@ impl RoomBook {
         }
         // ... and only stages that build's stage select has: a ruleset marked as the build's that
         // holds another build's numbers (P+'s) is another game's too.
-        if let Some(select) = self.cfg.games.get(&room.game).map(|g| &g.stage_select).filter(|s| !s.is_empty()) {
-            let stages = ruleset.stages.starters.iter().chain(&ruleset.stages.counterpicks);
-            if let Some(s) = stages.chain(&ruleset.rules.hazard_stages).find(|s| !select.contains(s)) {
+        if let Some(select) = self.cfg.games.get(&room.game).map(|g| &g.stage_select) {
+            if let Some(s) = stage_outside(&ruleset, select) {
                 tracing::info!(code = %room_code, game = %room.game, stage = s, "room ruleset: a stage the build lacks");
                 return Err(msg::RULESET_OTHER_GAME);
             }

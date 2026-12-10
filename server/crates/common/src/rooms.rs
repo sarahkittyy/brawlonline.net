@@ -245,7 +245,8 @@ pub enum RoomRequest {
     /// or P+'s default (`code` null). The code also becomes the host's remembered ruleset.
     Ruleset { code: Option<String> },
     /// `room-rulesets {}`: the rulesets to offer this player in the game's Ruleset line (their
-    /// recent ones, then their own published ones), answered with `ruleset-list`.
+    /// recent ones, then their own published ones, only those the room's build plays), answered
+    /// with `ruleset-list`.
     RulesetList,
     /// `room-unreachable {matchId, slots}`: this member's connect to these members (slots 1-4)
     /// for the room's game `matchId` timed out. The server tells the whole room each pair once
@@ -857,7 +858,8 @@ pub struct RulesetEntry {
 }
 
 /// `ruleset-list`, server → the player who asked (`room-rulesets`): their recent rulesets, newest
-/// first, then their own published ones, at most [`RULESET_LIST_MAX`].
+/// first, then their own published ones, at most [`RULESET_LIST_MAX`]; only those of the room's
+/// build of the game (`Ruleset::game`) whose stages its stage select has.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RulesetList {

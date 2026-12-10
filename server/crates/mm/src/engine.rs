@@ -470,10 +470,14 @@ pub enum Output {
     /// [`Input::RulesetFetched`].
     FetchRuleset(RulesetFetch),
     /// A player's rulesets to offer (recent, then their own published); comes back as
-    /// [`Input::RulesetListFetched`].
+    /// [`Input::RulesetListFetched`]. Only those the room's build plays: of `game`
+    /// ([`common::rules::Ruleset::game`], empty for P+) and with no stage outside its stage select
+    /// `stages` (empty: any).
     FetchRulesetList {
         conn: ConnId,
         uid: Uuid,
+        game: String,
+        stages: Vec<u16>,
     },
     /// An account's online connection carries this chat identity key (`chat_identity_keys`).
     RecordChatKey {

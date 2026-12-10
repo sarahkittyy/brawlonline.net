@@ -419,15 +419,26 @@ async fn fetch_room_ruleset(
 }
 
 /// A player's rulesets for the game's Ruleset line: the recent ones (newest first), then their own
-/// published ones that are not hidden, each once, at most `RULESET_LIST_MAX`.
-async fn fetch_ruleset_list(pool: &PgPool, uid: Uuid) -> Result<Vec<common::rooms::RulesetEntry>, String> {
+/// published ones that are not hidden, each once, at most `RULESET_LIST_MAX`; only those of the
+/// room's build `game` whose stages its stage select `stages` has (a room plays no other:
+/// `RoomBook::apply_ruleset`).
+async fn fetch_ruleset_list(
+    pool: &PgPool,
+    uid: Uuid,
+    game: &str,
+    stages: &[u16],
+) -> Result<Vec<common::rooms::RulesetEntry>, String> {
     let work = async {
         let mut out: Vec<common::rooms::RulesetEntry> = Vec::new();
         let recent = db::recent_rulesets(pool, uid).await?;
         let own = db::fetch_rulesets_where(pool, "WHERE r.owner = $1 AND NOT r.hidden ORDER BY r.created_at DESC", uid)
             .await?;
         for p in recent.into_iter().map(|(p, _)| p).chain(own) {
-            if out.len() >= common::rooms::RULESET_LIST_MAX || out.iter().any(|e| e.code == p.code) {
+            if out.len() >= common::rooms::RULESET_LIST_MAX
+                || out.iter().any(|e| e.code == p.code)
+                || p.ruleset.game != game
+                || crate::rooms::stage_outside(&p.ruleset, stages).is_some()
+            {
                 continue;
             }
             out.push(common::rooms::RulesetEntry {
@@ -776,10 +787,10 @@ impl Loop {
             Output::QueueSearch(r) => {
                 self.db.rt.spawn(record_queue_search(self.db.pool.clone(), r));
             }
-            Output::FetchRulesetList { conn, uid } => {
+            Output::FetchRulesetList { conn, uid, game, stages } => {
                 let (pool, done) = (self.db.pool.clone(), self.db.ruleset_lists.clone());
                 self.db.rt.spawn(async move {
-                    let result = fetch_ruleset_list(&pool, uid).await;
+                    let result = fetch_ruleset_list(&pool, uid, &game, &stages).await;
                     let _ = done.send((conn, result));
                 });
             }
