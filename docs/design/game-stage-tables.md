@@ -31,7 +31,7 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
 - **Discord:** the stage art assets are P+'s, so another game's stage shows the logo with its own name.
 - **Characters** (2026-12-09, for Spectate's stock icons): `launcher/src/common/game_characters.ts`
   (`gameCharacterStock`) gives a game's character P+'s stock icon when P+ has that character, else none, and Spectate
-  shows the game's picture, faded, in its place. A mod's kinds below 0x40 are P+'s: each card's BrawlEx
+  shows the game's picture, in a circle as the hover card's game, in its place. A mod's kinds below 0x40 are P+'s: each card's BrawlEx
   `SlotConfig/SlotXX.dat` puts the vanilla kinds on the vanilla fighters and 0x32/0x33/0x35 on Roy, Mewtwo and
   Knuckles, as P+ does (REX, Raturdays and Cobalt alike); their other kinds there (0x34 Lyn, 0x36-0x3A Dr. Mario, Mega
   Man X, Ridley, Waluigi, Isaac in REX) P+ has not. From 0x40 the kind is also the id of its
@@ -60,8 +60,8 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
   own, not Home's ticks (shared by the two tabs, kept until the launcher closes). None with one game's replays. Kept
   as the games left out (a negated `game` filter), so a replay of a build no game names is always listed. The
   folder's builds come with each search's first page (`gameBuilds`).
-- **A mod's own fighter** (REX's Cloud, kinds P+ has no icon for) shows the game's picture in place of a stock icon
-  on a replay's row, its stats page and its highlights' rows, as on Spectate (`useRecordingCharacterIcon`,
+- **A mod's own fighter** (REX's Cloud, kinds P+ has no icon for) shows the game's picture in a circle (`GameArt`
+  `round`, as the hover card's game) in place of a stock icon on a replay's row, its stats page and its highlights' rows, as on Spectate (`useRecordingCharacterIcon`,
   `replay_games.tsx`); a P+ character in a mod's game keeps P+'s icon.
 - **The Stats tab** of a mod's game shows the L-cancel row and the wavedash and waveland counts only when someone in
   the game did one (vBrawl has neither, and showed "0% (0 / 0)" and zeros); Project+'s always shows them.

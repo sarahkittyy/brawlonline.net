@@ -36,7 +36,7 @@ export const GameProfile = ({ file, stats, onPlay }: GameProfileProps) => {
 
   const iconOf = useRecordingCharacterIcon(file.game.gameBuild);
   const playerInfo: PlayerDisplayInfo[] = file.game.players.map((p) => ({
-    characterIconUrl: iconOf(p.characterId, p.characterColor),
+    characterIcon: iconOf(p.characterId, p.characterColor),
     name: p.displayName || p.tag || `Player ${p.playerIndex + 1}`,
   }));
 
@@ -76,7 +76,7 @@ export const GameProfile = ({ file, stats, onPlay }: GameProfileProps) => {
             stats,
             firstPlayer.playerIndex,
             secondPlayer.playerIndex,
-            playerInfo[1].characterIconUrl,
+            playerInfo[1].characterIcon,
             secondPlayer.startStocks,
           )}
           filePath={file.fullPath}
@@ -88,7 +88,7 @@ export const GameProfile = ({ file, stats, onPlay }: GameProfileProps) => {
             stats,
             secondPlayer.playerIndex,
             firstPlayer.playerIndex,
-            playerInfo[0].characterIconUrl,
+            playerInfo[0].characterIcon,
             firstPlayer.startStocks,
           )}
           filePath={file.fullPath}

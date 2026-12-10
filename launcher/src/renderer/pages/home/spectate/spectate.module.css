@@ -432,14 +432,13 @@
   }
 }
 
-/* A mod's own fighter, which P+ has no stock icon for: its game's picture, faded. */
+/* A mod's own fighter, which P+ has no stock icon for: its game's picture in a circle (game_art.tsx round). */
 .stockPlaceholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: 50%;
   overflow: hidden;
-  opacity: 0.6;
 }
 
 .stockPlaceholder:empty {

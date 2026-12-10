@@ -48,9 +48,9 @@ export const Spectate = React.memo(function Spectate() {
   const gameArt = useMemo(() => {
     const items = library.items;
     const coversUrl = library.coversUrl;
-    return (game: string, size: number) => {
+    return (game: string, size: number, round?: boolean) => {
       const item = gameItemOfOnline(items, game);
-      return item ? <GameArt item={item} coversUrl={coversUrl} size={size} /> : null;
+      return item ? <GameArt item={item} coversUrl={coversUrl} size={size} round={round} /> : null;
     };
   }, [library.items, library.coversUrl]);
 

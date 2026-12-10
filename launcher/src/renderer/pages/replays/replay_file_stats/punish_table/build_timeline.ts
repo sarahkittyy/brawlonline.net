@@ -1,13 +1,15 @@
 import type { ConversionType, StatsType, StockType } from "@slippi/slippi-js";
 import { groupBy } from "common/group_by";
 
+import type { RecordingStock } from "@/pages/replays/replay_games";
+
 import type { PunishEvent, StockLossEvent, TimelineItem } from "../types";
 
 export function buildTimeline(
   stats: StatsType,
   _playerIndex: number,
   oppPlayerIndex: number,
-  oppCharacterIconUrl: string,
+  oppCharacterIcon: RecordingStock,
   oppStartStocks?: number,
 ): TimelineItem[] {
   const punishes = stats?.conversions ?? [];
@@ -42,7 +44,7 @@ export function buildTimeline(
         break;
       }
 
-      const loss = toStockLossEvent(stock, totalStocks, oppCharacterIconUrl, !hadPunishSinceLastStockLoss);
+      const loss = toStockLossEvent(stock, totalStocks, oppCharacterIcon, !hadPunishSinceLastStockLoss);
       result.push({ kind: "stock-loss", stockLoss: loss });
       stockIdx++;
       hadPunishSinceLastStockLoss = false;
@@ -70,7 +72,7 @@ export function buildTimeline(
       break;
     }
 
-    const loss = toStockLossEvent(stock, totalStocks, oppCharacterIconUrl, !hadPunishSinceLastStockLoss);
+    const loss = toStockLossEvent(stock, totalStocks, oppCharacterIcon, !hadPunishSinceLastStockLoss);
     result.push({ kind: "stock-loss", stockLoss: loss });
     stockIdx++;
     hadPunishSinceLastStockLoss = false;
@@ -95,14 +97,14 @@ function toPunishEvent(punish: ConversionType): PunishEvent {
 function toStockLossEvent(
   stock: StockType,
   totalStocks: number,
-  characterIconUrl: string,
+  characterIcon: RecordingStock,
   isEmpty: boolean,
 ): StockLossEvent {
   return {
     stockCount: stock.count - 1,
     stockOrdinal: totalStocks - stock.count + 1,
     totalStocks,
-    characterIconUrl,
+    characterIcon,
     hasPunishesBeforeDeath: !isEmpty,
   };
 }

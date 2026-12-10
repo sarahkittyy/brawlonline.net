@@ -25,6 +25,29 @@
   border-radius: 4px;
 }
 
+/* A game's picture in a circle (game_art.tsx round), as the hover card's game (profile.module.css .rankedGameDot):
+   a logo fitted inside it, a box art filling it, cropped. Solid, as it lies over the edge of a replay's name badge. */
+.artRound {
+  border-radius: 50%;
+  background-color: color-mix(in oklab, var(--page) 45%, black);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+}
+
+.artRound img {
+  max-width: 73%;
+  max-height: 68%;
+}
+
+.artRound.artCover img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: cover;
+}
+
 /* A game the player added: its picture in a dashed frame, ours in the solid one (game_art.tsx markOwn). */
 .artOwn {
   box-shadow: none;

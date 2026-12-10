@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { UserName } from "@/components/user_name/user_name";
 import { getColor } from "@/lib/player_colors";
-import { useRecordingCharacterIcon } from "@/pages/replays/replay_games";
+import { RecordingStockIcon, useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 import { useServices } from "@/services";
 
 import styles from "./player_info.module.css";
@@ -65,7 +65,7 @@ export const PlayerInfo = ({
   return (
     <div className={styles.outer}>
       <div className={styles.iconContainer}>
-        <img src={charIcon} />
+        <RecordingStockIcon stock={charIcon} size={32} />
       </div>
       <div className={styles.infoContainer}>
         <div className={styles.nameRow}>

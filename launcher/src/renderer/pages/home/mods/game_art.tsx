@@ -71,6 +71,7 @@ export const GameArt = ({
   size,
   className,
   markOwn,
+  round,
 }: {
   item: GameItem;
   coversUrl: string | null;
@@ -81,6 +82,11 @@ export const GameArt = ({
    * with the same picture.
    */
   markOwn?: boolean;
+  /**
+   * In a circle, as the hover card's game (a logo inside it, a box art filling it, cropped): a mod's own fighter in
+   * place of a stock icon P+ has not.
+   */
+  round?: boolean;
 }) => {
   const sources = gameArtSources(item, coversUrl);
   const [failed, setFailed] = useState<readonly string[]>([]);
@@ -95,6 +101,7 @@ export const GameArt = ({
         styles.art,
         ready && shown.cover && styles.artCover,
         markOwn && isPlayersOwn(item) && styles.artOwn,
+        round && styles.artRound,
         className,
       )}
       style={{ width: size, height: size }}

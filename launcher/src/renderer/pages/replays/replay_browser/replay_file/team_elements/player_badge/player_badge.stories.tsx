@@ -1,3 +1,6 @@
+import type { GameItem } from "@/pages/home/mods/game_items";
+import { ReplayGamesContext } from "@/pages/replays/replay_games";
+
 import { PlayerBadge } from "./player_badge";
 
 type PlayerBadgeProps = React.ComponentProps<typeof PlayerBadge>;
@@ -37,6 +40,51 @@ export const AllCharacterBadges = () => {
   }
   return <div>{badges}</div>;
 };
+
+/** REX's library entry, with the catalog's picture (brawlonline.net's store). */
+const REX_LIBRARY = {
+  items: [
+    {
+      key: "rex",
+      pplus: false,
+      build: { catalogId: "rex" },
+      art: { url: "https://brawlonline.net/downloads/games/art/rex-28cee4fb.png", cover: false },
+    } as unknown as GameItem,
+  ],
+  coversUrl: null,
+};
+
+/**
+ * A REX game: Cloud (0x4F, REX's own) gets the game's picture in a circle; Marth gets P+'s icon (the game's picture too
+ * where P+'s icons are not loaded, as in Storybook).
+ */
+export const ModFighters = () => (
+  <ReplayGamesContext.Provider value={REX_LIBRARY}>
+    <div style={{ padding: "10px 0" }}>
+      {generateBadge({ gameBuild: "rex_:747b3fc31200c2aea36293fa91b2c657", characterId: 0x4f, text: "SARA#694" })}
+      {generateBadge({
+        gameBuild: "rex_:747b3fc31200c2aea36293fa91b2c657",
+        characterId: 0x13,
+        port: 2,
+        text: "IMPY#5",
+      })}
+    </div>
+    <div style={{ padding: "10px 0" }}>
+      {generateBadge({
+        gameBuild: "rex_:747b3fc31200c2aea36293fa91b2c657",
+        characterId: 0x4f,
+        isWinner: true,
+        text: "SARA#694",
+      })}
+      {generateBadge({
+        gameBuild: "rex_:747b3fc31200c2aea36293fa91b2c657",
+        characterId: 0x4f,
+        port: 2,
+        text: "IMPY#5",
+      })}
+    </div>
+  </ReplayGamesContext.Provider>
+);
 
 const defaultProps: PlayerBadgeProps = {
   variant: "tag",

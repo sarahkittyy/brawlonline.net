@@ -1,5 +1,7 @@
+import type { RecordingStock } from "@/pages/replays/replay_games";
+
 export interface PlayerDisplayInfo {
-  characterIconUrl: string;
+  characterIcon: RecordingStock;
   name: string;
 }
 
@@ -45,7 +47,7 @@ export interface StockLossEvent {
   stockCount: number;
   stockOrdinal: number;
   totalStocks: number;
-  characterIconUrl: string;
+  characterIcon: RecordingStock;
   hasPunishesBeforeDeath: boolean;
 }
 

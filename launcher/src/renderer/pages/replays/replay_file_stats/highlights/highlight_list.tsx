@@ -47,7 +47,7 @@ import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSetting } from "@/lib/hooks/use_settings";
 import { getColor } from "@/lib/player_colors";
 import { convertFrameCountToDurationString, monthDayHourFormat } from "@/lib/time";
-import { useRecordingCharacterIcon } from "@/pages/replays/replay_games";
+import { RecordingStockIcon, useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { useServices } from "@/services";
 
@@ -731,7 +731,7 @@ const PlayerChip = ({
   const color = getColor(player.port, isTeams ? player.teamId ?? undefined : undefined);
   return (
     <span className={styles.chip} style={{ borderColor: color, "--port-color": color } as React.CSSProperties}>
-      <img className={styles.charIcon} src={iconOf(player.characterId, player.costume)} alt="" />
+      <RecordingStockIcon className={styles.charIcon} stock={iconOf(player.characterId, player.costume)} size={22} />
       <span className={styles.name}>{player.displayName || player.connectCode || `P${player.port}`}</span>
       {stocks && <StockPips stocks={stocks} />}
     </span>

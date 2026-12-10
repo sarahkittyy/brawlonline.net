@@ -85,10 +85,11 @@ export type SpectateViewProps = {
   twitchCollapsed?: boolean;
   onTwitchCollapsedChange?: (collapsed: boolean) => void;
   /**
-   * A game's picture (mm's id, PPLUS_ONLINE_GAME for Project+) at a size: the list's game filter, and the stock of a
-   * mod's character that P+ has no icon for. None in tests of the list: the filter shows the games' initials.
+   * A game's picture (mm's id, PPLUS_ONLINE_GAME for Project+) at a size: the list's game filter, and (`round`, in a
+   * circle) the stock of a mod's character that P+ has no icon for. None in tests of the list: the filter shows the
+   * games' initials.
    */
-  gameArt?: (game: string, size: number) => React.ReactNode;
+  gameArt?: (game: string, size: number, round?: boolean) => React.ReactNode;
 };
 
 /** The games' pictures (SpectateViewProps.gameArt), for the rows without a prop each (LiveGameRow is memo). */
@@ -614,7 +615,7 @@ const LivePlayerName = ({ player }: { player: LivePlayer }) => {
 
 /**
  * A live player's stock icon: P+'s icon of their character, also in a mod's game when P+ has that character; a mod's
- * own fighter gets the game's picture, faded, in its place.
+ * own fighter gets the game's picture in a circle in its place.
  */
 const LiveStock = ({
   player,
@@ -634,7 +635,7 @@ const LiveStock = ({
   }
   return (
     <span className={clsx(className, styles.stockPlaceholder)} data-testid="stock-placeholder">
-      {gameArt?.(liveGameOf(game), size)}
+      {gameArt?.(liveGameOf(game), size, true)}
     </span>
   );
 };

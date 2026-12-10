@@ -1,3 +1,5 @@
+import { RecordingStockIcon } from "@/pages/replays/replay_games";
+
 import * as T from "../table_components";
 import type { StockLossEvent } from "../types";
 
@@ -7,11 +9,10 @@ type Props = {
 
 export const StockLossRow = ({ loss }: Props) => {
   const stockIcons = Array.from({ length: loss.totalStocks }, (_, i) => i + 1).map((stockNum) => (
-    <img
+    <RecordingStockIcon
       key={stockNum}
-      src={loss.characterIconUrl}
-      height={20}
-      width={20}
+      stock={loss.characterIcon}
+      size={20}
       style={{ opacity: stockNum > loss.stockCount ? 0.4 : 1 }}
     />
   ));

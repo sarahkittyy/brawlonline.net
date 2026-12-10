@@ -3,7 +3,7 @@ import styled from "@emotion/styled";
 import React from "react";
 
 import { getColor } from "@/lib/player_colors";
-import { useRecordingCharacterIcon } from "@/pages/replays/replay_games";
+import { RecordingStockIcon, useRecordingCharacterIcon } from "@/pages/replays/replay_games";
 
 type CommonPlayerBadgeProps = {
   characterId?: number;
@@ -29,10 +29,9 @@ const BadgeContainer = styled.div<{ color: string; isWinner: boolean }>`
   ${(p) => (p.isWinner ? `box-shadow: 0px 0px 10px var(--accent-primary);` : "")}
 `;
 
-const CharIcon = styled.img`
+const CharIcon = styled(RecordingStockIcon)`
   position: absolute;
   left: 0;
-  width: 24px;
   margin-left: -12px;
 `;
 
@@ -80,7 +79,7 @@ const InternalPlayerBadge = ({
 
   return (
     <BadgeContainer color={color} isWinner={!!isWinner}>
-      <CharIcon src={charIcon} />
+      <CharIcon stock={charIcon} size={24} />
       <BadgeContent>{children}</BadgeContent>
       {isWinner && (
         <CrownContainer>

@@ -345,14 +345,14 @@ const STORE_ART: Record<string, string> = {
   "vbrawl-v4": "art/vbrawl-8911ff98.png",
   "cobalt-1.35": "art/cobalt-x-b486e8ac.png",
 };
-const storyGameArt = (game: string, size: number) => {
+const storyGameArt = (game: string, size: number, round?: boolean) => {
   const file = STORE_ART[game];
   const item = {
     key: game,
     pplus: game === "pplus",
     ...(file ? { art: { url: `https://brawlonline.net/downloads/games/${file}`, cover: game === "vbrawl-v4" } } : {}),
   } as unknown as GameItem;
-  return <GameArt item={item} coversUrl={null} size={size} />;
+  return <GameArt item={item} coversUrl={null} size={size} round={round} />;
 };
 
 /** Games of four games: the filter's icons right of Live games, and REX's own fighters (Cloud, Sephiroth) as its

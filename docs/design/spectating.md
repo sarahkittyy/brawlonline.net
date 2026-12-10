@@ -209,7 +209,7 @@ The ballpark: CPU, RAM and disk allow **thousands** of concurrent games, far bey
   remembered, as the search; the featured game stays as it is. On a narrow page (under 640 px) the search and sort wrap
   as one onto a line of their own, the search taking its width.
 - **Stock icons of a mod's game:** P+'s icon when P+ has the character (game-stage-tables.md, Characters), else the
-  game's picture, faded, in its place.
+  game's picture in a circle (as the hover card's game) in its place.
 - **Watch** opens the playback Dolphin. With one already open, it **switches** what that Dolphin plays (`commandId`). The old stream's WebSocket closes, and the new game catches up from its start (§6.2). In Dolphin the old game's match ends first: the session stops at the next loop top (also while paused, held at the end or buffering), the game leaves the match as after a quit of a 3-4 player match (LOCAL's `quitLeft`, no GAME!), and the new game is armed only once the game is out of the match scene (`PlaybackStopping`). Armed earlier, it took over the running match and never passed its barrier (the user, 2026-10-14). The row being watched is marked "Watching". This is a departure from Slippi, whose spectating is per-broadcaster, chosen by the user (2026-10-13).
 - **Auto play** (a toggle above the list, off by default, remembered in the launcher's local storage): see §6.2 "When the stream ends".
 - **Spectate files:** `Spectate/` in the playback User folder is cleared at launcher start. Only games the spectator saved to Replays are kept.

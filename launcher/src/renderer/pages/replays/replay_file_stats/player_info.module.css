@@ -8,9 +8,9 @@
   display: flex;
 }
 
-.iconContainer img {
+/* The stock icon, or a mod fighter's game picture (replay_games.tsx RecordingStockIcon), 32 px. */
+.iconContainer > * {
   align-self: center;
-  width: 32px;
   margin-right: 8px;
 }
 
