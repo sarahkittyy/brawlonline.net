@@ -224,12 +224,16 @@ launcher never starts a mod in one (section 4).
     Ranked's second card stands. REX's is the strip along the top
     between BACK and "STAGE SELECT". vBrawl's stage select has no header strip: at P+'s place the
     line was white on its white art, under the "(X) STRIKE" the plugin draws above the stage
-    icons (board card, 2026-12-08). Its line is in the empty left third, between P1-P4 and the
-    two cards Ranked shows there, at scale 0.7 (x -320..140, y -262..-302), in `cssText`'s
-    colour (black). REX Raturdays had REX's numbers, which there put the line against the top
-    edge of the screen; it is over the middle of its icon rows, just above them (x -401..24, y
-    100..60; 2026-12-09). In this window y grows down the screen, about 2.25 pixels a unit at
-    2484x1440.
+    icons (board card, 2026-12-08). Its line is in the white band along the top, above that
+    "(X) STRIKE", at scale 0.7 (x 240..700, y -408..-448), in `cssText`'s colour (black); from
+    2026-12-08 it was in the left third, over the top of Brawl's stage picture there (2026-12-09).
+    REX Raturdays had REX's numbers, which there put the line against the top edge of the
+    screen. Its header strip and the gap between its preview and its icon rows are no use: the
+    game draws its header art and the icons over this window, so the line does not show there.
+    It is in the left column, under P1-P4 and above the card Ranked shows beside the icon rows,
+    at scale 0.6 (x -887..-461, y 40..0; 2026-12-09); from 2026-12-09 it was over the bottom of
+    the stage's name banner. In this window y grows down the screen, about 2.25 pixels a unit at
+    2484x1440 at scale 0.8.
   - `cardPlates` (P1's plate's middle, the step to the next card's, half its width): on a room's
     character select, A on a card's name plate sits that player out, and the pencil beside it
     opens the name tags. P+'s card has the pencil in a strip left of the plate; Brawl's own card,
