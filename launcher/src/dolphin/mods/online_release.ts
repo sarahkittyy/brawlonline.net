@@ -34,3 +34,14 @@ export function onNewestRelease(
   const root = build.parts?.sdCard;
   return !root || !newest.olderRoots.includes(root);
 }
+
+/**
+ * The player's games in the order Play, the queue, a game switch and a replay take a mod's card from: the catalog's
+ * downloads first (the card every other player of the release has), then the games the player added themselves, each
+ * in the list's order. Bug #568: a REX the player had added in October, whose Mythra files were not REX's (a 4.5 MB
+ * FitMythra.pac, too big for the fighter heap: every game with Mythra froze on the load screen), was ahead of REX from
+ * our store in the list, so the store's REX they downloaded later never played.
+ */
+export function catalogGamesFirst<T extends Pick<ModBuild, "catalogId">>(builds: readonly T[]): T[] {
+  return [...builds.filter((b) => !!b.catalogId), ...builds.filter((b) => !b.catalogId)];
+}

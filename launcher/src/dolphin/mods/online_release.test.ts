@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { onNewestRelease } from "./online_release";
+import { catalogGamesFirst, onNewestRelease } from "./online_release";
 
 describe("a mod online on its catalog game's newest release", () => {
   const newest = { release: "1.35.1", olderRoots: ["a".repeat(64)] };
@@ -19,5 +19,17 @@ describe("a mod online on its catalog game's newest release", () => {
 
   it("takes whatever is here when the catalog cannot say", () => {
     expect(onNewestRelease({ catalogId: "cobalt-x", catalogRelease: "1.35" }, "cobalt-x", null)).toBe(true);
+  });
+});
+
+describe("the player's games in the order Play takes a mod's card from", () => {
+  it("puts the catalog's downloads before the games the player added, each in the list's order", () => {
+    const builds = [
+      { id: "own REX", catalogId: undefined },
+      { id: "Cobalt", catalogId: "cobalt-x" },
+      { id: "own Cobalt" },
+      { id: "REX", catalogId: "rex" },
+    ];
+    expect(catalogGamesFirst(builds).map((b) => b.id)).toEqual(["Cobalt", "REX", "own REX", "own Cobalt"]);
   });
 });
