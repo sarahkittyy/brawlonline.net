@@ -442,6 +442,7 @@ mod tests {
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
             for game in [pplus, pex, cobalt, rex, g.get("vbrawl-v4")] {
                 let off = mode == Mode::Ranked && game.id == "pex-1.8";
+        assert!(bad(r#"{"sssHint": [27, 16]}"#) && bad(r#"{"sssHint": [27, 16, 0]}"#) && !bad(r#"{"sssHint": [27, 16, 2.5]}"#));
                 assert_eq!(g.plays(game, mode), !off, "{} {mode:?}", game.id);
             }
         }

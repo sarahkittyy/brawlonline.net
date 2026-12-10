@@ -613,6 +613,12 @@ TEST(RoomMessages, OtherMessages)
   m = Parse(R"({"type": "hello-resp", "layout": {"hazards": [1]}})");
   EXPECT_EQ(m.layout.set, L::HAZARDS);
   EXPECT_FLOAT_EQ(m.layout.values[L::HAZARDS_AT], 1.0f);
+  // Where the stage select's "(X) STRIKE" goes (2026-12-09).
+  m = Parse(R"({"type": "hello-resp", "layout": {"sssHint": [27.5, 16, 2.5]}})");
+  EXPECT_EQ(m.layout.set, L::SSS_HINT);
+  EXPECT_FLOAT_EQ(m.layout.values[L::SSS_HINT_AT], 27.5f);
+  EXPECT_FLOAT_EQ(m.layout.values[L::SSS_HINT_AT + 2], 2.5f);
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"sssHint": [1, 2]}})").layout.set, 0u);
   m = Parse(R"({"type": "hello-resp", "error": "Update to 0.2.1 to play online.", "latestVersion": "0.2.1"})");
   EXPECT_EQ(m.error, "Update to 0.2.1 to play online.");
   EXPECT_EQ(m.latest_version, "0.2.1");

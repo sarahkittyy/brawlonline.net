@@ -7,7 +7,7 @@
 // numbers, and Dolphin writes them into PPOM's LAYOUT (ppom.h). So a build with other art needs
 // no change here: its places are data of its entry.
 //
-// The six groups, each P+'s unless the build's entry has it (in the units each is used in). They
+// The groups, each P+'s unless the build's entry has it (in the units each is used in). They
 // are PPOM's LAYOUT itself (ppom.h Layout: no second copy; the plugin's memory is the Network
 // heap's, which the biggest costumes need too): layout.cpp puts P+'s there when the plugin is
 // loaded, and Dolphin writes the build's own over the groups its entry has:
@@ -32,6 +32,12 @@
 //                     the line's own). A build whose grid covers the line or whose art is light
 //                     has its own (online_menu.cpp roomButtons). The colour, where not white, is
 //                     the stage select's turn line's too (stage_legal.cpp showTurn)
+//   g_sssHint         where the stage select's "(X) STRIKE" goes (sss_strike_hint.cpp): its middle
+//                     x and y and the button's height, in the stage select's units. Height 0:
+//                     P+'s rule (drawn only on P+ v3.2's design without P+'s own legend, over the
+//                     icons). A build whose stage select has no such legend has its own (REX
+//                     Raturdays: below the title in the top right, where P+'s is); there it is
+//                     in g_cssText's colour
 #include "ppom.h"
 #define g_sssLine (PPOM::g_block.layout.sssLine)
 #define g_cardPlates (PPOM::g_block.layout.cardPlates)
@@ -39,6 +45,7 @@
 #define g_cssTextButtons (PPOM::g_block.layout.cssButtons)
 #define g_sssCards (PPOM::g_block.layout.sssCards)
 #define g_cssText (PPOM::g_block.layout.cssText)
+#define g_sssHint (PPOM::g_block.layout.sssHint)
 // What the build's stages do with hazards: 0 P+'s, per stage (the STAGE SWITCH's Z on a stage and on
 // its top row), 1 none (REX, Raturdays, vBrawl: every stage plays its hazards whatever the hazard
 // bit says, so the STAGE SWITCH has no hazards). mm holds the rules played to it

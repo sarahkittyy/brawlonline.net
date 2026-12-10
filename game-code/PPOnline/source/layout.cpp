@@ -27,6 +27,9 @@ namespace Layout {
             memcpy(PPOM::g_block.layout.sssCards, PPLUS_SSS_CARDS, sizeof(PPLUS_SSS_CARDS));
             memcpy(PPOM::g_block.layout.cssText, PPLUS_CSS_TEXT, sizeof(PPLUS_CSS_TEXT));
             PPOM::g_block.layout.hazards[0] = 0.0f;   // P+'s: per stage
+            // P+'s stage select has its own "(X) STRIKE": none of the plugin's, except on a P+
+            // v3.2 design without that legend, over its icons (sss_strike_hint.cpp).
+            memset(PPOM::g_block.layout.sssHint, 0, sizeof(PPOM::g_block.layout.sssHint));
         }
     };
     static Init s_init;

@@ -375,8 +375,9 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
 # in its order: (name, the `set` bit, the index of its first value, how many).
 H_LAYOUT_OFF = 0x1C
 LAYOUT_GROUPS = (("sssLine", 1, 0, 5), ("cardPlates", 2, 5, 3), ("cssBar", 4, 8, 14), ("cssButtons", 8, 22, 28),
-                 ("sssCards", 16, 50, 5), ("cssText", 32, 55, 5), ("hazards", 64, 60, 1))
-LAYOUT_VALUES = 61
+                 ("sssCards", 16, 50, 5), ("cssText", 32, 55, 5), ("hazards", 64, 60, 1), ("sssHint", 128, 61, 3))
+LAYOUT_VALUES = 64
+LAYOUT_MIN_VALUES = 50   # (a plugin before sssCards; each group after it is there when the LAYOUT is big enough)
 
 
 def layout_of(folder: str) -> dict:
@@ -388,22 +389,30 @@ def layout_of(folder: str) -> dict:
     return g.get("layout") or {}
 
 
+def layout_values(c: HarnessClient, b: Block) -> tuple[int, int]:
+    """The address of the plugin's LAYOUT and how many values it has; (0, 0) in a plugin without it."""
+    off, size = struct.unpack(">HH", c.read_mem(b.addr + H_LAYOUT_OFF, 4))
+    if off >= 0x24 and size >= 8 + 4 * LAYOUT_MIN_VALUES and off + size <= b.size:
+        return b.addr + off, min(LAYOUT_VALUES, (size - 8) // 4)
+    return 0, 0
+
+
 def layout_section(c: HarnessClient, b: Block) -> int:
     """The address of the plugin's LAYOUT, 0 in a plugin without it."""
-    off, size = struct.unpack(">HH", c.read_mem(b.addr + H_LAYOUT_OFF, 4))
-    return b.addr + off if off >= 0x24 and size >= 8 + 4 * LAYOUT_VALUES and off + size <= b.size else 0
+    return layout_values(c, b)[0]
 
 
 def write_layout(c: HarnessClient, b: Block, layout: dict, seq: int = 1) -> bool:
     """A build's layout into the plugin's LAYOUT, as Dolphin writes it (GameBridge PutLayout): the
-    groups the entry has over the plugin's own (P+'s), then which and `seq`."""
-    at = layout_section(c, b)
+    groups the entry has over the plugin's own (P+'s), then which and `seq`. A group the plugin's
+    LAYOUT has no room for is left out, as Dolphin leaves it."""
+    at, have = layout_values(c, b)
     if not at:
         return False
     bits = 0
     for name, bit, first, count in LAYOUT_GROUPS:
         group = layout.get(name)
-        if group is None:
+        if group is None or first + count > have:
             continue
         flat = [x for row in group for x in row] if name == "cssButtons" else list(group)
         assert len(flat) == count, (name, len(flat))
@@ -418,13 +427,14 @@ def write_layout(c: HarnessClient, b: Block, layout: dict, seq: int = 1) -> bool
 def read_layout(c: HarnessClient, b: Block) -> dict | None:
     """The plugin's LAYOUT: {"seq", "set": the groups Dolphin wrote, and each group's values as
     the plugin places by them (P+'s where Dolphin wrote none)}; None in a plugin without it."""
-    at = layout_section(c, b)
+    at, have = layout_values(c, b)
     if not at:
         return None
-    seq, bits, *values = struct.unpack(f">II{LAYOUT_VALUES}f", c.read_mem(at, 8 + 4 * LAYOUT_VALUES))
+    seq, bits, *values = struct.unpack(f">II{have}f", c.read_mem(at, 8 + 4 * have))
     out: dict = {"seq": seq, "set": [name for name, bit, _, _ in LAYOUT_GROUPS if bits & bit]}
     for name, _bit, first, count in LAYOUT_GROUPS:
-        out[name] = values[first:first + count]
+        if first + count <= have:
+            out[name] = values[first:first + count]
     return out
 
 

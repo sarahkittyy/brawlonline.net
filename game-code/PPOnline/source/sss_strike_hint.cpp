@@ -8,6 +8,11 @@
 // loser's list, where the stages off it are struck and X does nothing), centred over the page's
 // icons and just above their top row.
 //
+// A build whose entry in mm's games table has its place (layout sssHint, layout.h g_sssHint) gets
+// it there on any design, in the build's text colour (REX Raturdays, 2026-12-09: its stage select is
+// REX's older design, with no legend; the hint goes under its title in the top right, where P+'s
+// legend is, white).
+//
 // The art: three pieces of P+'s legend (the X button, the strike icon, the word), cut out of P+
 // v3.2's CornerButtons and CornerInfo by tools/gamecode/strike_hint_art.py (strike_hint_art.h), laid
 // out on one line as P+'s corner does. They are drawn as page_hints.cpp draws the rules menu's L / R:
@@ -18,6 +23,7 @@
 #include <string.h>
 
 #include "build.h"
+#include "layout.h"
 #include "online.h"
 #include "sss_strike_hint.h"
 #include "stage_legal.h"
@@ -105,8 +111,8 @@ namespace SssStrikeHint {
         u32 mdl0 = *(const u32*)(obj + 8);
         if (!isPtr(mdl0) || *(const u32*)mdl0 != 0x4D444C30 /* MDL0 */) return NULL;
         u32 sections = *(const u32*)(mdl0 + 8) >= 10 ? 14 : 11;   // (the name follows the section offsets)
-        s32 off = *(const s32*)(mdl0 + 0x10 + 4 * sections);
-        if (off <= 0 || off > 0x800000 || !isPtr(mdl0 + off)) return NULL;
+        s32 off = *(const s32*)(mdl0 + 0x10 + 4 * sections);   // (signed: Raturdays' names are before it)
+        if (off == 0 || off > 0x800000 || off < -0x800000 || !isPtr(mdl0 + off)) return NULL;
         return (const char*)(mdl0 + off);
     }
 
@@ -149,12 +155,15 @@ namespace SssStrikeHint {
         return textures && groupEntry(textures, name) != NULL;
     }
 
+    static bool ownPlace() { return g_sssHint[2] > 0.0f; }
+
     // 1 the hint, 2 a legend of its own, 3 none; 0 not yet (no background yet).
     static u8 decide(u8* task)
     {
-        if (Build::stageDesign() != Build::STAGES_PPLUS || !Build::stageStrikeTable()) return 3;
+        if (!ownPlace() && (Build::stageDesign() != Build::STAGES_PPLUS || !Build::stageStrikeTable())) return 3;
         u8* back = find(task, "MenSelmapBack");
         if (!back) return 0;
+        if (ownPlace()) return 1;
         return hasTexture(*(u32*)(back + 4), "CornerInfo") ? 2 : 1;
     }
 
@@ -204,20 +213,20 @@ namespace SssStrikeHint {
     static void draw(u8* scn)
     {
         if (!s.task || !g_sssStrikeHint.on) return;
-        float left, right, top;
-        if (!iconsBox(s.task, &left, &right, &top)) return;
+        float left = 0, right = 0, top = 0;
+        if (!iconsBox(s.task, &left, &right, &top) && !ownPlace()) return;
         if (!s.flushed) {   // (GX reads the pictures from memory)
             for (int k = 0; k < 3; k++) DCFlushRange((void*)PIECES[k].data, PIECES[k].bytes);
             s.flushed = true;
         }
         // The button's height, and the line over the icons, centred on them.
         const float* tune = g_sssStrikeHint.tune;
-        float size = tune[2] != 0.0f ? tune[2] : 2.5f;
+        float size = tune[2] != 0.0f ? tune[2] : ownPlace() ? g_sssHint[2] : 2.5f;
         float unit = size / StrikeHintArt::BUTTON_H;   // per texel
         float width = unit * (StrikeHintArt::BUTTON_W + GAP_BUTTON + StrikeHintArt::MARK_W + GAP_MARK +
                               StrikeHintArt::WORD_W);
-        float cx = tune[0] != 0.0f ? tune[0] : (left + right) * 0.5f;
-        float cy = tune[1] != 0.0f ? tune[1] : top + 0.5f + size * 0.5f;
+        float cx = tune[0] != 0.0f ? tune[0] : ownPlace() ? g_sssHint[0] : (left + right) * 0.5f;
+        float cy = tune[1] != 0.0f ? tune[1] : ownPlace() ? g_sssHint[1] : top + 0.5f + size * 0.5f;
         g_sssStrikeHint.x = cx;
         g_sssStrikeHint.y = cy;
         g_sssStrikeHint.size = size;
@@ -226,7 +235,16 @@ namespace SssStrikeHint {
         SET_CULL(0);
         LOAD_POS_MTX((const float*)(scn + 0x6C), 0);
         SET_CURRENT_MTX(0);
-        const u32 colour = g_sssStrikeHint.colour;
+        // The icon's and the word's colour: P+'s dark grey on vBrawl's white art; at a build's own place
+        // the build's text colour (layout.h g_cssText: white on Raturdays' dark stage select).
+        u32 colour = g_sssStrikeHint.colour;
+        if (ownPlace()) {
+            colour = 0xFF;
+            for (int i = 0; i < 3; i++) {
+                float v = g_cssText[i];
+                colour |= (u32)(v <= 0.0f ? 0 : v >= 255.0f ? 0xFF : (u8)v) << (24 - 8 * i);
+            }
+        }
         float x = cx - width * 0.5f;
         float h = unit * StrikeHintArt::BUTTON_H;
         quad(0, x, cy - h * 0.5f, x + unit * StrikeHintArt::BUTTON_W, cy + h * 0.5f, 0xFFFFFFFFu);

@@ -223,7 +223,10 @@ launcher never starts a mod in one (section 4).
     line was white on its white art, under the "(X) STRIKE" the plugin draws above the stage
     icons (board card, 2026-12-08). Its line is in the empty left third, between P1-P4 and the
     two cards Ranked shows there, at scale 0.7 (x -320..140, y -262..-302), in `cssText`'s
-    colour (black).
+    colour (black). REX Raturdays had REX's numbers, which there put the line against the top
+    edge of the screen; it is over the middle of its icon rows, just above them (x -401..24, y
+    100..60; 2026-12-09). In this window y grows down the screen, about 2.25 pixels a unit at
+    2484x1440.
   - `cardPlates` (P1's plate's middle, the step to the next card's, half its width): on a room's
     character select, A on a card's name plate sits that player out, and the pencil beside it
     opens the name tags. P+'s card has the pencil in a strip left of the plate; Brawl's own card,
@@ -237,10 +240,11 @@ launcher never starts a mod in one (section 4).
   - `sssCards` (left x, y, right x, y, scale; 2026-12-07): Ranked's stage select cards, this
     player's on the left. P+'s stand left and right of its stage preview (-29.4 / 30, scale 0.92).
     REX's stage page runs the width of the screen, so there each card covered the grid's outer
-    columns; its cards are in the strips beside the grid at scale 0.52. REX Raturdays has the
-    same numbers; its stage select is its own (two rows of five icons in the middle), and there
-    the cards stand at the screen's edges, clear of the icons (seen 2026-12-09, the first time
-    they showed there: see game-code.md, Ranked's stage select, Unpacking). vBrawl's strike
+    columns; its cards are in the strips beside the grid at scale 0.52. REX Raturdays' stage
+    select is its own, nearer P+'s: two rows of five icons low in the middle under a wide stage
+    preview. Its cards are P+'s size and x (-29.4 / 30, scale 0.92), lowered to the icons'
+    middle (y -10), each beside its end of the rows (2026-12-09; REX's numbers put them small
+    at the screen's edges there). vBrawl's strike
     page reaches the right card's place (its Battlefield tile was under the card) and leaves
     the left third of the screen empty: both cards stand there side by side at full size
     (-31.6 and -16.4, scale 0.92), this player's on the left, about 60 px clear of the first
@@ -275,6 +279,14 @@ launcher never starts a mod in one (section 4).
     per-stage hazard buttons for them (`game_stages.ts gameHazards`), and the room's STAGE SWITCH
     no hazards (Z does nothing, the legend leaves them out; `stage_switch.cpp`). LAYOUT grew from
     0xF8 to 0xFC bytes.
+  - `sssHint` (middle x, y, the button's height, in the stage select's units; 2026-12-09): where
+    the plugin draws P+'s "(X) STRIKE" while X strikes (`sss_strike_hint.cpp`). Without it, P+'s
+    rule: over the icons on a P+ v3.2 stage select without P+'s own legend (vBrawl), none on any
+    other. REX Raturdays' stage select (REX's older design) has no legend and its title block
+    sits where vBrawl's hint goes, so its entry puts the hint under that title in the top right,
+    where P+'s legend is: [27.6, 11.2, 3.2], in the build's text colour (`cssText`, white there).
+    LAYOUT grew from 0xFC to 0x108 bytes; an older Dolphin (or the recomp's core until its
+    bump) writes none, so the hint is not drawn there.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
   back with its recent matches after a restart) is the id, empty for P+. The match history
   carries it (`game`), the room list carries a mod room's id and name (`game`, `gameName`), and

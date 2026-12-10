@@ -992,6 +992,12 @@ pub struct Layout {
 /// [`Layout::hazards`]: P+'s per-stage hazards (its stage select's Z on a stage).
 pub const HAZARDS_PER_STAGE: u8 = 0;
 /// [`Layout::hazards`]: no switch: every stage plays its hazards.
+    /// Where the stage select's "(X) STRIKE" (P+'s legend's pieces, drawn by the plugin while X
+    /// strikes) goes: its middle x, y and the button's height, in the stage select's units. Without
+    /// it, P+'s rule: over the icons on P+ v3.2's design without P+'s own legend (vBrawl), none on
+    /// any other. For a stage select with no legend where that place is taken (REX Raturdays).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sss_hint: Option<[f32; 3]>,
 pub const HAZARDS_NONE: u8 = 1;
 
 /// A layout's hazards ([`Layout::hazards`]; none: P+'s, per stage).
@@ -1025,6 +1031,7 @@ impl Layout {
 
 /// `emissary-update`, server → client: a running EmissaryRecomp is older than its latest release
 /// (`version`, its tag: `v0.7.2`). Sent on the online connection after `hello-resp` and when a
+            && self.sss_hint.as_ref().map_or(true, |v| ok(v) && v[2] > 0.0)
 /// release comes out while it runs; the game shows "Update Available" and tells the launcher
 /// (game-status.json `emissaryUpdate`). Only to `engine: emissary` connections; games that don't
 /// know it ignore it.
