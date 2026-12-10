@@ -31,9 +31,13 @@ function readOne(key: string): string | null {
   }
 }
 
-function writeOne(key: string, value: string) {
+function writeOne(key: string, value: string | null) {
   try {
-    localStorage.setItem(key, value);
+    if (value === null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, value);
+    }
   } catch {
     // (as write)
   }
@@ -64,7 +68,10 @@ type GameChipsStore = {
   /** The game Launch starts (`GameItem.key`); null: Project+. Picked in Launch's menu, kept until another is. */
   launchGame: string | null;
   setLaunchGame: (key: string) => void;
-  /** The game Create room makes a room in, when several are ticked; null (or not ticked): the first ticked. */
+  /**
+   * The game Create room makes a room in, picked in its menu of every chip; null (or no chip): the ticked plugin game
+   * the client plays, else the first ticked. A change of the ticks clears it, so the room follows them again.
+   */
   roomGame: string | null;
   setRoomGame: (key: string) => void;
 };
@@ -88,11 +95,13 @@ export const useGameChips = create<GameChipsStore>((set, get) => ({
   },
   setTicked: (keys) => {
     write(TICKED_KEY, keys);
-    set({ ticked: keys });
+    writeOne(ROOM_GAME_KEY, null);
+    set({ ticked: keys, roomGame: null });
   },
   tickOnly: (key) => {
     write(TICKED_KEY, [key]);
-    set({ ticked: [key] });
+    writeOne(ROOM_GAME_KEY, null);
+    set({ ticked: [key], roomGame: null });
   },
   order: read(ORDER_KEY),
   setOrder: (keys) => {

@@ -182,4 +182,16 @@ describe("Launch's and Create room's games", () => {
     expect(localStorage.getItem(LAUNCH_GAME_KEY)).toBe("catalog:cobalt-x");
     expect(localStorage.getItem(ROOM_GAME_KEY)).toBe("catalog:rex");
   });
+
+  it("Create room's pick is cleared by a change of the ticks, Launch's is not", () => {
+    useGameChips.getState().setLaunchGame("catalog:cobalt-x");
+    useGameChips.getState().setRoomGame("catalog:rex");
+    useGameChips.getState().setTicked(["catalog:vbrawl"]);
+    expect(useGameChips.getState().roomGame).toBeNull();
+    expect(localStorage.getItem(ROOM_GAME_KEY)).toBeNull();
+    useGameChips.getState().setRoomGame("catalog:rex");
+    useGameChips.getState().tickOnly("catalog:cobalt-x");
+    expect(useGameChips.getState().roomGame).toBeNull();
+    expect(useGameChips.getState().launchGame).toBe("catalog:cobalt-x");
+  });
 });

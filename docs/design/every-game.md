@@ -41,11 +41,12 @@ Windows, Linux and macOS.
     never change it (2026-12-08: it had followed the client's game, so it said "Launch Cobalt 1.34" with Project+
     ticked). The menu ends under a separator with a footnote that this game is the one of the training room the
     player waits in before matchmaking (`PlayPageMessages.launchGameTraining`).
-  - Create room with several games ticked: its picture and an arrow are one part of the button (the label is the
-    other) and open the ticked games, one per line with the rules its room starts with (`roomRulesName`). The pick
-    is kept (`HOME_ROOM_GAME`) while that game stays ticked, else the ticked plugin game the client plays, the first
-    one, else a machine game (a lobby). The ruleset chip beside it shows the picked game's rules (it was hidden with
-    several ticked); none for a machine game.
+  - Create room with more than one chip: its picture and an arrow are one part of the button (the label is the
+    other) and open every chip's game, ticked or not (board card, 2026-12-09: it listed only the ticked ones), one
+    per line with the rules its room starts with (`roomRulesName`). The pick is
+    kept (`HOME_ROOM_GAME`) until the ticks change (a tick clears it, so the room follows the ticks again); without
+    one, the ticked plugin game the client plays, the first one, else a machine game (a lobby). The ruleset chip
+    beside it shows the picked game's rules (it was hidden with several ticked); none for a machine game.
   - Several ticked: each Play row covers the ticked games that have that search (their pictures beside it);
     the rooms list shows every ticked game's rooms.
   - The rooms list hides no game (board card, 2026-12-09: the ticks used to filter it). The ticked games' rooms come

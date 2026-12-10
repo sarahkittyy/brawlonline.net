@@ -89,7 +89,6 @@ export const PublicRooms = React.memo(function PublicRooms({
   const ticked = home?.tickedGames ?? [];
   const pluginTicked = ticked.filter((g) => g.caps.online);
   const lobbyTicked = ticked.filter((g) => !g.caps.online);
-  const several = ticked.length > 1;
   const isTicked = (g: HomeGame | undefined) => !!g && !!home?.ticked.includes(g.item.key);
   // A room's game among the chips, ticked or not (a plugin game no chip has is not listed).
   const pluginOf = (room: PublicRoom) =>
@@ -122,27 +121,28 @@ export const PublicRooms = React.memo(function PublicRooms({
     const g = gameOf(room);
     return g ? <GameArt item={g.item} coversUrl={home?.library.coversUrl ?? null} size={28} /> : null;
   };
-  // The game Create room makes a room in: the one picked in its menu while it is ticked (board card, 2026-12-08);
-  // else, as before, the ticked plugin game the client plays (the last Play's), the first ticked plugin game, else a
-  // machine game alone (a lobby of it).
+  // The game Create room makes a room in: the one picked in its menu, any chip's game, ticked or not (board cards,
+  // 2026-12-08 and 2026-12-09), until the ticks change; else the ticked plugin game the client plays (the last
+  // Play's), the first ticked plugin game, else a machine game alone (a lobby of it).
   const roomPick = useGameChips((s) => s.roomGame);
   const setRoomPick = useGameChips((s) => s.setRoomGame);
+  const chips = home?.chips ?? [];
   const createItem =
-    ticked.find((g) => g.item.key === roomPick) ??
+    chips.find((g) => g.item.key === roomPick) ??
     pluginTicked.find((g) => g.caps.online!.id === clientGame.id) ??
     pluginTicked[0] ??
     lobbyTicked[0];
   const createIn = createItem?.caps.online ? createItem : undefined;
   const createGame = createIn ? onlineGame(createIn.caps.online!.id) : clientGame;
-  // Its picture on the button; with several games ticked, the picture and an arrow open the menu of them, each with
-  // the rules its room starts with.
+  // Its picture on the button; with several chips, the picture and an arrow open the menu of every chip's game (not
+  // only the ticked ones), each with the rules its room starts with.
   const createArt = createItem ? (
     <GameArt item={createItem.item} coversUrl={home?.library.coversUrl ?? null} size={20} />
   ) : undefined;
   const createPick =
-    home && several && createItem
+    home && chips.length > 1 && createItem
       ? {
-          items: ticked.map((g) => ({
+          items: chips.map((g) => ({
             key: g.item.key,
             label: g.label,
             art: <GameArt item={g.item} coversUrl={home.library.coversUrl} size={28} />,
