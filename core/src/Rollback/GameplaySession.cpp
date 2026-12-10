@@ -1325,9 +1325,7 @@ void AppendSpecialModes(const Guest& g, u32 game_global, const u8* mm, std::vect
   }
 }
 
-// P+'s "Ignore Damage Gauge Setting" (Project+/L-Cancel.asm), as the plugin's
-// Build::damageAlwaysShown reads it; gmGlobalModeMelee's flags byte and its damage gauge bit.
-constexpr u32 DAMAGE_GAUGE_READ = 0x8005063C, LI_R3_1 = 0x38600001;
+// gmGlobalModeMelee's flags byte and its damage gauge bit.
 constexpr u32 MM_FLAGS = 0x0B;
 constexpr u8 MM_DAMAGE_HIDDEN = 0x02;
 
@@ -1347,16 +1345,16 @@ std::vector<u8> SetupKey(const Guest& g)
     return key;
   key.insert(key.end(), p + 0x08, p + 0x08 + 0x20);  // init block: stage kind, rules, time limit
   // Brawl's DAMAGE GAUGE: the set rule's +0xC, and from it the init block's flags (+0x0B, 0x02: the
-  // damage hidden). P+ and its mods show the damage whatever it says ("Ignore Damage Gauge
-  // Setting", `li r3, 1` at 0x8005063C) and read the rule as their 3-frame buffer, so it is
-  // compared there. On a build without that code (vBrawl) it only hides the HUD's damage: the
-  // plugin turns the gauge on since bug report #528, and the key holds the rule at 0 and the flag
-  // set, as every build before that had them online, so those builds still play this one and
-  // their replays still play.
-  const auto gauge_read = g.Ptr32(DAMAGE_GAUGE_READ);
-  const bool brawl_damage_gauge = !gauge_read || *gauge_read != LI_R3_1;
-  if (brawl_damage_gauge)
-    key[MM_FLAGS - 0x08] |= MM_DAMAGE_HIDDEN;
+  // damage hidden). The key holds the rule at 0 and the flag set on every build
+  // (PeerData::DamageGaugeSetupKey): on vBrawl, which lacks P+'s "Ignore Damage Gauge Setting"
+  // (`li r3, 1` at 0x8005063C), the plugin turns the gauge on since bug report #528, and its key
+  // stays the one every build before had online. The same change meant to keep the game's own
+  // values in P+'s key, but its read of that instruction went through Ptr32, which takes only a
+  // pointer, so launcher 0.2.36 and EmissaryRecomp 0.7.15 hold the rule at 0 and the flag set on P+
+  // and its mods too. They compare it so, and this build keeps it: P+'s input assist is the
+  // session's on every machine (the plugin writes it). A replay recorded before that is compared in
+  // this form (bug report #573).
+  key[MM_FLAGS - 0x08] |= MM_DAMAGE_HIDDEN;
   for (u32 i = 0; i < 4; ++i)
   {
     const u8* pl = p + 0x98 + i * 0x5C;
@@ -1402,8 +1400,7 @@ std::vector<u8> SetupKey(const Guest& g)
     if (const u8* r = g.Ptr(*rule, SET_RULE_KEY_SIZE))
     {
       key.insert(key.end(), r, r + SET_RULE_KEY_SIZE);
-      if (brawl_damage_gauge)  // (above)
-        key[key.size() - SET_RULE_KEY_SIZE + SET_RULE_DAMAGE_GAUGE] = 0;
+      key[key.size() - SET_RULE_KEY_SIZE + SET_RULE_DAMAGE_GAUGE] = 0;  // (above)
       // Stock control (set rule +5 = 2, P+'s "on"): each player's picked count, the match
       // player's +0x26 halfword (tenths of a stock), which P+'s "Handicap = Stock Count" makes
       // that player's stocks when the fighter is made. Only then, so that every other game's key
@@ -11249,9 +11246,11 @@ bool PlaybackLoopTop(const Core::CPUThreadGuard& guard)
   // The Code Menu lines the match never reads (PeerData::ReplayCodeMenuLine) are not compared:
   // the recorder's plugin may have written other values in them (Autosave Replays was ON before
   // 2026-10-18). Live peers still compare every line.
+  // A recording from before launcher 0.2.36 has the game's own damage gauge rule and flag in its
+  // key, which SetupKey no longer holds (bug report #573: every older P+ replay was refused).
   const auto key = SetupKey(g);
-  const auto recorded =
-      PeerData::ReplaySetupKey(key, s.pb.setup_key, ReplayCodeMenuLines(g, CodeMenuValueLines(g)));
+  const auto recorded = PeerData::ReplaySetupKey(key, PeerData::DamageGaugeSetupKey(s.pb.setup_key),
+                                                 ReplayCodeMenuLines(g, CodeMenuValueLines(g)));
   if (key != recorded)
   {
     WARN_LOG_FMT(BRAWLBACK, "replay: the match's setup differs from the recording's:\n  here {}\n  file {}",
@@ -11263,8 +11262,8 @@ bool PlaybackLoopTop(const Core::CPUThreadGuard& guard)
   }
   else if (key != s.pb.setup_key)
   {
-    INFO_LOG_FMT(BRAWLBACK, "replay: Code Menu lines the match does not read differ from the "
-                            "recording's (not compared): {}",
+    INFO_LOG_FMT(BRAWLBACK, "replay: what the match does not read (Code Menu lines, the damage "
+                            "gauge from before 0.2.36) differs from the recording's (not compared): {}",
                  fmt::join(PeerData::SetupKeyDiff(key, s.pb.setup_key), "; "));
   }
   const u32 human = HumanPorts(g);

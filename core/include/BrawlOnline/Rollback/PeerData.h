@@ -402,6 +402,13 @@ std::vector<std::string> SetupKeyDiff(const std::vector<u8>& mine, const std::ve
 // each player's handicap), the hazard bit and the item switch. nullopt for a shorter key.
 std::optional<size_t> SetupKeyCodeMenuAt(const std::vector<u8>& key);
 
+// A setup key as SetupKey has made it since launcher 0.2.36 (and EmissaryRecomp 0.7.15): the init
+// block's flags (+0x03) with the damage-hidden bit (0x02) set and the set rule's +0xC (Brawl's
+// DAMAGE GAUGE, P+'s INPUT ASSIST) at 0, on every build. A replay recorded before that holds the
+// game's own values there (P+: flags 0x08); playback compares it in this form (bug report #573).
+// Shorter keys keep what they have.
+std::vector<u8> DamageGaugeSetupKey(std::vector<u8> key);
+
 // A Code Menu value line that holds this machine's own setting, which the game's codes copy into it
 // on their own, so the plugin's default does not stay in it online. vBrawl's and Cobalt's "Volume
 // Ratio" is Brawl's sound setting from the player's save: their code at 0x801CAD70 writes 100 minus

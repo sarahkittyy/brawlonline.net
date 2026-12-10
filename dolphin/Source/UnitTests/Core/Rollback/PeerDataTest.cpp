@@ -983,6 +983,35 @@ TEST(PeerData, SetupKeyCodeMenuAtFollowsTheKeysLayout)
   EXPECT_EQ(SetupKeyCodeMenuAt(key), 0x85u);
 }
 
+TEST(PeerData, DamageGaugeSetupKeyHoldsTheFlagSetAndTheRuleAtZero)
+{
+  // KEY_40 is from before launcher 0.2.36: P+'s own flags (0x08) and set rule +0xC.
+  const auto old_key = Key40();
+  ASSERT_EQ(old_key[0x03], 0x08);
+  auto key = DamageGaugeSetupKey(old_key);
+  EXPECT_EQ(key[0x03], 0x0A);
+  EXPECT_EQ(key[0x64 + 0xC], 0);
+  EXPECT_EQ(SetupKeyDiff(key, old_key),
+            (std::vector<std::string>{"init block +0x03 0a, peer 08"}));
+  // The form SetupKey makes: unchanged.
+  EXPECT_EQ(DamageGaugeSetupKey(key), key);
+  // A recorded input assist (set rule +0xC) is 0 in it, after a team battle's fifth bytes too.
+  auto assist = old_key;
+  assist[0x64 + 0xC] = 1;
+  EXPECT_EQ(DamageGaugeSetupKey(assist), key);
+  auto teams = old_key;
+  teams[0x0B] = 1;
+  teams.insert(teams.begin() + 0x24, {0, 0, 0, 0});
+  teams[0x68 + 0xC] = 1;
+  const auto teams_key = DamageGaugeSetupKey(teams);
+  EXPECT_EQ(teams_key[0x68 + 0xC], 0);
+  EXPECT_EQ(SetupKeyDiff(teams_key, teams),
+            (std::vector<std::string>{"init block +0x03 0a, peer 08", "set rule +0x0c 00, peer 01"}));
+  // Too short for the init block: as it was.
+  const std::vector<u8> short_key(0x10, 0);
+  EXPECT_EQ(DamageGaugeSetupKey(short_key), short_key);
+}
+
 TEST(PeerData, ReplayCodeMenuLinesByKind)
 {
   using L = ReplayCodeMenuLine;
@@ -1086,6 +1115,16 @@ TEST(PeerData, ReplaySetupKeyLeavesOtherLayoutsAlone)
   // Keys too short for any Code Menu.
   EXPECT_EQ(ReplaySetupKey({}, recorded, PPlusLines()), recorded);
   EXPECT_TRUE(ReplaySetupKey(here, {}, PPlusLines()).empty());
+}
+
+TEST(PeerData, ReplaySetupKeyOfAnOlderRecordingWithTheDamageGauge)
+{
+  // Bug report #573: every P+ replay from before launcher 0.2.36 was refused, "init block +0x03 0a,
+  // peer 08". Playback compares the recording in SetupKey's form.
+  const auto recorded = Key40();
+  const auto here = DamageGaugeSetupKey(recorded);
+  EXPECT_NE(ReplaySetupKey(here, recorded, PPlusLines()), here);
+  EXPECT_EQ(ReplaySetupKey(here, DamageGaugeSetupKey(recorded), PPlusLines()), here);
 }
 
 TEST(PeerData, RecordedCodeMenuValuesAreSlotColours)

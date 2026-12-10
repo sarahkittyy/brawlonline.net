@@ -707,6 +707,20 @@ std::optional<size_t> SetupKeyCodeMenuAt(const std::vector<u8>& key)
   return o;
 }
 
+std::vector<u8> DamageGaugeSetupKey(std::vector<u8> key)
+{
+  constexpr size_t INIT = 0x20, INIT_FLAGS = 0x03, INIT_TEAMS = 0x0B, PADS = 4 * 12 + 4,
+                   RULE_DAMAGE_GAUGE = 0xC;
+  constexpr u8 DAMAGE_HIDDEN = 0x02;
+  if (key.size() < INIT)
+    return key;
+  key[INIT_FLAGS] |= DAMAGE_HIDDEN;
+  const size_t gauge = INIT + MAX_PORTS * (key[INIT_TEAMS] != 0 ? 5 : 4) + PADS + RULE_DAMAGE_GAUGE;
+  if (gauge < key.size())
+    key[gauge] = 0;
+  return key;
+}
+
 bool CodeMenuLineIsLocal(std::string_view text)
 {
   return text.starts_with("Volume Ratio:");
