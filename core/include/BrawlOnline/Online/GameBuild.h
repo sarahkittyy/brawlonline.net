@@ -73,6 +73,16 @@ void SetLayout(const Layout& layout);
 // The layout and a serial that changes whenever it does (never 0).
 Layout GetLayout(u32* serial);
 
+// The characters this build does not play online, past those the plugin refuses on every build
+// (mm's games table, `bannedCharacters`, in the hello-resp: REX's Metal Mario): a bit per
+// gmCharacterKind (bit kind & 7 of byte kind >> 3). GameBridge writes them into the plugin's
+// BUILD (`bannedKinds`), whose character select then plays the slot's own character for such an
+// L-load and refuses one from another machine.
+using BannedKinds = std::array<u8, 32>;
+void SetBannedKinds(const BannedKinds& kinds);
+// The banned kinds and a serial that changes whenever they do (never 0).
+BannedKinds GetBannedKinds(u32* serial);
+
 // The key of a build (pure): "<folder>:<32 hex digits>", the digits from the SHA-256 of
 // "boot=<sha256>\n" and "<NAME>=<sha256>\n" per codeset in CODESETS' order ("-" for a file that
 // is not there), all lowercase hex. Empty for an empty folder.

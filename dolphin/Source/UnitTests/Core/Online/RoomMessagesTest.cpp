@@ -652,6 +652,21 @@ TEST(RoomMessages, OtherMessages)
 
 // SIT OUT and the stage pickers (the user's, 2026-10-18): the server says who sits out, who picks
 // the next stage, and which slots play a starting game and who hosts it.
+TEST(RoomMessages, BannedCharacters)
+{
+  // The characters the build does not play online (mm's games table, `bannedCharacters`), as bits.
+  Message m = Parse(R"({"type": "hello-resp", "bannedCharacters": [161, 0, 254]})");
+  EXPECT_EQ(m.banned_kinds[0xA1 >> 3], 1u << (0xA1 & 7));
+  EXPECT_EQ(m.banned_kinds[0], 1u);
+  EXPECT_EQ(m.banned_kinds[31], 0x40u);
+  // none from an mm without them; what is no kind is skipped
+  EXPECT_EQ(Parse(R"({"type": "hello-resp"})").banned_kinds, Online::GameBuild::BannedKinds{});
+  m = Parse(R"({"type": "hello-resp", "bannedCharacters": [255, -1, 1.5, "3", 300, 8]})");
+  Online::GameBuild::BannedKinds want{};
+  want[1] = 1;
+  EXPECT_EQ(m.banned_kinds, want);
+}
+
 TEST(RoomMessages, Watch)
 {
   const Message m = Parse(Replace(STATE, R"("costume": 3, "inGame": false)",

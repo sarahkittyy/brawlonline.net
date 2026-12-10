@@ -42,7 +42,7 @@ namespace PPOM {
 
     // The contract with Dolphin (GameBridge.cpp): sizes and the mailbox/LOCAL adjacency.
     static_assert(sizeof(Mailbox) == 0x410, "mailbox");
-    static_assert(sizeof(Build) == 0x4C && __builtin_offsetof(Build, charKinds) == 4 &&
+    static_assert(sizeof(Build) == 0x6C && __builtin_offsetof(Build, charKinds) == 4 &&
                   __builtin_offsetof(Build, stageKinds) == 0x28 && __builtin_offsetof(Build, profile) == 0x48 &&
                   __builtin_offsetof(Header, buildOff) == 0x18 && sizeof(Header) == 0x24, "build");
     static_assert(sizeof(Layout) == 0x108 && __builtin_offsetof(Layout, cssButtons) == 0x60 &&

@@ -108,6 +108,7 @@
       "folder": "rex_",
       "codes": ["747b3fc31200c2aea36293fa91b2c657", "2ca73eed0dbd9a83044d040a74bede71"],
       "ownLauncher": true,
+      "bannedCharacters": [161],
       "layout": {
         "hazards": [1],
         "sssLine": [-437, -200, -12, -240, 0.8],

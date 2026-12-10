@@ -484,6 +484,7 @@ void Handle(const Message& m, Actions* a, Clock::time_point now)
     s.online_since = now;
     s.mm_game_alive = m.game_alive;
     GameBuild::SetLayout(m.layout);
+    GameBuild::SetBannedKinds(m.banned_kinds);
     Client::GetUser().SetRankedGame(m.game);
     s.conn_error.clear();
     ++s.serial;

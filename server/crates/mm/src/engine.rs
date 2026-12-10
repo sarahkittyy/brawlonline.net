@@ -857,10 +857,23 @@ pub struct Engine {
     geoip_read: Option<Instant>,
 }
 
-/// `layout`: the client's build's places on its screens (games.json `layout`), if its art is not P+'s.
-fn hello_ok((layout, game): (Option<common::rooms::Layout>, Option<String>)) -> HelloResp {
-    HelloResp { kind: common::rooms::HELLO_RESP.into(), error: None, latest_version: None, game_alive: true, layout, game }
+/// `layout`: the client's build's places on its screens (games.json `layout`), if its art is not P+'s;
+/// `banned_characters`: the characters it does not play online (games.json `bannedCharacters`).
+fn hello_ok((layout, game, banned_characters): BuildOfConn) -> HelloResp {
+    HelloResp {
+        kind: common::rooms::HELLO_RESP.into(),
+        error: None,
+        latest_version: None,
+        game_alive: true,
+        layout,
+        game,
+        banned_characters,
+    }
 }
+
+/// A connection's build as its `hello-resp` names it: layout, id and banned characters
+/// ([`HelloResp::layout`], [`HelloResp::game`], [`HelloResp::banned_characters`]).
+type BuildOfConn = (Option<common::rooms::Layout>, Option<String>, Vec<u8>);
 
 /// The rating a queue pairs by: the Ranked rating of the ticket's game in Ranked, the hidden
 /// Unranked one in Unranked.
@@ -2236,14 +2249,18 @@ impl Engine {
 
     /// An online connection's build's places on its screens (games.json `layout`, for its
     /// `hello-resp`); none for P+'s art and for a connection that is not online.
-    /// The connection's build's layout and its id ([`HelloResp::layout`], [`HelloResp::game`]).
-    fn layout_of(&self, conn: ConnId) -> (Option<common::rooms::Layout>, Option<String>) {
+    /// The connection's build's layout, its id and its banned characters ([`BuildOfConn`]).
+    fn layout_of(&self, conn: ConnId) -> BuildOfConn {
         match self.conns.get(&conn) {
-            Some(Conn { state: State::Online(o), .. }) => (
-                self.cfg.games.get(&o.client.game).layout.clone(),
-                (!o.client.game.is_empty()).then(|| o.client.game.clone()),
-            ),
-            _ => (None, None),
+            Some(Conn { state: State::Online(o), .. }) => {
+                let g = self.cfg.games.get(&o.client.game);
+                (
+                    g.layout.clone(),
+                    (!o.client.game.is_empty()).then(|| o.client.game.clone()),
+                    g.banned_characters.clone(),
+                )
+            }
+            _ => (None, None, Vec::new()),
         }
     }
 
@@ -2260,6 +2277,7 @@ impl Engine {
                 game_alive: false,
                 layout: None,
                 game: None,
+                banned_characters: Vec::new(),
             },
         );
         self.finish(out, conn);
@@ -7833,6 +7851,22 @@ mod tests {
         assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.35", 22));
         let rules: common::rules::MatchRules = serde_json::from_value(sent(&out, 3)[0]["rules"].clone()).unwrap();
         assert_eq!(rules, common::rules::MatchRules { auto_l_cancel: true, ..Default::default() });
+    }
+
+    #[test]
+    fn a_builds_hello_resp_names_the_characters_it_does_not_play() {
+        let mut h = Harness::new(EngineConfig { rulesets: Rulesets::load(None).unwrap(), ..Default::default() });
+        let (a, b) = (user("AA#1", "alice"), user("BB#1", "bob"));
+        h.add(&a);
+        h.add(&b);
+        h.connect(1, 1);
+        h.connect(2, 2);
+        // REX's Metal Mario (games.json `bannedCharacters`); Cobalt bans nothing more.
+        let out = h.hello_of(1, &a, "rex_:747b3fc31200c2aea36293fa91b2c657");
+        assert_eq!(sent(&out, 1)[0]["game"], json!("rex-0.5"));
+        assert_eq!(sent(&out, 1)[0]["bannedCharacters"], json!([161]));
+        let out = h.hello_of(2, &b, COBALT);
+        assert!(sent(&out, 2)[0].get("bannedCharacters").is_none());
     }
 
     #[test]

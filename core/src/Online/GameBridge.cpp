@@ -117,6 +117,9 @@ constexpr u32 BUILD_SEQ = 0x00, BUILD_CHAR_KINDS = 0x04, BUILD_STAGE_KINDS = 0x2
 // The build's profile (the plugin's build.h Build::profileWord), from a BUILD of 0x4C bytes or
 // more: what the game has of P+'s codes and what the plugin's contract misses.
 constexpr u32 BUILD_PROFILE = 0x48;
+// What this build does not play online (GameBuild::GetBannedKinds, from mm), written by Dolphin
+// into a BUILD of 0x6C bytes or more (2026-12-09): a bit per gmCharacterKind, as charKinds.
+constexpr u32 BUILD_BANNED_KINDS = 0x4C;
 constexpr u32 BUILD_MIN_SIZE = BUILD_CHAR_KINDS + Gprb::PeerData::BUILD_CHAR_KINDS_SIZE;
 // The File Patch Code's path of the build's folder on the SD card (P+ and its mods).
 constexpr u32 FILE_PATCH_PATH = 0x80406920, FILE_PATCH_PATH_MAX = 48;
@@ -441,6 +444,7 @@ std::mutex s_mutex;
 std::optional<Located> s_located;
 // CPU thread: BUILD's counter as last taken (0: the game's list is not in use).
 u32 s_build_seq = 0;
+u32 s_banned_serial = 0;  // GameBuild's banned kinds serial last written into the plugin's BUILD
 u32 s_layout_serial = 0;  // GameBuild's layout serial last written into the plugin's LAYOUT
 u64 s_frames = 0;
 u64 s_locate_attempts = 0;
@@ -2049,6 +2053,28 @@ void PutLayout(const Core::CPUThreadGuard& guard, const Located& loc)
   s_layout_serial = serial;
 }
 
+// The build's banned characters into the plugin's BUILD (one of 0x6C bytes or more), on the menus
+// (as LAYOUT): the plugin's character select plays the slot's own character for such an L-load,
+// and its list of what it locks in (charKinds, which Dolphin's own checks take) leaves them out.
+void PutBannedKinds(const Core::CPUThreadGuard& guard, const Located& loc)
+{
+  if (loc.build == 0 || loc.build_size < BUILD_BANNED_KINDS + 32)
+    return;
+  u32 serial = 0;
+  const GameBuild::BannedKinds kinds = GameBuild::GetBannedKinds(&serial);
+  if (serial == s_banned_serial)
+    return;
+  const std::string scene = Gprb::CurrentSceneName(Gprb::Guest(guard.GetSystem().GetMemory()));
+  if (scene != "muMenuMain" && scene != "scSelctCharacter" && scene != "scSelStage")
+    return;
+  for (u32 i = 0; i < kinds.size(); i += 4)
+  {
+    const u32 word = (u32{kinds[i]} << 24) | (u32{kinds[i + 1]} << 16) | (u32{kinds[i + 2]} << 8) | kinds[i + 3];
+    W32(guard, word, loc.build + BUILD_BANNED_KINDS + i);
+  }
+  s_banned_serial = serial;
+}
+
 // LOCAL's Direct invite bytes. The code is Rooms' canonical one (NormalizeConnectCode: 2-4
 // letters, '#', 1-9999); it is checked again here, and anything else leaves the bytes zero (the
 // counter still moves, so the game goes to a plain Direct CSS). The launcher's Play unranked /
@@ -2657,6 +2683,7 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   PutAspect(local);
   PutCodes(local, true);
   PutLayout(guard, loc);
+  PutBannedKinds(guard, loc);
   if (local.size() >= L_READY_PORTS + 1)
   {
     local[L_READY_SECONDS] = lobby.twos ? lobby.ready_seconds : 0;
@@ -3048,6 +3075,7 @@ void ForgetBuild()
 {
   s_build_seq = 0;
   s_layout_serial = 0;  // (another game's block: its LAYOUT is written again)
+  s_banned_serial = 0;  // (and its BUILD's banned kinds)
   Gprb::PeerData::ClearBuildCharKinds();
   Gprb::PeerData::ClearBuildStageKinds();
 }

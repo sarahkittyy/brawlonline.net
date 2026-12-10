@@ -141,6 +141,28 @@ GameBuild::Layout ParseLayout(const picojson::object& o)
   return layout;
 }
 
+// hello-resp's `bannedCharacters` (mm's games table): gmCharacterKinds 0-0xFE as bits; anything
+// else in the list is skipped.
+GameBuild::BannedKinds ParseBannedKinds(const picojson::object& o)
+{
+  GameBuild::BannedKinds bits{};
+  const picojson::value* v = Find(o, "bannedCharacters");
+  if (!v || !v->is<picojson::array>())
+    return bits;
+  for (const picojson::value& k : v->get<picojson::array>())
+  {
+    if (!k.is<double>())
+      continue;
+    const double d = k.get<double>();
+    if (d >= 0 && d < 0xFF && d == std::floor(d))
+    {
+      const u32 kind = static_cast<u32>(d);
+      bits[kind >> 3] |= static_cast<u8>(1u << (kind & 7));
+    }
+  }
+  return bits;
+}
+
 std::optional<Player> ParsePlayer(const picojson::object& o, std::string* why)
 {
   Player p;
@@ -686,6 +708,7 @@ Message Parse(const std::string& packet)
     m.latest_version = Str(o, "latestVersion", 32).value_or("");
     m.game_alive = Bool(o, "gameAlive").value_or(false);
     m.layout = ParseLayout(o);
+    m.banned_kinds = ParseBannedKinds(o);
     // mm's id of the build, for its Ranked rank (accounts' `/user/{uid}?game=`): its form only,
     // lowercase letters, digits, '.' and '-'.
     m.game = Str(o, "game", 40).value_or("");

@@ -637,6 +637,117 @@ def test_mod_picks_come_back_after_matches(backend: OnlineBackend,
     assert after.placed and after.character == css, (hex(after.character), hex(css))
 
 
+# REX's and Raturdays' L-loads (BrawlEx sub-slots, the card's Source/P+EX/SlotEx.asm): L on the
+# character select steps the panel (muSelCharPlayerArea+0x1F0) through its slot's sub-slots. The
+# slots and the sub-slots' CSS ids as both builds have them; a sub-slot's kind is its CSS id.
+AREA_SUB = 0x1F0
+L_TAP = [{"buttons": ["L"], "l": 255, "hold": 4}, {"hold": 10}]
+# name, slot, its L-load: Ganondorf's other Ganondorf, Lucas's other Lucas, Super Sonic (banned on
+# every build), Metal Mario (banned on REX by mm's games table; Raturdays plays its rebalanced one).
+L_LOADS = (("ganondorf", 0x14, 0xA4), ("lucas", 0x19, 0xA8), ("sonic", 0x27, 0x8A), ("mario", 0x00, 0xA1))
+
+
+def _l_load_game() -> str:
+    """mm's id of the template's build, for a build with L-loads (else the test is skipped)."""
+    import mod_adapt
+    # By the build's key: REX and Raturdays share their card folder (rex_).
+    key = mod_adapt._game_key() if mod_adapt.active() else None
+    games = json.loads((ROOT / "server" / "config" / "games.json").read_text())["games"]
+    gid = next((g["id"] for g in games if key and key.split(":")[-1] in g.get("codes", [])), "")
+    if not gid.startswith("rex"):
+        pytest.skip("REX's and Raturdays' L-loads")
+    return gid
+
+
+def _banned_kinds(g: Game, blk: Any) -> list[int]:
+    """BUILD's bannedKinds (ppom.h, +0x4C, which Dolphin writes from mm's hello-resp)."""
+    off, size = struct.unpack(">HH", g.c.read_mem(blk.addr + 0x18, 4))
+    assert size >= 0x6C, hex(size)
+    d = g.c.read_mem(blk.addr + off + 0x4C, 32)
+    return [k for k in range(0x100) if d[k >> 3] & (1 << (k & 7))]
+
+
+def _l_load(g: Game, slot: int) -> None:
+    """The panel on `slot`, stepped to its first L-load."""
+    B.css_pick_character(g.c, 0, slot)
+    g.steps("wait 10")
+    g.c.pad_script(0, L_TAP)
+    g.steps("wait 30")
+    assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + AREA_SUB)) == (slot, 1)
+
+
+@pytest.mark.mods_only
+def test_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                          gpu_backend: str) -> None:
+    """Bug report #546: no L-load was played online in REX (the lock-in took the slot, whatever L
+    picked). On the Unranked CSS an L-load locks in as itself, unless it is a banned form: Super
+    Sonic locks in as Sonic, and Metal Mario as Mario on REX alone. The game's list of what it
+    locks in (BUILD, which Dolphin's checks of the other machine take) has them likewise."""
+    gid = _l_load_game()
+    metal_banned = gid == "rex-0.5"
+    u = backend.create_user("lara", "LARA")
+    g = _boot(dolphin, "lload", backend, u, gpu_backend, "l-loads", "record")
+    _shots(f"l-loads-{gid}", g)
+    g.to_main_menu()
+    g.to_online_page()
+    g.to_css("unranked")
+    blk = ppom.find_block(g.c)
+    _wait(lambda: _banned_kinds(g, blk) == ([0xA1] if metal_banned else []), 10, "the build's banned kinds")
+    _wait(lambda: (0xA1 in ppom.read_build(g.c, blk)["char_kinds"]) != metal_banned, 5, "published kinds")
+    kinds = ppom.read_build(g.c, blk)["char_kinds"]
+    assert 0x8A not in kinds and 0x2C not in kinds and {0xA4, 0xA8} <= set(kinds), kinds
+    for name, slot, alt in L_LOADS:
+        _l_load(g, slot)
+        g.shot(f"{name}-l-load")
+        played = not (alt == 0x8A or (alt == 0xA1 and metal_banned))
+        n = g.finds()
+        B.tap(g.c, 0, ["START"])
+        _wait(lambda: g.finds() > n, 10, f"{name}: FIND_OPPONENT")
+        g.steps("wait 20")
+        lock = ppom.read_local(g.c, blk)["lock"]
+        want = (alt, alt) if played else (slot, B.CHAR_KIND[name])
+        assert lock["ready"] and (lock["css"], lock["char_kind"]) == want, (name, lock)
+        # (the search's waiting room: START held cancels it, back to the CSS)
+        _wait(lambda: g.scene() == "scMelee", 30, f"{name}: the waiting room")
+        g.steps("wait 60")
+        for _ in range(4):
+            g.steps("tap START 45", "wait 60")
+            if g.scene() != "scMelee":
+                break
+        _wait(lambda: g.scene() == "scSelctCharacter" and g.c.mm_status()["state"] == "idle", 30,
+              f"{name}: the search cancelled")
+        g.steps("wait 30")
+
+
+@pytest.mark.mods_only
+@pytest.mark.slow
+def test_l_loads_play_and_come_back_after_the_match(backend: OnlineBackend,
+                                                    dolphin: Callable[..., DolphinInstance],
+                                                    gpu_backend: str) -> None:
+    """A Direct game of two L-loads (Ganondorf's and Lucas's) plays them on both machines, in sync,
+    and after it each CSS is back on the player's L-load."""
+    _l_load_game()
+    a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "l-loads-match", ("lena", "milo"),
+                                       on_css=(lambda g: _l_load(g, 0x14), lambda g: _l_load(g, 0x19)))
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
+                    "the match to run on both")
+    a.steps("wait 120")
+    for g in (a, b):
+        _shots("l-loads-match", g)
+        setup = B.read_match_setup(g.c.read_mem)
+        assert sorted(p.character for p in setup.players if p.present) == [0xA4, 0xA8]
+        g.shot("01-match")
+    online_set.play_game([a, b], 1)
+    online_set.wait(lambda: all(online_set.scene(g.c) == online_set.CSS for g in (a, b)), 120,
+                    "both back on the CSS")
+    a.steps("wait 90")
+    for g, slot in ((a, 0x14), (b, 0x19)):
+        g.shot("02-back-on-the-css")
+        assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + AREA_SUB)) == (slot, 1), g.name
+    online_set.lock_in_next([a, b], 2, random_stage=True)
+    assert online_set.local(a.c)["lock"]["css"] == 0xA4 and online_set.local(b.c)["lock"]["css"] == 0xA8
+
+
 def test_hold_shield_forms_lock_in_as_bowser_and_wario(backend: OnlineBackend,
                                                        dolphin: Callable[..., DolphinInstance],
                                                        gpu_backend: str) -> None:

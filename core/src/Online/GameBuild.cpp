@@ -33,6 +33,8 @@ std::chrono::steady_clock::time_point s_booted_at;
 // connection outlives one, and a boot of another build says `hello` again.
 Layout s_layout;       // (under s_mutex)
 u32 s_layout_serial = 1;
+BannedKinds s_banned{};  // (under s_mutex)
+u32 s_banned_serial = 1;
 
 // A codeset is about 100 KB; a boot file (a launcher .dol) about 350 KB.
 constexpr u64 MAX_CODESET = 4u << 20;
@@ -136,6 +138,23 @@ Layout GetLayout(u32* serial)
   std::lock_guard lk(s_mutex);
   *serial = s_layout_serial;
   return s_layout;
+}
+
+void SetBannedKinds(const BannedKinds& kinds)
+{
+  std::lock_guard lk(s_mutex);
+  if (kinds == s_banned)
+    return;
+  s_banned = kinds;
+  if (++s_banned_serial == 0)
+    s_banned_serial = 1;
+}
+
+BannedKinds GetBannedKinds(u32* serial)
+{
+  std::lock_guard lk(s_mutex);
+  *serial = s_banned_serial;
+  return s_banned;
 }
 
 bool ReadyForHello(bool no_plugin, int wait_seconds)

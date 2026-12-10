@@ -254,6 +254,8 @@ struct Message
                                // games table; Online/GameBuild.h), `set` 0 from an mm with none
   std::string game;            // HelloResp: mm's id of the build (`game`), "" for P+ (and an
                                // mm before it, or an id that is not one)
+  GameBuild::BannedKinds banned_kinds{};  // HelloResp: `bannedCharacters` as bits (GameBuild.h);
+                                          // none from an mm without it
   std::string op;          // RoomError
   std::string code;        // RoomLeft / RoomStart
   std::string reason;      // RoomLeft

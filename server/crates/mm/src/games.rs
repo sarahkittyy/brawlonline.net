@@ -35,6 +35,7 @@
 //!   within them). Its single games draw their random stages from the casual list (its Unranked
 //!   stages), as Unranked and Direct do (`rooms::RoomBook::random_stages`).
 //! - `layout`: where the game code's own things go on a build whose menu art is not P+'s.
+//! - `bannedCharacters`: characters its online games do not play (REX's Metal Mario).
 //! - `ownLauncher`: for the launcher, which reads this table too.
 //! - `retired`: an older release, kept so its replays are known (with `catalogRelease`, the
 //!   catalog's release the launcher gets for them); mm plays it no more.
@@ -94,6 +95,14 @@ pub struct Game {
     /// the game; a build with none has P+'s.
     #[serde(default)]
     pub layout: Option<Layout>,
+    /// Characters (`gmCharacterKind`s) the build's online games do not play, past the forms the
+    /// game code refuses on every build (Giga Bowser, Wario-Man and BrawlEx's Super, Mega and Giant
+    /// forms: its `Build::bannedForm`). REX's Metal Mario (kind 0xA1, an L-load of Mario) is one;
+    /// REX Raturdays, whose Metal Mario was rebalanced, plays it. It goes to the build's Dolphin in
+    /// `hello-resp` (`bannedCharacters`), which passes it on to the game: its character select
+    /// plays the slot's own character for such an L-load, and refuses one from another machine.
+    #[serde(default)]
+    pub banned_characters: Vec<u8>,
     /// The launcher's (`launcher/src/dolphin/mods/plus_family.ts`, which reads this table): the
     /// build boots its own launcher file instead of P+'s Netplay Launcher. mm does not use it.
     #[serde(default)]
@@ -189,6 +198,10 @@ impl Games {
                 anyhow::ensure!(MODE_NAMES.contains(&m.as_str()), "{}: unknown mode {m:?}", g.id);
             }
             anyhow::ensure!(g.layout.as_ref().map_or(true, Layout::is_sane), "{}: a layout number out of range", g.id);
+            let mut banned = HashSet::new();
+            for &k in &g.banned_characters {
+                anyhow::ensure!(k != 0xFF && banned.insert(k), "{}: banned character {k} invalid or listed twice", g.id);
+            }
             Rulesets { modes: g.rulesets.clone() }.validate().map_err(|e| anyhow::anyhow!("{}: {e}", g.id))?;
             let mut seen = HashSet::new();
             for &s in g.starters.iter().chain(&g.counterpicks) {
@@ -381,6 +394,10 @@ mod tests {
         assert_eq!(g.resolve("rex_:747b3fc31200c2aea36293fa91b2c657").unwrap().id, "rex-0.5");
         assert_eq!(g.resolve("rex_:2ca73eed0dbd9a83044d040a74bede71").unwrap().id, "rex-0.5");
         assert_eq!(g.get("rex-0.5").name, "REX 0.5");
+        // REX bans its Metal Mario (an L-load, 0xA1) online; Raturdays plays its rebalanced one, and
+        // the others ban nothing past the game code's own forms.
+        assert_eq!(g.get("rex-0.5").banned_characters, vec![0xA1]);
+        assert!(g.get("rex-raturdays-1.2.0").banned_characters.is_empty() && g.get("cobalt-1.35").banned_characters.is_empty());
         // P+Ex's hash under Cobalt's folder is not Cobalt.
         assert!(g.resolve("Cobalt:812d2df3a26681ce57c335c54e675a8a").is_err());
         assert_eq!(g.resolve("nonsense"), Err(UnknownGame("nonsense".into())));
@@ -425,6 +442,7 @@ mod tests {
         };
         assert!(bad(r#"{"sssLine": [1, 2, 3, 4]}"#) && bad(r#"{"cardPlates": [1, 2, 1e9]}"#) && bad(r#"{"row": 1}"#));
         assert!(bad(r#"{"sssCards": [1, 2, 3, 4]}"#) && !bad(r#"{"sssCards": [-36.7, -6, 37, -6, 0.52]}"#));
+        assert!(bad(r#"{"sssHint": [27, 16]}"#) && bad(r#"{"sssHint": [27, 16, 0]}"#) && !bad(r#"{"sssHint": [27, 16, 2.5]}"#));
         assert!(bad(r#"{"cssText": [300, 0, 0, 1, 0]}"#) && !bad(r#"{"cssText": [0, 0, 0, 1, 0.5]}"#));
         assert!(bad(r#"{"hazards": [2]}"#) && bad(r#"{"hazards": [0.5]}"#) && !bad(r#"{"hazards": [1]}"#));
         assert!(!bad(r#"{"cardPlates": [1, 2, 3]}"#));
@@ -442,7 +460,6 @@ mod tests {
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
             for game in [pplus, pex, cobalt, rex, g.get("vbrawl-v4")] {
                 let off = mode == Mode::Ranked && game.id == "pex-1.8";
-        assert!(bad(r#"{"sssHint": [27, 16]}"#) && bad(r#"{"sssHint": [27, 16, 0]}"#) && !bad(r#"{"sssHint": [27, 16, 2.5]}"#));
                 assert_eq!(g.plays(game, mode), !off, "{} {mode:?}", game.id);
             }
         }

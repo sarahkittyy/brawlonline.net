@@ -926,7 +926,8 @@ namespace PPOM {
     // Named by the header's buildOff / buildSize, which were reserved: no version change, and no
     // size or offset of the other sections changed. stageKinds came later (2026-11-16, REX's
     // stage kinds reach 0x8A): Dolphin reads it only from a BUILD of 0x48 bytes or more, and
-    // checks stages by its own range without it.
+    // checks stages by its own range without it. bannedKinds (2026-12-09) is Dolphin's, at the end:
+    // an older core writes none, and a core writes it only into a BUILD that has it.
     struct Build {
         u32 seq;              // bumped after each write, never 0 once written
         u8 charKinds[32];     // bit (kind & 7) of byte (kind >> 3): a gmCharacterKind the character
@@ -939,7 +940,10 @@ namespace PPOM {
         u32 profile;          // +0x48, Build::profile (build.h): what the build has of P+'s
                               // codes and what the contract misses (bits 8-15; 0: it plays
                               // online). Dolphin reads it from a BUILD of 0x4C bytes or more.
-    };                        // 0x4C
+        u8 bannedKinds[32];   // +0x4C, Dolphin-written, same bits: what this build does not play
+                              // online past Build::bannedForm's own (mm's games table,
+                              // `bannedCharacters`: REX's Metal Mario); all 0 until Dolphin writes
+    };                        // 0x6C
 
     // LAYOUT (2026-11-16): where the plugin's own things go on this build's screens (layout.h).
     // The plugin puts P+'s places there when it is loaded; for a build whose menu art is not

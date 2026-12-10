@@ -437,7 +437,21 @@ namespace OnlineMenu {
         return (c >= 0 && c < Build::CSS_IDS && c != Build::CSS_NONE) ? c : -1;
     }
 
-    static int selectedChar() { return placedChar(playerArea()); }
+    // REX's and Raturdays' L-loads (Build::subSlotCss): L on the character select steps the panel
+    // through its slot's sub-slots (Metal Mario on Mario, Dark Pit on Pit...), +0x1F0, and the game
+    // plays that one. A placed coin's character is the sub-slot's own CSS id, unless that is a
+    // banned form (Super Sonic, Giga Bowser...: Build::bannedForm), which is played as the slot's
+    // own character, as P+'s hold-shield forms are (bug report #546: no L-load was ever played
+    // online, the lock-in took the slot).
+    static int placedForm(const u8* area)
+    {
+        int css = placedChar(area);
+        if (css < 0) return css;
+        int form = Build::subSlotCss(css, *(const int*)(area + 0x1F0));
+        return form != css && Build::playableCharKind(Build::charKindOf(form)) ? form : css;
+    }
+
+    static int selectedChar() { return placedForm(playerArea()); }
 
     // P+'s "Hold Z for AltZ Characters, R/C for AltR Characters" (LegacyTE/AltCostume.asm, hook
     // 0x8068478C) reads the buttons of the player's controller when its CSS is left: Z AltZ, else R
@@ -1257,7 +1271,7 @@ namespace OnlineMenu {
     {
         int pad = panelPad(area);
         if (pad < 0 || nobodyPlaysHere()) return;
-        int css = placedChar(area);
+        int css = placedForm(area);
         if (css < 0) {
             s_coinAlt[slot] = 0;
             return;
@@ -1347,8 +1361,14 @@ namespace OnlineMenu {
             coin = 0x28;
             return;
         }
-        // A restricted roster can omit a previous choice. Shield forms share their base icon.
+        // A restricted roster can omit a previous choice. Shield forms share their base icon, and
+        // so do L-loads (the panel's initCharKind, which REX's SlotEx hooks, puts a sub-slot's CSS
+        // id back as its slot with that sub-slot, as the game's own way back from a match does).
         int icon = pick.css == 0x37 ? 0x10 : plainCss(pick.css);
+        if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon)) {
+            const int subBase = Build::subSlotBase(icon, NULL);
+            if (subBase >= 0) icon = subBase;
+        }
         if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon)) {
             coin = Build::CSS_NONE;
             return;
@@ -4271,9 +4291,14 @@ namespace OnlineMenu {
             // Neither L nor R switches anything with the hand on the player box: there they step
             // the player's colour (P+'s slot colours, 2026-10-20), and a host changing colour went
             // through FFA / TEAMS and Public / Private with it (a player's report, 2026-10-21).
+            // Nor does L on a build whose L steps the panel's character to its L-loads (REX,
+            // Raturdays: placedForm) while the panel's character has some: a host stepping Mario
+            // to Metal Mario would make the room private too. ITEM with A still switches it.
             bool teamsSwitch = false;
             const bool colourBox = RoomCss::handOnMyPlayerBox();
-            bool publicSwitch = (pressed & BTN_L) && !colourBox;
+            u8* area = playerArea();
+            const bool lLoad = area && Build::hasSubSlots(*(const int*)(area + 0x1B8));
+            bool publicSwitch = (pressed & BTN_L) && !colourBox && !lLoad;
             if ((pressed & BTN_R) && host && waiting && !colourBox) s.roomRHeld = true;
             if (s.roomRHeld && (pressed & BTN_START)) s.roomRHeld = false;
             if (s.roomRHeld && !(held & BTN_R) && !(pressed & BTN_R)) {

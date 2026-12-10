@@ -81,9 +81,80 @@ namespace Build {
         return second;
     }
 
+    // P+Ex's kinds of the banned BrawlEx forms (build.h), as REX's and Raturdays' slots have them
+    // (each L-load slot's fighter is its own CSS id there; the CosmeticConfig names them): Giga
+    // Dry Bowser, Super Sonic, Super Shadow, Brawl Meta Knight, Giant D.K., Mega Lucario, Mega
+    // Charizard X, Mega Mewtwo Y, Giant Jigglypuff. None is on any build's roster as a slot of its
+    // own; the rest of those builds' L-loads (Metal Mario, Suitless Samus, Dark Pit...) are played.
+    static const u8 BANNED_EX_FORMS[] = {0x99, 0x8A, 0xBD, 0x9B, 0xA6, 0xA3, 0x94, 0x9F, 0x9C};
+
+    bool bannedForm(int kind)
+    {
+        if (kind < 0 || kind > 0xFF) return false;
+        if (kind == KIND_GIGA_BOWSER || kind == KIND_WARIOMAN) return true;
+        if (PPOM::g_block.build.bannedKinds[kind >> 3] & (1 << (kind & 7))) return true;
+        for (u32 i = 0; i < sizeof(BANNED_EX_FORMS); i++) {
+            if (kind == BANNED_EX_FORMS[i]) return true;
+        }
+        return false;
+    }
+
+    // ---- BrawlEx's sub-slots (build.h) ------------------------------------------------------------
+    // SlotEx.asm ("SlotsEX Rewrite", REX's v1.0.3 L-Load variant, Cobalt's v1.1.1) hooks
+    // exchangePoke3ToGmCharKind (0x806948C4, in sora_menu_sel_character.rel) and keeps its table's
+    // address in the function's next word (".BA -> $806948C8"): a u32 per CSS slot, its four bytes
+    // the slot and its sub-slots 1-3, 0xFF none (REX 242 entries, Cobalt 128). Its L hook
+    // (buttonProc, 0x80689B28) steps the panel's +0x1F0 through them; the game's own conversions
+    // (exchangeCharKindDetail, sendSystemCharKind) play the sub-slot. Only an entry whose first byte
+    // is its own slot is one (the table's length is the codeset's: an entry past it is never
+    // that); Cobalt's one (the alloys' slot 0x38) is on no roster of Cobalt's.
+    static const u32 SUBSLOT_HOOK = 0x806948C4, SUBSLOT_TABLE = 0x806948C8;
+    static u32 s_subSlots = 0;
+
+    static const u8* subSlotEntry(int css)
+    {
+        if (!s_subSlots && Online::inScene("scSelctCharacter")) {
+            u32 op = *(const u32*)SUBSLOT_HOOK, t = *(const u32*)SUBSLOT_TABLE;
+            if ((op >> 26) == 18 && (t & 3) == 0 && t >= 0x80000000 && t < 0x81800000) s_subSlots = t;
+        }
+        if (!s_subSlots || !realSlot(css)) return NULL;
+        const u8* e = (const u8*)(s_subSlots + 4 * css);
+        return e[0] == css ? e : NULL;
+    }
+
+    int subSlotCss(int css, int sub)
+    {
+        const u8* e = subSlotEntry(css);
+        if (!e || sub < 1 || sub > 3) return css;
+        return e[sub] != 0xFF && realSlot(e[sub]) ? e[sub] : css;
+    }
+
+    bool hasSubSlots(int css)
+    {
+        for (int sub = 1; sub <= 3; sub++) {
+            if (subSlotCss(css, sub) != css) return true;
+        }
+        return false;
+    }
+
+    int subSlotBase(int css, int* sub)
+    {
+        if (!realSlot(css)) return -1;
+        for (int base = 0; base < slotCount(); base++) {
+            if (base == css) continue;
+            for (int k = 1; k <= 3; k++) {
+                if (subSlotCss(base, k) == css) {
+                    if (sub) *sub = k;
+                    return base;
+                }
+            }
+        }
+        return -1;
+    }
+
     bool playableCharKind(int kind)
     {
-        if (kind < 0 || kind > 0xFF || kind == KIND_GIGA_BOWSER || kind == KIND_WARIOMAN) return false;
+        if (kind < 0 || kind > 0xFF || bannedForm(kind)) return false;
         // A build whose slot table this cannot find (another patch at 0x800AF708): P+ v3.2's
         // roster, which is also what Dolphin checks by when the game published none (publish).
         if (!slotTable()) return kind <= 0x11 || (kind >= 0x13 && kind <= 0x2B) || kind == 0x32 || kind == 0x33 || kind == 0x35;
@@ -204,7 +275,7 @@ namespace Build {
             const u8* e = (const u8*)(t + css * 0x10);
             for (int k = 0; k < 2; k++) {
                 u8 kind = e[k];
-                if (kind == 0xFF || kind == KIND_GIGA_BOWSER || kind == KIND_WARIOMAN) continue;
+                if (kind == 0xFF || bannedForm(kind)) continue;
                 kinds[kind >> 3] |= (u8)(1 << (kind & 7));
             }
         }
