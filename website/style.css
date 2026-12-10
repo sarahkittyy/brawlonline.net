@@ -32,7 +32,7 @@
   box-sizing: border-box;
 }
 
-/* Elements styled with a display (the top 10 and its hint) stay hidden while [hidden]. */
+/* Elements styled with a display (the leaderboard and its hint) stay hidden while [hidden]. */
 [hidden] {
   display: none !important;
 }
@@ -575,16 +575,20 @@ summary:focus-visible {
   height: 24px;
 }
 
-/* ---- Ranked top 10 ------------------------------------------------------------
+/* ---- Ranked leaderboard -------------------------------------------------------
    Wide screens: a small panel tucked into the top right corner, never wider than the space beside the
    centre column. Phones and narrow or short windows: a second full-screen page under the first, with
-   scroll snap between the two and a hint at the bottom of the first ("P+ top 10" and a chevron). */
+   scroll snap between the two and a hint at the bottom of the first ("P+ leaderboard" and a chevron).
+   The rows scroll inside the card (.top-scroll), ten rows tall as the top 10 was, under a header that
+   stays put; script.js loads more as the list nears its end. */
 .top {
   position: relative;
   z-index: 2;
 }
 
 .top-card {
+  display: flex;
+  flex-direction: column;
   padding: 18px 24px 14px;
   border: 1px solid rgba(241, 241, 244, 0.12);
   border-top: 3px solid var(--pm-mid);
@@ -593,13 +597,198 @@ summary:focus-visible {
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
 }
 
+/* The rows' scroll area: --top-row is one row with its badge, --top-thead the header row. */
+.top-scroll {
+  --top-row: calc(3.4em + 1px);
+  --top-thead: 2.2em;
+  min-height: 0;
+  max-height: calc(var(--top-thead) + 10 * var(--top-row));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* The browser's own scroll bar is hidden: Windows 11 and macOS draw it only while scrolling. script.js
+   draws one in the card's right padding instead (.top-bar), always visible and draggable; the wheel,
+   touch and keys still scroll .top-scroll itself. */
+.top-scroll {
+  scrollbar-width: none;
+}
+
+.top-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.top-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.top-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -12px;
+  width: 9px;
+  touch-action: none;
+  cursor: default;
+}
+
+.top-thumb {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  width: 5px;
+  min-height: 24px;
+  border-radius: 3px;
+  background: rgba(241, 241, 244, 0.24);
+  transition: background 0.15s, width 0.15s, left 0.15s;
+}
+
+.top-bar:hover .top-thumb,
+.top-bar.drag .top-thumb {
+  left: 1px;
+  width: 7px;
+  background: rgba(241, 241, 244, 0.42);
+}
+
+.top thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #141419;
+}
+
+/* Under the rows: a spinner while a page loads, or a line (no matches, the server's wait). */
+.top-status {
+  margin: 0;
+  padding: 0.9em 0.5em 0.5em;
+  text-align: center;
+  font-size: 0.87em;
+  color: var(--dim);
+}
+
+.top-status.busy::before {
+  content: "";
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  border: 2px solid rgba(241, 241, 244, 0.18);
+  border-top-color: var(--pm-hi);
+  border-radius: 50%;
+  animation: top-spin 0.8s linear infinite;
+}
+
+@keyframes top-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* The magnifier in the card's top right corner; open, the box covers the title. */
+.top-search {
+  position: absolute;
+  top: -0.3em;
+  right: -0.35em;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 2.1em;
+  height: 2.1em;
+  transition: width 0.18s ease;
+}
+
+.top-search.open {
+  width: calc(100% + 0.35em);
+}
+
+.top-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  opacity: 0;
+  font: inherit;
+  font-size: 0.95em;
+  color: var(--fg);
+  background: #1c1c22;
+  outline: none;
+  transition: opacity 0.12s;
+}
+
+.top-search.open input {
+  margin-right: 0.25em;
+  padding: 0 0.7em;
+  border: 1px solid rgba(241, 241, 244, 0.18);
+  opacity: 1;
+}
+
+.top-search.open input:focus {
+  border-color: var(--pm-mid);
+}
+
+.top-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.top-search-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.1em;
+  height: 2.1em;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--dim);
+  background: none;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.top-search-btn:hover,
+.top-search-btn:focus-visible {
+  color: var(--fg);
+  background: rgba(241, 241, 244, 0.08);
+  outline: none;
+}
+
+.top-search-btn svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.top-search-btn .i-close,
+.top-search.open .i-search {
+  display: none;
+}
+
+.top-search.open .i-close {
+  display: block;
+}
+
+.top.searching h2 {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-search {
+    transition: none;
+  }
+}
+
 .top-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 12px;
   margin-bottom: 8px;
+  padding-right: 2.4em;
 }
 
 .top h2 {
@@ -754,7 +943,7 @@ summary:focus-visible {
   border-radius: 0.4em;
 }
 
-/* "P+ top 10 v" at the bottom of the first screen, "^ Back up" at the top of the second. */
+/* "P+ leaderboard v" at the bottom of the first screen, "^ Back up" at the top of the second. */
 .swipe {
   display: flex;
   flex-direction: column;
@@ -837,10 +1026,13 @@ summary:focus-visible {
   .top td.code {
     display: none;
   }
-  /* Ten rows of badges have to fit beside the centre column and in the window's height. */
+  /* Ten rows of badges, but never taller than the window has room for. */
   .top-card {
     max-height: calc(100vh - 88px);
-    overflow-y: auto;
+  }
+  .top-scroll {
+    --top-row: calc(2.8em + 1px);
+    --top-thead: 1.8em;
   }
   .top td.name {
     max-width: 0;
@@ -887,6 +1079,12 @@ summary:focus-visible {
   }
   .top-card {
     width: min(560px, 100%);
+    max-height: calc(100vh - 110px);
+    max-height: calc(100svh - 110px);
+  }
+  /* iOS zooms into a text box under 16px. */
+  .top-search input {
+    font-size: 16px;
   }
 }
 

@@ -1,12 +1,12 @@
 # brawlonline.net
 
-The landing page for Brawl Online. It is a static site with no build step, no analytics, no cookies and no external requests (a Content-Security-Policy meta tag in `index.html` enforces `'self'` only). The page shows a logo with the tagline "rollback netplay for the wii" under its bottom right corner, two lines on what it plays (`.lede`: P+ in lobbies or ranked, and every Wii game), six short feature lines (`.features`), one download button for the visitor's OS ("Download for Windows", with the version and size under it), a tiny "download for other operating systems" toggle, and a dim looping gameplay video behind them. The logo and the button sit on green menu-button frames in the style of Project M's menus. The Ranked top 10 sits in the top right corner on wide screens and is a second page under the first on phones (below). "FAQ" and "Credits" buttons at the top left open `<dialog>`s (a third, "Blog", goes to `/blog`) (`#faq` and `#credits` in `index.html`; `/#faq` and `/#credits` open them too, and without JavaScript they show through `:target`); the FAQ ends with the same Credits button. The Credits list the Brawlback contributors and what else the project is built on, the same names as the repository README's Credits and the launcher's Settings > Credits. Discord and GitHub icons sit at the bottom right. Keep all text short.
+The landing page for Brawl Online. It is a static site with no build step, no analytics, no cookies and no external requests (a Content-Security-Policy meta tag in `index.html` enforces `'self'` only). The page shows a logo with the tagline "rollback netplay for the wii" under its bottom right corner, two lines on what it plays (`.lede`: P+ in lobbies or ranked, and every Wii game), six short feature lines (`.features`), one download button for the visitor's OS ("Download for Windows", with the version and size under it), a tiny "download for other operating systems" toggle, and a dim looping gameplay video behind them. The logo and the button sit on green menu-button frames in the style of Project M's menus. The Ranked leaderboard sits in the top right corner on wide screens and is a second page under the first on phones (below). "FAQ" and "Credits" buttons at the top left open `<dialog>`s (a third, "Blog", goes to `/blog`) (`#faq` and `#credits` in `index.html`; `/#faq` and `/#credits` open them too, and without JavaScript they show through `:target`); the FAQ ends with the same Credits button. The Credits list the Brawlback contributors and what else the project is built on, the same names as the repository README's Credits and the launcher's Settings > Credits. Discord and GitHub icons sit at the bottom right. Keep all text short.
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The page. Icons are inline SVG. |
 | `style.css` | All styles, including the menu-button frame (`.plate`). `--video-opacity` sets how dim the video is; the `--pm-*` variables set the frame colours. |
-| `script.js` | The download links (`DOWNLOADS` at the top), OS detection, video start, the FAQ and Credits dialogs and the Ranked top 10. |
+| `script.js` | The download links (`DOWNLOADS` at the top), OS detection, video start, the FAQ and Credits dialogs and the Ranked leaderboard. |
 | `assets/fonts/` | The wordmark font (Barlow Condensed Black Italic, OFL) and its licence. |
 | `assets/bg.webm`, `assets/bg.mp4`, `assets/bg-poster.jpg` | Background video and its still frame. **Not present yet.** |
 | `r/index.html`, `r/ruleset.js`, `r/ruleset.css` | The ruleset page, `brawlonline.net/r/<code>` (below). |
@@ -81,14 +81,28 @@ The script picks the visitor's OS (Windows, macOS, Linux, Linux on arm64; the St
 
 The launcher's own update feed (electron-updater, `generic` provider) is `https://brawlonline.net/updates/launcher` (`launcher/src/common/product.ts`). The download links can point at the installers there once releases are published, or at a stable copy under `/downloads/`.
 
-## The Ranked top 10
+## The Ranked leaderboard
 
-`setupTop10()` in `script.js` reads `GET /v1/ranked/leaderboard?limit=10` from the accounts API (same origin, so `connect-src 'self'` covers it; public, limited to 30 requests a minute per IP) and fills `#top10` with each player's position, name, connect code and rating (one decimal, as the launcher shows it; no win/loss record). Everything from the server goes in as text. Until it has loaded, and for good if it can't be read or nobody is rated yet, the section and its hint stay `hidden` and the page looks as it did without it.
+`setupLeaderboard()` in `script.js` fills `#top10` (the id kept for old `/#top10` links) with the whole P+ Ranked leaderboard from `GET /v1/ranked/leaderboard` (accounts, same origin, so `connect-src 'self'` covers it): each player's position, rank badge, name (a link to their profile), connect code and rating (one decimal, as the launcher shows it; no win/loss record). Everything from the server goes in as text. Until the first page has loaded, and for good if it can't be read or nobody is rated yet, the section and its hint stay `hidden` and the page looks as it did without it.
 
-Where it goes depends on the window (`style.css`, "Ranked top 10"):
+The card looks as the old top 10 did: the title ("BrawlOnline P+ Ranked"), the number of ranked players, and the table, ten rows tall (`.top-scroll`'s `max-height`, `--top-row` and `--top-thead` per layout). The rows scroll inside it under a header that stays put. The scroll bar is drawn by the script (`.top-bar`, always visible, draggable, a press on the track scrolls a screenful), because Windows 11 and macOS hide the browsers' own bars until something scrolls; the wheel, touch and keys scroll the list itself.
+
+A magnifier at the card's top right opens a search box over the title (the launcher's "Search by name or code"). It keeps the players whose name or connect code holds the text (the server's `q`, case-insensitive), each with their position on the whole leaderboard, and pages the same way. The close button, Escape, or leaving the box empty closes it and shows the whole leaderboard again where it was. A search that finds no one shows the launcher's "No ranked player matches ...".
+
+How it keeps the cost down (the constants at the top of the section in `script.js`):
+
+- **Pages on demand.** The first page is 30 rows (enough to fill the card and scroll); the next 50 are asked for only when the list is scrolled within 400 px of its end, one request at a time. The server's pages are keyset pages (`next` is the cursor for `after`), so a deep page costs the database what the first does.
+- **A request budget.** Every request takes a token from a bucket of 10 that refills one every 3 s, so the page alone never sends more than 30 in a minute, the server's limit per IP (`LEADERBOARD_IP_WINDOWS`: 30 a minute, 600 an hour, searches included, shared with the launcher's leaderboard on the same connection). Without a token, the list waits (a spinner under the rows).
+- **Searches wait for typing to pause.** 300 ms after the last key, and at most one a second, as the launcher's search box. A search's rows are kept for a minute (the last ten searches), so typing it again or clearing the box asks for nothing; the whole leaderboard's rows are kept for as long as the page is open.
+- **429 is obeyed.** A "Too many requests" answer holds every request for its `Retry-After` and shows the server's message under the rows until then.
+- **Failures are not retried in a loop.** A failed page is asked for again only on a scroll at least 10 s later.
+
+The server side needed nothing new: the endpoint, its search, cursors and limits are the launcher's (`server/crates/accounts/src/leaderboard.rs`, `server/README.md` "Leaderboard").
+
+Where it goes depends on the window (`style.css`, "Ranked leaderboard"):
 
 - **Wide screens** (at least 1180 x 560): a small panel fixed in the top right corner. Its width is what is left of the right half beside the centre column (about 640 px wide), up to 330 px, and its text scales with the window, so it never covers the logo, the lines or the button. The connect codes are left out there.
-- **Phones, narrow and short windows:** a second full-screen page under the first, with `scroll-snap-type: y mandatory` between the two. A "P+ top 10" hint with a nudging chevron at the bottom of the first page links down to it, and a "Back up" chevron at the top of the second links back. The FAQ link and the corner icons stay on the first page (`position: absolute` there). Under 480 px the connect codes are left out.
+- **Phones, narrow and short windows:** a second full-screen page under the first, with `scroll-snap-type: y mandatory` between the two. A "P+ leaderboard" hint with a nudging chevron at the bottom of the first page links down to it, and a "Back up" chevron at the top of the second links back. The list's scroll stays inside the card (`overscroll-behavior: contain`), so flicking to its end doesn't snap back to the first page. The FAQ link and the corner icons stay on the first page (`position: absolute` there). Under 480 px the connect codes are left out.
 
 ## Search engines and link previews
 
@@ -110,7 +124,7 @@ Preview it with the accounts API behind the same origin (a plain `python -m http
 
 ## Player profiles (`/profile/<code>`)
 
-`brawlonline.net/profile/sond-810` is `SOND#810`'s profile (docs/design/profiles.md). accounts renders the whole page (`server/crates/accounts/src/profile.rs`), the same HTML for people, search engines and link previews, so nginx sends `/profile/<code>` to accounts; the page's one stylesheet, `profile/profile.css`, is a static file here, and it uses `assets/ranks/` for the badge and the wordmark font. No scripts. The pages are indexable (not in the sitemap; the Ranked top 10 links each name to its page, which is how crawlers find them). The badge is the link preview's image (without a rank, `assets/placing-badge.png`: the emblems' outline, dotted) and the tier's colour its side bar.
+`brawlonline.net/profile/sond-810` is `SOND#810`'s profile (docs/design/profiles.md). accounts renders the whole page (`server/crates/accounts/src/profile.rs`), the same HTML for people, search engines and link previews, so nginx sends `/profile/<code>` to accounts; the page's one stylesheet, `profile/profile.css`, is a static file here, and it uses `assets/ranks/` for the badge and the wordmark font. No scripts. The pages are indexable (not in the sitemap; the Ranked leaderboard links each name to its page, which is how crawlers find them). The badge is the link preview's image (without a rank, `assets/placing-badge.png`: the emblems' outline, dotted) and the tier's colour its side bar.
 
 ## The blog (`/blog`) and the website's login
 

@@ -254,49 +254,347 @@ function rankBadge(entry) {
   return badge;
 }
 
-// Ranked top 10 from the accounts API (same origin): rank badge and rating, one decimal, as the launcher
-// shows it. Everything from the server goes in as text. If it can't be read, the section and its hint stay
-// hidden.
-async function setupTop10() {
+// ---- The Ranked leaderboard ---------------------------------------------------
+// GET /v1/ranked/leaderboard from the accounts API (same origin; server/crates/accounts/src/leaderboard.rs):
+// keyset pages (`next` is the cursor for `after`), and `q` keeps only the players whose name or connect code
+// holds it, each with their position on the whole board. The server allows 30 pages a minute and 600 an
+// hour per IP (the launcher's leaderboard on the same connection counts too); this page keeps under that
+// by itself:
+// - the first page is LB_FIRST rows, enough to fill the card and show its scroll bar; later pages are
+//   LB_PAGE rows, asked for only when the list is scrolled to within LB_AHEAD px of its end, one at a time;
+// - every request takes a token from a bucket of LB_BURST that refills one every LB_REFILL_MS, so no
+//   minute holds more than 30 (10 at once, then one every 3 s); without a token it waits;
+// - a search waits for a pause in typing (LB_DEBOUNCE_MS) and starts at most one a second
+//   (LB_SEARCH_GAP_MS), as the launcher's search box does;
+// - a search's rows are kept for LB_KEEP_MS (the last LB_KEEP searches), so typing it again or clearing
+//   the box asks for nothing; the whole board's rows are kept for as long as the page is open;
+// - a 429 holds every request for its Retry-After and shows the server's message until then;
+// - a page that fails is asked for again only on a scroll at least LB_RETRY_MS later; if the first page
+//   fails, the leaderboard stays hidden.
+const LB_URL = "/v1/ranked/leaderboard";
+const LB_FIRST = 30;
+const LB_PAGE = 50;
+const LB_AHEAD = 400;
+const LB_BURST = 10;
+const LB_REFILL_MS = 3000;
+const LB_DEBOUNCE_MS = 300;
+const LB_SEARCH_GAP_MS = 1000;
+const LB_KEEP_MS = 60000;
+const LB_KEEP = 10;
+const LB_RETRY_MS = 10000;
+const LB_MAX_QUERY = 64;
+// The launcher's own words (leaderboard_page.messages.ts).
+const LB_TEXT = {
+  search: "Search by name or code",
+  clear: "Clear search",
+  noMatches: (q) => `No ranked player matches "${q}".`,
+  players: (n) => (n === 1 ? "1 ranked player" : n + " ranked players"),
+};
+
+/**
+ * A token bucket of `size` tokens that refills one every `refillMs`. take(now) spends a token and gives 0,
+ * or, without a whole one, gives the ms until there is one. Pure apart from its own state.
+ */
+function tokenBucket(size, refillMs) {
+  let tokens = size;
+  let at = null;
+  return {
+    take(now) {
+      if (at !== null) tokens = Math.min(size, tokens + (now - at) / refillMs);
+      at = now;
+      if (tokens >= 1) {
+        tokens -= 1;
+        return 0;
+      }
+      return Math.ceil((1 - tokens) * refillMs);
+    },
+  };
+}
+
+// One leaderboard row. Everything from the server goes in as text.
+function leaderboardRow(e) {
+  const tr = document.createElement("tr");
+  const cell = (cls, text) => {
+    const td = document.createElement("td");
+    td.className = cls;
+    td.textContent = text;
+    tr.appendChild(td);
+  };
+  cell("pos", String(e.position));
+  cell("rank", "");
+  const badge = rankBadge(e);
+  if (badge) tr.lastChild.appendChild(badge);
+  cell("name", "");
+  // The name opens the player's profile (/profile/<code>, docs/design/profiles.md).
+  const code = String(e.connectCode || "");
+  const name = document.createElement(code ? "a" : "span");
+  name.textContent = String(e.displayName || "");
+  if (code) name.href = "/profile/" + encodeURIComponent(code.replace("#", "-").toLowerCase());
+  tr.lastChild.appendChild(name);
+  cell("code", code);
+  cell("rating", Number(e.rating).toFixed(1));
+  return tr;
+}
+
+// The leaderboard card: rank badge and rating, one decimal, as the launcher shows it. Hidden until the first
+// page has loaded, and for good if it can't be read or nobody is rated yet.
+function setupLeaderboard() {
   const section = document.getElementById("top10");
-  const rows = document.getElementById("top-rows");
-  if (!section || !rows) return;
-  try {
-    const res = await fetch("/v1/ranked/leaderboard?limit=10", { cache: "no-cache" });
-    if (!res.ok) return;
-    const page = await res.json();
-    const entries = Array.isArray(page.entries) ? page.entries.slice(0, 10) : [];
-    if (!entries.length) return;
-    for (const e of entries) {
-      const tr = document.createElement("tr");
-      const cell = (cls, text) => {
-        const td = document.createElement("td");
-        td.className = cls;
-        td.textContent = text;
-        tr.appendChild(td);
-      };
-      cell("pos", String(e.position));
-      cell("rank", "");
-      const badge = rankBadge(e);
-      if (badge) tr.lastChild.appendChild(badge);
-      cell("name", "");
-      // The name opens the player's profile (/profile/<code>, docs/design/profiles.md).
-      const code = String(e.connectCode || "");
-      const name = document.createElement(code ? "a" : "span");
-      name.textContent = String(e.displayName || "");
-      if (code) name.href = "/profile/" + encodeURIComponent(code.replace("#", "-").toLowerCase());
-      tr.lastChild.appendChild(name);
-      cell("code", String(e.connectCode || ""));
-      cell("rating", Number(e.rating).toFixed(1));
-      rows.appendChild(tr);
-    }
-    const total = Number(page.total) || 0;
-    document.getElementById("top-total").textContent = total === 1 ? "1 ranked player" : total + " ranked players";
-    section.hidden = false;
-    document.getElementById("top-hint").hidden = false;
-  } catch (e) {
-    // Offline or blocked: the page works without it.
+  const scroller = document.getElementById("top-scroll");
+  const status = document.getElementById("top-status");
+  const bar = document.getElementById("top-bar");
+  const box = document.getElementById("top-search");
+  const input = document.getElementById("top-q");
+  const button = document.getElementById("top-search-btn");
+  const board = newList("", document.getElementById("top-rows"));
+  if (!section || !scroller || !status || !bar || !box || !input || !button || !board.body) return;
+  const thumb = bar.firstElementChild;
+  const table = board.body.parentNode;
+  const bucket = tokenBucket(LB_BURST, LB_REFILL_MS);
+  const searches = new Map(); // lower-cased search text -> its list, oldest first
+  let active = board;
+  let shown = false;
+  let heldUntil = 0; // after a 429
+  let heldMessage = "";
+  let wakeTimer = 0;
+  let scrollFrame = 0;
+
+  function newList(q, body) {
+    return {
+      q, body: body || document.createElement("tbody"), seen: new Set(), next: null, started: false,
+      done: false, loading: false, waiting: false, failedAt: 0, keptAt: Date.now(), scrollTop: 0,
+    };
   }
+
+  // Near the end of the rows; never while the card is not laid out (hidden), where every list looks short.
+  function nearEnd() {
+    if (!scroller.clientHeight) return false;
+    return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < LB_AHEAD;
+  }
+
+  function updateStatus() {
+    let text = "";
+    let busy = false;
+    if (heldUntil > Date.now()) text = heldMessage;
+    else if (active.loading || active.waiting) busy = true;
+    else if (active.q && active.done && active.seen.size === 0) text = LB_TEXT.noMatches(active.q);
+    status.textContent = text;
+    status.classList.toggle("busy", busy && !text);
+    status.hidden = !text && !busy;
+    scroller.setAttribute("aria-busy", String(busy));
+    updateBar();
+  }
+
+  // The drawn scroll bar: the thumb's size and place follow the rows' scroll; hidden when they all fit.
+  function updateBar() {
+    const room = scroller.scrollHeight - scroller.clientHeight;
+    bar.hidden = room < 1 || !scroller.clientHeight;
+    if (bar.hidden) return;
+    const track = bar.clientHeight;
+    const height = Math.max(24, (track * scroller.clientHeight) / scroller.scrollHeight);
+    thumb.style.height = height + "px";
+    thumb.style.transform = "translateY(" + ((track - height) * Math.min(1, scroller.scrollTop / room)) + "px)";
+  }
+
+  // Dragging the thumb scrolls the rows; a press on the track above or below it scrolls a screenful.
+  bar.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    if (e.target !== thumb) {
+      const above = e.clientY < thumb.getBoundingClientRect().top;
+      scroller.scrollBy({ top: (above ? -1 : 1) * scroller.clientHeight * 0.9 });
+      return;
+    }
+    const startY = e.clientY;
+    const startTop = scroller.scrollTop;
+    const perPx = (scroller.scrollHeight - scroller.clientHeight) / Math.max(1, bar.clientHeight - thumb.offsetHeight);
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add("drag");
+    const move = (ev) => {
+      scroller.scrollTop = startTop + (ev.clientY - startY) * perPx;
+    };
+    const up = () => {
+      bar.classList.remove("drag");
+      bar.removeEventListener("pointermove", move);
+      bar.removeEventListener("pointerup", up);
+      bar.removeEventListener("pointercancel", up);
+    };
+    bar.addEventListener("pointermove", move);
+    bar.addEventListener("pointerup", up);
+    bar.addEventListener("pointercancel", up);
+  });
+
+  function wake(ms) {
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(pump, ms);
+  }
+
+  // Asks for the shown list's next page if it needs one and a request may go now; otherwise waits.
+  function pump() {
+    const list = active;
+    list.waiting = false;
+    if (list.loading || list.done) return updateStatus();
+    if (list.started && !nearEnd()) return updateStatus();
+    const now = Date.now();
+    if (list.failedAt && (!shown || now - list.failedAt < LB_RETRY_MS)) return updateStatus();
+    if (heldUntil > now) {
+      wake(heldUntil - now);
+      return updateStatus();
+    }
+    const wait = bucket.take(now);
+    if (wait > 0) {
+      list.waiting = true;
+      wake(wait);
+      return updateStatus();
+    }
+    load(list);
+  }
+
+  async function load(list) {
+    list.loading = true;
+    list.failedAt = 0;
+    updateStatus();
+    const params = new URLSearchParams({ limit: String(list.started ? LB_PAGE : LB_FIRST) });
+    if (list.next) params.set("after", list.next);
+    if (list.q) params.set("q", list.q);
+    try {
+      const res = await fetch(LB_URL + "?" + params, { cache: "no-cache" });
+      if (res.status === 429) {
+        const secs = Number(res.headers.get("Retry-After"));
+        heldUntil = Date.now() + (secs > 0 ? secs : 10) * 1000;
+        heldMessage = "";
+        try {
+          heldMessage = String((await res.json()).error.message || "");
+        } catch (e) {
+          // No message: the list just waits.
+        }
+      } else if (res.ok) {
+        append(list, await res.json());
+      } else {
+        list.failedAt = Date.now();
+      }
+    } catch (e) {
+      // Offline or blocked: the page works without it.
+      list.failedAt = Date.now();
+    }
+    list.loading = false;
+    if (list === active) pump();
+    else updateStatus();
+  }
+
+  function append(list, page) {
+    const entries = page && Array.isArray(page.entries) ? page.entries : [];
+    for (const e of entries) {
+      // A player who dropped below the cursor between two pages comes again: once is enough.
+      const id = String(e.uid || e.connectCode || e.position);
+      if (list.seen.has(id)) continue;
+      list.seen.add(id);
+      list.body.appendChild(leaderboardRow(e));
+    }
+    list.started = true;
+    list.next = page && typeof page.next === "string" && page.next ? page.next : null;
+    list.done = !list.next || !entries.length;
+    if (list === board && !shown) {
+      if (!board.seen.size) return; // Nobody rated yet: stays hidden.
+      const total = Number(page.total) || 0;
+      document.getElementById("top-total").textContent = LB_TEXT.players(total);
+      section.hidden = false;
+      document.getElementById("top-hint").hidden = false;
+      shown = true;
+    }
+  }
+
+  function show(list) {
+    if (list === active) return;
+    active.scrollTop = scroller.scrollTop;
+    table.replaceChild(list.body, active.body);
+    active = list;
+    scroller.scrollTop = list.scrollTop;
+    pump();
+  }
+
+  // ---- Search: the magnifier opens a box over the title; clearing it shows the whole board again. ----
+  let applied = "";
+  let lastSearchAt = -Infinity;
+  let searchTimer = 0;
+
+  function applySearch(q) {
+    clearTimeout(searchTimer);
+    applied = q;
+    if (!q) return show(board);
+    const key = q.toLowerCase();
+    let list = searches.get(key);
+    if (list && Date.now() - list.keptAt > LB_KEEP_MS) list = null;
+    searches.delete(key);
+    if (!list) {
+      list = newList(q);
+      lastSearchAt = Date.now();
+    }
+    searches.set(key, list);
+    for (const [k, l] of searches) {
+      if (searches.size <= LB_KEEP) break;
+      if (l !== list) searches.delete(k);
+    }
+    show(list);
+  }
+
+  // The search to run for the box's text: trimmed, after a pause in typing, at most one a second.
+  function onText(now) {
+    const wanted = Array.from(input.value.trim()).slice(0, LB_MAX_QUERY).join("");
+    clearTimeout(searchTimer);
+    if (wanted === applied) return;
+    if (!wanted) return applySearch("");
+    const gap = lastSearchAt + LB_SEARCH_GAP_MS - Date.now();
+    const wait = now ? Math.max(0, gap) : Math.max(LB_DEBOUNCE_MS, gap);
+    searchTimer = setTimeout(() => applySearch(wanted), wait);
+  }
+
+  function setOpen(open) {
+    box.classList.toggle("open", open);
+    section.classList.toggle("searching", open);
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute("aria-label", open ? LB_TEXT.clear : LB_TEXT.search);
+    input.tabIndex = open ? 0 : -1;
+    if (open) {
+      input.focus({ preventScroll: true });
+    } else {
+      input.value = "";
+      onText(true);
+    }
+  }
+
+  button.addEventListener("click", () => {
+    const open = !box.classList.contains("open");
+    setOpen(open);
+    if (!open) button.focus();
+  });
+  input.addEventListener("input", () => onText(false));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      button.focus();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      onText(true);
+    }
+  });
+  // Leaving an empty box closes it.
+  input.addEventListener("blur", (e) => {
+    if (!input.value.trim() && e.relatedTarget !== button) setOpen(false);
+  });
+
+  scroller.addEventListener("scroll", () => {
+    if (!scrollFrame) {
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        updateBar();
+        pump();
+      });
+    }
+  }, { passive: true });
+  window.addEventListener("resize", () => pump());
+  pump();
 }
 
 // The "!" on the Blog button (index.html, style.css): shown while the newest post was published
@@ -377,10 +675,10 @@ function openLauncherLink() {
   }
 }
 
-window.BrawlOnline = { detectOS, parseFeed, blogHasNew, launcherLink, DOWNLOADS };
+window.BrawlOnline = { detectOS, parseFeed, blogHasNew, launcherLink, tokenBucket, DOWNLOADS };
 openLauncherLink();
 currentOS().then(setupDownloads);
 setupVideo();
 setupDialogs();
-setupTop10();
+setupLeaderboard();
 setupBlogBadge();

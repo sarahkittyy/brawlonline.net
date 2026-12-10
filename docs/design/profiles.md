@@ -12,7 +12,7 @@ _Built 2026-11-09 from Sarah's board card on user features. Replaces the launche
 | Chat window title | Clicking the name opens the profile. |
 | Leaderboard | Clicking a name opens the profile. |
 | Profile dialog | Badge, name, code, rank (or "Placing: N more ranked sets" / "Not ranked yet"); Ranked: rating (`????` while placing), leaderboard position, sets played, record (`34W-20L`); the web page's address (opens in the browser, copy button). Someone else's, when logged in with online play: **Message** (mail icon) and **Ignore user** / Unignore user. |
-| `brawlonline.net/profile/<code>` | The same profile as a web page, for search engines and link previews. The website's Ranked top 10 links each name to it. |
+| `brawlonline.net/profile/<code>` | The same profile as a web page, for search engines and link previews. The website's Ranked leaderboard links each name to it. |
 
 Profiles are public: `GET /v1/profiles/<id>` needs no login, and the page is indexable. The match history stays private (only the player's own, with a session); nothing on a profile says who someone played or when.
 
@@ -108,7 +108,7 @@ Data: the server adds what to show beside each name (`profile::NameTag`: `countr
 ## 9. Deploying
 
 - accounts: the two routes (`server/crates/accounts/src/lib.rs`).
-- website: `website/profile/profile.css` (the page's only style), the flags (`assets/flags/`), the placing badge, and the top 10 links (`script.js`, `style.css`).
+- website: `website/profile/profile.css` (the page's only style), the flags (`assets/flags/`), the placing badge, and the leaderboard links (`script.js`, `style.css`).
 - **nginx (by hand on sarahvps2)**: `/profile/<code>` goes to accounts (`server/deploy/sarahvps2/nginx-brawl-online.conf`, the accounts `location`). Installed on prod 2026-11-09 (backup `/etc/nginx/brawl-online.conf.bak-20261109T215204Z`), ahead of the accounts code: until it ships, `/profile/...` is accounts' plain 404. The Caddyfile has the same route.
 - **Staging and local runs** have nothing in front of accounts, so accounts serves the page's own files (`/profile/profile.css`, `/assets/...`: flags, rank badges, the font) from `WEBSITE_DIR` (staging.py sets it to its checkout's `website/`). Unset in production, where nginx serves them and accounts never sees those paths.
 

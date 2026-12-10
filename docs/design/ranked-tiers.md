@@ -16,7 +16,7 @@ The rating stays plain Elo (`server/crates/common/src/ranked.rs`). The rank is c
 
 2026-10-14, after seeing the proposal:
 - **Art:** Layerlab's [2D League Icon Pack](https://layerlab.itch.io/2d-league-icon-pack), bought by the user: 7 tiers, Bronze to Legendary.
-- **Where:** a badge on Home's ranked box, and next to each player on the launcher's Leaderboard and the website's top 10.
+- **Where:** a badge on Home's ranked box, and next to each player on the launcher's Leaderboard and the website's leaderboard.
 - **Not now:** no rank-up or rank-down animations (many players grind ranked with the launcher closed), and no sounds.
 - **Distribution:** tiers should feel rewarding and be evenly spread. Divisions count down: Gold 3 → 2 → 1 → Emerald 3, and a demotion goes from Emerald 3 back to Gold 1.
 - **Placing:** a player whose rank is still too uncertain shows a dotted, unfilled outline with "3 more". The number comes from the uncertainty, within about 5-10 sets. (Since 2026-10-16: a fixed 5 sets, see §4.)
@@ -91,7 +91,7 @@ Each player has a **held rank**, which changes only after a rated set:
 - The server still keeps the RD beside the rating (350 at the start, `1/RD'² = 1/RD² + 1/d²` after each set) and stores it, but it decides nothing.
 - Accounts replays the rating history at startup and recomputes the stored ranks whenever one differs from what today's rules give (`backfill_tiers`), so a rule change (this one, the buffer) applies itself on deploy.
 - While placing, the badge is the dotted outline of the emblem's silhouette with a dashed "3 more sets" tag. The buffer starts once placed.
-- **Hidden while placing** (the user's, 2026-10-21): a player is not on the leaderboard (`GET /v1/ranked/leaderboard`, the website's top 10) and has no `position` in `/user/{uid}` until placed; `rankedPlayers` and the leaderboard's `total` count placed players. Their Elo shows as `????`: Home's ranked box and the Profile page (`formatProfileRating`), the Ranked CSS's rank box in game (plugin `onRank`, by `setsPlayed`), and the match history, where the server nulls `ratingBefore` / `ratingAfter` / `ratingChange` of every player in the list who is still placing now and sets `ratingHidden`. Once placed, their earlier sets show their numbers. `/user/{uid}`'s `ratingOrdinal` is still the real rating (Dolphin and mm read it).
+- **Hidden while placing** (the user's, 2026-10-21): a player is not on the leaderboard (`GET /v1/ranked/leaderboard`, the website's leaderboard) and has no `position` in `/user/{uid}` until placed; `rankedPlayers` and the leaderboard's `total` count placed players. Their Elo shows as `????`: Home's ranked box and the Profile page (`formatProfileRating`), the Ranked CSS's rank box in game (plugin `onRank`, by `setsPlayed`), and the match history, where the server nulls `ratingBefore` / `ratingAfter` / `ratingChange` of every player in the list who is still placing now and sets `ratingHidden`. Once placed, their earlier sets show their numbers. `/user/{uid}`'s `ratingOrdinal` is still the real rating (Dolphin and mm read it).
 - Not done, possible later: RD growing during long inactivity, so a returning player re-places.
 
 ## 5. The badge (built)
@@ -106,7 +106,7 @@ Each player has a **held rank**, which changes only after a rated set:
 - **Leaderboard:** a Rank column with a 40 px emblem.
 - **Hover:** a tooltip names the rank ("Emerald 2"), and the image's alt text says the same.
 
-**Website top 10:** a Rank column with the small emblem and a CSS hover or focus label.
+**Website leaderboard:** a Rank column with the small emblem and a CSS hover or focus label.
 - In the corner panel the emblem shrinks a little, names are cut with "…", and the panel's text scales with the window's height too. Ten rows then fit from 1180 × 560 up, clear of the Discord and GitHub icons.
 - On the phone page the badges are full size.
 

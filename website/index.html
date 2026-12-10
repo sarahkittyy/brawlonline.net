@@ -161,16 +161,18 @@
     </details>
   </div>
 
-  <!-- Phones and narrow windows: the top 10 is the next "page"; this says so. Shown once it has loaded. -->
+  <!-- Phones and narrow windows: the leaderboard is the next "page"; this says so. Shown once it has loaded. -->
   <a class="swipe swipe-down" id="top-hint" href="#top10" hidden>
-    <span>P+ top 10</span>
+    <span>P+ leaderboard</span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
   </a>
 </main>
 
-<!-- Ranked top 10, filled from GET /v1/ranked/leaderboard (script.js); stays hidden if that can't be read or
-     nobody is rated yet. Rank badge and rating. Wide screens: tucked into the top right corner, sized to the space beside
-     the centre column. Phones and narrow windows: a second full-screen "page" below the first (scroll snap). -->
+<!-- The Ranked leaderboard, filled from GET /v1/ranked/leaderboard (script.js); stays hidden if that can't be read or
+     nobody is rated yet. Rank badge and rating. The list scrolls inside the card, about ten rows tall, and loads more
+     pages as it nears its end; the magnifier opens a search box over the title. Wide screens: tucked into the top
+     right corner, sized to the space beside the centre column. Phones and narrow windows: a second full-screen "page"
+     below the first (scroll snap). The id stays "top10" for old /#top10 links. -->
 <section class="top" id="top10" aria-labelledby="top-title" hidden>
   <a class="swipe swipe-up" href="#">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg>
@@ -178,15 +180,30 @@
   </a>
   <div class="top-card">
     <div class="top-head">
-      <h2 id="top-title">BrawlOnline P+ Top 10</h2>
+      <h2 id="top-title">BrawlOnline P+ Ranked</h2>
       <p class="top-total" id="top-total"></p>
+      <div class="top-search" id="top-search">
+        <input type="search" id="top-q" maxlength="64" autocomplete="off" spellcheck="false" enterkeyhint="search"
+               placeholder="Search by name or code" aria-label="Search by name or code" tabindex="-1">
+        <button type="button" class="top-search-btn" id="top-search-btn" aria-label="Search" aria-controls="top-q" aria-expanded="false">
+          <svg class="i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          <svg class="i-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
     </div>
-    <table>
-      <thead>
-        <tr><th class="pos" scope="col">#</th><th class="rank" scope="col">Rank</th><th scope="col">Player</th><th class="code" scope="col">Connect code</th><th class="rating" scope="col">Rating</th></tr>
-      </thead>
-      <tbody id="top-rows"></tbody>
-    </table>
+    <div class="top-body">
+      <div class="top-scroll" id="top-scroll">
+        <table>
+          <thead>
+            <tr><th class="pos" scope="col">#</th><th class="rank" scope="col">Rank</th><th scope="col">Player</th><th class="code" scope="col">Connect code</th><th class="rating" scope="col">Rating</th></tr>
+          </thead>
+          <tbody id="top-rows"></tbody>
+        </table>
+        <p class="top-status" id="top-status" hidden></p>
+      </div>
+      <!-- The scroll bar, drawn by script.js: browsers' own bars are hidden until scrolled on Windows 11 and macOS. -->
+      <div class="top-bar" id="top-bar" aria-hidden="true" hidden><div class="top-thumb"></div></div>
+    </div>
   </div>
 </section>
 
@@ -224,7 +241,7 @@
     <dd>Yes.</dd>
 
     <dt>How does ranked work?</dt>
-    <dd>1v1 sets, rated with Elo. The top 10 are on this page.</dd>
+    <dd>1v1 sets, rated with Elo. The leaderboard is on this page.</dd>
 
     <dt>Can I watch games?</dt>
     <dd>Yes. <strong>Spectate</strong> lists the games being played right now, and every online game you play is saved as a replay.</dd>
