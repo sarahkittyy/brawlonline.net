@@ -87,6 +87,7 @@
 #include "Core/Online/NetPlaySession.h"
 #include "BrawlOnline/Online/OnlineClient.h"
 #include "BrawlOnline/Online/OnlineSession.h"
+#include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/GameplayOnlineBackend.h"
 #include "Core/Rollback/MachineSession.h"
 #include "Core/Rollback/ReplayPlayback.h"
@@ -1421,10 +1422,14 @@ bool MainWindow::RequestStop(bool ask)
   // Not in a whole-machine session: the power button would be an input to this player's machine
   // only, so the game shut down there alone and the others saw desyncs until it was gone (prod
   // 2026-10-14). The build's save is kept by the Wii FS cleanup, not by the game's shutdown.
+  // Nor in a Brawl session (connecting to the end of its set): the same, the game left the match
+  // on this machine alone, the match desynced, and Dolphin stayed open until a second Stop (bug
+  // report #577, the Stop hotkey mid-game in Ranked). Stopped at once, the player leaves the
+  // session as a closed game does, which the others see as a leave.
   // Nor in the playback Dolphin: a replay saves nothing, and its game shuts down only if it runs
   // (a paused or held replay waits at the loop top), so it stops at once.
-  if (!m_stop_requested && !Machine::IsArmed() && !Gprb::Replay::Playback::Following() &&
-      UICommon::TriggerSTMPowerEvent())
+  if (!m_stop_requested && !Machine::IsArmed() && !Gprb::Session::GetLobby().active &&
+      !Gprb::Replay::Playback::Following() && UICommon::TriggerSTMPowerEvent())
   {
     m_stop_requested = true;
 
