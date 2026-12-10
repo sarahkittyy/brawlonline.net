@@ -111,16 +111,25 @@ describe("a chip's players", () => {
     ] as RoomList["rooms"],
   };
 
-  it("are its Play rows' players: Unranked, Ranked and 2v2, searching and in a match", () => {
-    // REX: 1 searching and 2 in a match (Unranked); its room's 2 do not count.
-    expect(chipPlayers(catalog("rex"), list)).toBe(3);
-    // Project+: its own counts (`pplus`), not its rooms nor its whole-machine lobbies.
-    expect(chipPlayers(item("p", { pplus: true, inGame: 2 }), list)).toBe(16);
-    // Nothing from mm yet, or a game mm has no counts for: none.
+  it("are its Play rows' players and its rooms' players: Unranked, Ranked and 2v2, searching and in a match", () => {
+    // REX: 1 searching and 2 in a match (Unranked), and its room's 2.
+    expect(chipPlayers(catalog("rex"), list)).toBe(5);
+    // Project+: none, whatever its counts and rooms.
+    expect(chipPlayers(item("p", { pplus: true, inGame: 2 }), list)).toBe(0);
+    // Nothing from mm yet: none.
     expect(chipPlayers(catalog("rex"))).toBe(0);
+    // A game mm has no counts or rooms for: none.
     expect(chipPlayers(catalog("cobalt"), list)).toBe(0);
     // A machine game: no searches of mm's, so none (its lobbies do not count).
     expect(chipPlayers(item("kart", { inQueue: 1, inGame: 3 }), list)).toBe(0);
+  });
+
+  it("count a game's rooms without searches, but not Other Games' lobbies", () => {
+    const rooms = [
+      { players: 3, game: "rex-0.5" },
+      { players: 2, game: "rex-0.5", lobby: true },
+    ] as RoomList["rooms"];
+    expect(chipPlayers(catalog("rex"), { rooms })).toBe(3);
   });
 });
 

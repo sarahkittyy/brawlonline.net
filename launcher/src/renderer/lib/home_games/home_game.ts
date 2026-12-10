@@ -76,18 +76,24 @@ export function chipLabel(item: GameItem): string {
 
 /**
  * A chip's person count: its game's players searching and in a match in Unranked, Ranked and 2v2 (mm's `byGame`, the
- * numbers its Play rows show), nothing else (not its rooms, not whole-machine lobbies). 0 for a game mm does not
- * play, and before the room list answers (or without an account).
+ * numbers its Play rows show) and the players of its rooms (mm's rooms of its build, not Other Games' whole-machine
+ * lobbies). None for Project+ (Sarah's board, 2026-12-10). 0 for a game mm does not play, and before the room list
+ * answers (or without an account).
  */
-export function chipPlayers(item: GameItem, list?: Pick<RoomList, "byGame">): number {
+export function chipPlayers(item: GameItem, list?: Pick<RoomList, "byGame" | "rooms">): number {
   const online = onlineGameOf(item);
-  const c = online ? list?.byGame?.[online.id] : undefined;
-  return c
+  if (!online || online.id === PPLUS_ONLINE_GAME || !list) {
+    return 0;
+  }
+  const c = list.byGame?.[online.id];
+  const searching = c
     ? c.queues.unranked +
-        c.queues.ranked +
-        (c.queues.twos ?? 0) +
-        c.playing.unranked +
-        c.playing.ranked +
-        (c.playing.twos ?? 0)
+      c.queues.ranked +
+      (c.queues.twos ?? 0) +
+      c.playing.unranked +
+      c.playing.ranked +
+      (c.playing.twos ?? 0)
     : 0;
+  const inRooms = (list.rooms ?? []).filter((r) => !r.lobby && r.game === online.id).reduce((n, r) => n + r.players, 0);
+  return searching + inRooms;
 }
