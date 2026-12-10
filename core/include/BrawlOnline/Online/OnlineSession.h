@@ -128,6 +128,8 @@ struct Match
   bool room_teams = false;
   bool room_team_colors = false;
   u8 room_pickers = 0;
+  // A room's game: the room's code (its random stages go on from its last game's).
+  std::string room_code;
   // A 2v2 match (mode 5, get-ticket-resp `splits`): the team splits the session may play, a team
   // (0, 1) per in-game port, the most even first; game 1 plays the first, every later game the
   // most even one that is not the last game's. Empty: not a 2v2 match.

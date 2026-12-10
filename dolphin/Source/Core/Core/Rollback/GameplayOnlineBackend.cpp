@@ -136,6 +136,8 @@ public:
         o.team_colors = match.room_teams && match.room_team_colors;
         o.initial_pickers = match.room_pickers & ports;
         o.pair_room = match.pair_room;
+        if (!match.pair_room)
+          o.stage_pool_key = match.room_code;
       }
       else if (!match.twos_splits.empty())
       {

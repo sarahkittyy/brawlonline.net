@@ -2680,18 +2680,58 @@ const std::vector<u16>& AllowedStages()
   return s.net_opts.stages.empty() ? DefaultStages() : s.net_opts.stages;
 }
 
+// A room's games are sessions of their own (one match each), so a session's pool alone forgot
+// every earlier game of the room: each drew from the whole list again, and a stage came back right
+// after itself one game in N (bug report #584). The room's pool and last stage carry on here from
+// one of its sessions to the next (ConnectOptions::stage_pool_key, the room's code), while its
+// stage list stays the same. Every machine keeps it, the joiners from the host's setups, so a new
+// room host goes on with the same pool. Under s.mutex.
+struct RoomStagePool
+{
+  std::string key;
+  std::vector<u16> allowed;
+  std::vector<u16> pool;
+  u16 last = NO_STAGE;
+};
+RoomStagePool s_room_pool;
+
 // Slippi's getRandomStage (EXI_DeviceSlippi.cpp): a random stage from the pool, which is refilled
-// from the allowed list when it runs out, and the drawn stage leaves the pool, so a set does not
-// repeat a stage until every allowed stage has been played. Host only, under s.mutex.
+// from the allowed list when it runs out, and a stage played leaves the pool (NoteGameStage), so a
+// set does not repeat a stage until every allowed stage has been played. Unlike Slippi's, the draw
+// is never the last game's stage while the pool has another (else a refill could play the stage
+// the last pool ended on again at once). Host only, under s.mutex.
 u16 DrawRandomStage(u32 game)
 {
   if (s.stage_pool.empty())
     s.stage_pool = AllowedStages();
+  std::vector<u16> candidates;
+  for (const u16 stage : s.stage_pool)
+  {
+    if (stage != s.last_stage)
+      candidates.push_back(stage);
+  }
+  if (candidates.empty())
+    candidates = s.stage_pool;
   std::mt19937 rng(s.session_seed ^ (game * 0x9E3779B9u));
-  const size_t i = std::uniform_int_distribution<size_t>(0, s.stage_pool.size() - 1)(rng);
-  const u16 stage = s.stage_pool[i];
-  s.stage_pool.erase(s.stage_pool.begin() + static_cast<std::ptrdiff_t>(i));
-  return stage;
+  return candidates[std::uniform_int_distribution<size_t>(0, candidates.size() - 1)(rng)];
+}
+
+// A game's stage is set (drawn, picked, decided, received from the host, a runback), on every
+// machine: it is the last stage, and it leaves the pool (refilled first if it ran out), so every
+// machine's pool is the host's (a joiner cannot tell a draw from a pick). In a room's game
+// (stage_pool_key) the room keeps both for its next game. Under s.mutex.
+void NoteGameStage(u16 stage)
+{
+  s.last_stage = stage;
+  if (s.stage_pool.empty())
+    s.stage_pool = AllowedStages();
+  if (const auto it = std::find(s.stage_pool.begin(), s.stage_pool.end(), stage);
+      it != s.stage_pool.end())
+  {
+    s.stage_pool.erase(it);
+  }
+  if (!s.net_opts.stage_pool_key.empty())
+    s_room_pool = {s.net_opts.stage_pool_key, AllowedStages(), s.stage_pool, stage};
 }
 
 std::mutex s_result_callback_mutex;
@@ -2804,7 +2844,7 @@ bool DecideRestart(u32 game, const std::array<const LockIn*, MAX_LOBBY_PLAYERS>&
   if (rec && rec->frame == agreed)
     st.restore = RestoreOf(*rec, st);
   s.setup = st;
-  s.last_stage = st.stage;
+  NoteGameStage(st.stage);
   std::string what;
   for (int port = 0; port < MAX_LOBBY_PLAYERS && st.restore.valid; ++port)
   {
@@ -2977,7 +3017,7 @@ void MaybeDecideSetup()
     st.asl = 0;
   }
   s.setup = st;
-  s.last_stage = st.stage;
+  NoteGameStage(st.stage);
   std::string who;
   for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
   {
@@ -3757,7 +3797,7 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
                        st->game, st->stage, st->asl, d.stage, d.asl);
         }
         s.setup = *st;
-        s.last_stage = st->stage;
+        NoteGameStage(st->stage);
         INFO_LOG_FMT(BRAWLBACK, "gprb lobby: game {} setup from the host: stage {:#x}", st->game,
                      st->stage);
         if (st->restore.valid && st->restore.checksum == 0)
@@ -5473,7 +5513,7 @@ void EndRunning(Core::System& system, const std::string& reason)
       runback->game = NextGame();
       runback->restore = {};  // a runback of a restarted game starts from the beginning
       s.setup = *runback;
-      s.last_stage = runback->stage;
+      NoteGameStage(runback->stage);
       INFO_LOG_FMT(BRAWLBACK, "gprb lobby: game {} setup: the last game again (runback), stage {:#x}",
                    runback->game, runback->stage);
     }
@@ -9351,6 +9391,16 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   s.setup_error = 0;
   s.last_stage = NO_STAGE;
   s.stage_pool.clear();
+  if (!options.stage_pool_key.empty() && s_room_pool.key == options.stage_pool_key &&
+      s_room_pool.allowed == AllowedStages())
+  {
+    s.stage_pool = s_room_pool.pool;
+    s.last_stage = s_room_pool.last;
+    INFO_LOG_FMT(BRAWLBACK, "gprb lobby: room {}'s random stages go on: {} of {} not played yet, "
+                            "the last {:#x}",
+                 options.stage_pool_key, s.stage_pool.size(), s_room_pool.allowed.size(),
+                 s.last_stage);
+  }
   // A 2v2 party's pair room's match may still be on the screen (its session was stopped as the 2v2
   // match was found): it is no match of this session's, which waits for the game to leave it.
   s.await_scene_exit = s_pair_scene.load();

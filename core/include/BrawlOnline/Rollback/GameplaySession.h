@@ -290,6 +290,10 @@ struct ConnectOptions
   // Ports (bits) that pick the first game's stage: a room's game is a session of its own, and the
   // last room game's loser picks (docs/rooms-game-interface.md); every member carries the same.
   u8 initial_pickers = 0;
+  // A room's game: the room's code. Its random stages carry on from its last game's session (the
+  // pool of stages not played yet, and its last stage), as one session's games do, while the
+  // room's stage list stays the same. Empty: this session's pool only.
+  std::string stage_pool_key;
   // A 2v2 match (docs/design/2v2.md; the server's `splits`, with `teams` on): the team splits the
   // session may play, a team (0, 1) per in-game port, the most even first. The host sets game 1
   // up with the first and every later game with the most even one that is not the last game's

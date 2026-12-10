@@ -354,3 +354,33 @@ def test_host_edits_the_stages_in_game(backend: OnlineBackend, dolphin: Callable
         assert se["play"]["stage_choice"] == CHOICE_LOSER_PICKS_LIST, se["play"]
         assert se["play"]["name"] == "Custom", se["play"]
     until_view(b, lambda v: not v["slots"][1]["bits"] & ppom.SLOT_READY, "B's ready taken back")
+
+@pytest.mark.slow
+def test_room_random_stages_do_not_repeat(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                          gpu_backend: str) -> None:
+    """Bug report #584: a room's games are sessions of their own, and each one drew its random stage
+    from the whole list again, so a stage came back right after itself one game in N. The stages the
+    room has not played yet carry on from one game to the next (on every machine): a room on random
+    stages from three plays all three in its first three games."""
+    a, b = room_with(backend, dolphin, gpu_backend, "rand", "random")
+    room = room_view(a)["code"]
+    game = room_view(a)["game"]
+    stages = []
+    for n in range(3):
+        a.steps("tap START 8", "wait 40")
+        until_view(b, lambda v: v["slots"][0]["bits"] & ppom.SLOT_READY, "B sees A ready")
+        b.steps("tap START 8", "wait 10")
+        rep = online_set.play_game([a, b], game)
+        assert rep["checksums"]["mismatches"] == 0, rep
+        stages.append(rep["stage"])
+        _wait(lambda: a.scene() == CSS and b.scene() == CSS, 180, f"both back on the room's CSS after game {n + 1}")
+        for g in (a, b):
+            until_view(g, lambda v: v["flags"] & ppom.RF_IN and v["status"] == 0 and v["game"] == game + 1,
+                       "the room waiting for its next game", timeout=60)
+        game += 1
+    print(f"random stages: {[f'{s:#x}' for s in stages]}")
+    assert sorted(stages) == sorted((BF, FD, YS)), ("a stage came back before the room played all three", stages)
+    for g in (a, b):
+        text = (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
+        for left in (2, 1):
+            assert f"room {room}'s random stages go on: {left} of 3 not played yet" in text, (g.name, left)

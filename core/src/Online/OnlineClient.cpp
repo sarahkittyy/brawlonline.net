@@ -205,6 +205,7 @@ void OnConnected(u64 generation, const Match& found, P2PLink& link, bool hand_of
   match.room_teams = room.room_teams;
   match.room_team_colors = room.room_team_colors;
   match.room_pickers = room.room_pickers;
+  match.room_code = room.room_code;
   std::lock_guard gate(s_session_gate);
   if (generation != s_generation)
     return;  // cancelled meanwhile; the link closes with its matchmaking
@@ -315,6 +316,7 @@ std::optional<std::string> FindMatch(const SearchOptions& options)
   room.room_teams = options.room_teams;
   room.room_team_colors = options.room_team_colors;
   room.room_pickers = options.room_pickers;
+  room.room_code = options.room_code;
   s_matchmaking = std::make_unique<Matchmaking>(
       &user, [generation, hand_off, selections, room](const Match& match, P2PLink& link) {
         OnConnected(generation, match, link, hand_off, selections, room);

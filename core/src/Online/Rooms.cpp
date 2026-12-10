@@ -1333,6 +1333,7 @@ void StartGame(const RoomGame& g, u8 pickers)
   o.room_teams = g.teams;
   o.room_team_colors = g.teams && g.team_colors;
   o.room_pickers = pickers;
+  o.room_code = g.code;
   NOTICE_LOG_FMT(NETPLAY,
                  "Rooms: room {} starts: ticket in mode 3, host P{}, teams {}{}, pickers {:#x}",
                  g.code, g.host, g.teams, g.teams && g.team_colors ? " (team colours)" : "", pickers);
