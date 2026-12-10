@@ -35,6 +35,10 @@ enum class MessageType
   // A room's joiner waiting for a link to a member, or a starter at its first frame waiting for the
   // others, with the seconds left (MachineSession.cpp JoinNoLinkStep, ShowStartWait).
   MachineJoinWait,
+  // An online match's way in standing still on the other players (the host's setup, the barriers),
+  // with the seconds left (Rollback/GameplaySession.cpp ShowWait). Drawn in the middle of the
+  // screen, over every window.
+  MatchStartWait,
   // A room's players standing still while a joiner gets the game state, with its progress
   // (MachineSession.cpp ShowJoinProgress).
   MachineImageSend,

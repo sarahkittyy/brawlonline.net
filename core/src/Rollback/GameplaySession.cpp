@@ -10506,6 +10506,70 @@ void LogWait(std::string_view where, Clock::time_point since)
                WaitText());
 }
 
+// Which players a wait on the way into a match stands still on.
+enum class WaitOn
+{
+  Host,          // the joiner's wait for the host's setup
+  Barrier,       // the players not at the barrier yet
+  StartBarrier,  // the players not at the start barrier yet
+};
+
+// Every round of a wait the game stands still in on the way into a match (the joiner's for the
+// host's setup, the barrier, the start barrier; under s.mutex, held once), once it has lasted a
+// second: "Waiting for <players> (<seconds left of `limit`>)" on the screen, counting down, as a
+// room session's start wait (MachineSession.cpp ShowStartWait). With `redraw` (the wait is at the
+// loop top, between two frames) the last frame is shown again about 30 times a second, so the
+// message draws while nothing else moves: Dolphin's video thread redraws, EmissaryRecomp presents
+// on its game thread (Engine::WhileStandingStill), which also keeps its window answering. Before,
+// the picture just froze until the limit's error, and a player whose opponent's game never got to
+// the match took it for a crash and closed theirs 21 s into the 60 (bug report #567, launcher
+// 0.2.36: the host's setup for an Unranked REX set's game 5 never came).
+void ShowWait(Core::System& system, WaitOn on, Clock::duration waited, Clock::duration limit,
+              bool redraw)
+{
+  if (waited < std::chrono::seconds(1))
+    return;
+  static Clock::time_point shown_at, drawn_at;
+  const auto now = Clock::now();
+  if (now - shown_at >= std::chrono::milliseconds(250))
+  {
+    shown_at = now;
+    std::vector<std::string> names, others;
+    const int host = HostSlot();
+    ForEachPeer([&](int slot, const PeerView& p) {
+      if (p.left)
+        return;
+      const std::string name = p.name.empty() ? fmt::format("P{}", slot + 1) : p.name;
+      others.push_back(name);
+      if (on == WaitOn::Host ? slot == host : on == WaitOn::Barrier ? !p.at_s : !p.at_start)
+        names.push_back(name);
+    });
+    if (names.empty())
+      names = std::move(others);
+    if (!names.empty())
+    {
+      const auto left =
+          std::max<s64>(0, std::chrono::ceil<std::chrono::seconds>(limit - waited).count());
+      // Refreshed while the wait lasts, gone a second after it ends.
+      OSD::AddTypedMessage(OSD::MessageType::MatchStartWait,
+                           fmt::format("Waiting for {} ({})", fmt::join(names, ", "), left), 1000,
+                           OSD::Color::YELLOW);
+    }
+  }
+  if (!redraw || now - drawn_at < std::chrono::milliseconds(33))
+    return;
+  drawn_at = now;
+  AsyncRequests::GetInstance()->PushEventWhileStopped([] {
+    if (g_presenter)
+      g_presenter->RedrawLastFrame();
+  });
+  // The event wakes the GPU thread, which then sleeps again only once GpuMaySleep is called (a
+  // CoreTiming event, and emulated time stands still here): without this it spun for the whole
+  // wait (bug report #567's "gpu thread: 7938 ms CPU since the field").
+  system.GetFifo().GpuMaySleep();
+  StandStill();
+}
+
 // P+'s stage files (Project+/StageFiles.asm, "Stage Roster Expansion System" and "Custom Stage SD
 // File Loader"): the stage's STEX parameter file at 0x8053F000, with the stage it was loaded for at
 // -0x80 and the substage P+ picked for that stage at -0x7E (0xFF: none yet; a STEX loaded again
@@ -10600,7 +10664,9 @@ void PinSubstage(Core::System& system, bool file_load, std::string_view when)
 // scMelee pending or the first one in scMelee, or the stage's constructor (OnStageCreate; some paths
 // into the match construct the stage within the pass that switches the scene, and the
 // constructor shuffles the fighters' start points with g_mtRand).
-MatchStart ApplyMatchStart(Core::System& system, std::string_view when)
+// `at_loop_top`: between two frames (the loop top), where a wait may show the last frame again
+// (ShowWait); else inside one (the stage's constructor).
+MatchStart ApplyMatchStart(Core::System& system, std::string_view when, bool at_loop_top)
 {
   const Guest g(system.GetMemory());
   if (s.net_opts.pair_room)
@@ -10617,6 +10683,7 @@ MatchStart ApplyMatchStart(Core::System& system, std::string_view when)
     while (!IsHost() && !host_block_ready())
     {
       LogWait("waiting for the host's match setup", since);
+      ShowWait(system, WaitOn::Host, Clock::now() - since, std::chrono::seconds(60), at_loop_top);
       if (Clock::now() - since > std::chrono::seconds(60))
       {
         s.error = "the host's match setup never arrived";
@@ -11646,6 +11713,8 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
         return true;
       }
       LogWait("at the start barrier", s.barrier_since);
+      ShowWait(system, WaitOn::StartBarrier, Clock::now() - s.barrier_since,
+               std::chrono::seconds(60), true);
       s.mutex.unlock();
       std::this_thread::sleep_for(std::chrono::microseconds(500));
       s.mutex.lock();
@@ -11698,7 +11767,7 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
       return false;
     if (!s.did_frame0 && s.phase == Phase::Connected && (IsHost() || s.have_seed))
     {
-      switch (ApplyMatchStart(system, melee_pending ? "before the scene change" : ""))
+      switch (ApplyMatchStart(system, melee_pending ? "before the scene change" : "", true))
       {
       case MatchStart::Error:
         return false;
@@ -11953,6 +12022,8 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
       return true;
     }
     LogWait("at the barrier", s.barrier_since);
+    ShowWait(system, WaitOn::Barrier, Clock::now() - s.barrier_since, std::chrono::seconds(60),
+             true);
     // GekkoNet's handshake runs in its network poll above. Never call gekko_update_session here:
     // the update that first sees the peer synced returns frame 0's save and advance events.
     s.mutex.unlock();
@@ -12045,7 +12116,7 @@ void OnStageCreate(const Core::CPUThreadGuard& guard)
     return;
   if (!s.did_frame0)
   {
-    ApplyMatchStart(system, "at the stage's construction");
+    ApplyMatchStart(system, "at the stage's construction", false);
     return;
   }
   // Seeded at the loop top already: seed the RNGs again here, so that the stage and everything

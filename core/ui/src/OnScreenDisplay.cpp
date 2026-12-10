@@ -4,6 +4,7 @@
 #include "BrawlOnline/UI/OnScreenDisplay.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <atomic>
 #include <cmath>
 #include <map>
@@ -116,6 +117,30 @@ static float DrawMessage(int index, Message& msg, const ImVec2& position, int ti
   return window_height;
 }
 
+// A message that says why the game stands still (MessageType::MatchStartWait): in the middle of
+// the screen, larger, on a dark box, over every window (the chat window starts open in the top-left
+// corner, where the other messages go, and would cover it).
+static void DrawCentered(Message& msg, s64 time_left)
+{
+  const ImGuiIO& io = ImGui::GetIO();
+  ImFont* font = ImGui::GetFont();
+  const float size = ImGui::GetFontSize() * 1.6f;
+  const ImVec2 text = font->CalcTextSizeA(size, FLT_MAX, 0.0f, msg.text.c_str());
+  const ImVec2 pad(size * 0.8f, size * 0.45f);
+  const ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+  const ImVec2 min(center.x - text.x * 0.5f - pad.x, center.y - text.y * 0.5f - pad.y);
+  const ImVec2 max(center.x + text.x * 0.5f + pad.x, center.y + text.y * 0.5f + pad.y);
+  const float fade_time = std::max(std::min(MESSAGE_FADE_TIME, (float)msg.duration), 1.f);
+  const float alpha = msg.ever_drawn ? std::clamp(time_left / fade_time, 0.f, 1.f) : 1.0f;
+  ImDrawList* draw = ImGui::GetForegroundDrawList();
+  draw->AddRectFilled(min, max, IM_COL32(0, 0, 0, static_cast<int>(200 * alpha)), size * 0.3f);
+  ImVec4 color = ARGBToImVec4(msg.color);
+  color.w *= alpha;
+  draw->AddText(font, size, ImVec2(min.x + pad.x, min.y + pad.y), ImGui::GetColorU32(color),
+                msg.text.c_str());
+  msg.ever_drawn = true;
+}
+
 void AddTypedMessage(MessageType type, std::string message, u32 ms, u32 argb, const void* icon)
 {
   if (const auto& added = BrawlOnline::UI::GetHooks().message_added)
@@ -170,6 +195,7 @@ void DrawMessages(float min_top)
 
   for (auto it = s_messages.begin(); it != s_messages.end();)
   {
+    const MessageType type = it->first;
     Message& msg = it->second;
     if (msg.should_discard)
     {
@@ -191,7 +217,9 @@ void DrawMessages(float min_top)
       ++it;
     }
 
-    if (draw_messages)
+    if (draw_messages && type == MessageType::MatchStartWait)
+      DrawCentered(msg, time_left);
+    else if (draw_messages)
       current_y += DrawMessage(index++, msg, ImVec2(current_x, current_y), time_left);
   }
 }
