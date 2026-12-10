@@ -44,6 +44,12 @@ public:
   sf::Socket::Status Receive(void* data, std::size_t size, std::size_t& received,
                              std::optional<sf::IpAddress>& from, unsigned short& port);
   u16 LocalPort() const { return m_port; }
+  // What it sends goes unmarked (true) or as voice again (MatchQoS::Marking::SetBulk).
+  void SetBulk(bool bulk)
+  {
+    if (m_qos)
+      m_qos->SetBulk(bulk);
+  }
 
 private:
   u16 m_port = 0;

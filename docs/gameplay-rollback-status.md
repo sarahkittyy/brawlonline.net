@@ -1749,6 +1749,28 @@ set to best effort and after the handle closes, `IP_TOS` ignored, no change in `
 files compile with MSVC (/W4 /WX). Not checked: a real Dolphin session on Windows, macOS at all, any
 gain on a real Wi-Fi network.
 
+**The mark goes off when the other player is not heard (bug report #578, 2026-12-10).** EVIL#996 and
+CHAD#730 (Frontier, Los Angeles and Torrance, both Windows) each played others, but all 13 of their
+Directs and room games on prod ended with "nothing from P2 in 20000 ms since the session began" on
+Dolphin and the recomp alike, even though their matchmaking connect had worked both ways in about
+80 ms, from the same ports. The connect's datagrams are unmarked and the session's are marked, so a
+router or network that drops CS7 (network control's class) on the way in looks exactly like this. It
+is not proven: in the same 3 days, four other pairs of Frontier Los Angeles players on Windows played
+fine, and only one side's log came in. In mm's 3 days of room games, 13 of about 8,800 had the
+signature (no game, no failed connect, back after ~20 s). Three were this pair's. Each of the other
+ten pairs had played dozens of games together, so this pair is the only one that never connects. Now a gameplay session in which
+a player has not been heard, or has answered none of our pings, 3 s in (`UNMARK_AFTER`) sends
+unmarked for the rest of the session (`CheckMarking`, logged "3000 ms into the session, P2 (not
+heard): our packets go unmarked ..."). A player is heard within a round trip, so a harmless mark is
+lost only when the other session starts late. "heard" now logs how far into the session, and whether
+we were unmarked by then. The 20 s line that gives up on a player now says what came from its address
+(datagrams, pieces, the largest, answers to our pings), how many packets came from addresses no
+player's and where the first came from, and whether our packets were marked. Test knob
+`PPR_GPRB_TEST_DROP_MARKED=1`: nothing the session sends goes out while marked. Tested:
+`test_direct_on_a_network_that_drops_marked_packets` (both games drop: both unmark at 3 s and hear
+each other 3.04 s in; one drops: it hears the other but gets no pongs, so it unmarks; nothing
+arrives: the new 20 s line). Whole-machine sessions (Other Games) are unchanged.
+
 ## Display lists are preprocessed once (2026-11-17)
 
 **Why.** With the deterministic GPU thread (gameplay sessions, replays and spectating, whole-machine sessions) the CPU thread preprocesses every command before the GPU thread runs it, so that what the game can see of the GPU (PE tokens, draw done, the GPU's time) happens at the same emulated time on every machine. For a display list that is two jobs: copy the list into the aux FIFO (the GPU thread runs the copy, since guest memory can change before it gets there) and parse every command in it. A P+ pass that draws calls 611 display lists, 320 KiB (Final Destination, Mario and Marth), nearly all the same models and materials as the pass before; hidden re-run passes (above) call none. Before this change (main at 83fc6b35) this preprocessing was ~12% of the CPU thread at rollback distance 2 (perf, FD replay), about 170 us of every pass that draws, and every frame's shown pass draws.

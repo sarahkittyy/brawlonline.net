@@ -308,6 +308,7 @@ struct PeerView
   // (GetLinkRoundTrip): the first PING_CHECK_SAMPLES only.
   std::array<float, PING_CHECK_SAMPLES> first_rtts{};
   u32 rtt_samples = 0;
+  u32 pongs_in = 0;  // its answers to our pings, each one (rtt_samples leaves some out)
   bool oversize_logged = false;  // a control message over MAX_CONTROL_SIZE came from it
   // Its PC is falling behind (its own check, UpdateSlowNotice): its frame rate, 0 if not; and
   // whether this match showed the notice.
@@ -396,8 +397,14 @@ struct State
   int local_slot = 0;
   int host_slot = -1;
   bool ported = false;
-  // Packets from an address that is not a peer's, dropped (status: foreign_packets).
+  // Packets from an address that is not a peer's, dropped (status: foreign_packets), and where
+  // the first came from (the line that gives up on a player never heard from).
   u64 foreign_packets = 0;
+  std::string first_foreign;
+  // UNMARK_AFTER into the session, a player not heard yet or not answering our pings turns the
+  // voice mark (qos4, socket6) off for the rest of the session (CheckMarking).
+  bool marking_checked = false;
+  std::atomic<bool> unmarked{false};
   // Control messages too large for one datagram go as 'F' pieces (PeerData::ControlDatagrams):
   // the next message id (random at the session's start, so a peer's restarted session cannot
   // mix its pieces with an older message's), and the others' pieces (network thread only).
@@ -1911,10 +1918,21 @@ bool TestPortBlocked(const sf::IpAddress& to, u16 port)
   return hit;
 }
 
+// Tests: PPR_GPRB_TEST_DROP_MARKED=1: nothing the session sends goes out while its packets are
+// marked as voice (CheckMarking), as on a network that drops marked packets (bug report #578).
+bool TestMarkedDropped()
+{
+  static const bool on = [] {
+    const char* v = std::getenv("PPR_GPRB_TEST_DROP_MARKED");
+    return v && v[0] == '1';
+  }();
+  return on && !s.unmarked;
+}
+
 // A datagram to `to:port` from the socket of its family.
 sf::Socket::Status SendTo(const void* data, std::size_t size, const sf::IpAddress& to, u16 port)
 {
-  if (TestPortBlocked(to, port))
+  if (TestPortBlocked(to, port) || TestMarkedDropped())
     return sf::Socket::Status::Done;
   if (IsIpv6Handle(to))
     return s.socket6 ? s.socket6->Send(data, size, to, port) : sf::Socket::Status::Error;
@@ -3448,6 +3466,51 @@ void LogPeerDesync(int slot, s64 frame, const picojson::object& p)
   }
 }
 
+// The voice mark (Online/MatchQoS.h) goes off for the rest of the session when, this long into
+// it, a player has not been heard or has answered none of our pings (bug report #578: two
+// players who each played others had every session between them end on "nothing from P2",
+// right after their matchmaking connect had worked both ways in 80 ms; DSCP 56, Windows' voice
+// mark, is network control's class, and a router or network that drops it on the way in would
+// do exactly that). A session's players hear each other within a round trip, so this costs
+// nothing when the mark is harmless.
+constexpr std::chrono::milliseconds UNMARK_AFTER{3000};
+
+void CheckMarking(Clock::time_point now)
+{
+  if (s.marking_checked || s.mode != Mode::Network || now - s.connecting_since < UNMARK_AFTER ||
+      (s.phase != Phase::Connecting && s.phase != Phase::Connected))
+  {
+    return;
+  }
+  s.marking_checked = true;
+  std::string list;
+  ForEachPeer([&](int slot, const PeerView& p) {
+    if (p.left || (p.seen && p.pongs_in > 0))
+      return;
+    list += fmt::format("{}P{} ({})", list.empty() ? "" : ", ", slot + 1,
+                        !p.seen ? "not heard" : "none of our pings answered");
+  });
+  if (list.empty())
+    return;
+  s.unmarked = true;
+  if (s.qos4)
+    s.qos4->SetBulk(true);
+  if (s.socket6)
+    s.socket6->SetBulk(true);
+  WARN_LOG_FMT(BRAWLBACK,
+               "gprb: {} ms into the session, {}: our packets go unmarked from now on (no voice "
+               "priority mark; some routers drop marked packets)",
+               UNMARK_AFTER.count(), list);
+}
+
+// A packet from an address that is not a player's, dropped (under s.mutex).
+void NoteForeign(const sf::IpAddress& from, u16 from_port)
+{
+  ++s.foreign_packets;
+  if (s.first_foreign.empty())
+    s.first_foreign = EndpointText(from, from_port);
+}
+
 void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_port)
 {
   // Everything here comes from the other players' machines (or anyone who can send UDP to this
@@ -3460,7 +3523,7 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
   const int slot = ControlSender(o, from, from_port);
   if (slot < 0)
   {
-    ++s.foreign_packets;
+    NoteForeign(from, from_port);
     return;
   }
   if (const auto t = o.find("t"); t != o.end() && t->second.is<std::string>() &&
@@ -3774,8 +3837,12 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
   }
   if (first)
   {
-    INFO_LOG_FMT(BRAWLBACK, "gprb: peer {} ({}, P{}) heard", EndpointText(from, from_port), p.name,
-                 slot + 1);
+    INFO_LOG_FMT(BRAWLBACK, "gprb: peer {} ({}, P{}) heard, {} ms into the session{}",
+                 EndpointText(from, from_port), p.name, slot + 1,
+                 std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() -
+                                                                       s.connecting_since)
+                     .count(),
+                 s.unmarked ? " (our packets unmarked)" : "");
   }
   if (s.phase == Phase::Connecting)
   {
@@ -4096,7 +4163,7 @@ void NetThread()
             from_peer.rx_max_since_heard = std::max(from_peer.rx_max_since_heard, received);
           }
           if (slot < 0 && buf[0] != 'C' && buf[0] != 'F')
-            ++s.foreign_packets;
+            NoteForeign(*from, from_port);
         }
         const bool known = slot >= 0;
         if (buf[0] == 'G' && known)
@@ -4185,6 +4252,7 @@ void NetThread()
           {
             std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
             auto& p = s.peers[slot];
+            ++p.pongs_in;
             // Pongs held up together by a stopped machine are left out (PeerData::PongFilter).
             if (const auto rtt = p.pongs.Add((now_us - sent_us) / 1000.0, now_us / 1000.0))
             {
@@ -4229,6 +4297,7 @@ void NetThread()
           OnPeerLeft(slot, "peer timed out");
         }
       });
+      CheckMarking(now);
       // A player never heard from at all: its own connect to another player failed, so it never
       // started a session. Everyone gives up (the leave below tells the others at once) rather
       // than waiting on the CSS for good.
@@ -4236,17 +4305,31 @@ void NetThread()
           now - s.connecting_since > std::chrono::milliseconds(Online::PEER_NEVER_HEARD_TIMEOUT_MS))
       {
         u8 unheard = 0;
-        std::string list;
+        std::string list, came;
         ForEachPeer([&](int slot, const PeerView& p) {
           if (p.seen || p.left)
             return;
           unheard |= static_cast<u8>(1 << slot);
           list += fmt::format("{}P{}", list.empty() ? "" : ", ", slot + 1);
+          // What did come from its address: nothing (it never started, or every packet of its
+          // session is dropped on the way), its pings but no whole control message (a path that
+          // loses larger datagrams), and whether our pings came back (bug report #578).
+          came += fmt::format("; from P{} at {}: {} datagrams, {} of them pieces, the largest {} "
+                              "bytes, {} answers to our pings",
+                              slot + 1, p.ip ? EndpointText(*p.ip, p.port) : std::string("?"),
+                              p.rx_other + p.rx_gekko, p.rx_pieces, p.rx_max_since_heard,
+                              p.pongs_in);
         });
         if (unheard != 0)
         {
-          WARN_LOG_FMT(BRAWLBACK, "gprb: nothing from {} in {} ms since the session began",
-                       list, Online::PEER_NEVER_HEARD_TIMEOUT_MS);
+          WARN_LOG_FMT(BRAWLBACK,
+                       "gprb: nothing from {} in {} ms since the session began{}; {} packets from "
+                       "addresses no player's{}{}; our packets {}",
+                       list, Online::PEER_NEVER_HEARD_TIMEOUT_MS, came, s.foreign_packets,
+                       s.first_foreign.empty() ? "" : ", the first from ", s.first_foreign,
+                       s.unmarked ? "unmarked since " + std::to_string(UNMARK_AFTER.count()) +
+                                        " ms in" :
+                                    std::string("marked as voice throughout"));
           s.unheard_ports = unheard;
           s.error = NEVER_HEARD_FROM + list;
           s.phase = Phase::Error;
@@ -9275,6 +9358,9 @@ std::optional<std::string> Connect(const ConnectOptions& options)
     INFO_LOG_FMT(BRAWLBACK,
                  "gprb: the pair room's match is still on; this session waits for it to end");
   s.foreign_packets = 0;
+  s.first_foreign.clear();
+  s.marking_checked = false;
+  s.unmarked = false;
   s.control_id = std::random_device{}();
   s.reassembler.Clear();
   s.split_logged = false;
