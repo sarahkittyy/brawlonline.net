@@ -151,3 +151,10 @@ problem uses level 2 once a launcher reads it.
 1.35 stays in `games` for released launchers. Its update from 1.35 is its card.files pieces. After the launcher push
 every launcher reads `ahead` (released ones must update before they play). Later, optionally, its entry can move into
 `games`.
+
+**On the site since 2026-12-10 01:05 UTC** (before the launcher push): `ahead` level 1 holds Cobalt X 1.35.1 (card
+root `8df6def8...`, 22.7 MB of new pieces from 1.35); `games` is unchanged. The catalog before it is
+`/var/backups/pp-games/catalog-20261210T010516Z.json`. Checked on the public URL with 0.2.34's parser, origin/main's
+and this launcher's: the first two read exactly what they read before. The script was
+`run/scratch/cobalt-refresh/prod_ahead.py` (`check|files|catalog|all`). An `ahead` entry keeps its game's place in
+the Other Games list (the order of `games`).

@@ -243,6 +243,15 @@ describe("the catalog", () => {
       games: [game],
     };
     expect(release(both)).toBe("2");
+    // It keeps its game's place in `games`; a game only `ahead` has comes last.
+    const other = { ...game, id: "other" };
+    const only = { ...game, id: "only" };
+    const ordered = { format: 1, ahead: [{ level: 1, games: [only, next] }], games: [other, game] };
+    expect(parseCatalog(JSON.stringify(ordered), "https://host/").map((g) => `${g.id} ${g.release}`)).toEqual([
+      "other 1",
+      "rex 2",
+      "only 1",
+    ]);
     // An entry there that cannot be read leaves the game's entry in `games`.
     expect(release({ format: 1, ahead: [{ level: 1, games: [{ ...next, disc: "x" }] }], games: [game] })).toBe("1");
   });

@@ -403,7 +403,8 @@ export function parseCatalog(json: string, base: string): CatalogGame[] {
     throw new Error("The list of games could not be read.");
   }
   // The `ahead` blocks of this launcher's level and below, the highest first, then `games`: a game's first entry that
-  // can be read is its entry.
+  // can be read is its entry. It keeps the place of the game's entry in `games` (the list's order is `games`'); a
+  // game only `ahead` has comes after them.
   const ahead = Array.isArray(value.ahead)
     ? value.ahead
         .slice(0, MAX_AHEAD)
@@ -416,14 +417,14 @@ export function parseCatalog(json: string, base: string): CatalogGame[] {
         .sort((a, b) => b.level - a.level)
         .flatMap((block) => block.games)
     : [];
-  const games: CatalogGame[] = [];
-  const seen = new Set<string>();
+  const first = new Map<string, CatalogGame>();
   for (const entry of [...ahead, ...value.games].slice(0, MAX_GAMES)) {
     const game = parseGame(entry, base);
-    if (game && !seen.has(game.id)) {
-      seen.add(game.id);
-      games.push({ ...game, name: catalogGameName(game.id, game.name) });
+    if (game && !first.has(game.id)) {
+      first.set(game.id, { ...game, name: catalogGameName(game.id, game.name) });
     }
   }
-  return games;
+  const listed = value.games.flatMap((entry) => (isObject(entry) && typeof entry.id === "string" ? [entry.id] : []));
+  const order = [...new Set([...listed, ...first.keys()])];
+  return order.flatMap((id) => first.get(id) ?? []);
 }
