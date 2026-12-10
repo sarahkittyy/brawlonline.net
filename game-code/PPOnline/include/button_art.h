@@ -34,6 +34,11 @@ namespace ButtonArt {
     int at(u8* task, const float* pos, float* rect);
     // Whether the room shows PUBLIC and FFA (online_menu.cpp roomButtons).
     void header(bool show);
+    // This character select's copy of the entry as a ResFile (room_css.cpp makes the panels' state
+    // boxes from its MenSelchrState0000), or NULL until it is there.
+    u32* resFile(u8* task);
+    // Whether `p` (a model's MDL0) is in that copy.
+    bool inCopy(u8* task, const void* p);
     void taskGone(u8* task);       // muSelCharTask's destructor: ours are deleted first
     void forgetCopies();           // the menus' copies are about to be freed (Labels::releaseCopies)
 #else
@@ -43,6 +48,8 @@ namespace ButtonArt {
     static inline bool offset(u8*, int, float*) { return false; }
     static inline int at(u8*, const float*, float*) { return 0; }
     static inline void header(bool) {}
+    static inline u32* resFile(u8*) { return 0; }
+    static inline bool inCopy(u8*, const void*) { return false; }
     static inline void taskGone(u8*) {}
     static inline void forgetCopies() {}
 #endif

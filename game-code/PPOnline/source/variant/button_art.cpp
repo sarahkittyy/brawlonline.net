@@ -677,6 +677,17 @@ namespace ButtonArt {
         return 0;
     }
 
+    u32* resFile(u8* task)
+    {
+        return task && task == m.task && m.copy && m.res ? &m.res : NULL;
+    }
+
+    bool inCopy(u8* task, const void* p)
+    {
+        if (!resFile(task)) return false;
+        return (u32)p >= (u32)m.copy && (u32)p < (u32)m.copy + s.capSize;
+    }
+
     void header(bool show) { s_hdrShow = show; }
 
     void taskGone(u8* task)

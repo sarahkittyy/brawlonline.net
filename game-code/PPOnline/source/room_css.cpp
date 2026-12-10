@@ -57,6 +57,7 @@
 #include <mu/mu_msg.h>
 #include <string.h>
 #include "build.h"
+#include "button_art.h"
 #include "labels.h"
 #include "layout.h"
 #include "online_menu.h"
@@ -674,6 +675,65 @@ namespace RoomCss {
         showHeaderLabel(task, 1, teams >= 0 && teams < HEADER_STATES ? teams : 0);
     }
 
+    // ---- The state boxes on a character select without Brawl's online art ---------------------
+    // REX's and REX Raturdays' sc_selcharacter.pac have the state model (MenSelchrState0000) with
+    // none of its textures, as their ITEM and STAGE (button_art.h), so a room's panels showed no
+    // box: no "Choosing...", "Ready" or "Brawling...", and the empty slots' plates said "Open" /
+    // "Closed" instead. The disc's entry that ButtonArt reads for the buttons has the model with
+    // its textures (WifiInfWait05_0/1/2, 07_0, MenSelchrWifi03; IA4, as vanilla Brawl's), so once
+    // this character select's copy of it is there each area's state object is given its model
+    // again from that copy, made as Brawl makes it (sel_char text+0x143F0):
+    //   0x800FD728 make(obj, ResFile*, priority)   MuObject::create(res, "MenSelchrState0000_TopN"
+    //                                               ..., obj+0x18 heap) into obj+0xC, its colour
+    //                                               (obj+4) and animation; it zeroes obj+8..+0x14
+    // The old one is taken out of the area's scene group first (state 0's enter removes the model,
+    // obj+0xC +0x10, from obj+0x14's group; every state's enter takes it out and puts it back) and
+    // deleted as the object's destructor deletes it (0x800FD698: vtable +0x5C, entry +8, 1). The
+    // group (area+0xAC, as sel_char sets it with 0x800FD648) is put back after make. Brawl deletes
+    // ours with the area, before Labels::releaseCopies frees the copy (that is off the CSS).
+    typedef void (*StateMakeFn)(u8* obj, void* resFile, int priority);
+    static const StateMakeFn STATE_MAKE = (StateMakeFn)0x800FD728;
+    static const int STATE_MAKE_PRIORITY = 0x0A;   // (the box's own priority is set as it is shown)
+    static bool s_stateArt[4];   // area i's state model is ours (the disc's), this character select
+    static u8* s_stateFailed[4];   // what a make that gave no model of ours left (not made again)
+
+    static bool ourStateModel(u8* task, u8* so)
+    {
+        u8* mo = *(u8**)(so + 0xC);
+        u8* mdl = isPtr((u32)mo) ? *(u8**)(mo + 8) : NULL;
+        return isPtr((u32)mdl) && ButtonArt::inCopy(task, mdl);
+    }
+
+    static void stateArt(u8* task)
+    {
+        u32* res = ButtonArt::resFile(task);
+        for (int i = 0; i < 4; i++) {
+            u8* a = area(task, i);
+            u8* so = a ? stateObj(a) : NULL;
+            if (!so || !res) {
+                s_stateArt[i] = false;
+                continue;
+            }
+            s_stateArt[i] = ourStateModel(task, so);
+            if (s_stateArt[i] || *(u8**)(so + 0xC) == s_stateFailed[i]) continue;
+            u32 group = *(u32*)(so + 0x14);
+            u8* old = *(u8**)(so + 0xC);
+            if (isPtr((u32)old)) {
+                if (*(int*)(so + 8) != ST_NONE && isPtr(*(u32*)(old + 0x10))) STATE_SET(so, ST_NONE);
+                typedef void (*DelFn)(u8*, int);
+                ((DelFn)(*(u32*)(*(u32*)(old + 0x5C) + 8)))(old, 1);
+                *(u8**)(so + 0xC) = NULL;
+            }
+            STATE_MAKE(so, res, STATE_MAKE_PRIORITY);
+            *(u32*)(so + 0x14) = group;
+            s_stateArt[i] = ourStateModel(task, so);
+            s_stateFailed[i] = s_stateArt[i] ? NULL : *(u8**)(so + 0xC);
+            // shown again: the panel's state, or the local "Ready"
+            if (i == 0) s_meReadyShown = -1;
+            else s_shown[i].kind = 0xFF;
+        }
+    }
+
     static void labelSeeking(u8* a, int ai)
     {
         (void)ai;
@@ -746,8 +806,9 @@ namespace RoomCss {
             }
             setGrey(a, i, sitting);
             // A CSS without Brawl's online art has no state box to say it (WordButtons::artless,
-            // REX): an empty slot's plate says whether it is open or closed.
-            const bool art = !WordButtons::artless();
+            // REX) until the disc's is there (stateArt): an empty slot's plate says whether it is
+            // open or closed.
+            const bool art = !WordButtons::artless() || s_stateArt[i];
             plate(a, v.kind == PV_SEARCHING && s_twos               ? TWOS_OPEN_PLATE :
                      v.kind == PV_CLOSED                           ? (art || !s_inRoom ? "" : "Closed") :
                      v.kind == PV_SEARCHING                        ? (art || !s_inRoom ? "" : "Open") :
@@ -1158,6 +1219,9 @@ namespace RoomCss {
             s_task = task;
         }
         u8* a0 = area(task, 0);
+        if (WordButtons::artlessCss(task)) stateArt(task);
+        else
+            for (int i = 0; i < 4; i++) s_stateArt[i] = false;
         // Each area's state model (they share one MDL0; each has its own ScnMdl).
         for (int i = 0; i < 4; i++) {
             u8* ai = area(task, i);
