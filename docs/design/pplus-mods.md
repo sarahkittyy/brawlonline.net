@@ -412,6 +412,17 @@ stays stage kind `0x37`, which Dolphin, EmissaryRecomp and the plugin know it by
 plays kind `0x37`, as its stage select has no Training Room. Nothing for a card without the ASL
 (vBrawl: the disc's Online Training) or without Hammer Express.
 
+**A random stage variant without its file** (`mods/stage_substages.ts`, bug report #559). A param
+whose operation type (+0x16) is random picks its substage with `randi(range)` (+0x17) from the
+suffixes at +0x2C each time the stage loads (`StageFiles.asm`). Cobalt X 1.35's
+`Shadow_Moses_R.param` lists six (`05_Mesa_Rex` last) and the card has five, so one load in six
+read no stage file: on Dolphin a match with no stage (everyone falls), on EmissaryRecomp a crash
+in the match's loading (guest function 0x800134C4). `substageFix` gives the copy the nearest
+variant before the missing one (else after it) under the missing one's name: the pick is the
+game's as before, so two fixed copies load the same file. Only for a stage with some of its
+variants on the card (REX Raturdays keeps params of stages it took off), never for Brawl's own
+stems with variants on the disc. Of the catalog's cards only Cobalt X's Shadow Moses needs it.
+
 With Settings > Game > "Play Project+ with: EmissaryRecomp", Cobalt, Project+ Ex and REX play in
 the recomp instead, as Play does (`_launchEmissary`): the same card copy as its `sd.raw`, the
 folder's `NETPLAY.GCT` and `gc.txt` as its codes (`emissary/launch.ts`), and
