@@ -40,6 +40,7 @@ function state(over: Partial<EmissaryState>): EmissaryState {
     job: null,
     running: true,
     error: null,
+    interpolates: false,
     ...over,
   };
 }

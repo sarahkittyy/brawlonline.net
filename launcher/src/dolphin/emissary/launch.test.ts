@@ -6,7 +6,7 @@ import os from "os";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootFileGameConfig, netplayGeckoConfigOf } from "./launch";
+import { bootFileGameConfig, configInterpolates, getTomlValue, netplayGeckoConfigOf } from "./launch";
 
 let root: string;
 beforeAll(async () => {
@@ -79,5 +79,31 @@ describe("netplayGeckoConfigOf", () => {
     } finally {
       await fat.close();
     }
+  });
+});
+
+describe("configInterpolates", () => {
+  const config = (...video: string[]) =>
+    ["[paths]", 'dvd_root = "D:/brawl"', "", "[video]", ...video, "", "[audio]", "muted = false", ""].join("\n");
+
+  it("reads a TOML value, a basic string unquoted, a comment left out", () => {
+    const text = config("frame_interpolation_fps = 120 # 0, 120, 180", 'frame_interpolation_mode = "interpolate"');
+    expect(getTomlValue(text, "video", "frame_interpolation_fps")).toBe("120");
+    expect(getTomlValue(text, "video", "frame_interpolation_mode")).toBe("interpolate");
+    expect(getTomlValue(text, "paths", "dvd_root")).toBe("D:/brawl");
+    expect(getTomlValue(text, "audio", "frame_interpolation_fps")).toBeNull();
+  });
+
+  it("is on only above 60 FPS with Interpolate", () => {
+    const interpolate = 'frame_interpolation_mode = "interpolate"';
+    expect(configInterpolates(config("frame_interpolation_fps = 120", interpolate))).toBe(true);
+    expect(configInterpolates(config("frame_interpolation_fps = 240", 'frame_interpolation_mode = "predict"'))).toBe(
+      false,
+    );
+    // Predict when the mode is left out.
+    expect(configInterpolates(config("frame_interpolation_fps = 180"))).toBe(false);
+    expect(configInterpolates(config("frame_interpolation_fps = 0", interpolate))).toBe(false);
+    expect(configInterpolates(config(interpolate))).toBe(false);
+    expect(configInterpolates("")).toBe(false);
   });
 });

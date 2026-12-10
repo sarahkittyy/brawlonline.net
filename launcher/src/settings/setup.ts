@@ -84,20 +84,21 @@ function setupSettingsSubscriptions(settingsManager: SettingsManager, dolphinMan
     await installation.updateSettings({ enableMonthlySubfolders });
   });
 
-  settingsManager.onSettingChange("inputDelay", async (inputDelay) => {
+  // As the game open takes it: Match Offline as its frames, a frame less in an EmissaryRecomp that interpolates.
+  settingsManager.onSettingChange("inputDelay", async () => {
     const installation = dolphinManager.getInstallation(DolphinLaunchType.NETPLAY);
-    const offlineDelay = settingsManager.getOfflineDelayFrames();
-    await installation.updateSettings({ inputDelay, offlineInputDelay: offlineDelay });
+    const { inputDelay, offlineInputDelay } = await dolphinManager.inputDelayForRunningGame();
+    await installation.updateSettings({ inputDelay, offlineInputDelay });
     // A running game changes it at once, mid-game too.
-    await dolphinManager.sendInputDelayToGame({ inputDelay, offlineDelay });
+    await dolphinManager.sendInputDelayToGame({ inputDelay, offlineDelay: offlineInputDelay });
   });
 
   // The offline input delay follows the switch, and on Automatic the delay of the last online game
   // (common/input_delay.ts): only the offline frames change, never the online delay of a game running.
   const sendOfflineDelay = async () => {
-    const offlineDelay = settingsManager.getOfflineDelayFrames();
-    await dolphinManager.getInstallation(DolphinLaunchType.NETPLAY).updateSettings({ offlineInputDelay: offlineDelay });
-    await dolphinManager.sendInputDelayToGame({ offlineDelay });
+    const { offlineInputDelay } = await dolphinManager.inputDelayForRunningGame();
+    await dolphinManager.getInstallation(DolphinLaunchType.NETPLAY).updateSettings({ offlineInputDelay });
+    await dolphinManager.sendInputDelayToGame({ offlineDelay: offlineInputDelay });
   };
   settingsManager.onSettingChange("offlineInputDelay", sendOfflineDelay);
   settingsManager.onSettingChange("lastOnlineInputDelay", sendOfflineDelay);

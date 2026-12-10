@@ -1,5 +1,5 @@
 import { currentClipButtons } from "@common/clip_hotkey";
-import { normalizeInputDelay, offlineDelayFrames } from "@common/input_delay";
+import { inputDelayForGame, normalizeInputDelay, offlineDelayFrames, splitMatchOffline } from "@common/input_delay";
 import type { InputDisplaySettings } from "@common/input_display";
 import { normalizeInputDisplay } from "@common/input_display";
 import { normalizeQuickChat } from "@common/quick_chat";
@@ -76,6 +76,29 @@ export class SettingsManager extends EventEmitter {
       }
     }
     this.appSettings = restoredSettings;
+    this.splitMatchOffline();
+  }
+
+  /**
+   * Match Offline is its own setting since 2026-12-10 (common/input_delay.ts `INPUT_DELAY_MATCH_OFFLINE`); before,
+   * its button and "How do you want to play?" stored 2 frames, which Settings showed as Match Offline. A stored 2
+   * becomes Match Offline once (`matchOfflineSplit`), so it keeps showing as that and plays a frame less where
+   * EmissaryRecomp interpolates; a 2 picked on the slider after that stays 2.
+   */
+  private splitMatchOffline() {
+    const settings = this.appSettings.settings;
+    if (settings?.matchOfflineSplit) {
+      return;
+    }
+    const updates: Partial<SettingsSchema> = { matchOfflineSplit: true };
+    const inputDelay = splitMatchOffline(settings?.inputDelay);
+    if (inputDelay !== settings?.inputDelay) {
+      updates.inputDelay = inputDelay as number;
+    }
+    this.appSettings = { ...this.appSettings, settings: { ...(settings ?? {}), ...updates } as SettingsSchema };
+    for (const [key, value] of Object.entries(updates)) {
+      electronSettings.setSync(`settings.${key}`, value as any);
+    }
   }
 
   /**
@@ -135,14 +158,28 @@ export class SettingsManager extends EventEmitter {
     return this.get().settings.useMonthlySubfolders;
   }
 
+  /** The setting as stored: a profile, frames, or Match Offline (common/input_delay.ts). */
   getInputDelay(): number {
     return normalizeInputDelay(this.get().settings.inputDelay);
   }
 
+  /**
+   * The setting as a game takes it (Dolphin.ini `[Online] InputDelay`, input-delay.json): Match Offline as its frames,
+   * a frame less when the game is EmissaryRecomp interpolating (`interpolates`).
+   */
+  getGameInputDelay(interpolates = false): number {
+    return inputDelayForGame(this.getInputDelay(), interpolates);
+  }
+
   /** The frames offline play adds (common/input_delay.ts `offlineDelayFrames`): Dolphin.ini `[Online] OfflineInputDelay`. */
-  getOfflineDelayFrames(): number {
+  getOfflineDelayFrames(interpolates = false): number {
     const s = this.get().settings;
-    return offlineDelayFrames(this.getInputDelay(), s.offlineInputDelay ?? true, s.lastOnlineInputDelay ?? null);
+    return offlineDelayFrames(
+      this.getInputDelay(),
+      s.offlineInputDelay ?? true,
+      s.lastOnlineInputDelay ?? null,
+      interpolates,
+    );
   }
 
   getEnableMusic(): boolean {

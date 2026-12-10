@@ -41,6 +41,7 @@ const base: EmissaryState = {
   job: null,
   running: false,
   error: null,
+  interpolates: false,
 };
 const installed = (version: string) => ({
   version,

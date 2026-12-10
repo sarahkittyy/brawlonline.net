@@ -1,5 +1,5 @@
 import { DEFAULT_CHAT_KEY } from "@common/chat_key";
-import { normalizeInputDelay } from "@common/input_delay";
+import { inputDelayForGame, normalizeInputDelay } from "@common/input_delay";
 import type { InputDisplaySettings } from "@common/input_display";
 import { DOLPHIN_INI_SECTION } from "@common/product";
 import { defaultAppSettings } from "@settings/default_settings";
@@ -11,7 +11,7 @@ export type SyncedDolphinSettings = {
   replayPath: string;
   enableNetplayReplays: boolean;
   enableMonthlySubfolders: boolean;
-  /** 0: automatic, else frames (`[Online] InputDelay`). */
+  /** `[Online] InputDelay` as the game takes it (common/input_delay.ts): a profile or frames, never Match Offline. */
   inputDelay: number;
   /** The game's music (`[Online] Music`; off applies P+'s Music Off code). */
   enableMusic: boolean;
@@ -82,7 +82,8 @@ export async function setOnlineSettings(iniFile: IniFile, options: Partial<Synce
     section.set("ReplayMonthlyFolders", convertBooleanToIniVal(options.enableMonthlySubfolders));
   }
   if (options.inputDelay !== undefined) {
-    section.set("InputDelay", String(normalizeInputDelay(options.inputDelay)));
+    // Match Offline (only the launcher knows it) as Dolphin's frames, should it ever get here unresolved.
+    section.set("InputDelay", String(inputDelayForGame(options.inputDelay, false)));
   }
   if (options.offlineInputDelay !== undefined) {
     section.set("OfflineInputDelay", String(Math.min(9, Math.max(0, Math.trunc(options.offlineInputDelay) || 0))));

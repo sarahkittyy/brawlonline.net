@@ -624,6 +624,24 @@ export class DolphinManager {
     );
   }
 
+  /** The input delay and offline frames as a game takes them (`interpolates`: EmissaryRecomp interpolating). */
+  private _inputDelayForGame(interpolates: boolean): { inputDelay: number; offlineInputDelay: number } {
+    return {
+      inputDelay: this.settingsManager.getGameInputDelay(interpolates),
+      offlineInputDelay: this.settingsManager.getOfflineDelayFrames(interpolates),
+    };
+  }
+
+  /**
+   * The input delay and offline frames for the netplay game open now, or the next Dolphin when none is
+   * (common/input_delay.ts `inputDelayForGame`: Match Offline plays a frame less in an EmissaryRecomp that
+   * interpolates).
+   */
+  async inputDelayForRunningGame(): Promise<{ inputDelay: number; offlineInputDelay: number }> {
+    const emissary = this.netplayDolphinInstance && this.netplayIsEmissary ? this.emissary?.() : undefined;
+    return this._inputDelayForGame(emissary ? await emissary.interpolates() : false);
+  }
+
   /**
    * The Input Delay setting or the offline delay changed: a running netplay Dolphin (Play, a room,
    * Other Games, Project Punch) takes it from the next frame of its game (input_delay_handoff.ts).
@@ -1493,6 +1511,15 @@ export class DolphinManager {
       return prepared;
     }
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
+    // Its core reads the input delay from the same Dolphin.ini: Match Offline plays a frame less when it interpolates.
+    const interpolates = await emissary.interpolates();
+    await installation.updateSettings(this._inputDelayForGame(interpolates));
+    if (interpolates) {
+      log.info(
+        `EmissaryRecomp interpolates: input delay ${this.settingsManager.getGameInputDelay(true)}, ` +
+          `offline ${this.settingsManager.getOfflineDelayFrames(true)}`,
+      );
+    }
     const overrides = await this._writeCoreConfig(installation.userFolder, dolphinOverrides);
     if (dolphinOverrides.length) {
       log.info(
@@ -3872,9 +3899,11 @@ export class DolphinManager {
       replayPath: this.settingsManager.getRootSlpPath(),
       enableNetplayReplays: this.settingsManager.getEnableNetplayReplays(),
       enableMonthlySubfolders: this.settingsManager.getEnableMonthlySubfolders(),
-      inputDelay: this.settingsManager.getInputDelay(),
+      // As Dolphin plays it (Match Offline as its frames); _launchEmissary writes the recomp's when it plays instead.
+      inputDelay: this.settingsManager.getGameInputDelay(false),
       // Only the games this PC plays: replays and spectated games are played by their recordings.
-      offlineInputDelay: launchType === DolphinLaunchType.NETPLAY ? this.settingsManager.getOfflineDelayFrames() : 0,
+      offlineInputDelay:
+        launchType === DolphinLaunchType.NETPLAY ? this.settingsManager.getOfflineDelayFrames(false) : 0,
       enableMusic: this.settingsManager.getEnableMusic(),
       disableChat: this.settingsManager.getDisableChat(),
       // Only the games this PC plays: replays, spectated games and clips draw the whole stage.

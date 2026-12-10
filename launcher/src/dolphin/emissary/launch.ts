@@ -173,6 +173,44 @@ export function setTomlValue(text: string, section: string, key: string, value: 
 /** A TOML basic string. */
 export const tomlString = (s: string) => JSON.stringify(s);
 
+/** The value of `key` in `[section]` of a TOML text, a basic string unquoted; null when it isn't there. */
+export function getTomlValue(text: string, section: string, key: string): string | null {
+  let inSection = false;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (/^\[/.test(trimmed)) {
+      inSection = trimmed === `[${section}]`;
+      continue;
+    }
+    const m = inSection ? /^([A-Za-z0-9_-]+)\s*=\s*(.*)$/.exec(trimmed) : null;
+    if (m && m[1] === key) {
+      const raw = m[2];
+      const quoted = /^"((?:[^"\\]|\\.)*)"/.exec(raw);
+      if (quoted) {
+        try {
+          return JSON.parse(`"${quoted[1]}"`) as string;
+        } catch {
+          return quoted[1];
+        }
+      }
+      return raw.replace(/\s*#.*$/, "").trim();
+    }
+  }
+  return null;
+}
+
+/**
+ * The recomp's Config.toml makes its frames above 60 FPS by interpolating (`[video] frame_interpolation_fps` above 0
+ * and `frame_interpolation_mode = "interpolate"`; left out, the mode is Predict): each frame is shown a frame late,
+ * which Match Offline's input delay makes up for (common/input_delay.ts `matchOfflineFrames`).
+ */
+export function configInterpolates(configToml: string): boolean {
+  const fps = Number(getTomlValue(configToml, "video", "frame_interpolation_fps") ?? "0");
+  return (
+    Number.isFinite(fps) && fps > 0 && getTomlValue(configToml, "video", "frame_interpolation_mode") === "interpolate"
+  );
+}
+
 /** The Config.toml the recomp starts with: the player's own, with what online play needs set. */
 export function emissaryConfig(existing: string, gameFolder: string): string {
   let text = setTomlValue(existing, "paths", "dvd_root", tomlString(gameFolder.replace(/\\/g, "/")));

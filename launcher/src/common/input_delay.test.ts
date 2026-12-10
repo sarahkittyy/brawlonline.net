@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   INPUT_DELAY_AGGRESSIVE,
+  INPUT_DELAY_MATCH_OFFLINE,
   INPUT_DELAY_NORMAL,
   INPUT_DELAY_SMOOTH,
   INPUT_DELAY_ZERO_FRAMES,
+  inputDelayForGame,
   inputDelayFrames,
   inputDelayFromFrames,
   isInputDelayProfile,
+  matchOfflineFrames,
   normalizeInputDelay,
   offlineDelayFrames,
   onlineFramesToMatch,
+  splitMatchOffline,
 } from "./input_delay";
 
 describe("normalizeInputDelay", () => {
@@ -29,9 +33,46 @@ describe("normalizeInputDelay", () => {
   });
 
   it("makes anything else Normal", () => {
-    for (const v of [9, -4, 2.5, "", "auto", "1.5", null, undefined, NaN]) {
+    for (const v of [9, -5, 2.5, "", "auto", "1.5", null, undefined, NaN]) {
       expect(normalizeInputDelay(v)).toBe(INPUT_DELAY_NORMAL);
     }
+  });
+});
+
+describe("Match Offline", () => {
+  it("is kept as itself, a Fixed setting", () => {
+    expect(normalizeInputDelay(-4)).toBe(INPUT_DELAY_MATCH_OFFLINE);
+    expect(normalizeInputDelay("-4")).toBe(INPUT_DELAY_MATCH_OFFLINE);
+    expect(isInputDelayProfile(INPUT_DELAY_MATCH_OFFLINE)).toBe(false);
+  });
+
+  it("plays 2 frames, 1 where EmissaryRecomp interpolates", () => {
+    expect(matchOfflineFrames(false)).toBe(2);
+    expect(matchOfflineFrames(true)).toBe(1);
+    expect(inputDelayForGame(INPUT_DELAY_MATCH_OFFLINE, false)).toBe(2);
+    expect(inputDelayForGame(INPUT_DELAY_MATCH_OFFLINE, true)).toBe(1);
+  });
+
+  it("leaves every other setting as it is, interpolating or not", () => {
+    for (const v of [-3, -2, -1, 0, 1, 2, 3, 8]) {
+      expect(inputDelayForGame(v, false)).toBe(v);
+      expect(inputDelayForGame(v, true)).toBe(v);
+    }
+  });
+
+  it("is what a 2 stored before it became its own setting was", () => {
+    expect(splitMatchOffline(2)).toBe(INPUT_DELAY_MATCH_OFFLINE);
+    for (const v of [undefined, -3, -2, -1, 0, 1, 3, 8]) {
+      expect(splitMatchOffline(v)).toBe(v);
+    }
+  });
+
+  it("offline matches the frames it plays", () => {
+    expect(onlineFramesToMatch(INPUT_DELAY_MATCH_OFFLINE, 4)).toBe(2);
+    expect(onlineFramesToMatch(INPUT_DELAY_MATCH_OFFLINE, 4, true)).toBe(1);
+    expect(offlineDelayFrames(INPUT_DELAY_MATCH_OFFLINE, true, null)).toBe(1);
+    expect(offlineDelayFrames(INPUT_DELAY_MATCH_OFFLINE, true, null, true)).toBe(0);
+    expect(offlineDelayFrames(inputDelayFromFrames(3), true, null, true)).toBe(2);
   });
 });
 

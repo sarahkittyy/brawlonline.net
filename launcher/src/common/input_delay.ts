@@ -10,19 +10,52 @@
  * A number of frames (0-8, the setting's Automatic switch off) is played as it is, in every mode:
  * a player's delay costs only their own screen (until 2026-10-23 Direct and rooms only). 1-8 are
  * stored as they are; 0 frames as -3 (`INPUT_DELAY_ZERO_FRAMES`), 0 being Normal.
+ * Match Offline is stored as -4 (`INPUT_DELAY_MATCH_OFFLINE`), which only the launcher knows: the game gets its
+ * frames (`inputDelayForGame`).
  */
 export const INPUT_DELAY_NORMAL = 0;
 export const INPUT_DELAY_AGGRESSIVE = -1;
 export const INPUT_DELAY_SMOOTH = -2;
 export const INPUT_DELAY_ZERO_FRAMES = -3;
+export const INPUT_DELAY_MATCH_OFFLINE = -4;
 
 /**
  * "Match Offline" (docs/design/every-game.md §4; Sarah's board, 2026-12-06): a fixed delay that makes an online game
  * feel like offline, as Settings > Game's button and the first start's question set it. 2 frames: what the players
  * who fix their delay pick most (96 of 268 Fixed players with 10+ games, 2026-11-20; GitHub #72's 2-3 frames for
  * console parity). "Lowest Input Delay Possible" is Automatic, Normal (the default).
+ *
+ * Stored as its own setting (`INPUT_DELAY_MATCH_OFFLINE`), not as 2 frames, because the frames depend on the
+ * picture: EmissaryRecomp's Interpolate (above 60 FPS, Config.toml `[video] frame_interpolation_mode =
+ * "interpolate"`) shows each frame a frame late, so Match Offline plays a frame less there (`matchOfflineFrames`).
+ * Before 2026-12-10 the button stored 2 frames; SettingsManager makes a stored 2 Match Offline once.
  */
 export const MATCH_OFFLINE_FRAMES = 2;
+
+/**
+ * A setting stored before Match Offline was its own (2026-12-10): 2 frames, which its button stored and Settings showed
+ * as Match Offline, becomes Match Offline; anything else stays. SettingsManager does it once.
+ */
+export function splitMatchOffline(stored: unknown): unknown {
+  return stored === MATCH_OFFLINE_FRAMES ? INPUT_DELAY_MATCH_OFFLINE : stored;
+}
+
+/** The frames of input delay EmissaryRecomp's Interpolate adds: it shows a frame once the next one is made. */
+export const INTERPOLATE_DELAY_FRAMES = 1;
+
+/** The frames Match Offline plays: `MATCH_OFFLINE_FRAMES`, less the frame Interpolate already adds. */
+export function matchOfflineFrames(interpolates: boolean): number {
+  return Math.max(0, MATCH_OFFLINE_FRAMES - (interpolates ? INTERPOLATE_DELAY_FRAMES : 0));
+}
+
+/**
+ * The setting as the game takes it (Dolphin.ini `[Online] InputDelay`, input-delay.json): Match Offline as its frames
+ * for the picture the game is played with (`interpolates`: EmissaryRecomp interpolating), anything else as it is.
+ */
+export function inputDelayForGame(setting: number, interpolates: boolean): number {
+  const normalized = normalizeInputDelay(setting);
+  return normalized === INPUT_DELAY_MATCH_OFFLINE ? inputDelayFromFrames(matchOfflineFrames(interpolates)) : normalized;
+}
 
 /** The profiles, as the setting lists them: least delay first. */
 export const INPUT_DELAY_PROFILES: readonly number[] = [INPUT_DELAY_AGGRESSIVE, INPUT_DELAY_NORMAL, INPUT_DELAY_SMOOTH];
@@ -35,9 +68,15 @@ export function isInputDelayProfile(inputDelay: number): boolean {
   return INPUT_DELAY_PROFILES.includes(inputDelay);
 }
 
-/** A setting of a number of frames as those frames (-3 is 0); a profile as null. */
+/** A setting of a number of frames as those frames (-3 is 0; Match Offline its frames in Dolphin); a profile as null. */
 export function inputDelayFrames(inputDelay: number): number | null {
-  return inputDelay === INPUT_DELAY_ZERO_FRAMES ? 0 : inputDelay > 0 ? inputDelay : null;
+  return inputDelay === INPUT_DELAY_ZERO_FRAMES
+    ? 0
+    : inputDelay === INPUT_DELAY_MATCH_OFFLINE
+    ? MATCH_OFFLINE_FRAMES
+    : inputDelay > 0
+    ? inputDelay
+    : null;
 }
 
 /** A number of frames as the setting stores it (0 as -3). */
@@ -45,11 +84,13 @@ export function inputDelayFromFrames(frames: number): number {
   return frames === 0 ? INPUT_DELAY_ZERO_FRAMES : frames;
 }
 
-/** A stored or ini value as the launcher uses it: a profile or one of the frames, else Normal. */
+/** A stored or ini value as the launcher uses it: a profile, one of the frames or Match Offline, else Normal. */
 export function normalizeInputDelay(value: unknown): number {
   const n = typeof value === "string" ? Number(value.trim() === "" ? NaN : value) : value;
   return typeof n === "number" &&
-    (INPUT_DELAY_PROFILES.includes(n) || INPUT_DELAY_FRAMES.includes(inputDelayFrames(n) ?? NaN))
+    (INPUT_DELAY_PROFILES.includes(n) ||
+      n === INPUT_DELAY_MATCH_OFFLINE ||
+      INPUT_DELAY_FRAMES.includes(inputDelayFrames(n) ?? NaN))
     ? n
     : INPUT_DELAY_NORMAL;
 }
@@ -77,11 +118,12 @@ export function profileUsualFrames(profile: number): number {
 }
 
 /**
- * The online delay offline play matches, in frames: a Fixed setting's own; on Automatic, the delay of the player's
- * last online game (`lastOnline`, from game-status.json), else the profile's usual.
+ * The online delay offline play matches, in frames: a Fixed setting's own (Match Offline's for the picture,
+ * `interpolates`); on Automatic, the delay of the player's last online game (`lastOnline`, from game-status.json),
+ * else the profile's usual. Interpolate's frame needs no making up: offline shows it too.
  */
-export function onlineFramesToMatch(inputDelay: number, lastOnline: number | null): number {
-  const fixed = inputDelayFrames(normalizeInputDelay(inputDelay));
+export function onlineFramesToMatch(inputDelay: number, lastOnline: number | null, interpolates = false): number {
+  const fixed = inputDelayFrames(inputDelayForGame(inputDelay, interpolates));
   if (fixed !== null) {
     return fixed;
   }
@@ -92,6 +134,13 @@ export function onlineFramesToMatch(inputDelay: number, lastOnline: number | nul
 }
 
 /** The frames Dolphin adds offline: none with the switch off, else what makes offline feel like `onlineFramesToMatch`. */
-export function offlineDelayFrames(inputDelay: number, offlineOn: boolean, lastOnline: number | null): number {
-  return offlineOn ? Math.max(0, onlineFramesToMatch(inputDelay, lastOnline) - OFFLINE_FEELS_LIKE_FRAMES) : 0;
+export function offlineDelayFrames(
+  inputDelay: number,
+  offlineOn: boolean,
+  lastOnline: number | null,
+  interpolates = false,
+): number {
+  return offlineOn
+    ? Math.max(0, onlineFramesToMatch(inputDelay, lastOnline, interpolates) - OFFLINE_FEELS_LIKE_FRAMES)
+    : 0;
 }

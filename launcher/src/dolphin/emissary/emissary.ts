@@ -41,7 +41,7 @@ import { moveTree } from "utils/move_tree";
 import { removeTree } from "utils/remove_tree";
 
 import { asDiskSpaceError, ensureFreeSpace } from "../install/disk_space";
-import { unlinkBrawlSave, unlinkShared } from "./launch";
+import { configInterpolates, unlinkBrawlSave, unlinkShared } from "./launch";
 import type {
   EmissaryAsset,
   EmissaryFallback,
@@ -641,6 +641,16 @@ export class EmissaryRecomp {
     return path.join(this.opts.root, "UserData");
   }
 
+  /**
+   * The player's Config.toml interpolates its frames above 60 FPS (launch.ts `configInterpolates`): the game shows a
+   * frame late, so Match Offline plays a frame less of input delay in it. Read each time: the game's own menu
+   * changes it.
+   */
+  async interpolates(): Promise<boolean> {
+    const config = await fs.promises.readFile(path.join(this.userData, "Config.toml"), "utf8").catch(() => "");
+    return configInterpolates(config);
+  }
+
   /** The extracted disc (`sys/`, `files/`). */
   get gameFolder(): string {
     return path.join(this.opts.root, "game", "DATA");
@@ -939,6 +949,7 @@ export class EmissaryRecomp {
       job: this.job,
       running: this.running,
       error: this.lastError,
+      interpolates: program ? await this.interpolates() : false,
     };
   }
 

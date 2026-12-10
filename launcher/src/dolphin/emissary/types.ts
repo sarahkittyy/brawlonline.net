@@ -126,6 +126,8 @@ export type EmissaryState = {
   running: boolean;
   /** The last job's error. */
   error: string | null;
+  /** Its Config.toml interpolates the frames above 60 FPS (EmissaryRecomp.interpolates): Match Offline plays a frame less. */
+  interpolates: boolean;
 };
 
 export interface EmissaryService {

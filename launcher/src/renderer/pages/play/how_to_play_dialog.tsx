@@ -1,4 +1,4 @@
-import { INPUT_DELAY_NORMAL, inputDelayFromFrames, MATCH_OFFLINE_FRAMES } from "@common/input_delay";
+import { INPUT_DELAY_MATCH_OFFLINE, INPUT_DELAY_NORMAL } from "@common/input_delay";
 import React from "react";
 
 import { useHowToPlayAsked, useInputDelay, useOfflineInputDelay } from "@/lib/hooks/use_settings";
@@ -16,7 +16,7 @@ export const HowToPlayDialog = React.memo(function HowToPlayDialog() {
   const [asked, setAsked] = useHowToPlayAsked();
   const [inputDelay, setInputDelay] = useInputDelay();
   const [offlineToo, setOfflineToo] = useOfflineInputDelay();
-  const offline = inputDelayFromFrames(MATCH_OFFLINE_FRAMES);
+  const offline = INPUT_DELAY_MATCH_OFFLINE;
   return (
     <HowToPlayDialogView
       open={!asked}
