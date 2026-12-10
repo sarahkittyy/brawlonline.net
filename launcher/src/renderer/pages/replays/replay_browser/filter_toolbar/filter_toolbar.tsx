@@ -38,7 +38,7 @@ export const FilterToolbar = (props: FilterToolbarProps) => {
   const resets = useReplayFilter((store) => store.resets);
   const sortBy = useReplayFilter((store) => store.sortBy);
   const hideShortGames = useReplayFilter((store) => store.hideShortGames);
-  const hiddenGames = useReplayFilter((store) => store.hiddenGames);
+  const pickedGames = useReplayFilter((store) => store.pickedGames);
   const setHideShortGames = useReplayFilter((store) => store.setHideShortGames);
   const setSortBy = useReplayFilter((store) => store.setSortBy);
   const sortDirection = useReplayFilter((store) => store.sortDirection);
@@ -86,7 +86,7 @@ export const FilterToolbar = (props: FilterToolbarProps) => {
       return;
     }
     presenter.loadFolder(currentFolder, true).catch(showError);
-  }, [sortBy, sortDirection, hideShortGames, storeSearchText, hiddenGames]);
+  }, [sortBy, sortDirection, hideShortGames, storeSearchText, pickedGames]);
 
   return (
     <div className={styles.bar}>

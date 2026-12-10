@@ -26,10 +26,10 @@ export const useReplayFilter = create(
       sortDirection: SortDirection.DESC,
       hideShortGames: true,
       /**
-       * The games whose replays are left out (mm's ids: the Replays page's unticked game chips). Kept as the ones
-       * left out, so a game new to the folder is listed, and a replay of a build no game names is never left out.
+       * The games whose replays alone are listed (mm's ids: the Replays page's picked game icons); none picked lists
+       * every replay, a build no game names too.
        */
-      hiddenGames: [] as string[],
+      pickedGames: [] as string[],
     },
     (set) => ({
       setSearchText: (text: string) => set((s) => ({ text, searchText: composeSearch(s.players, text) })),
@@ -37,7 +37,7 @@ export const useReplayFilter = create(
       setSortBy: (sortBy: ReplaySortOption) => set({ sortBy }),
       setSortDirection: (sortDirection: SortDirection) => set({ sortDirection }),
       setHideShortGames: (hideShortGames: boolean) => set({ hideShortGames }),
-      setHiddenGames: (hiddenGames: string[]) => set({ hiddenGames }),
+      setPickedGames: (pickedGames: string[]) => set({ pickedGames }),
       resetFilter: () => {
         set((s) => ({
           searchText: "",
@@ -61,12 +61,12 @@ export const buildReplayFilters = (
   hideShortGames: boolean,
   searchText: string,
   userId: string | undefined,
-  hiddenGames: readonly string[] = [],
+  pickedGames: readonly string[] = [],
 ): ReplayFilter[] => {
   console.log("Building filters for user:", userId);
   const filters: ReplayFilter[] = [];
-  if (hiddenGames.length > 0) {
-    filters.push({ ...gameFilterOf(hiddenGames), negate: true });
+  if (pickedGames.length > 0) {
+    filters.push(gameFilterOf(pickedGames));
   }
 
   // Parse the search text using the query language parser

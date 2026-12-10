@@ -1,6 +1,7 @@
 export const ReplayBrowserMessages = {
   replaysTab: () => "Replays",
   highlightsTab: () => "Highlights",
+  resetGameFilter: () => "Reset",
   filesDeleted: (count: number) => "{0, plural, one {# file} other {# files}} successfully deleted.",
   revealLocation: () => "Reveal location",
   currentFolder: () => "Current folder",

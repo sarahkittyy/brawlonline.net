@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import catalog from "../../../../../server/config/games.json";
-import { hiddenAfter, hiddenAfterGame, replayFilterGames, replayGamesOf, replayShown } from "./replay_game_chips";
+import {
+  filterGamesWithPicked,
+  gamePicked,
+  pickedAfterGame,
+  replayFilterGames,
+  replayGamesOf,
+  replayShown,
+} from "./replay_game_chips";
 
 type CatalogGame = { id: string; folder: string; codes?: string[] };
 const key = (id: string) => {
@@ -26,20 +33,14 @@ describe("the Replays tabs' game chips (card 1298)", () => {
     expect(replayGamesOf([null, "rex_:00000000000000000000000000000000"])).toEqual(["pplus"]);
   });
 
-  it("unticks and ticks a game, never the last one ticked", () => {
-    const games = ["pplus", "cobalt-1.34", "rex-0.5"];
-    expect(hiddenAfter(games, [], "rex-0.5")).toEqual(["rex-0.5"]);
-    expect(hiddenAfter(games, ["rex-0.5"], "rex-0.5")).toEqual([]);
-    expect(hiddenAfter(games, ["rex-0.5", "pplus"], "cobalt-1.34")).toEqual(["rex-0.5", "pplus"]);
-    // A game left out in another folder doesn't count as ticked here.
-    expect(hiddenAfter(["pplus", "rex-0.5"], ["cobalt-1.34", "rex-0.5"], "pplus")).toEqual(["cobalt-1.34", "rex-0.5"]);
-  });
-
-  it("always lists a replay of a build no game names", () => {
-    expect(replayShown(key("cobalt-1.34"), ["cobalt-1.34"])).toBe(false);
-    expect(replayShown(null, ["cobalt-1.34"])).toBe(true);
-    expect(replayShown(null, ["pplus"])).toBe(false);
-    expect(replayShown("rex_:00000000000000000000000000000000", ["rex-0.5", "rex-raturdays-1.2.0"])).toBe(true);
+  it("lists every replay with no game picked, else only the picked games' (no build no game names)", () => {
+    expect(replayShown(key("cobalt-1.34"), [])).toBe(true);
+    expect(replayShown(null, [])).toBe(true);
+    expect(replayShown("rex_:00000000000000000000000000000000", [])).toBe(true);
+    expect(replayShown(key("cobalt-1.34"), ["cobalt-1.34"])).toBe(true);
+    expect(replayShown(null, ["cobalt-1.34"])).toBe(false);
+    expect(replayShown(null, ["pplus"])).toBe(true);
+    expect(replayShown("rex_:00000000000000000000000000000000", ["rex-0.5", "rex-raturdays-1.2.0"])).toBe(false);
   });
 
   it("has one icon per game: a game's releases are one", () => {
@@ -56,17 +57,30 @@ describe("the Replays tabs' game chips (card 1298)", () => {
     });
   });
 
-  it("leaves out or brings back every release of a game, never the last game ticked", () => {
+  it("picks or unpicks every release of a game, several games too", () => {
     const games = replayFilterGames(["pplus", "cobalt-1.35", "cobalt-1.34"]);
     const [pplus, cobalt] = games;
-    const hidden = hiddenAfterGame(games, [], cobalt);
-    expect(hidden).toEqual(["cobalt-1.35", "cobalt-1.34"]);
-    expect(replayShown(key("cobalt-1.34"), hidden)).toBe(false);
-    expect(replayShown(key("cobalt-1.35"), hidden)).toBe(false);
-    expect(hiddenAfterGame(games, hidden, cobalt)).toEqual([]);
-    // P+ is the one ticked left: it stays.
-    expect(hiddenAfterGame(games, hidden, pplus)).toEqual(hidden);
-    // Another folder's game left out stays left out.
-    expect(hiddenAfterGame(games, ["rex-0.5"], pplus)).toEqual(["rex-0.5", "pplus"]);
+    const picked = pickedAfterGame([], cobalt);
+    expect(picked).toEqual(["cobalt-1.35", "cobalt-1.34"]);
+    expect(gamePicked(picked, cobalt)).toBe(true);
+    expect(gamePicked(picked, pplus)).toBe(false);
+    expect(replayShown(key("cobalt-1.34"), picked)).toBe(true);
+    expect(replayShown(key("cobalt-1.35"), picked)).toBe(true);
+    expect(replayShown(null, picked)).toBe(false);
+    expect(pickedAfterGame(picked, pplus)).toEqual(["cobalt-1.35", "cobalt-1.34", "pplus"]);
+    expect(pickedAfterGame(picked, cobalt)).toEqual([]);
+  });
+
+  it("keeps a picked game's icon when the tab has none of its replays", () => {
+    expect(filterGamesWithPicked(["pplus", "rex-0.5"], ["cobalt-1.35", "cobalt-1.34"])).toEqual([
+      { shown: "pplus", ids: ["pplus"] },
+      { shown: "cobalt-1.35", ids: ["cobalt-1.35", "cobalt-1.34"] },
+      { shown: "rex-0.5", ids: ["rex-0.5"] },
+    ]);
+    // A picked game the tab has replays of is its icon once.
+    expect(filterGamesWithPicked(["pplus", "cobalt-1.34"], ["cobalt-1.35", "cobalt-1.34"])).toEqual([
+      { shown: "pplus", ids: ["pplus"] },
+      { shown: "cobalt-1.34", ids: ["cobalt-1.34", "cobalt-1.35"] },
+    ]);
   });
 });

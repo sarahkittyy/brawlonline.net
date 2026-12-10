@@ -1,10 +1,12 @@
-/* The Replays page's game filter, right of its tabs: the games' pictures alone, as Spectate's (spectate.module.css
-   .gameFilter), a little smaller than Home's chips. */
+/* The Replays page's game filter, at its tabs' line's right end: the games' pictures alone, as Spectate's
+   (spectate.module.css .gameFilter), a little smaller than Home's chips. Its left padding is the tab list's own, so
+   on its own line under the tabs (a narrow page) it starts where the first tab's name does. */
 .filter {
   display: flex;
   align-items: center;
   gap: 4px;
   flex: none;
+  padding-left: 10px;
 }
 
 .filter .toggle {

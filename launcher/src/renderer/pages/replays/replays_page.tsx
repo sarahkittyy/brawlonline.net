@@ -63,9 +63,12 @@ const ReplaysTabs = () => {
         </div>
         {/* (The first tab's underline from the page's edge, where the bar and the rows start: the tab list's
             own 10 px padding drawn back.) */}
-        {/* The game filter on the tabs' line, at its right end (Spectate's icons). */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: -10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        {/* The game filter on the tabs' line, at its right end (Spectate's icons); on its own line under the tabs only
+            when the page is too narrow for both. */}
+        <div
+          style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 12, rowGap: 6, marginLeft: -10 }}
+        >
+          <div style={{ flex: "1 0 auto", minWidth: 0 }}>
             <Tabs
               value={current}
               onChange={(tab) => navigate(`/main/replays/${tab}`)}

@@ -168,11 +168,11 @@ export class ReplayPresenter {
       });
       try {
         // Get current filter state
-        const { sortBy, sortDirection, hideShortGames, searchText, hiddenGames } = useReplayFilter.getState();
+        const { sortBy, sortDirection, hideShortGames, searchText, pickedGames } = useReplayFilter.getState();
 
         // Build filters from current state
         const currentUserId = this.authService.getCurrentUser()?.uid;
-        const filters = buildReplayFilters(hideShortGames, searchText, currentUserId, hiddenGames);
+        const filters = buildReplayFilters(hideShortGames, searchText, currentUserId, pickedGames);
 
         // Use searchGames with pagination - load first batch
         const result = await this.replayService.searchGames({
@@ -239,11 +239,11 @@ export class ReplayPresenter {
 
     try {
       // Get current filter state
-      const { sortBy, sortDirection, hideShortGames, searchText, hiddenGames } = useReplayFilter.getState();
+      const { sortBy, sortDirection, hideShortGames, searchText, pickedGames } = useReplayFilter.getState();
 
       // Build filters from current state
       const currentUserId = this.authService.getCurrentUser()?.uid;
-      const filters = buildReplayFilters(hideShortGames, searchText, currentUserId, hiddenGames);
+      const filters = buildReplayFilters(hideShortGames, searchText, currentUserId, pickedGames);
 
       // Load next batch of replays
       const result = await this.replayService.searchGames({
