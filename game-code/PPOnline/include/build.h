@@ -56,7 +56,8 @@ namespace Build {
     int slotCount();
     // The gmCharacterKind a slot selects (the game's conversion, which P+ and BrawlEx hook).
     u8 charKindOf(int css);
-    // A slot whose own character is `kind`, else the slot that has it as its second one; -1 none.
+    // A slot whose own character is `kind` (the slot numbered `kind` if it is one, as BrawlEx
+    // numbers a fighter's own slot), else the slot that has it as its second one; -1 none.
     int cssOfKind(int kind);
     // A gmCharacterKind this build's character select can lock in: one of its slots has it, and
     // it is not a Final Smash form. What another machine sends is checked with this.

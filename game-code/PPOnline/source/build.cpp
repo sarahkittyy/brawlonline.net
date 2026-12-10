@@ -63,6 +63,14 @@ namespace Build {
         u32 t = slotTable();
         int n = slotCount();
         if (!t || kind < 0 || kind >= 0xFF) return -1;   // 0xFF: "no second character" in the table
+        // A BrawlEx fighter's own slot has the fighter's id (CSS slot 0x6C plays fighter 0x6C), and
+        // that slot is the one the roster shows. Another slot can play the same fighter: Cobalt's
+        // slots 0x38-0x3B, on none of its rosters, play 0x6A-0x6D (bug report #553). The first of
+        // them was taken: a room CSS panel showed fighter 0x6C on slot 0x3A, whose portrait P+'s
+        // AsyncRSP loads from char_bust_alt, a folder Cobalt has not (a blank card on Dolphin,
+        // EmissaryRecomp crashed), and a match took that slot's costume list. Brawl, P+, vBrawl
+        // and REX have no such second slot (their tables, 2026-12-09): for them this is the first.
+        if (kind < n && realSlot(kind) && *(const u8*)(t + kind * 0x10) == kind) return kind;
         int second = -1;
         for (int css = 0; css < n; css++) {
             if (!realSlot(css)) continue;
