@@ -213,7 +213,11 @@ export function configInterpolates(configToml: string): boolean {
 
 /** The Config.toml the recomp starts with: the player's own, with what online play needs set. */
 export function emissaryConfig(existing: string, gameFolder: string): string {
-  let text = setTomlValue(existing, "paths", "dvd_root", tomlString(gameFolder.replace(/\\/g, "/")));
+  // NUL bytes are never TOML. A write cut short (the PC went off mid-save) can leave hundreds at the top, and the
+  // recomp then read none of the file: every start lost the player's settings and asked for the game again, and
+  // so did each hidden snapshot maker seeded from it (bug report #592). Left out, the settings after them count.
+  let text = existing.replace(/\0/g, "").replace(/^\s+/, "");
+  text = setTomlValue(text, "paths", "dvd_root", tomlString(gameFolder.replace(/\\/g, "/")));
   text = setTomlValue(text, "video", "widescreen", "true");
   // 0 is the original 4:3, which turns the game's widescreen mode off; any other shows 16:9 or more.
   if (/^\s*aspect_mode\s*=\s*0\s*$/m.test(text)) {
@@ -324,7 +328,15 @@ export async function prepareEmissaryLaunch(
 
   const config = path.join(userData, "Config.toml");
   const existing = await fs.promises.readFile(config, "utf8").catch(() => "");
-  await fs.promises.writeFile(config, emissaryConfig(existing, input.gameFolder));
+  // Through a temporary file: a write cut short leaves the old file or the new one, never NUL bytes (#592).
+  const text = emissaryConfig(existing, input.gameFolder);
+  await fs.promises
+    .writeFile(`${config}.tmp`, text)
+    .then(() => fs.promises.rename(`${config}.tmp`, config))
+    .catch(async () => {
+      await fs.promises.rm(`${config}.tmp`, { force: true });
+      await fs.promises.writeFile(config, text);
+    });
 
   await linkOrReplace(input.sdCardImage, path.join(userData, "sd.raw"));
 

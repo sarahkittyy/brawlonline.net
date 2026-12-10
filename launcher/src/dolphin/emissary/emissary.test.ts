@@ -243,6 +243,20 @@ describe("launch config", () => {
     );
   });
 
+  it("leaves out NUL bytes a cut-short write left, and keeps the settings after them", () => {
+    // Bug report #592's file: 548 NULs, then what the recomp wrote (CRLF).
+    const text =
+      "\0".repeat(548) +
+      '\r\n\r\n[paths]\r\ndvd_root = "E:\\\\Roms\\\\Brawl.iso"\r\n\r\n[video]\r\n' +
+      "resolution_multiplier = 3\r\n\r\n[audio]\r\nvolume = 0.34\r\n";
+    const out = emissaryConfig(text, "E:\\Roms\\Brawl.iso");
+    expect(out).not.toContain("\0");
+    expect(out.startsWith("[paths]\n")).toBe(true);
+    expect(out).toContain('dvd_root = "E:/Roms/Brawl.iso"');
+    expect(out).toContain("resolution_multiplier = 3");
+    expect(out).toContain("[audio]\nvolume = 0.34");
+  });
+
   it("keeps a wide aspect the player chose", () => {
     expect(emissaryConfig("[video]\naspect_mode = 2\n", "/g")).toContain("aspect_mode = 2");
   });

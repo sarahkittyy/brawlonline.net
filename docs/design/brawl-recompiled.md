@@ -1398,3 +1398,26 @@ compact array (2960-3168 bytes), and frame 600 is pixel-identical to an unforced
 
 Takes the next EmissaryRecomp release. v0.7.16 players can still hit it in REX matches whenever a palette that reaches
 rows 30+ (Sceptile's down special is one) meets such a draw; nothing changes for Dolphin.
+
+## 50. Every start lost the settings and asked for the game again (bug report #592, 2026-12-10)
+
+**Symptom** (launcher 0.2.42, v0.7.17, Windows 11): each start of EmissaryRecomp brought back the first-time settings
+and the game picker, and with the launcher open the picker came up again and again in the background.
+
+**Cause:** the player's `UserData/Config.toml` began with 548 NUL bytes (a write cut short: Windows had written the
+file's length but not its bytes), then the settings. toml11 refuses that first line, so the runtime used its defaults
+(console.log: `first start: quality HIGH` at every start, no `widescreen=` after `Config.toml loaded`) and, with no
+`dvd_root`, asked for the game. The recomp's `WriteSetting` and the launcher's `emissaryConfig` both kept every line
+they read, the NUL one too, so what the player set or picked was written after it and lost at the next start. The game
+switch snapshot makers are seeded from the same file (`seedPlaybackUserData`), so each hidden maker showed the picker's
+message box until the launcher ended it after 2 minutes (main.log: `snapshot maker of ... took too long: ended`, five
+games in a row about every hour).
+
+**Fix:** recomp `brawlonline/config-nul` 62fc019 (merged into `brawlonline/windows-build` aa00f84): `ParseConfig`
+leaves NUL bytes out (logs `left out N NUL byte(s)`), `WriteSetting` writes none back and goes through a temporary file
+renamed over Config.toml, and `GameFolder::EnsureConfigured` asks nothing with `AURORA_HIDDEN_WINDOW` set (logs and
+ends). Launcher: `emissaryConfig` leaves NUL bytes and leading blank lines out, and `prepareEmissaryLaunch` writes
+Config.toml through a temporary file too, so the launcher alone heals the file at the next Play on any recomp
+version. Tests: recomp `runtime_config_tests` (the report's layout; the unfixed header fails it) and the launcher's
+`emissary.test.ts` "leaves out NUL bytes"; the report's own file through the fixed runtime reads `dvd_root` and
+resolution 3 and is written back clean.
