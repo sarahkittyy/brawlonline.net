@@ -7,6 +7,7 @@ import { buildVersionGames, olderRows } from "./mod_versions_model";
 import { ModVersionsView } from "./mod_versions_view";
 
 const GB = 1e9;
+const MB = 1e6;
 
 const pplusState = (release: string, over: Partial<PPlusVersionInfo> = {}): PPlusVersionInfo => ({
   release,
@@ -126,7 +127,11 @@ describe("buildVersionGames", () => {
     const job = { id: "cobalt-x", release: "1.33", phase: "download" as const, done: 300, total: 1000 };
     const list = buildVersionGames({ pplus: null, disk, games: games(job), counts: [] });
     const cobalt = list.find((g) => g.id === "cobalt-x")!;
-    expect(cobalt.rows[1]).toMatchObject({ release: "1.33", bytes: null, job: { done: 300, total: 1000 } });
+    expect(cobalt.rows[1]).toMatchObject({
+      release: "1.33",
+      bytes: null,
+      job: { phase: "download", done: 300, total: 1000 },
+    });
     expect(cobalt.rows[0].job).toBeUndefined();
   });
 
@@ -258,5 +263,16 @@ describe("ModVersionsView", () => {
     expect(screen.queryByText(/^Remove older versions/)).toBeNull();
     fireEvent.click(screen.getByText("Update"));
     expect(props.onUpdate).toHaveBeenCalledWith(expect.objectContaining({ id: "rex" }));
+  });
+
+  it("shows an update's copy from the card here as a check, not as a download of the card's size twice", () => {
+    const job = (phase: "check" | "download", done: number, total: number) =>
+      buildVersionGames({ pplus: null, disk, games: games({ id: "cobalt-x", phase, done, total }), counts: null });
+    view({ games: job("check", 15.8 * GB, 16 * GB) });
+    expect(screen.getByText("Checking files… 98%")).toBeTruthy();
+    expect(screen.queryByText(/^Downloading /)).toBeNull();
+    cleanup();
+    view({ games: job("download", 14 * MB, 57 * MB) });
+    expect(screen.getByText(/^Downloading /)).toBeTruthy();
   });
 });

@@ -45,6 +45,9 @@ type Confirm = { kind: "rows"; title: string; rows: VersionRow[] } | { kind: "ga
 /** Sizes as the Games page and the system's file manager give them (1 GB = 1024 MB). */
 const size = (bytes: number) => ModsMessages.megabytes(bytes);
 
+const percent = (job: { done: number; total: number }) =>
+  job.total > 0 ? Math.min(100, Math.floor((job.done * 100) / job.total)) : 0;
+
 const date = (at: string) => {
   const d = new Date(at);
   return Number.isNaN(d.getTime())
@@ -200,10 +203,14 @@ export const ModVersionsView = ({
                 value={row.job.total > 0 ? Math.min(100, (row.job.done / row.job.total) * 100) : undefined}
               />
               <div className={styles.note}>
-                {ModsMessages.downloadingGame(
-                  ModsMessages.megabytes(row.job.done),
-                  ModsMessages.megabytes(row.job.total),
-                )}
+                {row.job.phase === "check"
+                  ? ModsMessages.checking(percent(row.job))
+                  : row.job.phase === "unpack"
+                  ? ModsMessages.unpacking(percent(row.job))
+                  : ModsMessages.downloadingGame(
+                      ModsMessages.megabytes(row.job.done),
+                      ModsMessages.megabytes(row.job.total),
+                    )}
               </div>
             </div>
           )}

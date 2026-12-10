@@ -40,8 +40,9 @@ export type VersionRow = {
   replays?: number;
   note?: VersionNote;
   action: VersionAction;
-  /** Its download running (a catalog game's; P+'s shows in the replay version dialog). */
-  job?: { done: number; total: number };
+  /** Its download running (a catalog game's; P+'s shows in the replay version dialog). An update's "check" is the
+   * copy from the card here (twice the card's size: read, then copied), not a download. */
+  job?: { phase: GameJob["phase"]; done: number; total: number };
   /** Cards of it put aside (removed with it): their paths. */
   asidePaths?: string[];
   target: VersionTarget;
@@ -158,7 +159,8 @@ function catalogGame(
   job: GameJob | null,
 ): VersionGame {
   const count = (release: string) => (replays ? replays.get(`${d.id}|${release}`) ?? 0 : undefined);
-  const newestJob = job && job.id === d.id && !job.release ? { done: job.done, total: job.total } : undefined;
+  const newestJob =
+    job && job.id === d.id && !job.release ? { phase: job.phase, done: job.done, total: job.total } : undefined;
   const update = !!entry && entry.game.release !== d.release && !d.partial;
   const rows: VersionRow[] = [
     {
@@ -199,7 +201,7 @@ function catalogGame(
       bytes: null,
       replays: n,
       action: { kind: "download" },
-      ...(running ? { job: { done: job!.done, total: job!.total } } : {}),
+      ...(running ? { job: { phase: job!.phase, done: job!.done, total: job!.total } } : {}),
       target: { kind: "game", id: d.id, release: r.release },
     });
   }
