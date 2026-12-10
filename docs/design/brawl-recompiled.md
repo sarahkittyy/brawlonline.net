@@ -1288,3 +1288,25 @@ Ways of looking that served here: the model instance's address is the same on bo
 address in MEM1), so its world and view matrix arrays compare directly between a Dolphin and a recomp run; the
 draw dump (`AURORA_DRAW_DUMP`) shows which draws a frame gains; parsing the MDL0 object's primitive list gives its
 matrix loads and per-vertex indices.
+
+## 46. Interpolate drew jumps half way: the waiting room's banner and Yoshi's Island's birds (bug report #561, 2026-12-09)
+
+Prod launcher 0.2.36, v0.7.15, Interpolate at 120 frames a second. The reporter saw the waiting room's search line
+flash in the middle of the screen once it had scrolled off, and Yoshi's Island's background birds flicker. Interpolate
+draws each matched draw at the pose between the two last game frames and kept the newest pose only for a move over
+1500 units in one frame. The banner's text scrolls left about 0.008 of the screen a frame and then goes back 127 units,
+past the right edge, so the in-between frame drew the whole line in the middle for one picture. Each bird (depth ~715)
+stands still and then starts its flight about 170 units away, so a bird showed for one picture where it never is.
+Predict already held such draws (`predict_jumps`, made for the character select's hover outline), Interpolate did not.
+
+Fixed in recomp windows-build 3228ff8 (branch `brawlonline/bug561` bc4fc14, aurora `lib/gx/frame_interpolation.cpp`):
+Interpolate measures each coupled unit's step on screen as Predict does, and a unit that moves over 0.2 (a tenth of the
+screen's width) and over 4 times its step of the frame before keeps the newest pose in the inserted frames
+(`interpolate_jumps`). Predict is unchanged. The `[vi] frames:` line counts the draws held (`jumps held N draws`);
+`AURORA_INTERPOLATE_JUMP_LOG=1` logs each one with its step.
+
+Checked with the harness (`harness/tests/test_scratch_b561.py`, not committed: the waiting room after an Unranked
+search, and a local Mario vs Kirby match on Yoshi's Island), Interpolate 120, the window recorded with ffmpeg's
+gfxcapture at up to 240 pictures a second: v0.7.15 drew the banner line in the middle 4 times in 25 s, the fix 0 times
+in 40 s; on Yoshi's Island v0.7.15 drew a bird that is in neither neighbouring picture 91 times in 40 s, the fix none.
+Takes the next EmissaryRecomp release.
