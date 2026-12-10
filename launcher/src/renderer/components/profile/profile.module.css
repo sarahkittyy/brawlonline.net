@@ -141,6 +141,121 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* With the games' icons (profile_view.tsx ProfileGames, docs/design/profiles.md §11): three columns, the record first on
+   the second row and the icons right of it, at its foot, wherever the numbers above end (a player with no record has
+   the icons alone there). */
+.withGames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.withGames .stats {
+  display: contents;
+}
+
+.withGames .recordStat {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.withGames .rankedGames {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  place-self: end end;
+}
+
+/* The picked game's numbers are on their way: the last game's, faded. */
+.statsLoading .stats > div {
+  opacity: 0.45;
+}
+
+.rankedGames {
+  display: flex;
+  gap: 6px;
+  padding: 2px;
+}
+
+/* A game's picture in its square (game_art.tsx's tile; a box art sits whole inside it, on the square's own dark). */
+.rankedGame {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background-color: color-mix(in oklab, var(--page) 62%, black);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+  cursor: pointer;
+}
+
+.rankedGame:hover {
+  background-color: color-mix(in oklab, var(--page) 80%, white);
+}
+
+.rankedGameOn,
+.rankedGameOn:hover {
+  background-color: color-mix(in oklab, var(--accent-primary) 18%, color-mix(in oklab, var(--page) 62%, black));
+  box-shadow:
+    0 0 0 2px var(--accent-primary),
+    inset 0 0 0 1px rgb(255 255 255 / 6%);
+}
+
+/* The picture's own tile gives way to the square's, and a box art (Brawl's) stands whole inside it. */
+.rankedGame > span {
+  background: none;
+  box-shadow: none;
+}
+
+/* In pixels: a percentage of the tile's grid cell left Brawl's box art at its width, taller than the square. */
+.rankedGame > span > img {
+  max-width: 25px;
+  max-height: 24px;
+  object-fit: contain;
+}
+
+/* Edit mode: the game the profile shows first. */
+.rankedGameStar {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #1d1d1d;
+  box-shadow: 0 0 0 1px rgb(255 205 70 / 60%);
+  color: #ffcd46;
+}
+
+/* The hover card's game: its picture in a circle, at the card's bottom right. */
+.rankedGameDot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  background-color: rgb(0 0 0 / 35%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+}
+
+.rankedGameDot > span {
+  background: none;
+  box-shadow: none;
+}
+
+.rankedGameDot > span > img {
+  max-width: 16px;
+  max-height: 15px;
+  object-fit: contain;
+}
+
 .footer {
   display: flex;
   flex-wrap: wrap;
@@ -579,6 +694,7 @@
 
 .miniRank {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   font-size: 12px;
@@ -588,6 +704,21 @@
 
 .miniRating {
   color: var(--text-primary);
+}
+
+/* The rating and, for a player without mains, the game's circle (ranked_games.tsx RankedGameDot). */
+.miniRankEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The mains, and the game's circle at the right. */
+.miniFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .miniMains {

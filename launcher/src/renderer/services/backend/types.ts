@@ -42,6 +42,7 @@ export type {
   MyRulesets,
   NameTag,
   PlayerProfile,
+  ProfileRanked,
   ProfileSocial,
   ProfileUpdate,
   PublicModRoom,

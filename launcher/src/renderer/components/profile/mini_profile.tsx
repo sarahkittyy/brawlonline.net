@@ -3,7 +3,7 @@ import { countryName } from "@common/profile";
 import CircularProgress from "@mui/material/CircularProgress";
 import Tooltip from "@mui/material/Tooltip";
 import { useQuery } from "@tanstack/react-query";
-import React from "react";
+import React, { useContext } from "react";
 
 import { Flag } from "@/components/flag/flag";
 import { MainIcon, NameBadges } from "@/components/name_badges/name_badges";
@@ -17,6 +17,7 @@ import { useServices } from "@/services";
 import { CharacterIcon, useHasStockIcons } from "./character_icon";
 import { ProfileMessages as Messages } from "./profile.messages";
 import styles from "./profile.module.css";
+import { ProfileGameContext, RankedGameDot, rankedGameOf } from "./ranked_games";
 
 /** Mains a card shows (the primary first); more are "+N". */
 const CARD_MAINS = 8;
@@ -24,7 +25,9 @@ const CARD_MAINS = 8;
 /**
  * A name's hover card (docs/design/profiles.md §8): after a short pause on the name, a small profile floats beside it
  * (badge, the admin-given badges and name, code, flag, rank and rating, mains with an admin's custom main icon first,
- * the player's Twitch stream while they're live). The profile is fetched the first time and kept a few minutes, as
+ * the player's Twitch stream while they're live). The rank is of the game the player picked for their profile
+ * (§11, Project+ until they pick), or of the leaderboard's game on the leaderboard (ProfileGameContext); that game's
+ * picture, in a circle, is at the bottom right of the profile part (the mains' row, else the rank's), above the stream. The profile is fetched the first time and kept a few minutes, as
  * the profile dialog's.
  *
  * The card stays while the cursor moves onto it, so its stream can be clicked (2026-12-03: it went away as the mouse
@@ -32,33 +35,36 @@ const CARD_MAINS = 8;
  * the corner. The card is drawn in the body but sits in the name's React tree, so its clicks would reach the name's
  * row (a Spectate row watches the game, a profile link opens the profile): they stop at the card.
  */
-export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: React.ReactElement }) => (
-  <Tooltip
-    title={
-      <div onClick={stopEvent} onDoubleClick={stopEvent} onContextMenu={stopEvent}>
-        <MiniProfile uid={uid} />
-      </div>
-    }
-    enterDelay={450}
-    enterNextDelay={450}
-    leaveDelay={120}
-    placement="bottom-start"
-    slotProps={{ tooltip: { className: styles.miniTooltip } }}
-  >
-    {children}
-  </Tooltip>
-);
+export const MiniProfileTooltip = ({ uid, children }: { uid: string; children: React.ReactElement }) => {
+  const game = useContext(ProfileGameContext);
+  return (
+    <Tooltip
+      title={
+        <div onClick={stopEvent} onDoubleClick={stopEvent} onContextMenu={stopEvent}>
+          <MiniProfile uid={uid} game={game} />
+        </div>
+      }
+      enterDelay={450}
+      enterNextDelay={450}
+      leaveDelay={120}
+      placement="bottom-start"
+      slotProps={{ tooltip: { className: styles.miniTooltip } }}
+    >
+      {children}
+    </Tooltip>
+  );
+};
 
 const stopEvent = (e: React.SyntheticEvent) => e.stopPropagation();
 
-const MiniProfile = ({ uid }: { uid: string }) => {
+/** `game`: the ladder whose rank to show ("" Project+'s); null: the one the player picked. */
+export const MiniProfile = ({ uid, game = null }: { uid: string; game?: string | null }) => {
   const { backendService } = useServices();
-  // Project+'s rank whatever game the client is switched to (the logo's menu), as the website's page and the
-  // sidebar's badge show (board card, 2026-12-09).
   const icons = useHasStockIcons();
+  // Project+'s profile (the dialog's too) carries the picked game's standing; another game's is a profile of its own.
   const { data } = useQuery({
-    queryKey: ["profile", uid],
-    queryFn: () => backendService.fetchProfile(uid),
+    queryKey: game ? ["profile", uid, game] : ["profile", uid],
+    queryFn: () => (game ? backendService.fetchProfile(uid, game) : backendService.fetchProfile(uid)),
     staleTime: 5 * 60_000,
   });
   const stream = useTwitchStream(uid);
@@ -69,11 +75,14 @@ const MiniProfile = ({ uid }: { uid: string }) => {
       </div>
     );
   }
-  const r = data.ranked;
+  // An older server has no picked game: Project+'s.
+  const shownGame = rankedGameOf(game ?? data.primaryGame ?? "");
+  const r = game != null ? data.ranked : data.primaryRanked ?? data.ranked;
   const placing = r.rank == null && r.setsPlayed > 0 && r.setsToPlace > 0;
   const mains = data.mains ?? [];
   const mainIcon = data.mainIcon ?? null;
   const shownMains = mainIcon ? CARD_MAINS - 1 : CARD_MAINS;
+  const hasMains = mains.length > 0 || mainIcon != null;
   return (
     // With a stream, wide enough for its picture and two lines of title beside it.
     <div className={styles.mini} data-testid="mini-profile" style={stream ? { minWidth: 260 } : undefined}>
@@ -94,19 +103,31 @@ const MiniProfile = ({ uid }: { uid: string }) => {
         </div>
       </div>
       <div className={styles.miniRank}>
-        {r.rank ? RankBadgeMessages.rankName(r.rank) : placing ? Messages.placing(r.setsToPlace) : Messages.notRanked()}
-        {(r.rating != null || r.setsPlayed > 0) && (
-          <span className={styles.miniRating}>{r.rating != null ? formatRating(r.rating) : HIDDEN_RATING}</span>
-        )}
+        <span>
+          {r.rank
+            ? RankBadgeMessages.rankName(r.rank)
+            : placing
+            ? Messages.placing(r.setsToPlace)
+            : Messages.notRanked()}
+        </span>
+        <span className={styles.miniRankEnd}>
+          {(r.rating != null || r.setsPlayed > 0) && (
+            <span className={styles.miniRating}>{r.rating != null ? formatRating(r.rating) : HIDDEN_RATING}</span>
+          )}
+          {!hasMains && shownGame && <RankedGameDot game={shownGame} />}
+        </span>
       </div>
-      {(mains.length > 0 || mainIcon) && (
-        <div className={icons ? styles.miniMains : styles.mainTags}>
-          {/* An admin's custom main icon is the primary, before the player's own (docs/design/profiles.md §10). */}
-          {mainIcon && <MainIcon icon={mainIcon} label={data.mainIconLabel} size={20} />}
-          {mains.slice(0, shownMains).map((m, i) => (
-            <CharacterIcon key={m} character={m} size={20} primary={i === 0 && !mainIcon} forceTag={!icons} />
-          ))}
-          {mains.length > shownMains && <span className={styles.none}>+{mains.length - shownMains}</span>}
+      {hasMains && (
+        <div className={styles.miniFoot}>
+          <div className={icons ? styles.miniMains : styles.mainTags}>
+            {/* An admin's custom main icon is the primary, before the player's own (docs/design/profiles.md §10). */}
+            {mainIcon && <MainIcon icon={mainIcon} label={data.mainIconLabel} size={20} />}
+            {mains.slice(0, shownMains).map((m, i) => (
+              <CharacterIcon key={m} character={m} size={20} primary={i === 0 && !mainIcon} forceTag={!icons} />
+            ))}
+            {mains.length > shownMains && <span className={styles.none}>+{mains.length - shownMains}</span>}
+          </div>
+          {shownGame && <RankedGameDot game={shownGame} />}
         </div>
       )}
       {/* Live on Twitch while playing (docs/design/twitch-live.md). */}

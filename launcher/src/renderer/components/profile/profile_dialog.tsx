@@ -9,7 +9,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import React, { useMemo, useState } from "react";
 
@@ -46,15 +46,26 @@ export const ProfileDialog = React.memo(function ProfileDialog() {
   const close = useProfileView((s) => s.close);
   return (
     <Dialog open={target != null} onClose={close} maxWidth="xs" fullWidth={true}>
-      {target && <ProfileDialogBody uid={target.uid} seedName={target.displayName} onClose={close} />}
+      {target && (
+        <ProfileDialogBody uid={target.uid} seedName={target.displayName} game={target.game} onClose={close} />
+      )}
     </Dialog>
   );
 });
 
-const ProfileDialogBody = ({ uid, seedName, onClose }: { uid: string; seedName?: string; onClose: () => void }) => {
+const ProfileDialogBody = ({
+  uid,
+  seedName,
+  game,
+  onClose,
+}: {
+  uid: string;
+  seedName?: string;
+  /** The ladder it opens on (ProfileTarget.game); else the player's pick. */
+  game?: string;
+  onClose: () => void;
+}) => {
   const { backendService } = useServices();
-  // Project+'s rank whatever game the client is switched to (the logo's menu), as the website's page and the
-  // sidebar's badge show (board card, 2026-12-09).
   const { showSuccess } = useToasts();
   const myUid = useAccount((s) => s.user?.uid);
   const [editMode, setEditMode] = useState(false);
@@ -66,6 +77,33 @@ const ProfileDialogBody = ({ uid, seedName, onClose }: { uid: string; seedName?:
     refetchOnMount: "always",
   });
   const own = myUid != null && myUid === uid;
+  // The game whose Ranked shows (docs/design/profiles.md §11): the one the opener asked for, else the player's pick,
+  // until an icon picks another. Project+'s profile carries the picked game's standing; any other game's is fetched.
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked ?? game ?? data?.primaryGame ?? "";
+  const ownStanding =
+    data == null
+      ? undefined
+      : selected === ""
+      ? data.ranked
+      : selected === data.primaryGame
+      ? data.primaryRanked
+      : undefined;
+  const gameQuery = useQuery({
+    queryKey: ["profile", uid, selected],
+    queryFn: () => backendService.fetchProfile(uid, selected),
+    enabled: data != null && ownStanding == null,
+    placeholderData: keepPreviousData,
+  });
+  const shownRanked = ownStanding ?? gameQuery.data?.ranked ?? data?.ranked;
+  const games = useMemo(
+    () => ({
+      selected,
+      onPick: setPicked,
+      loading: ownStanding == null && (gameQuery.isPending || gameQuery.isPlaceholderData),
+    }),
+    [selected, ownStanding, gameQuery.isPending, gameQuery.isPlaceholderData],
+  );
   const pencilFound = useOwnProfileHint((s) => s.opened);
   const markPencilFound = useOwnProfileHint((s) => s.markOpened);
   const stream = useTwitchStream(uid);
@@ -114,7 +152,8 @@ const ProfileDialogBody = ({ uid, seedName, onClose }: { uid: string; seedName?:
       />
       {data ? (
         <ProfileView
-          profile={data}
+          profile={shownRanked === data.ranked ? data : { ...data, ranked: shownRanked ?? data.ranked }}
+          games={games}
           actions={
             own ? (
               // Switch account and Log out on the left of the link, one row (Sarah's board).

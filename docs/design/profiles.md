@@ -156,3 +156,18 @@ pp-admin main-icon clear <player>
 **Not included**: in game (the names over the fighters and on the HUD are text the game draws), Spectate and Match history's rows (their names come without name tags), a launcher upload for admins.
 
 Storybook shows every place with badges (the fixture icons in `launcher/src/renderer/components/name_badges/fixtures/`, served at `/v1/icons` by `.storybook/main.ts`).
+
+## 11. Ranked per game (2026-12-09)
+
+A profile shows the Ranked of every game with a ladder, not Project+'s alone. Sarah's picks from the mockups (run/design/profile-games):
+
+- **The profile dialog**: Home's chip games that have Ranked (Project+, Brawl, REX, Cobalt X, Raturdays; `ranked_games.tsx` RANKED_GAMES, from games.json) as five small square pictures, right-aligned on the Ranked section's second row, beside Record (the numbers are in three columns; the record always starts the second row). The picked one is ringed; the badge, rank and every number are that game's. It opens on the player's own pick, or on the game it is opened for (`ProfileTarget.game`: the leaderboard's). Project+'s numbers and the pick's come with the profile; another game's are asked for when its picture is clicked (`?game=`), the last game's showing faded meanwhile.
+- **Edit mode** (the pencil): the pictures pick the game the profile shows first, starred; the pick is saved at once (`PUT /v1/me/profile` `primaryGame`). Out of edit mode a picture only shows a game.
+- **Default**: Project+, always, for everyone who has not picked.
+- **The hover card**: the rank, rating and badge of the player's pick, with that game's picture in a small circle at the bottom right of the profile part: the end of the mains' row, else after the rating. A live Twitch stream stays under it, full width, so the circle never sits on the stream.
+- **The leaderboard**: its names' hover cards and profiles show the leaderboard's game, not the player's pick (`ProfileGameContext` around the page).
+- **Box art** (Brawl's) stands whole inside its square: the picture's limits are in pixels, as a percentage of the square's grid cell left it at full width and taller than the square.
+
+**Server**: `profiles.primary_game` (migration 0061; the ladder as `ratings.game` names it, `''` Project+). `GET /v1/profiles/<id>` adds `primaryGame` and `primaryRanked` (that game's standing; `ranked` stays the game asked for, Project+'s without `?game=`). `PUT /v1/me/profile` takes `primaryGame` (`""` or `pplus` for Project+; any other value is checked for its form only, as `?game=` is). An older server sends neither and the launcher reads Project+.
+
+**Unchanged**: the web page (`/profile/<code>`) and the sidebar's own badge show Project+'s rank; the Ranked card on Play and the leaderboard follow the game picked there.

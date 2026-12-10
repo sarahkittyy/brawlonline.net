@@ -281,6 +281,65 @@ async fn the_leaderboard_shows_flags_and_mains_players_show_next_to_their_name()
     stack.shutdown().await;
 }
 
+/// The game a profile shows first (docs/design/profiles.md §11): Project+ until the player picks
+/// another in edit mode; `primaryRanked` is that game's standing whatever game the profile was asked
+/// for, and `ranked` stays the one asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_primary_game_is_pplus_until_picked_and_its_standing_comes_with_every_profile() {
+    let stack = Stack::start(StackOptions::default()).await.unwrap();
+    let (session, a) = stack.create_player("prim-a@example.test", "primary", "PRIM").await;
+    let placed = PLACEMENT_SETS as i32;
+    // Gold 2 (rank index 7) on P+, Diamond 3 (index 12) on Brawl's ladder.
+    set_rating(&stack.pool, uuid(&a), 1523.0, placed + 4, Some(7)).await;
+    sqlx::query(
+        "INSERT INTO ratings (uid, game, rating, sets_played, wins, losses, rank) VALUES ($1, 'vbrawl-v4', 1641, $2, 7, 2, 12)",
+    )
+    .bind(uuid(&a))
+    .bind(placed + 4)
+    .execute(&stack.pool)
+    .await
+    .unwrap();
+
+    let (st, p) = profile(&stack, &a.uid).await;
+    assert_eq!(st, 200, "{p}");
+    assert_eq!(p["primaryGame"], "", "Project+ until picked");
+    assert_eq!(p["primaryRanked"], p["ranked"]);
+    assert_eq!(p["ranked"]["rank"], json!({"tier": "gold", "division": 2}));
+
+    let (st, p) = stack.put("/v1/me/profile", Some(&session), json!({"primaryGame": "vbrawl-v4"})).await;
+    assert_eq!(st, 200, "{p}");
+    assert_eq!(p["primaryGame"], "vbrawl-v4");
+    assert_eq!(p["ranked"]["rank"], json!({"tier": "gold", "division": 2}), "the answer is P+'s, as the PUT's always was");
+    assert_eq!(p["primaryRanked"]["rank"], json!({"tier": "diamond", "division": 3}));
+    assert!((p["primaryRanked"]["rating"].as_f64().unwrap() - 1641.0).abs() < 1e-9);
+
+    // Asked for P+ (the launcher's hover card, the dialog), or for the picked game.
+    let (_, p) = profile(&stack, &a.uid).await;
+    assert_eq!((&p["primaryGame"], &p["primaryRanked"]["rank"]["tier"]), (&json!("vbrawl-v4"), &json!("diamond")));
+    assert_eq!(p["ranked"]["rank"]["tier"], "gold");
+    let (_, p) = profile(&stack, &format!("{}?game=vbrawl-v4", a.uid)).await;
+    assert_eq!(p["primaryRanked"], p["ranked"]);
+    assert_eq!(p["ranked"]["rank"]["tier"], "diamond");
+    // A game the player never played Ranked: no rank in it.
+    let (_, p) = stack.put("/v1/me/profile", Some(&session), json!({"primaryGame": "rex-0.5"})).await;
+    assert_eq!((&p["primaryGame"], &p["primaryRanked"]["rank"], &p["primaryRanked"]["setsPlayed"]), (&json!("rex-0.5"), &Value::Null, &json!(0)));
+
+    // Project+ again, by the launcher's id of it or by none; a malformed game is refused and changes nothing.
+    let (_, p) = stack.put("/v1/me/profile", Some(&session), json!({"primaryGame": "pplus"})).await;
+    assert_eq!(p["primaryGame"], "");
+    stack.put("/v1/me/profile", Some(&session), json!({"primaryGame": "cobalt-1.34"})).await;
+    let (st, err) = stack.put("/v1/me/profile", Some(&session), json!({"primaryGame": "Not A Game!"})).await;
+    assert_eq!(st, 400, "{err}");
+    let (_, p) = profile(&stack, &a.uid).await;
+    assert_eq!(p["primaryGame"], "cobalt-1.34");
+    // Other edits leave it.
+    let (_, p) = stack.put("/v1/me/profile", Some(&session), json!({"country": "se"})).await;
+    assert_eq!(p["primaryGame"], "cobalt-1.34");
+    let (_, p) = stack.put("/v1/me/profile", Some(&session), json!({"primaryGame": ""})).await;
+    assert_eq!(p["primaryGame"], "");
+    stack.shutdown().await;
+}
+
 /// A PNG `common::badges::check_png` takes (a header and an end; enough for the server, which
 /// never decodes it). `tag` makes each one a different file.
 fn png(tag: u8) -> Vec<u8> {

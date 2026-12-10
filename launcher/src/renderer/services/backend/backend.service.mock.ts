@@ -201,7 +201,13 @@ const mockLeaderboard: LeaderboardEntry[] = Array.from({ length: 137 }, (_, i): 
   .map((e, i) => ({ ...e, position: i + 1 }));
 
 /** What the mock user has put on their profile (changed by updateProfile). */
-const mockOwnProfileExtras: { mains: string[]; country: string | null; socials: PlayerProfile["socials"] & object } = {
+const mockOwnProfileExtras: {
+  mains: string[];
+  country: string | null;
+  socials: PlayerProfile["socials"] & object;
+  primaryGame: string;
+} = {
+  primaryGame: "",
   mains: ["marth", "sheik"],
   country: "se",
   socials: [{ platform: "twitch", handle: "demo", display: "@demo", url: "https://twitch.tv/demo" }],
@@ -486,6 +492,9 @@ class MockBackendClient implements BackendService {
     }
     if (update.country !== undefined) {
       mockOwnProfileExtras.country = update.country;
+    }
+    if (update.primaryGame !== undefined) {
+      mockOwnProfileExtras.primaryGame = update.primaryGame === "pplus" ? "" : update.primaryGame;
     }
     for (const [platform, text] of Object.entries(update.socials ?? {})) {
       const others = mockOwnProfileExtras.socials.filter((s) => s.platform !== platform);

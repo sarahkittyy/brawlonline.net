@@ -31,6 +31,7 @@ import { CharacterIcon, useHasStockIcons } from "./character_icon";
 import { CountryPicker, MainsPicker } from "./pickers";
 import { ProfileMessages as Messages } from "./profile.messages";
 import styles from "./profile.module.css";
+import { RankedGamePicks } from "./ranked_games";
 import { SocialIcon } from "./social_icons";
 
 /** Mains shown full size (32 px) up to this many, one row; more are half size in two even rows (18 a row at most). */
@@ -47,8 +48,17 @@ export type ProfileEditing = {
 };
 
 /**
- * A player's profile (docs/design/profiles.md): the badge, name, code and rank; mains and country; the Ranked numbers;
- * social media accounts; then the profile's web page. The website's `/profile/<code>` page
+ * Which game's Ranked a profile shows (docs/design/profiles.md §11): `selected` is the ladder `profile.ranked` is of,
+ * and a game's icon asks for another with `onPick`. `loading`: the picked game's numbers are on their way (the last
+ * game's show, faded).
+ */
+export type ProfileGames = { selected: string; onPick: (ladder: string) => void; loading?: boolean };
+
+/**
+ * A player's profile (docs/design/profiles.md): the badge, name, code and rank; mains and country; the Ranked numbers,
+ * with the games' icons right of the record (§11: the badge, rank and numbers are the picked game's; in edit mode the
+ * icons pick the game the profile shows first and the hover card shows); social media accounts; then the profile's
+ * web page. The website's `/profile/<code>` page
  * (server/crates/accounts/src/profile.rs) shows the same fields in the same order; a field added to one goes in the
  * other. Mains, country and socials show only when set, except in edit mode (`editing`, the player's own profile),
  * where each has its editor.
@@ -63,7 +73,10 @@ export const ProfileView = React.memo(function ProfileView({
   editing = null,
   nameExtra,
   stream = null,
+  games,
 }: {
+  /** The games' icons in the Ranked section; none: Project+'s numbers alone, without icons. */
+  games?: ProfileGames;
   profile: PlayerProfile;
   actions?: React.ReactNode;
   /** After the name: the friend button (docs/design/friends.md). */
@@ -89,6 +102,13 @@ export const ProfileView = React.memo(function ProfileView({
   const mainIcon = profile.mainIcon ?? null;
   const mainIconLabel = profile.mainIconLabel ?? null;
   const showMains = editing != null || mains.length > 0 || mainIcon != null;
+  const primaryGame = profile.primaryGame ?? "";
+  const pickGame = (ladder: string) => {
+    games?.onPick(ladder);
+    if (editing && ladder !== primaryGame) {
+      void editing.save({ primaryGame: ladder }).catch(() => undefined);
+    }
+  };
   return (
     <div className={styles.profile} data-testid="profile-view">
       <div className={styles.who} data-tier={r.rank?.tier ?? "none"}>
@@ -147,14 +167,26 @@ export const ProfileView = React.memo(function ProfileView({
 
       <div className={styles.section}>
         <div className={styles.sectionTitle}>{Messages.ranked()}</div>
-        <dl className={styles.stats}>
-          {(r.rating != null || r.setsPlayed > 0) && (
-            <Stat label={Messages.rating()} value={r.rating != null ? formatRating(r.rating) : HIDDEN_RATING} />
+        <div className={clsx(styles.statsGrid, games && styles.withGames, games?.loading && styles.statsLoading)}>
+          <dl className={styles.stats}>
+            {(r.rating != null || r.setsPlayed > 0) && (
+              <Stat label={Messages.rating()} value={r.rating != null ? formatRating(r.rating) : HIDDEN_RATING} />
+            )}
+            {position && <Stat label={Messages.leaderboard()} value={position} />}
+            <Stat label={Messages.setsPlayed()} value={String(r.setsPlayed)} />
+            {r.setsPlayed > 0 && (
+              <Stat label={Messages.record()} value={Messages.recordValue(r.wins, r.losses)} record={true} />
+            )}
+          </dl>
+          {games && (
+            <RankedGamePicks
+              selected={games.selected}
+              primary={primaryGame}
+              editing={editing != null}
+              onPick={pickGame}
+            />
           )}
-          {position && <Stat label={Messages.leaderboard()} value={position} />}
-          <Stat label={Messages.setsPlayed()} value={String(r.setsPlayed)} />
-          {r.setsPlayed > 0 && <Stat label={Messages.record()} value={Messages.recordValue(r.wins, r.losses)} />}
-        </dl>
+        </div>
       </div>
 
       {(editing || socials.length > 0) && (
@@ -178,8 +210,8 @@ export const ProfileView = React.memo(function ProfileView({
   );
 });
 
-const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div>
+const Stat = ({ label, value, record = false }: { label: string; value: string; record?: boolean }) => (
+  <div className={record ? styles.recordStat : undefined}>
     <dt>{label}</dt>
     <dd>{value}</dd>
   </div>

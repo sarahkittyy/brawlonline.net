@@ -71,6 +71,24 @@ export type RankTier = "bronze" | "silver" | "gold" | "emerald" | "diamond" | "m
 /** The rank a player holds. Division 3 is a tier's lowest and 1 its highest; Legendary has none (null). */
 export type Rank = { tier: RankTier; division: 1 | 2 | 3 | null };
 
+/** A player's standing in one game's Ranked, as a profile shows it. */
+export type ProfileRanked = {
+  /** The rank held; null while placing. */
+  rank: Rank | null;
+  /** The Elo rating; null while placing (shown as `????`). */
+  rating: number | null;
+  setsPlayed: number;
+  /** Rated sets left before the rank shows; 0 once placed. */
+  setsToPlace: number;
+  /** Ranked sets won and lost, placement sets included. */
+  wins: number;
+  losses: number;
+  /** 1-based leaderboard position; null while placing. */
+  position: number | null;
+  /** Players on the leaderboard. */
+  rankedPlayers: number;
+};
+
 /**
  * `GET /v1/profiles/<id>` (docs/design/profiles.md): a player's public profile, the same one the
  * website's `/profile/<code>` page shows. Fields added here should show in both.
@@ -82,22 +100,15 @@ export type PlayerProfile = {
   connectCode: string;
   /** The profile's web page (`https://brawlonline.net/profile/abcd-123`); null without a connect code. */
   link: string | null;
-  ranked: {
-    /** The rank held; null while placing. */
-    rank: Rank | null;
-    /** The Elo rating; null while placing (shown as `????`). */
-    rating: number | null;
-    setsPlayed: number;
-    /** Rated sets left before the rank shows; 0 once placed. */
-    setsToPlace: number;
-    /** Ranked sets won and lost, placement sets included. */
-    wins: number;
-    losses: number;
-    /** 1-based leaderboard position; null while placing. */
-    position: number | null;
-    /** Players on the leaderboard. */
-    rankedPlayers: number;
-  };
+  /** The Ranked standing in the game asked for (`?game=`, Project+'s without). */
+  ranked: ProfileRanked;
+  /**
+   * The game whose Ranked the player shows first (docs/design/profiles.md §11): its ladder, as `?game=` takes it
+   * (`vbrawl-v4`); "" for Project+, everyone's until they pick another. Absent from an older server (Project+).
+   */
+  primaryGame?: string;
+  /** That game's standing (the same as `ranked` when it is the game asked for); absent from an older server. */
+  primaryRanked?: ProfileRanked;
   /** Character keys (src/common/profile.ts CHARACTERS), the primary first; empty for none (absent from an older server). */
   mains?: string[];
   /** A flag-icons country code (`se`, `gb-eng`); null for none. */
@@ -199,6 +210,8 @@ export type ProfileUpdate = {
   showCountry?: boolean;
   showMain?: boolean;
   socials?: Partial<Record<SocialPlatform, string | null>>;
+  /** PlayerProfile.primaryGame: a ladder, "" for Project+. */
+  primaryGame?: string;
 };
 
 /**

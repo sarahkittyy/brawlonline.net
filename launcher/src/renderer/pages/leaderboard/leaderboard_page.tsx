@@ -20,6 +20,7 @@ import { Flag } from "@/components/flag/flag";
 import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/infinite_scroll_container";
 import { PagedListStatus } from "@/components/paged_list_status/paged_list_status";
 import { CharacterIcon } from "@/components/profile/character_icon";
+import { ProfileGameContext } from "@/components/profile/ranked_games";
 import { RankBadge } from "@/components/rank_badge/rank_badge";
 import { SocialMessages } from "@/components/social/social.messages";
 import { UserName } from "@/components/user_name/user_name";
@@ -168,129 +169,132 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
   }, [meListed, rows]);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.head}>
-        <div className={styles.titleBlock}>
-          <h1 className={styles.title}>{Messages.leaderboard()}</h1>
-          {/* A mod's leaderboard says whose under the title ("Cobalt 1.34 · 11 ranked players"): beside it, the
-              name ran into the All / Friends switch. */}
-          {(game != null || total != null) && (
-            <div className={styles.count} data-testid="leaderboard-subtitle">
-              {game != null && <span className={styles.titleGame}>{gameName}</span>}
-              {game != null && total != null && " · "}
-              {total != null && Messages.rankedPlayers(total)}
+    // Its names' hover cards and profiles show this game's rank (docs/design/profiles.md §11), not the player's pick.
+    <ProfileGameContext.Provider value={game ?? ""}>
+      <div className={styles.page}>
+        <div className={styles.head}>
+          <div className={styles.titleBlock}>
+            <h1 className={styles.title}>{Messages.leaderboard()}</h1>
+            {/* A mod's leaderboard says whose under the title ("Cobalt 1.34 · 11 ranked players"): beside it, the
+                name ran into the All / Friends switch. */}
+            {(game != null || total != null) && (
+              <div className={styles.count} data-testid="leaderboard-subtitle">
+                {game != null && <span className={styles.titleGame}>{gameName}</span>}
+                {game != null && total != null && " · "}
+                {total != null && Messages.rankedPlayers(total)}
+              </div>
+            )}
+          </div>
+          {myUid && (
+            <div className={styles.seg} role="tablist">
+              {(["all", "friends"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === v}
+                  className={scope === v ? styles.segOn : undefined}
+                  onClick={() => setScope(v)}
+                  data-testid={`leaderboard-${v}`}
+                >
+                  {v === "all" ? MatchHistoryMessages.all() : SocialMessages.friends()}
+                </button>
+              ))}
             </div>
           )}
+          <TextField
+            size="small"
+            hiddenLabel={true}
+            value={text}
+            placeholder={Messages.searchPlaceholder()}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && text !== "") {
+                e.stopPropagation();
+                setText("");
+              }
+            }}
+            inputProps={{
+              "aria-label": Messages.searchPlaceholder(),
+              "data-testid": "leaderboard-search",
+              maxLength: 64,
+            }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <InputAdornment position="end" sx={{ width: 28, justifyContent: "center" }}>
+                  {pages.isPrevious ? (
+                    <CircularProgress color="inherit" size={14} />
+                  ) : text !== "" ? (
+                    <IconButton size="small" aria-label={Messages.clearSearch()} onClick={() => setText("")}>
+                      <CloseIcon fontSize="inherit" />
+                    </IconButton>
+                  ) : null}
+                </InputAdornment>
+              ),
+            }}
+            className={styles.search}
+          />
         </div>
-        {myUid && (
-          <div className={styles.seg} role="tablist">
-            {(["all", "friends"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={scope === v}
-                className={scope === v ? styles.segOn : undefined}
-                onClick={() => setScope(v)}
-                data-testid={`leaderboard-${v}`}
-              >
-                {v === "all" ? MatchHistoryMessages.all() : SocialMessages.friends()}
-              </button>
-            ))}
-          </div>
+        {rankedChips.length > 1 && picked && (
+          <GameChipPick
+            chips={rankedChips}
+            picked={picked.item.key}
+            coversUrl={home.library.coversUrl}
+            onPick={setPickedKey}
+          />
         )}
-        <TextField
-          size="small"
-          hiddenLabel={true}
-          value={text}
-          placeholder={Messages.searchPlaceholder()}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && text !== "") {
-              e.stopPropagation();
-              setText("");
-            }
-          }}
-          inputProps={{
-            "aria-label": Messages.searchPlaceholder(),
-            "data-testid": "leaderboard-search",
-            maxLength: 64,
-          }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" />
-              </InputAdornment>
-            ),
-            endAdornment: (
-              <InputAdornment position="end" sx={{ width: 28, justifyContent: "center" }}>
-                {pages.isPrevious ? (
-                  <CircularProgress color="inherit" size={14} />
-                ) : text !== "" ? (
-                  <IconButton size="small" aria-label={Messages.clearSearch()} onClick={() => setText("")}>
-                    <CloseIcon fontSize="inherit" />
-                  </IconButton>
-                ) : null}
-              </InputAdornment>
-            ),
-          }}
-          className={styles.search}
-        />
-      </div>
-      {rankedChips.length > 1 && picked && (
-        <GameChipPick
-          chips={rankedChips}
-          picked={picked.item.key}
-          coversUrl={home.library.coversUrl}
-          onPick={setPickedKey}
-        />
-      )}
-      <div className={styles.list} ref={listRef}>
-        <InfiniteScrollContainer
-          onLoadMore={pages.loadMore}
-          hasMore={scope === "all" && pages.hasMore && !pages.error}
-          isLoading={scope === "all" ? pages.isLoading || pages.isLoadingMore : friendsBoard.isLoading}
-          resetKey={`${scope}:${search}`}
-        >
-          {scope === "all" && pages.error && pages.items.length === 0 ? null : (
-            <Table
-              size="small"
-              stickyHeader={true}
-              style={{ opacity: scope === "all" && pages.isPrevious ? 0.5 : 1, transition: "opacity 150ms" }}
-            >
+        <div className={styles.list} ref={listRef}>
+          <InfiniteScrollContainer
+            onLoadMore={pages.loadMore}
+            hasMore={scope === "all" && pages.hasMore && !pages.error}
+            isLoading={scope === "all" ? pages.isLoading || pages.isLoadingMore : friendsBoard.isLoading}
+            resetKey={`${scope}:${search}`}
+          >
+            {scope === "all" && pages.error && pages.items.length === 0 ? null : (
+              <Table
+                size="small"
+                stickyHeader={true}
+                style={{ opacity: scope === "all" && pages.isPrevious ? 0.5 : 1, transition: "opacity 150ms" }}
+              >
+                <LeaderboardColumns />
+                <LeaderboardHead />
+                <TableBody>
+                  {rows.map((e) => (
+                    <LeaderboardRow
+                      key={e.uid}
+                      entry={e}
+                      isMe={e.uid === myUid}
+                      stuck={e.uid === myUid ? stuck : undefined}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {scope === "all" && !pages.isLoading && !pages.error && pages.items.length === 0 && (
+              <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
+                {search ? Messages.noMatches(search) : Messages.empty()}
+              </Typography>
+            )}
+            {scope === "all" && <PagedListStatus pages={pages} />}
+          </InfiniteScrollContainer>
+        </div>
+        {me && !meListed && !search && (
+          <div className={styles.me} data-testid="leaderboard-me">
+            <Table size="small">
               <LeaderboardColumns />
-              <LeaderboardHead />
               <TableBody>
-                {rows.map((e) => (
-                  <LeaderboardRow
-                    key={e.uid}
-                    entry={e}
-                    isMe={e.uid === myUid}
-                    stuck={e.uid === myUid ? stuck : undefined}
-                  />
-                ))}
+                <LeaderboardRow entry={me} isMe={true} />
               </TableBody>
             </Table>
-          )}
-          {scope === "all" && !pages.isLoading && !pages.error && pages.items.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
-              {search ? Messages.noMatches(search) : Messages.empty()}
-            </Typography>
-          )}
-          {scope === "all" && <PagedListStatus pages={pages} />}
-        </InfiniteScrollContainer>
+          </div>
+        )}
       </div>
-      {me && !meListed && !search && (
-        <div className={styles.me} data-testid="leaderboard-me">
-          <Table size="small">
-            <LeaderboardColumns />
-            <TableBody>
-              <LeaderboardRow entry={me} isMe={true} />
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </div>
+    </ProfileGameContext.Provider>
   );
 });
 

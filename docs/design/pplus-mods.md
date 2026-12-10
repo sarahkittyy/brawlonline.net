@@ -557,8 +557,9 @@ queues and room clicks that start the game start the player's game of it in Othe
 plays there; "Add Cobalt 1.34 in Other Games to play it online." without one), and a click is handed
 to a running game only when it is the game the client is switched to (`handOffRefusedBy`); the
 leaderboard (named after the game) and the Ranked card on Play are that game's. A profile's rank (the
-profile, the hover card on a name) is Project+'s whatever the client is switched to, as the website's page and the
-sidebar's badge always were (board card, 2026-12-09).
+profile, the hover card on a name) does not follow the client's game: it is the game the player picked for their
+profile, Project+ until they pick, and the profile has every game's (docs/design/profiles.md §11); the website's page
+and the sidebar's badge are Project+'s.
 
 Each mod has a colour of its own in mm's table (`themeColor`, which mm does not use): the launcher
 takes it while switched to that game in place of the default (PM's blue), and a colour the player

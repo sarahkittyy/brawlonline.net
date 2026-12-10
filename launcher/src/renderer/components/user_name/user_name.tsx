@@ -2,10 +2,12 @@ import type { BadgePlace, NameBadge } from "@common/badges";
 import { countryName } from "@common/profile";
 import type { SendResult } from "@social/types";
 import { clsx } from "clsx";
+import { useContext } from "react";
 
 import { Flag } from "@/components/flag/flag";
 import { NameBadges } from "@/components/name_badges/name_badges";
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
+import { ProfileGameContext } from "@/components/profile/ranked_games";
 import { RankBadge } from "@/components/rank_badge/rank_badge";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
@@ -80,6 +82,8 @@ export const UserName = ({
   classes?: { name?: string; code?: string };
 }) => {
   const openProfile = useProfileView((s) => s.open);
+  // The leaderboard's game: its names' profiles open on it (docs/design/profiles.md §11).
+  const profileGame = useContext(ProfileGameContext);
   const uid = user.uid;
   const onContextMenu = usePlayerMenuOpener(user, {
     showMessage: menuMessage,
@@ -99,7 +103,12 @@ export const UserName = ({
         data-profile-link={uid}
         onClick={(e) => {
           e.stopPropagation();
-          openProfile({ uid, displayName: user.displayName, connectCode: user.connectCode });
+          openProfile({
+            uid,
+            displayName: user.displayName,
+            connectCode: user.connectCode,
+            ...(profileGame != null ? { game: profileGame } : {}),
+          });
         }}
       >
         {name}

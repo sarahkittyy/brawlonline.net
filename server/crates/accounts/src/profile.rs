@@ -66,6 +66,12 @@ pub struct Profile {
     pub main_icon: Option<String>,
     /// Its hover text (as a stock icon's is the character's name); null for none.
     pub main_icon_label: Option<String>,
+    /// The game whose Ranked the player shows first (docs/design/profiles.md §11): its ladder as
+    /// `ratings.game` names it (`vbrawl-v4`); `""` is Project+, everyone's until they pick another.
+    pub primary_game: String,
+    /// That game's standing: the hover card on the player's name shows it, and the profile opens on
+    /// it. The same as `ranked` when that is the game asked for.
+    pub primary_ranked: ProfileRanked,
 }
 
 /// What shows beside a player's name in the launcher's lists ([`name_tags`]): the flag and the
@@ -178,11 +184,20 @@ struct StoredProfile {
     handles: [Option<String>; 6],
     show_country: bool,
     show_main: bool,
+    /// [`Profile::primary_game`].
+    primary_game: String,
 }
 
 impl Default for StoredProfile {
     fn default() -> Self {
-        StoredProfile { mains: vec![], country: None, handles: Default::default(), show_country: true, show_main: true }
+        StoredProfile {
+            mains: vec![],
+            country: None,
+            handles: Default::default(),
+            show_country: true,
+            show_main: true,
+            primary_game: String::new(),
+        }
     }
 }
 
@@ -197,19 +212,29 @@ type RawProfileRow = (
     Option<String>,
     bool,
     bool,
+    String,
 );
 
 async fn profile_row<'e, E: sqlx::PgExecutor<'e>>(pool: E, uid: Uuid) -> sqlx::Result<StoredProfile> {
     let row: Option<RawProfileRow> = sqlx::query_as(
-        "SELECT mains, country, discord, twitter, twitch, youtube, tiktok, instagram, show_country, show_main
+        "SELECT mains, country, discord, twitter, twitch, youtube, tiktok, instagram, show_country, show_main,
+                primary_game
            FROM profiles WHERE uid = $1",
     )
     .bind(uid)
     .fetch_optional(pool)
     .await?;
-    Ok(row.map_or_else(StoredProfile::default, |(mains, country, a, b, t, y, k, i, show_country, show_main)| {
-        StoredProfile { mains, country, handles: [a, b, t, y, k, i], show_country, show_main }
-    }))
+    Ok(row.map_or_else(
+        StoredProfile::default,
+        |(mains, country, a, b, t, y, k, i, show_country, show_main, primary_game)| StoredProfile {
+            mains,
+            country,
+            handles: [a, b, t, y, k, i],
+            show_country,
+            show_main,
+            primary_game,
+        },
+    ))
 }
 
 /// The player's Ranked standing, as the leaderboard and Home show it.
@@ -274,14 +299,34 @@ pub async fn load(pool: &PgPool, ident: &Ident, base_url: &str, game: &str) -> s
     Ok(Some(profile_of(pool, &user, base_url, game).await?))
 }
 
-async fn profile_of(pool: &PgPool, user: &UserRow, base_url: &str, game: &str) -> sqlx::Result<Profile> {
-    let standing = crate::ranked::standing(pool, user.uid, game).await?;
-    let (position, ranked_players) = crate::leaderboard::placement(pool, user.uid, game, standing).await?;
-    let tier = crate::ranked::tier_state(pool, user.uid, game).await?;
-    let (wins, losses) = crate::ranked::record(pool, user.uid, game).await?;
+/// A player's standing in a game's Ranked, as a profile shows it.
+async fn profile_ranked(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<ProfileRanked> {
+    let standing = crate::ranked::standing(pool, uid, game).await?;
+    let (position, ranked_players) = crate::leaderboard::placement(pool, uid, game, standing).await?;
+    let tier = crate::ranked::tier_state(pool, uid, game).await?;
+    let (wins, losses) = crate::ranked::record(pool, uid, game).await?;
     let placed = ranked::placed(standing.sets_played);
+    Ok(ProfileRanked {
+        rank: RankView::of(tier.rank.filter(|_| placed)),
+        rating: placed.then_some(standing.rating),
+        sets_played: standing.sets_played,
+        sets_to_place: ranked::sets_to_place(standing.sets_played),
+        wins,
+        losses,
+        position,
+        ranked_players,
+    })
+}
+
+async fn profile_of(pool: &PgPool, user: &UserRow, base_url: &str, game: &str) -> sqlx::Result<Profile> {
+    let ranked = profile_ranked(pool, user.uid, game).await?;
     let code = user.connect_code.clone().unwrap_or_default();
     let stored = profile_row(pool, user.uid).await?;
+    let primary_ranked = if stored.primary_game == game {
+        ranked.clone()
+    } else {
+        profile_ranked(pool, user.uid, &stored.primary_game).await?
+    };
     // Only what the lists still know (a character or flag dropped from them since is left out).
     let mains = stored.mains.into_iter().filter(|m| character_name(m).is_some()).collect();
     let country = stored.country.filter(|c| country_name(c).is_some());
@@ -292,16 +337,7 @@ async fn profile_of(pool: &PgPool, user: &UserRow, base_url: &str, game: &str) -
         display_name: user.display_name.clone(),
         link: (!code.is_empty()).then(|| format!("{}/profile/{}", base_url.trim_end_matches('/'), slug(&code))),
         connect_code: code,
-        ranked: ProfileRanked {
-            rank: RankView::of(tier.rank.filter(|_| placed)),
-            rating: placed.then_some(standing.rating),
-            sets_played: standing.sets_played,
-            sets_to_place: ranked::sets_to_place(standing.sets_played),
-            wins,
-            losses,
-            position,
-            ranked_players,
-        },
+        ranked,
         mains,
         country,
         socials,
@@ -310,11 +346,14 @@ async fn profile_of(pool: &PgPool, user: &UserRow, base_url: &str, game: &str) -
         badges: tag.badges,
         main_icon: tag.main_icon,
         main_icon_label: tag.main_icon_label,
+        primary_game: stored.primary_game,
+        primary_ranked,
     })
 }
 
-/// `PUT /v1/me/profile`: changes the player's mains, country, social media accounts and whether the
-/// flag and primary main show beside their name (`showCountry`, `showMain`). Each field
+/// `PUT /v1/me/profile`: changes the player's mains, country, social media accounts, whether the
+/// flag and primary main show beside their name (`showCountry`, `showMain`) and the game whose
+/// Ranked their profile shows first (`primaryGame`: a ladder id, `""` for Project+). Each field
 /// sent replaces what is stored; one left out stays. `mains`: character keys, the primary first
 /// (at most [`common::profile::MAX_MAINS`], no repeats); `country`: a flag code or null;
 /// `socials`: `{platform: text}`, where the text is a username, `@username` or a link to the
@@ -349,6 +388,9 @@ pub async fn update(
     }
     if let Some(v) = req.show_main {
         stored.show_main = v;
+    }
+    if let Some(g) = req.primary_game {
+        stored.primary_game = primary_game_param(&g)?;
     }
     let handles = &mut stored.handles;
     if let Some(socials) = req.socials {
@@ -385,11 +427,11 @@ pub async fn update(
     let [discord, twitter, twitch, youtube, tiktok, instagram] = stored.handles.clone();
     sqlx::query(
         "INSERT INTO profiles (uid, mains, country, discord, twitter, twitch, youtube, tiktok, instagram,
-                               show_country, show_main, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
+                               show_country, show_main, primary_game, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
          ON CONFLICT (uid) DO UPDATE SET mains = $2, country = $3, discord = $4, twitter = $5, twitch = $6,
                                          youtube = $7, tiktok = $8, instagram = $9, show_country = $10,
-                                         show_main = $11, updated_at = now()",
+                                         show_main = $11, primary_game = $12, updated_at = now()",
     )
     .bind(user.uid)
     .bind(&stored.mains)
@@ -402,6 +444,7 @@ pub async fn update(
     .bind(instagram)
     .bind(stored.show_country)
     .bind(stored.show_main)
+    .bind(&stored.primary_game)
     .execute(&state.pool)
     .await?;
     // The online list and chat show the new flag and main at once.
@@ -475,6 +518,19 @@ pub struct ProfileUpdate {
     pub socials: Option<std::collections::BTreeMap<String, Option<String>>>,
     pub show_country: Option<bool>,
     pub show_main: Option<bool>,
+    /// [`Profile::primary_game`]: a ladder id, `""` (or `pplus`) for Project+.
+    pub primary_game: Option<String>,
+}
+
+/// The game a profile shows first as it is stored: `""` for Project+ (`pplus`, the launcher's id
+/// of it, too), else a ladder id of the form `?game=` takes. Only the form is checked, as there: a
+/// game no one plays shows a profile without a rank in it.
+fn primary_game_param(game: &str) -> ApiResult<String> {
+    let game = game.trim();
+    if game.is_empty() || game == "pplus" {
+        return Ok(String::new());
+    }
+    crate::ranked::game_param(Some(game))
 }
 
 /// A field that is present, even as null, is `Some`.
@@ -998,6 +1054,17 @@ mod tests {
             badges: vec![],
             main_icon: None,
             main_icon_label: None,
+            primary_game: String::new(),
+            primary_ranked: ProfileRanked {
+                rank: None,
+                rating: None,
+                sets_played: 0,
+                sets_to_place: ranked::sets_to_place(0),
+                wins: 0,
+                losses: 0,
+                position: None,
+                ranked_players: 340,
+            },
         }
     }
 

@@ -1,5 +1,5 @@
 import Paper from "@mui/material/Paper";
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { DEV_BADGE, STAR_BADGE, STORY_ICONS, TROPHY_BADGE } from "@/components/name_badges/story_badges";
 import type { PlayerProfile } from "@/services/backend/types";
@@ -218,3 +218,32 @@ export const EditingWithMainIcon = () => (
     />
   </Frame>
 );
+
+/**
+ * Every game's Ranked (docs/design/profiles.md §11): the games' pictures right of the record, the picked game's badge
+ * and numbers (here every game's are Gold's). The pictures need the catalog (Project+'s logo only here).
+ */
+export const RankedGames = () => {
+  const [selected, setSelected] = useState("");
+  const games = useMemo(() => ({ selected, onPick: setSelected }), [selected]);
+  return (
+    <Frame stocks={true}>
+      <ProfileView profile={{ ...gold, mains: ["fox"], primaryGame: "" }} games={games} actions={<Buttons />} />
+    </Frame>
+  );
+};
+
+/** Edit mode: the pictures pick the game the profile shows first, starred. */
+export const RankedGamesEditing = () => {
+  const [selected, setSelected] = useState("vbrawl-v4");
+  const games = useMemo(() => ({ selected, onPick: setSelected }), [selected]);
+  return (
+    <Frame>
+      <ProfileView
+        profile={{ ...gold, mains: [], primaryGame: "vbrawl-v4", socials: [] }}
+        games={games}
+        editing={{ rename: async () => undefined, save: async () => undefined }}
+      />
+    </Frame>
+  );
+};
