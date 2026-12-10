@@ -280,9 +280,12 @@ namespace Build {
                 if (drawable(pool[i])) pool[n++] = pool[i];   // (kept in place: n <= i)
             }
         } else if (task) {
-            // Brawl and P+: the icons' ids at +0x70 (32 bits each), their count at +0x13C.
-            u32 count = *(u32*)(task + 0x13C);
-            if (count > 51) count = 0;
+            // Brawl and P+: the icons' ids at +0x70 (32 bits each, room for 50), their count at
+            // +0x138 (P+ v3.2: 0x2B, read live). +0x13C is the task's first model (rules_button.cpp),
+            // a pointer: read as the count, it left the pool empty, and every P+ RANDOM drew from
+            // the fallback below, P+'s hold-shield slot 0x37 (solo Popo) too (bug report #587).
+            u32 count = *(u32*)(task + 0x138);
+            if (count > 50) count = 0;
             for (u32 i = 0; i < count; i++) {
                 u32 css = *(u32*)(task + 0x70 + 4 * i);
                 if (css < (u32)CSS_IDS && drawable((int)css)) pool[n++] = (u8)css;

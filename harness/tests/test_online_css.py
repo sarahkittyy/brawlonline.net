@@ -724,6 +724,78 @@ def test_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin: Calla
         _cancel_search(g, name)
 
 
+# randi (0x8003FC7C, randi__Fl: r3 = n in, 0..n-1 out), pinned for one draw: the pool's last pick
+# ("addi r3,r3,-1; blr") and its first ("li r3,0; blr"). The harness's write_mem drops the JIT's
+# blocks there.
+RANDI = 0x8003FC7C
+RANDI_PINS = (("last", struct.pack(">II", 0x3863FFFF, 0x4E800020)),
+              ("first", struct.pack(">II", 0x38600000, 0x4E800020)),
+              None, None, None, None)
+
+
+def _slot_kinds(g: Game) -> dict[int, int]:
+    """The build's slot table (as Build::slotTable finds it, 0x800AF708's lis/li/addi): CSS id ->
+    its character kind (an entry's first byte)."""
+    hi, li, lo = struct.unpack(">III", g.c.read_mem(0x800AF708, 12))
+    table = ((hi & 0xFFFF) << 16) + struct.unpack(">h", struct.pack(">H", lo & 0xFFFF))[0]
+    n = li & 0xFFFF
+    if (_u(g.c, 0x800AF708 + 0x2C) >> 26) == 34:   # Brawl's eight compares a turn
+        n *= 8
+    data = g.c.read_mem(table, 0x10 * n)
+    return {css: data[0x10 * css] for css in range(n)}
+
+
+def test_random_draws_only_the_roster(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                      gpu_backend: str) -> None:
+    """Bug report #587: on P+'s online CSS RANDOM drew solo Popo, P+'s hold-shield slot (0x37), which
+    is on no icon. The draw read the icons' count from the CSS task's +0x13C (a model pointer), found
+    no icon and drew from every slot. Each RANDOM lock-in on the Unranked CSS is a character of the
+    CSS's icons (task+0x70, count at +0x138), and with randi pinned to its last and first picks it
+    is the last and first icon's."""
+    u = backend.create_user("rita", "RITA")
+    g = _boot(dolphin, "random", backend, u, gpu_backend, "random-roster", "record")
+    _shots("random-roster", g)
+    g.to_main_menu()
+    g.to_online_page()
+    g.to_css("unranked")
+    blk = ppom.find_block(g.c)
+    task = _task(g)
+    if g.c.read_mem(task + 0x42C, 4) == b"RSTC":
+        pytest.skip("a BrawlEx build: its RANDOM draws from its roster file's random list")
+    count = _u(g.c, task + 0x138)
+    assert 30 <= count <= 50, count
+    icons = struct.unpack(f">{count}I", g.c.read_mem(task + 0x70, 4 * count))
+    kinds = _slot_kinds(g)
+    roster = {kinds[css] for css in icons if css != B.CSS_RANDOM}
+    pool = [css for css in icons if css != B.CSS_RANDOM]
+    drawn = []
+    for i, pin in enumerate(RANDI_PINS):
+        picked = B.css_pick_character(g.c, 0, B.CSS_RANDOM)
+        assert picked.placed and picked.character == B.CSS_RANDOM
+        g.steps("wait 10")
+        n = g.finds()
+        code = g.c.read_mem(RANDI, 8)
+        if pin:
+            g.c.write_mem(RANDI, pin[1])
+        try:
+            B.tap(g.c, 0, ["START"])
+            _wait(lambda: g.finds() > n, 10, f"draw {i}: FIND_OPPONENT")
+        finally:
+            g.c.write_mem(RANDI, code)
+        g.steps("wait 20")
+        lock = ppom.read_local(g.c, blk)["lock"]
+        assert lock["ready"] and lock["css"] == B.CSS_RANDOM, (i, lock)
+        drawn.append(lock["char_kind"])
+        _cancel_search(g, f"draw {i}")
+        if pin:
+            # The pool is the icons in their order (RANDOM is not drawn): before #587 it was every
+            # slot, and the last one P+'s 0x37, solo Popo.
+            want = kinds[pool[-1] if pin[0] == "last" else pool[0]]
+            assert lock["char_kind"] == want, (pin[0], hex(lock["char_kind"]), hex(want))
+    off = [hex(k) for k in drawn if k not in roster]
+    assert not off, (off, [hex(k) for k in drawn])
+
+
 @pytest.mark.mods_only
 @pytest.mark.slow
 def test_l_loads_play_and_come_back_after_the_match(backend: OnlineBackend,
