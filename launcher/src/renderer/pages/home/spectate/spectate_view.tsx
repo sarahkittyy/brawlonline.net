@@ -32,7 +32,7 @@ import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import { openTwitch } from "@/lib/twitch/use_twitch";
-import { getGameCharacterIcon } from "@/lib/utils";
+import { getGameCharacterIcon, useEnsureGameCharacterIcons } from "@/lib/utils";
 import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
 import { hiddenAfter } from "@/pages/replays/replay_game_chips";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
@@ -579,8 +579,9 @@ const LivePlayerName = ({ player }: { player: LivePlayer }) => {
 };
 
 /**
- * A live player's stock icon: P+'s icon of their character, also in a mod's game when P+ has that character; a mod's
- * own fighter gets the game's picture, faded, in its place.
+ * A live player's stock icon: for a BrawlEx mod (Cobalt, REX, Raturdays) the portrait extracted from the player's
+ * own card of that mod when installed; else P+'s icon of their character when P+ has it; else the game's picture,
+ * faded, in its place.
  */
 const LiveStock = ({
   player,
@@ -594,6 +595,7 @@ const LiveStock = ({
   size: number;
 }) => {
   const gameArt = React.useContext(GameArtContext);
+  useEnsureGameCharacterIcons(game.build);
   const src = getGameCharacterIcon(game.build, player.characterId, player.costume);
   if (src) {
     return <img className={className} src={src} alt="" />;

@@ -76,4 +76,6 @@ export interface GameAssetsApi {
   onStateChange(handle: (state: GameAssetsState) => void): () => void;
   /** A plugin game's stage select icons from the player's card of it (ipc.ts ipc_getGameStageIcons). */
   gameStageIcons(game: string): Promise<Record<string, string> | null>;
+  /** A BrawlEx mod's character portraits from the player's card of it (ipc.ts ipc_getGameCharacterIcons). */
+  gameCharacterIcons(game: string): Promise<Record<string, string> | null>;
 }

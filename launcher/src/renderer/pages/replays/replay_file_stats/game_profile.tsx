@@ -1,10 +1,11 @@
+import { gameOfBuild } from "@common/game_stages";
 import Typography from "@mui/material/Typography";
 import type { FileResult } from "@replays/types";
 import type { ActionCountsType, OverallType, RatioType, StatsType } from "@slippi/slippi-js";
 import React from "react";
 
 import { ErrorBoundary } from "@/components/error_boundary";
-import { getCharacterIcon } from "@/lib/utils";
+import { EMPTY_IMAGE, getGameCharacterIcon, useEnsureGameCharacterIcons } from "@/lib/utils";
 
 import styles from "./game_profile.module.css";
 import { buildKillEvents } from "./kill_table/build_kill_events";
@@ -32,9 +33,12 @@ const StatSection = (props: React.PropsWithChildren<{ title: string }>) => (
 
 export const GameProfile = ({ file, stats, onPlay }: GameProfileProps) => {
   const [firstPlayer, secondPlayer] = file.game.players;
+  const game = gameOfBuild(file.game.gameBuild);
+  useEnsureGameCharacterIcons(game);
 
   const playerInfo: PlayerDisplayInfo[] = file.game.players.map((p) => ({
-    characterIconUrl: getCharacterIcon(p.characterId, p.characterColor),
+    characterIconUrl:
+      (p.characterId != null ? getGameCharacterIcon(game, p.characterId, p.characterColor) : null) ?? EMPTY_IMAGE,
     name: p.displayName || p.tag || `Player ${p.playerIndex + 1}`,
   }));
 

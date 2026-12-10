@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { DiscFolderSource, DiscIsoSource, readLayered, resolveDiscRoot, sdNameVariants } from "./sources";
+import { DiscFolderSource, DiscIsoSource, readLayered, resolveDiscRoot, sdNameVariants, SdSource } from "./sources";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "brawl-sources-test-"));
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
@@ -91,5 +91,22 @@ describe("sources", () => {
     const src = await DiscIsoSource.open({ isoPath: iso, dolphinToolPath: tool, exec });
     await expect(src.read("menu2/x.pac")).rejects.toThrow(/unable to open disc image/);
     await src.close();
+  });
+
+  it("lists directory entries from a folder-backed SdSource", async () => {
+    const sdDir = path.join(tmpRoot, "sd-folder");
+    write(path.join(sdDir, "Cobalt", "pf", "BrawlEx", "CosmeticConfig", "Cosmetic4F.dat"), "a");
+    write(path.join(sdDir, "Cobalt", "pf", "BrawlEx", "CSSRoster.dat"), "b");
+    const sd = await SdSource.open(sdDir, "/Cobalt/pf/");
+    try {
+      const entries = (await sd.list("BrawlEx")).sort((a, b) => a.name.localeCompare(b.name));
+      expect(entries).toEqual([
+        { name: "CosmeticConfig", isDirectory: true },
+        { name: "CSSRoster.dat", isDirectory: false },
+      ]);
+      expect(await sd.list("missing/dir")).toEqual([]);
+    } finally {
+      await sd.close();
+    }
   });
 });

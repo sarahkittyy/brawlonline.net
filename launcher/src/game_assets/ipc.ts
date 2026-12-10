@@ -29,3 +29,13 @@ export const ipc_getGameStageIcons = makeEndpoint.main(
   <{ game: string }>_,
   <{ stages: Record<string, string> | null }>_,
 );
+
+/**
+ * A BrawlEx mod's character portraits (Cobalt, REX, Raturdays, P+Ex), from the player's card of it: files in the
+ * asset cache by `gmCharacterKind`; null without a card of that game. Project+'s are the manifest's stock icons.
+ */
+export const ipc_getGameCharacterIcons = makeEndpoint.main(
+  "gameAssets_getGameCharacterIcons",
+  <{ game: string }>_,
+  <{ characters: Record<string, string> | null }>_,
+);

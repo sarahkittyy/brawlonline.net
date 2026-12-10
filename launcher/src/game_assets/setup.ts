@@ -11,12 +11,14 @@ import path from "path";
 import { extractGameAssets, fillMissingGameAssets, gameAssetsNeedFill } from "./extractor";
 import type { DiscSource } from "./game_assets_manager";
 import { GameAssetsManager } from "./game_assets_manager";
+import { GameCharacterIcons } from "./game_character_icons";
 import type { GameCard } from "./game_stage_icons";
 import { GameStageIcons } from "./game_stage_icons";
 import {
   ipc_extractGameAssets,
   ipc_gameAssetsStateChangedEvent,
   ipc_getGameAssetsState,
+  ipc_getGameCharacterIcons,
   ipc_getGameStageIcons,
 } from "./ipc";
 import { handleGameAssetProtocol } from "./protocol";
@@ -142,6 +144,15 @@ export default function setupGameAssetsIpc({
     } catch (err) {
       log.warn(`Could not read ${game}'s stage icons: ${err instanceof Error ? err.message : err}`);
       return { stages: null };
+    }
+  });
+  const characterIcons = new GameCharacterIcons(cacheDir, findGameCard, () => manager.idle());
+  ipc_getGameCharacterIcons.main!.handle(async ({ game }) => {
+    try {
+      return { characters: await characterIcons.get(game) };
+    } catch (err) {
+      log.warn(`Could not read ${game}'s character icons: ${err instanceof Error ? err.message : err}`);
+      return { characters: null };
     }
   });
   ipc_extractGameAssets.main!.handle(async () => ({ state: await manager.refresh({ force: true }) }));

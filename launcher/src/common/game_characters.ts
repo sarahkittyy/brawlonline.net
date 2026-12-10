@@ -1,5 +1,7 @@
+import catalog from "../../../server/config/games.json";
 import type { GameRef } from "./game_stages";
 import { isPPlus } from "./game_stages";
+import { PPLUS_ONLINE_GAME } from "./online_games";
 
 /**
  * Character IDs in our replays (Brawl's gmCharacterKind, as the replay's INFO and the online
@@ -117,6 +119,18 @@ const EX_FIGHTERS: Record<string, Record<number, string>> = {
 
 /** The first kind past P+'s range: BrawlEx's own fighters. */
 const FIRST_EX_KIND = 0x40;
+
+/** Known BrawlEx / P+Ex plugin games whose cards carry their own character portraits (Cobalt, REX, Raturdays, P+Ex). */
+const MOD_CHARACTER_GAMES = new Set(
+  (catalog.games as { id: string; folder: string }[])
+    .filter((g) => g.id !== PPLUS_ONLINE_GAME && g.folder !== "Project+" && g.folder !== "vBrawl")
+    .map((g) => g.id),
+);
+
+/** Whether `game` is a known mod whose SD card can supply its own BrawlEx character portraits. */
+export function hasModCharacters(game: GameRef): game is string {
+  return typeof game === "string" && MOD_CHARACTER_GAMES.has(game);
+}
 
 /**
  * The P+ stock icon key for a character of a game (mm's id; "" or undefined for Project+): its own in P+, the same

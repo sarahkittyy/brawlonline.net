@@ -1,13 +1,15 @@
+import type { GameRef } from "@common/game_stages";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { UserName } from "@/components/user_name/user_name";
 import { getColor } from "@/lib/player_colors";
-import { getCharacterIcon } from "@/lib/utils";
+import { EMPTY_IMAGE, getGameCharacterIcon, useEnsureGameCharacterIcons } from "@/lib/utils";
 import { useServices } from "@/services";
 
 import styles from "./player_info.module.css";
 
 type PlayerInfoProps = {
+  game?: GameRef;
   isTeams: boolean;
   playerIndex: number;
   type?: number;
@@ -44,6 +46,7 @@ const useUidForCode = (connectCode: string | undefined): string | undefined => {
 };
 
 export const PlayerInfo = ({
+  game,
   isTeams,
   playerIndex,
   type,
@@ -56,7 +59,9 @@ export const PlayerInfo = ({
 }: PlayerInfoProps) => {
   const port = playerIndex + 1;
   const backupName = type === 1 ? "CPU" : `Player ${port}`;
-  const charIcon = getCharacterIcon(characterId, characterColor);
+  useEnsureGameCharacterIcons(game);
+  const charIcon =
+    (characterId != null ? getGameCharacterIcon(game, characterId, characterColor) : null) ?? EMPTY_IMAGE;
   const uid = useUidForCode(connectCode);
   const name = displayName || tag || backupName;
   return (
