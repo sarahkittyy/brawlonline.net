@@ -1371,3 +1371,30 @@ Dolphin (2 games, 10,759 checksums), 0 mismatches. Not reproduced: the crash its
 while the hook's byte is 0x80, in a REX match).
 
 Takes the next EmissaryRecomp release. Players on older recomps still crash there; nothing changes for Dolphin.
+
+## 49. REX Raturdays: a match closed with "Uniform size exceeds maximum" (bug report #579, 2026-12-10)
+
+Prod launcher 0.2.39, v0.7.16, REX Raturdays room set, Mach Rider against Sceptile on Green Hill Zone. Twice in the
+player's logs the recomp ended a game with `[aurora::gx] Uniform size exceeds maximum: 3936 > 3840` and `FATAL abort
+signal 22`; the player tied it to Mach Rider's up special catching the ledge.
+
+The cause is §45's fix (recomp 18dab65, first shipped in v0.7.16). A draw with per-vertex matrix indices made while
+`GXState::pnMtxTexRows` is set gets all twenty slots in both `postex_mtx` and `nrm_mtx` (40 matrices, 1920 bytes). When
+that draw is also lit (eight lights, 656 bytes) and a texgen has a dual-texture post matrix, which adds the whole
+`postmtx` array (20 matrices, 960 bytes), its uniform block passes aurora's `MaxUniformSize` (3840), and
+`build_shader_info` treats that as fatal. The cap is real: SDL's Vulkan backend binds each uniform block as a 4096-byte
+window.
+
+Fixed in recomp windows-build a227f3c (aurora `lib/gx`): a shader whose block would pass the cap gets
+`ShaderInfo::compactPTTexMtx`; its `postmtx` holds only the post matrices its texgens name, in slot order, each texgen
+reads its rank there, and `build_uniform` uploads the same ones. The largest block such a shader can have is exactly
+3840 bytes (a `static_assert` adds up every part). Every shader that fits keeps the whole array, so its code, its SPIR-V
+and players' cached pipelines are unchanged.
+
+Checked with the player's replay of the game (its recording ends 3 s before the crash, so the replay alone plays
+through on any build) and test builds that set the rows-30+ layout on every draw with per-vertex indices: stock aurora
+aborted 6 s in (`3872 > 3840`); with the fix all 2,159 frames played with no checksum mismatch, 26 shaders took the
+compact array (2960-3168 bytes), and frame 600 is pixel-identical to an unforced run's.
+
+Takes the next EmissaryRecomp release. v0.7.16 players can still hit it in REX matches whenever a palette that reaches
+rows 30+ (Sceptile's down special is one) meets such a draw; nothing changes for Dolphin.
