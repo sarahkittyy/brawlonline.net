@@ -29,6 +29,10 @@ inline bool IsArmed()
 {
   return false;
 }
+inline bool KeepsSessionClock()
+{
+  return false;
+}
 inline void SetInputDelay(int)
 {
 }

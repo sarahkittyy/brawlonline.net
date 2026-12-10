@@ -10,9 +10,11 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <cstdlib>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <random>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -28,6 +30,7 @@
 #include "Common/UPnP.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/Config/GraphicsSettings.h"
+#include "Core/Config/MainSettings.h"
 #include "Core/Core.h"
 #include "Core/HW/Memmap.h"
 #include "Core/System.h"
@@ -2910,6 +2913,46 @@ static bool QuickChatCss(const Core::CPUThreadGuard& guard)
   return rules_open && *rules_open == 0;
 }
 
+// ---- Fresh random seeds outside sessions ----------------------------------------------------------
+// Brawl seeds its random generators (g_mtRand, g_mtRandOther, the C library's rand) from the
+// console's clock, at boot and when some scenes start, and the character select does not move
+// them: the first RANDOM drawn on a character select (a player's, a CPU's, the plugin's lock-in
+// draw) follows from that clock. EmissaryRecomp's guest clock is a virtual timeline that starts at
+// the same instant at every launch, and a game switch brings back the snapshot's generators as they
+// were, so there the same menus drew the same fighter every time (board card, 2026-12-09: a RANDOM
+// CPU was always Sheik). So when a character select starts outside every session, the three get
+// fresh values from this PC. A match's are the session's (MatchSeeds, at the match's start and its
+// barrier, the same on every machine), so this changes nothing a session compares; a whole-machine
+// session, a replay or a spectated game keep the game's own. A clock fixed on purpose (Dolphin's
+// custom RTC: determinism tests) or the recomp's test seeds (BRAWL_TEST_SEED) keep theirs, and
+// PPR_FIXED_SEEDS (any value) turns it off. CPU thread.
+static std::string s_seed_scene;              // the scene the last frame ended in
+static std::atomic<bool> s_seed_scene_forget{false};  // a boot or a game switch: any scene is new
+static void FreshSeedsOutsideSessions(const Core::CPUThreadGuard& guard)
+{
+  if (s_seed_scene_forget.exchange(false))
+    s_seed_scene.clear();
+  const std::string scene = Gprb::CurrentSceneName(Gprb::Guest(guard.GetSystem().GetMemory()));
+  if (scene == s_seed_scene)
+    return;
+  s_seed_scene = scene;
+  if (scene != "scSelctCharacter")
+    return;
+  if (Gprb::Session::IsRunning() || Gprb::Session::InMatchSimulation() || Gprb::Session::IsPlayback() ||
+      Machine::IsArmed() || Machine::KeepsSessionClock() || NetPlay::IsNetPlayRunning() ||
+      Config::Get(Config::MAIN_CUSTOM_RTC_ENABLE) || std::getenv("BRAWL_TEST_SEED") ||
+      std::getenv("PPR_FIXED_SEEDS"))
+  {
+    return;
+  }
+  std::random_device rd;
+  const std::array<u32, 3> seeds = {rd() & 0x7fffffff, rd() & 0x7fffffff, rd()};
+  W32(guard, seeds[0], Gprb::Addr::MTRAND_DEFAULT_SEED);
+  W32(guard, seeds[1], Gprb::Addr::MTRAND_OTHER_SEED);
+  W32(guard, seeds[2], Gprb::Addr::LIBC_RAND_NEXT);
+  NOTICE_LOG_FMT(NETPLAY, "GameBridge: fresh random seeds on the character select");
+}
+
 namespace
 {
 // The build's own character list (BUILD) into the character checks, whenever the game wrote it
@@ -3105,6 +3148,7 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
   }
   if (netplay || !s_enabled.load())
     return;
+  FreshSeedsOutsideSessions(guard);
   SyncSession(guard, *located);
   Service(guard, located->mailbox, located->version);
 }
@@ -3135,10 +3179,14 @@ void Reset()
   }
   BrawlOnline::GetEngine().SetMailboxRegion(0, 0);
   ForgetBuild();
+  s_seed_scene_forget = true;
 }
 
 void OnGameSwitched()
 {
+  // The snapshot's random generators are the same at every switch to this game: its character
+  // select gets fresh ones, even if the snapshot was made on it.
+  s_seed_scene_forget = true;
   // The launcher-Play counter the game in the snapshot has seen (GameSwitchKept::BeforeLoad): put
   // back before this game's first frame writes LOCAL, so only the switch's own paired Play is new.
   if (const std::optional<u8> seq = GameSwitchKept::TakeDirectSeq())
