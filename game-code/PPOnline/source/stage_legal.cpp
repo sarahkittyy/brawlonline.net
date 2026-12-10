@@ -54,6 +54,8 @@ extern "C" {
     __attribute__((used)) u32 g_sssPage[4];
     // Tests: stage builder pages an online stage select turned past (StageLegal::builderPage).
     __attribute__((used)) u32 g_sssBuilderSkips;
+    // Tests: pages whose strike art this file drew (StageLegal::drawStrikes).
+    __attribute__((used)) u32 g_sssStrikeDraws;
 }
 
 namespace StageLegal {
@@ -467,9 +469,44 @@ namespace StageLegal {
         return true;
     }
 
+    // The strike art of the page shown, drawn here instead of by P+ (Random.asm's buttonProc hook),
+    // the same way: icon n (task+0x8C + 4n) shows its stage's icon frame (0x806B8F50 the slot of
+    // page position n, 0x800AF6A0 its icon frame), + 400.0 (the set with the X) when its strike bit
+    // is set. P+'s redraw (PAGE_INDEX != CURRENT_PAGE) only ever adds the X: a stage that is no
+    // longer struck kept it until the cursor went over it. Our strikes do come off: the step's list
+    // grows when the stage select opens on the step before (game 2's ban: every stage showed the X;
+    // REX and P+ Ranked), and a 2v2 press the host dropped. REX's copy of the hook also looks the
+    // slots up on the page in r3, which there is the pressed buttons, not the page: with a button
+    // down the struck icons showed another stage's frame, a blank X tile.
+    typedef int (*SlotAtFn)(int page, int pos);
+    typedef float (*IconFrameFn)(int slot);
+    typedef void (*SetFrameFn)(void* obj, float frame);
+    static const SlotAtFn SSS_SLOT_AT = (SlotAtFn)0x806B8F50;
+    static const IconFrameFn ICON_FRAME = (IconFrameFn)0x800AF6A0;
+    static const SetFrameFn SET_FRAME = (SetFrameFn)0x800B7900;
+
+    static void drawStrikes(u8* task, int page, u32 strikeTable)
+    {
+        if (page < 0 || page >= PAGES || Build::stagePageCount(page) == 0) return;
+        const u8* t = (const u8*)(strikeTable + page * 6);
+        const u32 ext = (u32)(t[0] << 8 | t[1]);
+        const u32 main = (u32)(t[2] << 24 | t[3] << 16 | t[4] << 8 | t[5]);
+        int n = *(u8*)(task + 0x230);
+        if (n > PAGE_MAX) n = PAGE_MAX;
+        for (int pos = 0; pos < n; pos++) {
+            void* icon = *(void**)(task + 0x8C + 4 * pos);
+            if (!isPtr((u32)icon)) continue;
+            const bool struck = pos < 31 ? (main >> pos) & 1 : (ext >> (pos - 31)) & 1;
+            float frame = ICON_FRAME(SSS_SLOT_AT(page, pos));
+            if (struck) frame += 400.0f;
+            SET_FRAME(icon, frame);
+        }
+        g_sssStrikeDraws++;
+    }
+
     // Every frame of a restricted stage select (from H1), or with `strike` false of a room's any-stage
     // pick (only the random switch: P+'s random draws from the list). Idempotent.
-    static void apply(bool strike = true)
+    static void apply(bool strike = true, u8* task = NULL)
     {
         const u32 RSS_EXDATA = Build::stageRandomSwitch(), STRIKE_TABLE = Build::stageStrikeTable();
         const u32 PAGE_INDEX = Build::stageStrikePageIndex(), RSS_EXDATA_BONUS = Build::stageRandomBonus();
@@ -495,7 +532,16 @@ namespace StageLegal {
             changed |= put16(st + 2, (u16)(~main >> 16));
             changed |= put16(st + 4, (u16)~main);
         }
-        if (changed) *(u8*)PAGE_INDEX = 0xFF;   // P+ redraws the page's strike art
+        // The page's strike art: drawn here when the table changed or the page turned, and P+'s
+        // page index says it is drawn, so P+ does not draw it again (drawStrikes). Without the
+        // task, P+ redraws it.
+        const int page = Build::stageCurrentPage();
+        if (task && (changed || *(u8*)PAGE_INDEX != page)) {
+            drawStrikes(task, page, STRIKE_TABLE);
+            *(u8*)PAGE_INDEX = (u8)page;
+        } else if (changed) {
+            *(u8*)PAGE_INDEX = 0xFF;
+        }
         PPOM::g_block.debug.scratch[12]++;
     }
 
@@ -651,7 +697,7 @@ extern "C" {
         if (!StageLegal::active()) return pressed;
         const PPOM::GameStep* st = StageLegal::ranked();
         if (st) StageLegal::setList(st->kinds, st->nKinds ? st->nKinds : -1);
-        StageLegal::apply();
+        StageLegal::apply(true, task);
         u32 out = pressed & ~(0x200u | 0x400u | 0x80000u);   // B, X (GameCube), X (Classic)
         // P+'s striking (Random.asm, the buttonProc hook: the struck art, and no highlight on a
         // struck stage) runs only while gfSceneManager+0x284 is 1, as after the Versus CSS; the
