@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { BRAWL_BANNER_SIZE, brawlSaveDir, ensureBrawlSave, nandRootFor } from "./brawl_save";
+import { BRAWL_BANNER_SIZE, brawlSaveDir, ensureBrawlSave, lacksUnlocksOf, nandRootFor } from "./brawl_save";
 
 /** A banner.bin of the size the game writes (P+ refuses any other), its text `fill` repeated. */
 function banner(fill: string): string {
@@ -244,6 +244,114 @@ describe("ensureBrawlSave", () => {
     const none = await ensureBrawlSave({ nandRoot: path.join(tmp, "other"), templateRoots: [missing, empty] });
     expect(none.action).toBe("no-template");
     expect(fs.existsSync(brawlSaveDir(path.join(tmp, "other")))).toBe(false);
+  });
+
+  describe("withUnlocks (the playback and render NANDs)", () => {
+    /** An autosv0/1.bin of 0x400 bytes with `unlocks` at 0x08 and 0x244, `other` everywhere else. */
+    function autosv(unlocks: number, other = 0): Buffer {
+      const bytes = Buffer.alloc(0x400, other);
+      bytes.fill(unlocks, 0x08, 0x40);
+      bytes.fill(unlocks, 0x244, 0x278);
+      return bytes;
+    }
+
+    async function writeSave(dir: string, auto: Buffer): Promise<void> {
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.writeFile(path.join(dir, "banner.bin"), banner("save"));
+      await fs.promises.writeFile(path.join(dir, "autosv0.bin"), auto);
+      await fs.promises.writeFile(path.join(dir, "autosv1.bin"), auto);
+    }
+
+    it("replaces a save the game made (nothing unlocked) with the template, keeping it in a backup", async () => {
+      const template = path.join(tmp, "NetplaySave");
+      await writeSave(brawlSaveDir(template), autosv(0x6d));
+      const nand = path.join(tmp, "playback", "Wii");
+      await writeSave(brawlSaveDir(nand), autosv(0));
+      const backupRoot = path.join(tmp, "backups");
+
+      // Play's NANDs (no withUnlocks) keep it: it may be the player's.
+      expect((await ensureBrawlSave({ nandRoot: nand, templateRoots: [template], backupRoot })).action).toBe("present");
+
+      const messages: string[] = [];
+      const result = await ensureBrawlSave({
+        nandRoot: nand,
+        templateRoots: [template],
+        backupRoot,
+        withUnlocks: true,
+        log: (m) => messages.push(m),
+      });
+      expect(result).toMatchObject({ action: "seeded", from: brawlSaveDir(template) });
+      expect(await fs.promises.readFile(path.join(brawlSaveDir(nand), "autosv0.bin"))).toEqual(autosv(0x6d));
+      const backups = await fs.promises.readdir(backupRoot);
+      expect(backups).toHaveLength(1);
+      expect(await fs.promises.readFile(path.join(backupRoot, backups[0], "autosv0.bin"))).toEqual(autosv(0));
+      expect(messages.join(" ")).toContain("without the unlocks");
+
+      // From then on it stays, also once a session wrote its records.
+      await fs.promises.writeFile(path.join(brawlSaveDir(nand), "autosv0.bin"), autosv(0x6d, 0x11));
+      const again = await ensureBrawlSave({ nandRoot: nand, templateRoots: [template], backupRoot, withUnlocks: true });
+      expect(again.action).toBe("present");
+      expect(await fs.promises.readdir(backupRoot)).toHaveLength(1);
+    });
+
+    it("keeps a save with every unlock of the template's and more", async () => {
+      const template = path.join(tmp, "NetplaySave");
+      await writeSave(brawlSaveDir(template), autosv(0x6d));
+      const nand = path.join(tmp, "Wii");
+      await writeSave(brawlSaveDir(nand), autosv(0xff, 0x22));
+
+      const result = await ensureBrawlSave({ nandRoot: nand, templateRoots: [template], withUnlocks: true });
+      expect(result.action).toBe("present");
+      expect(await fs.promises.readFile(path.join(brawlSaveDir(nand), "autosv0.bin"))).toEqual(autosv(0xff, 0x22));
+    });
+
+    it("replaces a save when either copy lacks them", async () => {
+      const template = path.join(tmp, "NetplaySave");
+      await writeSave(brawlSaveDir(template), autosv(0x6d));
+      const nand = path.join(tmp, "Wii");
+      await writeSave(brawlSaveDir(nand), autosv(0x6d));
+      await fs.promises.writeFile(path.join(brawlSaveDir(nand), "autosv1.bin"), autosv(0x6c));
+
+      const result = await ensureBrawlSave({
+        nandRoot: nand,
+        templateRoots: [template],
+        backupRoot: path.join(tmp, "backups"),
+        withUnlocks: true,
+      });
+      expect(result.action).toBe("seeded");
+      expect(await fs.promises.readFile(path.join(brawlSaveDir(nand), "autosv1.bin"))).toEqual(autosv(0x6d));
+    });
+
+    it("keeps the save when the template has no autosv files", async () => {
+      const template = path.join(tmp, "NetplaySave");
+      await makeTemplate(template, { "advsv0.bin": "adv", "banner.bin": banner("template") });
+      const nand = path.join(tmp, "Wii");
+      await writeSave(brawlSaveDir(nand), autosv(0));
+
+      const result = await ensureBrawlSave({ nandRoot: nand, templateRoots: [template], withUnlocks: true });
+      expect(result.action).toBe("present");
+    });
+  });
+});
+
+describe("lacksUnlocksOf", () => {
+  it("compares only the unlock bytes, and only the template's set bits", () => {
+    const template = Buffer.alloc(0x300);
+    template[0x08] = 0xb6;
+    template[0x260] = 0xff;
+    const save = Buffer.alloc(0x300, 0);
+    save[0x08] = 0xff;
+    save[0x260] = 0xff;
+    save[0x100] = 0x55; // a record between them
+    expect(lacksUnlocksOf(save, template)).toBe(false);
+    save[0x08] = 0xb4;
+    expect(lacksUnlocksOf(save, template)).toBe(true);
+    save[0x08] = 0xb6;
+    save[0x260] = 0xfe;
+    expect(lacksUnlocksOf(save, template)).toBe(true);
+    // A short or missing file lacks them.
+    expect(lacksUnlocksOf(Buffer.alloc(0), template)).toBe(true);
+    expect(lacksUnlocksOf(Buffer.alloc(0), Buffer.alloc(0x300))).toBe(false);
   });
 });
 

@@ -1061,7 +1061,12 @@ export class DolphinManager {
       }
       // The template is in the netplay folder (also when Settings moved it), not in userData
       const storeDir = projectPlusStoreFolder(this.netplayFolder());
-      await this._ensureBrawlSave(playbackInstallation, storeDir);
+      // No player's save is there: one without the template's unlocks (the game's own, made at its
+      // "Create save file" prompt) is replaced, or vBrawl announces every character after a game.
+      // Not while another playback Dolphin has it open.
+      await this._ensureBrawlSave(playbackInstallation, storeDir, {
+        withUnlocks: render != null || this.playbackDolphinInstances.size === 0,
+      });
       await playbackInstallation.addGamePath(path.dirname(isoPath));
       await playbackInstallation.setDefaultIso(isoPath);
       if (modCard) {
@@ -1326,7 +1331,7 @@ export class DolphinManager {
       // at once had copied its session's saves over this NAND). Nothing else is touched here.
       const storeDir = projectPlusStoreFolder(this.netplayFolder());
       await ensureNetplaySave(storeDir, netplayInstallation.userFolder).catch(() => false);
-      await this._ensureBrawlSave(netplayInstallation, storeDir, true);
+      await this._ensureBrawlSave(netplayInstallation, storeDir, { brokenOnly: true });
     }
     // A playback Dolphin (a replay, a spectated game) may have the card open.
     const inUse = this.playbackDolphinInstances.size > 0;
@@ -3281,12 +3286,13 @@ export class DolphinManager {
   /**
    * Seeds the NAND Play boots with P+'s Brawl save template when it has no Brawl save, so P+
    * never asks "Create save file for Project+?" (install/brawl_save.ts). An existing save is never
-   * touched. A failure is logged and Play goes on: the game then asks, as P+ does.
+   * touched (but with `withUnlocks`, ensureBrawlSave's). A failure is logged and Play goes on: the
+   * game then asks, as P+ does.
    */
   private async _ensureBrawlSave(
     installation: LocalDolphinInstallation,
     storeDir: string,
-    brokenOnly = false,
+    { brokenOnly = false, withUnlocks = false }: { brokenOnly?: boolean; withUnlocks?: boolean } = {},
   ): Promise<void> {
     try {
       const result = await ensureBrawlSave({
@@ -3298,10 +3304,12 @@ export class DolphinManager {
           path.join(installation.sysFolder, NETPLAY_SAVE_DIR),
         ],
         brokenOnly,
+        withUnlocks,
         log: (message) => log.info(message),
       });
       if (result.action !== "present" && result.backup) {
-        log.warn(`Brawl save: moved one P+ refuses (its banner's size) from ${result.dir} to ${result.backup}`);
+        const then = result.action === "seeded" ? "seeded P+'s template" : "no template to seed";
+        log.warn(`Brawl save: moved one away from ${result.dir} to ${result.backup}; ${then}`);
       }
       if (result.action !== "present" && result.removed.length > 0) {
         log.warn(`Brawl save: replaced one without its banner in ${result.dir} (${result.removed.join(", ")})`);

@@ -31,6 +31,15 @@
 // banners of that size with other pixels or text boot. That save is moved to
 // `<NAND root's folder>/SaveBackups/RSBE/<time>`, not deleted.
 //
+// The NANDs replays and spectated games play from (playback, render) also replace a save that lacks
+// the template's unlocks (`withUnlocks`): no player's save is there, only the template seeded or one
+// the game made itself. Sarah's playback NAND had one the game made on 2026-10-12 (P+'s "Create save
+// file" prompt, answered there), with nothing unlocked. P+ unlocks everything through its own codes,
+// so that save went unnoticed for two months. vBrawl keeps Brawl's own unlock checks, so the first
+// spectated vBrawl game showed "<character> has joined the brawl!" for every character (Sarah's board,
+// 2026-12-10). The check compares bits only (the template's must all be set, and a save only gains
+// them), so a session's own writes (records, play time) never cause a replacement.
+//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import fs from "fs";
@@ -47,6 +56,45 @@ const BANNER = "banner.bin";
  * asks to create a save when banner.bin has any other size (bug report #138).
  */
 export const BRAWL_BANNER_SIZE = 0x72a0;
+
+/**
+ * Where autosv0.bin/autosv1.bin hold Brawl's unlocks (the file is the global record from its +0x14):
+ * the record's announced-unlock flags and the words after them (+0x1C..+0x54, a character's "has
+ * joined the brawl!" among them), and its unlock bits (+0x258..+0x28C, fn_8004F3BC's, Assist
+ * Trophies 0-5 included). P+'s template has them set; a save the game makes has none.
+ */
+export const SAVE_UNLOCK_BYTES: readonly (readonly [number, number])[] = [
+  [0x08, 0x40],
+  [0x244, 0x278],
+];
+const UNLOCK_FILES = ["autosv0.bin", "autosv1.bin"] as const;
+
+/** Whether `save` lacks any unlock bit `template` has (SAVE_UNLOCK_BYTES). */
+export function lacksUnlocksOf(save: Buffer, template: Buffer): boolean {
+  for (const [from, to] of SAVE_UNLOCK_BYTES) {
+    for (let i = from; i < to && i < template.length; i++) {
+      if (((save[i] ?? 0) & template[i]) !== template[i]) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** The first file of UNLOCK_FILES in `saveDir` that lacks an unlock of the template's in `templateDir`, or null. */
+async function fileLackingUnlocks(saveDir: string, templateDir: string): Promise<string | null> {
+  for (const name of UNLOCK_FILES) {
+    const template = await fs.promises.readFile(path.join(templateDir, name)).catch(() => null);
+    if (!template) {
+      continue;
+    }
+    const save = await fs.promises.readFile(path.join(saveDir, name)).catch(() => Buffer.alloc(0));
+    if (lacksUnlocksOf(save, template)) {
+      return name;
+    }
+  }
+  return null;
+}
 
 export type BrawlSaveFile = { name: string; size: number };
 
@@ -124,6 +172,7 @@ export async function ensureBrawlSave({
   templateRoots,
   backupRoot = path.join(path.dirname(nandRoot), "SaveBackups", "RSBE"),
   brokenOnly = false,
+  withUnlocks = false,
   log = () => undefined,
 }: {
   nandRoot: string;
@@ -136,18 +185,31 @@ export async function ensureBrawlSave({
    * player may boot something other than P+ from it.
    */
   brokenOnly?: boolean;
+  /**
+   * A save that lacks an unlock of the template's (the first template with a save) is moved away
+   * and the template seeded: for the NANDs of replays and spectated games, which hold no player's
+   * save.
+   */
+  withUnlocks?: boolean;
   log?: (message: string) => void;
 }): Promise<BrawlSaveResult> {
   const dir = brawlSaveDir(nandRoot);
   let existing = await listBrawlSaveFiles(dir);
+  let backup: string | null = null;
   if (existing && isUsableBrawlSave(existing)) {
-    return { action: "present", dir };
+    const template = withUnlocks ? await firstTemplate(templateRoots) : null;
+    const lacking = template ? await fileLackingUnlocks(dir, template) : null;
+    if (!lacking) {
+      return { action: "present", dir };
+    }
+    backup = await moveToBackup(dir, backupRoot);
+    log(`Moved a Brawl save without the unlocks of ${template} (its ${lacking}) to ${backup}`);
+    existing = null;
   }
   if (brokenOnly && (!existing || existing.length === 0 || findBanner(existing))) {
     return { action: "present", dir };
   }
   // A banner of another size: a whole save, which P+ still takes for none
-  let backup: string | null = null;
   const banner = existing && findBanner(existing);
   if (banner) {
     backup = await moveToBackup(dir, backupRoot);
@@ -198,6 +260,18 @@ export async function ensureBrawlSave({
   }
   log(`No Brawl save template found (${templateRoots.join(", ")}); P+ will offer to create a save`);
   return { action: "no-template", dir, removed, backup };
+}
+
+/** The save folder of the first template root that has a save, or null. */
+async function firstTemplate(templateRoots: string[]): Promise<string | null> {
+  for (const root of templateRoots) {
+    const from = brawlSaveDir(root);
+    const files = await listBrawlSaveFiles(from);
+    if (files && files.length > 0) {
+      return from;
+    }
+  }
+  return null;
 }
 
 /**
