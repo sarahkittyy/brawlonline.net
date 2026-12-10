@@ -294,6 +294,13 @@ launcher never starts a mod in one (section 4).
     where P+'s legend is: [27.6, 11.2, 3.2], in the build's text colour (`cssText`, white there).
     LAYOUT grew from 0xFC to 0x108 bytes; an older Dolphin (or the recomp's core until its
     bump) writes none, so the hint is not drawn there.
+  - `autoLCancel` ([1] on; 2026-12-10): not in this table. mm adds it to a build's `hello-resp`
+    layout when the build's Unranked rules have auto L-cancel on (Cobalt's; engine.rs
+    `hello_layout`). The waiting room's practice match is set up before any ticket, with no
+    rules from the server, so the plugin plays its built-in set there (`applyRules` without
+    SESSION rules), whose auto L-cancel was P+'s, off: Cobalt's matches had it on and its waiting
+    room off. That set now takes the build's (`g_autoLCancelDefault`). LAYOUT grew from 0x108 to
+    0x10C bytes; with an older Dolphin (or the recomp's core until its bump) the room stays off.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
   back with its recent matches after a restart) is the id, empty for P+. The match history
   carries it (`game`), the room list carries a mod room's id and name (`game`, `gameName`), and

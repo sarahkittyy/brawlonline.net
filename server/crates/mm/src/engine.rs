@@ -2255,13 +2255,25 @@ impl Engine {
             Some(Conn { state: State::Online(o), .. }) => {
                 let g = self.cfg.games.get(&o.client.game);
                 (
-                    g.layout.clone(),
+                    self.hello_layout(g),
                     (!o.client.game.is_empty()).then(|| o.client.game.clone()),
                     g.banned_characters.clone(),
                 )
             }
             _ => (None, None, Vec::new()),
         }
+    }
+
+    /// A build's `hello-resp` layout: games.json's, and with auto L-cancel on in its Unranked
+    /// rules (Cobalt's), `autoLCancel` 1, which the game plays before a match has rules of its own
+    /// (the waiting room's practice match; before, it played P+'s, off, there). Off: nothing
+    /// added, as the game's own default is off.
+    fn hello_layout(&self, g: &crate::games::Game) -> Option<common::rooms::Layout> {
+        let mut layout = g.layout.clone();
+        if self.cfg.games.rules(g, Mode::Unranked, &self.cfg.rulesets).rules.auto_l_cancel {
+            layout.get_or_insert_with(Default::default).auto_l_cancel = Some([1.0]);
+        }
+        layout
     }
 
     /// Refuses a `hello`: `hello-resp {error}`, then the connection is closed.
@@ -7882,15 +7894,18 @@ mod tests {
         // A Cobalt game is told where its stage select has room for the turn line; P+'s is not
         // told anything (its own place).
         let out = h.hello_of(1, &a, COBALT);
-        // (Cobalt's own places on its screens, as numbers: games.json `layout`; and its id, which
-        // the game asks accounts for its player's Cobalt rank by)
+        // (Cobalt's own places on its screens, as numbers: games.json `layout`, with its auto
+        // L-cancel, on, for its waiting room; and its id, which the game asks accounts for its
+        // player's Cobalt rank by)
+        let resp = sent(&out, 1)[0].clone();
         assert_eq!(
-            sent(&out, 1)[0],
-            json!({"type": "hello-resp", "gameAlive": true, "game": "cobalt-1.35", "layout": {
-                "sssLine": [220.0, -137.0, 540.0, -177.0, 0.8], "cardPlates": [-22.6, 14.5, 4.3],
-                "cssBar": [-318.0, 330.0, 158.0, 378.0, -640.0, -395.0, 0.0, -905.0, -690.0, 95.0, -905.0, -690.0, 170.0, 1.0],
-                "cssText": [255.0, 255.0, 255.0, 1.0, 0.0]}})
+            (&resp["type"], &resp["gameAlive"], &resp["game"]),
+            (&json!("hello-resp"), &json!(true), &json!("cobalt-1.35"))
         );
+        let mut want = h.e.cfg.games.get("cobalt-1.35").layout.clone().unwrap();
+        assert!(want.sss_line.is_some() && want.auto_l_cancel.is_none(), "{want:?}");
+        want.auto_l_cancel = Some([1.0]);
+        assert_eq!(serde_json::from_value::<common::rooms::Layout>(resp["layout"].clone()).unwrap(), want);
         let out = h.hello_of(2, &b, "");
         assert_eq!(sent(&out, 2)[0], json!({"type": "hello-resp", "gameAlive": true}));
         h.hello_of(3, &c, COBALT);

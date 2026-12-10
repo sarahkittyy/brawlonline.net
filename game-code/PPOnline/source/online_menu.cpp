@@ -1546,7 +1546,8 @@ namespace OnlineMenu {
     // auto L-cancel (+0xB), input assist (+0xC) and stock control (+5); the item frequency and
     // switches in the menu record, and the hazard switch. Without them (an older server), P+'s competitive set: the set rule's 16 bytes P+'s code writes, pause
     // only in Direct, item frequency 0 with P+'s default item switch, hazards off (the default
-    // since 2026-10-12, the user's). Either way hazards
+    // since 2026-10-12, the user's), auto L-cancel as the build's layout says (Cobalt on, the
+    // waiting room's; 2026-12-10). Either way hazards
     // also hold for Direct's loser's pick (its hazard toggle is not part of the setup the other
     // machine gets), and every other Code Menu line is at its default but its activation and
     // Autosave Replays, which are OFF (codeMenuOff). Written when the Wi-Fi sequence starts (in
@@ -1646,6 +1647,9 @@ namespace OnlineMenu {
         } else {
             for (int i = 0; i < PPOM::SPECIAL_ROWS; i++) r[SPECIAL_ROWS_AT + i] = 0;
             r[0xA] = (s.mode == PPOM::MODE_DIRECT) ? 1 : 0;   // m_allowPause
+            // Auto L-cancel: the build's (layout.h; Cobalt's on), which its matches play too. This
+            // is what the waiting room plays: it is set up from here, before any ticket's rules.
+            r[0xB] = g_autoLCancelDefault ? 1 : 0;
             m[0] = 0;                                          // item frequency: none
             memcpy(m + ITEM_SWITCH, PPLUS_ITEM_SWITCH, sizeof(PPLUS_ITEM_SWITCH));
             if (st) st[HAZARD] = 1;                            // hazards off

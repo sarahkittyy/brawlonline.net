@@ -375,18 +375,23 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
 # in its order: (name, the `set` bit, the index of its first value, how many).
 H_LAYOUT_OFF = 0x1C
 LAYOUT_GROUPS = (("sssLine", 1, 0, 5), ("cardPlates", 2, 5, 3), ("cssBar", 4, 8, 14), ("cssButtons", 8, 22, 28),
-                 ("sssCards", 16, 50, 5), ("cssText", 32, 55, 5), ("hazards", 64, 60, 1), ("sssHint", 128, 61, 3))
-LAYOUT_VALUES = 64
+                 ("sssCards", 16, 50, 5), ("cssText", 32, 55, 5), ("hazards", 64, 60, 1), ("sssHint", 128, 61, 3),
+                 ("autoLCancel", 256, 64, 1))
+LAYOUT_VALUES = 65
 LAYOUT_MIN_VALUES = 50   # (a plugin before sssCards; each group after it is there when the LAYOUT is big enough)
 
 
 def layout_of(folder: str) -> dict:
     """The `layout` of the build in card folder `folder` ("Cobalt") in server/config/games.json,
-    {} for a build with P+'s art (or none listed)."""
+    {} for a build with P+'s art (or none listed), as mm sends it: with `autoLCancel` [1] when the
+    build's Unranked rules have auto L-cancel on (mm engine.rs hello_layout)."""
     import json
     games = json.loads((Path(__file__).resolve().parents[2] / "server" / "config" / "games.json").read_text())
     g = next((g for g in games["games"] if g["folder"] == folder), {})
-    return g.get("layout") or {}
+    layout = dict(g.get("layout") or {})
+    if g.get("rulesets", {}).get("unranked", {}).get("rules", {}).get("autoLCancel"):
+        layout["autoLCancel"] = [1.0]
+    return layout
 
 
 def layout_values(c: HarnessClient, b: Block) -> tuple[int, int]:

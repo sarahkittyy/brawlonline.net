@@ -52,3 +52,7 @@
 // (common::rooms::hazards_for).
 #define g_hazardKind ((int)PPOM::g_block.layout.hazards[0])
 enum { HAZARDS_PER_STAGE = 0, HAZARDS_NONE = 1 };
+// Whether the build plays auto L-cancel before a match has the server's rules (the waiting room's
+// practice match, which plays before any ticket): 0 P+'s, off; 1 on (Cobalt, whose matches play
+// it on: mm sends it from the build's Unranked rules, not from games.json's layout).
+#define g_autoLCancelDefault (PPOM::g_block.layout.autoLCancel[0] != 0.0f)

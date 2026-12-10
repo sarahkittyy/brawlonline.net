@@ -619,6 +619,10 @@ TEST(RoomMessages, OtherMessages)
   EXPECT_FLOAT_EQ(m.layout.values[L::SSS_HINT_AT], 27.5f);
   EXPECT_FLOAT_EQ(m.layout.values[L::SSS_HINT_AT + 2], 2.5f);
   EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"sssHint": [1, 2]}})").layout.set, 0u);
+  // The build's auto L-cancel before a match has its rules (the waiting room; 2026-12-10).
+  m = Parse(R"({"type": "hello-resp", "layout": {"autoLCancel": [1]}})");
+  EXPECT_EQ(m.layout.set, L::AUTO_L_CANCEL);
+  EXPECT_FLOAT_EQ(m.layout.values[L::AUTO_L_CANCEL_AT], 1.0f);
   m = Parse(R"({"type": "hello-resp", "error": "Update to 0.2.1 to play online.", "latestVersion": "0.2.1"})");
   EXPECT_EQ(m.error, "Update to 0.2.1 to play online.");
   EXPECT_EQ(m.latest_version, "0.2.1");

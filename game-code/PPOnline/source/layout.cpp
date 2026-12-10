@@ -30,6 +30,7 @@ namespace Layout {
             // P+'s stage select has its own "(X) STRIKE": none of the plugin's, except on a P+
             // v3.2 design without that legend, over its icons (sss_strike_hint.cpp).
             memset(PPOM::g_block.layout.sssHint, 0, sizeof(PPOM::g_block.layout.sssHint));
+            PPOM::g_block.layout.autoLCancel[0] = 0.0f;   // P+'s online default: off
         }
     };
     static Init s_init;

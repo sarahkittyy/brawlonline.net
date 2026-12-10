@@ -998,6 +998,12 @@ pub struct Layout {
     /// any other. For a stage select with no legend where that place is taken (REX Raturdays).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sss_hint: Option<[f32; 3]>,
+    /// Whether the build plays auto L-cancel (1) or not (0) before a match has rules of its own:
+    /// the waiting room, which plays before any ticket. Not games.json's: mm puts it in a
+    /// `hello-resp` from the build's Unranked rules (on for Cobalt), so the game plays its
+    /// matches' setting there too; without it the game code plays P+'s, off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_l_cancel: Option<[f32; 1]>,
 }
 
 /// [`Layout::hazards`]: P+'s per-stage hazards (its stage select's Z on a stage).
@@ -1032,6 +1038,7 @@ impl Layout {
             && self.css_text.as_ref().map_or(true, |v| ok(v) && v[..3].iter().all(|c| (0.0..=255.0).contains(c)))
             && self.hazards.map_or(true, |[k]| k == 0.0 || k == 1.0)
             && self.sss_hint.as_ref().map_or(true, |v| ok(v) && v[2] > 0.0)
+            && self.auto_l_cancel.map_or(true, |[k]| k == 0.0 || k == 1.0)
     }
 }
 
