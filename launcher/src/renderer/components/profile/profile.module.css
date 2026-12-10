@@ -256,6 +256,17 @@
   object-fit: contain;
 }
 
+/* A box art fills the circle (cropped), not fitted inside it. */
+.rankedGameDot[data-cover] > span > img {
+  width: 22px;
+  max-width: none;
+  height: 22px;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: cover;
+}
+
 .footer {
   display: flex;
   flex-wrap: wrap;

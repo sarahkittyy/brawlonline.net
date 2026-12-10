@@ -127,10 +127,21 @@ export const RankedGamePicks = ({
 
 /**
  * The hover card's mark of the game its rank is (docs/design/profiles.md §11): the game's picture in a circle, its
- * name on hover (a plain title: the card is a tooltip itself).
+ * name on hover (a plain title: the card is a tooltip itself). A box art (Brawl's) fills the circle, cropped; a logo
+ * fits inside it.
  */
-export const RankedGameDot = ({ game }: { game: RankedGame }) => (
-  <span className={styles.rankedGameDot} title={game.name} data-testid={`mini-ranked-game-${game.id}`}>
-    <RankedGameArt game={game} size={22} />
-  </span>
-);
+export const RankedGameDot = ({ game }: { game: RankedGame }) => {
+  const cover = useGames((s) =>
+    game.catalogId ? s.state?.games.find((e) => e.game.id === game.catalogId)?.game.art?.cover ?? false : false,
+  );
+  return (
+    <span
+      className={styles.rankedGameDot}
+      title={game.name}
+      data-cover={cover || undefined}
+      data-testid={`mini-ranked-game-${game.id}`}
+    >
+      <RankedGameArt game={game} size={22} />
+    </span>
+  );
+};
