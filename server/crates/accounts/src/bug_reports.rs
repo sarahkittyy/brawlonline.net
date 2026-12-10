@@ -8,6 +8,9 @@
 //!   `bug-<id>.zip` in `BUG_REPORTS_DIR`. One zip per report, within an hour of the text.
 //!
 //! The admin CLI lists, resolves and deletes them (`admin bug ...`).
+//!
+//! The Discord bot reads them with its `BOT_FEED_TOKEN`: `GET /v1/bot/bug-reports?after=<id>` and
+//! `GET /v1/bot/bug-reports/{id}/logs` (it posts the Android ones in a channel of their own).
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -220,6 +223,131 @@ async fn write_body(body: Body, path: &Path, max: u64) -> ApiResult<u64> {
     file.flush().await.map_err(|e| storage_unavailable(format!("{}: {e}", path.display())))?;
     file.sync_all().await.map_err(|e| storage_unavailable(format!("{}: {e}", path.display())))?;
     Ok(size)
+}
+
+/// Reports per `GET /v1/bot/bug-reports` at most.
+const BOT_PAGE: i64 = 50;
+
+#[derive(Debug, Deserialize)]
+pub struct BotQuery {
+    pub after: Option<i64>,
+}
+
+/// One report as the Discord bot gets it: no email, no upload token.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BotReport {
+    pub id: i64,
+    pub at: String,
+    /// The account that sent it (empty when nobody was logged in).
+    pub display_name: String,
+    pub connect_code: String,
+    pub launcher_version: String,
+    pub platform: String,
+    pub description: String,
+    /// The zip's size; `None` when no zip came.
+    pub logs_bytes: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BotReports {
+    pub reports: Vec<BotReport>,
+    /// The newest report that is settled, as are all before it: its zip came, or can't come any more.
+    /// The bot asks `after` this next time.
+    pub last_id: i64,
+}
+
+type BotRow = (i64, chrono::DateTime<chrono::Utc>, Option<String>, Option<String>, String, String, String, Option<i64>);
+
+/// `GET /v1/bot/bug-reports?after=<id>` → [`BotReports`]: the reports after `id` for the Discord
+/// bot, which posts the Android phones' ones (text and zip) where the Android app's maintainer reads
+/// them (bug report #565, 2026-12-10). A report is only listed once settled (its zip in, or past the
+/// upload window), and none after one that is not, so the bot never passes a report whose zip is
+/// still coming. Without `after`: no reports, only `lastId`. Only with `BOT_FEED_TOKEN`; 404 for
+/// anyone else.
+pub async fn bot_list(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<BotQuery>,
+) -> ApiResult<Json<BotReports>> {
+    if !crate::global_chat::is_bot(&state, &headers) {
+        return Err(ApiError::not_found());
+    }
+    let (last_id,): (i64,) = sqlx::query_as(
+        "SELECT COALESCE(
+                  (SELECT min(id) - 1 FROM bug_reports
+                    WHERE logs_bytes IS NULL AND upload_token_hash IS NOT NULL
+                      AND created_at > now() - make_interval(mins => $1)),
+                  (SELECT max(id) FROM bug_reports),
+                  0)",
+    )
+    .bind(UPLOAD_WINDOW_MINUTES as i32)
+    .fetch_one(&state.pool)
+    .await?;
+    let rows: Vec<BotRow> = match q.after {
+        Some(after) => {
+            sqlx::query_as(&format!(
+                "SELECT b.id, b.created_at, u.display_name, u.connect_code, b.launcher_version, b.platform,
+                        b.description, b.logs_bytes
+                   FROM bug_reports b LEFT JOIN users u USING (uid)
+                  WHERE b.id > $1 AND b.id <= $2 ORDER BY b.id LIMIT {BOT_PAGE}"
+            ))
+            .bind(after)
+            .bind(last_id)
+            .fetch_all(&state.pool)
+            .await?
+        }
+        None => Vec::new(),
+    };
+    // A full page: the bot comes back for the rest from the last one listed.
+    let last_id = if rows.len() as i64 == BOT_PAGE { rows.last().map_or(last_id, |r| r.0) } else { last_id };
+    let reports = rows
+        .into_iter()
+        .map(|(id, at, name, code, launcher_version, platform, description, logs_bytes)| BotReport {
+            id,
+            at: at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            display_name: name.unwrap_or_default(),
+            connect_code: code.unwrap_or_default(),
+            launcher_version,
+            platform,
+            description,
+            logs_bytes,
+        })
+        .collect();
+    Ok(Json(BotReports { reports, last_id }))
+}
+
+/// `GET /v1/bot/bug-reports/{id}/logs` → the report's zip (`application/zip`); 404 when it has
+/// none. Only with `BOT_FEED_TOKEN`; 404 for anyone else.
+pub async fn bot_logs(
+    State(state): State<AppState>,
+    UrlPath(id): UrlPath<i64>,
+    headers: HeaderMap,
+) -> ApiResult<([(axum::http::header::HeaderName, String); 2], Vec<u8>)> {
+    if !crate::global_chat::is_bot(&state, &headers) {
+        return Err(ApiError::not_found());
+    }
+    let has: Option<i64> = sqlx::query_scalar("SELECT logs_bytes FROM bug_reports WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&state.pool)
+        .await?
+        .flatten();
+    if has.is_none() {
+        return Err(ApiError::not_found());
+    }
+    let bytes = match tokio::fs::read(logs_path(&state.cfg.bug_reports_dir, id)).await {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(ApiError::not_found()),
+        Err(e) => return Err(storage_unavailable(e)),
+    };
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "application/zip".to_string()),
+            (axum::http::header::CONTENT_DISPOSITION, format!("attachment; filename=\"bug-{id}.zip\"")),
+        ],
+        bytes,
+    ))
 }
 
 #[cfg(test)]
