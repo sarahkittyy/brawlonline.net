@@ -390,6 +390,16 @@ struct Game {
     /// upload ends (with its `ENDG`, or cut), so the list's score doesn't run ahead of what
     /// spectators have seen.
     reported: Option<EndResult>,
+    /// The primary's chunks from a short `FRMS` on, waiting for its `ENDG` (`chunk`).
+    tail: Vec<Held>,
+}
+
+/// A checked chunk not kept yet: a primary's last frames until its `ENDG` says how its game ended.
+#[derive(Debug)]
+struct Held {
+    kind: ChunkKind,
+    bytes: Vec<u8>,
+    frames: Option<(u32, u32, [u8; 8])>,
 }
 
 /// How a game ended, from its `ENDG` or a player's `spectate-end`.
@@ -1025,6 +1035,7 @@ impl LiveBook {
                     counted: false,
                     orphaned: None,
                     reported: None,
+                    tail: Vec::new(),
                 },
             );
         }
@@ -1155,6 +1166,8 @@ impl LiveBook {
             game.primary = Some(slot);
             game.orphaned = None;
             game.progress = now;
+            // An earlier primary's held last frames: this one sends its own from `next_frame`.
+            game.tail.clear();
             (game.next_frame, !game.headers_done())
         } else {
             (None, false)
@@ -1287,20 +1300,42 @@ impl LiveBook {
         let (_, _, chunk) = s.partial.take().expect("complete");
         s.next_seq += 1;
         let (uid, from) = (s.game, s.from);
-        if let Err(why) = self.chunk(now, uid, h.slot, from, chunk) {
-            self.fail_primary(now, h.slot, &why, out);
+        match self.chunk(now, uid, from, chunk) {
+            Ok(false) => {}
+            Ok(true) => {
+                let i = self.games.get(&uid).and_then(|g| g.offers.iter().position(|o| o.slot == Some(h.slot)));
+                if let Some(i) = i {
+                    self.left_game(now, uid, i, out);
+                }
+            }
+            Err(why) => self.fail_primary(now, h.slot, &why, out),
         }
     }
 
-    /// Checks one whole chunk from the primary and keeps it.
-    fn chunk(
-        &mut self,
-        now: Instant,
-        uid: [u8; 16],
-        slot: u32,
-        from: Option<u32>,
-        bytes: Vec<u8>,
-    ) -> Result<(), String> {
+    /// A player's game that left the match while the others play on (the pause screen's quit of a
+    /// 3-4 player match: `quit-left`, from its `ENDG` or its `spectate-end`): its upload never
+    /// gets to the game's end, so it is never chosen again, and a primary's game goes on from a
+    /// player still in it. Before, its `ENDG` ended the game: spectators and the room's watchers
+    /// saw it end while the other players still played it (Sarah's board, 2026-12-09: three
+    /// players in a vBrawl room, one quit, and the fourth member, watching, was sent back to the
+    /// room's CSS).
+    fn left_game(&mut self, now: Instant, uid: [u8; 16], i: usize, out: &mut Vec<Output>) {
+        let Some(game) = self.games.get_mut(&uid) else { return };
+        let Some(o) = game.offers.get_mut(i) else { return };
+        o.out = true;
+        let Some(slot) = o.slot.take() else { return };
+        self.slots.remove(&slot);
+        if game.primary != Some(slot) {
+            return;
+        }
+        game.tail.clear();
+        tracing::info!(match_id = %game.match_id, game = game.number, slot, "spectate: primary's game left the match");
+        self.takeover(now, uid, "primary left the game", out);
+    }
+
+    /// Checks one whole chunk from the primary and keeps it (or holds it: a short `FRMS` and what
+    /// follows it). `true`: its `ENDG` says the primary's game left the match (`quit-left`).
+    fn chunk(&mut self, now: Instant, uid: [u8; 16], from: Option<u32>, bytes: Vec<u8>) -> Result<bool, String> {
         let cfg = &self.cfg;
         let game = self.games.get_mut(&uid).ok_or("no such game")?;
         if !game.open() {
@@ -1325,7 +1360,7 @@ impl LiveBook {
             ChunkKind::Info | ChunkKind::Setp | ChunkKind::Sync => {
                 if game.have.contains(&kind) {
                     // A takeover's primary that sent its headers anyway: already have them.
-                    return Ok(());
+                    return Ok(false);
                 }
                 if game.next_frame.is_some() {
                     return Err(format!("{} after the frames", kind.name()));
@@ -1376,12 +1411,49 @@ impl LiveBook {
                 endg = serde_json::from_slice(&view.raw()?).ok();
             }
         }
-        // Kept from here on.
         game.bytes += bytes.len();
         // Any chunk is progress: the headers come before the first frames, and a primary whose
         // headers just arrived is not stalled (production 2026-10-14: 435 of 572 games were taken
         // from their primary the moment its headers landed, 12-14 s in).
         game.progress = now;
+        // A short `FRMS` is the last of an upload's frames (the recorder's end): it and what
+        // follows wait for the `ENDG`. One that says this player's game left the match while the
+        // others play on (`quit-left`) is not the game's end, and those last frames may never
+        // have been confirmed: they are dropped and a player still in the game goes on from the
+        // last whole chunk (`left_game`).
+        let left = endg.as_ref().and_then(|e| e.get("endMethod")).and_then(|m| m.as_str()) == Some("quit-left");
+        if frames.is_some_and(|(_, count, _)| (count as usize) < spectate::FRAMES_PER_CHUNK) || !game.tail.is_empty() {
+            if kind != ChunkKind::Endg {
+                game.tail.push(Held { kind, bytes, frames });
+                return Ok(false);
+            }
+            if !left {
+                for h in std::mem::take(&mut game.tail) {
+                    self.keep(now, uid, h.kind, h.bytes, None, h.frames, None);
+                }
+            }
+        }
+        if left {
+            return Ok(true);
+        }
+        self.keep(now, uid, kind, bytes, info, frames, endg);
+        Ok(false)
+    }
+
+    /// Keeps one checked chunk: in the store for spectators and watchers; an `ENDG` ends the game.
+    #[allow(clippy::too_many_arguments)]
+    fn keep(
+        &mut self,
+        now: Instant,
+        uid: [u8; 16],
+        kind: ChunkKind,
+        bytes: Vec<u8>,
+        info: Option<serde_json::Value>,
+        frames: Option<(u32, u32, [u8; 8])>,
+        endg: Option<serde_json::Value>,
+    ) {
+        // Open: tail frames a witness disagreed with end the game before its `ENDG` is kept.
+        let Some(game) = self.games.get_mut(&uid).filter(|g| g.open()) else { return };
         if kind.is_header() {
             game.have.push(kind);
         }
@@ -1422,8 +1494,6 @@ impl LiveBook {
         if let Some(f) = mismatch {
             self.mark_bad(now, uid, &format!("a witness disagrees with frames from {f}"));
         }
-        let _ = slot;
-        Ok(())
     }
 
     /// The game's first kept chunk: lists the stream (with `INFO`'s characters and stage) and adds
@@ -1575,6 +1645,20 @@ impl LiveBook {
         let uid = game.uid;
         if let Some(b) = self.streams.get_mut(&game.stream) {
             b.last_upload = now;
+        }
+        // Not the game's end: the others play on, and their games report it.
+        if e.end_method == "quit-left" {
+            let mine: Vec<usize> = game
+                .offers
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| o.account == account && o.uid == offered)
+                .map(|(i, _)| i)
+                .collect();
+            for i in mine {
+                self.left_game(now, uid, i, out);
+            }
+            return Ok(());
         }
         if game.counted {
             return Ok(());
@@ -2762,6 +2846,106 @@ mod tests {
         let id = stream_id(&t);
         let chunks = read_all(&t.book.store, &id).iter().filter(|l| matches!(l, LiveLine::Chunk { .. })).count();
         assert_eq!(chunks, 4);
+    }
+
+    /// A uploads the game to frame 240 with B its witness; `W` watches it (`room-watch`). The
+    /// primary's slot.
+    fn quitter_uploads() -> (T, u32) {
+        let mut t = T::new(SpectateMode::On);
+        let (a, b) = (t.a, t.b);
+        t.offer(A, a, 1, 0);
+        let out = t.offer(B, b, 1, 0);
+        let ra = role(&out, A).unwrap();
+        assert_eq!(ra["role"], "primary", "the host on a tie");
+        let slot_a = ra["slot"].as_u64().unwrap() as u32;
+        let info = t.info(1);
+        t.send_chunk(A, slot_a, 0, &info);
+        t.send_chunk(A, slot_a, 1, &encode_chunk(b"SETP", b"{}", false));
+        t.send_chunk(A, slot_a, 2, &encode_chunk(b"FRMS", &frms(120, 60, 1), true));
+        t.send_chunk(A, slot_a, 3, &encode_chunk(b"FRMS", &frms(180, 60, 2), true));
+        (t, slot_a)
+    }
+
+    const W: ConnId = 9;
+
+    fn watch(t: &mut T) -> Vec<(u8, Value)> {
+        let mut out = vec![];
+        t.book.feed_watchers(&[(W, MATCH.into())], &[], &mut out);
+        watched(&out, W)
+    }
+
+    /// Sarah's board, 2026-12-09: three players in a vBrawl room, one quit with L+R+A+START (the
+    /// others play on), and the fourth member, watching the game, was sent back to the room's CSS.
+    /// The quitter's game uploaded the match, and its `ENDG` (`quit-left`) ended it for every
+    /// spectator. Now its last, short `FRMS` (frames maybe never confirmed) and its `ENDG` are
+    /// dropped, and a player still in the game goes on from the last whole chunk; the watcher
+    /// sees the game to its real end.
+    #[test]
+    fn a_primary_that_quits_a_game_the_others_play_on_hands_it_on() {
+        let (mut t, slot_a) = quitter_uploads();
+        let id = stream_id(&t);
+        assert_eq!(watch(&mut t).len(), 5, "begin and four chunks");
+        t.send_chunk(A, slot_a, 4, &encode_chunk(b"FRMS", &frms(240, 17, 3), true));
+        let out =
+            t.send_chunk(A, slot_a, 5, &encode_chunk(b"ENDG", br#"{"endMethod":"quit-left","quitterPort":1}"#, false));
+        let rb = role(&out, B).unwrap();
+        assert_eq!(
+            (rb["role"].as_str(), rb["from"].as_u64(), rb["headers"].as_bool()),
+            (Some("primary"), Some(240), Some(false))
+        );
+        assert!(watch(&mut t).is_empty(), "no short frames, no end");
+        let lines = read_all(&t.book.store, &id);
+        assert!(!lines.iter().any(|l| matches!(l, LiveLine::End { .. } | LiveLine::Bad { .. })));
+        assert_eq!(t.book.store.entries()[0].game.state, GameState::Playing);
+        // The quitter's own report is no result either.
+        let a = t.a;
+        report(&mut t, A, a, 1, json!({"endMethod": "quit-left", "quitterPort": 1}));
+        assert_eq!(t.book.store.entries()[0].game.state, GameState::Playing);
+        // B goes on to the game's end; its own last frames are short too, and kept with its ENDG.
+        let slot_b = rb["slot"].as_u64().unwrap() as u32;
+        assert!(t.send_chunk(B, slot_b, 0, &encode_chunk(b"FRMS", &frms(240, 60, 3), true)).is_empty());
+        t.send_chunk(B, slot_b, 1, &encode_chunk(b"FRMS", &frms(300, 25, 4), true));
+        t.send_chunk(B, slot_b, 2, &encode_chunk(b"EVNT", br#"{"events":[]}"#, false));
+        assert_eq!(watch(&mut t).len(), 1, "the whole chunk; the short one waits for the end");
+        t.send_chunk(B, slot_b, 3, &encode_chunk(b"ENDG", br#"{"endMethod":"game","winnerPort":2}"#, false));
+        let got = watch(&mut t);
+        assert_eq!(got.iter().map(|(k, _)| *k).collect::<Vec<_>>(), vec![
+            spectate::WATCH_CHUNK,
+            spectate::WATCH_CHUNK,
+            spectate::WATCH_CHUNK,
+            spectate::WATCH_END
+        ]);
+        assert_eq!(got[..3].iter().map(|(_, i)| i.as_u64().unwrap()).collect::<Vec<_>>(), vec![5, 6, 7]);
+        assert_eq!(wins(&t), (0, 1));
+        assert!(matches!(read_all(&t.book.store, &id).last(), Some(LiveLine::End { game: 1 })));
+    }
+
+    /// The quitter's `spectate-end` may come before its `ENDG` (another channel): the game goes on
+    /// from B at once, and what A's game still sends is dropped. A witness that quits is never
+    /// chosen to take over.
+    #[test]
+    fn a_quitters_report_hands_the_game_on_and_a_quitting_witness_is_out() {
+        let (mut t, slot_a) = quitter_uploads();
+        let a = t.a;
+        let out = report(&mut t, A, a, 1, json!({"endMethod": "quit-left", "quitterPort": 1}));
+        let rb = role(&out, B).unwrap();
+        assert_eq!((rb["role"].as_str(), rb["from"].as_u64()), (Some("primary"), Some(240)));
+        assert!(t.send_chunk(A, slot_a, 4, &encode_chunk(b"FRMS", &frms(240, 17, 3), true)).is_empty());
+        let slot_b = rb["slot"].as_u64().unwrap() as u32;
+        t.send_chunk(B, slot_b, 0, &encode_chunk(b"FRMS", &frms(240, 60, 3), true));
+        let id = stream_id(&t);
+        let frames =
+            |t: &T| read_all(&t.book.store, &id).iter().filter(|l| matches!(l, LiveLine::Chunk { .. })).count();
+        assert_eq!(frames(&t), 5);
+
+        // B (the witness) quits, then A's upload stops: nobody is left, the game is cut.
+        let (mut t, slot_a) = quitter_uploads();
+        let (a, b) = (t.a, t.b);
+        report(&mut t, B, b, 1, json!({"endMethod": "quit-left", "quitterPort": 2}));
+        let mut out = vec![];
+        t.book.request(t.now, A, a, SpectateRequest::Stop { slot: slot_a, reason: "frame".into() }, &mut out);
+        assert!(role(&out, B).is_none());
+        assert!(read_all(&t.book.store, &stream_id(&t)).iter().any(|l| matches!(l, LiveLine::Bad { .. })));
     }
 
     /// The primary pauses and the witness it goes to pauses too (bug report #145: 50 ms later,
