@@ -149,7 +149,7 @@ launcher never starts a mod in one (section 4).
   {"id": "pplus", "name": "Project+", "folder": "Project+"},
   {"id": "pex-1.8", "name": "Project+ Ex 1.8", "folder": "P+Ex", "codes": ["812d…", "1107…"]},
   {"id": "cobalt-1.34", "name": "Cobalt 1.34", "folder": "Cobalt", "codes": ["fe22…", "ee8a…"],
-   "layout": {"sssLine": [220, -137, 540, -177, 0.8], "cardPlates": [-22.6, 14.5, 4.3]},
+   "layout": {"sssLine": [276, -359, 596, -399, 0.8], "cardPlates": [-22.6, 14.5, 4.3]},
    "stageSelect": [1, 2, 3, …], "starters": [25, 33, 1, 46, 4], "counterpicks": [9, 35, 12, 2, 30],
    "rulesets": {"direct": {…}, "unranked": {…}}},
   {"id": "rex-0.5", "name": "REX 0.5", "folder": "rex_", "codes": ["747b…", "2ca7…"],
@@ -215,10 +215,13 @@ launcher never starts a mod in one (section 4).
   layout was a plugin change and a table change, and one number chose three tables.) The groups:
   - `sssLine` (x1, y1, x2, y2, scale): the stage select's turn line ("ANYONE: Everyone picks at
     once", a set's strikes and picks). P+'s is the header strip, on the "STAGE SELECT" line.
-    Cobalt's stage select draws the name of the stage under the cursor there (its own menu art,
-    not one of the stage select's 29 message windows), so its line is under the Cobalt logo,
-    between the two players' cards Ranked shows (until 2026-12-04 it was under the button legend
-    right of the preview, where Ranked's second card stands); REX's is the strip along the top
+    Cobalt's is in its header strip too, moved right of P+'s (x 276..596, y -359..-399), between
+    "STAGE SELECT" and "1 VERSUS", so a line as long as "ANYONE: Everyone picks at once" clears
+    both. Cobalt X's stage select has a big preview in the middle (the Cobalt logo with no stage
+    under the cursor, else the stage's picture with its name banner below it): from 2026-12-04 the
+    line was under the logo, which put it over the bottom of the stage's picture (board card,
+    2026-12-09), and before that it was under the button legend right of the preview, where
+    Ranked's second card stands. REX's is the strip along the top
     between BACK and "STAGE SELECT". vBrawl's stage select has no header strip: at P+'s place the
     line was white on its white art, under the "(X) STRIKE" the plugin draws above the stage
     icons (board card, 2026-12-08). Its line is in the empty left third, between P1-P4 and the
