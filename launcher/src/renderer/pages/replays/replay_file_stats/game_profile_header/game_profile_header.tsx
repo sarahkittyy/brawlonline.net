@@ -1,3 +1,4 @@
+import type { GameRef } from "@common/game_stages";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
@@ -13,17 +14,19 @@ import { GameDetails } from "./game_details";
 import { GameProfileHeaderMessages as Messages } from "./game_profile_header.messages";
 
 type PlayerInfoDisplayProps = {
+  game?: GameRef;
   isTeams?: boolean;
   players: PlayerInfoType[];
 };
 
-const PlayerInfoDisplay = ({ isTeams, players }: PlayerInfoDisplayProps) => {
+const PlayerInfoDisplay = ({ game, isTeams, players }: PlayerInfoDisplayProps) => {
   const teams = Object.values(groupBy(players, (p) => (isTeams ? p.teamId : p.port)));
   const elements: React.ReactNode[] = [];
   teams.forEach((team, idx) => {
     const teamEls = team.map((player) => (
       <PlayerInfo
         key={`player-${player.playerIndex}`}
+        game={game}
         isTeams={Boolean(isTeams)}
         playerIndex={player.playerIndex}
         type={player.type}
@@ -54,6 +57,7 @@ const PlayerInfoDisplay = ({ isTeams, players }: PlayerInfoDisplayProps) => {
 };
 
 type GameProfileHeaderProps = {
+  game?: GameRef;
   players: PlayerInfoType[];
   isTeams: boolean;
   index?: number;
@@ -74,6 +78,7 @@ type GameProfileHeaderProps = {
 };
 
 export const GameProfileHeader = ({
+  game,
   players,
   isTeams,
   index,
@@ -97,7 +102,7 @@ export const GameProfileHeader = ({
             </span>
           </Tooltip>
         </div>
-        <PlayerInfoDisplay players={players} isTeams={isTeams} />
+        <PlayerInfoDisplay game={game} players={players} isTeams={isTeams} />
       </div>
       <GameDetails {...gameDetails} />
     </div>

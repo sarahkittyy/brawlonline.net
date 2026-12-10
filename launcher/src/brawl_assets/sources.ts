@@ -16,6 +16,8 @@ export interface GameFileSource {
   readonly label: string;
   /** Returns the file contents, or null if the file does not exist. */
   read(relPath: string): Promise<Buffer | null>;
+  /** Lists a directory's entries, or [] when absent or unsupported. */
+  list?(relDir: string): Promise<{ name: string; isDirectory: boolean }[]>;
   close(): Promise<void>;
 }
 
@@ -208,6 +210,30 @@ export class SdSource implements GameFileSource {
       return this.fat.readFile(full);
     }
     return readIfExists(path.join(this.folder!, ...full.split("/").filter(Boolean)));
+  }
+
+  async list(relDir: string): Promise<{ name: string; isDirectory: boolean }[]> {
+    const rel = normalizeRel(relDir).replace(/\/+$/, "");
+    const full = rel ? `${this.root.replace(/\/+$/, "")}/${rel}` : this.root.replace(/\/+$/, "") || "/";
+    if (this.fat) {
+      const e = await this.fat.stat(full);
+      if (!e || !e.isDirectory) {
+        return [];
+      }
+      const entries = await this.fat.readdir(full);
+      return entries.map((x) => ({ name: x.name, isDirectory: x.isDirectory }));
+    }
+    try {
+      const entries = await fs.promises.readdir(path.join(this.folder!, ...full.split("/").filter(Boolean)), {
+        withFileTypes: true,
+      });
+      return entries.map((x) => ({ name: x.name, isDirectory: x.isDirectory() }));
+    } catch (err: any) {
+      if (err?.code === "ENOENT" || err?.code === "ENOTDIR") {
+        return [];
+      }
+      throw err;
+    }
   }
 
   async close() {

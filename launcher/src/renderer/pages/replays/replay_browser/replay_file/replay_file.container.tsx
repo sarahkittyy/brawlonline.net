@@ -191,6 +191,7 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
         const backupName = player.type === 1 ? "CPU" : `Player ${player.playerIndex + 1}`;
         const teamId = game.isTeams ? player.teamId : undefined;
         return {
+          game: recordedOn.id,
           characterId: player.characterId,
           characterColor: player.characterColor,
           port: player.port,
@@ -201,7 +202,7 @@ export const ReplayFileContainer = React.memo(function ReplayFileContainer({
         };
       });
     });
-  }, [game.isTeams, game.players]);
+  }, [game.isTeams, game.players, recordedOn.id]);
 
   return (
     <div>

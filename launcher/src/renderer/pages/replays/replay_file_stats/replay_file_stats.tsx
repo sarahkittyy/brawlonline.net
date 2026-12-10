@@ -147,6 +147,7 @@ export const ReplayFileStats = (props: ReplayFileStatsProps) => {
       style={{ "--bg-image": stageImage ? `url("${stageImage}")` : "none" } as React.CSSProperties}
     >
       <GameProfileHeader
+        game={gameOfBuild(file.game.gameBuild)}
         players={file.game.players}
         isTeams={file.game.isTeams}
         index={props.index}

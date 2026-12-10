@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { resetGameCharacterIcons } from "@/lib/utils";
 import { useGameAssets } from "@/styles/game_theme";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
@@ -99,7 +100,10 @@ const view = (state: SpectateListState, props: Partial<Parameters<typeof Spectat
 
 describe("SpectateView", () => {
   // (Menus and tooltips render into the body: one view at a time.)
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    resetGameCharacterIcons();
+  });
 
   const stream = (uid: string, viewers: number) => ({
     uid,
@@ -554,6 +558,66 @@ describe("SpectateView", () => {
     expect(placeholders[0].contains(v.getByTestId("art-rex-0.5"))).toBe(true);
   });
 
+  it("shows extracted character portraits and names from the player's mod card when available", async () => {
+    resetGameCharacterIcons();
+    const prevElectron = window.electron;
+    const gameCharacterIcons = vi.fn(async (id: string) =>
+      id === "rex-raturdays-1.2.0"
+        ? {
+            "79": { file: "games/rex-raturdays-1.2.0/characters/79.png", name: "Cloud" },
+            "154": { file: "games/rex-raturdays-1.2.0/characters/154.png", name: "Excitebike" },
+          }
+        : null,
+    );
+    window.electron = {
+      ...prevElectron,
+      gameAssets: {
+        ...(prevElectron?.gameAssets ?? ({} as never)),
+        gameStageIcons: vi.fn(async () => null),
+        gameCharacterIcons,
+      },
+    };
+    const raturdays = game("eeeeeeeeeeee", "2026-10-14T02:07:00Z", {
+      build: "rex-raturdays-1.2.0",
+      players: [
+        { uid: "c", displayName: "cloud", connectCode: "CL#1", characterId: 79, costume: 0, teamId: null, wins: 0 },
+        { uid: "e", displayName: "bike", connectCode: "EB#1", characterId: 154, costume: 0, teamId: null, wins: 0 },
+      ],
+    });
+    try {
+      useGameAssets.setState({
+        state: { manifest: { extractedAt: "2026-12-09T00:00:00Z", stocks: {} } } as never,
+      });
+      const v = view({ kind: "ready", games: [raturdays] }, { gameArt: (g) => <i data-testid={`art-${g}`} /> });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(gameCharacterIcons).toHaveBeenCalledWith("rex-raturdays-1.2.0");
+      expect(v.queryAllByTestId("stock-placeholder")).toHaveLength(0);
+      const imgs = Array.from(v.container.querySelectorAll("img"));
+      expect(
+        imgs.map((img) => ({
+          src: img.getAttribute("src"),
+          title: img.getAttribute("title"),
+          alt: img.getAttribute("alt"),
+        })),
+      ).toEqual(
+        expect.arrayContaining([
+          { src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/79.png", title: "Cloud", alt: "Cloud" },
+          {
+            src: "game-asset://cache/games/rex-raturdays-1.2.0/characters/154.png",
+            title: "Excitebike",
+            alt: "Excitebike",
+          },
+        ]),
+      );
+    } finally {
+      window.electron = prevElectron;
+      useGameAssets.setState({ state: null });
+      resetGameCharacterIcons();
+    }
+  });
+
   it("ticks the games' clocks without drawing the rows again", () => {
     const onWatch = vi.fn();
     const v = view({ kind: "ready", games }, { onWatch });
@@ -641,7 +705,7 @@ describe("SpectateView", () => {
     };
     const { container } = view({ kind: "ready", games: [flagged] });
     const row = container.querySelector(`[data-stream="${flagged.id}"]`)!;
-    const flags = Array.from(row.querySelectorAll("[title]")).map((f) => f.getAttribute("title"));
+    const flags = Array.from(row.querySelectorAll('[class*="flag"][title]')).map((f) => f.getAttribute("title"));
     expect(flags).toEqual(["Japan"]);
   });
 

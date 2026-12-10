@@ -547,6 +547,7 @@
 .featuredStock {
   width: 28px;
   height: 28px;
+  object-fit: contain;
 }
 
 .sideP1 .name {

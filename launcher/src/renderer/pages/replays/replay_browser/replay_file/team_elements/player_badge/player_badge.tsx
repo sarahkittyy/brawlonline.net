@@ -1,11 +1,13 @@
+import type { GameRef } from "@common/game_stages";
 import { css } from "@emotion/react";
 import styled from "@emotion/styled";
 import React from "react";
 
 import { getColor } from "@/lib/player_colors";
-import { getCharacterIcon } from "@/lib/utils";
+import { EMPTY_IMAGE, getGameCharacterIcon, getGameCharacterName, useEnsureGameCharacterIcons } from "@/lib/utils";
 
 type CommonPlayerBadgeProps = {
+  game?: GameRef;
   characterId?: number;
   characterColor?: number;
   port: number;
@@ -31,6 +33,8 @@ const CharIcon = styled.img`
   position: absolute;
   left: 0;
   width: 24px;
+  height: 24px;
+  object-fit: contain;
   margin-left: -12px;
 `;
 
@@ -65,6 +69,7 @@ const WinnerCrown = () => (
 );
 
 const InternalPlayerBadge = ({
+  game,
   port,
   characterColor,
   characterId,
@@ -72,12 +77,15 @@ const InternalPlayerBadge = ({
   isWinner,
   children,
 }: React.PropsWithChildren<CommonPlayerBadgeProps>) => {
-  const charIcon = getCharacterIcon(characterId, characterColor);
+  useEnsureGameCharacterIcons(game);
+  const charIcon =
+    (characterId != null ? getGameCharacterIcon(game, characterId, characterColor) : null) ?? EMPTY_IMAGE;
+  const charName = characterId != null ? getGameCharacterName(game, characterId) : undefined;
   const color = getColor(port, teamId);
 
   return (
     <BadgeContainer color={color} isWinner={!!isWinner}>
-      <CharIcon src={charIcon} />
+      <CharIcon src={charIcon} alt={charName ?? ""} title={charName} />
       <BadgeContent>{children}</BadgeContent>
       {isWinner && (
         <CrownContainer>

@@ -29,19 +29,27 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
   build's `menu2/sc_selmap.pac` when a stage of that game is first shown (about 0.5 s), into
   `<asset cache>/theme/games/<game>/stages/<id>.png`, again when the card changes. Without a card of it, no icons.
 - **Discord:** the stage art assets are P+'s, so another game's stage shows the logo with its own name.
-- **Characters** (2026-12-09, for Spectate's stock icons): `launcher/src/common/game_characters.ts`
-  (`gameCharacterStock`) gives a game's character P+'s stock icon when P+ has that character, else none, and Spectate
-  shows the game's picture, faded, in its place. A mod's kinds below 0x40 are P+'s: each card's BrawlEx
-  `SlotConfig/SlotXX.dat` puts the vanilla kinds on the vanilla fighters and 0x32/0x33/0x35 on Roy, Mewtwo and
-  Knuckles, as P+ does (REX, Raturdays and Cobalt alike); their other kinds there (0x34 Lyn, 0x36-0x3A Dr. Mario, Mega
-  Man X, Ridley, Waluigi, Isaac in REX) P+ has not. From 0x40 the kind is also the id of its
-  `CosmeticConfig/CosmeticXX.dat`, whose name (at 0x20) is the one the character select shows; prod's REX games
-  confirm it (one player's 79/92/139/151 are Cloud, Squall, Sephiroth and Zack). The tables list the fighters from
-  0x40 whose name is a P+ character's or a form of one (Metal Mario, Mega Lucario, Giant D.K., Super Sonic, Suitless
-  Samus). The fighter behind a cosmetic can be another (REX's Cloud runs on Ike's fighter, 0x22), so the name and
-  not the fighter decides. Cobalt 1.34's cosmetics are 1.35's; vBrawl V4 has no BrawlEx fighters; P+ Ex is not read
-  (none past 0x40). The cards were read with 7-Zip (`pf/BrawlEx/CosmeticConfig` and `SlotConfig` out of `sd.raw`).
-  Names elsewhere (replays, Discord) are still P+'s.
+- **Characters** (2026-12-09, Spectate, Replays and Highlights):
+  - **Extracted mod portraits:** `GameCharacterIcons` (`launcher/src/game_assets/game_character_icons.ts`,
+    `launcher/src/brawl_assets/mod_characters.ts`) reads BrawlEx/P+Ex mods' own cards (Cobalt, REX, REX Raturdays TE,
+    P+Ex) on demand into `<asset cache>/theme/games/<game>/characters/<kind>.png` (cached in `characters.json`,
+    re-extracted when the card changes). Because Cobalt and REX run Stockless / SingleStockIcon (no per-fighter stock
+    icons in `StockFaceTex.brres`), portraits are decoded from `info/portrite/InfFace<cosId*50 + costume + 1>.brres`
+    (with `StockFaceTex.brres` as fallback), mapped from `gmCharacterKind` via `BrawlEx/CSSSlotConfig/CSSSlotXX.dat`
+    (respecting edit flags at `+0x0C`) and `BrawlEx/CosmeticConfig/CosmeticXX.dat`, keeping each fighter's display name
+    from `CosmeticXX.dat` alongside its cached portrait path in `characters.json` for icon tooltips and rendered
+    highlight/clip filenames. Nothing is bundled or hosted, and Chat/Profile pictures remain P+'s own roster.
+  - **Fallback without the mod:** `launcher/src/common/game_characters.ts` (`gameCharacterStock`) gives a game's
+    character P+'s stock icon when P+ has that character, else none, and Spectate shows the game's picture, faded, in
+    its place. A mod's kinds below 0x40 are P+'s: each card's BrawlEx `SlotConfig/SlotXX.dat` puts the vanilla kinds on
+    the vanilla fighters and 0x32/0x33/0x35 on Roy, Mewtwo and Knuckles, as P+ does (REX, Raturdays and Cobalt alike);
+    their other kinds there (0x34 Lyn, 0x36-0x3A Dr. Mario, Mega Man X, Ridley, Waluigi, Isaac in REX) P+ has not. From
+    0x40 the kind is also the id of its `CosmeticConfig/CosmeticXX.dat`, whose name (at 0x20) is the one the character
+    select shows; prod's REX games confirm it (one player's 79/92/139/151 are Cloud, Squall, Sephiroth and Zack). The
+    tables list the fighters from 0x40 whose name is a P+ character's or a form of one (Metal Mario, Mega Lucario,
+    Giant D.K., Super Sonic, Suitless Samus). The fighter behind a cosmetic can be another (REX's Cloud runs on Ike's
+    fighter, 0x22), so the name and not the fighter decides. Cobalt 1.34's cosmetics are 1.35's; vBrawl V4 has no
+    BrawlEx fighters. Discord's small character asset is still P+'s.
 
 ## Replays by game
 

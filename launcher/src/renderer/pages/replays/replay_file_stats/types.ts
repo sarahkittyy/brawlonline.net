@@ -1,5 +1,6 @@
 export interface PlayerDisplayInfo {
   characterIconUrl: string;
+  characterName?: string;
   name: string;
 }
 

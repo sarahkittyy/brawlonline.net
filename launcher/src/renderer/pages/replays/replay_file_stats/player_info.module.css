@@ -11,6 +11,8 @@
 .iconContainer img {
   align-self: center;
   width: 32px;
+  height: 32px;
+  object-fit: contain;
   margin-right: 8px;
 }
 
