@@ -317,6 +317,7 @@ The launcher's bug icon (next to the profile in the header) opens a popup: the p
 - The zips are files, `bug-<id>.zip` in `BUG_REPORTS_DIR` (default `bug-reports` in the working directory; on prod `/var/lib/ppserver/bug-reports`, the unit's `StateDirectory`), not database rows, so backups stay small. Written as a `.partial` next to it and renamed; a refused upload leaves nothing.
 - Limits: one zip at most `BUG_REPORT_MAX_LOGS_BYTES` (32 MiB), all zips at most `BUG_REPORTS_MAX_TOTAL_BYTES` (4 GiB; past it a zip is refused with 507 and the text is still kept), 5000 characters of text, the per-IP rate limit above.
 - `admin bug list` / `bug show ID` / `bug resolve ID [--note]` / `bug reopen ID` / `bug delete ID...` / `bug clear --yes` (below). Resolving keeps the zip; delete and clear remove the rows and their zips.
+- The Discord bot reads them with its `BOT_FEED_TOKEN` (404 for anyone else): `GET /v1/bot/bug-reports?after=<id>` → `{reports, lastId}` (id, time, the account's name and code, launcher version, platform, text, zip size; no email), listing only settled reports (zip in, or past the hour) and none after one that is not; `GET /v1/bot/bug-reports/{id}/logs` → the zip. The bot posts the Android phones' reports with their zips in a channel the Android app's maintainer reads (bug report #565, 2026-12-10).
 
 ## Blog
 
