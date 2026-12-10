@@ -6,6 +6,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <functional>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <type_traits>
@@ -501,6 +503,34 @@ static void UnserializePipelineUid(const SerializedUidType& uid, UidType& real_u
   real_uid.blending_state.hex = uid.blending_state_bits;
 }
 
+// The id this boot's shader caches were named by before SConfig::GetShaderCacheGameID, when that
+// names them otherwise now (a Brawl build's launcher: "ID-Project+ Netplay Launcher", now the
+// disc's "RSBE01"), else empty.
+static std::string OldShaderCacheGameID()
+{
+  const SConfig& config = SConfig::GetInstance();
+  std::string own = config.GetGameID();
+  return own != config.GetShaderCacheGameID() ? own : std::string();
+}
+
+// A cache file of `type` named by this boot's old id (OldShaderCacheGameID): move(its name) reads
+// its entries into the shared file, then it is deleted. Each build's old files are moved the first
+// time that build boots with the shared name, so no build's compiled shaders are lost to it.
+static void MoveOldGameCache(APIType api_type, const char* type,
+                             const std::function<void(const std::string&)>& move)
+{
+  const std::string old_id = OldShaderCacheGameID();
+  if (old_id.empty())
+    return;
+  const std::string old_filename =
+      GetDiskShaderCacheFileName(api_type, type, true, true, true, old_id);
+  if (!File::Exists(old_filename))
+    return;
+  move(old_filename);
+  if (!File::Delete(old_filename))
+    WARN_LOG_FMT(VIDEO, "Could not delete {} after moving it", old_filename);
+}
+
 template <ShaderStage stage, typename K, typename T>
 void ShaderCache::LoadShaderCache(T& cache, APIType api_type, const char* type, bool include_gameid)
 {
@@ -510,15 +540,22 @@ void ShaderCache::LoadShaderCache(T& cache, APIType api_type, const char* type, 
     CacheReader(const ShaderCache* this_ptr_, T& cache_) : this_ptr(this_ptr_), cache(cache_) {}
     void Read(const K& key, const u8* value, u32 value_size) override
     {
-      Load(key, value, value_size, false);
+      if (Load(key, value, value_size, false) && move_to)
+        move_to->Append(key, value, value_size);
     }
     bool ReadFromOtherBuild(const K& key, const u8* value, u32 value_size) override
     {
       ++other_build_entries;
-      return Load(key, value, value_size, true);
+      const bool kept = Load(key, value, value_size, true);
+      if (kept && move_to)
+        move_to->Append(key, value, value_size);
+      return kept && !move_to;
     }
 
     u32 other_build_entries = 0;
+    // Reading an old file into the shared one (MoveOldGameCache): each entry taken is written
+    // there too, so the old file's are all in the shared file when it is deleted.
+    Common::LinearDiskCache<K, u8>* move_to = nullptr;
 
   private:
     bool Load(const K& key, const u8* value, u32 value_size, bool other_build)
@@ -573,6 +610,21 @@ void ShaderCache::LoadShaderCache(T& cache, APIType api_type, const char* type, 
                  reader.other_build_entries, filename);
   }
   INFO_LOG_FMT(VIDEO, "Loaded {} cached shaders from {}", count, filename);
+
+  if (include_gameid)
+  {
+    MoveOldGameCache(api_type, type, [&](const std::string& old_filename) {
+      Common::LinearDiskCache<K, u8> old_cache;
+      CacheReader old_reader(this, cache);
+      old_reader.move_to = &cache.disk_cache;
+      const size_t before = cache.shader_map.size();
+      old_cache.OpenAndRead(old_filename, old_reader);
+      old_cache.Close();
+      cache.disk_cache.Sync();
+      INFO_LOG_FMT(VIDEO, "Moved {} shaders from {} into {}", cache.shader_map.size() - before,
+                   old_filename, filename);
+    });
+  }
 }
 
 template <typename T>
@@ -594,15 +646,21 @@ void ShaderCache::LoadPipelineCache(T& cache, Common::LinearDiskCache<DiskKeyTyp
     bool AnyFailed() const { return failed; }
     void Read(const DiskKeyType& key, const u8* value, u32 value_size) override
     {
-      Load(key, value, value_size, false);
+      if (Load(key, value, value_size, false) && move_to)
+        move_to->Append(key, value, value_size);
     }
     bool ReadFromOtherBuild(const DiskKeyType& key, const u8* value, u32 value_size) override
     {
       ++other_build_entries;
-      return Load(key, value, value_size, true);
+      const bool kept = Load(key, value, value_size, true);
+      if (kept && move_to)
+        move_to->Append(key, value, value_size);
+      return kept && !move_to;
     }
 
     u32 other_build_entries = 0;
+    // As LoadShaderCache's: an old file's entries taken are written to the shared file too.
+    Common::LinearDiskCache<DiskKeyType, u8>* move_to = nullptr;
 
   private:
     bool Load(const DiskKeyType& key, const u8* value, u32 value_size, bool other_build)
@@ -674,6 +732,23 @@ void ShaderCache::LoadPipelineCache(T& cache, Common::LinearDiskCache<DiskKeyTyp
     disk_cache.Close();
     File::Delete(filename);
     disk_cache.OpenAndRead(filename, reader);
+  }
+
+  // An old file's pipelines that fail to create are left behind with it (compiled again when the
+  // UID cache asks for them), as the shared file's own are above.
+  if (include_gameid)
+  {
+    MoveOldGameCache(api_type, type, [&](const std::string& old_filename) {
+      Common::LinearDiskCache<DiskKeyType, u8> old_cache;
+      CacheReader old_reader(this, cache);
+      old_reader.move_to = &disk_cache;
+      const size_t before = cache.size();
+      old_cache.OpenAndRead(old_filename, old_reader);
+      old_cache.Close();
+      disk_cache.Sync();
+      INFO_LOG_FMT(VIDEO, "Moved {} pipelines from {} into {}", cache.size() - before,
+                   old_filename, filename);
+    });
   }
 }
 
@@ -1221,7 +1296,7 @@ void ShaderCache::LoadPipelineUIDCache()
   constexpr u32 CACHE_FILE_MAGIC = 0x44495550;  // PUID
   constexpr size_t CACHE_HEADER_SIZE = sizeof(u32) + sizeof(u32);
   std::string filename =
-      File::GetUserPath(D_CACHE_IDX) + SConfig::GetInstance().GetGameID() + ".uidcache";
+      File::GetUserPath(D_CACHE_IDX) + SConfig::GetInstance().GetShaderCacheGameID() + ".uidcache";
   if (m_gx_pipeline_uid_cache_file.Open(filename, "rb+"))
   {
     // If an existing case exists, validate the version before reading entries.
@@ -1287,6 +1362,39 @@ void ShaderCache::LoadPipelineUIDCache()
   }
 
   INFO_LOG_FMT(VIDEO, "Read {} pipeline UIDs from {}", m_gx_pipeline_cache.size(), filename);
+
+  // This boot's old UID cache (OldShaderCacheGameID): its pipelines join the shared file's, which
+  // compiles those not on disk yet as any other, and the old file is deleted.
+  const std::string old_id = OldShaderCacheGameID();
+  const std::string old_filename = File::GetUserPath(D_CACHE_IDX) + old_id + ".uidcache";
+  if (old_id.empty() || !m_gx_pipeline_uid_cache_file.IsOpen() || !File::Exists(old_filename))
+    return;
+  File::IOFile old_file(old_filename, "rb");
+  u32 old_magic = 0;
+  u32 old_version = 0;
+  size_t moved = 0;
+  if (old_file.ReadBytes(&old_magic, sizeof(old_magic)) &&
+      old_file.ReadBytes(&old_version, sizeof(old_version)) && old_magic == CACHE_FILE_MAGIC &&
+      old_version == GX_PIPELINE_UID_VERSION)
+  {
+    // Whole records only: a torn last one (Dolphin stopped while appending) is left out.
+    SerializedGXPipelineUid serialized_uid;
+    while (old_file.ReadBytes(&serialized_uid, sizeof(serialized_uid)))
+    {
+      GXPipelineUid real_uid;
+      UnserializePipelineUid(serialized_uid, real_uid);
+      if (m_gx_pipeline_cache.contains(real_uid))
+        continue;
+      m_gx_pipeline_cache[real_uid].second = false;
+      AppendGXPipelineUID(real_uid);
+      ++moved;
+    }
+  }
+  old_file.Close();
+  m_gx_pipeline_uid_cache_file.Flush();
+  INFO_LOG_FMT(VIDEO, "Moved {} pipeline UIDs from {} into {}", moved, old_filename, filename);
+  if (!File::Delete(old_filename))
+    WARN_LOG_FMT(VIDEO, "Could not delete {} after moving it", old_filename);
 }
 
 void ShaderCache::ClosePipelineUIDCache()

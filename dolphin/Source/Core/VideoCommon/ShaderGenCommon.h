@@ -184,8 +184,10 @@ union ShaderHostConfig
 };
 
 // Gets the filename of the specified type of cache object (e.g. vertex shader, pipeline).
+// `include_gameid`: named by `game_id`, or when that is empty by SConfig::GetShaderCacheGameID.
 std::string GetDiskShaderCacheFileName(APIType api_type, const char* type, bool include_gameid,
-                                       bool include_host_config, bool include_api = true);
+                                       bool include_host_config, bool include_api = true,
+                                       std::string_view game_id = {});
 
 void WriteIsNanHeader(ShaderCode& out, APIType api_type);
 void WriteBitfieldExtractHeader(ShaderCode& out, APIType api_type,

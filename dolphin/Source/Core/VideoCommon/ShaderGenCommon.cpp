@@ -49,7 +49,8 @@ ShaderHostConfig ShaderHostConfig::GetCurrent()
 }
 
 std::string GetDiskShaderCacheFileName(APIType api_type, const char* type, bool include_gameid,
-                                       bool include_host_config, bool include_api)
+                                       bool include_host_config, bool include_api,
+                                       std::string_view game_id)
 {
   if (!File::Exists(File::GetUserPath(D_SHADERCACHE_IDX)))
     File::CreateDir(File::GetUserPath(D_SHADERCACHE_IDX));
@@ -82,7 +83,10 @@ std::string GetDiskShaderCacheFileName(APIType api_type, const char* type, bool 
   if (include_gameid)
   {
     filename += '-';
-    filename += SConfig::GetInstance().GetGameID();
+    if (game_id.empty())
+      filename += SConfig::GetInstance().GetShaderCacheGameID();
+    else
+      filename += game_id;
   }
 
   if (include_host_config)

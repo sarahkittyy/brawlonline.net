@@ -65,6 +65,13 @@ struct SConfig
   const std::string GetGameTDBID() const;
   const std::string GetGameIDElfDol() const;
 
+  // The game id the shader caches are named by (VideoCommon's specialized shader and pipeline
+  // files, the pipeline UID cache). A .dol/.elf booted with a disc in the drive (`[Core]
+  // DefaultISO`) that it runs, as every Brawl build we play boots (P+'s Netplay Launcher, a mod's
+  // own launcher, all on the same RSBE01 disc), uses the disc's id, so those builds share one cache
+  // and a build's first match draws with the shaders the others compiled. Anything else: GetGameID.
+  const std::string GetShaderCacheGameID() const;
+
   // Returns a preference ordered list of ids to try for texture loading.
   // If launched via elf/dol, returns {elfdolid-gameid, gameid}. Otherwise returns {gameid}.
   const std::vector<std::string> GetGameIDsForTextures() const;
@@ -84,6 +91,7 @@ struct SConfig
   void SetRunningGameMetadata(const std::string& game_id);
 
   void SetElfDolID(const std::string& game_id);
+  void SetElfDolDiscID(const std::string& disc_id);
 
   // Triggered when Dolphin loads a title directly
   // Reloads title-specific map files, patches, etc.
@@ -142,6 +150,8 @@ private:
 
   std::string m_game_id;
   std::string m_game_id_elf_dol;
+  // The id of the disc in the drive when an executable was booted (GetShaderCacheGameID).
+  std::string m_elf_dol_disc_id;
   std::string m_gametdb_id;
   std::string m_title_name;
   std::string m_title_description;

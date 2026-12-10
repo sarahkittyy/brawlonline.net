@@ -135,6 +135,15 @@ const std::string SConfig::GetGameIDElfDol() const
   return m_game_id_elf_dol;
 }
 
+const std::string SConfig::GetShaderCacheGameID() const
+{
+  std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
+  // Only while the executable's own id is the running one (not after ES launched another title).
+  if (!m_elf_dol_disc_id.empty() && m_game_id == m_game_id_elf_dol)
+    return m_elf_dol_disc_id;
+  return m_game_id;
+}
+
 const std::string SConfig::GetGameIDForTextures() const
 {
   return GetGameIDsForTextures().front();
@@ -185,6 +194,7 @@ void SConfig::ResetRunningGameMetadata()
   std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
   SetRunningGameMetadata("00000000", "", 0, 0, DiscIO::Region::Unknown, 0);
   SetElfDolID("");
+  SetElfDolDiscID("");
 }
 
 void SConfig::SetRunningGameMetadata(const DiscIO::Volume& volume,
@@ -296,6 +306,12 @@ void SConfig::SetElfDolID(const std::string& game_id)
   m_game_id_elf_dol = game_id;
 }
 
+void SConfig::SetElfDolDiscID(const std::string& disc_id)
+{
+  std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
+  m_elf_dol_disc_id = disc_id;
+}
+
 void SConfig::OnESTitleChanged()
 {
   auto& system = Core::System::GetInstance();
@@ -398,6 +414,15 @@ struct SetGameMetadata
     const std::string made_game_id = SConfig::MakeGameID(PathToFileName(executable_path));
     config->SetRunningGameMetadata(made_game_id);
     config->SetElfDolID(made_game_id);
+
+    // The disc the executable will run (Boot.cpp's SetDefaultDisc), for the shader caches' name.
+    std::string disc_id;
+    if (const std::string default_iso = Config::Get(Config::MAIN_DEFAULT_ISO); !default_iso.empty())
+    {
+      if (const std::unique_ptr<DiscIO::Volume> volume = DiscIO::CreateVolume(default_iso))
+        disc_id = volume->GetGameID();
+    }
+    config->SetElfDolDiscID(disc_id);
 
     Host_TitleChanged();
 
