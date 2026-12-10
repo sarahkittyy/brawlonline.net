@@ -17,6 +17,7 @@
 #include <mu/mu_msg.h>
 #include <string.h>
 
+#include "bgm_start_delay.h"
 #include "build.h"
 #include "potato.h"
 #include "local_aspect.h"
@@ -288,6 +289,7 @@ namespace Online {
         LocalAspect::install(api);
         ScreenShake::install(api);
         SoundGroups::install(api);
+        BgmStartDelay::install(api);
         StageClock::install(api);
         Text::installFontFallback(api);
     }

@@ -1238,3 +1238,21 @@ file the cache never held (on an SSD, no measurable change per frame, card 1036)
 Not done: the Config.toml write stays on the game's thread (on a PC that pages, anything there can stall);
 the launcher does not tell a player that the PC is short of memory. Checked: dvd.cpp compiles with the release's flags;
 no recomp build or run of the fix. Takes the next EmissaryRecomp release.
+
+## 44. Cobalt's matches without music (board card 1485, 2026-12-09)
+
+Cobalt X 1.35 on v0.7.15 played no song in any match, offline as online, nor in the waiting room; the menus had
+music and the sound effects played. Not the recomp's sound: the song's StrmSound was prepared and never got its
+start (`+0x64` stayed 0), because sora_melee's song task waited `0xCCCC` frames (about 14.5 minutes) before
+starting it. The wait is `fn_800791F0`'s return value, which Cobalt's codeset makes a read of the u16 0x1024 bytes
+below the song manager's song table (Project+ Ex's CustomEnding hook and P+'s My Music both patch that function, and
+the hook wins). That memory belongs to another object. On Dolphin it held zeros during a match; on the recomp, whose
+MEM2 heap is laid out differently, it held that object's unwritten `0xCC` padding. The plugin now makes the hook
+return My Music's address, so the delay is the tracklist's own on both engines (`docs/game-code.md`, "A match's song
+waited on memory 4 KiB below the song table"; `game-code/PPOnline/source/bgm_start_delay.cpp`). No recomp change.
+
+Ways of looking that served here: `BRAWL_INTERPRET=<lo>-<hi>` plus `BRAWL_TRACE_PC` on functions a mod does not patch
+(the music's StrmSound came from `PrepareStrmImpl` 0x801C9F9C's r4, the task from the prepare's caller), a harness
+thread polling the sound object every 4 ms across the match start, and the same probe on Dolphin for the values
+that differ. Cobalt's IdleAudioFade counter (0x805A7400, its hook at 0x801BCE60 in `BasicSound::Update`) only
+advances in the update of a started sound whose fade is done, so with idle fighters and no song it stands still.
