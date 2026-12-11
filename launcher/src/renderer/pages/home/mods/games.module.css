@@ -568,9 +568,11 @@
   box-shadow: 0 0 0 1.5px var(--raised);
 }
 
-/* A room's row with its game's picture before its lines. */
-.roomWithArt {
-  flex-direction: row !important;
+/* A room's row with its game's picture before its lines. The class twice: mods.module.css's .roomRow starts with
+   `all: unset`, which takes the gap away whenever its sheet lands after this one in the bundle (the picture touched
+   the room's name on the Mac build). */
+.roomWithArt.roomWithArt {
+  flex-direction: row;
   align-items: flex-start;
   gap: 11px;
 }
