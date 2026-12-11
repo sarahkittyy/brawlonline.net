@@ -3,18 +3,18 @@
 
 #include "InputCommon/ControllerInterface/SDL/SDL.h"
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cwctype>
+#include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <thread>
 #include <vector>
 
 #ifdef _WIN32
-#include <atomic>
-#include <chrono>
-#include <condition_variable>
-#include <mutex>
-
 #include <windows.h>
 
 #include <cfgmgr32.h>
@@ -34,7 +34,6 @@
 #include "InputCommon/ControllerInterface/DInput/DInput.h"
 #endif
 
-#include "Common/Event.h"
 #include "Common/Logging/Log.h"
 #include "Common/ScopeGuard.h"
 #include "Common/Thread.h"
@@ -49,6 +48,29 @@
 namespace ciface::SDL
 {
 
+// SDL_Init lists every HID device and reads its strings, and a device that never answers holds it
+// for good (bug report #595: a DualShock 4, 054C:09CC, never answered HidD_GetProductString; every
+// Dolphin, replays and clips too, opened "Not responding" with the UI waiting here). The UI waits
+// at most this long; past it Dolphin goes on without SDL's controllers, which come in if SDL_Init
+// returns. 3 s after the Win32 backend's own 3 s DirectInput limit stays under the hang watchdog's
+// 8 s.
+constexpr auto SDL_INIT_TIMEOUT = std::chrono::seconds(3);
+
+// Shared with the hotplug thread, which may outlive the backend when SDL_Init never returns.
+struct InitState
+{
+  std::mutex mutex;
+  std::condition_variable done_cv;
+  // SDL_Init has returned (from then on the thread uses the backend).
+  bool sdl_returned = false;
+  // The thread is past its start-up: event types registered, first devices listed (or it failed).
+  bool done = false;
+  // The constructor stopped waiting for it.
+  bool given_up = false;
+  // The backend was destroyed while SDL_Init still had not returned: the thread must not touch it.
+  bool abandoned = false;
+};
+
 class InputBackend final : public ciface::InputBackend
 {
 public:
@@ -62,9 +84,11 @@ private:
 
   bool HandleEventAndContinue(const SDL_Event& e);
 
-  Common::Event m_init_event;
-  Uint32 m_stop_event_type;
-  Uint32 m_populate_event_type;
+  const std::shared_ptr<InitState> m_init_state = std::make_shared<InitState>();
+  // SDL is up and its event types are registered: SDL may be called from other threads.
+  std::atomic<bool> m_sdl_ready{false};
+  Uint32 m_stop_event_type = 0;
+  Uint32 m_populate_event_type = 0;
   std::thread m_hotplug_thread;
 
 #ifdef _WIN32
@@ -338,17 +362,42 @@ InputBackend::InputBackend(ControllerInterface* controller_interface)
   m_update_watchdog = std::thread([this] { WatchUpdates(); });
 #endif
 
-  m_hotplug_thread = std::thread([this] {
+  const auto init_started = std::chrono::steady_clock::now();
+  m_hotplug_thread = std::thread([this, state = m_init_state, init_started] {
     Common::SetCurrentThreadName("SDL Hotplug Thread");
+
+    const bool sdl_up = SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMEPAD);
+    {
+      std::lock_guard lk(state->mutex);
+      if (state->abandoned)
+        return;
+      state->sdl_returned = true;
+    }
 
     Common::ScopeGuard quit_guard([] {
       // TODO: there seems to be some sort of memory leak with SDL, quit isn't freeing everything up
       SDL_Quit();
     });
     {
-      Common::ScopeGuard init_guard([this] { m_init_event.Set(); });
+      Common::ScopeGuard init_guard([this, &state, init_started] {
+        bool late;
+        {
+          std::lock_guard lk(state->mutex);
+          state->done = true;
+          late = state->given_up;
+        }
+        state->done_cv.notify_all();
+        if (late)
+        {
+          WARN_LOG_FMT(CORE, "SDL started {} s late: its controllers {}",
+                       std::chrono::duration_cast<std::chrono::seconds>(
+                           std::chrono::steady_clock::now() - init_started)
+                           .count(),
+                       m_sdl_ready ? "are in now" : "stay off (it failed)");
+        }
+      });
 
-      if (!SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMEPAD))
+      if (!sdl_up)
       {
         ERROR_LOG_FMT(CONTROLLERINTERFACE, "SDL failed to initialize");
         return;
@@ -367,13 +416,15 @@ InputBackend::InputBackend(ControllerInterface* controller_interface)
       // individual joystick events as well as the custom populate event will be handled _after_
       // ControllerInterface::Init/RefreshDevices has cleared its list of devices, resulting in
       // duplicate devices. Adding devices will actually "fail" here, as the ControllerInterface
-      // hasn't finished initializing yet.
+      // hasn't finished initializing yet. After a late SDL_Init (SDL_INIT_TIMEOUT) it has, and
+      // these are the devices added.
       SDL_Event e;
       while (SDL_PollEvent(&e))
       {
         if (!HandleEventAndContinue(e))
           return;
       }
+      m_sdl_ready = true;
     }
 
     SDL_Event e;
@@ -384,7 +435,17 @@ InputBackend::InputBackend(ControllerInterface* controller_interface)
     }
   });
 
-  m_init_event.Wait();
+  std::unique_lock lk(m_init_state->mutex);
+  if (!m_init_state->done_cv.wait_for(lk, SDL_INIT_TIMEOUT,
+                                      [this] { return m_init_state->done; }))
+  {
+    m_init_state->given_up = true;
+    WARN_LOG_FMT(CORE,
+                 "SDL has not started in {} s: a USB or Bluetooth device is not answering "
+                 "(unplugging it or restarting the PC fixes it). Going on without SDL's "
+                 "controllers; they come in if SDL starts.",
+                 SDL_INIT_TIMEOUT.count());
+  }
 }
 
 InputBackend::~InputBackend()
@@ -402,6 +463,21 @@ InputBackend::~InputBackend()
   if (!m_hotplug_thread.joinable())
     return;
 
+  {
+    std::unique_lock lk(m_init_state->mutex);
+    if (!m_init_state->sdl_returned)
+    {
+      // SDL_Init is still stuck: nothing can stop it, and joining would hang the exit. Its thread
+      // returns without touching this backend if it ever comes back.
+      m_init_state->abandoned = true;
+      m_hotplug_thread.detach();
+      WARN_LOG_FMT(CORE, "SDL never started: leaving its stuck start behind");
+      return;
+    }
+    // The stop event's type is registered by then.
+    m_init_state->done_cv.wait(lk, [this] { return m_init_state->done; });
+  }
+
   SDL_Event stop_event{m_stop_event_type};
   SDL_PushEvent(&stop_event);
 
@@ -410,7 +486,8 @@ InputBackend::~InputBackend()
 
 void InputBackend::PopulateDevices()
 {
-  if (!m_hotplug_thread.joinable())
+  // Before SDL is up there is nothing to list; a late start adds its devices itself.
+  if (!m_hotplug_thread.joinable() || !m_sdl_ready)
     return;
 
   SDL_Event populate_event{m_populate_event_type};
@@ -419,6 +496,10 @@ void InputBackend::PopulateDevices()
 
 void InputBackend::UpdateInput(std::vector<std::weak_ptr<ciface::Core::Device>>&)
 {
+  // SDL_UpdateGamepads would wait on the joystick lock that a stuck SDL_Init holds.
+  if (!m_sdl_ready)
+    return;
+
 #ifdef _WIN32
   m_update_started_ms.store(SteadyNowMs(), std::memory_order_relaxed);
   SDL_UpdateGamepads();
