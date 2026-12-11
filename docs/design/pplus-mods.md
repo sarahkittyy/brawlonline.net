@@ -370,16 +370,45 @@ REX), so a build is listed once; the client workflow builds on a change of that 
 it is and the file to boot, P+'s Netplay Launcher or the game's own `launcherPath`, or none),
 where the plugin goes (`/<folder>/pf/plugins/PPOnline.rel`), which of the plugin's files that is
 (the entry's `plugin`: `defaultPluginLocation(env, build.plugin)`, `<resources>/plugins/PPOnline-pex.rel`
-with its own manifest) and where the card copy lives (`<netplay>/pponline-sd-<id>`). For a build with its own launcher the netplay Dolphin also gets
+with its own manifest). For a build with its own launcher the netplay Dolphin also gets
 `GameSettings/ID-<boot file>.ini` with `MMU = False` (`plusFamilyGameSettings`: REX ships with the
 MMU on, and its online CSS makes null accesses that P+ makes too and that are fatal with it).
 
-`DolphinManager.launchPlusFamilyDolphin(build)`: the game's own card is copied once with the
-plugin on it (`installPluginOnSdCard`, the player's card only read), and the netplay Dolphin boots
-P+'s Netplay Launcher on that copy and the game's disc. From there the game is in P+'s online
-menus and names its build to mm itself. One start at a time, as Play: a second call for the same
-game while it starts gets that start's result, and Play or a playback waits for it (the first
-start copies a card of several GB).
+`DolphinManager.launchPlusFamilyDolphin(build)`: the plugin and the game's online files (the
+fixes below) are written into the game's one card, and the netplay Dolphin boots P+'s Netplay
+Launcher on it and the game's disc. From there the game is in P+'s online menus and names its build
+to mm itself. One start at a time, as Play: a second call for the same game while it starts gets
+that start's result, and Play or a playback waits for it.
+
+**One SD card per game** (board card, 2026-12-11). Until then each game had two cards: the
+downloaded one, never written, and a copy with the plugin (`<netplay>/pponline-sd-<id>`, and
+`pponline-sd` for P+): 32 GB for Cobalt X and REX, and a copy per release that was never deleted.
+Now online play only uses cards the launcher downloaded (`<netplay>/games/<id>/sd.raw`, and a
+release kept for replays under `releases/`; never a card the player added, nor a game that was the
+player's own copy) and P+'s `User/Wii/sd.raw`, and writes into them
+(`install/sd_card_in_place.ts`):
+
+- `prepareCardInPlace` writes the files of ours (the plugin, the fixes) that the card lacks, after
+  keeping the card's own file at each path beside it (`<card>.online/originals/`, or that it had
+  none). Each start reads them back; what is right is not written again. With no files it puts the
+  card back as it came: Other Games' Play offline does (`launchModsDolphin`), since Cobalt X's
+  Code Menu fix rewrites its add-on index (`MECH_HUB/idx.dat`), which its own offline boot reads
+  too. A file is only put back where the card still has what we wrote there.
+- The fixes read the card's own files, so they are made once per launcher from the card as it came
+  (`cardOnlineFiles`: ours come off first) and kept in `<card>.online/files/`.
+- An update makes the next release's card beside the card (`sd.raw.next`) and renames it into its
+  place: the one time two cards are on the disk. The games manager then forgets what was kept
+  (`forgetCardInPlace`). Its pieces are checked by hash, so the files we wrote are downloaded again.
+- At the first start of this launcher (`startCardMigration`, mods/one_card.ts), each copy made from
+  a downloaded game's card as it is now is renamed into the card's place (no byte copied; the card
+  keeps what the game wrote to it online), the card's own files kept first from the card itself; a
+  game that was the player's own copy gets the copy as the launcher's card and their files are left
+  alone. Every other copy is deleted, with EmissaryRecomp's links to it, and so is a recomp link
+  that is the last name of a card. A game that was the player's own copy with no copy is marked not
+  whole: its next download copies their card's pieces, nothing downloaded.
+- Online play writes the card (Dolphin's file dates), so Other Games takes such a card's root (an
+  8 GB read) only for a room of that game: not for Play offline, nor to match another game's room
+  (`hashBuild` `cardRoot: false`).
 
 **The netplay Code Menu's add-ons** (`mods/netplay_menu.ts`, board card 2026-12-09). Booted for
 netplay (P+'s Netplay Launcher, `NETPLAY.GCT`), as every online game and the plugin's own offline

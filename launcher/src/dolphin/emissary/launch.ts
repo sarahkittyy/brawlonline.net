@@ -1,7 +1,7 @@
 // Starting EmissaryRecomp for Play (docs/design/brawl-recompiled.md §8.2): the same game the
 // netplay Dolphin boots, set up in the recomp's own UserData before each start.
 //
-// - the online SD card (`pponline-sd/sd.raw`: P+ with our plugin) as `UserData/sd.raw`, a hard
+// - the online SD card (the game's one card, our plugin written into it) as `UserData/sd.raw`, a hard
 //   link (never a copy of 2 GB), opened read-only (BRAWL_SD_VOLATILE_WRITES: the game's writes stay
 //   in memory, as Dolphin's WiiSDCardAllowWrites=False);
 // - P+'s netplay codeset from that card (`/Project+/NETPLAY.GCT` + `gc.txt`) as
@@ -86,7 +86,7 @@ export type EmissaryLaunchInput = {
   userData: string;
   /** The game: the extracted disc (`.../game/DATA`), or the disc image the program reads in place. */
   gameFolder: string;
-  /** The online card the netplay Dolphin would boot (`pponline-sd/sd.raw`). */
+  /** The online card the netplay Dolphin would boot (the game's one card, with our plugin). */
   sdCardImage: string;
   /** The Brawl save template folder (`<netplay>/pplus/NetplaySave`), holding `title/...`. */
   netplaySave: string;

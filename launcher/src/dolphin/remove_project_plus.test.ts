@@ -61,23 +61,22 @@ afterAll(async () => {
 });
 
 describe("removeProjectPlus", () => {
-  it("deletes the card and the copy Play boots, keeps what the other games need, and keeps the look first", async () => {
+  it("deletes the card Play boots and what is kept beside it, keeps what the other games need, and the look first", async () => {
     const card = path.join(netplay, "User", "Wii", "sd.raw");
-    const copy = path.join(netplay, "pponline-sd", "sd.raw");
     const netplayLauncher = path.join(netplay, "User", "Launcher", "Project+ Netplay Launcher.dol");
     const save = path.join(netplay, "pplus", "NetplaySave", "title", "data.bin");
     const modCard = path.join(netplay, "games", "cobalt-x", "sd.raw");
     await write(card, "the player's card");
-    await write(copy, "the card with the plugin");
-    await write(path.join(netplay, "pponline-sd", "manifest.json"), "{}");
+    // What the launcher kept beside it (install/sd_card_in_place.ts: the plugin written into the card itself).
+    await write(path.join(`${card}.online`, "state.json"), "{}");
     await write(netplayLauncher, "dol");
     await write(save, "save");
     await write(modCard, "a mod's card");
-    // EmissaryRecomp's links: its play one to P+'s copy, its playback one to a mod's card (that one stays).
+    // EmissaryRecomp's links: its play one to P+'s card, its playback one to a mod's card (that one stays).
     const recomp = path.join(netplay, "emissary-recomp");
     await fs.promises.mkdir(path.join(recomp, "UserData"), { recursive: true });
     await fs.promises.mkdir(path.join(recomp, "playback", "UserData"), { recursive: true });
-    await fs.promises.link(copy, path.join(recomp, "UserData", "sd.raw"));
+    await fs.promises.link(card, path.join(recomp, "UserData", "sd.raw"));
     await fs.promises.link(modCard, path.join(recomp, "playback", "UserData", "sd.raw"));
     manager.setEmissary(
       () =>
@@ -94,13 +93,13 @@ describe("removeProjectPlus", () => {
 
     expect(await manager.projectPlusRemoved()).toBe(false);
     const before = await manager.pplusVersionStates();
-    expect(before.currentCardBytes).toBe("the player's card".length + "the card with the plugin".length);
+    expect(before.currentCardBytes).toBe("the player's card".length);
 
     await manager.removeProjectPlus();
 
     expect(steps).toEqual(["keep card here", "refresh card gone"]);
     expect(fs.existsSync(card)).toBe(false);
-    expect(fs.existsSync(path.join(netplay, "pponline-sd"))).toBe(false);
+    expect(fs.existsSync(`${card}.online`)).toBe(false);
     expect(fs.existsSync(path.join(recomp, "UserData", "sd.raw"))).toBe(false);
     expect(fs.existsSync(path.join(recomp, "playback", "UserData", "sd.raw"))).toBe(true);
     // What a mod needs of Project+'s release, and the mods themselves, stay.

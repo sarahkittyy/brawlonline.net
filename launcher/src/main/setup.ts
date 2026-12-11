@@ -3,8 +3,7 @@ import { IsoValidity } from "@common/types";
 import { BrawlbackFiles } from "@dolphin/brawlback/install";
 import { BRAWLBACK_FOLDER } from "@dolphin/brawlback/setup";
 import { EMISSARY_FOLDER, EMISSARY_PLAYBACK_FOLDER } from "@dolphin/emissary/emissary";
-import { patchedSdCardFolder } from "@dolphin/install/paths";
-import { describeSdCard, PATCHED_SD_IMAGE_NAME } from "@dolphin/install/sd_card";
+import { describeSdCard } from "@dolphin/install/sd_card";
 import type { DolphinManager } from "@dolphin/manager";
 import { DolphinLaunchType } from "@dolphin/types";
 import type { SettingsManager } from "@settings/settings_manager";
@@ -336,12 +335,8 @@ async function systemInfo(
     ["Playback Dolphin", dolphin(DolphinLaunchType.PLAYBACK)],
     ["Disc image set", settings.isoPath ? "yes" : "no"],
     ["Launch game on Play", settings.launchGameOnPlay],
-    // The P+ card and the copy the game boots (bug report #230: one the game could not read to its end).
+    // P+'s card, the plugin written into it (bug report #230: one the game could not read to its end).
     ["SD card", await describeSdCard(dolphinManager.getInstallation(DolphinLaunchType.NETPLAY).sdCardImage)],
-    [
-      "SD card copy",
-      await describeSdCard(path.join(patchedSdCardFolder(dolphinManager.netplayFolder()), PATCHED_SD_IMAGE_NAME)),
-    ],
   ];
   return lines.map(([label, value]) => `${label}: ${String(value)}\n`).join("");
 }

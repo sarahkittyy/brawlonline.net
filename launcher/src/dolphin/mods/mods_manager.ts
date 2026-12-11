@@ -416,7 +416,7 @@ export class ModsManager {
       if (gameId && build.gameId && build.gameId !== gameId) {
         continue;
       }
-      await this.hashBuild(build.id).catch((err) => log.warn(`hashing ${build.name}: ${err}`));
+      await this.hashBuild(build.id, { cardRoot: false }).catch((err) => log.warn(`hashing ${build.name}: ${err}`));
     }
   }
 
@@ -501,9 +501,9 @@ export class ModsManager {
 
   /**
    * Brawl Online's own Project+ in the list (`ModBuild.builtIn`; playable through Other Games with
-   * no setup, its SD card never overwritten): the Brawl disc set in Settings with the
-   * netplay User folder's P+ netplay launcher and plain SD card. Play boots a copy of that card
-   * with our plugin (pponline-sd), so this plays P+ itself, without our online menus. It comes
+   * no setup): the Brawl disc set in Settings with the netplay User folder's P+ netplay launcher and
+   * SD card. Play writes our plugin into that one card (install/sd_card_in_place.ts), and a start
+   * from here takes it off first, so this plays P+ itself, without our online menus. It comes
    * once P+ is installed and the disc set, follows them when they change, and goes while one is
    * missing (its save stays in its store, named by its hash). A game the player added with the
    * same launcher and card (Add mod folder on the game files folder) becomes it. Run before the
@@ -1026,20 +1026,41 @@ export class ModsManager {
     await this.saveBuilds(this.builds().filter((b) => b.id !== id));
   }
 
-  /** Hashes the build when a part changed since (or it never was); the same promise while it runs. */
-  hashBuild(id: string): Promise<ModBuild> {
+  /**
+   * Hashes the build when a part changed since (or it never was); the same promise while it runs. `cardRoot` false:
+   * the card's root is not taken again for a downloaded game that plays online (`cardWrittenOnline`), only what
+   * matches a room's game.
+   */
+  hashBuild(id: string, { cardRoot = true }: { cardRoot?: boolean } = {}): Promise<ModBuild> {
     const running = this.hashing.get(id);
     if (running) {
-      return running;
+      // A check without the card's root running: the root after it.
+      return cardRoot && this.hashingWithoutRoot.has(id) ? running.then(() => this.hashBuild(id)) : running;
     }
-    const job = this.doHash(id).finally(() => {
+    if (!cardRoot) {
+      this.hashingWithoutRoot.add(id);
+    }
+    const job = this.doHash(id, cardRoot).finally(() => {
       this.hashing.delete(id);
+      this.hashingWithoutRoot.delete(id);
       if (this.hashProgress.delete(id)) {
         this.emitState();
       }
     });
     this.hashing.set(id, job);
     return job;
+  }
+
+  /** The builds being hashed without their card's root (`hashBuild`'s `cardRoot` false). */
+  private readonly hashingWithoutRoot = new Set<string>();
+
+  /**
+   * A downloaded game that plays online: its one card is written by online play (our plugin and files, the game's
+   * own writes; install/sd_card_in_place.ts), so its time changes after each, and its root (an 8 GB card read) is
+   * only worth taking for a room of that very game.
+   */
+  private cardWrittenOnline(build: ModBuild): boolean {
+    return !!build.catalogId && !!build.plusFamily && this.dolphin.isDownloadedCard(build.sdPath);
   }
 
   /**
@@ -1464,7 +1485,8 @@ export class ModsManager {
    * `GC`.
    */
   async playOffline(id: string): Promise<void> {
-    await this.hashBuild(id);
+    // (no room: the card's root is not needed)
+    await this.hashBuild(id, { cardRoot: false });
     // Reads the disc's platform for a game added before the launcher kept it.
     const data = await this.saveDataDir(id);
     const build = this.findBuild(id);
@@ -1736,7 +1758,7 @@ export class ModsManager {
     this.emitState();
   }
 
-  private async doHash(id: string): Promise<ModBuild> {
+  private async doHash(id: string, withCardRoot = true): Promise<ModBuild> {
     await this.followBrawlDisc(id).catch((err) => log.warn(`Brawl mods on the Settings disc: ${err}`));
     let build = this.findBuild(id);
     await assertBuildFile(build, build.discPath, "game file");
@@ -1765,6 +1787,10 @@ export class ModsManager {
     const sdCurrent = !build.sdPath || (build.parts?.sdCard != null && build.sdHashKey === sdKey);
     if (build.hash && build.hashKey === key) {
       if (sdCurrent) {
+        return build;
+      }
+      // A card online play writes, checked for something other than a room of it: as it is.
+      if (!withCardRoot && build.parts?.sdCard != null && this.cardWrittenOnline(build)) {
         return build;
       }
       // Only the SD card changed (or was never checked): its root, not the disc's hash again.

@@ -15,6 +15,7 @@ import path from "path";
 import zlib from "zlib";
 
 import { extractLargeEntry, extractRemoteEntries, openRemoteZip, readableMethod } from "../brawlback/remote_zip";
+import { forgetCardInPlace } from "../install/sd_card_in_place";
 import type { CatalogNewest } from "../mods/online_release";
 import type { CardCodeset } from "../mods/types";
 import type { AssembleSource, CardFiles } from "./card_files";
@@ -553,6 +554,8 @@ export class Games {
         complete: false,
       };
       await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify(next, null, 2));
+      // The card is written over now: what the launcher wrote into the one here (sd_card_in_place.ts) goes.
+      await forgetCardInPlace(sdPath);
       const fetchRange = this.options.fetchRange ?? httpRangeFetch(this.fetchFn);
       const list = await this.fetchList(old.card, fetchRange, signal);
       const record = await this.record(id);
@@ -564,6 +567,7 @@ export class Games {
         { kind: "packs", packs: old.card.packs },
         { launcherPath, sdPath, local, fetchRange, signal },
       );
+      await forgetCardInPlace(sdPath);
       await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify({ ...next, complete: true }, null, 2));
       this.log(
         `${game.name} ${release} (an older release, for replays) is here: ${fetched} bytes downloaded, ` +
@@ -624,6 +628,8 @@ export class Games {
         complete: false,
       };
       await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify(next, null, 2));
+      // The card is written over now: what the launcher wrote into the one here (sd_card_in_place.ts) goes.
+      await forgetCardInPlace(sdPath);
       // An older release's launcher file under another name goes.
       if (record?.launcherName && record.launcherName !== launcherName) {
         await rm(path.join(folder, "launcher", record.launcherName), { force: true });
@@ -741,6 +747,7 @@ export class Games {
       ]) {
         await rm(leftover, { force: true });
       }
+      await forgetCardInPlace(sdPath);
       await writeFile(path.join(folder, INSTALLED_NAME), JSON.stringify({ ...next, complete: true }, null, 2));
       await this.fetchSave(game, signal);
     } catch (err) {
@@ -1187,17 +1194,10 @@ export class Games {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
       throw new GamesError("Not a game.");
     }
-    // The player's own copy that was the game: its two files go too (Delete locally deletes the game's files), not
-    // the rest of the folder they are in.
-    const own = (await this.record(id))?.own;
-    if (own) {
-      if (own.launcherPath) {
-        await rm(own.launcherPath, { force: true });
-      }
-      await rm(own.sdPath, { force: true });
-    }
+    // A game that was the player's own copy (`own`, before one card per game) leaves their files as they are: only the
+    // launcher's own are deleted.
     await rm(this.folder(id), { recursive: true, force: true });
-    this.log(`${id}: its files were deleted from this computer${own ? ` (the player's copy at ${own.sdPath})` : ""}`);
+    this.log(`${id}: its files were deleted from this computer`);
     await this.options.onInstalled?.(await this.installed(), id);
     await this.emit();
   }

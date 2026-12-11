@@ -320,9 +320,11 @@ once for every profile of every stage, here and on the Mac:
   the shared one.
 - Launchers running at once see the same games; one sees a game another installed the next time it
   lists them (its start, or opening Other Games). Don't download the same game in two at once.
-- The launcher's own copy of a P+-family mod's card with the online plugin (`netplay/pponline-sd-<id>`)
-  stays the profile's own: each stage's build puts its own plugin on it, and the game's Dolphin
-  writes to it. The launcher makes it from the shared card at the profile's first Play of that mod.
+- The shared cards are never written. Players' launchers write the online plugin into a game's one
+  card (docs/design/pplus-mods.md, "One SD card per game"), but a profile whose `netplay/games` is a
+  link keeps a copy of its own with the plugin (`netplay/pponline-sd-<id>`): each stage's build puts
+  its own plugin on it, and the game's Dolphin writes to it. The launcher makes it from the shared
+  card at the profile's first Play of that mod.
 - A stage can't be named `shared`.
 
 ## First-time notes

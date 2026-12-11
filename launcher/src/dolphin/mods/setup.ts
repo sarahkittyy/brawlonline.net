@@ -154,7 +154,10 @@ export default function setupModsIpc({
   });
   ipc_modsJoin.main!.handle(async (options) => await mods.join(options));
   // Configured builds for DolphinManager when playing/rendering replays of a supported mod (the catalog's first).
-  dolphinManager.modBuilds = () => catalogGamesFirst(mods.builds());
+  // Only the games the launcher downloaded: online play writes into their one card (install/sd_card_in_place.ts), and
+  // a card the player added (their own REX, updated as its makers go) is theirs.
+  const downloaded = () => catalogGamesFirst(mods.builds()).filter((b) => dolphinManager.isDownloadedCard(b.sdPath));
+  dolphinManager.modBuilds = downloaded;
   // A supported mod of Project+ in the P+ online flow (plus_family.ts).
   const buildOf = (id: string) => {
     const build = mods.builds().find((b) => b.id === id);
@@ -165,15 +168,15 @@ export default function setupModsIpc({
   };
   ipc_modsOnlineBuildOf.main!.handle(async ({ id }) => {
     const build = buildOf(id);
-    if (build.missing) {
+    if (build.missing || !dolphinManager.isDownloadedCard(build.sdPath)) {
       return { build: null };
     }
     const card = await identifyPlusFamilyCard(build, dolphinManager.netplayLauncherDol());
     return { build: card ? { id: card.build.id, name: card.build.name } : null };
   });
   ipc_modsPlayOnline.main!.handle(async ({ id }) => await dolphinManager.launchPlusFamilyDolphin(buildOf(id)));
-  // The game the client is switched to (the logo's menu): the first of the player's games whose card
-  // is a supported release of it (our store's download before a copy the player added, bug #568), and its
+  // The game the client is switched to (the logo's menu): the first of the downloaded games whose card
+  // is a supported release of it (never a copy the player added: one card per game, theirs is theirs), and its
   // catalog game's newest release (online_release.ts). None: Play downloads it, or its update (use_play.ts),
   // and a switch to it does (online_game_sync.tsx).
   const onlineGameBuild = async (gameId: string) => {
@@ -181,7 +184,7 @@ export default function setupModsIpc({
     // (mm's older releases are set ones, `catalogRelease`: kept for their replays, never the newest)
     const newest =
       source && source.release === null ? await mods.catalogNewest?.(source.catalogId).catch(() => null) : null;
-    for (const build of catalogGamesFirst(mods.builds())) {
+    for (const build of downloaded()) {
       if (build.missing) {
         continue;
       }

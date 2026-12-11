@@ -1,5 +1,5 @@
-// DolphinManager's copies of a mod's SD card (`pponline-sd-<id>`): one at a time per copy, and the game switch
-// snapshots' own (made ahead, `shown` false) not on the Play button unless a Play waits for it.
+// DolphinManager's one card of a downloaded mod (install/sd_card_in_place.ts): made ready one job at a time per card,
+// and the game switch snapshots' own (made ahead, `shown` false) not on the Play button.
 
 import type * as SdCard from "@dolphin/install/sd_card";
 import type { PlusFamilyCard } from "@dolphin/mods/plus_family";
@@ -23,13 +23,13 @@ const scratch = vi.hoisted(() => {
   return { root: mkdtempSync(join(tmpdir(), "plus-family-sd-")), join };
 });
 
-/** Each installPluginOnSdCard call: its progress callback and how to end it. */
+/** Each prepareCardInPlace call: how to end it. */
 const sd = vi.hoisted(() => ({
-  calls: [] as { onProgress: (current: number, total: number) => void; finish: () => void }[],
+  calls: [] as { image: string; finish: () => void }[],
 }));
 
 vi.mock("electron", () => ({
-  app: { isPackaged: false, getPath: (name: string) => scratch.join(scratch.root, name) },
+  app: { isPackaged: false, getVersion: () => "0.0.0", getPath: (name: string) => scratch.join(scratch.root, name) },
   BrowserWindow: { getFocusedWindow: () => null, getAllWindows: () => [] },
   dialog: { showMessageBox: async () => ({ response: 0 }) },
 }));
@@ -37,12 +37,14 @@ vi.mock("electron", () => ({
 vi.mock("./install/sd_card", async (importOriginal) => ({
   ...(await importOriginal<typeof SdCard>()),
   loadPlugin: async () => ({ data: Buffer.alloc(0), sha256: "0".repeat(64) }),
-  installPluginOnSdCard: (opts: { outputDir: string; onProgress: (current: number, total: number) => void }) =>
+}));
+
+vi.mock("./install/sd_card_in_place", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  cardOnlineFiles: async () => [],
+  prepareCardInPlace: (opts: { image: string }) =>
     new Promise((resolve) => {
-      sd.calls.push({
-        onProgress: opts.onProgress,
-        finish: () => resolve({ image: scratch.join(opts.outputDir, "sd.raw"), action: "copied" }),
-      });
+      sd.calls.push({ image: opts.image, finish: () => resolve({ image: opts.image, action: "written" }) });
     }),
 }));
 
@@ -84,7 +86,12 @@ type Prepare = (
   shown?: boolean,
 ) => Promise<string>;
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Until the card job has called prepareCardInPlace `n` times (the start reads the disk first). */
+const calls = async (n: number) => {
+  for (let i = 0; i < 200 && sd.calls.length < n; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+};
 
 let manager: DolphinManager;
 let prepare: Prepare;
@@ -107,29 +114,34 @@ afterAll(() => {
   (require("fs") as typeof fs).rmSync(scratch.root, { recursive: true, force: true });
 });
 
-describe("a mod's SD card copy", () => {
-  it("made for a snapshot ahead is not on the Play button", async () => {
-    const done = prepare("card.raw", card, DolphinLaunchType.NETPLAY, false, false);
-    await tick();
-    sd.calls[0].onProgress(1, 10);
+describe("a downloaded mod's card", () => {
+  const image = () => scratch.join(manager.netplayFolder(), "games", "cobalt-x", "sd.raw");
+
+  it("made ready for a snapshot ahead is not on the Play button", async () => {
+    const done = prepare(image(), card, DolphinLaunchType.NETPLAY, false, false);
+    await calls(1);
     sd.calls[0].finish();
-    await done;
+    expect(await done).toBe(image());
     expect(shownEvents).toEqual([]);
   });
 
-  it("is made once at a time: a Play waits for the snapshot's copy with its progress shown, then checks it", async () => {
-    const ahead = prepare("card.raw", card, DolphinLaunchType.NETPLAY, false, false);
-    await tick();
-    const play = prepare("card.raw", card, DolphinLaunchType.NETPLAY, false);
-    await tick();
+  it("is made ready once at a time: a Play waits for the snapshot's job, then checks the card itself", async () => {
+    const ahead = prepare(image(), card, DolphinLaunchType.NETPLAY, false, false);
+    await calls(1);
+    const play = prepare(image(), card, DolphinLaunchType.NETPLAY, false);
+    await calls(2);
     expect(sd.calls).toHaveLength(1);
-    sd.calls[0].onProgress(5, 10);
-    expect(shownEvents).toContain(DolphinEventType.DOWNLOAD_START);
     sd.calls[0].finish();
     await ahead;
-    await tick();
+    await calls(2);
     expect(sd.calls).toHaveLength(2);
     sd.calls[1].finish();
-    await play;
+    expect(await play).toBe(image());
+  });
+
+  it("is never a card the player added", async () => {
+    const theirs = scratch.join(scratch.root, "their REX", "sd.raw");
+    await expect(prepare(theirs, card, DolphinLaunchType.NETPLAY, false)).rejects.toThrow(/not a game the launcher/);
+    expect(sd.calls).toHaveLength(0);
   });
 });

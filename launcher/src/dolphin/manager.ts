@@ -86,6 +86,7 @@ import {
   launchTypeFolder,
   netplayFolder,
   patchedSdCardFolder,
+  PLUGIN_SD_PATH,
   projectPlusStoreFolder,
 } from "./install/paths";
 import { installProjectPlusBootFiles, missingProjectPlusBootFiles } from "./install/pplus_boot_files";
@@ -111,7 +112,15 @@ import {
   PPlusVersionError,
   PPlusVersions,
 } from "./install/pplus_versions";
-import { installPluginOnSdCard, loadPlugin, SdCardInUseError } from "./install/sd_card";
+import type { PluginBinary } from "./install/sd_card";
+import { assertNotProtected, installPluginOnSdCard, loadPlugin, SdCardInUseError } from "./install/sd_card";
+import {
+  cardOnlineFiles,
+  forgetCardInPlace,
+  prepareCardInPlace,
+  readInPlaceState,
+  recordCardInPlace,
+} from "./install/sd_card_in_place";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
 import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
 import { findModTextures } from "./mods/mod_textures";
@@ -119,6 +128,7 @@ import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
 import { netplayMenuFix } from "./mods/netplay_menu";
 import { netplayStageSwitchFix } from "./mods/netplay_stages";
+import { adoptOwnGame, MOD_CARD_COPY_PREFIX, planCardCopies, releaseOwnGames } from "./mods/one_card";
 import type { PlusFamilyCard } from "./mods/plus_family";
 import {
   cardKey,
@@ -129,14 +139,12 @@ import {
   plusFamilyBuild,
   plusFamilyGameSettings,
   plusFamilyPluginPath,
-  plusFamilySdCardFolder,
   replayModBuild,
   replayPlaysOn,
 } from "./mods/plus_family";
 import { clearModRoomFiles } from "./mods/room_files";
 import { roomStageFix } from "./mods/room_stage";
 import { substageFix } from "./mods/stage_substages";
-import { cardCopyImage, findStaleCardCopies } from "./mods/stale_card_copies";
 import { clearTemplateSeededSaves } from "./mods/template_saves";
 import type { ModBuild } from "./mods/types";
 import type { RenderDolphinSettings } from "./netplay_args";
@@ -288,10 +296,10 @@ export class DolphinManager {
     await this.snapshotMakers?.stop();
   };
   /**
-   * Play and the playback Dolphin start one at a time: both may copy or patch the SD card copy
-   * (pponline-sd/sd.raw). Bug report #19 (2026-10-15): Spectate clicked again during the first
-   * start's 2 GB copy started a second copy, which deleted the first one's `.partial`; both failed,
-   * every time.
+   * Play and the playback Dolphin start one at a time: both may write the plugin into P+'s card
+   * (install/sd_card_in_place.ts). Bug report #19 (2026-10-15): Spectate clicked again during the
+   * first start's 2 GB copy (before one card per game) started a second copy, which deleted the first
+   * one's `.partial`; both failed, every time.
    */
   private sdCardStarts = new Mutex();
   events = Observable.from(this.eventSubject);
@@ -1621,6 +1629,8 @@ export class DolphinManager {
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
     this._assertNoBrawlbackMatch();
     await this.launchGate();
+    // A downloaded game's card plays here as it came: our online files come off it first.
+    await this._plainDownloadedCard(build.sdPath);
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     await this._repairBundledDolphin();
     const dolphinPath = await installation.findDolphinExecutable();
@@ -1779,8 +1789,8 @@ export class DolphinManager {
 
   /**
    * Starts the netplay Dolphin on a mod of Project+ in the P+ online flow (mods/plus_family.ts,
-   * docs/design/pplus-mods.md §4): the build's own SD card, copied once with our plugin in its
-   * folder (`<netplay>/pponline-sd-<id>`; the player's card is only read), booted from P+'s
+   * docs/design/pplus-mods.md §4): the downloaded game's one SD card with our plugin written into it
+   * (install/sd_card_in_place.ts; never a card the player added), booted from P+'s
    * Netplay Launcher on the build's disc (a build with launchers of its own, REX: the game's, with
    * MMU emulation off: plus_family.ts plusFamilyGameSettings). The game then names its build to mm itself, which pairs
    * it and admits it to rooms only with the same build. A build that is not a supported release
@@ -1916,60 +1926,153 @@ export class DolphinManager {
       log: (message) => log.warn(message),
     });
     const makers = this.snapshotMakers;
-    // The stale card copies go first: a maker could start copying into one.
-    void this.removeStaleCardCopies()
-      .catch((err) => log.warn(`Removing old SD card copies: ${err instanceof Error ? err.message : String(err)}`))
-      .finally(() => makers.start());
+    // A maker plays a game's card: after the start's move to one card per game.
+    void this.cardMigration.finally(() => makers.start());
     setInterval(() => void this._snapshotRequest().catch((err) => log.error(err)), 500);
   }
 
+  /** The start's move to one card per game (`startCardMigration`): a game's card waits for it. */
+  private cardMigration: Promise<void> = Promise.resolve();
+
   /**
-   * Deletes the copies of mods' cards no Play will use again (`pponline-sd-<id>`, stale_card_copies.ts: an older
-   * release's, a deleted game's) and EmissaryRecomp's links to them, 8 GB each for Cobalt X and REX. Only while no
-   * game runs; a copy being made is left alone. Once at the start, before the snapshot makers.
+   * Once at the start, before anything plays: one SD card per downloaded game (mods/stale_card_copies.ts). Each copy
+   * of a mod's card an older launcher made (`pponline-sd-<id>`, 8 GB for Cobalt X or REX) takes its game's card's place
+   * when it was made from it, else is deleted; EmissaryRecomp's links to a deleted one, and its links that are the last
+   * name of a card (an older card it still held after an update), go too.
    */
-  async removeStaleCardCopies(): Promise<void> {
-    if (this.isBusy()) {
+  startCardMigration(): Promise<void> {
+    this.cardMigration = this._oneCardPerGame().catch((err) =>
+      log.warn(`One SD card per game: ${err instanceof Error ? err.message : String(err)}`),
+    );
+    return this.cardMigration;
+  }
+
+  private async _oneCardPerGame(): Promise<void> {
+    // (nothing plays at the start; the bundled Dolphin's install that may run then touches no card)
+    if (
+      this.netplayDolphinInstance != null ||
+      this.playbackDolphinInstances.size > 0 ||
+      this.brawlbackMatch() ||
+      this.movingGameFiles
+    ) {
       return;
     }
     const netplay = this.netplayFolder();
-    const stale = await findStaleCardCopies(netplay, [path.join(netplay, GAMES_FOLDER)]);
-    if (stale.length === 0) {
-      return;
-    }
+    const gamesDir = this.gamesFolder();
+    // A shared games folder (tools/staging) is never written: its cards' copies stay the profile's own.
+    const shared = await this._gamesShared();
+    const copies = (await planCardCopies(netplay, gamesDir)).filter((c) => !(shared && c.takes));
     const emissary = this.emissary?.();
     const links = emissary ? [...this._emissaryCardLinks(), path.join(emissary.makerUserData, "sd.raw")] : [];
-    for (const copy of stale) {
-      if (this.isBusy() || this.plusFamilySdCardJobs.has(copy.dir)) {
-        continue;
-      }
-      const done = (async () => {
-        const image = cardCopyImage(copy.dir);
-        const bytes = (await fs.promises.stat(image).catch(() => null))?.size ?? 0;
-        const id = await fileId(image);
+    const say = (message: string) => log.warn(message);
+    for (const copy of copies) {
+      const bytes = (await fs.promises.stat(copy.image).catch(() => null))?.size ?? 0;
+      const gb = `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+      if (copy.takes) {
+        try {
+          // The card's own files first (from the card as it came), then the copy in the card's place.
+          await recordCardInPlace(copy.takes.card, copy.takes.original, copy.takes.written);
+          await fs.promises.rename(copy.image, copy.takes.card);
+          if (copy.takes.own) {
+            await adoptOwnGame(copy.takes.own, say);
+          }
+          say(`The SD card copy ${copy.dir} is now ${copy.takes.card}: ${copy.why} (${gb} freed)`);
+        } catch (err) {
+          say(`Could not put ${copy.image} in ${copy.takes.card}'s place: ${err instanceof Error ? err.message : err}`);
+          continue;
+        }
+      } else {
+        // EmissaryRecomp's links to it go with it (they would keep its bytes).
+        const id = await fileId(copy.image);
         for (const link of id ? links : []) {
           if ((await fileId(link)) === id) {
-            await fs.promises.rm(link, { force: true });
-            log.info(`Removed EmissaryRecomp's link to an old SD card copy: ${link}`);
+            await fs.promises.rm(link, { force: true }).catch(() => undefined);
           }
         }
-        // The card first: a folder left without it holds nothing big, and is found again (no manifest) next time.
-        await fs.promises.rm(image, { force: true });
-        await fs.promises.rm(copy.dir, { recursive: true, force: true });
-        log.warn(`Deleted the SD card copy ${copy.dir} (${(bytes / 1024 ** 3).toFixed(1)} GB): ${copy.why}`);
-      })();
-      const job = { done, watchers: new Set<(current: number, total: number) => void>() };
-      this.plusFamilySdCardJobs.set(copy.dir, job);
-      try {
-        await done;
-      } catch (err) {
-        log.warn(`Could not delete the SD card copy ${copy.dir}: ${err instanceof Error ? err.message : String(err)}`);
-      } finally {
-        if (this.plusFamilySdCardJobs.get(copy.dir) === job) {
-          this.plusFamilySdCardJobs.delete(copy.dir);
+        try {
+          await fs.promises.rm(copy.image, { force: true });
+        } catch (err) {
+          say(`Could not delete ${copy.image}: ${err instanceof Error ? err.message : err}`);
+          continue;
         }
+        say(`Deleted the SD card copy ${copy.dir} (${gb}): ${copy.why}`);
+      }
+      await fs.promises.rm(copy.dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+    await this._onePPlusCard(links, say);
+    await releaseOwnGames(gamesDir, say).catch((err) => say(`The games that were the player's own copies: ${err}`));
+    // An EmissaryRecomp link that is its card's last name holds a card nothing else has (one replaced since).
+    for (const link of links) {
+      const st = await fs.promises.stat(link).catch(() => null);
+      if (st && st.nlink === 1) {
+        await fs.promises.rm(link, { force: true }).catch(() => undefined);
+        say(`Deleted EmissaryRecomp's ${link} (${(st.size / 1024 ** 3).toFixed(1)} GB): no game has that card now`);
       }
     }
+  }
+
+  /**
+   * P+'s copy (`pponline-sd/sd.raw`, made by installPluginOnSdCard) takes the place of P+'s card when it was made from
+   * the card as it is now (no other release's files on it), else is deleted with EmissaryRecomp's links to it.
+   */
+  private async _onePPlusCard(links: string[], say: (message: string) => void): Promise<void> {
+    const dir = patchedSdCardFolder(this.netplayFolder());
+    const image = path.join(dir, "sd.raw");
+    const copy = await fs.promises.stat(image).catch(() => null);
+    if (!copy) {
+      await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      return;
+    }
+    const card = this.getInstallation(DolphinLaunchType.NETPLAY).sdCardImage;
+    const gb = `${(copy.size / 1024 ** 3).toFixed(1)} GB`;
+    let manifest: {
+      version?: number;
+      source?: { path?: string; size?: number; mtimeMs?: number };
+      plugin?: { sha256?: string; sdPath?: string };
+      variant?: string;
+    } | null = null;
+    try {
+      manifest = JSON.parse(await fs.promises.readFile(path.join(dir, "manifest.json"), "utf8"));
+    } catch {
+      // none: deleted below
+    }
+    const src = await fs.promises.stat(card).catch(() => null);
+    const whole =
+      !!manifest &&
+      manifest.version === 1 &&
+      !manifest.variant &&
+      !!src &&
+      typeof manifest.plugin?.sha256 === "string" &&
+      typeof manifest.plugin?.sdPath === "string" &&
+      path.resolve(manifest.source?.path ?? "") === path.resolve(card) &&
+      manifest.source?.size === src.size &&
+      manifest.source?.mtimeMs === src.mtimeMs &&
+      copy.size === src.size;
+    if (whole) {
+      try {
+        await recordCardInPlace(card, card, [{ sdPath: manifest!.plugin!.sdPath!, sha256: manifest!.plugin!.sha256! }]);
+        await fs.promises.rename(image, card);
+        say(`P+'s SD card copy ${image} is now ${card} (${gb} freed)`);
+      } catch (err) {
+        say(`Could not put ${image} in ${card}'s place: ${err instanceof Error ? err.message : err}`);
+        return;
+      }
+    } else {
+      const id = await fileId(image);
+      for (const link of id ? links : []) {
+        if ((await fileId(link)) === id) {
+          await fs.promises.rm(link, { force: true }).catch(() => undefined);
+        }
+      }
+      try {
+        await fs.promises.rm(image, { force: true });
+      } catch (err) {
+        say(`Could not delete ${image}: ${err instanceof Error ? err.message : err}`);
+        return;
+      }
+      say(`Deleted P+'s SD card copy ${image} (${gb}): not made from P+'s card as it is now`);
+    }
+    await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 
   private snapshotRequestAt: string | null = null;
@@ -2424,6 +2527,10 @@ export class DolphinManager {
     const card = await identifyPlusFamilyCard(build, pplusBoot);
     if (!card || !build.sdPath) {
       log.warn(`Not starting ${build.name} for online play: its SD card is not a supported release`);
+      return { status: "unsupported" };
+    }
+    if (!this.isDownloadedCard(build.sdPath)) {
+      log.warn(`Not starting ${build.name} for online play: its SD card is one the player added (${build.sdPath})`);
       return { status: "unsupported" };
     }
     const bootFile = card.bootFile;
@@ -3246,6 +3353,7 @@ export class DolphinManager {
       }
       await fs.promises.rm(copy, { recursive: true, force: true });
       await fs.promises.rm(card, { force: true });
+      await forgetCardInPlace(card);
       log.info(`Removed Project+ ${this._pplusRelease().version}: ${card} and ${copy}`);
     });
     await this.projectPlusLook?.refresh().catch((err: unknown) => log.warn(err));
@@ -3486,11 +3594,8 @@ export class DolphinManager {
         (s) => s.size,
         () => 0,
       );
-    // With the copy Play boots (the plugin on it), which removeProjectPlus deletes with it.
-    let currentCardBytes = await size(installation.sdCardImage);
-    if (currentCardBytes > 0) {
-      currentCardBytes += await size(path.join(patchedSdCardFolder(this.netplayFolder()), "sd.raw"));
-    }
+    // P+'s one card (the plugin written into it), which removeProjectPlus deletes.
+    const currentCardBytes = await size(installation.sdCardImage);
     return { current: versions.currentRelease, states, currentCardBytes, asideCards };
   }
 
@@ -3611,8 +3716,8 @@ export class DolphinManager {
   }
 
   /**
-   * Each mod's SD card copy being made or checked now (by its folder), and who shows its progress: one at a time per
-   * copy, as two would write the same `.partial` (each deletes it first).
+   * Each downloaded game's card being made ready or checked now (by its path), and who shows its progress: one at a
+   * time per card.
    */
   private readonly plusFamilySdCardJobs = new Map<
     string,
@@ -3620,11 +3725,53 @@ export class DolphinManager {
   >();
 
   /**
-   * Installs the matching plugin variant on the launcher-managed SD card copy for a supported mod
-   * (`<netplay>/pponline-sd-<id>/sd.raw`). Shared by netplay and playback/render launches, and the game switch
-   * snapshots made ahead, which pass `shown` false: that copy (a new release's whole card, ~30 s) is not the Play
-   * button's "Preparing SD card" (board card, 2026-12-08: it showed once EmissaryRecomp closed). A Play that comes
-   * while it runs waits for it with its progress shown, then checks the copy itself.
+   * Runs `job` as the one job on `card` (`plusFamilySdCardJobs`), after the one running ends; `onProgress` sees the
+   * running one's progress while it waits, then its own (`job`'s `report`).
+   */
+  private async _cardJob<T>(
+    card: string,
+    job: (report: (current: number, total: number) => void) => Promise<T>,
+    onProgress?: (current: number, total: number) => void,
+  ): Promise<T> {
+    let running = this.plusFamilySdCardJobs.get(card);
+    while (running) {
+      if (onProgress) {
+        running.watchers.add(onProgress);
+      }
+      await running.done.catch(() => undefined);
+      if (onProgress) {
+        running.watchers.delete(onProgress);
+      }
+      running = this.plusFamilySdCardJobs.get(card);
+    }
+    const watchers = new Set<(current: number, total: number) => void>(onProgress ? [onProgress] : []);
+    const done = job((current, total) => watchers.forEach((watch) => watch(current, total)));
+    const entry = { done, watchers };
+    this.plusFamilySdCardJobs.set(card, entry);
+    try {
+      return await done;
+    } finally {
+      if (this.plusFamilySdCardJobs.get(card) === entry) {
+        this.plusFamilySdCardJobs.delete(card);
+      }
+    }
+  }
+
+  /** The downloaded games' folder (`<netplay>/games`): the only cards online play uses, and writes into. */
+  gamesFolder(): string {
+    return path.join(this.netplayFolder(), GAMES_FOLDER);
+  }
+
+  /** Whether `sdPath` is a card of a game the launcher downloaded (its own, never a card the player added). */
+  isDownloadedCard(sdPath: string | null | undefined): boolean {
+    return !!sdPath && isInside(this.gamesFolder(), sdPath);
+  }
+
+  /**
+   * Makes a downloaded mod's card ready to play online, in place (install/sd_card_in_place.ts: one card per game, no
+   * copy): the plugin and the game's online files written into it. Shared by netplay and playback/render launches,
+   * and the game switch snapshots made ahead, which pass `shown` false (not the Play button's "Preparing SD card").
+   * A Play that comes while one runs waits for it, then checks the card itself.
    */
   private async _preparePlusFamilySdCard(
     sourceImage: string,
@@ -3634,55 +3781,43 @@ export class DolphinManager {
     shown = true,
   ): Promise<string> {
     const env = this._pathEnv();
-    const template = defaultUserTemplate(env);
     try {
+      await this.cardMigration;
+      if (!this.isDownloadedCard(sourceImage)) {
+        throw new Error(`${sourceImage} is not a game the launcher downloaded`);
+      }
       // The one plugin of every build.
       const plugin = await loadPlugin(defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }));
-      const outputDir = plusFamilySdCardFolder(env.netplayFolder, card.build.id);
-      // Add-ons built for data.cmnu on a card whose netplay menu has its lines elsewhere (Cobalt X): the copy points them at dnet.cmnu.
-      // And a card whose waiting room stage has no files (Raturdays): the copy plays the room on another stage.
-      // And a mod's netplay random stage switch (Cobalt ships P+'s): the copy has the mod's own casual list on.
-      // And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): the copy has a stand-in.
-      const files = [
-        ...(await netplayMenuFix(sourceImage, card.build.folder, (message) => log.info(message))),
-        ...(await roomStageFix(sourceImage, card.build.folder, (message) => log.info(message))),
-        ...(await netplayStageSwitchFix(sourceImage, card.build.folder, card.build.id, (message) => log.info(message))),
-        ...(await substageFix(sourceImage, card.build.folder, (message) => log.info(message))),
+      const logInfo = (message: string) => log.info(message);
+      // Add-ons built for data.cmnu on a card whose netplay menu has its lines elsewhere (Cobalt X): pointed at dnet.cmnu.
+      // And a card whose waiting room stage has no files (Raturdays): the room plays on another stage.
+      // And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
+      // And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
+      // Made from the card's own files once per launcher, and kept beside the card (cardOnlineFiles).
+      const makeFiles = async () => [
+        ...(await netplayMenuFix(sourceImage, card.build.folder, logInfo)),
+        ...(await roomStageFix(sourceImage, card.build.folder, logInfo)),
+        ...(await netplayStageSwitchFix(sourceImage, card.build.folder, card.build.id, logInfo)),
+        ...(await substageFix(sourceImage, card.build.folder, logInfo)),
       ];
-      const step = async (onProgress?: (current: number, total: number) => void) => {
-        let running = this.plusFamilySdCardJobs.get(outputDir);
-        while (running) {
-          if (onProgress) {
-            running.watchers.add(onProgress);
-          }
-          await running.done.catch(() => undefined);
-          if (onProgress) {
-            running.watchers.delete(onProgress);
-          }
-          running = this.plusFamilySdCardJobs.get(outputDir);
-        }
-        const watchers = new Set<(current: number, total: number) => void>(onProgress ? [onProgress] : []);
-        const done = installPluginOnSdCard({
+      const filesKey = `${card.build.id}|${app.getVersion()}${app.isPackaged ? "" : `|dev ${process.pid}`}`;
+      if (await this._gamesShared()) {
+        return await this._copyPlusFamilySdCard(sourceImage, card, plugin, await makeFiles(), launchType, inUse, shown);
+      }
+      const step = (onProgress?: (current: number, total: number) => void) =>
+        this._cardJob(
           sourceImage,
-          outputDir,
-          plugin,
-          sdPath: plusFamilyPluginPath(card.build.folder),
-          protectedPaths: template ? [template] : [],
-          files,
-          log: (message) => log.info(message),
-          onProgress: (current, total) => watchers.forEach((watch) => watch(current, total)),
-          inUse,
-        });
-        const job = { done, watchers };
-        this.plusFamilySdCardJobs.set(outputDir, job);
-        try {
-          return await done;
-        } finally {
-          if (this.plusFamilySdCardJobs.get(outputDir) === job) {
-            this.plusFamilySdCardJobs.delete(outputDir);
-          }
-        }
-      };
+          async () => {
+            const files = await cardOnlineFiles(sourceImage, filesKey, makeFiles, { inUse, log: logInfo });
+            return prepareCardInPlace({
+              image: sourceImage,
+              files: [{ sdPath: plusFamilyPluginPath(card.build.folder), data: plugin.data }, ...files],
+              inUse,
+              log: logInfo,
+            });
+          },
+          onProgress,
+        );
       const result = shown ? await this._withProgress(launchType, "prepareSdCard", step) : await step();
       log.info(`Online plugin ${plugin.sha256.slice(0, 12)} on ${result.image} (${card.build.id}): ${result.action}`);
       return result.image;
@@ -3696,6 +3831,87 @@ export class DolphinManager {
           err instanceof Error ? err.message : String(err)
         }`,
       );
+    }
+  }
+
+  /**
+   * The games folder is a link to one every profile shares (tools/staging: each stage's launchers, with their own
+   * plugins, play at once on one PC): its cards are never written, and each profile plays a copy of its own.
+   */
+  private async _gamesShared(): Promise<boolean> {
+    return (await fs.promises.lstat(this.gamesFolder()).catch(() => null))?.isSymbolicLink() ?? false;
+  }
+
+  /** A shared games folder's card (`_gamesShared`): copied once with the plugin (`<netplay>/pponline-sd-<id>`). */
+  private async _copyPlusFamilySdCard(
+    sourceImage: string,
+    card: PlusFamilyCard,
+    plugin: PluginBinary,
+    files: { sdPath: string; data: Buffer }[],
+    launchType: DolphinLaunchType,
+    inUse: boolean,
+    shown: boolean,
+  ): Promise<string> {
+    const outputDir = path.join(this.netplayFolder(), `${MOD_CARD_COPY_PREFIX}${card.build.id}`);
+    const template = defaultUserTemplate(this._pathEnv());
+    const step = (onProgress?: (current: number, total: number) => void) =>
+      this._cardJob(
+        outputDir,
+        (report) =>
+          installPluginOnSdCard({
+            sourceImage,
+            outputDir,
+            plugin,
+            sdPath: plusFamilyPluginPath(card.build.folder),
+            protectedPaths: template ? [template] : [],
+            files,
+            log: (message) => log.info(message),
+            onProgress: report,
+            inUse,
+          }),
+        onProgress,
+      );
+    const result = shown ? await this._withProgress(launchType, "prepareSdCard", step) : await step();
+    log.info(
+      `Online plugin ${plugin.sha256.slice(0, 12)} on ${result.image} (${card.build.id}, shared games): ${
+        result.action
+      }`,
+    );
+    return result.image;
+  }
+
+  /**
+   * A downloaded game's card as it came, before Other Games plays it (Play offline, a lobby): our plugin and online
+   * files off it again (a few small files). A card the player added is never written; nor one with nothing of ours.
+   */
+  private async _plainDownloadedCard(sdPath: string | null | undefined): Promise<void> {
+    const pplusCard = this.getInstallation(DolphinLaunchType.NETPLAY).sdCardImage;
+    const ours = this.isDownloadedCard(sdPath)
+      ? !(await this._gamesShared())
+      : path.resolve(sdPath ?? "") === path.resolve(pplusCard);
+    if (!sdPath || !ours) {
+      return;
+    }
+    await this.cardMigration;
+    const state = await readInPlaceState(sdPath);
+    if (!state || state.written.length === 0) {
+      return;
+    }
+    try {
+      await this._cardJob(sdPath, () =>
+        prepareCardInPlace({
+          image: sdPath,
+          files: [],
+          inUse: this.playbackDolphinInstances.size > 0,
+          log: (message) => log.info(message),
+        }),
+      );
+    } catch (err) {
+      log.error(err);
+      if (err instanceof SdCardInUseError) {
+        throw new Error("The game's SD card needs an update. Close the other Dolphin window, then try again.");
+      }
+      throw err;
     }
   }
 
@@ -3887,11 +4103,10 @@ export class DolphinManager {
   }
 
   /**
-   * Puts our game plugin on a launcher-managed copy of the user's P+ SD card
-   * (`<userData>/netplay/pponline-sd/sd.raw`) and returns its path for Dolphin. The user's
-   * card (`<User>/Wii/sd.raw`) and the User template are never written. Without a card,
-   * nothing is installed unless Play boots the game (`required`), which then fails. While another
-   * of our Dolphins runs (`inUse`), the copy it booted is shared as it is and never written.
+   * Writes our game plugin into P+'s one SD card (`<User>/Wii/sd.raw`, install/sd_card_in_place.ts: no copy) and
+   * returns its path for Dolphin. The User template is never written. Without a card, nothing is installed unless
+   * Play boots the game (`required`), which then fails. While another of our Dolphins runs (`inUse`), the card it
+   * booted is shared as it is and never written.
    */
   private async _installOnlinePlugin(
     installation: LocalDolphinInstallation,
@@ -3906,16 +4121,22 @@ export class DolphinManager {
     const env = this._pathEnv();
     const template = defaultUserTemplate(env);
     try {
+      await this.cardMigration;
       const plugin = await loadPlugin(defaultPluginLocation({ ...env, resourcesPath: process.resourcesPath }));
-      const result = await installPluginOnSdCard({
-        sourceImage,
-        outputDir: patchedSdCardFolder(env.netplayFolder),
-        plugin,
-        protectedPaths: template ? [template] : [],
-        log: (message) => log.info(message),
-        onProgress,
-        inUse,
-      });
+      // P+'s one card, the plugin written into it (install/sd_card_in_place.ts; no copy). Never the template's.
+      if (template) {
+        await assertNotProtected(sourceImage, [template]);
+      }
+      onProgress?.(0, 1);
+      const result = await this._cardJob(sourceImage, () =>
+        prepareCardInPlace({
+          image: sourceImage,
+          files: [{ sdPath: PLUGIN_SD_PATH, data: plugin.data }],
+          inUse,
+          log: (message) => log.info(message),
+        }),
+      );
+      onProgress?.(1, 1);
       log.info(`Online plugin ${plugin.sha256.slice(0, 12)} on ${result.image}: ${result.action}`);
       return result.image;
     } catch (err) {
@@ -4096,6 +4317,12 @@ export type MainFolderMoveResult = {
   replaysError: string | null;
   leftBehind: string[];
 } | null;
+
+/** Whether `file` is inside the folder `root` (not `root` itself). */
+function isInside(root: string, file: string): boolean {
+  const rel = path.relative(path.resolve(root), path.resolve(file));
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
 
 /** A file's identity on its drive (hard links of one file share it); null when there is no file. */
 async function fileId(file: string): Promise<string | null> {

@@ -59,7 +59,6 @@ export default function setupGamesIpc({
           void ipc_gamesState.main!.trigger(state).catch(log.error);
         },
         onInstalled: (list, removed) => mods.setCatalogGames(list, removed),
-        ownCopy: (game) => mods.ownCopyOf({ cardRoot: game.card.root, launcherSha256: game.launcher?.sha256 ?? null }),
       });
     }
     return store;
@@ -68,38 +67,17 @@ export default function setupGamesIpc({
   dolphinManager.gameReleases = () => games().releases();
   // A mod plays online on its catalog game's newest release (mods/online_release.ts).
   mods.catalogNewest = (id) => games().newestRelease(id);
-  // A game the player adds that is a catalog game file for file becomes that game: looked for whenever the games'
-  // files or hashes change (a game added, or checked).
-  let ownCopiesKey = "";
-  const adoptOwnCopies = () =>
-    void games()
-      .adoptOwnCopies()
-      .catch((err) => log.warn(`the player's own copies of games could not be checked: ${err}`));
   // Games installed before the catalog had their save get it (the games manager starts their saves from it).
   const fetchSaves = () =>
     void games()
       .fetchSaves()
       .catch((err) => log.warn(`the games' saves could not be downloaded: ${err}`));
-  mods.onEvent((event) => {
-    if (event.type !== "state") {
-      return;
-    }
-    const key = event.state.builds
-      .filter((b) => !b.builtIn && b.launcherPath && b.sdPath)
-      .map((b) => `${b.id}|${b.parts?.launcher ?? ""}|${b.parts?.sdCard ?? ""}`)
-      .join(",");
-    if (key !== ownCopiesKey) {
-      ownCopiesKey = key;
-      if (key) {
-        adoptOwnCopies();
-      }
-    }
-  });
   // The games already here are in the list before the page is opened.
   void app.whenReady().then(async () => {
     try {
+      // One SD card per game first (a game that was the player's own copy is not whole after it).
+      await dolphinManager.startCardMigration();
       await mods.setCatalogGames(await games().installed());
-      adoptOwnCopies();
       fetchSaves();
     } catch (err) {
       log.warn(`the downloaded games could not be listed: ${err}`);
