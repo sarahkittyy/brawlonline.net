@@ -29,12 +29,12 @@
       },
       "modes": ["ranked", "direct", "unranked", "teams", "twos"],
       "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82],
-      "starters": [25, 33, 1, 46, 4],
-      "counterpicks": [9, 35, 12, 2, 30],
+      "starters": [25, 33, 1, 46, 74],
+      "counterpicks": [35, 12, 2, 30],
       "rulesets": {
         "ranked": {
-          "stages": [9, 35, 12, 2, 30, 25, 33, 1, 46, 4],
-          "starters": [25, 33, 1, 46, 4],
+          "stages": [35, 12, 2, 30, 25, 33, 1, 46, 74],
+          "starters": [25, 33, 1, 46, 74],
           "items": 0,
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "autoLCancel": true}
         },
@@ -49,7 +49,7 @@
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "autoLCancel": true}
         },
         "twos": {
-          "stages": [25, 33, 1, 46, 4, 9, 35, 12, 2, 30],
+          "stages": [25, 33, 1, 46, 74, 35, 12, 2, 30],
           "items": 0,
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false, "autoLCancel": true}
         }
@@ -73,12 +73,12 @@
       },
       "modes": ["ranked", "direct", "unranked", "teams", "twos"],
       "stageSelect": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82],
-      "starters": [25, 33, 1, 46, 4],
-      "counterpicks": [9, 35, 12, 2, 30],
+      "starters": [25, 33, 1, 46, 74],
+      "counterpicks": [35, 12, 2, 30],
       "rulesets": {
         "ranked": {
-          "stages": [9, 35, 12, 2, 30, 25, 33, 1, 46, 4],
-          "starters": [25, 33, 1, 46, 4],
+          "stages": [35, 12, 2, 30, 25, 33, 1, 46, 74],
+          "starters": [25, 33, 1, 46, 74],
           "items": 0,
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
         },
@@ -93,7 +93,7 @@
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
         },
         "twos": {
-          "stages": [25, 33, 1, 46, 4, 9, 35, 12, 2, 30],
+          "stages": [25, 33, 1, 46, 74, 35, 12, 2, 30],
           "items": 0,
           "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
         }

@@ -249,8 +249,8 @@ describe("rulesets", () => {
     expect([rex.rules.hazards, rex.rules.hazardStages]).toEqual([true, []]);
     // Its Ranked lists, as P+'s new ruleset starts from P+'s Ranked nine, not a room's default (its casual list).
     expect(newRuleset("cobalt-1.34").stages).toEqual({
-      starters: [25, 33, 1, 46, 4],
-      counterpicks: [9, 35, 12, 2, 30],
+      starters: [25, 33, 1, 46, 74],
+      counterpicks: [35, 12, 2, 30],
     });
     expect(newRuleset("vbrawl-v4").stages.counterpicks).toEqual([19, 25, 3, 14, 12]);
     // Auto L-cancel as mm plays the game: on for Cobalt 1.35, off elsewhere (P+ default's).

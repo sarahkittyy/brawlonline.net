@@ -104,12 +104,14 @@ describe("the ruleset editor's tabs", () => {
   it("lists a mod's own stages for its ruleset, its lists first (card 1298)", () => {
     render(<Editor start={newRuleset("cobalt-1.34")} />);
     const tile = (id: number) => screen.getByTestId("stages-section").querySelector(`[data-stage="${id}"]`);
-    // mm's Ranked lists: Temple of Time and Skyworld counterpicks, Battlefield a starter.
-    expect(tile(0x09)!.textContent).toContain("Temple of Time");
-    expect(tile(0x09)!.getAttribute("data-role")).toBe("counterpick");
+    // mm's Ranked lists: Green Hill Zone and Skyworld counterpicks, Battlefield and Radical Highway starters.
+    expect(tile(0x23)!.textContent).toContain("Green Hill Zone");
+    expect(tile(0x23)!.getAttribute("data-role")).toBe("counterpick");
     expect(tile(0x1e)!.textContent).toContain("Skyworld");
     expect(tile(0x1e)!.getAttribute("data-role")).toBe("counterpick");
     expect(tile(0x01)!.getAttribute("data-role")).toBe("starter");
+    expect(tile(0x4a)!.textContent).toContain("Radical Highway");
+    expect(tile(0x4a)!.getAttribute("data-role")).toBe("starter");
     // Its other stages are Cobalt's, under Other stages: 0x07 is Dive to the Heart (P+'s Kongo Jungle), and Last
     // Corridor (P+'s Golden Temple, 0x47), on its casual list but not its Ranked one, is off.
     fireEvent.click(screen.getByTestId("other-stages-toggle"));

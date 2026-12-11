@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(g.mode_names(rex), vec!["ranked", "unranked", "direct", "teams", "twos"]);
         // Their Ranked plays their own stages, never P+'s ids.
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
-        assert_eq!(g.rules(cobalt, Mode::Ranked, &shared).starters, vec![25, 33, 1, 46, 4]);
+        assert_eq!(g.rules(cobalt, Mode::Ranked, &shared).starters, vec![25, 33, 1, 46, 74]);
         assert_eq!(g.rules(rex, Mode::Ranked, &shared).starters, vec![1, 4, 41, 33, 46]);
         let all = Games::parse(
             r#"{"games": [{"id": "a", "name": "A", "folder": "A"},
@@ -488,20 +488,19 @@ mod tests {
             assert_eq!(g.rules(pplus, mode, &shared), shared.for_mode(mode));
             assert_eq!(g.rules(pex, mode, &shared), shared.for_mode(mode));
         }
-        // Cobalt's (the user's Ranked list, 2026-12-07; srStageKind as Cobalt's stage slots
-        // number them, launcher game_stages.ts). Starters Castle Siege 0x19 / Temple of Time
-        // 0x09 (two that count as one: game 1 strikes Castle Siege, Temple of Time is picked
-        // with the counterpicks), Smashville 0x21, Battlefield 0x01, Pokémon Stadium 2 0x2E,
-        // Luigi's Mansion 0x04; counterpicks Green Hill Zone 0x23, Frigate Husk 0x0C, Final
-        // Destination 0x02, Skyworld 0x1E. 2v2 and a room's default lists are those ten. The
+        // Cobalt's (the user's Ranked list, 2026-12-10; srStageKind as Cobalt's stage slots
+        // number them, launcher game_stages.ts). Starters Castle Siege 0x19, Smashville 0x21,
+        // Battlefield 0x01, Pokémon Stadium 2 0x2E, Radical Highway 0x4A; counterpicks Green
+        // Hill Zone 0x23, Frigate Husk 0x0C, Final Destination 0x02, Skyworld 0x1E (Temple of
+        // Time and Luigi's Mansion left it). 2v2 and a room's default lists are those nine. The
         // casual list (Unranked, Direct, a room's default's random stages) is Cobalt's own
         // default random stage switch, stage for stage (bug report #583: its card's
         // pf/stage/switch/Switch00.rss, preset 0, which Cobalt loads offline), in that file's
         // stage select order. It was the ten and the rest of P+'s first page's places, nine of
         // them stages that switch has off (Luigi's Mansion, Bowser's Castle, Dream Land...).
-        let starters = [0x19, 0x21, 0x01, 0x2E, 0x04];
-        let counterpicks = [0x09, 0x23, 0x0C, 0x02, 0x1E];
-        let ranked_ten: Vec<u16> = starters.iter().chain(&counterpicks).copied().collect();
+        let starters = [0x19, 0x21, 0x01, 0x2E, 0x4A];
+        let counterpicks = [0x23, 0x0C, 0x02, 0x1E];
+        let ranked_nine: Vec<u16> = starters.iter().chain(&counterpicks).copied().collect();
         let casual: Vec<u16> = vec![
             0x2A, 0x19, 0x47, 0x49, 0x13, 0x15, 0x46, 0x18, 0x07, 0x17, 0x52, 0x23, 0x02, 0x0C, 0x1E, 0x4C, 0x29,
             0x25, 0x09, 0x21, 0x01, 0x2E, 0x4A, 0x1F, 0x33, 0x16, 0x22, 0x4F, 0x50,
@@ -511,8 +510,8 @@ mod tests {
         assert_eq!(cobalt.stage_select.len(), 61);
         let ranked = g.rules(cobalt, Mode::Ranked, &shared);
         assert_eq!(ranked.starters, starters);
-        assert_eq!(ranked.stages.len(), 10);
-        assert_eq!(g.rules(cobalt, Mode::Twos, &shared).stages, ranked_ten);
+        assert_eq!(ranked.stages.len(), 9);
+        assert_eq!(g.rules(cobalt, Mode::Twos, &shared).stages, ranked_nine);
         for mode in [Mode::Unranked, Mode::Direct] {
             let r = g.rules(cobalt, mode, &shared);
             assert_eq!(r.stages, casual, "{mode:?}");

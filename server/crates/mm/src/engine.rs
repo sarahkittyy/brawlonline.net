@@ -7831,7 +7831,7 @@ mod tests {
         let m = matches(&out);
         assert_eq!((m.len(), m[0].mode, m[0].game.as_str()), (1, Mode::Ranked, "cobalt-1.35"));
         let g = &sent(&out, 2)[1];
-        assert_eq!(g["starters"], json!([25, 33, 1, 46, 4]));
+        assert_eq!(g["starters"], json!([25, 33, 1, 46, 74]));
         for p in g["players"].as_array().unwrap() {
             let want = if p["uid"] == cob[0].uid.to_string() { 1600.0 } else { 1650.0 };
             assert_eq!(p["rank"]["rating"].as_f64().unwrap(), want);

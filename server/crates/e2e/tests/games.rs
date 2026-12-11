@@ -153,7 +153,7 @@ async fn a_mods_ranked_set_rates_its_own_leaderboard() {
     let t = ra.ticket_response.as_ref().unwrap();
     let id = t.match_id.clone().unwrap();
     assert!(id.starts_with("mode.ranked-"), "{id}");
-    assert_eq!(t.starters.as_deref(), Some(&[25, 33, 1, 46, 4][..]), "Cobalt's starters");
+    assert_eq!(t.starters.as_deref(), Some(&[25, 33, 1, 46, 74][..]), "Cobalt's starters");
     let mut recorded = false;
     for _ in 0..50 {
         let game: Option<String> = sqlx::query_scalar("SELECT game FROM mm_matches WHERE match_id = $1")
