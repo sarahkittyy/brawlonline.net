@@ -311,6 +311,16 @@ async fn leaderboard_position_change_over_a_day() {
         "a {a} b {b} c {c} d {d} e {e}"
     );
     assert!(board(&stack, "").await["entries"][2]["positionChange"].is_null(), "placed since: null, not absent");
+    // changes=false (the website): the same rows and positions, no moves; changes=true is the default.
+    let without = board(&stack, "?changes=false").await;
+    let rows: Vec<_> = without["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| (uid_of(x), x["position"].as_u64().unwrap(), x["positionChange"].as_i64()))
+        .collect();
+    assert_eq!(rows, vec![(c, 1, None), (a, 2, None), (d, 3, None), (b, 4, None), (e, 5, None)]);
+    assert_eq!(board(&stack, "?changes=true").await["entries"][0]["positionChange"], 2);
     stack.shutdown().await;
 }
 

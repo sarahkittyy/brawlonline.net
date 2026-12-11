@@ -12,7 +12,13 @@
 //! Each row also says how far its player moved in the last [`CHANGE_WINDOW`]: the leaderboard as
 //! it stood then is rebuilt from `rating_events` (each player's rating and sets after their last
 //! rated set before then), so a voided set (`pp-admin ranked void`, which deletes its events and
-//! re-rates the later ones) changes the old positions too and no snapshot goes stale.
+//! re-rates the later ones) changes the old positions too and no snapshot goes stale. That last
+//! set is one index lookup per player on the game's ladder (`rating_events_uid_idx`), so the cost
+//! follows the number of players, not of sets ever played: reading the whole history for it took
+//! about 72 ms at 1,800 players and 160k events, the lookups about 10 ms (2026-12-10). Every
+//! player with an event has a `ratings` row for that game (the settle creates it first). With
+//! `changes=false` (the website, which doesn't show the moves) that query is skipped and
+//! `positionChange` is null.
 //!
 //! With `q`, the pages hold only the players whose display name or connect code contains it
 //! (case-insensitive; the launcher's search box, Sarah's board 2026-11-09), still in leaderboard
@@ -142,12 +148,13 @@ pub async fn page(
     after: Option<Key>,
     limit: u32,
     search: Option<&str>,
+    changes: bool,
 ) -> sqlx::Result<Page> {
-    page_of(pool, game, after, limit, search, None).await
+    page_of(pool, game, after, limit, search, None, changes).await
 }
 
 /// [`page`], with `only`: only these players' rows (each with its position on the whole
-/// leaderboard).
+/// leaderboard). Without `changes`, every `position_change` is null (its query is skipped).
 async fn page_of(
     pool: &PgPool,
     game: &str,
@@ -155,6 +162,7 @@ async fn page_of(
     limit: u32,
     search: Option<&str>,
     only: Option<&[Uuid]>,
+    changes: bool,
 ) -> sqlx::Result<Page> {
     let limit = i64::from(limit);
     let mut tx = pool.begin().await?;
@@ -220,21 +228,31 @@ async fn page_of(
     } else {
         HashMap::new()
     };
-    let before: HashMap<Uuid, i64> = sqlx::query_as::<_, (Uuid, i64)>(&format!(
-        "SELECT uid, pos FROM (
-             SELECT uid, row_number() OVER (ORDER BY rating DESC, uid) AS pos FROM (
-                 SELECT DISTINCT ON (uid) uid, rating_after AS rating, sets_before + 1 AS sets
-                   FROM rating_events WHERE created_at <= now() - interval '{CHANGE_WINDOW}' AND game = $2
-                  ORDER BY uid, created_at DESC, id DESC) last
-              WHERE sets >= {PLACED}) board
-          WHERE uid = ANY($1)"
-    ))
-    .bind(&page_uids)
-    .bind(game)
-    .fetch_all(&mut *tx)
-    .await?
-    .into_iter()
-    .collect();
+    // The board as it stood CHANGE_WINDOW ago: each player's last rated set before then, found
+    // through the (uid, game, created_at) index rather than by reading every event.
+    let before: HashMap<Uuid, i64> = if changes {
+        sqlx::query_as::<_, (Uuid, i64)>(&format!(
+            "SELECT uid, pos FROM (
+                 SELECT uid, row_number() OVER (ORDER BY rating DESC, uid) AS pos FROM (
+                     SELECT r.uid, e.rating_after AS rating, e.sets_before + 1 AS sets
+                       FROM ratings r CROSS JOIN LATERAL (
+                            SELECT ev.rating_after, ev.sets_before FROM rating_events ev
+                             WHERE ev.uid = r.uid AND ev.game = $2
+                               AND ev.created_at <= now() - interval '{CHANGE_WINDOW}'
+                             ORDER BY ev.created_at DESC, ev.id DESC LIMIT 1) e
+                      WHERE r.game = $2) last
+                  WHERE sets >= {PLACED}) board
+              WHERE uid = ANY($1)"
+        ))
+        .bind(&page_uids)
+        .bind(game)
+        .fetch_all(&mut *tx)
+        .await?
+        .into_iter()
+        .collect()
+    } else {
+        HashMap::new()
+    };
     let mut tags = crate::profile::name_tags(&mut *tx, &page_uids).await?;
     tx.commit().await?;
 
@@ -294,9 +312,11 @@ pub struct LeaderboardQuery {
     pub q: Option<String>,
     /// The game ([`crate::ranked::GameQuery`]); P+'s without it.
     pub game: Option<String>,
+    /// `false`: no `positionChange` (null on every row), which saves its query. On without it.
+    pub changes: Option<bool>,
 }
 
-/// `GET /v1/ranked/leaderboard?limit=&after=&q=&game=`. Public; limited per client IP
+/// `GET /v1/ranked/leaderboard?limit=&after=&q=&game=&changes=`. Public; limited per client IP
 /// ([`common::ratelimit::LEADERBOARD_IP_WINDOWS`]), searches included.
 pub async fn leaderboard(
     State(state): State<AppState>,
@@ -316,7 +336,7 @@ pub async fn leaderboard(
     let n = cursor::page_limit(q.limit, DEFAULT_LIMIT, MAX_LIMIT);
     let search = search_text(q.q.as_deref());
     let game = crate::ranked::game_param(q.game.as_deref())?;
-    Ok(Json(page(&state.pool, &game, after, n, search.as_deref()).await?))
+    Ok(Json(page(&state.pool, &game, after, n, search.as_deref(), q.changes.unwrap_or(true)).await?))
 }
 
 /// `GET /v1/me/friends/leaderboard`: the caller's and their friends' rows of the leaderboard
@@ -342,7 +362,7 @@ pub async fn friends_leaderboard(
 
 /// The rows of `uids` that are on `game`'s leaderboard, as [`friends_leaderboard`] serves them.
 pub async fn friends_page(pool: &PgPool, game: &str, uids: &[Uuid]) -> sqlx::Result<Page> {
-    let mut page = page_of(pool, game, None, uids.len().min(u32::MAX as usize) as u32, None, Some(uids)).await?;
+    let mut page = page_of(pool, game, None, uids.len().min(u32::MAX as usize) as u32, None, Some(uids), true).await?;
     page.next = None;
     page.total = page.entries.len() as u64;
     Ok(page)

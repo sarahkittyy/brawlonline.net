@@ -91,6 +91,7 @@ A magnifier at the card's top right opens a search box over the title (the launc
 
 How it keeps the cost down (the constants at the top of the section in `script.js`):
 
+- **Nothing it doesn't show.** Every request has `changes=false`: the card shows no 24-hour moves, so the server skips the query that works them out (`positionChange` comes back null).
 - **Pages on demand.** The first page is 30 rows (enough to fill the card and scroll); the next 50 are asked for only when the list is scrolled within 400 px of its end, one request at a time. The server's pages are keyset pages (`next` is the cursor for `after`), so a deep page costs the database what the first does.
 - **A request budget.** Every request takes a token from a bucket of 10 that refills one every 3 s, so the page alone never sends more than 30 in a minute, the server's limit per IP (`LEADERBOARD_IP_WINDOWS`: 30 a minute, 600 an hour, searches included, shared with the launcher's leaderboard on the same connection). Without a token, the list waits (a spinner under the rows).
 - **Searches wait for typing to pause.** 300 ms after the last key, and at most one a second, as the launcher's search box. A search's rows are kept for a minute (the last ten searches), so typing it again or clearing the box asks for nothing; the whole leaderboard's rows are kept for as long as the page is open.

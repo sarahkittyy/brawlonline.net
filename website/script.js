@@ -454,7 +454,8 @@ function setupLeaderboard() {
     list.loading = true;
     list.failedAt = 0;
     updateStatus();
-    const params = new URLSearchParams({ limit: String(list.started ? LB_PAGE : LB_FIRST) });
+    // changes=false: the card shows no 24-hour moves, so the server skips working them out.
+    const params = new URLSearchParams({ limit: String(list.started ? LB_PAGE : LB_FIRST), changes: "false" });
     if (list.next) params.set("after", list.next);
     if (list.q) params.set("q", list.q);
     try {
