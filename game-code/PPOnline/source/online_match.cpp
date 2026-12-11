@@ -358,18 +358,34 @@ namespace OnlineMatch {
     // there by hand was slot 0's costume in the match, the opponent's for a joiner (bug report
     // #397). So every fighter load from the online CSS writes all four: this player's slot gets
     // the tag they locked in with (this machine's save, as P+'s netplay does), every other none.
+    // The reload byte goes only to a `kept` slot, one whose fighter is already loaded and stays
+    // that fighter (bug report #590): P+ checks it once the slot has its fighter, and a set byte
+    // makes it take the fighter out and load it again. A slot that loads its fighter from scratch
+    // reads the tag byte as it loads, so for it the byte was a second load in the middle of the
+    // first. The room's fighter is slot 0 and a joiner is slot 1 in the match, so every room
+    // into a joiner's game 1 with a tag loaded both fighters twice, and on REX two sound banks
+    // from the card overlapped: its soundbank loader (ReplacementSoundbankEngine.asm, one status
+    // buffer and one card stream for every bank) then wrote two lengths over the start of the
+    // sound archive's INFO section (0x90243748), and from then on no song could start (nw4r
+    // start result 3, no such sound) until the game closed.
     static const u32 TAG_COSTUME_TAG = 0x804E0774;
     static const u32 TAG_COSTUME_RELOAD = 0x804E025C;
     static const u8 TAG_NONE = 0x78;
-    void setTagCostumes(int slot, u8 tag, bool renamed)
+    void setTagCostumes(int slot, u8 tag, bool renamed, u8 kept)
     {
         for (int i = 0; i < 4; i++) {
             const u8 want = i == slot && tag < TAG_NONE ? tag : TAG_NONE;
             volatile u8* cur = (volatile u8*)(TAG_COSTUME_TAG + i);
+            volatile u8* reloadByte = (volatile u8*)(TAG_COSTUME_RELOAD + i);
+            if (!(kept & (1u << i))) {
+                *cur = want;
+                *reloadByte = 0;
+                continue;
+            }
             const bool reload = renamed && want < TAG_NONE;   // the record was given a new name
             if (!reload && (*cur == want || (*cur >= TAG_NONE && want >= TAG_NONE))) continue;
             *cur = want;
-            *(volatile u8*)(TAG_COSTUME_RELOAD + i) = 1;
+            *reloadByte = 1;
         }
     }
 
@@ -526,7 +542,15 @@ namespace OnlineMatch {
             bool renamed = false;
             const u8 tag = !replay ? OnlineMenu::lockedTagRecord() :
                                      OnlineMenu::replayTagRecord(tagged ? se.players[me].pv.tag : NULL, &renamed);
-            setTagCostumes(tagged ? me : -1, tag, renamed);
+            // The only fighter loaded before an online match is the lock-in's in slot 0 (the
+            // online CSS's panel 1, the waiting room's fighter): slot 0 keeps it when its player
+            // has that character in that costume. A replay's playback keeps the old rule (any
+            // slot whose byte changes loads again).
+            const PPOM::LockIn& li = PPOM::g_block.local.lockIn;
+            const bool keeps0 = se.numPlayers > 0 && se.players[0].present && se.players[0].charKind == li.charKind &&
+                                costume[0] == (li.costume & PPOM::COSTUME_COLOUR) &&
+                                alt[0] == (li.costume & PPOM::COSTUME_ALTS);
+            setTagCostumes(tagged ? me : -1, tag, renamed, replay ? 0xF : keeps0 ? 1 : 0);
         }
         // P+'s team battle kind (Project+/Teams.asm, which its CSS writes here from task+0x5CB): 1
         // its plain team battle, 2 its rainbow one, where Fighter::start and ::restart give each

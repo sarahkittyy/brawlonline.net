@@ -154,8 +154,10 @@ namespace OnlineMatch {
     // P+'s four alt costume words (one per slot, PPOM::COSTUME_ALT_Z / _R / 0 in alt[i])
     void setAltCostumes(const u8* alt);
     // P+'s Tag Based Costumes: `slot` (-1 none) with save tag `tag` (0x78 none), the others none
-    // (`renamed`: the tag's record has a new name, so the slot's files load again)
-    void setTagCostumes(int slot, u8 tag, bool renamed = false);
+    // (`renamed`: the tag's record has a new name, so the slot's files load again). `kept`: the
+    // slots (bit per slot) whose fighter is already loaded and stays the same fighter, the only
+    // ones P+ is told to load again; the others load from scratch anyway.
+    void setTagCostumes(int slot, u8 tag, bool renamed = false, u8 kept = 0xF);
     // A player's costume in a team battle in the teams' costumes: their own if it has the team's
     // colour, else the character's first costume of it (as P+'s CSS gives it); `costume` if the
     // character has none.
