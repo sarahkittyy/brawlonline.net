@@ -140,28 +140,16 @@ describe("disc info", () => {
     expect(await discIdentity("tool", "melee.iso", undefined, data(null, "gamecube"), contents)).toBe("c".repeat(40));
   });
 
-  it("hashes a Wii WAD directly and reports byte progress", async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), "mods-wad-"));
-    try {
-      const wadPath = path.join(dir, "Virtual Console.WAD");
-      const wad = Buffer.from("WAD contents");
-      await writeFile(wadPath, wad);
-      const read = async () => {
-        throw new Error("DolphinTool gamedata only accepts discs");
-      };
-      const progress: number[][] = [];
-      const identity = await discIdentity("tool", wadPath, (done, total) => progress.push([done, total]), read);
-      expect(identity).toBe(createHash("sha1").update(wad).digest("hex"));
-      expect(progress.at(-1)).toEqual([wad.length, wad.length]);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
-
   it("knows what controller a game is made for", () => {
     expect(defaultController({ gameId: "SMNE01", platform: "wii" })).toBe("wiimote");
     expect(defaultController({ gameId: "RSBE01", platform: "wii" })).toBe("gc");
     expect(defaultController({ gameId: "GALE01", platform: "gamecube" })).toBe("gc");
+    // Virtual Console WADs: a GameCube controller (Nintendo 64, SNES); WiiWare a Wii Remote.
+    expect(defaultController({ gameId: "NALE01", platform: "wii", titleId: "000100014e414c45" })).toBe("gc");
+    expect(defaultController({ gameId: "JAAE01", platform: "wii", titleId: "000100014a414145" })).toBe("gc");
+    expect(defaultController({ gameId: "WPPE01", platform: "wii", titleId: "0001000157505045" })).toBe("wiimote");
+    // A disc whose ID starts with a Virtual Console letter is still a Wii disc.
+    expect(defaultController({ gameId: "NBGE01", platform: "wii", titleId: "000100004e424745" })).toBe("wiimote");
     expect(isBrawlGameId("RSBP01")).toBe(true);
   });
 });

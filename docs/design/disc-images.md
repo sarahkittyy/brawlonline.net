@@ -81,3 +81,22 @@ Tested (2026-10-21, `harness/tools`):
 | `machine_desync.py --together`, REX 0½ Hotfix 1's netplay launcher and SD card, random input | Rev 1 ISO, Rev 2 WBFS | 0 desyncs in 10455 frames |
 
 Not run: macOS and Linux (`dolphin-tool gamedata` builds there with the rest of DolphinTool), the packaged launcher's quick start with an RVZ or a WBFS, a room through mm with real clients.
+
+## 6. Wii WADs in Other Games
+
+Added 2026-12-11 (GitHub PR #90 and the commit after it). Other Games takes a `.wad` beside disc images. DolphinTool's `header` reads a WAD (game ID from its TMD, `NABE01` for Mario Kart 64's Virtual Console release, its title ID, no internal name), and Dolphin boots one with `Boot_WiiWAD`. That installs the title into the NAND at boot: in a room, the session's temporary NAND (`WiiSession`, thrown away at the end, the save still from and to the build's own store); offline, the build's store, where it stays. `gamedata` refuses a WAD (it reads discs).
+
+**A WAD's part in a build** (`launcher/src/dolphin/mods/wad.ts`) is not the file's SHA-1. Two WADs of one title often differ as files (a console's own ticket or one made for the WAD, the certificate chain, the footer, a fakesigned TMD's padding), and none of that is what the machine runs. It is the SHA-1 of `"wad-contents-v1\n"` and the TMD's IOS, title ID, title type, group ID, access rights, title version, content count, boot index and content records (ID, index, type, size, SHA-1). Dolphin checks each content against its SHA-1 when it installs the WAD (`ESCore::ImportContentEnd`), so a WAD whose contents do not match its TMD does not boot, and two WADs with the same fields install the same bytes. Mario Kart 64 with its ticket and certificates changed: another file SHA-1, the same part.
+
+**The machine image leaves the installed contents out** (`MachineSession.cpp` `IsInstalledContent`). An image carries the session NAND's `tmp`, `title` and `shared2`, and for a WAD `title/<id>/content/*.app` is the game itself: every player read it from disk at each join and the joiner got it. Every player installed the same contents at boot, so the running title's `.app` files are left out, and a joiner moves its own aside while `UnpackNand` replaces `title/`, then back (an image that has them, from an older Dolphin, wins). A disc's content folder holds only its `title.tmd`, so a disc game's image is unchanged. The launcher ships with its Dolphin, so a room of WADs is always between Dolphins that do this.
+
+**Controller:** a Virtual Console WAD (title type 00010001, game ID starting C, E, F, J, L, M, N, P or Q) defaults to a GameCube controller (`types.ts` `isVirtualConsole`): a Wii Remote alone plays few of them. Other WADs (WiiWare) keep the Wii Remote.
+
+Tested (2026-12-11, `machine_desync.py`, a late join at frame ~2120, 40 ms RTT, 40 s of random input), Mario Kart 64 (USA) Virtual Console WAD:
+
+| Dolphin | Image for the joiner | Result |
+|---|---|---|
+| before | 11.8 MB (117.0 MB raw) | 0 desyncs to frame 4532 |
+| this change | 10.8 MB (101.8 MB raw); the joiner kept its 4 installed contents | 0 desyncs to frame 4542 |
+
+Mario Kart 64's contents compress well, so the network saving is about 1 MB; the 15 MB not read and packed at each join is the larger part. Not run: a room through mm with real clients, other Virtual Console consoles or WiiWare.

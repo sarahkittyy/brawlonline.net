@@ -23,6 +23,7 @@ import type { GameData } from "../game_data";
 import { BRAWL_NTSC_U_DISC, BRAWL_NTSC_U_GAME_DATA, readGameData } from "../game_data";
 import { titleIdHex } from "./save_import";
 import type { DiscPlatform } from "./types";
+import { isWadPath, wadIdentity } from "./wad";
 
 export type DiscInfo = {
   gameId: string;
@@ -123,8 +124,8 @@ export async function discContentSha1(toolPath: string, discPath: string, exec: 
  * image and an image converted back to an ISO of one disc are one disc, and NTSC-U Brawl's Rev 1
  * and Rev 2 are one too (BRAWL_NTSC_U_DISC). A GameCube disc (no hashes to check) or a Wii disc
  * whose game data does not check out (damaged, modified) is its contents' SHA-1, as before.
- * A Wii WAD uses the package file's SHA-1. `onProgress` gets the bytes read; the SHA-1 of a
- * compressed GameCube image reports none.
+ * A Wii WAD is what its TMD says the machine runs (`wad.ts`), not the file. `onProgress` gets the
+ * disc's bytes read; the SHA-1 of a compressed GameCube image (and a WAD, read at once) reports none.
  */
 export async function discIdentity(
   toolPath: string,
@@ -133,8 +134,8 @@ export async function discIdentity(
   read: (toolPath: string, discPath: string, onProgress?: ByteProgress) => Promise<GameData> = readGameData,
   contentSha1: typeof discContentSha1WithProgress = discContentSha1WithProgress,
 ): Promise<string> {
-  if (/\.wad$/i.test(discPath)) {
-    return hashFileWithProgress(discPath, "sha1", onProgress);
+  if (isWadPath(discPath)) {
+    return wadIdentity(discPath);
   }
   const data = await read(toolPath, discPath, onProgress);
   if (data.gameData) {
