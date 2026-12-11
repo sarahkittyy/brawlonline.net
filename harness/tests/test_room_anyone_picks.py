@@ -17,6 +17,8 @@ who sit out do not pick. Ranked's strikes show the opponent's cursor the same wa
 - test_room_anyone_picks_three_players: a third player sits out game 1 (never on the stage select,
   no pick, not waited for), then all three pick: each draws the other two cursors.
 - test_ranked_strikes_show_the_opponents_cursor: Ranked's game 1 strikes.
+- test_anyone_random_is_not_the_last_stage: START never draws the last game's stage (bug report
+  #610), on a room of two stages.
 - test_direct_anyone_picks: Direct, where everyone picks by default (Sarah's board, 2026-10-29):
   game 1 too (its lock-in is the search's: locked in again with the pick to come), both on the
   stage select with each other's cursors, B does nothing there, a pick with L held is played as the
@@ -44,7 +46,7 @@ from test_online_game import Game, _boot, _both, _connected_direct, _peer_shown,
 from test_online_ranked import SSS as RANKED_SSS, STARTERS, _both_on, _paired, _search_ranked, _to_ranked_css
 from test_ranked_sss_portraits import _sym
 from test_room_rules import session_rules
-from test_room_stage_list import BF, FD, STAGES, YS, room_with, session
+from test_room_stage_list import BF, FD, STAGES, TWO_STAGES, YS, random_last_kind, room_with, session
 from test_room_sit_out import _join, _open_slot, _plate, _players, _running
 from test_rooms_game import (ART, CSS, _all, launcher_answer, lock_of, pick, room_view, to_join_room, until_view,
                              write_create)
@@ -269,6 +271,36 @@ def test_room_anyone_picks(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     assert rep["checksums"]["mismatches"] == 0, rep
     assert rep["stage"] in (BF, FD, YS), ("START left the room's stages", rep)
     cursors_gone(gs)
+
+
+@pytest.mark.slow
+def test_anyone_random_is_not_the_last_stage(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                             gpu_backend: str) -> None:
+    """Bug report #610: START where anyone picks drew from all the room's stages, the one just
+    played too. A room on Battlefield and Final Destination only: A picks Battlefield, then START
+    (A's, then B's) plays the other stage each time, and P+'s own random has it as its last draw."""
+    a, b = room_with(backend, dolphin, gpu_backend, "anyl", "anyone-picks", stages=TWO_STAGES)
+    gs = [a, b]
+    game = room_view(a)["game"]
+    all_ready_to_sss(gs, game)
+    B.sss_pick_stage(a.c, BF, 0)
+    leaves_by_itself(b, "A picked")
+    rep = online_set.play_game(gs, game)
+    assert rep["checksums"]["mismatches"] == 0 and rep["stage"] == BF, rep
+    stages = [BF]
+    for presser in (a, b):
+        back_in_the_room(gs, game)
+        game += 1
+        assert [random_last_kind(g) for g in gs] == [stages[-1]] * 2, [random_last_kind(g) for g in gs]
+        all_ready_to_sss(gs, game)
+        presser.steps("tap START 8")
+        for g in gs:
+            leaves_by_itself(g, f"{presser.name}'s START")
+        rep = online_set.play_game(gs, game)
+        assert rep["checksums"]["mismatches"] == 0, rep
+        stages.append(rep["stage"])
+    print(f"stages: {[f'{s:#x}' for s in stages]}")
+    assert stages == [BF, FD, BF], ("START repeated the last stage", stages)
 
 
 @pytest.mark.slow

@@ -219,6 +219,37 @@ namespace StageLegal {
         s_sssMsg->printf(0, "%s", text);
     }
 
+    // The last online game's stage (srStageKind, 0 none yet): a random pick on the stage select
+    // never draws it while another stage is left, as P+'s random never draws the stage it drew
+    // last (bug report #610: the same stage came up at random twice in a row). P+'s own random
+    // (START where the loser picks) gets it as its last draw; the draws here leave it out. For
+    // the whole time the game runs, as P+ keeps its own from the boot on.
+    static u8 s_lastKind = 0;
+
+    void notePlayed(int kind)
+    {
+        if (kind <= 0 || kind > 0xFF) return;
+        s_lastKind = (u8)kind;
+        const u32 last = Build::stageRandomLast();
+        if (!last) return;
+        for (int p = 0; p < PAGES; p++) {
+            for (int i = 0; i < Build::stagePageCount(p); i++) {
+                const int slot = Build::stageSlotAt(p, i);
+                if (Build::stageKindOfSlot(slot) == kind) { *(u8*)last = (u8)slot; return; }
+            }
+        }
+    }
+
+    // `kinds` without the last game's stage, unless it is the only one.
+    static int withoutLast(u8* kinds, int n)
+    {
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            if (kinds[i] != s_lastKind) kinds[m++] = kinds[i];
+        }
+        return m > 0 ? m : n;
+    }
+
     // Anyone picks: START (or A on RANDOM) picks a random stage of the room's (its starters and
     // counterpicks on P+'s pages; none: P+'s legal list), as P+'s random keeps to them where the
     // loser picks any stage. This machine's own draw (the menus' random numbers are not the
@@ -237,6 +268,7 @@ namespace StageLegal {
             if (selectableKind(PPLUS_LEGAL[i])) kinds[n++] = PPLUS_LEGAL[i];
         }
         if (n == 0) return;
+        n = withoutLast(kinds, n);
         static u32 seed = 0;
         seed = seed * 1664525u + 1013904223u + PPOM::g_block.debug.frames * 2654435761u;
         OnlineMenu::anyonePick(kinds[(seed >> 16) % (u32)n], OnlineMatch::sssAsl());
@@ -261,6 +293,7 @@ namespace StageLegal {
             if (selectableKind(st->kinds[i])) kinds[n++] = st->kinds[i];
         }
         if (n == 0) return;
+        n = withoutLast(kinds, n);
         static u32 seed = 0;
         seed = seed * 1664525u + 1013904223u + PPOM::g_block.debug.frames * 2654435761u;
         postPick(kinds[(seed >> 16) % (u32)n], OnlineMatch::sssAsl());

@@ -151,6 +151,9 @@ namespace Build {
     u32 stageStrikeTable();
     u32 stageStrikePageIndex();
     u32 stageRandomBonus();
+    // P+ v3.2's RANDOM_LAST_STAGEKIND (Random.asm): the slot its random drew last, which its
+    // random never draws next (-1 at boot: none). 0 for a build of another design.
+    u32 stageRandomLast();
     // The character select's models the plugin uses: muSelCharTask's MuObjects (+8 the MDL0,
     // +0xC / +0x10 its scene model). P+ v3.2's task keeps them at fixed places (the rule line at
     // +0x150, READY at +0x3C4, ITEM / STAGE at +0x420 / +0x424, its face icons between), which is

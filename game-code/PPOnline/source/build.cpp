@@ -382,7 +382,7 @@ namespace Build {
     //   random switch         0x8042C4E8                   0x806AEDA0
     //   .rss path             0x8042C808                   0x806AEDE0
     // and, in both, the page index, the strike table and the random bonus byte 0x19, 0x1A and
-    // 0x38 after the .rss path ("%s%s%s%s/%s%02X.rss", RSS_EXDATA_PATH_FULL). That string where a
+    // 0x38 after the .rss path (in v3.2's design the random's last slot at 0x18 too) ("%s%s%s%s/%s%02X.rss", RSS_EXDATA_PATH_FULL). That string where a
     // design keeps it says the random switch and strike table are there too. A build with
     // neither has no stage select this knows (STAGES_NONE): every table reads as empty, nothing
     // is written, and the build does not meet the contract (build.h). It read P+ v3.2's pages
@@ -392,7 +392,7 @@ namespace Build {
     // and profile() says it needs another plugin.)
     static const u32 V32_PAGES = 0x8042C524, V32_SLOTS = 0x8042C5EC, V32_SWITCH = 0x8042C4E8,
                      V32_PATH = 0x8042C808;
-    static const u32 PATH_TO_PAGE_INDEX = 0x19, PATH_TO_STRIKE = 0x1A, PATH_TO_BONUS = 0x38;
+    static const u32 PATH_TO_LAST = 0x18, PATH_TO_PAGE_INDEX = 0x19, PATH_TO_STRIKE = 0x1A, PATH_TO_BONUS = 0x38;
 
     int stageDesign()
     {
@@ -439,6 +439,7 @@ namespace Build {
     u32 stageStrikeTable() { u32 p = rssPath(); return p ? p + PATH_TO_STRIKE : 0; }
     u32 stageStrikePageIndex() { u32 p = rssPath(); return p ? p + PATH_TO_PAGE_INDEX : 0; }
     u32 stageRandomBonus() { u32 p = rssPath(); return p ? p + PATH_TO_BONUS : 0; }
+    u32 stageRandomLast() { return stageDesign() == STAGES_PPLUS ? V32_PATH + PATH_TO_LAST : 0; }
 
     static int altCostumes()
     {

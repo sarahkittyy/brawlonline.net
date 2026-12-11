@@ -10,6 +10,7 @@ A published ruleset without a set, its stages Battlefield, Final Destination and
 - a ruleset with alternate stages on: the loser's pick keeps the layout L selects, from any stage
   or from the list; so does P+ default, a room without a ruleset (2026-10-27, bug report #164);
 - a game on P+'s Training Room (the waiting room's stage) is an online match like any other.
+- P+'s random on the loser's stage select never draws the last game's stage (bug report #610).
 
 Screenshots: run/artifacts/game-code/rooms/stage-list/<test>/<player>/.
 """
@@ -44,9 +45,9 @@ STAGES = {"starters": [BF, FD], "counterpicks": [YS]}
 CHOICE_LOSER_PICKS, CHOICE_LOSER_PICKS_LIST = 0, 3
 
 
-def ruleset(choice: str, alternates: bool = False) -> dict:
+def ruleset(choice: str, alternates: bool = False, stages: dict = STAGES) -> dict:
     r = {"format": 1, "name": f"Stage List {choice[-4:]}{' Alts' if alternates else ''}",
-         "rules": {"stocks": 1, "timeMinutes": 2}, "bestOf": 0, "stageChoice": choice, "stages": STAGES}
+         "rules": {"stocks": 1, "timeMinutes": 2}, "bestOf": 0, "stageChoice": choice, "stages": stages}
     if alternates:
         r["alternateStages"] = True
     return r
@@ -57,14 +58,14 @@ def session(g: Game) -> dict:
 
 
 def room_with(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, test: str,
-              choice: str, alternates: bool = False) -> tuple[Game, Game]:
+              choice: str, alternates: bool = False, stages: dict = STAGES) -> tuple[Game, Game]:
     """A creates a room with the published ruleset from the launcher, B joins by its code."""
     ua, ub = backend.create_user(f"{test[:4]}ah", "SLAH"), backend.create_user(f"{test[:4]}bj", "SLBJ")
     a = _boot(dolphin, "list-a", backend, ua, gpu_backend, test, "gameplay", artifacts=LIST_ART)
     b = _boot(dolphin, "list-b", backend, ub, gpu_backend, test, "gameplay", artifacts=LIST_ART)
     _all(a.to_main_menu, b.to_main_menu)
     _all(a.to_online_page, b.to_online_page)
-    code = backend._http("POST", "/v1/rulesets", {"ruleset": ruleset(choice, alternates)},
+    code = backend._http("POST", "/v1/rulesets", {"ruleset": ruleset(choice, alternates, stages)},
                          token=ua.session_token)["code"]
     rid = write_create(a, ruleset=code)
     assert launcher_answer(a, rid)["result"] == "accepted"
@@ -384,3 +385,52 @@ def test_room_random_stages_do_not_repeat(backend: OnlineBackend, dolphin: Calla
         text = (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
         for left in (2, 1):
             assert f"room {room}'s random stages go on: {left} of 3 not played yet" in text, (g.name, left)
+
+
+# P+ v3.2's RANDOM_LAST_STAGEKIND (Random.asm): the slot its random drew last, never drawn next;
+# the slot table's first byte per slot is its srStageKind.
+RANDOM_LAST = 0x8042C820
+STAGE_SLOTS = 0x8042C5EC
+TWO_STAGES = {"starters": [BF, FD], "counterpicks": []}
+
+
+def random_last_kind(g: Game) -> int | None:
+    slot = g.c.read_u8(RANDOM_LAST)
+    return None if slot >= 0x80 else g.c.read_u8(STAGE_SLOTS + 2 * slot)
+
+
+@pytest.mark.slow
+def test_room_random_pick_is_not_the_last_stage(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                                gpu_backend: str) -> None:
+    """Bug report #610: P+'s random never draws the stage it drew last, but online the last game's
+    stage was not its draw (the host's session drew game 1, a pick or another machine's random the
+    rest), so START on the loser's stage select could play the stage just played. Every online
+    game's stage is now P+'s last draw on every machine. A room on Battlefield and Final
+    Destination only: game 1 drawn by the host, then the loser's START twice, each the other
+    stage."""
+    a, b = room_with(backend, dolphin, gpu_backend, "last", "loser-picks", stages=TWO_STAGES)
+    game = room_view(a)["game"]
+    a.steps("tap START 8", "wait 40")
+    until_view(b, lambda v: v["slots"][0]["bits"] & ppom.SLOT_READY, "B sees A ready")
+    b.steps("tap START 8", "wait 10")
+    stages = []
+    for n in range(3):
+        if n:
+            loser = to_losers_stage_select(a, b, game)
+            last = stages[-1]
+            assert [random_last_kind(g) for g in (a, b)] == [last, last], (
+                "the last game's stage is not P+'s last random draw", [random_last_kind(g) for g in (a, b)], last)
+            loser.steps("tap START 8")
+            _wait(lambda: online_set.gstatus(loser.c)["phase"] in ("running", "error", "ended"), 90,
+                  f"game {n + 1} to start after the random pick")
+        rep = online_set.play_game([a, b], game)
+        assert rep["checksums"]["mismatches"] == 0, rep
+        stages.append(rep["stage"])
+        _wait(lambda: a.scene() == CSS and b.scene() == CSS, 180, f"both back on the room's CSS after game {n + 1}")
+        for g in (a, b):
+            until_view(g, lambda v: v["flags"] & ppom.RF_IN and v["status"] == 0 and v["game"] == game + 1,
+                       "the room waiting for its next game", timeout=60)
+        game += 1
+    print(f"stages: {[f'{s:#x}' for s in stages]}")
+    assert all(s in (BF, FD) for s in stages), ("a stage off the room's list", stages)
+    assert stages[0] != stages[1] and stages[1] != stages[2], ("a random pick repeated the last stage", stages)
