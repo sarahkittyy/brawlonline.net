@@ -42,6 +42,7 @@ import {
   unlinkShared,
 } from "./emissary/launch";
 import type { EmissaryFallback, EmissaryJob } from "./emissary/types";
+import { GAMES_FOLDER } from "./games/games";
 import type { KeptRelease } from "./games/types";
 import type { InputDelayChange } from "./input_delay_handoff";
 import { clearInputDelayRequest, writeInputDelayRequest } from "./input_delay_handoff";
@@ -135,6 +136,7 @@ import {
 import { clearModRoomFiles } from "./mods/room_files";
 import { roomStageFix } from "./mods/room_stage";
 import { substageFix } from "./mods/stage_substages";
+import { cardCopyImage, findStaleCardCopies } from "./mods/stale_card_copies";
 import { clearTemplateSeededSaves } from "./mods/template_saves";
 import type { ModBuild } from "./mods/types";
 import type { RenderDolphinSettings } from "./netplay_args";
@@ -1913,8 +1915,61 @@ export class DolphinManager {
       // In the log a bug report sends (warnings): when makers ran and how they ended.
       log: (message) => log.warn(message),
     });
-    this.snapshotMakers.start();
+    const makers = this.snapshotMakers;
+    // The stale card copies go first: a maker could start copying into one.
+    void this.removeStaleCardCopies()
+      .catch((err) => log.warn(`Removing old SD card copies: ${err instanceof Error ? err.message : String(err)}`))
+      .finally(() => makers.start());
     setInterval(() => void this._snapshotRequest().catch((err) => log.error(err)), 500);
+  }
+
+  /**
+   * Deletes the copies of mods' cards no Play will use again (`pponline-sd-<id>`, stale_card_copies.ts: an older
+   * release's, a deleted game's) and EmissaryRecomp's links to them, 8 GB each for Cobalt X and REX. Only while no
+   * game runs; a copy being made is left alone. Once at the start, before the snapshot makers.
+   */
+  async removeStaleCardCopies(): Promise<void> {
+    if (this.isBusy()) {
+      return;
+    }
+    const netplay = this.netplayFolder();
+    const stale = await findStaleCardCopies(netplay, [path.join(netplay, GAMES_FOLDER)]);
+    if (stale.length === 0) {
+      return;
+    }
+    const emissary = this.emissary?.();
+    const links = emissary ? [...this._emissaryCardLinks(), path.join(emissary.makerUserData, "sd.raw")] : [];
+    for (const copy of stale) {
+      if (this.isBusy() || this.plusFamilySdCardJobs.has(copy.dir)) {
+        continue;
+      }
+      const done = (async () => {
+        const image = cardCopyImage(copy.dir);
+        const bytes = (await fs.promises.stat(image).catch(() => null))?.size ?? 0;
+        const id = await fileId(image);
+        for (const link of id ? links : []) {
+          if ((await fileId(link)) === id) {
+            await fs.promises.rm(link, { force: true });
+            log.info(`Removed EmissaryRecomp's link to an old SD card copy: ${link}`);
+          }
+        }
+        // The card first: a folder left without it holds nothing big, and is found again (no manifest) next time.
+        await fs.promises.rm(image, { force: true });
+        await fs.promises.rm(copy.dir, { recursive: true, force: true });
+        log.warn(`Deleted the SD card copy ${copy.dir} (${(bytes / 1024 ** 3).toFixed(1)} GB): ${copy.why}`);
+      })();
+      const job = { done, watchers: new Set<(current: number, total: number) => void>() };
+      this.plusFamilySdCardJobs.set(copy.dir, job);
+      try {
+        await done;
+      } catch (err) {
+        log.warn(`Could not delete the SD card copy ${copy.dir}: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        if (this.plusFamilySdCardJobs.get(copy.dir) === job) {
+          this.plusFamilySdCardJobs.delete(copy.dir);
+        }
+      }
+    }
   }
 
   private snapshotRequestAt: string | null = null;
