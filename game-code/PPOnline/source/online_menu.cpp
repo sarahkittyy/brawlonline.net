@@ -830,13 +830,16 @@ namespace OnlineMenu {
         return tagRecord(s.lastTag) ? (u8)s.lastTag : 0x78;
     }
 
-    // A replay's own player's tag for P+'s Tag Based Costumes (bug report #398): P+'s fighter
-    // loader names the costume's file after the save record's name (0x90172E20 + index * 0x124),
-    // and the playback Dolphin and the recomp's playback boot a save of their own (P+'s template,
-    // none of the player's tags). So the recorded name's record in this save, else an empty record
-    // given that name until the next match or the CSS is left (only its name: the match reads no
-    // record, its names and controls are SESSION's). NULL: none, and a borrowed record is emptied.
-    static int s_borrowedTag = -1;
+    // The other players' tags for P+'s Tag Based Costumes: P+'s fighter loader names the costume's
+    // file after the save record's name (0x90172E20 + index * 0x124), and a costume on the card
+    // for a tag's name (a mod's card ships some, Cobalt's) is everyone's to see. Another player's
+    // tag is rarely in this save, and a replay's playback (bug report #398) boots a save of its own
+    // (P+'s template, none of the player's tags). So each name's record in this save, else an empty
+    // record given that name (only its name: the match reads no record, its names and controls are
+    // SESSION's). A live match gives them back as soon as it ends (releaseBorrowedTags from
+    // OnlineMatch::afterMatch), before any menu could write the save with them; a replay when the
+    // CSS is left, or when a later game no longer has that name.
+    static s16 s_borrowed[4] = {-1, -1, -1, -1};   // record indexes, -1 none
 
     static u8* tagSlot(int index)
     {
@@ -846,38 +849,57 @@ namespace OnlineMenu {
         return isPtr(rec) ? (u8*)(rec + 0xE0 + index * TAG_SIZE) : NULL;
     }
 
-    static void releaseBorrowedTag()
+    static bool sameName(const u16* t, const u16* name)
     {
-        u8* t = tagSlot(s_borrowedTag);
-        if (t) memset(t, 0, (PPOM::TAG_CHARS + 1) * 2);
-        s_borrowedTag = -1;
+        int k = 0;
+        while (k < PPOM::TAG_CHARS && t[k] == name[k] && name[k]) k++;
+        return k == PPOM::TAG_CHARS || (!t[k] && !name[k]);
     }
 
-    u8 replayTagRecord(const u16* name, bool* renamed)
+    static void releaseBorrowed(int b)
     {
-        *renamed = false;
-        int keep = -1;
-        if (name && name[0] && s_borrowedTag >= 0) {
-            const u16* t = (const u16*)tagSlot(s_borrowedTag);
-            int k = 0;
-            while (t && k < PPOM::TAG_CHARS && t[k] == name[k] && name[k]) k++;
-            if (t && (k == PPOM::TAG_CHARS || (!t[k] && !name[k]))) keep = s_borrowedTag;
+        u8* t = tagSlot(s_borrowed[b]);
+        if (t) memset(t, 0, (PPOM::TAG_CHARS + 1) * 2);
+        s_borrowed[b] = -1;
+    }
+
+    void releaseBorrowedTags()
+    {
+        for (int b = 0; b < 4; b++) releaseBorrowed(b);
+    }
+
+    void tagRecords(const u16* const* names, u8* out, u8* renamed)
+    {
+        *renamed = 0;
+        // A borrowed record no slot wants any more is emptied; one still wanted is found below.
+        for (int b = 0; b < 4; b++) {
+            const u16* t = (const u16*)tagSlot(s_borrowed[b]);
+            bool wanted = false;
+            for (int i = 0; t && i < 4 && !wanted; i++) wanted = names[i] && names[i][0] && sameName(t, names[i]);
+            if (!wanted) releaseBorrowed(b);
         }
-        if (keep < 0) releaseBorrowedTag();
-        if (!name || !name[0]) return 0x78;
-        if (keep >= 0) return (u8)keep;
-        int found = findTag(name);
-        if (found >= 0) return (u8)found;
-        for (int i = TAG_SLOTS - 1; i >= 0; i--) {
-            u16* t = (u16*)tagSlot(i);
-            if (!t || t[0]) continue;
-            for (int k = 0; k < PPOM::TAG_CHARS; k++) t[k] = name[k];
-            t[PPOM::TAG_CHARS] = 0;
-            s_borrowedTag = i;
-            *renamed = true;
-            return (u8)i;
+        for (int i = 0; i < 4; i++) {
+            out[i] = 0x78;
+            const u16* name = names[i];
+            if (!name || !name[0]) continue;
+            int found = findTag(name);
+            if (found >= 0) {
+                out[i] = (u8)found;
+                continue;
+            }
+            int b = 0;
+            while (b < 4 && s_borrowed[b] >= 0) b++;
+            for (int r = TAG_SLOTS - 1; b < 4 && r >= 0; r--) {
+                u16* t = (u16*)tagSlot(r);
+                if (!t || t[0]) continue;
+                for (int k = 0; k < PPOM::TAG_CHARS; k++) t[k] = name[k];
+                t[PPOM::TAG_CHARS] = 0;
+                s_borrowed[b] = (s16)r;
+                out[i] = (u8)r;
+                *renamed |= (u8)(1u << i);
+                break;
+            }
         }
-        return 0x78;
     }
 
     bool playsReplay() { return s.playback; }
@@ -2575,7 +2597,7 @@ namespace OnlineMenu {
         s.codePreset = false;
         s.playback = false;
         s.playbackPending = false;
-        releaseBorrowedTag();   // a replay's tag costume name (replayTagRecord)
+        releaseBorrowedTags();   // the other players' tag costume names (tagRecords)
         s.phase = PH_IDLE;
         s.searchSeq = 0;
         s.pollPending = false;

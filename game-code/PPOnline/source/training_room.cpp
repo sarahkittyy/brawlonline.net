@@ -526,7 +526,8 @@ namespace TrainingRoom {
         rec[0x18] = OnlineMenu::lockedTagRecord();
         // Its tag costume too (bug report #397): the room's fighter is slot 0, the CSS's fighter
         // kept, and the room loads no other (bug report #590: no reload byte for them).
-        OnlineMatch::setTagCostumes(0, rec[0x18], false, 1);
+        const u8 tags[4] = {rec[0x18], 0x78, 0x78, 0x78};
+        OnlineMatch::setTagCostumes(tags, 0, 1);
         // The controller that searched (LOCAL lockPad: GameCube ports 0-3, Wii Remotes 4-7), as
         // the match's controller numbers are (the pad + 1: GameCube 1-4, Wii Remotes 5-8). State 5
         // copies the record's byte as it is; the Wi-Fi CSS leaves 0 there, which is no

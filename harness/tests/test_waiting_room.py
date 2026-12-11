@@ -767,6 +767,72 @@ def test_waiting_room_tag_costume(backend: OnlineBackend, dolphin: Callable[...,
     assert all(t >= 0x78 for t in slots), slots.hex()
 
 
+SAVE_TAGS = 0x90172E20           # the save's tag records (0x124 bytes each), as P+'s loader reads them
+NOTAP = "ＮｏＴａｐ"
+
+
+def _save_names(g: Game) -> list[str]:
+    raw = g.c.read_mem(SAVE_TAGS, 0x124 * 120)
+    return [raw[0x124 * i:0x124 * i + 10].decode("utf-16-be").split("\0")[0] for i in range(120)]
+
+
+@pytest.mark.slow
+def test_opponents_tag_costume(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                               gpu_backend: str) -> None:
+    """A costume on the card for a tag's name (Cobalt's card ships some) showed only on its
+    player's own machine: the plugin gave the other players' slots no tag. Now every machine gives
+    each player's slot their tag by its name. B plays with NoTap, which A's save does not have
+    (renamed here): A lends an empty record the name for the match, B's slot loads NoTap's costume
+    path (Fit<Char>$<name in hex>.pac) on A, and the record is empty again once the game is over,
+    so the name never reaches A's save. B's machine gives A (no tag) none. No desync."""
+    test = "waiting-room-opponent-tag"
+    ua, ub = backend.create_user("opal", "OPAL"), backend.create_user("pike", "PIKE")
+
+    def put(user_dir: Path) -> None:
+        p = Path(user_dir) / "Online" / "last-tag.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"tag": NOTAP}), encoding="utf-8")
+
+    a = _boot(dolphin, "wr-ota", backend, ua, gpu_backend, test, "gameplay")
+    b = _boot(dolphin, "wr-otb", backend, ub, gpu_backend, test, "gameplay", before_launch=put)
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    assert b.tag() == 0 and a.tag() == -1, (b.tag(), a.tag())
+    # A's save without NoTap: its record (slot 0) renamed.
+    a.c.write_mem(SAVE_TAGS, "ＡＡＡＡＡ".encode("utf-16-be"))
+    names_before = _save_names(a)
+    assert NOTAP not in names_before
+
+    _search(a, 1)
+    _search(b, 1)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    _wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240, "game 1 running")
+    host, join = online_set.roles([a, b])
+    bslot, aslot = (0, 1) if host is b else (1, 0)
+    hexname = "".join(f"{ord(c):04X}" for c in NOTAP)
+
+    slots = a.c.read_mem(TAG_COSTUME_TAG, 4)
+    assert slots[bslot] < 0x78 and all(t >= 0x78 for i, t in enumerate(slots) if i != bslot), slots.hex()
+    assert _save_names(a)[slots[bslot]] == NOTAP
+    path = a.c.read_mem(TAG_COSTUME_PATH, 0x80).split(b"\0")[0].decode("latin-1")
+    assert "/fighter/" in path and path.endswith(f"${hexname}.pac"), path
+
+    slots = b.c.read_mem(TAG_COSTUME_TAG, 4)
+    assert slots[bslot] == 0 and slots[aslot] >= 0x78, slots.hex()
+    a.shot("01-opponent-tag")
+
+    online_set.play_set([a, b], games=1, mode="unranked")
+    assert _save_names(a) == names_before, "the lent record is empty again after the game"
+    assert _save_names(b)[0] == NOTAP and _save_names(b).count(NOTAP) == 1
+    for g in (a, b):
+        g.c.mm_cancel()
+
+
 @pytest.mark.slow
 @pytest.mark.pplus_only("Ranked")
 def test_ranked_game_1_alt_costumes(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],

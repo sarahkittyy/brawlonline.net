@@ -72,9 +72,11 @@ namespace OnlineMenu {
     void waitingRoomEnded(int how);      // the waiting room has ended (TrainingRoom::End)
     void pairRoomEnded();                // a 2v2 party's pair room's match has ended (OnlineMatch)
     u8 lockedTagRecord();                // the last lock-in's name tag (record +0x18, 0x78 none)
-    // A replay's tag costume: the save's record with this name (NULL none), else an empty one
-    // named so for the match (`renamed`: its name was just written); 0x78 none
-    u8 replayTagRecord(const u16* name, bool* renamed);
+    // The tag costumes' records for the four slots: for each name (NULL or empty none) the save's
+    // record with that name, else an empty one named so (`renamed`, a bit per slot: its name was
+    // just written); 0x78 none or no empty record left. Given back by releaseBorrowedTags.
+    void tagRecords(const u16* const* names, u8* out, u8* renamed);
+    void releaseBorrowedTags();          // empties the records tagRecords named
     bool playsReplay();                  // the online match is a replay (also a spectated game)
 }
 
@@ -153,11 +155,11 @@ namespace OnlineMatch {
     u8 pickedAsl();
     // P+'s four alt costume words (one per slot, PPOM::COSTUME_ALT_Z / _R / 0 in alt[i])
     void setAltCostumes(const u8* alt);
-    // P+'s Tag Based Costumes: `slot` (-1 none) with save tag `tag` (0x78 none), the others none
-    // (`renamed`: the tag's record has a new name, so the slot's files load again). `kept`: the
-    // slots (bit per slot) whose fighter is already loaded and stays the same fighter, the only
-    // ones P+ is told to load again; the others load from scratch anyway.
-    void setTagCostumes(int slot, u8 tag, bool renamed = false, u8 kept = 0xF);
+    // P+'s Tag Based Costumes: each slot's save tag (`tags[4]`, 0x78 none; `renamed`, a bit per
+    // slot: the tag's record has a new name, so the slot's files load again). `kept`: the slots
+    // (bit per slot) whose fighter is already loaded and stays the same fighter, the only ones P+
+    // is told to load again; the others load from scratch anyway.
+    void setTagCostumes(const u8* tags, u8 renamed, u8 kept);
     // A player's costume in a team battle in the teams' costumes: their own if it has the team's
     // colour, else the character's first costume of it (as P+'s CSS gives it); `costume` if the
     // character has none.

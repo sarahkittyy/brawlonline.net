@@ -357,7 +357,11 @@ namespace OnlineMatch {
     // gmSelCharData (OnlineMenu::restoreTag) without that, and it is always panel 1: a tag picked
     // there by hand was slot 0's costume in the match, the opponent's for a joiner (bug report
     // #397). So every fighter load from the online CSS writes all four: this player's slot gets
-    // the tag they locked in with (this machine's save, as P+'s netplay does), every other none.
+    // the tag they locked in with (this machine's save, as P+'s netplay does), every other player's
+    // slot the tag of their name (OnlineMenu::tagRecords), so a costume the card has for that name
+    // (Cobalt's card ships some) shows on every machine that has the file. Without the file P+'s
+    // loader keeps the plain costume. The file name is the name's UTF-16 units in hex, so another
+    // machine's name can only pick a file of that form under pf/fighter.
     // The reload byte goes only to a `kept` slot, one whose fighter is already loaded and stays
     // that fighter (bug report #590): P+ checks it once the slot has its fighter, and a set byte
     // makes it take the fighter out and load it again. A slot that loads its fighter from scratch
@@ -371,10 +375,10 @@ namespace OnlineMatch {
     static const u32 TAG_COSTUME_TAG = 0x804E0774;
     static const u32 TAG_COSTUME_RELOAD = 0x804E025C;
     static const u8 TAG_NONE = 0x78;
-    void setTagCostumes(int slot, u8 tag, bool renamed, u8 kept)
+    void setTagCostumes(const u8* tags, u8 renamed, u8 kept)
     {
         for (int i = 0; i < 4; i++) {
-            const u8 want = i == slot && tag < TAG_NONE ? tag : TAG_NONE;
+            const u8 want = tags[i] < TAG_NONE ? tags[i] : TAG_NONE;
             volatile u8* cur = (volatile u8*)(TAG_COSTUME_TAG + i);
             volatile u8* reloadByte = (volatile u8*)(TAG_COSTUME_RELOAD + i);
             if (!(kept & (1u << i))) {
@@ -382,7 +386,7 @@ namespace OnlineMatch {
                 *reloadByte = 0;
                 continue;
             }
-            const bool reload = renamed && want < TAG_NONE;   // the record was given a new name
+            const bool reload = ((renamed >> i) & 1) && want < TAG_NONE;   // the record was given a new name
             if (!reload && (*cur == want || (*cur >= TAG_NONE && want >= TAG_NONE))) continue;
             *cur = want;
             *reloadByte = 1;
@@ -531,26 +535,33 @@ namespace OnlineMatch {
         // last offline pick's in the others, which gave this machine alone an alt costume.) Offline
         // play does not read them back: P+'s CSS writes all four again when it is left.
         setAltCostumes(alt);
-        // P+'s tag costume for this player's slot only (none in a watched room game). A replay's
-        // is its file's own player's (LOCAL's port there), by the recorded tag's name, as they saw
-        // it in the game (bug report #398): the playback's save has none of their tags.
+        // P+'s tag costumes: every player's slot gets their tag, this player's the record they
+        // locked in with, the others' (and every player's in a replay or a watched room game,
+        // whose save has none of their tags, bug report #398) a record of their tag's name.
         {
             const u8 me = PPOM::g_block.local.localPort;
             const bool replay = OnlineMenu::playsReplay();
-            const bool tagged = (replay || !OnlineMenu::nobodyPlaysHere()) && me < se.numPlayers && me < 4 &&
-                                se.players[me].present && (se.players[me].pv.flags & PPOM::PV_TAG);
-            bool renamed = false;
-            const u8 tag = !replay ? OnlineMenu::lockedTagRecord() :
-                                     OnlineMenu::replayTagRecord(tagged ? se.players[me].pv.tag : NULL, &renamed);
+            const bool ownSlot = !OnlineMenu::nobodyPlaysHere() && me < 4;
+            const u16* names[4] = {NULL, NULL, NULL, NULL};
+            for (int i = 0; i < se.numPlayers && i < 4; i++) {
+                if (se.players[i].present && (se.players[i].pv.flags & PPOM::PV_TAG) && !(ownSlot && i == me))
+                    names[i] = se.players[i].pv.tag;
+            }
+            u8 tags[4];
+            u8 renamed = 0;
+            OnlineMenu::tagRecords(names, tags, &renamed);
+            if (ownSlot && me < se.numPlayers && se.players[me].present && (se.players[me].pv.flags & PPOM::PV_TAG))
+                tags[me] = OnlineMenu::lockedTagRecord();
             // The only fighter loaded before an online match is the lock-in's in slot 0 (the
             // online CSS's panel 1, the waiting room's fighter): slot 0 keeps it when its player
-            // has that character in that costume. A replay's playback keeps the old rule (any
-            // slot whose byte changes loads again).
+            // has that character in that costume. A replay's playback keeps the old rule (a slot
+            // whose byte changes loads again) for its recorder's slot, the only one it had; the
+            // other players' slots load theirs from scratch (bug report #590).
             const PPOM::LockIn& li = PPOM::g_block.local.lockIn;
             const bool keeps0 = se.numPlayers > 0 && se.players[0].present && se.players[0].charKind == li.charKind &&
                                 costume[0] == (li.costume & PPOM::COSTUME_COLOUR) &&
                                 alt[0] == (li.costume & PPOM::COSTUME_ALTS);
-            setTagCostumes(tagged ? me : -1, tag, renamed, replay ? 0xF : keeps0 ? 1 : 0);
+            setTagCostumes(tags, renamed, replay ? (me < 4 ? (u8)(1u << me) : 0) : keeps0 ? 1 : 0);
         }
         // P+'s team battle kind (Project+/Teams.asm, which its CSS writes here from task+0x5CB): 1
         // its plain team battle, 2 its rainbow one, where Fighter::start and ::restart give each
@@ -789,6 +800,9 @@ namespace OnlineMatch {
         const u8 played = g_onlineMatchGame;
         g_onlineMatchGame = 0;
         s_discFrames = -1;
+        // The other players' tag names lent to this save's empty records for their costumes
+        // (setupMatch): gone before any menu can write the save. A replay keeps them (its own save).
+        if (!OnlineMenu::playsReplay()) OnlineMenu::releaseBorrowedTags();
         // P+'s salty runback (pponline_pauseResult): where it restarts (Unranked, Direct, a room's
         // game, 3-4 players too), Dolphin has set the next game up as this one again (same players, stage
         // and alternate stage) when the session ended, the same on every machine: straight into
