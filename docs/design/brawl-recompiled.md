@@ -1443,3 +1443,29 @@ recomp. Both games were in sync either way.
 when the program starts, where Dolphin's is the PC's local time. The stage select picks Smashville's time of day
 from it, and the joiner takes the host's, so a recomp host's Smashville is the night version for the first hours of
 a run.
+
+## 52. Green Hill Zone's grass flickered dark (bug reports #609 and #615, 2026-12-11)
+
+**Symptom:** on EmissaryRecomp, the grass on the front face of Green Hill Zone's stage, and a patch of grass in the
+background, flashed dark for a frame or two at a time, from about ten seconds into a match, in P+ and REX. The top of
+the stage did not change, and Dolphin's grass stays at one shade. Both reports came on launcher 0.2.44, the first
+release in which our plugin no longer bypassed the recomp's native model draws (3dbb0a4d2), so those draws ran again
+for every model.
+
+**Cause:** a native nw4r model draw (`hle/g3d_native.cpp`) is recorded on the game thread and replayed later by the
+draw worker (`G3D_NATIVE_ASYNC=2`). The light-load event (`kRecLoadLightObj`) held only the `GXLightObj`'s guest
+address, so the replay read the object when the worker reached it. nw4r rewrites G3DState's light objects in place
+with the next model's view-space lights, and by then the game thread often had: the grass's lit faces took another
+model's light. Matrices and fog were already recorded by value; the lights were not.
+
+**Fix:** recomp 34a0a72 (`brawlonline/windows-build`): the event carries the object's 13 XF words (from +0x0C), read
+at recording, on the native path (`RecLightObj`) and the translated one (`GX__LoadLightObjImm_HLE`), and the replay
+loads them (`GX_HLE_LoadLightObjWords`). In a recorded offline P+ Green Hill match (Interpolate 120, MSAA 4x), the
+grass face's brightness flipped between two levels in 348-627 of 6000 captured frames on v0.7.19, every run, and in
+none with the fix (two runs). `AURORA_GX_THREAD=0`, `AURORA_GX_SYNC_EVERY=1` and `G3D_NATIVE=0` each hid it as well;
+`G3D_NATIVE=2` logs the same menu-model mismatches with and without the fix, none on a light event.
+
+**How it was found:** Windows' window capture (ffmpeg `gfxcapture`) does record it; a whole-frame brightness check
+missed it, and measuring only the grass face's rectangle showed the two levels. `BRAWL_PAD_SCRIPT` SHOTs at fixed game
+frames gave which frames were dark (they differ from run to run), and `AURORA_DRAW_DUMP` showed no pipeline, texture
+or draw-count difference between dark and light frames. The A/B switches above then narrowed it to the draw worker.
