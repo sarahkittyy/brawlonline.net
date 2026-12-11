@@ -11,13 +11,12 @@ import { InputDelaySettingView } from "./input_delay_setting_view";
 
 afterEach(cleanup);
 
-const view = (value: number, offline = true, offlineFrames = 1, interpolates = false) => {
+const view = (value: number, offline = true, offlineFrames = 1) => {
   const onChange = vi.fn();
   const onOfflineChange = vi.fn();
   const r = render(
     <InputDelaySettingView
       value={value}
-      interpolates={interpolates}
       offline={offline}
       offlineFrames={offlineFrames}
       onChange={onChange}
@@ -62,14 +61,11 @@ describe("Input Delay", () => {
     expect(getByTestId("input-delay-value").textContent).toBe("2 frames");
   });
 
-  it("plays Match Offline a frame less where EmissaryRecomp interpolates", () => {
-    const { getByTestId } = view(INPUT_DELAY_MATCH_OFFLINE, true, 1, true);
-    expect(getByTestId("input-delay-offline").textContent).toContain("Fixed · 1 frame");
-    expect(getByTestId("input-delay-value").textContent).toBe("1 frame");
-    cleanup();
-    const dolphin = view(INPUT_DELAY_MATCH_OFFLINE);
-    expect(dolphin.getByTestId("input-delay-offline").textContent).toContain("Fixed · 2 frames");
-    expect(dolphin.getByTestId("input-delay-value").textContent).toBe("2 frames");
+  it("shows Match Offline as 2 frames", () => {
+    const { getByTestId } = view(INPUT_DELAY_MATCH_OFFLINE, true, 2);
+    expect(getByTestId("input-delay-offline").textContent).toContain("Fixed · 2 frames");
+    expect(getByTestId("input-delay-value").textContent).toBe("2 frames");
+    expect(getByTestId("input-delay-offline-frames").textContent).toBe("2 frames");
   });
 
   it("shows Fixed's frames, and the offline switch with the frames it plays", () => {

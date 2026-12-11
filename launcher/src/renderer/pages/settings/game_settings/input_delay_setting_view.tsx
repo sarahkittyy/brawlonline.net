@@ -1,8 +1,9 @@
 // Settings > Game > Input Delay (input_delay_setting.tsx), the view only: no settings reads, so tests and stories can
 // show it. One block, top to bottom, every part on the page's left text edge and its switches' right edge:
 // - the two ways to play as two equal tiles, radio-like, as the first start's question shows them, each saying what
-//   it sets (Automatic · Normal, Fixed · 2 frames, or 1 frame where EmissaryRecomp interpolates); a delay set by hand
-//   lights neither;
+//   it sets (Automatic · Normal, Fixed · 2 frames); a delay set by hand lights neither. Match Offline shows its 2
+//   frames everywhere here, also where EmissaryRecomp interpolates and the game gets 1 (Interpolate's own frame makes
+//   up the other: common/input_delay.ts `matchOfflineFrames`);
 // - one panel for the delay itself: Automatic | Fixed as a segmented control (Match history's), the delay it is now at
 //   the right, then the slider, its labels inside its ends;
 // - "Same delay offline" as the page's other switches are: the words at the left, the switch at the right, and while
@@ -14,11 +15,10 @@ import {
   INPUT_DELAY_NORMAL,
   INPUT_DELAY_PROFILES,
   INPUT_DELAY_SMOOTH,
-  inputDelayForGame,
   inputDelayFrames,
   inputDelayFromFrames,
   isInputDelayProfile,
-  matchOfflineFrames,
+  MATCH_OFFLINE_FRAMES,
 } from "@common/input_delay";
 import { css } from "@emotion/react";
 import RadioButtonCheckedRoundedIcon from "@mui/icons-material/RadioButtonCheckedRounded";
@@ -46,8 +46,6 @@ export const profileLabel = (profile: number) =>
 export type InputDelaySettingViewProps = {
   /** The setting (common/input_delay.ts): a profile, a number of frames or Match Offline, normalized. */
   value: number;
-  /** Play opens an EmissaryRecomp that interpolates: Match Offline plays a frame less (`matchOfflineFrames`). */
-  interpolates?: boolean;
   /** "Same delay offline" (settings `offlineInputDelay`). */
   offline: boolean;
   /** The frames offline plays like while it is on (common/input_delay.ts `onlineFramesToMatch`). */
@@ -58,15 +56,14 @@ export type InputDelaySettingViewProps = {
 
 export const InputDelaySettingView = ({
   value,
-  interpolates = false,
   offline,
   offlineFrames,
   onChange,
   onOfflineChange,
 }: InputDelaySettingViewProps) => {
   const automatic = isInputDelayProfile(value);
-  // The frames Fixed plays (Match Offline's for the game Play opens); null on Automatic.
-  const frames = inputDelayFrames(inputDelayForGame(value, interpolates));
+  // The frames Fixed plays (Match Offline's 2 as felt, whatever the game gets); null on Automatic.
+  const frames = inputDelayFrames(value);
 
   // Each side's last pick, so going back and forth between Automatic and Fixed comes back to it.
   const lastProfile = React.useRef(automatic ? value : INPUT_DELAY_NORMAL);
@@ -109,7 +106,7 @@ export const InputDelaySettingView = ({
         <WayTile
           on={matchOffline}
           label={Messages.inputDelayMatchOffline()}
-          detail={`${Messages.inputDelayFixed()} · ${Messages.inputDelayFrames(matchOfflineFrames(interpolates))}`}
+          detail={`${Messages.inputDelayFixed()} · ${Messages.inputDelayFrames(MATCH_OFFLINE_FRAMES)}`}
           onClick={() => commit(INPUT_DELAY_MATCH_OFFLINE)}
           testId="input-delay-offline"
         />

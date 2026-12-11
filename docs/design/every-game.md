@@ -162,9 +162,9 @@ interpolates (`[video] frame_interpolation_fps` above 0 and `frame_interpolation
 shows each frame a frame late, so Match Offline there already has a frame of it. Dolphin.ini gets Dolphin's frames at
 every start; `_launchEmissary` writes the recomp's once the recomp is the one starting, and a change in Settings while
 a game runs takes the running one's (`inputDelayForRunningGame`). The Config.toml is read then, so Interpolate
-switched on in the game's own menu counts from the next start or the next change. The tile, the value and the slider
-show the frames of the game Play opens; letting the slider go at those frames keeps Match Offline, other frames are
-Fixed. The offline delay follows the same frames (no extra frame offline either: Interpolate delays offline too). A 2
+switched on in the game's own menu counts from the next start or the next change. The tile, the value, the slider and
+the offline frames always show Match Offline as 2 frames, the delay it feels like, also where the recomp gets 1
+(2026-12-10); letting the slider go at 2 keeps Match Offline, other frames are Fixed. The offline delay follows the same frames (no extra frame offline either: Interpolate delays offline too). A 2
 stored before this became Match Offline once (`matchOfflineSplit`), since Settings showed a 2 as Match Offline.
 
 **The offline input delay** (card 1295): practice offline feels like the player's online games. A choice, on by
