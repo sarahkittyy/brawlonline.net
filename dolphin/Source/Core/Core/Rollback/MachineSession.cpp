@@ -735,6 +735,14 @@ struct State
     s64 frame = 0;
     unsigned int* checksum = nullptr;
   } queued_save;
+  // GekkoNet's first save of a session (the state before its first frame) comes in the update that
+  // starts the session, before this machine runs anything (WaitForFrames' Starting phase); the
+  // first update of the Running phase saves it (Update's initial save). Bug report #594.
+  struct
+  {
+    bool pending = false;
+    unsigned int* checksum = nullptr;
+  } start_save;
   std::array<Input, MAX_PLAYERS> latched{};  // the inputs of the frame running now
   Input local_input{};
   // The local controller played the boot (LatchBootInput): the session starts with it plugged in.
@@ -4139,6 +4147,7 @@ void DestroyGekko()
     gekko_destroy(&s.gekko);
   s.gekko = nullptr;
   s.gekko_started = false;
+  s.start_save = {};
   s.handle_slot.fill(-1);
   s.slot_handle.fill(-1);
   s.local_handle = -1;
@@ -5489,6 +5498,17 @@ void Update(Core::System& system)
     }
     default:
       break;
+    }
+  }
+  // GekkoNet's first save, from the update that started the session (WaitForFrames): nothing ran
+  // since, so the machine is still in the state before the session's first frame.
+  if (s.start_save.pending)
+  {
+    s.start_save.pending = false;
+    if (!initial_save)
+    {
+      initial_save = true;
+      initial_checksum = s.start_save.checksum;
     }
   }
 
@@ -9062,7 +9082,30 @@ Wait WaitForFrames(Core::System& system)
       {
         gekko_network_poll(s.gekko);
         int count = 0;
-        gekko_update_session(s.gekko, &count);
+        GekkoGameEvent** events = gekko_update_session(s.gekko, &count);
+        // The update that starts the session also brings GekkoNet's first save: the state before
+        // the session's first frame, the one a rollback of that frame loads. It is kept for the
+        // first update of the Running phase. Dropped (as before), a misprediction of the first
+        // frame's input (a player's controller at rest is not all zero) found no state to go back
+        // to, "cannot load N frame(s) back (ring N)", and this machine ran on from the wrong one:
+        // a desync from frame 0 on, for the rest of the session (bug report #594: Brawl Minus
+        // rooms at 160 ms; #502).
+        for (int i = 0; i < count; ++i)
+        {
+          GekkoGameEvent& e = *events[i];
+          if (e.type == GekkoSaveEvent)
+          {
+            if (e.data.save.state_len)
+              *e.data.save.state_len = sizeof(u32);
+            s.start_save.pending = true;
+            s.start_save.checksum = e.data.save.checksum;
+          }
+          else
+          {
+            ERROR_LOG_FMT(BRAWLBACK, "machine: GekkoNet event {} before the session started",
+                          static_cast<int>(e.type));
+          }
+        }
         ProcessSessionEvents();
       }
       else if (StartBarrier())
