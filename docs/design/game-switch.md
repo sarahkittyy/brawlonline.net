@@ -338,6 +338,13 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   `snapshotMaker`: the AURORA_HIDDEN_WINDOW marker), each game the Dolphin makers do (§4.4) gets an EmissaryRecomp
   snapshot too, one at a time, while no game runs; none before EmissaryRecomp is installed, and none from a release
   whose window could not be hidden.
+- **Off Windows** (board card, 2026-12-11): a maker runs only when the release keeps snapshots on its platform
+  (releaseFeatures `switchSnapshots`: BRAWL_ONLINE_SWITCH_SNAPSHOTS, compiled into game_switch.cpp only where
+  ProgramIdentity names the program: Windows, desktop Linux since EmissaryRecomp PR #38, not macOS yet). Before, on
+  macOS each maker booted the game, was refused the snapshot at the menus and ran until the launcher ended it 2 minutes
+  later, every hour (RETRY_AFTER_FAILURE_MS), with Emissary.app's icon in the Dock. The recomp itself (recomp 9809b99)
+  now stops a maker at its menus when it can keep nothing, or after a failed save, and on macOS a hidden one is an
+  accessory app (SDL_HINT_MAC_BACKGROUND_APP + NSApplicationActivationPolicyAccessory): no Dock icon, never the focus.
 
 ### 4.8 The switch's banner (board card 1403, 2026-12-09)
 
