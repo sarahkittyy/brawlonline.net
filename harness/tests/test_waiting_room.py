@@ -394,6 +394,37 @@ def _x07_streams(g: Game) -> int:
     return len(re.findall(r"SDStreamOpen[^\n]*/strm/X07\.brstm", game_output(g.inst)))
 
 
+def _set_rule_alc(g: Game) -> int:
+    """The rules menu's AUTO L-CANCEL: the set rule's +0xB (GameGlobal+0x1C)."""
+    return g.c.read_mem(g.c.read_u32(g.c.read_u32(0x805A00E0) + 0x1C) + 0xB, 1)[0]
+
+
+def test_offline_rules_take_the_builds_auto_l_cancel(backend: OnlineBackend,
+                                                     dolphin: Callable[..., DolphinInstance],
+                                                     gpu_backend: str) -> None:
+    """Bug report #606 (2026-12-11): after the online modes, Cobalt's offline Versus and Training
+    played auto L-cancel off, where Cobalt's own offline boot plays it on. Its netplay codeset sets
+    the rules' defaults at boot with it off (NETPLAY.GCT's Default Settings Modifier, +0xB 0; its
+    offline RSBE01.GCT 1). The plugin puts the build's in once, when Dolphin writes the build's
+    LAYOUT autoLCancel (mm sends [1] for a build whose Unranked rules play it, Cobalt's; this
+    backend strips the mods' rules, so the test writes it as Dolphin does): on the main menu, on
+    the online CSS (the waiting room's rules) and back on the main menu after it."""
+    u = backend.create_user("alci", "ALCI")
+    g = _boot(dolphin, "wr-alc", backend, u, gpu_backend, "offline-alc", "record")
+    g.to_main_menu()
+    blk = ppom.find_block(g.c)
+    assert "autoLCancel" not in ppom.read_layout(g.c, blk)["set"]
+    assert ppom.write_layout(g.c, blk, {"autoLCancel": [1.0]}, seq=99)
+    _wait(lambda: _set_rule_alc(g) == 1, 5, "the build's auto L-cancel in the offline rules")
+    g.to_online_page()
+    g.to_css("unranked")
+    assert _set_rule_alc(g) == 1, "the online CSS plays the build's"
+    g.steps("hold B 90", "until muMenuMain 600", "wait 60", "tap B", "wait 60", "tap B", "wait 60")
+    g.shot("01-main-menu-after-online")
+    assert g.scene() == "muMenuMain", g.scene()
+    assert _set_rule_alc(g) == 1, "offline again: the build's"
+
+
 @pytest.mark.slow
 def test_waiting_room_song_ends_with_the_room(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                               gpu_backend: str) -> None:

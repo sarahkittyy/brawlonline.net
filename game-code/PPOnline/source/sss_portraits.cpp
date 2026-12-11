@@ -518,8 +518,10 @@ namespace SssPortraits {
                 s_texNo[side] = RANDOM_TEX;   // one picture, in the CSS file
                 continue;
             }
+            // (A mod's added characters have three digits: Cobalt's Lyn is 111, MenSelchrFaceB1110.brres
+            // with MenSelchrFaceB.1111..; bug #606.)
             int charNo = STOCK_FRAME(SELCH_TO_STOCK(GM_TO_SELCH(pv->charKind)));
-            if (charNo < 0 || charNo > 99) continue;
+            if (charNo < 0 || charNo > 999) continue;
             s_texNo[side] = (u16)(charNo * 10 + 1 + (pv->costume & PPOM::COSTUME_COLOUR));
             s_charNo[side] = (s16)charNo;
             requestPortrait(side, HEAP_FIGHTER3);

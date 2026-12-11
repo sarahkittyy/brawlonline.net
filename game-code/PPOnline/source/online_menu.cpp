@@ -1568,6 +1568,27 @@ namespace OnlineMenu {
         if (s_codeMenuDefaults <= 0) s_codeMenuDefaults = codeMenuLines(3);
     }
 
+    // Offline play in this boot starts with the build's auto L-cancel (bug #606, 2026-12-11). The
+    // netplay boot's codeset sets the rules' defaults at boot (P+'s "Default Settings Modifier",
+    // the set rule's first 16 bytes): Cobalt's offline codeset (RSBE01.GCT) has auto L-cancel on
+    // there (+0xB 1), its NETPLAY.GCT off, so Versus and Training after the online modes played it
+    // off, where Cobalt's own offline boot and its matches online play it on. Once, when Dolphin
+    // has written the build's LAYOUT autoLCancel (mm's, from the build's Unranked rules; only a
+    // build that plays it on has it): into the set rule, or into the saved one that comes back
+    // when the online modes are left (restoreRules), as the launcher boots straight into them.
+    // After that the rules menu's value is the player's.
+    static bool s_bootAutoLCancel = false;
+    static void bootAutoLCancel()
+    {
+        if (s_bootAutoLCancel || !(PPOM::g_block.layout.set & PPOM::LAYOUT_AUTO_L_CANCEL)) return;
+        u8* r = setRule();
+        if (!r) return;
+        s_bootAutoLCancel = true;
+        if (!g_autoLCancelDefault) return;
+        if (s.haveSavedRules) s.savedRule[0xB] = 1;
+        else r[0xB] = 1;
+    }
+
     static void saveRules()
     {
         u8* r = setRule();
@@ -5289,6 +5310,7 @@ namespace OnlineMenu {
         }
         OnlineMatch::offMatch();
         readCodeMenuDefaults();
+        bootAutoLCancel();
         bool sceneChanged = strcmp(scene, s.lastScene) != 0;
         if (sceneChanged) {
             strncpy(s.lastScene, scene, sizeof(s.lastScene) - 1);
