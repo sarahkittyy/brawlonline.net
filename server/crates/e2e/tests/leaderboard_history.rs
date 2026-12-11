@@ -620,10 +620,10 @@ async fn match_history_and_unrated_reports() {
     let (pa, pb) = (player(r2, a), player(r2, b));
     assert_eq!((pa["wins"].as_u64(), pb["wins"].as_u64()), (Some(0), Some(0)));
     assert!(close(pa["ratingBefore"].as_f64().unwrap(), rating_a));
-    let want = updated(rating_a, 1, rating_b, 1.0) - rating_a;
+    let want = updated(rating_a, 1.0, rating_b, 1.0) - rating_a;
     assert!(close(pa["ratingChange"].as_f64().unwrap(), want), "{pa}");
     assert!(close(pb["ratingBefore"].as_f64().unwrap(), rating_b));
-    let want = updated(rating_b, 1, rating_a, 0.0) - rating_b;
+    let want = updated(rating_b, 1.0, rating_a, 0.0) - rating_b;
     assert!(close(pb["ratingChange"].as_f64().unwrap(), want), "{pb}");
 
     let r3 = item(&all, &m3);

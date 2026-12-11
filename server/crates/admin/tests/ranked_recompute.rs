@@ -21,7 +21,7 @@ async fn run(url: &str, args: &[&str]) -> (bool, String) {
 async fn rated_set(pool: &sqlx::PgPool, n: i32, a: Uuid, b: Uuid, ra: f64, rb: f64) -> (f64, f64) {
     let id = format!("mode.ranked-recompute-{n}");
     common::db::insert_match(pool, &id, 0, &[a, b], a, &[], "other", None).await.unwrap();
-    let (na, nb) = (common::ranked::updated(ra, n as u32, rb, 1.0), common::ranked::updated(rb, n as u32, ra, 0.0));
+    let (na, nb) = (common::ranked::updated(ra, f64::from(n), rb, 1.0), common::ranked::updated(rb, f64::from(n), ra, 0.0));
     for (me, opp, before, after, opp_r, score) in [(a, b, ra, na, rb, 1.0), (b, a, rb, nb, ra, 0.0)] {
         sqlx::query(
             "INSERT INTO rating_events (uid, match_id, opponent, score, rating_before, rating_after,

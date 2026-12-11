@@ -7,10 +7,14 @@
 //! set (`ratingUpdateCount` counts sets). Each player uses their own K, as in FIDE's Elo, so a
 //! new player's big swings do not move their established opponent by the same amount.
 //!
-//! K starts high and falls linearly over the first [`PROVISIONAL_SETS`] sets to [`K_MIN`]:
-//! a new player leaves [`DEFAULT_RATING`] within a handful of sets (a player who wins their first
-//! ten even sets climbs about 620 points, one who loses them all drops as much), and after that a
-//! set moves an even pairing by ±16, as in classic Elo.
+//! K starts high and falls linearly to [`K_MIN`] over the first [`PROVISIONAL_SETS`] sets' worth of
+//! evidence: a new player leaves [`DEFAULT_RATING`] within a handful of sets (a player who wins their
+//! first ten even sets climbs about 620 points, one who loses them all drops as much), and after
+//! that a set moves an even pairing by ±16, as in classic Elo. A set counts toward that by how
+//! much it can tell ([`set_weight`]): an even one counts 1, a lopsided one less (down to
+//! [`SET_WEIGHT_MIN`]), so a strong new player who meets weak opponents first keeps the high K until
+//! they meet their level, the way Glicko's uncertainty shrinks only with informative results. Until
+//! 2026-12-11 every set counted 1; those sets keep that rule ([`StoredChange::settled_before`]).
 //!
 //! The numbers sit on Slippi's ranked range (design 4.2): Slippi's ratings run from a few hundred
 //! to about 2,500-2,800 at the top, with the middle around 1,400 (Silver 3 / Gold 1). A rating
@@ -52,13 +56,34 @@ pub const MAX_GAME_INDEX: u32 = 9;
 /// sets: the two players play game after game until one leaves.
 pub const MAX_SESSION_GAME_INDEX: u32 = 999;
 
-/// K for a player who has played `sets_played` rated sets before this one.
-pub fn k_factor(sets_played: u32) -> f64 {
-    if sets_played >= PROVISIONAL_SETS {
+/// K for a player whose rated sets so far add up to `settled` sets' worth of evidence (each counts
+/// its [`set_weight`]).
+pub fn k_for(settled: f64) -> f64 {
+    let full = f64::from(PROVISIONAL_SETS);
+    if settled >= full {
         return K_MIN;
     }
-    let left = f64::from(PROVISIONAL_SETS - sets_played) / f64::from(PROVISIONAL_SETS);
+    let left = (full - settled.max(0.0)) / full;
     K_MIN + (K_START - K_MIN) * left
+}
+
+/// K under the rule before 2026-12-11, when every set counted 1: for a player who has played
+/// `sets_played` rated sets before this one.
+pub fn k_factor(sets_played: u32) -> f64 {
+    k_for(f64::from(sets_played))
+}
+
+/// The least a set counts toward settling a player's K ([`set_weight`]), so K still reaches
+/// [`K_MIN`] within `PROVISIONAL_SETS / SET_WEIGHT_MIN` sets however lopsided they are.
+pub const SET_WEIGHT_MIN: f64 = 0.25;
+
+/// How much a set between players rated `own` and `opponent` (before it) counts toward settling
+/// `own`'s K: `4 * E * (1 - E)`, the share of an even set's information (Fisher's, as Glicko's
+/// `1/d^2` measures it) that a set at expected score `E` carries, at least [`SET_WEIGHT_MIN`].
+/// An even set counts 1, a 200-point gap about 0.73, a 400-point gap about 0.33.
+pub fn set_weight(own: f64, opponent: f64) -> f64 {
+    let e = expected(own, opponent);
+    (4.0 * e * (1.0 - e)).clamp(SET_WEIGHT_MIN, 1.0)
 }
 
 /// The expected score of a player rated `own` against one rated `opponent` (0..1).
@@ -70,9 +95,10 @@ pub fn expected(own: f64, opponent: f64) -> f64 {
 /// least this much, even against a far weaker or far stronger opponent.
 pub const MIN_CHANGE: f64 = 1.0;
 
-/// The rating after one set: `score` 1.0 for a win, 0.0 for a loss.
-pub fn updated(own: f64, sets_played: u32, opponent: f64, score: f64) -> f64 {
-    let change = k_factor(sets_played) * (score - expected(own, opponent));
+/// The rating after one set: `score` 1.0 for a win, 0.0 for a loss; `settled` is the player's
+/// [`Standing::settled`] before it.
+pub fn updated(own: f64, settled: f64, opponent: f64, score: f64) -> f64 {
+    let change = k_for(settled) * (score - expected(own, opponent));
     own + if score > 0.5 { change.max(MIN_CHANGE) } else { change.min(-MIN_CHANGE) }
 }
 
@@ -81,13 +107,13 @@ pub fn updated(own: f64, sets_played: u32, opponent: f64, score: f64) -> f64 {
 /// than a point; [`rerate`] replays them that way.
 pub const MIN_CHANGE_SINCE_UNIX: i64 = 1_792_131_339;
 
-/// [`updated`] under the rules of a set settled at `at`: without [`MIN_CHANGE`] before
-/// [`MIN_CHANGE_SINCE_UNIX`].
+/// [`updated`] under the rules of a set settled at `at` before 2026-12-11 (every set counted 1, so
+/// K follows `sets_played`): without [`MIN_CHANGE`] before [`MIN_CHANGE_SINCE_UNIX`].
 pub fn updated_at(own: f64, sets_played: u32, opponent: f64, score: f64, at: DateTime<Utc>) -> f64 {
     if at.timestamp() < MIN_CHANGE_SINCE_UNIX {
         return own + k_factor(sets_played) * (score - expected(own, opponent));
     }
-    updated(own, sets_played, opponent, score)
+    updated(own, f64::from(sets_played), opponent, score)
 }
 
 /// One stored rating change (a `rating_events` row) as [`rerate`] reads it.
@@ -104,6 +130,9 @@ pub struct StoredChange {
     pub k: f64,
     pub sets_before: u32,
     pub at: DateTime<Utc>,
+    /// The player's [`Standing::settled`] before the set (`rating_events.settled_before`), or `None`
+    /// for a set rated before 2026-12-11, when every set counted 1 and K followed `sets_before`.
+    pub settled_before: Option<f64>,
 }
 
 /// What [`rerate`] computes for one rating change.
@@ -115,6 +144,8 @@ pub struct RecomputedChange {
     pub opponent_rating: f64,
     pub k: f64,
     pub sets_before: u32,
+    /// `None` for a set under the rule before 2026-12-11, as stored.
+    pub settled_before: Option<f64>,
 }
 
 impl RecomputedChange {
@@ -125,6 +156,7 @@ impl RecomputedChange {
             && self.opponent_rating == s.opponent_rating
             && self.k == s.k
             && self.sets_before == s.sets_before
+            && self.settled_before == s.settled_before
     }
 }
 
@@ -138,13 +170,21 @@ impl RecomputedChange {
 /// game, settled before 2026-10-23 when such a set rated only the leaver) stands at the stored opponent rating until a change of theirs is replayed. Both changes of
 /// a set use the ratings from before the set, as `settle` does.
 ///
-/// Returns every change of `window` not in `removed`, in order, and each player's rating and
-/// rated-set count after the window. With `removed` empty it reproduces the stored rows exactly
-/// when the history follows today's rules ([`updated_at`]), which callers check first.
+/// Each set is replayed under the rule it was rated by: one with a stored `settled_before` by
+/// [`updated`] and [`set_weight`], one without by [`updated_at`] (it counts 1 toward settling).
+///
+/// Returns every change of `window` not in `removed`, in order, and each player's rating, rated-set
+/// count and settled sets after the window. With `removed` empty it reproduces the stored rows
+/// exactly when the history follows those rules, which callers check first.
 pub fn rerate(window: &[StoredChange], removed: &[i64]) -> (Vec<RecomputedChange>, HashMap<Uuid, Standing>) {
+    let start = |s: &StoredChange| Standing {
+        rating: s.rating_before,
+        sets_played: s.sets_before,
+        settled: s.settled_before.unwrap_or(f64::from(s.sets_before)),
+    };
     let mut state: HashMap<Uuid, Standing> = HashMap::new();
     for s in window.iter().filter(|s| removed.contains(&s.id)) {
-        state.insert(s.uid, Standing { rating: s.rating_before, sets_played: s.sets_before });
+        state.insert(s.uid, start(s));
     }
     let mut out = Vec::with_capacity(window.len());
     let mut i = 0;
@@ -155,7 +195,7 @@ pub fn rerate(window: &[StoredChange], removed: &[i64]) -> (Vec<RecomputedChange
         }
         let group: Vec<&StoredChange> = window[i..j].iter().filter(|s| !removed.contains(&s.id)).collect();
         for s in &group {
-            state.entry(s.uid).or_insert(Standing { rating: s.rating_before, sets_played: s.sets_before });
+            state.entry(s.uid).or_insert(start(s));
         }
         let before: HashMap<Uuid, Standing> = group
             .iter()
@@ -166,16 +206,30 @@ pub fn rerate(window: &[StoredChange], removed: &[i64]) -> (Vec<RecomputedChange
         for s in group {
             let me = before[&s.uid];
             let opponent = s.opponent.and_then(|o| before.get(&o)).map(|o| o.rating).unwrap_or(s.opponent_rating);
-            let after = updated_at(me.rating, me.sets_played, opponent, s.score, s.at);
+            let (after, k, settled_before, settled) = match s.settled_before {
+                Some(_) => (
+                    updated(me.rating, me.settled, opponent, s.score),
+                    k_for(me.settled),
+                    Some(me.settled),
+                    me.settled + set_weight(me.rating, opponent),
+                ),
+                None => (
+                    updated_at(me.rating, me.sets_played, opponent, s.score, s.at),
+                    k_factor(me.sets_played),
+                    None,
+                    me.settled + 1.0,
+                ),
+            };
             out.push(RecomputedChange {
                 id: s.id,
                 rating_before: me.rating,
                 rating_after: after,
                 opponent_rating: opponent,
-                k: k_factor(me.sets_played),
+                k,
                 sets_before: me.sets_played,
+                settled_before,
             });
-            state.insert(s.uid, Standing { rating: after, sets_played: me.sets_played + 1 });
+            state.insert(s.uid, Standing { rating: after, sets_played: me.sets_played + 1, settled });
         }
         i = j;
     }
@@ -774,16 +828,19 @@ pub fn count_wins(players: &[Uuid], games: &[GameReport]) -> Vec<u32> {
     wins
 }
 
-/// A player's rating row: the rating and the rated sets so far.
+/// A player's rating row: the rating, the rated sets so far, and how many sets' worth of evidence
+/// they add up to ([`set_weight`] each; `ratings.settled`, NULL there for a player whose every set
+/// was rated before 2026-12-11, when each counted 1: then it is `sets_played`). K follows `settled`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Standing {
     pub rating: f64,
     pub sets_played: u32,
+    pub settled: f64,
 }
 
 impl Default for Standing {
     fn default() -> Self {
-        Standing { rating: DEFAULT_RATING, sets_played: 0 }
+        Standing { rating: DEFAULT_RATING, sets_played: 0, settled: 0.0 }
     }
 }
 
@@ -1041,6 +1098,45 @@ mod tests {
         for n in 0..PROVISIONAL_SETS {
             assert!(k_factor(n) > k_factor(n + 1));
         }
+        // k_factor is k_for of a whole number of sets, to the bit (old sets replay exactly).
+        for n in 0..20 {
+            assert_eq!(k_factor(n).to_bits(), k_for(f64::from(n)).to_bits());
+        }
+        assert!(close(k_for(2.5), K_START - (K_START - K_MIN) * 0.25));
+    }
+
+    #[test]
+    fn a_set_counts_toward_settling_by_how_much_it_can_tell() {
+        assert!(close(set_weight(1400.0, 1400.0), 1.0));
+        assert!(close(set_weight(1400.0, 1600.0), set_weight(1600.0, 1400.0)));
+        assert!((0.72..0.74).contains(&set_weight(1400.0, 1200.0)), "{}", set_weight(1400.0, 1200.0));
+        assert!((0.32..0.34).contains(&set_weight(1400.0, 1000.0)), "{}", set_weight(1400.0, 1000.0));
+        assert!(close(set_weight(2400.0, 1000.0), SET_WEIGHT_MIN));
+    }
+
+    /// Five wins over far weaker opponents leave a new player's K higher than five even ones do,
+    /// so the next even sets still move them far.
+    #[test]
+    fn lopsided_first_sets_keep_k_high() {
+        let play = |opponent_of: &dyn Fn(f64) -> f64| {
+            let mut me = Standing::default();
+            for _ in 0..5 {
+                let opponent = opponent_of(me.rating);
+                let after = updated(me.rating, me.settled, opponent, 1.0);
+                me = Standing {
+                    rating: after,
+                    sets_played: me.sets_played + 1,
+                    settled: me.settled + set_weight(me.rating, opponent),
+                };
+            }
+            me
+        };
+        // Silvers every time, or opponents at the player's own rating.
+        let (weak, even) = (play(&|_| 1200.0), play(&|own| own));
+        assert!(weak.settled < 3.0 && close(even.settled, 5.0), "{weak:?} {even:?}");
+        assert!(k_for(weak.settled) > k_for(even.settled) + 30.0);
+        // Under the old rule both would be at k_factor(5).
+        assert!(k_for(weak.settled) > k_factor(5) + 30.0);
     }
 
     #[test]
@@ -1050,17 +1146,17 @@ mod tests {
         assert!(close(expected(1800.0, 1400.0), 10.0 / 11.0));
         assert!(close(expected(1400.0, 1800.0) + expected(1800.0, 1400.0), 1.0));
         // Established, even pairing: ±16.
-        assert!(close(updated(1500.0, 50, 1500.0, 1.0), 1516.0));
-        assert!(close(updated(1500.0, 50, 1500.0, 0.0), 1484.0));
+        assert!(close(updated(1500.0, 50.0, 1500.0, 1.0), 1516.0));
+        assert!(close(updated(1500.0, 50.0, 1500.0, 0.0), 1484.0));
         // A first set moves 100 either way against an even opponent.
-        assert!(close(updated(DEFAULT_RATING, 0, DEFAULT_RATING, 1.0), DEFAULT_RATING + 100.0));
+        assert!(close(updated(DEFAULT_RATING, 0.0, DEFAULT_RATING, 1.0), DEFAULT_RATING + 100.0));
         // Beating a much weaker player is worth little; losing to them costs a lot.
-        assert!(updated(2000.0, 50, 1400.0, 1.0) - 2000.0 < 2.0);
-        assert!(2000.0 - updated(2000.0, 50, 1400.0, 0.0) > 31.0);
+        assert!(updated(2000.0, 50.0, 1400.0, 1.0) - 2000.0 < 2.0);
+        assert!(2000.0 - updated(2000.0, 50.0, 1400.0, 0.0) > 31.0);
         // But never less than 1 either way.
-        assert!(close(updated(2000.0, 50, 1400.0, 1.0), 2000.0 + MIN_CHANGE));
-        assert!(close(updated(1400.0, 50, 2000.0, 0.0), 1400.0 - MIN_CHANGE));
-        assert!(close(updated(3000.0, 50, 100.0, 1.0), 3000.0 + MIN_CHANGE));
+        assert!(close(updated(2000.0, 50.0, 1400.0, 1.0), 2000.0 + MIN_CHANGE));
+        assert!(close(updated(1400.0, 50.0, 2000.0, 0.0), 1400.0 - MIN_CHANGE));
+        assert!(close(updated(3000.0, 50.0, 100.0, 1.0), 3000.0 + MIN_CHANGE));
     }
 
     /// A new player leaves the default fast: ten straight wins (or losses) against opponents at
@@ -1069,8 +1165,8 @@ mod tests {
     fn placement_sets_move_new_players_far() {
         let (mut up, mut down) = (DEFAULT_RATING, DEFAULT_RATING);
         for n in 0..PROVISIONAL_SETS {
-            up = updated(up, n, up, 1.0);
-            down = updated(down, n, down, 0.0);
+            up = updated(up, f64::from(n), up, 1.0);
+            down = updated(down, f64::from(n), down, 0.0);
         }
         assert!((600.0..640.0).contains(&(up - DEFAULT_RATING)), "{up}");
         assert!((600.0..640.0).contains(&(DEFAULT_RATING - down)), "{down}");
@@ -1850,8 +1946,10 @@ mod tests {
     /// time.
     type PlayedSet<'a> = (&'a str, Vec<(Uuid, Uuid, f64)>, DateTime<Utc>);
 
-    /// Plays `sets` as `settle` stores them.
-    fn settled(sets: &[PlayedSet]) -> Vec<StoredChange> {
+    /// Plays `sets` as `settle` stores them: under the rule before 2026-12-11 (every set counts 1)
+    /// before `weighted_from`, from then on with [`set_weight`]. Also returns each player's final
+    /// standing.
+    fn settled(sets: &[PlayedSet], weighted_from: DateTime<Utc>) -> (Vec<StoredChange>, HashMap<Uuid, Standing>) {
         let mut st: HashMap<Uuid, Standing> = HashMap::new();
         let mut out = vec![];
         for (m, rated, at) in sets {
@@ -1859,7 +1957,20 @@ mod tests {
             for &(me, opp, score) in rated {
                 let (s, o) =
                     (before.get(&me).copied().unwrap_or_default(), before.get(&opp).copied().unwrap_or_default());
-                let after = updated_at(s.rating, s.sets_played, o.rating, score, *at);
+                let weighted = *at >= weighted_from;
+                let (after, k, settled) = if weighted {
+                    (
+                        updated(s.rating, s.settled, o.rating, score),
+                        k_for(s.settled),
+                        s.settled + set_weight(s.rating, o.rating),
+                    )
+                } else {
+                    (
+                        updated_at(s.rating, s.sets_played, o.rating, score, *at),
+                        k_factor(s.sets_played),
+                        s.settled + 1.0,
+                    )
+                };
                 out.push(StoredChange {
                     id: out.len() as i64 + 1,
                     uid: me,
@@ -1869,14 +1980,15 @@ mod tests {
                     rating_before: s.rating,
                     rating_after: after,
                     opponent_rating: o.rating,
-                    k: k_factor(s.sets_played),
+                    k,
                     sets_before: s.sets_played,
                     at: *at,
+                    settled_before: weighted.then_some(s.settled),
                 });
-                st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1 });
+                st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1, settled });
             }
         }
-        out
+        (out, st)
     }
 
     #[test]
@@ -1896,9 +2008,16 @@ mod tests {
         // The set to void: b abandons before any game, only b is rated (as until 2026-10-23).
         sets.push(("void", vec![(b, a, 0.0)], t(-40)));
         sets.push(win("bc", b, c, t(-30)));
+        // From t(0) on, sets count by set_weight (2026-12-11), so voiding the set before it
+        // changes how far the later ones settled b.
         sets.push(win("ac", a, c, t(10)));
         sets.push(win("ba", b, a, t(20)));
-        let history = settled(&sets);
+        sets.push(win("cb", c, b, t(30)));
+        sets.push(win("bc2", b, c, t(40)));
+        let (history, _) = settled(&sets, t(0));
+        assert!(
+            history.iter().any(|s| s.settled_before.is_some()) && history.iter().any(|s| s.settled_before.is_none())
+        );
         assert!(history.iter().any(|s| s.at < t(0) && (s.rating_after - s.rating_before).abs() < MIN_CHANGE));
 
         let (same, finals) = rerate(&history, &[]);
@@ -1911,21 +2030,20 @@ mod tests {
         let void_id = history[start].id;
         let (rerated, finals) = rerate(&history[start..], &[void_id]);
         let without: Vec<_> = sets.iter().filter(|s| s.0 != "void").cloned().collect();
-        let expected = settled(&without);
+        let (expected, standings) = settled(&without, t(0));
         let expected_later: Vec<&StoredChange> = expected.iter().skip(start).collect();
         assert_eq!(rerated.len(), expected_later.len());
         for (r, e) in rerated.iter().zip(expected_later) {
             assert_eq!(
-                (r.rating_before, r.rating_after, r.opponent_rating, r.k, r.sets_before),
-                (e.rating_before, e.rating_after, e.opponent_rating, e.k, e.sets_before)
+                (r.rating_before, r.rating_after, r.opponent_rating, r.k, r.sets_before, r.settled_before),
+                (e.rating_before, e.rating_after, e.opponent_rating, e.k, e.sets_before, e.settled_before)
             );
         }
-        let last = |u: Uuid| expected.iter().rev().find(|s| s.uid == u).unwrap();
         for u in [a, b, c] {
-            assert_eq!(finals[&u], Standing { rating: last(u).rating_after, sets_played: last(u).sets_before + 1 });
+            assert_eq!(finals[&u], standings[&u]);
         }
         // b played one rated set fewer.
-        assert_eq!(finals[&b].sets_played, 3);
+        assert_eq!(finals[&b].sets_played, 5);
     }
 
     #[test]

@@ -23,8 +23,9 @@ async fn run(url: &str, args: &[&str]) -> (bool, String) {
 /// One set: its id, its status, and its rated players as (uid, opponent, score).
 type Set = (&'static str, &'static str, Vec<(Uuid, Uuid, f64)>);
 
-/// Rates `sets` in order as accounts' settle does, into `st`; with `pool`, stores them too (a set
-/// a second apart, `ratings` rows at the end). Returns each rated player's standing.
+/// Rates `sets` in order as accounts' settle does (K by settled sets, `common::ranked::set_weight`),
+/// into `st`; with `pool`, stores them too (a set a second apart, `ratings` rows at the end). Returns
+/// each rated player's standing.
 async fn play(pool: Option<&PgPool>, sets: &[Set]) -> HashMap<Uuid, Standing> {
     let mut st: HashMap<Uuid, Standing> = HashMap::new();
     let mut wl: HashMap<Uuid, (i32, i32)> = HashMap::new();
@@ -42,12 +43,12 @@ async fn play(pool: Option<&PgPool>, sets: &[Set]) -> HashMap<Uuid, Standing> {
         }
         for &(me, opp, score) in rated {
             let (s, o) = (before.get(&me).copied().unwrap_or_default(), before.get(&opp).copied().unwrap_or_default());
-            let after = common::ranked::updated(s.rating, s.sets_played, o.rating, score);
+            let after = common::ranked::updated(s.rating, s.settled, o.rating, score);
             if let Some(pool) = pool {
                 sqlx::query(
                     "INSERT INTO rating_events (uid, match_id, opponent, score, rating_before, rating_after,
-                                                opponent_rating, k, sets_before, created_at)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10))",
+                                                opponent_rating, k, sets_before, created_at, settled_before)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10), $11)",
                 )
                 .bind(me)
                 .bind(id)
@@ -56,14 +57,16 @@ async fn play(pool: Option<&PgPool>, sets: &[Set]) -> HashMap<Uuid, Standing> {
                 .bind(s.rating)
                 .bind(after)
                 .bind(o.rating)
-                .bind(common::ranked::k_factor(s.sets_played))
+                .bind(common::ranked::k_for(s.settled))
                 .bind(s.sets_played as i32)
                 .bind(n as f64)
+                .bind(s.settled)
                 .execute(pool)
                 .await
                 .unwrap();
             }
-            st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1 });
+            let settled = s.settled + common::ranked::set_weight(s.rating, o.rating);
+            st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1, settled });
             let e = wl.entry(me).or_default();
             if score > 0.5 {
                 e.0 += 1;
@@ -74,15 +77,18 @@ async fn play(pool: Option<&PgPool>, sets: &[Set]) -> HashMap<Uuid, Standing> {
     }
     if let Some(pool) = pool {
         for (uid, s) in &st {
-            sqlx::query("INSERT INTO ratings (uid, rating, sets_played, wins, losses) VALUES ($1, $2, $3, $4, $5)")
-                .bind(uid)
-                .bind(s.rating)
-                .bind(s.sets_played as i32)
-                .bind(wl[uid].0)
-                .bind(wl[uid].1)
-                .execute(pool)
-                .await
-                .unwrap();
+            sqlx::query(
+                "INSERT INTO ratings (uid, rating, sets_played, wins, losses, settled) VALUES ($1, $2, $3, $4, $5, $6)",
+            )
+            .bind(uid)
+            .bind(s.rating)
+            .bind(s.sets_played as i32)
+            .bind(wl[uid].0)
+            .bind(wl[uid].1)
+            .bind(s.settled)
+            .execute(pool)
+            .await
+            .unwrap();
         }
     }
     st

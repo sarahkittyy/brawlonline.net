@@ -228,21 +228,33 @@ pub async fn void_ranked_set(
     );
 
     #[allow(clippy::type_complexity)]
-    let rows: Vec<(i64, Uuid, String, Option<Uuid>, f64, f64, f64, f64, f64, i32, chrono::DateTime<chrono::Utc>)> =
-        sqlx::query_as(
-            "SELECT id, uid, match_id, opponent, score, rating_before, rating_after, opponent_rating, k,
-                    sets_before, created_at
-               FROM rating_events
-              WHERE created_at >= (SELECT min(created_at) FROM rating_events WHERE match_id = $1) AND game = $2
-              ORDER BY created_at, id",
-        )
-        .bind(match_id)
-        .bind(&game)
-        .fetch_all(&mut *tx)
-        .await?;
+    let rows: Vec<(
+        i64,
+        Uuid,
+        String,
+        Option<Uuid>,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        i32,
+        chrono::DateTime<chrono::Utc>,
+        Option<f64>,
+    )> = sqlx::query_as(
+        "SELECT id, uid, match_id, opponent, score, rating_before, rating_after, opponent_rating, k,
+                sets_before, created_at, settled_before
+           FROM rating_events
+          WHERE created_at >= (SELECT min(created_at) FROM rating_events WHERE match_id = $1) AND game = $2
+          ORDER BY created_at, id",
+    )
+    .bind(match_id)
+    .bind(&game)
+    .fetch_all(&mut *tx)
+    .await?;
     let window: Vec<StoredChange> = rows
         .into_iter()
-        .map(|(id, uid, match_id, opponent, score, rating_before, rating_after, opponent_rating, k, n, at)| {
+        .map(|(id, uid, match_id, opponent, score, rating_before, rating_after, opponent_rating, k, n, at, settled)| {
             StoredChange {
                 id,
                 uid,
@@ -255,6 +267,7 @@ pub async fn void_ranked_set(
                 k,
                 sets_before: n.max(0) as u32,
                 at,
+                settled_before: settled,
             }
         })
         .collect();
@@ -262,7 +275,7 @@ pub async fn void_ranked_set(
     anyhow::ensure!(!own.is_empty(), "{match_id} changed nobody's rating");
 
     // The stored history must be what replaying it gives, and end where `ratings` stands.
-    let (same, _) = rerate(&window, &[]);
+    let (same, same_finals) = rerate(&window, &[]);
     if let Some((r, s)) = same.iter().zip(&window).find(|(r, s)| !r.matches(s)) {
         anyhow::bail!(
             "replaying the rating history does not reproduce rating_events row {} ({} in {}): stored \
@@ -288,18 +301,20 @@ pub async fn void_ranked_set(
         last.insert(s.uid, s);
     }
     let uids: Vec<Uuid> = last.keys().copied().collect();
-    let stored: Vec<(Uuid, f64, i32)> =
-        sqlx::query_as("SELECT uid, rating, sets_played FROM ratings WHERE uid = ANY($1) AND game = $2")
-            .bind(&uids)
-            .bind(&game)
-            .fetch_all(&mut *tx)
-            .await?;
-    for (uid, rating, n) in &stored {
+    let stored: Vec<(Uuid, f64, i32, f64)> = sqlx::query_as(
+        "SELECT uid, rating, sets_played, COALESCE(settled, sets_played) FROM ratings WHERE uid = ANY($1) AND game = $2",
+    )
+    .bind(&uids)
+    .bind(&game)
+    .fetch_all(&mut *tx)
+    .await?;
+    for (uid, rating, n, settled) in &stored {
         let s = last[uid];
+        let replayed = same_finals[uid].settled;
         anyhow::ensure!(
-            *rating == s.rating_after && *n == s.sets_before as i32 + 1,
-            "ratings row of {uid} ({rating}, {n} sets) is not where its last rating change left it \
-             ({}, {} sets); nothing was changed",
+            *rating == s.rating_after && *n == s.sets_before as i32 + 1 && *settled == replayed,
+            "ratings row of {uid} ({rating}, {n} sets, settled {settled}) is not where its last rating change \
+             left it ({}, {} sets, settled {replayed}); nothing was changed",
             s.rating_after,
             s.sets_before + 1
         );
@@ -311,9 +326,10 @@ pub async fn void_ranked_set(
     let changed: Vec<_> = rerated.iter().filter(|r| !r.matches(by_id[&r.id])).collect();
     sqlx::query(
         "UPDATE rating_events e
-            SET rating_before = v.rb, rating_after = v.ra, opponent_rating = v.o, k = v.k, sets_before = v.n
-           FROM unnest($1::bigint[], $2::float8[], $3::float8[], $4::float8[], $5::float8[], $6::int[])
-                AS v(id, rb, ra, o, k, n)
+            SET rating_before = v.rb, rating_after = v.ra, opponent_rating = v.o, k = v.k, sets_before = v.n,
+                settled_before = v.s
+           FROM unnest($1::bigint[], $2::float8[], $3::float8[], $4::float8[], $5::float8[], $6::int[], $7::float8[])
+                AS v(id, rb, ra, o, k, n, s)
           WHERE e.id = v.id",
     )
     .bind(changed.iter().map(|r| r.id).collect::<Vec<_>>())
@@ -322,6 +338,7 @@ pub async fn void_ranked_set(
     .bind(changed.iter().map(|r| r.opponent_rating).collect::<Vec<_>>())
     .bind(changed.iter().map(|r| r.k).collect::<Vec<_>>())
     .bind(changed.iter().map(|r| r.sets_before as i32).collect::<Vec<_>>())
+    .bind(changed.iter().map(|r| r.settled_before).collect::<Vec<_>>())
     .execute(&mut *tx)
     .await?;
 
@@ -333,7 +350,7 @@ pub async fn void_ranked_set(
         let (before, after) = (last[uid].rating_after, finals[uid]);
         let s = score.get(uid);
         sqlx::query(
-            "UPDATE ratings SET rating = $2, sets_played = $3, wins = wins - $4, losses = losses - $5
+            "UPDATE ratings SET rating = $2, sets_played = $3, wins = wins - $4, losses = losses - $5, settled = $7
               WHERE uid = $1 AND game = $6",
         )
         .bind(uid)
@@ -342,6 +359,7 @@ pub async fn void_ranked_set(
         .bind(i32::from(s.is_some_and(|&s| s > 0.5)))
         .bind(i32::from(s.is_some_and(|&s| s < 0.5)))
         .bind(&game)
+        .bind(after.settled)
         .execute(&mut *tx)
         .await?;
         if after.rating != before {
@@ -367,6 +385,7 @@ pub async fn void_ranked_set(
         serde_json::json!({
             "rating_before": s.rating_before, "rating_after": s.rating_after,
             "opponent_rating": s.opponent_rating, "sets_before": s.sets_before,
+            "settled_before": s.settled_before,
         })
     };
     let detail = serde_json::json!({
@@ -384,6 +403,7 @@ pub async fn void_ranked_set(
             "after": {
                 "rating_before": r.rating_before, "rating_after": r.rating_after,
                 "opponent_rating": r.opponent_rating, "sets_before": r.sets_before,
+                "settled_before": r.settled_before,
             },
         })).collect::<Vec<_>>(),
         "ratings": moved.iter().map(|(u, b, a)| (u.to_string(), serde_json::json!([b, a])))

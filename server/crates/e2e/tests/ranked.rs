@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use common::ranked::{k_factor, updated, DEFAULT_RATING};
+use common::ranked::{k_factor, set_weight, updated, DEFAULT_RATING};
 use e2e::{creds, Stack, StackOptions, UserJson};
 use mm::engine::EngineConfig;
 use mm::ruleset::Rulesets;
@@ -207,8 +207,23 @@ async fn abandoning_disagreeing_and_bad_reports() {
     let (_, s) = leave(&stack, b, &id, "left").await;
     assert_eq!(s["status"], "ABANDONED");
     let ra = result(&stack, a, &id).await;
-    let want = updated(DEFAULT_RATING - 100.0, 1, DEFAULT_RATING + 100.0, 1.0);
+    // The first set was even, so it counted 1 toward settling K; this one, 200 apart, counts less.
+    let first = set_weight(DEFAULT_RATING, DEFAULT_RATING);
+    assert!(close(first, 1.0));
+    let want = updated(DEFAULT_RATING - 100.0, first, DEFAULT_RATING + 100.0, 1.0);
     assert!(close(ra["rating"]["after"].as_f64().unwrap(), want), "{ra}");
+    let (settled, settled_before): (f64, Option<f64>) = sqlx::query_as(
+        "SELECT r.settled, e.settled_before FROM ratings r JOIN rating_events e ON e.uid = r.uid AND e.match_id = $2
+          WHERE r.uid = $1::uuid",
+    )
+    .bind(&a.uid)
+    .bind(&id)
+    .fetch_one(&stack.pool)
+    .await
+    .unwrap();
+    assert_eq!(settled_before, Some(first));
+    let second = set_weight(DEFAULT_RATING - 100.0, DEFAULT_RATING + 100.0);
+    assert!(second < 0.8 && close(settled, first + second), "{settled}");
 
     // Leaving before the stage select with no game played (the search cancelled as the match was
     // made, bug report #37): nobody rated, at once; the opponent's later report changes nothing.
