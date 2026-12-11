@@ -144,6 +144,12 @@ describe("disc info", () => {
     expect(defaultController({ gameId: "SMNE01", platform: "wii" })).toBe("wiimote");
     expect(defaultController({ gameId: "RSBE01", platform: "wii" })).toBe("gc");
     expect(defaultController({ gameId: "GALE01", platform: "gamecube" })).toBe("gc");
+    // Virtual Console WADs: a GameCube controller (Nintendo 64, SNES); WiiWare a Wii Remote.
+    expect(defaultController({ gameId: "NALE01", platform: "wii", titleId: "000100014e414c45" })).toBe("gc");
+    expect(defaultController({ gameId: "JAAE01", platform: "wii", titleId: "000100014a414145" })).toBe("gc");
+    expect(defaultController({ gameId: "WPPE01", platform: "wii", titleId: "0001000157505045" })).toBe("wiimote");
+    // A disc whose ID starts with a Virtual Console letter is still a Wii disc.
+    expect(defaultController({ gameId: "NBGE01", platform: "wii", titleId: "000100004e424745" })).toBe("wiimote");
     expect(isBrawlGameId("RSBP01")).toBe(true);
   });
 });

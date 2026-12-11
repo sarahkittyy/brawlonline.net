@@ -23,6 +23,7 @@ import type { GameData } from "../game_data";
 import { BRAWL_NTSC_U_DISC, BRAWL_NTSC_U_GAME_DATA, readGameData } from "../game_data";
 import { titleIdHex } from "./save_import";
 import type { DiscPlatform } from "./types";
+import { isWadPath, wadIdentity } from "./wad";
 
 export type DiscInfo = {
   gameId: string;
@@ -30,7 +31,7 @@ export type DiscInfo = {
   title: string;
   revision: number;
   platform: DiscPlatform;
-  /** A Wii disc's title ID (16 hex digits), where its save is kept; null for a GameCube disc. */
+  /** A Wii game's title ID (16 hex digits), where its save is kept; null for a GameCube disc. */
   titleId: string | null;
 };
 
@@ -53,7 +54,7 @@ export function parseHeaderJson(text: string): DiscInfo {
   }
   const title = typeof o.internal_name === "string" ? o.internal_name.trim() : "";
   const revision = typeof o.revision === "number" && Number.isInteger(o.revision) ? o.revision : 0;
-  // Only a Wii disc has a title ID.
+  // Wii discs and WADs both have title IDs.
   const titleId = typeof o.title_id === "number" && Number.isSafeInteger(o.title_id) ? titleIdHex(o.title_id) : null;
   const platform: DiscPlatform = typeof o.title_id === "number" ? "wii" : "gamecube";
   return { gameId, title: title || gameId, revision, platform, titleId };
@@ -123,7 +124,8 @@ export async function discContentSha1(toolPath: string, discPath: string, exec: 
  * image and an image converted back to an ISO of one disc are one disc, and NTSC-U Brawl's Rev 1
  * and Rev 2 are one too (BRAWL_NTSC_U_DISC). A GameCube disc (no hashes to check) or a Wii disc
  * whose game data does not check out (damaged, modified) is its contents' SHA-1, as before.
- * `onProgress` gets the disc's bytes read; the SHA-1 of a compressed GameCube image reports none.
+ * A Wii WAD is what its TMD says the machine runs (`wad.ts`), not the file. `onProgress` gets the
+ * disc's bytes read; the SHA-1 of a compressed GameCube image (and a WAD, read at once) reports none.
  */
 export async function discIdentity(
   toolPath: string,
@@ -132,6 +134,9 @@ export async function discIdentity(
   read: (toolPath: string, discPath: string, onProgress?: ByteProgress) => Promise<GameData> = readGameData,
   contentSha1: typeof discContentSha1WithProgress = discContentSha1WithProgress,
 ): Promise<string> {
+  if (isWadPath(discPath)) {
+    return wadIdentity(discPath);
+  }
   const data = await read(toolPath, discPath, onProgress);
   if (data.gameData) {
     return BRAWL_NTSC_U_GAME_DATA.has(data.gameData) ? BRAWL_NTSC_U_DISC : data.gameData;

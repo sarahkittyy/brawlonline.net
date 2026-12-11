@@ -71,7 +71,7 @@ export type ModBuild = {
   revision?: number | null;
   gameTitle?: string | null;
   platform?: DiscPlatform | null;
-  /** A Wii disc's title ID (16 hex digits), which names its save; absent from older settings. */
+  /** A Wii game's title ID (16 hex digits, a disc's or a WAD's), which names its save; absent from older settings. */
   titleId?: string | null;
   /** SHA-256 (64 hex digits) of the parts, null until hashed. */
   hash: string | null;
@@ -129,11 +129,28 @@ export type ModBuildInput = Pick<ModBuild, "name" | "discPath" | "launcherPath" 
   cardCodes?: CardCodeset | null;
 };
 
+/** A Virtual Console title's game ID starts with its console's letter: C Commodore 64, E arcade and
+ * Neo Geo, F NES, J SNES, L Master System, M Mega Drive, N Nintendo 64, P TurboGrafx-16, Q its CD. */
+const VIRTUAL_CONSOLE_LETTERS = "CEFJLMNPQ";
+
+/** A Virtual Console WAD (a channel, title type 00010001, of a console's letter): it plays with a
+ * GameCube controller, and a Wii Remote alone plays few of them (a Nintendo 64 game asks for a
+ * Classic Controller). */
+export function isVirtualConsole(build: Pick<ModBuild, "gameId" | "titleId">): boolean {
+  return (
+    !!build.titleId &&
+    build.titleId.toLowerCase().startsWith("00010001") &&
+    !!build.gameId &&
+    VIRTUAL_CONSOLE_LETTERS.includes(build.gameId[0])
+  );
+}
+
 /** What a game is made for: a Wii game a Wii Remote (Brawl and its mods take either: a GameCube
- * controller first), a GameCube game a GameCube controller. */
-export function defaultController(build: Pick<ModBuild, "gameId" | "platform">): ModsController {
+ * controller first; a Virtual Console game a GameCube controller), a GameCube game a GameCube
+ * controller. */
+export function defaultController(build: Pick<ModBuild, "gameId" | "platform" | "titleId">): ModsController {
   const brawl = !!build.gameId && build.gameId.startsWith("RSB");
-  if (build.platform === "wii" && !brawl) {
+  if (build.platform === "wii" && !brawl && !isVirtualConsole(build)) {
     return "wiimote";
   }
   return "gc";
