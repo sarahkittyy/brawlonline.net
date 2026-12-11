@@ -362,16 +362,31 @@
   font-size: 20px;
 }
 
-/* Spectate's Twitch logo and live games count together, right-aligned (nav_badges.tsx). */
+/* Spectate's Twitch logo and live games count together, right-aligned (nav_badges.tsx). Packed a little closer than
+   one count, and a little closer to the name, so "Spectate" still fits beside the logo and a three-digit count in the
+   menu font (it was cut to "Spect..." with 140 live games; board card). The name is not cut at all: in a wider font
+   the logo and count go into the row's right padding instead. */
 .badges {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+}
+
+.navLabel:has(+ .badges) {
+  flex-shrink: 0;
+  margin-right: -4px;
 }
 
 .badges > .badge {
   margin-left: 0;
+  gap: 4px;
+  padding: 0 6px;
+}
+
+.folded .badges > .badge {
+  gap: 3px;
+  padding: 0 4px;
 }
 
 /* Folded there is no room beside the icon: the count alone. */
