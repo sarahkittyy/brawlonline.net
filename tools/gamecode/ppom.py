@@ -635,7 +635,7 @@ TEST_GONE_KO_ONLY = 1 << 12   # ppom.h: Debug.testGonePorts, lose the last stock
 
 
 def write_session(c: HarnessClient, b: Block, *, game: int, stage: int, players: list,
-                  teams: bool = False, mode: int = 2, last_winner: int = 0xFF, asl: int = 0,
+                  teams: bool | int = False, mode: int = 2, last_winner: int = 0xFF, asl: int = 0,
                   state: int = 2, pickers: int = 0) -> None:
     """Tests (Dolphin's GameBridge off): write a SESSION as Dolphin would, with `players` by port:
     None for an empty port, else {"char_kind", "costume", "team" (0-2 / 0xFF)}. Bumps the seq."""
@@ -659,7 +659,7 @@ def write_session(c: HarnessClient, b: Block, *, game: int, stage: int, players:
             d[o + 4:o + 4 + 2 * NAME_LEN] = u16s(p.get("name", f"P{i + 1}"), NAME_LEN)
         d[o + SP_PICKS_STAGE] = (pickers >> i) & 1
     if len(d) > S_TEAMS:
-        d[S_TEAMS] = 1 if teams else 0
+        d[S_TEAMS] = int(teams)   # True: TEAMS_LEGACY; or a ppom.h TeamsKind
     c.write_mem(b.session + 4, bytes(d[4:]))
     c.write_mem(b.session, struct.pack(">I", seq + 1))
 

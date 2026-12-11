@@ -167,9 +167,10 @@ def roles(players: Sequence[Any]) -> tuple:
     return host, join
 
 
-# Colour clash (PPOnline online_match.cpp, as Slippi): in port order, each player with the same
-# character and costume as an earlier one gets the next of Brawl's team-battle shades.
-SHADES = (0, 3, 1, 2)
+# Colour clash (PPOnline online_match.cpp): in port order, each player with the same character and
+# costume as an earlier one gets the next of Brawl's team-battle shades, in Brawl's order (darker,
+# grey, lighter).
+SHADES = (0, 1, 2, 3)
 SHADE_SUB_COLOR = {1: "00000080", 2: "80808080", 3: "ffffff80"}
 
 

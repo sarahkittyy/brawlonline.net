@@ -301,65 +301,17 @@ namespace OnlineMatch {
         return costume;
     }
 
-    // Two players with the same character and costume (staging feedback 2026-10-10; in a team battle
-    // too, since its costumes are the players' own, 2026-10-12): P+'s Versus never shows that. Its CSS
-    // does not let a costume another player has be picked: X skips it, and a player taking a character
-    // whose costume is taken gets the next free one (found live: three Game & Watch on P1-P3 came out
-    // 0, 1, 2; cycling skipped the others'). So the later player (in port order) gets the next costume
-    // in the character's list that no other player of that character has, of the same colour if the
-    // list has one (P+'s variants: a second green), else the next free one. Deterministic: the same
-    // SESSION gives the same costumes on every machine. Only if the list has none left (fewer costumes
-    // than players) is the shading below the fallback.
+    // Two players with the same character and costume keep it, and the later ones are shaded
+    // (setupMatch, the colour clash below; the user's, 2026-12-11). From 2026-10-10 to 2026-12-11 the
+    // later player was given the next free costume instead, as P+'s Versus CSS does, but online the
+    // pick is blind (Ranked's game 1, rooms), so a player could end up in another colour without
+    // seeing it (board card: a Marth mirror, both brown, one played blue).
     // P+'s alts (PPOM::COSTUME_ALT_Z / _R in `alt`): an alt is one look whatever the colour number
     // (P+ sets the costume to 62 / 61), so it clashes only with the same alt of the same character
-    // and is never moved to another costume: two of them are told apart by the shading below, as
-    // Slippi's colour clash (offline P+ lets two players hold Z on one character too).
+    // (offline P+ lets two players hold Z on one character too).
     static bool sameLook(const u8* costume, const u8* alt, int i, int j)
     {
         return alt[i] == alt[j] && (alt[i] != 0 || costume[i] == costume[j]);
-    }
-    // The rule on plain arrays (n players by port), so Ranked's stage select can show the costume
-    // each player gets (sss_portraits.cpp, bug report 2026-12-11: a Marth mirror in the same
-    // brown, the later port played blue without being told).
-    void distinctCostumes(int n, const bool* present, const u8* kinds, u8* costume, const u8* alt)
-    {
-        for (int i = 0; i < n && i < 4; i++) {
-            if (!present[i] || alt[i]) continue;
-            u8 kind = kinds[i];
-            bool clash = false;
-            for (int j = 0; j < i; j++) {
-                if (present[j] && kinds[j] == kind && sameLook(costume, alt, i, j)) clash = true;
-            }
-            if (!clash) continue;
-            u8 colours[0x20];
-            int nc = costumeList(kind, colours);
-            if (nc <= 1 || costume[i] >= nc) continue;
-            int pick = -1;
-            for (int pass = 0; pass < 2 && pick < 0; pass++) {
-                for (int d = 1; d < nc && pick < 0; d++) {
-                    int c = (costume[i] + d) % nc;
-                    if (pass == 0 && colours[c] != colours[costume[i]]) continue;
-                    bool used = false;
-                    for (int j = 0; j < n && j < 4; j++) {
-                        if (j != i && present[j] && kinds[j] == kind && !alt[j] && costume[j] == c)
-                            used = true;
-                    }
-                    if (!used) pick = c;
-                }
-            }
-            if (pick >= 0) costume[i] = (u8)pick;
-        }
-    }
-    static void distinctCostumes(const PPOM::Session& se, u8* costume, const u8* alt)
-    {
-        bool present[4] = {false, false, false, false};
-        u8 kinds[4] = {0, 0, 0, 0};
-        const int n = se.numPlayers < 4 ? se.numPlayers : 4;
-        for (int i = 0; i < n; i++) {
-            present[i] = se.players[i].present != 0;
-            kinds[i] = se.players[i].charKind;
-        }
-        distinctCostumes(n, present, kinds, costume, alt);
     }
 
     // P+'s Tag Based Costumes (CodeMenu.asm "[CM: Tag Based Costumes]"): the fighter loader
@@ -541,7 +493,6 @@ namespace OnlineMatch {
                 p[0x01] = 3;                         // none
             }
         }
-        if (!teamColours) distinctCostumes(se, costume, alt);
         for (int i = 0; i < se.numPlayers && i < 4; i++) {
             if (se.players[i].present) sel[SEL_PLAYERS + i * PLAYER_SIZE + 0x05] = costume[i];
         }
@@ -685,16 +636,17 @@ namespace OnlineMatch {
             if (*limit > 0 && left > 0 && left < (u32)*limit) *limit = (s32)left;
             PPOM::g_block.debug.scratch[10] |= 0x400000;   // tests: this match is a restart
         }
-        // Colour clash, the fallback when distinctCostumes found no free costume (Slippi's
-        // prepareOnlineMatchState: the players are counted in port order
-        // and each one with the same character and colour as an earlier one gets the next shade).
-        // Brawl has the shades for team battles (two of a character on one team): gmPlayerInitData
-        // +0x0A is the shade, and the fighter's colour blend module draws it (sub colour, alpha
-        // 0x80) and sets it again after a respawn. 3 is the lighter one, as Slippi's first shade;
-        // then darker (1) and grey (2). The same SESSION on both machines gives the same shades.
-        // A team battle is left to the game: when the match starts it shades a second one of a
-        // character on a team itself (seen: the second red Mario gets 1, whatever is written here).
-        static const u8 SHADES[4] = {0, 3, 1, 2};
+        // Colour clash: two or more players with the same character and costume. Each later one in
+        // port order is shaded, as Brawl's team battles shade a character's repeats and as Slippi
+        // does online. gmPlayerInitData +0x0A is the shade; the fighter's colour blend module draws
+        // it (sub colour, alpha 0x80) and sets it again after a respawn. The order is Brawl's own
+        // (measured 2026-12-11, harness/tools/nplayer_setup.py look-teams-red3 and
+        // look-rainbow-cross: in a team battle the game gives the character's 2nd, 3rd and 4th
+        // fighter 1, 2 and 3, whatever the team): 1 darker (000000), 2 grey (808080), 3 lighter
+        // (FFFFFF). From 2026-10-10 a free-for-all used Slippi's order, lighter first, which came
+        // out a washed-out pale (staging feedback). The same SESSION on both machines gives the
+        // same shades. A team battle is left to the game, which shades over anything written here.
+        static const u8 SHADES[4] = {0, 1, 2, 3};
         for (int i = 0; i < se.numPlayers && i < 4 && !teams; i++) {
             if (!se.players[i].present) continue;
             int n = 0;

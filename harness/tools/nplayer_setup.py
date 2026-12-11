@@ -83,6 +83,20 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
                       "players": [{"c": "peach", "team": RED}, None, {"c": "marth", "team": RED},
                                   {"c": "fox", "team": GREEN}],
                       "gone": 0b0001, "gone2": 0b1000, "winner": 2},
+    # Three of one character in one costume ("look": the match's start only, its screenshot and
+    # shades). A free-for-all shades the second and third (online_match.cpp, the colour clash).
+    "look-gw3": {"teams": False, "stage": 0x01, "look": True,
+                 "players": [{"c": "game_and_watch"}, {"c": "game_and_watch"}, {"c": "game_and_watch"}, None]},
+    "look-marth3": {"teams": False, "stage": 0x01, "look": True,
+                    "players": [{"c": "marth"}, {"c": "marth"}, {"c": "marth"}, None]},
+    # Brawl's own shades in a team battle in the teams' costumes (SESSION teams 3): three red Marios.
+    "look-teams-red3": {"teams": 3, "stage": 0x01, "look": True,
+                        "players": [{"c": "mario", "team": RED}, {"c": "mario", "team": RED},
+                                    {"c": "mario", "team": RED}, {"c": "fox", "team": BLUE}]},
+    # Rainbow teams (SESSION teams 2, the players' own costumes): one costume on both teams.
+    "look-rainbow-cross": {"teams": 2, "stage": 0x01, "look": True,
+                           "players": [{"c": "marth", "team": RED}, {"c": "marth", "team": BLUE},
+                                       {"c": "marth", "team": RED}, {"c": "marth", "team": BLUE}]},
     # A team byte that is no colour (Dolphin never sends one; the plugin checks anyway).
     "bad-team-byte": {"teams": True, "stage": 0x01, "refused": True,
                       "players": [{"c": "fox", "team": BLUE}, {"c": "marth", "team": 7},
@@ -289,15 +303,17 @@ def check_setup(r: Run, sc: Dict[str, Any]) -> List[str]:
                 errs.append(f"P{i + 1} team {m['team']} != {p['team']}")
             colour = r.team_colour_of(kind, m["costume"])
             want = r.c.read_mem(TEAM_COLOUR + p["team"], 1)[0]
-            if colour != want:
+            if sc["teams"] != 2 and colour != want:   # rainbow: the players' own costumes
                 errs.append(f"P{i + 1} costume {m['costume']} has colour {colour}, team wants {want}")
-        elif m["costume"] != p.get("costume", 0):
+        if (not sc["teams"] or sc["teams"] == 2) and m["costume"] != p.get("costume", 0):
             errs.append(f"P{i + 1} costume {m['costume']} != {p.get('costume', 0)}")
         # Colour clash: a second fighter of the same character and costume is shaded.
         key = (kind, m["costume"])
         n = len(seen_costumes.setdefault(key, []))
         seen_costumes[key].append(i)
-        want_shade = [0, 3, 1, 2][n]
+        want_shade = [0, 1, 2, 3][n]
+        if sc.get("look"):
+            continue
         if sc["teams"]:
             # A team battle: the game shades a second one of a character on a team itself.
             if (m["shade"] != 0) != (n > 0):
@@ -356,6 +372,9 @@ def run_scenario(name: str, args: argparse.Namespace) -> Dict[str, Any]:
         wait(lambda: (B.read_match_state(r.c.read_mem).started) or None, 60, "GO")
         r.steps("wait 30")
         r.shot("02-match")
+        if sc.get("look"):
+            rep["shades"] = B.read_shades(r.c.read_mem)
+            return rep
         before = r.players()
         rep["players_start"] = before
         rep["game_frame_start"] = r.game_frame()
@@ -477,7 +496,7 @@ def main() -> int:
     bad = 0
     for n in names:
         rep = run_scenario(n, a)
-        print(json.dumps({k: rep.get(k) for k in ("scenario", "errors", "setup", "out_at_game_set",
+        print(json.dumps({k: rep.get(k) for k in ("scenario", "errors", "setup", "shades", "out_at_game_set",
                                                   "left", "synctest", "last_error", "scene")},
                          default=str), flush=True)
         bad += bool(rep["errors"])

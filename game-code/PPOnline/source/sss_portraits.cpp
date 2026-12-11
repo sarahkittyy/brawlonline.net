@@ -76,7 +76,7 @@ extern "C" struct SssPortraitsDebug {
     u8 dropRead;         // tests: bit n set, side n's first portrait read is taken as failed
     u8 retried;          // portrait reads asked again
     u8 fallbacks;        // costumes shown as the character's first
-    u8 moved;            // costumes moved off a clash (matchCostumes)
+    u8 pad;
 } g_sssPortraits = {0, 0, 0, 0, 0, 0, {0, 0}, {0xFF, 0xFF}, 0, 0,
                     {{-29.4f, 0.0f, 0.0f}, {30.0f, 0.0f, 0.0f}}, 0.92f,
                     -1, 0, {{0}, {0}}, 0, 0, 0, 0};
@@ -123,30 +123,6 @@ namespace SssPortraits {
     static const int RANDOM_TEX = 501, RANDOM_MARK = 30, RANDOM_MARK_CLR = 5;   // the CSS's, on RANDOM
 
     static bool isRandom(const PPOM::GameStep::PreviewPlayer& pv) { return (pv.costume & PPOM::COSTUME_RANDOM) != 0; }
-
-    // The costumes the match gives (bug report 2026-12-11: both picked Marth's brown in game 1's
-    // blind pick, the later port played blue and only found out in the match): the same rule as
-    // setupMatch (OnlineMatch::distinctCostumes), so the moved player's card shows the costume
-    // they play. Not with a RANDOM card: that would tell what RANDOM drew.
-    static void matchCostumes()
-    {
-        bool present[2];
-        u8 kinds[2], costume[2], alt[2];
-        for (int p = 0; p < 2; p++) {
-            present[p] = validPlayer(s_pv[p]);
-            if (present[p] && isRandom(s_pv[p])) return;
-            kinds[p] = s_pv[p].charKind;
-            costume[p] = s_pv[p].costume & PPOM::COSTUME_COLOUR;
-            alt[p] = s_pv[p].costume & PPOM::COSTUME_ALTS;
-        }
-        OnlineMatch::distinctCostumes(2, present, kinds, costume, alt);
-        for (int p = 0; p < 2; p++) {
-            if (present[p] && costume[p] != (s_pv[p].costume & PPOM::COSTUME_COLOUR)) {
-                s_pv[p].costume = (u8)((s_pv[p].costume & ~PPOM::COSTUME_COLOUR) | costume[p]);
-                g_sssPortraits.moved++;
-            }
-        }
-    }
 
     typedef bool (*ReadRequestFn)(void* handle, const char* path, int heap, int length, int offset);
     typedef bool (*HandleBoolFn)(void* handle);
@@ -574,7 +550,6 @@ namespace SssPortraits {
             const PPOM::GameStep* st = previewStep();
             if (!st) return;
             memcpy(s_pv, st->pv, sizeof(s_pv));
-            matchCostumes();
             s_havePreview = true;
             s_task = NULL;
             start();

@@ -34,7 +34,7 @@ pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu, pytest.m
 # g_sssPortraits: shown, loads, failed, made, deleted, freed (u32s), texNo[2] (u16), port[2], state,
 # remake (u8), pos[2][3], scale (floats), plateFrame, objs (u32).
 DEBUG_FMT = ">6I2H4B7fiI"
-# ... then obj[2][8] (u32s), then dropRead, retried, fallbacks, moved (u8s).
+# ... then obj[2][8] (u32s), then dropRead, retried, fallbacks (u8s).
 DEBUG_EXTRA = struct.calcsize(DEBUG_FMT) + 2 * 8 * 4
 
 
@@ -170,8 +170,8 @@ def test_ranked_stage_select_shows_random(backend, dolphin: Callable[..., Dolphi
 
 
 def _extra(g: Game) -> dict[str, int]:
-    v = g.c.read_mem(_sym(g, "g_sssPortraits") + DEBUG_EXTRA, 4)
-    return {"dropRead": v[0], "retried": v[1], "fallbacks": v[2], "moved": v[3]}
+    v = g.c.read_mem(_sym(g, "g_sssPortraits") + DEBUG_EXTRA, 3)
+    return {"dropRead": v[0], "retried": v[1], "fallbacks": v[2]}
 
 
 @pytest.mark.slow
@@ -210,25 +210,25 @@ def test_ranked_stage_select_portrait_fallbacks(backend, dolphin: Callable[..., 
     b.shot("g1-sss")
     # Mario's first costume (texture 1) on both machines.
     assert fa["texNo"][1] == fb["texNo"][0] == 1, (fa, fb)
-    assert xa == {"dropRead": 0, "retried": 0, "fallbacks": 1, "moved": 0}, xa
-    assert xb == {"dropRead": 0, "retried": 1, "fallbacks": 1, "moved": 0}, xb
+    assert xa == {"dropRead": 0, "retried": 0, "fallbacks": 1}, xa
+    assert xb == {"dropRead": 0, "retried": 1, "fallbacks": 1}, xb
     a.inst.wait_for_log(r"sss cards: MenSelchrFaceB\.026 is not in MenSelchrFaceB000\.brres", timeout=10)
     b.inst.wait_for_log(r"sss cards: the portrait MenSelchrFaceB000\.brres did not come: read again", timeout=10)
 
 
 @pytest.mark.slow
-def test_ranked_stage_select_shows_the_moved_costume(backend, dolphin: Callable[..., DolphinInstance],
-                                                    gpu_backend: str) -> None:
-    """Both players lock in Marth in his first costume (bug report 2026-12-11: a Marth mirror in the
-    same colour, the later port played another costume without being told). The match gives P2
-    the next free costume, as P+'s Versus (online_match.cpp distinctCostumes); the stage select's
-    P2 card now shows that costume on both machines (it showed the one locked in), and the match
-    plays the costumes the cards showed."""
+def test_ranked_mirror_keeps_the_costume(backend, dolphin: Callable[..., DolphinInstance],
+                                         gpu_backend: str) -> None:
+    """Both players lock in Marth in his first costume (board card, 2026-12-11: in a Ranked Marth
+    mirror both picked the same brown blind, and the later port was given blue without being
+    told). Both keep the costume they picked, as the stage select's cards show it on both machines,
+    and P2 is drawn with Brawl's darker shade (online_match.cpp, the colour clash); game 1 plays to
+    its end with the same shades on both machines (online_set.play_game checks them)."""
     from test_special_modes import costume_on_css
-    test = "ranked-sss-clash"
-    ua, ub = backend.create_user("rsca", "RSCA"), backend.create_user("rscb", "RSCB")
-    a = _boot(dolphin, "rsc-a", backend, ua, gpu_backend, test, "gameplay")
-    b = _boot(dolphin, "rsc-b", backend, ub, gpu_backend, test, "gameplay")
+    test = "ranked-mirror-costume"
+    ua, ub = backend.create_user("rmca", "RMCA"), backend.create_user("rmcb", "RMCB")
+    a = _boot(dolphin, "rmc-a", backend, ua, gpu_backend, test, "gameplay")
+    b = _boot(dolphin, "rmc-b", backend, ub, gpu_backend, test, "gameplay")
     _both(a.to_main_menu, b.to_main_menu)
     _both(a.to_online_page, b.to_online_page)
     _both(lambda: a.to_css("ranked"), lambda: b.to_css("ranked"))
@@ -248,20 +248,14 @@ def test_ranked_stage_select_shows_the_moved_costume(backend, dolphin: Callable[
     for g in (a, b):
         lock = online_set.local(g.c)["lock"]
         assert lock["char_kind"] == B.CHAR_KIND["marth"] and lock["costume"] == 0, lock
-        assert _extra(g)["moved"] == 1, _extra(g)
-    a.shot("g1-sss")
-    b.shot("g1-sss")
-    # Each machine's cards by port: P1 Marth's first portrait, P2 another; the same on both.
-    tex = {p: t for p, t in zip(fa["port"], fa["texNo"])}
-    assert tex == {p: t for p, t in zip(fb["port"], fb["texNo"])}, (fa, fb)
-    assert tex[1] != tex[0], tex
+    # Marth's first portrait on both cards, on both machines.
+    assert fa["texNo"][0] == fa["texNo"][1] == fb["texNo"][0] == fb["texNo"][1], (fa, fb)
 
     online_set.wait(lambda: online_set.scene(a.c) == "scMelee", 300, "game 1")
     B.step(a.c, 5)
     setup = B.read_match_setup(a.c.read_mem)
+    assert setup and [setup.players[p].color_no for p in (0, 1)] == [0, 0], setup
     rep = online_set.play_game([a, b], 1)
-    print("clash:", tex, rep["setup"])
+    print("mirror:", rep["setup"], rep.get("shades"))
     assert rep["checksums"]["mismatches"] == 0, rep
-    # The cards' portraits are the match's costumes (texture CharNo * 10 + 1 + the costume).
-    colours = {p: setup.players[p].color_no for p in (0, 1)} if setup else None
-    assert colours and colours[0] == 0 and tex[1] - tex[0] == colours[1], (tex, colours, rep["setup"])
+    assert all(sh["init"][:2] == [0, 1] for sh in rep["shades"]), rep["shades"]
