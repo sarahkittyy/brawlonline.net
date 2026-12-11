@@ -87,6 +87,10 @@ SCENARIOS: Dict[str, Dict[str, Any]] = {
     # shades). A free-for-all shades the second and third (online_match.cpp, the colour clash).
     "look-gw3": {"teams": False, "stage": 0x01, "look": True,
                  "players": [{"c": "game_and_watch"}, {"c": "game_and_watch"}, {"c": "game_and_watch"}, None]},
+    "look-gw2": {"teams": False, "stage": 0x01, "look": True,
+                 "players": [{"c": "game_and_watch"}, {"c": "game_and_watch"}, None, None]},
+    "look-marth2": {"teams": False, "stage": 0x01, "look": True,
+                    "players": [{"c": "marth"}, {"c": "marth"}, None, None]},
     "look-marth3": {"teams": False, "stage": 0x01, "look": True,
                     "players": [{"c": "marth"}, {"c": "marth"}, {"c": "marth"}, None]},
     # Brawl's own shades in a team battle in the teams' costumes (SESSION teams 3): three red Marios.
