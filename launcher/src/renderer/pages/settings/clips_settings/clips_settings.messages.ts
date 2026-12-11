@@ -2,9 +2,7 @@ export const ClipsSettingsMessages = {
   clipHotkey: () => "Manual Clip Hotkey",
   clipHotkeyDescription: () =>
     "Press this button combination in-game to clip the last 20 seconds. Shows up in Replays > Highlights.",
-  clipHotkeyEnable: () => "Enable",
   clipHotkeyConfigure: () => "Configure",
-  clipHotkeyCurrent: () => "Current:",
   hotkeyClickButtons: () => "Click the buttons to press together for a clip.",
   hotkeyNone: () => "Pick at least one button.",
   hotkeyReset: () => "Reset to L + R + Z",

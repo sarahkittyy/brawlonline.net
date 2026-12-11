@@ -1,15 +1,11 @@
 import { chatKeyLabel, DEFAULT_CHAT_KEY } from "@common/chat_key";
-import { css } from "@emotion/react";
-import Button from "@mui/material/Button";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
 import log from "electron-log";
 import React from "react";
 
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useServices } from "@/services";
 
-import { SettingItem } from "../setting_item_section";
+import { SettingButton, SettingRow } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 
 /**
@@ -86,72 +82,28 @@ export const ChatKeySetting = () => {
     }
   };
 
+  const changed = !listening && chatKey !== null && chatKeyLabel(chatKey) !== chatKeyLabel(DEFAULT_CHAT_KEY);
   return (
-    <SettingItem>
-      <Tooltip title={netplayDolphinOpen ? Messages.closeDolphinToChange() : ""} placement="bottom-start">
-        {/* Laid out like the Toggles above it: the name on the left, the key on the right under their switches. */}
-        <div
-          css={css`
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-          `}
-        >
-          <Typography color={netplayDolphinOpen ? "text.disabled" : undefined}>{Messages.chatKey()}</Typography>
-          <div
-            css={css`
-              display: flex;
-              align-items: center;
-              gap: 10px;
-              /* The switch's track sits inside its 12 px padding. */
-              margin-right: 12px;
-            `}
-          >
-            {!listening && chatKey !== null && chatKeyLabel(chatKey) !== chatKeyLabel(DEFAULT_CHAT_KEY) && (
-              <Button color="secondary" disabled={netplayDolphinOpen} onClick={reset}>
-                {Messages.chatKeyReset()}
-              </Button>
-            )}
-            <Button
-              variant="outlined"
-              color="secondary"
-              disabled={netplayDolphinOpen || chatKey === null}
-              onClick={listening ? () => setListening(false) : startListening}
-              css={css`
-                min-width: 140px;
-                text-transform: none;
-              `}
-            >
-              {listening ? Messages.chatKeyPressAKey() : chatKey !== null ? chatKeyLabel(chatKey) : "…"}
-            </Button>
-          </div>
-        </div>
-      </Tooltip>
-      {listening && (
-        // Under the key button, centred on it: a box as wide as the button (140 px while listening), and
-        // the caption centred in it, so a longer refusal spills out evenly on both sides.
-        <div
-          css={css`
-            display: flex;
-            justify-content: center;
-            width: 140px;
-            margin: 4px 12px 0 auto;
-          `}
-        >
-          <Typography
-            variant="caption"
-            css={css`
-              flex-shrink: 0;
-              width: max-content;
-              max-width: 300px;
-              text-align: center;
-            `}
-          >
-            {refused ? Messages.chatKeyRefused() : Messages.chatKeyEscToCancel()}
-          </Typography>
-        </div>
+    <SettingRow
+      label={Messages.chatKey()}
+      // While it waits for a key: how to leave, or why the last key was refused.
+      description={listening ? (refused ? Messages.chatKeyRefused() : Messages.chatKeyEscToCancel()) : undefined}
+      disabled={netplayDolphinOpen}
+      tooltip={netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined}
+    >
+      {changed && (
+        <SettingButton kind="quiet" disabled={netplayDolphinOpen} onClick={reset}>
+          {Messages.chatKeyReset()}
+        </SettingButton>
       )}
-    </SettingItem>
+      <SettingButton
+        kind={listening ? "main" : undefined}
+        disabled={netplayDolphinOpen || chatKey === null}
+        onClick={listening ? () => setListening(false) : startListening}
+        style={{ minWidth: 44, fontWeight: 700 }}
+      >
+        {listening ? Messages.chatKeyPressAKey() : chatKey !== null ? chatKeyLabel(chatKey) : "…"}
+      </SettingButton>
+    </SettingRow>
   );
 };

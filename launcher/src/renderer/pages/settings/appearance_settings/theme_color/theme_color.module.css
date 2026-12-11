@@ -1,10 +1,11 @@
-/* The current theme colour, its right edge on the switches' (SettingItem inline). */
+/* The current theme colour, at the right of its row. */
 .swatch {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  flex: none;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border-radius: 50%;
   border: 2px solid rgb(255 255 255 / 35%);
@@ -21,7 +22,7 @@
 }
 
 .swatch svg {
-  font-size: 18px;
+  font-size: 15px;
 }
 
 .lightPencil {
@@ -31,15 +32,4 @@
 
 .darkPencil {
   color: rgb(0 0 0 / 70%);
-}
-
-.reset {
-  margin-right: 12px;
-  text-transform: none;
-  white-space: nowrap;
-  opacity: 0.8;
-}
-
-.reset:hover {
-  opacity: 1;
 }

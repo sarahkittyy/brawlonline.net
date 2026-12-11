@@ -5,7 +5,7 @@ import React from "react";
 
 import { useSettingsStore } from "@/lib/hooks/use_settings";
 
-import { ChatSettings } from "./social_settings";
+import { ChatGroup, QuickChatGroup } from "./social_settings";
 
 export default {
   title: "pages/Settings/SocialSettings",
@@ -38,7 +38,8 @@ const WithSettings = ({ quickChat, disableChat }: { quickChat: string[]; disable
   });
   return (
     <div style={{ maxWidth: 720, padding: 24 }}>
-      <ChatSettings />
+      <ChatGroup />
+      <QuickChatGroup />
     </div>
   );
 };

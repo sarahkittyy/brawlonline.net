@@ -1,10 +1,10 @@
-// Settings > Add-ons (was Training): Project Punch and EmissaryRecomp, each a card with the same
-// download / update / remove (docs/design/brawl-recompiled.md §4.1), and Brawlback's below them: the player's
+// Settings > Add-ons (was Training): Project Punch (training_settings.tsx) and EmissaryRecomp, each a card with the
+// same download / update / remove (docs/design/brawl-recompiled.md §4.1), and Brawlback's beside them: the player's
 // Brawlback account and its set-up (docs/design/brawlback-crossplay.md).
 import { formatBytes } from "@common/disk_space";
 import { BRAWLBACK_NAME, BRAWLBACK_SITE_URL } from "@dolphin/brawlback/types";
 import { EMISSARY_REPO_URL } from "@dolphin/emissary/types";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
@@ -41,7 +41,6 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 
 import { GameSettingsMessages } from "../game_settings/game_settings.messages";
 import { emissaryUsable } from "../game_settings/play_project_plus_with_view";
-import { TrainingSettings } from "../training_settings/training_settings";
 import { AddonsSettingsMessages as Messages } from "./addons_settings.messages";
 import { BrawlbackSettingView } from "./brawlback_setting_view";
 import { EmissarySettingView } from "./emissary_setting_view";
@@ -50,44 +49,58 @@ import { flashesBrawlback, GAME_SETTINGS_PATH } from "./paths";
 /** How long Brawlback's card flashes when Home's Brawlback button brought the player here (its animation's length). */
 const BRAWLBACK_FLASH_MS = 2000;
 
-export const AddonsSettings = React.memo(function AddonsSettings() {
+/** How much of EmissaryRecomp's card is in view before it counts as seen. */
+const SEEN_RATIO = 0.6;
+
+/** Whether the element has come into view (it stays true after). True at once where that can't be watched. */
+const useCameIntoView = (ref: React.RefObject<HTMLElement>) => {
+  const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (seen || !el) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setSeen(true);
+        }
+      },
+      { threshold: SEEN_RATIO },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, seen]);
+  return seen;
+};
+
+/** Settings > Add-ons > EmissaryRecomp. */
+export const EmissaryGroup = React.memo(function EmissaryGroup() {
   const state = useEmissary((s) => s.state);
   const [autoUpdate, setAutoUpdate] = useEmissaryAutoUpdate();
   const [playWith, setPlayWith] = usePlayProjectPlusWith();
   const gameOpen = useDolphinStore((store) => store.netplayOpened);
   const location = useLocation();
-  // The card glows on the first visit since EmissaryRecomp came (use_emissary_hint.ts), and the way here stops glowing;
+  // The card glows the first time it is in view since EmissaryRecomp came (use_emissary_hint.ts), and the way here
+  // stops glowing then (Settings is one page: opening it is not being here);
   // not when Home's Brawlback button brought the player here: Brawlback's card is the one that flashes then.
-  const [glow] = useState(() => !useEmissaryHint.getState().seen && !flashesBrawlback(location.state));
+  const [hinted] = useState(() => !useEmissaryHint.getState().seen && !flashesBrawlback(location.state));
+  const cardRef = useRef<HTMLDivElement>(null);
+  const inView = useCameIntoView(cardRef);
   const { showError } = useToasts();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const brawlback = useBrawlbackState();
-  const [crossplay, setCrossplay] = useBrawlbackCrossplay();
-  const [hideOnHome, setHideOnHome] = useHideBrawlbackOnHome();
-  const [brawlbackDelay, setBrawlbackDelay] = useBrawlbackDelay();
-  const [brawlbackBuffer, setBrawlbackBuffer] = useBrawlbackBuffer();
-  const [brawlbackMaxPing, setBrawlbackMaxPing] = useBrawlbackMaxPing();
-  const [brawlbackBusy, setBrawlbackBusy] = useState(false);
-  const [confirmRemoveBrawlback, setConfirmRemoveBrawlback] = useState(false);
-  const [brawlbackFlash, setBrawlbackFlash] = useState(false);
-
-  // Home's Brawlback button, before Brawlback is set up, comes here with BRAWLBACK_FLASH_STATE: its card flashes.
-  useEffect(() => {
-    if (!flashesBrawlback(location.state)) {
-      return;
-    }
-    setBrawlbackFlash(true);
-    const timer = window.setTimeout(() => setBrawlbackFlash(false), BRAWLBACK_FLASH_MS);
-    return () => window.clearTimeout(timer);
-  }, [location.key, location.state]);
 
   useEffect(() => {
     watchEmissary();
     void refreshEmissary(true);
-    useEmissaryHint.getState().markSeen();
   }, []);
+  useEffect(() => {
+    if (inView) {
+      useEmissaryHint.getState().markSeen();
+    }
+  }, [inView]);
 
   // Its first download here is the player turning it on: once it can play, Play Project+ with says EmissaryRecomp
   // (a player: "I went here to enable it, but which one do i select to enable it?"). An update or the game files
@@ -112,20 +125,8 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
     }
   };
 
-  const runBrawlback = async (fn: () => Promise<unknown>) => {
-    setBrawlbackBusy(true);
-    try {
-      await fn();
-    } catch (err) {
-      showError(err);
-    } finally {
-      setBrawlbackBusy(false);
-    }
-  };
-
   return (
-    <div>
-      <TrainingSettings />
+    <>
       <EmissarySettingView
         state={state}
         autoUpdate={autoUpdate}
@@ -140,7 +141,8 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
         playWithEmissary={playWith === "emissary"}
         playWithDisabledReason={gameOpen ? GameSettingsMessages.closeDolphinToChange() : undefined}
         onPlayWithEmissary={(on) => void setPlayWith(on ? "emissary" : "dolphin")}
-        glow={glow && state?.supported !== false}
+        glow={hinted && inView && state?.supported !== false}
+        cardRef={cardRef}
       />
       <ConfirmationModal
         open={confirmRemove}
@@ -150,6 +152,49 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
       >
         {Messages.removeConfirm()}
       </ConfirmationModal>
+    </>
+  );
+});
+
+/** Settings > Add-ons > Brawlback. */
+export const BrawlbackGroup = React.memo(function BrawlbackGroup() {
+  const [playWith] = usePlayProjectPlusWith();
+  const location = useLocation();
+  const { showError } = useToasts();
+  const navigate = useNavigate();
+  const brawlback = useBrawlbackState();
+  const [crossplay, setCrossplay] = useBrawlbackCrossplay();
+  const [hideOnHome, setHideOnHome] = useHideBrawlbackOnHome();
+  const [brawlbackDelay, setBrawlbackDelay] = useBrawlbackDelay();
+  const [brawlbackBuffer, setBrawlbackBuffer] = useBrawlbackBuffer();
+  const [brawlbackMaxPing, setBrawlbackMaxPing] = useBrawlbackMaxPing();
+  const [brawlbackBusy, setBrawlbackBusy] = useState(false);
+  const [confirmRemoveBrawlback, setConfirmRemoveBrawlback] = useState(false);
+  const [brawlbackFlash, setBrawlbackFlash] = useState(false);
+
+  // Home's Brawlback button, before Brawlback is set up, comes here with BRAWLBACK_FLASH_STATE: its card flashes.
+  useEffect(() => {
+    if (!flashesBrawlback(location.state)) {
+      return;
+    }
+    setBrawlbackFlash(true);
+    const timer = window.setTimeout(() => setBrawlbackFlash(false), BRAWLBACK_FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [location.key, location.state]);
+
+  const runBrawlback = async (fn: () => Promise<unknown>) => {
+    setBrawlbackBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      showError(err);
+    } finally {
+      setBrawlbackBusy(false);
+    }
+  };
+
+  return (
+    <>
       <BrawlbackSettingView
         state={brawlback}
         crossplay={crossplay}
@@ -194,6 +239,6 @@ export const AddonsSettings = React.memo(function AddonsSettings() {
           <div style={{ opacity: 0.7 }}>{formatBytes(brawlback.dolphin.installed.bytes)}</div>
         )}
       </ConfirmationModal>
-    </div>
+    </>
   );
 });

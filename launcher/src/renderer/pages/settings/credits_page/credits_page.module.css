@@ -1,24 +1,20 @@
+/* A panel as the settings' groups (settings_kit.module.css). */
 .container {
-  background-color: var(--surface-3);
-  color: var(--off-white);
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
   border-radius: 10px;
-  padding: 15px;
-}
-
-.heading {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  margin-bottom: 10px;
-}
-
-.headingIcon {
-  margin-right: 8px;
+  background: color-mix(in oklab, var(--page) 80%, black);
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .subheading {
-  margin: 20px 0 8px;
-  font-size: 1.05em;
+  margin: 14px 0 6px;
+  font-family: var(--font-body, inherit);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .names {

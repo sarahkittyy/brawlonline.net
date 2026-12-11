@@ -1,22 +1,24 @@
-export type SettingItem = {
+/** A strip of a section: two columns of groups (one under the other where the window is narrow), or one part across. */
+export type SettingsBand = { left: React.ReactNode; right: React.ReactNode } | { full: React.ReactNode };
+
+/** A section of the one Settings page, and its entry in the index. */
+export type SettingsSection = {
+  /** Its element's id is `settings-<id>` (paths.ts). */
+  id: string;
   name: () => string;
-  path: string;
-  component: JSX.Element;
-  icon?: JSX.Element;
-  hidden?: () => boolean;
+  icon: JSX.Element;
+  bands: SettingsBand[];
+  /** Not a setting (Help, Credits): the last sections, and under the index's line. */
+  aside?: boolean;
 };
 
-/** An entry that does something when clicked instead of opening a page (Changelog opens its popup). */
-export type SettingAction = {
+/** An index entry that does something instead of scrolling to a section (Changelog opens its popup). */
+export type SettingsAction = {
   name: () => string;
+  icon: JSX.Element;
   onClick: () => void;
-  icon?: JSX.Element;
-  hidden?: () => boolean;
 };
 
-export type SettingSection = {
-  title?: () => string;
-  items: (SettingItem | SettingAction)[];
-};
+export type SettingsEntry = SettingsSection | SettingsAction;
 
-export const isSettingAction = (item: SettingItem | SettingAction): item is SettingAction => "onClick" in item;
+export const isSettingsAction = (entry: SettingsEntry): entry is SettingsAction => "onClick" in entry;

@@ -1,0 +1,43 @@
+// Settings is one page: a link to "/settings/<path>" opens it scrolled to that path's part. The paths are the ones
+// the pages had when each was its own (other parts of the launcher link to them).
+
+/** The sections' ids. */
+export const SETTINGS_SECTION = {
+  game: "game",
+  replays: "replays",
+  social: "social",
+  addons: "addons",
+  modVersions: "mod-versions",
+  app: "app",
+  help: "help",
+  credits: "credits",
+} as const;
+
+/** A section's element id. */
+export const settingsSectionId = (section: string) => `settings-${section}`;
+
+/** The groups a link goes to by themselves (their element ids). */
+export const SETTINGS_GROUP = {
+  netplayDolphin: "settings-netplay-dolphin",
+  playbackDolphin: "settings-playback-dolphin",
+  clips: "settings-clips",
+  brawlback: "settings-brawlback",
+  appearance: "settings-appearance",
+  advanced: "settings-advanced",
+} as const;
+
+/** "/settings/<path>" -> the id of the element the page scrolls to. */
+export const SETTINGS_TARGETS: Record<string, string> = {
+  "game-options": settingsSectionId(SETTINGS_SECTION.game),
+  "netplay-dolphin-settings": SETTINGS_GROUP.netplayDolphin,
+  "replay-options": settingsSectionId(SETTINGS_SECTION.replays),
+  "clips-options": SETTINGS_GROUP.clips,
+  "playback-dolphin-settings": SETTINGS_GROUP.playbackDolphin,
+  "social-options": settingsSectionId(SETTINGS_SECTION.social),
+  addons: settingsSectionId(SETTINGS_SECTION.addons),
+  "mod-versions": settingsSectionId(SETTINGS_SECTION.modVersions),
+  "appearance-settings": SETTINGS_GROUP.appearance,
+  "advanced-settings": SETTINGS_GROUP.advanced,
+  help: settingsSectionId(SETTINGS_SECTION.help),
+  credits: settingsSectionId(SETTINGS_SECTION.credits),
+};

@@ -1,16 +1,14 @@
 export const SettingsCreateMessages = {
-  generalSettings: () => "General Settings",
   game: () => "Game",
   replays: () => "Replays",
   clips: () => "Clips",
   addons: () => "Add-ons",
   social: () => "Social",
-  dolphinSettings: () => "Dolphin Settings",
-  netplay: () => "Netplay",
-  playback: () => "Replays & Spectating",
   appSettings: () => "App Settings",
   appearance: () => "Appearance",
   advanced: () => "Advanced",
+  // App Settings' group of every folder the launcher keeps things in.
+  folders: () => "Folders",
   changelog: () => "Changelog",
   help: () => "Help",
   credits: () => "Credits",

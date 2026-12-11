@@ -1,4 +1,8 @@
 export const SocialSettingsMessages = {
+  // The groups' names: the chat's, the Spectate tab's and Discord's own.
+  chat: () => "Chat",
+  spectate: () => "Spectate",
+  discord: () => "Discord",
   disableChat: () => "Disable Chat",
   disableChatDescription: () => "Hide the chat window everywhere in the game.",
   quickChat: () => "Quick Chat",

@@ -1,8 +1,8 @@
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import React from "react";
 
 import { ExternalLink as A } from "@/components/external_link";
 
+import { SettingSearchItem } from "../settings_kit";
 import type { Credit } from "./credits";
 import { BRAWLBACK_CONTRIBUTORS, BRAWLBACK_URL, BUILT_ON, THANKS } from "./credits";
 import { CreditsPageMessages as Messages } from "./credits_page.messages";
@@ -23,11 +23,8 @@ const CreditList = ({ credits }: { credits: Credit[] }) => (
 
 export const CreditsPage = React.memo(() => {
   return (
-    <div className={styles.container}>
-      <h2 className={styles.heading}>
-        <FavoriteBorderIcon className={styles.headingIcon} />
-        {Messages.credits()}
-      </h2>
+    <SettingSearchItem className={styles.container}>
+      {/* (The page's name is the section's, over this.) */}
       <div>{Messages.brawlbackIntro()}</div>
       <div className={styles.names}>
         {BRAWLBACK_CONTRIBUTORS.map((c) => (
@@ -45,6 +42,6 @@ export const CreditsPage = React.memo(() => {
       <CreditList credits={THANKS} />
       <h3 className={styles.subheading}>{Messages.alsoBuiltOn()}</h3>
       <CreditList credits={BUILT_ON} />
-    </div>
+    </SettingSearchItem>
   );
 });

@@ -1,19 +1,19 @@
 import React from "react";
 
+import { SettingsCreateMessages } from "../create.messages";
+import { SETTINGS_GROUP } from "../paths";
+import { SettingGroup } from "../settings_kit";
 import { InterfaceZoom } from "./interface_zoom/interface_zoom";
 import { LanguageSelector } from "./language_selector/language_selector";
-import { NotificationVolume } from "./notification_volume/notification_volume";
 import { RankDisplayToggle } from "./rank_display_toggle/rank_display_toggle";
 import { ThemeColorSetting } from "./theme_color/theme_color";
 
-export const AppearanceSettings = React.memo(() => {
-  return (
-    <div>
-      <LanguageSelector />
-      <ThemeColorSetting />
-      <InterfaceZoom />
-      <RankDisplayToggle />
-      <NotificationVolume />
-    </div>
-  );
-});
+/** Settings > App Settings > Appearance: how the launcher looks. (The sounds' volume is under Social > Chat.) */
+export const AppearanceGroup = React.memo(() => (
+  <SettingGroup title={SettingsCreateMessages.appearance()} id={SETTINGS_GROUP.appearance}>
+    <LanguageSelector />
+    <ThemeColorSetting />
+    <InterfaceZoom />
+    <RankDisplayToggle />
+  </SettingGroup>
+));

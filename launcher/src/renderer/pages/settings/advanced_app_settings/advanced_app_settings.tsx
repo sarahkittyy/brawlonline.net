@@ -1,41 +1,18 @@
 import { PRODUCT_NAME } from "@common/product";
-import Button from "@mui/material/Button";
 import React from "react";
 
-import { Toggle } from "@/components/form/toggle";
 import { useAutoUpdateLauncher, useHardwareAcceleration } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
 
-import { SettingItem } from "../setting_item_section";
+import { SettingsCreateMessages } from "../create.messages";
+import { SETTINGS_GROUP } from "../paths";
+import { SettingButton, SettingGroup, SettingRow, SettingToggle } from "../settings_kit";
 import { AdvancedAppSettingsMessages as Messages } from "./advanced_app_settings.messages";
 
-export const AdvancedAppSettings = React.memo(() => {
+/** Settings > App Settings > Advanced. */
+export const AdvancedGroup = React.memo(() => {
   const [autoUpdateLauncher, setAutoUpdateLauncher] = useAutoUpdateLauncher();
   const [hardwareAcceleration, setHardwareAcceleration] = useHardwareAcceleration();
-
-  return (
-    <div>
-      <SettingItem>
-        <Toggle
-          value={autoUpdateLauncher}
-          onChange={(checked) => setAutoUpdateLauncher(checked)}
-          label={Messages.enableAutoUpdates()}
-          description={Messages.enableAutoUpdatesDescription(PRODUCT_NAME)}
-        />
-      </SettingItem>
-      <SettingItem>
-        <Toggle
-          value={hardwareAcceleration}
-          onChange={(checked) => setHardwareAcceleration(checked)}
-          label={Messages.hardwareAcceleration()}
-        />
-      </SettingItem>
-      <ClearTempFilesForm />
-    </div>
-  );
-});
-
-const ClearTempFilesForm = React.memo(() => {
   const { showSuccess, showError } = useToasts();
   const onClear = React.useCallback(() => {
     window.electron.common
@@ -45,11 +22,23 @@ const ClearTempFilesForm = React.memo(() => {
       })
       .catch(showError);
   }, [showSuccess, showError]);
+
   return (
-    <SettingItem name={Messages.clearTempFiles()} description={Messages.clearTempFilesDescription()}>
-      <Button variant="contained" color="secondary" onClick={onClear}>
-        {Messages.clearFiles()}
-      </Button>
-    </SettingItem>
+    <SettingGroup title={SettingsCreateMessages.advanced()} id={SETTINGS_GROUP.advanced}>
+      <SettingToggle
+        value={autoUpdateLauncher}
+        onChange={(checked) => void setAutoUpdateLauncher(checked)}
+        label={Messages.enableAutoUpdates()}
+        description={Messages.enableAutoUpdatesDescription(PRODUCT_NAME)}
+      />
+      <SettingToggle
+        value={hardwareAcceleration}
+        onChange={(checked) => void setHardwareAcceleration(checked)}
+        label={Messages.hardwareAcceleration()}
+      />
+      <SettingRow label={Messages.clearTempFiles()} description={Messages.clearTempFilesDescription()}>
+        <SettingButton onClick={onClear}>{Messages.clearFiles()}</SettingButton>
+      </SettingRow>
+    </SettingGroup>
   );
 });

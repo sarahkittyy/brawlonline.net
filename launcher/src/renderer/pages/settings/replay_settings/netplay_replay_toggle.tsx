@@ -1,14 +1,10 @@
-import { css } from "@emotion/react";
-import styled from "@emotion/styled";
 import { format } from "date-fns";
 import React from "react";
 
-import { Checkbox } from "@/components/form/checkbox";
-import { Toggle } from "@/components/form/toggle";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useEnableMonthlySubfolders, useEnableNetplayReplays } from "@/lib/hooks/use_settings";
 
-import { SettingItem } from "../setting_item_section";
+import { SettingToggle } from "../settings_kit";
 import { ReplaySettingsMessages as Messages } from "./replay_settings.messages";
 
 export const NetplayReplayToggles = () => {
@@ -27,30 +23,25 @@ export const NetplayReplayToggles = () => {
     await setEnableMonthlySubfolders(!enableMonthlySubfolders);
   };
 
+  const closeDolphin = netplayDolphinOpen ? Messages.closeDolphinToChangeSetting() : undefined;
   return (
-    <SettingItem>
-      <Toggle
-        value={enableNetplayReplays}
-        onChange={(checked) => onEnableNetplayReplaysToggle(checked)}
-        label={Messages.enableNetplayReplays()}
-        description={Messages.enableNetplayReplaysDescription()}
-        disabled={netplayDolphinOpen}
-      />
-      <Checkbox
-        css={css`
-          margin-top: 5px;
-        `}
-        onChange={() => onEnableMonthlySubfoldersToggle()}
-        checked={enableMonthlySubfolders}
-        disabled={netplayDolphinOpen || !enableNetplayReplays}
-        hoverText={netplayDolphinOpen ? Messages.closeDolphinToChangeSetting() : ""}
-        label={<CheckboxDescription>{Messages.saveReplaysToMonthlySubfolders(currentDate)}</CheckboxDescription>}
-      />
-    </SettingItem>
+    <SettingToggle
+      value={enableNetplayReplays}
+      onChange={(checked) => void onEnableNetplayReplaysToggle(checked)}
+      label={Messages.enableNetplayReplays()}
+      description={Messages.enableNetplayReplaysDescription()}
+      disabled={netplayDolphinOpen}
+      tooltip={closeDolphin}
+      below={
+        <SettingToggle
+          sub={true}
+          value={enableMonthlySubfolders}
+          onChange={() => void onEnableMonthlySubfoldersToggle()}
+          label={Messages.saveReplaysToMonthlySubfolders(currentDate)}
+          disabled={netplayDolphinOpen || !enableNetplayReplays}
+          tooltip={closeDolphin}
+        />
+      }
+    />
   );
 };
-
-// The label's own colour: white, and greyed only while the checkbox is disabled.
-const CheckboxDescription = styled.span`
-  font-size: 14px;
-`;

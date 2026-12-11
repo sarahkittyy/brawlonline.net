@@ -1,217 +1,357 @@
-import { css } from "@emotion/react";
-import styled from "@emotion/styled";
+// The Settings window: every setting on one scrolling page, in two columns of groups (one where the window is narrow),
+// and at the left the index of its sections, which follows the scroll and scrolls to a section when clicked. The box
+// over the index searches: only the rows with its words stay, and the sections without any go grey in the index.
+// "/settings/<path>" opens it scrolled to that path's part (paths.ts); with no path it opens where it was left.
+import ClearRoundedIcon from "@mui/icons-material/ClearRounded";
 import CloseIcon from "@mui/icons-material/Close";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import IconButton from "@mui/material/IconButton";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import ListSubheader from "@mui/material/ListSubheader";
 import Tooltip from "@mui/material/Tooltip";
-import React, { useEffect } from "react";
-import type { LinkProps } from "react-router-dom";
-import { Link, Route, Routes, useLocation, useMatch, useNavigate, useResolvedPath } from "react-router-dom";
+import { clsx } from "clsx";
+import React from "react";
+import { useLocation } from "react-router-dom";
 
+import { WindowDragStrip } from "@/app/shell/window_drag_strip";
 import { BuildInfo } from "@/components/build_info/build_info";
-import { DualPane } from "@/components/dual_pane";
 import hintStyles from "@/lib/emissary/emissary_hint.module.css";
 import { useEmissaryHintGlows } from "@/lib/emissary/use_emissary_hint";
 import { useMousetrap } from "@/lib/hooks/use_mousetrap";
 import { useSettingsModal } from "@/lib/hooks/use_settings_modal";
 import { useTabMemory } from "@/lib/hooks/use_tab_memory";
-import type { SettingItem, SettingSection } from "@/pages/settings/types";
-import { isSettingAction } from "@/pages/settings/types";
-import { platformTitleBarStyles } from "@/styles/platform_title_bar_styles";
-import { withThemeBackground } from "@/styles/with_theme_background";
 
-import { ADDONS_PATH } from "./addons_settings/paths";
+import { flashesBrawlback } from "./addons_settings/paths";
+import { SETTINGS_GROUP, SETTINGS_SECTION, SETTINGS_TARGETS, settingsSectionId } from "./paths";
+import { searchMatches, SettingsSearchContext } from "./settings_kit";
 import { SettingsPageMessages as Messages } from "./settings_page.messages";
+import styles from "./settings_page.module.css";
+import type { SettingsEntry, SettingsSection } from "./types";
+import { isSettingsAction } from "./types";
 
-const Outer = styled.div`
-  position: relative;
-  display: flex;
-  height: 100%;
-  width: 100%;
-  ${withThemeBackground}
-`;
+// Optional: component tests render the page without the preload.
+const isMac = window.electron?.bootstrap?.isMac === true;
 
-const MenuColumn = styled.div`
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  padding-top: 30px;
-  ${() => platformTitleBarStyles(50)}
-`;
+/** How far under the page's top a section's start counts as reached (the index follows there): this part of its height. */
+const FOLLOW_PART = 0.3;
+/** How long a click's scroll may take before the index follows the scroll again. */
+const SCROLL_HOLD_MS = 1000;
+const TAB_MEMORY_KEY = "settings";
 
-const ContentColumn = styled.div`
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  padding-top: 30px;
-  max-width: 800px;
-  min-width: 0;
-  ${() => platformTitleBarStyles(50)}
-`;
-
-const CloseButton = styled(IconButton)`
-  opacity: 0.5;
-  position: absolute;
-  top: 20px;
-  right: 10px;
-  z-index: 1;
-`;
-
-const SettingsDefaultRedirect = React.memo(function SettingsDefaultRedirect({ items }: { items: { path: string }[] }) {
-  const navigate = useNavigate();
-  const lastTab = useTabMemory((s) => s.lastTab["settings"]);
-
-  useEffect(() => {
-    const target = items.find((i) => i.path === lastTab) ? lastTab : items[0]?.path;
-    if (target) {
-      navigate(target, { replace: true });
-    }
-  }, [items, lastTab, navigate]);
-
-  return null;
-});
-
-export const SettingsPage = React.memo(({ settings }: { settings: SettingSection[] }) => {
-  // The pages (an action entry, like Changelog, has none).
-  const settingItems = settings
-    .flatMap((section) => section.items)
-    .filter((item): item is SettingItem => !isSettingAction(item) && !item.hidden?.());
-  const { close } = useSettingsModal();
-  const setLastTab = useTabMemory((s) => s.setLastTab);
-  const location = useLocation();
-  // Add-ons glows until it has been seen, the second step of EmissaryRecomp's hint (use_emissary_hint.ts).
-  const addonsGlows = useEmissaryHintGlows();
-  useMousetrap("escape", close);
-
-  // Sync current settings tab to memory
-  useEffect(() => {
-    const tab = location.pathname.split("/").filter(Boolean).pop();
-    if (tab && settingItems.some((item) => item.path === tab)) {
-      setLastTab("settings", tab);
-    }
-  }, [location.pathname, settingItems, setLastTab]);
-
+const Section = React.memo(function Section({
+  section,
+  query,
+  hidden,
+}: {
+  section: SettingsSection;
+  query: string;
+  hidden: boolean;
+}) {
+  // Its name has the search's words: all of it shows.
+  const showAll = query !== "" && searchMatches(section.name(), query);
+  const search = React.useMemo(() => ({ query, showAll }), [query, showAll]);
   return (
-    <Outer>
-      <DualPane
-        id="settings-view"
-        width={275}
-        leftStyle={{ backgroundColor: "var(--surface-1)" }}
-        leftSide={
-          <MenuColumn>
-            <div
-              css={css`
-                flex: 1;
-              `}
-            >
-              {settings.map((section, i) => {
-                const sectionItems = section.items.filter((item) => !item.hidden?.());
-                return (
-                  <List
-                    key={`section-${section.title?.()}${i}`}
-                    component="nav"
-                    css={css`
-                      margin: 0 10px;
-                      padding-bottom: 10px;
-                      border-bottom: solid 1px rgba(255, 255, 255, 0.1);
-                    `}
-                    subheader={
-                      section.title ? (
-                        <ListSubheader
-                          component="div"
-                          disableSticky={true}
-                          css={css`
-                            line-height: 20px;
-                            margin-top: 10px;
-                            margin-bottom: 5px;
-                            font-size: 14px;
-                            color: var(--surface-3);
-                          `}
-                        >
-                          {section.title?.()}
-                        </ListSubheader>
-                      ) : undefined
-                    }
-                  >
-                    {sectionItems.map((item) => {
-                      const label = (
-                        <>
-                          {item.icon ? <ListItemIcon>{item.icon}</ListItemIcon> : null}
-                          <ListItemText primary={item.name()} css={itemTextCss} />
-                        </>
-                      );
-                      return (
-                        <div key={item.name()}>
-                          {isSettingAction(item) ? (
-                            <ListItem button={true} onClick={item.onClick} css={itemCss}>
-                              {label}
-                            </ListItem>
-                          ) : (
-                            <CustomLink
-                              to={item.path}
-                              className={addonsGlows && item.path === ADDONS_PATH ? hintStyles.glow : undefined}
-                            >
-                              {label}
-                            </CustomLink>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </List>
-                );
-              })}
+    <section
+      className={styles.section}
+      id={settingsSectionId(section.id)}
+      data-settings-section={section.id}
+      hidden={hidden}
+    >
+      <h2 className={styles.sectionTitle}>
+        {section.icon}
+        {section.name()}
+      </h2>
+      <SettingsSearchContext.Provider value={search}>
+        {section.bands.map((band, i) =>
+          "full" in band ? (
+            <div key={i}>{band.full}</div>
+          ) : (
+            <div key={i} className={styles.columns}>
+              <div className={styles.column}>{band.left}</div>
+              <div className={styles.column}>{band.right}</div>
             </div>
-            <BuildInfo enableAdvancedUserClick={true} />
-          </MenuColumn>
-        }
-        rightSide={
-          <ContentColumn>
-            <div style={{ paddingLeft: 30, paddingBottom: 30, paddingRight: 100, flex: 1 }}>
-              <Routes>
-                {settingItems.map((item) => {
-                  return <Route key={item.path} path={item.path} element={item.component} />;
-                })}
-                {settingItems.length > 0 && (
-                  <Route path="*" element={<SettingsDefaultRedirect items={settingItems} />} />
-                )}
-              </Routes>
-            </div>
-          </ContentColumn>
-        }
-      />
-      <Tooltip title={Messages.close()}>
-        <CloseButton onClick={close}>
-          <CloseIcon />
-        </CloseButton>
-      </Tooltip>
-    </Outer>
+          ),
+        )}
+      </SettingsSearchContext.Provider>
+    </section>
   );
 });
 
-const itemCss = css`
-  border-radius: 10px;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  margin: 2px 0;
-`;
-
-const itemTextCss = css`
-  .MuiTypography-body1 {
-    font-size: 16px;
+/** Whether a section has something for the search: its name, a group's name, or a row. */
+const sectionHasResults = (section: SettingsSection, query: string) => {
+  if (searchMatches(section.name(), query)) {
+    return true;
   }
-`;
-
-const CustomLink = ({ children, to, ...props }: LinkProps) => {
-  const resolved = useResolvedPath(to);
-  const match = useMatch({ path: resolved.pathname, end: true });
-
-  return (
-    <ListItem button={true} selected={match != null} component={Link} to={to} {...(props as any)} css={itemCss}>
-      {children}
-    </ListItem>
+  const element = document.getElementById(settingsSectionId(section.id));
+  if (!element) {
+    return false;
+  }
+  return Array.from(element.querySelectorAll("[data-setting-group-title], [data-setting-row]")).some((part) =>
+    searchMatches(part.textContent, query),
   );
 };
+
+export const SettingsPage = React.memo(function SettingsPage({ entries }: { entries: SettingsEntry[] }) {
+  const sections = React.useMemo(
+    () => entries.filter((entry): entry is SettingsSection => !isSettingsAction(entry)),
+    [entries],
+  );
+  const { close } = useSettingsModal();
+  const location = useLocation();
+  const addonsGlows = useEmissaryHintGlows();
+  const setLastTab = useTabMemory((s) => s.setLastTab);
+
+  const scrollBox = React.useRef<HTMLDivElement>(null);
+  const searchInput = React.useRef<HTMLInputElement>(null);
+  const [active, setActive] = React.useState(sections[0]?.id ?? "");
+  const [typed, setTyped] = React.useState("");
+  const query = typed.trim().toLowerCase();
+  // While searching: the sections with something for it.
+  const [found, setFound] = React.useState<ReadonlySet<string> | null>(null);
+
+  // A click's (or a link's) scroll is on its way to this section: the index stays on it until the scroll ends.
+  const heldFor = React.useRef<number | undefined>(undefined);
+  const releaseHold = React.useCallback(() => {
+    window.clearTimeout(heldFor.current);
+    heldFor.current = undefined;
+  }, []);
+
+  /** The index follows the scroll: the last section whose start is at the page's top (or over it). */
+  const follow = React.useCallback(() => {
+    const box = scrollBox.current;
+    if (!box || heldFor.current !== undefined) {
+      return;
+    }
+    const top = box.getBoundingClientRect().top;
+    const line = box.clientHeight * FOLLOW_PART;
+    const atEnd = box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+    let current: string | null = null;
+    for (const section of sections) {
+      const element = document.getElementById(settingsSectionId(section.id));
+      if (!element || element.hidden) {
+        continue;
+      }
+      // (The first one shown until the page has scrolled to another; the last one once it can scroll no further.)
+      if (current === null || atEnd || (box.scrollTop > 0 && element.getBoundingClientRect().top - top <= line)) {
+        current = section.id;
+      }
+    }
+    if (current !== null) {
+      setActive(current);
+    }
+  }, [sections]);
+
+  /** Scrolls to a part (a section or a group, by its element's id); the index goes to its section at once. */
+  const goTo = React.useCallback(
+    (elementId: string, behavior: ScrollBehavior) => {
+      const element = document.getElementById(elementId);
+      if (!element) {
+        return;
+      }
+      const section = element.closest<HTMLElement>("[data-settings-section]")?.dataset.settingsSection;
+      if (section) {
+        setActive(section);
+      }
+      releaseHold();
+      heldFor.current = window.setTimeout(() => {
+        heldFor.current = undefined;
+        follow();
+      }, SCROLL_HOLD_MS);
+      element.scrollIntoView?.({ behavior, block: "start" });
+    },
+    [follow, releaseHold],
+  );
+
+  React.useEffect(() => {
+    const box = scrollBox.current;
+    if (!box) {
+      return;
+    }
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(follow);
+    };
+    const onScrollEnd = () => {
+      releaseHold();
+      follow();
+    };
+    box.addEventListener("scroll", onScroll, { passive: true });
+    box.addEventListener("scrollend", onScrollEnd);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      box.removeEventListener("scroll", onScroll);
+      box.removeEventListener("scrollend", onScrollEnd);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [follow, releaseHold]);
+  React.useEffect(() => releaseHold, [releaseHold]);
+
+  // A link's part ("/settings/addons"), or the section it was left on. The parts above it may still grow as they
+  // load (Add-ons' cards, Mod Versions' list), so the first time it goes there once more a moment later, unless the
+  // player has scrolled by then.
+  const opened = React.useRef(false);
+  const touched = React.useRef(false);
+  React.useLayoutEffect(() => {
+    const first = !opened.current;
+    opened.current = true;
+    const path = location.pathname.replace(/^\/settings\/?/, "").split("/")[0];
+    const lastTab = useTabMemory.getState().lastTab[TAB_MEMORY_KEY];
+    const target = flashesBrawlback(location.state)
+      ? SETTINGS_GROUP.brawlback
+      : SETTINGS_TARGETS[path] ?? (first && lastTab ? settingsSectionId(lastTab) : undefined);
+    if (!target) {
+      return;
+    }
+    goTo(target, first ? "auto" : "smooth");
+    if (!first) {
+      return;
+    }
+    const again = window.setTimeout(() => {
+      if (!touched.current) {
+        goTo(target, "auto");
+      }
+    }, 300);
+    return () => window.clearTimeout(again);
+    // (location.key: a link to the part it is already at scrolls back to it.)
+  }, [location.key, location.pathname, location.state, goTo]);
+
+  React.useEffect(() => {
+    if (active) {
+      setLastTab(TAB_MEMORY_KEY, active);
+    }
+  }, [active, setLastTab]);
+
+  // The search: which sections have something, and the page starts over at its top.
+  React.useLayoutEffect(() => {
+    setFound(query === "" ? null : new Set(sections.filter((s) => sectionHasResults(s, query)).map((s) => s.id)));
+    if (opened.current && scrollBox.current && (query !== "" || touched.current)) {
+      scrollBox.current.scrollTop = 0;
+    }
+  }, [query, sections]);
+  React.useEffect(() => {
+    releaseHold();
+    follow();
+  }, [found, follow, releaseHold]);
+
+  useMousetrap("escape", close);
+  useMousetrap("mod+f", (event) => {
+    event.preventDefault();
+    searchInput.current?.focus();
+    searchInput.current?.select();
+  });
+
+  const touch = () => {
+    touched.current = true;
+  };
+  const entry = (item: SettingsEntry) => {
+    if (isSettingsAction(item)) {
+      return (
+        <button key={item.name()} type="button" className={styles.entry} onClick={item.onClick}>
+          {item.icon}
+          <span className={styles.entryName}>{item.name()}</span>
+        </button>
+      );
+    }
+    const none = found !== null && !found.has(item.id);
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className={clsx(
+          styles.entry,
+          item.id === active && !none && styles.entryOn,
+          none && styles.entryNone,
+          addonsGlows && item.id === SETTINGS_SECTION.addons && hintStyles.glow,
+        )}
+        aria-current={item.id === active && !none ? "true" : undefined}
+        disabled={none}
+        onClick={() => {
+          touch();
+          goTo(settingsSectionId(item.id), "smooth");
+        }}
+        data-testid={`settings-index-${item.id}`}
+      >
+        {item.icon}
+        <span className={styles.entryName}>{item.name()}</span>
+      </button>
+    );
+  };
+  const isAside = (item: SettingsEntry) => isSettingsAction(item) || item.aside === true;
+
+  return (
+    <div className={clsx(styles.window, isMac && styles.mac)}>
+      <nav className={styles.side} id="settings-view">
+        <label className={styles.search}>
+          <SearchRoundedIcon />
+          <input
+            ref={searchInput}
+            className={styles.searchInput}
+            value={typed}
+            placeholder={Messages.search()}
+            aria-label={Messages.search()}
+            spellCheck={false}
+            onChange={(e) => {
+              touch();
+              setTyped(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                // Esc empties the search first; with nothing typed it leaves the box (and Esc again closes Settings).
+                e.stopPropagation();
+                if (typed !== "") {
+                  setTyped("");
+                } else {
+                  e.currentTarget.blur();
+                }
+              }
+            }}
+            data-testid="settings-search"
+          />
+          {typed !== "" && (
+            <button
+              type="button"
+              className={styles.searchClear}
+              aria-label={Messages.close()}
+              onClick={() => {
+                setTyped("");
+                searchInput.current?.focus();
+              }}
+            >
+              <ClearRoundedIcon />
+            </button>
+          )}
+        </label>
+        {entries.filter((item) => !isAside(item)).map(entry)}
+        <div className={styles.fill} />
+        <div className={styles.line} />
+        {entries.filter(isAside).map(entry)}
+        <BuildInfo className={styles.build} enableAdvancedUserClick={true} />
+      </nav>
+      <div
+        ref={scrollBox}
+        className={styles.main}
+        onWheel={touch}
+        onPointerDown={touch}
+        onKeyDown={touch}
+        data-testid="settings-page"
+      >
+        <div className={styles.page}>
+          {sections.map((section) => (
+            <Section
+              key={section.id}
+              section={section}
+              query={query}
+              hidden={found !== null && !found.has(section.id)}
+            />
+          ))}
+        </div>
+      </div>
+      <Tooltip title={Messages.close()}>
+        <IconButton className={styles.close} onClick={close}>
+          <CloseIcon />
+        </IconButton>
+      </Tooltip>
+      <WindowDragStrip height={30} />
+    </div>
+  );
+});

@@ -1,15 +1,12 @@
 import { DolphinLaunchType } from "@dolphin/types";
-import { css } from "@emotion/react";
 import FolderIcon from "@mui/icons-material/Folder";
-import Button from "@mui/material/Button";
+import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
 import log from "electron-log";
 import React from "react";
 
-import { PathInput } from "@/components/path_input/path_input";
 import { DolphinStatus, useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useGameFilesFolder, useSetting } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -17,7 +14,7 @@ import { humanReadableBytes } from "@/lib/utils";
 import { useServices } from "@/services";
 
 import { defaultClipsFolder } from "../clips_settings/clips_settings";
-import { SettingItem } from "../setting_item_section";
+import { SettingBlock, SettingButton, SettingNote, SettingPath, SettingRow } from "../settings_kit";
 import { DolphinSettingsMessages as Messages } from "./dolphin_settings.messages";
 
 const isInside = (folder: string, root: string) => {
@@ -108,72 +105,62 @@ export const MainFolder = () => {
   const moveProgress =
     netplayStatus === DolphinStatus.DOWNLOADING && progress?.phase === "moveGameFiles" ? progress : undefined;
 
+  const showsProgress = moving || moveProgress != null;
   return (
-    <SettingItem name={Messages.mainFolder()} description={Messages.mainFolderDescription()}>
-      <PathInput
-        value={mainFolder ?? ""}
+    <SettingRow
+      label={Messages.mainFolder()}
+      description={Messages.mainFolderDescription()}
+      below={
+        <>
+          {/* Until they are all in it: where each is now (its path on hover). */}
+          {!allInMainFolder && (
+            <SettingRow sub={true} label={Messages.openMainFolder()}>
+              {folders.map(({ name, folder }) => (
+                <Tooltip key={name} title={folder}>
+                  <SettingButton startIcon={<FolderOpenOutlinedIcon />} onClick={() => void open(folder)}>
+                    {name}
+                  </SettingButton>
+                </Tooltip>
+              ))}
+            </SettingRow>
+          )}
+          {showsProgress && (
+            <SettingBlock>
+              <LinearProgress
+                variant={moveProgress && moveProgress.total > 0 ? "determinate" : "indeterminate"}
+                value={moveProgress && moveProgress.total > 0 ? (moveProgress.current / moveProgress.total) * 100 : 0}
+              />
+              <SettingNote>
+                {moveProgress
+                  ? Messages.movingGameFiles(
+                      humanReadableBytes(moveProgress.current),
+                      humanReadableBytes(moveProgress.total),
+                    )
+                  : Messages.movingGameFilesNoBytes()}
+              </SettingNote>
+            </SettingBlock>
+          )}
+        </>
+      }
+    >
+      <SettingPath
+        value={mainFolder}
         placeholder={Messages.mainFolderNotChosen()}
         onSelect={(p) => void move(p)}
         disabled={disabled}
-        tooltipText={disabledReason}
+        tooltip={disabledReason}
         buttonText={Messages.moveToMainFolder()}
         options={{ properties: ["openDirectory", "createDirectory", "promptToCreate"] }}
-        endAdornment={
+        end={
           mainFolder ? (
             <Tooltip title={Messages.openMainFolder()}>
-              <IconButton size="small" onClick={() => void open(mainFolder)}>
-                <FolderIcon fontSize="small" />
+              <IconButton size="small" onClick={() => void open(mainFolder)} aria-label={Messages.openMainFolder()}>
+                <FolderIcon style={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
           ) : undefined
         }
       />
-      {!allInMainFolder && (
-        <div
-          css={css`
-            margin-top: 6px;
-            display: flex;
-            gap: 8px;
-          `}
-        >
-          {folders.map(({ name, folder }) => (
-            <Tooltip key={name} title={folder}>
-              <Button
-                size="small"
-                color="inherit"
-                startIcon={<FolderIcon />}
-                onClick={() => void open(folder)}
-                css={css`
-                  opacity: 0.7;
-                  text-transform: none;
-                `}
-              >
-                {name}
-              </Button>
-            </Tooltip>
-          ))}
-        </div>
-      )}
-      {(moving || moveProgress) && (
-        <div
-          css={css`
-            margin-top: 10px;
-          `}
-        >
-          <LinearProgress
-            variant={moveProgress && moveProgress.total > 0 ? "determinate" : "indeterminate"}
-            value={moveProgress && moveProgress.total > 0 ? (moveProgress.current / moveProgress.total) * 100 : 0}
-          />
-          <Typography variant="caption">
-            {moveProgress
-              ? Messages.movingGameFiles(
-                  humanReadableBytes(moveProgress.current),
-                  humanReadableBytes(moveProgress.total),
-                )
-              : Messages.movingGameFilesNoBytes()}
-          </Typography>
-        </div>
-      )}
-    </SettingItem>
+    </SettingRow>
   );
 };

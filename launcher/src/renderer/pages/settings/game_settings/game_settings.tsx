@@ -1,31 +1,19 @@
 import { IsoValidity } from "@common/types";
-import { css } from "@emotion/react";
 import styled from "@emotion/styled";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import Help from "@mui/icons-material/Help";
 import CircularProgress from "@mui/material/CircularProgress";
-import Tooltip from "@mui/material/Tooltip";
 import React from "react";
 
-import { Toggle } from "@/components/form/toggle";
-import { PathInput } from "@/components/path_input/path_input";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useIsoVerification, useIsoVerificationFraction } from "@/lib/hooks/use_iso_verification";
-import {
-  useCloseDolphinAfterSpectating,
-  useEnableMusic,
-  useEnableStreamGames,
-  useIsoPath,
-  usePotatoMode,
-} from "@/lib/hooks/use_settings";
+import { useEnableMusic, useIsoPath, usePotatoMode } from "@/lib/hooks/use_settings";
 
 import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_step/iso_file";
-import { SettingItem } from "../setting_item_section";
-import { ChatKeySetting } from "./chat_key_setting";
+import { SettingsCreateMessages } from "../create.messages";
+import { SettingGroup, SettingPath, SettingRow, SettingToggle } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
-import { GeckoCodesSetting } from "./gecko_codes_setting";
-import { InputDelaySetting } from "./input_delay_setting";
 import { InputDisplaySetting } from "./input_display_setting";
 import { NetplayNetworkSetting } from "./netplay_network_setting";
 import { PlayProjectPlusWithSetting } from "./play_project_plus_with_setting";
@@ -61,39 +49,36 @@ const renderValidityText = (isoValidity: IsoValidity) => {
   }
 };
 
-export const GameSettings = React.memo(() => {
+/**
+ * Settings > Game's first group: the disc image, which engine plays Project+, and what the game shows and plays
+ * (Music, Potato Mode, Input Display).
+ */
+export const GameGroup = React.memo(() => {
   const verifying = useIsoVerification((state) => state.isValidating);
   const isoValidity = useIsoVerification((state) => state.validity);
   const [isoPath, setIsoPath] = useIsoPath();
   const verifyFraction = useIsoVerificationFraction(verifying ? isoPath : null);
   const [enableMusic, setEnableMusic] = useEnableMusic();
   const [potatoMode, setPotatoMode] = usePotatoMode();
-  const [enableStreamGames, setEnableStreamGames] = useEnableStreamGames();
-  const [closeAfterSpectating, setCloseAfterSpectating] = useCloseDolphinAfterSpectating();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
   const playbackDolphinOpen = useDolphinStore((store) => store.playbackOpened);
+  const closeDolphin = netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined;
 
   return (
-    <div>
-      <SettingItem name={Messages.meleeIsoFile()} description={Messages.meleeIsoFileDescription()}>
-        <PathInput
-          tooltipText={netplayDolphinOpen || playbackDolphinOpen ? Messages.closeDolphinToChange() : ""}
-          value={isoPath || ""}
+    <SettingGroup title={SettingsCreateMessages.game()}>
+      <SettingRow label={Messages.meleeIsoFile()} description={Messages.meleeIsoFileDescription()}>
+        <SettingPath
+          tooltip={netplayDolphinOpen || playbackDolphinOpen ? Messages.closeDolphinToChange() : ""}
+          value={isoPath}
           onSelect={setIsoPath}
           placeholder={Messages.noFileSet()}
           disabled={verifying || netplayDolphinOpen || playbackDolphinOpen}
           options={{
             filters: [{ name: "Brawl disc image", extensions: [...DISC_IMAGE_EXTENSIONS] }],
           }}
-          endAdornment={
+          end={
             <ValidationContainer className={verifying ? undefined : isoValidity.toLowerCase()}>
-              <span
-                css={css`
-                  text-transform: capitalize;
-                  margin-right: 5px;
-                  font-weight: 500;
-                `}
-              >
+              <span>
                 {verifying
                   ? verifyFraction !== null
                     ? `${Messages.verifying()} ${Math.floor(verifyFraction * 100)}%`
@@ -103,7 +88,7 @@ export const GameSettings = React.memo(() => {
               {verifying ? (
                 // The same spinner, filling up as the image is hashed (~25 s the first time).
                 <CircularProgress
-                  size={25}
+                  size={14}
                   color="inherit"
                   {...(verifyFraction !== null ? { variant: "determinate", value: verifyFraction * 100 } : {})}
                 />
@@ -113,70 +98,47 @@ export const GameSettings = React.memo(() => {
             </ValidationContainer>
           }
         />
-      </SettingItem>
+      </SettingRow>
       <PlayProjectPlusWithSetting disabled={netplayDolphinOpen} />
-      {/* High on the page, in view without scrolling (Sarah's board, 2026-11-30). */}
-      <GeckoCodesSetting />
-      <InputDelaySetting />
-      <SettingItem>
-        <Tooltip title={netplayDolphinOpen ? Messages.closeDolphinToChange() : ""} placement="bottom-start">
-          <div>
-            <Toggle
-              value={enableMusic}
-              onChange={(checked) => setEnableMusic(checked)}
-              label={Messages.enableMusic()}
-              description={Messages.enableMusicDescription()}
-              disabled={netplayDolphinOpen}
-            />
-          </div>
-        </Tooltip>
-      </SettingItem>
-      <SettingItem>
-        <Tooltip title={netplayDolphinOpen ? Messages.closeDolphinToChange() : ""} placement="bottom-start">
-          <div>
-            <Toggle
-              value={potatoMode}
-              onChange={(checked) => setPotatoMode(checked)}
-              label={Messages.potatoMode()}
-              description={Messages.potatoModeDescription()}
-              disabled={netplayDolphinOpen}
-            />
-          </div>
-        </Tooltip>
-      </SettingItem>
-      <SettingItem>
-        <Tooltip title={netplayDolphinOpen ? Messages.closeDolphinToChange() : ""} placement="bottom-start">
-          <div>
-            <Toggle
-              value={enableStreamGames}
-              onChange={(checked) => setEnableStreamGames(checked)}
-              label={Messages.enableStreamGames()}
-              description={Messages.enableStreamGamesDescription()}
-              disabled={netplayDolphinOpen}
-            />
-          </div>
-        </Tooltip>
-      </SettingItem>
-      <NetplayNetworkSetting />
-      <SettingItem>
-        <Toggle
-          value={closeAfterSpectating}
-          onChange={(checked) => setCloseAfterSpectating(checked)}
-          label={Messages.closeDolphinAfterSpectating()}
-          description={Messages.closeDolphinAfterSpectatingDescription()}
-        />
-      </SettingItem>
-      <ChatKeySetting />
+      <SettingToggle
+        value={enableMusic}
+        onChange={(checked) => void setEnableMusic(checked)}
+        label={Messages.enableMusic()}
+        description={Messages.enableMusicDescription()}
+        disabled={netplayDolphinOpen}
+        tooltip={closeDolphin}
+      />
+      <SettingToggle
+        value={potatoMode}
+        onChange={(checked) => void setPotatoMode(checked)}
+        label={Messages.potatoMode()}
+        description={Messages.potatoModeDescription()}
+        disabled={netplayDolphinOpen}
+        tooltip={closeDolphin}
+      />
       <InputDisplaySetting />
-    </div>
+    </SettingGroup>
   );
 });
 
-const ValidationContainer = styled.div`
-  display: flex;
+/** Settings > Game > Online: the network the games are played over. */
+export const OnlineGroup = React.memo(() => (
+  <SettingGroup title={Messages.online()}>
+    <NetplayNetworkSetting />
+  </SettingGroup>
+));
+
+const ValidationContainer = styled.span`
+  display: inline-flex;
   align-items: center;
-  margin-right: 10px;
+  gap: 4px;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
   color: var(--off-white);
+  svg {
+    font-size: 15px;
+  }
   &.invalid {
     color: ${({ theme }) => theme.palette.error.main};
   }

@@ -7,8 +7,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import React from "react";
 
-import { Button as ActionButton } from "@/components/form/button";
-
+import { SettingButton } from "../../../settings_kit";
 import { NetworkDiagnosticsResult } from "./network_diagnostic_result/network_diagnostics_result";
 import { NetworkDiagnosticsMessages as Messages } from "./network_diagnostics_button.messages";
 import styles from "./network_diagnostics_button.module.css";
@@ -62,15 +61,10 @@ export const NetworkDiagnosticsButton = React.memo(() => {
   }, [isError, isLoading, networkInfo]);
 
   return (
-    <div>
-      <ActionButton
-        startIcon={<NetworkCheckIcon fill="var(--surface-4)" className={styles.icon} />}
-        color="secondary"
-        variant="contained"
-        onClick={openDialog}
-      >
+    <>
+      <SettingButton startIcon={<NetworkCheckIcon />} onClick={() => void openDialog()}>
         {Messages.checkNetworkIssues()}
-      </ActionButton>
+      </SettingButton>
       <Dialog open={dialogOpen} closeAfterTransition={true} onClose={onClose} fullWidth={true}>
         <DialogTitle>{Messages.networkDiagnostics()}</DialogTitle>
         <DialogContent>
@@ -80,6 +74,6 @@ export const NetworkDiagnosticsButton = React.memo(() => {
           <div>{networkDiagnosticsContent}</div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 });

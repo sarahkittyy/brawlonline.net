@@ -1,0 +1,23 @@
+/* A problem in Help's Common problems (common_problems.tsx): the error's words, then what to do. */
+.problem h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-body, inherit);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.problem p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.problem p:last-child {
+  margin-bottom: 0;
+}
+
+.link {
+  text-decoration: underline;
+}

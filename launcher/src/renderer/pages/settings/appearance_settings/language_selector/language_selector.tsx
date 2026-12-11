@@ -5,7 +5,7 @@ import { useAppStore } from "@/lib/hooks/use_app_store";
 import { useServices } from "@/services";
 import { SUPPORTED_LANGUAGES } from "@/services/i18n/util";
 
-import { SettingItem } from "../../setting_item_section";
+import { SettingRow } from "../../settings_kit";
 import { LanguageSelectorMessages as Messages } from "./language_selector.messages";
 
 const sortedSupportedLanguages = [...SUPPORTED_LANGUAGES].sort((a, b) => a.label.localeCompare(b.label));
@@ -28,8 +28,8 @@ export const LanguageSelector = React.memo(() => {
   }
 
   return (
-    <SettingItem name={Messages.appLanguage()} description={Messages.appLanguageDescription()} inline={true}>
+    <SettingRow label={Messages.appLanguage()} description={Messages.appLanguageDescription()}>
       <Dropdown value={currentLanguage} options={sortedSupportedLanguages} onChange={handleLanguageChange} />
-    </SettingItem>
+    </SettingRow>
   );
 });

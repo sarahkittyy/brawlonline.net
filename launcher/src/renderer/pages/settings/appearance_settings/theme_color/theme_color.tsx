@@ -1,5 +1,4 @@
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import Button from "@mui/material/Button";
 import log from "electron-log";
 import React from "react";
 
@@ -8,7 +7,7 @@ import { useThemeColor } from "@/lib/hooks/use_settings";
 import { useDefaultThemeColor } from "@/styles/game_theme_provider";
 import { normalizeThemeColor, relativeLuminance } from "@/styles/theme_color";
 
-import { SettingItem } from "../../setting_item_section";
+import { SettingButton, SettingRow } from "../../settings_kit";
 import { ThemeColorMessages as Messages } from "./theme_color.messages";
 import styles from "./theme_color.module.css";
 
@@ -24,17 +23,11 @@ export const ThemeColorSetting = React.memo(() => {
   const shown = chosen ?? fallback;
 
   return (
-    <SettingItem name={Messages.themeColor()} description={Messages.themeColorDescription()} inline={true}>
+    <SettingRow label={Messages.themeColor()} description={Messages.themeColorDescription()}>
       {chosen && (
-        <Button
-          variant="text"
-          color="inherit"
-          size="small"
-          className={styles.reset}
-          onClick={() => void saveThemeColor(null).catch(log.error)}
-        >
+        <SettingButton kind="quiet" onClick={() => void saveThemeColor(null).catch(log.error)}>
           {Messages.resetToDefault()}
-        </Button>
+        </SettingButton>
       )}
       <button
         type="button"
@@ -46,6 +39,6 @@ export const ThemeColorSetting = React.memo(() => {
       >
         <EditOutlinedIcon className={relativeLuminance(shown) > 0.4 ? styles.darkPencil : styles.lightPencil} />
       </button>
-    </SettingItem>
+    </SettingRow>
   );
 });

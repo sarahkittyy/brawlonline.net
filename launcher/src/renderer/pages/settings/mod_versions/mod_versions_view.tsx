@@ -7,10 +7,8 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
 import { clsx } from "clsx";
 import { useState } from "react";
 
@@ -21,6 +19,7 @@ import { ModsMessages } from "@/pages/home/mods/mods.messages";
 import { ReplayBrowserMessages } from "@/pages/replays/replay_browser/replay_browser.messages";
 import { AddonsSettingsMessages } from "@/pages/settings/addons_settings/addons_settings.messages";
 
+import { SettingButton, SettingSearchItem } from "../settings_kit";
 import { ModVersionsMessages as Messages } from "./mod_versions.messages";
 import styles from "./mod_versions.module.css";
 import type { VersionGame, VersionRow } from "./mod_versions_model";
@@ -127,43 +126,37 @@ export const ModVersionsView = ({
 
   const renderAction = (game: VersionGame, row: VersionRow) => {
     if (row.job) {
-      return (
-        <Button variant="outlined" size="small" color="secondary" onClick={onCancel}>
-          {AddonsSettingsMessages.cancel()}
-        </Button>
-      );
+      return <SettingButton onClick={onCancel}>{AddonsSettingsMessages.cancel()}</SettingButton>;
     }
     switch (row.action.kind) {
       case "remove":
         return (
-          <Button
-            variant="outlined"
-            size="small"
+          <SettingButton
             disabled={busy}
             onClick={() =>
               setConfirm({ kind: "rows", title: ModsMessages.deleteGameTitle(fullName(game, row)), rows: [row] })
             }
           >
             {Messages.removeVersion()}
-          </Button>
+          </SettingButton>
         );
       case "download":
         return (
-          <Button variant="contained" size="small" disabled={busy} onClick={() => onDownload(row)}>
+          <SettingButton kind="main" disabled={busy} onClick={() => onDownload(row)}>
             {Messages.getVersion()}
-          </Button>
+          </SettingButton>
         );
       case "update":
         return (
-          <Button variant="contained" size="small" disabled={busy} onClick={() => onUpdate(game)}>
+          <SettingButton kind="main" disabled={busy} onClick={() => onUpdate(game)}>
             {PlayButtonMessages.update()}
-          </Button>
+          </SettingButton>
         );
       case "resume":
         return (
-          <Button variant="contained" size="small" disabled={busy} onClick={() => onUpdate(game)}>
+          <SettingButton kind="main" disabled={busy} onClick={() => onUpdate(game)}>
             {ModsMessages.download()}
-          </Button>
+          </SettingButton>
         );
       default:
         return null;
@@ -231,27 +224,21 @@ export const ModVersionsView = ({
 
   return (
     <div>
-      <div className={styles.head}>
-        <div className={styles.headText}>
-          <Typography variant="subtitle1">{Messages.title()}</Typography>
-          <Typography variant="caption" style={{ opacity: 0.7 }}>
-            {ReplayBrowserMessages.totalSize(size(total))}
-          </Typography>
-        </div>
+      {/* (The page's name is the section's, over this.) */}
+      <SettingSearchItem className={styles.head}>
+        <span className={styles.headText}>{ReplayBrowserMessages.totalSize(size(total))}</span>
         {older.length > 0 && (
-          <Button
-            variant="outlined"
-            size="small"
+          <SettingButton
             disabled={busy}
             startIcon={<SlowMotionVideoIcon />}
             onClick={() => setConfirm({ kind: "rows", title: Messages.removeOlder(size(olderBytes)), rows: older })}
           >
             {Messages.removeOlder(size(olderBytes))}
-          </Button>
+          </SettingButton>
         )}
-      </div>
+      </SettingSearchItem>
       {games.map((game) => (
-        <div key={game.key} className={styles.card} data-testid="version-game">
+        <SettingSearchItem key={game.key} className={styles.card} testId="version-game">
           <div className={styles.cardHead}>
             <GameArt item={artItem(game)} coversUrl={coversUrl} size={40} />
             <div className={styles.cardTitle}>
@@ -266,24 +253,24 @@ export const ModVersionsView = ({
             </div>
             {!game.pplus && (
               <Tooltip title={ModsMessages.openGameFolder()}>
-                <IconButton size="small" onClick={() => onOpenFolder(game)}>
-                  <FolderOpenOutlinedIcon fontSize="small" />
-                </IconButton>
+                <SettingButton
+                  kind="quiet"
+                  iconOnly={true}
+                  aria-label={ModsMessages.openGameFolder()}
+                  onClick={() => onOpenFolder(game)}
+                >
+                  <FolderOpenOutlinedIcon />
+                </SettingButton>
               </Tooltip>
             )}
             {game.deletable && (
-              <Button
-                variant="outlined"
-                size="small"
-                disabled={busy}
-                onClick={() => setConfirm({ kind: "game", game })}
-              >
+              <SettingButton kind="danger" disabled={busy} onClick={() => setConfirm({ kind: "game", game })}>
                 {ModsMessages.deleteLocally()}
-              </Button>
+              </SettingButton>
             )}
           </div>
           {game.rows.map((row) => renderRow(game, row))}
-        </div>
+        </SettingSearchItem>
       ))}
 
       {/* Delete locally: the Games page's "Delete X?" No / Yes, what goes listed as data. */}

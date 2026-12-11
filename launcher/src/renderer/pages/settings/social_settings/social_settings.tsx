@@ -1,86 +1,114 @@
-// Settings > Social: chat in the game (Disable Chat; Quick Chat's D-pad messages, docs/design/quick-chat.md); the
-// ignored players (Ignored Users, folded); the
-// player's Discord activity (renderer/lib/discord), and its two parts; their Twitch account
-// (docs/design/twitch-live.md), connected or not, when logged in on a server that can connect one.
-import { css } from "@emotion/react";
+// Settings > Social: chat (Disable Chat, the Chat Key, the sounds' volume, the ignored players); Quick Chat's D-pad
+// messages (docs/design/quick-chat.md); who can watch the player's games (the Spectate tab, their Twitch account when
+// logged in on a server that can connect one, docs/design/twitch-live.md); their Discord activity
+// (renderer/lib/discord), and its two parts.
 import React from "react";
 
-import { Toggle } from "@/components/form/toggle";
 import { TwitchConnection } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
-import { useDisableChat, useDiscordActivity, useDiscordButtons, useDiscordShowPlayers } from "@/lib/hooks/use_settings";
+import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
+import {
+  useDisableChat,
+  useDiscordActivity,
+  useDiscordButtons,
+  useDiscordShowPlayers,
+  useEnableStreamGames,
+} from "@/lib/hooks/use_settings";
 import { useTwitchLink } from "@/lib/twitch/use_twitch";
 
-import { SettingItem } from "../setting_item_section";
+import { NotificationVolume } from "../appearance_settings/notification_volume/notification_volume";
+import { ChatKeySetting } from "../game_settings/chat_key_setting";
+import { GameSettingsMessages } from "../game_settings/game_settings.messages";
+import { SettingBlock, SettingGroup, SettingNote, SettingRow, SettingToggle } from "../settings_kit";
 import { IgnoredUsers } from "./ignored_users";
 import { QuickChatSetting } from "./quick_chat_setting";
 import { SocialSettingsMessages as Messages } from "./social_settings.messages";
 
-/** Disable Chat, and Quick Chat's messages under it (dimmed while chat is off). */
-export const ChatSettings = () => {
+/** Chat: Disable Chat, the key that opens it, how loud its sounds are, and the ignored players. */
+export const ChatGroup = React.memo(function ChatGroup() {
   const [disableChat, setDisableChat] = useDisableChat();
   return (
-    <>
-      <SettingItem>
-        <Toggle
-          value={disableChat}
-          onChange={(checked) => void setDisableChat(checked)}
-          label={Messages.disableChat()}
-          description={Messages.disableChatDescription()}
-        />
-      </SettingItem>
-      <SettingItem name={Messages.quickChat()} description={Messages.quickChatDescription()}>
-        <QuickChatSetting disabled={disableChat} />
-      </SettingItem>
-    </>
+    <SettingGroup title={Messages.chat()}>
+      <SettingToggle
+        value={disableChat}
+        onChange={(checked) => void setDisableChat(checked)}
+        label={Messages.disableChat()}
+        description={Messages.disableChatDescription()}
+      />
+      <ChatKeySetting />
+      <NotificationVolume />
+      <IgnoredUsers />
+    </SettingGroup>
   );
-};
+});
 
-export const SocialSettings = React.memo(function SocialSettings() {
+/** Quick Chat's messages (dimmed while chat is off). */
+export const QuickChatGroup = React.memo(function QuickChatGroup() {
+  const [disableChat] = useDisableChat();
+  return (
+    <SettingGroup title={Messages.quickChat()}>
+      <SettingBlock>
+        <SettingNote>{Messages.quickChatDescription()}</SettingNote>
+        <QuickChatSetting disabled={disableChat} />
+      </SettingBlock>
+    </SettingGroup>
+  );
+});
+
+/** Spectate: whether the player's games show on the Spectate tab, and their Twitch account. */
+export const SpectateGroup = React.memo(function SpectateGroup() {
+  const [enableStreamGames, setEnableStreamGames] = useEnableStreamGames();
+  const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
+  const twitchAvailable = useTwitchLink()?.available === true;
+  return (
+    <SettingGroup title={Messages.spectate()}>
+      <SettingToggle
+        value={enableStreamGames}
+        onChange={(checked) => void setEnableStreamGames(checked)}
+        label={GameSettingsMessages.enableStreamGames()}
+        description={GameSettingsMessages.enableStreamGamesDescription()}
+        disabled={netplayDolphinOpen}
+        tooltip={netplayDolphinOpen ? GameSettingsMessages.closeDolphinToChange() : undefined}
+      />
+      {twitchAvailable && (
+        <SettingRow label={TwitchMessages.twitch()}>
+          <TwitchConnection />
+        </SettingRow>
+      )}
+    </SettingGroup>
+  );
+});
+
+/** Discord: the player's activity there, and its two parts. */
+export const DiscordGroup = React.memo(function DiscordGroup() {
   const [discordActivity, setDiscordActivity] = useDiscordActivity();
   const [showPlayers, setShowPlayers] = useDiscordShowPlayers();
   const [buttons, setButtons] = useDiscordButtons();
-  const twitchAvailable = useTwitchLink()?.available === true;
-
   return (
-    <div>
-      <ChatSettings />
-      <IgnoredUsers />
-      <SettingItem>
-        <Toggle
-          value={discordActivity}
-          onChange={(checked) => void setDiscordActivity(checked)}
-          label={Messages.discordActivity()}
-        />
-        <div
-          css={css`
-            margin: 6px 0 0 4px;
-            padding-left: 16px;
-            border-left: 2px solid rgba(255, 255, 255, 0.12);
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-          `}
-        >
-          <Toggle
-            value={showPlayers}
-            onChange={(checked) => void setShowPlayers(checked)}
-            label={Messages.discordShowPlayers()}
-            disabled={!discordActivity}
-          />
-          <Toggle
-            value={buttons}
-            onChange={(checked) => void setButtons(checked)}
-            label={Messages.discordButtons()}
-            disabled={!discordActivity}
-          />
-        </div>
-      </SettingItem>
-      {twitchAvailable && (
-        <SettingItem inline={true} name={TwitchMessages.twitch()}>
-          <TwitchConnection />
-        </SettingItem>
-      )}
-    </div>
+    <SettingGroup title={Messages.discord()}>
+      <SettingToggle
+        value={discordActivity}
+        onChange={(checked) => void setDiscordActivity(checked)}
+        label={Messages.discordActivity()}
+        below={
+          <>
+            <SettingToggle
+              sub={true}
+              value={showPlayers}
+              onChange={(checked) => void setShowPlayers(checked)}
+              label={Messages.discordShowPlayers()}
+              disabled={!discordActivity}
+            />
+            <SettingToggle
+              sub={true}
+              value={buttons}
+              onChange={(checked) => void setButtons(checked)}
+              label={Messages.discordButtons()}
+              disabled={!discordActivity}
+            />
+          </>
+        }
+      />
+    </SettingGroup>
   );
 });

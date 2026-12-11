@@ -8,7 +8,7 @@ Settings > Appearance > Theme Color: the player picks the launcher's colour on a
 - **Chosen colour.** It is used with or without the disc and is kept when the disc is loaded later. Without the disc only the colours change. With the disc, the game's frames (Play buttons, dialogs) are tinted with the chosen colour instead of the gradient, and the game fonts and grid tile stay.
 - **Setting.** `themeColor` is `"#rrggbb"`, or `null` for the default. Any other value counts as `null`.
 - **Settings row.** The row shows a swatch of the current colour with a pencil. With no colour chosen, the swatch shows the default, PM's blue. "Reset to default" sits to its left, and only while a colour is chosen.
-  - Inline controls (this swatch and the App Language dropdown) end where the switches' thumbs end (`SettingItem inline`, `SWITCH_RIGHT_INSET`).
+  - It is a row like every other setting's (`SettingRow` in `pages/settings/settings_kit.tsx`): the name and description at the left, the swatch at the right, where the switches are.
 - **Picker.** The pencil takes the player to Home with a wheel in the middle of the window. Cancel is on the left under the wheel and Apply on the right.
   - The header's grey palette icon (right of the bug report icon) opens the same wheel over the page the player is on, and Cancel/Apply/Escape just close it there instead of going to Settings.
   - While a colour is chosen, a grey refresh icon left of Apply ("Reset to default" in a tooltip) saves the default look at once and closes the wheel, as Apply does.

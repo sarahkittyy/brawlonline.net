@@ -40,17 +40,15 @@ export const TrainingSettings = React.memo(function TrainingSettings() {
   };
 
   return (
-    <div>
-      <ProjectPunchSettingView
-        state={state}
-        busy={busy}
-        onGet={() => void installProjectPunch()}
-        onCancel={cancelProjectPunch}
-        onPlay={() => void run(launchProjectPunch)}
-        onRemove={() => void run(removeProjectPunch)}
-        onShowCard={() => state && window.electron.shell.showItemInFolder(state.cardPath)}
-        onOpenRepo={() => void window.electron.shell.openExternal(PROJECT_PUNCH_REPO_URL)}
-      />
-    </div>
+    <ProjectPunchSettingView
+      state={state}
+      busy={busy}
+      onGet={() => void installProjectPunch()}
+      onCancel={cancelProjectPunch}
+      onPlay={() => void run(launchProjectPunch)}
+      onRemove={() => void run(removeProjectPunch)}
+      onShowCard={() => state && window.electron.shell.showItemInFolder(state.cardPath)}
+      onOpenRepo={() => void window.electron.shell.openExternal(PROJECT_PUNCH_REPO_URL)}
+    />
   );
 });

@@ -1,0 +1,26 @@
+/* Additional Replay Folders' list (extra_replay_folders.tsx): a folder a line, its remove button at the right. */
+.list {
+  margin: 0;
+  padding: 4px 8px 4px 30px;
+  list-style: none;
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+/* A path too long for its line loses its start, not the folder's name. */
+.path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}

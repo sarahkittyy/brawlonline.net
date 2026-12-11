@@ -355,11 +355,9 @@ export const QuickChatSetting = ({ disabled }: { disabled: boolean }) => {
           "down down down";
         align-items: center;
         gap: 16px 14px;
-        padding: 18px 20px 20px;
-        border-radius: 14px;
-        background: var(--surface-1);
-        border: 1px solid var(--line-soft);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 12px 0 10px;
         opacity: ${disabled ? 0.45 : 1};
         transition: opacity 150ms ease;
       `}

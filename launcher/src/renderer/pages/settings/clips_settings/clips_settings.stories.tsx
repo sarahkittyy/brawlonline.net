@@ -1,7 +1,7 @@
 import "./clips_settings.stories.setup";
 
 import { ClipHotkeyDialog } from "./clip_hotkey_dialog";
-import { ClipsSettings } from "./clips_settings";
+import { ClipsGroup } from "./clips_settings";
 
 export default {
   title: "pages/Settings/ClipsSettings",
@@ -15,7 +15,7 @@ const click = (name: string) =>
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Manual Clip Hotkey with L+R+A set; Configure opens the controller. */
-export const Settings = () => <ClipsSettings />;
+export const Settings = () => <ClipsGroup />;
 
 const Box = ({ current }: { current: number }) => (
   <ClipHotkeyDialog open={true} current={current} onClose={() => undefined} onApply={() => undefined} />

@@ -40,12 +40,13 @@ export const GameSettingsMessages = {
   potatoMode: () => "Potato Mode",
   potatoModeDescription: () => "Disables shadows and backgrounds.",
   geckoCodes: () => "Gecko Codes",
-  geckoCodesClose: () => "Close",
   disableScreenShake: () => "Disable Screen Shake",
   redFlashLCancel: () => "Red Flash on L-Cancel Failure",
   enableStreamGames: () => "Show my games on the Spectate tab",
   enableStreamGamesDescription: () =>
     "Streams inputs to the server for others to spectate you. Very minimal network load. Your opponent's setting may still show the match. Ranked games are always sent to the server to check results, and shown only if a player allows it.",
+  // Settings > Game's group of what is about online games (the word of Home's and the player list's "Online").
+  online: () => "Online",
   netplayNetwork: () => "Network for online games",
   netplayNetworkDescription: () => "The network interface you connect to peers with.",
   netplayNetworkAuto: () => "Automatic",

@@ -6,14 +6,12 @@ import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import Switch from "@mui/material/Switch";
-import Typography from "@mui/material/Typography";
 import React from "react";
 
 import { useInputDisplay } from "@/lib/hooks/use_settings";
 import { useServices } from "@/services";
 
-import { SettingItem } from "../setting_item_section";
+import { SettingButton, SettingToggle } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 import { InputDisplayPreview } from "./input_display_preview";
 
@@ -107,45 +105,13 @@ export const InputDisplaySetting = () => {
   }, [modsService]);
 
   return (
-    <SettingItem>
-      {/* Laid out like Chat Key: the name on the left, the controls on the right. */}
-      <div
-        css={css`
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-        `}
-      >
-        <Typography>{Messages.inputDisplay()}</Typography>
-        <div
-          css={css`
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            /* The switch's track sits inside its 12 px padding. */
-            margin-right: 12px;
-          `}
-        >
-          <Switch
-            checked={value.enabled}
-            onChange={(e) => void setStored({ ...value, enabled: e.target.checked })}
-            color="primary"
-            inputProps={{ "aria-label": Messages.inputDisplay() }}
-          />
-          <Button
-            variant="outlined"
-            color="secondary"
-            onClick={() => setCustomizing(true)}
-            css={css`
-              min-width: 140px;
-              text-transform: none;
-            `}
-          >
-            {Messages.inputDisplayCustomize()}
-          </Button>
-        </div>
-      </div>
+    <>
+      <SettingToggle
+        label={Messages.inputDisplay()}
+        value={value.enabled}
+        onChange={(enabled) => void setStored({ ...value, enabled })}
+        extra={<SettingButton onClick={() => setCustomizing(true)}>{Messages.inputDisplayCustomize()}</SettingButton>}
+      />
       <CustomizeDialog
         open={customizing}
         value={value}
@@ -153,6 +119,6 @@ export const InputDisplaySetting = () => {
         onClose={() => setCustomizing(false)}
         onConfirm={(next) => void setStored({ ...value, x: next.x, y: next.y, width: next.width })}
       />
-    </SettingItem>
+    </>
   );
 };

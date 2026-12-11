@@ -1,4 +1,3 @@
-import Tooltip from "@mui/material/Tooltip";
 import log from "electron-log";
 import type { NetplayNetwork } from "main/netplay_networks";
 import React from "react";
@@ -7,7 +6,7 @@ import { Dropdown } from "@/components/form/dropdown";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useNetplayNetwork } from "@/lib/hooks/use_settings";
 
-import { SettingItem } from "../setting_item_section";
+import { SettingRow } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 
 /**
@@ -38,17 +37,18 @@ export const NetplayNetworkSetting = () => {
   }, [networks, netplayNetwork]);
 
   return (
-    <SettingItem name={Messages.netplayNetwork()} description={Messages.netplayNetworkDescription()}>
-      <Tooltip title={netplayDolphinOpen ? Messages.closeDolphinToChange() : ""} placement="bottom-start">
-        <div>
-          <Dropdown
-            value={netplayNetwork}
-            options={options}
-            onChange={(value) => void setNetplayNetwork(value)}
-            disabled={netplayDolphinOpen}
-          />
-        </div>
-      </Tooltip>
-    </SettingItem>
+    <SettingRow
+      label={Messages.netplayNetwork()}
+      description={Messages.netplayNetworkDescription()}
+      disabled={netplayDolphinOpen}
+      tooltip={netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined}
+    >
+      <Dropdown
+        value={netplayNetwork}
+        options={options}
+        onChange={(value) => void setNetplayNetwork(value)}
+        disabled={netplayDolphinOpen}
+      />
+    </SettingRow>
   );
 };

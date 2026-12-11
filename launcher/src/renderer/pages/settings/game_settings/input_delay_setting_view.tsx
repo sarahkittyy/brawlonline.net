@@ -24,13 +24,12 @@ import { css } from "@emotion/react";
 import RadioButtonCheckedRoundedIcon from "@mui/icons-material/RadioButtonCheckedRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 import Slider from "@mui/material/Slider";
-import Switch from "@mui/material/Switch";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import React from "react";
 
-import { SettingItem, SWITCH_RIGHT_INSET } from "../setting_item_section";
+import { SettingBlock, SettingGroup, SettingNote, SettingToggle, SettingValue } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 
 // The number of frames Fixed starts at, before the player picked one.
@@ -84,164 +83,136 @@ export const InputDelaySettingView = ({
   const matchOffline = value === INPUT_DELAY_MATCH_OFFLINE;
 
   return (
-    <SettingItem name={Messages.inputDelay()} description={Messages.inputDelayDescription()}>
-      <div
-        role="radiogroup"
-        aria-label={Messages.inputDelay()}
-        css={css`
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 10px;
-          margin-top: 4px;
-        `}
-      >
-        <WayTile
-          on={value === INPUT_DELAY_NORMAL}
-          label={Messages.inputDelayLowest()}
-          tag={Messages.howToPlayRecommended()}
-          detail={`${Messages.inputDelayAutomatic()} · ${Messages.inputDelayNormal()}`}
-          onClick={() => commit(INPUT_DELAY_NORMAL)}
-          testId="input-delay-lowest"
-        />
-        <WayTile
-          on={matchOffline}
-          label={Messages.inputDelayMatchOffline()}
-          detail={`${Messages.inputDelayFixed()} · ${Messages.inputDelayFrames(MATCH_OFFLINE_FRAMES)}`}
-          onClick={() => commit(INPUT_DELAY_MATCH_OFFLINE)}
-          testId="input-delay-offline"
-        />
-      </div>
-
-      <div
-        css={css`
-          margin-top: 10px;
-          padding: 12px 18px 10px;
-          border-radius: 10px;
-          border: 1px solid var(--line-soft);
-        `}
-      >
+    <SettingGroup title={Messages.inputDelay()}>
+      <SettingBlock>
+        <SettingNote>{Messages.inputDelayDescription()}</SettingNote>
         <div
+          role="radiogroup"
+          aria-label={Messages.inputDelay()}
           css={css`
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
+            display: grid;
+            /* Side by side, or one over the other where the panel is narrow. */
+            grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+            gap: 10px;
+            margin-top: 9px;
           `}
         >
-          <ToggleButtonGroup
-            size="small"
-            exclusive={true}
-            css={css`
-              padding: 3px;
-              border-radius: 9px;
-              background-color: var(--raised);
-              & .MuiToggleButton-root {
-                text-transform: none;
-                padding: 3px 14px;
-                line-height: 1.4;
-                border: none;
-                border-radius: 7px !important;
-                color: var(--text-secondary);
-              }
-              & .MuiToggleButton-root.Mui-selected {
-                color: var(--text-primary);
-                background-color: var(--raised-hover);
-                box-shadow: inset 0 0 0 1px var(--accent-primary);
-              }
-            `}
-            value={automatic ? "automatic" : "fixed"}
-            onChange={(_, mode: "automatic" | "fixed" | null) => {
-              if (mode === "automatic" && !automatic) {
-                onChange(lastProfile.current);
-              } else if (mode === "fixed" && automatic) {
-                onChange(inputDelayFromFrames(lastFrames.current));
-              }
-            }}
-          >
-            <ToggleButton value="automatic" data-testid="input-delay-automatic">
-              {Messages.inputDelayAutomatic()}
-            </ToggleButton>
-            <ToggleButton value="fixed" data-testid="input-delay-fixed">
-              {Messages.inputDelayFixed()}
-            </ToggleButton>
-          </ToggleButtonGroup>
-          <Typography
-            data-testid="input-delay-value"
-            css={css`
-              font-weight: 600;
-              color: var(--text-primary);
-            `}
-          >
-            {frames === null ? profileLabel(value) : Messages.inputDelayFrames(frames)}
-          </Typography>
+          <WayTile
+            on={value === INPUT_DELAY_NORMAL}
+            label={Messages.inputDelayLowest()}
+            tag={Messages.howToPlayRecommended()}
+            detail={`${Messages.inputDelayAutomatic()} · ${Messages.inputDelayNormal()}`}
+            onClick={() => commit(INPUT_DELAY_NORMAL)}
+            testId="input-delay-lowest"
+          />
+          <WayTile
+            on={matchOffline}
+            label={Messages.inputDelayMatchOffline()}
+            detail={`${Messages.inputDelayFixed()} · ${Messages.inputDelayFrames(MATCH_OFFLINE_FRAMES)}`}
+            onClick={() => commit(INPUT_DELAY_MATCH_OFFLINE)}
+            testId="input-delay-offline"
+          />
         </div>
-        {automatic ? (
-          // A slider for each side, so the thumb does not slide across from the other side's position.
-          <DelaySlider
-            key="automatic"
-            position={INPUT_DELAY_PROFILES.indexOf(value)}
-            labels={INPUT_DELAY_PROFILES.map(profileLabel)}
-            onCommit={(at) => commit(INPUT_DELAY_PROFILES[at])}
-          />
-        ) : (
-          <DelaySlider
-            key="fixed"
-            position={frames ?? DEFAULT_FIXED_FRAMES}
-            labels={INPUT_DELAY_FRAMES.map(String)}
-            // Match Offline's own frames let go of where they were stay Match Offline.
-            onCommit={(at) =>
-              matchOffline && INPUT_DELAY_FRAMES[at] === frames
-                ? undefined
-                : commit(inputDelayFromFrames(INPUT_DELAY_FRAMES[at]))
-            }
-          />
-        )}
-      </div>
 
-      <div
-        css={css`
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          margin-top: 14px;
-          margin-right: ${SWITCH_RIGHT_INSET}px;
-        `}
-      >
-        <Typography variant="subtitle1" component="label" htmlFor="input-delay-same-offline">
-          {Messages.howToPlayOfflineToo()}
-        </Typography>
         <div
           css={css`
-            display: flex;
-            align-items: center;
-            gap: 4px;
+            margin-top: 10px;
+            padding: 12px 18px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--line-soft);
           `}
         >
-          {offline && (
-            <Typography
-              data-testid="input-delay-offline-frames"
+          <div
+            css={css`
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 12px;
+            `}
+          >
+            <ToggleButtonGroup
+              size="small"
+              exclusive={true}
               css={css`
-                color: var(--text-secondary);
+                padding: 3px;
+                border-radius: 9px;
+                background-color: var(--raised);
+                & .MuiToggleButton-root {
+                  text-transform: none;
+                  padding: 3px 14px;
+                  line-height: 1.4;
+                  border: none;
+                  border-radius: 7px !important;
+                  color: var(--text-secondary);
+                }
+                & .MuiToggleButton-root.Mui-selected {
+                  color: var(--text-primary);
+                  background-color: var(--raised-hover);
+                  box-shadow: inset 0 0 0 1px var(--accent-primary);
+                }
+              `}
+              value={automatic ? "automatic" : "fixed"}
+              onChange={(_, mode: "automatic" | "fixed" | null) => {
+                if (mode === "automatic" && !automatic) {
+                  onChange(lastProfile.current);
+                } else if (mode === "fixed" && automatic) {
+                  onChange(inputDelayFromFrames(lastFrames.current));
+                }
+              }}
+            >
+              <ToggleButton value="automatic" data-testid="input-delay-automatic">
+                {Messages.inputDelayAutomatic()}
+              </ToggleButton>
+              <ToggleButton value="fixed" data-testid="input-delay-fixed">
+                {Messages.inputDelayFixed()}
+              </ToggleButton>
+            </ToggleButtonGroup>
+            <Typography
+              data-testid="input-delay-value"
+              css={css`
+                font-weight: 600;
+                color: var(--text-primary);
               `}
             >
-              {Messages.inputDelayFrames(offlineFrames)}
+              {frames === null ? profileLabel(value) : Messages.inputDelayFrames(frames)}
             </Typography>
+          </div>
+          {automatic ? (
+            // A slider for each side, so the thumb does not slide across from the other side's position.
+            <DelaySlider
+              key="automatic"
+              position={INPUT_DELAY_PROFILES.indexOf(value)}
+              labels={INPUT_DELAY_PROFILES.map(profileLabel)}
+              onCommit={(at) => commit(INPUT_DELAY_PROFILES[at])}
+            />
+          ) : (
+            <DelaySlider
+              key="fixed"
+              position={frames ?? DEFAULT_FIXED_FRAMES}
+              labels={INPUT_DELAY_FRAMES.map(String)}
+              // Match Offline's own frames let go of where they were stay Match Offline.
+              onCommit={(at) =>
+                matchOffline && INPUT_DELAY_FRAMES[at] === frames
+                  ? undefined
+                  : commit(inputDelayFromFrames(INPUT_DELAY_FRAMES[at]))
+              }
+            />
           )}
-          <Switch
-            id="input-delay-same-offline"
-            checked={offline}
-            onChange={(e) => onOfflineChange(e.target.checked)}
-            color="primary"
-            css={css`
-              margin-right: -${SWITCH_RIGHT_INSET}px;
-            `}
-            inputProps={{ "aria-label": Messages.howToPlayOfflineToo() }}
-            data-testid="input-delay-same-offline"
-          />
         </div>
-      </div>
-    </SettingItem>
+      </SettingBlock>
+      <SettingToggle
+        id="input-delay-same-offline"
+        switchTestId="input-delay-same-offline"
+        label={Messages.howToPlayOfflineToo()}
+        value={offline}
+        onChange={onOfflineChange}
+        extra={
+          offline && (
+            <SettingValue testId="input-delay-offline-frames">{Messages.inputDelayFrames(offlineFrames)}</SettingValue>
+          )
+        }
+      />
+    </SettingGroup>
   );
 };
 
