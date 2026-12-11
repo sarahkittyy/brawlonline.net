@@ -75,7 +75,8 @@ const PLAIN_NAMES: Readonly<Record<string, string>> = {
   vbrawl: "Brawl",
   rex: "REX",
   "cobalt-x": "Cobalt",
-  "rex-raturdays-te": "REX Raturdays",
+  // REX Raturdays TE is called R+ since its 2026-12-10 release.
+  "rex-raturdays-te": "R+",
 };
 
 /**

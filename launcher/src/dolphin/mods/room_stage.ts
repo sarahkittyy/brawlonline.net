@@ -14,16 +14,20 @@ import type { CardFile } from "./netplay_menu";
  * Room's files there. REX Raturdays TE 1.2.0 took the stage out of its stage select and its files off the card but kept
  * its ASL and params (`TRAININGROOM`): the room loaded no stage and was a black void (board card, 2026-12-09).
  *
- * Our copy of such a card plays the room on Hammer Express instead (the board card's pick for Raturdays): each param
- * the room's ASL names is Hammer Express's. The room is still stage kind 0x37, which is what Dolphin, EmissaryRecomp and the
- * plugin know it by (GameplayRollback.cpp IsWaitingRoom), so only the card changes. Kind 0x37 is nothing else on such
- * a card: its stage select has no Training Room. Nothing for a card whose room has its files, has no ASL for it
- * (vBrawl: the disc's Online Training), or has no Hammer Express.
+ * Our copy of such a card plays the room on a stand-in instead: each param the room's ASL names is the stand-in's. The
+ * stand-in is the card's own Online Training when it ships one (`stageinfo/Online_Training.param` naming a stage file
+ * the card has: R+ added `STGONLINETRAINING.pac`, its own Online Training stage, 2026-12-10), else Hammer Express (the
+ * board card's pick for Raturdays). The room is still stage kind 0x37, which is what Dolphin, EmissaryRecomp and the
+ * plugin know it by (GameplayRollback.cpp IsWaitingRoom), so only the card changes, and the plugin's Sandbag comes on
+ * either stage (training_room.cpp). Kind 0x37 is nothing else on such a card: its stage select has no Training Room.
+ * Nothing for a card whose room has its files, has no ASL for it (vBrawl: the disc's Online Training), or has neither
+ * stand-in.
  */
 
 const ROOM_ASL = "pf/stage/stageslot/37.asl";
 const ROOM_STAGE = "Training";
-const STAND_IN = "Hammer_Express";
+/** The stand-ins, first choice first: the card's own Online Training, then Hammer Express. */
+const STAND_INS = ["Online_Training", "Hammer_Express"];
 // Brawl's own Online Training, on the disc (never on a card).
 const DISC_ROOM_FILE = "ONLINETRAINING";
 
@@ -72,8 +76,9 @@ function hasStageFile(files: string[], name: string): boolean {
 }
 
 /**
- * The files our copy of a mod's card needs so that its waiting room has a stage: Hammer Express's param in place of
- * each the room's ASL names, on a card without the Training Room's stage files. Nothing on any other card; a card it
+ * The files our copy of a mod's card needs so that its waiting room has a stage: the stand-in's param (the card's own
+ * Online Training, else Hammer Express) in place of each the room's ASL names, on a card without the Training Room's
+ * stage files. Nothing on any other card; a card it
  * cannot read gets nothing.
  */
 export async function roomStageFix(image: string, folder: string, log?: (m: string) => void): Promise<CardFile[]> {
@@ -95,16 +100,27 @@ export async function roomStageFix(image: string, folder: string, log?: (m: stri
     if (!roomFile || roomFile.toUpperCase() === DISC_ROOM_FILE || hasStageFile(melee, roomFile)) {
       return [];
     }
-    const standInPath = `${root}/stageinfo/${STAND_IN}.param`;
-    if (!(await fat.exists(standInPath))) {
-      log?.(
-        `${folder}'s card has no files for the waiting room's stage (${roomFile}) and no ${STAND_IN}: left as it is`,
-      );
-      return [];
+    let standInName: string | null = null;
+    let standIn: Buffer | null = null;
+    for (const name of STAND_INS) {
+      const standInPath = `${root}/stageinfo/${name}.param`;
+      if (!(await fat.exists(standInPath))) {
+        continue;
+      }
+      const data = await fat.readFile(standInPath);
+      const standInFile = stexStageFile(data);
+      if (standInFile && hasStageFile(melee, standInFile)) {
+        standInName = name;
+        standIn = data;
+        break;
+      }
     }
-    const standIn = await fat.readFile(standInPath);
-    const standInFile = stexStageFile(standIn);
-    if (!standInFile || !hasStageFile(melee, standInFile)) {
+    if (!standIn || !standInName) {
+      log?.(
+        `${folder}'s card has no files for the waiting room's stage (${roomFile}) and no ${STAND_INS.join(
+          " or ",
+        )}: left as it is`,
+      );
       return [];
     }
     const out: CardFile[] = [];
@@ -115,7 +131,7 @@ export async function roomStageFix(image: string, folder: string, log?: (m: stri
       }
     }
     log?.(
-      `${folder}'s card has no files for the waiting room's stage (${roomFile}): the online card plays the room on ${STAND_IN} (${out
+      `${folder}'s card has no files for the waiting room's stage (${roomFile}): the online card plays the room on ${standInName} (${out
         .map((f) => f.sdPath)
         .join(", ")})`,
     );

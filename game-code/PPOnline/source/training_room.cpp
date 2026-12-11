@@ -65,6 +65,9 @@ namespace TrainingRoom {
     // The Sandbag (the Sandbag item, Item_Sandbag 0x31, in the middle of the stage).
     static const u32 SANDBAG_FIRST_FRAME = 30;      // after the room's start
     static const u32 SANDBAG_RESPAWN_FRAMES = 90;   // after it is gone (knocked out)
+    // On a stage that makes its own Sandbag (stageMakesSandbag) the first one is the stage's: ours
+    // waits until it is out and is made only while none is there.
+    static const u32 SANDBAG_OWN_STAGE_FIRST_FRAME = 180;
     static u8 s_sandbagStep;        // 0 nothing, 1 archive asked for, 2 out
     static u32 s_sandbagWait;
 
@@ -227,6 +230,21 @@ namespace TrainingRoom {
         s_bannerMsg->printf(s_bannerWindow, "%s", s_banner);
     }
 
+    // Brawl's own Online Training stage module (st_otrain.rel: the disc's room, which vBrawl's
+    // waiting room plays, and R+'s own Online Training, 2026-12-10) makes a Sandbag of its own, as
+    // Brawl's "With Anyone" room has. With ours too the room had two. gfModuleManager (*0x805A0038)
+    // keeps 16 gfModuleInfo (60 bytes) from +8: the module at +0, its name at +0x1A.
+    static bool stageMakesSandbag()
+    {
+        u32 mgr = *(u32*)0x805A0038;
+        if (!isPtr(mgr)) return false;
+        for (int i = 0; i < 16; i++) {
+            u32 info = mgr + 8 + 60 * i;
+            if (isPtr(*(u32*)info) && strncmp((const char*)(info + 0x1A), "st_otrain.rel", 14) == 0) return true;
+        }
+        return false;
+    }
+
     static void tickSandbag(u32 frames, u8& step, u32& wait)
     {
         itManager* im = itManager::getInstance();
@@ -239,7 +257,7 @@ namespace TrainingRoom {
             return;
         }
         if (step == 0) {
-            if (frames < SANDBAG_FIRST_FRAME) return;
+            if (frames < (stageMakesSandbag() ? SANDBAG_OWN_STAGE_FIRST_FRAME : SANDBAG_FIRST_FRAME)) return;
             im->preloadItemKindArchive(Item_Sandbag, 0, itArchive::Common, false);
             step = 1;
             return;
@@ -249,6 +267,11 @@ namespace TrainingRoom {
             return;
         }
         if (!im->isCompItemKindArchive(Item_Sandbag, 0, false)) return;
+        if (im->getItemNum(Item_Sandbag)) {   // the stage's own: it is the room's
+            PPOM::g_block.debug.scratch[5] |= 0x20000;   // tests: a Sandbag is out
+            step = 2;
+            return;
+        }
         Vec3f pos = {0.0f, 20.0f, 0.0f};
         BaseItem* it = im->createItem(&pos, 1.0f, Item_Sandbag);
         PPOM::g_block.debug.scratch[5] |= it ? 0x20000 : 0x40000;   // tests: made / failed

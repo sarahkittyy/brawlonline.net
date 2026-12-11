@@ -1767,7 +1767,15 @@ def css_pick_character(drv: Driver, port: int, css_id: int, pad_port: Optional[i
                 if pos is not None:
                     a2 = read_css_area(drv.read_mem, port)
                     if a2 is not None and not (a2.hand_target == CSS_HAND_GRID_HOLDING and a2.character == css_id):
-                        _pulse(drv, pp, pos[0], pos[1], tx, ty, CSS_HAND_SPEED)
+                        aim = (tx, ty)
+                        # At the learned point but still over another icon (R+'s icons grow under
+                        # the hand and its diamonds overlap, so the hovered one keeps the hand):
+                        # aim past the point, away from the icon the hand is on.
+                        if (math.hypot(tx - pos[0], ty - pos[1]) < 1.0 and a2.character != css_id
+                                and a2.character in LEARNED_CSS):
+                            ox, oy = LEARNED_CSS[a2.character]
+                            aim = (tx + 0.6 * (tx - ox), ty + 0.6 * (ty - oy))
+                        _pulse(drv, pp, pos[0], pos[1], aim[0], aim[1], CSS_HAND_SPEED)
                         _settle(drv, hand_xy, still_frames=still)
                 prev = None
                 continue

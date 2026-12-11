@@ -158,3 +158,27 @@ root `8df6def8...`, 22.7 MB of new pieces from 1.35); `games` is unchanged. The 
 and this launcher's: the first two read exactly what they read before. The script was
 `run/scratch/cobalt-refresh/prod_ahead.py` (`check|files|catalog|all`). An `ahead` entry keeps its game's place in
 the Other Games list (the order of `games`).
+
+## 9. R+ (2026-12-10): REX Raturdays TE renamed, a release for the next launcher
+
+REX Raturdays TE is called R+ from this release on (board card, 2026-12-10; a card named `R+ -0½.raw`, 5.64 GB,
+the same `rex_` folder and the same launcher file as 1.2.0 BETA, `REX Rauncher (Brawl Online).elf`). "-0½" is the
+card's file name; nothing on the card says more.
+
+**What changed** (file diff with 1.2.0 BETA): 16 files added, 7 removed, 2,933 changed (2,837 of them CSS portraits
+in `pf/info/portrite`). `BOOST.GCT` and `NETBOOST.GCT` changed (KJoeFireball moved into `ft_kjoe.rel`; the CSS
+coins and icon hit test moved into a new plugin, `pf/plugins/CSSCoins.rel`: the icons float, tilt and roll, the hit
+areas are diamonds), so the keys are new: netplay `23a1af0d61ecd591701d437d4bbf65af`, offline
+`6494c2af95c1fd236b26da1d45682a10`. Fighters (Pac-Man's costumes, Sora, Roxas and more), the CSS, stage select, title
+and menu archives, songs, and a new stage: R+'s own Online Training (`stageslot/27.asl`, `stageinfo/Online_Training.param`,
+`melee/STGONLINETRAINING.pac`). `SwitchFF.rss` and the stage table did not change, so the stage lists stay.
+
+**In the repo:** games.json `rplus` ("R+", "R+ Online", the new keys, `"ladder": "rex-raturdays-1.2.0"`, the rest
+1.2.0's) before `rex-raturdays-1.2.0`, now `"retired": true, "catalogRelease": "1.2.0 BETA"`; the launcher's stage,
+fighter and Special tables for the id; the catalog game keeps its id `rex-raturdays-te` and is shown as R+
+(`catalogGameName`, `plainBuildName`). The waiting room plays the card's own Online Training (`room_stage.ts`,
+pplus-mods.md), and the plugin no longer adds a second Sandbag to a stage that makes its own (game-code.md).
+
+**On the site:** the release goes in `ahead` level 2 (`CATALOG_AHEAD_LEVEL` is 2 from this launcher), as Cobalt's
+1.35.1 went in level 1: released launchers keep 1.2.0 BETA, the next one takes R+, and mm learns the keys with the
+same push. Until a player's launcher updates, their 1.2.0 BETA is a retired build to mm.

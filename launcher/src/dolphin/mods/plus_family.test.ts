@@ -72,9 +72,10 @@ describe("the supported builds", () => {
       "pex-1.8",
       "cobalt-1.35",
       "rex-0.5",
-      "rex-raturdays-1.2.0",
+      "rplus",
       "vbrawl-v4",
       "cobalt-1.34",
+      "rex-raturdays-1.2.0",
     ]);
     for (const b of PLUS_FAMILY_BUILDS) {
       expect(b.codes.length, b.id).toBeGreaterThan(0);
@@ -82,11 +83,12 @@ describe("the supported builds", () => {
       expect(b.folder).not.toBe("Project+");
       expect(plusFamilyBuild(b.id)).toBe(b);
     }
-    // REX, REX Raturdays and vBrawl boot their own launchers; the P+Ex builds boot P+'s.
+    // REX, R+ (and the REX Raturdays TE before it) and vBrawl boot their own launchers; the P+Ex builds boot P+'s.
     expect(PLUS_FAMILY_BUILDS.filter((b) => b.ownLauncher).map((b) => b.id)).toEqual([
       "rex-0.5",
-      "rex-raturdays-1.2.0",
+      "rplus",
       "vbrawl-v4",
+      "rex-raturdays-1.2.0",
     ]);
     // One plugin for every build (game-code/PPOnline/include/variant.h): no entry names a file.
     expect(PLUS_FAMILY_BUILDS.every((b) => !("plugin" in b))).toBe(true);
@@ -263,7 +265,7 @@ describe("replayPlaysOn", () => {
 describe("plainBuildName", () => {
   it("names each game of a search without its release", () => {
     const names = PLUS_FAMILY_BUILDS.filter((b) => !b.retired).map(plainBuildName);
-    expect(names).toEqual(expect.arrayContaining(["Brawl", "REX", "Cobalt", "REX Raturdays", "Project+ Ex"]));
+    expect(names).toEqual(expect.arrayContaining(["Brawl", "REX", "Cobalt", "R+", "Project+ Ex"]));
   });
 
   it("drops the release numbers at the end of a build no catalog game has", () => {

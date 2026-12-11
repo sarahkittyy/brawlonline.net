@@ -15,7 +15,7 @@ export const CATALOG_FORMAT = 1;
  * there is the game for launchers of that level and up while older launchers keep reading `games`. Launchers before
  * this one read no `ahead` at all.
  */
-export const CATALOG_AHEAD_LEVEL = 1;
+export const CATALOG_AHEAD_LEVEL = 2;
 const MAX_AHEAD = 8;
 const MAX_GAMES = 200;
 const MAX_CARD_BYTES = 64 * 1024 ** 3;
@@ -33,9 +33,10 @@ const MAX_SAVE_BYTES = 64 * 1024 ** 2;
 /**
  * The names the launcher shows for catalog games whose catalog name is not the one players see. vBrawl is Brawl's own
  * gameplay set up for netplay, so the launcher and the game call it Brawl (board card, 2026-12-09); the catalog, and so
- * older launchers, still say "vBrawl".
+ * older launchers, still say "vBrawl". REX Raturdays TE is R+ since its 2026-12-10 release: an install recorded under the
+ * old name, and the catalog's older entry, read R+ too.
  */
-const SHOWN_NAMES: Readonly<Record<string, string>> = { vbrawl: "Brawl" };
+const SHOWN_NAMES: Readonly<Record<string, string>> = { vbrawl: "Brawl", "rex-raturdays-te": "R+" };
 
 /** The name the launcher shows for catalog game `id`, the catalog (or an installed record) calling it `name`. */
 export function catalogGameName(id: string, name: string): string {

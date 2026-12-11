@@ -229,16 +229,17 @@ describe("the catalog", () => {
     const next = { ...game, release: "2" };
     const later = { ...game, release: "3" };
     expect(release({ format: 1, ahead: [{ level: 1, games: [next] }], games: [game] })).toBe("2");
+    expect(release({ format: 1, ahead: [{ level: 2, games: [next] }], games: [game] })).toBe("2");
     // A block for a newer launcher, or one that is not a block, is not read: the game is `games`' entry.
-    expect(release({ format: 1, ahead: [{ level: 2, games: [later] }, { games: [next] }, 7], games: [game] })).toBe(
+    expect(release({ format: 1, ahead: [{ level: 3, games: [later] }, { games: [next] }, 7], games: [game] })).toBe(
       "1",
     );
     // The highest level read comes first, whatever the order of the blocks.
     const both = {
       format: 1,
       ahead: [
-        { level: 0, games: [later] },
-        { level: 1, games: [next] },
+        { level: 1, games: [later] },
+        { level: 2, games: [next] },
       ],
       games: [game],
     };
@@ -707,14 +708,15 @@ describe("the games on this computer", () => {
     expect((await readFile(own.sdPath)).equals(v1)).toBe(true);
   });
 
-  it("deletes the player's copy's two files with the game, and not the rest of their folder", async () => {
+  it("deletes a game that was the player's own copy and leaves their files (one card per game: theirs is theirs)", async () => {
     const card = makeCard(8, 15);
     const { games, launcher } = setUp(card, "1");
     const own = await ownCopy(games, launcher, card);
     await games.adoptOwnCopies();
+    const before = (await readdir(own.own)).sort();
     await games.remove("rex");
     expect(await games.installed()).toEqual([]);
-    expect((await readdir(own.own)).sort()).toEqual(["Dolphin.exe"]);
+    expect((await readdir(own.own)).sort()).toEqual(before);
   });
 
   it("refuses a launcher file that is not the catalog's", async () => {

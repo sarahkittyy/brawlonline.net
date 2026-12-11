@@ -302,6 +302,8 @@ const TABLES: Record<string, readonly StageInfo[]> = {
   "cobalt-1.35": rows(COBALT_1_35),
   "rex-0.5": rows(REX),
   "rex-raturdays-1.2.0": rows(RATURDAYS),
+  // R+ (2026-12-10): Raturdays renamed, its stage table and SwitchFF.rss unchanged.
+  rplus: rows(RATURDAYS),
   "vbrawl-v4": rows(VBRAWL),
 };
 
@@ -315,6 +317,7 @@ const PAGE_SIZES: Record<string, readonly number[]> = {
   "cobalt-1.35": [21, 21, 19],
   "rex-0.5": [37, 37, 37],
   "rex-raturdays-1.2.0": [10, 10],
+  rplus: [10, 10],
   "vbrawl-v4": [15, 19, 7],
 };
 

@@ -428,7 +428,9 @@ ASL names (Raturdays: six), as `installPluginOnSdCard`'s `files` beside the add-
 stays stage kind `0x37`, which Dolphin, EmissaryRecomp and the plugin know it by
 (`GameplayRollback.cpp` `IsWaitingRoom`), so nothing else changes; on such a card nothing else
 plays kind `0x37`, as its stage select has no Training Room. Nothing for a card without the ASL
-(vBrawl: the disc's Online Training) or without Hammer Express.
+(vBrawl: the disc's Online Training) or without Hammer Express. R+ (2026-12-10) ships an Online Training of its own
+(`stageinfo/Online_Training.param`: Brawl's stage name `ONLINETRAINING` and module `st_otrain.rel`, its own
+`melee/STGONLINETRAINING.pac`): a card with that param and its file gets it in place of Hammer Express.
 
 **A random stage variant without its file** (`mods/stage_substages.ts`, bug report #559). A param
 whose operation type (+0x16) is random picks its substage with `randi(range)` (+0x17) from the

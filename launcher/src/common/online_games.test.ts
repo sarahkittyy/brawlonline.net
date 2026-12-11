@@ -9,7 +9,7 @@ describe("online games (the logo's menu)", () => {
       ["pplus", PRODUCT_NAME],
       ["cobalt-1.35", "Cobalt Online"],
       ["rex-0.5", "REX Online"],
-      ["rex-raturdays-1.2.0", "Raturdays Online"],
+      ["rplus", "R+ Online"],
       ["vbrawl-v4", "Brawl Online"],
     ]);
   });
@@ -23,6 +23,9 @@ describe("online games (the logo's menu)", () => {
     // A new release of a mod plays on its first release's ladder; the retired release is not a game to switch to.
     expect(rankedGameParam("cobalt-1.35")).toBe("cobalt-1.34");
     expect(onlineGame("cobalt-1.34").id).toBe("pplus");
+    // R+ (2026-12-10) is REX Raturdays TE renamed: its Ranked is Raturdays'.
+    expect(rankedGameParam("rplus")).toBe("rex-raturdays-1.2.0");
+    expect(onlineGame("rex-raturdays-1.2.0").id).toBe("pplus");
   });
 
   it("gives the mods their own colour, their Games download, and the modes mm's table lists (each game's switch)", () => {
@@ -30,7 +33,7 @@ describe("online games (the logo's menu)", () => {
       ["pplus", undefined, undefined, true, true],
       ["cobalt-1.35", "#058eaf", "cobalt-x", true, true],
       ["rex-0.5", "#7b55bc", "rex", true, true],
-      ["rex-raturdays-1.2.0", "#00b0a0", "rex-raturdays-te", true, true],
+      ["rplus", "#00b0a0", "rex-raturdays-te", true, true],
       ["vbrawl-v4", "#b8343a", "vbrawl", true, true],
     ]);
     // Every build's name, also one the client can't switch to.

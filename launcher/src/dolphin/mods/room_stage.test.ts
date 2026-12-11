@@ -44,6 +44,8 @@ const ROOM_ASL = asl([
 const TRAINING = stex("Training_Room", "TRAININGROOM", "st_mansion.rel");
 const TRAINING_Z = stex("Training_Room", "TRAININGROOM_Z_BF", "st_battle_noshadowrotate.rel");
 const HAMMER = stex("Hammer_Express", "HAMMEREXPRESS", "st_hammerexpress.rel");
+// R+'s own Online Training (2026-12-10): Brawl's stage file name and module, its own STGONLINETRAINING.pac on the card.
+const ONLINE_TRAINING = stex("Menu", "ONLINETRAINING", "st_otrain.rel");
 
 describe("the room's stage files", () => {
   it("reads an ASL's names and a param's stage file", () => {
@@ -99,6 +101,22 @@ describe("roomStageFix", () => {
     ]);
     expect(fix.every((f) => f.data.equals(HAMMER))).toBe(true);
     expect(logs.join("\n")).toContain("plays the room on Hammer_Express");
+  });
+
+  it("plays the room on the card's own Online Training when it ships one", async () => {
+    const logs: string[] = [];
+    const rplus = await card({
+      ...raturdays,
+      "/rex_/pf/stage/stageinfo/Online_Training.param": ONLINE_TRAINING,
+      "/rex_/pf/stage/melee/STGONLINETRAINING.pac": Buffer.from("stage"),
+    });
+    const fix = await roomStageFix(rplus, "rex_", (m) => logs.push(m));
+    expect(fix).toHaveLength(3);
+    expect(fix.every((f) => f.data.equals(ONLINE_TRAINING))).toBe(true);
+    expect(logs.join("\n")).toContain("plays the room on Online_Training");
+    // Its param without the stage file: Hammer Express, as before.
+    const noFile = await card({ ...raturdays, "/rex_/pf/stage/stageinfo/Online_Training.param": ONLINE_TRAINING });
+    expect((await roomStageFix(noFile, "rex_")).every((f) => f.data.equals(HAMMER))).toBe(true);
   });
 
   it("leaves a card alone whose room has its files, has no room ASL, or has no Hammer Express", async () => {

@@ -8,7 +8,7 @@ import { isPPlus } from "./game_stages";
  * 2026-12-08:
  * - Project+, and Project+ Ex until its card is read: P+'s box (Turbo, Regen, Meter, All-Star...).
  * - Cobalt 1.34: P+'s, but OTHER's first value is War ("KO players to steal their stocks!").
- * - REX 0.5 and REX Raturdays TE 1.2.0: P+'s, but OTHER's first value is "Final Smash Meter".
+ * - REX 0.5, REX Raturdays TE 1.2.0 and R+: P+'s, but OTHER's first value is "Final Smash Meter".
  * - vBrawl V4: Brawl's own Special Brawl (no P+ special codes on its card): HEAD Flower / Bunny, STATUS Curry /
  *   Reflect, SPEED Slow / Fast, CAMERA Fixed / Angled; no stamina type, no frame control, no All-Star.
  *
@@ -60,7 +60,7 @@ export function gameSpecialValue(game: GameRef, value: string): string | undefin
     if (COBALT.has(t)) {
       return "War";
     }
-    if (t === "rex-0.5" || t === "rex-raturdays-1.2.0") {
+    if (t === "rex-0.5" || t === "rex-raturdays-1.2.0" || t === "rplus") {
       return "Final Smash Meter";
     }
   }
@@ -77,7 +77,7 @@ export function gameSpecialHelp(game: GameRef, value: string): string | undefine
     if (COBALT.has(t)) {
       return "KO players to steal their stocks!";
     }
-    if (t === "rex-0.5" || t === "rex-raturdays-1.2.0") {
+    if (t === "rex-0.5" || t === "rex-raturdays-1.2.0" || t === "rplus") {
       return "Fill your meter to unleash Final Smashes!";
     }
   }

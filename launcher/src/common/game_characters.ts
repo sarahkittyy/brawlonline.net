@@ -112,6 +112,7 @@ const EX_FIGHTERS: Record<string, Record<number, string>> = {
   "cobalt-1.35": COBALT,
   "rex-0.5": REX,
   "rex-raturdays-1.2.0": RATURDAYS,
+  rplus: RATURDAYS,
   "vbrawl-v4": {},
 };
 

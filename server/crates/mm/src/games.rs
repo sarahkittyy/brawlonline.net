@@ -397,7 +397,7 @@ mod tests {
         // REX bans its Metal Mario (an L-load, 0xA1) online; Raturdays plays its rebalanced one, and
         // the others ban nothing past the game code's own forms.
         assert_eq!(g.get("rex-0.5").banned_characters, vec![0xA1]);
-        assert!(g.get("rex-raturdays-1.2.0").banned_characters.is_empty() && g.get("cobalt-1.35").banned_characters.is_empty());
+        assert!(g.get("rplus").banned_characters.is_empty() && g.get("cobalt-1.35").banned_characters.is_empty());
         // P+Ex's hash under Cobalt's folder is not Cobalt.
         assert!(g.resolve("Cobalt:812d2df3a26681ce57c335c54e675a8a").is_err());
         assert_eq!(g.resolve("nonsense"), Err(UnknownGame("nonsense".into())));
@@ -526,7 +526,7 @@ mod tests {
         // card, 2026-12-09); P+ and the other games keep it off.
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
             assert!(g.rules(cobalt, mode, &shared).rules.auto_l_cancel, "{mode:?}");
-            for other in ["pplus", "pex-1.8", "rex-0.5", "rex-raturdays-1.2.0", "vbrawl-v4"] {
+            for other in ["pplus", "pex-1.8", "rex-0.5", "rplus", "vbrawl-v4"] {
                 assert!(!g.rules(g.get(other), mode, &shared).rules.auto_l_cancel, "{other} {mode:?}");
             }
         }
@@ -540,7 +540,7 @@ mod tests {
         let g = Games::default();
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
         let kind = |id: &str| common::rooms::hazards_of(g.get(id).layout.as_ref());
-        for id in ["rex-0.5", "rex-raturdays-1.2.0", "vbrawl-v4"] {
+        for id in ["rex-0.5", "rplus", "vbrawl-v4"] {
             assert_eq!(kind(id), common::rooms::HAZARDS_NONE, "{id}");
             for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
                 let r = g.rules(g.get(id), mode, &shared).rules;
@@ -653,7 +653,7 @@ mod tests {
     fn raturdays_plays_its_own_numbers() {
         let g = Games::default();
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
-        let rat = g.get("rex-raturdays-1.2.0");
+        let rat = g.get("rplus");
         let starters = [0x01, 0x5E, 0x4D, 0x0C, 0x2E];
         let counterpicks = [0x23, 0x4F, 0x75, 0x76];
         let casual_more = [0x72, 0x07, 0x2D, 0x2A, 0x77, 0x79];

@@ -145,12 +145,60 @@
       }
     },
     {
+      "id": "rplus",
+      "name": "R+",
+      "onlineName": "R+ Online",
+      "themeColor": "#00b0a0",
+      "catalogId": "rex-raturdays-te",
+      "folder": "rex_",
+      "codes": ["23a1af0d61ecd591701d437d4bbf65af", "6494c2af95c1fd236b26da1d45682a10"],
+      "ladder": "rex-raturdays-1.2.0",
+      "ownLauncher": true,
+      "layout": {
+        "hazards": [1],
+        "sssLine": [-887, 40, -461, 0, 0.6],
+        "cssBar": [-318, 330, 330, 620, -690, -390, 0, -707, -400, 387, -625, 455, 386, 1.0],
+        "cssButtons": [[343, 443, -11, 26.9, 32.2, 22.5, 20.0], [427, 527, -11, 32.2, 37.5, 22.5, 20.0], [343, 443, 11, 26.9, 32.2, 20.0, 17.5], [427, 527, 11, 32.2, 37.5, 20.0, 17.5]],
+        "sssCards": [-29.4, -10, 30, -10, 0.92],
+        "sssHint": [27.6, 11.2, 3.2]
+      },
+      "modes": ["ranked", "direct", "unranked", "teams", "twos"],
+      "stageSelect": [1, 2, 7, 12, 31, 35, 42, 45, 46, 77, 79, 89, 94, 104, 114, 117, 118, 119, 121, 128],
+      "starters": [1, 94, 77, 12, 46],
+      "counterpicks": [35, 79, 117, 118],
+      "rulesets": {
+        "ranked": {
+          "stages": [35, 79, 117, 118, 1, 94, 77, 12, 46],
+          "starters": [1, 94, 77, 12, 46],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+        },
+        "direct": {
+          "stages": [1, 94, 77, 12, 46, 35, 79, 117, 118, 114, 7, 45, 42, 119, 121],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": true}
+        },
+        "unranked": {
+          "stages": [1, 94, 77, 12, 46, 35, 79, 117, 118, 114, 7, 45, 42, 119, 121],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+        },
+        "twos": {
+          "stages": [1, 94, 77, 12, 46, 35, 79, 117, 118],
+          "items": 0,
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": true}
+        }
+      }
+    },
+    {
       "id": "rex-raturdays-1.2.0",
       "name": "REX Raturdays TE 1.2.0",
       "onlineName": "Raturdays Online",
       "themeColor": "#00b0a0",
       "catalogId": "rex-raturdays-te",
       "folder": "rex_",
+      "retired": true,
+      "catalogRelease": "1.2.0 BETA",
       "codes": ["e63ae1cefbd553d066dc045ac945e209", "3c1e0089c85df1b730f38df65c3f89f0"],
       "ownLauncher": true,
       "layout": {
