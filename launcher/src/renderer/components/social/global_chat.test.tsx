@@ -197,6 +197,11 @@ describe("GlobalChat", () => {
     fireEvent.scroll(view);
     expect(screen.getByTestId("global-chat-to-bottom").textContent).toBe("Back to bottom");
     expect(social.loadOlderGlobal).not.toHaveBeenCalled();
+    // Within a screen (200 px) of the top: they are read before the view gets there (bug report #600).
+    view.scrollTop = 150;
+    fireEvent.scroll(view);
+    expect(social.loadOlderGlobal).toHaveBeenCalled();
+    social.loadOlderGlobal.mockClear();
     view.scrollTop = 20;
     fireEvent.scroll(view);
     expect(social.loadOlderGlobal).toHaveBeenCalled();

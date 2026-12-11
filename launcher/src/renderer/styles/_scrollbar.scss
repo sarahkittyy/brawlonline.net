@@ -1,6 +1,8 @@
 /*
  * Scrollbars: a thin rounded line that blends in (Sarah's board: the theme's blue bar, 10 px wide, was too much). The
- * bar keeps a 10 px area to grab; the line drawn in it is 4 px of faint white, 6 px and brighter under the pointer.
+ * bar keeps a 10 px area to grab; the line drawn in it is 4 px of faint white, brighter under the pointer and while
+ * dragged. It keeps its size then: one that grew under the pointer read as the panel changing size as it scrolled
+ * (bug report #600).
  * Does not support Firefox and IE. Luckily we're using Chromium via Electron.
  */
 
@@ -34,7 +36,6 @@ $scrollbar-min-height: 40px;
   &:hover,
   &:active {
     background-color: $scrollbar-color-hover;
-    border-width: 2px;
   }
 }
 

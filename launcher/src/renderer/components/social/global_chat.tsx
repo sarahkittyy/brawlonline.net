@@ -31,8 +31,12 @@ const HEIGHT_KEY = "GLOBAL_CHAT_HEIGHT";
 const DEFAULT_SHARE = 0.45;
 /** Longest message, in code points (the cleaner's limit). */
 const MAX_INPUT = 100;
-/** Older lines are read once the view is this close to their top. */
+/**
+ * Older lines are read once the view is a screen from their top (at least this close): they are in before scrolling
+ * reaches the top, so the view doesn't stop there and jump when they come (bug report #600).
+ */
 const LOAD_OLDER_PX = 120;
+const nearTop = (el: HTMLElement) => el.scrollTop < Math.max(LOAD_OLDER_PX, el.clientHeight);
 /** A view this close to the bottom follows new lines. */
 const STICK_PX = 24;
 
@@ -188,7 +192,7 @@ const ChatBody = () => {
     }
     fromBottom.current = el.scrollHeight - el.scrollTop;
     // A view not yet full reads more.
-    if (el.scrollTop < LOAD_OLDER_PX) {
+    if (nearTop(el)) {
       loadOlder();
     }
   }, [lines, loadOlder]);
@@ -199,7 +203,7 @@ const ChatBody = () => {
     stuck.current = bottom;
     setAtBottom(bottom);
     fromBottom.current = el.scrollHeight - el.scrollTop;
-    if (el.scrollTop < LOAD_OLDER_PX) {
+    if (nearTop(el)) {
       loadOlder();
     }
   };
