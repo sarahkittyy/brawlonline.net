@@ -19,10 +19,19 @@ import type { CardFile } from "./netplay_menu";
  * Our copy of a mod's card gets the file with the mod's casual list on (mm's games table, `gameCasualStages`: the
  * list its rooms' random stages are drawn from), each stage at its place on the mod's pages (`gameStagePages`). The
  * rest of the file (the pages' toggle bytes, the hazard switch after them, P+'s design's own page and slot tables) is
- * the card's. Offline play reads the player's own switch and the card's presets, as before.
+ * the card's.
+ *
+ * A mod whose stage select is one of its own presets (OWN_SELECT: Cobalt 1.35's default, Switch00.rss; bug report #606,
+ * 2026-12-11) gets that preset as the file, its page table, hazard switch and all, with the casual list on: the netplay
+ * boot shows its pages (online, and offline play in the same Dolphin) where it showed P+'s. The slot table is the same
+ * in both files. The netplay boot's presets (L/R in the STAGE SWITCH) are the card's: FF (this file), then 01..06.
  */
 
 const SWITCH = "pf/stage/switch/SwitchFF.rss";
+/** The preset whose stage select a game's netplay boot shows, by mm's id; P+'s design files only. */
+const OWN_SELECT: Record<string, string> = {
+  "cobalt-1.35": "pf/stage/switch/Switch00.rss",
+};
 const PAGES = 5;
 const PAGE_BYTES = 6;
 const MAIN_BITS = 31;
@@ -86,10 +95,13 @@ export function randomSwitch(
 const sameStages = (a: readonly (readonly number[])[], b: readonly (readonly number[])[]) =>
   a.length === b.length && a.every((page, i) => page.length === b[i].length && page.every((id, k) => id === b[i][k]));
 
+const sortedIds = (pages: readonly (readonly number[])[]) => pages.flat().sort((a, b) => a - b);
+
 /**
- * The netplay random switch our copy of a mod's card needs (`game`: mm's id): its casual list on. Nothing for Project+,
- * a game whose pages or lists the launcher doesn't know, a card without the file, a card whose own page table is not
- * the launcher's (another release: the places would be other stages), or a card whose switch is that list already.
+ * The netplay random switch our copy of a mod's card needs (`game`: mm's id): its casual list on, in its own stage
+ * select's file (OWN_SELECT) where it has one. Nothing for Project+, a game whose pages or lists the launcher doesn't
+ * know, a card without the file (or the preset), a card whose page table is not the launcher's (another release: the
+ * places would be other stages), or a card whose switch is that already.
  */
 export async function netplayStageSwitchFix(
   image: string,
@@ -110,8 +122,18 @@ export async function netplayStageSwitchFix(
       return [];
     }
     const rss = await fat.readFile(sdPath);
-    const own = switchFilePages(rss);
-    if (own && !sameStages(own, pages)) {
+    const presetPath = OWN_SELECT[game] ? `/${folder}/${OWN_SELECT[game]}` : null;
+    if (presetPath && !(await fat.exists(presetPath))) {
+      log?.(`${folder} has no ${presetPath}: its netplay stage switch is kept`);
+      return [];
+    }
+    const base = presetPath ? await fat.readFile(presetPath) : rss;
+    const own = switchFilePages(base);
+    // A preset may order its stages otherwise from release to release (Cobalt 1.35's Switch00 has Training Room on
+    // page 1 and 1.35.1's on page 2): its own pages place the list, as long as they hold the build's stages.
+    const fits = (o: number[][]) =>
+      presetPath ? sameStages([sortedIds(o)], [sortedIds(pages)]) : sameStages(o, pages);
+    if ((own && !fits(own)) || (presetPath && (!own || base.length !== rss.length))) {
       log?.(`${folder}'s stage select is not ${game}'s as the launcher knows it: its netplay stage switch is kept`);
       return [];
     }
@@ -120,11 +142,12 @@ export async function netplayStageSwitchFix(
       log?.(`${game}'s stages ${missing.join(", ")} are not on its stage select: its netplay stage switch is kept`);
       return [];
     }
-    const fixed = randomSwitch(rss, pages, stages);
-    if (!fixed) {
+    const fixed = randomSwitch(base, presetPath && own ? own : pages, stages) ?? base;
+    if (fixed.equals(rss)) {
       return [];
     }
-    log?.(`${folder}'s netplay stage switch: ${game}'s casual list on (${stages.length} stages, ${sdPath})`);
+    const from = presetPath ? `${presetPath}'s stage select, ` : "";
+    log?.(`${folder}'s netplay stage switch: ${from}${game}'s casual list on (${stages.length} stages, ${sdPath})`);
     return [{ sdPath, data: fixed }];
   } catch (err) {
     log?.(`Could not check ${folder}'s stage switch on ${image}: ${err instanceof Error ? err.message : String(err)}`);

@@ -341,8 +341,9 @@ Stage kinds as Cobalt's stage slots number them (launcher `common/game_stages.ts
   Cobalt's own default random stage switch, stage for stage (bug report #583, 2026-12-10, launcher
   0.2.42): the stages Cobalt 1.35's `pf/stage/switch/Switch00.rss` has on. That file is the preset 0
   Cobalt loads offline (`Random.asm` `DEFAULT_RSS_INDEX` 0; the netplay build's is `0xFF`, P+'s copy),
-  with its own page table (27 and 33 stages, not the 21/21/19 of P+'s SwitchFF that the online stage
-  select shows), and the reporter curated it. 29 kinds: Midair Stadium, Castle Siege, Last Corridor,
+  with its own page table (27 and 33 stages, not the 21/21/19 of P+'s SwitchFF; since bug report #606,
+  2026-12-11, our card copy writes it as the netplay boot's SwitchFF.rss, so the online stage select
+  and offline play in the netplay boot show Cobalt's pages too), and the reporter curated it. 29 kinds: Midair Stadium, Castle Siege, Last Corridor,
   Phendrana, Zoness, Kalos Pokémon League, Arena Ferox, Xenoblade Chronicles, Dive to the Heart,
   Infinite Glacier, Velvet Room `0x52`, Green Hill Zone, Final Destination, Frigate Husk, Skyworld,
   High Entia Tomb, Entrance `0x29`, Central Highway, Temple of Time, Smashville, Battlefield, Pokémon

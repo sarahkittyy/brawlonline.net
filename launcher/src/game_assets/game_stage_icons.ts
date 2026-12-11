@@ -1,6 +1,6 @@
 import { SdSource } from "@brawl_assets/sources";
 import { extractStageIcons } from "@brawl_assets/stages";
-import { gameStages, knowsGameStages } from "@common/game_stages";
+import { gameKnownStages, knowsGameStages } from "@common/game_stages";
 import { PPLUS_ONLINE_GAME } from "@common/online_games";
 import electronLog from "electron-log";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -69,7 +69,7 @@ export class GameStageIcons {
           await mkdir(path.dirname(full), { recursive: true });
           await writeFile(full, data);
         },
-        gameStages(game),
+        gameKnownStages(game),
         `${dir}/stages`,
       );
       stages = Object.fromEntries(Object.entries(r.stages).map(([id, e]) => [id, e.file]));

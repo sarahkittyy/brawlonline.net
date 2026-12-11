@@ -13,7 +13,7 @@ stage ids, names and icons, in the stage select's order. A stage id means nothin
 |---|---|---|
 | Project+ | 61 | `stages.ts` (P+ v3.2's `SwitchFF.rss`) |
 | Cobalt 1.34 | 61 | `pf/stage/switch/SwitchFF.rss`: P+'s slots, ids and icons; names from its `MenSelmapFrontStname` images |
-| Cobalt 1.35 | 61 | 1.34's (the same `SwitchFF.rss`) but two name images: 0x29 "Entrance" (was Mementos) and 0x52 "Velvet Room" (a new stage in Venom's slot) |
+| Cobalt 1.35 | 60 | its own stage select, `pf/stage/switch/Switch00.rss` (two pages, 27 and 33; bug report #606): 1.34's stages but 0x41 Luigi Circuit (only on its other presets: names and icons only, `gameKnownStages`), two name images new: 0x29 "Entrance" (was Mementos) and 0x52 "Velvet Room" (a new stage in Venom's slot) |
 | REX 0.5 | 111 | `Source/Project+/StageTable.asm` (TABLE_STAGES: id, icon) in TABLE_1..3's order; names from the images |
 | REX Raturdays TE 1.2.0 | 20 | the same |
 | vBrawl V4 | 41 | `SwitchFF.rss`; the icon from the slot's cosmetic as P+ maps it (35-49 are 80-94, 61-64 are 95-98) |
@@ -108,9 +108,24 @@ release) or whose list has a stage off its pages keeps its file. Offline play lo
 card's presets (`Switch00.rss`.., L/R in the menu), unchanged. A room's STAGE SWITCH still shows the room's lists
 (`stage_switch.cpp`), and Project+'s card is untouched.
 
+**A mod's own stage select** (bug report #606, 2026-12-11). Cobalt 1.35's stage select offline is its own default
+preset, `Switch00.rss` (`Random.asm` `DEFAULT_RSS_INDEX` 0): two pages of 27 and 33 stages in Cobalt's order. Its
+netplay boot loaded P+'s SwitchFF.rss (P+'s three pages, 21/21/19, in P+'s order), online and for the offline play
+players do in the same Dolphin after leaving the online modes. Our copy now gets Switch00.rss as its SwitchFF.rss
+(`OWN_SELECT`): its page table, hazard switch and toggle bytes, with the casual list on. The slot table is the same
+in both files. Cobalt 1.35's Switch00 has Training Room (0x37) on page 1 where 1.35.1's has it last on page 2, so a
+preset's own pages place the list, as long as they hold the stages the launcher knows (`gameStagePages`, 1.35.1's
+order). Nothing online keys on a page layout: the plugin reads the pages live (`Build::stagePageCount`), a Ranked or
+room set shows its own page built from the card's slots, and the desync checksum and setup key hold no switch, so
+two players on 1.35 and 1.35.1 play together. Only the other players' cursors (`sss_cursors.cpp`) go by page
+and place: with an older launcher's card (P+'s three pages) beside a new one they point at other stages, and the
+shared page is not followed to a page this machine has no stages on (it turned the page round and round). A card without the preset, or whose preset holds other stages, keeps
+its SwitchFF.rss. In the netplay boot L/R in the STAGE SWITCH still go FF (this file), then 01..06.
+
 | Game | On (its Unranked list) |
 |---|---|
-| Cobalt 1.34 / 1.35 | page 1's 21 stages and Skyworld (22) |
+| Cobalt 1.34 | page 1's 21 stages and Skyworld (22) |
+| Cobalt 1.35 | the 29 its own Switch00.rss has on (bug report #583) |
 | vBrawl V4 | page 1 but Rainbow Cruise, Luigi's Mansion, Big Blue, Pirate Ship (11) |
 | REX 0.5 | P+'s 13-stage list in REX's slots |
 | REX Raturdays TE 1.2.0 | page 1 (10) and Metal Cavern, Yoshi's Story, Dream Land, Q*bert, Golden Temple (15) |

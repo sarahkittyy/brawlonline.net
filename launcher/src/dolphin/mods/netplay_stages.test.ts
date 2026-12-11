@@ -118,15 +118,74 @@ describe("netplayStageSwitchFix", () => {
 
   const SWITCH = "/Cobalt/pf/stage/switch/SwitchFF.rss";
 
-  it("turns Cobalt's switch (P+'s file) into Cobalt's casual list", async () => {
+  const PRESET = "/Cobalt/pf/stage/switch/Switch00.rss";
+  // Cobalt 1.34's (and P+'s) netplay stage select: three pages of 21, 21 and 19.
+  const PPLUS_PAGES = gameStagePages("cobalt-1.34")!;
+
+  it("gives Cobalt 1.35's netplay boot its own stage select (Switch00.rss) with its casual list on", async () => {
     const pages = gameStagePages("cobalt-1.35")!;
+    const preset = v32File(pages);
+    preset[0x1e + 3] = 0x40; // the preset's own hazard switch comes along
+    const logs: string[] = [];
+    const fix = await netplayStageSwitchFix(
+      await card({ [SWITCH]: v32File(PPLUS_PAGES), [PRESET]: preset }),
+      "Cobalt",
+      "cobalt-1.35",
+      (m) => logs.push(m),
+    );
+    expect(fix.map((f) => f.sdPath)).toEqual([SWITCH]);
+    expect(switchFilePages(fix[0].data)).toEqual(pages);
+    expect(onStages(fix[0].data, pages)).toEqual(sorted(gameCasualStages("cobalt-1.35")!));
+    // Past the switch, the preset's bytes: hazard switch, page and slot tables.
+    expect(fix[0].data.subarray(0x1e).equals(preset.subarray(0x1e))).toBe(true);
+    expect(logs.join("\n")).toContain("Switch00.rss's stage select");
+    // Done: a card that has it already needs nothing.
+    expect(
+      await netplayStageSwitchFix(await card({ [SWITCH]: fix[0].data, [PRESET]: preset }), "Cobalt", "cobalt-1.35"),
+    ).toEqual([]);
+  });
+
+  it("places the casual list by the preset's own pages when a release orders them otherwise", async () => {
+    // Cobalt 1.35's Switch00 has Training Room (0x37) on page 1 where 1.35.1's has 0x40, and 0x40 last on page 2.
+    const pages = gameStagePages("cobalt-1.35")!.map((page) => [...page]);
+    const [a, b] = [pages[0].indexOf(0x40), pages[1].indexOf(0x37)];
+    [pages[0][a], pages[1][b]] = [0x37, 0x40];
+    const preset = v32File(pages);
+    const fix = await netplayStageSwitchFix(
+      await card({ [SWITCH]: v32File(PPLUS_PAGES), [PRESET]: preset }),
+      "Cobalt",
+      "cobalt-1.35",
+    );
+    expect(switchFilePages(fix[0].data)).toEqual(pages);
+    expect(onStages(fix[0].data, pages)).toEqual(sorted(gameCasualStages("cobalt-1.35")!));
+  });
+
+  it("keeps Cobalt 1.35's switch when its card has no Switch00.rss, or another one", async () => {
+    const logs: string[] = [];
+    const log = (m: string) => logs.push(m);
+    const ff = v32File(PPLUS_PAGES);
+    expect(await netplayStageSwitchFix(await card({ [SWITCH]: ff }), "Cobalt", "cobalt-1.35", log)).toEqual([]);
+    expect(
+      await netplayStageSwitchFix(
+        await card({ [SWITCH]: ff, [PRESET]: v32File(PPLUS_PAGES) }),
+        "Cobalt",
+        "cobalt-1.35",
+        log,
+      ),
+    ).toEqual([]);
+    expect(logs.join("\n")).toContain("has no");
+    expect(logs.join("\n")).toContain("is kept");
+  });
+
+  it("turns Cobalt 1.34's switch (P+'s file) into its casual list", async () => {
+    const pages = gameStagePages("cobalt-1.34")!;
     const own = v32File(pages);
     const logs: string[] = [];
-    const fix = await netplayStageSwitchFix(await card({ [SWITCH]: own }), "Cobalt", "cobalt-1.35", (m) =>
+    const fix = await netplayStageSwitchFix(await card({ [SWITCH]: own }), "Cobalt", "cobalt-1.34", (m) =>
       logs.push(m),
     );
     expect(fix.map((f) => f.sdPath)).toEqual([SWITCH]);
-    expect(onStages(fix[0].data, pages)).toEqual(sorted(gameCasualStages("cobalt-1.35")!));
+    expect(onStages(fix[0].data, pages)).toEqual(sorted(gameCasualStages("cobalt-1.34")!));
     // Only the switch's bytes change: the hazard switch and the tables stay the card's.
     expect(fix[0].data.subarray(0x1e).equals(own.subarray(0x1e))).toBe(true);
     expect(logs.join("\n")).toContain("casual list");
@@ -145,10 +204,10 @@ describe("netplayStageSwitchFix", () => {
   });
 
   it("keeps the switch of a card whose stage select is not the launcher's", async () => {
-    const pages = gameStagePages("cobalt-1.35")!;
+    const pages = gameStagePages("cobalt-1.34")!;
     const moved = [pages[0].slice().reverse(), pages[1], pages[2]];
     const logs: string[] = [];
-    const fix = await netplayStageSwitchFix(await card({ [SWITCH]: v32File(moved) }), "Cobalt", "cobalt-1.35", (m) =>
+    const fix = await netplayStageSwitchFix(await card({ [SWITCH]: v32File(moved) }), "Cobalt", "cobalt-1.34", (m) =>
       logs.push(m),
     );
     expect(fix).toEqual([]);

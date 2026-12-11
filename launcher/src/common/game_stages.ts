@@ -283,16 +283,40 @@ const VBRAWL: StageRow[] = [
 const rows = (list: StageRow[]): readonly StageInfo[] => list.map(([id, name, icon]) => ({ id, name, icon }));
 
 /**
- * Cobalt 1.35 (2026-12-08): 1.34's stage select (its SwitchFF.rss is the same) with two stages renamed in their name
- * images: 0x29 Mementos is "Entrance" (new icon, the same stage files), and 0x52 Venom is "Velvet Room" (a new stage
- * in that slot: stageslot/52.asl names Velvet where it named Venom and Venom_R).
+ * Cobalt 1.35 (2026-12-08): 1.34's stages with two renamed in their name images: 0x29 Mementos is "Entrance" (new
+ * icon, the same stage files), and 0x52 Venom is "Velvet Room" (a new stage in that slot: stageslot/52.asl names
+ * Velvet where it named Venom and Venom_R).
  */
-const COBALT_1_35: StageRow[] = COBALT.map(([id, name, icon]): StageRow => {
-  if (id === 0x29) {
-    return [id, "Entrance", icon];
-  }
-  return id === 0x52 ? [id, "Velvet Room", icon] : [id, name, icon];
-});
+const COBALT_1_35_NAMED = new Map(
+  COBALT.map(([id, name, icon]): [number, StageRow] => {
+    if (id === 0x29) {
+      return [id, [id, "Entrance", icon]];
+    }
+    return [id, id === 0x52 ? [id, "Velvet Room", icon] : [id, name, icon]];
+  }),
+);
+
+/**
+ * Cobalt 1.35's stage select is its own default preset, `pf/stage/switch/Switch00.rss` (bug report #606, 2026-12-11):
+ * two pages of 27 and 33, the order Cobalt's offline boot shows. Its netplay preset SwitchFF.rss is P+'s file (P+'s
+ * three pages in P+'s order), so our card writes Switch00's into it (mods/netplay_stages.ts) and the online stage select
+ * and offline play in the netplay boot show Cobalt's own. Same slot table, so the same stages but 0x41 Luigi Circuit,
+ * which is on Cobalt's other presets only (Switch02..06): kept for names and icons (COBALT_1_35_OFF), not on the pages.
+ */
+const COBALT_1_35_PAGES: readonly (readonly number[])[] = [
+  [
+    0x2a, 0x19, 0x47, 0x49, 0x13, 0x15, 0x46, 0x04, 0x18, 0x07, 0x17, 0x52, 0x23, 0x02, 0x0c, 0x1e, 0x4c, 0x40, 0x29,
+    0x25, 0x09, 0x21, 0x01, 0x2e, 0x4a, 0x1f, 0x33,
+  ],
+  [
+    0x08, 0x0e, 0x32, 0x14, 0x05, 0x03, 0x1d, 0x2c, 0x20, 0x31, 0x16, 0x22, 0x2d, 0x06, 0x1c, 0x4f, 0x2b, 0x45, 0x44,
+    0x42, 0x51, 0x50, 0x4d, 0x48, 0x0b, 0x4b, 0x4e, 0x2f, 0x43, 0x0d, 0x30, 0x24, 0x37,
+  ],
+];
+const COBALT_1_35: StageRow[] = COBALT_1_35_PAGES.flat().map((id) => COBALT_1_35_NAMED.get(id)!);
+const COBALT_1_35_OFF: StageRow[] = [...COBALT_1_35_NAMED.values()].filter(
+  ([id]) => !COBALT_1_35_PAGES.some((page) => page.includes(id)),
+);
 
 /** The games whose stage select is known, by mm's id (server/config/games.json). */
 const TABLES: Record<string, readonly StageInfo[]> = {
@@ -309,19 +333,30 @@ const TABLES: Record<string, readonly StageInfo[]> = {
 
 /**
  * How many stages each page of a mod's stage select has, in TABLES' order (the "Page" comments above): a page's
- * position n is its n-th stage on the stage select and the n-th bit of its random switch. Cobalt's and vBrawl's match
- * their SwitchFF.rss page tables (checked 2026-12-09); REX's and Raturdays' are their StageTable.asm TABLE_1..3.
+ * position n is its n-th stage on the stage select and the n-th bit of its random switch. Cobalt 1.34's and vBrawl's
+ * match their SwitchFF.rss page tables (checked 2026-12-09), Cobalt 1.35's its Switch00.rss (2026-12-11); REX's and
+ * Raturdays' are their StageTable.asm TABLE_1..3.
  */
 const PAGE_SIZES: Record<string, readonly number[]> = {
   "cobalt-1.34": [21, 21, 19],
-  "cobalt-1.35": [21, 21, 19],
+  "cobalt-1.35": COBALT_1_35_PAGES.map((page) => page.length),
   "rex-0.5": [37, 37, 37],
   "rex-raturdays-1.2.0": [10, 10],
   rplus: [10, 10],
   "vbrawl-v4": [15, 19, 7],
 };
 
-const BY_ID = new Map(Object.entries(TABLES).map(([game, list]) => [game, new Map(list.map((s) => [s.id, s]))]));
+/** A game's stages that are not on its stage select's pages: names and icons only (a recording, a ruleset). */
+const OFF_SELECT: Record<string, readonly StageInfo[]> = {
+  "cobalt-1.35": rows(COBALT_1_35_OFF),
+};
+
+const BY_ID = new Map(
+  Object.entries(TABLES).map(([game, list]) => [
+    game,
+    new Map([...list, ...(OFF_SELECT[game] ?? [])].map((s) => [s.id, s])),
+  ]),
+);
 
 /** A mod's stage select page by page (its stage ids); null for Project+ and a game whose pages are not known. */
 export function gameStagePages(game: GameRef): number[][] | null {
@@ -347,6 +382,12 @@ const tableOf = (game: GameRef) => (game === null ? undefined : game || PPLUS_ON
 export function gameStages(game: GameRef): readonly StageInfo[] {
   const key = tableOf(game);
   return (key && TABLES[key]) || [];
+}
+
+/** Every stage the launcher knows of a game (gameStages and those off its stage select's pages), for their icons. */
+export function gameKnownStages(game: GameRef): readonly StageInfo[] {
+  const key = tableOf(game);
+  return key ? [...gameStages(game), ...(OFF_SELECT[key] ?? [])] : [];
 }
 
 /** Whether the launcher knows the game's stages (names and icons). */

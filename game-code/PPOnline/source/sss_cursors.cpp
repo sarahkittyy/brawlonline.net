@@ -247,7 +247,11 @@ namespace SssCursors {
                 }
             }
             s_turns = most;   // (the count goes on from the most)
-            s_follow = leaderPage != page ? leaderPage : -1;
+            // Not to a page this stage select has none of (its pages are its card's: Cobalt 1.35's
+            // card copy has 2 pages since bug report #606, an older launcher's 3): the page button
+            // would turn round and round looking for it.
+            const bool known = Build::stagePageCount(0) > 0;
+            s_follow = leaderPage != page && !(known && Build::stagePageCount(leaderPage) == 0) ? leaderPage : -1;
         }
         mine.state = PPOM::CURSOR_ON;
         mine.page = page;

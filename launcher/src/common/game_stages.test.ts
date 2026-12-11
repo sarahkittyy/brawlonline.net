@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import catalog from "../../../server/config/games.json";
-import { gameOfBuild, gameStageInfo, gameStages, knowsGameStages } from "./game_stages";
+import {
+  gameKnownStages,
+  gameOfBuild,
+  gameStageInfo,
+  gameStagePages,
+  gameStages,
+  knowsGameStages,
+} from "./game_stages";
 import { PPLUS_STAGES } from "./stages";
 
 type CatalogGame = {
@@ -32,6 +39,10 @@ describe("game stages", () => {
     expect(gameStageInfo("cobalt-1.35", 0x52)?.name).toBe("Velvet Room");
     expect(gameStageInfo("cobalt-1.35", 0x29)?.name).toBe("Entrance");
     expect(gameStageInfo("cobalt-1.35", 0x07)?.name).toBe("Dive to the Heart");
+    // Off Cobalt 1.35's own stage select (Switch00.rss), still one of its stages (its other presets have it).
+    expect(gameStageInfo("cobalt-1.35", 0x41)?.name).toBe("Luigi Circuit");
+    expect(gameStages("cobalt-1.35").some((s) => s.id === 0x41)).toBe(false);
+    expect(gameKnownStages("cobalt-1.35").some((s) => s.id === 0x41)).toBe(true);
     expect(gameStageInfo("rex-0.5", 0x07)?.name).toBe("Fountain of Dreams");
     expect(gameStageInfo("rex-0.5", 0x79)?.name).toBe("Metal Cavern");
     expect(gameStageInfo("rex-raturdays-1.2.0", 0x07)?.name).toBe("Q*bert");
@@ -42,7 +53,7 @@ describe("game stages", () => {
   it("has every stage once, with an icon each, in each game's table", () => {
     const sizes: Record<string, number> = {
       "cobalt-1.34": 61,
-      "cobalt-1.35": 61,
+      "cobalt-1.35": 60,
       "rex-0.5": 111,
       "rex-raturdays-1.2.0": 20,
       "vbrawl-v4": 41,
@@ -67,6 +78,15 @@ describe("game stages", () => {
         expect(gameStageInfo(g.id, id), `${g.id} 0x${id.toString(16)}`).toBeDefined();
       }
     }
+  });
+
+  it("has Cobalt 1.35's own stage select, its Switch00.rss: 27 and 33 in Cobalt's order", () => {
+    const pages = gameStagePages("cobalt-1.35")!;
+    expect(pages.map((p) => p.length)).toEqual([27, 33]);
+    expect(gameStageInfo("cobalt-1.35", pages[0][0])?.name).toBe("Midair Stadium");
+    expect(gameStageInfo("cobalt-1.35", pages[1][0])?.name).toBe("Rumble Falls");
+    expect(gameStageInfo("cobalt-1.35", pages[1][32])?.name).toBe("Training Room");
+    expect(gameStagePages("cobalt-1.34")!.map((p) => p.length)).toEqual([21, 21, 19]);
   });
 
   it("knows no stages of a game it has no table for", () => {
