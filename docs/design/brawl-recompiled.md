@@ -1508,3 +1508,34 @@ such CPUs keep desyncing until the next EmissaryRecomp release.
 **How to test an older CPU's engine on a PC with FMA:** `BRAWL_ENGINE_V2=1` starts `engine_usa_v2.dll`, but on such a
 PC its C-library calls still reach the instruction; clear ucrtbase's FMA3 flag in the process too (find its offset by
 disassembling ucrtbase's `fma` export: the `cmp` against a dword before the `vfmadd213sd`).
+
+## 54. A hole in Lucas's face flickered as he moved (bug report #618, 2026-12-11)
+
+**Symptom:** on EmissaryRecomp with frame interpolation (the reporter: Interpolate, 120 FPS), Lucas's face showed a
+small hole that flickered while he moved, in REX and in P+ Training. Close up it is the lines of his brow and eye,
+and the edges around them, showing through his face for one presented frame at a time; it is never there with
+interpolation off, and it does not depend on the native model draws (`G3D_NATIVE=0`) or on coplanar depth
+(`SPM_NO_ZFREEZE=1`).
+
+**Cause:** aurora's frame interpolation (`lib/gx/frame_interpolation.cpp`) pairs a palette draw's matrices with
+last frame's by content: a mesh split across draws repeats its bones' matrices byte for byte, so a slot with no
+partner of its own can borrow a sibling's, and draws that share a matrix are one coupled unit that moves as a whole
+(§18, #358). When the draws holding a matrix had different matrices at that slot last frame, the lookup was
+ambiguous and the slot unresolved, and an unresolved slot makes its whole unit keep the frame's own pose in the
+inserted frames. One of Lucas's draws has two slots that are equal in one frame and not in the frame before, so a
+unit of 34 of his draws stayed put while his other units moved half way, and the parts of his face slid apart.
+
+**Fix:** recomp 95c8da0 (`brawlonline/windows-build`): in an ambiguous run, each slot of a draw that matched takes
+its own partner's matrix at the same slot (the palette address the pairing already trusts); a draw with no partner
+of its own still makes its unit keep its pose. A per-draw trace in a recorded offline match (Final Destination,
+Lucas walking, Interpolate 120) had 11-45 draws in such units in most traced frames on v0.7.19, none with the fix,
+and the arc that showed in most inserted frames is gone. Predict showed it rarely either way (0 and 1 of 48 captured
+frames in the same window). `tests/frame_interpolation_test.cpp` builds the file on its own (`gx_fifo_tests` has not
+built since the SDL_GPU renderer); its #618 cases fail before the fix. Unreleased at writing.
+
+**How it was found:** the harness recording at 1920x1080 (`video.window_width`/`window_height` through
+`PPHARNESS_RECOMP_TOML`, Lucas dashing next to Kirby so the camera comes close) with crops that follow his hair;
+the arc came on a 4-frame period at 240 captures a second, the inserted frames. A private exe with one rebuilt
+object (`frame_interpolation.cpp` compiled with the build's own command, put into a copy of `libaurora_gx.a`,
+linked from the `WiiCompiled.exe` edge's inputs) logged each draw's reason for not moving: the rejected unit, then
+the ambiguous slots inside it.
