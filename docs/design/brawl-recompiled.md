@@ -1421,3 +1421,25 @@ Config.toml through a temporary file too, so the launcher alone heals the file a
 version. Tests: recomp `runtime_config_tests` (the report's layout; the unfixed header fails it) and the launcher's
 `emissary.test.ts` "leaves out NUL bytes"; the report's own file through the fixed runtime reads `dvd_root` and
 resolution 3 and is written back clean.
+
+## 51. Smashville's clock face stood at midnight against a Dolphin (board card, 2026-12-11)
+
+**Symptom:** a Dolphin player could tell every time that a Smashville opponent played on EmissaryRecomp.
+
+**Cause:** `OSGetTime` (0x801E1B34) is a native override (`OS__GetTime_HLE`, `hle/os/os_time.cpp`), and a native has
+no patch guard, so our P+ plugin's replacement of it (`stage_clock.cpp`: a stage module's call in an online match gets
+a fixed 12:30 on every machine) never ran, as with `PADControlMotor` (§35). A stage read the recomp's own time base,
+which counts from 2000-01-01 00:00 at the program's start. Smashville's clock face (`st_village` `fn_70_CFAC`, drawn
+only) showed about midnight on the recomp and 12:30 on the Dolphin; REX Raturdays' Fancy Ruins, built by day from 6:00
+to 18:59, would build its night version against a Dolphin's day version, a desync from the first frame.
+
+**Fix:** recomp 3ee0294 (`brawlonline/windows-build`): while `OSGetTime`'s first word is not the game's own `mftbu r3`,
+the native hands the call to `GuestCodePatch::RunPatched`, as a translated function's guard does. Translated callers
+set lr before the call (the plugin tells a stage's call by it). Checked in a crossplay Direct game on Smashville: the
+two hand angles (-15 and -180 = 12:30) are the same on both with the fix; v0.7.18 read -0.5 and -6 (00:01) on the
+recomp. Both games were in sync either way.
+
+**Not changed:** outside a stage module's calls, the recomp's clock still starts at 2000-01-01 00:00 (a Saturday)
+when the program starts, where Dolphin's is the PC's local time. The stage select picks Smashville's time of day
+from it, and the joiner takes the host's, so a recomp host's Smashville is the night version for the first hours of
+a run.
