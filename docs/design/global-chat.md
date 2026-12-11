@@ -35,7 +35,7 @@ Not proposed: a third tab in the rail header. The DM-history round already showe
 
 - **Who can post.** Only a launcher with its social stream open can post. The stream already requires online play to be set up (a verified email and a connect code) and refuses banned accounts. Text is cleaned and capped as DMs are (`common::chat::clean_text`, 100 characters), with the DMs' rate limits (5 per 5 s, 30 per minute). No slow mode was built.
 - **Muted** (`chat_muted_at`: the launcher's Mute or `pp-admin mute`) is a shadow mute, as in spectator chat. The author sees their own line and nobody else does.
-- **History.** New launchers get the last 50 lines on connect. Scrolling up reads older ones 50 at a time (`GET /v1/social/chat?before=`). Lines are stored in `global_chat_lines` for **a week** (not endless history), with muted, flagged and deleted marks. `pp-admin chat log` lists them.
+- **History.** New launchers get the last 50 lines on connect. Scrolling up reads older ones 50 at a time (`GET /v1/social/chat?before=`). A page is asked for once the view is two screens (at least 800 px) from the top, so it is in before the view gets there; Chromium's scroll anchoring keeps what is in view in place as it goes in (the code moves the view itself only at the very top, where Chromium doesn't), and a line's row is drawn again only when that line changed, not on every social update (bug report #611). Lines are stored in `global_chat_lines` for **a week** (not endless history), with muted, flagged and deleted marks. `pp-admin chat log` lists them.
 
 **Automatic slur filter.** This uses the name filter (`accounts/src/slur_filter.rs`) with a new `What::ChatMessage` ("chat message"):
 

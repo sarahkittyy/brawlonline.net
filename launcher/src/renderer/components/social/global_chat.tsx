@@ -32,13 +32,48 @@ const DEFAULT_SHARE = 0.45;
 /** Longest message, in code points (the cleaner's limit). */
 const MAX_INPUT = 100;
 /**
- * Older lines are read once the view is a screen from their top (at least this close): they are in before scrolling
- * reaches the top, so the view doesn't stop there and jump when they come (bug report #600).
+ * Older lines are read once the view is two screens from their top (at least this close): they are in before scrolling
+ * reaches the top, so the view doesn't stop there and jump when they come (bug report #600). A wheel scrolls the chat
+ * at up to about 2000 px a second, and a page takes the server's answer and some 50 ms to draw; asked a screen ahead,
+ * they came as the view reached the top, which ended the wheel's smooth scroll there (bug report #611).
  */
-const LOAD_OLDER_PX = 120;
-const nearTop = (el: HTMLElement) => el.scrollTop < Math.max(LOAD_OLDER_PX, el.clientHeight);
+const LOAD_OLDER_PX = 800;
+const nearTop = (el: HTMLElement) => el.scrollTop < Math.max(LOAD_OLDER_PX, 2 * el.clientHeight);
 /** A view this close to the bottom follows new lines. */
 const STICK_PX = 24;
+
+/**
+ * The lines to show (ignored players' left out), each the same object as at the last update while it is unchanged, and
+ * the same array while none changed. The social state comes whole from the main process on every change (anyone
+ * coming online, a room, a queue), so every line is a new object each time; kept, an update that isn't about the chat
+ * redraws no line, and older lines going in draw only themselves (bug report #611: with hundreds of lines, each
+ * update took 150-250 ms and the chat stuttered as it scrolled).
+ */
+const useSteadyLines = (raw: GlobalChatLine[] | undefined, ignored: string[]): GlobalChatLine[] => {
+  const kept = useRef<{ lines: GlobalChatLine[]; json: Map<string, [string, GlobalChatLine]> }>({
+    lines: [],
+    json: new Map(),
+  });
+  return useMemo(() => {
+    const hidden = new Set(ignored);
+    const before = kept.current;
+    const json = new Map<string, [string, GlobalChatLine]>();
+    const lines: GlobalChatLine[] = [];
+    for (const l of raw ?? []) {
+      if (hidden.has(l.author.uid)) {
+        continue;
+      }
+      const text = JSON.stringify(l);
+      const old = before.json.get(l.key);
+      const line = old && old[0] === text ? old[1] : l;
+      json.set(l.key, [text, line]);
+      lines.push(line);
+    }
+    const same = lines.length === before.lines.length && lines.every((l, i) => l === before.lines[i]);
+    kept.current = { lines: same ? before.lines : lines, json };
+    return kept.current.lines;
+  }, [raw, ignored]);
+};
 
 /** A line's time: the clock today, with the day before it on an older line (history goes back a week). */
 export const timeOf = (at: number, now = Date.now()) => {
@@ -151,15 +186,17 @@ const ChatBody = () => {
   const viewRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
   const stuck = useRef(true);
-  /** The view's distance from its bottom at the last scroll (kept when older lines go in above). */
-  const fromBottom = useRef(0);
-  const firstKey = useRef<string | undefined>(undefined);
+  /** The first line drawn and how far down the view's content it was, at the last update. */
+  const firstLine = useRef<{ key: string | undefined; el: HTMLElement | null; top: number }>({
+    key: undefined,
+    el: null,
+    top: 0,
+  });
+  /** The view's scroll at the last update or scroll. */
+  const lastScroll = useRef(0);
   const newest = useNewestGlobalId();
 
-  const lines = useMemo(() => {
-    const hidden = new Set(ignored);
-    return (chat?.lines ?? []).filter((l) => !hidden.has(l.author.uid));
-  }, [chat?.lines, ignored]);
+  const lines = useSteadyLines(chat?.lines, ignored);
 
   // In view: everything up to the newest line is seen.
   useEffect(() => {
@@ -182,15 +219,22 @@ const ChatBody = () => {
     if (!el) {
       return;
     }
-    const first = lines[0]?.key;
-    const prepended = firstKey.current !== undefined && first !== firstKey.current;
-    firstKey.current = first;
+    const was = firstLine.current;
     if (stuck.current) {
       el.scrollTop = el.scrollHeight;
-    } else if (prepended) {
-      el.scrollTop = el.scrollHeight - fromBottom.current;
+    } else if (was.key !== undefined && lines[0]?.key !== was.key && was.el?.isConnected) {
+      // Older lines went in above. Chromium's scroll anchoring has already moved the view down by them, in step with
+      // a wheel's smooth scroll still going (setting the scroll here would stop that scroll and put the view back to
+      // where it was at the last scroll event, before the time these lines took to draw: bug report #611). It doesn't
+      // at the very top, so there the view is moved here.
+      const added = was.el.offsetTop - was.top;
+      if (added > 0 && el.scrollTop - lastScroll.current < added / 2) {
+        el.scrollTop += added;
+      }
     }
-    fromBottom.current = el.scrollHeight - el.scrollTop;
+    const first = el.firstElementChild as HTMLElement | null;
+    firstLine.current = { key: lines[0]?.key, el: first, top: first?.offsetTop ?? 0 };
+    lastScroll.current = el.scrollTop;
     // A view not yet full reads more.
     if (nearTop(el)) {
       loadOlder();
@@ -202,7 +246,7 @@ const ChatBody = () => {
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_PX;
     stuck.current = bottom;
     setAtBottom(bottom);
-    fromBottom.current = el.scrollHeight - el.scrollTop;
+    lastScroll.current = el.scrollTop;
     if (nearTop(el)) {
       loadOlder();
     }
@@ -234,76 +278,41 @@ const ChatBody = () => {
     }
   };
 
-  const remove = async (line: GlobalChatLine) => {
+  // The same functions on every draw, so a line's row redraws only when the line changed.
+  const showErrorNow = useRef(showError);
+  showErrorNow.current = showError;
+  const onRemove = useCallback(async (line: GlobalChatLine) => {
     const result = await window.electron.social.deleteGlobal(line.id);
     if (!result.ok) {
-      showError(result.message);
+      showErrorNow.current(result.message);
     }
-  };
+  }, []);
 
-  const openMenu = (line: GlobalChatLine, e: React.MouseEvent) => {
-    e.preventDefault();
-    if (line.author.uid !== you) {
-      const report = () => window.electron.social.reportGlobal(line.id);
-      setMenu({ player: line.author, x: e.clientX, y: e.clientY, ...(!line.pending && { report }) });
-    }
-  };
+  const onMenu = useCallback(
+    (line: GlobalChatLine, e: React.MouseEvent) => {
+      e.preventDefault();
+      if (line.author.uid !== you) {
+        const report = () => window.electron.social.reportGlobal(line.id);
+        setMenu({ player: line.author, x: e.clientX, y: e.clientY, ...(!line.pending && { report }) });
+      }
+    },
+    [you],
+  );
 
   return (
     <>
       <div className={styles.viewWrap}>
         <div className={styles.lines} ref={viewRef} onScroll={onScroll} data-testid="global-chat-lines">
-          {lines.map((line) => {
-            const own = line.author.uid === you;
-            return (
-              <div
-                key={line.key}
-                className={clsx(styles.line, line.pending && styles.pending)}
-                data-testid="global-chat-line"
-              >
-                <MiniProfileTooltip uid={line.author.uid}>
-                  <button
-                    type="button"
-                    className={clsx(styles.author, own && styles.own)}
-                    onClick={(e) => openMenu(line, e)}
-                    onContextMenu={(e) => openMenu(line, e)}
-                    data-testid="global-chat-author"
-                  >
-                    <MainSlot
-                      main={line.author.main}
-                      icon={line.author.mainIcon}
-                      iconLabel={line.author.mainIconLabel}
-                    />
-                    <span className={styles.name}>{line.author.displayName}</span>
-                  </button>
-                </MiniProfileTooltip>
-                <Tooltip
-                  title={timeOf(line.at)}
-                  placement="top-start"
-                  enterDelay={300}
-                  enterNextDelay={300}
-                  disableInteractive={true}
-                >
-                  <span className={styles.text} onContextMenu={(e) => openMenu(line, e)} data-testid="global-chat-text">
-                    {line.text}
-                  </span>
-                </Tooltip>
-                {admin && !line.pending && (
-                  <Tooltip title={Messages.deleteMessage()} placement="top" disableInteractive={true}>
-                    <IconButton
-                      size="small"
-                      className={styles.delete}
-                      aria-label={Messages.deleteMessage()}
-                      data-testid="global-chat-delete"
-                      onClick={() => void remove(line)}
-                    >
-                      <DeleteOutlineRoundedIcon style={{ fontSize: 16 }} />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </div>
-            );
-          })}
+          {lines.map((line) => (
+            <ChatLineRow
+              key={line.key}
+              line={line}
+              own={line.author.uid === you}
+              admin={admin}
+              onMenu={onMenu}
+              onRemove={onRemove}
+            />
+          ))}
         </div>
         {!atBottom && (
           <button type="button" className={styles.toBottom} onClick={toBottom} data-testid="global-chat-to-bottom">
@@ -341,3 +350,65 @@ const ChatBody = () => {
     </>
   );
 };
+
+/** The hover's time, worked out as it shows: a row isn't drawn again when the day changes. */
+const LineTime = ({ at }: { at: number }) => <>{timeOf(at)}</>;
+
+/**
+ * One line: its author's main and name (hover card; a click or a right click opens the player's menu, as does a right
+ * click on the text) and the text, whose hover shows when it was sent. Drawn again only when its line changed.
+ */
+const ChatLineRow = React.memo(function ChatLineRow({
+  line,
+  own,
+  admin,
+  onMenu,
+  onRemove,
+}: {
+  line: GlobalChatLine;
+  own: boolean;
+  admin: boolean;
+  onMenu: (line: GlobalChatLine, e: React.MouseEvent) => void;
+  onRemove: (line: GlobalChatLine) => void;
+}) {
+  return (
+    <div className={clsx(styles.line, line.pending && styles.pending)} data-testid="global-chat-line">
+      <MiniProfileTooltip uid={line.author.uid}>
+        <button
+          type="button"
+          className={clsx(styles.author, own && styles.own)}
+          onClick={(e) => onMenu(line, e)}
+          onContextMenu={(e) => onMenu(line, e)}
+          data-testid="global-chat-author"
+        >
+          <MainSlot main={line.author.main} icon={line.author.mainIcon} iconLabel={line.author.mainIconLabel} />
+          <span className={styles.name}>{line.author.displayName}</span>
+        </button>
+      </MiniProfileTooltip>
+      <Tooltip
+        title={<LineTime at={line.at} />}
+        placement="top-start"
+        enterDelay={300}
+        enterNextDelay={300}
+        disableInteractive={true}
+      >
+        <span className={styles.text} onContextMenu={(e) => onMenu(line, e)} data-testid="global-chat-text">
+          {line.text}
+        </span>
+      </Tooltip>
+      {admin && !line.pending && (
+        <Tooltip title={Messages.deleteMessage()} placement="top" disableInteractive={true}>
+          <IconButton
+            size="small"
+            className={styles.delete}
+            aria-label={Messages.deleteMessage()}
+            data-testid="global-chat-delete"
+            onClick={() => void onRemove(line)}
+          >
+            <DeleteOutlineRoundedIcon style={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      )}
+    </div>
+  );
+});

@@ -6,10 +6,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccount } from "@/lib/hooks/use_account";
 import { useGlobalChatSeen } from "@/lib/social/global_chat_seen";
 import { useSocial } from "@/lib/social/use_social";
+import type * as MainSlotModule from "@/pages/home/overview/online_players/main_slot";
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
 
 import { GlobalChat, timeOf } from "./global_chat";
+
+// Each line's main: drawn by the real one, counted.
+const mainDraws = vi.hoisted(() => ({ n: 0 }));
+vi.mock("@/pages/home/overview/online_players/main_slot", async (importOriginal) => {
+  const real = await importOriginal<typeof MainSlotModule>();
+  const RealMainSlot = real.MainSlot;
+  return {
+    ...real,
+    MainSlot: (props: React.ComponentProps<typeof RealMainSlot>) => {
+      mainDraws.n++;
+      return <RealMainSlot {...props} />;
+    },
+  };
+});
 
 const fetchProfile = vi.fn();
 const toasts = { showError: vi.fn(), showInfo: () => {}, showWarning: () => {}, showSuccess: () => {} };
@@ -190,15 +205,15 @@ describe("GlobalChat", () => {
     setChat([line(5, BOB, "five"), line(6, BOB, "six")], true);
     renderChat();
     const view = screen.getByTestId("global-chat-lines");
-    Object.defineProperty(view, "scrollHeight", { configurable: true, value: 1000 });
+    Object.defineProperty(view, "scrollHeight", { configurable: true, value: 3000 });
     Object.defineProperty(view, "clientHeight", { configurable: true, value: 200 });
     social.loadOlderGlobal.mockClear();
-    view.scrollTop = 500;
+    view.scrollTop = 1000;
     fireEvent.scroll(view);
     expect(screen.getByTestId("global-chat-to-bottom").textContent).toBe("Back to bottom");
     expect(social.loadOlderGlobal).not.toHaveBeenCalled();
-    // Within a screen (200 px) of the top: they are read before the view gets there (bug report #600).
-    view.scrollTop = 150;
+    // Within 800 px of the top: they are read well before the view gets there (bug reports #600, #611).
+    view.scrollTop = 700;
     fireEvent.scroll(view);
     expect(social.loadOlderGlobal).toHaveBeenCalled();
     social.loadOlderGlobal.mockClear();
@@ -210,7 +225,59 @@ describe("GlobalChat", () => {
     expect(view.scrollTop).toBe(20);
     fireEvent.click(screen.getByTestId("global-chat-to-bottom"));
     expect(screen.queryByTestId("global-chat-to-bottom")).toBeNull();
-    expect(view.scrollTop).toBe(1000);
+    expect(view.scrollTop).toBe(3000);
+  });
+
+  it("asks two screens ahead in a tall view", () => {
+    setChat([line(5, BOB, "five")], true);
+    renderChat();
+    const view = screen.getByTestId("global-chat-lines");
+    Object.defineProperty(view, "scrollHeight", { configurable: true, value: 5000 });
+    Object.defineProperty(view, "clientHeight", { configurable: true, value: 600 });
+    social.loadOlderGlobal.mockClear();
+    view.scrollTop = 1300;
+    fireEvent.scroll(view);
+    expect(social.loadOlderGlobal).not.toHaveBeenCalled();
+    view.scrollTop = 1100;
+    fireEvent.scroll(view);
+    expect(social.loadOlderGlobal).toHaveBeenCalled();
+  });
+
+  it("keeps the line in view where it was when older lines go in above at the top", () => {
+    // jsdom lays nothing out: each line is 40 px down from the one before it.
+    const tops = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return Array.from(this.parentElement?.children ?? []).indexOf(this) * 40;
+    });
+    try {
+      setChat([line(5, BOB, "five"), line(6, BOB, "six")], true);
+      renderChat();
+      const view = screen.getByTestId("global-chat-lines");
+      Object.defineProperty(view, "scrollHeight", { configurable: true, value: 1000 });
+      Object.defineProperty(view, "clientHeight", { configurable: true, value: 200 });
+      view.scrollTop = 0;
+      fireEvent.scroll(view);
+      act(() =>
+        setChat([line(3, BOB, "three"), line(4, BOB, "four"), line(5, BOB, "five"), line(6, BOB, "six")], true),
+      );
+      // No scroll anchoring in jsdom, as in Chromium at the very top: the view moves down by the two lines.
+      expect(view.scrollTop).toBe(80);
+    } finally {
+      tops.mockRestore();
+    }
+  });
+
+  it("redraws no line on a social update that isn't about the chat", () => {
+    const lines = [line(5, BOB, "five"), line(6, BOB, "six")];
+    setChat(lines);
+    renderChat();
+    mainDraws.n = 0;
+    // The main process sends the whole state on every change: the same lines as new objects.
+    act(() => setChat(structuredClone(lines)));
+    expect(mainDraws.n).toBe(0);
+    // Older lines going in draw only themselves; a changed line is drawn again.
+    act(() => setChat([line(4, BOB, "four"), line(5, BOB, "five"), line(6, BOB, "six (edited)")]));
+    expect(mainDraws.n).toBe(2);
+    expect(texts()[2]).toContain("six (edited)");
   });
 
   it("follows new lines at the bottom", () => {

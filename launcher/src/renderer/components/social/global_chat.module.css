@@ -108,9 +108,13 @@
   user-select: text;
 }
 
-/* The first line sits at the bottom while there are few. */
-.lines > :first-child {
-  margin-top: auto;
+/* The lines sit at the bottom while there are few: this takes the room above them. Not `margin-top: auto` on the
+   first line, which stopped Chromium's scroll anchoring from keeping the view in place as older lines went in above it
+   (bug report #611). The negative margin takes back the gap after it. */
+.lines::before {
+  content: "";
+  flex: 1 0 0;
+  margin-bottom: -2px;
 }
 
 /* Twitch-style: the author, then the text after them, wrapping under the icon. */
