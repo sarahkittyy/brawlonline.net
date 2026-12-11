@@ -23,13 +23,14 @@ async fn run(url: &str, args: &[&str]) -> (bool, String) {
 /// One set: its id, its status, and its rated players as (uid, opponent, score).
 type Set = (&'static str, &'static str, Vec<(Uuid, Uuid, f64)>);
 
-/// Rates `sets` in order as accounts' settle does (K by settled sets, `common::ranked::set_weight`),
-/// into `st`; with `pool`, stores them too (a set a second apart, `ratings` rows at the end). Returns
-/// each rated player's standing.
-async fn play(pool: Option<&PgPool>, sets: &[Set]) -> HashMap<Uuid, Standing> {
+/// Rates `sets` in order as accounts' settle does (both players' evidence at the set, with time
+/// away: `Standing::settled_at`), into `st`; with `pool`, stores them too (`ratings` rows at the
+/// end). Each set is played on its own day in `timeline` (every 9 days, so time away counts), so a
+/// history without one set keeps the others' dates. Returns each rated player's standing.
+async fn play(pool: Option<&PgPool>, sets: &[Set], timeline: &[Set]) -> HashMap<Uuid, Standing> {
     let mut st: HashMap<Uuid, Standing> = HashMap::new();
     let mut wl: HashMap<Uuid, (i32, i32)> = HashMap::new();
-    for (n, (id, status, rated)) in sets.iter().enumerate() {
+    for (id, status, rated) in sets {
         let before = st.clone();
         if let Some(pool) = pool {
             let players: Vec<Uuid> = rated.iter().flat_map(|r| [r.0, r.1]).take(2).collect();
@@ -43,12 +44,15 @@ async fn play(pool: Option<&PgPool>, sets: &[Set]) -> HashMap<Uuid, Standing> {
         }
         for &(me, opp, score) in rated {
             let (s, o) = (before.get(&me).copied().unwrap_or_default(), before.get(&opp).copied().unwrap_or_default());
-            let after = common::ranked::updated(s.rating, s.settled, o.rating, score);
+            let slot = timeline.iter().position(|t| t.0 == *id).unwrap() as i64;
+            let at = chrono::DateTime::from_timestamp(1_797_000_000 + slot * 9 * 86_400, 0).unwrap();
+            let (mine, theirs) = (s.settled_at(at), o.settled_at(at));
+            let after = common::ranked::updated(s.rating, mine, o.rating, theirs, score);
             if let Some(pool) = pool {
                 sqlx::query(
                     "INSERT INTO rating_events (uid, match_id, opponent, score, rating_before, rating_after,
                                                 opponent_rating, k, sets_before, created_at, settled_before)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10), $11)",
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
                 )
                 .bind(me)
                 .bind(id)
@@ -57,16 +61,16 @@ async fn play(pool: Option<&PgPool>, sets: &[Set]) -> HashMap<Uuid, Standing> {
                 .bind(s.rating)
                 .bind(after)
                 .bind(o.rating)
-                .bind(common::ranked::k_for(s.settled))
+                .bind(common::ranked::k_for(mine))
                 .bind(s.sets_played as i32)
-                .bind(n as f64)
-                .bind(s.settled)
+                .bind(at)
+                .bind(mine)
                 .execute(pool)
                 .await
                 .unwrap();
             }
-            let settled = s.settled + common::ranked::set_weight(s.rating, o.rating);
-            st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1, settled });
+            let settled = mine + common::ranked::set_weight(s.rating, o.rating, theirs);
+            st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1, settled, last_set: Some(at) });
             let e = wl.entry(me).or_default();
             if score > 0.5 {
                 e.0 += 1;
@@ -115,13 +119,12 @@ async fn voiding_a_set_rerates_every_later_set() {
         u.push(store::create_user(&pool, &format!("zz-void-{i}@example.test"), "x", n).await.unwrap().uid);
     }
     let (a, b, c, d) = (u[0], u[1], u[2], u[3]);
-    // Ann abandons the set to void before any game (only she is rated, as such a set was until
-    // 2026-10-23); her later sets, and through them Bo's, Cy's and Di's, were rated from the lower
-    // rating.
+    // Ann abandons the set to void: she loses it and Bo wins it (both rated, as every set since
+    // 2026-10-23); their later sets, and through them Cy's and Di's, were rated from those ratings.
     let mut sets = vec![won("v-1", a, b), won("v-2", c, d), won("v-3", b, c), won("v-4", a, d), won("v-5", d, b)];
-    sets.push(("v-void", "ABANDONED", vec![(a, b, 0.0)]));
+    sets.push(("v-void", "ABANDONED", vec![(a, b, 0.0), (b, a, 1.0)]));
     sets.extend([won("v-6", a, c), won("v-7", c, b), won("v-8", b, a), won("v-9", d, c), won("v-10", a, d)]);
-    play(Some(&pool), &sets).await;
+    play(Some(&pool), &sets, &sets).await;
     let (ok, text) = run(&url, &["ranked", "recompute"]).await;
     assert!(ok, "{text}");
     let before: Vec<_> = [a, b, c, d].iter().map(|&p| rating_row(&pool, p)).collect();
@@ -131,7 +134,7 @@ async fn voiding_a_set_rerates_every_later_set() {
     let (ok, text) = run(&url, &["ranked", "void", "v-void", "--reason", "client hang", "--dry-run"]).await;
     assert!(ok, "{text}");
     assert!(text.contains("DRY RUN"), "{text}");
-    assert!(text.contains("1 rating change(s) deleted, 10 of 10 later ones re-rated, 4 player(s) moved"), "{text}");
+    assert!(text.contains("2 rating change(s) deleted, 10 of 10 later ones re-rated, 4 player(s) moved"), "{text}");
     assert_eq!(futures_join([a, b, c, d].iter().map(|&p| rating_row(&pool, p)).collect()).await, before);
     let audits: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_log WHERE action = 'ranked.void_set'")
         .fetch_one(&pool)
@@ -143,18 +146,22 @@ async fn voiding_a_set_rerates_every_later_set() {
     assert!(ok, "{text}");
     assert!(!text.contains("DRY RUN"), "{text}");
 
-    // Everyone stands where the history without the set leaves them.
+    // Everyone stands where the history without the set leaves them (to float rounding: the replay
+    // counts the time away across the voided set as two gaps that add up).
     let without: Vec<Set> = sets.iter().filter(|s| s.0 != "v-void").cloned().collect();
-    let expected = play(None, &without).await;
+    let expected = play(None, &without, &sets).await;
     for p in [a, b, c, d] {
         let (rating, n, ..) = rating_row(&pool, p).await;
-        assert_eq!((rating, n as u32), (expected[&p].rating, expected[&p].sets_played), "{p}");
+        assert!((rating - expected[&p].rating).abs() < 1e-9, "{p}: {rating} {:?}", expected[&p]);
+        assert_eq!(n as u32, expected[&p].sets_played, "{p}");
     }
-    // Ann gets the set and the loss back; ranks are filled.
+    // Ann gets the set and the loss back, Bo the set and the win; ranks are filled.
     let (_, n, w, l, rank) = rating_row(&pool, a).await;
     assert_eq!((n, w + l), (before[0].1 - 1, before[0].2 + before[0].3 - 1));
     assert_eq!(l, before[0].3 - 1);
     assert!(rank.is_some());
+    let (_, n, w, _, _) = rating_row(&pool, b).await;
+    assert_eq!((n, w), (before[1].1 - 1, before[1].2 - 1));
     // The stored history is continuous again: every row starts where the player's last one ended.
     let breaks: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM (SELECT rating_before, sets_before,
@@ -178,7 +185,7 @@ async fn voiding_a_set_rerates_every_later_set() {
             .await
             .unwrap();
     assert_eq!(detail["previous_status"], "ABANDONED");
-    assert_eq!(detail["events"].as_array().unwrap().len(), 1);
+    assert_eq!(detail["events"].as_array().unwrap().len(), 2);
     assert_eq!(detail["rerated"].as_array().unwrap().len(), 10);
 
     // A voided set cannot be voided again.
@@ -194,7 +201,8 @@ async fn a_history_that_does_not_replay_is_refused() {
     let url = e2e::db_url(&name).await.unwrap();
     let a = store::create_user(&pool, "zz-void-x@example.test", "x", "ann").await.unwrap().uid;
     let b = store::create_user(&pool, "zz-void-y@example.test", "x", "bo").await.unwrap().uid;
-    play(Some(&pool), &[won("w-1", a, b), won("w-2", b, a), won("w-3", a, b)]).await;
+    let sets = [won("w-1", a, b), won("w-2", b, a), won("w-3", a, b)];
+    play(Some(&pool), &sets, &sets).await;
     // A row corrected by hand that nothing re-rated after it.
     sqlx::query("UPDATE rating_events SET rating_after = rating_after + 5 WHERE match_id = 'w-2' AND uid = $1")
         .bind(b)

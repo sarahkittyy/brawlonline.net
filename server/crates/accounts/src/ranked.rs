@@ -81,7 +81,10 @@ pub async fn standing(pool: &PgPool, uid: Uuid, game: &str) -> sqlx::Result<Stan
     .bind(game)
     .fetch_optional(pool)
     .await?;
-    Ok(row.map(|(rating, n, settled)| Standing { rating, sets_played: n.max(0) as u32, settled }).unwrap_or_default())
+    // (`last_set` only matters to a settle, which reads it itself.)
+    Ok(row
+        .map(|(rating, n, settled)| Standing { rating, sets_played: n.max(0) as u32, settled, last_set: None })
+        .unwrap_or_default())
 }
 
 /// A player's rank state in a game's Ranked, or a new player's.
@@ -424,9 +427,11 @@ pub async fn settle(
         .execute(&mut *tx)
         .await?;
         #[allow(clippy::type_complexity)]
-        let rows: Vec<(Uuid, f64, i32, f64, Option<i16>, Option<f64>)> = sqlx::query_as(
-            "SELECT uid, rating, sets_played, COALESCE(settled, sets_played), rank, rd FROM ratings
-              WHERE uid = ANY($1) AND game = $2 ORDER BY uid FOR UPDATE",
+        let rows: Vec<(Uuid, f64, i32, f64, Option<DateTime<Utc>>, Option<i16>, Option<f64>)> = sqlx::query_as(
+            "SELECT uid, rating, sets_played, COALESCE(settled, sets_played),
+                    (SELECT max(e.created_at) FROM rating_events e WHERE e.uid = ratings.uid AND e.game = ratings.game),
+                    rank, rd
+               FROM ratings WHERE uid = ANY($1) AND game = $2 ORDER BY uid FOR UPDATE",
         )
         .bind(&sorted[..])
         .bind(game)
@@ -434,18 +439,20 @@ pub async fn settle(
         .await?;
         let before: HashMap<Uuid, (Standing, TierState)> = rows
             .into_iter()
-            .map(|(u, rating, n, settled, rank, rd)| {
-                (u, (Standing { rating, sets_played: n.max(0) as u32, settled }, stored_tier(rank, rd)))
+            .map(|(u, rating, n, settled, last_set, rank, rd)| {
+                (u, (Standing { rating, sets_played: n.max(0) as u32, settled, last_set }, stored_tier(rank, rd)))
             })
             .collect();
         let st = players.map(|p| before.get(&p).copied().unwrap_or_default());
         for i in 0..2 {
             let Some(score) = scores[i] else { continue };
             let ((me, my_tier), (opp, opp_tier)) = (st[i], st[1 - i]);
-            // K follows how far the player's sets so far settled them (`ranked::set_weight`).
-            let k = ranked::k_for(me.settled);
-            let after = ranked::updated(me.rating, me.settled, opp.rating, score);
-            let settled = me.settled + ranked::set_weight(me.rating, opp.rating);
+            // Both players' evidence at this set (`ranked::set_weight` per set, less after time
+            // away): K follows the player's, and the result counts by the opponent's.
+            let (mine, theirs) = (me.settled_at(now), opp.settled_at(now));
+            let k = ranked::k_for(mine);
+            let after = ranked::updated(me.rating, mine, opp.rating, theirs, score);
+            let settled = mine + ranked::set_weight(me.rating, opp.rating, theirs);
             // Both players' rank states move on from the states before the set (the opponent's RD
             // as it was), as `ranked::replay` does.
             let tier = my_tier.after_set(me.sets_played, me.rating, after, (opp.rating, opp_tier.rd));
@@ -486,7 +493,7 @@ pub async fn settle(
             .bind(tier.rank.map(Rank::index))
             .bind(tier.rd)
             .bind(game)
-            .bind(me.settled)
+            .bind(mine)
             .execute(&mut *tx)
             .await?;
         }

@@ -5,7 +5,7 @@
 //! Unranked and Direct matches (stored, never rated), and the rate limits of both endpoints.
 
 use chrono::{DateTime, Duration, Utc};
-use common::ranked::{updated, DEFAULT_RATING, PLACEMENT_SETS};
+use common::ranked::{set_weight, updated, DEFAULT_RATING, PLACEMENT_SETS};
 use e2e::{Stack, StackOptions, UserJson};
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -461,7 +461,9 @@ async fn match_history_and_unrated_reports() {
         )
         .await;
     assert_eq!((st, s["status"].as_str()), (200, Some("ABANDONED")), "{s}");
-    let (rating_a, rating_b) = (DEFAULT_RATING + 100.0, DEFAULT_RATING - 100.0);
+    // Two new players' first set: K 200 counted by the opponent's uncertainty (about ±68).
+    let swing = updated(DEFAULT_RATING, 0.0, DEFAULT_RATING, 0.0, 1.0) - DEFAULT_RATING;
+    let (rating_a, rating_b) = (DEFAULT_RATING + swing, DEFAULT_RATING - swing);
 
     // 3. Unranked: agreed, lone, drawn, disagreeing and a late (game 15) report.
     let m3 = mm_match(&stack, 1, a, b, t0, 3).await;
@@ -609,8 +611,8 @@ async fn match_history_and_unrated_reports() {
     assert_eq!(pa["connectCode"], a.connect_code.as_str());
     assert!(close(pa["ratingBefore"].as_f64().unwrap(), DEFAULT_RATING));
     assert!(close(pa["ratingAfter"].as_f64().unwrap(), rating_a));
-    assert!(close(pa["ratingChange"].as_f64().unwrap(), 100.0));
-    assert!(close(pb["ratingChange"].as_f64().unwrap(), -100.0));
+    assert!(close(pa["ratingChange"].as_f64().unwrap(), swing));
+    assert!(close(pb["ratingChange"].as_f64().unwrap(), -swing));
     assert_eq!((pa["ratingHidden"].as_bool(), pb["ratingHidden"].as_bool()), (Some(false), Some(false)));
 
     let r2 = item(&all, &m2);
@@ -620,10 +622,12 @@ async fn match_history_and_unrated_reports() {
     let (pa, pb) = (player(r2, a), player(r2, b));
     assert_eq!((pa["wins"].as_u64(), pb["wins"].as_u64()), (Some(0), Some(0)));
     assert!(close(pa["ratingBefore"].as_f64().unwrap(), rating_a));
-    let want = updated(rating_a, 1.0, rating_b, 1.0) - rating_a;
+    // Each counted the first set, against a new player, as about 0.46 sets' worth.
+    let first = set_weight(DEFAULT_RATING, DEFAULT_RATING, 0.0);
+    let want = updated(rating_a, first, rating_b, first, 1.0) - rating_a;
     assert!(close(pa["ratingChange"].as_f64().unwrap(), want), "{pa}");
     assert!(close(pb["ratingBefore"].as_f64().unwrap(), rating_b));
-    let want = updated(rating_b, 1.0, rating_a, 0.0) - rating_b;
+    let want = updated(rating_b, first, rating_a, first, 0.0) - rating_b;
     assert!(close(pb["ratingChange"].as_f64().unwrap(), want), "{pb}");
 
     let r3 = item(&all, &m3);

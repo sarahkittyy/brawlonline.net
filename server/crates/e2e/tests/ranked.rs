@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use common::ranked::{k_factor, set_weight, updated, DEFAULT_RATING};
+use common::ranked::{set_weight, updated, DEFAULT_RATING};
 use e2e::{creds, Stack, StackOptions, UserJson};
 use mm::engine::EngineConfig;
 use mm::ruleset::Rulesets;
@@ -121,6 +121,11 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 0.01
 }
 
+/// What a first set between two new players moves each of them.
+fn first_set_swing() -> f64 {
+    updated(DEFAULT_RATING, 0.0, DEFAULT_RATING, 0.0, 1.0) - DEFAULT_RATING
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_ranked_set_from_queue_to_rating() {
     let stack = Stack::start(StackOptions { engine: engine(), ..Default::default() }).await.unwrap();
@@ -149,16 +154,19 @@ async fn a_ranked_set_from_queue_to_rating() {
     assert_eq!(s["status"], "COMPLETE", "{s}");
     assert_eq!(s["winner"], json!(a.uid));
     assert_eq!(s["wins"][ai], 2);
-    // b asked last: b's change. A first set against an even opponent: K 200, ±100.
+    // b asked last: b's change. A first set between two new players: K 200, counted by the
+    // opponent's uncertainty (Glicko's g of a new player, about 0.68): about ±68.
+    let swing = first_set_swing();
+    assert!((67.0..68.5).contains(&swing), "{swing}");
     assert!(close(s["rating"]["before"].as_f64().unwrap(), DEFAULT_RATING));
-    assert!(close(s["rating"]["change"].as_f64().unwrap(), -k_factor(0) / 2.0), "{s}");
+    assert!(close(s["rating"]["change"].as_f64().unwrap(), -swing), "{s}");
     assert_eq!(s["rating"]["setsPlayed"], 1);
 
     let r = result(&stack, a, &id).await;
-    assert!(close(r["rating"]["after"].as_f64().unwrap(), DEFAULT_RATING + 100.0), "{r}");
+    assert!(close(r["rating"]["after"].as_f64().unwrap(), DEFAULT_RATING + swing), "{r}");
     let (ra_, na) = rank(&stack, a).await;
     let (rb_, nb) = rank(&stack, b).await;
-    assert!(close(ra_, DEFAULT_RATING + 100.0) && close(rb_, DEFAULT_RATING - 100.0), "{ra_} {rb_}");
+    assert!(close(ra_, DEFAULT_RATING + swing) && close(rb_, DEFAULT_RATING - swing), "{ra_} {rb_}");
     assert_eq!((na, nb), (1, 1));
 
     // Late reports change nothing: the set is rated once.
@@ -171,8 +179,7 @@ async fn a_ranked_set_from_queue_to_rating() {
         .unwrap();
     assert_eq!(events, 2);
 
-    // The next ranked ticket carries the new ratings. They are 200 apart, outside ±150 at
-    // first; mm's band widens, and the ratings come from the database.
+    // The next ranked ticket carries the new ratings, from the database.
     tokio::time::sleep(Duration::from_secs(2)).await; // the ticket rate limit
     let (_, ra, _) = ranked_match(&stack, a, b).await;
     for p in ra.ticket_response.as_ref().unwrap().players.as_ref().unwrap() {
@@ -194,12 +201,13 @@ async fn abandoning_disagreeing_and_bad_reports() {
     let (st, s) = leave(&stack, a, &id, "left").await;
     assert_eq!(st, 200);
     assert_eq!(s["status"], "ABANDONED", "{s}");
-    assert!(close(s["rating"]["change"].as_f64().unwrap(), -100.0), "{s}");
+    let swing = first_set_swing();
+    assert!(close(s["rating"]["change"].as_f64().unwrap(), -swing), "{s}");
     let rb = result(&stack, b, &id).await;
     assert_eq!(rb["winner"], json!(b.uid), "{rb}");
-    assert!(close(rb["rating"]["change"].as_f64().unwrap(), 100.0), "{rb}");
+    assert!(close(rb["rating"]["change"].as_f64().unwrap(), swing), "{rb}");
     let (rating_b, sets_b) = rank(&stack, b).await;
-    assert!(close(rating_b, DEFAULT_RATING + 100.0) && sets_b == 1, "{rating_b} {sets_b}");
+    assert!(close(rating_b, DEFAULT_RATING + swing) && sets_b == 1, "{rating_b} {sets_b}");
 
     // After a game: the one who stays wins the set.
     let id = direct_set(&stack, a, b, 2).await;
@@ -207,10 +215,11 @@ async fn abandoning_disagreeing_and_bad_reports() {
     let (_, s) = leave(&stack, b, &id, "left").await;
     assert_eq!(s["status"], "ABANDONED");
     let ra = result(&stack, a, &id).await;
-    // The first set was even, so it counted 1 toward settling K; this one, 200 apart, counts less.
-    let first = set_weight(DEFAULT_RATING, DEFAULT_RATING);
-    assert!(close(first, 1.0));
-    let want = updated(DEFAULT_RATING - 100.0, first, DEFAULT_RATING + 100.0, 1.0);
+    // The first set was even but against a new player, so it counted about 0.46 toward settling
+    // K; this one, between the same two after it, counts by their new ratings.
+    let first = set_weight(DEFAULT_RATING, DEFAULT_RATING, 0.0);
+    assert!((0.45..0.47).contains(&first), "{first}");
+    let want = updated(DEFAULT_RATING - swing, first, DEFAULT_RATING + swing, first, 1.0);
     assert!(close(ra["rating"]["after"].as_f64().unwrap(), want), "{ra}");
     let (settled, settled_before): (f64, Option<f64>) = sqlx::query_as(
         "SELECT r.settled, e.settled_before FROM ratings r JOIN rating_events e ON e.uid = r.uid AND e.match_id = $2
@@ -221,9 +230,10 @@ async fn abandoning_disagreeing_and_bad_reports() {
     .fetch_one(&stack.pool)
     .await
     .unwrap();
-    assert_eq!(settled_before, Some(first));
-    let second = set_weight(DEFAULT_RATING - 100.0, DEFAULT_RATING + 100.0);
-    assert!(second < 0.8 && close(settled, first + second), "{settled}");
+    // (Seconds since the first set count as time away, too little to show at this precision.)
+    assert!(close(settled_before.unwrap(), first), "{settled_before:?}");
+    let second = set_weight(DEFAULT_RATING - swing, DEFAULT_RATING + swing, first);
+    assert!(close(settled, first + second), "{settled}");
 
     // Leaving before the stage select with no game played (the search cancelled as the match was
     // made, bug report #37): nobody rated, at once; the opponent's later report changes nothing.
@@ -472,7 +482,7 @@ async fn a_lone_report_counts_after_the_grace_period() {
     }
     assert_eq!(status, "COMPLETE");
     assert_eq!(result(&stack, b, &id).await["winner"], json!(b.uid));
-    assert!(close(rank(&stack, b).await.0, DEFAULT_RATING + 100.0));
+    assert!(close(rank(&stack, b).await.0, DEFAULT_RATING + first_set_swing()));
     stack.shutdown().await;
 }
 

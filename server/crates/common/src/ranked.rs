@@ -9,12 +9,27 @@
 //!
 //! K starts high and falls linearly to [`K_MIN`] over the first [`PROVISIONAL_SETS`] sets' worth of
 //! evidence: a new player leaves [`DEFAULT_RATING`] within a handful of sets (a player who wins their
-//! first ten even sets climbs about 620 points, one who loses them all drops as much), and after
-//! that a set moves an even pairing by ±16, as in classic Elo. A set counts toward that by how
-//! much it can tell ([`set_weight`]): an even one counts 1, a lopsided one less (down to
-//! [`SET_WEIGHT_MIN`]), so a strong new player who meets weak opponents first keeps the high K until
-//! they meet their level, the way Glicko's uncertainty shrinks only with informative results. Until
-//! 2026-12-11 every set counted 1; those sets keep that rule ([`StoredChange::settled_before`]).
+//! first ten even sets against settled players climbs about 620 points, one who loses them all drops
+//! as much), and after that a set moves an even pairing by ±16, as in classic Elo.
+//!
+//! Since 2026-12-11 the rating takes Glicko-1's two uses of uncertainty, with a player's evidence
+//! (`settled`, in sets' worth) standing for Glicko's RD ([`rd_of`]):
+//! - A set counts toward settling by how much it can tell ([`set_weight`]): an even one against a
+//!   settled opponent counts 1, a lopsided one or one against a new player less (down to
+//!   [`SET_WEIGHT_MIN`]), so a strong new player who meets weak opponents first keeps the high K
+//!   until they meet their level.
+//! - A result counts by how settled the opponent is ([`opponent_weight`], Glicko's `g(RD)`): a loss
+//!   to a player still placing costs a settled player about 40 % less, since that player may be far
+//!   better than their rating yet. Two new players' first set moves each by ±68 (±100 against a
+//!   settled opponent).
+//! - Time away gives uncertainty back ([`idle`], Glicko-1's `RD^2 + c^2 t`): a month away changes
+//!   nothing, [`IDLE_DAYS_TO_PLACEMENT`] (90 days) brings a settled player back to K 116, as after
+//!   placement, and two years to a new player's K.
+//!
+//! Glicko-2's third part, volatility, is left out: with one update per set it barely moves (an
+//! upset 400 points up, or ten straight wins, leave it at 0.0600 of 0.0600).
+//! Sets rated before 2026-12-11 keep plain Elo with every set counting 1
+//! ([`StoredChange::settled_before`]).
 //!
 //! The numbers sit on Slippi's ranked range (design 4.2): Slippi's ratings run from a few hundred
 //! to about 2,500-2,800 at the top, with the middle around 1,400 (Silver 3 / Gold 1). A rating
@@ -57,7 +72,7 @@ pub const MAX_GAME_INDEX: u32 = 9;
 pub const MAX_SESSION_GAME_INDEX: u32 = 999;
 
 /// K for a player whose rated sets so far add up to `settled` sets' worth of evidence (each counts
-/// its [`set_weight`]).
+/// its [`set_weight`]; see [`idle`] for time away).
 pub fn k_for(settled: f64) -> f64 {
     let full = f64::from(PROVISIONAL_SETS);
     if settled >= full {
@@ -77,16 +92,85 @@ pub fn k_factor(sets_played: u32) -> f64 {
 /// [`K_MIN`] within `PROVISIONAL_SETS / SET_WEIGHT_MIN` sets however lopsided they are.
 pub const SET_WEIGHT_MIN: f64 = 0.25;
 
-/// How much a set between players rated `own` and `opponent` (before it) counts toward settling
-/// `own`'s K: `4 * E * (1 - E)`, the share of an even set's information (Fisher's, as Glicko's
-/// `1/d^2` measures it) that a set at expected score `E` carries, at least [`SET_WEIGHT_MIN`].
-/// An even set counts 1, a 200-point gap about 0.73, a 400-point gap about 0.33.
-pub fn set_weight(own: f64, opponent: f64) -> f64 {
-    let e = expected(own, opponent);
-    (4.0 * e * (1.0 - e)).clamp(SET_WEIGHT_MIN, 1.0)
+/// Glicko's `q`, `ln 10 / 400`.
+const Q: f64 = std::f64::consts::LN_10 / 400.0;
+/// What one even set against a fully settled opponent adds to `1/RD^2` (Glicko-1's `1/d^2` at
+/// `E = 1/2`, `g = 1`): one set's worth of evidence.
+const SET_INFORMATION: f64 = Q * Q / 4.0;
+/// The RD of a player with no evidence (Glicko's starting RD).
+pub const RD_NEW: f64 = 350.0;
+/// The lowest RD a player's evidence counts down to (Glickman's typical RD of a settled player;
+/// Glicko-2's volatility and Lichess's floor of 45 keep active players about there): evidence
+/// beyond it ([`SETTLED_MAX`], about 47 sets' worth) is not kept, so time away starts to tell after
+/// the same weeks for a veteran as for anyone settled.
+pub const RD_SETTLED: f64 = 50.0;
+/// Days away after which a fully settled player is back where a new player is after placement
+/// ([`PLACEMENT_SETS`] even sets: K about 116): Glicko-1's growth of RD with time,
+/// `RD^2 + c^2 * days`, with `c` from this. 2026-12-11, the board card's 3 months.
+pub const IDLE_DAYS_TO_PLACEMENT: f64 = 90.0;
+
+/// The rating deviation (Glicko-1, in rating points) that `settled` sets' worth of evidence leaves
+/// a new player with: `1/RD^2 = 1/350^2 + settled * SET_INFORMATION`. 0 sets 350, 1 set 247,
+/// 5 sets 142, 10 sets 105, 47 sets 50.
+pub fn rd_of(settled: f64) -> f64 {
+    (1.0 / (1.0 / (RD_NEW * RD_NEW) + settled.max(0.0) * SET_INFORMATION)).sqrt()
 }
 
-/// The expected score of a player rated `own` against one rated `opponent` (0..1).
+/// The evidence an RD stands for, [`rd_of`]'s inverse (0 for an RD of 350 or more).
+pub fn settled_of(rd: f64) -> f64 {
+    ((1.0 / (rd * rd) - 1.0 / (RD_NEW * RD_NEW)) / SET_INFORMATION).max(0.0)
+}
+
+/// The most evidence a player keeps ([`RD_SETTLED`]).
+pub fn settled_max() -> f64 {
+    settled_of(RD_SETTLED)
+}
+
+/// How much `RD^2` grows per day away (Glicko-1's `c^2`), from [`IDLE_DAYS_TO_PLACEMENT`].
+pub fn rd_growth_per_day() -> f64 {
+    let placed = rd_of(f64::from(PLACEMENT_SETS));
+    (placed * placed - RD_SETTLED * RD_SETTLED) / IDLE_DAYS_TO_PLACEMENT
+}
+
+/// A player's evidence at a set `seconds_away` after their last rated set (`None`: no set before,
+/// or none whose time is known): first capped at [`settled_max`], then, after time away, lowered
+/// as Glicko-1 raises RD: `RD^2 + c^2 * days`, at most [`RD_NEW`]. Away 30 days a fully settled
+/// player keeps K 32, 45 days K about 38, 60 days about 75, 90 days 116 (as after placement),
+/// 180 days about 163, a year about 189, two years 200 (new).
+pub fn idle(settled: f64, seconds_away: Option<i64>) -> f64 {
+    let kept = settled.min(settled_max());
+    let Some(secs) = seconds_away.filter(|&s| s > 0) else { return kept };
+    let rd = rd_of(kept);
+    let grown = (rd * rd + rd_growth_per_day() * secs as f64 / 86_400.0).min(RD_NEW * RD_NEW);
+    settled_of(grown.sqrt()).min(kept)
+}
+
+/// How much a result against an opponent with `opponent_settled` sets' worth of evidence counts:
+/// Glicko's `g(RD)` of the opponent's [`rd_of`], scaled so a fully settled opponent counts 1.
+/// A new opponent counts about 0.68, one after 1 set 0.80, 5 sets 0.92, 10 sets 0.96.
+pub fn opponent_weight(opponent_settled: f64) -> f64 {
+    let g = |rd: f64| 1.0 / (1.0 + 3.0 * Q * Q * rd * rd / (std::f64::consts::PI * std::f64::consts::PI)).sqrt();
+    (g(rd_of(opponent_settled)) / g(RD_SETTLED)).min(1.0)
+}
+
+/// The expected score against an opponent of `opponent_settled` evidence: Glicko's
+/// `1 / (1 + 10^(-g * (own - opponent) / 400))`, flatter the less is known of the opponent.
+pub fn expected_vs(own: f64, opponent: f64, opponent_settled: f64) -> f64 {
+    let g = opponent_weight(opponent_settled);
+    1.0 / (1.0 + 10f64.powf(g * (opponent - own) / 400.0))
+}
+
+/// How much a set between players rated `own` and `opponent` (before it) counts toward settling
+/// `own`'s K: `4 * g^2 * E * (1 - E)` ([`opponent_weight`], [`expected_vs`]), the share of an even
+/// set's information (Fisher's, as Glicko's `1/d^2` measures it) that it carries, at least
+/// [`SET_WEIGHT_MIN`]. Against settled opponents an even set counts 1, a 200-point gap about 0.73, a
+/// 400-point gap about 0.33; an even set against a new player about 0.46.
+pub fn set_weight(own: f64, opponent: f64, opponent_settled: f64) -> f64 {
+    let (g, e) = (opponent_weight(opponent_settled), expected_vs(own, opponent, opponent_settled));
+    (4.0 * g * g * e * (1.0 - e)).clamp(SET_WEIGHT_MIN, 1.0)
+}
+
+/// The expected score of a player rated `own` against one rated `opponent` (0..1), plain Elo.
 pub fn expected(own: f64, opponent: f64) -> f64 {
     1.0 / (1.0 + 10f64.powf((opponent - own) / 400.0))
 }
@@ -95,10 +179,13 @@ pub fn expected(own: f64, opponent: f64) -> f64 {
 /// least this much, even against a far weaker or far stronger opponent.
 pub const MIN_CHANGE: f64 = 1.0;
 
-/// The rating after one set: `score` 1.0 for a win, 0.0 for a loss; `settled` is the player's
-/// [`Standing::settled`] before it.
-pub fn updated(own: f64, settled: f64, opponent: f64, score: f64) -> f64 {
-    let change = k_for(settled) * (score - expected(own, opponent));
+/// The rating after one set: `score` 1.0 for a win, 0.0 for a loss; `settled` and
+/// `opponent_settled` are both players' evidence at the set ([`idle`]). The change is
+/// `K * g * (score - E)` ([`k_for`], [`opponent_weight`], [`expected_vs`]), Glicko-1's form, at
+/// least [`MIN_CHANGE`] either way.
+pub fn updated(own: f64, settled: f64, opponent: f64, opponent_settled: f64, score: f64) -> f64 {
+    let g = opponent_weight(opponent_settled);
+    let change = k_for(settled) * g * (score - expected_vs(own, opponent, opponent_settled));
     own + if score > 0.5 { change.max(MIN_CHANGE) } else { change.min(-MIN_CHANGE) }
 }
 
@@ -107,13 +194,14 @@ pub fn updated(own: f64, settled: f64, opponent: f64, score: f64) -> f64 {
 /// than a point; [`rerate`] replays them that way.
 pub const MIN_CHANGE_SINCE_UNIX: i64 = 1_792_131_339;
 
-/// [`updated`] under the rules of a set settled at `at` before 2026-12-11 (every set counted 1, so
-/// K follows `sets_played`): without [`MIN_CHANGE`] before [`MIN_CHANGE_SINCE_UNIX`].
+/// The rating after a set rated before 2026-12-11: plain Elo, `k_factor(sets_played) * (score -
+/// expected)`, at least [`MIN_CHANGE`] either way from [`MIN_CHANGE_SINCE_UNIX`].
 pub fn updated_at(own: f64, sets_played: u32, opponent: f64, score: f64, at: DateTime<Utc>) -> f64 {
+    let change = k_factor(sets_played) * (score - expected(own, opponent));
     if at.timestamp() < MIN_CHANGE_SINCE_UNIX {
-        return own + k_factor(sets_played) * (score - expected(own, opponent));
+        return own + change;
     }
-    updated(own, f64::from(sets_played), opponent, score)
+    own + if score > 0.5 { change.max(MIN_CHANGE) } else { change.min(-MIN_CHANGE) }
 }
 
 /// One stored rating change (a `rating_events` row) as [`rerate`] reads it.
@@ -171,16 +259,21 @@ impl RecomputedChange {
 /// a set use the ratings from before the set, as `settle` does.
 ///
 /// Each set is replayed under the rule it was rated by: one with a stored `settled_before` by
-/// [`updated`] and [`set_weight`], one without by [`updated_at`] (it counts 1 toward settling).
+/// [`updated`] and [`set_weight`] with both players' evidence at the set ([`Standing::settled_at`]:
+/// time away since their previous set in the window), one without by [`updated_at`] (it counts 1
+/// toward settling).
 ///
 /// Returns every change of `window` not in `removed`, in order, and each player's rating, rated-set
 /// count and settled sets after the window. With `removed` empty it reproduces the stored rows
 /// exactly when the history follows those rules, which callers check first.
 pub fn rerate(window: &[StoredChange], removed: &[i64]) -> (Vec<RecomputedChange>, HashMap<Uuid, Standing>) {
+    // A player's first set in the window starts from its stored values; its stored settled_before
+    // already counts the time away before it, so the replay counts none.
     let start = |s: &StoredChange| Standing {
         rating: s.rating_before,
         sets_played: s.sets_before,
         settled: s.settled_before.unwrap_or(f64::from(s.sets_before)),
+        last_set: Some(s.at),
     };
     let mut state: HashMap<Uuid, Standing> = HashMap::new();
     for s in window.iter().filter(|s| removed.contains(&s.id)) {
@@ -205,14 +298,19 @@ pub fn rerate(window: &[StoredChange], removed: &[i64]) -> (Vec<RecomputedChange
             .collect();
         for s in group {
             let me = before[&s.uid];
-            let opponent = s.opponent.and_then(|o| before.get(&o)).map(|o| o.rating).unwrap_or(s.opponent_rating);
+            let opp = s.opponent.and_then(|o| before.get(&o));
+            let opponent = opp.map(|o| o.rating).unwrap_or(s.opponent_rating);
             let (after, k, settled_before, settled) = match s.settled_before {
-                Some(_) => (
-                    updated(me.rating, me.settled, opponent, s.score),
-                    k_for(me.settled),
-                    Some(me.settled),
-                    me.settled + set_weight(me.rating, opponent),
-                ),
+                Some(_) => {
+                    let (mine, theirs) =
+                        (me.settled_at(s.at), opp.map(|o| o.settled_at(s.at)).unwrap_or(settled_max()));
+                    (
+                        updated(me.rating, mine, opponent, theirs, s.score),
+                        k_for(mine),
+                        Some(mine),
+                        mine + set_weight(me.rating, opponent, theirs),
+                    )
+                }
                 None => (
                     updated_at(me.rating, me.sets_played, opponent, s.score, s.at),
                     k_factor(me.sets_played),
@@ -229,7 +327,10 @@ pub fn rerate(window: &[StoredChange], removed: &[i64]) -> (Vec<RecomputedChange
                 sets_before: me.sets_played,
                 settled_before,
             });
-            state.insert(s.uid, Standing { rating: after, sets_played: me.sets_played + 1, settled });
+            state.insert(
+                s.uid,
+                Standing { rating: after, sets_played: me.sets_played + 1, settled, last_set: Some(s.at) },
+            );
         }
         i = j;
     }
@@ -828,19 +929,29 @@ pub fn count_wins(players: &[Uuid], games: &[GameReport]) -> Vec<u32> {
     wins
 }
 
-/// A player's rating row: the rating, the rated sets so far, and how many sets' worth of evidence
-/// they add up to ([`set_weight`] each; `ratings.settled`, NULL there for a player whose every set
-/// was rated before 2026-12-11, when each counted 1: then it is `sets_played`). K follows `settled`.
+/// A player's rating row: the rating, the rated sets so far, how many sets' worth of evidence they
+/// add up to ([`set_weight`] each; `ratings.settled`, NULL there for a player whose every set was
+/// rated before 2026-12-11, when each counted 1: then it is `sets_played`), and when their last
+/// rated set was (`None`: none, or not known). K follows `settled`, lowered by time away
+/// ([`Standing::settled_at`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Standing {
     pub rating: f64,
     pub sets_played: u32,
     pub settled: f64,
+    pub last_set: Option<DateTime<Utc>>,
 }
 
 impl Default for Standing {
     fn default() -> Self {
-        Standing { rating: DEFAULT_RATING, sets_played: 0, settled: 0.0 }
+        Standing { rating: DEFAULT_RATING, sets_played: 0, settled: 0.0, last_set: None }
+    }
+}
+
+impl Standing {
+    /// The player's evidence at a set at `at` ([`idle`]), counting whole seconds since their last.
+    pub fn settled_at(&self, at: DateTime<Utc>) -> f64 {
+        idle(self.settled, self.last_set.map(|l| at.timestamp() - l.timestamp()))
     }
 }
 
@@ -1107,26 +1218,32 @@ mod tests {
 
     #[test]
     fn a_set_counts_toward_settling_by_how_much_it_can_tell() {
-        assert!(close(set_weight(1400.0, 1400.0), 1.0));
-        assert!(close(set_weight(1400.0, 1600.0), set_weight(1600.0, 1400.0)));
-        assert!((0.72..0.74).contains(&set_weight(1400.0, 1200.0)), "{}", set_weight(1400.0, 1200.0));
-        assert!((0.32..0.34).contains(&set_weight(1400.0, 1000.0)), "{}", set_weight(1400.0, 1000.0));
-        assert!(close(set_weight(2400.0, 1000.0), SET_WEIGHT_MIN));
+        let sm = settled_max();
+        assert!(close(set_weight(1400.0, 1400.0, sm), 1.0));
+        assert!(close(set_weight(1400.0, 1600.0, sm), set_weight(1600.0, 1400.0, sm)));
+        let w = |gap: f64| set_weight(1400.0, 1400.0 - gap, sm);
+        assert!((0.72..0.74).contains(&w(200.0)), "{}", w(200.0));
+        assert!((0.32..0.34).contains(&w(400.0)), "{}", w(400.0));
+        assert!(close(w(1400.0), SET_WEIGHT_MIN));
+        // Against a new player an even set tells less than half as much.
+        assert!((0.45..0.47).contains(&set_weight(1400.0, 1400.0, 0.0)), "{}", set_weight(1400.0, 1400.0, 0.0));
     }
 
     /// Five wins over far weaker opponents leave a new player's K higher than five even ones do,
     /// so the next even sets still move them far.
     #[test]
     fn lopsided_first_sets_keep_k_high() {
+        let sm = settled_max();
         let play = |opponent_of: &dyn Fn(f64) -> f64| {
             let mut me = Standing::default();
             for _ in 0..5 {
                 let opponent = opponent_of(me.rating);
-                let after = updated(me.rating, me.settled, opponent, 1.0);
+                let after = updated(me.rating, me.settled, opponent, sm, 1.0);
                 me = Standing {
                     rating: after,
                     sets_played: me.sets_played + 1,
-                    settled: me.settled + set_weight(me.rating, opponent),
+                    settled: me.settled + set_weight(me.rating, opponent, sm),
+                    last_set: None,
                 };
             }
             me
@@ -1141,32 +1258,81 @@ mod tests {
 
     #[test]
     fn classic_elo_numbers() {
+        let sm = settled_max();
         assert!(close(expected(1400.0, 1400.0), 0.5));
         // 400 points is 10:1.
         assert!(close(expected(1800.0, 1400.0), 10.0 / 11.0));
         assert!(close(expected(1400.0, 1800.0) + expected(1800.0, 1400.0), 1.0));
+        // Against a settled opponent it is plain Elo.
+        assert!(close(expected_vs(1800.0, 1400.0, sm), expected(1800.0, 1400.0)));
         // Established, even pairing: ±16.
-        assert!(close(updated(1500.0, 50.0, 1500.0, 1.0), 1516.0));
-        assert!(close(updated(1500.0, 50.0, 1500.0, 0.0), 1484.0));
-        // A first set moves 100 either way against an even opponent.
-        assert!(close(updated(DEFAULT_RATING, 0.0, DEFAULT_RATING, 1.0), DEFAULT_RATING + 100.0));
+        assert!(close(updated(1500.0, sm, 1500.0, sm, 1.0), 1516.0));
+        assert!(close(updated(1500.0, sm, 1500.0, sm, 0.0), 1484.0));
+        // A first set moves 100 either way against an even settled opponent.
+        assert!(close(updated(DEFAULT_RATING, 0.0, DEFAULT_RATING, sm, 1.0), DEFAULT_RATING + 100.0));
         // Beating a much weaker player is worth little; losing to them costs a lot.
-        assert!(updated(2000.0, 50.0, 1400.0, 1.0) - 2000.0 < 2.0);
-        assert!(2000.0 - updated(2000.0, 50.0, 1400.0, 0.0) > 31.0);
+        assert!(updated(2000.0, sm, 1400.0, sm, 1.0) - 2000.0 < 2.0);
+        assert!(2000.0 - updated(2000.0, sm, 1400.0, sm, 0.0) > 31.0);
         // But never less than 1 either way.
-        assert!(close(updated(2000.0, 50.0, 1400.0, 1.0), 2000.0 + MIN_CHANGE));
-        assert!(close(updated(1400.0, 50.0, 2000.0, 0.0), 1400.0 - MIN_CHANGE));
-        assert!(close(updated(3000.0, 50.0, 100.0, 1.0), 3000.0 + MIN_CHANGE));
+        assert!(close(updated(2000.0, sm, 1400.0, sm, 1.0), 2000.0 + MIN_CHANGE));
+        assert!(close(updated(1400.0, sm, 2000.0, sm, 0.0), 1400.0 - MIN_CHANGE));
+        assert!(close(updated(3000.0, sm, 100.0, sm, 1.0), 3000.0 + MIN_CHANGE));
     }
 
-    /// A new player leaves the default fast: ten straight wins (or losses) against opponents at
-    /// their own rating move them about 620 points; established players move ±16 a set.
+    /// Glicko's g: a result against a player still placing counts less, mostly a loss to them.
+    #[test]
+    fn results_count_by_how_settled_the_opponent_is() {
+        let sm = settled_max();
+        assert!(close(opponent_weight(sm), 1.0) && close(opponent_weight(1000.0), 1.0));
+        assert!((0.67..0.69).contains(&opponent_weight(0.0)), "{}", opponent_weight(0.0));
+        for n in 0..47 {
+            assert!(opponent_weight(f64::from(n)) < opponent_weight(f64::from(n + 1)));
+        }
+        // A settled 1600 loses to a 1400: about 24 points to a settled one, 15 to a new one.
+        let loss = |opp: f64| 1600.0 - updated(1600.0, sm, 1400.0, opp, 0.0);
+        assert!((24.0..24.6).contains(&loss(sm)) && (14.6..15.2).contains(&loss(0.0)), "{} {}", loss(sm), loss(0.0));
+        // Two new players' first set: ±68 instead of ±100.
+        let first = updated(DEFAULT_RATING, 0.0, DEFAULT_RATING, 0.0, 1.0) - DEFAULT_RATING;
+        assert!((67.0..68.5).contains(&first), "{first}");
+    }
+
+    /// Glicko-1's RD growth with time away, on the evidence scale.
+    #[test]
+    fn time_away_gives_uncertainty_back() {
+        let day = 86_400;
+        assert!((47.0..47.6).contains(&settled_max()), "{}", settled_max());
+        assert!((rd_of(f64::from(PLACEMENT_SETS)) - 142.0).abs() < 1.0);
+        assert!(close(settled_of(rd_of(7.25)), 7.25));
+        // A veteran's evidence is capped, whatever they played.
+        assert!(close(idle(500.0, None), settled_max()) && close(idle(3.0, None), 3.0));
+        assert!(close(idle(500.0, Some(0)), settled_max()) && close(idle(500.0, Some(-5)), settled_max()));
+        let k_after = |days: i64| k_for(idle(500.0, Some(days * day)));
+        assert!(close(k_after(30), K_MIN));
+        assert!((36.0..40.0).contains(&k_after(45)), "{}", k_after(45));
+        assert!((73.0..77.0).contains(&k_after(60)), "{}", k_after(60));
+        assert!((115.0..117.0).contains(&k_after(90)), "{}", k_after(90));
+        assert!((160.0..166.0).contains(&k_after(180)), "{}", k_after(180));
+        assert!(close(k_after(1000), K_START));
+        // Never more evidence after time away; a new player stays new.
+        for days in [1, 10, 100] {
+            assert!(idle(3.0, Some(days * day)) <= 3.0);
+        }
+        assert!(close(idle(0.0, Some(30 * day)), 0.0));
+        // Time away adds up (RD^2 grows linearly), so a replay that skips a voided set between two
+        // gaps lands where one long gap does.
+        let split = idle(idle(20.0, Some(40 * day)), Some(25 * day));
+        assert!((split - idle(20.0, Some(65 * day))).abs() < 1e-9, "{split}");
+    }
+
+    /// A new player leaves the default fast: ten straight wins (or losses) against settled
+    /// opponents at their own rating move them about 620 points; established players move ±16 a set.
     #[test]
     fn placement_sets_move_new_players_far() {
+        let sm = settled_max();
         let (mut up, mut down) = (DEFAULT_RATING, DEFAULT_RATING);
         for n in 0..PROVISIONAL_SETS {
-            up = updated(up, f64::from(n), up, 1.0);
-            down = updated(down, f64::from(n), down, 0.0);
+            up = updated(up, f64::from(n), up, sm, 1.0);
+            down = updated(down, f64::from(n), down, sm, 0.0);
         }
         assert!((600.0..640.0).contains(&(up - DEFAULT_RATING)), "{up}");
         assert!((600.0..640.0).contains(&(DEFAULT_RATING - down)), "{down}");
@@ -1946,9 +2112,9 @@ mod tests {
     /// time.
     type PlayedSet<'a> = (&'a str, Vec<(Uuid, Uuid, f64)>, DateTime<Utc>);
 
-    /// Plays `sets` as `settle` stores them: under the rule before 2026-12-11 (every set counts 1)
-    /// before `weighted_from`, from then on with [`set_weight`]. Also returns each player's final
-    /// standing.
+    /// Plays `sets` as `settle` stores them: under the rule before 2026-12-11 (every set counts 1,
+    /// plain Elo) before `weighted_from`, from then on with both players' evidence at the set
+    /// ([`Standing::settled_at`]). Also returns each player's final standing.
     fn settled(sets: &[PlayedSet], weighted_from: DateTime<Utc>) -> (Vec<StoredChange>, HashMap<Uuid, Standing>) {
         let mut st: HashMap<Uuid, Standing> = HashMap::new();
         let mut out = vec![];
@@ -1958,11 +2124,12 @@ mod tests {
                 let (s, o) =
                     (before.get(&me).copied().unwrap_or_default(), before.get(&opp).copied().unwrap_or_default());
                 let weighted = *at >= weighted_from;
+                let (mine, theirs) = (s.settled_at(*at), o.settled_at(*at));
                 let (after, k, settled) = if weighted {
                     (
-                        updated(s.rating, s.settled, o.rating, score),
-                        k_for(s.settled),
-                        s.settled + set_weight(s.rating, o.rating),
+                        updated(s.rating, mine, o.rating, theirs, score),
+                        k_for(mine),
+                        mine + set_weight(s.rating, o.rating, theirs),
                     )
                 } else {
                     (
@@ -1983,9 +2150,9 @@ mod tests {
                     k,
                     sets_before: s.sets_played,
                     at: *at,
-                    settled_before: weighted.then_some(s.settled),
+                    settled_before: weighted.then_some(mine),
                 });
-                st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1, settled });
+                st.insert(me, Standing { rating: after, sets_played: s.sets_played + 1, settled, last_set: Some(*at) });
             }
         }
         (out, st)
@@ -2009,11 +2176,12 @@ mod tests {
         sets.push(("void", vec![(b, a, 0.0)], t(-40)));
         sets.push(win("bc", b, c, t(-30)));
         // From t(0) on, sets count by set_weight (2026-12-11), so voiding the set before it
-        // changes how far the later ones settled b.
+        // changes how far the later ones settled b; weeks between them count as time away.
+        let day = 86_400;
         sets.push(win("ac", a, c, t(10)));
         sets.push(win("ba", b, a, t(20)));
-        sets.push(win("cb", c, b, t(30)));
-        sets.push(win("bc2", b, c, t(40)));
+        sets.push(win("cb", c, b, t(50 * day)));
+        sets.push(win("bc2", b, c, t(120 * day)));
         let (history, _) = settled(&sets, t(0));
         assert!(
             history.iter().any(|s| s.settled_before.is_some()) && history.iter().any(|s| s.settled_before.is_none())
@@ -2044,6 +2212,47 @@ mod tests {
         }
         // b played one rated set fewer.
         assert_eq!(finals[&b].sets_played, 5);
+        // b's 70 days away before bc2 count: their K there is above the settled minimum.
+        let bc2 = history.iter().find(|s| s.match_id == "bc2" && s.uid == b).unwrap();
+        assert!(bc2.k > K_MIN + 10.0 && bc2.settled_before.unwrap() < settled_max(), "{bc2:?}");
+    }
+
+    /// Voiding a set rated under the new rule between two gaps: the replay counts the time away
+    /// from the set before it, as one gap (to float rounding).
+    #[test]
+    fn rerate_counts_time_away_across_a_voided_set() {
+        let (a, b, c) = (uid(1), uid(2), uid(3));
+        let day = 86_400;
+        let t = |s: i64| DateTime::from_timestamp(MIN_CHANGE_SINCE_UNIX + s, 0).unwrap();
+        let win =
+            |m: &'static str, w: Uuid, l: Uuid, at| -> PlayedSet<'static> { (m, vec![(w, l, 1.0), (l, w, 0.0)], at) };
+        let mut sets = vec![];
+        for n in 0..12 {
+            sets.push(win(
+                ["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "xa", "xb"][n],
+                a,
+                c,
+                t(n as i64),
+            ));
+        }
+        sets.push(win("void", a, b, t(40 * day)));
+        sets.push(win("after", c, a, t(75 * day)));
+        let (history, _) = settled(&sets, t(0));
+        let start = history.iter().position(|s| s.match_id == "void").unwrap();
+        let ids: Vec<i64> = history[start..].iter().filter(|s| s.match_id == "void").map(|s| s.id).collect();
+        let (rerated, finals) = rerate(&history[start..], &ids);
+        let without: Vec<_> = sets.iter().filter(|s| s.0 != "void").cloned().collect();
+        let (expected, standings) = settled(&without, t(0));
+        let e = expected.iter().find(|s| s.match_id == "after" && s.uid == a).unwrap();
+        let r = rerated
+            .iter()
+            .find(|r| r.id == history.iter().find(|s| s.match_id == "after" && s.uid == a).unwrap().id)
+            .unwrap();
+        assert!((r.settled_before.unwrap() - e.settled_before.unwrap()).abs() < 1e-9, "{r:?} {e:?}");
+        assert!((r.rating_after - e.rating_after).abs() < 1e-9 && (r.k - e.k).abs() < 1e-9);
+        assert!((finals[&a].settled - standings[&a].settled).abs() < 1e-9);
+        // 75 days away: well below the cap, K well above the minimum.
+        assert!(r.k > 90.0, "{r:?}");
     }
 
     #[test]
