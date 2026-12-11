@@ -353,6 +353,29 @@ constexpr size_t PORT_EXTRA_SIZE = 0xD0;
 constexpr size_t PORT_EXTRA_V9_SIZE = 0x48;
 using PortExtra = std::array<u8, PORT_EXTRA_SIZE>;
 
+// P+'s alternate-stage buttons of a pick, as one word (the game's ppom.h aslWord): the asl byte
+// low (L 0x40, R 0x20, Z 0x10, the D-pad below; or ASL_SECRET with a secret stage list's entry),
+// and above it the buttons a byte could not carry (ASL_HIGH: A, B, X, Y, START; v15 of the game's
+// block). REX's, REX Raturdays' and Cobalt's stage files have alternates on X and Y; P+'s stage
+// loader takes the entry sharing the most bits with the buttons, so a bit no entry has changes
+// nothing. Every peer reads the byte as "asl"; the bits above it go as "aslh" (a lock-in's "aslh"
+// says its machine plays them, LockIn::asl_high), and the host's setup carries them only when
+// every player's machine does: a game or core from before would play the stage without them.
+constexpr u8 ASL_SECRET = 0x80;
+constexpr u8 ASL_HIGH = 0x1F;
+constexpr u16 AslWord(u8 low, u8 high)
+{
+  return (low & ASL_SECRET) ? low : static_cast<u16>((high & ASL_HIGH) << 8 | low);
+}
+constexpr u8 AslLow(u16 asl)
+{
+  return static_cast<u8>(asl);
+}
+constexpr u8 AslHigh(u16 asl)
+{
+  return (asl & ASL_SECRET) ? 0 : static_cast<u8>((asl >> 8) & ASL_HIGH);
+}
+
 struct LockIn
 {
   bool ready = false;     // locked in for `game`
@@ -361,7 +384,10 @@ struct LockIn
   u8 costume = 0;         // colour number
   u16 stage_pick = NO_STAGE;  // a stage picked on the stage select (Direct: the loser's pick),
                               // or STAGE_PENDING
-  u8 asl = 0;             // P+ alternate-stage buttons of that pick
+  u16 asl = 0;            // P+ alternate-stage buttons of that pick (AslWord)
+  // Its machine plays the buttons above the asl byte (AslHigh): its game's block is v15 or newer
+  // (the local lock-in), or its lock-in carried "aslh" (a peer's).
+  bool asl_high = false;
   u32 game = 0;           // the game (1-based) this lock-in is for
   PortValues port_values{};  // the player's name tag and controls (all zero: the defaults)
   u8 team = NO_TEAM;      // the player's team colour for a team battle (0-2), NO_TEAM none
@@ -476,7 +502,7 @@ struct Lobby
   u32 game = 0;               // the next game (1-based)
   bool setup_ready = false;   // the setup of `game` is decided
   u16 stage = NO_STAGE;
-  u8 asl = 0;
+  u16 asl = 0;                // AslWord
   std::array<LobbyPlayer, MAX_LOBBY_PLAYERS> players{};  // by in-game port
   u8 last_winner = 0xFF;      // in-game port of the last game's winner, 0xFE draw, 0xFF none
   // The games each in-game port won in this session (a team battle: each of the winning team's
@@ -565,7 +591,7 @@ struct GameResult
   // who left already out of stocks is not in it (the 2v2 rating's leaver rule).
   u8 left_with_stocks = 0;
   u16 stage = NO_STAGE;
-  u8 asl = 0;      // P+ alternate-stage buttons it was played with
+  u16 asl = 0;     // P+ alternate-stage buttons it was played with (AslWord)
   u32 frames = 0;  // game frames the match ran
   // Desync: the session's last one allowed (SetDesyncLimit): not played again, the set is over.
   bool cancelled = false;
@@ -606,7 +632,7 @@ struct StageDecision
   bool applies = false;  // false: the usual rule (picks, then random)
   bool wait = false;
   u16 stage = NO_STAGE;
-  u8 asl = 0;
+  u16 asl = 0;  // AslWord
 };
 void SetStageDecider(std::function<StageDecision(u32 game)> decider);
 // P+ v3.2's legal stages: its random-stage switch "Default" preset (pf/stage/switch/Switch00.rss,

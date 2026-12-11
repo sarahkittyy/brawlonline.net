@@ -6,7 +6,7 @@ namespace PPOM {
 
     // LOCAL's and SESSION's sizes at a version (OLDEST_CORE_VERSION on): what a core of that
     // version checks a header's sizes against (GameBridge.cpp LocalSize, SessionSize).
-    constexpr u16 localSizeAt(u16 v) { return v >= 14 ? 0x1A0 : v >= 13 ? 0x180 : 0xF8; }
+    constexpr u16 localSizeAt(u16 v) { return v >= 15 ? 0x1A4 : v >= 14 ? 0x1A0 : v >= 13 ? 0x180 : 0xF8; }
     constexpr u16 sessionSizeAt(u16 v) { return v >= 13 ? 0x640 : 0x420; }
     // A version that changes a size adds it above (and a compat header below).
     static_assert(localSizeAt(VERSION) == sizeof(Local) && sessionSizeAt(VERSION) == sizeof(Session),
@@ -33,11 +33,12 @@ namespace PPOM {
     // Aggregate-initialised so it lives in .data with its headers already set: the harness (and
     // a core) can find it before the plugin's prolog has run any code. Newest first: a core takes
     // the first header it knows.
-    static_assert(VERSION - OLDEST_CORE_VERSION == 2,
+    static_assert(VERSION - OLDEST_CORE_VERSION == 3,
                   "one compat header per version from VERSION - 1 down to OLDEST_CORE_VERSION");
     Block g_block __attribute__((aligned(32))) = {
         headerAt(VERSION, 0),
-        {headerAt(13, COMPAT_AT), headerAt(12, COMPAT_AT + sizeof(Header))},
+        {headerAt(14, COMPAT_AT), headerAt(13, COMPAT_AT + sizeof(Header)),
+         headerAt(12, COMPAT_AT + 2 * sizeof(Header))},
     };
 
     // The contract with Dolphin (GameBridge.cpp): sizes and the mailbox/LOCAL adjacency.
@@ -52,7 +53,8 @@ namespace PPOM {
                   __builtin_offsetof(Header, layoutOff) == 0x1C, "layout");
     static_assert(sizeof(LockIn) == 0x0C, "lock-in");
     static_assert(sizeof(PortValues) == 0x3C, "port values");
-    static_assert(sizeof(Local) == 0x1A0 && sizeof(CssPick) == 4 && __builtin_offsetof(Local, cssPicks) == 0x180 &&
+    static_assert(sizeof(Local) == 0x1A4 && sizeof(CssPick) == 4 && __builtin_offsetof(Local, cssPicks) == 0x180 &&
+                  __builtin_offsetof(Local, lockAslHigh) == 0x1A0 &&
                   __builtin_offsetof(Local, ownExtra) == 0x80 &&
                   __builtin_offsetof(Local, ownMore) == 0xF8 &&
                   __builtin_offsetof(Local, aspect) == 0xF4 &&
@@ -66,7 +68,7 @@ namespace PPOM {
                   sizeof(RosterMore) == 0x88 && __builtin_offsetof(Session, more) == 0x420, "port extra");
     static_assert(sizeof(Special) == 0x40 && __builtin_offsetof(Special, bans) == 9 &&
                   __builtin_offsetof(Special, strikes) == 0x0C && __builtin_offsetof(Special, roomHp) == 0x1C &&
-                  __builtin_offsetof(Special, alternates) == 0x24, "special");
+                  __builtin_offsetof(Special, alternates) == 0x24 && __builtin_offsetof(Special, aslHigh) == 0x25, "special");
     static_assert(__builtin_offsetof(Session, special) == 0x2C0 && __builtin_offsetof(Session, extra) == 0x300, "session special");
     static_assert(sizeof(RoomFormatRequest) == 0x18 && __builtin_offsetof(RoomRulesRequest, special) == 0x24, "room format");
     static_assert(__builtin_offsetof(Local, lockPad) == 0x35, "lock pad");
@@ -186,21 +188,25 @@ namespace PPOM {
         flushRange(&saved, sizeof(saved));
     }
 
-    void writeLockIn(bool ready, u8 cssChar, u8 charKind, u8 costume, u16 stagePick, u8 asl, u8 game,
+    void writeLockIn(bool ready, u8 cssChar, u8 charKind, u8 costume, u16 stagePick, u16 asl, u8 game,
                      const PortValues* pv, u8 pad, const Picks* ex)
     {
+        const u8 aslLow = (u8)asl, aslHigh = (u8)(asl >> 8);
         LockIn& l = g_block.local.lockIn;
         PortValues& own = g_block.local.own;
         PortExtra& ownExtra = g_block.local.ownExtra;
         RosterMore& ownMore = g_block.local.ownMore;
         if (l.seq && l.ready == (ready ? 1 : 0) && l.cssChar == cssChar && l.charKind == charKind &&
-            l.costume == costume && l.stagePick == stagePick && l.asl == asl && l.game == game &&
+            l.costume == costume && l.stagePick == stagePick && l.asl == aslLow &&
+            g_block.local.lockAslHigh == aslHigh && l.game == game &&
             samePv(own, pv) && sameBytes(&ownExtra, ex ? &ex->ex : NULL, sizeof(ownExtra)) &&
             sameBytes(&ownMore, ex ? &ex->more : NULL, sizeof(ownMore)) && g_block.local.lockPad == pad) {
             return;
         }
         g_block.local.lockPad = pad;
         flushRange(&g_block.local.lockPad, 1);
+        g_block.local.lockAslHigh = aslHigh;
+        flushRange(&g_block.local.lockAslHigh, 1);
         if (pv) memcpy(&own, (void*)pv, sizeof(own));
         else memset(&own, 0, sizeof(own));
         flushRange(&own, sizeof(own));
@@ -215,19 +221,22 @@ namespace PPOM {
         l.charKind = charKind;
         l.costume = costume;
         l.stagePick = stagePick;
-        l.asl = asl;
+        l.asl = aslLow;
         l.game = game;
         asm volatile("" ::: "memory");
         l.seq++;     // written last
         flushRange(&l, sizeof(l));
     }
 
-    void setLockInStage(u16 stagePick, u8 asl)
+    void setLockInStage(u16 stagePick, u16 asl)
     {
         LockIn& l = g_block.local.lockIn;
-        if (l.stagePick == stagePick && l.asl == asl) return;
+        const u8 aslLow = (u8)asl, aslHigh = (u8)(asl >> 8);
+        if (l.stagePick == stagePick && l.asl == aslLow && g_block.local.lockAslHigh == aslHigh) return;
+        g_block.local.lockAslHigh = aslHigh;
+        flushRange(&g_block.local.lockAslHigh, 1);
         l.stagePick = stagePick;
-        l.asl = asl;
+        l.asl = aslLow;
         asm volatile("" ::: "memory");
         l.seq++;     // written last
         flushRange(&l, sizeof(l));

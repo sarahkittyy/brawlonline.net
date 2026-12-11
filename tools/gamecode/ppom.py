@@ -300,12 +300,25 @@ def port_values(d: bytes) -> dict:
             "stocks": d[PV_STOCKS], "slot_colour": d[PV_SLOT_COLOUR], "wii": bool(d[PV_CONTROLLER] & 1)}
 
 
+# v15: the alternate-stage buttons above the asl byte (ppom.h aslWord: A, B, X, Y, START), the
+# lock-in's in LOCAL and SESSION's in its Special block.
+L_LOCK_ASL_HIGH = 0x1A0
+S_ASL_HIGH = 0x2C0 + 0x25
+ASL_SECRET, ASL_HIGH = 0x80, 0x1F
+
+
+def asl_word(low: int, high: int) -> int:
+    """ppom.h aslWord: the asl byte, and the buttons above it (none with a secret list's entry)."""
+    return low if low & ASL_SECRET else ((high & ASL_HIGH) << 8) | low
+
+
 def read_local(c: HarnessClient, b: Block) -> dict:
     """LOCAL (v3): Dolphin's view of this player's session and the game's lock-in (with the
     player's port values)."""
     d = c.read_mem(b.local, b.local_size or 0x40)
     seq, state, port, rready, disc = struct.unpack_from(">IBBBB", d, 0)
     lseq, ready, css, kind, costume, stage, asl, game = struct.unpack_from(">IBBBBHBB", d, 0x28)
+    asl = asl_word(asl, d[L_LOCK_ASL_HIGH] if len(d) > L_LOCK_ASL_HIGH else 0)
     return {"seq": seq, "state": state, "local_port": port, "remote_ready": rready,
             "disconnected": disc, "peer_name": from_u16s(d[8:8 + 2 * NAME_LEN]),
             "lock": {"seq": lseq, "ready": ready, "css": css, "char_kind": kind, "costume": costume,
@@ -487,6 +500,7 @@ def read_session(c: HarnessClient, b: Block) -> dict:
     d = c.read_mem(b.session, b.session_size or 0x110)
     stride = 0x80 if len(d) >= 0x210 else 0x40
     seq, state, mode, game, winner, stage, asl, n = struct.unpack_from(">IBBBBHBB", d, 0)
+    asl = asl_word(asl, d[S_ASL_HIGH] if len(d) > S_ASL_HIGH else 0)
     players = []
     for i in range(4):
         o = 0x0C + stride * i
@@ -629,7 +643,9 @@ def write_session(c: HarnessClient, b: Block, *, game: int, stage: int, players:
     seq = struct.unpack_from(">I", d, 0)[0]
     d[4:] = bytes(len(d) - 4)
     n = max((i + 1 for i, p in enumerate(players) if p), default=0)
-    struct.pack_into(">BBBBHBB", d, 4, state, mode, game, last_winner, stage, asl, n)
+    struct.pack_into(">BBBBHBB", d, 4, state, mode, game, last_winner, stage, asl & 0xFF, n)
+    if len(d) > S_ASL_HIGH:   # (ppom.h aslWord: the buttons above the byte)
+        d[S_ASL_HIGH] = 0 if asl & ASL_SECRET else (asl >> 8) & ASL_HIGH
     for i in range(4):
         o = 0x0C + 0x80 * i
         p = players[i] if i < len(players) else None

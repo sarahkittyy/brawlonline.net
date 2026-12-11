@@ -49,7 +49,15 @@ STAGE_PICKS = {2: STAGE_PICK, 3: "battlefield"}
 # Buttons the loser holds on the pick (P+'s alternate stages: Final Destination has a Z
 # alternate, Battlefield an L one), and the alternate-stage value they make (P+'s ASL buttons).
 STAGE_PICK_HELD = {2: ["Z"], 3: ["L"]}
-ASL_VALUE = {"L": 0x40, "R": 0x20, "Z": 0x10}
+ASL_VALUE = {"L": 0x40, "R": 0x20, "Z": 0x10, "X": 0x400, "Y": 0x800}
+# The entry P+'s stage loader takes on P+'s card: the one sharing the most buttons with those held,
+# and P+'s stage files have alternates only on L, R and Z (the mods' also on X and Y).
+PPLUS_ALTERNATES = ("L", "R", "Z")
+
+
+def pplus_loaded(held: Sequence[str]) -> int:
+    """The alternate P+ loads for a pick made holding `held` (a stage with each of L/R/Z held)."""
+    return sum(ASL_VALUE[b] for b in held if b in PPLUS_ALTERNATES)
 # P+ (StageFiles.asm) keeps the button of the stage-file entry it loaded here (u16).
 ASL_LOADED = 0x8053EFBA
 
@@ -392,6 +400,7 @@ def lock_in_next(players: Sequence[Any], game: int, mode: str = "direct",
             info["picked_by"] = p.name
             info["picked"] = stage
             info["asl"] = sum(ASL_VALUE[b] for b in held)
+            info["asl_loaded"] = pplus_loaded(held)
             log(f"game {game}: {p.name} lost the last game and picked {stage}")
         else:
             wait(lambda: local(p.c)["lock"]["seq"] > n and local(p.c)["lock"]["ready"]
@@ -456,6 +465,7 @@ def _lock_in_anyone_picks(players: Sequence[Any], game: int, log: Callable[[str]
     info["picked_by"] = picker.name
     info["picked"] = stage
     info["asl"] = sum(ASL_VALUE[b] for b in held)
+    info["asl_loaded"] = pplus_loaded(held)
     log(f"game {game}: {picker.name} (the last game's loser) picked {stage}; everyone's stage select left")
     return info
 

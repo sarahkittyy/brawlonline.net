@@ -286,6 +286,42 @@ namespace OnlineMenu {
         return b;
     }
 
+    // The alternate-stage buttons as P+'s ASL Helper (LegacyTE/ASLHelper.asm, its hook at
+    // 0x800B99FC) keeps them offline for the stage loader, from the same pad words (+0x0, the
+    // current buttons): every GameCube port's as they are, and a Wii Remote's as the helper maps
+    // them (ZL / ZR dropped; with none of its own buttons, a Classic Controller's as GameCube ones;
+    // B with Left / Up / Right / Down: L / R / Z / X; C: X; A: R; Classic +: START; -: X, with +: Y).
+    // Without A, the button that makes the pick (no stage file has an alternate on it), and in
+    // PPOM::ASL_HIGH and the byte below 0x80 (ppom.h aslWord).
+    static u16 aslHeld()
+    {
+        u8* ps = padSystem();
+        if (!ps) return 0;
+        u32 out = 0;
+        for (int p = 0; p < PADS; p++) {
+            u32 b = *(volatile u32*)(ps + 0x244 + 0x40 * p);
+            if (p >= 4) {
+                b &= 0xFFFF3FFFu;
+                if (b & 0xFFFF0000u) {
+                    u32 m = 0;
+                    if ((b & 0x400000u) && (b & 0xFu)) {
+                        if (b & 1) m |= 0x40;
+                        if (b & 8) m |= 0x20;
+                        if (b & 2) m |= 0x10;
+                        if (b & 4) m |= 0x400;
+                    }
+                    if (b & 0x40000u) m |= 0x400;
+                    if (b & 0x200000u) m |= 0x20;
+                    if (b & 0x100000u) m |= 0x1000;
+                    if (b & 0x80000u) m |= (b & 0x1000u) ? 0x800 : 0x400;
+                    b = m;
+                }
+            }
+            out |= b;
+        }
+        return (u16)(out & ((PPOM::ASL_HIGH << 8) | 0x7F) & ~0x100u);   // (A: 0x100)
+    }
+
     // The lowest pad whose pressed field (0xC) has `mask` this frame (GameCube ports first, then
     // the Wii Remotes), -1 none.
     static int pressedPort(u32 mask)
@@ -746,7 +782,7 @@ namespace OnlineMenu {
     }
 
     // Slippi's lock-in (MSRB_IS_LOCAL_PLAYER_READY + SET_MATCH_SELECTIONS) into LOCAL.
-    static void lockIn(int game, u16 stagePick, u8 asl)
+    static void lockIn(int game, u16 stagePick, u16 asl)
     {
         int picked = selectedChar();
         int coin = lockChar();
@@ -3568,7 +3604,7 @@ namespace OnlineMenu {
 
     u16 anyoneStage() { return PPOM::g_block.session.stageKind; }
 
-    bool anyonePick(u16 kind, u8 asl)
+    bool anyonePick(u16 kind, u16 asl)
     {
         if (anyoneSss() != ANY_PICKING || s.lockStage != PPOM::STAGE_PENDING) return false;
         PPOM::setLockInStage(kind, asl);
@@ -5315,8 +5351,9 @@ namespace OnlineMenu {
             // The alternate stage: the buttons down on A/START (P+'s ASL Helper does not record
             // them in this sequence), Z included, before Z is taken out. The current buttons
             // (+0x0): the held field (+0x8) is built from the last frame's, from which Z was
-            // taken out, so it never has Z.
-            OnlineMatch::noteSssButtons(padButtons(0x0), padButtons(0xC));
+            // taken out, so it never has Z. X, Y and START too (REX's, Raturdays' and Cobalt's
+            // alternates; aslHeld).
+            OnlineMatch::noteSssButtons(aslHeld(), padButtons(0xC));
             // P+'s secret stages (bug report #338): START with L / R held on a stage that has a
             // list opens it, wherever this player picks (not Ranked), as offline; on the list, B
             // goes back to the stage's page (P+'s), and A takes an entry (stage_legal.cpp).

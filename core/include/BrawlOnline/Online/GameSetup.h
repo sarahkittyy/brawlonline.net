@@ -116,11 +116,11 @@ void OnGameNotCounted();
 // the same stage, with the same characters. No steps: every player readies up on the CSS
 // (StepType::Resume, RESUME_SECONDS, then the character is locked in for them). `asl`: the
 // alternate stage it was played on.
-void OnGameRestarting(u32 session_game, u16 stage, u8 asl);
+void OnGameRestarting(u32 session_game, u16 stage, u16 asl);
 constexpr int RESUME_SECONDS = 45;
 // The game's GP_COMPLETE_STEP: this player strikes, bans or picks `kind`; `asl` is P+'s
 // alternate-stage buttons held on a pick (played only with alternate stages on). False if refused.
-bool Act(u8 kind, u8 asl = 0);
+bool Act(u8 kind, u16 asl = 0);
 // GP_FETCH_STEP; also runs the step timers. CPU thread.
 View Current();
 // The opponent's step ran out long ago without their game completing it (Slippi's wait timeout):

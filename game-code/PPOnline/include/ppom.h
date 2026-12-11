@@ -58,7 +58,10 @@ namespace PPOM {
     // player's roster entries 16-49 (RosterMore) at +0xF8, SESSION to 0x640 with every player's at
     // +0x420.
     // 14: the last placed character and appearance for each physical controller in LOCAL.
-    const u16 VERSION = 14;
+    // 15: the alternate stage's buttons above the low byte (A, B, X, Y, START; see ASL_HIGH): LOCAL
+    // grows to 0x1A4 with the lock-in's lockAslHigh at +0x1A0. SESSION's (Special.aslHigh) was a
+    // reserved byte, 0 from a core without it.
+    const u16 VERSION = 15;
     // The oldest version an EmissaryRecomp release's core still takes at most (v0.7.0 and v0.7.1:
     // 12). The launcher puts this plugin on every player's card the moment it updates, while the
     // recomp release built on the same core comes out later (its CI takes half an hour, and can
@@ -504,7 +507,8 @@ namespace PPOM {
         u8 costume;       // colour number (0-0x1F), | COSTUME_ALT_Z / COSTUME_ALT_R
         u16 stagePick;    // stage kind picked on the stage select (Direct loser), 0xFFFF none,
                           // STAGE_PENDING: the loser locked in, its stage select still to come
-        u8 asl;           // P+ alternate-stage buttons held for that pick (or ASL_SECRET)
+        u8 asl;           // P+ alternate-stage buttons held for that pick (or ASL_SECRET); the
+                          // buttons above them in Local.lockAslHigh
         u8 game;          // game number (1-based) this lock-in is for
     };                    // 0x0C
 
@@ -514,10 +518,21 @@ namespace PPOM {
     // for the stage's L list, else its R list, and the entry's index below. P+'s stage loader takes
     // them as 0x8000 + index (L) and 0x4000 + index (R) at 0x800B9EA2 (aslButtons). Dolphin carries
     // the byte as it is.
+    // v15: the buttons above the byte go with it as a second byte, aslHigh (A 0x01, B 0x02, X 0x04,
+    // Y 0x08, START 0x10: the buttons' bits 8-12; 0 with ASL_SECRET). REX's, REX Raturdays' and
+    // Cobalt's stage files have alternates on X and Y (Battlefield_X, Smashville_XL, Kongo_Jungle_Y)
+    // and REX's on START; P+'s have none, and its loader (Net-StageFiles.asm) takes the entry that
+    // shares the most bits with the buttons, so a bit no entry has changes nothing there.
+    // In the code the two travel as one u16, the asl byte low, aslHigh above (aslWord).
     const u8 ASL_SECRET = 0x80, ASL_SECRET_L = 0x40, ASL_SECRET_INDEX = 0x3F;
-    inline u16 aslButtons(u8 asl)
+    const u8 ASL_HIGH = 0x1F;
+    inline u16 aslWord(u8 asl, u8 high)
     {
-        if (!(asl & ASL_SECRET)) return asl;
+        return (asl & ASL_SECRET) ? asl : (u16)(((high & ASL_HIGH) << 8) | asl);
+    }
+    inline u16 aslButtons(u16 asl)
+    {
+        if (!(asl & ASL_SECRET)) return (u16)(asl & ((ASL_HIGH << 8) | 0x7F));
         return (u16)(((asl & ASL_SECRET_L) ? 0x8000 : 0x4000) + (asl & ASL_SECRET_INDEX));
     }
 
@@ -599,7 +614,11 @@ namespace PPOM {
         f32 aspect;
         RosterMore ownMore;   // v13, game: the rest of ownExtra's roster, written with the lock-in
         CssPick cssPicks[CSS_PADS];   // v14: seeded by the core on boot, updated by local human panels
-    };                    // 0x1A0
+        // v15, game, with the lock-in (its seq covers it): the alternate stage's buttons above
+        // lockIn.asl (ASL_HIGH; aslWord).
+        u8 lockAslHigh;
+        u8 _pad15[3];
+    };                    // 0x1A4
 
 
     // ---- SESSION ----
@@ -810,7 +829,10 @@ namespace PPOM {
         u8 strikes[MAX_STRIKE_TURNS];
         u16 roomHp[SESSION_PLAYERS];   // rooms: a ready member's picked HP (a stamina match), 0 none
         u8 alternates;    // rooms: the ruleset plays alternate stages
-        u8 _reserved[0x1B];
+        // Session.asl's buttons above its byte (ASL_HIGH; aslWord), v15 (this was reserved; a core
+        // without it leaves 0). Here, not by the byte: SESSION had no room left there.
+        u8 aslHigh;
+        u8 _reserved[0x1A];
     };                    // 0x40
 
     struct Session {
@@ -820,7 +842,7 @@ namespace PPOM {
         u8 game;          // the next game (1-based); its setup once state == SS_MATCH_READY
         u8 lastWinner;    // in-game port of the last game's winner; 0xFE draw, 0xFF none
         u16 stageKind;    // stage of the next game (srStageKind)
-        u8 asl;           // P+ alternate-stage buttons for it
+        u8 asl;           // P+ alternate-stage buttons for it (those above: special.aslHigh)
         u8 numPlayers;    // the highest present port + 1 (ports below it may be empty)
         SessionPlayer players[SESSION_PLAYERS];   // by in-game port (P1 = the host/decider)
         // A player who dropped out of a running match: Dolphin's session writes gone[port] = 1
@@ -1002,10 +1024,11 @@ namespace PPOM {
 
     // The lock-in (LOCAL): write it and bump its sequence.
     // `ex`: the special-mode picks (LOCAL.ownExtra, v9, and ownMore, v13), NULL none.
-    void writeLockIn(bool ready, u8 cssChar, u8 charKind, u8 costume, u16 stagePick, u8 asl, u8 game,
+    // `asl`: aslWord's (the byte low, aslHigh above).
+    void writeLockIn(bool ready, u8 cssChar, u8 charKind, u8 costume, u16 stagePick, u16 asl, u8 game,
                      const PortValues* pv, u8 pad, const Picks* ex = NULL);
     // The lock-in as it is with another stage pick (anyone picks: the pick from the stage select).
-    void setLockInStage(u16 stagePick, u8 asl);
+    void setLockInStage(u16 stagePick, u16 asl);
 
     extern Block g_block;
 

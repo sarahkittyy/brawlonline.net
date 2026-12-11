@@ -882,6 +882,25 @@ def test_direct_set_on_secret_stages(backend: OnlineBackend, dolphin: Callable[.
         g.c.mm_cancel()
 
 
+def test_direct_set_alternate_on_x(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                   gpu_backend: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The alternate stage's X and Y go online (board card, 2026-12-10: REX's, REX Raturdays' and
+    Cobalt's stage files have alternates on X and Y, Battlefield_X, Smashville_XL, Kongo_Jungle_Y, and
+    online they played the plain stage). The pick's buttons went in one byte, which keeps L, R, Z and
+    the D-pad only; X (0x400), Y and START now go as a second byte (ppom.h aslWord). On P+'s card,
+    which has no X alternates, they must change nothing: game 2 is Final Destination picked holding
+    X, game 3 Battlefield holding X and L. Both machines' SESSION carries the buttons (0x400,
+    0x440), and P+'s stage loader takes the plain Final Destination and Battlefield's L
+    (0x8053EFBA 0 and 0x40), as offline; checksums agree to game set."""
+    monkeypatch.setattr(online_set, "STAGE_PICK_HELD", {2: ["X"], 3: ["X", "L"]})
+    a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "alternate-on-x", ("iris", "jack"))
+    rep = online_set.play_set([a, b], games=3, mode="direct")
+    assert [g["asl"] for g in rep["games"][1:]] == [[0x400, 0x400], [0x440, 0x440]], rep["games"]
+    assert [g["asl_loaded"] for g in rep["games"][1:]] == [[0, 0], [0x40, 0x40]], rep["games"]
+    for g in (a, b):
+        g.c.mm_cancel()
+
+
 def _engines_reported(backend: OnlineBackend, n: int) -> None:
     """accounts logged `n` game reports, each naming its game's engine: `dolphin` with its version,
     or `emissary` where PPHARNESS_RECOMP (or PPHARNESS_RECOMP_WSL) runs a recomp."""

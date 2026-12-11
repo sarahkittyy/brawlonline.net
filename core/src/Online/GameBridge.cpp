@@ -97,7 +97,7 @@ constexpr u32 MAGIC = 0x50504F4D;  // "PPOM"
 // 0x180 with the player's roster entries 16-49 (ppom.h RosterMore) at +0xF8, SESSION to 0x640 with
 // every player's at +0x420. A v4-v12 plugin still works (16 a player, as before).
 // 14: LOCAL also carries the last placed CSS coin and its appearance for each physical pad.
-constexpr u16 VERSION = 14;
+constexpr u16 VERSION = 15;
 constexpr u16 MIN_VERSION = 4;
 constexpr u32 HEADER_SIZE = 0x24;
 
@@ -140,7 +140,8 @@ constexpr u32 LOCAL_SIZE_V10 = 0xF0;
 constexpr u32 LOCAL_SIZE_V11 = 0xF4;
 constexpr u32 LOCAL_SIZE_V12 = 0xF8;
 constexpr u32 LOCAL_SIZE_V13 = 0x180;
-constexpr u32 LOCAL_SIZE = 0x1A0;
+constexpr u32 LOCAL_SIZE_V14 = 0x1A0;
+constexpr u32 LOCAL_SIZE = 0x1A4;
 // v9: the player's special-mode picks (ppom.h PortExtra), game-written with the lock-in.
 constexpr u32 L_OWN_EXTRA = 0x80;
 // v10: ppom.h SssCursor {state, page, pad[2], x s16, y s16}: the player's own (game) and the
@@ -175,12 +176,16 @@ constexpr u32 L_ASPECT = 0xF4;
 // bytes from PORT_EXTRA_V9_SIZE on), game-written with the lock-in as L_OWN_EXTRA.
 constexpr u32 L_OWN_MORE = 0xF8;
 constexpr u32 L_CSS_PICKS = 0x180, CSS_PADS = 8;
+// v15, game-written with the lock-in: the alternate-stage buttons above its asl byte (ppom.h
+// lockAslHigh; Gprb::Session::AslWord).
+constexpr u32 L_LOCK_ASL_HIGH = 0x1A0;
 using CssPick = std::array<u8, 4>;  // present, CSS id, costume (including alt), slot colour
 constexpr u32 PX_V9 = static_cast<u32>(Gprb::Session::PORT_EXTRA_V9_SIZE);
 constexpr u32 PX_MORE = static_cast<u32>(Gprb::Session::PORT_EXTRA_SIZE) - PX_V9;
 constexpr u32 LocalSize(u16 version)
 {
-  return version >= 14 ? LOCAL_SIZE :
+  return version >= 15 ? LOCAL_SIZE :
+         version >= 14 ? LOCAL_SIZE_V14 :
          version >= 13 ? LOCAL_SIZE_V13 :
          version >= 12 ? LOCAL_SIZE_V12 :
          version >= 11 ? LOCAL_SIZE_V11 :
@@ -239,12 +244,16 @@ static_assert(S_STAGES == SESSION_SIZE_V6 && S_STAGES + 2 * STAGE_MASK_BYTES == 
 constexpr u32 S_SPECIAL = 0x2C0, SPX_ROWS = 0, SPX_BANS = 0x09, SPX_DSR = 0x0A,
               SPX_STRIKE_COUNT = 0x0B, SPX_STRIKES = 0x0C, SPX_MAX_STRIKES = 16, SPX_ROOM_HP = 0x1C,
               SPX_ALTERNATES = 0x24, SPECIAL_SIZE = 0x40;
+// v15 (Special's first reserved byte): SESSION asl's buttons above its byte (ppom.h
+// Special.aslHigh; Gprb::Session::AslWord). Not by the byte: SESSION has no room there.
+constexpr u32 SPX_ASL_HIGH = 0x25, S_ASL_HIGH = S_SPECIAL + SPX_ASL_HIGH;
 // v9: ppom.h PortExtra per in-game port (Gprb::Session::PortExtra's first PX_V9 bytes).
 constexpr u32 S_EXTRA = 0x300;
 // v13: ppom.h RosterMore per in-game port (the rest of Gprb::Session::PortExtra).
 constexpr u32 S_MORE = 0x420;
 static_assert(SPX_ROWS + SPECIAL_RULES_SIZE <= SPX_BANS && SPX_STRIKES + SPX_MAX_STRIKES == SPX_ROOM_HP &&
-              SPX_ROOM_HP + 8 <= SPX_ALTERNATES && SPX_ALTERNATES < SPECIAL_SIZE);
+              SPX_ROOM_HP + 8 <= SPX_ALTERNATES && SPX_ALTERNATES < SPX_ASL_HIGH &&
+              SPX_ASL_HIGH < SPECIAL_SIZE);
 static_assert(S_SPECIAL == SESSION_SIZE_V7 && S_SPECIAL + SPECIAL_SIZE == S_EXTRA &&
               S_EXTRA + 4 * PX_V9 == SESSION_SIZE_V9 && S_MORE == SESSION_SIZE_V9 &&
               S_MORE + 4 * PX_MORE == SESSION_SIZE);
@@ -326,7 +335,8 @@ static_assert(L_ROOM_CREATE == L_DESYNCED + 1 && L_QUIT_LEFT == L_ROOM_CREATE + 
               L_POTATO + 4 == LOCAL_SIZE_V11 && L_ASPECT == LOCAL_SIZE_V11 &&
               L_ASPECT + 4 == LOCAL_SIZE_V12 && L_OWN_MORE == LOCAL_SIZE_V12 &&
               L_OWN_MORE + PX_MORE == LOCAL_SIZE_V13 && L_CSS_PICKS == LOCAL_SIZE_V13 &&
-              L_CSS_PICKS + CSS_PADS * sizeof(CssPick) == LOCAL_SIZE);
+              L_CSS_PICKS + CSS_PADS * sizeof(CssPick) == LOCAL_SIZE_V14 &&
+              L_LOCK_ASL_HIGH == LOCAL_SIZE_V14 && L_LOCK_ASL_HIGH + 4 == LOCAL_SIZE);
 static_assert(L_ROOM < L_DIRECT_JOIN && L_DIRECT_NUMBER + 2 == L_OWN &&
               L_DIRECT_PREFIX + DIRECT_PREFIX_LEN == L_DIRECT_NUMBER);
 static_assert(L_ROOM < L_OWN && S_ROOM_MODE < SESSION_SIZE && SP_ROOM_COSTUME < SP_PORT_VALUES &&
@@ -1709,9 +1719,10 @@ void Service(const Core::CPUThreadGuard& guard, u32 mailbox, u16 version)
     }
     case CMD_GP_COMPLETE_STEP:
     {
-      // {kind, asl}: a game before the alternate stage sent only the kind (the rest is zeroed).
+      // {kind, asl, aslHigh}: a game before the alternate stage sent only the kind, one before
+      // v15 no aslHigh (the rest is zeroed).
       const u8 kind = R8(guard, payload);
-      const u8 asl = R8(guard, payload + 1);
+      const u16 asl = Gprb::Session::AslWord(R8(guard, payload + 1), R8(guard, payload + 2));
       const bool ok = GameSetup::Act(kind, asl);
       request = fmt::format("GP_COMPLETE_STEP stage={:#x}{}{}", kind,
                             asl ? fmt::format(" asl={:#x}", asl) : "", ok ? "" : " (refused)");
@@ -2190,6 +2201,9 @@ std::vector<u8> PlaybackSession(const std::vector<u8>& rec, u16 version)
     out[S_STAGE + 1] = rec[S_STAGE + 1];
   }
   out[S_ASL] = rec[S_ASL];
+  // (v15's buttons above it; 0 in a replay from before, whose Special had the byte reserved)
+  if (version >= 9 && rec.size() >= SESSION_SIZE_V9)
+    out[S_ASL_HIGH] = Gprb::Session::AslHigh(Gprb::Session::AslWord(rec[S_ASL], rec[S_ASL_HIGH]));
   out[S_NUM_PLAYERS] = std::min<u8>(rec[S_NUM_PLAYERS], SESSION_PLAYERS);
   for (int i = 0; i < SESSION_PLAYERS; ++i)
   {
@@ -2467,7 +2481,10 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     l.char_kind = R8(guard, lock + LK_KIND);
     l.costume = R8(guard, lock + LK_COSTUME);
     l.stage_pick = R16(guard, lock + LK_STAGE);
-    l.asl = R8(guard, lock + LK_ASL);
+    // (v15: and the buttons above its byte, which this machine then plays: LockIn::asl_high)
+    l.asl_high = loc.version >= 15;
+    l.asl = Gprb::Session::AslWord(R8(guard, lock + LK_ASL),
+                                   l.asl_high ? R8(guard, loc.local + L_LOCK_ASL_HIGH) : 0);
     l.game = R8(guard, lock + LK_GAME);
     l.team = R8(guard, loc.local + L_LOCK_TEAM);
     for (u32 i = 0; i < l.port_values.size(); ++i)
@@ -2766,7 +2783,9 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
     session[S_LAST_WINNER] = lobby.last_winner;
     session[S_STAGE] = static_cast<u8>(lobby.stage >> 8);
     session[S_STAGE + 1] = static_cast<u8>(lobby.stage);
-    session[S_ASL] = lobby.asl;
+    session[S_ASL] = Gprb::Session::AslLow(lobby.asl);
+    if (loc.version >= 9)
+      session[S_ASL_HIGH] = Gprb::Session::AslHigh(lobby.asl);
     // ppom.h: the highest present port + 1, not the number of players. With a gap (a room's P1
     // and P3) the count (2) made the game build its match from P1 and P2 only: one fighter, and
     // the barrier ended the session ("fewer than two players"). Before the setup is decided no

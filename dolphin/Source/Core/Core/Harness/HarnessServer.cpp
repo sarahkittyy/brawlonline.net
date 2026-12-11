@@ -2314,7 +2314,8 @@ Result CmdRoomsStatus(const Args&)
 }
 
 // A set's stage step as the game's GP_COMPLETE_STEP makes it (GameSetup::Act): `kind` struck,
-// banned or picked now (optional `asl`: the alternate-stage buttons held on a pick), so a test
+// banned or picked now (optional `asl`: the alternate-stage buttons held on a pick, the game's
+// ppom.h aslWord: the byte, X / Y / START above it), so a test
 // can press on two machines within the same few frames.
 Result CmdGameSetupAct(const Args& args)
 {
@@ -2322,10 +2323,11 @@ Result CmdGameSetupAct(const Args& args)
   if (kind < 1 || kind > 0xFF)
     Fail("kind must be a stage kind (1-255)");
   const u64 asl = args.count("asl") ? GetU64(args, "asl") : 0;
-  if (asl > 0xFF)
-    Fail("asl must be 0-255");
+  if (asl > 0xFFFF)
+    Fail("asl must be 0-0xFFFF");
   picojson::object o;
-  o["ok"] = picojson::value(Online::GameSetup::Act(static_cast<u8>(kind), static_cast<u8>(asl)));
+  o["ok"] = picojson::value(Online::GameSetup::Act(
+      static_cast<u8>(kind), Gprb::Session::AslWord(static_cast<u8>(asl), static_cast<u8>(asl >> 8))));
   o["setup"] = picojson::value(Online::GameSetup::Status());
   return o;
 }

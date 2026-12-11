@@ -101,7 +101,7 @@ struct BeginInfo
   u32 game = 0;          // the game number the players see (SESSION `game`)
   u32 session_game = 0;  // the session's game (1-based)
   u16 stage = 0;
-  u8 asl = 0;
+  u16 asl = 0;  // Gprb::Session::AslWord
   bool teams = false;
   std::array<u8, PORTS> char_kind{};
   std::array<u8, PORTS> costume{};

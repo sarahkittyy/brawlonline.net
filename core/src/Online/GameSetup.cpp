@@ -66,7 +66,7 @@ std::vector<u8> s_actions;  // 1v1: this player's actions for s_act_game, in ord
 // The room's ruleset plays P+'s alternate stages: a pick's held L/R/Z. This player's last pick's
 // buttons for s_act_game (published as `gs.l`).
 bool s_alternates = false;
-u8 s_pick_asl = 0;
+u16 s_pick_asl = 0;  // Gprb::Session::AslWord
 // Sides of two: this player's presses for s_act_game; on the host, its lists for s_host_game; on
 // the others, how many of their presses the host has answered, and when it last dropped one.
 std::vector<Press> s_presses;
@@ -84,7 +84,7 @@ bool s_opponent_stalled = false;
 // its stage.
 u32 s_resume_game = 0;
 u16 s_resume_stage = NO_STAGE;
-u8 s_resume_asl = 0;
+u16 s_resume_asl = 0;
 View s_last_view;  // the last Current() (harness)
 std::mt19937 s_rng{std::random_device{}()};
 
@@ -427,8 +427,12 @@ std::optional<picojson::object> ToPublish(u32 game)
 {
   picojson::object gs;
   gs["g"] = picojson::value(static_cast<double>(game));
+  // `l`: the pick's asl byte; `lh`: the buttons above it (Gprb::Session::AslWord), which a peer
+  // from before ignores (only the host's setup plays them, GameplaySession.h).
   if (s_act_game == game && s_pick_asl)
-    gs["l"] = picojson::value(static_cast<double>(s_pick_asl));
+    gs["l"] = picojson::value(static_cast<double>(Gprb::Session::AslLow(s_pick_asl)));
+  if (s_act_game == game && Gprb::Session::AslHigh(s_pick_asl))
+    gs["lh"] = picojson::value(static_cast<double>(Gprb::Session::AslHigh(s_pick_asl)));
   if (!Shared())
   {
     gs["a"] = KindsJson(s_act_game == game ? s_actions : std::vector<u8>{});
@@ -578,20 +582,23 @@ bool CharsPending(u32 game, const Locks& locks)
          !(SideLocked(0, game, locks) && SideLocked(1, game, locks));
 }
 
-// A player's alternate-stage buttons on their pick of `game` (`gs.l`; 0: none).
-u8 AslFrom(const picojson::object& extra, u32 game)
+// A player's alternate-stage buttons on their pick of `game` (`gs.l` and `gs.lh`; 0: none).
+u16 AslFrom(const picojson::object& extra, u32 game)
 {
   const picojson::object* gs = GsOf(extra, game);
-  const picojson::value* l = gs ? Field(*gs, "l") : nullptr;
-  return l && l->is<double>() && l->get<double>() >= 0 && l->get<double>() <= 0xFF ?
-             static_cast<u8>(l->get<double>()) :
-             0;
+  const auto byte = [gs](const char* key) -> u8 {
+    const picojson::value* v = gs ? Field(*gs, key) : nullptr;
+    return v && v->is<double>() && v->get<double>() >= 0 && v->get<double>() <= 0xFF ?
+               static_cast<u8>(v->get<double>()) :
+               0;
+  };
+  return Gprb::Session::AslWord(byte("l"), byte("lh"));
 }
 
 // Under s_mutex: the alternate-stage buttons of the pick that decided `e`'s stage: the picking
 // side's player's (sides of two: the teammate whose press of it the host took); 0 without
 // alternate stages or without a pick (a struck game 1).
-u8 PickAsl(u32 game, const Extras& extras, const Steps& e)
+u16 PickAsl(u32 game, const Extras& extras, const Steps& e)
 {
   if (!s_alternates)
     return 0;
@@ -1060,7 +1067,7 @@ void OnGameNotCounted()
   s_resume_game = 0;  // a quit of a restarted game: the set game from its first step
 }
 
-void OnGameRestarting(u32 session_game, u16 stage, u8 asl)
+void OnGameRestarting(u32 session_game, u16 stage, u16 asl)
 {
   std::lock_guard lk(s_mutex);
   if (!s_active)
@@ -1075,7 +1082,7 @@ void OnGameRestarting(u32 session_game, u16 stage, u8 asl)
                  s_first_game - 1 + s_resume_game, s_resume_game, stage, asl);
 }
 
-bool Act(u8 kind, u8 asl)
+bool Act(u8 kind, u16 asl)
 {
   const Gprb::Session::Lobby lobby = Gprb::Session::GetLobby();
   const Extras extras = PlayerExtras();

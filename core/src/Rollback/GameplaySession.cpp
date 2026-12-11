@@ -190,7 +190,7 @@ struct MatchSetup
 {
   u32 game = 0;  // 0: none
   u16 stage = NO_STAGE;
-  u8 asl = 0;
+  u16 asl = 0;  // AslWord
   int num_players = 0;
   std::array<LobbyPlayer, MAX_LOBBY_PLAYERS> players{};
   bool teams = false;  // a team battle (players[i].team)
@@ -2353,6 +2353,11 @@ u64 JsonNum(const picojson::object& o, const char* k, u64 max, u64 def)
   return PeerData::JsonUInt(&it->second, max).value_or(def);
 }
 
+// The alternate-stage word (GameplaySession.h): X with L is 0x440, sent as 0x40 and 4; a secret
+// list's entry has nothing above its byte, whatever came with it.
+static_assert(AslWord(0x40, 0x04) == 0x440 && AslLow(0x440) == 0x40 && AslHigh(0x440) == 0x04 &&
+              AslWord(0xC1, 0x04) == 0xC1 && AslHigh(0xC1) == 0 && AslWord(0x10, 0xFF) == 0x1F10);
+
 picojson::value LockJson(const LockIn& l)
 {
   picojson::object o;
@@ -2361,7 +2366,11 @@ picojson::value LockJson(const LockIn& l)
   o["kind"] = picojson::value(static_cast<double>(l.char_kind));
   o["costume"] = picojson::value(static_cast<double>(l.costume));
   o["stage"] = picojson::value(static_cast<double>(l.stage_pick));
-  o["asl"] = picojson::value(static_cast<double>(l.asl));
+  o["asl"] = picojson::value(static_cast<double>(AslLow(l.asl)));
+  // Present (0 too) when this machine plays the buttons above the byte: the host then may set a
+  // game up with them (SetupJson).
+  if (l.asl_high)
+    o["aslh"] = picojson::value(static_cast<double>(AslHigh(l.asl)));
   o["game"] = picojson::value(static_cast<double>(l.game));
   o["pv"] = picojson::value(Hex({l.port_values.begin(), l.port_values.end()}));
   o["team"] = picojson::value(static_cast<double>(l.team));
@@ -2424,7 +2433,11 @@ LockIn LockFromJson(const picojson::object& o)
   l.char_kind = static_cast<u8>(JsonNum(o, "kind", 0xFF, 0xFF));
   l.costume = static_cast<u8>(JsonNum(o, "costume", 0xFF, 0));
   l.stage_pick = static_cast<u16>(JsonNum(o, "stage", 0xFFFF, NO_STAGE));
-  l.asl = static_cast<u8>(JsonNum(o, "asl", 0xFF, 0));
+  const u8 asl_low = static_cast<u8>(JsonNum(o, "asl", 0xFF, 0));
+  const auto aslh = o.find("aslh");
+  const auto asl_high = aslh != o.end() ? PeerData::JsonUInt(&aslh->second, 0xFF) : std::nullopt;
+  l.asl_high = asl_high.has_value();
+  l.asl = AslWord(asl_low, static_cast<u8>(asl_high.value_or(0)));
   l.game = static_cast<u32>(JsonNum(o, "game", 0xFFFFFFFF, 0));
   const auto pv = o.find("pv");
   l.port_values = PortValuesFromHex(pv != o.end() ? &pv->second : nullptr);
@@ -2460,7 +2473,9 @@ picojson::value SetupJson(const MatchSetup& st)
   picojson::object o;
   o["game"] = picojson::value(static_cast<double>(st.game));
   o["stage"] = picojson::value(static_cast<double>(st.stage));
-  o["asl"] = picojson::value(static_cast<double>(st.asl));
+  o["asl"] = picojson::value(static_cast<double>(AslLow(st.asl)));
+  if (AslHigh(st.asl))
+    o["aslh"] = picojson::value(static_cast<double>(AslHigh(st.asl)));
   // Per present player, by port: [char kind, costume, port values] when the players sit on ports
   // 0..n-1 without teams (a 1v1, as before), else [char kind, costume, port values, team, port].
   bool short_form = true;
@@ -2581,7 +2596,8 @@ std::optional<MatchSetup> SetupFromJson(const picojson::object& o)
   MatchSetup st;
   st.game = static_cast<u32>(JsonNum(o, "game", 0xFFFFFFFF, 0));
   st.stage = static_cast<u16>(JsonNum(o, "stage", 0xFFFF, NO_STAGE));
-  st.asl = static_cast<u8>(JsonNum(o, "asl", 0xFF, 0));
+  st.asl = AslWord(static_cast<u8>(JsonNum(o, "asl", 0xFF, 0)),
+                   static_cast<u8>(JsonNum(o, "aslh", 0xFF, 0)));
   const auto it = o.find("players");
   if (st.game == 0 || !PeerData::ValidStageKind(st.stage) || it == o.end() ||
       !it->second.is<picojson::array>() ||
@@ -3015,6 +3031,16 @@ void MaybeDecideSetup()
   {
     st.stage = DrawRandomStage(game);
     st.asl = 0;
+  }
+  // The buttons above the asl byte (X, Y, START: the mods' alternates) only when every player's
+  // machine plays them; else the byte, as a machine from before plays it (GameplaySession.h).
+  if (AslHigh(st.asl) &&
+      std::any_of(locks.begin(), locks.end(), [](const LockIn* l) { return l && !l->asl_high; }))
+  {
+    INFO_LOG_FMT(BRAWLBACK, "gprb lobby: game {}: alternate-stage buttons {:#x} played as {:#x} "
+                            "(a player's game or Dolphin takes only the low byte)",
+                 game, st.asl, AslLow(st.asl));
+    st.asl = AslLow(st.asl);
   }
   s.setup = st;
   NoteGameStage(st.stage);
@@ -3790,7 +3816,9 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
       if (st->game == NextGame() && s.setup.game != st->game)
       {
         if (const StageDecision d = DecideStage(st->game);
-            d.applies && !d.wait && (d.stage != st->stage || d.asl != st->asl))
+            d.applies && !d.wait &&
+            (d.stage != st->stage ||
+             (d.asl != st->asl && !(AslHigh(st->asl) == 0 && AslLow(d.asl) == st->asl))))
         {
           WARN_LOG_FMT(BRAWLBACK, "gprb lobby: game {}: the host set up stage {:#x} (alternate {:#x}), "
                                   "the stage strikes decided {:#x} ({:#x})",

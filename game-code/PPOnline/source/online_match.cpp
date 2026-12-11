@@ -92,14 +92,15 @@ namespace OnlineMatch {
     // record's +0x0B, which the setup copies too.
     static const u32 SEL_TEAMS = 0x33;
     static u16 s_pickedStage = 0xFFFF;
-    static u8 s_pickedAsl = 0;
+    static u16 s_pickedAsl = 0;   // PPOM::aslWord's
     // The buttons held at the last A/START press on the online stage select (noteSssButtons). P+'s
     // ASL Helper (LegacyTE/ASLHelper.asm, a hook at 0x800B99FC) writes the held buttons to
     // its buttons word (Build::setStageAlternate) only in sqVsMelee, sqSpMelee, sqTraining and a few other sequences, not in
     // sqNetAnyOkiraku, so online the address kept 0 (the stage load clears it) and every pick
     // was the base stage. Its low byte is what P+ v3.2's stage files select by: L 0x40,
-    // R 0x20, Z 0x10 (the D-pad below them).
-    static u8 s_sssAsl = 0;
+    // R 0x20, Z 0x10 (the D-pad below them); the mods' also X 0x400, Y 0x800 and START 0x1000
+    // (PPOM::aslWord: the byte, and those above it).
+    static u16 s_sssAsl = 0;
     static int s_discFrames = -1;   // frames since the opponent was lost in a match
     // A pause-screen quit waiting for the rollback session to end (pponline_pauseResult).
     static u8* s_quitOp = NULL;   // the operator a quit is pending on
@@ -394,7 +395,7 @@ namespace OnlineMatch {
     }
 
     u16 pickedStage() { return s_pickedStage; }
-    u8 pickedAsl() { return s_pickedAsl; }
+    u16 pickedAsl() { return s_pickedAsl; }
 
     // The match setup and waiting room write all four, since P+ applies them every frame.
     void setAltCostumes(const u8* alt)
@@ -404,11 +405,11 @@ namespace OnlineMatch {
         Build::setAltCostumes(a);
     }
     void clearPickedStage() { s_pickedStage = 0xFFFF; s_pickedAsl = 0; }
-    void noteSssButtons(u32 held, u32 pressed)
+    void noteSssButtons(u16 held, u32 pressed)
     {
-        if (g_onlineCss && g_onlinePickStage && (pressed & (0x100u | 0x1000u))) s_sssAsl = (u8)held;
+        if (g_onlineCss && g_onlinePickStage && (pressed & (0x100u | 0x1000u))) s_sssAsl = held;
     }
-    u8 sssAsl() { return s_sssAsl; }
+    u16 sssAsl() { return s_sssAsl; }
     // An entry of P+'s secret stage list taken on the stage select (stage_legal.cpp): the pick's
     // asl (PPOM::ASL_SECRET), noted after this frame's buttons.
     void setSssAsl(u8 asl) { s_sssAsl = asl; }
@@ -576,7 +577,8 @@ namespace OnlineMatch {
         se.quitBy = 0;
         se.quitRunback = 0;
         s_seen = 0;
-        Build::setStageAlternate(PPOM::aslButtons(se.asl));   // (a secret stage: 0x8000 / 0x4000 + its index)
+        // (a secret stage: 0x8000 / 0x4000 + its index)
+        Build::setStageAlternate(PPOM::aslButtons(PPOM::aslWord(se.asl, se.special.aslHigh)));
         keepPortValues(se);
         PPOM::g_block.local.hudDisconnected = 0;
         // The online ruleset, written again right before the setup reads it: nothing set on this

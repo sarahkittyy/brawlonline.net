@@ -242,6 +242,14 @@ namespace StageLegal {
         OnlineMenu::anyonePick(kinds[(seed >> 16) % (u32)n], OnlineMatch::sssAsl());
     }
 
+    // A set's pick (GP_COMPLETE_STEP): {kind, the asl byte, aslHigh} (PPOM::aslWord). A Dolphin
+    // from before aslHigh reads the first two.
+    static void postPick(u8 kind, u16 asl)
+    {
+        u8 k[3] = {kind, (u8)asl, (u8)(asl >> 8)};
+        PPOM::post(PPOM::CMD_GP_COMPLETE_STEP, k, 3);
+    }
+
     // A random stage of a set's pick step (A on RANDOM): this machine's own draw among the step's
     // selectable stages this stage select has, sent as the player's pick.
     static void stepRandom(const PPOM::GameStep* st)
@@ -255,8 +263,7 @@ namespace StageLegal {
         if (n == 0) return;
         static u32 seed = 0;
         seed = seed * 1664525u + 1013904223u + PPOM::g_block.debug.frames * 2654435761u;
-        u8 k[2] = {kinds[(seed >> 16) % (u32)n], OnlineMatch::sssAsl()};
-        PPOM::post(PPOM::CMD_GP_COMPLETE_STEP, k, 2);
+        postPick(kinds[(seed >> 16) % (u32)n], OnlineMatch::sssAsl());
     }
 
     int kindAt(int page, int pos)
@@ -352,8 +359,7 @@ namespace StageLegal {
             if (!(st->active && st->myTurn && st->type == PPOM::STEP_PICK) || !allowedKind(kind) ||
                 OnlineMenu::currentMode() == PPOM::MODE_RANKED)
                 return false;
-            u8 k[2] = {(u8)kind, asl};
-            PPOM::post(PPOM::CMD_GP_COMPLETE_STEP, k, 2);
+            postPick((u8)kind, asl);
             return true;
         }
         if (active() && !allowedKind(kind)) return false;   // a room's loser picking from its list
@@ -802,8 +808,7 @@ extern "C" {
                 // The loser's pick, with the alternate-stage buttons held on this A/START (the
                 // tick noted them before the stage select read the pads); Dolphin plays them only
                 // where the room's ruleset has alternate stages.
-                u8 k[2] = {(u8)kind, OnlineMatch::sssAsl()};
-                PPOM::post(PPOM::CMD_GP_COMPLETE_STEP, k, 2);
+                StageLegal::postPick((u8)kind, OnlineMatch::sssAsl());
             }
             return pos;
         }

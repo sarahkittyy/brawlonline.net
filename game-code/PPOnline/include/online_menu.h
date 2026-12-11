@@ -62,7 +62,7 @@ namespace OnlineMenu {
     enum AnyoneSss { ANY_NONE = 0, ANY_PICKING = 1, ANY_PICKED = 2, ANY_DECIDED = 3, ANY_GONE = 4 };
     int anyoneSss();
     u16 anyoneStage();                   // the stage the host took (SESSION's)
-    bool anyonePick(u16 kind, u8 asl);   // this player's pick (false: not now)
+    bool anyonePick(u16 kind, u16 asl);  // this player's pick (false: not now); asl: PPOM::aslWord's
     const char* anyoneText();            // the stage select's header line
     bool nobodyPlaysHere();              // the online match is a replay or a watched room game
     void prepareCss();                   // the CSS is about to be built (sqNetAnyOkiraku)
@@ -152,7 +152,7 @@ namespace OnlineMatch {
     bool pairRoomLine(u16* out, int max);
     u16 pickedStage();                // the loser's stage pick (0xFFFF none, PICK_CANCELLED)
     const u16 PICK_CANCELLED = 0xFFFD; // the stage select was left without a pick (B)
-    u8 pickedAsl();
+    u16 pickedAsl();                  // PPOM::aslWord's
     // P+'s four alt costume words (one per slot, PPOM::COSTUME_ALT_Z / _R / 0 in alt[i])
     void setAltCostumes(const u8* alt);
     // P+'s Tag Based Costumes: each slot's save tag (`tags[4]`, 0x78 none; `renamed`, a bit per
@@ -176,8 +176,8 @@ namespace OnlineMatch {
     int teamShadeOf(u8 charKind, u8 team, u8 costume);
     u8 teamShadeCostume(u8 charKind, u8 team, int shade, u8 costume);
     void clearPickedStage();
-    void noteSssButtons(u32 held, u32 pressed);   // each frame of the online stage select
-    u8 sssAsl();                      // the buttons held at the last A/START there (P+'s ASL byte)
+    void noteSssButtons(u16 held, u32 pressed);   // each frame of the online stage select
+    u16 sssAsl();                     // the buttons held at the last A/START there (PPOM::aslWord's)
     void setSssAsl(u8 asl);           // a secret stage list's entry taken there (PPOM::ASL_SECRET)
 }
 
