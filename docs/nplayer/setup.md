@@ -91,7 +91,7 @@ python harness/tools/nplayer_setup.py --scenario ffa-gap,teams-2v2 --synctest --
 
 | Scenario | Setup checked | Removal |
 |---|---|---|
-| `ffa-gap` | 3 players, P2 empty, teams off, costumes as locked in, P4's Fox (same costume as P1's) shade 1 (3 until 2026-12-11) | P3 at once: status 0x10B, 0 stocks, `out` 1, the others unchanged, no game set; P4 later: game set, P1 left, `out` [0,0,1,2]; back on the CSS with the team switch off |
+| `ffa-gap` | 3 players, P2 empty, teams off, costumes as locked in, P4's Fox (same costume as P1's) shade 3 | P3 at once: status 0x10B, 0 stocks, `out` 1, the others unchanged, no game set; P4 later: game set, P1 left, `out` [0,0,1,2]; back on the CSS with the team switch off |
 | `teams-2v2` | team battle, team attack on, red Marios in Mario's red costume (the second shaded by the game), Fox and Falco in blue costumes | P2 out, blue plays on with P4; P4 out: game set, red (P1, P3) left |
 | `teams-2v1-gap` | P1 + P3 red, P4 green, P2 empty | P1 out (red plays on with P3), then P4: game set, P3 left |
 | `ffa-4` | 4 players | P2, then P3 and P4 on the same frame (`out` [0,1,2,2]) |

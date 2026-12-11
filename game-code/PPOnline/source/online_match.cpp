@@ -637,16 +637,18 @@ namespace OnlineMatch {
             PPOM::g_block.debug.scratch[10] |= 0x400000;   // tests: this match is a restart
         }
         // Colour clash: two or more players with the same character and costume. Each later one in
-        // port order is shaded, as Brawl's team battles shade a character's repeats and as Slippi
-        // does online. gmPlayerInitData +0x0A is the shade; the fighter's colour blend module draws
-        // it (sub colour, alpha 0x80) and sets it again after a respawn. The order is Brawl's own
-        // (measured 2026-12-11, harness/tools/nplayer_setup.py look-teams-red3 and
-        // look-rainbow-cross: in a team battle the game gives the character's 2nd, 3rd and 4th
-        // fighter 1, 2 and 3, whatever the team): 1 darker (000000), 2 grey (808080), 3 lighter
-        // (FFFFFF). From 2026-10-10 a free-for-all used Slippi's order, lighter first, which came
-        // out a washed-out pale (staging feedback). The same SESSION on both machines gives the
-        // same shades. A team battle is left to the game, which shades over anything written here.
-        static const u8 SHADES[4] = {0, 1, 2, 3};
+        // port order is shaded, as Slippi does online and as Brawl's team battles shade a
+        // character's repeats. gmPlayerInitData +0x0A is the shade; the fighter's colour blend
+        // module draws it (sub colour, alpha 0x80) and sets it again after a respawn: 1 darker
+        // (000000), 2 grey (808080), 3 lighter (FFFFFF). The order is Slippi's and Melee's, lighter
+        // first, then darker (the user's, 2026-12-11; nearly every clash is two players). Slippi
+        // gives the 2nd Melee's shade 1, which Melee draws lighter, the 3rd shade 2, darker
+        // (EXI_DeviceSlippi.cpp). P+'s team battles go darker first: the game gives a character's
+        // 2nd, 3rd and 4th fighter 1, 2 and 3, whatever the team (measured 2026-12-11,
+        // harness/tools/nplayer_setup.py look-teams-red3 and look-rainbow-cross). The same SESSION
+        // on both machines gives the same shades. A team battle is left to the game, which shades
+        // over anything written here.
+        static const u8 SHADES[4] = {0, 3, 1, 2};
         for (int i = 0; i < se.numPlayers && i < 4 && !teams; i++) {
             if (!se.players[i].present) continue;
             int n = 0;

@@ -1684,7 +1684,7 @@ def test_room_four_players(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     """Four games (or three on P1, P2 and P4): the host opens the other slots with the hand,
     the players join by code, each sees its own panel at its slot (panels in slot order on every
     screen), everyone readies, the room starts a free-for-all under the gameplay session (four:
-    P1 and P3 picked the same character and costume, P3 plays it too, shaded darker;
+    P1 and P3 picked the same character and costume, P3 plays it too, shaded lighter;
     the longest names, wide letters and kana, each fitted under its damage panel), all but P1
     walk off, and all are back on the room's CSS for the next game."""
     four = len(ports) == 4
@@ -1713,8 +1713,8 @@ def test_room_four_players(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     a.shot("03-slots-open")
 
     _all(*[lambda g=g: to_join_room(g) for g in gs[1:]])
-    # P3 takes the host's character in the same (first) costume: both keep it, and P3 gets Brawl's
-    # darker shade (online_match.cpp, the colour clash).
+    # P3 takes the host's character in the same (first) costume: both keep it, and P3 gets the
+    # lighter shade (online_match.cpp, the colour clash).
     for k, g in enumerate(gs[1:], 1):
         pick(g, right=0 if (four and k == 2) else 2 * k)
     for g in gs:
@@ -1744,7 +1744,7 @@ def test_room_four_players(backend: OnlineBackend, dolphin: Callable[..., Dolphi
     if four:
         pl = setups[0].players
         assert pl[0].character == pl[2].character and pl[0].color == pl[2].color, setups[0]
-    want = [0, 0, 1, 0] if four else [0, 0, 0, 0]
+    want = [0, 0, 3, 0] if four else [0, 0, 0, 0]
     assert all(sh["init"][:4] == want for sh in [B.read_shades(g.c.read_mem) for g in gs])
     time.sleep(8)
     for g in gs:

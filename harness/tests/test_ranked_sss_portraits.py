@@ -222,7 +222,7 @@ def test_ranked_mirror_keeps_the_costume(backend, dolphin: Callable[..., Dolphin
     """Both players lock in Marth in his first costume (board card, 2026-12-11: in a Ranked Marth
     mirror both picked the same brown blind, and the later port was given blue without being
     told). Both keep the costume they picked, as the stage select's cards show it on both machines,
-    and P2 is drawn with Brawl's darker shade (online_match.cpp, the colour clash); game 1 plays to
+    and P2 is drawn with the lighter shade (online_match.cpp, the colour clash); game 1 plays to
     its end with the same shades on both machines (online_set.play_game checks them)."""
     from test_special_modes import costume_on_css
     test = "ranked-mirror-costume"
@@ -258,4 +258,4 @@ def test_ranked_mirror_keeps_the_costume(backend, dolphin: Callable[..., Dolphin
     rep = online_set.play_game([a, b], 1)
     print("mirror:", rep["setup"], rep.get("shades"))
     assert rep["checksums"]["mismatches"] == 0, rep
-    assert all(sh["init"][:2] == [0, 1] for sh in rep["shades"]), rep["shades"]
+    assert all(sh["init"][:2] == [0, 3] for sh in rep["shades"]), rep["shades"]

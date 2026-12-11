@@ -315,7 +315,7 @@ def check_setup(r: Run, sc: Dict[str, Any]) -> List[str]:
         key = (kind, m["costume"])
         n = len(seen_costumes.setdefault(key, []))
         seen_costumes[key].append(i)
-        want_shade = [0, 1, 2, 3][n]
+        want_shade = [0, 3, 1, 2][n]
         if sc.get("look"):
             continue
         if sc["teams"]:
