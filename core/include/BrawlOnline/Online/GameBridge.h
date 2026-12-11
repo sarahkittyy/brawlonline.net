@@ -88,6 +88,16 @@ u32 SessionSize();
 // From the frame-end HLE hook (CPU thread), every game frame.
 void OnFrameEnd(const Core::CPUThreadGuard& guard);
 
+// The launcher's Music setting off ([Online] Music), on any build whose plugin this bridge found
+// (P+, its mods, vBrawl): 0 into the music's share of Brawl's Sound Balance (sndSystem +0x714,
+// which scales every song's volume), as P+'s "[P+] Music Off" patch writes it at 0x90E60F34 on
+// P+. Found through g_sndSystem, so a build that boots from its own launcher (REX, vBrawl), whose
+// game settings have no P+ patch, goes quiet too (board card 2026-12-11). The game writes the
+// share only when the save's options load or change, so the engine calls this every frame, in
+// sessions too (the sound system is outside the rollback region set: only this PC goes quiet).
+// Never while a whole-machine session runs (its memory is the same on every machine).
+void ApplyMusicOff(const Core::CPUThreadGuard& guard);
+
 // Any screen shape (docs/game-code.md): true while the game draws for the window's own shape
 // (Graphics > Aspect Ratio > Stretch to Window, told to a v12 plugin every frame). A screenshot or
 // frame dump of that picture has the window's shape. Any thread.

@@ -61,7 +61,8 @@ extern const Info<int> ONLINE_INPUT_DELAY;
 extern const Info<int> ONLINE_OFFLINE_INPUT_DELAY;
 
 // The game's music (the launcher's setting). Off applies P+'s "[P+] Music Off" patch, which
-// zeroes the music volume every frame (docs/gameplay-rollback-status.md, Phase 20).
+// zeroes the music volume every frame (docs/gameplay-rollback-status.md, Phase 20), and on any
+// build whose plugin is up the same float through g_sndSystem (GameBridge::ApplyMusicOff: REX).
 extern const Info<bool> ONLINE_MUSIC;
 
 // Potato mode (the launcher's setting): matches draw less (no shadows, no stage backgrounds), for a

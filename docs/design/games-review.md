@@ -275,7 +275,7 @@ fixed (`MachineSession.cpp:3637`), so a player who picks Match Offline loses it 
 - **Machine games never run in the recomp.**
 - **Traps:**
   - Bumping the recomp lock before `brawlonline/mods` is merged makes REX fault at the CSS (no ECID).
-  - Music off doesn't work on REX or vBrawl.
+  - Music off didn't work on REX or vBrawl. Fixed 2026-12-11 for both engines: the core's `GameBridge::ApplyMusicOff` and the recomp's `ApplyMusicOff` (brawl-online-core.md, Music off).
   - The plugin's rumble replacement never runs in the recomp.
 - **Nothing is pushed:** `emissary-mods` (6 commits over `every-game`), and the recomp's merge 34f002a.
 

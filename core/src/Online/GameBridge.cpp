@@ -3200,6 +3200,27 @@ void OnFrameEnd(const Core::CPUThreadGuard& guard)
   Service(guard, located->mailbox, located->version);
 }
 
+void ApplyMusicOff(const Core::CPUThreadGuard& guard)
+{
+  // g_sndSystem (the DOL's .sbss, every build) and the music's share of the Sound Balance in it
+  // (sndSystem::setBGMVol 0x80077064 multiplies a song's volume by it).
+  constexpr u32 G_SND_SYSTEM = 0x805A01D0;
+  constexpr u32 SND_MUSIC_SHARE = 0x714;
+  if (Config::Get(Config::ONLINE_MUSIC) || Machine::IsArmed())
+    return;
+  {
+    std::lock_guard lk(s_mutex);
+    if (!s_located)
+      return;
+  }
+  // The object is in MEM2's sound heap (0x90E60820 on P+ and REX); anything else is not it yet.
+  const u32 snd = R32(guard, G_SND_SYSTEM);
+  if (snd < 0x90000000 || snd >= 0x94000000 || (snd & 3) != 0 || !IsRam(guard, snd + SND_MUSIC_SHARE))
+    return;
+  if (R32(guard, snd + SND_MUSIC_SHARE) != 0)
+    W32(guard, 0, snd + SND_MUSIC_SHARE);
+}
+
 void Reset()
 {
   InputView::Reset();

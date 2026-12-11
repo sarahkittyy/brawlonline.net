@@ -28,6 +28,7 @@
 #include "Core/CheatCodes.h"
 #include "Core/Config/SessionSettings.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
+#include "BrawlOnline/Online/GameBridge.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/Debugger/PPCDebugInterface.h"
@@ -365,6 +366,9 @@ bool ApplyFramePatches(Core::System& system)
 
   ApplyPatches(guard, s_on_frame);
   ApplyMemoryPatches(guard, s_on_frame_memory);
+
+  // Music off on a build without P+'s patch in its game settings too (REX, vBrawl).
+  Online::GameBridge::ApplyMusicOff(guard);
 
   // Run the Gecko code handler
   Gecko::RunCodeHandler(guard);
