@@ -204,6 +204,8 @@ The results are at `[[0x805A00E0]+0x18]` (live at 0x9017F420) and are filled bef
 | decision | `+0x1378`: 1 time up, 2 win, 9 no contest |
 | players[i] | `+0x24 + i·0x2AC`: `+0` char, `+1` state, `+0xA` stocks, `+0xE` place (0-based), `+0x10` KOs, `+0x14` falls (self-destructs included), `+0x18` u16 self-destructs |
 
+**verified live (Rev 1, P+ v3.2, online, bug report #599)**: in a Time match the game keeps `players[port]` (port-indexed: the character byte matches the setup's) up to date during the match: a self-destruct showed in falls and SDs within the second, and the places by score (KOs - falls) were right at the time-up game set, before the session ended. A time-up tie that goes to sudden death leaves the places tied (the sudden death's fall is not counted there); its fighters have 1 stock each (gmGlobalModeMelee's rule byte stays time). The fighter owner data has the counts too: `+0x30` falls, `+0x38 + 4·q` the times this player KO'd port q (a replay's FTRM `owner` block; its columns add up to each port's falls minus self-destructs).
+
 **verified live (Rev 1, P+ v3.2)**: after P2 self-destructed four times, decision 2, winning player 0, P1 stocks 4 place 0, P2 stocks 0 place 1, falls 4, SDs 4 (the results screen shows FALLS 0 and SDs -4). Leaving the results needs **two A presses from every human port**: the first opens that port's stats panel, the second marks it "ready for the next battle".
 
 ### Brawlback's desync checksum (exact)

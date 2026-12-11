@@ -1528,7 +1528,8 @@ Outcome DecideOutcome(bool teams, const std::array<PortEnd, MAX_PORTS>& ports)
     bool in = false;
     s64 stocks = 0;
     double damage = 0;
-    u8 last_out = 0;  // the latest elimination of its players
+    u8 last_out = 0;     // the latest elimination of its players
+    u8 score_place = 0;  // the best of its players' (0: none)
   };
   std::array<Side, MAX_PORTS> sides{};
   std::array<int, MAX_PORTS> side_of{-1, -1, -1, -1};
@@ -1558,6 +1559,8 @@ Outcome DecideOutcome(bool teams, const std::array<PortEnd, MAX_PORTS>& ports)
       side.stocks += std::max<s32>(p.stocks, 0);
       // A damage the game cannot show (NaN, huge) ranks last.
       side.damage += (p.damage >= 0 && p.damage < 100000.0f) ? p.damage : 100000.0;
+      if (p.score_place != 0 && (side.score_place == 0 || p.score_place < side.score_place))
+        side.score_place = p.score_place;
     }
     side.last_out = std::max(side.last_out, p.out);
   }
@@ -1570,6 +1573,16 @@ Outcome DecideOutcome(bool teams, const std::array<PortEnd, MAX_PORTS>& ports)
       return a.in ? -1 : 1;
     if (a.in)
     {
+      if (a.score_place != 0 && b.score_place != 0)
+      {
+        // On the clock: the game's own place by score; a tie on it stays a tie (as on the game's
+        // results screen) unless a sudden death's stocks tell its players apart.
+        if (a.score_place != b.score_place)
+          return a.score_place < b.score_place ? -1 : 1;
+        if (a.stocks != b.stocks)
+          return a.stocks > b.stocks ? -1 : 1;
+        return 0;
+      }
       if (a.stocks != b.stocks)
         return a.stocks > b.stocks ? -1 : 1;
       if (a.damage != b.damage)

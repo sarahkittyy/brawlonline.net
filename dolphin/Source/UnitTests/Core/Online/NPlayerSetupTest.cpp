@@ -36,6 +36,13 @@ PortEnd Out(u8 order, u8 team = N)
 {
   return {true, team, 0, 0.0f, order};
 }
+// A match on the clock: no stocks (-1), the game's own place by score (1 = first).
+PortEnd OnClock(u8 score_place, float damage, u8 team = N, s32 stocks = -1)
+{
+  PortEnd p{true, team, stocks, damage, 0};
+  p.score_place = score_place;
+  return p;
+}
 }  // namespace
 
 TEST(NPlayerSetup, TwoPlayersAreAlwaysAOneVersusOne)
@@ -174,6 +181,31 @@ TEST(NPlayerSetup, TeamsLosingTeamsLowerPortPicks)
   EXPECT_EQ(o.pickers, 0b1000);
   EXPECT_EQ(o.place[1], 2);
   EXPECT_EQ(o.place[3], 3);
+}
+
+TEST(NPlayerSetup, OnTheClockTheScorePlaces)
+{
+  // Bug report #599: a time match ended P1 0%, P2 0%, P3 56.9%, P4 89% with scores -4, -1, +7,
+  // -4. The score places, not the damage: P1 and P4 share third (the damage does not break the
+  // tie), and the lower port of them picks.
+  Outcome o = DecideOutcome(false, {OnClock(3, 0), OnClock(2, 0), OnClock(1, 56.9f), OnClock(3, 89.0f)});
+  EXPECT_EQ(o.winner, 2);
+  EXPECT_EQ(o.place[0], 3);
+  EXPECT_EQ(o.place[1], 2);
+  EXPECT_EQ(o.place[2], 1);
+  EXPECT_EQ(o.place[3], 3);
+  EXPECT_EQ(o.pickers, 0b0001);
+  // A tie on score that went to sudden death: its players' stocks tell them apart (the places
+  // stay tied); the third player's lower score still ranks it last.
+  o = DecideOutcome(false, {OnClock(1, 300, N, 1), OnClock(1, 310, N, 0), OnClock(3, 0), {}});
+  EXPECT_EQ(o.winner, 0);
+  EXPECT_EQ(o.place[1], 2);
+  EXPECT_EQ(o.place[2], 3);
+  // Teams: a team's best player's place.
+  o = DecideOutcome(true, {OnClock(2, 0, R), OnClock(1, 120, B), OnClock(3, 0, R), OnClock(4, 0, B)});
+  EXPECT_EQ(o.winner, 1);
+  EXPECT_EQ(o.place[0], 2);
+  EXPECT_EQ(o.place[3], 1);
 }
 
 TEST(NPlayerSetup, HostileEndStateStaysInRange)

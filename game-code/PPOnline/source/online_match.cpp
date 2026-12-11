@@ -857,6 +857,30 @@ namespace OnlineMatch {
     // damage and the players out of the game are applied between the two, on the same frame on
     // every machine, before anything can be rolled back.
     static const u32 RESTORE_FRAME = 100;
+    static const u32 STATUS_OUT = 0x10B;
+
+    // A match on the clock (bug report #599): the rule of the match's setup (gmGlobalModeMelee
+    // +0x09, its top 3 bits: 0 time, 1 stock, 2 coin) is not stock. Its fighters have no stocks
+    // (the count is -1) and come back after every fall, so a player who leaves cannot be put on
+    // a last stock.
+    static bool clockMatch()
+    {
+        u8* mm = gg(0x08);
+        return mm && (mm[0x09] >> 5) != 1;
+    }
+
+    // A fighter's status kind (Fighter +0x60 its accesser, +0xD8 the module enumeration, +0x70 the
+    // status module, +0x34 the kind; as Dolphin's ReadFighterFields), or -1.
+    static s32 fighterStatus(u32 fighter)
+    {
+        if (!isPtr(fighter)) return -1;
+        u32 acc = *(u32*)(fighter + 0x60);
+        if (!isPtr(acc)) return -1;
+        u32 en = *(u32*)(acc + 0xD8);
+        if (!isPtr(en)) return -1;
+        u32 st = *(u32*)(en + 0x70);
+        return isPtr(st) ? *(s32*)(st + 0x34) : -1;
+    }
 
     // Every frame of an online match (also resimulated ones), at the start of the frame
     // (gfPadSystem::updateSystem, before the frame's game code), from the rolled-back state only,
@@ -868,6 +892,9 @@ namespace OnlineMatch {
     //    a fighter out of stocks stays in (setDead alone left it standing on the stage). Its HUD
     //    panel breaks as on any elimination; the game ends by itself once one player or team is
     //    left (Brawl's own game set).
+    //    In a match on the clock (time, coin) the fighter is put in status 0x10B and kept there
+    //    (no setDead: nothing is counted, and the game would bring it back as after any fall);
+    //    its score stays what it was, and the others play on to the time limit.
     //  - SESSION's `out`: the order in which the ports ran out of stocks (Dolphin's placings).
     // s_seen: ports seen with stocks in this match, so that what an earlier match left in the
     // fighter tables before this one builds its own is never read as "out".
@@ -895,6 +922,8 @@ namespace OnlineMatch {
         // damage back.
         const u32 frame = *(u32*)GAME_FRAME;
         const bool restoreNow = s_restore && g_onlineCss && g_onlineMatchGame && frame >= RESTORE_FRAME;
+        const bool clock = clockMatch();
+        u32 clockSeen = 0;
         for (u32 k = 0; k < n; k++) {
             u8* e = (u8*)(entries + k * 0x244);
             u32 p = *(u32*)(e + 0x58);
@@ -903,6 +932,25 @@ namespace OnlineMatch {
             if (p > 3 || !isPtr(data)) continue;
             s32* stocks = (s32*)(data + 0x34);
             const PPOM::SessionPlayer& rp = se.players[p];
+            if (clock) {
+                // Only this match's entries: an entry an earlier match freed (id -1) keeps its
+                // player number and its stale pointers; the first entry for a port is its own
+                // (as Dolphin's ReadFighterFields).
+                if (*(s32*)(e + 0x04) == -1 || ((clockSeen >> p) & 1)) continue;
+                clockSeen |= 1u << p;
+                if ((int)p >= se.numPlayers || !rp.present) continue;
+                u32 fighter = *(u32*)(e + 0x34 + 8 * (e[0x0A] & 3));
+                bool quit = (se.quitPorts >> p) & 1;
+                bool tested = (test >> p) & 1;
+                if (!(se.gone[p] || quit || tested) || !isPtr(fighter)) continue;
+                if (tested && !testKoOnly) se.gone[p] = 1;
+                if (se.gone[p] || quit) se.play.leftWithStocks |= (u8)(1u << p);
+                if (fighterStatus(fighter) != (s32)STATUS_OUT) ((SetOutFn)SET_OUT)(fighter);
+                u32 nana = *(u32*)(e + 0x3C);
+                if (*(u32*)(e + 0x5C) == 0x10 && isPtr(nana) && fighterStatus(nana) != (s32)STATUS_OUT)
+                    ((SetOutFn)SET_OUT)(nana);
+                continue;
+            }
             const bool restored = restoreNow && (int)p < se.numPlayers && rp.present;
             if (restored && frame == RESTORE_FRAME && rp.restoreStocks > 0 && *stocks > 0) {
                 typedef void (*SetDamageFn)(u32 owner, float damage, int log);
@@ -942,21 +990,26 @@ namespace OnlineMatch {
     }
 
     // How many players (free-for-all) or teams (team battle) are still in the match once the
-    // ports in `leaving` are out: fighters with stocks whose port has not dropped or quit. From
-    // the rolled-back state only.
+    // ports in `leaving` are out: fighters with stocks whose port has not dropped or quit (in a
+    // match on the clock, which has no stocks, every fighter of the match's players). From the
+    // rolled-back state only.
     static int sidesLeftWithout(u32 leaving)
     {
         const PPOM::Session& se = PPOM::g_block.session;
         u32 entries = *(u32*)FT_ENTRIES;
         u32 n = *(u32*)(FT_ENTRIES + 4);
         if (!isPtr(entries) || n > 9) return 0;
+        const bool clock = clockMatch();
         u32 sides = 0;
         for (u32 k = 0; k < n; k++) {
             u8* e = (u8*)(entries + k * 0x244);
             u32 p = *(u32*)(e + 0x58);
             u32 owner = *(u32*)(e + 0x28);
             u32 data = isPtr(owner) ? *(u32*)owner : 0;
-            if (p > 3 || !isPtr(data) || *(s32*)(data + 0x34) <= 0) continue;
+            if (p > 3 || !isPtr(data)) continue;
+            if (clock ? *(s32*)(e + 0x04) == -1 || (int)p >= se.numPlayers || !se.players[p].present
+                      : *(s32*)(data + 0x34) <= 0)
+                continue;
             if (se.gone[p] || (((se.quitPorts | leaving) >> p) & 1)) continue;
             u8 team = se.players[p].team;
             sides |= se.teams && team < PPOM::TEAM_COUNT ? 0x10u << team : 1u << p;
@@ -1274,8 +1327,12 @@ namespace OnlineMatch {
             // match cannot start again, and the runback is this player's own quit.
             bool allIn = se.quitPorts == 0;
             for (int p = 0; p < PPOM::SESSION_PLAYERS; p++) allIn = allIn && !(se.players[p].present && se.gone[p]);
-            if (!allIn || !pauserRunback(op)) {
-                if (sidesLeftWithout(bit) <= 1) se.quitStays |= bit;
+            // A match on the clock has no game set before its time is up, so a quit that leaves
+            // one player or team in ends the match for everyone, as a quit of two players does
+            // (bug report #599: everyone had quit and the game ran its 5 minutes).
+            const bool lastSide = sidesLeftWithout(bit) <= 1;
+            if ((!allIn || !pauserRunback(op)) && !(lastSide && clockMatch())) {
+                if (lastSide) se.quitStays |= bit;
                 se.quitPorts |= bit;
                 s_matchQuitPorts = se.quitPorts;
                 playQuitSound(result);

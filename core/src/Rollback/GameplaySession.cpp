@@ -5044,6 +5044,36 @@ void CountWins(const GameResult& r)
 // the loser picks (both after a draw). 3-4 players: Online::GameSetup::DecideOutcome. A player who
 // left the match (its gone flag, or its pause-screen quit: both the same on every peer) is not
 // placed.
+// A match on the clock (time, coin; bug report #599): each port's place by the game's own score,
+// 1 = first, from Brawl's gmResultInfo ([GameGlobal +0x18], players[port] at +0x24 + port *
+// 0x2AC: +0 the character, +0xE the place from 0), which the game keeps up to date during the
+// match (as on its results screen: KOs - falls in time, coins in coin). All 0 in a stock match
+// (gmGlobalModeMelee +0x09, its top 3 bits: 0 time, 1 stock, 2 coin), or for a port whose entry
+// is not that port's fighter (its character is not the setup's). A sudden death after a tie
+// leaves the places tied; its fighters have stocks, which tell them apart.
+static std::array<u8, MAX_LOBBY_PLAYERS> ReadScorePlaces(const Guest& g)
+{
+  std::array<u8, MAX_LOBBY_PLAYERS> place{};
+  const auto gg = g.Ptr32(Addr::GAME_GLOBAL_PTR);
+  const auto mm = gg ? g.Ptr32(*gg + Addr::GG_MODE_MELEE) : std::nullopt;
+  const u8* m = mm ? g.Ptr(*mm, Addr::MODE_MELEE_SIZE) : nullptr;
+  if (!m || (m[0x09] >> 5) == 1)
+    return place;
+  constexpr u32 RESULT_PLAYERS = 0x24, RESULT_PLAYER_SIZE = 0x2AC, RESULT_PLACE = 0x0E;
+  const auto info = g.Ptr32(*gg + 0x18);
+  const u8* r = info ? g.Ptr(*info, RESULT_PLAYERS + 4 * RESULT_PLAYER_SIZE) : nullptr;
+  if (!r)
+    return place;
+  for (int port = 0; port < 4 && port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    const u8* pr = r + RESULT_PLAYERS + port * RESULT_PLAYER_SIZE;
+    const u8 setup_char = m[0x98 + port * 0x5C];
+    if (pr[0] == setup_char && pr[RESULT_PLACE] < 4)
+      place[port] = static_cast<u8>(pr[RESULT_PLACE] + 1);
+  }
+  return place;
+}
+
 GameResult ReadGameResult(Core::System& system)
 {
   const Guest g = GuestOf(system);
@@ -5055,6 +5085,7 @@ GameResult ReadGameResult(Core::System& system)
   r.frames = s.end_game_frame;
   const auto f = ReadFighterFields(g);
   const auto teams = MatchTeams(g);
+  const auto score_place = ReadScorePlaces(g);
   const u32 session = Online::GameBridge::SessionAddress();
   std::array<Online::GameSetup::PortEnd, Online::GameSetup::MAX_PORTS> ends{};
   bool team_battle = false;
@@ -5080,6 +5111,7 @@ GameResult ReadGameResult(Core::System& system)
     e.team = teams[port];
     e.stocks = r.stocks[port];
     e.damage = r.damage[port];
+    e.score_place = score_place[port];
     if (const u8* out = session ? g.Ptr(session + Online::GameBridge::SESSION_PLAYERS_OFF +
                                             port * Online::GameBridge::SESSION_PLAYER_SIZE +
                                             Online::GameBridge::SESSION_PLAYER_OUT,
@@ -5099,9 +5131,13 @@ GameResult ReadGameResult(Core::System& system)
     const int b = 31 - std::countl_zero(s.match_ports);
     const s32 sa = r.stocks[a], sb = r.stocks[b];
     const float da = r.damage[a], db = r.damage[b];
-    // Both out of stocks (a double KO where the game has no sudden death): a draw, whatever the
-    // damage the fighters were left with.
-    r.winner = static_cast<u8>(sa != sb       ? (sa > sb ? a : b) :
+    const u8 pa = score_place[a], pb = score_place[b];
+    // On the clock the score first (bug report #599: the fighters have no stocks, -1, and the
+    // less damaged player won). Both out of stocks (a double KO where the game has no sudden
+    // death; both -1 in a tie on the clock): a draw, whatever the damage the fighters were left
+    // with.
+    r.winner = static_cast<u8>(pa && pb && pa != pb ? (pa < pb ? a : b) :
+                               sa != sb       ? (sa > sb ? a : b) :
                                sa <= 0        ? 0xFE :
                                da != db       ? (da < db ? a : b) :
                                                 0xFE);

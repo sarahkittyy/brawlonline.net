@@ -2285,6 +2285,125 @@ def test_room_player_quits_with_lras(backend: OnlineBackend, dolphin: Callable[.
         assert by_port[0]["place"] == 2, m
 
 
+def _time_room(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str, test: str,
+               minutes: int) -> tuple[list[Game], list[Any]]:
+    """Three players in a free-for-all room on a Time ruleset (`minutes`, items off), its game
+    running: the games (P1-P3 in port order) and their users."""
+    import secrets
+    users = [backend.create_user(n, f"T{test[-1].upper()}{'ABC'[k]}{'XYZ'[k]}", email=f"{n}-{secrets.token_hex(4)}@example.test")
+             for k, n in enumerate([f"{test[-5:]}a", f"{test[-5:]}b", f"{test[-5:]}c"])]
+    gs = [_boot(dolphin, f"{test}-{x}", backend, u, gpu_backend, test, "gameplay", artifacts=ART)
+          for x, u in zip("abc", users)]
+    a = gs[0]
+    _all(*[g.to_main_menu for g in gs])
+    _all(*[g.to_online_page for g in gs])
+    ruleset = {"format": 1, "name": f"Time {minutes}", "stageChoice": "random",
+               "rules": {"style": "time", "timeMinutes": minutes, "stocks": 3, "itemFrequency": 0}}
+    rs = backend._http("POST", "/v1/rulesets", {"ruleset": ruleset}, token=users[0].session_token)["code"]
+    rid = write_create(a, ruleset=rs)
+    assert launcher_answer(a, rid)["result"] == "accepted"
+    _wait(lambda: a.scene() == CSS, 60, "A on the room's CSS")
+    code = until_view(a, lambda v: v["flags"] & ppom.RF_IN, "A in its room", timeout=60)["code"]
+    pick(a)
+    hand_to(a, PANEL_X[2], -10.0)
+    a.steps("tap A 8", "wait 30")
+    until_view(a, lambda v: v["slots"][2]["bits"] & ppom.SLOT_OPEN, "slot 3 open")
+    hand_to(a, -23.0, 10.5)
+    _all(*[lambda g=g: to_join_room(g) for g in gs[1:]])
+    for k, g in enumerate(gs[1:], 1):
+        pick(g, right=2 * k)
+        type_room_code(g, code)
+        until_view(g, lambda v: v["flags"] & ppom.RF_IN, f"player {k + 1} in the room")
+    until_view(a, lambda v: all(v["slots"][p]["bits"] & ppom.SLOT_TAKEN for p in range(3)), "all players")
+    for g in gs:
+        g.steps("wait 60", "tap START 8", "wait 10")
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] in ("running", "error", "ended") for g in gs),
+                    240, "the room's game running on all")
+    st = [online_set.gstatus(g.c) for g in gs]
+    assert all(s["phase"] == "running" for s in st), [(s["phase"], s.get("error")) for s in st]
+    assert [room_view(g)["local_port"] for g in gs] == [0, 1, 2]
+    assert B.read_match_setup(a.c.read_mem).players[0].stocks == -1   # a match on the clock
+    return gs, users
+
+
+def _fighter_out(g: Game, port: int) -> tuple[int, int]:
+    """A port's fighter: (status kind, falls), the falls from its owner data (+0x30)."""
+    entries = _u32(g, 0x80624780)
+    for k in range(4):
+        e = entries + k * 0x244
+        if _u32(g, e + 0x58) == port:
+            f = _u32(g, e + 0x34 + 8 * (g.c.read_mem(e + 0x0A, 1)[0] & 3))
+            status = _u32(g, _u32(g, _u32(g, _u32(g, f + 0x60) + 0xD8) + 0x70) + 0x34) if f else -1
+            return status, _u32(g, _u32(g, _u32(g, e + 0x28)) + 0x30)
+    raise AssertionError(f"no fighter for port {port}")
+
+
+def test_room_time_places_by_score(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                   gpu_backend: str) -> None:
+    """A free-for-all of three on the clock (Time, 1 minute; bug report #599): P1 walks off once, P2
+    three times, P3 never, and all three end on 0%. The places are the game's own, by score (P3,
+    P1, P2), where the stocks (-1 for everyone) and the damage used to place all three first."""
+    from ppharness import flows as F
+    gs, users = _time_room(backend, dolphin, gpu_backend, "timeplaces", 1)
+    setup = B.read_match_setup(gs[0].c.read_mem)
+    falls = {0: 1, 1: 3}
+
+    def walk_off(k: int) -> None:
+        F.fight([F.Seat(gs[k].c, k, 0, gs[k].name)], 60 * 40, mode="selfdestruct", seed=k,
+                stage_kind=setup.stage_kind, stop=lambda: _fighter_out(gs[k], k)[1] >= falls[k])
+
+    _all(*[lambda k=k: walk_off(k) for k in falls])
+    assert [_fighter_out(gs[0], p)[1] for p in range(3)] == [1, 3, 0]
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] != "running" for g in gs), 120, "time up")
+    assert all(online_set.gstatus(g.c)["end_reason"] == "game set" for g in gs)
+    _wait(lambda: all(g.scene() == CSS for g in gs), 180, "all back on the room's CSS")
+    _wait(lambda: all((lambda r: r["reports_sent"] == 1 and r["pending_jobs"] == 0)(g.c.online_status()["ranked"])
+                      for g in gs), 60, "the reports sent")
+    m = backend._http("GET", "/v1/me/matches?mode=rooms", token=users[0].session_token)["matches"][0]
+    places = {p["port"] - 1: p.get("place") for p in m["players"]}
+    print("history:", places)
+    assert places == {0: 2, 1: 3, 2: 1}, m
+
+
+def test_room_time_quit(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """A free-for-all of three on the clock (Time; bug report #599): P2 quits with L+R+A+START.
+    Its fighter leaves the stage for good (status 0x10B, no fall counted: on the clock a fighter
+    comes back after every fall) and P1 and P3 play on. Then P3 quits, which would leave P1 alone:
+    no game set comes before the time is up, so that quit ends the match for everyone, as a quit
+    of two players does. Before, neither quit took the fighter out (the code looked only at
+    fighters with stocks) and the game ran to its time limit."""
+    from ppharness.client import PadInput
+    gs, _ = _time_room(backend, dolphin, gpu_backend, "timequit", 3)
+    time.sleep(4)
+    walk = [PadInput(main=(40, 128), hold=7), PadInput(main=(216, 128), hold=7)]
+    p1, p2, p3 = gs
+    for g in (p1, p3):
+        g.c.pad_script(0, walk * 60)
+    p2.steps("hold START 90", "wait 20", "hold L+R+A+START 20")
+    _wait(lambda: online_set.scene(p2.c) == CSS, 30, "the quitter back on the room's CSS")
+    assert online_set.gstatus(p2.c)["end_reason"] == "quit left"
+    frames = [online_set.gstatus(g.c)["current_frame"] for g in (p1, p3)]
+    seen = []
+    for _ in range(6):
+        time.sleep(1)
+        seen.append([_fighter_out(g, 1) for g in (p1, p3)])
+    print("P2's fighter on P1 and P3 (status, falls):", seen)
+    assert all(x == (0x10B, 0) for row in seen for x in row), seen
+    st = [online_set.gstatus(g.c) for g in (p1, p3)]
+    assert all(s["phase"] == "running" for s in st), st
+    assert all(s["current_frame"] > f + 300 for s, f in zip(st, frames)), (frames, st)
+    p1.shot("01-playing-on-without-P2")
+    p1.c.pad_script(0, walk * 60)
+    p3.steps("hold START 90", "wait 20", "hold L+R+A+START 20")
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] != "running" for g in (p1, p3)), 60,
+                    "the match ended by the last quit")
+    ends = [online_set.gstatus(g.c) for g in (p1, p3)]
+    print("the last quit:", [(s["end_reason"], s["current_frame"]) for s in ends])
+    assert [s["end_reason"] for s in ends] == ["quit", "quit"], ends
+    assert ends[0]["current_frame"] < 60 * 60 * 2, ends
+    _wait(lambda: all(g.scene() == CSS for g in gs), 180, "all back on the room's CSS")
+
+
 # The plugin's own statics, from the link map beside the plugin under test (PPOnlineMain.map):
 # the plugin module (REL 20560) and its .bss as the OS module list has it once linked.
 def _plugin_bss_symbol(g: Game, name: str) -> int:
