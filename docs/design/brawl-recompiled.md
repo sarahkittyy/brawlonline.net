@@ -1469,3 +1469,42 @@ none with the fix (two runs). `AURORA_GX_THREAD=0`, `AURORA_GX_SYNC_EVERY=1` and
 missed it, and measuring only the grass face's rectangle showed the two levels. `BRAWL_PAD_SCRIPT` SHOTs at fixed game
 frames gave which frames were dark (they differ from run to run), and `AURORA_DRAW_DUMP` showed no pipeline, texture
 or draw-count difference between dark and light frames. The A/B switches above then narrowed it to the draw worker.
+
+## 53. The older CPUs' engine desynced every online game (bug report #617, 2026-12-11)
+
+**Symptom:** a player on an i7-3770 (Ivy Bridge: AVX, no AVX2 or FMA, so the loader starts `engine_usa_v2.dll`) played
+EmissaryRecomp v0.7.19 for the first time and desynced two Ranked sets in a row against two different opponents, each
+game within 10-50 seconds, until both sets were cancelled and the 12-hour Ranked cooldown came. The same PC's Dolphin
+sessions that day had none. Every desync log looked the same: the random-number parts equal, the fighters' part
+different, and the fighter lines off in the last float bit (`x 0.59` against `0.5899999`, `y -9.64217` against
+`-9.642168`). That is a float result, not a random draw (unlike §41's "6 draws ahead").
+
+**Cause:** in the v2 build (`-march=x86-64-v2`) there is no FMA instruction, so every fused multiply-add (the
+translated code's `std::fma`, the paired ops' per-lane `std::fmaf`, the JIT's helpers, `__builtin_elementwise_fma` in
+the natives) is a call to `fma`/`fmaf`, which `engine_usa_v2.dll` imported from the UCRT (`api-ms-win-crt-math`);
+`engine_usa.dll` imports neither. ucrtbase's `fma` and `fmaf` test a flag (ucrtbase+0x1007D0 on Windows 11 22631) and
+run `vfmadd213sd/ss` when the processor has FMA3; without it they run a software path that is not fused. With the flag
+cleared on this PC, 2.6 M of 50 M random `fmaf` and 3.1 M of 50 M `fma` results were 1 ulp off the instruction's. So
+the v2 engine matched everyone on any PC with FMA (every test PC, and the replay corpus passed on it), and drifted
+from everyone on the PCs it exists for. `_set_FMA3_enable(0)` does not reach that path; the flag does.
+
+**Proof:** v0.7.19's release with the OldCPU zip's engine (`BRAWL_ENGINE_V2=1`): corpus replays 001-004 pass on
+both engines as shipped; with ucrtbase's flag cleared in the running v2 process (WriteProcessMemory after start),
+001 desynced at frame 420 and 004 at frame 882.
+
+**Fix:** recomp cbb9bcd (`brawlonline/windows-build`) `runtime/src/host_fma.cpp`: the engine defines `fma` and `fmaf` itself
+when built for x86-64 without FMA, so its calls never reach the UCRT. Both give the instruction's bits: one rounding
+of the exact sum in MXCSR's rounding mode, DAZ flushing subnormal inputs and FTZ flushing a result that is tiny after
+rounding (as the instruction does: one that rounds up to the smallest normal stays). `fmaf`: the float product is
+exact in double, the double sum rounded to odd (2Sum) then converted; in a directed mode the double sum converts
+directly. `fma`: when the factors' significant bits fit 53 (and the product is normal) `x*y + z`; else the exact
+106-bit product and z added in 128-bit integers and rounded once. 480 M cases (four rounding modes, with and without
+FTZ/DAZ; random bits, game-like values, subnormals, specials, cancellations, sums at the rounding point, float ties)
+equal `vfmadd` bit for bit; `mkw_host_fma_tests` keeps a smaller run (skipped on a CPU without FMA). It is also
+faster than the UCRT's software path: `fmaf` 5.4 against 44.9 ns, `fma` 5.5-12.3 against 17.9-51.6 ns a call. A v2 engine built with it imports no
+`fma`/`fmaf` and played 001-004 in sync to the end with ucrtbase's flag cleared. Unreleased at writing: players on
+such CPUs keep desyncing until the next EmissaryRecomp release.
+
+**How to test an older CPU's engine on a PC with FMA:** `BRAWL_ENGINE_V2=1` starts `engine_usa_v2.dll`, but on such a
+PC its C-library calls still reach the instruction; clear ucrtbase's FMA3 flag in the process too (find its offset by
+disassembling ucrtbase's `fma` export: the `cmp` against a dword before the `vfmadd213sd`).
