@@ -134,6 +134,23 @@ pub struct Config {
     #[arg(long, env = "MM_RANKED_PING_LIMIT_MAX_MS", default_value_t = 150.0)]
     pub ranked_ping_limit_max_ms: f64,
 
+    /// Ranked, "the best they'll get": a player who has searched this many seconds may take an
+    /// opponent above the ping limit (whatever that one's wait) ...
+    #[arg(long, env = "MM_RANKED_BOOST_WAIT_SECS", default_value_t = 30)]
+    pub ranked_boost_wait_secs: u64,
+
+    /// ... up to this many ms (at or under MM_RANKED_PING_LIMIT_MAX_MS: off) ...
+    #[arg(long, env = "MM_RANKED_BOOST_MAX_MS", default_value_t = 200.0)]
+    pub ranked_boost_max_ms: f64,
+
+    /// ... when fewer than this many searchers closer than that opponent are expected ...
+    #[arg(long, env = "MM_RANKED_BOOST_CLOSER", default_value_t = 0.5)]
+    pub ranked_boost_closer: f64,
+
+    /// ... in the next this many seconds, at the last hour's rate of Ranked searches of the game.
+    #[arg(long, env = "MM_RANKED_BOOST_LOOKAHEAD_SECS", default_value_t = 60)]
+    pub ranked_boost_lookahead_secs: u64,
+
     /// Two players who just played each other are paired again only once both have waited this
     /// many seconds.
     #[arg(long, env = "MM_REMATCH_HOLD_SECS", default_value_t = 60)]
@@ -218,6 +235,10 @@ impl Config {
             ping_limit_interval: Duration::from_secs(self.ping_limit_step_secs),
             ping_limit_max: self.ping_limit_max_ms.max(0.0),
             ranked_ping_limit_max: self.ranked_ping_limit_max_ms.max(0.0),
+            ranked_boost_wait: Duration::from_secs(self.ranked_boost_wait_secs),
+            ranked_boost_max: self.ranked_boost_max_ms.max(0.0),
+            ranked_boost_closer: self.ranked_boost_closer.max(0.0),
+            ranked_boost_lookahead: Duration::from_secs(self.ranked_boost_lookahead_secs),
             rematch_hold: Duration::from_secs(self.rematch_hold_secs),
             rematch_repeat_hold: Duration::from_secs(self.rematch_repeat_hold_secs),
             max_conns_per_ip: self.max_conns_per_ip.max(1),
@@ -267,6 +288,10 @@ impl Config {
             ping_limit_step_secs: 20,
             ping_limit_max_ms: 200.0,
             ranked_ping_limit_max_ms: 150.0,
+            ranked_boost_wait_secs: 30,
+            ranked_boost_max_ms: 200.0,
+            ranked_boost_closer: 0.5,
+            ranked_boost_lookahead_secs: 60,
             rematch_hold_secs: 60,
             rematch_repeat_hold_secs: 300,
             max_peers: 64,

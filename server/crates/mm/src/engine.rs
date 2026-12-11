@@ -64,7 +64,9 @@
 //! shorter-waiting of the two has waited, up to `ping_limit_max` however long either waits, or
 //! `ranked_ping_limit_max` in Ranked (100 ms, +20 every 20 s, 200 at most in Unranked and 150 in
 //! Ranked: a 140 ms pair waits until both have searched 40 s, a 150 ms one 60 s and a 200 ms
-//! Unranked one 100 s, for someone closer, and a pair above the cap is never made; 2026-10-29,
+//! Unranked one 100 s, for someone closer, and a pair above the cap is never made, but for Ranked's
+//! "best they'll get" ([`Engine::best_they_will_get`], 2026-12-10: a player who has searched 30 s
+//! and is unlikely to see anyone closer in the next minute takes an opponent up to 200 ms); 2026-10-29,
 //! after a 182 ms Ranked set between Alberta and Tokyo: Ranked's cap lowered to 150 and widened
 //! more slowly, Unranked's kept higher; +20 every 10 s and 200 for both from
 //! 2026-10-27). The shorter wait, so
@@ -114,7 +116,7 @@
 //! (UWU#684 and RASH#34: 12 failed matches in 6 minutes). Prod 2026-11-10..17: 165 matches of a
 //! pair within 30 min of its third failed connect in a row, 162 of them failed again.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr, SocketAddrV6};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -240,6 +242,16 @@ pub struct EngineConfig {
     pub ping_limit_max: f64,
     /// ... and this in Ranked.
     pub ranked_ping_limit_max: f64,
+    /// Ranked, "the best they'll get" ([`Engine::best_they_will_get`]): a player who has searched this
+    /// long may take an opponent above the ping limit, whatever that one's wait ...
+    pub ranked_boost_wait: Duration,
+    /// ... at up to this ping (at or under `ranked_ping_limit_max`: off) ...
+    pub ranked_boost_max: f64,
+    /// ... when fewer than this many searchers closer than that opponent are expected ...
+    pub ranked_boost_closer: f64,
+    /// ... in the next this long, at the rate of the game's Ranked searches of the last
+    /// [`BOOST_HISTORY`].
+    pub ranked_boost_lookahead: Duration,
     /// Two players who just played each other are paired again only once both have waited this
     /// long ...
     pub rematch_hold: Duration,
@@ -307,6 +319,10 @@ impl Default for EngineConfig {
             ping_limit_interval: Duration::from_secs(20),
             ping_limit_max: 200.0,
             ranked_ping_limit_max: 150.0,
+            ranked_boost_wait: Duration::from_secs(30),
+            ranked_boost_max: 200.0,
+            ranked_boost_closer: 0.5,
+            ranked_boost_lookahead: Duration::from_secs(60),
             rematch_hold: Duration::from_secs(60),
             rematch_repeat_hold: Duration::from_secs(300),
             rematch_memory: Duration::from_secs(30 * 60),
@@ -822,6 +838,10 @@ pub struct Engine {
     twos_avoid: HashMap<(Uuid, Uuid), Instant>,
     /// Ranked: pairs of players (sorted uids) whose set ended in its ping check, and when.
     ranked_avoid: HashMap<(Uuid, Uuid), Instant>,
+    /// Ranked: the searches of the last [`BOOST_HISTORY`], oldest first, and when the first search
+    /// since mm started came ([`Engine::best_they_will_get`]).
+    ranked_arrivals: VecDeque<RankedArrival>,
+    ranked_arrivals_from: Option<Instant>,
     /// Unranked and Ranked: pairs of players (sorted uids) whose connect failed
     /// `max_connect_failures` times in a row, and when the last one failed.
     unconnectable: HashMap<(Uuid, Uuid), Instant>,
@@ -974,6 +994,33 @@ struct Reserved {
 /// without a word within this, a search cancelled at once; the hold itself stays a preference (both searching,
 /// they pair with each other first) until [`SEARCH_PAIR_HOLD`]. mm sees nothing of a partner between games (a
 /// launcher starting one): nobody is held up then.
+/// Ranked, "the best they'll get": the searches whose rate tells how many closer opponents a player may
+/// still expect are those of the last hour ...
+const BOOST_HISTORY: Duration = Duration::from_secs(3600);
+/// ... and the rule waits until mm has seen this long of them (after a start every rate would be 0).
+const BOOST_MIN_HISTORY: Duration = Duration::from_secs(600);
+
+/// A Ranked pair made above the ping limit by [`Engine::best_they_will_get`]: its estimated ping and
+/// how many closer searches the waiter could expect meanwhile.
+#[derive(Debug, Clone, Copy)]
+struct Boost {
+    ping: f64,
+    closer: f64,
+}
+
+/// How good a queue pair is, lower first ([`Engine::next_queue_pair`]).
+type PairScore = (f64, f64);
+
+/// A Ranked search as it came, for [`Engine::best_they_will_get`]: when, whose, from where, and the
+/// games it searched (its own and its `also`).
+#[derive(Debug, Clone)]
+struct RankedArrival {
+    at: Instant,
+    uid: Uuid,
+    loc: Option<Loc>,
+    games: Vec<String>,
+}
+
 const HOLD_ALIVE: Duration = Duration::from_secs(5);
 
 /// How long after a pair is made (or its partner's game came online, the later) a partner whose game runs but has
@@ -1085,6 +1132,8 @@ impl Engine {
             twos: Vec::new(),
             twos_avoid: HashMap::new(),
             ranked_avoid: HashMap::new(),
+            ranked_arrivals: VecDeque::new(),
+            ranked_arrivals_from: None,
             unconnectable: HashMap::new(),
             reserved: HashMap::new(),
             twos_matches: HashMap::new(),
@@ -2595,6 +2644,8 @@ impl Engine {
                 _ => None,
             });
             tracing::info!(conn, %code, %region, ?loc, ?rating, queued = self.ranked.len() + 1, "ranked ticket waiting");
+            let games = std::iter::once(p.client.game.clone()).chain(p.also.iter().map(|(id, _)| id.clone())).collect();
+            self.record_ranked_arrival(now, uid, loc, games);
             // After `ranked_ping_declined`, which needs the last opponent a quick CANCEL forgets.
             self.forget_failed_opponent(now, uid);
             self.ranked.push(conn);
@@ -2951,9 +3002,16 @@ impl Engine {
     /// Pairs the tickets of a queue (Unranked or Ranked) until no pair is possible.
     fn pair_queue(&mut self, mode: Mode, now: Instant, wall: DateTime<Utc>, out: &mut Vec<Output>) {
         self.end_impossible_holds(mode, now);
-        while let Some((a, b, failures, game)) = self.next_queue_pair(mode, now) {
+        while let Some((a, b, failures, game, boost)) = self.next_queue_pair(mode, now) {
             let (ua, ub, both_in) = match (self.conns.get(&a), self.conns.get(&b)) {
                 (Some(Conn { state: State::Waiting(x), .. }), Some(Conn { state: State::Waiting(y), .. })) => {
+                    if let Some(b) = boost {
+                        let (waiter, other) = if x.since <= y.since { (x, y) } else { (y, x) };
+                        tracing::info!(waiter = %waiter.code, other = %other.code, %game, ping_ms = b.ping.round(),
+                            waited_s = now.saturating_duration_since(waiter.since).as_secs(),
+                            closer_expected = format!("{:.2}", b.closer),
+                            "ranked pair above the ping limit: the best the waiter is likely to get");
+                    }
                     (x.user.uid, y.user.uid, x.game == game && y.game == game)
                 }
                 _ => break,
@@ -3124,16 +3182,16 @@ impl Engine {
         let shorter = waited(wa).min(waited(wb));
         let left = until.saturating_duration_since(now);
         let ping = wa.loc.zip(wb.loc).map(|(la, lb)| estimate_rtt_ms(la, lb));
-        let max_ping = if ranked { self.cfg.ranked_ping_limit_max } else { self.cfg.ping_limit_max };
+        let max_ping = if ranked { self.ranked_ping_max() } else { self.cfg.ping_limit_max };
         let rematch = self.rematch_hold(now, wa.user.uid, wb.user.uid);
         if ping.is_some_and(|p| p > max_ping) || rematch.saturating_sub(shorter) > left {
             return HoldCheck::Never;
         }
         let widened = |w: &Waiting| waited(w) >= self.cfg.region_widen;
-        if (wa.region != wb.region && !widened(wa) && !widened(wb))
-            || ping.is_some_and(|p| p > self.ping_limit(ranked, shorter))
-            || shorter < rematch
-        {
+        let over_limit = ping.is_some_and(|p| {
+            p > self.ping_limit(ranked, shorter) && !(ranked && self.best_they_will_get(now, &wa.game, wa, wb, p).is_some())
+        });
+        if (wa.region != wb.region && !widened(wa) && !widened(wb)) || over_limit || shorter < rematch {
             return HoldCheck::Wait;
         }
         HoldCheck::Pair
@@ -3247,6 +3305,57 @@ impl Engine {
         (self.cfg.ping_limit + self.cfg.ping_limit_step * steps(waited, self.cfg.ping_limit_interval)).min(max)
     }
 
+    /// The highest estimated ping a Ranked pair is ever made at: the limit's cap, or
+    /// [`EngineConfig::ranked_boost_max`] when that is higher ("the best they'll get").
+    fn ranked_ping_max(&self) -> f64 {
+        self.cfg.ranked_ping_limit_max.max(self.cfg.ranked_boost_max)
+    }
+
+    /// Keeps a Ranked search for [`Engine::best_they_will_get`]'s arrival rate, and forgets those
+    /// older than [`BOOST_HISTORY`].
+    fn record_ranked_arrival(&mut self, now: Instant, uid: Uuid, loc: Option<Loc>, games: Vec<String>) {
+        self.ranked_arrivals_from.get_or_insert(now);
+        while self.ranked_arrivals.front().is_some_and(|a| now.saturating_duration_since(a.at) > BOOST_HISTORY) {
+            self.ranked_arrivals.pop_front();
+        }
+        self.ranked_arrivals.push_back(RankedArrival { at: now, uid, loc, games });
+    }
+
+    /// Ranked, "the best they'll get" (board card, 2026-12-10): a pair `wa`-`wb` in `game` above the
+    /// ping limit at an estimated `ping` ms may still be made when the one of the two who has
+    /// searched longer has searched [`EngineConfig::ranked_boost_wait`] and is unlikely to see anyone
+    /// closer soon. At the rate the game's Ranked searches came in the last [`BOOST_HISTORY`] (all
+    /// of mm's time since its first one, once that is [`BOOST_MIN_HISTORY`]), fewer than
+    /// `ranked_boost_closer` searches by someone closer to them than `ping` (or with no estimate)
+    /// are expected in the next `ranked_boost_lookahead`. The other's wait does not count, and the
+    /// pair is never above `ranked_boost_max`. So a player far from the others (Europe in a queue of
+    /// North Americans) takes the nearest who comes after a while, where the limit by the shorter
+    /// wait let the newcomer pair with someone close first; someone who will find a closer opponent
+    /// soon keeps waiting for one.
+    fn best_they_will_get(&self, now: Instant, game: &str, wa: &Waiting, wb: &Waiting, ping: f64) -> Option<Boost> {
+        if ping > self.cfg.ranked_boost_max {
+            return None;
+        }
+        let waiter = if wa.since <= wb.since { wa } else { wb };
+        if now.saturating_duration_since(waiter.since) < self.cfg.ranked_boost_wait {
+            return None;
+        }
+        let loc = waiter.loc?;
+        let span = now.saturating_duration_since(self.ranked_arrivals_from?).min(BOOST_HISTORY);
+        if span < BOOST_MIN_HISTORY {
+            return None;
+        }
+        let closer = self
+            .ranked_arrivals
+            .iter()
+            .filter(|a| now.saturating_duration_since(a.at) <= span && a.uid != waiter.user.uid)
+            .filter(|a| a.games.iter().any(|g| g == game))
+            .filter(|a| a.loc.is_none_or(|l| estimate_rtt_ms(loc, l) < ping))
+            .count();
+        let expected = closer as f64 * self.cfg.ranked_boost_lookahead.as_secs_f64() / span.as_secs_f64();
+        (expected < self.cfg.ranked_boost_closer).then_some(Boost { ping, closer: expected })
+    }
+
     /// Whether a pair with this history, the earlier of whose current tickets came at `searched`,
     /// is retrying a failed P2P connect: matched within `requeue_window`, and one of them searched
     /// again within `FAILED_REQUEUE` of that match. Otherwise the two connected (or it was long
@@ -3293,7 +3402,7 @@ impl Engine {
     /// `FAILED_REQUEUE` of it failed its P2P connect (Slippi requeues with a new ticket): anyone
     /// else in the queue goes first; the same two again only after the backoff, and not for
     /// `unconnectable_hold` after `max_connect_failures`. Returns (older, newer, failures so far).
-    fn next_queue_pair(&self, mode: Mode, now: Instant) -> Option<(ConnId, ConnId, u32, String)> {
+    fn next_queue_pair(&self, mode: Mode, now: Instant) -> Option<(ConnId, ConnId, u32, String, Option<Boost>)> {
         let ranked = mode == Mode::Ranked;
         let queue: Vec<(ConnId, &Waiting)> = self
             .queue(mode)
@@ -3319,7 +3428,7 @@ impl Engine {
                     && wb.game == wa.game
                     && self.hold_check(mode, now, wa, wb, r.until) == HoldCheck::Pair
             }) {
-                return Some((*a, *b, 0, wa.game.clone()));
+                return Some((*a, *b, 0, wa.game.clone(), None));
             }
         }
         for (i, (a, wa)) in queue.iter().enumerate() {
@@ -3328,8 +3437,8 @@ impl Engine {
                 continue;
             }
             // (ticket, how good the pair is: lower is better); the first of equals wins.
-            let mut fresh: Option<(ConnId, (f64, f64), String)> = None;
-            let mut retry: Option<(ConnId, u32, (f64, f64), String)> = None;
+            let mut fresh: Option<(ConnId, PairScore, String, Option<Boost>)> = None;
+            let mut retry: Option<(ConnId, u32, PairScore, String, Option<Boost>)> = None;
             for (b, wb) in &queue[i + 1..] {
                 if wa.user.uid == wb.user.uid {
                     continue;
@@ -3360,18 +3469,25 @@ impl Engine {
                 let longer = waited(wa).max(waited(wb));
                 let shorter = waited(wa).min(waited(wb));
                 let ping = wa.loc.zip(wb.loc).map(|(la, lb)| estimate_rtt_ms(la, lb));
-                if ping.is_some_and(|p| p > self.ping_limit(ranked, shorter)) {
-                    continue;
+                // Above the limit: in Ranked, still allowed when the one who has waited longer is
+                // unlikely to see anyone closer soon (`best_they_will_get`).
+                let mut boost = None;
+                if let Some(p) = ping.filter(|p| *p > self.ping_limit(ranked, shorter)) {
+                    boost = if ranked { self.best_they_will_get(now, &game, wa, wb, p) } else { None };
+                    if boost.is_none() {
+                        continue;
+                    }
                 }
                 let ladder = self.cfg.games.ladder(&game);
                 let gap = (queue_rating_in(ranked, wa, &ladder) - queue_rating_in(ranked, wb, &ladder)).abs();
                 if gap > self.rating_band(mode, longer) {
                     continue;
                 }
-                // Among the allowed: Ranked the closest rating; Unranked the pair that needed the
-                // least waiting for its ping and its rating gap, then the lowest ping.
+                // Among the allowed: Ranked the closest rating, a pair within the ping limit before one
+                // above it; Unranked the pair that needed the least waiting for its ping and its
+                // rating gap, then the lowest ping.
                 let diff = if ranked {
-                    (gap, 0.0)
+                    (if boost.is_some() { 1.0 } else { 0.0 }, gap)
                 } else {
                     (self.unranked_wait(mode, ping, gap), ping.unwrap_or(self.cfg.ping_limit))
                 };
@@ -3383,8 +3499,8 @@ impl Engine {
                     if shorter < self.rematch_hold(now, wa.user.uid, wb.user.uid) {
                         continue;
                     }
-                    if fresh.as_ref().is_none_or(|(_, d, _)| diff < *d) {
-                        fresh = Some((*b, diff, game));
+                    if fresh.as_ref().is_none_or(|(_, d, _, _)| diff < *d) {
+                        fresh = Some((*b, diff, game, boost));
                     }
                     continue;
                 };
@@ -3392,16 +3508,16 @@ impl Engine {
                 let not_before = h.last_match + P2P_CONNECT_WINDOW + self.cfg.repair_backoff * failures;
                 if failures < self.cfg.max_connect_failures
                     && now >= not_before
-                    && retry.as_ref().is_none_or(|(_, _, d, _)| diff < *d)
+                    && retry.as_ref().is_none_or(|(_, _, d, _, _)| diff < *d)
                 {
-                    retry = Some((*b, failures, diff, game));
+                    retry = Some((*b, failures, diff, game, boost));
                 }
             }
-            if let Some((b, _, game)) = fresh {
-                return Some((*a, b, 0, game));
+            if let Some((b, _, game, boost)) = fresh {
+                return Some((*a, b, 0, game, boost));
             }
-            if let Some((b, failures, _, game)) = retry {
-                return Some((*a, b, failures, game));
+            if let Some((b, failures, _, game, boost)) = retry {
+                return Some((*a, b, failures, game, boost));
             }
         }
         None
@@ -5092,6 +5208,102 @@ mod tests {
         assert!(matches(&h.ranked(32, &u[3])).is_empty());
         assert!(matches(&h.advance(Duration::from_secs(300))).is_empty());
         assert_eq!(h.e.waiting_count(), 2);
+    }
+
+    /// Ranked searches from `conns` (in twos from one place, so each two pair at once), for
+    /// [`Engine::best_they_will_get`]'s arrival rate.
+    fn ranked_history(h: &mut Harness, conns: &[ConnId], users: &[MmUser]) {
+        for (c, u) in conns.iter().zip(users) {
+            h.connect(*c, 41000);
+            h.ranked(*c, u);
+        }
+        assert_eq!(h.e.waiting_count(), 0);
+    }
+
+    #[test]
+    fn a_far_ranked_player_takes_the_best_they_will_get() {
+        let mut h = Harness::new(geo_rules());
+        let u = h.rated(&[1500.0; 4]);
+        // Ten minutes of history: two Dallas players, who are no closer to London than Dallas.
+        ranked_history(&mut h, &[32, 33], &u[..2]);
+        h.advance(Duration::from_secs(600));
+        // London, then Dallas 29 s later: about 181 ms, above the Ranked cap of 150.
+        h.connect(64, 41000);
+        assert!(matches(&h.ranked(64, &u[2])).is_empty());
+        h.advance(Duration::from_secs(29));
+        h.connect(34, 41000);
+        assert!(matches(&h.ranked(34, &u[3])).is_empty());
+        // London has searched 30 s and nobody closer is expected: the Dallas player, whose own wait
+        // is 1 s, is the best London will get.
+        let m = matches(&h.advance(Duration::from_secs(1)));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[2].uid, u[3].uid));
+    }
+
+    #[test]
+    fn a_far_ranked_player_waits_when_someone_closer_is_likely_to_come() {
+        let mut h = Harness::new(geo_rules());
+        let u = h.rated(&[1500.0; 14]);
+        // Ten minutes of history with 12 New York searches (147 ms from London, closer than
+        // Dallas): 12 in 600 s is 1.2 in the next 60 s, so London keeps waiting for one.
+        ranked_history(&mut h, &(1..=12).collect::<Vec<_>>(), &u[..12]);
+        h.advance(Duration::from_secs(600));
+        h.connect(64, 41000);
+        h.ranked(64, &u[12]);
+        h.advance(Duration::from_secs(29));
+        h.connect(34, 41000);
+        assert!(matches(&h.ranked(34, &u[13])).is_empty());
+        assert!(matches(&h.advance(Duration::from_secs(1))).is_empty());
+        assert!(matches(&h.advance(Duration::from_secs(60))).is_empty());
+        assert_eq!(h.e.waiting_count(), 2);
+    }
+
+    #[test]
+    fn the_best_they_will_get_waits_for_history_and_has_a_cap() {
+        // mm has just started: no rate to go by, so the ping limit holds (London-Dallas never).
+        let mut h = Harness::new(geo_rules());
+        let u = h.rated(&[1500.0; 4]);
+        h.connect(64, 41000);
+        h.ranked(64, &u[0]);
+        h.connect(32, 41000);
+        assert!(matches(&h.ranked(32, &u[1])).is_empty());
+        assert!(matches(&h.advance(Duration::from_secs(300))).is_empty());
+        assert_eq!(h.e.waiting_count(), 2);
+
+        // A cap of 180: London-Dallas (181) never, whatever the history.
+        let mut h = Harness::new(EngineConfig { ranked_boost_max: 180.0, ..geo_rules() });
+        let u = h.rated(&[1500.0; 4]);
+        ranked_history(&mut h, &[32, 33], &u[..2]);
+        h.advance(Duration::from_secs(600));
+        h.connect(64, 41000);
+        h.ranked(64, &u[2]);
+        h.connect(34, 41000);
+        assert!(matches(&h.ranked(34, &u[3])).is_empty());
+        assert!(matches(&h.advance(Duration::from_secs(300))).is_empty());
+        assert_eq!(h.e.waiting_count(), 2);
+    }
+
+    #[test]
+    fn a_far_ranked_player_still_takes_someone_within_the_limit_first() {
+        let mut h = Harness::new(geo_rules());
+        let u = h.rated(&[1500.0, 1500.0, 1500.0, 1500.0, 1800.0]);
+        ranked_history(&mut h, &[32, 33], &u[..2]);
+        h.advance(Duration::from_secs(600));
+        // London (1500), then a second later Dallas (1500, 181 ms) and another London player
+        // (1800, 300 points away: within the band once the first has searched 30 s).
+        h.connect(64, 41000);
+        h.ranked(64, &u[2]);
+        h.advance(Duration::from_secs(1));
+        h.connect(34, 41000);
+        assert!(matches(&h.ranked(34, &u[3])).is_empty());
+        h.connect(65, 41000);
+        assert!(matches(&h.ranked(65, &u[4])).is_empty());
+        // At 30 s both are allowed; Ranked takes the closest rating, but a pair within the ping
+        // limit before one above it: the two in London.
+        assert!(matches(&h.advance(Duration::from_secs(28))).is_empty());
+        let m = matches(&h.advance(Duration::from_secs(1)));
+        assert_eq!(m.len(), 1);
+        assert_eq!(pair_of(&m[0]), pair_key(u[2].uid, u[4].uid));
     }
 
     #[test]
