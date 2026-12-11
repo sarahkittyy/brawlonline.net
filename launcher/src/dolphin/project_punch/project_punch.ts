@@ -8,7 +8,8 @@
 // `<netplay>/project-punch/sd.raw`, a copy of P+'s plain card (never Play's patched one, never with
 // PPOnline.rel) with the release's `Project+/` files written on it, booted by its own Play button
 // with P+'s Offline Launcher. Its BootToCSS code is changed on that card only to boot to Training
-// (its default case gets the Training string P+ boots to while L/R is held, see patchBootToTraining).
+// (its default case gets the Training string P+ boots to while L/R is held, see patchBootToTraining),
+// and Gecko codes there give Training to the first port with a controller (MENU_PAD_CODES).
 //
 // The release comes from GitHub (the repo's latest release, its zip, checked against GitHub's
 // sha256 digest). An update rewrites only Project Punch's files on the kept card; a new P+ release
@@ -97,6 +98,60 @@ export function patchBootToTraining(data: Buffer): Buffer | null {
     }
   }
   return null;
+}
+
+// The controller that plays Training. Brawl's Training character select listens only to the "menu
+// decision pad" (gmSetRule+0x24, read by gmGetMenuDecisionPad), which the main menu sets to whoever
+// picked the mode and BootToCSS sets to the port that held L/R. The Training boot above is the
+// default case, which sets no port, so it stayed 0: a controller in port 2 alone never moved the
+// hand (bug report #613, ATD#455, launcher 0.2.44: a GameCube adapter controller in port 2). These
+// Gecko codes, run each frame from the codeset, give the decision pad to the first GameCube port
+// with a controller while the decision pad's own port has none (gfPadStatus at 0x805BAD00 +
+// 0x40 * port, +0x38 0xFF: no controller). A port with a controller keeps it, so a player in port 1
+// plays as before. The character select takes the pad when it opens; a controller plugged in later
+// gets it on the next visit.
+//   per decision pad d (0-3):
+//     48000000 805A00E0  po = g_GameGlobal;   DE000000 80009400  if po is a pointer
+//     58010000 0000001C  po = gmSetRule;      DE000000 80009400  if po is a pointer
+//     30000024 0000000d  if decision pad == d
+//     28xxxxxx 00FFFF00  if port d's pad error byte is 0xFF (16 bits at +0x38, low byte masked)
+//     then for each other port n, the last first (so the first port with a controller wins):
+//       2Axxxxxx 00FFFF00  if port n's error byte is not 0xFF;  14000024 0000000n  decision pad = n;
+//       E2000001 00000000  endif
+//     E0000000 80008000  end of the conditions, ba and po back to 0x80000000
+const PAD_ERROR = 0x805bad38;
+function menuPadCodes(): Buffer {
+  const words: number[] = [];
+  const at = (port: number) => ((PAD_ERROR + 0x40 * port) & 0x01ffffff) >>> 0;
+  for (let d = 0; d < 4; d++) {
+    words.push(0x48000000, 0x805a00e0, 0xde000000, 0x80009400, 0x58010000, 0x1c, 0xde000000, 0x80009400);
+    words.push(0x30000024, d, (0x28000000 | at(d)) >>> 0, 0x00ffff00);
+    for (let n = 3; n >= 0; n--) {
+      if (n !== d) {
+        words.push((0x2a000000 | at(n)) >>> 0, 0x00ffff00, 0x14000024, n, 0xe2000001, 0);
+      }
+    }
+    words.push(0xe0000000, 0x80008000);
+  }
+  const out = Buffer.alloc(words.length * 4);
+  words.forEach((w, i) => out.writeUInt32BE(w, i * 4));
+  return out;
+}
+export const MENU_PAD_CODES = menuPadCodes();
+const GCT_END = Buffer.from("f000000000000000", "hex");
+
+/**
+ * `data` (a codeset) with MENU_PAD_CODES before its end, the same `data` when they are there
+ * already, or null when it does not end as a codeset does.
+ */
+export function addMenuPadCodes(data: Buffer): Buffer | null {
+  if (data.includes(MENU_PAD_CODES)) {
+    return data;
+  }
+  if (data.length < 16 || data.length % 8 !== 0 || !data.subarray(data.length - 8).equals(GCT_END)) {
+    return null;
+  }
+  return Buffer.concat([data.subarray(0, data.length - 8), MENU_PAD_CODES, GCT_END]);
 }
 
 /** A release as GitHub's API describes it (`/releases/latest`, `/releases/tags/<tag>`). */
@@ -280,7 +335,11 @@ export class ProjectPunch {
     };
   }
 
-  /** The card to boot, or an error when there is none or it must be made again first. */
+  /**
+   * The card to boot, or an error when there is none or it must be made again first. Its codesets
+   * are brought up to date first (patchCodesets), so a card made by an older launcher gets what
+   * this one adds without being made again.
+   */
   async cardForPlay(): Promise<string> {
     const s = await this.state();
     if (!s.installed) {
@@ -291,6 +350,17 @@ export class ProjectPunch {
     }
     if (this.job) {
       throw new ProjectPunchError("Project Punch is being updated.");
+    }
+    if (!this.running) {
+      await this.lock.runExclusive(() =>
+        this.changeCard(this.cardImage, async (vol) => {
+          const { written } = await this.patchCodesets(vol);
+          if (written.length) {
+            this.log(`Project Punch: brought ${written.map((w) => w.path).join(", ")} up to date on its card`);
+          }
+          return written;
+        }),
+      );
     }
     return this.cardImage;
   }
@@ -539,8 +609,8 @@ export class ProjectPunch {
 
   /**
    * Writes the release's files on `image` (deleting the previous release's that it no longer has, and
-   * our online plugin should it be there), sets BootToCSS to Training, then checks the FAT and reads
-   * every file back. True when the boot code was found.
+   * our online plugin should it be there), sets BootToCSS to Training (patchCodesets), then checks
+   * the FAT and reads every file back. True when the boot code was found.
    */
   private async writeFiles(
     image: string,
@@ -548,12 +618,8 @@ export class ProjectPunch {
     previous: ProjectPunchFile[],
   ): Promise<boolean> {
     const keep = new Set(files.map((f) => f.path.toLowerCase()));
-    const vol = await Fat32Volume.open(image, { writable: true });
-    const patched: { path: string; data: Buffer }[] = [];
-    let problemsBefore: string[];
-    let problemsAfter: string[];
-    try {
-      problemsBefore = await vol.check();
+    let boots: string[] = [];
+    await this.changeCard(image, async (vol) => {
       for (const p of [...previous.map((f) => f.path), PLUGIN_SD_PATH]) {
         if (!keep.has(p.toLowerCase())) {
           await vol.delete(p);
@@ -562,18 +628,62 @@ export class ProjectPunch {
       for (const f of files) {
         await vol.writeFile(f.path, f.data);
       }
-      for (const codeset of BOOT_CODESETS) {
-        if (!(await vol.lookup(codeset))) {
-          continue;
-        }
-        const data = patchBootToTraining(await vol.readFile(codeset));
-        if (data) {
-          await vol.writeFile(codeset, data);
-          patched.push({ path: codeset, data });
-        } else {
-          this.log(`Project Punch: no BootToCSS default case in ${codeset}; it boots as P+ does`);
-        }
+      const codesets = await this.patchCodesets(vol);
+      boots = codesets.boots;
+      return [...files, ...codesets.written];
+    });
+    return boots.includes(BOOT_CODESETS[0]);
+  }
+
+  /**
+   * The card's codesets with BootToCSS's default case booting to Training (patchBootToTraining) and
+   * the Training controller codes (addMenuPadCodes); only a codeset that changes is written.
+   * `boots`: the codesets that boot to Training.
+   */
+  private async patchCodesets(
+    vol: Fat32Volume,
+  ): Promise<{ written: { path: string; data: Buffer }[]; boots: string[] }> {
+    const written: { path: string; data: Buffer }[] = [];
+    const boots: string[] = [];
+    for (const codeset of BOOT_CODESETS) {
+      if (!(await vol.lookup(codeset))) {
+        continue;
       }
+      const before = await vol.readFile(codeset);
+      const training = patchBootToTraining(before);
+      if (!training) {
+        this.log(`Project Punch: no BootToCSS default case in ${codeset}; it boots as P+ does`);
+        continue;
+      }
+      boots.push(codeset);
+      let data = addMenuPadCodes(training);
+      if (!data) {
+        this.log(`Project Punch: ${codeset} does not end as a codeset does; Training plays on port 1 only`);
+        data = training;
+      }
+      if (!data.equals(before)) {
+        await vol.writeFile(codeset, data);
+        written.push({ path: codeset, data });
+      }
+    }
+    return { written, boots };
+  }
+
+  /**
+   * Runs `change` on `image` opened for writing, then checks the FAT (no problem it did not have
+   * before) and reads back the files `change` returns as written.
+   */
+  private async changeCard(
+    image: string,
+    change: (vol: Fat32Volume) => Promise<{ path: string; data: Buffer }[]>,
+  ): Promise<void> {
+    const vol = await Fat32Volume.open(image, { writable: true });
+    let written: { path: string; data: Buffer }[];
+    let problemsBefore: string[];
+    let problemsAfter: string[];
+    try {
+      problemsBefore = await vol.check();
+      written = await change(vol);
       await vol.flush();
       problemsAfter = await vol.check();
     } finally {
@@ -584,9 +694,12 @@ export class ProjectPunch {
     if (added.length) {
       throw new ProjectPunchError(`Project Punch's SD card failed its check: ${added.slice(0, 3).join("; ")}`);
     }
+    if (!written.length) {
+      return;
+    }
     const fat = await FatImage.open(image);
     try {
-      for (const f of [...files, ...patched]) {
+      for (const f of written) {
         if (sha256(await fat.readFile(f.path)) !== sha256(f.data)) {
           throw new ProjectPunchError(`${f.path} does not read back from Project Punch's SD card.`);
         }
@@ -594,7 +707,6 @@ export class ProjectPunch {
     } finally {
       await fat.close();
     }
-    return patched.some((p) => p.path === BOOT_CODESETS[0]);
   }
 
   /** Deletes the card and everything else in the folder. */

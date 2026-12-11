@@ -10,7 +10,9 @@ import { ZipFile } from "yazl";
 
 import { PLUGIN_SD_PATH } from "../install/paths";
 import {
+  addMenuPadCodes,
   cardPathOf,
+  MENU_PAD_CODES,
   parseRelease,
   patchBootToTraining,
   PROJECT_PUNCH_API,
@@ -21,13 +23,17 @@ import type { ProjectPunchState } from "./types";
 
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
-// A codeset with BootToCSS v5.4's default case somewhere in it.
+// A codeset with BootToCSS v5.4's default case somewhere in it, ending as a codeset does.
 const BOOT = [0x41a0ff84, 0x38951b54, 0x38a00000, 0x48000038, 0x38951c94, 0x38a00014];
+const GCT_END = Buffer.from("f000000000000000", "hex");
 function codeset(seed: number): Buffer {
   const b = pattern(4096, seed);
   BOOT.forEach((w, i) => b.writeUInt32BE(w, 0x400 + i * 4));
+  GCT_END.copy(b, b.length - 8);
   return b;
 }
+const hasMenuPadCodes = (b: Buffer | null) =>
+  b != null && b.includes(MENU_PAD_CODES) && b.subarray(b.length - 8).equals(GCT_END);
 
 async function zipOf(files: Record<string, Buffer>): Promise<Buffer> {
   const zip = new ZipFile();
@@ -105,6 +111,27 @@ describe("helpers", () => {
     expect(patchBootToTraining(pattern(4096, 2))).toBeNull();
     // Patched already (an update of the kept card): found, unchanged.
     expect(patchBootToTraining(out)).toEqual(out);
+  });
+
+  it("adds the Training controller codes before the codeset's end, once", () => {
+    const data = codeset(1);
+    const out = addMenuPadCodes(data)!;
+    expect(out.length).toBe(data.length + MENU_PAD_CODES.length);
+    expect(Buffer.compare(out.subarray(0, data.length - 8), data.subarray(0, data.length - 8))).toBe(0);
+    expect(hasMenuPadCodes(out)).toBe(true);
+    expect(addMenuPadCodes(out)).toBe(out);
+    // Not a codeset's end: left alone.
+    expect(addMenuPadCodes(pattern(4096, 2))).toBeNull();
+    // Port 1's block (decision pad 0, its pad error at 0x805BAD38): port 2 is the last written, so
+    // the first port with a controller wins; every block ends the conditions.
+    const words = Array.from({ length: MENU_PAD_CODES.length / 4 }, (_, i) => MENU_PAD_CODES.readUInt32BE(i * 4));
+    expect(words.slice(0, 12)).toEqual([
+      0x48000000, 0x805a00e0, 0xde000000, 0x80009400, 0x58010000, 0x1c, 0xde000000, 0x80009400, 0x30000024, 0,
+      0x285bad38, 0x00ffff00,
+    ]);
+    expect(words.slice(24, 30)).toEqual([0x2a5bad78, 0x00ffff00, 0x14000024, 1, 0xe2000001, 0]);
+    expect(words.filter((w) => w === 0xe0000000)).toHaveLength(4);
+    expect(words.slice(-2)).toEqual([0xe0000000, 0x80008000]);
   });
 
   it("maps zip entries under Project+/ to the card", () => {
@@ -201,6 +228,8 @@ describe("ProjectPunch", () => {
     expect(await readOnCard(card, "/README.md")).toBeNull();
     expect((await readOnCard(card, "/Project+/BOOST.GCT"))!.readUInt32BE(0x404)).toBe(0x38951870);
     expect((await readOnCard(card, "/Project+/NETBOOST.GCT"))!.readUInt32BE(0x404)).toBe(0x38951870);
+    expect(hasMenuPadCodes(await readOnCard(card, "/Project+/BOOST.GCT"))).toBe(true);
+    expect(hasMenuPadCodes(await readOnCard(card, "/Project+/NETBOOST.GCT"))).toBe(true);
     expect(states.some((x) => x.job?.phase === "card")).toBe(true);
     expect(states[states.length - 1].job).toBeNull();
     expect(await pp.cardForPlay()).toBe(card);
@@ -232,6 +261,34 @@ describe("ProjectPunch", () => {
     expect(await readOnCard(pp.cardImage, "/Project+/ppunch/actions.bin")).toBeNull();
     expect(await readOnCard(pp.cardImage, "/Project+/ppunch/settings.bin")).toEqual(pattern(64, 20));
     expect((await readOnCard(pp.cardImage, "/Project+/BOOST.GCT"))!.readUInt32BE(0x404)).toBe(0x38951870);
+    // Added once, not again by the update.
+    const boost = (await readOnCard(pp.cardImage, "/Project+/BOOST.GCT"))!;
+    expect(boost.length).toBe(codeset(3).length + MENU_PAD_CODES.length);
+  });
+
+  it("gives a card from an older launcher the Training controller codes at Play (bug report #613)", async () => {
+    const { pp } = make();
+    await pp.install();
+    // The card as launchers before these codes made it: Training boot only.
+    const vol = await Fat32Volume.open(pp.cardImage, { writable: true });
+    for (const [p, seed] of [
+      ["/Project+/BOOST.GCT", 3],
+      ["/Project+/NETBOOST.GCT", 4],
+    ] as const) {
+      await vol.writeFile(p, patchBootToTraining(codeset(seed))!);
+    }
+    await vol.close();
+    expect(hasMenuPadCodes(await readOnCard(pp.cardImage, "/Project+/BOOST.GCT"))).toBe(false);
+
+    expect(await pp.cardForPlay()).toBe(pp.cardImage);
+    const boost = (await readOnCard(pp.cardImage, "/Project+/BOOST.GCT"))!;
+    expect(hasMenuPadCodes(boost)).toBe(true);
+    expect(boost.readUInt32BE(0x404)).toBe(0x38951870);
+    expect(hasMenuPadCodes(await readOnCard(pp.cardImage, "/Project+/NETBOOST.GCT"))).toBe(true);
+    expect(await readOnCard(pp.cardImage, "/Project+/pf/plugins/ProjectPunch.rel")).toEqual(pattern(5000, 11));
+    // Up to date: the next Play leaves it as it is.
+    await pp.cardForPlay();
+    expect(await readOnCard(pp.cardImage, "/Project+/BOOST.GCT")).toEqual(boost);
   });
 
   it("makes the card again for a new Project+ release", async () => {
