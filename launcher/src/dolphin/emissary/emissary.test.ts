@@ -9,6 +9,7 @@ import { ZipFile } from "yazl";
 import { BRAWL_BANNER_SIZE, brawlSaveDir } from "../install/brawl_save";
 import {
   type ProbeFn,
+  backgroundApp,
   compareTags,
   EMISSARY_API,
   EMISSARY_LATEST_PAGE,
@@ -1455,6 +1456,44 @@ describe("a Linux release", () => {
     const prepared = await em.prepareForSnapshotMaker();
     expect(prepared).toMatchObject({ version: "v0.7.19" });
     expect("exe" in prepared && path.basename(prepared.exe)).toBe("WiiCompiled");
+  });
+});
+
+describe("the snapshot maker's app on macOS", () => {
+  const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>Emissary</string>
+</dict>
+</plist>
+`;
+
+  it("declares itself a background app in its own Info.plist, never the installed app's", async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "emissary-bg-"));
+    try {
+      const installed = path.join(dir, "versions", "v0.7.19", "Emissary.app", "Contents");
+      const maker = path.join(dir, "snapshot-maker", "program", "Emissary.app", "Contents");
+      for (const c of [installed, maker]) {
+        await fs.promises.mkdir(path.join(c, "MacOS"), { recursive: true });
+      }
+      await fs.promises.writeFile(path.join(installed, "Info.plist"), PLIST);
+      await fs.promises.writeFile(path.join(installed, "MacOS", "Emissary"), "program");
+      // The maker's copy is links (linkProgram).
+      await fs.promises.link(path.join(installed, "Info.plist"), path.join(maker, "Info.plist"));
+      await fs.promises.link(path.join(installed, "MacOS", "Emissary"), path.join(maker, "MacOS", "Emissary"));
+
+      await backgroundApp(path.join(maker, "MacOS", "Emissary"));
+      const made = await fs.promises.readFile(path.join(maker, "Info.plist"), "utf8");
+      expect(made).toContain("<dict>\n  <key>LSUIElement</key><true/>\n  <key>CFBundleExecutable</key>");
+      expect(await fs.promises.readFile(path.join(installed, "Info.plist"), "utf8")).toBe(PLIST);
+      // Again (the next maker): unchanged.
+      await backgroundApp(path.join(maker, "MacOS", "Emissary"));
+      expect(await fs.promises.readFile(path.join(maker, "Info.plist"), "utf8")).toBe(made);
+      // A bare program has no app to change.
+      await backgroundApp(path.join(dir, "snapshot-maker", "program", "WiiCompiled"));
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

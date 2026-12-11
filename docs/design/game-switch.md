@@ -340,11 +340,21 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   whose window could not be hidden.
 - **Off Windows** (board card, 2026-12-11): a maker runs only when the release keeps snapshots on its platform
   (releaseFeatures `switchSnapshots`: BRAWL_ONLINE_SWITCH_SNAPSHOTS, compiled into game_switch.cpp only where
-  ProgramIdentity names the program: Windows, desktop Linux since EmissaryRecomp PR #38, not macOS yet). Before, on
+  ProgramIdentity names the program: Windows, desktop Linux since EmissaryRecomp PR #38, macOS since recomp 3424fc8,
+  which names it by its LC_UUID). Before, on
   macOS each maker booted the game, was refused the snapshot at the menus and ran until the launcher ended it 2 minutes
   later, every hour (RETRY_AFTER_FAILURE_MS), with Emissary.app's icon in the Dock. The recomp itself (recomp 9809b99)
   now stops a maker at its menus when it can keep nothing, or after a failed save, and on macOS a hidden one is an
   accessory app (SDL_HINT_MAC_BACKGROUND_APP + NSApplicationActivationPolicyAccessory): no Dock icon, never the focus.
+  That comes once SDL has made NSApp, ~60 ms after the bundle made it a regular app (lsappinfo: type "Foreground"),
+  so the launcher also gives the maker's linked copy of Emissary.app its own Info.plist with LSUIElement
+  (emissary.ts backgroundApp, written anew, never through the link to the installed app's): then it is a background
+  app from its start. The copy's ad-hoc seal no longer matches; macOS 27 still starts the program the launcher spawns.
+- **macOS, checked** (Sarah's Mac, 2026-12-11, recomp 3424fc8 with the v0.7.18 lock's core): the hidden makers of
+  Project+ and vBrawl kept their snapshots (90 MB) and quit 4 s in; a hidden Project+ switched to vBrawl, Project+
+  and vBrawl again (harness `switch_game`), 240-280 ms a load, the build key following, the game running on and
+  taking the pad (the online menu's cursor moved on each build's own menu). Not checked there yet: a switch from a
+  real search (mm's playIn) and a match after it against another engine.
 
 ### 4.8 The switch's banner (board card 1403, 2026-12-09)
 
@@ -506,5 +516,5 @@ back and forth), chunk hashes after each step:
   thread waits in would leave nothing of the old build on the stacks; or a check that refuses builds whose waiting
   threads hold different registers.
 - The host side of sound at a load, so two loads of one snapshot go the same way (then the check can be strict).
-- A switched recomp in an online set against a Dolphin (checksums), Linux and macOS (no program identity there yet:
-  snapshots are refused). ~~A hidden window for a snapshot maker~~: built, §4.7 (AURORA_HIDDEN_WINDOW).
+- A switched recomp in an online set against a Dolphin (checksums), on Linux and macOS (both keep snapshots now:
+  PR #38, recomp 3424fc8). ~~A hidden window for a snapshot maker~~: built, §4.7 (AURORA_HIDDEN_WINDOW).

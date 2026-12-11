@@ -440,9 +440,9 @@ export type EmissaryFeatures = {
   /**
    * It keeps game switch snapshots on its own platform: BRAWL_ONLINE_SWITCH_SNAPSHOTS is only in a program that names
    * itself there (EmissaryRecomp's game_switch.cpp ProgramIdentity; Windows from the start, desktop Linux since GitHub
-   * PR #38, macOS not yet). Off Windows, no snapshot maker runs without it: one booted the game hidden, kept nothing and
-   * ran until it was ended 2 minutes later, every hour, with a Dock icon on macOS (board card, 2026-12-11). Absent in
-   * records from before it was read.
+   * PR #38, macOS since recomp 3424fc8). Off Windows, no snapshot maker runs without it: one booted the game hidden,
+   * kept nothing and ran until it was ended 2 minutes later, every hour, with a Dock icon on macOS (board card,
+   * 2026-12-11). Absent in records from before it was read.
    */
   switchSnapshots?: boolean;
 };
@@ -511,6 +511,29 @@ export async function releaseFeatures(programDir: string): Promise<EmissaryFeatu
     });
   }
   return found;
+}
+
+/**
+ * macOS: the app of `exe` (`Emissary.app/Contents/MacOS/Emissary`, the snapshot maker's linked copy) declares itself
+ * a background app (LSUIElement), so the hidden maker never has a Dock icon. The recomp makes a hidden program an
+ * accessory itself, but only once SDL has made its NSApp, and until then (~60 ms) the bundle had made it a regular
+ * app, long enough for the Dock to show it. The Info.plist is a link to the installed app's: it is written anew, never
+ * through the link. The copy's ad-hoc seal no longer matches it; macOS still starts the program the launcher spawns
+ * (checked on macOS 27). A bare program (no app around it) is left alone.
+ */
+export async function backgroundApp(exe: string): Promise<void> {
+  if (path.basename(path.dirname(exe)) !== "MacOS") {
+    return;
+  }
+  const plist = path.join(path.dirname(path.dirname(exe)), "Info.plist");
+  const text = await fs.promises.readFile(plist, "utf8");
+  const at = text.indexOf("<dict>");
+  if (text.includes("<key>LSUIElement</key>") || at < 0) {
+    return;
+  }
+  const end = at + "<dict>".length;
+  await fs.promises.unlink(plist);
+  await fs.promises.writeFile(plist, `${text.slice(0, end)}\n  <key>LSUIElement</key><true/>${text.slice(end)}`);
 }
 
 /** The record plays online with this launcher: the read-only card, the core, and (with a manifest) our protocol. */
@@ -1135,7 +1158,13 @@ export class EmissaryRecomp {
     if (!(await this.linkProgram(versionDir, linked, done, this.makerRunning))) {
       return { why: `${current.version} could not be linked for the snapshot maker` };
     }
-    return { exe: path.join(linked, program), version: current.version };
+    const makerExe = path.join(linked, program);
+    if (this.platform === "darwin") {
+      await backgroundApp(makerExe).catch((err: Error) =>
+        this.log(`EmissaryRecomp: the snapshot maker's app keeps its Info.plist (${err.message})`),
+      );
+    }
+    return { exe: makerExe, version: current.version };
   }
 
   /**
