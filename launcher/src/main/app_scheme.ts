@@ -6,6 +6,8 @@ import electronLog from "electron-log";
 import path from "path";
 import { pathToFileURL } from "url";
 
+import { JS_CALL_STACKS_POLICY } from "./hang_watch";
+
 const log = electronLog.scope("app_scheme");
 
 /**
@@ -40,7 +42,14 @@ export function handleAppScheme(rendererDir: string) {
       return new Response("Not found", { status: 404 });
     }
     try {
-      return await net.fetch(pathToFileURL(file).toString());
+      const response = await net.fetch(pathToFileURL(file).toString());
+      if (!file.toLowerCase().endsWith(".html")) {
+        return response;
+      }
+      // The page's JavaScript stack can then be read when it freezes (hang_watch.ts).
+      const headers = new Headers(response.headers);
+      headers.set(...JS_CALL_STACKS_POLICY);
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     } catch {
       return new Response("Not found", { status: 404 });
     }

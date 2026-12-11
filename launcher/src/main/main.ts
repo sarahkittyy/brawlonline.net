@@ -30,6 +30,7 @@ import { fileExists } from "utils/file_exists";
 import { handleAppScheme, LegacyLocalStorage, registerPrivilegedSchemes } from "./app_scheme";
 import { noteLaunchVersion } from "./changelog_version";
 import { getConfigFlags } from "./flags/flags";
+import { JS_CALL_STACKS_FEATURE, watchChildProcesses, watchMainLoop, watchWindow } from "./hang_watch";
 import { installModules } from "./install_modules";
 import { attachInterfaceZoom } from "./interface_zoom";
 import { ipc_brawlLinkEvent, ipc_takeBrawlLinks } from "./ipc";
@@ -154,6 +155,10 @@ if (!settingsManager.get().settings.hardwareAcceleration) {
   log.warn("Hardware acceleration is off (Settings > Advanced)");
 }
 
+// A frozen window is logged with what its page runs (bug report #602): hang_watch.ts.
+app.commandLine.appendSwitch("enable-features", JS_CALL_STACKS_FEATURE);
+watchChildProcesses(app, (m) => log.warn(m));
+
 if (isDevelopment) {
   require("electron-debug")();
 
@@ -242,6 +247,7 @@ const createWindow = async () => {
   });
 
   attachInterfaceZoom(mainWindow, settingsManager, { isMac, screen, enforceMinimum: !isDevelopment });
+  watchWindow(mainWindow, (m) => log.warn(m));
   if (servesAppScheme) {
     legacyLocalStorage.start();
   }
@@ -500,6 +506,7 @@ const main = async () => {
   if (servesAppScheme) {
     handleAppScheme(rendererDir);
   }
+  watchMainLoop((m) => log.warn(m));
 
   await appUpdater.verifyPendingUpdate();
   await noteLaunchVersion(settingsManager, app.getVersion());
