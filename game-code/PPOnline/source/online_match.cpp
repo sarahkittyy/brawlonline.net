@@ -550,6 +550,7 @@ namespace OnlineMatch {
         // machine since the Wi-Fi sequence started (or left over from offline play) gets in.
         // (Team attack is on in P+'s set rule; it only matters in a team battle.)
         OnlineMenu::applyRules(se.stageKind);
+        StageLegal::notePlayed(se.stageKind);
         slotColours(se);
         // Every machine's camera framed for 16:9, as a boot on the launcher's pinned 16:9 Wii
         // frames it. Options > Screen (sora_menu_main) applies a change at once through the
@@ -1683,13 +1684,40 @@ namespace OnlineMatch {
     // (0x805B7480: GameCube pads 12 bytes each at pad * 0xC, Wii Remotes 0x21 bytes at 0x30), which
     // every frame's input goes through. Online, the match has no name tags (both machines build
     // the same records, online_match setupMatch), so here each port gets its player's layout
-    // from SESSION instead, the same on both machines. Outside online matches nothing changes.
+    // from SESSION instead, the same on both machines. Outside online matches only P+'s stick
+    // actions change (below).
     typedef void (*PadConfigSetFn)(void* cfg, int player, int pad, const u8* layout);
+
+    // P+'s C-stick options (Project+ CStick.asm, "[Project+] Custom C-stick options", HOOK @
+    // $80048BB0 in the game's stick reading) give a stick's actions 0x0A-0x0C, Brawl's up, side and
+    // down taunts, other uses: 0x0B "Charge" (smash attacks that charge) and 0x0C "Tilt". Every
+    // game played from the netplay Dolphin has the same Brawl save, so the same name tags: a tag
+    // set to Charge in P+ came to vBrawl, which has no such hook, and its C-stick stopped working
+    // until the tag's controls were reset (bug report #612). Cobalt and REX Raturdays have the
+    // hook. A build whose 0x80048BB0 is still Brawl's `cmpwi r26,0` gets a stick's Charge as
+    // Smash (0x05) and Tilt as Attack (0x00, Brawl's own tilt stick), offline and online alike
+    // (every machine of a match has the same build). The tag in the save is left as it is.
+    static const u32 BRAWL_STICK_CHECK = 0x2C1A0000;   // cmpwi r26,0
+    static const int LAYOUT_GC_CSTICK = 0x08;          // the tag's +0x1C
+    static const int LAYOUT_CLASSIC_CSTICK = 0x29;     // the tag's +0x3D
+
+    static u8 brawlStickAction(u8 v)
+    {
+        return v == 0x0B ? 0x05 : v == 0x0C ? 0x00 : v;
+    }
+
     extern "C" void pponline_setPadConfig(void* cfg, int player, int pad, const u8* layout)
     {
         if (g_onlineCss && g_onlineMatchGame && player >= 0 && player < 4 && s_portHasLayout[player]) {
             layout = s_portLayout[player];
             PPOM::g_block.debug.scratch[13] |= 1u << player;   // tests: a player's layout applied
+        }
+        u8 brawlSticks[PPOM::LAYOUT_SIZE];
+        if (layout && *(const volatile u32*)0x80048BB0 == BRAWL_STICK_CHECK) {
+            memcpy(brawlSticks, layout, PPOM::LAYOUT_SIZE);
+            brawlSticks[LAYOUT_GC_CSTICK] = brawlStickAction(brawlSticks[LAYOUT_GC_CSTICK]);
+            brawlSticks[LAYOUT_CLASSIC_CSTICK] = brawlStickAction(brawlSticks[LAYOUT_CLASSIC_CSTICK]);
+            layout = brawlSticks;
         }
         ((PadConfigSetFn)0x8004A2C8)(cfg, player, pad, layout);
     }
