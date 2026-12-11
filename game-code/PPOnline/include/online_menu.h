@@ -170,6 +170,10 @@ namespace OnlineMatch {
     // `costume` if the character's costume list has it, else its first (0); `costume` if the
     // character has no list.
     u8 listedCostume(u8 charKind, u8 costume);
+    // Two players of one character in the same costume: the later port gets the next free one,
+    // as P+'s Versus (n players by port; alt[i] PPOM::COSTUME_ALT_Z / _R or 0, never moved). The
+    // match's rule, for Ranked's stage select cards too.
+    void distinctCostumes(int n, const bool* present, const u8* kinds, u8* costume, const u8* alt);
     // Which of the character's costumes of the team's colour `costume` is (P+'s "team set", 0 the
     // first), -1 if it is not of that colour; and the costume of a shade (wrapping round the
     // character's costumes of the colour; `costume` if it has none).

@@ -318,27 +318,30 @@ namespace OnlineMatch {
     {
         return alt[i] == alt[j] && (alt[i] != 0 || costume[i] == costume[j]);
     }
-    static void distinctCostumes(const PPOM::Session& se, u8* costume, const u8* alt)
+    // The rule on plain arrays (n players by port), so Ranked's stage select can show the costume
+    // each player gets (sss_portraits.cpp, bug report 2026-12-11: a Marth mirror in the same
+    // brown, the later port played blue without being told).
+    void distinctCostumes(int n, const bool* present, const u8* kinds, u8* costume, const u8* alt)
     {
-        for (int i = 0; i < se.numPlayers && i < 4; i++) {
-            if (!se.players[i].present || alt[i]) continue;
-            u8 kind = se.players[i].charKind;
+        for (int i = 0; i < n && i < 4; i++) {
+            if (!present[i] || alt[i]) continue;
+            u8 kind = kinds[i];
             bool clash = false;
             for (int j = 0; j < i; j++) {
-                if (se.players[j].present && se.players[j].charKind == kind && sameLook(costume, alt, i, j)) clash = true;
+                if (present[j] && kinds[j] == kind && sameLook(costume, alt, i, j)) clash = true;
             }
             if (!clash) continue;
             u8 colours[0x20];
-            int n = costumeList(kind, colours);
-            if (n <= 1 || costume[i] >= n) continue;
+            int nc = costumeList(kind, colours);
+            if (nc <= 1 || costume[i] >= nc) continue;
             int pick = -1;
             for (int pass = 0; pass < 2 && pick < 0; pass++) {
-                for (int d = 1; d < n && pick < 0; d++) {
-                    int c = (costume[i] + d) % n;
+                for (int d = 1; d < nc && pick < 0; d++) {
+                    int c = (costume[i] + d) % nc;
                     if (pass == 0 && colours[c] != colours[costume[i]]) continue;
                     bool used = false;
-                    for (int j = 0; j < se.numPlayers && j < 4; j++) {
-                        if (j != i && se.players[j].present && se.players[j].charKind == kind && !alt[j] && costume[j] == c)
+                    for (int j = 0; j < n && j < 4; j++) {
+                        if (j != i && present[j] && kinds[j] == kind && !alt[j] && costume[j] == c)
                             used = true;
                     }
                     if (!used) pick = c;
@@ -346,6 +349,17 @@ namespace OnlineMatch {
             }
             if (pick >= 0) costume[i] = (u8)pick;
         }
+    }
+    static void distinctCostumes(const PPOM::Session& se, u8* costume, const u8* alt)
+    {
+        bool present[4] = {false, false, false, false};
+        u8 kinds[4] = {0, 0, 0, 0};
+        const int n = se.numPlayers < 4 ? se.numPlayers : 4;
+        for (int i = 0; i < n; i++) {
+            present[i] = se.players[i].present != 0;
+            kinds[i] = se.players[i].charKind;
+        }
+        distinctCostumes(n, present, kinds, costume, alt);
     }
 
     // P+'s Tag Based Costumes (CodeMenu.asm "[CM: Tag Based Costumes]"): the fighter loader
