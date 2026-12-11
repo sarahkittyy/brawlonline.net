@@ -154,14 +154,18 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
       return false;
     }
     try {
-      await window.electron.projectPunch.play();
+      const result = await window.electron.projectPunch.play();
       setDolphinOpened(DolphinLaunchType.NETPLAY);
+      if (result.emissaryFallback) {
+        // "Play Project+ with: EmissaryRecomp", but Dolphin plays it: never silently, as Play.
+        showWarning(emissaryFallbackText(result.emissaryFallback));
+      }
       return true;
     } catch (err) {
       showError(err);
       return false;
     }
-  }, [getInstallStatus, launcherIsUpToDate, showError]);
+  }, [getInstallStatus, launcherIsUpToDate, showError, showWarning]);
 
   const viewReplays = useCallback(
     async (...files: ReplayQueueItem[]) => {

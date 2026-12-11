@@ -68,7 +68,9 @@ export default function setupProjectPunchIpc({ dolphinManager }: { dolphinManage
   });
 
   ipc_projectPunchRemove.main!.handle(async () => {
-    await projectPunch().remove();
+    const pp = projectPunch();
+    // EmissaryRecomp's link to the card, when it played it, goes with it.
+    await dolphinManager.removeCardWithEmissaryLinks(pp.cardImage, () => pp.remove());
     return { success: true };
   });
 
@@ -76,7 +78,11 @@ export default function setupProjectPunchIpc({ dolphinManager }: { dolphinManage
     const pp = projectPunch();
     const card = await pp.cardForPlay();
     pp.setRunning(true);
-    await dolphinManager.launchProjectPunchDolphin(card, () => pp.setRunning(false));
-    return { success: true };
+    try {
+      return await dolphinManager.launchProjectPunch(card, () => pp.setRunning(false));
+    } catch (err) {
+      pp.setRunning(false);
+      throw err;
+    }
   });
 }

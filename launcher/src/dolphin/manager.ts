@@ -32,8 +32,11 @@ import { isAbnormalExit, keepCrashLog, keepEmissaryLog } from "./crash_log";
 import { dolphinToolNextTo } from "./dolphin_tool";
 import { closeEmissary, emissaryIdle } from "./emissary/close";
 import type { EmissaryRecomp } from "./emissary/emissary";
+import type { EmissaryLaunchInput } from "./emissary/launch";
 import {
   configIniOverrides,
+  NETPLAY_CODESET,
+  OFFLINE_CODESET,
   prepareEmissaryLaunch,
   seedPlaybackUserData,
   setTomlValue,
@@ -580,7 +583,7 @@ export class DolphinManager {
 
   /**
    * Another game (an Other Games room, Project Punch, Dolphin's controller settings for them) is
-   * about to start in Dolphin. An open Dolphin closes if it has no game (closeNetplayIfIdle);
+   * about to start (in Dolphin; Project Punch maybe in EmissaryRecomp again). An open Dolphin closes if it has no game (closeNetplayIfIdle);
    * EmissaryRecomp closes unless its game is busy (a match, a search, a set between its games:
    * emissary/close.ts). True when nothing is open any more.
    */
@@ -597,7 +600,7 @@ export class DolphinManager {
       log.info(`EmissaryRecomp stays open for another game: ${idle.why}`);
       return false;
     }
-    log.info("Closing EmissaryRecomp: another game plays in Dolphin");
+    log.info("Closing EmissaryRecomp: another game starts");
     return await this._closeEmissary(instance);
   }
 
@@ -605,11 +608,14 @@ export class DolphinManager {
    * A newer EmissaryRecomp was downloaded while it ran (staged): a room, Direct or queue click
    * closes it when its game is idle, so the click starts the new version (the update applies
    * before the next game, never during one, and never between a set's games). True when it closed.
+   * Project Punch in it stays, as in Dolphin: the click is refused (handOffRefusedBy).
    */
   async closeEmissaryForUpdate(): Promise<boolean> {
     const instance = this.netplayDolphinInstance;
     const emissary = this.emissary?.();
-    if (!instance || !this.netplayIsEmissary || !emissary) {
+    // (A game without P+'s online plugin: Project Punch. A mod of P+ has one: netplayPlusFamily.)
+    const noPlugin = this.netplayOtherGame != null && this.netplayPlusFamily == null;
+    if (!instance || !this.netplayIsEmissary || !emissary || noPlugin) {
       return false;
     }
     const staged = await emissary.stagedVersion();
@@ -1498,7 +1504,8 @@ export class DolphinManager {
    * `dolphinOverrides`: test mode's `-C` settings, written into Dolphin.ini for the core.
    * `game`: what the netplay Dolphin would boot on that card: the file (BRAWL_ONLINE_BOOT_FILE, the
    * game's build to mm), and for a mod of P+ its folder (whose codeset the recomp installs), its
-   * name and what runs when it closes (launchPlusFamilyDolphin).
+   * name and what runs when it closes (launchPlusFamilyDolphin); for Project Punch the codeset its
+   * file loads and how it plays apart from Play (launchProjectPunch, emissary/launch.ts).
    */
   private async _launchEmissary(
     sdCardImage: string,
@@ -1511,7 +1518,7 @@ export class DolphinManager {
       /** mm's id of the mod of Project+ it is (netplayPlusFamily). */
       plusFamily?: string;
       onClose?: () => void | Promise<void>;
-    } = {},
+    } & Pick<EmissaryLaunchInput, "codeset" | "cardWrites" | "presentAtCopy"> = {},
   ): Promise<NetplayLaunchResult | { fallback: EmissaryFallback }> {
     const emissary = this.emissary?.();
     if (!emissary) {
@@ -1551,6 +1558,9 @@ export class DolphinManager {
         onlineUserFolder: installation.userFolder,
         folder: game.folder,
         bootFile: game.bootFile,
+        codeset: game.codeset,
+        cardWrites: game.cardWrites,
+        presentAtCopy: game.presentAtCopy,
       },
       (message) => log.info(message),
     );
@@ -1718,12 +1728,17 @@ export class DolphinManager {
   }
 
   /**
-   * Starts the netplay Dolphin on Project Punch's own SD card (project_punch/project_punch.ts): P+
-   * through its Offline Launcher, no online plugin on the card, so nothing online runs. It is the
-   * netplay Dolphin (its User folder, the Brawl save): Play and Project Punch do not run at once.
-   * `onClose` runs when it exits.
+   * Starts Project Punch's own SD card (project_punch/project_punch.ts): P+ through its Offline
+   * Launcher, no online plugin on the card, so nothing online runs. It plays where Play plays
+   * ("Play Project+ with", bug report #614): in EmissaryRecomp with the Offline Launcher's codeset
+   * (emissary/launch.ts), else, or when the recomp can't (emissaryFallback, as Play), in the netplay
+   * Dolphin. Either is the netplay game (its User folder, the Brawl save): Play and Project Punch do
+   * not run at once. `onClose` runs when it exits.
    */
-  async launchProjectPunchDolphin(sdCardImage: string, onClose?: () => void): Promise<void> {
+  async launchProjectPunch(
+    sdCardImage: string,
+    onClose?: () => void,
+  ): Promise<{ emissaryFallback?: EmissaryFallback }> {
     if (this.netplayDolphinInstance && !(await this.closeNetplayForOtherGame())) {
       throw new Error(this.netplayOpenMessage());
     }
@@ -1744,12 +1759,30 @@ export class DolphinManager {
     await this._ensureBrawlSave(installation, storeDir);
     await installation.setDefaultIso(isoPath);
     const offlineDol = path.join(installation.userFolder, "Launcher", PPLUS_OFFLINE_LAUNCHER_DOL);
-    const bootFile = (await fileExists(offlineDol)) ? offlineDol : installation.netplayLauncherDol;
+    const offline = await fileExists(offlineDol);
+    const bootFile = offline ? offlineDol : installation.netplayLauncherDol;
+    const testMode = readTestMode(process.env, app.isPackaged);
+    let emissaryFallback: EmissaryFallback | undefined;
+    if (this.settingsManager.get().settings.playProjectPlusWith === "emissary") {
+      const started = await this._launchEmissary(sdCardImage, testMode.active ? testMode.dolphinExtraArgs : [], {
+        bootFile,
+        codeset: offline ? OFFLINE_CODESET : NETPLAY_CODESET,
+        // Its settings on its card, as in Dolphin; its training menu is drawn after Brawl's frame-end token.
+        cardWrites: true,
+        presentAtCopy: true,
+        name: "Project Punch",
+        onClose,
+      });
+      if ("status" in started) {
+        return {};
+      }
+      emissaryFallback = started.fallback;
+    }
     const params = buildNetplayDolphinArgs({
       userArgs: installation.userArgs(),
       sdCardImage,
       bootFile,
-      testMode: readTestMode(process.env, app.isPackaged),
+      testMode,
     });
     log.info(`Launching dolphin for Project Punch at path: ${dolphinPath} ${params.join(" ")}`);
     const dolphinInstance = new DolphinInstance(dolphinPath, params);
@@ -1784,7 +1817,9 @@ export class DolphinManager {
       throw err;
     }
     this.netplayDolphinInstance = dolphinInstance;
+    this.netplayIsEmissary = false;
     this.netplayOtherGame = "Project Punch";
+    return emissaryFallback ? { emissaryFallback } : {};
   }
 
   /**
@@ -3374,6 +3409,21 @@ export class DolphinManager {
   }
 
   /** EmissaryRecomp's SD card links (its play and playback User data): links of the card it last started on. */
+  /**
+   * Runs `remove` (Project Punch's Remove), then takes away EmissaryRecomp's links to `image`, the card it
+   * deleted: a recomp that played it keeps it as `UserData/sd.raw` (a hard link), which would keep its bytes.
+   */
+  async removeCardWithEmissaryLinks(image: string, remove: () => Promise<void>): Promise<void> {
+    const id = await fileId(image);
+    await remove();
+    for (const link of id ? this._emissaryCardLinks() : []) {
+      if ((await fileId(link)) === id) {
+        await fs.promises.rm(link, { force: true }).catch((err) => log.warn(`Could not remove ${link}: ${err}`));
+        log.info(`Removed EmissaryRecomp's link to ${image}: ${link}`);
+      }
+    }
+  }
+
   private _emissaryCardLinks(): string[] {
     const emissary = this.emissary?.();
     return emissary ? [emissary.userData, emissary.playbackUserData].map((dir) => path.join(dir, "sd.raw")) : [];

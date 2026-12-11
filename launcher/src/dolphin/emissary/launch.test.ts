@@ -6,7 +6,14 @@ import os from "os";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootFileGameConfig, configInterpolates, getTomlValue, netplayGeckoConfigOf } from "./launch";
+import {
+  bootFileGameConfig,
+  configInterpolates,
+  getTomlValue,
+  netplayGeckoConfigOf,
+  OFFLINE_CODESET,
+  prepareEmissaryLaunch,
+} from "./launch";
 
 let root: string;
 beforeAll(async () => {
@@ -105,5 +112,48 @@ describe("configInterpolates", () => {
     expect(configInterpolates(config("frame_interpolation_fps = 0", interpolate))).toBe(false);
     expect(configInterpolates(config(interpolate))).toBe(false);
     expect(configInterpolates("")).toBe(false);
+  });
+});
+
+describe("prepareEmissaryLaunch", () => {
+  const gcTxt = "RSBE??:\r\ncodeliststart = 80566528\r\ncodelistend = 80580000\r\nhooktype = 7\r\n";
+
+  async function start(name: string, extra: Partial<Parameters<typeof prepareEmissaryLaunch>[0]> = {}) {
+    const dir = path.join(root, name);
+    const save = path.join(dir, "NetplaySave");
+    await fs.promises.mkdir(path.join(save, "title"), { recursive: true });
+    const nand = path.join(dir, "Wii");
+    await fs.promises.mkdir(nand, { recursive: true });
+    const sdCardImage = await card(`${name}.raw`, {
+      "/Project+/NETPLAY.GCT": "netplay codes",
+      "/Project+/RSBE01.GCT": "offline codes",
+      "/Project+/gc.txt": gcTxt,
+    });
+    const userData = path.join(dir, "UserData");
+    const env = await prepareEmissaryLaunch({
+      userData,
+      gameFolder: path.join(dir, "game"),
+      sdCardImage,
+      netplaySave: save,
+      netplayNand: nand,
+      onlineUserFolder: path.join(dir, "User"),
+      ...extra,
+    });
+    const codes = await fs.promises.readFile(path.join(userData, "Codes", "RSBE01.gct"), "latin1");
+    return { env, codes };
+  }
+
+  it("plays Play's card read-only on the Netplay Launcher's codes, its picture at the frame's end", async () => {
+    const { env, codes } = await start("play");
+    expect(codes).toBe("netplay codes");
+    expect(env.BRAWL_SD_VOLATILE_WRITES).toBe("1");
+    expect(env.BRAWL_EARLY_PRESENT).toBeUndefined();
+  });
+
+  it("plays Project Punch on the Offline Launcher's codes, writing its card, its picture at the XFB copy (#614)", async () => {
+    const { env, codes } = await start("punch", { codeset: OFFLINE_CODESET, cardWrites: true, presentAtCopy: true });
+    expect(codes).toBe("offline codes");
+    expect(env.BRAWL_SD_VOLATILE_WRITES).toBeUndefined();
+    expect(env.BRAWL_EARLY_PRESENT).toBe("0");
   });
 });

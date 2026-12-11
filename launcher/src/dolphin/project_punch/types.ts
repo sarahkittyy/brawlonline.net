@@ -1,5 +1,7 @@
 // Project Punch (project_punch.ts): what Home's lab button, its dialog and Settings > Add-ons show.
 
+import type { EmissaryFallback } from "../emissary/types";
+
 export const PROJECT_PUNCH_REPO_URL = "https://github.com/WispSSBM/ProjectPunch";
 export const PROJECT_PUNCH_AUTHOR = "WispSSBM";
 
@@ -59,6 +61,7 @@ export interface ProjectPunchService {
   install(): Promise<ProjectPunchState>;
   cancel(): Promise<void>;
   remove(): Promise<void>;
-  play(): Promise<void>;
+  /** Starts it where Play plays; `emissaryFallback`: EmissaryRecomp is chosen but Dolphin plays it (why). */
+  play(): Promise<{ emissaryFallback?: EmissaryFallback }>;
   onState(handle: (state: ProjectPunchState) => void): () => void;
 }

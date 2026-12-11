@@ -30,7 +30,8 @@ const projectPunchApi: ProjectPunchService = {
     await ipc_projectPunchRemove.renderer!.trigger({});
   },
   async play() {
-    await ipc_projectPunchPlay.renderer!.trigger({});
+    const { result } = await ipc_projectPunchPlay.renderer!.trigger({});
+    return result;
   },
   onState(handle) {
     const { destroy } = ipc_projectPunchState.renderer!.handle(async (state) => handle(state));

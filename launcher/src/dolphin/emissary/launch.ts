@@ -8,6 +8,12 @@
 //   `UserData/Codes/RSBE01.gct`: the recomp installs codes itself, there is no launcher DOL. A mod
 //   of P+ played online (mods/plus_family.ts) has its own card, and its codeset is its folder's
 //   (`/Cobalt/NETPLAY.GCT`, the one P+'s Netplay Launcher loads for it in Dolphin);
+// - Project Punch (project_punch/project_punch.ts) is P+ offline on a card of its own: the Offline
+//   Launcher's codeset (`/Project+/RSBE01.GCT`), the card written to as Dolphin writes it (its
+//   settings), and each picture shown at the game's XFB copy (BRAWL_EARLY_PRESENT=0): its training
+//   menu is drawn after Brawl's frame-end token, so a picture shown at the token never has it, and the
+//   menu, which pauses the match, left the screen on "Ready" (Dolphin does the same for it:
+//   docs/design/frame-end-present.md, "Overlays drawn after the token");
 // - BRAWL_ONLINE_BOOT_FILE: the file the netplay Dolphin would boot for the game (P+'s Netplay
 //   Launcher, or a mod's own), which the core names the game's build by (docs/design/pplus-mods.md
 //   §2), so a recomp and a Dolphin on the same build are the same build to mm;
@@ -40,7 +46,10 @@ import { brawlSaveDir, isUsableBrawlSave, listBrawlSaveFiles } from "../install/
 
 /** The card folder whose netplay codeset the recomp installs: P+'s, or a mod's own. */
 export const PPLUS_FOLDER = "Project+";
-export const netplayCodeset = (folder: string) => `/${folder}/NETPLAY.GCT`;
+/** P+'s codeset the Netplay Launcher loads (Play, and a mod of P+ online), and the one its Offline Launcher loads. */
+export const NETPLAY_CODESET = "NETPLAY.GCT";
+export const OFFLINE_CODESET = "RSBE01.GCT";
+export const netplayCodeset = (folder: string, codeset = NETPLAY_CODESET) => `/${folder}/${codeset}`;
 export const netplayGeckoConfig = (folder: string) => `/${folder}/gc.txt`;
 /** The card-wide Gecko loader settings a loader reads when its folder has none (vBrawl's: `sd:/gameconfig.txt`). */
 export const CARD_GAME_CONFIG = "/gameconfig.txt";
@@ -98,6 +107,18 @@ export type EmissaryLaunchInput = {
   folder?: string;
   /** The file the netplay Dolphin would boot for the game (BRAWL_ONLINE_BOOT_FILE), if known. */
   bootFile?: string;
+  /**
+   * The codeset in `folder` that file loads, which the recomp installs: the Netplay Launcher's
+   * (`NETPLAY.GCT`) when absent, `RSBE01.GCT` for P+'s Offline Launcher (Project Punch).
+   */
+  codeset?: string;
+  /** The game writes to its card (Project Punch's own card, as Dolphin lets it); otherwise its writes stay in memory. */
+  cardWrites?: boolean;
+  /**
+   * Each picture shown at the game's XFB copy, not at Brawl's frame-end token (BRAWL_EARLY_PRESENT=0):
+   * for a game that draws after the token (Project Punch's training menu).
+   */
+  presentAtCopy?: boolean;
 };
 
 /** The User folder's Config/ files of the `-C` systems the core reads (its config layer: Dolphin.ini, GFX.ini, Logger.ini). */
@@ -345,7 +366,7 @@ export async function prepareEmissaryLaunch(
     const folder = input.folder ?? PPLUS_FOLDER;
     await fs.promises.writeFile(
       path.join(userData, "Codes", "RSBE01.gct"),
-      await card.readFile(netplayCodeset(folder)),
+      await card.readFile(netplayCodeset(folder, input.codeset)),
     );
     await fs.promises.writeFile(
       path.join(userData, "Codes", "gc.txt"),
@@ -367,9 +388,14 @@ export async function prepareEmissaryLaunch(
   );
 
   const env: Record<string, string> = {
-    BRAWL_SD_VOLATILE_WRITES: "1",
     BRAWL_ONLINE_CORE: path.resolve(input.onlineUserFolder),
   };
+  if (!input.cardWrites) {
+    env.BRAWL_SD_VOLATILE_WRITES = "1";
+  }
+  if (input.presentAtCopy) {
+    env.BRAWL_EARLY_PRESENT = "0";
+  }
   if (input.bootFile) {
     env.BRAWL_ONLINE_BOOT_FILE = path.resolve(input.bootFile);
   }

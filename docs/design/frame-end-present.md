@@ -42,7 +42,8 @@ recomp): the old flow presents picture N ~1.7 ms after frame N+1's controller re
   the match start and pauses the game, so the picture stayed on "Ready" and the game looked frozen. A draw between
   a token and the next XFB copy (`PresentStats::OnGuestDraw`, at every primitive the GPU runs) shows the XFB
   copies again, as before, until 120 copies came without one (`FRAME_END_OVERLAY_COPIES`). Brawl itself draws
-  nothing there.
+  nothing there. EmissaryRecomp has no such fallback: the launcher starts Project Punch in it with
+  `BRAWL_EARLY_PRESENT=0` (bug report #614), every picture at the XFB copy, as Dolphin shows its matches.
 - **Dolphin's GPU gets the frame before the wait.** With the deterministic GPU thread (every online session) the
   GPU only gets what the CPU thread preprocessed at its sync slots, and the frame's last commands would wait out the
   loop top's sleep. `Engine::FlushGpuAtLoopTop` (`FifoManager::RunGpuAtLoopTop`) runs at every pass's loop top,
