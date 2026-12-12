@@ -1,4 +1,5 @@
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
+import VideoLibraryOutlinedIcon from "@mui/icons-material/VideoLibraryOutlined";
 import Tooltip from "@mui/material/Tooltip";
 import React from "react";
 
@@ -41,7 +42,7 @@ export const ReplayFolderSetting = () => {
   const [localReplayDir, setLocalReplayDir] = useRootSlpPath();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
   return (
-    <SettingRow label={Messages.rootSlpFolder()} description={Messages.rootSlpFolderDescription()}>
+    <SettingRow icon={<VideoLibraryOutlinedIcon />} label={Messages.rootSlpFolder()}>
       <SettingPath
         disabled={netplayDolphinOpen}
         tooltip={netplayDolphinOpen ? Messages.closeDolphinToChangeSetting() : ""}

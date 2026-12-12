@@ -1,3 +1,5 @@
+import FlareOutlinedIcon from "@mui/icons-material/FlareOutlined";
+import VibrationOutlinedIcon from "@mui/icons-material/VibrationOutlined";
 import React from "react";
 
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
@@ -23,6 +25,7 @@ export const GeckoCodesGroup = React.memo(() => {
   return (
     <SettingGroup title={Messages.geckoCodes()}>
       <SettingToggle
+        icon={<VibrationOutlinedIcon />}
         label={Messages.disableScreenShake()}
         value={disableScreenShake}
         onChange={(checked) => void setDisableScreenShake(checked)}
@@ -31,6 +34,7 @@ export const GeckoCodesGroup = React.memo(() => {
       />
       {/* Only the netplay Dolphin's games flash: the playback Dolphin never reads it. */}
       <SettingToggle
+        icon={<FlareOutlinedIcon />}
         label={Messages.redFlashLCancel()}
         value={redFlashLCancel}
         onChange={(checked) => void setRedFlashLCancel(checked)}

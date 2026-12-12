@@ -1,9 +1,13 @@
+import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
+import LiveTvOutlinedIcon from "@mui/icons-material/LiveTvOutlined";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 // Settings > Social: chat (Show Chat, the Chat Key, the sounds' volume, the ignored players); Quick Chat's D-pad
 // messages (docs/design/quick-chat.md); who can watch the player's games (the Spectate tab, their Twitch account when
 // logged in on a server that can connect one, docs/design/twitch-live.md); their Discord activity
 // (renderer/lib/discord), and its two parts.
 import React from "react";
 
+import { DiscordIcon } from "@/components/discord_icon";
 import { TwitchConnection } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
@@ -32,8 +36,8 @@ export const ChatGroup = React.memo(function ChatGroup() {
       <SettingToggle
         value={!disableChat}
         onChange={(checked) => void setDisableChat(!checked)}
+        icon={<ChatOutlinedIcon />}
         label={Messages.showChat()}
-        description={Messages.showChatDescription()}
       />
       <ChatKeySetting />
       <NotificationVolume />
@@ -65,13 +69,14 @@ export const SpectateGroup = React.memo(function SpectateGroup() {
       <SettingToggle
         value={enableStreamGames}
         onChange={(checked) => void setEnableStreamGames(checked)}
+        icon={<VisibilityOutlinedIcon />}
         label={GameSettingsMessages.enableStreamGames()}
         description={GameSettingsMessages.enableStreamGamesDescription()}
         disabled={netplayDolphinOpen}
         tooltip={netplayDolphinOpen ? GameSettingsMessages.closeDolphinToChange() : undefined}
       />
       {twitchAvailable && (
-        <SettingRow label={TwitchMessages.twitch()}>
+        <SettingRow icon={<LiveTvOutlinedIcon />} label={TwitchMessages.twitch()}>
           <TwitchConnection />
         </SettingRow>
       )}
@@ -89,6 +94,7 @@ export const DiscordGroup = React.memo(function DiscordGroup() {
       <SettingToggle
         value={discordActivity}
         onChange={(checked) => void setDiscordActivity(checked)}
+        icon={<DiscordIcon />}
         label={Messages.discordActivity()}
         below={
           <>

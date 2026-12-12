@@ -1,6 +1,7 @@
 import { DolphinLaunchType } from "@dolphin/types";
 import FolderIcon from "@mui/icons-material/Folder";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
+import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Tooltip from "@mui/material/Tooltip";
@@ -108,6 +109,7 @@ export const MainFolder = () => {
   const showsProgress = moving || moveProgress != null;
   return (
     <SettingRow
+      icon={<FolderOutlinedIcon />}
       label={Messages.mainFolder()}
       description={Messages.mainFolderDescription()}
       below={

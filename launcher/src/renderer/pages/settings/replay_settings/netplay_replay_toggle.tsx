@@ -1,3 +1,4 @@
+import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import { format } from "date-fns";
 import React from "react";
 
@@ -28,8 +29,8 @@ export const NetplayReplayToggles = () => {
     <SettingToggle
       value={enableNetplayReplays}
       onChange={(checked) => void onEnableNetplayReplaysToggle(checked)}
+      icon={<SaveOutlinedIcon />}
       label={Messages.enableNetplayReplays()}
-      description={Messages.enableNetplayReplaysDescription()}
       disabled={netplayDolphinOpen}
       tooltip={closeDolphin}
       below={

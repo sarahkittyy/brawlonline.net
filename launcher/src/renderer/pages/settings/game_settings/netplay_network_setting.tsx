@@ -1,3 +1,4 @@
+import LanOutlinedIcon from "@mui/icons-material/LanOutlined";
 import log from "electron-log";
 import type { NetplayNetwork } from "main/netplay_networks";
 import React from "react";
@@ -38,8 +39,8 @@ export const NetplayNetworkSetting = () => {
 
   return (
     <SettingRow
+      icon={<LanOutlinedIcon />}
       label={Messages.netplayNetwork()}
-      description={Messages.netplayNetworkDescription()}
       disabled={netplayDolphinOpen}
       tooltip={netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined}
     >

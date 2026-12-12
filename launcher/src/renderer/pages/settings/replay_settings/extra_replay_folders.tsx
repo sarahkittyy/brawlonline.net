@@ -1,4 +1,5 @@
 import CloseIcon from "@mui/icons-material/Close";
+import LibraryAddOutlinedIcon from "@mui/icons-material/LibraryAddOutlined";
 import type { OpenDialogOptions } from "electron";
 
 import { MultiPathInputMessages as Messages } from "@/components/multi_path_input/multi_path_input.messages";
@@ -48,8 +49,8 @@ export const ExtraReplayFolders = ({ paths, updatePaths, options }: ExtraReplayF
 
   return (
     <SettingRow
+      icon={<LibraryAddOutlinedIcon />}
       label={ReplaySettingsMessages.additionalSlpFolders()}
-      description={ReplaySettingsMessages.additionalSlpFoldersDescription()}
       below={
         paths.length > 0 ? (
           <ul className={styles.list}>

@@ -1,7 +1,6 @@
 export const ClipsSettingsMessages = {
   clipHotkey: () => "Manual Clip Hotkey",
-  clipHotkeyDescription: () =>
-    "Press this button combination in-game to clip the last 20 seconds. Shows up in Replays > Highlights.",
+  clipHotkeyDescription: () => "Clips the last 20 seconds.",
   clipHotkeyConfigure: () => "Configure",
   hotkeyClickButtons: () => "Click the buttons to press together for a clip.",
   hotkeyNone: () => "Pick at least one button.",
@@ -11,9 +10,7 @@ export const ClipsSettingsMessages = {
   // The switch is on while detection runs (the setting stays disableHighlightDetection).
   highlightDetection: () => "Automatic Highlight Detection",
   resolution: () => "Video Resolution",
-  resolutionDescription: () => "The size of rendered videos. Higher ones take longer to render and make larger files.",
   resolutionOption: (height: number) => "{0}p",
   videoFolder: () => "Video Output Folder",
-  videoFolderDescription: () => "Where rendered highlight and clip videos are saved.",
   resetToDefault: () => "Use default",
 };

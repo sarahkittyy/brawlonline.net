@@ -1,5 +1,10 @@
 import { isBrawlOnlineDolphinVersion } from "@dolphin/brawl_online_build";
 import { DolphinLaunchType } from "@dolphin/types";
+import ExitToAppOutlinedIcon from "@mui/icons-material/ExitToAppOutlined";
+import RestartAltOutlinedIcon from "@mui/icons-material/RestartAltOutlined";
+import SportsEsportsOutlinedIcon from "@mui/icons-material/SportsEsportsOutlined";
+import TerminalOutlinedIcon from "@mui/icons-material/TerminalOutlined";
+import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
 import React from "react";
 
 import { ConfirmationModal } from "@/components/confirmation_modal/confirmation_modal";
@@ -61,6 +66,7 @@ export const DolphinConfigureRow = ({ dolphinType }: { dolphinType: DolphinLaunc
   const netplay = dolphinType === DolphinLaunchType.NETPLAY;
   return (
     <SettingRow
+      icon={netplay ? <SportsEsportsOutlinedIcon /> : <TuneOutlinedIcon />}
       label={Messages.configureDolphin(dolphinTypeName)}
       description={netplay ? Messages.configureNetplayDescription() : Messages.configurePlaybackDescription()}
     >
@@ -125,8 +131,8 @@ export const DolphinAdvancedGroup = ({ dolphinType }: { dolphinType: DolphinLaun
   return (
     <SettingGroup title={dolphinTypeName} hint={Messages.version(versionString)}>
       <SettingRow
+        icon={<TerminalOutlinedIcon />}
         label={Messages.dolphinExecutable(dolphinTypeName)}
-        description={Messages.dolphinExecutableDescription()}
         below={
           !isBrawlOnlineDolphinVersion(dolphinVersion) && (
             <SettingBlock>
@@ -149,7 +155,7 @@ export const DolphinAdvancedGroup = ({ dolphinType }: { dolphinType: DolphinLaun
           tooltip={dolphinIsOpen ? Messages.closeDolphinToChange() : ""}
         />
       </SettingRow>
-      <SettingRow label={Messages.resetDolphin(dolphinTypeName)}>
+      <SettingRow icon={<RestartAltOutlinedIcon />} label={Messages.resetDolphin(dolphinTypeName)}>
         <SettingButton
           onClick={() => void softResetDolphinHandler()}
           disabled={!dolphinIsReady}
@@ -185,8 +191,8 @@ const CloseAfterSpectatingSetting = () => {
     <SettingToggle
       value={closeAfterSpectating}
       onChange={(checked) => void setCloseAfterSpectating(checked)}
+      icon={<ExitToAppOutlinedIcon />}
       label={GameSettingsMessages.closeDolphinAfterSpectating()}
-      description={GameSettingsMessages.closeDolphinAfterSpectatingDescription()}
     />
   );
 };

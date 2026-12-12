@@ -1,4 +1,6 @@
-import { PRODUCT_NAME } from "@common/product";
+import DeleteSweepOutlinedIcon from "@mui/icons-material/DeleteSweepOutlined";
+import DeveloperBoardOutlinedIcon from "@mui/icons-material/DeveloperBoardOutlined";
+import SystemUpdateAltOutlinedIcon from "@mui/icons-material/SystemUpdateAltOutlined";
 import React from "react";
 
 import { useAutoUpdateLauncher, useHardwareAcceleration } from "@/lib/hooks/use_settings";
@@ -33,16 +35,17 @@ export const AdvancedGroup = React.memo(() => {
       <SettingToggle
         value={autoUpdateLauncher}
         onChange={(checked) => void setAutoUpdateLauncher(checked)}
+        icon={<SystemUpdateAltOutlinedIcon />}
         label={Messages.enableAutoUpdates()}
-        description={Messages.enableAutoUpdatesDescription(PRODUCT_NAME)}
       />
       <SettingToggle
         value={hardwareAcceleration}
         onChange={(checked) => void setHardwareAcceleration(checked)}
+        icon={<DeveloperBoardOutlinedIcon />}
         label={Messages.hardwareAcceleration()}
         description={Messages.hardwareAccelerationDescription()}
       />
-      <SettingRow label={Messages.clearTempFiles()} description={Messages.clearTempFilesDescription()}>
+      <SettingRow icon={<DeleteSweepOutlinedIcon />} label={Messages.clearTempFiles()}>
         <SettingButton onClick={onClear}>{Messages.clearFiles()}</SettingButton>
       </SettingRow>
       {/* For VPN users (ZeroTier and the like) in Direct and rooms: was Settings > Game > Online. */}

@@ -1,4 +1,5 @@
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import log from "electron-log";
 import React from "react";
 
@@ -23,7 +24,7 @@ export const ThemeColorSetting = React.memo(() => {
   const shown = chosen ?? fallback;
 
   return (
-    <SettingRow label={Messages.themeColor()} description={Messages.themeColorDescription()}>
+    <SettingRow icon={<PaletteOutlinedIcon />} label={Messages.themeColor()}>
       {chosen && (
         <SettingButton kind="quiet" onClick={() => void saveThemeColor(null).catch(log.error)}>
           {Messages.resetToDefault()}

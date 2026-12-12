@@ -3,6 +3,7 @@
 // searches Brawlback, its option says under it that Brawlback's matches don't use it
 // (docs/design/brawlback-crossplay.md).
 import type { EmissaryState } from "@dolphin/emissary/types";
+import MemoryOutlinedIcon from "@mui/icons-material/MemoryOutlined";
 import Link from "@mui/material/Link";
 import React from "react";
 
@@ -63,8 +64,8 @@ export const PlayProjectPlusWithView = ({
     ) : null;
   return (
     <SettingRow
+      icon={<MemoryOutlinedIcon />}
       label={Messages.playProjectPlusWith()}
-      description={AddonsSettingsMessages.emissaryDescription()}
       tooltip={disabled ? disabledReason : undefined}
       below={
         // Under the choice, the panel's width: where EmissaryRecomp stands while it can't play yet, and, while it is

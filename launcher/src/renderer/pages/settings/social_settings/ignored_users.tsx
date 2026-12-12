@@ -6,6 +6,7 @@
  */
 import { countryName } from "@common/profile";
 import { css } from "@emotion/react";
+import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import type { SocialPlayer } from "@social/types";
 import { useEffect, useState } from "react";
@@ -53,6 +54,7 @@ export const IgnoredUsers = () => {
   return (
     <SettingRow
       testId="ignored-users"
+      icon={<BlockOutlinedIcon />}
       label={Messages.ignoredUsers()}
       below={
         canOpen && open && shown.length > 0 ? (

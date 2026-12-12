@@ -2,6 +2,7 @@ import type { InputDisplayController, InputDisplaySettings } from "@common/input
 import { normalizeInputDisplay } from "@common/input_display";
 import type { DolphinControllers } from "@dolphin/mods/types";
 import { css } from "@emotion/react";
+import GamepadOutlinedIcon from "@mui/icons-material/GamepadOutlined";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -107,6 +108,7 @@ export const InputDisplaySetting = () => {
   return (
     <>
       <SettingToggle
+        icon={<GamepadOutlinedIcon />}
         label={Messages.inputDisplay()}
         value={value.enabled}
         onChange={(enabled) => void setStored({ ...value, enabled })}

@@ -1,5 +1,9 @@
 import { currentClipButtons, withClipHotkey } from "@common/clip_hotkey";
 import { CLIP_RESOLUTIONS, clipResolution } from "@common/clip_resolution";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
+import ContentCutOutlinedIcon from "@mui/icons-material/ContentCutOutlined";
+import HighQualityOutlinedIcon from "@mui/icons-material/HighQualityOutlined";
+import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
 import React from "react";
 
 import { Dropdown } from "@/components/form/dropdown";
@@ -33,6 +37,7 @@ const ClipHotkeySetting = () => {
       <SettingToggle
         value={clipOnLrz}
         onChange={(checked) => void setClipOnLrz(checked)}
+        icon={<ContentCutOutlinedIcon />}
         label={Messages.clipHotkey()}
         description={Messages.clipHotkeyDescription()}
         extra={
@@ -65,9 +70,10 @@ export const ClipsGroup = React.memo(() => {
       <SettingToggle
         value={!disableDetection}
         onChange={(checked) => void setDisableDetection(!checked)}
+        icon={<AutoAwesomeOutlinedIcon />}
         label={Messages.highlightDetection()}
       />
-      <SettingRow label={Messages.resolution()} description={Messages.resolutionDescription()}>
+      <SettingRow icon={<HighQualityOutlinedIcon />} label={Messages.resolution()}>
         <Dropdown
           value={clipResolution(resolution)}
           options={CLIP_RESOLUTIONS.map((r) => ({ value: r, label: Messages.resolutionOption(r) }))}
@@ -83,7 +89,7 @@ export const ClipsFolderSetting = () => {
   const [clipsFolder, setClipsFolder] = useSetting("clipsFolder");
   const [rootSlpPath] = useSetting("rootSlpPath");
   return (
-    <SettingRow label={Messages.videoFolder()} description={Messages.videoFolderDescription()}>
+    <SettingRow icon={<MovieOutlinedIcon />} label={Messages.videoFolder()}>
       {clipsFolder != null && (
         <SettingButton kind="quiet" onClick={() => void setClipsFolder(null)}>
           {Messages.resetToDefault()}

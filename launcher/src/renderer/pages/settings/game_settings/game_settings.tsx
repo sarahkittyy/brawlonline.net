@@ -1,9 +1,12 @@
 import { IsoValidity } from "@common/types";
 import { DolphinLaunchType } from "@dolphin/types";
 import styled from "@emotion/styled";
+import AlbumOutlinedIcon from "@mui/icons-material/AlbumOutlined";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import Help from "@mui/icons-material/Help";
+import MusicNoteOutlinedIcon from "@mui/icons-material/MusicNoteOutlined";
+import SpeedOutlinedIcon from "@mui/icons-material/SpeedOutlined";
 import CircularProgress from "@mui/material/CircularProgress";
 import React from "react";
 
@@ -67,7 +70,11 @@ export const GameGroup = React.memo(() => {
 
   return (
     <SettingGroup title={SettingsCreateMessages.game()}>
-      <SettingRow label={Messages.meleeIsoFile()} description={Messages.meleeIsoFileDescription()}>
+      <SettingRow
+        icon={<AlbumOutlinedIcon />}
+        label={Messages.meleeIsoFile()}
+        description={Messages.meleeIsoFileDescription()}
+      >
         <SettingPath
           tooltip={netplayDolphinOpen || playbackDolphinOpen ? Messages.closeDolphinToChange() : ""}
           value={isoPath}
@@ -106,14 +113,15 @@ export const GameGroup = React.memo(() => {
       <SettingToggle
         value={enableMusic}
         onChange={(checked) => void setEnableMusic(checked)}
+        icon={<MusicNoteOutlinedIcon />}
         label={Messages.enableMusic()}
-        description={Messages.enableMusicDescription()}
         disabled={netplayDolphinOpen}
         tooltip={closeDolphin}
       />
       <SettingToggle
         value={potatoMode}
         onChange={(checked) => void setPotatoMode(checked)}
+        icon={<SpeedOutlinedIcon />}
         label={Messages.potatoMode()}
         description={Messages.potatoModeDescription()}
         disabled={netplayDolphinOpen}

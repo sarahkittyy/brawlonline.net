@@ -164,7 +164,7 @@
 }
 
 .section {
-  margin-bottom: 10px;
+  margin-bottom: 22px;
   scroll-margin-top: 16px;
 }
 
@@ -172,14 +172,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   font-family: var(--font-body, inherit);
-  font-size: 17px;
+  font-size: 24px;
   font-weight: 400;
 }
 
 .sectionTitle svg {
-  font-size: 20px;
+  font-size: 26px;
   color: var(--surface-3);
 }
 

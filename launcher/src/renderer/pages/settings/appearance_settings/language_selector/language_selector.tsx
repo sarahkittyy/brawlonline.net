@@ -1,3 +1,4 @@
+import TranslateOutlinedIcon from "@mui/icons-material/TranslateOutlined";
 import React from "react";
 
 import { Dropdown } from "@/components/form/dropdown";
@@ -28,7 +29,7 @@ export const LanguageSelector = React.memo(() => {
   }
 
   return (
-    <SettingRow label={Messages.appLanguage()} description={Messages.appLanguageDescription()}>
+    <SettingRow icon={<TranslateOutlinedIcon />} label={Messages.appLanguage()}>
       <Dropdown value={currentLanguage} options={sortedSupportedLanguages} onChange={handleLanguageChange} />
     </SettingRow>
   );

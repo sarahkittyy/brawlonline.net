@@ -1,3 +1,4 @@
+import NotificationsOutlinedIcon from "@mui/icons-material/NotificationsOutlined";
 import VolumeDownRoundedIcon from "@mui/icons-material/VolumeDownRounded";
 import VolumeUpRoundedIcon from "@mui/icons-material/VolumeUpRounded";
 import React, { useEffect, useState } from "react";
@@ -15,7 +16,7 @@ export const NotificationVolume = React.memo(() => {
   useEffect(() => setDragging(volume), [volume]);
 
   return (
-    <SettingRow label={Messages.notificationVolume()} description={Messages.notificationVolumeDescription()}>
+    <SettingRow icon={<NotificationsOutlinedIcon />} label={Messages.notificationVolume()}>
       <SettingSlider
         left={<VolumeDownRoundedIcon />}
         right={<VolumeUpRoundedIcon />}

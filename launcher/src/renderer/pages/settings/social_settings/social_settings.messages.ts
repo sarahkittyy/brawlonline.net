@@ -5,7 +5,6 @@ export const SocialSettingsMessages = {
   discord: () => "Discord",
   // The switch is on while chat shows (the setting stays disableChat).
   showChat: () => "Show Chat",
-  showChatDescription: () => "Show the chat window everywhere in the game.",
   quickChat: () => "Quick Chat",
   quickChatDescription: () => "Click on the D-PAD to change preset chat messages.",
   ignoredUsers: () => "Ignored Users",

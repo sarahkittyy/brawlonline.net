@@ -121,6 +121,8 @@ export const SettingGroup = ({
 
 type SettingRowProps = {
   label: React.ReactNode;
+  /** An icon before the name (an outlined Material icon, drawn bright): what the eye finds the setting by. */
+  icon?: React.ReactNode;
   description?: React.ReactNode;
   /** The control, at the right. */
   children?: React.ReactNode;
@@ -140,6 +142,7 @@ type SettingRowProps = {
 /** A setting: its name and description at the left, its control at the right. */
 export const SettingRow = ({
   label,
+  icon,
   description,
   children,
   below,
@@ -157,6 +160,11 @@ export const SettingRow = ({
       className={clsx(styles.row, sub && styles.sub, disabled && styles.off)}
       data-testid={inside ? testId : undefined}
     >
+      {icon && (
+        <span className={styles.icon} aria-hidden={true}>
+          {icon}
+        </span>
+      )}
       <div className={clsx(styles.text, !description && styles.textShort)}>
         {htmlFor ? (
           <label className={styles.label} htmlFor={htmlFor}>

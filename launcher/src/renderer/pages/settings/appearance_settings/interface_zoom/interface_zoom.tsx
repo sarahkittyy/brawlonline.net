@@ -1,6 +1,7 @@
 import { INTERFACE_ZOOM_LEVELS as LEVELS } from "@common/interface_zoom";
 import TextDecreaseRoundedIcon from "@mui/icons-material/TextDecreaseRounded";
 import TextIncreaseRoundedIcon from "@mui/icons-material/TextIncreaseRounded";
+import ZoomInOutlinedIcon from "@mui/icons-material/ZoomInOutlined";
 import React, { useEffect, useState } from "react";
 
 import { useInterfaceZoom } from "@/lib/hooks/use_settings";
@@ -18,7 +19,7 @@ export const InterfaceZoom = React.memo(() => {
   useEffect(() => setDragging(zoom), [zoom]);
 
   return (
-    <SettingRow label={Messages.interfaceZoom()} description={Messages.interfaceZoomDescription()}>
+    <SettingRow icon={<ZoomInOutlinedIcon />} label={Messages.interfaceZoom()}>
       <SettingSlider
         left={<TextDecreaseRoundedIcon />}
         right={<TextIncreaseRoundedIcon />}

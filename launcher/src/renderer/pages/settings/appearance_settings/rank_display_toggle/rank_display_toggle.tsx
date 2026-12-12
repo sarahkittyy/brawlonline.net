@@ -1,3 +1,4 @@
+import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import React from "react";
 
 import { useEnableRankDisplay } from "@/lib/hooks/use_settings";
@@ -11,8 +12,8 @@ export const RankDisplayToggle = React.memo(() => {
     <SettingToggle
       value={enableRankDisplay}
       onChange={(checked) => void setEnableRankDisplay(checked)}
+      icon={<EmojiEventsOutlinedIcon />}
       label={Messages.rankDisplay()}
-      description={Messages.rankDisplayDescription()}
     />
   );
 });

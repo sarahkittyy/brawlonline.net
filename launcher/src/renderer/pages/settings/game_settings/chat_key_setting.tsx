@@ -1,4 +1,5 @@
 import { chatKeyLabel, DEFAULT_CHAT_KEY } from "@common/chat_key";
+import KeyboardOutlinedIcon from "@mui/icons-material/KeyboardOutlined";
 import log from "electron-log";
 import React from "react";
 
@@ -85,15 +86,10 @@ export const ChatKeySetting = () => {
   const changed = !listening && chatKey !== null && chatKeyLabel(chatKey) !== chatKeyLabel(DEFAULT_CHAT_KEY);
   return (
     <SettingRow
+      icon={<KeyboardOutlinedIcon />}
       label={Messages.chatKey()}
-      // What it does; while it waits for a key, how to leave, or why the last key was refused.
-      description={
-        listening
-          ? refused
-            ? Messages.chatKeyRefused()
-            : Messages.chatKeyEscToCancel()
-          : Messages.chatKeyDescription()
-      }
+      // While it waits for a key: how to leave, or why the last key was refused.
+      description={listening ? (refused ? Messages.chatKeyRefused() : Messages.chatKeyEscToCancel()) : undefined}
       disabled={netplayDolphinOpen}
       tooltip={netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined}
     >

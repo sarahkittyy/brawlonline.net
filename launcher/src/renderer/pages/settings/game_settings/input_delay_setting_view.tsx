@@ -23,6 +23,7 @@ import {
 import { css } from "@emotion/react";
 import RadioButtonCheckedRoundedIcon from "@mui/icons-material/RadioButtonCheckedRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
+import WifiOffOutlinedIcon from "@mui/icons-material/WifiOffOutlined";
 import Slider from "@mui/material/Slider";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
@@ -202,6 +203,7 @@ export const InputDelaySettingView = ({
       </SettingBlock>
       <SettingToggle
         id="input-delay-same-offline"
+        icon={<WifiOffOutlinedIcon />}
         switchTestId="input-delay-same-offline"
         label={Messages.howToPlayOfflineToo()}
         value={offline}
