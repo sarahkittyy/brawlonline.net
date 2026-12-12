@@ -129,10 +129,19 @@ std::string SaveStamp(const std::string& dir)
 const std::optional<std::string>& MakerSave()
 {
   static const std::optional<std::string> dir = []() -> std::optional<std::string> {
+#ifdef _WIN32
+    // In UTF-8, as StringToPath reads it: getenv gives the ANSI code page's bytes, which named
+    // another folder for a Windows user whose name has a letter outside ASCII (bug report #641).
+    const wchar_t* wide = _wgetenv(L"BRAWL_ONLINE_SNAPSHOT_MAKER");
+    if (!wide || !*wide)
+      return std::nullopt;
+    return WStringToUTF8(wide);
+#else
     const char* v = std::getenv("BRAWL_ONLINE_SNAPSHOT_MAKER");
     if (!v || !*v)
       return std::nullopt;
     return std::string(v);
+#endif
   }();
   return dir;
 }

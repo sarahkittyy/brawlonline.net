@@ -15,6 +15,7 @@
 
 #include "Common/IniFile.h"
 #include "Common/Logging/Log.h"
+#include "Common/StringUtil.h"
 #include "Common/WindowSystemInfo.h"
 #include "Core/HW/GCPadEmu.h"
 #include "InputCommon/ControlReference/ControlReference.h"
@@ -52,9 +53,11 @@ std::filesystem::file_time_type s_dolphin_time{};
 Common::EventHook s_devices_changed;
 std::function<bool()> s_has_focus;
 
+// The user folder is UTF-8 (the launcher's BRAWL_ONLINE_CORE): a plain char path is read in the ANSI
+// code page on Windows (bug report #641).
 std::filesystem::path ConfigPath(const std::string& name)
 {
-  return std::filesystem::path(s_user_folder) / "Config" / name;
+  return StringToPath(s_user_folder) / "Config" / name;
 }
 
 std::filesystem::file_time_type TimeOf(const std::filesystem::path& path)
@@ -82,7 +85,7 @@ bool LoadLocked()
   s_dolphin_time = TimeOf(dolphin_path);
 
   Common::IniFile dolphin;
-  dolphin.Load(dolphin_path.string());
+  dolphin.Load(PathToString(dolphin_path));
   for (int i = 0; i < 4; ++i)
   {
     // Dolphin's default for every port is the GameCube adapter (Config::GetInfoForSIDevice).
@@ -94,7 +97,7 @@ bool LoadLocked()
 
   Common::IniFile pads;
   std::error_code ec;
-  if (!std::filesystem::exists(pads_path, ec) || !pads.Load(pads_path.string()) ||
+  if (!std::filesystem::exists(pads_path, ec) || !pads.Load(PathToString(pads_path)) ||
       pads.GetSections().empty())
   {
     s_active = false;

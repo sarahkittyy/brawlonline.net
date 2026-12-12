@@ -849,7 +849,11 @@ std::u16string UTF8ToUTF16(std::string_view input)
 // This is a replacement for path::u8path, which is deprecated starting with C++20.
 std::filesystem::path StringToPath(std::string_view path)
 {
-#ifdef _MSC_VER
+  // Every Windows build, not only MSVC's: MinGW's libc++ (the core's standalone build, in
+  // EmissaryRecomp) reads a char path in the ANSI code page, so a UTF-8 path with a letter outside
+  // ASCII named another folder in File::Exists, CreateFullPath and the rest, while IOFile opened
+  // the right one (bug report #641: a Windows user folder whose name has an A with dots).
+#ifdef _WIN32
   return std::filesystem::path(UTF8ToWString(path));
 #else
   return std::filesystem::path(path);
