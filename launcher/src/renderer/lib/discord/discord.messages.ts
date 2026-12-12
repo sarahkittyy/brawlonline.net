@@ -26,7 +26,6 @@ export const DiscordMessages = {
   replays: () => "Replays",
   training: () => "Training",
   projectPunch: () => "Project Punch (Training)",
-  otherGames: () => "Other Games",
   inTheLauncher: () => "In the launcher",
   defaultRoomName: (host: string) => `${host}'s room`,
   oneVsOne: () => "1v1",

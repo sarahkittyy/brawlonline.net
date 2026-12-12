@@ -260,8 +260,33 @@ describe("buildDiscordActivity", () => {
     expect(buildDiscordActivity(input({ game: gameState({ otherGame: "Project Punch" }) })).details).toBe(
       "Project Punch (Training)",
     );
-    const other = buildDiscordActivity(input({ game: gameState({ otherGame: "REX" }) }));
-    expect([other.details, other.state]).toEqual(["Other Games", "REX"]);
+    const other = buildDiscordActivity(input({ game: gameState({ otherGame: "Minus" }) }));
+    expect([other.details, other.state]).toEqual(["Minus", undefined]);
+  });
+
+  it("names a plugin game other than Project+ and shows its rooms and sets as Project+'s", () => {
+    const vbrawl = { onlineGame: "vbrawl-v4", onlineGameName: "Brawl" };
+    const menus = buildDiscordActivity(input({ game: gameState(vbrawl) }));
+    expect([menus.details, menus.state]).toEqual(["Brawl", undefined]);
+
+    const set = buildDiscordActivity(
+      input({
+        game: gameState({ ...vbrawl, screen: "online-css", scene: "scSelCharacter" }),
+        queue: rankedSet({ mode: "unranked" }),
+      }),
+    );
+    expect([set.details, set.state]).toEqual(["Unranked · vs Peachy", "Brawl · Game 1 · Character Select"]);
+
+    const searching = buildDiscordActivity(
+      input({
+        game: gameState({ ...vbrawl, screen: "searching" }),
+        queue: { state: "searching", mode: "unranked", since: "2026-11-24T10:00:00.000Z" },
+      }),
+    );
+    expect([searching.details, searching.state]).toEqual(["Unranked", "Brawl · Searching"]);
+
+    const training = buildDiscordActivity(input({ game: gameState({ ...vbrawl, screen: "single-player" }) }));
+    expect([training.details, training.state]).toEqual(["Training", "Brawl"]);
   });
 
   it("names every rank's badge on the website", () => {

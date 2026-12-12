@@ -29,8 +29,13 @@ Neither Dolphin nor EmissaryRecomp shows one of their own: every released Dolphi
 | A set | Ranked · vs Peachy (2v2: vs A & B) | [with partner ·] Game n [· a - b from game 2] [· Character Select / Stage Select] | in a game: stage + own character; else Ranked: rank badge |
 | A room | its name, or "host's room", or its mode when private | mode · ruleset, or mode · Game n; (3 of 4) | in a game: stage + own character |
 | Spectating, a replay | Watching | A vs B | stage + eye (Spectate) or play icon (replay) |
-| Training (any single-player screen), Project Punch, Other Games | Training / Project Punch (Training) / Other Games | the game's name | |
+| Training (any single-player screen), Project Punch | Training / Project Punch (Training) | | |
+| Other Games (a game without the online plugin) | the game's name | | |
 | The game's menus | (none: "Brawl Online" and the timer) | | |
+
+A plugin game other than Project+ (vBrawl, Cobalt, REX...) plays the online flow, so its searches, sets, rooms and
+Training show as Project+'s, with its build name first on the second line ("Brawl · Game 1 · Character Select");
+in its menus the first line is the name.
 
 "Show who I am playing" off leaves every name out. "Show Join and Watch buttons" (off by default):
 "Join their room" only for a listed, non-friends-only room with an open slot (never a private room's code),

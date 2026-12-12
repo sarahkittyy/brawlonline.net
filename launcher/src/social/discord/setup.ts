@@ -97,7 +97,11 @@ export default function setupDiscordIpc({ dolphinManager }: { dolphinManager: Do
 
   ipc_discordGameState.main!.handle(async () => {
     const netplayOpen = dolphinManager.isNetplayRunning();
-    const otherGame = dolphinManager.runningOtherGame();
+    // A game with P+'s online plugin (vBrawl, Cobalt, REX...) plays the online flow and writes game-status.json:
+    // its rooms and sets show as P+'s do, with its name. Only a game without the plugin is one of Other Games.
+    const pluginGame = netplayOpen ? dolphinManager.runningPlusFamily() : null;
+    const gameName = dolphinManager.runningOtherGame();
+    const otherGame = pluginGame ? null : gameName;
     let screen: string | null = null;
     let scene: string | null = null;
     let game: DiscordGame | null = null;
@@ -118,7 +122,8 @@ export default function setupDiscordIpc({ dolphinManager }: { dolphinManager: Do
       screen,
       scene,
       game,
-      onlineGame: netplayOpen ? dolphinManager.runningPlusFamily() : null,
+      onlineGame: pluginGame,
+      onlineGameName: pluginGame ? gameName : null,
       playbackOpen,
       replay: status?.state === "playing" ? await replayOf(status.replay) : null,
     };

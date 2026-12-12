@@ -222,10 +222,14 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
     if (game.otherGame === "Project Punch") {
       return { ...base, details: Messages.projectPunch(), startedAt: input.phaseStartedAt };
     }
-    return { ...base, details: Messages.otherGames(), state: game.otherGame, startedAt: input.phaseStartedAt };
+    return { ...base, details: game.otherGame, startedAt: input.phaseStartedAt };
   }
 
   if (game?.netplayOpen) {
+    // A game with P+'s online plugin other than Project+ (vBrawl, Cobalt...): its name leads the second line.
+    const gameName = game.onlineGameName || null;
+    const named = (state: string | undefined): string | undefined =>
+      gameName ? [gameName, state].filter(Boolean).join(" · ") : state;
     const screen = setScreen(game);
     const inGame = screen === "game" ? game.game : null;
     const gameStart = isoMs(inGame?.startTime);
@@ -239,7 +243,7 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
       const activity: DiscordActivity = {
         ...base,
         details: showPlayers && opponents.length > 0 ? Messages.modeVs(mode, joinNames(opponents)) : mode,
-        state: setLine(queue.game, queue.wins, screen, showPlayers ? partner : null),
+        state: named(setLine(queue.game, queue.wins, screen, showPlayers ? partner : null)),
         ...(inGame ? stagePicture(inGame.stageId, game.onlineGame ?? undefined) : {}),
         ...(inGame ? ownCharacterPicture(inGame, input.you?.uid) : {}),
         startedAt: gameStart ?? input.phaseStartedAt,
@@ -258,7 +262,7 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
       const activity: DiscordActivity = {
         ...base,
         details: modeName(queue.mode),
-        state: Messages.searching(),
+        state: named(Messages.searching()),
         startedAt: isoMs(queue.since) ?? input.phaseStartedAt,
       };
       if (queue.mode === "ranked" && input.rank) {
@@ -278,11 +282,13 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
       const activity: DiscordActivity = {
         ...base,
         details: name ?? mode,
-        state: playing
-          ? [name ? mode : null, inGame && inGame.gameIndex >= 1 ? Messages.game(inGame.gameIndex) : null]
-              .filter(Boolean)
-              .join(" · ") || undefined
-          : [name ? mode : null, room?.ruleset ?? null].filter(Boolean).join(" · ") || undefined,
+        state: named(
+          playing
+            ? [name ? mode : null, inGame && inGame.gameIndex >= 1 ? Messages.game(inGame.gameIndex) : null]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            : [name ? mode : null, room?.ruleset ?? null].filter(Boolean).join(" · ") || undefined,
+        ),
         ...(inGame ? stagePicture(inGame.stageId, game.onlineGame ?? undefined) : {}),
         ...(inGame ? ownCharacterPicture(inGame, input.you?.uid) : {}),
         startedAt: gameStart ?? input.phaseStartedAt,
@@ -295,11 +301,11 @@ export function buildDiscordActivity(input: ActivityInput): DiscordActivity {
     }
 
     if (game.screen === "single-player") {
-      return { ...base, details: Messages.training(), startedAt: input.phaseStartedAt };
+      return { ...base, details: Messages.training(), state: named(undefined), startedAt: input.phaseStartedAt };
     }
 
-    // The game's menus: "Brawl Online" and the timer.
-    return { ...base, startedAt: input.phaseStartedAt };
+    // The game's menus: "Brawl Online" and the timer (and the game's name, for a game other than Project+).
+    return { ...base, ...(gameName ? { details: gameName } : {}), startedAt: input.phaseStartedAt };
   }
 
   // A replay in the playback Dolphin.

@@ -61,7 +61,7 @@ export type DiscordReplay = {
 export type DiscordGameState = {
   /** The netplay Dolphin is open. */
   netplayOpen: boolean;
-  /** It plays a game other than Project+ (a Brawl Mods build's name, or "Project Punch"). */
+  /** It plays a game without P+'s online plugin (an Other Games build's name, or "Project Punch"). */
   otherGame: string | null;
   /** game-status.json's `screen` (menus, online-css, room, searching, match, single-player, other), when fresh. */
   screen: string | null;
@@ -70,6 +70,8 @@ export type DiscordGameState = {
   game: DiscordGame | null;
   /** The plugin game other than Project+ the netplay Dolphin plays (mm's id): whose stage `game` names. */
   onlineGame?: string | null;
+  /** That game's build name ("Brawl", "Cobalt 1.35"), shown on the activity. */
+  onlineGameName?: string | null;
   /** The playback Dolphin is open. */
   playbackOpen: boolean;
   /** The replay it plays (not a spectated game: the renderer has those). */
