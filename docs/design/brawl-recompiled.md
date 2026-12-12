@@ -1541,3 +1541,25 @@ the arc came on a 4-frame period at 240 captures a second, the inserted frames. 
 object (`frame_interpolation.cpp` compiled with the build's own command, put into a copy of `libaurora_gx.a`,
 linked from the `WiiCompiled.exe` edge's inputs) logged each draw's reason for not moving: the rejected unit, then
 the ambiguous slots inside it.
+
+## 55. A CRT filter (board card, 2026-12-12)
+
+**Ask:** a CRT mode for EmissaryRecomp, as realistic as the best CRT shaders, an on/off switch unless real CRTs call for more than one mode. Brawl was made for a television, mostly the Wii's own AV cable (composite, 480i) into a consumer set.
+
+**Research** (libretro's shader threads and the shaders themselves): the shaders most often called closest to a real tube are crt-guest-advanced (guest.r; said to have overtaken CRT-Royale), CRT-Royale (TroggleMonkey, physically modelled, heavy), the Sony Megatron Colour Video Monitor (MajorPainTheCactus; full-strength masks that need an HDR screen's brightness) and Lottes' single pass. They share the same steps: the signal's bandwidth, the tube's gamma, a Gaussian beam per scan line whose width follows its brightness, a phosphor mask at the screen's pixels, brightness given back for what the mask takes, then glow and glass. What separates real CRTs for a Wii game is the set and the cable, not the shader: at 480i a consumer TV barely shows scan lines (the two fields interleave; slot-mask sets often show none at 480 lines), while a PVM/BVM studio monitor (or an EDTV/HD tube) on component at 480p shows clear but thin ones and is sharper. Hence two modes, not one: **TV** and **PVM**.
+
+**Options > Graphics > CRT filter** (OFF / TV / PVM), above Sharpening; Sharpening's row hides while it is on (it does nothing under it). `[video] crt = "off" | "tv" | "pvm"`, `aurora_set_crt_filter`, and the `video:` log line names it. Display only. New text for Sarah's review: the row's label "CRT filter" and its hint "TV: a CRT television on the Wii's AV cable. PVM: a studio monitor on component."
+
+**The pass** (aurora `gpu.cpp` `g_CrtPipeline`, in `draw_present_picture`, one draw at the window's pixels; the menus over it are not filtered):
+
+| Step | TV | PVM |
+|---|---|---|
+| Cable bandwidth, gamma space, per line: luma / chroma (YIQ) Gaussian, in game pixels | 0.60 / 1.70 (colour bleed), 7 taps | 0.35 / 0.35, 3 taps |
+| Tube gamma | 2.4 | 2.4 |
+| Beam sigma (lines), dark to bright, energy-normalized | 0.42-0.60 (lines barely show) | 0.18-0.34 |
+| Mask, strength | slot mask, 0.30 | aperture grille, 0.45 |
+| Glass | curved (0.030 x, 0.045 y), rounded corners, darker toward them | flat |
+
+The scan lines are the game's own: 480, fewer when it renders below 480 lines (the 0.25x-0.75x resolutions). Masks are RGB triads 3 pixels wide on a picture 1300 pixels tall or more, magenta/green pairs 2 wide below that (1080p); the slot mask breaks every 4 rows (3 below 1300). Under 3 screen pixels a line (1080p is 2.25) the darkest beam widens toward the brightest so thin lines don't beat against the pixel rows. The mask's lost light is given back by its mean; what then passes white spills a fifth into the other channels (bright phosphors glowing over their neighbours, so whites stay white). Then the screen's gamma (2.2) and the player's brightness, contrast and vibrance. Cost: 28 texture reads a pixel for TV, 12 for PVM, for the game's picture only.
+
+**Checked:** recomp 4c98d30 (`brawlonline/windows-build`) built and run on replay 004 with `AURORA_CAPTURE_PRESENTED=1` shots.txt captures: TV and PVM at 1920x1080 and 2382x1340 on Vulkan, TV on Direct3D 12 (RTX 4070), and OFF for comparison. The parameters were tuned first on a numpy copy of the shader over a 1080p frame. Not run on macOS (Metal; the shader keeps to the dialect both languages take) nor on a weak GPU. Screenshots: `run/artifacts/emissary-crt` (local, ignored). Unreleased at writing.
