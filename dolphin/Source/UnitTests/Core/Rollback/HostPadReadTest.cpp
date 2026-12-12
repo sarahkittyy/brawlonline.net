@@ -5,7 +5,9 @@
 // for their instant on the throttle's schedule. The harness's pad_set is the controller here (the
 // Wii U adapter source without an adapter reads only the harness).
 
+#include <algorithm>
 #include <chrono>
+#include <iterator>
 #include <string>
 #include <thread>
 
@@ -761,6 +763,30 @@ TEST(InputDelayLine, EachReadGetsTheNewestReadMadeTheDelayBeforeIt)
   EXPECT_EQ(line.Take(131, 20, STALE, 7), 3);  // 111 and before: 110's
   EXPECT_EQ(line.Take(140, 20, STALE, 8), 5);
   EXPECT_LE(line.Count(), 8u);
+}
+
+// Reads a field apart, each a little late by a varying amount (the SI poll's event firing after
+// its half-line): a delay of one field gives every read exactly once, one frame on, none skipped
+// or given twice (bug report #638: "at or before" gave the read two frames back whenever the gap
+// was a little under a field, then skipped one).
+TEST(InputDelayLine, LateReadsAFieldApartAreEachGivenOnceAFrameOn)
+{
+  Gprb::InputDelayLine<int, 64> line;
+  constexpr u64 FIELD = 1000;
+  constexpr u64 LATE[] = {0, 37, 3, 90, 0, 51, 120, 2, 64, 0, 9, 110};
+  for (int i = 0; i < 48; ++i)
+  {
+    const u64 now = 100000 + i * FIELD + LATE[i % std::size(LATE)];
+    EXPECT_EQ(line.Take(now, FIELD, 100000, i), std::max(i - 1, 0)) << "read " << i;
+  }
+  // Two polls a field (one at a quarter field in, one at three quarters): two fields back, the same
+  // poll.
+  Gprb::InputDelayLine<int, 64> two;
+  for (int i = 0; i < 48; ++i)
+  {
+    const u64 now = 100000 + (i / 2) * FIELD + (i % 2 ? 750 : 250) + LATE[i % std::size(LATE)];
+    EXPECT_EQ(two.Take(now, 2 * FIELD, 100000, i), std::max(i - 4, 0)) << "read " << i;
+  }
 }
 
 TEST(InputDelayLine, NoDelayHandsEachReadBackAndForgets)

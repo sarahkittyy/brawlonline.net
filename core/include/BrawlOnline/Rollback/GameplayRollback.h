@@ -403,11 +403,17 @@ GCPadStatus EngineHostPadRead(Core::System& system, int chan, HostPadSource sour
 // netplay), where the online delay is the one that counts. Any thread.
 int OfflineInputDelayFrames();
 
-// A controller's reads, each given back as the newest read made `delay` emulated ticks before it
+// A controller's reads, each given back as the read made nearest to `delay` emulated ticks before it
 // (until there is one that old: the oldest kept, so a delay turned on holds the controller still
-// for its length once). A delay of 0 hands each read straight back and forgets the rest; so does a
-// read whose time is before the last one's (a state loaded, a new boot) or more than `stale`
-// after it (the game stopped reading for a while). One thread.
+// for its length once). Nearest, not the newest at or before: a read's time is the CPU's when the
+// SI poll ran, a little after its scheduled half-line by however late the event fired, so reads a
+// field apart are a field give or take that lateness. With a delay of whole fields, "at or before"
+// was a coin toss every frame between the read a field back and the one before it, so a frame's
+// read was skipped and the one before it given twice, now and then (bug report #638: dash-dancing
+// stuck in turnaround offline). Never older than the last read given. A delay of 0 hands each read
+// straight back and forgets the rest; so does a read whose time is before the last one's (a state
+// loaded, a new boot) or more than `stale` after it (the game stopped reading for a while). One
+// thread.
 template <typename T, size_t N>
 class InputDelayLine
 {
@@ -424,10 +430,15 @@ public:
     if (m_count == N)
       PopOldest();
     At(m_count++) = {now, state};
-    // Keep the newest read at or before `now - delay` as the oldest, and give it.
+    // Keep the newest read at or before `now - delay` as the oldest; give it, or the read after it
+    // when that one is nearer to `now - delay` (it then becomes the oldest, so no later read gives
+    // an older one).
     if (now >= delay)
     {
-      while (m_count > 1 && At(1).ticks <= now - delay)
+      const u64 target = now - delay;
+      while (m_count > 1 && At(1).ticks <= target)
+        PopOldest();
+      if (m_count > 1 && At(0).ticks <= target && At(1).ticks - target < target - At(0).ticks)
         PopOldest();
     }
     return At(0).state;
