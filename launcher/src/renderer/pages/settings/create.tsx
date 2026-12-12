@@ -1,5 +1,5 @@
-// What is on the Settings page (settings_page.tsx), top to bottom: six sections of settings, each of two columns of
-// groups, then Help and Credits; the index has them and Changelog.
+// What is on the Settings page (settings_page.tsx), top to bottom: five sections of settings, each of two columns of
+// groups, then Help, Mod Versions and Credits; the index has them and Changelog.
 import { DolphinLaunchType } from "@dolphin/types";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
@@ -106,13 +106,6 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       ],
     },
     {
-      // The games and releases on this computer (docs/design/mod-versions.md).
-      id: SETTINGS_SECTION.modVersions,
-      name: () => ModVersionsMessages.title(),
-      icon: <LayersOutlinedIcon />,
-      bands: [{ full: <ModVersionsPage /> }],
-    },
-    {
       id: SETTINGS_SECTION.app,
       name: () => Messages.appSettings(),
       icon: <WidgetsOutlinedIcon />,
@@ -147,6 +140,15 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       icon: <HelpOutlineRoundedIcon />,
       aside: true,
       bands: [{ left: <SupportBox />, right: <CommonProblems /> }],
+    },
+    {
+      // The games and releases on this computer (docs/design/mod-versions.md): after Help, as its list gets long, and
+      // under the index's line with Help, so the index keeps the page's order.
+      id: SETTINGS_SECTION.modVersions,
+      name: () => ModVersionsMessages.title(),
+      icon: <LayersOutlinedIcon />,
+      aside: true,
+      bands: [{ full: <ModVersionsPage /> }],
     },
     {
       id: SETTINGS_SECTION.credits,

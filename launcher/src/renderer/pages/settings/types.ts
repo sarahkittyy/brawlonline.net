@@ -8,7 +8,7 @@ export type SettingsSection = {
   name: () => string;
   icon: JSX.Element;
   bands: SettingsBand[];
-  /** Not a setting (Help, Credits): the last sections, and under the index's line. */
+  /** Not a setting (Help, Mod Versions, Credits): the last sections, and under the index's line. */
   aside?: boolean;
 };
 
