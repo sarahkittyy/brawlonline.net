@@ -124,6 +124,10 @@ struct PortState
   // Since when the port's controller has read as still starting up (IsStartingUp), not yet taken
   // as connected.
   std::optional<Clock::time_point> starting_since;
+  // ResetDeviceType dropped a connected controller so that its origin is read again (the emulated
+  // controller was made anew: at boot, a controller setting changed): the next state is no
+  // reconnection of the adapter's controller.
+  bool origin_reread = false;
 };
 
 // Only access with s_mutex held!
@@ -287,7 +291,10 @@ static void ReadThreadFunc()
 
       if (std::chrono::steady_clock::now() - last_successful_read_time > 500ms)
       {
-        ERROR_LOG_FMT(CONTROLLERINTERFACE, "Read: continuously failing transfers, resetting.");
+        // The adapter's own comings and goings are in the Brawlback log type that players' logs
+        // have (CONTROLLERINTERFACE is off there): after one, the ports' controllers read as
+        // connected anew (bug report #623).
+        NOTICE_LOG_FMT(BRAWLBACK, "GC adapter: its USB reads failed for 500 ms; reopening it");
         s_adapter_reads_failing.Set();
       }
     }
@@ -673,7 +680,7 @@ static bool CheckDeviceAccess(libusb_device* device)
   const u8 bus = libusb_get_bus_number(device);
   const u8 port = libusb_get_device_address(device);
 
-  NOTICE_LOG_FMT(CONTROLLERINTERFACE,
+  NOTICE_LOG_FMT(BRAWLBACK,
                  "Found GC Adapter [Bus:{:03d}, Address:{:03d}, VID:"
                  "{:04X}, PID:{:04X}]",
                  bus, port, desc.idVendor, desc.idProduct);
@@ -874,7 +881,7 @@ static void Reset()
   s_fd = 0;
 #endif
 
-  NOTICE_LOG_FMT(CONTROLLERINTERFACE, "GC Adapter detached");
+  NOTICE_LOG_FMT(BRAWLBACK, "GC Adapter detached");
 }
 
 GCPadStatus Input(int chan)
@@ -1031,7 +1038,16 @@ static std::string MotorText(int chan, Clock::time_point now)
                      s_motor_on[chan].load(std::memory_order_relaxed) ? "on" : "off", ms);
 }
 
-static void LogPortEvent(int chan, bool connected, u8 status, Clock::time_point now)
+static std::string OriginText(const GCPadStatus& origin)
+{
+  return fmt::format("origin: stick {},{} C-stick {},{} L {} R {}", origin.stickX, origin.stickY,
+                     origin.substickX, origin.substickY, origin.triggerLeft, origin.triggerRight);
+}
+
+// The origin is where a reconnection's triggers read from now on: a trigger held as the
+// controller comes back (as when it reboots mid-match while shielding) needs that much more press.
+static void LogPortEvent(int chan, bool connected, u8 status, Clock::time_point now,
+                         const GCPadStatus& origin = {})
 {
   if (s_port_events_logged[chan] >= PORT_EVENTS_LOGGED_MAX)
     return;
@@ -1053,13 +1069,14 @@ static void LogPortEvent(int chan, bool connected, u8 status, Clock::time_point 
     const auto ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(now - *s_port_gone_at[chan]).count();
     NOTICE_LOG_FMT(BRAWLBACK,
-                   "GC adapter: port {} controller back after {} ms (status {:02x}, {}){}",
-                   chan + 1, ms, status, MotorText(chan, now), more);
+                   "GC adapter: port {} controller back after {} ms (status {:02x}, {}; {}){}",
+                   chan + 1, ms, status, MotorText(chan, now), OriginText(origin), more);
   }
   else
   {
-    NOTICE_LOG_FMT(BRAWLBACK, "GC adapter: port {} controller connected (status {:02x}, {}){}",
-                   chan + 1, status, MotorText(chan, now), more);
+    NOTICE_LOG_FMT(BRAWLBACK,
+                   "GC adapter: port {} controller connected (status {:02x}, {}; {}){}", chan + 1,
+                   status, MotorText(chan, now), OriginText(origin), more);
   }
 }
 
@@ -1203,7 +1220,21 @@ void ProcessInputPayload(const u8* data, std::size_t size)
                          channel_data[6], channel_data[7], channel_data[8], pad.stickX, pad.stickY,
                          pad.substickX, pad.substickY);
         }
-        LogPortEvent(chan, true, channel_data[0], now);
+        // Bug report #623 (SALT#741, launcher 0.2.44) had a "back after 23886 ms" line with no
+        // "gone" before it, 24 s after a real 454 ms drop: this, or the adapter reopened (Setup),
+        // which logged nothing then. Every run's second "connected" line at boot is this.
+        if (pad_state.origin_reread)
+        {
+          pad_state.origin_reread = false;
+          NOTICE_LOG_FMT(BRAWLBACK,
+                         "GC adapter: port {} controller's origin read again (the emulated "
+                         "controller was made anew); {}",
+                         chan + 1, OriginText(pad));
+        }
+        else
+        {
+          LogPortEvent(chan, true, channel_data[0], now, pad);
+        }
         pad_state.origin = pad;
         pad_state.is_new_connection = true;
         s_port_history[chan].Clear();  // not the controller that was there before
@@ -1251,7 +1282,9 @@ std::optional<GCPadStatus> Origin(int chan)
 void ResetDeviceType(int chan)
 {
   std::lock_guard lk(s_read_mutex);
-  s_port_states[chan].controller_type = ControllerType::None;
+  auto& pad_state = s_port_states[chan];
+  pad_state.origin_reread = pad_state.controller_type != ControllerType::None;
+  pad_state.controller_type = ControllerType::None;
 }
 
 void ResetRumble()
