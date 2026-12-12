@@ -196,20 +196,91 @@ namespace Build {
         return playableForm(CSS_TRAINER + (drawn >= 1 && drawn <= 3 ? drawn : 2), css);
     }
 
-    int shieldForm(const u8* area, int css)
+    // Where a `b` (a Gecko C2 hook) at `at` goes; 0 when the word is no such branch.
+    static u32 branchTarget(u32 at)
     {
-        if (css != CSS_SAMUS || !isPtr((u32)area) || !Online::inScene("scSelctCharacter") ||
+        const u32 op = *(const u32*)at;
+        if ((op & 0xFC000003) != 0x48000000) return 0;
+        s32 d = (s32)(op & 0x03FFFFFC);
+        if (d & 0x02000000) d -= 0x04000000;
+        const u32 t = at + (u32)d;
+        return isPtr(t) && isPtr(t + 0x20) ? t : 0;
+    }
+
+    // Cobalt's "BrawlEX Hold Shield Rewrite v4 Clone Fix" (the card's Source/ProjectM/CSS.asm):
+    // nops Brawl's Samus check (0x806847B8..C0), so the exit's held-shield branch is taken for every
+    // character, and its hook on the ZSS line (0x8068482C) plays the CSS id the GCT's own table has
+    // for the slot (Cobalt's L-loads: Mario 0x00 -> 0x7C, Bowser 0x0C -> 0x30, ...; 128 bytes):
+    //   cmpwi r29,<count> / bge- / bl 4 / mflr r4 / addi r4,r4,<off> / lbzx r29,r29,r4
+    // The table is the hook's mflr address plus <off> (after the hook's branch back and the GOTO
+    // over the table). Its hook at 0x80685BE4 puts the slot back on the way back to the CSS.
+    static u32 exitShieldTable(int* count)
+    {
+        if (!Online::inScene("scSelctCharacter")) return 0;
+        const u32 h = branchTarget(SEL_EXIT_ZSS);
+        if (!h) return 0;
+        const u32* w = (const u32*)h;
+        if ((w[0] & 0xFFFF0000) != 0x2C1D0000 || w[2] != 0x48000005 || w[3] != 0x7C8802A6 ||
+            (w[4] & 0xFFFF0000) != 0x38840000 || w[5] != 0x7FBD20AE) {
+            return 0;
+        }
+        const int n = (int)(w[0] & 0xFFFF);
+        const u32 t = h + 0xC + (u32)(s32)(s16)(w[4] & 0xFFFF);
+        if (n <= 0 || n > CSS_IDS || !isPtr(t) || !isPtr(t + n - 1)) return 0;
+        *count = n;
+        return t;
+    }
+
+    // The form the character select's exit plays for slot `css` while shield is held; `css` when
+    // it plays none (or a banned one: Giga Bowser, Wario-Man and the like play their slot).
+    static int exitShieldForm(int css)
+    {
+        int n = 0;
+        const u32 t = exitShieldTable(&n);
+        if (t) return css >= 0 && css < n ? playableForm(((const u8*)t)[css], css) : css;
+        if (css != CSS_SAMUS || !Online::inScene("scSelctCharacter") ||
             *(const u32*)SEL_EXIT_SAMUS != 0x2C030003 || *(const u32*)SEL_EXIT_ZSS != 0x3BA00004 ||
             *(const u32*)(SEL_EXIT_SAMUS - 0xC8) != 0x3C00806A || *(const u32*)(SEL_EXIT_SAMUS - 0x90) != 0x38630800) {
             return css;
         }
+        return playableForm(CSS_ZSS, css);
+    }
+
+    // The exit's shield buttons for a controller type (the table at 0x806A0800). Legacy TE's
+    // "Restrict Special Character Selection to L" (Cobalt's Source/P+Ex/HiddenAltSets.asm) hooks
+    // the load (0x8068480C: lwzx r0,r3,r0 / li r12,-0x21 / and r0,r0,r12) to take R out, which is
+    // its AltR costume button there: L alone on a GameCube controller.
+    static const u32 SEL_EXIT_MASK = 0x8068480C;
+    static u32 exitShieldMask(int type)
+    {
+        u32 mask = *(const u32*)(SHIELD_MASKS + 4 * type);
+        const u32 h = branchTarget(SEL_EXIT_MASK);
+        if (h) {
+            const u32* w = (const u32*)h;
+            if (w[0] == 0x7C03002E && (w[1] & 0xFFFF0000) == 0x39800000 && w[2] == 0x7C006038) {
+                mask &= (u32)(s32)(s16)(w[1] & 0xFFFF);
+            }
+        }
+        return mask;
+    }
+
+    int shieldForm(const u8* area, int css)
+    {
+        if (!isPtr((u32)area)) return css;
+        const int form = exitShieldForm(css);
+        if (form == css) return css;
         const int pad = *(const int*)(area + 0x1DC);
         const u32 ps = *(const u32*)0x805A0040;
         if (pad < 0 || pad >= 8 || !isPtr(ps)) return css;
         const u8* st = (const u8*)(ps + 0x244 + 0x40 * pad);
         const int type = *(const int*)(st + 0x3C);
         if (*(const s8*)(st + 0x38) != 0 || type < 0 || type > 3) return css;
-        return *(const u32*)(st + 4) & *(const u32*)(SHIELD_MASKS + 4 * type) ? playableForm(CSS_ZSS, css) : css;
+        return *(const u32*)(st + 4) & exitShieldMask(type) ? form : css;
+    }
+
+    bool hasShieldForm(int css)
+    {
+        return exitShieldForm(css) != css;
     }
 
     int formSlot(int css)

@@ -90,9 +90,14 @@ namespace Build {
     int cardForm(const u8* area, int css);
     // Pokémon Trainer's slot with no Pokémon picked: the one the panel drew, as the game plays it.
     int trainerPokemon(const u8* area, int css);
-    // Samus's slot as Zero Suit Samus while the panel's controller holds shield, Brawl's own check
-    // as the character select is left (P+ replaces it with its hold-shield code: never there).
+    // The form the character select's exit plays while the panel's controller holds shield: on
+    // Brawl's own exit (vBrawl) Samus's slot as Zero Suit Samus; on a build with BrawlEx's "Hold
+    // Shield Rewrite" table (Cobalt's L-loads: L held as its CSS is left) the table's CSS id for the
+    // slot, unless that is a banned form. `css` otherwise (P+'s own hold-shield code: Giga Bowser,
+    // Wario-Man, solo Popo, never played online).
     int shieldForm(const u8* area, int css);
+    // Whether shieldForm has a form for slot `css` (the room's L must not switch Public there).
+    bool hasShieldForm(int css);
     // The slot such a form sits on (Sheik Zelda's, ZSS Samus's, the Pokémon Trainer's); -1 none.
     int formSlot(int css);
     // A character for a coin on RANDOM: one of those the build's own RANDOM draws from (BrawlEx's

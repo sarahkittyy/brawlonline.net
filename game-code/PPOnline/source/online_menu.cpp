@@ -788,6 +788,7 @@ namespace OnlineMenu {
         int coin = lockChar();
         // Brawl's own Samus played as ZSS: shield held on the START that locks in (vBrawl's
         // character select does it as it is left, which the online one never is; bug report #556).
+        // Cobalt's L-loads likewise: L held on that START (its exit's table; bug report #631).
         if (picked >= 0 && coin == picked) coin = picked = Build::shieldForm(playerArea(), picked);
         int css = resolveCss(coin);
         if (css < 0) return;
@@ -4400,11 +4401,13 @@ namespace OnlineMenu {
             // through FFA / TEAMS and Public / Private with it (a player's report, 2026-10-21).
             // Nor does L on a build whose L steps the panel's character to its L-loads (REX,
             // Raturdays: placedForm) while the panel's character has some: a host stepping Mario
-            // to Metal Mario would make the room private too. ITEM with A still switches it.
+            // to Metal Mario would make the room private too. Nor where L held on START plays
+            // the slot's L-load (Cobalt: Build::shieldForm). ITEM with A still switches it.
             bool teamsSwitch = false;
             const bool colourBox = RoomCss::handOnMyPlayerBox();
             u8* area = playerArea();
-            const bool lLoad = area && Build::hasSubSlots(*(const int*)(area + 0x1B8));
+            const int areaCss = area ? *(const int*)(area + 0x1B8) : -1;
+            const bool lLoad = area && (Build::hasSubSlots(areaCss) || Build::hasShieldForm(areaCss));
             bool publicSwitch = (pressed & BTN_L) && !colourBox && !lLoad;
             if ((pressed & BTN_R) && host && waiting && !colourBox) s.roomRHeld = true;
             if (s.roomRHeld && (pressed & BTN_START)) s.roomRHeld = false;

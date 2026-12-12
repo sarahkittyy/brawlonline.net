@@ -724,6 +724,68 @@ def test_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin: Calla
         _cancel_search(g, name)
 
 
+HOLD_R_START = [{"buttons": ["R"], "r": 255, "hold": 10},
+                {"buttons": ["R", "START"], "r": 255, "hold": 8},
+                {"buttons": ["R"], "r": 255, "hold": 30},
+                {"hold": 4}]
+
+
+def _exit_shield_table(g: Game) -> bytes | None:
+    """Cobalt's L-loads ("BrawlEX Hold Shield Rewrite v4", the card's Source/ProjectM/CSS.asm):
+    the table its hook on the CSS exit's ZSS line (0x8068482C) reads, CSS id -> the CSS id played
+    with L held as the CSS is left; None on a build without that hook."""
+    op = _u(g.c, 0x8068482C)
+    if op & 0xFC000003 != 0x48000000:
+        return None
+    d = op & 0x03FFFFFC
+    h = 0x8068482C + (d - 0x04000000 if d & 0x02000000 else d)
+    w = struct.unpack(">6I", g.c.read_mem(h, 24))
+    if w[0] >> 16 != 0x2C1D or w[2:4] != (0x48000005, 0x7C8802A6) or w[4] >> 16 != 0x3884 or w[5] != 0x7FBD20AE:
+        return None
+    off = struct.unpack(">h", struct.pack(">H", w[4] & 0xFFFF))[0]
+    return g.c.read_mem(h + 0xC + off, w[0] & 0xFFFF)
+
+
+@pytest.mark.mods_only
+def test_cobalt_l_loads_lock_in_with_l_held(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                            gpu_backend: str) -> None:
+    """Bug report #631: no L-load of Cobalt was played online. Cobalt plays a slot's L-load when L
+    is held as its CSS is left, which the online CSS never is. On the Unranked CSS, START with L
+    held locks Mario in as his L-load (the slot Cobalt's table has for him), START alone and START
+    with R held (Cobalt's AltR costume button, which its codeset takes out of the L-load check) as
+    Mario, and Bowser with L held as Bowser (his L-load is Giga Bowser, banned online)."""
+    u = backend.create_user("liza", "LIZA")
+    g = _boot(dolphin, "cobalt-lload", backend, u, gpu_backend, "cobalt-l-loads", "record")
+    _shots("cobalt-l-loads", g)
+    g.to_main_menu()
+    g.to_online_page()
+    g.to_css("unranked")
+    table = _exit_shield_table(g)
+    if table is None:
+        pytest.skip("Cobalt's hold-shield L-loads")
+    blk = ppom.find_block(g.c)
+    kinds = _slot_kinds(g)
+    mario, bowser = B.CSS_ID["mario"], B.CSS_ID["bowser"]
+    alt = table[mario]
+    assert alt != mario and kinds[alt] in ppom.read_build(g.c, blk)["char_kinds"], (hex(alt), hex(kinds[alt]))
+    assert kinds[table[bowser]] == 0x2C, hex(table[bowser])   # Giga Bowser
+    for name, slot, pads, want in (("mario-L", mario, HOLD_L_START, (alt, kinds[alt])),
+                                   ("mario", mario, [{"buttons": ["START"], "hold": 8}, {"hold": 30}],
+                                    (mario, B.CHAR_KIND["mario"])),
+                                   ("mario-R", mario, HOLD_R_START, (mario, B.CHAR_KIND["mario"])),
+                                   ("bowser-L", bowser, HOLD_L_START, (bowser, B.CHAR_KIND["bowser"]))):
+        B.css_pick_character(g.c, 0, slot)
+        g.steps("wait 10")
+        n = g.finds()
+        g.c.pad_script(0, pads)
+        _wait(lambda: g.finds() > n, 10, f"{name}: FIND_OPPONENT")
+        g.steps("wait 20")
+        lock = ppom.read_local(g.c, blk)["lock"]
+        g.shot(name)
+        assert lock["ready"] and (lock["css"], lock["char_kind"]) == want, (name, lock)
+        _cancel_search(g, name)
+
+
 # randi (0x8003FC7C, randi__Fl: r3 = n in, 0..n-1 out), pinned for one draw: the pool's last pick
 # ("addi r3,r3,-1; blr") and its first ("li r3,0; blr"). The harness's write_mem drops the JIT's
 # blocks there.
