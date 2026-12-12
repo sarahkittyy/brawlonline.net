@@ -21,7 +21,8 @@ UMask=0027
 # Plain log lines in journald (no ANSI colours).
 Environment=NO_COLOR=1
 
-MemoryMax=512M
+# 512M until 2026-12-12: 277 MB at ~540 online with 272 spectate streams (~0.5 MB each).
+MemoryMax=2G
 TasksMax=256
 
 # Sandboxing: mm writes nothing to disk.
