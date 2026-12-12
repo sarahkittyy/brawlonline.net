@@ -1644,3 +1644,17 @@ Not done (for Sarah to decide): changing the default shortcut (to none, or to a 
 - Its Button layout row reads GAMECUBE and puts its default layout back; its Button rows name the GameCube button (A, B, X, Y, START, Z, L, R, the D-pad's), the words the rows' own labels use. New text for review: the value GAMECUBE (the F10 overlay's "GameCube" preset button's word).
 
 **Checked:** the runtime's unity batch with the changed files compiles (`-fsyntax-only`). Not run with a GameCube adapter (test runs use none); an SDL virtual joystick with the adapter's 057E:0337, as the raw-axes fix was tested, could drive `PollRebind`.
+
+## 59. Choosing the monitor in Options > Graphics (bug report #637, 2026-12-12)
+
+**Report:** CHIA#142 (launcher 0.2.46, Windows 11) had the recomp in borderless fullscreen and found no way to put it on another monitor. Asked for alongside: the row follows a screen the player moved the game to by hand (Win+Shift+Arrow) and doesn't move it back, and the screen is kept for the next start.
+
+**What was there:** Win+Shift+Arrow already moved a borderless game (and recomp 13da2a8 keeps it on that screen when it goes back to a window), but nothing in the game said so, and a fullscreen game's place was never saved: `window_x` / `window_y` follow only a window (`aurora_events.h`, `WindowPlacementPersistence`), and SDL opens a fullscreen window on the screen nearest the saved window place's centre. So a game moved to the TV opened on the old monitor again at the next start.
+
+**Change** (recomp `brawlonline/windows-build` df905e0, local, staging not rebuilt):
+- Options > Graphics has a **Monitor** row under Display, only with 2 or more screens. Its value is the screen the game is on now (the system's name, with its number when two share a name), read every frame, so a game moved by hand shows its new screen; the row moves the game only when changed. A window is centred on the new screen; borderless and Exclusive leave fullscreen, centre the window there and go fullscreen again (Exclusive takes that screen's mode). aurora: `aurora_get_display_count`, `aurora_get_window_display`, `aurora_get_display_name`, `aurora_move_to_display`.
+- While fullscreen, when the screen the game is on is not the one its saved window place opens on, the saved place moves to the middle of that screen (`aurora_window_place_on_current_display`, `WindowPlacementPersistence::FollowFullscreenScreen`). The next start opens there; on the same screen the saved place is left alone. No new Config.toml key.
+- `set_display_mode(Exclusive)` doesn't return early unless the window is fullscreen on that same screen (two screens can share a mode).
+- New text for review: the label Monitor; no hint line.
+
+**Checked:** `aurora.cpp`, `window.cpp` and the runtime's unity batch with `settings_overlay.cpp` compile (`-fsyntax-only` with the build's flags). Not built or run on several screens.
