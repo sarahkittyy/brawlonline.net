@@ -57,7 +57,9 @@ export interface SettingsManager {
 export class SettingsManager extends EventEmitter {
   // This only stores the actually modified settings
   private appSettings: Partial<AppSettings>;
+  /** The Settings file's saves run one at a time, in the order of the changes (`change`). */
   private setMutex: Mutex;
+  private lastSave: Promise<void> = Promise.resolve();
   /** No settings were stored when the launcher started: a new install (or a reset one). */
   readonly freshInstall: boolean;
 
@@ -245,8 +247,7 @@ export class SettingsManager extends EventEmitter {
   }
 
   /**
-   * NEW: Generic setting update method
-   * Updates a single setting and emits change event
+   * Updates a single setting (nothing happens when it already has the value). See `change` for what happens when.
    */
   async updateSetting<K extends SettingKey>(
     key: K,
@@ -256,62 +257,78 @@ export class SettingsManager extends EventEmitter {
       ? RootSettingsSchema[K]
       : never,
   ): Promise<void> {
-    // Determine the object path (settings are nested, root-level are not)
-    const objectPath = this.isNestedSetting(key) ? `settings.${key}` : key;
-
-    // Get previous value for the event
-    const currentSettings = this.get();
-    const previousValue: any = this.isNestedSetting(key)
-      ? currentSettings.settings[key as keyof SettingsSchema]
-      : (currentSettings as any)[key];
-
-    if (previousValue === value) {
+    if (this.valueOf(this.get(), key) === value) {
       // No change, so do nothing
       return;
     }
-
-    // Update the setting value
-    await this.setMutex.acquire();
-    await electronSettings.set(objectPath, value as any);
-    set(this.appSettings, objectPath, value);
-
-    // Emit change event for subscribers (side effects handled by subscribers)
-    this.emit("settingChange", { key, value, previousValue });
-
-    // Broadcast incremental change to renderer windows
-    await ipc_settingChangedEvent.main!.trigger({ updates: [{ key, value }] });
-    this.setMutex.release();
+    await this.change([{ key, value } as SettingUpdate]);
   }
 
   /**
-   * NEW: Batch update multiple settings
-   * More efficient than calling updateSetting multiple times
+   * Updates several settings at once: one message to the windows for all of them.
    */
   async updateSettings(updates: SettingUpdate[]): Promise<void> {
-    await this.setMutex.acquire();
+    await this.change(updates);
+  }
 
-    // Get current settings for previous values
-    const currentSettings = this.get();
-
-    // Update all values
+  /**
+   * A change counts at once: the launcher's own copy has it, the windows are told and the subscribers run (their
+   * side effects) before this returns. The Settings file is saved behind that, one change after the other in the
+   * order they were made, and the returned promise waits for its save.
+   *
+   * The file used to be saved first. A save is a whole-file write that waits for the disk, which takes seconds on a
+   * busy one (5 to 9 s measured on a hard disk the launcher itself was installing games to), and a window's control
+   * shows the value the launcher tells it: a clicked switch stayed where it was until the disk answered, and each
+   * further click waited for the ones before it.
+   */
+  private change(updates: SettingUpdate[]): Promise<void> {
+    const before = this.get();
     for (const update of updates) {
-      const objectPath = this.isNestedSetting(update.key) ? `settings.${update.key}` : update.key;
-      await electronSettings.set(objectPath, update.value as any);
-      set(this.appSettings, objectPath, update.value);
+      set(this.appSettings, this.objectPath(update.key), update.value);
     }
+
+    // (runExclusive: a save that fails must not keep the later ones waiting.)
+    const saved = this.setMutex.runExclusive(async () => {
+      for (const update of updates) {
+        await electronSettings.set(this.objectPath(update.key), update.value as any);
+      }
+    });
+    // (Whoever does not wait for the save still gets no unhandled rejection from it.)
+    this.lastSave = saved.catch(() => undefined);
+
+    // Single incremental broadcast for all changes
+    const told = ipc_settingChangedEvent.main!.trigger({ updates });
+    told.catch(() => undefined);
 
     // Emit change events for all updates (side effects handled by subscribers)
     for (const update of updates) {
-      const previousValue: any = this.isNestedSetting(update.key)
-        ? currentSettings.settings[update.key as keyof SettingsSchema]
-        : (currentSettings as any)[update.key];
-
-      this.emit("settingChange", { key: update.key, value: update.value, previousValue });
+      this.emit("settingChange", {
+        key: update.key,
+        value: update.value,
+        previousValue: this.valueOf(before, update.key),
+      });
     }
 
-    // Single incremental broadcast for all changes
-    await ipc_settingChangedEvent.main!.trigger({ updates });
-    this.setMutex.release();
+    return Promise.all([told, saved]).then(() => undefined);
+  }
+
+  /** A change's save is still on its way to the Settings file. */
+  isSaving(): boolean {
+    return this.setMutex.isLocked();
+  }
+
+  /** Settles once every change made so far is in the Settings file (or its save failed). */
+  whenSaved(): Promise<void> {
+    return this.lastSave;
+  }
+
+  /** Where a setting is in the stored object: the settings are nested under "settings", the rest is at its root. */
+  private objectPath(key: SettingKey): string {
+    return this.isNestedSetting(key) ? `settings.${key}` : key;
+  }
+
+  private valueOf(settings: AppSettings, key: SettingKey): any {
+    return this.isNestedSetting(key) ? settings.settings[key] : (settings as any)[key];
   }
 
   /**

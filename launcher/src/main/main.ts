@@ -343,6 +343,20 @@ app.on("before-quit", (event) => {
     });
 });
 
+// A setting counts before its save reaches the Settings file (SettingsManager.change): the quit waits for a save
+// still on its way, so what a window showed as set is set at the next start. (Not for long: a disk that does not
+// answer must not keep the launcher open.)
+const SETTINGS_SAVE_WAIT_MS = 5000;
+let settingsSavedForQuit = false;
+app.on("will-quit", (event) => {
+  if (settingsSavedForQuit || !settingsManager.isSaving()) {
+    return;
+  }
+  event.preventDefault();
+  settingsSavedForQuit = true;
+  void Promise.race([settingsManager.whenSaved(), delay(SETTINGS_SAVE_WAIT_MS)]).finally(() => app.quit());
+});
+
 const waitForMainWindow = async () => {
   let retryIdx = 0;
   while (!didFinishLoad && retryIdx < 200) {
