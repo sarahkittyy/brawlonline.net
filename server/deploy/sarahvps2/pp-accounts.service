@@ -26,6 +26,10 @@ Environment=NO_COLOR=1
 CPUWeight=50
 MemoryMax=1G
 TasksMax=256
+# Every launcher holds /v1/social/stream (and spectators /v1/live/{id}/watch) open through nginx,
+# so open sockets grow with players online: the default 1024 filled at ~480 online on 2026-12-12
+# and accounts stopped accepting connections (the API timed out for ~45 min).
+LimitNOFILE=65536
 
 # Bug reports' logs zips (BUG_REPORTS_DIR, default "bug-reports" in the working directory) and
 # the blog's images and videos (BLOG_MEDIA_DIR, default "blog-media"): systemd creates
