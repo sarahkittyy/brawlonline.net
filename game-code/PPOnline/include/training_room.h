@@ -40,6 +40,10 @@ namespace TrainingRoom {
     // sqNetAnyOkiraku state 3 (OnlineMatch::onSelStage): the CSS left for the room: the room's
     // setup (state 5) instead of the stage vote. 1: state set.
     int onSelStage(u8* seq);
+    // sqNetAnyOkiraku state 3, the match armed (the search's match was set up before the CSS had
+    // left for the room): the room is not built. The fade goes on, so the match comes out of
+    // black as it does after the room.
+    void skipForMatch();
 
     // The printIndex hook: the room's banner line; returns a replacement or NULL.
     const char* line(MuMsg* msg, u32 window, u32 line, const void* msbin);

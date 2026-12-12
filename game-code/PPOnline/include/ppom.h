@@ -938,6 +938,9 @@ namespace PPOM {
         CFG_TEST_GONE = 1 << 7,   // tests: Debug.testGone* set SESSION's gone flags, and the
                                   // in-match removal and elimination order also run in a local
                                   // Versus match (a sync test)
+        CFG_TEST_HOLD_ROOM_LEAVE = 1 << 9,  // tests: a search's CSS does not leave for the
+                                            // waiting room by itself, so its match is set up
+                                            // while the room waits for the CSS (bug report #628)
     };
 
     // ---- BUILD ----

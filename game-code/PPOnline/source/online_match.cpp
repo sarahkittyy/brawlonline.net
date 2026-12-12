@@ -709,6 +709,13 @@ namespace OnlineMatch {
 
     int onSelStage(u8* seq)
     {
+        // The CSS left for the waiting room, but the search's match was set up and armed while the
+        // CSS was still fading out (OnlineMenu::tickConnected): that match, and no room (bug report
+        // #628). The room's state 5 would have been taken by onSetup's match anyway, and the
+        // room, never built and never ended, stayed armed through the match: back on the CSS
+        // after it, the CSS left for the room, and the player waited there for good while the
+        // opponent waited on the CSS for the next game.
+        if (g_onlineCss && g_onlineMatchGame) TrainingRoom::skipForMatch();
         // The CSS left for the waiting room (Unranked / Ranked search): Brawl's room setup.
         if (g_onlineCss && TrainingRoom::onSelStage(seq)) return 1;
         if (g_onlineCss && g_onlinePickStage && !g_onlineMatchGame) {

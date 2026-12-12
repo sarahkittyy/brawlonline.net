@@ -249,6 +249,7 @@ DEBUG_FIELDS = ("frames", "printCount", "overrides", "lastError", "cfg", "menuSt
 
 CFG_TEST_RULES = 1 << 6   # ppom.h Cfg: the online ruleset keeps the set rule's stocks and times
 CFG_TEST_OPEN_RULES = 1 << 8   # ppom.h Cfg: open the room's rules menu, as the RULES button does
+CFG_TEST_HOLD_ROOM_LEAVE = 1 << 9   # ppom.h Cfg: the search's CSS waits instead of leaving for the room
 
 
 def set_cfg_bits(c: HarnessClient, bits: int, on: bool = True) -> int:

@@ -262,6 +262,47 @@ def test_waiting_room_again_after_unranked(backend: OnlineBackend, dolphin: Call
     _logs_clean(a)
 
 
+ROOM_SKIPPED = 0x1000   # training_room.cpp skipForMatch: the match came first, no room
+
+
+@pytest.mark.slow
+def test_match_set_up_before_the_room_loads(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                            gpu_backend: str) -> None:
+    """Bug report #628: a search matched and set game 1 up while its CSS was still fading out for
+    the room. The CSS left for that match and the room, never built, stayed armed through it:
+    back on the CSS after game 1, the CSS left for the room, where the player waited for good
+    while the opponent waited for game 2. A's CSS is held on its fade (CFG_TEST_HOLD_ROOM_LEAVE)
+    until the match is set up; game 1 comes without a room, and game 2 follows it."""
+    test = "waiting-room-skipped"
+    ua, ub = backend.create_user("pia", "PIA"), backend.create_user("quinn", "QUIN")
+    a = _boot(dolphin, "wr-sa", backend, ua, gpu_backend, test, "gameplay")
+    b = _boot(dolphin, "wr-sb", backend, ub, gpu_backend, test, "gameplay")
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+
+    _search(b, 1)
+    ppom.set_cfg_bits(a.c, ppom.CFG_TEST_HOLD_ROOM_LEAVE)
+    n = a.finds()
+    a.press_until("START", lambda: a.finds() > n, "FIND_OPPONENT")
+    _find_logged(a, 1, "")
+    _peer_shown(a, ub)
+    _wait(lambda: a.scene() == "scMelee", 60, "A in game 1")
+    ppom.set_cfg_bits(a.c, ppom.CFG_TEST_HOLD_ROOM_LEAVE, False)
+    assert _stage_kind(a) != STAGE_ONLINE_TRAINING, "A's game 1 is the room"
+    rep = online_set.play_set([a, b], games=2, mode="unranked")
+    assert len(rep["games"]) == 2
+    # No room at all on A's side (step 0 none, 3 running, 7 ended), the match taken first.
+    assert _room(a) & 0xF == 0 and _room(a) & ROOM_SKIPPED, hex(_room(a))
+    for g in (a, b):
+        assert g.bridge()["lost"] == 0
+        _logs_clean(g)
+        g.c.mm_cancel()
+
+
 def _queue_paired(g: Game, queue: str) -> str:
     """The launcher's hand-off after its search of several games found the opponent (join-room.json
     kind "queue" with "paired": true, docs/rooms-protocol.md §5)."""

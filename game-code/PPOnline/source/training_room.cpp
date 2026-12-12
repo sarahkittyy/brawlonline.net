@@ -569,6 +569,17 @@ namespace TrainingRoom {
         return 1;
     }
 
+    void skipForMatch()
+    {
+        if (s_state != ST_CSS_LEFT) return;
+        restoreSlotFlags();
+        s_state = ST_NONE;
+        s_end = END_NONE;
+        s_bannerMsg = NULL;
+        // tests: the match came first, no room (step 0: none)
+        PPOM::g_block.debug.scratch[5] = (PPOM::g_block.debug.scratch[5] & ~0xFu) | 0x1000;
+    }
+
     // ---- sora_scene hooks ----
     // At the end of state 5 (text+0x371C4 `li r0,8`, before it sets the load screen and state 6):
     // the room is set up.

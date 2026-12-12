@@ -5014,6 +5014,7 @@ namespace OnlineMenu {
     static void tickRoomLeave()
     {
         if (!TrainingRoom::active() || s.roomLeaveFrames > ROOM_LEAVE_MAX_FRAMES) return;
+        if (PPOM::g_block.debug.cfg & PPOM::CFG_TEST_HOLD_ROOM_LEAVE) return;
         if (TrainingRoom::screenBlack() || ++s.roomLeaveFrames >= ROOM_LEAVE_MAX_FRAMES) {
             s.roomLeaveFrames = ROOM_LEAVE_MAX_FRAMES + 1;
             leaveCss(1);
