@@ -20,6 +20,7 @@
 #include <memory>
 #include <mutex>
 #include <random>
+#include <set>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -1659,6 +1660,79 @@ int ApplyTaskOrder(Core::System& system, const std::vector<std::vector<std::stri
   return changed;
 }
 
+// gfTask ids (bug #627). Every gfTask takes its id from OBJECT_SERIAL_COUNTER (gfTask::gfTask:
+// TaskIdCounter++, the id at +0x28), and gfTask::getTask(id) returns the first task with that id
+// in the scheduler's lists at +0x14 (17 lists, next at +8). Writing the counter back (to
+// SERIAL_COUNTER_START at every match start, to the host's value at the barrier, to the recorded
+// one in a replay) hands out ids again that a live task may still hold: a task made in an earlier
+// match that is never freed (stAreaManager is made in the first match and kept) keeps its id from
+// that match's range, and in a later match the object given the same id is found as that task.
+// When the object hits someone, the game's team check (sora_melee fn_27_10F4E0) casts what
+// getTask returned to StageObject&, the cast throws std::bad_cast, and nothing catches it: abort,
+// exit, PPCHalt, the game frozen for good on that one machine. So every live task whose id the
+// counter will hand out again moves to an id of its own, above anything the counter reaches
+// (KEPT_TASK_ID_BASE + n, the lowest n free) and below gfTask::updateId's ids (0x8000xxxx).
+constexpr u32 TASK_ID_OFF = 0x28;
+constexpr u32 TASK_NEXT_OFF = 8;
+constexpr u32 SCHED_LISTS = 0x14;
+constexpr u32 SCHED_LIST_COUNT = 17;
+constexpr u32 SCHED_SUSPEND_LIST = 0x130;  // tasks not linked yet (same next link)
+constexpr u32 KEPT_TASK_ID_BASE = 0x7FFF0000;
+
+int MoveTaskIdsOutOf(Core::System& system, u32 counter, std::string_view when)
+{
+  const Guest g(system.GetMemory());
+  const auto sched = g.Ptr32(TASK_SCHEDULER_PTR);
+  if (!sched)
+    return 0;
+  std::vector<u32> tasks;
+  std::set<u32> seen;
+  for (u32 i = 0; i <= SCHED_LIST_COUNT; ++i)
+  {
+    const u32 head = i < SCHED_LIST_COUNT ? SCHED_LISTS + 4 * i : SCHED_SUSPEND_LIST;
+    auto t = g.Ptr32(*sched + head);
+    for (int n = 0; t && n < 4096 && seen.insert(*t).second; ++n)
+    {
+      tasks.push_back(*t);
+      t = g.Ptr32(*t + TASK_NEXT_OFF);
+    }
+  }
+  std::set<u32> kept;
+  std::vector<u32> move;
+  for (u32 t : tasks)
+  {
+    const auto id = g.U32(t + TASK_ID_OFF);
+    if (!id)
+      continue;
+    if (*id >= KEPT_TASK_ID_BASE && *id < 0x80000000u)
+      kept.insert(*id);
+    else if (*id >= counter && *id < KEPT_TASK_ID_BASE)
+      move.push_back(t);
+  }
+  std::string names;
+  u32 next = KEPT_TASK_ID_BASE;
+  for (u32 t : move)
+  {
+    while (kept.contains(next))
+      ++next;
+    const u32 old = g.U32(t + TASK_ID_OFF).value_or(0);
+    WriteU32(system, t + TASK_ID_OFF, next);
+    kept.insert(next);
+    std::string name = "?";
+    if (const auto np = g.Ptr32(t))
+      name = g.CStr(*np, 48).value_or("?");
+    if (names.size() < 400)
+      names += fmt::format("{}{} {:#x} -> {:#x}", names.empty() ? "" : ", ", name, old, next);
+  }
+  if (!move.empty())
+  {
+    INFO_LOG_FMT(BRAWLBACK, "gprb: {} live task(s) held ids the task id counter ({:#x}) gives out "
+                            "again, moved {}: {}",
+                 move.size(), counter, when, names);
+  }
+  return static_cast<int>(move.size());
+}
+
 // Stage* of the match (sora_melee .bss), and the fighter start point table in it (stMelee).
 constexpr u32 STAGE_PTR = 0x80B8A428;
 constexpr u32 STAGE_START_POS = 0x1B4;
@@ -1725,6 +1799,7 @@ void WriteSyncBlock(Core::System& system, const SyncBlock& b)
   WriteU32(system, Addr::MTRAND_OTHER_SEED, b.rng[1]);
   WriteU32(system, Addr::LIBC_RAND_NEXT, b.rng[2]);
   WriteU32(system, Addr::OBJECT_SERIAL_COUNTER, b.serial);
+  MoveTaskIdsOutOf(system, b.serial, "at the host's task id counter");
   // The fighters enter after the barrier (game frames 2 and 92), at the start points of this
   // table: if the peers' loads shuffled it differently, P1 would start on the other side.
   if (const auto sp = StageStartPosAddr(g); sp && b.has_start_pos)
@@ -11026,6 +11101,7 @@ MatchStart ApplyMatchStart(Core::System& system, std::string_view when, bool at_
   WriteU32(system, Addr::MTRAND_OTHER_SEED, seeds[1]);
   WriteU32(system, Addr::LIBC_RAND_NEXT, seeds[2]);
   WriteU32(system, Addr::OBJECT_SERIAL_COUNTER, SERIAL_COUNTER_START);
+  MoveTaskIdsOutOf(system, SERIAL_COUNTER_START, "at the match start");
   s.did_frame0 = true;
   INFO_LOG_FMT(BRAWLBACK, "gprb: match {} RNG seeded ({:08x} {:08x} {:08x}){}{}", s.match_index,
                seeds[0], seeds[1], seeds[2], when.empty() ? "" : " ", when);
@@ -11415,6 +11491,7 @@ void ApplyPlaybackStart(Core::System& system, std::string_view when)
   WriteU32(system, Addr::MTRAND_OTHER_SEED, seeds[1]);
   WriteU32(system, Addr::LIBC_RAND_NEXT, seeds[2]);
   WriteU32(system, Addr::OBJECT_SERIAL_COUNTER, SERIAL_COUNTER_START);
+  MoveTaskIdsOutOf(system, SERIAL_COUNTER_START, "at the replay's match start");
   s.did_frame0 = true;
   INFO_LOG_FMT(BRAWLBACK, "replay: match RNG seeded ({:08x} {:08x} {:08x}){}{}", seeds[0], seeds[1],
                seeds[2], when.empty() ? "" : " ", when);
