@@ -14,8 +14,7 @@ import { useEnableMusic, useIsoPath, usePotatoMode } from "@/lib/hooks/use_setti
 import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_step/iso_file";
 import { SettingsCreateMessages } from "../create.messages";
 import { DolphinConfigureRow } from "../dolphin_settings/dolphin_settings";
-import { NetworkDiagnosticsButton } from "../help_page/support_box/network_diagnostics_button/network_diagnostics_button";
-import { SettingActions, SettingGroup, SettingPath, SettingRow, SettingToggle } from "../settings_kit";
+import { SettingGroup, SettingPath, SettingRow, SettingToggle } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 import { InputDisplaySetting } from "./input_display_setting";
 import { PlayProjectPlusWithSetting } from "./play_project_plus_with_setting";
@@ -124,18 +123,6 @@ export const GameGroup = React.memo(() => {
     </SettingGroup>
   );
 });
-
-/**
- * Settings > Game > Online: Help's network check, where a player with a bad connection looks. (The network the games
- * are played over is in App Settings > Advanced: it is for VPN users.)
- */
-export const OnlineGroup = React.memo(() => (
-  <SettingGroup title={Messages.online()}>
-    <SettingActions>
-      <NetworkDiagnosticsButton />
-    </SettingActions>
-  </SettingGroup>
-));
 
 const ValidationContainer = styled.span`
   display: inline-flex;

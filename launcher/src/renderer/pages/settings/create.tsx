@@ -23,7 +23,7 @@ import { SettingsCreateMessages as Messages } from "./create.messages";
 import { CreditsPage } from "./credits_page/credits_page";
 import { DolphinAdvancedGroup, PlaybackDolphinGroup } from "./dolphin_settings/dolphin_settings";
 import { FoldersGroup } from "./folders_settings/folders_settings";
-import { GameGroup, OnlineGroup } from "./game_settings/game_settings";
+import { GameGroup } from "./game_settings/game_settings";
 import { GeckoCodesGroup } from "./game_settings/gecko_codes_setting";
 import { InputDelaySetting } from "./game_settings/input_delay_setting";
 import { CommonProblems, SupportBox } from "./help_page/help_page";
@@ -50,7 +50,6 @@ export function createSettingsPage(): { Page: React.ComponentType } {
             <>
               <InputDelaySetting />
               <GeckoCodesGroup />
-              <OnlineGroup />
             </>
           ),
         },
@@ -62,13 +61,14 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       icon: <SlowMotionVideoIcon />,
       bands: [
         {
+          // Clips is the tallest: alone at the right, so the columns end together.
           left: (
             <>
               <ReplaysGroup />
-              <ClipsGroup />
+              <PlaybackDolphinGroup />
             </>
           ),
-          right: <PlaybackDolphinGroup />,
+          right: <ClipsGroup />,
         },
       ],
     },
@@ -118,15 +118,16 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       icon: <WidgetsOutlinedIcon />,
       bands: [
         {
+          // What most change at the left; Advanced and the Dolphins' builds and resets together at the right.
           left: (
             <>
               <AppearanceGroup />
-              <AdvancedGroup />
+              <FoldersGroup />
             </>
           ),
           right: (
             <>
-              <FoldersGroup />
+              <AdvancedGroup />
               <DolphinAdvancedGroup dolphinType={DolphinLaunchType.NETPLAY} />
               <DolphinAdvancedGroup dolphinType={DolphinLaunchType.PLAYBACK} />
             </>

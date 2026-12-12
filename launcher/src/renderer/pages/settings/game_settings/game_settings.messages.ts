@@ -42,8 +42,6 @@ export const GameSettingsMessages = {
   redFlashLCancel: () => "Red Flash on L-Cancel Failure",
   enableStreamGames: () => "Show my games on the Spectate tab",
   enableStreamGamesDescription: () => "Your match still shows if your opponent allows it.",
-  // Settings > Game's group of what is about online games (the word of Home's and the player list's "Online").
-  online: () => "Online",
   netplayNetwork: () => "Network for online games",
   netplayNetworkDescription: () => "The network interface you connect to peers with.",
   netplayNetworkAuto: () => "Automatic",
