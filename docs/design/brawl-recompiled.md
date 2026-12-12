@@ -1597,3 +1597,16 @@ The scan lines are the game's own: 480, fewer when it renders below 480 lines (t
 
 Screenshots: `run/artifacts/emissary-locals` (local, ignored). Unreleased at writing.
 
+### 56.1 The bought TV and smaller files (same day)
+
+**Ask:** use a 3D CRT model Sarah bought (royalty-free), and keep what clients download small; the scene is static under a narrow view, so it shouldn't draw a model's vertices every frame.
+
+**Done** (recomp `0e03e03`):
+- **No vertices at run time, as before:** the model only exists in the offline render. The game draws four pictures in one full-window pass.
+- **The TV** is the model, *Vintage CRT TV 13in* (a Sony Trinitron, charcoal, 4K PBR maps), in place of the one modelled in the script. It is scaled so its screen matches the solved screen's width (x1.16), and its feet land within 0.1 mm of the old table height. Its back is 1.5 cm off the wall, which moves to suit (0.50 m deep). The model is not in the repo; the README says where `scene.py` expects it.
+- **Brand marks:** the camera sees SONY under the screen and TRINITRON on the bezel. Both are inpainted out of every map (`tools/locals_scene/debrand.py`). SONY is also raised geometry sitting in letter-shaped holes, so the letters are pressed flat into the bezel and given the bezel's own texture mapping. The rear labels face the wall. The generic button labels (TV/VIDEO, VOLUME, CHANNEL, POWER) stay.
+- **The glass** is the model's own screen faces, found by their UV island, with the scene's glass material. The uv pass maps the island to the raster with 3.5% overscan. It is flatter than the old bulge: a Trinitron is flat top to bottom.
+- **Size:** the room and the light ship as JPEG (q95 / q92, 4:4:4, decoded by vendored stb_image 2.33, JPEG only), and the glass's coverage as its own grey PNG. That is 820 KB, down from 4.5 MB; the room alone went from 3.9 MB to 0.55 MB, under one level in 255 off on average (the render is denoised). The crowd track (4 MB) is unchanged.
+
+**Checked:** replay 004 on Vulkan at 1920x1080 and 2560x1080, and on D3D12 at 1280x960. The scene loads and the picture sits on the model's glass. Screenshots: `run/artifacts/emissary-locals/model-*` (local, ignored).
+
