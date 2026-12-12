@@ -801,6 +801,40 @@ def test_rules_button_at_4_3(rules_game_4_3: Game) -> None:
     g.shot("4x3-long-ruleset")
 
 
+def test_rules_menu_shows_the_rooms_stocks(rules_game: Game) -> None:
+    """Bug report #634 (2026-12-12): a room whose ruleset has 3 stocks showed 4 on RULES, and the
+    host's B sent 4 as the room's rules. openRules copies the character select's own rule bar
+    (muSelCharTask+0x5DC / +0x5D8, taken from the set rule when the CSS was made, before the room's
+    rules came) into the set rule; RoomRules::open puts the room's values there first. Rules that
+    come after the CSS is up (7, then 3 stocks, then a time match) each show on RULES, and B
+    without a change sends nothing."""
+    g = rules_game
+    c = g.c
+    c.game_bridge_config(enabled=False)
+    create_room(g)
+    sim = g.sim
+    rb = RulesButton(g)
+    rule_at = g.u32(g.u32(0x805A00E0) + 0x1C)   # gmSetRule (g_GameGlobal +0x1C)
+    for style, stocks in ((1, 7), (1, 3), (0, 2)):
+        r = bytearray(sim.room.rules)
+        # (hazards on everywhere: a stage of their own may be one the build's stage switch lacks)
+        r[1], r[2], r[0x10], r[0x18:0x20] = style, stocks, 1, bytes(8)
+        sim.room.rules = bytes(r)
+        g.wait(30)
+        g.hand_to(*rb.centre(), tol=0.4)
+        g.wait(10)
+        sent = len(sim.room_ops("rules"))
+        g.tap("A")
+        g.wait(60)
+        rule = c.read_mem(rule_at, 0x10)
+        g.shot(f"10-rules-{stocks}-stocks-style-{style}")
+        assert menu_open(g) and (rule[2] & 7, rule[4]) == (style, stocks), rule.hex()
+        g.tap("B")
+        g.wait(40)
+        assert not menu_open(g)
+        assert sim.room_ops("rules")[sent:] == [], [p[:0x14].hex() for p in sim.room_ops("rules")[sent:]]
+
+
 # ---- the room's ruleset and set (room_play.cpp; docs/game-code.md §14 "The Ruleset line and the set")
 PLAY_ART = ROOT / "run" / "artifacts" / "game-code" / "rooms" / "ruleset-set"
 RULESETS = [("NQRBTW", "NorCal Weekly v3"), ("KDFGHJ", "Big House Bo5")]
