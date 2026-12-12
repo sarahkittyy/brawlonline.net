@@ -1612,3 +1612,20 @@ Screenshots: `run/artifacts/emissary-locals` (local, ignored). Unreleased at wri
 
 **Checked:** replay 004 on Vulkan at 1920x1080 and 2560x1080, and on D3D12 at 1280x960. The scene loads and the picture sits on the model's glass. Screenshots: `run/artifacts/emissary-locals/model-*` (local, ignored).
 
+
+## 57. Mute found on, and the Controllers row grey for good (board card, 2026-12-12)
+
+**Reports:** Mute was on in a staging profile without anyone choosing it, and prod players had no sound until they found the Mute row on. Separately, after Options > Controls > Controllers (OPEN), the row stayed grey for the rest of the run.
+
+**Mute: nothing turns it on behind the player's back.** Only two things write `[audio] muted`: the menu's Mute row (and the F10 overlay's checkbox), and the Mute shortcut, the backslash key by default. Not the launcher: the only `muted = true` it writes is in the hidden snapshot maker's own Config.toml (`snapshot-maker/UserData`, `manager._makeEmissarySnapshot`). That copy is made from the player's file, never the other way, and the maker's portable root is its own folder. No prod report's Config.toml has the maker's settings (`volume = 0.0`, `texture_replacements = false`). Of ~200 prod reports with an EmissaryRecomp Config.toml (11-26..12-12), two have `muted = true`. In #554 every run in the zip started unmuted, so Mute came on during the last run. On a US keyboard the backslash key sits right above Enter, which is START on a keyboard (and on ISO keyboards SDL reports the key next to Enter as backslash too). A press there mutes silently. Mute is saved, so every start after is silent too, and nothing on screen said so. The staging profile (b) started its 12-08 run unmuted and its next one (12-12) muted, with no run and no agent edit of the file found between, so Mute came on during the 12-08 run, as in #554.
+
+**Fix** (recomp `brawlonline/windows-build` 6e931e7, local, staging not rebuilt):
+- The shortcut is not a shortcut while the same key plays a button, either in the recomp's own keyboard bindings or in Dolphin's Controllers settings (GCPadNew.ini: `BACKSLASH` and the other DirectInput key names). Escape already worked this way; `EscapeIsAGameKey` is now `KeyIsAGameKey(code)`.
+- Pressing it shows the menu's own Audio label for 3 s along the bottom ("Audio: Muted" or "Audio: N%"). No new text.
+- Every change of Mute logs `[audio] Mute on|off (the options menu | \ key)` in console.log, so a report shows when and how.
+
+Checked on a portable copy of the build: two backslash presses posted to the window logged `Mute on (\ key)` then `Mute off (\ key)`, saved `muted = true` then `false`, and showed the notice.
+
+Not done (for Sarah to decide): changing the default shortcut (to none, or to a key far from Enter), and a lasting mark while muted.
+
+**Controllers row:** EmissaryRecomp starts the netplay Dolphin with `--controllers` (`DolphinControllersOpen`) and greys the row while that process lives. `MainWindow::ShowControllersOnly` quits Dolphin on the Settings dialog's `finished`. But `SettingsWindow::closeEvent` (Dolphin's own) saved the config without calling `QDialog::closeEvent`, so the title bar's X (or Alt+F4) only hid the dialog: no reject, no `finished`. Dolphin went on running unseen with the game's job holding it, and the row stayed grey until the game closed. Only the Close button at the bottom (or Escape) ended it. Reproduced with the staging Dolphin: WM_CLOSE on the Settings window left the process running after 10 s; Escape ended it in 0.5 s. The launcher's own "configure controllers" uses the same `--controllers` start, so the same applies there. Fix in Dolphin (`Config/SettingsWindow.cpp`): `closeEvent` calls `QDialog::closeEvent` after saving, so the X rejects as Close does. It ships with the launcher's Dolphin, not with EmissaryRecomp.

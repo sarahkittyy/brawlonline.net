@@ -211,7 +211,11 @@ void SettingsWindow::SelectPane(SettingsWindowPaneIndex index)
   ActivatePane(std::to_underlying(index));
 }
 
-void SettingsWindow::closeEvent(QCloseEvent*)
+void SettingsWindow::closeEvent(QCloseEvent* event)
 {
   Config::Save();
+  // QDialog's own: the title bar's X rejects the dialog as the Close button does, so `finished` comes. Without it
+  // the window only hid, and a Dolphin started with --controllers (the launcher's and EmissaryRecomp's Controllers
+  // window, MainWindow::ShowControllersOnly) went on running unseen: the recomp's Controllers row stayed grey.
+  QDialog::closeEvent(event);
 }
