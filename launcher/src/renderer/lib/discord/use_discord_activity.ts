@@ -57,10 +57,11 @@ export const useDiscordPresence = () => {
     };
   }, [enabled]);
 
-  // The room's name and ruleset: the room list has them (shared with Home's list, read only while in a room).
+  // The room's name and ruleset: the room list has them (read only while in a room). A query of its own, not Home's:
+  // it keeps reading beside a game, when Home's lists are quiet (launcher_quiet.ts), and shouldn't draw them again.
   const socialRoom = social.room ?? null;
   const roomList = useQuery<RoomList>({
-    queryKey: ["publicRooms", user?.uid],
+    queryKey: ["publicRooms", user?.uid, "discord"],
     queryFn: () => backendService.fetchRooms(),
     enabled: enabled && user != null && socialRoom != null && !socialRoom.twos,
     refetchInterval: ROOM_POLL_MS,

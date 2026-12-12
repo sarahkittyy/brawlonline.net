@@ -1,3 +1,4 @@
+import type { TwitchStream } from "@accounts/types";
 import { countryName } from "@common/profile";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
@@ -330,50 +331,19 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
     }
     return (
       <ul className={styles.list} data-testid="online-players">
-        {shown.map((player) => {
-          const friend = friendUids.has(player.uid);
-          return (
-            <li key={player.uid}>
-              <div
-                role="button"
-                tabIndex={0}
-                className={clsx(styles.row, ignored.includes(player.uid) && styles.ignored)}
-                data-friend={friend ? "" : undefined}
-                onClick={() => openTab(player.uid, true)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    openTab(player.uid, true);
-                  }
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setMenu({ player, x: e.clientX, y: e.clientY });
-                }}
-              >
-                {hasStockIcons && (
-                  <MainSlot
-                    main={player.main}
-                    icon={player.mainIcon}
-                    iconLabel={player.mainIconLabel}
-                    friend={friend}
-                  />
-                )}
-                <NameCell player={player} friend={friend} mark={!hasStockIcons} />
-                <TwitchLiveMark stream={streamOf.get(player.uid)} className={styles.twitch} />
-                {player.country && (
-                  <span className={styles.flag}>
-                    <Flag code={player.country} height={12} title={countryName(player.country)} />
-                  </span>
-                )}
-                <InviteButton
-                  player={player}
-                  className={player.country || streamOf.has(player.uid) ? styles.afterFlag : undefined}
-                />
-              </div>
-            </li>
-          );
-        })}
+        {shown.map((player) => (
+          <li key={player.uid}>
+            <OnlineRow
+              player={player}
+              friend={friendUids.has(player.uid)}
+              ignored={ignored.includes(player.uid)}
+              hasStockIcons={hasStockIcons}
+              stream={streamOf.get(player.uid)}
+              openTab={openTab}
+              onMenu={setMenu}
+            />
+          </li>
+        ))}
         {offline.length > 0 && (
           <li className={styles.offlineHeader} data-testid="online-offline-header">
             {AdminMessages.offline()}
@@ -411,6 +381,60 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
       </ul>
     );
   }
+});
+
+/**
+ * A player online, drawn again only when what it shows changes (the social store keeps an unchanged player's object):
+ * with hundreds online, every player's change used to draw every row again (bug reports #629 and #632).
+ */
+const OnlineRow = React.memo(function OnlineRow({
+  player,
+  friend,
+  ignored,
+  hasStockIcons,
+  stream,
+  openTab,
+  onMenu,
+}: {
+  player: SocialPlayer;
+  friend: boolean;
+  ignored: boolean;
+  hasStockIcons: boolean;
+  stream: TwitchStream | undefined;
+  openTab: (uid: string, expand: boolean) => void;
+  onMenu: (target: PlayerMenuTarget) => void;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={clsx(styles.row, ignored && styles.ignored)}
+      data-friend={friend ? "" : undefined}
+      onClick={() => openTab(player.uid, true)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openTab(player.uid, true);
+        }
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMenu({ player, x: e.clientX, y: e.clientY });
+      }}
+    >
+      {hasStockIcons && (
+        <MainSlot main={player.main} icon={player.mainIcon} iconLabel={player.mainIconLabel} friend={friend} />
+      )}
+      <NameCell player={player} friend={friend} mark={!hasStockIcons} />
+      <TwitchLiveMark stream={stream} className={styles.twitch} />
+      {player.country && (
+        <span className={styles.flag}>
+          <Flag code={player.country} height={12} title={countryName(player.country)} />
+        </span>
+      )}
+      <InviteButton player={player} className={player.country || stream ? styles.afterFlag : undefined} />
+    </div>
+  );
 });
 
 /**

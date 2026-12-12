@@ -3,6 +3,7 @@ import type { LiveGameEntry } from "@spectate/types";
 import { useQuery } from "@tanstack/react-query";
 
 import { useAccount } from "@/lib/hooks/use_account";
+import { useLauncherQuiet } from "@/lib/launcher_quiet";
 
 /**
  * What a friend is doing, as the Friends tab shows it (docs/design/friends.md): in a room the player
@@ -38,11 +39,12 @@ export const FRIENDS_LIVE_POLL_MS = 10_000;
 /** `GET /v1/live` for the Friends tab: which friends play a game others can watch. */
 export const useFriendsLiveGames = (enabled: boolean) => {
   const uid = useAccount((s) => s.user?.uid);
+  const quiet = useLauncherQuiet((s) => s.quiet);
   return useQuery({
     queryKey: ["liveGames", uid, "friends"],
     queryFn: () => window.electron.spectate.list(uid!),
     enabled: enabled && uid != null,
-    refetchInterval: FRIENDS_LIVE_POLL_MS,
+    refetchInterval: quiet ? false : FRIENDS_LIVE_POLL_MS,
     retry: false,
   });
 };

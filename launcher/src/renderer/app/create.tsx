@@ -17,6 +17,7 @@ import { useAppStore } from "@/lib/hooks/use_app_store";
 import { useLastPageTracker } from "@/lib/hooks/use_last_page";
 import { usePageRequestListeners } from "@/lib/hooks/use_page_request_listeners";
 import { usePageNavigationShortcuts } from "@/lib/hooks/use_shortcuts";
+import { useLauncherQuietWake } from "@/lib/launcher_quiet";
 import { PlayLinks, useBrawlLinks } from "@/lib/rulesets/use_brawl_links";
 import { ModsTab } from "@/pages/home/mods/mods_tab";
 import { Spectate } from "@/pages/home/spectate/spectate";
@@ -104,6 +105,8 @@ export function createApp({ services }: { services: Services }): {
     useBrawlLinks();
     // The player's Discord activity (Settings > Social).
     useDiscordPresence();
+    // The lists the launcher stopped polling beside a game, read again once it is looked at (launcher_quiet.ts).
+    useLauncherQuietWake();
 
     return (
       <>

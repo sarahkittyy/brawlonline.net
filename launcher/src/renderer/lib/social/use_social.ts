@@ -1,4 +1,5 @@
 import type { SocialModsRoom, SocialPlayer, SocialRoom, SocialState } from "@social/types";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { create } from "zustand";
 import { combine } from "zustand/middleware";
 
@@ -55,9 +56,29 @@ const emptyState: SocialState = {
  * The social state from the main process (docs/social-protocol.md) and the chat tabs, which only
  * the renderer has: tabs open from the bottom left to the right, in the order they were opened.
  */
+/** The online list is held (holdOnlineList), and the latest list that came meanwhile. */
+let onlineHeld = false;
+let heldOnline: SocialPlayer[] | null = null;
+
 export const useSocial = create(
   combine({ state: emptyState, tabs: [] as ChatTab[], pendingRoom: null as PendingRoom | null }, (set, get) => ({
-    setState: (state: SocialState) => set({ state }),
+    setState: (incoming: SocialState) => {
+      // Every change comes from the main process whole and all new (IPC): what is the same as before keeps its
+      // object, so the lists drawn from it (the online list's rows, memoized) draw again only what changed. With
+      // hundreds of players online every player's change drew the whole list again, 90-230 ms a frame, and the page
+      // beside it stuttered as it scrolled (bug reports #629 and #632, launcher 0.2.45).
+      const shown = get().state;
+      const state = replaceEqualDeep(shown, incoming);
+      // While the launcher is quiet (launcher_quiet.ts) the online list keeps the players it had: everything else
+      // comes in at once (messages, invites, the room), the list once the window is looked at again.
+      if (onlineHeld && state.status === "online" && shown.status === "online") {
+        heldOnline = state.online;
+        set({ state: { ...state, online: shown.online } });
+        return;
+      }
+      heldOnline = null;
+      set({ state });
+    },
     startPendingRoom: () =>
       set({ pendingRoom: { since: Date.now(), fromCode: get().state.room?.code ?? null, invites: [] } }),
     /** Ends the wait and hands back the invites that waited for the room. */
@@ -122,4 +143,17 @@ export function modsRoomInvite(state: SocialState): SocialModsRoom | null {
 /** A player by uid: the online list first, then the conversations (players who left). */
 export function findPlayer(state: SocialState, uid: string): SocialPlayer | undefined {
   return state.online.find((p) => p.uid === uid) ?? state.conversations[uid]?.player;
+}
+
+/**
+ * Holds the online list as it is (`hold`) while the launcher is quiet (launcher_quiet.ts), so the lists that show it
+ * don't draw again on every player's change beside a game; letting go shows the latest list.
+ */
+export function holdOnlineList(hold: boolean): void {
+  onlineHeld = hold;
+  if (!hold && heldOnline) {
+    const online = heldOnline;
+    heldOnline = null;
+    useSocial.setState((s) => ({ state: { ...s.state, online } }));
+  }
 }
