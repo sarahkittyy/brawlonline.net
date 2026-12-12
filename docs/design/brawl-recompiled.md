@@ -1563,3 +1563,37 @@ the ambiguous slots inside it.
 The scan lines are the game's own: 480, fewer when it renders below 480 lines (the 0.25x-0.75x resolutions). Masks are RGB triads 3 pixels wide on a picture 1300 pixels tall or more, magenta/green pairs 2 wide below that (1080p); the slot mask breaks every 4 rows (3 below 1300). Under 3 screen pixels a line (1080p is 2.25) the darkest beam widens toward the brightest so thin lines don't beat against the pixel rows. The mask's lost light is given back by its mean; what then passes white spills a fifth into the other channels (bright phosphors glowing over their neighbours, so whites stay white). Then the screen's gamma (2.2) and the player's brightness, contrast and vibrance. Cost: 28 texture reads a pixel for TV, 12 for PVM, for the game's picture only.
 
 **Checked:** recomp 4c98d30 (`brawlonline/windows-build`) built and run on replay 004 with `AURORA_CAPTURE_PRESENTED=1` shots.txt captures: TV and PVM at 1920x1080 and 2382x1340 on Vulkan, TV on Direct3D 12 (RTX 4070), and OFF for comparison. The parameters were tuned first on a numpy copy of the shader over a 1080p frame. Not run on macOS (Metal; the shader keeps to the dialect both languages take) nor on a weak GPU. Screenshots: `run/artifacts/emissary-crt` (local, ignored). Unreleased at writing.
+
+## 56. Locals Mode (board card, 2026-12-12)
+
+**Ask:** a fourth CRT setting, Locals Mode: the game on the CRT of a room at a local tournament, matched to a POV shot in a tournament video (a silver 14" CRT on a grey table, a cream wall under a window with bare trees), photoreal, with the faintest head sway; a crowd track from a tournament recording behind it, looped from about 5 s to 9:20 with a fade out and back in, and its own Crowd Volume slider shown only in this mode; while it is on, the game at 480p (the player's own settings untouched), curved CRT, the picture exactly on the TV. A follow-up asked for more realism over a 1:1 match: a rounder, bulging glass, a screen less inset, the TV reaching back to the wall, and real photo materials.
+
+**What it is:** Options > Graphics > CRT filter: OFF / TV / PVM / **LOCALS MODE**; under it, while Locals Mode is on, **Crowd Volume** (0-100%, default 100). `[video] crt = "locals"`, `[audio] crowd_volume`. Recomp `e8cf073` (code, the room, `tools/locals_scene`) and `5b07877` (the crowd track alone) on `brawlonline/windows-build`.
+
+- **The room** is a still rendered offline in Blender 4.5 Cycles (`tools/locals_scene/scene.py`). The camera and the TV were solved jointly against the shot (rms 2 px). The solve's wall depth is loose under a long lens, so the wall was brought forward with every wall feature moved along its camera ray, and the TV is 0.44 m deep against it. Materials are CC0 photo maps (Poly Haven's beige wall, ambientCG's plastics, metal and plaster), with dust on top faces and smudged glass. The window shows Poly Haven's gray_pier HDRI (bare trees, overcast). Tone mapping is AgX Medium High Contrast. Three pictures go to `Sys/Resources`: the room with the glass's coverage in alpha, the light a white screen throws on the room, and the glass's UVs (16-bit each, packed).
+- **aurora** draws it in one pass over the whole window (`draw_locals`, crt 3):
+  - window -> still through a homography: a cover fit centred on the TV, a 1.5% margin, and a sway of a few hundredths of a degree;
+  - the room in linear light, plus the screen's light times the picture's mean colour (not on the glass itself);
+  - on the glass, the picture through the glass's UVs: the TV filter's signal and beam, no phosphor mask (the screen is a few hundred pixels tall), overscanned, a little halation;
+  - grain.
+
+  Without the files it shows as TV. Its textures (~40 MB) go when the mode is off.
+- **480p at 4:3:** `DisplaySettings::SetLocalsOverride` renders 480 lines at 4:3 (Brawl Online's core draws any shape live; 16:9 letterboxed where it can't). `Current`/`Latest` and Config.toml keep the player's values.
+- **The crowd:** its own SDL stream, Ogg Vorbis via vendored stb_vorbis 1.25 (MIT), the whole file looping (the fades are baked in), gain = master x not muted x Crowd Volume. It was mixed to -17 LUFS (from -10.7), meant to match the game's own level; that wasn't measured against the game.
+
+**Research on models** (a background agent, 2026-12-12): no free download of a photoreal silver late-90s CRT. Poly Haven's CC0 `television_02` is an 80s box with a flat, inset screen. The best shape matches are on Sketchfab, CC-BY, behind a login: rhcreations' "Small CRT TV" (silver, deep back, flush screen, noisy texture) and sixonetwo's Philips 14" photoscan (black, logo). So the TV stays modelled in the script, under the photo materials.
+
+**For Sarah:**
+- **New text to review:** the value "LOCALS MODE"; the row "Crowd Volume" with the hint "Left and right change it." (the same hint as the other sliders); and the CRT row's hint, now "TV: a CRT television on the Wii's AV cable. PVM: a studio monitor on component. Locals Mode: that TV at a local, at 480p, with the crowd."
+- **Rights:** the crowd track is a third party's YouTube recording, redistributed in public releases. It is on its own commit so it can be dropped or swapped for a licensed or self-recorded ambience. The room is our own render; only its layout follows the video.
+
+**Checked:**
+- Replay 004 with presented-picture captures:
+  - Vulkan at 1920x1080, 2560x1080 and 1280x960;
+  - Direct3D 12 at 1920x1080 (RTX 4070).
+- The log: `display: aspect 0, render 480 lines (1x)` with the saved 2.25x kept; the scene uploaded; the crowd stream open.
+- TV mode unchanged.
+- Not checked: the crowd by ear (test windows are muted), Metal, a weak GPU, switching the mode off from the menu mid-game.
+
+Screenshots: `run/artifacts/emissary-locals` (local, ignored). Unreleased at writing.
+
