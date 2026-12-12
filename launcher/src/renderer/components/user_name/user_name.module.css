@@ -29,9 +29,25 @@
   text-overflow: ellipsis;
 }
 
-.code {
+/* The name comes first: it keeps its width (up to the whole line) and the code gives way, all of it at once
+   rather than cut in half (one that doesn't fit wraps onto a second line, past the height). */
+.text > :not(.code) {
   flex-shrink: 0;
+  max-width: 100%;
+}
+
+.code {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+  white-space: normal;
   color: var(--text-secondary);
+}
+
+/* The break before the code, so it can wrap away when it doesn't fit. */
+.code::before {
+  content: "\200B";
 }
 
 /* The name as the way to the profile: plain text until hovered. */
