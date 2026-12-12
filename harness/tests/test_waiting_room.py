@@ -469,6 +469,51 @@ def test_waiting_room_song_ends_with_the_room(backend: OnlineBackend, dolphin: C
 
 
 @pytest.mark.slow
+def test_menu_song_ends_with_the_css(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                     gpu_backend: str) -> None:
+    """Bug report #620 (2026-12-11, Cobalt: a Castle Siege match played the CSS's song). The same
+    as #147's, from the CSS: a player whose next game's stage is not theirs to pick goes from the
+    CSS straight into the match, with the CSS's song playing (offline, and online for the picker,
+    the stage select's pick stops it). Cobalt's Menu.tlst numbers its SD songs F000.. as every
+    stage's tracklist does, so the CSS's F001 and Castle_Siege.tlst's F001 were one id: the match
+    opened no stream and the CSS's song played through it. Here the menus' and both test stages'
+    tracklists hold only X07, and Unranked's game 2 is set up from the CSS on both machines: game
+    2 must open its own X07 stream after the CSS (before: none, the CSS's played on)."""
+    test = "menu-song-ends"
+    tlst = _x07_tracklist()
+    adds = [(tlst, f"/Project+/pf/sound/{d}/{s}.tlst") for d in ("tracklist", "netplaylist")
+            for s in ("Menu", "Smashville", "Dream_Land")]
+
+    def same_song(d: Path) -> None:
+        patch_sd.patch_image(d / "Wii" / "sd.raw", adds)
+
+    ua, ub = backend.create_user("mona", "MONA"), backend.create_user("milo", "MILO")
+    a = _boot(dolphin, "ms-a", backend, ua, gpu_backend, test, "gameplay", before_launch=same_song)
+    b = _boot(dolphin, "ms-b", backend, ub, gpu_backend, test, "gameplay", before_launch=same_song)
+    _both(a.to_main_menu, b.to_main_menu)
+    _both(a.to_online_page, b.to_online_page)
+    _both(lambda: a.to_css("unranked"), lambda: b.to_css("unranked"))
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    _search(a, 1)
+    _search(b, 1)
+    _peer_shown(a, ub)
+    _peer_shown(b, ua)
+    online_set.play_set([a, b], games=2, mode="unranked")
+    for g in (a, b):
+        log = game_output(g.inst)
+        cut = log.rfind("scSelctCharacter -> scMemoryChange")   # game 2's CSS left
+        end = log.find("scMelee -> ", cut)
+        assert cut >= 0 and end > cut, (g.inst.name, cut, end)
+        assert "PlayID[26FF]" in log[log.rfind("-> scSelctCharacter", 0, cut):cut], (
+            g.inst.name, "the CSS before game 2 played X07")
+        assert len(re.findall(r"SDStreamOpen[^\n]*/strm/X07\.brstm", log[cut:end])) == 1, (
+            g.inst.name, "game 2 opened its own X07 stream", log[cut:end][-3000:])
+        g.c.mm_cancel()
+
+
+@pytest.mark.slow
 def test_waiting_room_cancels(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                               gpu_backend: str) -> None:
     """START held for half a second in the room cancels the search and goes back to the CSS, the

@@ -193,6 +193,24 @@ namespace OnlineMatch {
         if (snd) ((PlaySEFn)0x800742b0)(snd, id, -1, 0, 0, -1);
     }
 
+    // The menu's song ends as the match is set up (bug report #620, 2026-12-11: on Cobalt a Castle
+    // Siege match played the CSS's song). sndSystem keeps the song that plays when it is asked for
+    // the same id (playBGM 0x80073DB0 returns at once when the id is its +0x6E4), and P+ numbers
+    // each tracklist's SD songs from F000. Cobalt's Menu.tlst is one of those lists (F000..F06x;
+    // P+'s menu songs are FC00..), so the CSS's F001 (Kirby Air Riders - Menu) and Castle_Siege.tlst's
+    // F001 are two songs with one id: the match opened no stream and the CSS's song went on. Offline
+    // the stage select fades the menu's song out on its pick; online every player goes from the CSS
+    // straight into the match (the stage's picker comes back to the CSS from the stage select, whose
+    // song starts again). stopBGM (0x80073F84: the handle at +0x6E0 stopped over 30 frames, +0x6E4
+    // = -1) runs before the match's pick, which then always starts its own song, as after the
+    // waiting room (training_room.cpp, bug report #147).
+    typedef void (*StopBgmFn)(void* snd, int fadeFrames);
+    static void stopMenuSong()
+    {
+        void* snd = *(void**)0x805A01D0;   // g_sndSystem
+        if (isPtr((u32)snd)) ((StopBgmFn)0x80073F84)(snd, 30);
+    }
+
     static void memoryChangeTo(u8* seq, u32 next, u8 type)
     {
         *(u32*)(seq + 8) = 0xE;      // scMemoryChange ...
@@ -661,6 +679,7 @@ namespace OnlineMatch {
         }
         PPOM::g_block.debug.scratch[11] = ((u32)se.stageKind << 16) |
                                           ((u32)se.players[0].charKind << 8) | se.players[1].charKind;
+        stopMenuSong();
         memoryChangeTo(seq, 9, 0);   // then state 9: scMelee
         s_discFrames = -1;
         s_quitOp = NULL;
