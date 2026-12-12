@@ -920,6 +920,54 @@ summary:focus-visible {
   opacity: 1;
 }
 
+/* Until its image is in (script.js watchBadge), a badge is the emblems' silhouette in its tier's colour (the
+   profile page's tier colours); the image fades in over it. */
+.rb .rb-ph {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: none;
+  color: var(--dim);
+  transition: opacity 0.25s ease-out;
+}
+.rb .rb-ph path {
+  fill: currentColor;
+  fill-opacity: 0.22;
+  stroke: currentColor;
+  stroke-opacity: 0.45;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.rb[data-tier="bronze"] .rb-ph { color: #d99063; }
+.rb[data-tier="silver"] .rb-ph { color: #c9d2dc; }
+.rb[data-tier="gold"] .rb-ph { color: #f0c24a; }
+.rb[data-tier="emerald"] .rb-ph { color: #43d488; }
+.rb[data-tier="diamond"] .rb-ph { color: #77baf2; }
+.rb[data-tier="master"] .rb-ph { color: #b98af0; }
+.rb[data-tier="legendary"] .rb-ph { color: #f4785e; }
+.rb img {
+  position: relative;
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+.rb.ready img {
+  opacity: 1;
+}
+.rb.ready .rb-ph {
+  opacity: 0;
+}
+.rb.instant img,
+.rb.instant .rb-ph {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb img,
+  .rb .rb-ph {
+    transition: none;
+  }
+}
+
 /* Placing: the emblem's dotted outline and a dashed tag with the sets left. */
 .rb[data-tier="placing"] svg {
   filter: none;

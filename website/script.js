@@ -215,6 +215,52 @@ const RANK_OUTLINE =
   "L75 223 L116 247 L131 249 L142 245 L194 213 L209 201 L220 188 L225 165 L227 124 L236 116 L240 97 L242 72 " +
   "L238 66 L228 65 L227 46 L222 39 L203 35 L159 34 L136 12 L130 9 Z";
 
+// Badge images load only as their rows come into view (a few rows ahead where the browser can tell, through
+// IntersectionObserver's scrollMargin), so a visitor who never scrolls down the list never fetches the lower
+// tiers' emblems. Until its image is in, a badge shows the emblems' silhouette in its tier's colour; the image
+// fades in over it. The first page's top rows load before the card shows (setupLeaderboard).
+const BADGE_AHEAD = "160px 0px";
+let badgeObserver = null;
+
+function watchBadge(img) {
+  if (typeof IntersectionObserver !== "function") return void loadBadge(img);
+  if (!badgeObserver) {
+    badgeObserver = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) loadBadge(e.target);
+    }, { rootMargin: BADGE_AHEAD, scrollMargin: BADGE_AHEAD });
+  }
+  badgeObserver.observe(img);
+}
+
+// Starts a badge's image if it hasn't started; resolves once it has loaded or failed (a failed one keeps the
+// silhouette).
+function loadBadge(img) {
+  if (badgeObserver) badgeObserver.unobserve(img);
+  const src = img.dataset.src;
+  if (!src) return Promise.resolve();
+  delete img.dataset.src;
+  const badge = img.parentNode;
+  return new Promise((resolve) => {
+    img.addEventListener("load", () => { badge.classList.add("ready"); resolve(); }, { once: true });
+    img.addEventListener("error", () => resolve(), { once: true });
+    img.src = src;
+    // Already in the browser's memory (another row of the same rank): no fade.
+    if (img.complete && img.naturalWidth) badge.classList.add("ready", "instant");
+  });
+}
+
+// The emblems' silhouette as an <svg>.
+function outlineSvg(cls) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 256 256");
+  svg.setAttribute("aria-hidden", "true");
+  if (cls) svg.setAttribute("class", cls);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", RANK_OUTLINE);
+  svg.appendChild(path);
+  return svg;
+}
+
 // The badge for a leaderboard entry, or null without a rank (an older server).
 function rankBadge(entry) {
   const badge = document.createElement("span");
@@ -224,13 +270,7 @@ function rankBadge(entry) {
   if (left > 0) {
     badge.dataset.tier = "placing";
     badge.dataset.name = left === 1 ? "Placing: 1 more ranked set" : "Placing: " + left + " more ranked sets";
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 256 256");
-    svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", RANK_OUTLINE);
-    svg.appendChild(path);
-    badge.appendChild(svg);
+    badge.appendChild(outlineSvg(""));
     const tag = document.createElement("span");
     tag.className = "rb-tag";
     tag.textContent = left + " more";
@@ -245,12 +285,14 @@ function rankBadge(entry) {
   const label = division ? name + " " + division : name;
   badge.dataset.tier = rank.tier;
   badge.dataset.name = label;
+  badge.appendChild(outlineSvg("rb-ph"));
   const img = document.createElement("img");
-  img.src = "assets/ranks/" + rank.tier + (division ? "-" + division : "") + ".png";
+  img.dataset.src = "assets/ranks/" + rank.tier + (division ? "-" + division : "") + ".png";
   img.alt = label;
   img.width = 128;
   img.height = 128;
   badge.appendChild(img);
+  watchBadge(img);
   return badge;
 }
 
@@ -283,6 +325,8 @@ const LB_KEEP_MS = 60000;
 const LB_KEEP = 10;
 const LB_RETRY_MS = 10000;
 const LB_MAX_QUERY = 64;
+const LB_BADGES_FIRST = 10; // the card is ten rows tall
+const LB_BADGE_WAIT_MS = 1500;
 // The launcher's own words (leaderboard_page.messages.ts).
 const LB_TEXT = {
   search: "Search by name or code",
@@ -499,9 +543,19 @@ function setupLeaderboard() {
       if (!board.seen.size) return; // Nobody rated yet: stays hidden.
       const total = Number(page.total) || 0;
       document.getElementById("top-total").textContent = LB_TEXT.players(total);
-      section.hidden = false;
-      document.getElementById("top-hint").hidden = false;
       shown = true;
+      // The rows the card shows first get their badges before it appears (at most LB_BADGE_WAIT_MS), so it
+      // doesn't come up with empty badges; the rest load as they are scrolled to.
+      const first = Array.from(board.body.rows).slice(0, LB_BADGES_FIRST);
+      const imgs = first.map((tr) => tr.querySelector(".rb img")).filter(Boolean);
+      Promise.race([
+        Promise.all(imgs.map(loadBadge)),
+        new Promise((resolve) => setTimeout(resolve, LB_BADGE_WAIT_MS)),
+      ]).then(() => {
+        section.hidden = false;
+        document.getElementById("top-hint").hidden = false;
+        pump();
+      });
     }
   }
 
@@ -534,7 +588,9 @@ function setupLeaderboard() {
     searches.set(key, list);
     for (const [k, l] of searches) {
       if (searches.size <= LB_KEEP) break;
-      if (l !== list) searches.delete(k);
+      if (l === list) continue;
+      searches.delete(k);
+      if (badgeObserver) for (const img of l.body.querySelectorAll("img[data-src]")) badgeObserver.unobserve(img);
     }
     show(list);
   }
