@@ -8,7 +8,7 @@ import type { DolphinManager } from "@dolphin/manager";
 import { DolphinLaunchType } from "@dolphin/types";
 import type { SettingsManager } from "@settings/settings_manager";
 import { format } from "date-fns";
-import { app, dialog, ipcMain, nativeImage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, shell } from "electron";
 import electronLog from "electron-log";
 import type { ProgressInfo, UpdateInfo } from "electron-updater";
 import { autoUpdater } from "electron-updater";
@@ -20,6 +20,7 @@ import { INSTALLER_LOG_FILE } from "./app_updater";
 import { getAppBootstrap } from "./bootstrap";
 import type { BrowserWindowManager } from "./browser_window_manager";
 import { checkIso, isoGameDataReader } from "./check_iso";
+import { describeDisplays, describeDisplaySession, describeGpuStatus } from "./drawing_info";
 import type { ConfigFlags } from "./flags/flags";
 import { driverEventsText, kernelGpuEventsText } from "./gpu_driver_events";
 import {
@@ -309,6 +310,21 @@ async function logFiles(
   return files;
 }
 
+/** `read()`, or undefined when it throws (system.txt is written whatever one of its lines can't read). */
+function safely<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The screen the launcher's first window is on. */
+function windowDisplay() {
+  const window = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible());
+  return window ? screen.getDisplayMatching(window.getBounds()) : null;
+}
+
 /** system.txt in the logs zip: versions, machine and the settings that change how Dolphin starts. */
 async function systemInfo(
   dolphinManager: DolphinManager,
@@ -322,6 +338,11 @@ async function systemInfo(
     `${dolphinManager.getDolphinExecutablePath(launchType)} (${
       dolphinManager.cachedDolphinVersion(launchType) ?? "version unknown"
     })`;
+  // On Linux, Wayland or X11 (bug report #626).
+  const session: [string, unknown][] =
+    process.platform === "linux"
+      ? [["Display session", describeDisplaySession(process.env, (name) => app.commandLine.getSwitchValue(name))]]
+      : [];
   const lines: [string, unknown][] = [
     ["Created", new Date().toString()],
     ["Launcher", `${app.getVersion()}${app.isPackaged ? "" : " (development)"}`],
@@ -331,6 +352,12 @@ async function systemInfo(
     ["CPU", `${cpus[0]?.model ?? "unknown"} (${cpus.length} threads)`],
     ["Memory", `${Math.round(os.totalmem() / 2 ** 30)} GiB`],
     ["GPU", JSON.stringify(gpu?.gpuDevice ?? null)],
+    // How the window is drawn (bug report #626: a lagging window on Linux under Hyprland).
+    ["Hardware acceleration", settings.hardwareAcceleration ? "on" : "off (Settings > Advanced)"],
+    ["Chromium GPU status", describeGpuStatus(safely(() => ({ ...app.getGPUFeatureStatus() })))],
+    ...session,
+    ["Displays", safely(() => describeDisplays(screen.getAllDisplays(), windowDisplay())) ?? "unknown"],
+    ["Interface size", `${settings.interfaceZoom ?? 100} %`],
     ["Netplay Dolphin", dolphin(DolphinLaunchType.NETPLAY)],
     ["Playback Dolphin", dolphin(DolphinLaunchType.PLAYBACK)],
     ["Disc image set", settings.isoPath ? "yes" : "no"],

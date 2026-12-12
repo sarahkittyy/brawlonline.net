@@ -3,6 +3,7 @@ import log from "electron-log";
 import throttle from "lodash/throttle";
 
 import { getReplayPresenter } from "@/lib/hooks/use_replays";
+import { watchSlowFrames } from "@/lib/slow_frames";
 import type { AuthService } from "@/services/auth/types";
 
 import { clearUserData, refreshUserData, useAccount } from "../lib/hooks/use_account";
@@ -63,6 +64,8 @@ export function installAppListeners(services: Services) {
   installReplayListeners({ replayService, authService });
   installSettingsChangeListeners({ replayService, authService });
   installSocialListeners();
+  // A window that keeps answering but draws slowly is logged (bug report #626).
+  watchSlowFrames((message) => log.warn(message));
 
   // The server changed this account: an admin rename (the header, the account list and the
   // user.json the game reads all take the new name) or a ban (its session is gone, so reading the
