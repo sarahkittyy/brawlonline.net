@@ -1,7 +1,7 @@
 import type { PublicModRoom, PublicRoom } from "@accounts/types";
 import { onlineGame, PPLUS_ONLINE_GAME } from "@common/online_games";
 import type { Ruleset } from "@common/rulesets";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useGames } from "@/lib/games/use_games";
@@ -11,6 +11,7 @@ import { useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
+import { useStableCallback } from "@/lib/hooks/use_stable_callback";
 import { rulesetForGame, useRememberedRuleset } from "@/lib/rulesets/use_remembered_ruleset";
 import { useCreateRoom } from "@/lib/social/use_create_room";
 import { useRoomList } from "@/lib/social/use_room_list";
@@ -117,9 +118,24 @@ export const PublicRooms = React.memo(function PublicRooms({
   // A room's game: what its picture shows, and which game the client plays to join it.
   const lobbies = new Map<string, HomeGame>();
   const gameOf = (room: PublicRoom) => (room.lobby ? lobbies.get(room.code) : pluginOf(room));
+  // Each row is drawn again only when its own props change (RoomRow is memoized): the same room, picture and handlers
+  // over a poll that did not change it. Before, every poll (4 s) drew every row again, a frame of 80-100 ms with 60
+  // rooms in Storybook, a hitch in the list's scrolling each time (bug report #629, launcher 0.2.45).
+  const artCache = useRef(new WeakMap<HomeGame["item"], { coversUrl: string | null; art: React.ReactElement }>());
+  const lobbyRows = useRef(new WeakMap<PublicModRoom, PublicRoom>());
   const artOf = (room: PublicRoom) => {
     const g = gameOf(room);
-    return g ? <GameArt item={g.item} coversUrl={home?.library.coversUrl ?? null} size={28} /> : null;
+    if (!g) {
+      return null;
+    }
+    const coversUrl = home?.library.coversUrl ?? null;
+    const kept = artCache.current.get(g.item);
+    if (kept && kept.coversUrl === coversUrl) {
+      return kept.art;
+    }
+    const art = <GameArt item={g.item} coversUrl={coversUrl} size={28} />;
+    artCache.current.set(g.item, { coversUrl, art });
+    return art;
   };
   // The game Create room makes a room in: the one picked in its menu, any chip's game, ticked or not (board cards,
   // 2026-12-08 and 2026-12-09), until the ticks change; else the ticked plugin game the client plays (the last
@@ -172,7 +188,11 @@ export const PublicRooms = React.memo(function PublicRooms({
     state = { kind: "logged-out" };
   } else if (query.data && !outdated) {
     // A name just given shows at once, before mm has it in the list.
-    let rooms: PublicRoom[] = query.data.rooms.map((r) => ({ ...r, name: shown(r.code, r.name) }));
+    // (A room keeps its object, which the query keeps over polls that did not change it, unless its name is new.)
+    let rooms: PublicRoom[] = query.data.rooms.map((r) => {
+      const name = shown(r.code, r.name);
+      return (name ?? null) === (r.name ?? null) ? r : { ...r, name };
+    });
     let others: PublicRoom[] = [];
     if (home) {
       rooms = rooms.filter((r) => pluginOf(r));
@@ -180,7 +200,12 @@ export const PublicRooms = React.memo(function PublicRooms({
         const g = lobbyGameOf(room);
         if (g) {
           lobbies.set(room.code, g);
-          rooms.push(lobbyRow(room));
+          let row = lobbyRows.current.get(room);
+          if (!row) {
+            row = lobbyRow(room);
+            lobbyRows.current.set(room, row);
+          }
+          rooms.push(row);
         }
       }
       // The ticked games' rooms on top; the other games' below the separator.
@@ -206,6 +231,32 @@ export const PublicRooms = React.memo(function PublicRooms({
 
   const yourRoom = query.data?.yourRoom?.kind === "pplus" ? query.data.yourRoom : null;
 
+  const onJoin = useStableCallback((room: PublicRoom) => {
+    if (!room.joinable) {
+      return;
+    }
+    if (room.lobby) {
+      // A lobby joins on the Games page, which has its download and its "joins with" (mods_tab.tsx).
+      const next: OtherGamesLocationState = { join: room.code };
+      navigate(OTHER_GAMES_PATH, { state: next });
+      return;
+    }
+    const want = room.game || PPLUS_ONLINE_GAME;
+    void (async () => {
+      if (home && want !== clientGame.id) {
+        await setGame(want);
+      }
+      await join(room.code);
+    })();
+  });
+  const onShowRuleset = useStableCallback((room: PublicRoom) => {
+    if (room.ruleset?.code) {
+      setShowRuleset(room.ruleset.code);
+    } else {
+      setShowCustom(roomCustomRuleset(room));
+    }
+  });
+
   return (
     <>
       <PublicRoomsView
@@ -214,24 +265,7 @@ export const PublicRooms = React.memo(function PublicRooms({
         onRenameRoom={rename}
         onAdminRenameRoom={isAdmin ? adminRename : undefined}
         joiningCode={joiningCode}
-        onJoin={(room) => {
-          if (!room.joinable) {
-            return;
-          }
-          if (room.lobby) {
-            // A lobby joins on the Games page, which has its download and its "joins with" (mods_tab.tsx).
-            const next: OtherGamesLocationState = { join: room.code };
-            navigate(OTHER_GAMES_PATH, { state: next });
-            return;
-          }
-          const want = room.game || PPLUS_ONLINE_GAME;
-          void (async () => {
-            if (home && want !== clientGame.id) {
-              await setGame(want);
-            }
-            await join(room.code);
-          })();
-        }}
+        onJoin={onJoin}
         roomArt={home ? artOf : undefined}
         onJoinCode={async (code) => {
           setJoiningByCode(true);
@@ -259,13 +293,7 @@ export const PublicRooms = React.memo(function PublicRooms({
         createPick={createPick}
         rulesetBox={!home || createIn ? <RulesetChip game={createGame} /> : undefined}
         highlightCreate={!hasCreatedRoom}
-        onShowRuleset={(room) => {
-          if (room.ruleset?.code) {
-            setShowRuleset(room.ruleset.code);
-          } else {
-            setShowCustom(roomCustomRuleset(room));
-          }
-        }}
+        onShowRuleset={onShowRuleset}
       />
       <RulesetPreviewDialog open={showRuleset !== null} code={showRuleset} onClose={() => setShowRuleset(null)} />
       <RulesetPreviewDialog
