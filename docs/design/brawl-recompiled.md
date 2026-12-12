@@ -1550,7 +1550,7 @@ the ambiguous slots inside it.
 
 **Research** (libretro's shader threads and the shaders themselves): the shaders most often called closest to a real tube are crt-guest-advanced (guest.r; said to have overtaken CRT-Royale), CRT-Royale (TroggleMonkey, physically modelled, heavy), the Sony Megatron Colour Video Monitor (MajorPainTheCactus; full-strength masks that need an HDR screen's brightness) and Lottes' single pass. They share the same steps: the signal's bandwidth, the tube's gamma, a Gaussian beam per scan line whose width follows its brightness, a phosphor mask at the screen's pixels, brightness given back for what the mask takes, then glow and glass. What separates real CRTs for a Wii game is the set and the cable, not the shader: at 480i a consumer TV barely shows scan lines (the two fields interleave; slot-mask sets often show none at 480 lines), while a PVM/BVM studio monitor (or an EDTV/HD tube) on component at 480p shows clear but thin ones and is sharper. Hence two modes, not one: **TV** and **PVM**.
 
-**Options > Graphics > CRT filter** (OFF / TV / PVM), above Sharpening; Sharpening's row hides while it is on (it does nothing under it). `[video] crt = "off" | "tv" | "pvm"`, `aurora_set_crt_filter`, and the `video:` log line names it. Display only. New text for Sarah's review: the row's label "CRT filter" and its hint "TV: a CRT television on the Wii's AV cable. PVM: a studio monitor on component."
+**Options > Graphics > CRT filter** (OFF / TV / PVM), above Sharpening; Sharpening's row hides while it is on (it does nothing under it). `[video] crt = "off" | "tv" | "pvm"`, `aurora_set_crt_filter`, and the `video:` log line names it. Display only. New text for Sarah's review: the row's label "CRT filter". The row has no hint line (removed on Brawl Online's board, 2026-12-12, recomp d99ceae).
 
 **The pass** (aurora `gpu.cpp` `g_CrtPipeline`, in `draw_present_picture`, one draw at the window's pixels; the menus over it are not filtered):
 
@@ -1586,7 +1586,7 @@ The scan lines are the game's own: 480, fewer when it renders below 480 lines (t
 **Research on models** (a background agent, 2026-12-12): no free download of a photoreal silver late-90s CRT. Poly Haven's CC0 `television_02` is an 80s box with a flat, inset screen. The best shape matches are on Sketchfab, CC-BY, behind a login: rhcreations' "Small CRT TV" (silver, deep back, flush screen, noisy texture) and sixonetwo's Philips 14" photoscan (black, logo). So the TV stays modelled in the script, under the photo materials.
 
 **For Sarah:**
-- **New text to review:** the value "LOCALS MODE"; the row "Crowd Volume" with the hint "Left and right change it." (the same hint as the other sliders); and the CRT row's hint, now "TV: a CRT television on the Wii's AV cable. PVM: a studio monitor on component. Locals Mode: that TV at a local, at 480p, with the crowd."
+- **New text to review:** the value "LOCALS MODE"; the row "Crowd Volume" with the hint "Left and right change it." (the same hint as the other sliders). The CRT row's hint was removed afterwards (recomp d99ceae): the row has none.
 - **Rights:** the crowd track is a third party's YouTube recording, redistributed in public releases. It is on its own commit so it can be dropped or swapped for a licensed or self-recorded ambience. The room is our own render; only its layout follows the video.
 
 **Checked:**
