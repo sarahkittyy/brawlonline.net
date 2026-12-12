@@ -1,4 +1,4 @@
-// Settings > Social: chat (Disable Chat, the Chat Key, the sounds' volume, the ignored players); Quick Chat's D-pad
+// Settings > Social: chat (Show Chat, the Chat Key, the sounds' volume, the ignored players); Quick Chat's D-pad
 // messages (docs/design/quick-chat.md); who can watch the player's games (the Spectate tab, their Twitch account when
 // logged in on a server that can connect one, docs/design/twitch-live.md); their Discord activity
 // (renderer/lib/discord), and its two parts.
@@ -24,16 +24,16 @@ import { IgnoredUsers } from "./ignored_users";
 import { QuickChatSetting } from "./quick_chat_setting";
 import { SocialSettingsMessages as Messages } from "./social_settings.messages";
 
-/** Chat: Disable Chat, the key that opens it, how loud its sounds are, and the ignored players. */
+/** Chat: Show Chat, the key that opens it, how loud its sounds are, and the ignored players. */
 export const ChatGroup = React.memo(function ChatGroup() {
   const [disableChat, setDisableChat] = useDisableChat();
   return (
     <SettingGroup title={Messages.chat()}>
       <SettingToggle
-        value={disableChat}
-        onChange={(checked) => void setDisableChat(checked)}
-        label={Messages.disableChat()}
-        description={Messages.disableChatDescription()}
+        value={!disableChat}
+        onChange={(checked) => void setDisableChat(!checked)}
+        label={Messages.showChat()}
+        description={Messages.showChatDescription()}
       />
       <ChatKeySetting />
       <NotificationVolume />

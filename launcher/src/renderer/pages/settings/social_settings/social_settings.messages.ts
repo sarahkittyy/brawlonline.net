@@ -3,8 +3,9 @@ export const SocialSettingsMessages = {
   chat: () => "Chat",
   spectate: () => "Spectate",
   discord: () => "Discord",
-  disableChat: () => "Disable Chat",
-  disableChatDescription: () => "Hide the chat window everywhere in the game.",
+  // The switch is on while chat shows (the setting stays disableChat).
+  showChat: () => "Show Chat",
+  showChatDescription: () => "Show the chat window everywhere in the game.",
   quickChat: () => "Quick Chat",
   quickChatDescription: () => "Click on the D-PAD to change preset chat messages.",
   ignoredUsers: () => "Ignored Users",

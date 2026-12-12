@@ -190,8 +190,8 @@ describe("ModVersionsView", () => {
     const pplusCard = screen.getAllByTestId("version-game")[0];
     expect(within(pplusCard).getAllByTestId("version-row")).toHaveLength(2);
     // Project+ can't be deleted; the games can.
-    expect(within(pplusCard).queryByText("Delete locally")).toBeNull();
-    expect(screen.getAllByText("Delete locally")).toHaveLength(3);
+    expect(within(pplusCard).queryByText("Remove all")).toBeNull();
+    expect(screen.getAllByText("Remove all")).toHaveLength(3);
   });
 
   it("asks before removing a release, listing what goes, then removes it", () => {
@@ -230,11 +230,11 @@ describe("ModVersionsView", () => {
   it("asks before deleting a game, then deletes it", () => {
     const { props } = view();
     const raturdays = screen.getAllByTestId("version-game")[1];
-    fireEvent.click(within(raturdays).getByText("Delete locally"));
+    fireEvent.click(within(raturdays).getByText("Remove all"));
     expect(screen.getByText("Delete REX Raturdays TE?")).toBeTruthy();
     fireEvent.click(screen.getByText("No"));
     expect(props.onDeleteGame).not.toHaveBeenCalled();
-    fireEvent.click(within(raturdays).getByText("Delete locally"));
+    fireEvent.click(within(raturdays).getByText("Remove all"));
     fireEvent.click(screen.getByText("Yes"));
     expect(props.onDeleteGame).toHaveBeenCalledWith(expect.objectContaining({ id: "rex-raturdays" }));
   });

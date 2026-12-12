@@ -4,6 +4,6 @@ export const DolphinMessages = {
     "Version {0} is out. Update the launcher before starting Dolphin: the bar at the bottom of the window downloads it, then click Install update there.",
   failedToInstallDolphin: (dolphinTypeName: string) =>
     "Failed to install {0}. Try closing all Dolphin instances and restarting the launcher.",
-  netplayDolphin: () => "Netplay Dolphin",
+  netplayDolphin: () => "Game Dolphin",
   playbackDolphin: () => "Replay Dolphin",
 };

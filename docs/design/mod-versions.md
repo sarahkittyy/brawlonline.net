@@ -41,7 +41,9 @@ kept by an update; it comes back only through a replay. P+ is the other way roun
   The card's head: the game's picture (the chips' art), its name, its total size, "Open game folder" (folder icon) and
   "Delete locally" (not on Project+: its own release has Remove on its row, section 3). Project+'s card keeps today's
   sentence "These versions are kept to play replays from older versions, online play is always on Project+ {0}." Its
-  size is left out when nothing of it is here (the size string's least is "1 MB").
+  size is left out when nothing of it is here (the size string's least is "1 MB"). Since the Settings review
+  (2026-12-11) the head's button says "Remove all" (one verb with its rows' Remove; the dialog is the same) and the
+  sentence is two: "...from older versions. Online play is always on Project+ {0}."
 - **One row per release**, under its game:
   - the release's name (P+: "Project+ {0}"; a mod: the catalog's release name);
   - tags: "Latest" for the newest; "Installed" for an older newest-on-this-PC with "Update (size)" beside it; **"For

@@ -316,6 +316,8 @@ After the UX pass of the whole flow: the Add-ons card's own description, a switc
 
 **Settings > Game**: "EmissaryRecomp is a recompiled version of SSBB for native compatibility. Experimental. "Other Games" still use Dolphin." ("Until it is set up, Play uses Dolphin" and the replays exclusion are gone.)
 
+Settings review (2026-12-11): Settings > Game's "Play Project+ with" row shows the Add-ons card's description, and both say "Smash" where they said "P+", as it plays every game now: "Play Smash as a native PC program instead of Dolphin. Uses Brawl Online's netcode, you can cross-play with Dolphin players. "Games" rooms still use Dolphin." (`AddonsSettingsMessages.emissaryDescription`).
+
 **Play before it is set up** (`use_play.ts`, `emissaryNeedsSetUp`): with Play Project+ with = EmissaryRecomp and nothing installed (or its game files missing or being extracted), Play (and a room, Direct or queue hand-off, which go through it) opens EmissaryRecomp's popup (`emissary_dialog.tsx`): Project Punch's popup, the same layout and words ("You do not have it downloaded.", Download, the progress with Cancel, then Play vN). An installed release downloading its update is not this: main waits for it as before (§12). Other fallbacks (a release without online play, an update that failed) keep the toast.
 
 **Progress** (`sidebar.tsx` `EmissarySetupStatus`): while Play is set to it, its download or extraction shows in the sidebar's set-up slot, as P+'s first set-up does: "Downloading Emissary N%" by the bytes that came over the network (unpacking stays full), then "Extracting game files N%". The card and the popup show the same job.

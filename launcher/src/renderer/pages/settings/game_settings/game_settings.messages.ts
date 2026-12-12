@@ -12,20 +12,18 @@ export const GameSettingsMessages = {
   playWithEmissary: () => "EmissaryRecomp",
   beta: () => "BETA",
   emissarySetUp: () => "Set up",
-  playProjectPlusWithDescription: () =>
-    'EmissaryRecomp is a recompiled version of SSBB for native compatibility. Experimental. "Games" still use Dolphin.',
   inputDelay: () => "Input Delay",
   inputDelayDescription: () =>
-    "More input delay = less rollbacks. Increase this if your games are stuttering / teleporting around. " +
+    "More input delay = fewer rollbacks. Increase this if your games are stuttering / teleporting around. " +
     "Automatic picks it from your ping at the start of each game. Takes effect right away, even in the middle of a game.",
   // "How do you want to play?" and its two answers, Sarah's words (her board, 2026-12-05/06; docs/design/every-game.md §4).
   howToPlay: () => "How do you want to play?",
-  howToPlayLowest: () => "Lowest input delay possible",
+  howToPlayLowest: () => "Lowest recommended delay",
   howToPlayOffline: () => "Match offline always",
   howToPlayRecommended: () => "Recommended",
   howToPlayLater: () => "You can change this later in Settings > Game",
   howToPlayOk: () => "Ok",
-  inputDelayLowest: () => "Lowest Input Delay Possible",
+  inputDelayLowest: () => "Lowest Recommended Delay",
   inputDelayMatchOffline: () => "Match Offline",
   inputDelayAutomatic: () => "Automatic",
   inputDelayFixed: () => "Fixed",
@@ -43,8 +41,7 @@ export const GameSettingsMessages = {
   disableScreenShake: () => "Disable Screen Shake",
   redFlashLCancel: () => "Red Flash on L-Cancel Failure",
   enableStreamGames: () => "Show my games on the Spectate tab",
-  enableStreamGamesDescription: () =>
-    "Streams inputs to the server for others to spectate you. Very minimal network load. Your opponent's setting may still show the match. Ranked games are always sent to the server to check results, and shown only if a player allows it.",
+  enableStreamGamesDescription: () => "Your match still shows if your opponent allows it.",
   // Settings > Game's group of what is about online games (the word of Home's and the player list's "Online").
   online: () => "Online",
   netplayNetwork: () => "Network for online games",
@@ -58,6 +55,8 @@ export const GameSettingsMessages = {
   inputDisplayConfirm: () => "Confirm",
   inputDisplayCancel: () => "Cancel",
   chatKey: () => "Chat Key",
+  // New (Settings card, 2026-12-11), for Sarah's review: what the key does.
+  chatKeyDescription: () => "Opens chat in the game.",
   chatKeyPressAKey: () => "Press a key...",
   chatKeyEscToCancel: () => "Esc to cancel",
   chatKeyRefused: () => "Use a letter, number, F key or punctuation key, with no Ctrl, Alt or Shift.",

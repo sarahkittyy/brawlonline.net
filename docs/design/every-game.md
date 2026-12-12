@@ -154,7 +154,8 @@ The design (rounds 2-3): a popup once (first install, and everyone once after th
 "How do you want to play?" with "Lowest input delay possible" (checked, "Recommended") and "Match offline
 always", "You can change this later in Settings > Game", "Ok". Settings > Game > Input Delay gets the two
 buttons "Lowest Input Delay Possible" / "Match Offline" over today's Automatic/Fixed slider; a button moves
-the slider, a slider moved by hand lights neither.
+the slider, a slider moved by hand lights neither. Since the Settings review (2026-12-11) both say "Lowest
+recommended delay" / "Lowest Recommended Delay": the slider's Aggressive is lower than it.
 
 **Match Offline is its own setting** (2026-12-10): stored as -4 (`INPUT_DELAY_MATCH_OFFLINE`), never sent to a game;
 the launcher gives the game its frames (`inputDelayForGame`). 2 frames, but 1 in EmissaryRecomp when its Config.toml

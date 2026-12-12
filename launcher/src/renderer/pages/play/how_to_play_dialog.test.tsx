@@ -11,7 +11,7 @@ describe("How do you want to play?", () => {
     const { getByTestId, getByText } = render(<HowToPlayDialogView open={true} onDone={onDone} />);
     expect(getByText("How do you want to play?")).toBeTruthy();
     expect(getByTestId("how-to-play-lowest").getAttribute("aria-checked")).toBe("true");
-    expect(getByTestId("how-to-play-lowest").textContent).toBe("Lowest input delay possibleRecommended");
+    expect(getByTestId("how-to-play-lowest").textContent).toBe("Lowest recommended delayRecommended");
     expect(getByTestId("how-to-play-offline").textContent).toBe("Match offline always");
     expect(getByText("You can change this later in Settings > Game")).toBeTruthy();
     fireEvent.click(getByTestId("how-to-play-offline"));

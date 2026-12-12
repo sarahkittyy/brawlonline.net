@@ -1,4 +1,5 @@
 import { IsoValidity } from "@common/types";
+import { DolphinLaunchType } from "@dolphin/types";
 import styled from "@emotion/styled";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
@@ -12,10 +13,11 @@ import { useEnableMusic, useIsoPath, usePotatoMode } from "@/lib/hooks/use_setti
 
 import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_step/iso_file";
 import { SettingsCreateMessages } from "../create.messages";
-import { SettingGroup, SettingPath, SettingRow, SettingToggle } from "../settings_kit";
+import { DolphinConfigureRow } from "../dolphin_settings/dolphin_settings";
+import { NetworkDiagnosticsButton } from "../help_page/support_box/network_diagnostics_button/network_diagnostics_button";
+import { SettingActions, SettingGroup, SettingPath, SettingRow, SettingToggle } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 import { InputDisplaySetting } from "./input_display_setting";
-import { NetplayNetworkSetting } from "./netplay_network_setting";
 import { PlayProjectPlusWithSetting } from "./play_project_plus_with_setting";
 
 const renderValidityStatus = (isoValidity: IsoValidity) => {
@@ -50,8 +52,8 @@ const renderValidityText = (isoValidity: IsoValidity) => {
 };
 
 /**
- * Settings > Game's first group: the disc image, which engine plays Project+, and what the game shows and plays
- * (Music, Potato Mode, Input Display).
+ * Settings > Game's first group: the disc image, the Game Dolphin's Configure (controllers, graphics), which engine
+ * plays Project+, and what the game shows and plays (Music, Potato Mode, Input Display).
  */
 export const GameGroup = React.memo(() => {
   const verifying = useIsoVerification((state) => state.isValidating);
@@ -99,6 +101,8 @@ export const GameGroup = React.memo(() => {
           }
         />
       </SettingRow>
+      {/* Controllers are set up here: first after the disc. */}
+      <DolphinConfigureRow dolphinType={DolphinLaunchType.NETPLAY} />
       <PlayProjectPlusWithSetting disabled={netplayDolphinOpen} />
       <SettingToggle
         value={enableMusic}
@@ -121,10 +125,15 @@ export const GameGroup = React.memo(() => {
   );
 });
 
-/** Settings > Game > Online: the network the games are played over. */
+/**
+ * Settings > Game > Online: Help's network check, where a player with a bad connection looks. (The network the games
+ * are played over is in App Settings > Advanced: it is for VPN users.)
+ */
 export const OnlineGroup = React.memo(() => (
   <SettingGroup title={Messages.online()}>
-    <NetplayNetworkSetting />
+    <SettingActions>
+      <NetworkDiagnosticsButton />
+    </SettingActions>
   </SettingGroup>
 ));
 

@@ -1,5 +1,5 @@
 // Settings > Mod Versions (docs/design/mod-versions.md): every game on this computer and every release of it kept
-// here, what each takes, Remove / Download / Update, and Delete locally for a whole game. One row per release.
+// here, what each takes, Remove / Download / Update, and Remove all for a whole game. One row per release.
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import SlowMotionVideoIcon from "@mui/icons-material/SlowMotionVideo";
 import Button from "@mui/material/Button";
@@ -265,7 +265,7 @@ export const ModVersionsView = ({
             )}
             {game.deletable && (
               <SettingButton kind="danger" disabled={busy} onClick={() => setConfirm({ kind: "game", game })}>
-                {ModsMessages.deleteLocally()}
+                {Messages.removeGame()}
               </SettingButton>
             )}
           </div>
@@ -273,7 +273,7 @@ export const ModVersionsView = ({
         </SettingSearchItem>
       ))}
 
-      {/* Delete locally: the Games page's "Delete X?" No / Yes, what goes listed as data. */}
+      {/* Remove all: the Games page's "Delete X?" No / Yes, what goes listed as data. */}
       <Dialog open={confirm?.kind === "game"} onClose={() => setConfirm(null)} maxWidth="xs" fullWidth={true}>
         {confirm?.kind === "game" && (
           <>

@@ -63,10 +63,9 @@ export const ClipsGroup = React.memo(() => {
     <SettingGroup title={SettingsCreateMessages.clips()} id={SETTINGS_GROUP.clips}>
       <ClipHotkeySetting />
       <SettingToggle
-        value={disableDetection}
-        onChange={(checked) => void setDisableDetection(checked)}
-        label={Messages.disableHighlightDetection()}
-        description={Messages.disableHighlightDetectionDescription()}
+        value={!disableDetection}
+        onChange={(checked) => void setDisableDetection(!checked)}
+        label={Messages.highlightDetection()}
       />
       <SettingRow label={Messages.resolution()} description={Messages.resolutionDescription()}>
         <Dropdown

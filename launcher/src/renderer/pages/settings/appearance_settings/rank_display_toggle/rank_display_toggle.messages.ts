@@ -1,4 +1,4 @@
 export const RankDisplayToggleMessages = {
   rankDisplay: () => "Show Ranking",
-  rankDisplayDescription: () => "Hides it from the Ranked CSS and Homepage.",
+  rankDisplayDescription: () => "Your rank on the Ranked CSS and Homepage.",
 };

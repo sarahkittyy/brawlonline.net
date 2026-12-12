@@ -58,9 +58,11 @@ export const ProjectPunchSettingView = ({
       }
       titleText={Messages.projectPunch()}
       whole={true}
-      hint={
-        <>
-          {Messages.by()}{" "}
+    >
+      <SettingBlock stack={true}>
+        {/* What it is, in the words of its dialog (project_punch_dialog_view.tsx), as EmissaryRecomp's card says. */}
+        <SettingNote>
+          {ProjectPunchMessages.descriptionBefore()}{" "}
           <Link
             component="button"
             onClick={onOpenRepo}
@@ -69,11 +71,9 @@ export const ProjectPunchSettingView = ({
           >
             <GitHubIcon style={{ fontSize: "1em", verticalAlign: "-0.12em", marginRight: 4 }} />
             {PROJECT_PUNCH_AUTHOR}
-          </Link>
-        </>
-      }
-    >
-      <SettingBlock stack={true}>
+          </Link>{" "}
+          {ProjectPunchMessages.descriptionAfter()}
+        </SettingNote>
         <SettingFacts
           facts={[
             {

@@ -86,8 +86,14 @@ export const ChatKeySetting = () => {
   return (
     <SettingRow
       label={Messages.chatKey()}
-      // While it waits for a key: how to leave, or why the last key was refused.
-      description={listening ? (refused ? Messages.chatKeyRefused() : Messages.chatKeyEscToCancel()) : undefined}
+      // What it does; while it waits for a key, how to leave, or why the last key was refused.
+      description={
+        listening
+          ? refused
+            ? Messages.chatKeyRefused()
+            : Messages.chatKeyEscToCancel()
+          : Messages.chatKeyDescription()
+      }
       disabled={netplayDolphinOpen}
       tooltip={netplayDolphinOpen ? Messages.closeDolphinToChange() : undefined}
     >

@@ -1,20 +1,40 @@
+import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
+import Tooltip from "@mui/material/Tooltip";
 import React from "react";
 
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useExtraSlpPaths, useRootSlpPath } from "@/lib/hooks/use_settings";
 
 import { SettingsCreateMessages } from "../create.messages";
-import { SettingGroup, SettingPath, SettingRow } from "../settings_kit";
+import { SettingActions, SettingButton, SettingGroup, SettingPath, SettingRow } from "../settings_kit";
 import { ExtraReplayFolders } from "./extra_replay_folders";
 import { NetplayReplayToggles } from "./netplay_replay_toggle";
 import { ReplaySettingsMessages as Messages } from "./replay_settings.messages";
 
-/** Settings > Replays > Replays: whether online games are saved. (Where they are saved is under Folders.) */
-export const ReplaysGroup = React.memo(() => (
-  <SettingGroup title={SettingsCreateMessages.replays()}>
-    <NetplayReplayToggles />
-  </SettingGroup>
-));
+/**
+ * Settings > Replays > Replays: whether online games are saved, and a button that opens the folder they are saved in
+ * (its path on hover). Which folder that is is set under Folders.
+ */
+export const ReplaysGroup = React.memo(() => {
+  const [localReplayDir] = useRootSlpPath();
+  return (
+    <SettingGroup title={SettingsCreateMessages.replays()}>
+      <NetplayReplayToggles />
+      {localReplayDir && (
+        <SettingActions>
+          <Tooltip title={localReplayDir}>
+            <SettingButton
+              startIcon={<FolderOpenOutlinedIcon />}
+              onClick={() => void window.electron.shell.openPath(localReplayDir)}
+            >
+              {Messages.openFolder()}
+            </SettingButton>
+          </Tooltip>
+        </SettingActions>
+      )}
+    </SettingGroup>
+  );
+});
 
 /** Settings > App Settings > Folders: the folder replays are saved to. */
 export const ReplayFolderSetting = () => {

@@ -8,8 +8,8 @@ export const ClipsSettingsMessages = {
   hotkeyReset: () => "Reset to L + R + Z",
   hotkeyCancel: () => "Cancel",
   hotkeyApply: () => "Apply",
-  disableHighlightDetection: () => "Disable automatic highlight detection",
-  disableHighlightDetectionDescription: () => "Disables the local highlight detection for replays.",
+  // The switch is on while detection runs (the setting stays disableHighlightDetection).
+  highlightDetection: () => "Automatic Highlight Detection",
   resolution: () => "Video Resolution",
   resolutionDescription: () => "The size of rendered videos. Higher ones take longer to render and make larger files.",
   resolutionOption: (height: number) => "{0}p",

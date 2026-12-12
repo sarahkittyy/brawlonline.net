@@ -56,7 +56,7 @@ export type VersionGame = {
   id?: string;
   entry?: GameEntry;
   bytes: number;
-  /** Delete locally (not Project+, which the launcher needs). */
+  /** Remove all (not Project+, which the launcher needs). */
   deletable: boolean;
   rows: VersionRow[];
 };

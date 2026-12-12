@@ -35,7 +35,8 @@ const getDolphinTypeName = (dolphinType: DolphinLaunchType) => {
   }
 };
 
-export const DolphinGroup = ({ dolphinType }: { dolphinType: DolphinLaunchType }) => {
+/** What a Dolphin's rows share: its state, and whether it can be configured or reset now. */
+const useDolphinRowState = (dolphinType: DolphinLaunchType) => {
   const dolphinStatus = useDolphinStore((store) =>
     dolphinType === DolphinLaunchType.PLAYBACK ? store.playbackStatus : store.netplayStatus,
   );
@@ -45,12 +46,54 @@ export const DolphinGroup = ({ dolphinType }: { dolphinType: DolphinLaunchType }
   const dolphinVersion = useDolphinStore((store) =>
     dolphinType === DolphinLaunchType.NETPLAY ? store.netplayDolphinVersion : store.playbackDolphinVersion,
   );
+  return { dolphinStatus, dolphinIsOpen, dolphinVersion, dolphinTypeName: getDolphinTypeName(dolphinType) };
+};
+
+/**
+ * A Dolphin's Configure row (its graphics, controllers and hotkeys): Settings > Game's group for the Game Dolphin,
+ * Settings > Replays' Replay Dolphin group for the other.
+ */
+export const DolphinConfigureRow = ({ dolphinType }: { dolphinType: DolphinLaunchType }) => {
+  const { dolphinStatus, dolphinIsOpen, dolphinTypeName } = useDolphinRowState(dolphinType);
+  const { dolphinService } = useServices();
+  const { openConfigureDolphin } = useDolphinActions(dolphinService);
+  const dolphinIsReady = dolphinStatus === DolphinStatus.READY && !dolphinIsOpen;
+  const netplay = dolphinType === DolphinLaunchType.NETPLAY;
+  return (
+    <SettingRow
+      label={Messages.configureDolphin(dolphinTypeName)}
+      description={netplay ? Messages.configureNetplayDescription() : Messages.configurePlaybackDescription()}
+    >
+      <SettingButton onClick={() => void dolphinService.openDolphinSettingsFolder(dolphinType)}>
+        {Messages.openSettingsFolderButton()}
+      </SettingButton>
+      <SettingButton kind="main" onClick={() => void openConfigureDolphin(dolphinType)} disabled={!dolphinIsReady}>
+        {Messages.configureDolphinButton()}
+      </SettingButton>
+    </SettingRow>
+  );
+};
+
+/** Settings > Replays' Replay Dolphin group: Configure, and whether it closes after a spectated game. */
+export const PlaybackDolphinGroup = () => (
+  <SettingGroup id={SETTINGS_GROUP.playbackDolphin} title={Messages.playbackDolphin()}>
+    <DolphinConfigureRow dolphinType={DolphinLaunchType.PLAYBACK} />
+    <CloseAfterSpectatingSetting />
+  </SettingGroup>
+);
+
+/**
+ * Settings > App Settings: a Dolphin's group of what few change (its version, which build it launches, and its
+ * resets), away from the Game and Replays sections.
+ */
+export const DolphinAdvancedGroup = ({ dolphinType }: { dolphinType: DolphinLaunchType }) => {
+  const { dolphinStatus, dolphinIsOpen, dolphinVersion, dolphinTypeName } = useDolphinRowState(dolphinType);
   const [dolphinPath, setDolphinPath] = useDolphinPath(dolphinType);
   const [defaultPath, setDefaultPath] = React.useState<string>("");
   const [resetModalOpen, setResetModalOpen] = React.useState(false);
   const [isResetType, setResetType] = React.useState<ResetType | undefined>();
   const { dolphinService } = useServices();
-  const { openConfigureDolphin, hardResetDolphin, softResetDolphin } = useDolphinActions(dolphinService);
+  const { hardResetDolphin, softResetDolphin } = useDolphinActions(dolphinService);
   const dolphinIsReady = dolphinStatus === DolphinStatus.READY && !dolphinIsOpen && isResetType == null;
   const versionString: string =
     dolphinStatus === DolphinStatus.UNKNOWN
@@ -67,14 +110,6 @@ export const DolphinGroup = ({ dolphinType }: { dolphinType: DolphinLaunchType }
     });
   }, [dolphinService, dolphinType, dolphinPath]);
 
-  const openDolphinDirectoryHandler = React.useCallback(async () => {
-    await dolphinService.openDolphinSettingsFolder(dolphinType);
-  }, [dolphinService, dolphinType]);
-
-  const configureDolphinHandler = async () => {
-    void openConfigureDolphin(dolphinType);
-  };
-
   const softResetDolphinHandler = async () => {
     setResetType(ResetType.SOFT);
     await softResetDolphin(dolphinType);
@@ -87,25 +122,8 @@ export const DolphinGroup = ({ dolphinType }: { dolphinType: DolphinLaunchType }
     setResetType(undefined);
   };
 
-  const dolphinTypeName = getDolphinTypeName(dolphinType);
-  const netplay = dolphinType === DolphinLaunchType.NETPLAY;
   return (
-    <SettingGroup
-      id={netplay ? SETTINGS_GROUP.netplayDolphin : SETTINGS_GROUP.playbackDolphin}
-      title={dolphinTypeName}
-      hint={Messages.version(versionString)}
-    >
-      <SettingRow
-        label={Messages.configureDolphin(dolphinTypeName)}
-        description={netplay ? Messages.configureNetplayDescription() : Messages.configurePlaybackDescription()}
-      >
-        <SettingButton onClick={() => void openDolphinDirectoryHandler()}>
-          {Messages.openSettingsFolderButton()}
-        </SettingButton>
-        <SettingButton kind="main" onClick={() => void configureDolphinHandler()} disabled={!dolphinIsReady}>
-          {Messages.configureDolphinButton()}
-        </SettingButton>
-      </SettingRow>
+    <SettingGroup title={dolphinTypeName} hint={Messages.version(versionString)}>
       <SettingRow
         label={Messages.dolphinExecutable(dolphinTypeName)}
         description={Messages.dolphinExecutableDescription()}
@@ -156,7 +174,6 @@ export const DolphinGroup = ({ dolphinType }: { dolphinType: DolphinLaunchType }
           {Messages.thisWillRemoveAllYourDolphinSettings(dolphinTypeName)}
         </ConfirmationModal>
       </SettingRow>
-      {!netplay && <CloseAfterSpectatingSetting />}
     </SettingGroup>
   );
 };

@@ -5,11 +5,15 @@ import { useAutoUpdateLauncher, useHardwareAcceleration } from "@/lib/hooks/use_
 import { useToasts } from "@/lib/hooks/use_toasts";
 
 import { SettingsCreateMessages } from "../create.messages";
+import { NetplayNetworkSetting } from "../game_settings/netplay_network_setting";
 import { SETTINGS_GROUP } from "../paths";
 import { SettingButton, SettingGroup, SettingRow, SettingToggle } from "../settings_kit";
 import { AdvancedAppSettingsMessages as Messages } from "./advanced_app_settings.messages";
 
-/** Settings > App Settings > Advanced. */
+/**
+ * Settings > App Settings > Advanced: the launcher's updates, its window's GPU use, its temporary files, and the
+ * network online games use.
+ */
 export const AdvancedGroup = React.memo(() => {
   const [autoUpdateLauncher, setAutoUpdateLauncher] = useAutoUpdateLauncher();
   const [hardwareAcceleration, setHardwareAcceleration] = useHardwareAcceleration();
@@ -35,10 +39,13 @@ export const AdvancedGroup = React.memo(() => {
         value={hardwareAcceleration}
         onChange={(checked) => void setHardwareAcceleration(checked)}
         label={Messages.hardwareAcceleration()}
+        description={Messages.hardwareAccelerationDescription()}
       />
       <SettingRow label={Messages.clearTempFiles()} description={Messages.clearTempFilesDescription()}>
         <SettingButton onClick={onClear}>{Messages.clearFiles()}</SettingButton>
       </SettingRow>
+      {/* For VPN users (ZeroTier and the like) in Direct and rooms: was Settings > Game > Online. */}
+      <NetplayNetworkSetting />
     </SettingGroup>
   );
 });

@@ -1,5 +1,6 @@
 // What is on the Settings page (settings_page.tsx), top to bottom: six sections of settings, each of two columns of
 // groups, then Help and Credits; the index has them and Changelog.
+import { DolphinLaunchType } from "@dolphin/types";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
 import FavoriteBorderRoundedIcon from "@mui/icons-material/FavoriteBorderRounded";
@@ -20,8 +21,7 @@ import { AppearanceGroup } from "./appearance_settings/appearance_settings";
 import { ClipsGroup } from "./clips_settings/clips_settings";
 import { SettingsCreateMessages as Messages } from "./create.messages";
 import { CreditsPage } from "./credits_page/credits_page";
-import { NetplayDolphinGroup } from "./dolphin_settings/netplay_dolphin_settings";
-import { PlaybackDolphinGroup } from "./dolphin_settings/playback_dolphin_settings";
+import { DolphinAdvancedGroup, PlaybackDolphinGroup } from "./dolphin_settings/dolphin_settings";
 import { FoldersGroup } from "./folders_settings/folders_settings";
 import { GameGroup, OnlineGroup } from "./game_settings/game_settings";
 import { GeckoCodesGroup } from "./game_settings/gecko_codes_setting";
@@ -44,12 +44,8 @@ export function createSettingsPage(): { Page: React.ComponentType } {
       icon: <SportsEsportsOutlinedIcon />,
       bands: [
         {
-          left: (
-            <>
-              <GameGroup />
-              <NetplayDolphinGroup />
-            </>
-          ),
+          // The Game Dolphin's Configure is in GameGroup; its version, build and resets in App Settings.
+          left: <GameGroup />,
           right: (
             <>
               <InputDelaySetting />
@@ -101,8 +97,8 @@ export function createSettingsPage(): { Page: React.ComponentType } {
         {
           left: (
             <>
-              <TrainingSettings />
               <EmissaryGroup />
+              <TrainingSettings />
             </>
           ),
           right: <BrawlbackGroup />,
@@ -128,7 +124,13 @@ export function createSettingsPage(): { Page: React.ComponentType } {
               <AdvancedGroup />
             </>
           ),
-          right: <FoldersGroup />,
+          right: (
+            <>
+              <FoldersGroup />
+              <DolphinAdvancedGroup dolphinType={DolphinLaunchType.NETPLAY} />
+              <DolphinAdvancedGroup dolphinType={DolphinLaunchType.PLAYBACK} />
+            </>
+          ),
         },
       ],
     },

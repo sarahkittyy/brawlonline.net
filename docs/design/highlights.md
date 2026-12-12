@@ -72,7 +72,8 @@ ends before the highlight). A click on a replay's row in the Replays tab opens t
 be selected: multi-select and its Delete / Select All / Play All bar went 2026-10-24).
 
 Settings > Clips: "Manual Clip Hotkey" (Enable on, L+R+Z), "Disable automatic highlight detection" (off; "Disables
-the local highlight detection for replays."), and the video output folder (default
+the local highlight detection for replays."; since 2026-12-11 "Automatic Highlight Detection", on while it runs, no
+description), and the video output folder (default
 `<Root Replay Folder>/Highlights`, `SettingsManager.getClipsFolder`), where renders go (§5).
 
 Manual Clip Hotkey's Configure (2026-11-03, Sarah's board) shows a GameCube controller whose

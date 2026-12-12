@@ -6,9 +6,10 @@ export const AddonsSettingsMessages = {
   emissaryShort: () => "Emissary",
   beta: () => "BETA",
   by: () => "by",
-  // Sarah's words (board, 2026-11-24).
+  // Sarah's words (board, 2026-11-24; "Smash" for every game it plays, 2026-12-11). Also Settings > Game's "Play
+  // Project+ with" row's description.
   emissaryDescription: () =>
-    'Play P+ as a native PC program instead of Dolphin. Uses Brawl Online\'s netcode, you can cross-play with Dolphin players. "Games" rooms still use Dolphin.',
+    'Play Smash as a native PC program instead of Dolphin. Uses Brawl Online\'s netcode, you can cross-play with Dolphin players. "Games" rooms still use Dolphin.',
   madeBy: () => "Made by",
   // The card's "Play Project+ with" Dolphin | EmissaryRecomp bar: Settings > Game's choice, right = EmissaryRecomp.
   playWithEmissaryOn: () => "EmissaryRecomp",

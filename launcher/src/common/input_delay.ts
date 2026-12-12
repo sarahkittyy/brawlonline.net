@@ -23,7 +23,7 @@ export const INPUT_DELAY_MATCH_OFFLINE = -4;
  * "Match Offline" (docs/design/every-game.md §4; Sarah's board, 2026-12-06): a fixed delay that makes an online game
  * feel like offline, as Settings > Game's button and the first start's question set it. 2 frames: what the players
  * who fix their delay pick most (96 of 268 Fixed players with 10+ games, 2026-11-20; GitHub #72's 2-3 frames for
- * console parity). "Lowest Input Delay Possible" is Automatic, Normal (the default).
+ * console parity). "Lowest Recommended Delay" is Automatic, Normal (the default).
  *
  * Stored as its own setting (`INPUT_DELAY_MATCH_OFFLINE`), not as 2 frames, because the frames depend on the
  * picture: EmissaryRecomp's Interpolate (above 60 FPS, Config.toml `[video] frame_interpolation_mode =

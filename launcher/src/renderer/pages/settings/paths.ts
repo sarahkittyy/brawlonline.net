@@ -18,7 +18,6 @@ export const settingsSectionId = (section: string) => `settings-${section}`;
 
 /** The groups a link goes to by themselves (their element ids). */
 export const SETTINGS_GROUP = {
-  netplayDolphin: "settings-netplay-dolphin",
   playbackDolphin: "settings-playback-dolphin",
   clips: "settings-clips",
   brawlback: "settings-brawlback",
@@ -29,7 +28,8 @@ export const SETTINGS_GROUP = {
 /** "/settings/<path>" -> the id of the element the page scrolls to. */
 export const SETTINGS_TARGETS: Record<string, string> = {
   "game-options": settingsSectionId(SETTINGS_SECTION.game),
-  "netplay-dolphin-settings": SETTINGS_GROUP.netplayDolphin,
+  // Its Configure row is in Game's first group now (its other rows in App Settings).
+  "netplay-dolphin-settings": settingsSectionId(SETTINGS_SECTION.game),
   "replay-options": settingsSectionId(SETTINGS_SECTION.replays),
   "clips-options": SETTINGS_GROUP.clips,
   "playback-dolphin-settings": SETTINGS_GROUP.playbackDolphin,

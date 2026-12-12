@@ -64,7 +64,7 @@ export const PlayProjectPlusWithView = ({
   return (
     <SettingRow
       label={Messages.playProjectPlusWith()}
-      description={Messages.playProjectPlusWithDescription()}
+      description={AddonsSettingsMessages.emissaryDescription()}
       tooltip={disabled ? disabledReason : undefined}
       below={
         // Under the choice, the panel's width: where EmissaryRecomp stands while it can't play yet, and, while it is

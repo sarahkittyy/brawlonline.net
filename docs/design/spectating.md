@@ -264,7 +264,7 @@ The ballpark: CPU, RAM and disk allow **thousands** of concurrent games, far bey
 
 - Watching requires being logged in, as joining rooms does. This allows per-account and per-IP rate limits on `/v1/live`.
 - Every mode is listed: Ranked, Unranked, Direct and rooms (the user, 2026-10-13).
-- **"Show my games on the Spectate tab"** (launcher Settings, on by default; the user, 2026-10-13; "Let others stream my games" until 2026-10-21). Description: "Streams inputs to the server for others to spectate you. Very minimal network load. Your opponent's setting may still show the match. Ranked games are always sent to the server to check results, and shown only if a player allows it." Behaviour:
+- **"Show my games on the Spectate tab"** (launcher Settings, on by default; the user, 2026-10-13; "Let others stream my games" until 2026-10-21). Description: "Streams inputs to the server for others to spectate you. Very minimal network load. Your opponent's setting may still show the match. Ranked games are always sent to the server to check results, and shown only if a player allows it." Since the Settings review (2026-12-11) the description is only "Your match still shows if your opponent allows it." Behaviour:
   - Off means this player's game uploads nothing, not even digests, except in Ranked.
   - The game is still streamed from any other player who has it on.
   - Only a game where every player has it off is not listed.
