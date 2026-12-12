@@ -212,7 +212,9 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   the fingerprint (the maker plays a copy) and stops the game once the snapshot is kept; the launcher moves the .sav,
   then the .json, into the player's `Online/game-switch/dolphin/`. Any launch stops a maker first (the launch gate). A
   snapshot is made again when what went into it changes (launcher record `game-switch/made.json`: the engine's file,
-  the card and boot file, Dolphin.ini and GFX.ini, the Brawl save as below); one that failed waits an hour for the
+  the card and boot file, the settings of Dolphin.ini and GFX.ini a state holds, the Brawl save as below; since bug
+  report #629 not [Online] but its Music, nor the game list, the drawing settings or what the maker sets itself:
+  snapshot_makers.ts `snapshotSettings`); one that failed waits an hour for the
   same inputs, and no snapshot is made more often than every 10 minutes, whatever changes. Each maker's start, end and
   failure is a warning in the launcher's log, which a bug report sends. **The save in the fingerprint (2026-12-09).**
   Core `GameSwitchKept` SaveStamp and the launcher's `saveStamp` reckon the save the same way: `autosv0/1.bin` by

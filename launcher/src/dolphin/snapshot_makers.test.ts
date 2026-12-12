@@ -11,6 +11,7 @@ import {
   SNAPSHOT_REMAKE_MS,
   snapshotKeyFile,
   SnapshotMakers,
+  snapshotSettings,
 } from "./snapshot_makers";
 
 const COBALT: SnapshotTarget = {
@@ -205,6 +206,66 @@ describe("the Brawl save as a snapshot holds it", () => {
 
   it("is none without a save", async () => {
     expect(await saveStamp(path.join(dir, "nothing"))).toBe("none");
+  });
+});
+
+describe("the settings a snapshot holds", () => {
+  const dolphinIni = [
+    "[General]",
+    "ISOPaths = 1",
+    "ISOPath0 = C:\\Games",
+    "WirelessMac = 00:17:ab:fa:df:93",
+    "[Core]",
+    "MMU = False",
+    "GFXBackend = D3D12",
+    "SIDevice0 = 12",
+    "[DSP]",
+    "DSPHLE = True",
+    "Volume = 100",
+    "[Online]",
+    "InputDelay = 1",
+    "OfflineInputDelay = 0",
+    "Music = True",
+    "ChatWindow = 2 273 396 1375 972 0",
+    "[Analytics]",
+    "ID = abc",
+  ].join("\r\n");
+
+  it("leaves out the launcher's own settings, the chat window, the game list and what the maker sets itself", () => {
+    const changed = dolphinIni
+      .replace("InputDelay = 1", "InputDelay = 3")
+      .replace("OfflineInputDelay = 0", "OfflineInputDelay = 2")
+      .replace("ChatWindow = 2 273 396 1375 972 0", "ChatWindow = 2 10 10 800 600 1")
+      .replace("ISOPath0 = C:\\Games", "ISOPath0 = D:\\Games")
+      .replace("GFXBackend = D3D12", "GFXBackend = Vulkan")
+      .replace("SIDevice0 = 12", "SIDevice0 = 6")
+      .replace("Volume = 100", "Volume = 0")
+      .replace("ID = abc", "ID = def");
+    expect(snapshotSettings("Dolphin.ini", changed)).toBe(snapshotSettings("Dolphin.ini", dolphinIni));
+  });
+
+  it("keeps the engine's settings and the music switch", () => {
+    const base = snapshotSettings("Dolphin.ini", dolphinIni);
+    expect(snapshotSettings("Dolphin.ini", dolphinIni.replace("MMU = False", "MMU = True"))).not.toBe(base);
+    expect(snapshotSettings("Dolphin.ini", dolphinIni.replace("DSPHLE = True", "DSPHLE = False"))).not.toBe(base);
+    expect(snapshotSettings("Dolphin.ini", dolphinIni.replace("Music = True", "Music = False"))).not.toBe(base);
+    expect(snapshotSettings("Dolphin.ini", `${dolphinIni}\n[Core]\nCPUCore = 0`)).not.toBe(base);
+  });
+
+  it("is the same in another order", () => {
+    const lines = dolphinIni.split("\r\n");
+    const reordered = [...lines.slice(4, 8), ...lines.slice(0, 4), ...lines.slice(8)].join("\n");
+    expect(snapshotSettings("Dolphin.ini", reordered)).toBe(snapshotSettings("Dolphin.ini", dolphinIni));
+  });
+
+  it("keeps GFX.ini's copies to RAM, not how the game draws", () => {
+    const gfx =
+      "[Settings]\nInternalResolution = 4\n[Enhancements]\nPostProcessingShader = \n[Hacks]\nEFBToTextureEnable = False";
+    const base = snapshotSettings("GFX.ini", gfx);
+    expect(snapshotSettings("GFX.ini", gfx.replace("InternalResolution = 4", "InternalResolution = 2"))).toBe(base);
+    expect(
+      snapshotSettings("GFX.ini", gfx.replace("EFBToTextureEnable = False", "EFBToTextureEnable = True")),
+    ).not.toBe(base);
   });
 });
 

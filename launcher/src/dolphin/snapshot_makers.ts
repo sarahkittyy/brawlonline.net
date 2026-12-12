@@ -96,10 +96,76 @@ export async function folderStamp(dir: string): Promise<string> {
   return String(Math.round(newest));
 }
 
-export async function contentStamp(file: string): Promise<string> {
+/**
+ * The settings of Dolphin.ini and GFX.ini no snapshot holds, by section ("*": the whole section). A snapshot is the
+ * emulated machine at the game's menus: the engine's own settings that shape it (MMU, CPU core, DSP HLE or LLE, EFB
+ * and XFB copies to RAM) count, what only draws, sounds or is the launcher's own does not, nor what the maker sets
+ * itself (Null video, no sound, no controllers, the card read-only, its own NAND). Until bug report #629 (2026-12-12,
+ * launcher 0.2.45) both files counted whole: the chat window's place, the input delay after an online game on
+ * Automatic, a graphics setting, any setting in [Online] made every snapshot again, up to ten hidden engines in a row.
+ * [Online] Music counts: with music off the game's music share is set to 0 in its memory (GameBridge ApplyMusicOff,
+ * the "[P+] Music Off" patch), so a snapshot made then would switch to a game with no music once it is on again.
+ */
+const SETTINGS_NO_SNAPSHOT_HOLDS: Record<string, Record<string, readonly (string | RegExp)[] | "*">> = {
+  "Dolphin.ini": {
+    General: ["ISOPaths", "RecursiveISOPaths", "UseDiscordPresence", "NANDRootPath", /^ISOPath\d+$/],
+    Core: ["GFXBackend", "EmulationSpeed", "WiiSDCardAllowWrites", /^SIDevice\d$/],
+    DSP: ["Backend", "Volume"],
+    Online: "*",
+    Analytics: "*",
+    Interface: "*",
+    Display: "*",
+    NetPlay: "*",
+    SDL_Hints: "*",
+    BluetoothPassthrough: "*",
+    USBPassthrough: "*",
+    AutoUpdate: "*",
+    GameList: "*",
+  },
+  "GFX.ini": { Settings: "*", Enhancements: "*", Hardware: "*", Stereoscopy: "*" },
+};
+
+/** The [Online] settings a snapshot holds (SETTINGS_NO_SNAPSHOT_HOLDS). */
+const ONLINE_SETTINGS_A_SNAPSHOT_HOLDS: readonly string[] = ["Music"];
+
+/**
+ * The settings of an engine's Dolphin.ini or GFX.ini (`name`, `text`) that go into a snapshot, one `[Section] key =
+ * value` line each, sorted: the same settings in another order, or a comment, make no new snapshot.
+ */
+export function snapshotSettings(name: "Dolphin.ini" | "GFX.ini", text: string): string {
+  const skip = SETTINGS_NO_SNAPSHOT_HOLDS[name];
+  const lines: string[] = [];
+  let section = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#") || line.startsWith(";")) {
+      continue;
+    }
+    const header = /^\[(.*)\]$/.exec(line);
+    if (header) {
+      section = header[1];
+      continue;
+    }
+    const eq = line.indexOf("=");
+    const key = (eq < 0 ? line : line.slice(0, eq)).trim();
+    const value = eq < 0 ? "" : line.slice(eq + 1).trim();
+    const skipped = skip[section];
+    const held =
+      name === "Dolphin.ini" && section === "Online"
+        ? ONLINE_SETTINGS_A_SNAPSHOT_HOLDS.includes(key)
+        : skipped !== "*" && !(skipped ?? []).some((k) => (typeof k === "string" ? k === key : k.test(key)));
+    if (held) {
+      lines.push(`[${section}] ${key} = ${value}`);
+    }
+  }
+  return lines.sort().join("\n");
+}
+
+/** `snapshotSettings` of the file `file`, hashed ("none" without it). */
+export async function settingsStamp(name: "Dolphin.ini" | "GFX.ini", file: string): Promise<string> {
   try {
     return createHash("sha256")
-      .update(await fs.promises.readFile(file))
+      .update(snapshotSettings(name, await fs.promises.readFile(file, "utf8")))
       .digest("hex")
       .slice(0, 16);
   } catch {
