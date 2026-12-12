@@ -190,11 +190,11 @@ export class EmissaryCancelled extends EmissaryError {
 export function parseRelease(v: unknown, platform: Platform, arch: string = process.arch): EmissaryRelease {
   const r = v as { tag_name?: unknown; assets?: unknown };
   if (!r || typeof r.tag_name !== "string" || !/^[\w.+-]{1,40}$/.test(r.tag_name) || !Array.isArray(r.assets)) {
-    throw new EmissaryError("GitHub sent no EmissaryRecomp release.");
+    throw new EmissaryError("GitHub sent no Emissary release.");
   }
   const pattern = assetPattern(platform, arch);
   if (!pattern) {
-    throw new EmissaryError("EmissaryRecomp has no release for this computer yet.");
+    throw new EmissaryError("Emissary has no release for this computer yet.");
   }
   const assets = r.assets as { name?: unknown; size?: unknown; browser_download_url?: unknown; digest?: unknown }[];
   /** The asset whose name matches, when it is one to download; undefined: none; null: not a valid one. */
@@ -222,7 +222,7 @@ export function parseRelease(v: unknown, platform: Platform, arch: string = proc
   };
   const asset = assetOf(pattern);
   if (!asset) {
-    throw new EmissaryError(`EmissaryRecomp ${r.tag_name} has no download for this computer.`);
+    throw new EmissaryError(`Emissary ${r.tag_name} has no download for this computer.`);
   }
   const manifest = (r.assets as { name?: unknown; browser_download_url?: unknown }[]).find(
     (a) =>
@@ -247,7 +247,7 @@ export function parseRelease(v: unknown, platform: Platform, arch: string = proc
 export function releaseFromManifest(tag: string, manifest: unknown): unknown {
   const platforms = (manifest as { platforms?: unknown } | null)?.platforms;
   if (!platforms || typeof platforms !== "object") {
-    throw new EmissaryError(`EmissaryRecomp ${tag}'s manifest.json lists no downloads.`);
+    throw new EmissaryError(`Emissary ${tag}'s manifest.json lists no downloads.`);
   }
   const assets: { name: string; size: unknown; browser_download_url: string; digest?: string }[] = [
     { name: "manifest.json", size: 1, browser_download_url: `${DOWNLOAD_PREFIX}${tag}/manifest.json` },
@@ -988,14 +988,14 @@ export class EmissaryRecomp {
   async engineForPlay(): Promise<string> {
     const s = await this.state();
     if (s.status !== "ready" && s.status !== "updateAvailable") {
-      throw new EmissaryError(`EmissaryRecomp is not ready (${s.status}).`);
+      throw new EmissaryError(`Emissary is not ready (${s.status}).`);
     }
     const exe = await this.engine();
     if (!exe) {
-      throw new EmissaryError("EmissaryRecomp is not installed.");
+      throw new EmissaryError("Emissary is not installed.");
     }
     if (!playsOnline(await this.readJson<Current>("current.json"))) {
-      throw new EmissaryError(`EmissaryRecomp ${s.installed?.version} can't play online yet.`);
+      throw new EmissaryError(`Emissary ${s.installed?.version} can't play online yet.`);
     }
     return exe;
   }
@@ -1369,12 +1369,12 @@ export class EmissaryRecomp {
     if (!this.supported) {
       throw new EmissaryError(
         this.opts.missingCpu?.length
-          ? `EmissaryRecomp can't run on this computer's processor (it lacks ${this.opts.missingCpu.join(", ")}).`
-          : "EmissaryRecomp has no release for this computer yet.",
+          ? `Emissary can't run on this computer's processor (it lacks ${this.opts.missingCpu.join(", ")}).`
+          : "Emissary has no release for this computer yet.",
       );
     }
     if (this.job || this.installing) {
-      throw new EmissaryError("EmissaryRecomp is already being downloaded.");
+      throw new EmissaryError("Emissary is already being downloaded.");
     }
     const run = this._installJob();
     this.installing = run;
@@ -1427,9 +1427,7 @@ export class EmissaryRecomp {
     const have = staged?.version ?? ((await this.engine()) ? current?.version : undefined);
     const release = await this.latest({ refresh: true });
     if (!release && !have) {
-      throw new EmissaryError(
-        `Could not reach GitHub to download EmissaryRecomp (${this.releaseError ?? "no answer"}).`,
-      );
+      throw new EmissaryError(`Could not reach GitHub to download Emissary (${this.releaseError ?? "no answer"}).`);
     }
     // A release for another launcher protocol doesn't replace one that plays (it is installed when
     // there is none: the card then says it can't play online).
@@ -1445,7 +1443,7 @@ export class EmissaryRecomp {
     }
     if (!(await this.gameFilesCurrent(await this.readJson<GameFiles>("game.json")))) {
       if (this.running) {
-        throw new EmissaryError("Close EmissaryRecomp first: it plays the game files being replaced.");
+        throw new EmissaryError("Close Emissary first: it plays the game files being replaced.");
       }
       await this.prepareGameFiles(signal);
     } else {
@@ -1561,7 +1559,7 @@ export class EmissaryRecomp {
     const report = this.jobProgress();
     this.setJob({ kind, phase: "download", current: 0, total: release.size });
     await fs.promises.mkdir(this.opts.root, { recursive: true });
-    await ensureFreeSpace(this.opts.root, release.size + Math.round(release.size * UNPACK_FACTOR), "EmissaryRecomp");
+    await ensureFreeSpace(this.opts.root, release.size + Math.round(release.size * UNPACK_FACTOR), "Emissary");
     const archive = await this.download(release, signal, report);
     if (signal.aborted) {
       throw new EmissaryCancelled();
@@ -1582,7 +1580,7 @@ export class EmissaryRecomp {
       const found = await findProgramRoot(partial, this.platform);
       if (!found) {
         throw new EmissaryError(
-          `EmissaryRecomp ${release.version}'s download has no ${wiiCompiledRelativePath(this.platform)}.`,
+          `Emissary ${release.version}'s download has no ${wiiCompiledRelativePath(this.platform)}.`,
         );
       }
       top = found.top;
@@ -1593,7 +1591,7 @@ export class EmissaryRecomp {
         await this.addEngine(release, engine, path.dirname(path.join(top, program)), kind, signal);
         this.setJob({ kind, phase: "unpack", current: 0, total: 0 });
       } else if (engine) {
-        throw new EmissaryError(`EmissaryRecomp ${release.version}'s download has no ${engine}.`);
+        throw new EmissaryError(`Emissary ${release.version}'s download has no ${engine}.`);
       }
       // Only the game: the upstream launcher would update files under us, and the release's own
       // portable.txt and UserData would hide ours above it.
@@ -1608,7 +1606,7 @@ export class EmissaryRecomp {
       // An antivirus scanning the new program holds the folder for a while (EPERM on Windows).
       await moveTree(top, dest, { copyFallback: true, log: (m) => this.log(`EmissaryRecomp: ${m}`) });
     } catch (err) {
-      throw await asDiskSpaceError(err, this.opts.root, "EmissaryRecomp");
+      throw await asDiskSpaceError(err, this.opts.root, "Emissary");
     } finally {
       await removeTree(partial).catch(() => undefined);
     }
@@ -1683,12 +1681,12 @@ export class EmissaryRecomp {
   ) {
     const asset = name === OLD_CPU_ENGINE ? release.oldCpu : null;
     if (!asset) {
-      throw new EmissaryError(`EmissaryRecomp ${release.version} has no download for this computer.`);
+      throw new EmissaryError(`Emissary ${release.version} has no download for this computer.`);
     }
     this.log(`EmissaryRecomp ${release.version}: this computer needs ${name}, downloading ${asset.assetName}`);
     this.setJob({ kind, phase: "download", current: 0, total: asset.size });
     // The DLL is about 3 times its archive.
-    await ensureFreeSpace(this.opts.root, asset.size * 4, "EmissaryRecomp");
+    await ensureFreeSpace(this.opts.root, asset.size * 4, "Emissary");
     const archive = await this.download(asset, signal, this.jobProgress());
     if (signal.aborted) {
       throw new EmissaryCancelled();
@@ -1713,13 +1711,13 @@ export class EmissaryRecomp {
         }
       }
       if (!found) {
-        throw new EmissaryError(`EmissaryRecomp ${release.version}'s download has no ${name}.`);
+        throw new EmissaryError(`Emissary ${release.version}'s download has no ${name}.`);
       }
       await fs.promises.copyFile(found, `${dest}.partial`);
       await fs.promises.rename(`${dest}.partial`, dest);
     } catch (err) {
       await fs.promises.rm(`${dest}.partial`, { force: true }).catch(() => undefined);
-      throw await asDiskSpaceError(err, this.opts.root, "EmissaryRecomp");
+      throw await asDiskSpaceError(err, this.opts.root, "Emissary");
     } finally {
       await removeTree(unpacked).catch(() => undefined);
     }
@@ -1744,7 +1742,7 @@ export class EmissaryRecomp {
     }
     if (need !== OLD_CPU_ENGINE) {
       if (!reinstall) {
-        throw new EmissaryError(`EmissaryRecomp ${current.version} has no ${need}.`);
+        throw new EmissaryError(`Emissary ${current.version} has no ${need}.`);
       }
       this.log(`EmissaryRecomp ${current.version} has no ${need}: installing it again`);
       await this.writeJson("current.json", null);
@@ -1752,7 +1750,7 @@ export class EmissaryRecomp {
       return;
     }
     if (this.job || this.installing) {
-      throw new EmissaryError("EmissaryRecomp is already being downloaded.");
+      throw new EmissaryError("Emissary is already being downloaded.");
     }
     const run = (async () => {
       const abort = new AbortController();
@@ -1763,7 +1761,7 @@ export class EmissaryRecomp {
           const release = await this.releaseOf(current.version);
           if (!release) {
             throw new EmissaryError(
-              `Could not reach GitHub to download EmissaryRecomp (${this.releaseError ?? "no answer"}).`,
+              `Could not reach GitHub to download Emissary (${this.releaseError ?? "no answer"}).`,
             );
           }
           await this.addEngine(
@@ -1846,10 +1844,10 @@ export class EmissaryRecomp {
       if (signal.aborted) {
         throw new EmissaryCancelled();
       }
-      throw new EmissaryError(`Could not download EmissaryRecomp (${fetchErrorMessage(err)})`);
+      throw new EmissaryError(`Could not download Emissary (${fetchErrorMessage(err)})`);
     }
     if (!res.ok || !res.body) {
-      throw new EmissaryError(`Could not download EmissaryRecomp: HTTP ${res.status}`);
+      throw new EmissaryError(`Could not download Emissary: HTTP ${res.status}`);
     }
     const hash = createHash("sha256");
     const out = fs.createWriteStream(file);
@@ -1863,7 +1861,7 @@ export class EmissaryRecomp {
         }
         got += value.length;
         if (got > release.size) {
-          throw new EmissaryError("EmissaryRecomp's download is larger than expected.");
+          throw new EmissaryError("Emissary's download is larger than expected.");
         }
         hash.update(value);
         if (!out.write(value)) {
@@ -1876,11 +1874,11 @@ export class EmissaryRecomp {
       if (signal.aborted) {
         throw new EmissaryCancelled();
       }
-      throw await asDiskSpaceError(err, this.opts.root, "EmissaryRecomp");
+      throw await asDiskSpaceError(err, this.opts.root, "Emissary");
     }
     await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
     if (got !== release.size || (release.sha256 && hash.digest("hex") !== release.sha256)) {
-      throw new EmissaryError("EmissaryRecomp's download is damaged (its size or sha256 does not match). Try again.");
+      throw new EmissaryError("Emissary's download is damaged (its size or sha256 does not match). Try again.");
     }
     return file;
   }
@@ -1947,10 +1945,10 @@ export class EmissaryRecomp {
   /** Deletes the program, the disc's files, its settings and saves. */
   async remove(): Promise<void> {
     if (this.running || this.playbackRunning > 0 || this.makerRunning) {
-      throw new EmissaryError("Close EmissaryRecomp first.");
+      throw new EmissaryError("Close Emissary first.");
     }
     if (this.job) {
-      throw new EmissaryError("EmissaryRecomp is being downloaded. Cancel that first.");
+      throw new EmissaryError("Emissary is being downloaded. Cancel that first.");
     }
     await this.lock.runExclusive(async () => {
       // Its Brawl save is a link to the netplay Dolphin's (launch.ts): the link goes, the save stays
@@ -2066,9 +2064,7 @@ export const unpackArchive: UnpackFn = async (archive, dir, signal) => {
     child.stderr.on("data", (d) => (stderr += String(d)));
     child.on("error", reject);
     child.on("close", (code) =>
-      code === 0
-        ? resolve()
-        : reject(new EmissaryError(`tar could not unpack EmissaryRecomp: ${stderr.trim() || code}`)),
+      code === 0 ? resolve() : reject(new EmissaryError(`tar could not unpack Emissary: ${stderr.trim() || code}`)),
     );
   });
 };

@@ -367,11 +367,6 @@ export const SettingValue = ({ children, testId }: { children: React.ReactNode; 
   </span>
 );
 
-/** A small outlined tag after a name ("BETA"). */
-export const SettingTag = ({ children }: { children: React.ReactNode }) => (
-  <span className={styles.tag}>{children}</span>
-);
-
 type SettingButtonProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type"> & {
   /** "main": the row's one action that does the thing; "danger": it deletes; "quiet": no outline. */
   kind?: "main" | "danger" | "quiet";

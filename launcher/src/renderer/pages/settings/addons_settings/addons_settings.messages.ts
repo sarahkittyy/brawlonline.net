@@ -1,10 +1,9 @@
 import type { EmissaryStatus } from "@dolphin/emissary/types";
 
 export const AddonsSettingsMessages = {
-  emissary: () => "EmissaryRecomp",
+  emissary: () => "Emissary",
   // Its short name: Home's version line and the sidebar's update.
   emissaryShort: () => "Emissary",
-  beta: () => "BETA",
   by: () => "by",
   // Sarah's words (board, 2026-11-24; "Smash" for every game it plays, 2026-12-11). Also Settings > Game's "Play
   // Project+ with" row's description.
@@ -12,7 +11,7 @@ export const AddonsSettingsMessages = {
     'Play Smash as a native PC program instead of Dolphin. Uses Brawl Online\'s netcode, you can cross-play with Dolphin players. "Games" rooms still use Dolphin.',
   madeBy: () => "Made by",
   // The card's "Play Project+ with" Dolphin | EmissaryRecomp bar: Settings > Game's choice, right = EmissaryRecomp.
-  playWithEmissaryOn: () => "EmissaryRecomp",
+  playWithEmissaryOn: () => "Emissary",
   playWithEmissaryOff: () => "Dolphin",
   installed: () => "Installed",
   latest: () => "Latest",
@@ -23,13 +22,13 @@ export const AddonsSettingsMessages = {
   prepare: (disk: string) => `Prepare game files (${disk})`,
   cancel: () => "Cancel",
   remove: () => "Remove",
-  removeConfirm: () => "Remove EmissaryRecomp? Its program, game files, settings and saves are deleted. Replays stay.",
+  removeConfirm: () => "Remove Emissary? Its program, game files, settings and saves are deleted. Replays stay.",
   openFolder: () => "Open folder",
   autoUpdate: () => "Update automatically",
   noOnline: () => "This release can't play online yet: Play uses Dolphin until an update can.",
   noMods: () => "This release can't play mods of Project+ online yet: they play in Dolphin until an update can.",
   // Play with EmissaryRecomp chosen, but Dolphin played: why (its state, or its update's error).
-  usingDolphin: (why: string) => `EmissaryRecomp: ${why} Using Dolphin.`,
+  usingDolphin: (why: string) => `Emissary: ${why} Using Dolphin.`,
   chooseDisc: () => "Choose disc image",
   staged: (version: string) => `${version} is downloaded and plays the next time the game starts.`,
   jobDownload: () => "Downloading",

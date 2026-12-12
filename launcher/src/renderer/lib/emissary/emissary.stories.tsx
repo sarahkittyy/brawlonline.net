@@ -128,7 +128,7 @@ const states: Record<string, EmissaryState> = {
   },
   error: {
     ...base,
-    error: "Not enough space on drive C: for EmissaryRecomp: 7.6 GB needed, 2.1 GB free.",
+    error: "Not enough space on drive C: for Emissary: 7.6 GB needed, 2.1 GB free.",
   },
 };
 
@@ -207,7 +207,7 @@ const fallbacks: EmissaryFallback[] = [
   { reason: "noOnline" },
   { reason: "status", status: "needsFiles" },
   { reason: "status", status: "needsNewerCpu" },
-  { reason: "updateFailed", message: "Could not download EmissaryRecomp: HTTP 503" },
+  { reason: "updateFailed", message: "Could not download Emissary: HTTP 503" },
 ];
 
 export const PlayFellBackToDolphin = () => (

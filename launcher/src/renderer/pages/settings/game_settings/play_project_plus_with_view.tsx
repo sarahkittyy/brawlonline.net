@@ -10,7 +10,7 @@ import React from "react";
 import { BrawlbackEmissaryNotice } from "@/components/brawlback/brawlback_emissary_notice";
 
 import { AddonsSettingsMessages } from "../addons_settings/addons_settings.messages";
-import { SettingBlock, SettingRow, SettingSegmented, SettingTag } from "../settings_kit";
+import { SettingBlock, SettingRow, SettingSegmented } from "../settings_kit";
 import { GameSettingsMessages as Messages } from "./game_settings.messages";
 
 export type PlayProjectPlusWithViewProps = {
@@ -97,12 +97,7 @@ export const PlayProjectPlusWithView = ({
           {
             value: "emissary",
             disabled: unavailable,
-            label: (
-              <>
-                {Messages.playWithEmissary()}
-                <SettingTag>{Messages.beta()}</SettingTag>
-              </>
-            ),
+            label: Messages.playWithEmissary(),
           },
         ]}
       />

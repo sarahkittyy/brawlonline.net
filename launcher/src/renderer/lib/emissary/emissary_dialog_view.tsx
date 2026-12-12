@@ -64,22 +64,7 @@ export const EmissaryDialogView = ({
   return (
     <Dialog open={open} onClose={onClose} fullWidth={true} PaperProps={{ style: { maxWidth: 520 } }}>
       <DialogTitle style={{ fontSize: 22, fontWeight: 700, paddingRight: 48, whiteSpace: "nowrap" }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-          {Messages.emissary()}
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: 0.5,
-              padding: "1px 6px",
-              borderRadius: 4,
-              border: "1px solid currentColor",
-              opacity: 0.8,
-            }}
-          >
-            {Messages.beta()}
-          </span>
-        </span>
+        {Messages.emissary()}
         <IconButton
           aria-label={ProjectPunchMessages.close()}
           onClick={onClose}

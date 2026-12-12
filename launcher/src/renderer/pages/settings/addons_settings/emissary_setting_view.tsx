@@ -26,7 +26,6 @@ import {
   SettingProgress,
   SettingRow,
   SettingSegmented,
-  SettingTag,
   SettingToggle,
 } from "../settings_kit";
 import { AddonsSettingsMessages as Messages } from "./addons_settings.messages";
@@ -95,12 +94,7 @@ export const EmissarySettingView = ({
     : null;
   return (
     <SettingGroup
-      title={
-        <>
-          {Messages.emissary()}
-          <SettingTag>{Messages.beta()}</SettingTag>
-        </>
-      }
+      title={Messages.emissary()}
       titleText={Messages.emissary()}
       whole={true}
       panelRef={cardRef}

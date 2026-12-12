@@ -234,15 +234,6 @@ label.label {
   color: var(--text-secondary);
 }
 
-.tag {
-  padding: 0 5px;
-  border: 1px solid currentcolor;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 15px;
-}
-
 /* ---- the controls ---- */
 .button {
   all: unset;

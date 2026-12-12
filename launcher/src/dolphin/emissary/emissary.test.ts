@@ -945,7 +945,7 @@ describe("EmissaryRecomp", () => {
     expect(await fs.promises.readdir(path.join(em.root, "playback", "versions"))).toEqual([]);
     // Not removed while a replay plays in it.
     em.setPlaybackRunning(true);
-    await expect(em.remove()).rejects.toThrow(/Close EmissaryRecomp/);
+    await expect(em.remove()).rejects.toThrow(/Close Emissary/);
     em.setPlaybackRunning(false);
     await em.remove();
     expect(fs.existsSync(em.root)).toBe(false);
@@ -1160,7 +1160,7 @@ describe("EmissaryRecomp", () => {
     const em = make();
     await em.install();
     em.setRunning(true);
-    await expect(em.remove()).rejects.toThrow(/Close EmissaryRecomp/);
+    await expect(em.remove()).rejects.toThrow(/Close Emissary/);
     expect((await em.state()).status).toBe("running");
   });
 

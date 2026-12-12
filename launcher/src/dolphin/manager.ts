@@ -577,7 +577,7 @@ export class DolphinManager {
    */
   netplayOpenMessage(): string {
     return this.isEmissaryRunning()
-      ? "EmissaryRecomp is already open. Close it first."
+      ? "Emissary is already open. Close it first."
       : "Dolphin is already open with a game. Close it first.";
   }
 
@@ -2602,7 +2602,7 @@ export class DolphinManager {
       if ("status" in started) {
         if (started.status !== "started") {
           await Promise.resolve(onClose?.()).catch(() => undefined);
-          throw new Error(`Could not start ${card.build.name} in EmissaryRecomp (${started.status}).`);
+          throw new Error(`Could not start ${card.build.name} in Emissary (${started.status}).`);
         }
         log.info(`${card.build.name} (${card.key}) plays in EmissaryRecomp`);
         return { status: "started", id: card.build.id, name: card.build.name };
