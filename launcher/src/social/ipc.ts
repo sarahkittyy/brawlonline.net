@@ -4,6 +4,7 @@ import { _, makeEndpoint } from "utils/ipc";
 import type {
   ChatLine,
   ConversationSummary,
+  Feed,
   FriendRequestResult,
   HistoryPage,
   InviteResult,
@@ -63,6 +64,12 @@ export const ipc_socialDismissRequestPopup = makeEndpoint.main(
 );
 
 export const ipc_socialMarkRead = makeEndpoint.main("social_markRead", <{ uid: string }>_, <SuccessPayload>_);
+
+export const ipc_socialSetFeeds = makeEndpoint.main(
+  "social_setFeeds",
+  <{ want: Partial<Record<Feed, boolean>> }>_,
+  <SuccessPayload>_,
+);
 
 export const ipc_socialHistory = makeEndpoint.main(
   "social_history",

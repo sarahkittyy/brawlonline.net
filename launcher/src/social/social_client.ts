@@ -40,6 +40,7 @@ import {
   verifyKx,
   verifyMessage,
 } from "./crypto";
+import { applyFeedEvent, roomListOf } from "./feeds";
 import { parseSearchFound } from "./search_found";
 import {
   hiddenStamp,
@@ -56,6 +57,7 @@ import type {
   ChatProof,
   Conversation,
   ConversationSummary,
+  Feed,
   Friend,
   FriendRequestResult,
   FriendsState,
@@ -91,7 +93,13 @@ export const MAX_FRIEND_LIST = 2000;
 export const MAX_PLAYER_LOOKUPS = 10;
 /** Ignore list changes sent to the server in one go (the rest wait for the next look). */
 const MAX_IGNORE_CALLS = 100;
-const MAX_EVENT_BYTES = 64 * 1024;
+/** An event's size at most: the feeds' whole lists (feeds.ts) are the largest, the live games about 120 KB at 500
+ * players online. */
+const MAX_EVENT_BYTES = 4 * 1024 * 1024;
+/** A feed's list goes to the renderer at most this often (the server sends changes every second). */
+export const FEED_EMIT_MS = 2000;
+/** Asking for the feeds again after the server refused (an older server has no feeds: the lists are polled). */
+const FEED_RETRY_MS = 60_000;
 /** Messages in a DM report at most (the server's, as mm's `chat-report`). */
 export const MAX_REPORT_MESSAGES = 20;
 
@@ -430,6 +438,13 @@ export class SocialClient {
   private accountIgnores?: string[];
   /** Ignore list work, one at a time. */
   private ignoreOps: Promise<unknown> = Promise.resolve();
+  /** The feeds the renderer wants (feeds.ts): the room list while logged in, the live games while Spectate shows. */
+  private feedWant: Record<Feed, boolean> = { rooms: true, live: false };
+  /** Each feed's list as the server sent it this connection. */
+  private feedCopies: Partial<Record<Feed, Record<string, unknown>>> = {};
+  /** Each feed's next send to the renderer (FEED_EMIT_MS apart). */
+  private feedEmits: Partial<Record<Feed, { timer?: NodeJS.Timeout; at: number }>> = {};
+  private feedAsk?: NodeJS.Timeout;
 
   constructor(private readonly deps: SocialClientDeps) {}
 
@@ -516,6 +531,7 @@ export class SocialClient {
     this.recvSeq.clear();
     this.accountIgnores = undefined;
     this.self = undefined;
+    this.resetFeeds();
     this.update(emptyState());
   }
 
@@ -538,7 +554,16 @@ export class SocialClient {
         if (err instanceof StreamEnd && err.fatal) {
           log.info(`social stream stopped: ${err.message}`);
           this.peers.clear();
-          this.update({ status: "off", message: err.message, online: [], room: null, modsRoom: null, queue: null });
+          this.resetFeeds();
+          this.update({
+            status: "off",
+            message: err.message,
+            online: [],
+            room: null,
+            modsRoom: null,
+            queue: null,
+            feeds: undefined,
+          });
           this.markAllOffline();
           this.run?.abort();
           return;
@@ -549,7 +574,8 @@ export class SocialClient {
       this.peers.clear();
       this.markAllOffline();
       // What the player's game is doing is unknown until the next `welcome`.
-      this.update({ status: "reconnecting", online: [], queue: null });
+      this.resetFeeds();
+      this.update({ status: "reconnecting", online: [], queue: null, feeds: undefined });
       const wait = retryAfter ?? BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)] * (0.75 + Math.random() / 2);
       attempt++;
       await (this.deps.sleep ?? abortableSleep)(wait, run.signal);
@@ -722,6 +748,9 @@ export class SocialClient {
         return this.onFriendsEvent(ev);
       case "chat":
         return this.onGlobalLine(ev);
+      case "rooms":
+      case "live":
+        return this.onFeed(ev.type, ev);
       case "chat-delete":
         if (Number.isSafeInteger(ev.id)) {
           const g = this.global();
@@ -766,6 +795,105 @@ export class SocialClient {
     this.syncOnline();
     void this.loadFriends();
     void this.queueIgnoreWork(() => this.syncIgnores());
+    // The feeds last as long as the stream: asked for again on each one.
+    this.resetFeeds();
+    this.update({ feeds: { rooms: false, live: false } });
+    this.askFeeds(0);
+  }
+
+  // ---------------------------------------------------------------- feeds
+
+  /**
+   * Which feeds the renderer wants (feeds.ts); a field left out stays. A feed turned on sends its whole list within a
+   * second or two; one turned off is dropped at once (its list is polled again).
+   */
+  setFeeds(want: Partial<Record<Feed, boolean>>) {
+    let changed = false;
+    for (const feed of ["rooms", "live"] as const) {
+      const on = want[feed];
+      if (on === undefined || on === this.feedWant[feed]) {
+        continue;
+      }
+      changed = true;
+      this.feedWant[feed] = on;
+      if (!on) {
+        this.dropFeed(feed);
+      }
+    }
+    if (changed && this.state.feeds) {
+      this.askFeeds(250);
+    }
+  }
+
+  /** Tells the server the feeds wanted, after `delayMs` (changes close together go as one). */
+  private askFeeds(delayMs: number) {
+    clearTimeout(this.feedAsk);
+    this.feedAsk = setTimeout(() => void this.sendFeeds(), delayMs);
+  }
+
+  private async sendFeeds() {
+    this.feedAsk = undefined;
+    if (!this.state.feeds) {
+      return;
+    }
+    const res = await this.request("POST", "/v1/social/feeds", { ...this.feedWant });
+    if (!res.ok && this.state.feeds) {
+      log.info(`feeds refused: ${res.message}`);
+      this.askFeeds(FEED_RETRY_MS);
+    }
+  }
+
+  private onFeed(feed: Feed, ev: any) {
+    if (!this.feedWant[feed] || !this.state.feeds) {
+      return;
+    }
+    const copy = applyFeedEvent(this.feedCopies[feed], ev);
+    if (!copy) {
+      return;
+    }
+    this.feedCopies[feed] = copy;
+    if (!this.state.feeds[feed]) {
+      this.update({ feeds: { ...this.state.feeds, [feed]: true } });
+    }
+    this.emitFeed(feed);
+  }
+
+  /** Sends the feed's list to the renderer now, or once FEED_EMIT_MS have gone by since the last time. */
+  private emitFeed(feed: Feed) {
+    const e = (this.feedEmits[feed] ??= { at: 0 });
+    if (e.timer) {
+      return;
+    }
+    const send = () => {
+      e.timer = undefined;
+      e.at = this.now();
+      const copy = this.feedCopies[feed];
+      if (copy) {
+        this.emit({ type: "feed", feed, list: feed === "rooms" ? roomListOf(copy) : copy });
+      }
+    };
+    const wait = e.at + FEED_EMIT_MS - this.now();
+    if (wait <= 0) {
+      send();
+    } else {
+      e.timer = setTimeout(send, wait);
+    }
+  }
+
+  private dropFeed(feed: Feed) {
+    delete this.feedCopies[feed];
+    clearTimeout(this.feedEmits[feed]?.timer);
+    delete this.feedEmits[feed];
+    if (this.state.feeds?.[feed]) {
+      this.update({ feeds: { ...this.state.feeds, [feed]: false } });
+    }
+  }
+
+  private resetFeeds() {
+    clearTimeout(this.feedAsk);
+    this.feedAsk = undefined;
+    this.dropFeed("rooms");
+    this.dropFeed("live");
   }
 
   private syncOnline() {

@@ -27,6 +27,7 @@ import {
   ipc_socialSendFriendRequest,
   ipc_socialSendGlobal,
   ipc_socialSendMessage,
+  ipc_socialSetFeeds,
   ipc_socialSetIgnored,
   ipc_socialStateChangedEvent,
 } from "./ipc";
@@ -92,6 +93,10 @@ export default function setupSocialIpc({
   });
   ipc_socialMarkRead.main!.handle(async ({ uid }) => {
     client.markRead(uid);
+    return { success: true };
+  });
+  ipc_socialSetFeeds.main!.handle(async ({ want }) => {
+    client.setFeeds(want);
     return { success: true };
   });
   ipc_socialHistory.main!.handle(async ({ uid, before }) => ({ page: await client.history(uid, before) }));

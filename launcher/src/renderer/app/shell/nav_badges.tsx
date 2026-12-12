@@ -1,4 +1,5 @@
 import { TwitchGlyph } from "@/components/twitch/twitch";
+import { useRoomsFeed } from "@/lib/social/feeds";
 import { useRoomList } from "@/lib/social/use_room_list";
 import { useLiveGames } from "@/lib/spectate/use_spectate";
 import { useTwitchStreams } from "@/lib/twitch/use_twitch";
@@ -20,7 +21,11 @@ export const OtherGamesBadge = () => {
  * Twitch row, docs/design/twitch-live.md).
  */
 export const SpectateBadge = () => {
-  const count = useLiveGames(BADGE_POLL_MS).query.data?.games.length;
+  // The room list feed counts them (feeds.ts); without it the live games are read for their count.
+  const feed = useRoomsFeed();
+  const fed = useRoomList(BADGE_POLL_MS).query.data?.liveGames;
+  const polled = useLiveGames(BADGE_POLL_MS, { feed: false, enabled: !feed }).query.data?.games.length;
+  const count = feed ? fed : polled;
   const streaming = useTwitchStreams().length > 0;
   if (!count && !streaming) {
     return null;

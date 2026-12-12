@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useAccount } from "@/lib/hooks/use_account";
 import { useLauncherQuiet } from "@/lib/launcher_quiet";
+import { useLiveFeed, useLiveFeedOn } from "@/lib/social/feeds";
 
 /**
  * What a friend is doing, as the Friends tab shows it (docs/design/friends.md): in a room the player
@@ -40,11 +41,15 @@ export const FRIENDS_LIVE_POLL_MS = 10_000;
 export const useFriendsLiveGames = (enabled: boolean) => {
   const uid = useAccount((s) => s.user?.uid);
   const quiet = useLauncherQuiet((s) => s.quiet);
+  // The social stream's live games feed fills this query too (feeds.ts).
+  useLiveFeed(enabled);
+  const feedOn = useLiveFeedOn();
   return useQuery({
     queryKey: ["liveGames", uid, "friends"],
     queryFn: () => window.electron.spectate.list(uid!),
     enabled: enabled && uid != null,
-    refetchInterval: quiet ? false : FRIENDS_LIVE_POLL_MS,
+    refetchInterval: quiet || feedOn ? false : FRIENDS_LIVE_POLL_MS,
+    staleTime: feedOn ? Infinity : 0,
     retry: false,
   });
 };

@@ -20,6 +20,7 @@ import {
   ipc_socialSendFriendRequest,
   ipc_socialSendGlobal,
   ipc_socialSendMessage,
+  ipc_socialSetFeeds,
   ipc_socialSetIgnored,
   ipc_socialStateChangedEvent,
 } from "./ipc";
@@ -79,6 +80,9 @@ const socialApi: SocialApi = {
   },
   async markRead(uid) {
     await ipc_socialMarkRead.renderer!.trigger({ uid });
+  },
+  async setFeeds(want) {
+    await ipc_socialSetFeeds.renderer!.trigger({ want });
   },
   async history(uid, before) {
     const { result } = await ipc_socialHistory.renderer!.trigger({ uid, before });

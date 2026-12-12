@@ -60,11 +60,14 @@ export const useDiscordPresence = () => {
   // The room's name and ruleset: the room list has them (read only while in a room). A query of its own, not Home's:
   // it keeps reading beside a game, when Home's lists are quiet (launcher_quiet.ts), and shouldn't draw them again.
   const socialRoom = social.room ?? null;
+  const roomsFeed = social.feeds?.rooms ?? false;
   const roomList = useQuery<RoomList>({
     queryKey: ["publicRooms", user?.uid, "discord"],
     queryFn: () => backendService.fetchRooms(),
     enabled: enabled && user != null && socialRoom != null && !socialRoom.twos,
-    refetchInterval: ROOM_POLL_MS,
+    // The social stream's room list feed fills it (feeds.ts) while it comes.
+    refetchInterval: roomsFeed ? false : ROOM_POLL_MS,
+    staleTime: roomsFeed ? Infinity : 0,
     retry: false,
   });
   const room = useMemo((): ActivityRoom | null => {

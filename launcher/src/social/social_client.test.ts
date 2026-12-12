@@ -303,6 +303,68 @@ describe("social client", () => {
     return { type: "dm", from: peer.uid, kx: peer.member.kx, box: toHex(sealed) };
   }
 
+  describe("feeds", () => {
+    const feedPosts = () => server.posts.filter((p) => p.path === "/v1/social/feeds").map((p) => p.body);
+    const feedEvents = () => events.filter((e) => e.type === "feed") as Extract<SocialEvent, { type: "feed" }>[];
+    const room = (code: string) => ({ code, players: 1 });
+
+    it("asks for the room list after the welcome and follows its changes", async () => {
+      await until(() => feedPosts().length === 1);
+      expect(feedPosts()[0]).toEqual({ rooms: true, live: false });
+      expect(client.getState().feeds).toEqual({ rooms: false, live: false });
+      server.send({
+        type: "rooms",
+        full: { online: 2, rooms: [room("BBBB")], friendRooms: [room("FFFF")], updatedAt: "x" },
+      });
+      await until(() => feedEvents().length === 1);
+      expect(client.getState().feeds).toEqual({ rooms: true, live: false });
+      expect(feedEvents()[0]).toEqual({
+        type: "feed",
+        feed: "rooms",
+        list: { online: 2, rooms: [room("FFFF"), room("BBBB")], updatedAt: "x" },
+      });
+      // Changes reach the renderer FEED_EMIT_MS after the last send, the latest list once.
+      server.send({ type: "rooms", patch: { online: 3, rooms: { insert: [{ at: 1, item: room("CCCC") }] } } });
+      server.send({ type: "rooms", patch: { online: 4 } });
+      await until(() => feedEvents().length === 2);
+      expect(feedEvents()[1].list).toMatchObject({ online: 4, rooms: [room("FFFF"), room("BBBB"), room("CCCC")] });
+    }, 10_000);
+
+    it("asks for the live games while wanted and drops them when not", async () => {
+      await until(() => feedPosts().length === 1);
+      client.setFeeds({ live: true });
+      await until(() => feedPosts().length === 2);
+      expect(feedPosts()[1]).toEqual({ rooms: true, live: true });
+      server.send({ type: "live", full: { games: [{ id: "a" }] } });
+      await until(() => client.getState().feeds?.live === true);
+      expect(feedEvents().at(-1)).toEqual({ type: "feed", feed: "live", list: { games: [{ id: "a" }] } });
+      client.setFeeds({ live: false });
+      expect(client.getState().feeds?.live).toBe(false);
+      await until(() => feedPosts().length === 3);
+      expect(feedPosts()[2]).toEqual({ rooms: true, live: false });
+      // A patch still on its way when it was turned off is dropped.
+      const before = feedEvents().length;
+      server.send({ type: "live", patch: { games: { remove: ["a"] } } });
+      await tick();
+      expect(feedEvents().length).toBe(before);
+    });
+
+    it("forgets the feeds when the stream ends and asks again after the next welcome", async () => {
+      await until(() => feedPosts().length === 1);
+      server.send({ type: "rooms", full: { online: 1, rooms: [] } });
+      await until(() => client.getState().feeds?.rooms === true);
+      server.close();
+      await until(() => client.getState().status === "reconnecting" || client.getState().status === "connecting");
+      expect(client.getState().feeds).toBeUndefined();
+      // A patch with no list to apply to does nothing.
+      expect(() => client.handle({ type: "rooms", patch: { online: 2 } })).not.toThrow();
+      await tick();
+      server.send({ type: "welcome", you: ME, online: [], room: null });
+      await until(() => client.getState().status === "online");
+      await until(() => feedPosts().length === 2);
+    });
+  });
+
   it("lists players and signs its session key with the identity key it stored", async () => {
     const state = client.getState();
     expect(state.online).toEqual([{ uid: BOB, displayName: "bob", connectCode: "BO#7" }]);

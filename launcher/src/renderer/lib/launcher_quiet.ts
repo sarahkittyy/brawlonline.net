@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { create } from "zustand";
 
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
+import { useSocial } from "@/lib/social/use_social";
 
 /**
  * The launcher keeps quiet while a game plays and nobody looks at it: with a game, a replay or a spectated game open
@@ -50,17 +51,24 @@ export function installLauncherQuiet(onChange: (quiet: boolean) => void): () => 
 /** The polled lists quiet stops (use_room_list.ts, use_spectate.ts, friend_activity.ts). */
 const QUIET_LISTS = [["publicRooms"], ["liveGames"]];
 
-/** Once the launcher is looked at again, the lists it stopped polling are read at once, not at their next poll. */
+/**
+ * Once the launcher is looked at again, the lists it stopped polling are read at once, not at their next poll; not the
+ * room list while the social stream carries it (social/feeds.ts gives it the latest itself).
+ */
 export function useLauncherQuietWake(): void {
   const queryClient = useQueryClient();
   const quiet = useLauncherQuiet((s) => s.quiet);
+  const roomsFeed = useSocial((s) => s.state.feeds?.rooms ?? false);
   const was = useRef(quiet);
   useEffect(() => {
     if (was.current && !quiet) {
       for (const queryKey of QUIET_LISTS) {
+        if (roomsFeed && queryKey[0] === "publicRooms") {
+          continue;
+        }
         void queryClient.refetchQueries({ queryKey, type: "active" });
       }
     }
     was.current = quiet;
-  }, [quiet, queryClient]);
+  }, [quiet, queryClient, roomsFeed]);
 }

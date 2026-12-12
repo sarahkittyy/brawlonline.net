@@ -486,6 +486,8 @@ export type RoomList = {
   modRooms?: PublicModRoom[];
   /** The room the player is in; absent when in none (or from an older server). */
   yourRoom?: YourRoom | null;
+  /** The live games' count (Spectate's sidebar badge): only from the social stream's room list feed (social/feeds.ts). */
+  liveGames?: number;
 };
 
 /** A public Brawl Mods room: its build, its host and how full it is. */

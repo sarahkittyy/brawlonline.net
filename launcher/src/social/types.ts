@@ -209,7 +209,15 @@ export type SocialState = {
   requestPopups: Friend[];
   /** The global chat under the online list (absent before the first welcome). */
   globalChat?: GlobalChatState;
+  /**
+   * Which feeds' lists come on the stream (feeds.ts): true once its whole list came this connection; while false (or
+   * absent: no stream) the renderer polls that list.
+   */
+  feeds?: Record<Feed, boolean>;
 };
+
+/** The lists the social stream can carry instead of polls (feeds.ts): Home's room list and Spectate's live games. */
+export type Feed = "rooms" | "live";
 
 /** Something the renderer may want to make a sound or a toast for. */
 export type SocialEvent =
@@ -231,7 +239,12 @@ export type SocialEvent =
    */
   | SearchFound
   /** The player's search of several games ended without a match (it waited too long, or its launcher was gone). */
-  | { type: "search-ended" };
+  | { type: "search-ended" }
+  /**
+   * A feed's list (feeds.ts), at most every FEED_EMIT_MS: for `rooms` what `GET /v1/rooms` answers (RoomList) with
+   * `liveGames` (the live games' count), for `live` what `GET /v1/live?builds=1` does (LiveList).
+   */
+  | { type: "feed"; feed: Feed; list: Record<string, unknown> };
 
 /**
  * A launcher search's match (docs/design/every-game.md §6): `pair` is its id (`search_pairs.id`; absent from an
@@ -286,6 +299,8 @@ export interface SocialApi {
   /** Closes a request's pop-up (the request stays in Friends > Requests). */
   dismissRequestPopup(uid: string): Promise<void>;
   markRead(uid: string): Promise<void>;
+  /** Which feeds' lists the stream should carry (feeds.ts); a field left out stays as it is. */
+  setFeeds(want: Partial<Record<Feed, boolean>>): Promise<void>;
   /**
    * A page of the conversation's history from disk: `before` null for the newest page (the lines
    * the conversation has this session left out), else the last page's `before`.

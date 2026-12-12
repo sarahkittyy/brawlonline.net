@@ -4,19 +4,27 @@ import { useEffect, useState } from "react";
 
 import { useAccount } from "@/lib/hooks/use_account";
 import { useLauncherQuiet } from "@/lib/launcher_quiet";
+import { useLiveFeed, useLiveFeedOn } from "@/lib/social/feeds";
 
 /** How often the live games are fetched while the Spectate tab is open (the server answers from a 1 s snapshot). */
 export const LIVE_POLL_MS = 3000;
 
-/** `GET /v1/live`, polled while the Spectate tab is shown (docs/design/spectating.md §6.1), not while quiet. */
-export const useLiveGames = (pollMs: number = LIVE_POLL_MS) => {
+/**
+ * `GET /v1/live`, polled while the Spectate tab is shown (docs/design/spectating.md §6.1), not while quiet. With
+ * `feed` (Spectate's list) it asks for the social stream's live games feed instead and stops polling once it comes
+ * (feeds.ts); `enabled: false` reads nothing (the sidebar's count, when the room list feed has it).
+ */
+export const useLiveGames = (pollMs: number = LIVE_POLL_MS, { feed = true, enabled = true } = {}) => {
   const uid = useAccount((s) => s.user?.uid);
   const quiet = useLauncherQuiet((s) => s.quiet);
+  useLiveFeed(feed && enabled);
+  const feedOn = useLiveFeedOn();
   const query = useQuery({
     queryKey: ["liveGames", uid],
     queryFn: () => window.electron.spectate.list(uid!),
-    enabled: uid != null,
-    refetchInterval: quiet ? false : pollMs,
+    enabled: enabled && uid != null,
+    refetchInterval: quiet || feedOn ? false : pollMs,
+    staleTime: feedOn ? Infinity : 0,
     retry: false,
   });
   return { uid, query };

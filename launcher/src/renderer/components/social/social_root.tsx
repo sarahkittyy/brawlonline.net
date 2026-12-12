@@ -12,6 +12,7 @@ import {
   takeSearchFound,
   useLauncherSearch,
 } from "@/lib/queue/use_launcher_search";
+import { useSocialFeeds } from "@/lib/social/feeds";
 import { setRoomJoiner } from "@/lib/social/join_room";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { arrivedRoom, PENDING_ROOM_MS, useSocial } from "@/lib/social/use_social";
@@ -29,6 +30,7 @@ import { SocialMessages as Messages } from "./social.messages";
  * invite sends this player's game to Direct 1v1 with the other player's code.
  */
 export const SocialRoot = React.memo(function SocialRoot() {
+  useSocialFeeds();
   const loggedIn = useAccount((s) => s.user != null && s.userData?.playKey != null);
   const { showInfo, showSuccess, showWarning } = useToasts();
   const handOff = useHandOff();
