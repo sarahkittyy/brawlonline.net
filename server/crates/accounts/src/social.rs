@@ -68,6 +68,9 @@ const INVITE_PAIR_WINDOWS: [Window; 1] = [Window::new(1, Duration::from_secs(5))
 /// Chat reports per account (global chat lines and DMs together), as mm's `chat-report` and
 /// spectator chat allow.
 const REPORT_WINDOWS: [Window; 1] = [Window::new(5, Duration::from_secs(3600))];
+/// Feed changes per account (`POST /v1/social/feeds`): each one turned on sends a whole list.
+const FEED_WINDOWS: [Window; 2] =
+    [Window::new(30, Duration::from_secs(60)), Window::new(300, Duration::from_secs(3600))];
 
 pub const HEADER_CHAT_KEY: &str = "x-chat-key";
 pub const HEADER_CHAT_KX: &str = "x-chat-kx";
@@ -280,6 +283,26 @@ struct Client {
     room: Option<OwnRoom>,
     mods_room: Option<OwnModsRoom>,
     queue: Option<QueueState>,
+    /// The room list feed (`crate::feeds`), when the launcher asked for it.
+    rooms_feed: Feed,
+    /// The live games feed.
+    live_feed: Feed,
+}
+
+/// One launcher's side of a feed (`crate::feeds`).
+#[derive(Default)]
+struct Feed {
+    on: bool,
+    /// When it last got the whole list; `None`: it gets it next.
+    full_at: Option<Instant>,
+    /// The part of the list only this launcher gets, as last sent (the room list's friends' rooms and its own room).
+    own: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Feed {
+    fn needs_full(&self, now: Instant) -> bool {
+        self.full_at.is_none_or(|t| now.saturating_duration_since(t) >= crate::feeds::FULL_EVERY)
+    }
 }
 
 struct Hub {
@@ -301,6 +324,11 @@ struct Hub {
     chat: VecDeque<GlobalLine>,
     chat_rate: RateLimiter<String>,
     reports: RateLimiter<String>,
+    feed_asks: RateLimiter<String>,
+    /// The room list as the feed last sent it to everyone (its shared part), for the next patch.
+    rooms_feed: Option<serde_json::Map<String, serde_json::Value>>,
+    /// The live games as the feed last sent them.
+    live_feed: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// What an invite asks the invitee to join.
@@ -389,6 +417,9 @@ impl SocialHub {
                 chat: VecDeque::new(),
                 chat_rate: RateLimiter::new(&CHAT_WINDOWS),
                 reports: RateLimiter::new(&REPORT_WINDOWS),
+                feed_asks: RateLimiter::new(&FEED_WINDOWS),
+                rooms_feed: None,
+                live_feed: None,
             }),
             limits,
         }
@@ -436,7 +467,19 @@ impl SocialHub {
         let joined = json!({"type": "online", "member": member}).to_string();
         let uid = member.uid.clone();
         Self::broadcast(&mut hub, &uid, &joined);
-        hub.clients.insert(uid, Client { conn, member, tx, room, mods_room, queue });
+        hub.clients.insert(
+            uid,
+            Client {
+                conn,
+                member,
+                tx,
+                room,
+                mods_room,
+                queue,
+                rooms_feed: Feed::default(),
+                live_feed: Feed::default(),
+            },
+        );
         Ok((conn, rx))
     }
 
@@ -751,6 +794,124 @@ impl SocialHub {
             Self::send_to(&mut hub, &uid, json!({"type": "queue", "queue": queue}).to_string());
         }
     }
+
+    /// Turns the launcher's feeds on or off (`None`: as they are). One turned on gets its whole list with the next
+    /// snapshot (within [`ROOM_POLL`]).
+    pub fn set_feeds(
+        &self,
+        uid: &str,
+        rooms: Option<bool>,
+        live: Option<bool>,
+        now: Instant,
+    ) -> Result<(), SocialError> {
+        let mut hub = self.hub.lock().unwrap();
+        if !hub.clients.contains_key(uid) {
+            return Err(SocialError::NotConnected);
+        }
+        if self.limits {
+            hub.feed_asks.check(&uid.to_string(), now).map_err(SocialError::TooFast)?;
+        }
+        let c = hub.clients.get_mut(uid).expect("checked above");
+        for (feed, on) in [(&mut c.rooms_feed, rooms), (&mut c.live_feed, live)] {
+            if let Some(on) = on {
+                if on != feed.on {
+                    *feed = Feed { on, ..Feed::default() };
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether any launcher has the room list feed and the live games feed on.
+    pub fn feeds_wanted(&self) -> (bool, bool) {
+        let hub = self.hub.lock().unwrap();
+        let rooms = hub.clients.values().any(|c| c.rooms_feed.on);
+        let live = hub.clients.values().any(|c| c.live_feed.on);
+        (rooms, live)
+    }
+
+    /// Sends the room list to the launchers with its feed on: `shared` is everyone's part, `own(uid)` the part only
+    /// that launcher gets. Each gets `rooms {full}` when it is due one, otherwise `rooms {patch}` when something
+    /// changed since the last send.
+    pub fn send_rooms(
+        &self,
+        shared: serde_json::Map<String, serde_json::Value>,
+        own: impl Fn(&str) -> serde_json::Map<String, serde_json::Value>,
+        now: Instant,
+    ) {
+        let mut hub = self.hub.lock().unwrap();
+        let hub = &mut *hub;
+        let patch = hub.rooms_feed.as_ref().and_then(|old| crate::feeds::diff(old, &shared));
+        let patch_event = patch.as_ref().map(|p| json!({"type": "rooms", "patch": p}).to_string());
+        let mut dropped = Vec::new();
+        for (uid, c) in hub.clients.iter_mut() {
+            if !c.rooms_feed.on {
+                continue;
+            }
+            let mine = own(uid);
+            let event = if c.rooms_feed.needs_full(now) || hub.rooms_feed.is_none() {
+                c.rooms_feed.full_at = Some(now);
+                let mut full = shared.clone();
+                full.extend(mine.clone());
+                Some(json!({"type": "rooms", "full": full}).to_string())
+            } else {
+                match crate::feeds::diff(&c.rooms_feed.own, &mine) {
+                    None => patch_event.clone(),
+                    Some(mut p) => {
+                        if let Some(shared) = &patch {
+                            p.extend(shared.clone());
+                        }
+                        Some(json!({"type": "rooms", "patch": p}).to_string())
+                    }
+                }
+            };
+            c.rooms_feed.own = mine;
+            if let Some(e) = event {
+                if c.tx.try_send(e).is_err() {
+                    dropped.push(uid.clone());
+                }
+            }
+        }
+        hub.rooms_feed = Some(shared);
+        for uid in dropped {
+            Self::drop_client(hub, &uid);
+        }
+    }
+
+    /// Sends the live games to the launchers with their feed on, as [`SocialHub::send_rooms`] (`live {full}` or
+    /// `live {patch}`; nothing is any one launcher's own).
+    pub fn send_live(&self, list: serde_json::Map<String, serde_json::Value>, now: Instant) {
+        let mut hub = self.hub.lock().unwrap();
+        let hub = &mut *hub;
+        let first = hub.live_feed.is_none();
+        let patch_event = hub
+            .live_feed
+            .as_ref()
+            .and_then(|old| crate::feeds::diff(old, &list))
+            .map(|p| json!({"type": "live", "patch": p}).to_string());
+        let mut full_event: Option<String> = None;
+        let mut dropped = Vec::new();
+        for (uid, c) in hub.clients.iter_mut() {
+            if !c.live_feed.on {
+                continue;
+            }
+            let event = if first || c.live_feed.needs_full(now) {
+                c.live_feed.full_at = Some(now);
+                Some(full_event.get_or_insert_with(|| json!({"type": "live", "full": list}).to_string()).clone())
+            } else {
+                patch_event.clone()
+            };
+            if let Some(e) = event {
+                if c.tx.try_send(e).is_err() {
+                    dropped.push(uid.clone());
+                }
+            }
+        }
+        hub.live_feed = Some(list);
+        for uid in dropped {
+            Self::drop_client(hub, &uid);
+        }
+    }
 }
 
 fn hex_lower(b: &[u8]) -> String {
@@ -990,8 +1151,35 @@ pub async fn answer(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Reads mm's status every [`ROOM_POLL`] while launchers are connected and passes the rooms to
-/// the hub. An unreachable mm changes nothing (the last rooms stay).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeedsBody {
+    /// Home's room list (`GET /v1/rooms`) as `rooms` events.
+    #[serde(default)]
+    pub rooms: Option<bool>,
+    /// Spectate's live games (`GET /v1/live?builds=1`) as `live` events.
+    #[serde(default)]
+    pub live: Option<bool>,
+}
+
+/// `POST /v1/social/feeds {rooms?, live?}` → 204: turns this launcher's feeds on or off (`crate::feeds`,
+/// `docs/social-protocol.md` §3.5); a field left out stays as it is. They last as long as the stream: a launcher asks
+/// again after each `welcome`. 409 `not_connected` without a stream; limited per account.
+pub async fn feeds(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<FeedsBody>,
+) -> ApiResult<StatusCode> {
+    let user = current_user(&state, &headers).await?;
+    state.social.set_feeds(&user.uid.to_string(), body.rooms, body.live, Instant::now()).map_err(|e| match e {
+        SocialError::TooFast(w) => {
+            ApiError::rate_limited(w).with_message("Too many feed changes. Try later.".to_string())
+        }
+        e => e.into(),
+    })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Reads the accounts that changed every [`common::db::ACCOUNT_POLL`] for
 /// [`SocialHub::accounts_changed`] (`pp-admin` bans and renames write only the database).
 pub async fn account_watcher(state: AppState) {
@@ -1024,6 +1212,9 @@ pub async fn account_watcher(state: AppState) {
     }
 }
 
+/// Reads mm's status every [`ROOM_POLL`] while launchers are connected and passes the rooms to
+/// the hub, and the feeds' lists to the launchers that asked for them (`crate::feeds`). An
+/// unreachable mm changes nothing (the last rooms stay).
 pub async fn room_watcher(state: AppState) {
     let mut failing = false;
     loop {
@@ -1036,6 +1227,15 @@ pub async fn room_watcher(state: AppState) {
                 failing = false;
                 state.social.update_rooms(&s.members, mods_rooms_by_uid(&s.mod_members, &s.mod_room_index));
                 state.social.update_queues(queue_states(&s.searching, &s.matched));
+                let (rooms, live) = state.social.feeds_wanted();
+                if rooms {
+                    if let Err(e) = crate::rooms::feed(&state).await {
+                        tracing::warn!("room list feed: {e}");
+                    }
+                }
+                if live {
+                    crate::live::feed(&state, s).await;
+                }
             }
             Err(e) => {
                 if !failing {
@@ -1571,6 +1771,127 @@ mod tests {
         assert_eq!(hub.online_count(), 1);
         next(&mut rb);
         assert_eq!(next(&mut rb), json!({"type": "offline", "uid": a.uid}));
+    }
+
+    fn obj(v: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+        v.as_object().unwrap().clone()
+    }
+
+    /// Reads the events waiting and applies the feed's `type` events to `copy`, as a launcher does; the other events
+    /// are skipped. Returns how many feed events came.
+    fn follow(
+        rx: &mut mpsc::Receiver<String>,
+        kind: &str,
+        copy: &mut serde_json::Map<String, serde_json::Value>,
+    ) -> usize {
+        let mut n = 0;
+        while let Ok(e) = rx.try_recv() {
+            let e: serde_json::Value = serde_json::from_str(&e).unwrap();
+            if e["type"] != kind {
+                continue;
+            }
+            n += 1;
+            if let Some(full) = e.get("full") {
+                *copy = full.as_object().unwrap().clone();
+            } else {
+                crate::feeds::apply(copy, e["patch"].as_object().unwrap());
+            }
+        }
+        n
+    }
+
+    #[test]
+    fn the_room_list_feed_sends_the_list_then_its_changes() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let (a, b) = (member(1), member(2));
+        let (_, mut ra) = hub.connect(a.clone(), now).unwrap();
+        let (_, mut rb) = hub.connect(b.clone(), now).unwrap();
+        assert_eq!(hub.feeds_wanted(), (false, false));
+        assert_eq!(hub.set_feeds(&member(3).uid, Some(true), None, now), Err(SocialError::NotConnected));
+        hub.set_feeds(&a.uid, Some(true), None, now).unwrap();
+        assert_eq!(hub.feeds_wanted(), (true, false));
+        let room = |code: &str, players: u32| json!({"code": code, "players": players});
+        let own = |uid: &str| {
+            if uid == a.uid {
+                obj(json!({"yourRoom": {"code": "AAAA"}}))
+            } else {
+                serde_json::Map::new()
+            }
+        };
+        let list1 = obj(json!({"online": 2, "rooms": [room("AAAA", 1)], "updatedAt": "1"}));
+        hub.send_rooms(list1.clone(), own, now);
+        let mut copy = serde_json::Map::new();
+        assert_eq!(follow(&mut ra, "rooms", &mut copy), 1);
+        assert_eq!(copy["rooms"], json!([room("AAAA", 1)]));
+        assert_eq!(copy["yourRoom"]["code"], "AAAA");
+        assert_eq!(follow(&mut rb, "rooms", &mut serde_json::Map::new()), 0, "B didn't ask");
+
+        // Nothing changed but the time: nothing goes out.
+        let t = now + Duration::from_secs(1);
+        hub.send_rooms(obj(json!({"online": 2, "rooms": [room("AAAA", 1)], "updatedAt": "2"})), own, t);
+        assert!(ra.try_recv().is_err());
+
+        // A change goes as a patch; A leaving its room clears `yourRoom`.
+        let list3 = obj(json!({"online": 3, "rooms": [room("BBBB", 2), room("AAAA", 2)], "updatedAt": "3"}));
+        hub.send_rooms(list3.clone(), |_| serde_json::Map::new(), t);
+        let e = next(&mut ra);
+        assert!(e.get("patch").is_some(), "{e}");
+        crate::feeds::apply(&mut copy, e["patch"].as_object().unwrap());
+        assert_eq!(copy["rooms"], list3["rooms"]);
+        assert_eq!(copy["online"], 3);
+        assert!(!copy.contains_key("yourRoom"));
+
+        // B asks now: the whole list at the next send, while A gets the change only.
+        hub.set_feeds(&b.uid, Some(true), Some(false), t).unwrap();
+        let list4 = obj(json!({"online": 3, "rooms": [room("BBBB", 2)], "updatedAt": "4"}));
+        hub.send_rooms(list4.clone(), |_| serde_json::Map::new(), t);
+        let mut copy_b = serde_json::Map::new();
+        assert_eq!(follow(&mut rb, "rooms", &mut copy_b), 1);
+        assert_eq!(copy_b["rooms"], list4["rooms"]);
+        assert_eq!(next(&mut ra)["patch"]["rooms"], json!({"remove": ["AAAA"]}));
+
+        // A minute on, the whole list again even without a change.
+        hub.send_rooms(list4.clone(), |_| serde_json::Map::new(), t + crate::feeds::FULL_EVERY);
+        assert_eq!(next(&mut ra)["full"]["updatedAt"], "4");
+
+        // Turned off: nothing more.
+        hub.set_feeds(&a.uid, Some(false), None, t).unwrap();
+        hub.send_rooms(list1, |_| serde_json::Map::new(), t);
+        assert!(ra.try_recv().is_err());
+    }
+
+    #[test]
+    fn the_live_feed_reaches_those_who_asked() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let (a, b) = (member(1), member(2));
+        let (_, mut ra) = hub.connect(a.clone(), now).unwrap();
+        let (_, mut rb) = hub.connect(b.clone(), now).unwrap();
+        hub.set_feeds(&a.uid, None, Some(true), now).unwrap();
+        assert_eq!(hub.feeds_wanted(), (false, true));
+        let g = |id: &str, n: u32| json!({"id": id, "game": {"number": n}});
+        hub.send_live(obj(json!({"games": [g("a", 1)]})), now);
+        let mut copy = serde_json::Map::new();
+        assert_eq!(follow(&mut ra, "live", &mut copy), 1);
+        hub.send_live(obj(json!({"games": [g("b", 1), g("a", 2)]})), now);
+        assert_eq!(follow(&mut ra, "live", &mut copy), 1);
+        assert_eq!(copy["games"], json!([g("b", 1), g("a", 2)]));
+        assert_eq!(follow(&mut rb, "live", &mut serde_json::Map::new()), 0);
+    }
+
+    #[test]
+    fn feed_changes_are_limited() {
+        let hub = SocialHub::new(true);
+        let now = Instant::now();
+        let a = member(1);
+        let (_, _ra) = hub.connect(a.clone(), now).unwrap();
+        let mut ok = 0;
+        while hub.set_feeds(&a.uid, Some(ok % 2 == 0), None, now).is_ok() {
+            ok += 1;
+            assert!(ok <= 30);
+        }
+        assert_eq!(ok, 30);
     }
 
     #[test]

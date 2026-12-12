@@ -193,6 +193,75 @@ async fn presence_dms_and_invites() {
     stack.shutdown().await;
 }
 
+/// Follows `rooms` events on `l` into `copy` (as a launcher applies them) until `done(copy)`.
+async fn follow_rooms(
+    l: &mut Launcher,
+    copy: &mut serde_json::Map<String, Value>,
+    done: impl Fn(&serde_json::Map<String, Value>) -> bool,
+) {
+    let deadline = Instant::now() + WAIT;
+    while !done(copy) {
+        assert!(Instant::now() < deadline, "the room list never got there: {copy:?}");
+        let ev = l.next_of("rooms").await;
+        if let Some(full) = ev.get("full") {
+            *copy = full.as_object().unwrap().clone();
+        } else {
+            accounts::feeds::apply(copy, ev["patch"].as_object().unwrap());
+        }
+    }
+}
+
+/// The room list feed (docs/social-protocol.md §3.5): asked for on the stream, the whole list, then its changes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_room_list_feed_follows_the_rooms() {
+    let stack = Stack::start(StackOptions { rate_limits: true, ..Default::default() }).await.unwrap();
+    let (sa, alice) = stack.create_player("alice@example.test", "alice", "alic").await;
+    let (sb, bob) = stack.create_player("bob@example.test", "bob", "bo").await;
+    let (st, body) = stack.post("/v1/social/feeds", Some(&sa), json!({"rooms": true})).await;
+    assert_eq!((st, body["error"]["code"].as_str()), (409, Some("not_connected")));
+    let mut a = connect(&stack, &sa, &alice).await;
+    assert_eq!(a.next().await["type"], "welcome");
+    let (st, body) = stack.post("/v1/social/feeds", Some(&sa), json!({"rooms": true})).await;
+    assert_eq!(st, 204, "{body}");
+    let full = a.next_of("rooms").await;
+    let mut copy = full["full"].as_object().expect("the whole list first").clone();
+    assert_eq!(copy["rooms"], json!([]));
+    assert!(copy.contains_key("updatedAt"));
+    assert!(!copy.contains_key("members") && !copy.contains_key("live"), "{copy:?}");
+    assert_eq!(copy["liveGames"], 0);
+
+    // Bob opens a public room: it comes as a change.
+    let (mut bob_game, _) = OnlineClient::connect(stack.mm_addr, &creds(&bob), "0.1.0").expect("connect");
+    bob_game.send(&RoomRequest::Create { public: true, ruleset: None, remembered: false });
+    let state = bob_game.wait_for(WAIT, |m| m["type"] == "room-state").expect("room-state");
+    let code = state["code"].as_str().unwrap().to_string();
+    follow_rooms(&mut a, &mut copy, |c| c["rooms"].as_array().is_some_and(|r| r.len() == 1)).await;
+    assert_eq!(copy["rooms"][0]["code"], code.as_str());
+    assert!(copy.get("yourRoom").is_none());
+
+    // Alice opens a private one: her own room, listed nowhere.
+    let (mut alice_game, _) = OnlineClient::connect(stack.mm_addr, &creds(&alice), "0.1.0").expect("connect");
+    alice_game.send(&RoomRequest::Create { public: false, ruleset: None, remembered: false });
+    let mine = alice_game.wait_for(WAIT, |m| m["type"] == "room-state").expect("room-state");
+    let mine = mine["code"].as_str().unwrap().to_string();
+    follow_rooms(&mut a, &mut copy, |c| c.get("yourRoom").is_some()).await;
+    assert_eq!(copy["yourRoom"]["code"], mine.as_str());
+    assert_eq!(copy["rooms"].as_array().unwrap().len(), 1);
+
+    // Bob's room closes and alice leaves hers.
+    bob_game.send(&RoomRequest::Leave);
+    alice_game.send(&RoomRequest::Leave);
+    follow_rooms(&mut a, &mut copy, |c| c["rooms"] == json!([]) && c.get("yourRoom").is_none()).await;
+
+    // The room list answers without the live games (they were sent with it, unread, until 2026-12-12).
+    let (st, list) = stack.get("/v1/rooms", Some(&sb)).await;
+    assert_eq!(st, 200);
+    assert!(list.get("live").is_none(), "{list}");
+
+    drop((bob_game, alice_game));
+    stack.shutdown().await;
+}
+
 /// The launcher's queue box (docs/social-protocol.md `queue`): the player's own search, then their
 /// match with its opponent, game and score, from mm's status through accounts.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

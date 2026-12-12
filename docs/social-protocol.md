@@ -46,6 +46,8 @@ The answer is server-sent events: one JSON object per `data:` line, a `: ping` c
 | `friends` | `change`: `request` (`player` asked the receiver to be friends), `accepted` (`player` accepted the receiver's request) or `changed` (a friend or a request is gone); read `GET /v1/friends` again (§7) |
 | `chat` | `line`: a global chat line (§9), to everyone, its author too |
 | `chat-delete` | `id`: a global chat line is gone (an admin deleted it, or the name filter flagged it late) |
+| `rooms` | `full` or `patch`: the room list feed (§3.5), only after the launcher asked for it |
+| `live` | `full` or `patch`: the live games feed (§3.5), only after the launcher asked for it |
 
 A member is `{uid, displayName, connectCode, idKey, kx, kxSig}`. A room is `{code, players, openSlots, mode, status, joinable}` (`status` `waiting`, `starting` or `in-game`; `joinable`: an open slot is empty). An Other Games room is `{code, game, players, open, joinable}` (`game`: the host's name for the room's game; `open`: its open seats).
 
@@ -57,6 +59,19 @@ A queue is one of:
 - `{"state": "playing", "mode", "opponents", "game", "wins", "liveId"?}`: the player is in a Direct, Unranked, Ranked or 2v2 match (`mode` `direct`, `unranked`, `ranked` or `twos`), from the pairing until a player of it searches again, goes to a room or their game leaves the online CSS (the match's chat group has under two players), or its stream saw the set end (a Ranked set won, a disconnect). `opponents`: the other side; in 2v2 the other team of the latest game streamed, before one those not queued with the player (a pair stays on one team), or all three others when all four searched alone. `game`: the latest game number streamed (1 before one); `wins`: games won in the set so far, the player's side first (`[0, 0]` for a set that isn't streamed). `liveId`: its `GET /v1/live` id, when it is listed there.
 
 A player in a queue is `{uid, displayName, connectCode}` with `country` and `main` as the player's own launcher lists them (none while it is offline). Only players whose games are online with a chat key are in a match's chat group, so a match shows only once both players' games run a current build. mm's snapshot carries the searches (`searching`: uid, mode, since, partner, game (`pplus` for Project+), held (for a launcher search's partner)) and the matches (`matched`: mode, players with their wins, team and pair, game, liveId) as internal lists, like `members`: accounts sends each launcher its own player's and never serves them.
+
+### 3.5 Feeds: the room list and the live games
+
+Built 2026-12-12, the evening prod's API went down for 50 minutes (accounts ran out of open files at ~480 online). Before then every launcher read `GET /v1/rooms` every 4 s and Spectate read `GET /v1/live` every 3 s, and the sidebar's Spectate count read it every 20 s. Both lists grow with the players online, so the traffic grew with their square: at ~540 online, `/v1/rooms` averaged 129 KB and `/v1/live` 138 KB, about 20 GB an hour. (`/v1/rooms` carried the live games too, unread; it no longer does, and accounts gzips JSON answers of 1 KB or more.)
+
+A launcher asks with `POST /v1/social/feeds {rooms?, live?}` (§4) after each `welcome`: the feeds last as long as the stream. accounts reads mm's snapshot every second while launchers are connected (as for `room`) and sends each launcher with a feed on:
+
+- `{"type": "rooms" | "live", "full": {...}}`: the whole list, when the feed was turned on and then every 60 s, whatever changed, so a copy that went wrong is right again within a minute.
+- `{"type": ..., "patch": {...}}`: what changed since the last event, only when something did. Each top-level field that changed holds its new value, `null` when gone. A keyed list (`rooms` and `modRooms` by `code`, `games` by `id`) holds `{"remove": [keys], "update": [items], "insert": [{"at", "item"}], "order": [keys]}` (each only when not empty), or `{"all": [...]}` for the whole list: drop `remove`, replace each `update` item in place by its key, then either put every item in `order`'s order (it lists them all, inserted ones too; it comes only when kept items moved among themselves) or insert each `insert` item at its index `at` of the new list, lowest first. `updatedAt` comes only with `full`.
+
+The `rooms` list is `GET /v1/rooms`' answer with `liveGames` (the count of `GET /v1/live?builds=1`'s games, for the sidebar) and, as each launcher's own part, `friendRooms` (the friends-only rooms it may see, which go before `rooms`) and `yourRoom`. The `live` list is `GET /v1/live?builds=1`'s answer, `{games}`.
+
+The launcher (`launcher/src/social/feeds.ts`, `renderer/lib/social/feeds.ts`) keeps the room list feed on while its stream is, and the live games feed on while Spectate or the Friends tab is shown and the launcher isn't quiet beside a game. Its lists go to the renderer at most every 2 s, into the queries that polled them, which stop polling while their feed comes. Without a stream (online play not set up), before the first `full`, or from an older server (404), the lists are polled as before. An older launcher never asks and gets no feed events.
 
 ## 4. Requests
 
@@ -72,6 +87,7 @@ All session auth, JSON bodies.
 | `DELETE /v1/admin/chat/{id}` | 204 | 403 `not_admin`, 404 `not_found` |
 | `POST /v1/social/chat/{id}/report {reason?}` | 204 | 404 `not_found` (not kept, or only its author saw it), 400 `invalid` (one's own line), 429 over 5 reports an hour |
 | `POST /v1/social/dm/report {from, reason?, messages}` | 204 | 400 `invalid` (oneself, a bad uid, a malformed message list), 429 over 5 reports an hour |
+| `POST /v1/social/feeds {rooms?, live?}` | 204 | 409 `not_connected`, 429 over 30 changes a minute or 300 an hour (§3.5) |
 
 An invite from a player in a room is to that room (`kind: room`); from a player in an Other Games room, to that room (`kind: mods`, 2026-12-04, bug report #470; `room_full` and `already_in_room` as for a room); from a player in neither, to a **Direct 1v1** (`kind: direct`). The envelope says "Invite to <the room's game>" then.
 

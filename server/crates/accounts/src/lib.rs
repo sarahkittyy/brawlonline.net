@@ -10,6 +10,7 @@ pub mod changelog;
 pub mod config;
 pub mod cursor;
 pub mod error;
+pub mod feeds;
 pub mod friends;
 pub mod global_chat;
 pub mod history;
@@ -311,6 +312,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/v1/me/ruleset", get(rulesets::remembered).put(rulesets::set_remembered))
         .route("/v1/social/stream", get(social::stream))
+        .route("/v1/social/feeds", post(social::feeds))
         .route("/v1/social/dm", post(social::dm))
         .route("/v1/social/dm/report", post(social::report_dm))
         .route("/v1/social/chat", get(global_chat::history).post(global_chat::send))
@@ -337,8 +339,35 @@ pub fn router(state: AppState) -> Router {
         .merge(room_saves)
         .merge(blog_posts)
         .merge(blog_media)
+        .layer(json_gzip())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+/// The test [`json_gzip`] compresses by: a response's content type.
+type ResponseTest =
+    fn(axum::http::StatusCode, axum::http::Version, &axum::http::HeaderMap, &axum::http::Extensions) -> bool;
+
+/// Gzips JSON answers of 1 KB or more for clients that accept it (launchers' fetch and browsers do): the room list and
+/// the live games shrink about 5x. Nothing else: not the event streams, which go out as they come, nor zips, images and
+/// videos, which are packed already.
+fn json_gzip() -> tower_http::compression::CompressionLayer<
+    tower_http::compression::predicate::And<tower_http::compression::predicate::SizeAbove, ResponseTest>,
+> {
+    use tower_http::compression::predicate::{Predicate, SizeAbove};
+    fn is_json(
+        _: axum::http::StatusCode,
+        _: axum::http::Version,
+        h: &axum::http::HeaderMap,
+        _: &axum::http::Extensions,
+    ) -> bool {
+        h.get(axum::http::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|t| t.starts_with("application/json"))
+    }
+    tower_http::compression::CompressionLayer::new()
+        .gzip(true)
+        .compress_when(SizeAbove::new(1024).and(is_json as ResponseTest))
 }
 
 pub async fn connect_db(url: &str) -> anyhow::Result<PgPool> {

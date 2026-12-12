@@ -506,11 +506,24 @@ pub async fn list(
             .with_message(format!("Too many requests. Try again in {} s.", wait.as_secs().max(1)))
     })?;
     let status = state.mm_status.get().await.map_err(mm_unavailable)?;
+    Ok(Json(json!({ "games": games(&state, status, q.builds).await })))
+}
+
+/// The live games feed (`crate::feeds`): `GET /v1/live?builds=1`'s answer, with mm's snapshot `status`.
+pub async fn feed(state: &AppState, status: common::rooms::MmStatus) {
+    let list = json!({ "games": games(state, status, Some(1)).await });
+    if let serde_json::Value::Object(list) = list {
+        state.social.send_live(list, std::time::Instant::now());
+    }
+}
+
+/// The live games of `status`, newest first, each with its spectator count and its players' ranks and flags.
+async fn games(state: &AppState, status: common::rooms::MmStatus, builds: Option<u8>) -> Vec<LiveEntry> {
     let counts = state.live.counts();
     let mut games: Vec<LiveEntry> = status
         .live
         .into_iter()
-        .filter(|e| watchable(e, q.builds))
+        .filter(|e| watchable(e, builds))
         .map(|mut e| {
             e.spectators = Some(counts.get(&e.id).copied().unwrap_or(0) as u32);
             e
@@ -527,7 +540,7 @@ pub async fn list(
         Ok(flags) => fill_flags(&mut games, &flags),
         Err(e) => tracing::warn!("reading the live players' flags failed: {e}"),
     }
-    Ok(Json(json!({ "games": games })))
+    games
 }
 
 /// A placed player's Ranked rating and rank.
@@ -625,7 +638,7 @@ pub struct ListQuery {
 }
 
 /// Whether a launcher may watch this game: Project+'s, or a mod's when it plays builds ([`ListQuery::builds`]).
-fn watchable(e: &LiveEntry, builds: Option<u8>) -> bool {
+pub fn watchable(e: &LiveEntry, builds: Option<u8>) -> bool {
     e.build.as_deref().is_none_or(str::is_empty) || builds == Some(1)
 }
 

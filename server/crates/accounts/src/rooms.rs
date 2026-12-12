@@ -6,13 +6,14 @@
 //! at most one request a second. Launchers only ever talk to accounts (nginx proxies `/v1/` there
 //! already), and mm's listener stays on loopback.
 
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use common::badges::{NameBadge, Place};
-use common::rooms::{clean_room_name, MmStatus, RoomKind, YourRoom};
+use common::rooms::{clean_room_name, MmStatus, PublicRoom, QueueEta, RoomKind, YourRoom};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
@@ -179,20 +180,8 @@ pub async fn rooms(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
                         .cloned(),
                 );
             }
-            rooms.extend(s.rooms);
-            Ok(Json(MmStatus {
-                rooms,
-                members: Vec::new(),
-                mod_room_index: Vec::new(),
-                mod_members: Vec::new(),
-                friend_rooms: Vec::new(),
-                searching: Vec::new(),
-                matched: Vec::new(),
-                ranked_band: None,
-                your_room,
-                queue_eta: state.queue_eta.now(chrono::Utc::now()),
-                ..s
-            }))
+            rooms.extend(s.rooms.iter().cloned());
+            Ok(Json(public_view(s, rooms, your_room, state.queue_eta.now(chrono::Utc::now()))))
         }
         Err(e) => {
             tracing::warn!("mm status unavailable: {e}");
@@ -203,6 +192,79 @@ pub async fn rooms(State(state): State<AppState>, headers: HeaderMap) -> ApiResu
             ))
         }
     }
+}
+
+/// What a launcher gets of mm's snapshot `s`: its own `rooms` and `your_room`, none of the internal lists. The live
+/// games go to `GET /v1/live` only: until 2026-12-12 they went out here too (unread), about 120 KB a response.
+fn public_view(
+    s: MmStatus,
+    rooms: Vec<PublicRoom>,
+    your_room: Option<YourRoom>,
+    queue_eta: Option<QueueEta>,
+) -> MmStatus {
+    MmStatus {
+        rooms,
+        members: Vec::new(),
+        mod_room_index: Vec::new(),
+        mod_members: Vec::new(),
+        friend_rooms: Vec::new(),
+        searching: Vec::new(),
+        matched: Vec::new(),
+        live: Vec::new(),
+        ranked_band: None,
+        your_room,
+        queue_eta,
+        ..s
+    }
+}
+
+/// The room list feed (`crate::feeds`), with mm's latest snapshot: `GET /v1/rooms`' answer as everyone gets it plus
+/// `liveGames` (the live games' count, Spectate's sidebar badge), and as each launcher's own part `friendRooms` (the
+/// friends-only rooms it may see, which go before `rooms`) and `yourRoom`.
+pub async fn feed(state: &AppState) -> anyhow::Result<()> {
+    let s = state.mm_status.get_with_flags(&state.pool).await?;
+    // A friends-only room is seen by its players and their friends (friendships go both ways).
+    let mut friend_rooms: Vec<(serde_json::Value, HashSet<String>)> = Vec::new();
+    for r in &s.friend_rooms {
+        let mut seen_by: HashSet<String> = r.uids.iter().cloned().collect();
+        for u in r.uids.iter().filter_map(|u| uuid::Uuid::parse_str(u).ok()) {
+            seen_by.extend(state.friend_cache.get(&state.pool, u).await?.iter().map(|f| f.to_string()));
+        }
+        friend_rooms.push((serde_json::to_value(r)?, seen_by));
+    }
+    let mut yours: HashMap<String, YourRoom> = HashMap::new();
+    for m in &s.mod_members {
+        yours.insert(
+            m.uid.clone(),
+            YourRoom { kind: RoomKind::Mods, code: m.code.clone(), host: m.host, name: m.name.clone() },
+        );
+    }
+    // A P+ room or 2v2 party first, as `your_room`.
+    for m in &s.members {
+        let kind = if m.twos { RoomKind::Twos } else { RoomKind::Pplus };
+        yours.insert(m.uid.clone(), YourRoom { kind, code: m.code.clone(), host: m.host, name: m.name.clone() });
+    }
+    let live_games = s.live.iter().filter(|e| crate::live::watchable(e, Some(1))).count();
+    let rooms = s.rooms.clone();
+    let view = public_view(s, rooms, None, state.queue_eta.now(chrono::Utc::now()));
+    let serde_json::Value::Object(mut shared) = serde_json::to_value(&view)? else {
+        anyhow::bail!("the room list is not an object");
+    };
+    shared.insert("liveGames".into(), live_games.into());
+    let own = |uid: &str| {
+        let mut m = serde_json::Map::new();
+        let mine: Vec<serde_json::Value> =
+            friend_rooms.iter().filter(|(_, seen_by)| seen_by.contains(uid)).map(|(r, _)| r.clone()).collect();
+        if !mine.is_empty() {
+            m.insert("friendRooms".into(), mine.into());
+        }
+        if let Some(y) = yours.get(uid) {
+            m.insert("yourRoom".into(), serde_json::to_value(y).unwrap_or_default());
+        }
+        m
+    };
+    state.social.send_rooms(shared, own, std::time::Instant::now());
+    Ok(())
 }
 
 /// `GET /v1/mod-rooms/{code}`: the Brawl Mods room with this exact code, private ones too
