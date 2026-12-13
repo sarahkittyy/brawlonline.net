@@ -13,6 +13,7 @@ import {
   netplayGeckoConfigOf,
   OFFLINE_CODESET,
   prepareEmissaryLaunch,
+  readNetplayCodeset,
 } from "./launch";
 
 let root: string;
@@ -51,6 +52,26 @@ describe("bootFileGameConfig", () => {
 
   it("is null for a file without one", () => {
     expect(bootFileGameConfig(bootBytes("sd:/%s/%s gc.txt NETPLAY.gct codeliststart"))).toBeNull();
+  });
+});
+
+describe("readNetplayCodeset", () => {
+  it("reads the codeset from the first folder up that has it (Combo Mode's are one above its files)", async () => {
+    const image = await card("combo.raw", {
+      "/ComboMode+/NETPLAY.GCT": "combo codes",
+      "/ComboMode+/rsbe/pf/x.pac": "file",
+      "/Project+/NETPLAY.GCT": "p+ codes",
+      "/Project+/RSBE01.GCT": "p+ offline",
+    });
+    const fat = await FatImage.open(image);
+    try {
+      expect((await readNetplayCodeset(fat, "ComboMode+/rsbe")).toString("latin1")).toBe("combo codes");
+      expect((await readNetplayCodeset(fat, "Project+")).toString("latin1")).toBe("p+ codes");
+      expect((await readNetplayCodeset(fat, "Project+", OFFLINE_CODESET)).toString("latin1")).toBe("p+ offline");
+      await expect(readNetplayCodeset(fat, "ComboMode+/rsbe", OFFLINE_CODESET)).rejects.toThrow();
+    } finally {
+      await fat.close();
+    }
   });
 });
 

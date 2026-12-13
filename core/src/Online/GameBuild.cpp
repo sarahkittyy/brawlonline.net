@@ -3,6 +3,7 @@
 
 #include "BrawlOnline/Online/GameBuild.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -55,6 +56,19 @@ std::string Sha256Hex(const unsigned char* data, size_t size)
   return out;
 }
 
+std::vector<std::string> CodeFolders(std::string_view folder)
+{
+  std::vector<std::string> out;
+  std::string at(folder);
+  while (!at.empty())
+  {
+    out.push_back(at);
+    const size_t slash = at.rfind('/');
+    at = slash == std::string::npos ? std::string() : at.substr(0, slash);
+  }
+  return out;
+}
+
 std::string MakeKey(std::string_view folder, std::string_view boot_sha256,
                     const std::array<std::string, 4>& codeset_sha256)
 {
@@ -99,12 +113,20 @@ void Resolve(std::string_view game_path, const std::string& card_image)
     }
     // Shared: the emulated SD slot has the image open (as SpecialAssets).
     File::IOFile image(card_image, "rb", File::SharedAccess::ReadWrite);
-    for (size_t i = 0; image.IsOpen() && i < CODESETS.size(); ++i)
+    // The codesets are in the folder, or for a build whose files are in a folder of its code
+    // folder (Combo Mode: files "/ComboMode+/rsbe/", codes "/ComboMode+/") in the nearest folder
+    // above it that has any (CodeFolders).
+    for (const std::string& codes : CodeFolders(folder))
     {
-      const auto bytes = Machine::SDCard::ReadCardFile(
-          image, image.GetSize(), fmt::format("{}/{}", folder, CODESETS[i]), MAX_CODESET);
-      if (bytes)
-        codesets[i] = Sha256Hex(bytes->data(), bytes->size());
+      for (size_t i = 0; image.IsOpen() && i < CODESETS.size(); ++i)
+      {
+        const auto bytes = Machine::SDCard::ReadCardFile(
+            image, image.GetSize(), fmt::format("{}/{}", codes, CODESETS[i]), MAX_CODESET);
+        if (bytes)
+          codesets[i] = Sha256Hex(bytes->data(), bytes->size());
+      }
+      if (std::any_of(codesets.begin(), codesets.end(), [](const auto& s) { return !s.empty(); }))
+        break;
     }
   }
   const std::string key = MakeKey(folder, boot_sha, codesets);

@@ -17,6 +17,7 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "BrawlOnline/CommonTypes.h"
 
@@ -90,6 +91,12 @@ BannedKinds GetBannedKinds(u32* serial);
 // is not there), all lowercase hex. Empty for an empty folder.
 std::string MakeKey(std::string_view folder, std::string_view boot_sha256,
                     const std::array<std::string, 4>& codeset_sha256);
+// Where a build's codesets may be, first to last (pure): its folder, then each folder above it
+// ("ComboMode+/rsbe", "ComboMode+"). The key takes the first that has any of CODESETS: P+ and the
+// mods before Combo Mode keep their codes in the folder their files load from; Combo Mode loads its
+// files from "/ComboMode+/rsbe/" and its codes from "/ComboMode+/". The launcher
+// (mods/plus_family.ts codeFolder) and tools/gamecode/game_key.py follow the same rule.
+std::vector<std::string> CodeFolders(std::string_view folder);
 // SHA-256 as lowercase hex.
 std::string Sha256Hex(const unsigned char* data, size_t size);
 }  // namespace Online::GameBuild

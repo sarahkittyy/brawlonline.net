@@ -102,6 +102,32 @@ export const CODESETS = ["NETPLAY.GCT", "NETBOOST.GCT", "RSBE01.GCT", "BOOST.GCT
 const sha256 = (data: Buffer | string) => crypto.createHash("sha256").update(data).digest("hex");
 
 /**
+ * Where a build's codesets may be, first to last: its folder, then each folder above it ("ComboMode+/rsbe",
+ * "ComboMode+"). The key takes the first that has any (core GameBuild.h CodeFolders): Combo Mode loads its files from
+ * "/ComboMode+/rsbe/" and its codes from "/ComboMode+/"; every other build keeps both in one folder.
+ */
+export function codeFolders(folder: string): string[] {
+  const parts = folder.split("/");
+  return parts.map((_, i) => parts.slice(0, parts.length - i).join("/"));
+}
+
+/** The sha256 of each codeset (null: not there) of the first of `codeFolders(folder)` that has any. */
+async function readCodesets(fat: FatImage, folder: string): Promise<(string | null)[]> {
+  let codesets: (string | null)[] = CODESETS.map(() => null);
+  for (const codes of codeFolders(folder)) {
+    codesets = [];
+    for (const name of CODESETS) {
+      const entry = await fat.stat(`/${codes}/${name}`);
+      codesets.push(entry && !entry.isDirectory ? sha256(await fat.readFile(`/${codes}/${name}`)) : null);
+    }
+    if (codesets.some((c) => c !== null)) {
+      break;
+    }
+  }
+  return codesets;
+}
+
+/**
  * The key of a build: `<folder>:<32 hex digits>`, the digits from the SHA-256 of "boot=<sha256>\n"
  * and "<NAME>=<sha256>\n" per codeset ("-" for a file that is not there). Empty for no folder.
  */
@@ -123,12 +149,7 @@ export async function cardKey(sdPath: string, folder: string, bootFile: string):
   try {
     const bootSha = sha256(await fs.promises.readFile(bootFile));
     fat = await FatImage.open(sdPath);
-    const codesets: (string | null)[] = [];
-    for (const name of CODESETS) {
-      const entry = await fat.stat(`/${folder}/${name}`);
-      codesets.push(entry && !entry.isDirectory ? sha256(await fat.readFile(`/${folder}/${name}`)) : null);
-    }
-    return gameKey(folder, bootSha, codesets);
+    return gameKey(folder, bootSha, await readCodesets(fat, folder));
   } catch {
     return null;
   } finally {
@@ -178,12 +199,7 @@ export async function identifyPlusFamilyCard(
       if (!bootSha.has(bootFile)) {
         bootSha.set(bootFile, sha256(await fs.promises.readFile(bootFile)));
       }
-      const codesets: (string | null)[] = [];
-      for (const name of CODESETS) {
-        const entry = await fat.stat(`/${build.folder}/${name}`);
-        codesets.push(entry && !entry.isDirectory ? sha256(await fat.readFile(`/${build.folder}/${name}`)) : null);
-      }
-      const key = gameKey(build.folder, bootSha.get(bootFile)!, codesets);
+      const key = gameKey(build.folder, bootSha.get(bootFile)!, await readCodesets(fat, build.folder));
       if (build.codes.some((code) => key === `${build.folder}:${code}`)) {
         return { build, key, bootFile };
       }

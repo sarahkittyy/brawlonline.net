@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """The key of a game build, as the online core sends it to mm (core/include/BrawlOnline/Online/GameBuild.h MakeKey;
 docs/design/pplus-mods.md §2): "<folder>:<32 hex digits>" from the SHA-256 of the booted file and
-of the four codesets in the build's folder on the SD card.
+of the four codesets in the build's folder on the SD card (or, for a build whose files load from a folder
+inside its code folder, the nearest folder above it with any: Combo Mode's files are in "ComboMode+/rsbe",
+its codes in "ComboMode+"; GameBuild.h CodeFolders).
 
     python tools/gamecode/game_key.py CARD.raw FOLDER BOOT_FILE      # one key
     python tools/gamecode/game_key.py CARD.raw FOLDER BOOT... --json # with the parts
 
-FOLDER is the build's folder on the card ("Project+", "Cobalt", "P+Ex"); BOOT_FILE the file
+FOLDER is the build's folder on the card, the File Patch Code's path ("Project+", "Cobalt", "P+Ex",
+"ComboMode+/rsbe"); BOOT_FILE the file
 Dolphin boots (the launcher .dol). The keys of the builds mm lets play are in
 server/config/games.json.
 """
@@ -32,14 +35,24 @@ def make_key(folder: str, boot_sha256: str, codeset_sha256: list[str]) -> str:
     return f"{folder}:{hashlib.sha256(text.encode()).hexdigest()[:32]}"
 
 
+def code_folders(folder: str) -> list[str]:
+    """Where a build's codesets may be, first to last: its folder, then each folder above it."""
+    parts = folder.split("/")
+    return ["/".join(parts[:n]) for n in range(len(parts), 0, -1)]
+
+
 def card_codesets(image: Path, folder: str) -> list[str]:
+    """The codesets of the first of code_folders(folder) that has any."""
     fs = fat32.open_image(image)
-    out = []
-    for name in CODESETS:
-        try:
-            out.append(hashlib.sha256(fs.read_file(f"/{folder}/{name}")).hexdigest())
-        except (FileNotFoundError, fat32.FatError):
-            out.append("")
+    out = [""] * len(CODESETS)
+    for codes in code_folders(folder):
+        for i, name in enumerate(CODESETS):
+            try:
+                out[i] = hashlib.sha256(fs.read_file(f"/{codes}/{name}")).hexdigest()
+            except (FileNotFoundError, fat32.FatError):
+                out[i] = ""
+        if any(out):
+            break
     return out
 
 

@@ -32,15 +32,22 @@ from ppharness import paths  # noqa: E402
 
 
 def build_folders(image: Path) -> list[str]:
-    """The folders on the card that hold a build: a codeset and a pf folder."""
+    """The folders on the card that hold a build: a codeset and a pf folder, or a codeset and a folder of
+    it with the pf folder (Combo Mode: codes in /ComboMode+, files in /ComboMode+/rsbe: "ComboMode+/rsbe")."""
     fs = fat32.open_image(image)
     out = []
     for e in fs.list_dir(fs.lookup("/").first_cluster):
-        if not e.is_dir:
+        if not e.is_dir or e.name in (".", ".."):
             continue
         has_codes = any(fs.lookup(f"/{e.name}/{n}") for n in game_key.CODESETS)
-        if has_codes and fs.lookup(f"/{e.name}/pf"):
+        if not has_codes:
+            continue
+        if fs.lookup(f"/{e.name}/pf"):
             out.append(e.name)
+            continue
+        for sub in fs.list_dir(e.first_cluster):
+            if sub.is_dir and sub.name not in (".", "..") and fs.lookup(f"/{e.name}/{sub.name}/pf"):
+                out.append(f"{e.name}/{sub.name}")
     return out
 
 

@@ -210,14 +210,24 @@ class RecompInstance(DolphinInstance):
         codes.mkdir(exist_ok=True)
         with open(card, "rb") as f:
             fat = Fat32(f)
-            try:
-                gct = fat.read_file(f"/{folder}/{gct_name}")
-            except FileNotFoundError:
+            # The folder's codeset, or the first folder above it with one (emissary/launch.ts
+            # readNetplayCodeset: Combo Mode's files are in ComboMode+/rsbe, its codes in ComboMode+).
+            parts = folder.split("/")
+            code_folders = ["/".join(parts[:len(parts) - i]) for i in range(len(parts))]
+            gct = None
+            for codes_at in code_folders:
+                try:
+                    gct = fat.read_file(f"/{codes_at}/{gct_name}")
+                    break
+                except FileNotFoundError:
+                    pass
+            if gct is None:
                 return
             gc = None
             # The loader settings as the launcher finds them (emissary/launch.ts netplayGeckoConfigOf): the
-            # folder's gc.txt, the card's /gameconfig.txt, then the boot file's own (vBrawl V4's card has none).
-            for name in (f"/{folder}/gc.txt", "/gameconfig.txt"):
+            # folder's gc.txt (or a folder's above it), the card's /gameconfig.txt, then the boot file's own
+            # (vBrawl V4's and Combo Mode's cards have none).
+            for name in [f"/{c}/gc.txt" for c in code_folders] + ["/gameconfig.txt"]:
                 try:
                     gc = fat.read_file(name)
                     break

@@ -7,7 +7,8 @@
 // - P+'s netplay codeset from that card (`/Project+/NETPLAY.GCT` + `gc.txt`) as
 //   `UserData/Codes/RSBE01.gct`: the recomp installs codes itself, there is no launcher DOL. A mod
 //   of P+ played online (mods/plus_family.ts) has its own card, and its codeset is its folder's
-//   (`/Cobalt/NETPLAY.GCT`, the one P+'s Netplay Launcher loads for it in Dolphin);
+//   (`/Cobalt/NETPLAY.GCT`, the one P+'s Netplay Launcher loads for it in Dolphin), or the first
+//   folder above it that has one (Combo Mode: files in `ComboMode+/rsbe`, codes in `ComboMode+`);
 // - Project Punch (project_punch/project_punch.ts) is P+ offline on a card of its own: the Offline
 //   Launcher's codeset (`/Project+/RSBE01.GCT`), the card written to as Dolphin writes it (its
 //   settings), and each picture shown at the game's XFB copy (BRAWL_EARLY_PRESENT=0): its training
@@ -43,6 +44,7 @@ import path from "path";
 import { removeTree } from "utils/remove_tree";
 
 import { brawlSaveDir, isUsableBrawlSave, listBrawlSaveFiles } from "../install/brawl_save";
+import { codeFolders } from "../mods/plus_family";
 
 /** The card folder whose netplay codeset the recomp installs: P+'s, or a mod's own. */
 export const PPLUS_FOLDER = "Project+";
@@ -74,7 +76,7 @@ export function bootFileGameConfig(boot: Buffer): Buffer | null {
  * (0x800022A8, 3.4 KB) where a mod's do not fit, and start the game without them.
  */
 export async function netplayGeckoConfigOf(card: FatImage, folder: string, bootFile?: string): Promise<Buffer> {
-  for (const file of [netplayGeckoConfig(folder), CARD_GAME_CONFIG]) {
+  for (const file of [...codeFolders(folder).map(netplayGeckoConfig), CARD_GAME_CONFIG]) {
     if (await card.exists(file)) {
       return card.readFile(file);
     }
@@ -88,6 +90,19 @@ export async function netplayGeckoConfigOf(card: FatImage, folder: string, bootF
     `${folder}'s codes can't be loaded in EmissaryRecomp: the card has no ${netplayGeckoConfig(folder)} ` +
       `or ${CARD_GAME_CONFIG}${bootFile ? `, and ${path.basename(bootFile)} names no code list` : ""}.`,
   );
+}
+
+/**
+ * The folder's codeset as the game's launcher loads it: from the first of `codeFolders(folder)`
+ * that has it (Combo Mode's files are in `ComboMode+/rsbe`, its codesets one folder up).
+ */
+export async function readNetplayCodeset(card: FatImage, folder: string, codeset = NETPLAY_CODESET): Promise<Buffer> {
+  for (const codes of codeFolders(folder)) {
+    if (await card.exists(netplayCodeset(codes, codeset))) {
+      return card.readFile(netplayCodeset(codes, codeset));
+    }
+  }
+  return card.readFile(netplayCodeset(folder, codeset));
 }
 
 export type EmissaryLaunchInput = {
@@ -366,7 +381,7 @@ export async function prepareEmissaryLaunch(
     const folder = input.folder ?? PPLUS_FOLDER;
     await fs.promises.writeFile(
       path.join(userData, "Codes", "RSBE01.gct"),
-      await card.readFile(netplayCodeset(folder, input.codeset)),
+      await readNetplayCodeset(card, folder, input.codeset),
     );
     await fs.promises.writeFile(
       path.join(userData, "Codes", "gc.txt"),

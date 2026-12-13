@@ -53,3 +53,13 @@ TEST(GameBuild, TheKeyOfABuild)
   EXPECT_EQ(MakeKey("Cobalt", "", {}), MakeKey("Cobalt", "", {"", "", "", ""}));
   EXPECT_EQ(MakeKey("Cobalt", "", {}).size(), std::string("Cobalt:").size() + 32);
 }
+
+TEST(GameBuild, WhereTheCodesetsAre)
+{
+  // The folder itself first, then each folder above it: Combo Mode loads its files from
+  // "/ComboMode+/rsbe/" and its codes from "/ComboMode+/" (game_key.py code_folders).
+  EXPECT_EQ(CodeFolders("Project+"), (std::vector<std::string>{"Project+"}));
+  EXPECT_EQ(CodeFolders("ComboMode+/rsbe"), (std::vector<std::string>{"ComboMode+/rsbe", "ComboMode+"}));
+  EXPECT_EQ(CodeFolders("a/b/c"), (std::vector<std::string>{"a/b/c", "a/b", "a"}));
+  EXPECT_TRUE(CodeFolders("").empty());
+}

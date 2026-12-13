@@ -2,6 +2,8 @@
 
 import { FatImage } from "@brawl_assets/fat32";
 
+import { codeFolders } from "./plus_family";
+
 /**
  * A mod's Code Menu is a file the game loads to 0x804E0000: `pf/menu3/data.cmnu` when it boots
  * offline, `pf/menu3/dnet.cmnu` when it boots for netplay (P+'s Netplay Launcher and `NETPLAY.GCT`),
@@ -162,8 +164,16 @@ export async function netplayMenuFix(image: string, folder: string, log?: (m: st
     fat = await FatImage.open(image);
     const dataPath = `/${folder}/pf/menu3/data.cmnu`;
     const dnetPath = `/${folder}/pf/menu3/dnet.cmnu`;
-    const addons = `/${folder}/Source/CM_Addons`;
-    if (!(await fat.exists(dataPath)) || !(await fat.exists(dnetPath)) || !(await fat.exists(addons))) {
+    // The add-ons' sources are beside the codesets (Combo Mode: /ComboMode+/Source, its files in
+    // ComboMode+/rsbe): the first of the folder and those above it that has them.
+    let addons = "";
+    for (const codes of codeFolders(folder)) {
+      if (await fat.exists(`/${codes}/Source/CM_Addons`)) {
+        addons = `/${codes}/Source/CM_Addons`;
+        break;
+      }
+    }
+    if (!(await fat.exists(dataPath)) || !(await fat.exists(dnetPath)) || !addons) {
       return [];
     }
     const data = await fat.readFile(dataPath);
