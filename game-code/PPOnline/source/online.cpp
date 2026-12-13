@@ -149,6 +149,7 @@ namespace Online {
         s_origPadUpdate(padSystem);
         PPOM::g_block.debug.frames++;
         useOwnTracklists();
+        Build::soloPokemonModules();
         Build::publish();
         OnlineMenu::tick();
         StageLegal::tick();

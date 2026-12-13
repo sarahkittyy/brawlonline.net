@@ -705,6 +705,59 @@ namespace Build {
     static const u32 DAMAGE_GAUGE_READ = 0x8005063C, LI_R3_1 = 0x38600001;
     bool damageAlwaysShown() { return *(const u32*)DAMAGE_GAUGE_READ == LI_R3_1; }
     bool lCancelRules() { return damageAlwaysShown(); }
+
+    // (build.h) Bug report #679. A fighter's module file comes from a table of names by fighter
+    // kind, which sora_melee's loader reads at 0x8084E59C (`lis r3` / `rlwinm r0,r4,2` / `addi
+    // r3,r3` / `lwzx r4,r3,r0`): Brawl's own at 0x80AD80A0, a char* per kind into its strings,
+    // where Pokémon Trainer and its three Pokémon (kinds 0x1C-0x1F) share one "ft_poke.rel".
+    // BrawlEx points that code at its own table (Combo Mode 1.2.1's at 0x817C82C0), a 32-byte
+    // buffer per kind filled at boot from Brawl's names or the kind's FighterConfig.
+    //
+    // P+'s "Solo Pokemon Trainer Pokemon" (Project+/PokeTrainer.asm) makes each Pokémon a
+    // fighter of its own (`byte 0x6C @ $8082C5DB`) and points kinds 0x1D-0x1F at their own
+    // copies of the module (ft_pokelizardon.rel, ft_pokezenigame.rel, ft_pokefushigisou.rel:
+    // ft_poke.rel with the other two Pokémon's few functions stubbed out); REX and Cobalt name
+    // the same files in their FighterConfig (Fighter1D-1F.dat). Combo Mode 1.2.1 has the byte
+    // and the files on its card, but its PokeTrainer.asm lacks the names and it has no
+    // FighterConfig for those kinds, so its Pokémon all loaded one ft_poke.rel. Two of them in a
+    // match shared it, in the overlay heap of the slot that loaded first; when that player then
+    // picked another fighter while the other Pokémon stayed (fighters unchanged on the CSS stay
+    // loaded), the module was still in that heap and the new fighter's did not fit:
+    // "gfModule::create Error : Can't Alloc Heap Buffer", PPCHalt, the game closed (Dolphin
+    // too). So on a build with that byte, a Pokémon still named "ft_poke.rel" gets P+'s name: in
+    // its own buffer where the kind has one (BrawlEx), else pointed at the name (Brawl's table,
+    // as P+ does). The same on every machine: the same plugin, the same card.
+    static const u32 SOLO_POKEMON_BYTE = 0x8082C5DB;
+    static const u32 MODULE_NAME_LOOKUP = 0x8084E59C;
+    static const int KIND_POKE_LIZARDON = 0x1D;   // then Zenigame 0x1E, Fushigisou 0x1F
+    static const char* const POKEMON_MODULES[3] = {"ft_pokelizardon.rel", "ft_pokezenigame.rel",
+                                                   "ft_pokefushigisou.rel"};
+
+    static u32 moduleNames()
+    {
+        u32 hi = *(const u32*)MODULE_NAME_LOOKUP, lo = *(const u32*)(MODULE_NAME_LOOKUP + 8);
+        if ((hi & 0xFFFF0000) != 0x3C600000 || (lo & 0xFFFF0000) != 0x38630000) return 0;   // lis r3 / addi r3,r3
+        u32 t = (hi << 16) + (u32)(s32)(s16)(lo & 0xFFFF);
+        return isPtr(t) && isPtr(t + 4 * 0x40) ? t : 0;
+    }
+
+    void soloPokemonModules()
+    {
+        if (*(const u8*)SOLO_POKEMON_BYTE != 0x6C) return;
+        const u32 t = moduleNames();
+        if (!t) return;
+        char** names = (char**)(t + 4 * KIND_POKE_LIZARDON);
+        for (int i = 0; i < 3; i++) {
+            char* p = names[i];
+            if (!isPtr((u32)p) || strcmp(p, "ft_poke.rel") != 0) continue;
+            // The next kind's name starts where this one's room ends (BrawlEx: 0x20 on); Brawl's
+            // strings are shared or packed, too short for the longer name.
+            const s32 room = (s32)((u32)names[i + 1] - (u32)p);
+            if (room > (s32)strlen(POKEMON_MODULES[i]) && room <= 0x100) strcpy(p, POKEMON_MODULES[i]);
+            else names[i] = (char*)POKEMON_MODULES[i];
+        }
+    }
+
     bool setStageAlternate(u16 buttons)
     {
         if (!stageAlternates()) return false;

@@ -471,6 +471,16 @@ choices at boot other folders' codesets). Its releases are on GitHub
   unfinished and crash, so its entry bans them (`bannedCharacters` [26, 68]) and online RANDOM
   steps to Ven alone (`docs/game-code.md`, "Combo Mode's characters"). A later Combo release whose
   Olimar and Greninja work drops them from its own entry's list.
+- **Its solo Pokémon shared one module** (bug report #679, 2026-12-13). Combo has P+'s "Solo
+  Pokemon Trainer Pokemon" and P+'s three Pokémon modules on its card, but not P+'s module names
+  (its `PokeTrainer.asm` lacks them) and no BrawlEx FighterConfig for kinds `0x1D`-`0x1F` (REX
+  and Cobalt name the files there), so Charizard, Squirtle and Ivysaur all loaded `ft_poke.rel`.
+  Two of them in a match shared it in the overlay heap of the slot that loaded first; when that
+  player picked another fighter while the other Pokémon stayed loaded, the new module did not fit
+  ("gfModule::create Error : Can't Alloc Heap Buffer", PPCHalt: EmissaryRecomp closed, Dolphin
+  froze; offline and online alike). The plugin gives each Pokémon P+'s name for its own module
+  in the table the fighter loader reads (`Build::soloPokemonModules`, `docs/game-code.md`,
+  "Combo Mode's solo Pokémon modules"); `test_solo_pokemon_modules.py` on P+ and Combo.
 - **The waiting room** is the disc's Online Training (its stage slot `0x37` names
   `Training_Room.param`, `st_otrain.rel`), as vBrawl's: the room makes no second Sandbag.
 - **The Code Menu**: its `dnet.cmnu` has every line where `data.cmnu` has it, so its add-ons
