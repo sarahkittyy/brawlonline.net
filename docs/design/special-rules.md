@@ -105,6 +105,11 @@ the Angled camera), ATTACK 2 makes STOCK CONTROL FRAME CONTROL only there (Bunny
 Special tab takes each game's words the same way (`launcher/src/common/game_special.ts`). Brawl's MORE RULES
 descriptions are not P+'s, so the rules pages' footer (`rules_pages.cpp moreRulesLine`) knows Brawl's too.
 
+vBrawl's MORE RULES has none of P+'s row textures (`MenMainAddRulefont02`..), so MATCH SETUP cannot be drawn there
+(`makeCopies` fails) and the pages are RULES ↔ MORE RULES ↔ SPECIAL: R on MORE RULES turns to SPECIAL, and L on SPECIAL
+turns back to MORE RULES (board card, 2026-12-13: it turned to MATCH SETUP, which fell back to SPECIAL, so L stayed
+there for good; B still left). Checked on the vBrawl template (roomsim): SPECIAL, L, MORE RULES, L, RULES.
+
 Checked 2026-12-08 (harness templates of vBrawl 0.0.7 and Cobalt 1.34, a plugin of this change, Dolphin of main
 2f097e3ca without the setup-key change, which was only compiled): on vBrawl the SPECIAL page shows Brawl's own box
 ("Metal Brawl", HEAD, CURRY / REFLECT, SLOW / FAST, CAMERA FIXED / ANGLED), and every one of the 16 values played a

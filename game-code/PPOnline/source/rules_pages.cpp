@@ -604,9 +604,13 @@ namespace RulesPages {
             moreRulesShown(true);
         }
         if (v == V_SETUP && !makeCopies()) {
-            // Without the copies MATCH SETUP cannot be drawn: SPECIAL then.
-            s.view = V_SPECIAL;
-            v = V_SPECIAL;
+            // Without the copies MATCH SETUP cannot be drawn (vBrawl's MORE RULES has none of
+            // P+'s row textures): the page past it, the way the turn goes (L from SPECIAL went
+            // back to SPECIAL, for good).
+            v = old == V_SPECIAL ? V_PPLUS : V_SPECIAL;
+            s.view = v;
+            g_rulesPages.view = v;
+            s.slideDir = v > old ? 1 : -1;
         }
         if (v == V_SPECIAL) {
             moreRulesShown(false);
