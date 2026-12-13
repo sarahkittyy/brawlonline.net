@@ -724,6 +724,123 @@ def test_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin: Calla
         _cancel_search(g, name)
 
 
+# Combo Mode 1.2.1's L-loads: the same SlotEx table as REX's, but L held with X / Y steps the panel
+# through it (its Source/P+Ex/DLC.asm, skipping an entry that repeats the one before: each of these
+# slots lists itself twice, so the first L+X is sub-slot 2). name, slot, the L-load's CSS id; banned
+# forms (Giga Bowser, Wario-Man) lock in as the slot.
+COMBO_L_LOADS = (("fox", 0x07, 0x55, False),          # Fox (Melee)
+                 ("king_dedede", 0x1F, 0x5B, False),  # King Dedede (Ultimate)
+                 ("lucario", 0x20, 0x5F, False),      # Lucario (Brawl)
+                 ("ganondorf", 0x14, 0x5A, False),    # Ganon
+                 ("bowser", 0x0C, 0x30, True),        # Giga Bowser
+                 ("wario", 0x15, 0x35, True))         # Wario-Man
+# Its "Extra Fighters on Random Select": L+X on RANDOM steps +0x1E8 through Olimar, Ven and
+# Greninja, who are on no slot of its grid.
+COMBO_RANDOM_EXTRAS = (("olimar", 0x18), ("ven", 0x41), ("greninja", 0x44))
+L_X_TAP = [{"buttons": ["L"], "l": 255, "hold": 6}, {"buttons": ["L", "X"], "l": 255, "hold": 6},
+           {"buttons": ["L"], "l": 255, "hold": 4}, {"hold": 12}]
+
+
+def _combo_game() -> str:
+    """mm's id of the template's build when it is Combo Mode (else the test is skipped)."""
+    import mod_adapt
+    key = mod_adapt._game_key() if mod_adapt.active() else None
+    games = json.loads((ROOT / "server" / "config" / "games.json").read_text())["games"]
+    gid = next((g["id"] for g in games if key and key.split(":")[-1] in g.get("codes", [])), "")
+    if not gid.startswith("combo"):
+        pytest.skip("Combo Mode's L-loads")
+    return gid
+
+
+def _slot_kind(g: Game, css: int) -> int:
+    """The character a CSS id plays: its entry of the build's slot table (as build.cpp reads it)."""
+    import mod_adapt
+    return g.c.read_mem(mod_adapt._slot_table(g.c) + css * 0x10, 1)[0]
+
+
+def _combo_l_load(g: Game, slot: int, steps: int = 1) -> None:
+    """The panel on `slot` (RANDOM included), stepped `steps` times with L+X. (RANDOM is in the
+    last of Combo's nine rows, the hand's scan's last.)"""
+    B.css_pick_character(g.c, 0, slot, timeout_frames=5400)
+    g.steps("wait 10")
+    for _ in range(steps):
+        g.c.pad_script(0, L_X_TAP)
+        g.steps("wait 30")
+
+
+def _lock_and_cancel(g: Game, blk: Any, name: str) -> dict:
+    n = g.finds()
+    B.tap(g.c, 0, ["START"])
+    _wait(lambda: g.finds() > n, 10, f"{name}: FIND_OPPONENT")
+    g.steps("wait 20")
+    lock = ppom.read_local(g.c, blk)["lock"]
+    _cancel_search(g, name)
+    return lock
+
+
+@pytest.mark.mods_only
+def test_combo_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                                gpu_backend: str) -> None:
+    """Combo Mode's L-loads (Fox (Melee), King Dedede (Ultimate), Lucario (Brawl), Ganon) lock in
+    as themselves on the Unranked CSS, and Bowser's and Wario's (Giga Bowser, Wario-Man) as the
+    slot's own character. RANDOM stepped to its extra fighters locks in as each of them."""
+    _combo_game()
+    u = backend.create_user("cora", "CORA")
+    g = _boot(dolphin, "combo-lload", backend, u, gpu_backend, "combo-l-loads", "record")
+    _shots("combo-l-loads", g)
+    g.to_main_menu()
+    g.to_online_page()
+    g.to_css("unranked")
+    blk = ppom.find_block(g.c)
+    _wait(lambda: ppom.read_build(g.c, blk)["char_kinds"], 10, "published kinds")
+    kinds = set(ppom.read_build(g.c, blk)["char_kinds"])
+    assert 0x2C not in kinds and 0x2D not in kinds, sorted(kinds)
+    for name, slot, alt, banned in COMBO_L_LOADS:
+        _combo_l_load(g, slot)
+        g.shot(f"{name}-l-load")
+        assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + AREA_SUB)) == (slot, 2), name
+        lock = _lock_and_cancel(g, blk, name)
+        want = (slot, _slot_kind(g, slot)) if banned else (alt, _slot_kind(g, alt))
+        assert lock["ready"] and (lock["css"], lock["char_kind"]) == want, (name, lock)
+        assert lock["char_kind"] in kinds, (name, lock)
+    # Each lock-in's coin comes back on RANDOM with its fighter (Combo's initCharKind): one more
+    # L+X is the next one.
+    for i, (name, css) in enumerate(COMBO_RANDOM_EXTRAS, 1):
+        _combo_l_load(g, 0x29, 1)
+        g.shot(f"random-{name}")
+        assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + 0x1E8)) == (0x29, i), name
+        lock = _lock_and_cancel(g, blk, name)
+        assert lock["ready"] and (lock["css"], lock["char_kind"]) == (css, _slot_kind(g, css)), (name, lock)
+        assert lock["char_kind"] in kinds, (name, lock)
+
+
+@pytest.mark.mods_only
+@pytest.mark.slow
+def test_combo_l_loads_play_and_come_back_after_the_match(backend: OnlineBackend,
+                                                          dolphin: Callable[..., DolphinInstance],
+                                                          gpu_backend: str) -> None:
+    """A Direct game of Fox (Melee) against Ven (RANDOM's second extra fighter) plays in sync, and
+    after it each CSS is back on the player's pick: Fox's slot on its L-load, RANDOM on Ven."""
+    _combo_game()
+    a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "combo-l-loads-match", ("cleo", "dara"),
+                                       on_css=(lambda g: _combo_l_load(g, 0x07), lambda g: _combo_l_load(g, 0x29, 2)))
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
+                    "the match to run on both")
+    a.steps("wait 120")
+    for g in (a, b):
+        _shots("combo-l-loads-match", g)
+        g.shot("01-match")
+    assert online_set.local(a.c)["lock"]["css"] == 0x55 and online_set.local(b.c)["lock"]["css"] == 0x41
+    online_set.play_game([a, b], 1)
+    online_set.wait(lambda: all(online_set.scene(g.c) == online_set.CSS for g in (a, b)), 120,
+                    "both back on the CSS")
+    a.steps("wait 90")
+    a.shot("02-back-on-the-css")
+    b.shot("02-back-on-the-css")
+    assert (_u(a.c, _area(a) + 0x1B8), _u(a.c, _area(a) + AREA_SUB)) == (0x07, 2)
+    assert (_u(b.c, _area(b) + 0x1B8), _u(b.c, _area(b) + 0x1E8)) == (0x29, 2)
+
+
 HOLD_R_START = [{"buttons": ["R"], "r": 255, "hold": 10},
                 {"buttons": ["R", "START"], "r": 255, "hold": 8},
                 {"buttons": ["R"], "r": 255, "hold": 30},

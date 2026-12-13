@@ -78,7 +78,13 @@ namespace Build {
     // the code). The table is found on a character select only (it is read from the module's
     // code); found once, it is kept (it is the codeset's own data).
     int subSlotCss(int css, int sub);
-    // Whether slot `css` has a sub-slot other than itself.
+    // The panel's character (with its sub-slot) copied into the CSS's player record, as the
+    // CSS does when it changes (sel_char's sendSystemCharKind); nothing off a character select.
+    void sendPanelChar(u8* area);
+    // Whether the panel's sub-slot `sub` of slot `css` is a banned form (Giga Bowser, Wario-Man:
+    // subSlotCss plays the slot itself there).
+    bool subSlotBanned(int css, int sub);
+    // Whether slot `css` has a sub-slot other than itself (a banned one too: L steps to it).
     bool hasSubSlots(int css);
     // The slot whose sub-slot `css` is, and its index there (1-3); -1 when `css` is no slot's
     // sub-slot (or is its own slot).
@@ -88,6 +94,15 @@ namespace Build {
     // the Pokémon picked on Pokémon Trainer's (Charizard, Squirtle, Ivysaur); `css` itself
     // otherwise, or on a build whose character select does not have Brawl's own code for it.
     int cardForm(const u8* area, int css);
+    // Combo Mode's extra fighters on the RANDOM slot (L+X / L+Y there step its +0x1E8 through
+    // its codeset's table): the CSS id a panel on RANDOM plays, `css` itself on RANDOM's own entry,
+    // another slot, or a build without that code.
+    int randomExtraForm(const u8* area, int css);
+    // Whether `css` is one of those extra fighters (the panel's initCharKind puts its coin back as
+    // RANDOM and its index).
+    bool randomExtra(int css);
+    // Whether this character select has such fighters (L there steps RANDOM to them).
+    bool hasRandomExtras();
     // Pokémon Trainer's slot with no Pokémon picked: the one the panel drew, as the game plays it.
     int trainerPokemon(const u8* area, int css);
     // The form the character select's exit plays while the panel's controller holds shield: on

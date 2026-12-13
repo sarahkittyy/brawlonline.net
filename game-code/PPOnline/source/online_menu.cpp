@@ -487,6 +487,9 @@ namespace OnlineMenu {
         if (css < 0) return css;
         int form = Build::subSlotCss(css, *(const int*)(area + 0x1F0));
         if (form != css && Build::playableCharKind(Build::charKindOf(form))) return form;
+        // Combo Mode's extra fighters on RANDOM (Olimar, Ven, Greninja: Build::randomExtraForm).
+        form = Build::randomExtraForm(area, css);
+        if (form != css) return form;
         return Build::cardForm(area, css);
     }
 
@@ -790,6 +793,16 @@ namespace OnlineMenu {
         // character select does it as it is left, which the online one never is; bug report #556).
         // Cobalt's L-loads likewise: L held on that START (its exit's table; bug report #631).
         if (picked >= 0 && coin == picked) coin = picked = Build::shieldForm(playerArea(), picked);
+        // A banned L-load (Giga Bowser, Wario-Man) locks in as its slot (placedForm); its panel
+        // goes back to the slot's own entry too (and the CSS's record of it), or the build's own
+        // conversions on the way out of the CSS play the sub-slot: Combo Mode's waiting room
+        // loaded Giga Bowser, and Wario-Man's slot, which has no fighter there (Build::subSlotBanned).
+        if (u8* area = picked >= 0 ? playerArea() : NULL) {
+            if (Build::subSlotBanned(picked, *(const int*)(area + 0x1F0))) {
+                *(int*)(area + 0x1F0) = 0;
+                Build::sendPanelChar(area);
+            }
+        }
         int css = resolveCss(coin);
         if (css < 0) return;
         // A costume number of the character's list (bug report #575): an opponent's Charizard came
@@ -1451,6 +1464,11 @@ namespace OnlineMenu {
         // the panel's initCharKind puts the form's coin back as that slot and its card.
         if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon) && Build::formSlot(icon) >= 0) {
             icon = Build::formSlot(icon);
+        }
+        // Combo Mode's extra fighters are on RANDOM's icon: its initCharKind puts the coin back as
+        // RANDOM with the fighter's index.
+        if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon) && Build::randomExtra(icon)) {
+            icon = Build::CSS_RANDOM;
         }
         if (pick.css != Build::CSS_RANDOM && !Build::rosterHas(task, icon)) {
             coin = Build::CSS_NONE;
@@ -4402,12 +4420,14 @@ namespace OnlineMenu {
             // Nor does L on a build whose L steps the panel's character to its L-loads (REX,
             // Raturdays: placedForm) while the panel's character has some: a host stepping Mario
             // to Metal Mario would make the room private too. Nor where L held on START plays
-            // the slot's L-load (Cobalt: Build::shieldForm). ITEM with A still switches it.
+            // the slot's L-load (Cobalt: Build::shieldForm), nor on RANDOM where L+X / L+Y step it
+            // to its extra fighters (Combo Mode: Build::randomExtraForm). ITEM with A still switches it.
             bool teamsSwitch = false;
             const bool colourBox = RoomCss::handOnMyPlayerBox();
             u8* area = playerArea();
             const int areaCss = area ? *(const int*)(area + 0x1B8) : -1;
-            const bool lLoad = area && (Build::hasSubSlots(areaCss) || Build::hasShieldForm(areaCss));
+            const bool lLoad = area && (Build::hasSubSlots(areaCss) || Build::hasShieldForm(areaCss) ||
+                                        (areaCss == Build::CSS_RANDOM && Build::hasRandomExtras()));
             bool publicSwitch = (pressed & BTN_L) && !colourBox && !lLoad;
             if ((pressed & BTN_R) && host && waiting && !colourBox) s.roomRHeld = true;
             if (s.roomRHeld && (pressed & BTN_START)) s.roomRHeld = false;

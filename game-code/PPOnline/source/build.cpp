@@ -104,7 +104,8 @@ namespace Build {
     // exchangePoke3ToGmCharKind (0x806948C4, in sora_menu_sel_character.rel) and keeps its table's
     // address in the function's next word (".BA -> $806948C8"): a u32 per CSS slot, its four bytes
     // the slot and its sub-slots 1-3, 0xFF none (REX 242 entries, Cobalt 128). Its L hook
-    // (buttonProc, 0x80689B28) steps the panel's +0x1F0 through them; the game's own conversions
+    // (buttonProc, 0x80689B28) steps the panel's +0x1F0 through them (Combo Mode's DLC.asm: L+X /
+    // L+Y, skipping an entry that repeats the one before); the game's own conversions
     // (exchangeCharKindDetail, sendSystemCharKind) play the sub-slot. Only an entry whose first byte
     // is its own slot is one (the table's length is the codeset's: an entry past it is never
     // that); Cobalt's one (the alloys' slot 0x38) is on no roster of Cobalt's.
@@ -122,17 +123,44 @@ namespace Build {
         return e[0] == css ? e : NULL;
     }
 
+    // P+Ex's CSS ids of Giga Bowser (0x30) and Wario-Man (0x35), which SlotEx tables list as
+    // Bowser's and Wario's L-loads. Banned online whatever kind the build's slot table gives them:
+    // Combo Mode has no CSS slot config of Wario-Man, so its table has him as Wario (0x17), and the
+    // game then loaded slot 0x3B, which has no fighter (its waiting room never came up).
+    static bool exFormSlot(int c) { return c == 0x30 || c == 0x35; }
+
     int subSlotCss(int css, int sub)
     {
         const u8* e = subSlotEntry(css);
         if (!e || sub < 1 || sub > 3) return css;
-        return e[sub] != 0xFF && realSlot(e[sub]) ? e[sub] : css;
+        return e[sub] != 0xFF && realSlot(e[sub]) && !exFormSlot(e[sub]) ? e[sub] : css;
+    }
+
+    bool subSlotBanned(int css, int sub)
+    {
+        const u8* e = subSlotEntry(css);
+        if (!e || sub < 1 || sub > 3 || e[sub] == 0xFF || e[sub] == css || !realSlot(e[sub])) return false;
+        return exFormSlot(e[sub]) || !playableCharKind(charKindOf(e[sub]));
+    }
+
+    // sel_char's sendSystemCharKind (0x80696570, muSelCharPlayerArea*): copies the panel's
+    // character, its sub-slot through SlotEx's table, into the CSS's player record, which the
+    // way out of the CSS plays (Combo Mode's DLC.asm calls it after L+X / L+Y the same way).
+    static const u32 SEND_SYSTEM_CHAR_KIND = 0x80696570;
+
+    void sendPanelChar(u8* area)
+    {
+        if (!isPtr((u32)area) || !Online::inScene("scSelctCharacter")) return;
+        if ((*(const u32*)SEND_SYSTEM_CHAR_KIND >> 16) != 0x9421) return;   // stwu r1,-n(r1)
+        typedef void (*SendFn)(u8*);
+        ((SendFn)SEND_SYSTEM_CHAR_KIND)(area);
     }
 
     bool hasSubSlots(int css)
     {
-        for (int sub = 1; sub <= 3; sub++) {
-            if (subSlotCss(css, sub) != css) return true;
+        const u8* e = subSlotEntry(css);
+        for (int sub = 1; e && sub <= 3; sub++) {
+            if (e[sub] != 0xFF && e[sub] != css && realSlot(e[sub])) return true;
         }
         return false;
     }
@@ -187,6 +215,53 @@ namespace Build {
         if (zelda < 0 || zelda > 1 || poke < 0 || poke > 3) return css;
         typedef u8 (*DetailFn)(const u8*, int);
         return playableForm(((DetailFn)KIND_DETAIL)(area, css), css);
+    }
+
+    // Combo Mode's "Extra Fighters on Random Select" (its Source/P+Ex/DLC.asm): L+X / L+Y on the
+    // RANDOM slot step the panel's +0x1E8 through a byte table whose address the codeset keeps at
+    // 0x804ECFC0 (".BA -> $804ECFC0"): RANDOM first, then up to 31 CSS ids, 0xFF after the last
+    // (Combo 1.2.1: Olimar, Ven, Greninja, on no slot of its grid). Its hook on
+    // exchangeCharKindDetail (0x806948D4) plays the entry, and its initCharKind hook (0x80693D18)
+    // puts such a CSS id back as RANDOM with its index, as the game's way back from a match does.
+    static const u32 RANDOM_EXTRA_PTR = 0x804ECFC0, INIT_CHAR_KIND = 0x80693D18;
+    static const int RANDOM_EXTRA_MAX = 32;
+
+    static const u8* randomExtras()
+    {
+        if (!Online::inScene("scSelctCharacter")) return NULL;
+        if ((*(const u32*)KIND_DETAIL >> 26) != 18 || (*(const u32*)INIT_CHAR_KIND >> 26) != 18) return NULL;
+        const u32 t = *(const u32*)RANDOM_EXTRA_PTR;
+        if (!isPtr(t) || !isPtr(t + RANDOM_EXTRA_MAX - 1)) return NULL;
+        const u8* e = (const u8*)t;
+        return e[0] == CSS_RANDOM ? e : NULL;
+    }
+
+    int randomExtraForm(const u8* area, int css)
+    {
+        if (css != CSS_RANDOM || !isPtr((u32)area)) return css;
+        const u8* e = randomExtras();
+        const int k = *(const int*)(area + 0x1E8);
+        if (!e || k < 1 || k >= RANDOM_EXTRA_MAX) return css;
+        for (int i = 1; i <= k; i++) {
+            if (e[i] == 0xFF) return css;
+        }
+        return playableForm(e[k], css);
+    }
+
+    bool hasRandomExtras()
+    {
+        const u8* e = randomExtras();
+        return e && e[1] != 0xFF;
+    }
+
+    bool randomExtra(int css)
+    {
+        const u8* e = randomExtras();
+        if (!e || css == CSS_RANDOM || css < 0 || css > 0xFF) return false;
+        for (int i = 1; i < RANDOM_EXTRA_MAX && e[i] != 0xFF; i++) {
+            if (e[i] == css) return true;
+        }
+        return false;
     }
 
     int trainerPokemon(const u8* area, int css)

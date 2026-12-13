@@ -1495,6 +1495,7 @@ SSS_CURSOR_SPEED = 1.6
 # CSS hand range (orca: grid spans about y -5..16; P+ hand speed 1.0/frame at full tilt).
 CSS_SCAN_X = (-30.0, 30.0)
 CSS_SCAN_Y = (15.0, 12.0, 9.0, 6.0, 3.0, 0.5, -2.5)
+CSS_SCAN_BELOW = (-5.5, -8.5, -11.5, -14.5)
 # SSS cursor range x -30..30, y -19.5..20.5 (orca StageCursors.cpp:49); 1.6 units/frame. On P+
 # v3.2 the icon grid is 3 rows x 7 (live: rows at y ~ -3.2 / -9.1 / -15.0, x ~ -18 .. 22); the
 # cursor starts at (0.25, -18.45) on RANDOM. Scan the grid rows first, then the rest.
@@ -1712,8 +1713,10 @@ def css_pick_character(drv: Driver, port: int, css_id: int, pad_port: Optional[i
     if a.placed:  # token down on something else: one-frame B takes it back up
         tap(drv, pp, ["B"], hold=1, release=8)
     # P+'s rows, then rows half a step lower: a build with a denser grid (REX: six rows of small
-    # icons) has rows the first pass's hand goes between.
-    route = _serpentine(CSS_SCAN_X, CSS_SCAN_Y) + _serpentine(CSS_SCAN_X, [y - 1.5 for y in CSS_SCAN_Y])
+    # icons) has rows the first pass's hand goes between. Then rows below P+'s: a taller grid
+    # (Combo Mode: nine rows, RANDOM in the last) goes further down.
+    route = (_serpentine(CSS_SCAN_X, CSS_SCAN_Y) + _serpentine(CSS_SCAN_X, [y - 1.5 for y in CSS_SCAN_Y]) +
+             _serpentine(CSS_SCAN_X, CSS_SCAN_BELOW))
     wp = 0
     prev: Optional[Tuple[float, float]] = None
     stuck = 0
