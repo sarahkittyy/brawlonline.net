@@ -103,6 +103,10 @@ namespace Build {
     bool randomExtra(int css);
     // Whether this character select has such fighters (L there steps RANDOM to them).
     bool hasRandomExtras();
+    // Online (the online CSS and what follows it, `online`), the codeset's table of them keeps
+    // only those that play online: a banned kind (mm's games table, Combo 1.2.1's Olimar and
+    // Greninja, which crash) is not stepped to at all. Put back as it was once not online.
+    void filterRandomExtras(bool online);
     // Pokémon Trainer's slot with no Pokémon picked: the one the panel drew, as the game plays it.
     int trainerPokemon(const u8* area, int css);
     // The form the character select's exit plays while the panel's controller holds shield: on

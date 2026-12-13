@@ -646,8 +646,14 @@ mod tests {
 
     /// Combo Mode 1.2.1: its files are in "ComboMode+/rsbe" and its codesets one folder up, in
     /// "ComboMode+" (core's GameBuild CodeFolders), so the key is the file folder and the codesets
-    /// read there. Its stage select is the 49 stages of its three pages (14/14/21). The lists are
-    /// a first pick from its first page until the user's legal list.
+    /// read there. Its stage select is the 49 stages of its three pages (14/14/21). Its legal
+    /// stages are its first page but The Pit 0x45 (a smaller Final Destination, banned): Unranked
+    /// and Direct play those 13. Ranked (and 2v2, a room's default) the first ten, five each
+    /// (the user's list, 2026-12-13: Final Destination a counterpick, the rest as P+'s): starters
+    /// Battlefield 0x01, Pokémon Stadium 3 0x14, Smashville 0x21, Yoshi's Island 0x0D, Wario Land
+    /// 0x41; counterpicks Final Destination (Melee) 0x02, Snowman's Land 0x40 (Dream Land's
+    /// layout, a P+ counterpick), Green Hill Zone 0x43, Delfino Plaza 0x03, Frigate Husk 0x42. Olimar 0x1A and Greninja 0x44 (RANDOM's extra
+    /// fighters, unfinished: they crash) do not play online.
     #[test]
     fn combo_mode_reads_its_codesets_a_folder_up() {
         let g = Games::default();
@@ -667,6 +673,15 @@ mod tests {
         let ranked = g.rules(combo, Mode::Ranked, &shared);
         let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !combo.starters.contains(s)).collect();
         assert_eq!(combo.counterpicks, counterpicks);
+        assert_eq!(combo.starters, [0x01, 0x14, 0x21, 0x0D, 0x41]);
+        assert_eq!(counterpicks, [0x02, 0x40, 0x43, 0x03, 0x42]);
+        assert_eq!(g.rules(combo, Mode::Twos, &shared).stages, ranked.stages);
+        let casual = [0x01, 0x02, 0x14, 0x21, 0x0D, 0x40, 0x41, 0x43, 0x03, 0x42, 0x44, 0x46, 0x47];
+        for mode in [Mode::Unranked, Mode::Direct] {
+            assert_eq!(g.rules(combo, mode, &shared).stages, casual, "{mode:?}");
+        }
+        assert!(combo.stage_select.contains(&0x45) && !combo.starters.contains(&0x45), "The Pit");
+        assert_eq!(combo.banned_characters, vec![0x1A, 0x44]);
     }
 
     /// REX Raturdays TE 1.2.0's own stage table (its Source/Project+/StageTable.asm and

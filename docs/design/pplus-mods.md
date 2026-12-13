@@ -393,11 +393,21 @@ choices at boot other folders' codesets). Its releases are on GitHub
 
 - **Stages.** P+ v3.2's stage select with its own `SwitchFF.rss` (and `Switch00`-`02`, the same
   pages): 49 kinds on three pages of 14/14/21, its default random switch the first page. Names are
-  from its stage name images (`game_stages.ts COMBO`). The lists in its entry are a first pick
-  until the user's legal list: starters Battlefield `0x01`, Final Destination (Melee) `0x02`,
-  Smashville `0x21`, Pokémon Stadium 3 `0x14`, Yoshi's Island `0x0D`; counterpicks Delfino Plaza
-  `0x03`, Frigate Husk `0x42`, Green Hill Zone (P+) `0x43`, Wario Land `0x41`; the casual list its
-  first page; 3 stocks.
+  from its stage name images (`game_stages.ts COMBO`). Its legal stages are its first page (rows of
+  4, 4, 4 and 2) but The Pit `0x45`, a smaller Final Destination, which no list has (the user's
+  list, 2026-12-13). Unranked and Direct (and a room's default's random draws, the netplay random
+  switch) play those 13. Ranked, 2v2 and a room's default play the first ten, leaving out Metal
+  Cavern `0x44` and the bottom row's Edo Town `0x46` and Bugaria Outskirts `0x47` (players asked for
+  that), five each, Final Destination a counterpick and the rest as P+'s are: starters
+  Battlefield `0x01`, Pokémon Stadium 3 `0x14` (P+'s Pokémon Stadium 2), Smashville `0x21`, Yoshi's
+  Island `0x0D` and Wario Land `0x41` (a walled stage, as P+'s Luigi's Mansion and Temple of Time);
+  counterpicks Final Destination (Melee) `0x02`, Snowman's Land `0x40` (Dream Land's layout, which
+  is its R alternate; a P+ counterpick), Green Hill Zone (P+) `0x43`, Delfino Plaza `0x03`, Frigate
+  Husk `0x42`. 3 stocks.
+- **The LEGAL button** at the bottom right of its stage select is P+'s page button with Combo's
+  art: "LEGAL" with a tick on the first page, "NOT LEGAL" with a cross on the others. Anyone picks
+  shares the page as on P+ (`sss_cursors.cpp`: a turn turns the other players' pages, two turns at
+  once end on one; `test_room_anyone_picks.py::test_room_anyone_picks` passes on Combo).
 - **Hazards.** P+'s per-stage switch (no `layout.hazards`). Yoshi's Island, Green Hill Zone (P+) and
   Dream Land (Snowman's Land's R alternate) load P+'s own hazard-switch modules
   (`st_crayon_noshyguy_ht`, `st_greenhill_ht`, `st_dreamland64_ht`, the same files as P+'s); its
@@ -422,9 +432,12 @@ choices at boot other folders' codesets). Its releases are on GitHub
   Shadow past P+'s). L held with X or Y steps a slot through its L-loads (SlotEx's table, its
   `DLC.asm`): Dr. Mario, Fox (Melee), Ganon, Mage Ganondorf, King Dedede (Ultimate), Lucario
   (Brawl) and (P+), Wolf (Ultimate), Snake (P+), Roy (Melee), Sheik and ZSS; Bowser's and Wario's
-  are Giga Bowser and Wario-Man, which play their slot online (its web documentation lists Giga
-  Bowser as a character of the mod). RANDOM with L+X / L+Y is Olimar, Ven or Greninja, on no slot of
-  the grid (`docs/game-code.md`, "Combo Mode's characters").
+  are Giga Bowser and Wario-Man, which play their slot online (banned as on every build, though its
+  web documentation lists Giga Bowser as a character of the mod). RANDOM with L+X / L+Y is Olimar,
+  Ven or Greninja, on no slot of the grid; Olimar (kind `0x1A`) and Greninja (`0x44`) are
+  unfinished and crash, so its entry bans them (`bannedCharacters` [26, 68]) and online RANDOM
+  steps to Ven alone (`docs/game-code.md`, "Combo Mode's characters"). A later Combo release whose
+  Olimar and Greninja work drops them from its own entry's list.
 - **The waiting room** is the disc's Online Training (its stage slot `0x37` names
   `Training_Room.param`, `st_otrain.rel`), as vBrawl's: the room makes no second Sandbag.
 - **The Code Menu**: its `dnet.cmnu` has every line where `data.cmnu` has it, so its add-ons

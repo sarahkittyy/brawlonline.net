@@ -735,8 +735,12 @@ COMBO_L_LOADS = (("fox", 0x07, 0x55, False),          # Fox (Melee)
                  ("bowser", 0x0C, 0x30, True),        # Giga Bowser
                  ("wario", 0x15, 0x35, True))         # Wario-Man
 # Its "Extra Fighters on Random Select": L+X on RANDOM steps +0x1E8 through Olimar, Ven and
-# Greninja, who are on no slot of its grid.
+# Greninja, who are on no slot of its grid (the codeset's table, its address at 0x804ECFC0).
+# Olimar (kind 0x1A) and Greninja (0x44) are unfinished and crash: mm's bannedCharacters, so
+# online the table keeps Ven alone (Build::filterRandomExtras).
 COMBO_RANDOM_EXTRAS = (("olimar", 0x18), ("ven", 0x41), ("greninja", 0x44))
+COMBO_RANDOM_TABLE = 0x804ECFC0
+COMBO_BANNED_EXTRAS = (0x18, 0x44)
 L_X_TAP = [{"buttons": ["L"], "l": 255, "hold": 6}, {"buttons": ["L", "X"], "l": 255, "hold": 6},
            {"buttons": ["L"], "l": 255, "hold": 4}, {"hold": 12}]
 
@@ -783,7 +787,8 @@ def test_combo_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin:
                                                 gpu_backend: str) -> None:
     """Combo Mode's L-loads (Fox (Melee), King Dedede (Ultimate), Lucario (Brawl), Ganon) lock in
     as themselves on the Unranked CSS, and Bowser's and Wario's (Giga Bowser, Wario-Man) as the
-    slot's own character. RANDOM stepped to its extra fighters locks in as each of them."""
+    slot's own character. RANDOM steps only to its extra fighters that play online: Ven, who locks
+    in as himself, and back to RANDOM (Olimar and Greninja are banned: never shown, never sent)."""
     _combo_game()
     u = backend.create_user("cora", "CORA")
     g = _boot(dolphin, "combo-lload", backend, u, gpu_backend, "combo-l-loads", "record")
@@ -803,15 +808,32 @@ def test_combo_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin:
         want = (slot, _slot_kind(g, slot)) if banned else (alt, _slot_kind(g, alt))
         assert lock["ready"] and (lock["css"], lock["char_kind"]) == want, (name, lock)
         assert lock["char_kind"] in kinds, (name, lock)
-    # Each lock-in's coin comes back on RANDOM with its fighter (Combo's initCharKind): one more
-    # L+X is the next one.
-    for i, (name, css) in enumerate(COMBO_RANDOM_EXTRAS, 1):
-        _combo_l_load(g, 0x29, 1)
-        g.shot(f"random-{name}")
-        assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + 0x1E8)) == (0x29, i), name
-        lock = _lock_and_cancel(g, blk, name)
-        assert lock["ready"] and (lock["css"], lock["char_kind"]) == (css, _slot_kind(g, css)), (name, lock)
-        assert lock["char_kind"] in kinds, (name, lock)
+    # The banned extras: their kinds are the build's banned ones, not published, and gone from
+    # RANDOM's table, which keeps the codeset's order of the rest.
+    banned = {_slot_kind(g, css) for css in COMBO_BANNED_EXTRAS}
+    assert banned == {0x1A, 0x44} and banned <= set(_banned_kinds(g, blk)) and not banned & kinds, sorted(kinds)
+    table = g.c.read_u32(COMBO_RANDOM_TABLE)
+    _wait(lambda: g.c.read_mem(table, 3) == bytes([0x29, 0x41, 0xFF]), 5, "RANDOM's table online: Ven alone")
+    # The lock-in's coin comes back on RANDOM with its fighter (Combo's initCharKind): one more
+    # L+X is the next one, past the last RANDOM again.
+    _combo_l_load(g, 0x29, 1)
+    g.shot("random-ven")
+    assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + 0x1E8)) == (0x29, 1)
+    lock = _lock_and_cancel(g, blk, "ven")
+    assert lock["ready"] and (lock["css"], lock["char_kind"]) == (0x41, _slot_kind(g, 0x41)), lock
+    assert lock["char_kind"] in kinds, lock
+    _combo_l_load(g, 0x29, 1)
+    g.shot("random-after-ven")
+    assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + 0x1E8)) == (0x29, 0)
+    # L+Y steps the other way, also wrapping at Ven (the codeset's own last index is 3).
+    l_y = [dict(t, buttons=["L", "Y"]) if t.get("buttons") == ["L", "X"] else t for t in L_X_TAP]
+    for want in (1, 0):
+        g.c.pad_script(0, l_y)
+        g.steps("wait 30")
+        assert (_u(g.c, _area(g) + 0x1B8), _u(g.c, _area(g) + 0x1E8)) == (0x29, want), want
+    # Back on the main menu (not online) the codeset's table is whole again.
+    g.steps("hold B 60", "until muMenuMain 600", "wait 30")
+    _wait(lambda: g.c.read_mem(table, 5) == bytes([0x29, 0x18, 0x41, 0x44, 0xFF]), 10, "RANDOM's table put back")
 
 
 @pytest.mark.mods_only
@@ -819,11 +841,11 @@ def test_combo_l_loads_lock_in_but_banned_forms(backend: OnlineBackend, dolphin:
 def test_combo_l_loads_play_and_come_back_after_the_match(backend: OnlineBackend,
                                                           dolphin: Callable[..., DolphinInstance],
                                                           gpu_backend: str) -> None:
-    """A Direct game of Fox (Melee) against Ven (RANDOM's second extra fighter) plays in sync, and
+    """A Direct game of Fox (Melee) against Ven (RANDOM's one extra fighter online) plays in sync, and
     after it each CSS is back on the player's pick: Fox's slot on its L-load, RANDOM on Ven."""
     _combo_game()
     a, b, _ua, _ub = _connected_direct(backend, dolphin, gpu_backend, "combo-l-loads-match", ("cleo", "dara"),
-                                       on_css=(lambda g: _combo_l_load(g, 0x07), lambda g: _combo_l_load(g, 0x29, 2)))
+                                       on_css=(lambda g: _combo_l_load(g, 0x07), lambda g: _combo_l_load(g, 0x29, 1)))
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
                     "the match to run on both")
     a.steps("wait 120")
@@ -838,7 +860,7 @@ def test_combo_l_loads_play_and_come_back_after_the_match(backend: OnlineBackend
     a.shot("02-back-on-the-css")
     b.shot("02-back-on-the-css")
     assert (_u(a.c, _area(a) + 0x1B8), _u(a.c, _area(a) + AREA_SUB)) == (0x07, 2)
-    assert (_u(b.c, _area(b) + 0x1B8), _u(b.c, _area(b) + 0x1E8)) == (0x29, 2)
+    assert (_u(b.c, _area(b) + 0x1B8), _u(b.c, _area(b) + 0x1E8)) == (0x29, 1)
 
 
 HOLD_R_START = [{"buttons": ["R"], "r": 255, "hold": 10},

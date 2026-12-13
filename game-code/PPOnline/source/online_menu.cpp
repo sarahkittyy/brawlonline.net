@@ -5333,6 +5333,10 @@ namespace OnlineMenu {
             return;
         }
         OnlineMatch::offMatch();
+        // Combo Mode's RANDOM steps to no extra fighter that does not play online (Olimar and
+        // Greninja: mm's bannedCharacters), also after a match, where the CSS's initCharKind
+        // looks its coin's fighter up in the same table.
+        Build::filterRandomExtras(g_onlineCss && s.mode >= 0);
         readCodeMenuDefaults();
         bootAutoLCancel();
         bool sceneChanged = strcmp(scene, s.lastScene) != 0;

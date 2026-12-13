@@ -12,6 +12,7 @@
 // 0x817D2C60 (0x100), with the same 16-byte entries. So the table and its length are read from
 // that code.
 #include <string.h>
+#include <OS/OSCache.h>
 
 #include "variant.h"
 #include "build.h"
@@ -246,6 +247,87 @@ namespace Build {
             if (e[i] == 0xFF) return css;
         }
         return playableForm(e[k], css);
+    }
+
+    // The table as the codeset wrote it, kept while online (filterRandomExtras): the entries that
+    // play online are written over it in their order, the 0xFF after them; the rest is the
+    // codeset's again once not online.
+    //
+    // L+X / L+Y step +0x1E8 up to the codeset's own last index (its MaxChar, Combo 1.2.1's 3),
+    // not to the table's 0xFF: its X hook (C2 at 0x80689D40) has `lwz r4,0x1E8(r3)` then
+    // `cmpwi r4,MaxChar` (beq, addi r4,r4,1, b, li r4,0), its Y hook (0x80689D4C) `lwz
+    // r4,0x1E8(r3)`, `cmpwi r4,0`, beq, addi r4,r4,-1, b, `li r4,MaxChar`. Those two immediates
+    // are the online table's last index while it is shorter, and the codeset's again after.
+    static const u32 EXTRA_X_HOOK = 0x80689D40, EXTRA_Y_HOOK = 0x80689D4C;
+    static const u32 LWZ_R4_1E8_R3 = 0x808301E8;
+    static u32 branchTarget(u32 at);
+    static u32 s_extrasAt = 0;
+    static u8 s_extrasSaved[RANDOM_EXTRA_MAX];
+    static u32 s_extraMaxAt[2], s_extraMaxSaved[2];
+
+    static u32 findExtraMax(u32 hook, bool dec)
+    {
+        const u32 t = branchTarget(hook);
+        if (!t) return 0;
+        for (int i = 0; i < 64; i++) {
+            const u32* w = (const u32*)(t + 4 * i);
+            if (!isPtr((u32)(w + 6)) || w[0] != LWZ_R4_1E8_R3) continue;
+            if (!dec && (w[1] >> 16) == 0x2C04 && w[2] == 0x4182000C) return (u32)(w + 1);
+            if (dec && w[1] == 0x2C040000 && w[2] == 0x4182000C && (w[5] >> 16) == 0x3880) return (u32)(w + 5);
+        }
+        return 0;
+    }
+
+    static void writeWord(u32 at, u32 v)
+    {
+        if (*(volatile u32*)at == v) return;
+        *(volatile u32*)at = v;
+        DCFlushRange((void*)at, 4);
+        ICInvalidateRange((void*)at, 4);
+    }
+
+    static void restoreRandomExtras()
+    {
+        if (!s_extrasAt) return;
+        memcpy((u8*)s_extrasAt, s_extrasSaved, sizeof(s_extrasSaved));
+        for (int i = 0; i < 2; i++) {
+            if (s_extraMaxAt[i]) writeWord(s_extraMaxAt[i], s_extraMaxSaved[i]);
+            s_extraMaxAt[i] = 0;
+        }
+        s_extrasAt = 0;
+    }
+
+    void filterRandomExtras(bool online)
+    {
+        if (!online) {
+            restoreRandomExtras();
+            return;
+        }
+        u8* e = (u8*)randomExtras();
+        if (!e) return;
+        if ((u32)e != s_extrasAt) {
+            restoreRandomExtras();
+            memcpy(s_extrasSaved, e, sizeof(s_extrasSaved));
+            s_extrasAt = (u32)e;
+            const u32 hooks[2] = {EXTRA_X_HOOK, EXTRA_Y_HOOK};
+            for (int i = 0; i < 2; i++) {
+                s_extraMaxAt[i] = findExtraMax(hooks[i], i == 1);
+                if (s_extraMaxAt[i]) s_extraMaxSaved[i] = *(const u32*)s_extraMaxAt[i];
+            }
+        }
+        int n = 1;
+        for (int i = 1; i < RANDOM_EXTRA_MAX && s_extrasSaved[i] != 0xFF; i++) {
+            const u8 css = s_extrasSaved[i];
+            if (playableForm(css, CSS_RANDOM) == css) e[n++] = css;
+        }
+        if (n < RANDOM_EXTRA_MAX) e[n] = 0xFF;
+        // The steps' last index: the online table's, never past the codeset's own.
+        for (int i = 0; i < 2; i++) {
+            if (!s_extraMaxAt[i]) continue;
+            const u32 own = s_extraMaxSaved[i] & 0xFFFF;
+            const u32 last = (u32)(n - 1) < own ? (u32)(n - 1) : own;
+            writeWord(s_extraMaxAt[i], (s_extraMaxSaved[i] & 0xFFFF0000) | last);
+        }
     }
 
     bool hasRandomExtras()
