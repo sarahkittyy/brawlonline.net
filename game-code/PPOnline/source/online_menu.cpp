@@ -5689,6 +5689,9 @@ namespace Text {
         {"muMenuMain", "quick fight with someone", "Play a specific person."},
         {"muMenuMain", "quick brawl with someone", "Play a specific person."},
         {"muMenuMain", "Form a team with someone", "Join a room with its code."},
+        // main menu PLAY ONLINE where the line is Brawl's own (Combo Mode: "Play different
+        // modes while connected to Nintendo WFC.")
+        {"muMenuMain", "Play different modes while connected", "Compete against online opponents."},
     };
 
     const char* overrideFor(MuMsg* msg, u32 window, u32 line, const void* msbin, u32 caller)

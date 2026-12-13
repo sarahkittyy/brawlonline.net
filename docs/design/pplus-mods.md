@@ -447,6 +447,10 @@ choices at boot other folders' codesets). Its releases are on GitHub
   card, A on a plate and the team flag are hit-tested by Combo's `cardRects` (section 3). A
   choosing player's coin rests on their name plate there (Combo's own card art), so most of a
   choosing player's name is under it until they are ready.
+- **Its main menu took PLAY ONLINE off** (shrunk to a speck under the frame's corner, no cursor
+  link to it), so once a player backed out of the ONLINE page there was no way back in but a new
+  boot. The plugin puts it back at the bottom right, right of DATA, with Brawl's own art and the
+  cursor's links to it (`docs/game-code.md`, "The main menu's PLAY ONLINE on Combo Mode").
 - **Special Versus** is Brawl's own (`game_special.ts BRAWL_SPECIAL`, as vBrawl).
 - **Characters.** Its grid has 54 slots (Daisy, Geno, King K. Rool, Dark Samus, Kumatora, Mewtwo,
   Incineroar, Lucina, Roy, Isabelle, Little Mac, PAC-MAN, Sub-Zero, Cloud, Sephiroth, Knuckles,
