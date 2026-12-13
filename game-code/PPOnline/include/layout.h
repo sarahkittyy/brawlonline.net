@@ -38,6 +38,12 @@
 //                     icons). A build whose stage select has no such legend has its own (REX
 //                     Raturdays: below the title in the top right, where P+'s is); there it is
 //                     in g_cssText's colour
+//   g_cardRects       a room's cards where they are not in P+'s row (room_css.cpp, own places):
+//                     the hand's rects on a card, each x0 x1 y0 y1 from the card's own place in
+//                     its own units (hand units over the card's scale): the card (A on another's
+//                     opens, closes or kicks), its name plate (A sits out) and the team flag. P+'s
+//                     card's are the default; a build whose card art is its own (Combo Mode) has
+//                     its own
 #include "ppom.h"
 #define g_sssLine (PPOM::g_block.layout.sssLine)
 #define g_cardPlates (PPOM::g_block.layout.cardPlates)
@@ -46,6 +52,7 @@
 #define g_sssCards (PPOM::g_block.layout.sssCards)
 #define g_cssText (PPOM::g_block.layout.cssText)
 #define g_sssHint (PPOM::g_block.layout.sssHint)
+#define g_cardRects (PPOM::g_block.layout.cardRects)
 // What the build's stages do with hazards: 0 P+'s, per stage (the STAGE SWITCH's Z on a stage and on
 // its top row), 1 none (REX, Raturdays, vBrawl: every stage plays its hazards whatever the hazard
 // bit says, so the STAGE SWITCH has no hazards). mm holds the rules played to it

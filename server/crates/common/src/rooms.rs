@@ -1006,6 +1006,13 @@ pub struct Layout {
     /// matches' setting there too; without it the game code plays P+'s, off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_l_cancel: Option<[f32; 1]>,
+    /// The hand's rects on a room's card, where the build's cards are not in P+'s row (Combo
+    /// Mode's two beside each side of its grid; the game code finds where the cards are): the
+    /// card (an A on another's opens, closes or kicks), its name plate (sits out) and its team
+    /// flag, each x0, x1, y0, y1 from the card's place, in the card's own units. Without it,
+    /// P+'s card's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_rects: Option<[[f32; 4]; 3]>,
 }
 
 /// [`Layout::hazards`]: P+'s per-stage hazards (its stage select's Z on a stage).
@@ -1041,6 +1048,7 @@ impl Layout {
             && self.hazards.map_or(true, |[k]| k == 0.0 || k == 1.0)
             && self.sss_hint.as_ref().map_or(true, |v| ok(v) && v[2] > 0.0)
             && self.auto_l_cancel.map_or(true, |[k]| k == 0.0 || k == 1.0)
+            && self.card_rects.as_ref().map_or(true, |rows| rows.iter().all(|r| ok(r) && r[0] < r[1] && r[2] < r[3]))
     }
 }
 

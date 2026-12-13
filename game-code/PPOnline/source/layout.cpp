@@ -18,6 +18,13 @@ namespace Layout {
     static const float PPLUS_SSS_CARDS[5] = {-29.4f, 0.0f, 30.0f, 0.0f, 0.92f};
     // The room's lines on the character select: white, the ruleset line one line across.
     static const float PPLUS_CSS_TEXT[5] = {255.0f, 255.0f, 255.0f, 0.0f, 0.0f};
+    // P+'s card's rects (room_css.cpp's hit tests: x -22 +- 7 from y -20 to -1.5, the plate
+    // -21.5 +- 6 from y -21.1 to -17.75, the flag x -29.5..-23, y -6..-2.5 on P1's card) from
+    // its card's place (-23.4, -12.8), over its scale (0.99). Used only where the cards are not
+    // in P+'s row.
+    static const float PPLUS_CARD_RECTS[3][4] = {{-5.66f, 8.48f, -7.27f, 11.41f},
+                                                 {-4.14f, 7.98f, -8.38f, -5.0f},
+                                                 {-6.16f, 0.40f, 6.87f, 10.40f}};
     // Into LAYOUT when the plugin is loaded, long before Dolphin writes a build's own there (on
     // the menus, once mm has answered).
     struct Init {
@@ -31,6 +38,7 @@ namespace Layout {
             // v3.2 design without that legend, over its icons (sss_strike_hint.cpp).
             memset(PPOM::g_block.layout.sssHint, 0, sizeof(PPOM::g_block.layout.sssHint));
             PPOM::g_block.layout.autoLCancel[0] = 0.0f;   // P+'s online default: off
+            memcpy(PPOM::g_block.layout.cardRects, PPLUS_CARD_RECTS, sizeof(PPLUS_CARD_RECTS));
         }
     };
     static Init s_init;

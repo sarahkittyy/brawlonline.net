@@ -58,15 +58,17 @@ bool ReadyForHello(bool no_plugin, int wait_seconds = HELLO_WAIT_SECONDS);
 // after the 0xF8 bytes), where the stage select's "(X) STRIKE" goes (3: its middle x, y and the
 // button's height; 2026-12-09, after the 0xFC bytes), whether the build plays auto L-cancel
 // before a match has its rules (1: 1 on, 0 off; mm's, from the build's Unranked rules: the waiting
-// room; 2026-12-10, after the 0x108 bytes).
+// room; 2026-12-10, after the 0x108 bytes), the hand's rects on a room's card where the cards are
+// not in P+'s row (3 x 4: the card, its name plate and its team flag, each x0 x1 y0 y1 from the
+// card's place in its own units; 2026-12-12, Combo Mode, after the 0x10C bytes).
 struct Layout
 {
   static constexpr u32 SSS_LINE = 1, CARD_PLATES = 2, CSS_BAR = 4, CSS_BUTTONS = 8, SSS_CARDS = 16,
-                       CSS_TEXT = 32, HAZARDS = 64, SSS_HINT = 128, AUTO_L_CANCEL = 256;
+                       CSS_TEXT = 32, HAZARDS = 64, SSS_HINT = 128, AUTO_L_CANCEL = 256, CARD_RECTS = 512;
   static constexpr size_t SSS_LINE_AT = 0, CARD_PLATES_AT = 5, CSS_BAR_AT = 8, CSS_BUTTONS_AT = 22,
                           SSS_CARDS_AT = 50, CSS_TEXT_AT = 55, HAZARDS_AT = 60,
-                          SSS_HINT_AT = 61, AUTO_L_CANCEL_AT = 64;
-  static constexpr size_t VALUES = 65;
+                          SSS_HINT_AT = 61, AUTO_L_CANCEL_AT = 64, CARD_RECTS_AT = 65;
+  static constexpr size_t VALUES = 77;
   u32 set = 0;
   std::array<float, VALUES> values{};
   bool operator==(const Layout&) const = default;

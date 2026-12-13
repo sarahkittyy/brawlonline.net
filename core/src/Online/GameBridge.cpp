@@ -156,7 +156,8 @@ constexpr u32 L_POTATO = 0xF0;
 // (the first four groups); 0xE4 with Ranked's stage select cards (2026-12-07), 0xF8 with the
 // room's lines' colour and column (2026-12-08), 0xFC with the build's hazards (2026-12-08), 0x108
 // with the stage select's "(X) STRIKE" place (2026-12-09), 0x10C with the build's auto L-cancel
-// before a match's rules (2026-12-10). A group is written only into a LAYOUT that holds it.
+// before a match's rules (2026-12-10), 0x13C with the hand's rects on a room's own-placed cards
+// (2026-12-12). A group is written only into a LAYOUT that holds it.
 constexpr u32 H_LAYOUT_OFF = 0x1C, H_LAYOUT_SIZE = 0x1E;
 constexpr u32 LAYOUT_SEQ = 0x00, LAYOUT_SET = 0x04, LAYOUT_VALUES = 0x08;
 constexpr u32 LAYOUT_MIN_SIZE = LAYOUT_VALUES + 4 * static_cast<u32>(GameBuild::Layout::SSS_CARDS_AT);
@@ -2048,7 +2049,8 @@ void PutLayout(const Core::CPUThreadGuard& guard, const Located& loc)
        {std::tuple<u32, size_t, size_t>{L::SSS_LINE, L::SSS_LINE_AT, 5}, {L::CARD_PLATES, L::CARD_PLATES_AT, 3},
         {L::CSS_BAR, L::CSS_BAR_AT, 14}, {L::CSS_BUTTONS, L::CSS_BUTTONS_AT, 28},
         {L::SSS_CARDS, L::SSS_CARDS_AT, 5}, {L::CSS_TEXT, L::CSS_TEXT_AT, 5}, {L::HAZARDS, L::HAZARDS_AT, 1},
-        {L::SSS_HINT, L::SSS_HINT_AT, 3}, {L::AUTO_L_CANCEL, L::AUTO_L_CANCEL_AT, 1}})
+        {L::SSS_HINT, L::SSS_HINT_AT, 3}, {L::AUTO_L_CANCEL, L::AUTO_L_CANCEL_AT, 1},
+        {L::CARD_RECTS, L::CARD_RECTS_AT, 12}})
   {
     if (!(layout.set & bit) || LAYOUT_VALUES + 4 * (at + count) > loc.layout_size)
       continue;

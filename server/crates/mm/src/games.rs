@@ -447,6 +447,10 @@ mod tests {
         assert!(bad(r#"{"cssText": [300, 0, 0, 1, 0]}"#) && !bad(r#"{"cssText": [0, 0, 0, 1, 0.5]}"#));
         assert!(bad(r#"{"hazards": [2]}"#) && bad(r#"{"hazards": [0.5]}"#) && !bad(r#"{"hazards": [1]}"#));
         assert!(!bad(r#"{"cardPlates": [1, 2, 3]}"#));
+        // the hand's rects on own-placed cards (Combo Mode): three rows of four, each a real rect
+        assert!(bad(r#"{"cardRects": [-8, 6.5, -9.5, 8.5]}"#) && bad(r#"{"cardRects": [[1, 0, 0, 1], [0, 1, 0, 1], [0, 1, 0, 1]]}"#));
+        assert!(!bad(r#"{"cardRects": [[-8, 6.5, -9.5, 8.5], [-5, 7, -9.3, -6], [-8, -4.3, 4.5, 8]]}"#));
+        assert!(g.get("combo-1.2.1").layout.as_ref().and_then(|l| l.card_rects).is_some());
         assert_eq!(g.get("").id, "pplus");
         assert_eq!(g.get("gone-9.9").id, "pplus");
     }

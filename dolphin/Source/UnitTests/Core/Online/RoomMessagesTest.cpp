@@ -623,6 +623,14 @@ TEST(RoomMessages, OtherMessages)
   m = Parse(R"({"type": "hello-resp", "layout": {"autoLCancel": [1]}})");
   EXPECT_EQ(m.layout.set, L::AUTO_L_CANCEL);
   EXPECT_FLOAT_EQ(m.layout.values[L::AUTO_L_CANCEL_AT], 1.0f);
+  // The hand's rects on a room's own-placed cards (2026-12-12): three rows of four.
+  m = Parse(R"({"type": "hello-resp", "layout": {"cardRects": [[-8, 6.5, -9.5, 8.5], [-5, 7, -9.3, -6],
+                                                              [-8, -4.3, 4.5, 8]]}})");
+  EXPECT_EQ(m.layout.set, L::CARD_RECTS);
+  EXPECT_FLOAT_EQ(m.layout.values[L::CARD_RECTS_AT], -8.0f);
+  EXPECT_FLOAT_EQ(m.layout.values[L::CARD_RECTS_AT + 4], -5.0f);
+  EXPECT_FLOAT_EQ(m.layout.values[L::CARD_RECTS_AT + 11], 8.0f);
+  EXPECT_EQ(Parse(R"({"type": "hello-resp", "layout": {"cardRects": [-8, 6.5, -9.5, 8.5]}})").layout.set, 0u);
   m = Parse(R"({"type": "hello-resp", "error": "Update to 0.2.1 to play online.", "latestVersion": "0.2.1"})");
   EXPECT_EQ(m.error, "Update to 0.2.1 to play online.");
   EXPECT_EQ(m.latest_version, "0.2.1");

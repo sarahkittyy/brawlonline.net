@@ -301,6 +301,8 @@ namespace RoomCss {
         reset();
     }
 
+    static void forgetPlaces();   // (the cards' places, placeAreas)
+
     void reset()
     {
         s_task = NULL;
@@ -315,6 +317,7 @@ namespace RoomCss {
         s_meReadyShown = -1;
         s_localSlot = 0;
         for (int i = 0; i < 4; i++) s_colorShown[i] = s_boxShown[i] = s_boxCount[i] = -1;
+        forgetPlaces();
         s_stockControl = false;
         s_boxKind = BOX_NONE;
         s_boxLabel = NULL;   // (the CSS's archive goes with it)
@@ -851,7 +854,32 @@ namespace RoomCss {
     // (OnlineMenu's cssSlotColours): P+'s L / R / Z step the line of the area under the hand, area
     // 0's for the local panel. (A team battle's panels are drawn in the teams' colours, P+'s lines'
     // defaults, with L / R / Z off, as offline: tick sets P+'s team battle byte.)
+    // A build whose cards are not in P+'s row (Combo Mode 1.2.1, board card 2026-12-12: two
+    // cards left of its grid and two right of it, P1 / P2 above P3 / P4, at 0.861 of the size)
+    // has them moved to where the slot's card is, across and down: each area's card is where its
+    // panel model's world matrix (its ScnMdl +0x3C, translation at [3] and [7], scale at [0])
+    // says, less the offset given (setPos's offset is in the model's own units, so it moves the
+    // model by offset * its scale: 16 / 0.99 a slot on P+). Learned per character select, once
+    // the place has held for a few frames with the area shown (a model that was not drawn has
+    // no matrix yet; a hidden one keeps an old one). With P+'s row (every build before) nothing
+    // changes: the slots are SLOT_POS apart in x, as before.
     static const float SLOT_POS = 16.0f / 0.99f;
+    static const u32 SCN_MDL_WORLD = 0x3C;
+    static float s_placeX[4], s_placeY[4], s_placeScale[4];   // each area's own card, world units
+    static float s_seenX[4], s_seenY[4];
+    static int s_seenFrames[4];
+    static int s_placeKnown = 0;     // bit a: area a's place is learned
+    static bool s_ownPlaces = false; // all four learned and not P+'s row
+    static const int PLACE_FRAMES = 3;
+
+    static float absf(float v) { return v < 0.0f ? -v : v; }
+
+    static void forgetPlaces()
+    {
+        s_placeKnown = 0;
+        s_ownPlaces = false;
+        for (int a = 0; a < 4; a++) s_seenFrames[a] = 0;
+    }
     // Every model of an area (MuObjects at +0xB0..+0x14C: the panel, picture, plate, flag,
     // stars, ...; +0x204..+0x230: the name tag list and its rows; the keypad's at
     // +0x3B4..+0x3D0), but those that hang from one of them (slotChild).
@@ -883,15 +911,64 @@ namespace RoomCss {
         return a;
     }
 
-    static void placeObj(u8* obj, float dSlot, float dx = 0.0f)
+    // An offset of `x` (and of `y` with `setY`; else the model keeps its own, which the STOCKS box
+    // has its place in), in setPos units.
+    static void placeObj(u8* obj, float x, float y = 0.0f, bool setY = false)
     {
         if (!isPtr((u32)obj)) return;
-        float want = dSlot * SLOT_POS + dx;
         float* pos = (float*)(obj + 0x3C);
-        if (pos[0] == want) return;
-        float p[3] = {want, pos[1], pos[2]};
+        float wantY = setY ? y : pos[1];
+        if (pos[0] == x && pos[1] == wantY) return;
+        float p[3] = {x, wantY, pos[2]};
         typedef void (*SetPosFn)(u8*, float*);
         ((SetPosFn)0x800B6838)(obj, p);
+    }
+
+    static bool isScnMdlObj(u8* o)
+    {
+        return isPtr((u32)o) && isPtr(*(u32*)(o + 0xC)) && **(u32**)(o + 0xC) == 0x804663C8;
+    }
+
+    // Each area's card's own place (above), from its panel model, while the area is shown.
+    static void learnPlaces(u8* task)
+    {
+        if (s_placeKnown == 0xF) return;
+        for (int a = 0; a < 4; a++) {
+            if (s_placeKnown & (1 << a)) continue;
+            u8* ar = area(task, a);
+            u8* o = ar ? *(u8**)(ar + 0xB0) : NULL;
+            if (!ar || s_hidden[a] || !isScnMdlObj(o)) {
+                s_seenFrames[a] = 0;
+                continue;
+            }
+            const float* m = (const float*)(*(u8**)(o + 0xC) + SCN_MDL_WORLD);
+            const float* off = (const float*)(o + 0x3C);
+            float s = m[0];
+            if (!(s > 0.05f && s < 20.0f) || (m[3] == 0.0f && m[7] == 0.0f)) {
+                s_seenFrames[a] = 0;
+                continue;
+            }
+            float x = m[3] - s * off[0], y = m[7] - s * off[1];
+            if (s_seenFrames[a] > 0 && absf(x - s_seenX[a]) < 0.01f && absf(y - s_seenY[a]) < 0.01f) {
+                if (++s_seenFrames[a] >= PLACE_FRAMES) {
+                    s_placeX[a] = x;
+                    s_placeY[a] = y;
+                    s_placeScale[a] = s;
+                    s_placeKnown |= 1 << a;
+                }
+            } else {
+                s_seenX[a] = x;
+                s_seenY[a] = y;
+                s_seenFrames[a] = 1;
+            }
+        }
+        if (s_placeKnown != 0xF) return;
+        // P+'s row: one height, 16 apart (as every build before Combo Mode has them). The hit
+        // tests keep P+'s numbers there.
+        for (int a = 1; a < 4; a++) {
+            if (absf(s_placeY[a] - s_placeY[0]) > 0.5f || absf(s_placeX[a] - s_placeX[0] - 16.0f * a) > 0.5f)
+                s_ownPlaces = true;
+        }
     }
 
     // area+0x1B0 is the area's player number: the panel's colour when showTeam runs, but also
@@ -920,13 +997,33 @@ namespace RoomCss {
         if (a == 0) s_myTagShown = -2;   // showTeam printed the plate: the name again (myPlate)
     }
 
+    // Where the cards are their own (s_ownPlaces): the hand at x, y (the CSS's units, which are
+    // the world's) in rect `r` of the card shown at `slot` (layout.h g_cardRects: 0 the card,
+    // 1 its name plate, 2 its team flag).
+    enum { CARD_RECT_CARD = 0, CARD_RECT_PLATE = 1, CARD_RECT_FLAG = 2 };
+    static bool inCardRect(int slot, int r, float x, float y)
+    {
+        if (slot < 0 || slot > 3) return false;
+        const float* rect = g_cardRects[r];
+        float s = s_placeScale[slot];
+        float cx = (x - s_placeX[slot]) / s, cy = (y - s_placeY[slot]) / s;
+        return cx >= rect[0] && cx <= rect[1] && cy >= rect[2] && cy <= rect[3];
+    }
+
     static void placeAreas(u8* task)
     {
+        learnPlaces(task);
         for (int a = 0; a < 4; a++) {
             u8* ar = area(task, a);
             if (!ar) continue;
             int slot = areaSlot(a);
             int pa = a;   // its own place
+            // The offset that puts its models at the slot's place (setPos units).
+            float dx = (float)(slot - pa) * SLOT_POS, dy = 0.0f;
+            if (s_ownPlaces) {
+                dx = (s_placeX[slot] - s_placeX[pa]) / s_placeScale[pa];
+                dy = (s_placeY[slot] - s_placeY[pa]) / s_placeScale[pa];
+            }
             for (int i = 0; i < SLOT_OBJ_COUNT; i++) {
                 int off = slotObjOffset(i);
                 u8* o = *(u8**)(ar + off);
@@ -934,10 +1031,11 @@ namespace RoomCss {
                 if (!isPtr((u32)o) || !isPtr(*(u32*)(o + 0xC)) || **(u32**)(o + 0xC) != 0x804663C8) continue;
                 // A child moves with its parent, so its own offset stays 0. (The name tag list's
                 // rows are given the list's offset by the game when the list opens: put back.)
-                placeObj(o, slotChild(off) ? 0.0f : (float)(slot - pa), off == (int)AREA_STOCK_BOX ? STOCK_BOX_DX : 0.0f);
+                if (slotChild(off)) placeObj(o, off == (int)AREA_STOCK_BOX ? STOCK_BOX_DX : 0.0f);
+                else placeObj(o, dx, dy, s_ownPlaces);
             }
             u8* so = stateObj(ar);
-            if (so) placeObj(*(u8**)(so + 0xC), (float)(slot - pa));
+            if (so) placeObj(*(u8**)(so + 0xC), dx, dy, s_ownPlaces);
             // the slot's colour (showTeam with the slot as the panel's colour, showTeamAt)
             if (s_colorShown[a] != slot) {
                 s_colorShown[a] = slot;
@@ -1310,6 +1408,7 @@ namespace RoomCss {
         u8* a0 = area(task, 0);
         u8* hand = a0 ? *(u8**)(a0 + 0x1A8) : NULL;
         if (!isPtr((u32)hand)) return false;
+        if (s_ownPlaces) return inCardRect(s_localSlot, CARD_RECT_FLAG, *(float*)(hand + HAND_X), *(float*)(hand + HAND_Y));
         float x = *(float*)(hand + HAND_X) - PANEL_STEP * s_localSlot, y = *(float*)(hand + HAND_Y);
         return x >= PANEL_X0 - 7.5f && x <= PANEL_X0 - 1.0f && y > -6.0f && y <= -2.5f;
     }
@@ -1354,6 +1453,12 @@ namespace RoomCss {
         int button = *(int*)(hand + HAND_BUTTON);
         if (button != 0 && button != BUTTON_TAGS) return -1;
         float x = *(float*)(hand + HAND_X), y = *(float*)(hand + HAND_Y);
+        if (s_ownPlaces) {
+            for (int i = 0; i < 4; i++) {
+                if (inCardRect(i, CARD_RECT_PLATE, x, y)) return i;
+            }
+            return -1;
+        }
         if (y > PLATE_TOP || y < PLATE_BOTTOM) return -1;
         const float* plates = g_cardPlates;
         for (int i = 0; i < 4; i++) {
@@ -1381,6 +1486,14 @@ namespace RoomCss {
         u8* hand = a0 ? *(u8**)(a0 + 0x1A8) : NULL;
         if (!isPtr((u32)hand)) return -1;
         float x = *(float*)(hand + HAND_X), y = *(float*)(hand + HAND_Y);
+        // Cards of their own places stand clear of the grid (Combo Mode's beside it, where the
+        // hand's target reads as the grid's over the cards too): the card's rect alone.
+        if (s_ownPlaces) {
+            for (int i = 0; i < 4; i++) {
+                if (i != s_localSlot && inCardRect(i, CARD_RECT_CARD, x, y)) return i;
+            }
+            return -1;
+        }
         if (y > PANEL_TOP || y < PANEL_BOTTOM) return -1;
         // On a character of the grid the hand is not on a panel: a mod's grid has more rows than
         // P+'s (Cobalt's seven reach y -2.6, under the panels' top), and an A on its last row was

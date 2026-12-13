@@ -390,8 +390,8 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
 H_LAYOUT_OFF = 0x1C
 LAYOUT_GROUPS = (("sssLine", 1, 0, 5), ("cardPlates", 2, 5, 3), ("cssBar", 4, 8, 14), ("cssButtons", 8, 22, 28),
                  ("sssCards", 16, 50, 5), ("cssText", 32, 55, 5), ("hazards", 64, 60, 1), ("sssHint", 128, 61, 3),
-                 ("autoLCancel", 256, 64, 1))
-LAYOUT_VALUES = 65
+                 ("autoLCancel", 256, 64, 1), ("cardRects", 512, 65, 12))
+LAYOUT_VALUES = 77
 LAYOUT_MIN_VALUES = 50   # (a plugin before sssCards; each group after it is there when the LAYOUT is big enough)
 
 
@@ -433,7 +433,7 @@ def write_layout(c: HarnessClient, b: Block, layout: dict, seq: int = 1) -> bool
         group = layout.get(name)
         if group is None or first + count > have:
             continue
-        flat = [x for row in group for x in row] if name == "cssButtons" else list(group)
+        flat = [x for row in group for x in row] if name in ("cssButtons", "cardRects") else list(group)
         assert len(flat) == count, (name, len(flat))
         c.write_mem(at + 8 + 4 * first, struct.pack(f">{count}f", *flat))
         bits |= bit
