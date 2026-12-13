@@ -4,7 +4,7 @@
 // MenMainSpecial0001 (the frame and the OK button) to 0010, with their textures, from P+'s
 // main-menu archive, which the character select never loads. Dolphin reads that archive from the
 // player's card and copies the box's part (Online/SpecialAssets, about 330 KB) into a buffer of
-// ours in Fighter1Resoruce (free on the character select) when the SPECIAL page first shows;
+// ours in a fighter heap with the room (heapFor) when the SPECIAL page first shows;
 // everything is freed when the menu closes. The page is driven as muProcSpecial drives it
 // (read off P+'s own page, 2026-10-27):
 //   - the rows 0003..0007 (STAMINA..STATUS), 0010 (GRAVITY), 0008 (SPEED), 0009 (OTHER): CHR frame 9 (the end of their
@@ -37,6 +37,7 @@ struct SpecialBoxDebug {
     u8 cursorRow, cursorCol, staminaType, edited;
     u32 failed;         // models that could not be made
     u32 msg;            // the description's MuMsg
+    u32 heap;           // the heap the assets' buffer is in (18-21 Fighter1-4Resoruce, 0x2A MenuInstance)
 };
 extern "C" {
     SpecialBoxDebug g_specialBox;
@@ -58,7 +59,9 @@ namespace SpecialBox {
     typedef void (*FreeFn)(void* p);
     static const AllocFn HEAP_ALLOC = (AllocFn)0x800249E4;
     static const FreeFn HEAP_FREE = (FreeFn)0x80024A4C;
-    static const int HEAP_FIGHTER1 = 18, MENU_HEAP = 0x2A;
+    static const int HEAP_FIGHTER1 = 18, HEAP_FIGHTER4 = 21, MENU_HEAP = 0x2A;
+    typedef u32 (*MaxFreeFn)(int heap);
+    static const MaxFreeFn HEAP_MAX_FREE = (MaxFreeFn)0x80024A34;   // gfHeapManager::getMaxFreeSize
     typedef u8* (*CreateFn)(void* modelRes, const char* name, int priority, void* texRes, int heap);
     typedef void (*NameFn)(u8* obj, const char* name);
     typedef void (*FrameFn)(u8* obj, float frame);
@@ -105,7 +108,7 @@ namespace SpecialBox {
         bool edited;
         int cursorRow;
         // The assets.
-        u8* raw;             // the Fighter1Resoruce block
+        u8* raw;             // the block (heapFor's heap)
         u8* buf;             // 32-byte aligned in it
         u32 nonce;
         bool asked;          // a request is out
@@ -143,10 +146,28 @@ namespace SpecialBox {
     }
 
     // ---- The assets ---------------------------------------------------------------------------
+    // Where the buffer goes: the first fighter heap with the room, as the rules menu's archive
+    // (rebuild_rules.cpp heapFor). Fighter1Resoruce is free on a fresh room CSS, but not on the
+    // one a game the opponent left comes back to (Combo Mode: 4.4 to 4.9 of its 5.67 MB still
+    // taken), and with the buffer asked of it alone the page said "Loading Special Versus..."
+    // for good: the allocation failed every 2 s and Dolphin was never asked (board card 1721). Nothing loads into the fighter heaps before
+    // the menu closes and frees it. Else MenuInstance, if the box's models still fit beside it.
+    static const u32 BOX_MODELS_NEED = 0x40000;   // (the box takes about 0x10000 of MenuInstance)
+    static int heapFor(u32 size)
+    {
+        for (int h = HEAP_FIGHTER1; h <= HEAP_FIGHTER4; h++) {
+            if (HEAP_MAX_FREE(h) >= size) return h;
+        }
+        if (HEAP_MAX_FREE(MENU_HEAP) >= size + BOX_MODELS_NEED) return MENU_HEAP;
+        return -1;
+    }
+
     static void ask()
     {
         if (!s.buf) {
-            s.raw = (u8*)HEAP_ALLOC(HEAP_FIGHTER1, CAPACITY + 32);
+            const int heap = heapFor(CAPACITY + 32);
+            s.raw = heap >= 0 ? (u8*)HEAP_ALLOC(heap, CAPACITY + 32) : NULL;
+            g_specialBox.heap = s.raw ? (u32)heap : 0;
             if (!s.raw) {
                 s.state = PPOM::SA_UNAVAILABLE;
                 s.askIn = 120;
