@@ -11,6 +11,7 @@ import {
   rgbToHex,
   rgbToOklch,
   THEME_LIGHTNESS,
+  themeColorFromHex,
   wheelPositionOf,
 } from "./theme_color";
 
@@ -101,6 +102,20 @@ describe("theme colour", () => {
     expect(plain.r).toBeCloseTo(0, 4);
     expect(plain.l).toBe(THEME_LIGHTNESS.max);
     expect(wheelPositionOf("#101010").l).toBe(THEME_LIGHTNESS.min);
+  });
+
+  it("takes a typed hex code as it is when the wheel has it, else the wheel's nearest colour", () => {
+    expect(themeColorFromHex("#D33C3C")).toBe("#d33c3c");
+    expect(themeColorFromHex(" d33c3c ")).toBe("#d33c3c");
+    expect(themeColorFromHex("#f00")).toBe("#ff0000");
+    for (const text of ["", "#", "d33c3", "#d33c3cff", "red", "#gggggg"]) {
+      expect(themeColorFromHex(text), text).toBeNull();
+    }
+    const light = themeColorFromHex("#f0d0e0")!;
+    expect(oklchOf(light).l).toBeCloseTo(THEME_LIGHTNESS.max, 2);
+    // Same hue, within 8-bit rounding of a pale colour.
+    expect(Math.abs(oklchOf(light).h - oklchOf("#f0d0e0").h)).toBeLessThan(3);
+    expect(oklchOf(themeColorFromHex("#000000")!).l).toBeCloseTo(THEME_LIGHTNESS.min, 2);
   });
 
   it("gives clip mode the colour opposite the accent, never the stars' gold", () => {

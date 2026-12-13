@@ -4,6 +4,7 @@ import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Slider from "@mui/material/Slider";
+import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import log from "electron-log";
 import React from "react";
@@ -17,6 +18,7 @@ import {
   maxChroma,
   normalizeThemeColor,
   THEME_LIGHTNESS,
+  themeColorFromHex,
   wheelPositionOf,
 } from "@/styles/theme_color";
 
@@ -164,10 +166,16 @@ const ThemeColorPickerPanel = () => {
   const [setting] = useThemeColor();
   const draft = useThemeColorDraft((s) => s.draft);
   const fallback = useDefaultThemeColor();
-  const [position, setPosition] = React.useState<WheelPosition>(() =>
-    wheelPositionOf(normalizeThemeColor(setting) ?? fallback),
+  // The colour of a typed hex code (or the one the picker opened with) until the wheel or the slider moves:
+  // Apply saves it as it is, not the wheel's nearest point to it (a level or two off).
+  const [exact, setExact] = React.useState<string | null>(() =>
+    themeColorFromHex(normalizeThemeColor(setting) ?? fallback),
   );
-  const color = draft ?? colorAtWheelPosition(position);
+  const [position, setPosition] = React.useState<WheelPosition>(() => wheelPositionOf(exact ?? fallback));
+  const current = exact ?? colorAtWheelPosition(position);
+  const color = draft ?? current;
+  // The hex field's text while it has focus; otherwise it shows the current colour.
+  const [hexText, setHexText] = React.useState<string | null>(null);
 
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const wheelRef = React.useRef<HTMLDivElement>(null);
@@ -183,6 +191,7 @@ const ThemeColorPickerPanel = () => {
   const frame = React.useRef<number | null>(null);
   const pending = React.useRef<WheelPosition | null>(null);
   const pick = React.useCallback((next: WheelPosition) => {
+    setExact(null);
     setPosition(next);
     pending.current = next;
     if (frame.current === null) {
@@ -203,6 +212,17 @@ const ThemeColorPickerPanel = () => {
     [],
   );
 
+  const typeHex = (text: string) => {
+    setHexText(text);
+    const typed = themeColorFromHex(text);
+    if (typed) {
+      pending.current = null;
+      setExact(typed);
+      setPosition(wheelPositionOf(typed));
+      useThemeColorDraft.setState({ draft: typed });
+    }
+  };
+
   const back = React.useCallback(() => {
     const { returnTo } = useThemeColorPickerOpen.getState();
     closeThemeColorPicker();
@@ -212,8 +232,8 @@ const ThemeColorPickerPanel = () => {
   }, [navigate]);
 
   const apply = React.useCallback(() => {
-    void saveThemeColor(colorAtWheelPosition(position)).catch(log.error).finally(back);
-  }, [position, back]);
+    void saveThemeColor(current).catch(log.error).finally(back);
+  }, [current, back]);
 
   // Shown while a colour is chosen, as in Settings: the default look is saved at once and the picker closes.
   const chosen = normalizeThemeColor(setting) !== null;
@@ -305,6 +325,25 @@ const ThemeColorPickerPanel = () => {
           />
           <BrightnessHighRoundedIcon fontSize="small" />
         </div>
+        <TextField
+          size="small"
+          hiddenLabel={true}
+          className={styles.hex}
+          value={hexText ?? current}
+          error={hexText !== null && themeColorFromHex(hexText) === null}
+          inputProps={{ maxLength: 7, spellCheck: false, autoComplete: "off", "aria-label": Messages.hexCode() }}
+          onFocus={(e) => {
+            setHexText(current);
+            e.target.select();
+          }}
+          onChange={(e) => typeHex(e.target.value)}
+          onBlur={() => setHexText(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+        />
         <div className={styles.buttons}>
           <Button variant="outlined" color="inherit" onClick={back}>
             {Messages.cancel()}

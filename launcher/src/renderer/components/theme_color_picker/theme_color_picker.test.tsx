@@ -127,6 +127,45 @@ describe("Theme Color", () => {
     expect(screen.getByRole("button", { name: "Reset to default" })).toBeTruthy();
   });
 
+  it("takes a typed hex code at once and saves it exactly on Apply", async () => {
+    setThemeColor("#d33c3c");
+    renderApp(THEME_COLOR_SETTINGS_PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
+    const field = screen.getByRole("textbox", { name: "Hex code" }) as HTMLInputElement;
+    expect(field.value).toBe("#d33c3c");
+
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "2a9d" } });
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(shown).toBe("#d33c3c");
+    fireEvent.change(field, { target: { value: "2A9D8F" } });
+    expect(field.getAttribute("aria-invalid")).toBe("false");
+    expect(shown).toBe("#2a9d8f");
+    expect(useSettingsStore.getState().settings.themeColor).toBe("#d33c3c");
+    fireEvent.blur(field);
+    expect(field.value).toBe("#2a9d8f");
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(path).toBe(THEME_COLOR_SETTINGS_PAGE));
+    expect(updateSettings).toHaveBeenCalledWith([{ key: "themeColor", value: "#2a9d8f" }]);
+  });
+
+  it("puts a typed colour outside the wheel's lightness on its nearest ring, and the wheel takes over once moved", async () => {
+    renderApp(THEME_COLOR_SETTINGS_PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Change theme color" }));
+    const field = screen.getByRole("textbox", { name: "Hex code" }) as HTMLInputElement;
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "#000000" } });
+    fireEvent.blur(field);
+    expect(field.value).not.toBe("#000000");
+    expect(shown).toBe(field.value);
+
+    const ring = shown;
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Color wheel" }), { key: "ArrowUp" });
+    await waitFor(() => expect(shown).not.toBe(ring));
+    expect(field.value).toBe(shown);
+  });
+
   it("has a reset icon by Apply only while a colour is chosen, which saves the default and closes", async () => {
     renderApp("/main/replays/list");
     fireEvent.click(screen.getByRole("button", { name: "Theme Color" }));

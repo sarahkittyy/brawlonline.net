@@ -61,6 +61,12 @@
   color: var(--text-secondary);
 }
 
+/* The hex code field (bug #645), under the slider, as wide as the wheel. */
+.hex input {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  text-align: center;
+}
+
 .buttons {
   display: flex;
   justify-content: space-between;

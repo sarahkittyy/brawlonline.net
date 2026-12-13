@@ -196,6 +196,21 @@ export function wheelPositionOf(color: string): WheelPosition {
 
 export const colorAtWheelPosition = ({ h, r, l }: WheelPosition) => oklchToHex({ l, c: r * maxChroma(l, h), h });
 
+/**
+ * A typed hex code as the theme colour (the picker's hex field, bug #645): "#rrggbb", "#rgb" or either without
+ * the "#". Its own colour when the wheel has it (its lightness in THEME_LIGHTNESS), else the wheel's nearest
+ * (same hue, on the lightest or darkest ring); null when it is not a hex code.
+ */
+export function themeColorFromHex(text: string): string | null {
+  const trimmed = text.trim();
+  const hex = normalizeThemeColor(trimmed.startsWith("#") ? trimmed : `#${trimmed}`);
+  if (!hex) {
+    return null;
+  }
+  const { l } = rgbToOklch(parseHexColor(hex)!);
+  return l >= THEME_LIGHTNESS.min && l <= THEME_LIGHTNESS.max ? hex : colorAtWheelPosition(wheelPositionOf(hex));
+}
+
 /** The clip colour's lightness and chroma (the old clip blue's, L 0.65 C 0.19), and the blue a grey accent keeps. */
 const CLIP_COLOR = { l: 0.66, c: 0.19, minAccentChroma: 0.03, grey: "#3d8bff" } as const;
 /**
