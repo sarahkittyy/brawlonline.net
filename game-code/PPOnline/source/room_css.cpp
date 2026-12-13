@@ -870,6 +870,12 @@ namespace RoomCss {
     static int s_seenFrames[4];
     static int s_placeKnown = 0;     // bit a: area a's place is learned
     static bool s_ownPlaces = false; // all four learned and not P+'s row
+    // The cards are not in one row (Combo Mode's, two each side of the grid): hit-tested by the
+    // build's cardRects, and the parked coins hidden. A row at one height, evenly spaced, is
+    // P+'s for those even when its places are not P+'s (Cobalt's are Brawl's own, 15 apart at
+    // scale 1 where P+'s are 16 at 0.99): its cards are under the grid, where the hand's target
+    // tells the grid from a card, and its plates are the build's cardPlates (bug report #667).
+    static bool s_offRow = false;
     static const int PLACE_FRAMES = 3;
 
     static float absf(float v) { return v < 0.0f ? -v : v; }
@@ -878,6 +884,7 @@ namespace RoomCss {
     {
         s_placeKnown = 0;
         s_ownPlaces = false;
+        s_offRow = false;
         for (int a = 0; a < 4; a++) s_seenFrames[a] = 0;
     }
     // Every model of an area (MuObjects at +0xB0..+0x14C: the panel, picture, plate, flag,
@@ -964,11 +971,17 @@ namespace RoomCss {
         }
         if (s_placeKnown != 0xF) return;
         // P+'s row: one height, 16 apart (as every build before Combo Mode has them). The hit
-        // tests keep P+'s numbers there.
+        // tests keep P+'s numbers there, and on any other row too (s_offRow false: Cobalt's,
+        // 15 apart), where only the cards go to their own places.
+        const float step = s_placeX[1] - s_placeX[0];
         for (int a = 1; a < 4; a++) {
             if (absf(s_placeY[a] - s_placeY[0]) > 0.5f || absf(s_placeX[a] - s_placeX[0] - 16.0f * a) > 0.5f)
                 s_ownPlaces = true;
+            if (absf(s_placeY[a] - s_placeY[0]) > 0.5f || absf(s_placeX[a] - s_placeX[0] - step * a) > 0.5f)
+                s_offRow = true;
         }
+        if (step < 14.0f || step > 17.0f) s_offRow = true;
+        if (!s_ownPlaces) s_offRow = false;
     }
 
     // area+0x1B0 is the area's player number: the panel's colour when showTeam runs, but also
@@ -997,7 +1010,7 @@ namespace RoomCss {
         if (a == 0) s_myTagShown = -2;   // showTeam printed the plate: the name again (myPlate)
     }
 
-    // Where the cards are their own (s_ownPlaces): the hand at x, y (the CSS's units, which are
+    // Where the cards are not in a row (s_offRow): the hand at x, y (the CSS's units, which are
     // the world's) in rect `r` of the card shown at `slot` (layout.h g_cardRects: 0 the card,
     // 1 its name plate, 2 its team flag).
     enum { CARD_RECT_CARD = 0, CARD_RECT_PLATE = 1, CARD_RECT_FLAG = 2 };
@@ -1015,7 +1028,7 @@ namespace RoomCss {
     // controller holds it (areas 1-3: area+0x1DC = -1), labelled with the area's number. It is
     // nobody's in a room (the local player's coin is area 0's, in the hand; the others' are on
     // their machines), and it stays at the area's own place, where another slot's card may be
-    // shown. On Combo Mode's cards (s_ownPlaces) it is drawn over the card's name plate: a joiner
+    // shown. On Combo Mode's cards (s_offRow) it is drawn over the card's name plate: a joiner
     // at P2 saw area 1's "P2" coin over their own name, and the coin in their hand said P1 (board
     // card, 2026-12-13); on the host's screen every other card's name was under its coin. So
     // there those coins are put out of sight (an offset far above the screen: nothing moves a
@@ -1066,7 +1079,7 @@ namespace RoomCss {
                 if (a > 0) s_shown[a].kind = 0xFF;   // the state again, with its "P<n>"
                 else s_meReadyShown = -1;
             }
-            if (a > 0 && s_ownPlaces) hideParkedCoin(ar);
+            if (a > 0 && s_offRow) hideParkedCoin(ar);
         }
     }
 
@@ -1399,10 +1412,12 @@ namespace RoomCss {
     // about 31 pixels a unit in a 2484-wide screenshot; x 0 is the screen's middle, y up); the four
     // panels are centred at about x -22, -7, 8, 23, from y -1.5 (their top) to -20 (the plates).
     static const u32 HAND_X = 0x90, HAND_Y = 0x94;
-    // muSelCharHand +0x80: what the hand is over (2 a character of the grid, 7 the same with the
-    // coin in the hand).
+    // muSelCharHand +0x80: what the hand is over (2 a character of the grid, 3 the player's own
+    // placed coin, 6 the coin going up into the hand, 7 a character with the coin in the hand,
+    // 8 the coin going down).
     static const u32 HAND_TARGET = 0x80;
-    static const int HAND_ON_GRID = 2, HAND_ON_GRID_HOLDING = 7;
+    static const int HAND_ON_GRID = 2, HAND_ON_COIN = 3, HAND_TAKING_COIN = 6, HAND_ON_GRID_HOLDING = 7,
+                     HAND_PLACING_COIN = 8;
     static const float PANEL_X0 = -22.0f, PANEL_STEP = 15.0f, PANEL_HALF = 7.0f;
     static const float PANEL_TOP = -1.5f, PANEL_BOTTOM = -20.0f;
 
@@ -1428,7 +1443,7 @@ namespace RoomCss {
         u8* a0 = area(task, 0);
         u8* hand = a0 ? *(u8**)(a0 + 0x1A8) : NULL;
         if (!isPtr((u32)hand)) return false;
-        if (s_ownPlaces) return inCardRect(s_localSlot, CARD_RECT_FLAG, *(float*)(hand + HAND_X), *(float*)(hand + HAND_Y));
+        if (s_offRow) return inCardRect(s_localSlot, CARD_RECT_FLAG, *(float*)(hand + HAND_X), *(float*)(hand + HAND_Y));
         float x = *(float*)(hand + HAND_X) - PANEL_STEP * s_localSlot, y = *(float*)(hand + HAND_Y);
         return x >= PANEL_X0 - 7.5f && x <= PANEL_X0 - 1.0f && y > -6.0f && y <= -2.5f;
     }
@@ -1473,7 +1488,7 @@ namespace RoomCss {
         int button = *(int*)(hand + HAND_BUTTON);
         if (button != 0 && button != BUTTON_TAGS) return -1;
         float x = *(float*)(hand + HAND_X), y = *(float*)(hand + HAND_Y);
-        if (s_ownPlaces) {
+        if (s_offRow) {
             for (int i = 0; i < 4; i++) {
                 if (inCardRect(i, CARD_RECT_PLATE, x, y)) return i;
             }
@@ -1506,9 +1521,15 @@ namespace RoomCss {
         u8* hand = a0 ? *(u8**)(a0 + 0x1A8) : NULL;
         if (!isPtr((u32)hand)) return -1;
         float x = *(float*)(hand + HAND_X), y = *(float*)(hand + HAND_Y);
-        // Cards of their own places stand clear of the grid (Combo Mode's beside it, where the
-        // hand's target reads as the grid's over the cards too): the card's rect alone.
-        if (s_ownPlaces) {
+        // On the player's own coin, or with the coin on its way up or down, the hand is not on a
+        // card: A takes the coin up. The coin put down on a grid's lowest row can lie over a card
+        // (Cobalt's, about 4 units square), and the host's A on it opened or closed that card's
+        // slot instead (bug report #667, Cobalt X).
+        const int target = *(int*)(hand + HAND_TARGET);
+        if (target == HAND_ON_COIN || target == HAND_TAKING_COIN || target == HAND_PLACING_COIN) return -1;
+        // Cards out of a row stand clear of the grid (Combo Mode's beside it, where the hand's
+        // target reads as the grid's over the cards too): the card's rect alone.
+        if (s_offRow) {
             for (int i = 0; i < 4; i++) {
                 if (i != s_localSlot && inCardRect(i, CARD_RECT_CARD, x, y)) return i;
             }
@@ -1516,9 +1537,10 @@ namespace RoomCss {
         }
         if (y > PANEL_TOP || y < PANEL_BOTTOM) return -1;
         // On a character of the grid the hand is not on a panel: a mod's grid has more rows than
-        // P+'s (Cobalt's seven reach y -2.6, under the panels' top), and an A on its last row was
-        // taken as an A on the panel there, so those characters could not be picked in a room.
-        const int target = *(int*)(hand + HAND_TARGET);
+        // P+'s (Cobalt's seven reach y -2.6, under the panels' top, and its grid is the hand's
+        // target down to y -5), and an A on its last row was taken as an A on the panel there, so
+        // those characters could not be picked in a room (2026-11-15, and again from 2026-12-12 to
+        // bug report #667, while Cobalt's row was hit-tested as Combo Mode's cards).
         if (target == HAND_ON_GRID || target == HAND_ON_GRID_HOLDING) return -1;
         for (int i = 0; i < 4; i++) {
             if (i == s_localSlot) continue;   // the player's own

@@ -1822,8 +1822,8 @@ def test_cards_go_to_their_slots_across_and_down(game: Game) -> None:
     """A joiner at P4 of a four-player room sees each player on their slot's card on any build:
     the local card (area 0) where P4's is and P4's area where P1's is, across and down on a build
     whose cards are not in P+'s row (Combo Mode: two each side of the grid), the state boxes
-    with them. There the host's A on a closed slot's card opens it, by the build's `cardRects`
-    (room_css.cpp own places)."""
+    with them. Where they are out of a row the host's A on a closed slot's card opens it by the
+    build's `cardRects` (room_css.cpp s_offRow)."""
     g = game
     c = g.c
     c.game_bridge_config(enabled=False)
@@ -1839,6 +1839,11 @@ def test_cards_go_to_their_slots_across_and_down(game: Game) -> None:
     g.wait(60)
     home = card_places(g)
     own = any(abs(home[i][1] - home[0][1]) > 0.5 or abs(home[i][0] - home[0][0] - 16 * i) > 0.5 for i in range(4))
+    # out of a row (room_css.cpp s_offRow): hit-tested by cardRects; a row of other places (Cobalt's,
+    # 15 apart) keeps P+'s hit tests
+    step = home[1][0] - home[0][0]
+    off_row = own and (not 14.0 <= step <= 17.0 or any(
+        abs(home[i][1] - home[0][1]) > 0.5 or abs(home[i][0] - home[0][0] - step * i) > 0.5 for i in range(4)))
     g.hand_to(*FOX, tol=0.6)
     g.tap("A")
     g.wait(20)
@@ -1861,7 +1866,7 @@ def test_cards_go_to_their_slots_across_and_down(game: Game) -> None:
         box = g.u32(g.u32(g.area(a) + 0x41C) + 0xC)
         card = g.u32(g.area(a) + 0xB0)
         assert c.read_mem(box + 0x3C, 8) == c.read_mem(card + 0x3C, 8), a
-    assert not own or rects is not None, "a build with its own card places has its cardRects"
+    assert not off_row or rects is not None, "a build whose cards are out of a row has its cardRects"
 
 
 def test_host_opens_a_slot_on_a_card_of_its_own_place(game: Game) -> None:
@@ -1901,3 +1906,64 @@ def test_host_opens_a_slot_on_a_card_of_its_own_place(game: Game) -> None:
     g.tap("A")
     g.wait(30)
     assert sim.room.open == opened, (opened, sim.room.open)
+
+
+
+def test_host_picks_the_lowest_row_over_the_cards(game: Game) -> None:
+    """Bug report #667 (Cobalt X): a grid taller than P+'s reaches down over the other players'
+    cards (Cobalt's is the hand's target down to y -5, the cards' top is -1.5). Cobalt's cards
+    are a row 15 apart, not P+'s 16, and from 2026-12-12 they were hit-tested as Combo Mode's
+    cards, by the card's rect alone: the host's A on a character of the lowest rows opened or
+    closed the slot of the card under it, and the character was not picked. The coin put down
+    there lies over a card too, and the A on it, which takes it back into the hand, did the
+    same. Skipped where the grid ends above the cards (P+)."""
+    g = game
+    c = g.c
+    c.game_bridge_config(enabled=False)
+    create_room(g)
+    sim = g.sim
+    g.wait(30)
+    hand = g.u32(g.area(0) + 0x1A8)
+
+    def put_hand(x: float, y: float) -> None:   # straight to the spot: a sweep by stick takes minutes
+        c.write_mem(hand + HAND_X, struct.pack(">ff", x, y))
+        g.wait(3)
+
+    # The coin in the hand: where each character of the grid's lower part is over slots 2-4's
+    # cards (the grid is the hand's target past its icons too, the nearest one's, and a coin let go
+    # at that edge is not put down); the middle of the lowest one whose middle is over a card.
+    cells: dict[int, list[tuple[float, float]]] = {}
+    for y in [2.0 - 0.5 * i for i in range(16)]:
+        for x in [-14.0 + i for i in range(45)]:
+            put_hand(x, y)
+            a = css_area(g)
+            if a.hand_target == B.CSS_HAND_GRID_HOLDING and a.character != B.CSS_NONE:
+                cells.setdefault(a.character, []).append((x, y))
+    middles = {ch: (sum(p[0] for p in v) / len(v), sum(p[1] for p in v) / len(v)) for ch, v in cells.items()}
+    over = {ch: m for ch, m in middles.items()
+            if m[1] < -1.5 and min(abs(m[0] - cx) for cx in PANEL_X[1:]) < 6.0}
+    if not over:
+        pytest.skip("the build's grid ends above the cards")
+    ch, spot = min(over.items(), key=lambda kv: kv[1][1])
+    put_hand(*spot)
+    g.shot("53-hand-on-the-lowest-row-over-a-card")
+    g.tap("A")
+    g.wait(30)
+    a = css_area(g)
+    assert not sim.room_ops("slot"), ("the A on the character opened or closed a slot", spot)
+    assert not a.in_hand and a.character == ch, ("the character was not picked", spot, ch, a)
+    # The hand on the coin over a card, the place of it nearest a card's middle.
+    on_coin = []
+    for y in [-2.0 - 0.5 * i for i in range(8)]:
+        for x in [spot[0] - 4.0 + 0.5 * i for i in range(17)]:
+            put_hand(x, y)
+            if css_area(g).hand_target == B.CSS_HAND_OWN_TOKEN:
+                on_coin.append((min(abs(x - cx) for cx in PANEL_X[1:]), x, y))
+    assert on_coin and min(on_coin)[0] < 6.0, ("the coin is not over a card", spot, on_coin)
+    put_hand(*min(on_coin)[1:])
+    g.shot("54-hand-on-the-coin-over-a-card")
+    g.tap("A")
+    g.wait(30)
+    assert not sim.room_ops("slot"), ("the A on the coin opened or closed a slot", min(on_coin))
+    assert css_area(g).in_hand, "the A on the coin did not take it up"
+    g.shot("55-coin-taken-up")
