@@ -293,7 +293,8 @@ def test_another_player_only_looks(game: Game) -> None:
     sim = in_room(g, host=False)
     open_switch(g)
     before = switch_bits(g)
-    for kind in (FD, YS):
+    starter, _, off = by_role(g, sim.room.starters, sim.room.counterpicks)
+    for kind in (starter, off):
         goto_stage(g, kind)
         g.tap("A")
         g.wait(10)
