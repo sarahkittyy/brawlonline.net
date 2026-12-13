@@ -4,11 +4,11 @@
 
 #include "ppom.h"
 
-// Ranked's stage select shows who plays whom: each player's CSS card (the CSS's own models, the
+// Ranked's and a room 1v1 set's stage select show who plays whom: each player's CSS card (the CSS's own models, the
 // port's colour, the portrait), the name on its plate as the CSS writes a tag (sss_portraits.cpp).
 namespace SssPortraits {
     void install(CoreApi* api);
     void tick();   // every frame
-    // Ranked's last step when it carries the players (GameStep pvCount), else NULL.
+    // Ranked's or a room set's last step when it carries the players (GameStep pvCount), else NULL.
     const PPOM::GameStep* previewStep();
 }

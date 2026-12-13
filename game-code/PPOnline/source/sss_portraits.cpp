@@ -2,8 +2,11 @@
 // moment the queue pops, so the opponent's character was never seen before striking). Left and
 // right of the stage preview stands each player's card as the CSS shows it (the game's own
 // elements), in the colour of the port that player gets in
-// the match, the account name on its plate; this player on the left. Games 2+ show the last
-// game's characters. Ranked only.
+// the match, the account name on its plate; this player on the left. Games 2+ show that game's
+// characters (both are picked before the stages). A room's 1v1 set shows them too (bug report
+// #668: from game 2 the loser picks after the winner and goes straight to the stage select, so
+// the winner struck without ever seeing the loser's character); a room set of more players, a
+// room game outside a set and the rest of Unranked show none.
 //
 // A player locked in on RANDOM gets the CSS's RANDOM card on both machines (the user's,
 // 2026-10-16): the character is drawn at lock-in, and that player sees only RANDOM until the
@@ -11,7 +14,8 @@
 // no CharNo for it): Cname4 PAT0 501, Cmark4 PAT0 30 and CLR0 5 (grey, whatever the port), and
 // the portrait MenSelchrFaceB.501, which is in the CSS file itself (no portrait file).
 //
-// The players come with Dolphin's step (GameStep pv, by in-game port).
+// The players come with Dolphin's step (GameStep pv, each with its in-game port: a room's players
+// sit on their slots' ports, so a room's 1v1 can be P2 and P4).
 //
 // The card is the CSS's own: the MuObjects muSelCharPlayerArea makes (area +0xB0..+0xD0, measured
 // on a live CSS) from the main brres of P+'s /menu2/sc_selcharacter.pac, each given its
@@ -86,12 +90,13 @@ namespace SssPortraits {
     static bool isPtr(u32 p) { return (p >= 0x80000000 && p < 0x81800000) || (p >= 0x90000000 && p < 0x94000000); }
 
     // ---- The players ------------------------------------------------------------------------
-    static PPOM::GameStep::PreviewPlayer s_pv[2];   // by in-game port, kept for this stage select
+    static PPOM::GameStep::PreviewPlayer s_pv[2];   // kept for this stage select
+    static int s_pvPort[2];                          // each one's in-game port
     static bool s_havePreview = false;
 
+    // Ranked's step, or a room set's on its stage select (OnlineMenu::rankedStep).
     const PPOM::GameStep* previewStep()
     {
-        if (OnlineMenu::roomCss()) return NULL;
         const PPOM::GameStep* st = OnlineMenu::rankedStep();
         return st && st->pvCount ? st : NULL;
     }
@@ -105,10 +110,11 @@ namespace SssPortraits {
 
     static const PPOM::GameStep::PreviewPlayer* sidePlayer(int side, int* port)
     {
-        for (int p = 0; p < 2; p++) {
-            if (validPlayer(s_pv[p]) && (s_pv[p].local ? 0 : 1) == side) {
-                if (port) *port = p;
-                return &s_pv[p];
+        for (int k = 0; k < 2; k++) {
+            if (validPlayer(s_pv[k]) && s_pvPort[k] >= 0 && s_pvPort[k] < 4 &&
+                (s_pv[k].local ? 0 : 1) == side) {
+                if (port) *port = s_pvPort[k];
+                return &s_pv[k];
             }
         }
         return NULL;
@@ -550,6 +556,7 @@ namespace SssPortraits {
             const PPOM::GameStep* st = previewStep();
             if (!st) return;
             memcpy(s_pv, st->pv, sizeof(s_pv));
+            for (int k = 0; k < 2; k++) s_pvPort[k] = st->pvPortOf(k);
             s_havePreview = true;
             s_task = NULL;
             start();

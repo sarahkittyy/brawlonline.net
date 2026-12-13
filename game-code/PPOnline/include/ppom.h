@@ -237,12 +237,14 @@ namespace PPOM {
         u16 text[64];     // the line to show ("" = the game's own)
         u8 timeUp;        // CSS: lock in now with the character on the CSS (no START needed)
         u8 _pad[3];
-        // Ranked's stage select players (sss_portraits.cpp), by in-game port: each player's last
-        // lock-in (game 1: the characters locked in before the search; later games the last
-        // game's until the character step) and name. A Dolphin without it sends zeros (pvCount
-        // 0). The other player's entry is that machine's bytes: checked before use.
-        u8 pvCount;       // ports filled (the highest present + 1), 0 none
-        u8 _pvPad[3];
+        // A 1v1 set's stage select players (sss_portraits.cpp: Ranked's, a room's), in port
+        // order: each player's last lock-in (game 1: the characters locked in before the search;
+        // later games the last game's until the character step) and name. A Dolphin without it
+        // sends zeros (pvCount 0). The other player's entry is that machine's bytes: checked
+        // before use.
+        u8 pvCount;       // entries filled (the highest present + 1), 0 none
+        u8 pvPort[2];     // each entry's in-game port + 1; 0: the entry's index (an older Dolphin)
+        u8 _pvPad;
         struct PreviewPlayer {
             u8 present;
             u8 charKind;  // gmCharacterKind (random resolved)
@@ -250,6 +252,7 @@ namespace PPOM {
             u8 local;     // 1: this player
             u16 name[NAME_LEN];
         } pv[2];          // 0xB8, 0x24 each
+        int pvPortOf(int k) const { return pvPort[k] ? pvPort[k] - 1 : k; }
         // The stage select's page in a stage step (stage_legal.cpp): every stage of the set in the
         // ruleset's order (srStageKind), the same in every game. nPage 0: none (an older Dolphin):
         // P+'s own page, the rest struck.

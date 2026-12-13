@@ -739,9 +739,11 @@ namespace OnlineMatch {
                     costume = pl.roomCostume;
                 }
             } else if (st && st->pvCount) {
-                if (i < st->pvCount && i < 2 && st->pv[i].present) {
-                    kind = st->pv[i].charKind;
-                    costume = st->pv[i].costume;
+                for (int k = 0; k < st->pvCount && k < 2; k++) {
+                    if (st->pvPortOf(k) == i && st->pv[k].present) {
+                        kind = st->pv[k].charKind;
+                        costume = st->pv[k].costume;
+                    }
                 }
             } else if (i < se.numPlayers && pl.present) {
                 kind = pl.charKind;

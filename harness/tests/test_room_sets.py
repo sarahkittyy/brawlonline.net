@@ -23,6 +23,7 @@ from ppharness.instance import DolphinInstance
 from test_online import _wait
 from test_online_game import Game, _boot, _p1_damage_addr, backend  # noqa: F401  (the backend fixture)
 from test_ranked_sss_page import _debug, _page
+from test_ranked_sss_portraits import _both_shown, _portraits
 from test_room_rules import session_rules
 from test_rooms_game import (ART, CSS, _all, launcher_answer, pick, room_view, to_join_room, type_room_code,
                              until_view, write_create)
@@ -217,6 +218,9 @@ def test_room_bo3_set(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
         assert page != pplus_page and len(page) == len(set(page)) <= 33, (g.name, page, _debug(g))
         assert sorted(page[-len(STARTERS):]) == sorted(setup_starters(g)) == STARTERS, (g.name, page, _debug(g))
         assert _debug(g)["outcome"] == 0 and _debug(g)["set"] >= 1, _debug(g)
+    # Both players' cards beside the stage preview, as Ranked's (bug report #668): this player's on
+    # the left, the two machines agreeing on the ports and the portraits.
+    cards = sss_cards(a, b, {a: 0, b: 0})
     a.shot("03-g1-strikes")
     play_steps(players, 1)
     games = [online_set.play_game(players, 1)]
@@ -232,9 +236,17 @@ def test_room_bo3_set(backend: OnlineBackend, dolphin: Callable[..., DolphinInst
         # Characters first: the winner, then the loser; then the bans and the pick.
         v = until_setup(a, lambda v: v["game"] == game and v["type"] == 3, "the character step")
         assert not v["to_sss"], v
-        pick_characters(players, game)
+        made = {g: _portraits(g)["made"] for g in players}
+        # Game 2's loser takes another character: the winner, who picked first, sees it only on
+        # the stage select, on the loser's card (bug report #668: no card in a room's set).
+        loser = pick_characters(players, game, loser_css=B.CSS_ID["mario"] if game == 2 else None)
         online_set.wait(lambda: all(online_set.scene(g.c) == SSS for g in players), 120,
                         f"game {game}: both on the stage select")
+        before = cards
+        cards = sss_cards(a, b, made)
+        if game == 2:
+            side = 0 if loser is a else 1
+            assert cards[side] != before[side] and cards[1 - side] == before[1 - side], (before, cards)
         v = until_setup(a, lambda v: v["game"] == game and v["type"] in (1, 2), "the bans")
         a.shot(f"04-g{game}-bans")
         # Game 2's pick with A on RANDOM: a random selectable stage, sent as the pick (P+'s own
@@ -337,17 +349,35 @@ def to_stage_select(players: list[Game], game: int, timeout: float = 120) -> Non
     _wait(step, timeout, f"game {game}: both on the stage select")
 
 
-def pick_characters(players: list[Game], game: int) -> None:
+def pick_characters(players: list[Game], game: int, loser_css: int | None = None) -> Game | None:
     """The set's `game`'s characters on the CSS (P+ is character first, the user's, 2026-10-19):
-    the winner's side presses START on its turn, then the loser's."""
+    the winner's side presses START on its turn, then the loser's, who first takes `loser_css`
+    when given. The loser (the last to press START)."""
     online_set.wait(lambda: all(online_set.scene(g.c) == CSS for g in players), 120,
                     f"game {game}: all on the CSS")
+    movers: list[Game] = []
     for _ in range(4):
         mover = _wait(lambda: next((g for g in players if setup_view(g)["type"] == 3 and
                                     setup_view(g)["my_turn"]), None), 60, f"game {game}: a character turn")
+        if movers and mover is not movers[-1] and loser_css is not None:
+            area = B.css_pick_character(mover.c, 0, loser_css)
+            assert area.character == loser_css, area
+            mover.steps("wait 10")
+        movers.append(mover)
         mover.steps("tap START 8", "wait 30")
         if all(not setup_view(g)["active"] or setup_view(g)["type"] != 3 for g in players):
-            return
+            return mover
+    return None
+
+
+def sss_cards(a: Game, b: Game, made: dict[Game, int]) -> tuple[int, int]:
+    """Both players' cards on this stage select (sss_portraits.cpp) on both machines, each machine's
+    own on the left and the two agreeing: A's and B's portraits (texNo)."""
+    fa, fb = _both_shown(a, made[a]), _both_shown(b, made[b])
+    assert fa["failed"] == 0 and fb["failed"] == 0, (fa, fb)
+    assert fa["port"] == tuple(reversed(fb["port"])) and fa["port"][0] != fa["port"][1], (fa, fb)
+    assert fa["texNo"] == tuple(reversed(fb["texNo"])), (fa, fb)
+    return fa["texNo"][0], fb["texNo"][0]
 
 
 def quit_match(g: Game, buttons: str) -> None:

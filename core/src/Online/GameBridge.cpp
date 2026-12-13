@@ -417,9 +417,11 @@ constexpr u32 RK_RATING = 4, RK_SETS = 8, RK_CHANGE = 12;
 // GameStep response payload: active, type, myTurn, count, toSss, mayLock, nKinds, seconds,
 // kinds[40], text u16[64]
 constexpr u32 GS_KINDS = 8, GS_MAX_KINDS = 40, GS_TEXT = 0x30, GS_TEXT_LEN = 64, GS_TIME_UP = 0xB0;
-// ... then Ranked's stage select players (ppom.h GameStep pvCount / pv): the count at 0xB4, and
-// per in-game port {present, charKind, costume, local, name u16[16]} from 0xB8.
-constexpr u32 GS_PREVIEW = 0xB4, GS_PREVIEW_PLAYERS = 2, GS_PREVIEW_SIZE = 0x24;
+// ... then the stage select players of a 1v1 set (ppom.h GameStep pvCount / pvPort / pv): the
+// count at 0xB4, each entry's in-game port + 1 at 0xB5 (0: the entry's index, an older Dolphin),
+// and per player {present, charKind, costume, local, name u16[16]} from 0xB8.
+constexpr u32 GS_PREVIEW = 0xB4, GS_PREVIEW_PORTS = 0xB5, GS_PREVIEW_PLAYERS = 2,
+              GS_PREVIEW_SIZE = 0x24;
 // ... then the stage select's page (ppom.h GameStep nPage / page): its count at 0x100, then
 // u8[39] (srStageKind) from 0x104.
 constexpr u32 GS_PAGE = 0x100, GS_PAGE_STAGES = 0x104;
@@ -1071,25 +1073,37 @@ Response GameStepResponse()
     r.payload[GS_KINDS + i] = v.selectable[i];
   WriteU16Text(r.payload, GS_TEXT, v.text, GS_TEXT_LEN);
   r.payload[GS_TIME_UP] = v.time_up ? 1 : 0;
-  // Ranked's stage select players: each port's last lock-in (game 1: the characters locked in
-  // before the search; later games: the last game's until the character step) and name. The
-  // peer's bytes are its own; the game checks them before use.
+  // The stage select players of a 1v1 set (Ranked, a room's): each player's last lock-in (game
+  // 1: the characters locked in before the search; later games: the last game's until the
+  // character step, so on the stage select this game's) and name, in port order with the port.
+  // A room's players sit on their slots' ports, so a 1v1 there can be P1 and P3 (bug report
+  // #668: a room set's winner never saw the loser's pick before striking). A set of more
+  // players gets none. The peer's bytes are its own; the game checks them before use.
   int previewed = 0;
   if (v.active)
   {
     const Gprb::Session::Lobby lobby = Gprb::Session::GetLobby();
-    for (u32 port = 0; port < GS_PREVIEW_PLAYERS; ++port)
+    std::vector<std::pair<int, Gprb::Session::LockIn>> players;
+    for (int port = 0; port < Gprb::Session::MAX_LOBBY_PLAYERS; ++port)
     {
-      const auto lock = Gprb::Session::GetPlayerLock(static_cast<int>(port));
-      if (!lock || lock->char_kind == 0xFF)
-        continue;
-      const u32 p = GS_PREVIEW + 4 + port * GS_PREVIEW_SIZE;
-      r.payload[p + 0] = 1;
-      r.payload[p + 1] = lock->char_kind;
-      r.payload[p + 2] = RandomShown(*lock);
-      r.payload[p + 3] = static_cast<int>(port) == lobby.local_port ? 1 : 0;
-      WriteU16Text(r.payload, p + 4, s_port_names[port], NAME_LEN);
-      previewed = static_cast<int>(port) + 1;
+      const auto lock = Gprb::Session::GetPlayerLock(port);
+      if (lock && lock->char_kind != 0xFF)
+        players.emplace_back(port, *lock);
+    }
+    if (players.size() <= GS_PREVIEW_PLAYERS)
+    {
+      for (size_t k = 0; k < players.size(); ++k)
+      {
+        const auto& [port, lock] = players[k];
+        const u32 p = GS_PREVIEW + 4 + static_cast<u32>(k) * GS_PREVIEW_SIZE;
+        r.payload[p + 0] = 1;
+        r.payload[p + 1] = lock.char_kind;
+        r.payload[p + 2] = RandomShown(lock);
+        r.payload[p + 3] = port == lobby.local_port ? 1 : 0;
+        WriteU16Text(r.payload, p + 4, s_port_names[port], NAME_LEN);
+        r.payload[GS_PREVIEW_PORTS + k] = static_cast<u8>(port + 1);
+        previewed = static_cast<int>(k) + 1;
+      }
     }
   }
   r.payload[GS_PREVIEW] = static_cast<u8>(previewed);
