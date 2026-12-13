@@ -22,7 +22,7 @@ import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import type { FriendActivity } from "@/lib/social/friend_activity";
 import { activityOf } from "@/lib/social/friend_activity";
-import { joinRoomByCode } from "@/lib/social/join_room";
+import { joinPublicRoom } from "@/lib/social/join_room";
 import { useFriendActions } from "@/lib/social/use_friends";
 import { useSocial } from "@/lib/social/use_social";
 import { ensureWatchGame } from "@/lib/spectate/watch_game";
@@ -336,7 +336,7 @@ const ActivityAction = ({ activity }: { activity: FriendActivity }) => {
             onClick={(e) => {
               e.stopPropagation();
               setBusy(true);
-              void joinRoomByCode(room.code).finally(() => setBusy(false));
+              void joinPublicRoom(room).finally(() => setBusy(false));
             }}
           >
             {room.joinable ? Messages.joinShort() : Messages.fullShort()}

@@ -31,7 +31,7 @@ import { useProfileView } from "@/lib/hooks/use_profile_view";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useAdminRefresh } from "@/lib/social/admin_refresh";
 import { activityOf } from "@/lib/social/friend_activity";
-import { joinRoomByCode } from "@/lib/social/join_room";
+import { joinPublicRoom } from "@/lib/social/join_room";
 import { useFriendActions, useFriendRelation } from "@/lib/social/use_friends";
 import { usePlayerMenu } from "@/lib/social/use_player_menu";
 import { inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
@@ -276,7 +276,7 @@ export const PlayerMenu = ({
           </MenuItem>
         )}
         {joinable && (
-          <MenuItem onClick={act(() => joinRoomByCode(joinable.code))} dense={true}>
+          <MenuItem onClick={act(() => joinPublicRoom(joinable))} dense={true}>
             <ListItemIcon sx={ICON_SLOT}>
               <LoginRoundedIcon {...ICON} />
             </ListItemIcon>

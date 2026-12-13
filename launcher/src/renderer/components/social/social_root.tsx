@@ -13,7 +13,7 @@ import {
   useLauncherSearch,
 } from "@/lib/queue/use_launcher_search";
 import { useSocialFeeds } from "@/lib/social/feeds";
-import { setRoomJoiner } from "@/lib/social/join_room";
+import { roomJoiner, setRoomJoiner } from "@/lib/social/join_room";
 import { useHandOff } from "@/lib/social/use_hand_off";
 import { arrivedRoom, PENDING_ROOM_MS, useSocial } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
@@ -45,11 +45,11 @@ export const SocialRoot = React.memo(function SocialRoot() {
   // The launcher search matches acted on, by pair: the stream and GET /v1/me/search may both tell one.
   const handledPairs = useRef(new Set<number>());
 
-  // A friend's JOIN and the menus' "Join their room" go through the hand-off here.
+  // A friend's JOIN and the menus' "Join their room" go through the hand-off here, in the room's game.
   useEffect(() => {
-    setRoomJoiner(handOff);
+    setRoomJoiner(roomJoiner({ handOff, currentGame: () => useOnlineGameStore.getState().id, setGame }));
     return () => setRoomJoiner(undefined);
-  }, [handOff]);
+  }, [handOff, setGame]);
 
   // The room the player asked for is open: the invites that waited for it go out.
   useEffect(() => {
