@@ -94,6 +94,9 @@ featured list, and it changes without a launcher release; Combo Mode before R+; 
   taking a ticked chip off unticks it, and the one ticked chip's box is locked (Home always has one ticked). A game
   not here shows the download mark, a new one "New" (the Leaderboard's word). The foot: Reset to default (clears
   on/off and the order) and Games (the Games page).
+  While it is open it stays where it opened and its rows keep their places: a box ticked or cleared changes only
+  the box (the line behind it changes at once), and the next opening puts each row in its group. Dragging moves the
+  line's ticked rows among themselves; a row cleared since opening keeps its place.
 - **Gone:** the "+" and the fold arrow (`HOME_GAMES_FOLDED`, pictures only on one line, 2026-12-08), which only
   existed because the row wrapped.
 - **Words:** all existing ("Customize", "Search", "Reset to default", "Games", "+{0} more", "New"); none new.

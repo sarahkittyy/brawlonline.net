@@ -4,7 +4,7 @@ import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { CodesMessages } from "@/pages/home/mods/codes.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
@@ -145,7 +145,24 @@ export const GameChipsView = ({
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
-  const [customizing, setCustomizing] = useState(false);
+  /**
+   * Where Customize is open (under "+N more"'s right end), or null. Taken when it opens and kept while it is: ticking
+   * games in it changes the line, which moves "+N more" and changes its look, and the menu followed it about.
+   */
+  const [customizeAt, setCustomizeAt] = useState<{ top: number; left: number } | null>(null);
+  const customizing = customizeAt !== null;
+  const placeCustomize = useCallback(() => {
+    const r = moreRef.current?.getBoundingClientRect();
+    setCustomizeAt(r ? { top: r.bottom, left: r.right } : null);
+  }, []);
+  useEffect(() => {
+    if (!customizing) {
+      return undefined;
+    }
+    // A resized window lays the line out again: the menu goes under "+N more" where it is then.
+    window.addEventListener("resize", placeCustomize);
+    return () => window.removeEventListener("resize", placeCustomize);
+  }, [customizing, placeCustomize]);
   /** The line's chips that do not fit it (in "+N more" with the games off the line). */
   const [overflow, setOverflow] = useState<readonly string[]>([]);
   const lineKeys = chips.map((c) => c.item.key).join("\n");
@@ -337,7 +354,7 @@ export const GameChipsView = ({
   }));
   const openCustomize = () => {
     setArmed(null);
-    setCustomizing(true);
+    placeCustomize();
     onCustomize?.();
   };
   /** "+N more" (the hidden games' pictures, stacked), or Customize's icon alone when nothing is hidden. */
@@ -395,15 +412,15 @@ export const GameChipsView = ({
         ))}
       </div>
       <CustomizePanel
-        anchor={customizing ? moreRef.current : null}
+        at={customizeAt}
         games={customizeGames}
         coversUrl={coversUrl}
-        onClose={() => setCustomizing(false)}
+        onClose={() => setCustomizeAt(null)}
         onToggle={(item) => onToggleLine?.(item)}
         onReorder={(keys) => onReorder?.(keys)}
         onReset={() => onResetLine?.()}
         onOpenGames={() => {
-          setCustomizing(false);
+          setCustomizeAt(null);
           onOpenGames();
         }}
       />

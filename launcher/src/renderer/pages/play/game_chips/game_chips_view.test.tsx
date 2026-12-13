@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { GameItem } from "@/pages/home/mods/game_items";
@@ -102,6 +103,50 @@ describe("GameChipsView", () => {
     expect(onToggleLine).toHaveBeenCalledTimes(2);
     fireEvent.click(getByTestId("customize-reset"));
     expect(onResetLine).toHaveBeenCalled();
+  });
+
+  it("keeps Customize's rows where they are while it is open, as boxes are ticked and cleared", async () => {
+    const cobalt = item("catalog:cobalt-x", "Cobalt X", { inGame: 2 });
+    const rplus = item("catalog:rplus", "R+", { inGame: 9 });
+    const all = [
+      { item: pplus, label: "Project+" },
+      { item: rex, label: "REX" },
+      { item: cobalt, label: "Cobalt X" },
+      { item: rplus, label: "R+" },
+    ];
+    // The container's part: a game toggled goes on the line (at its place in the order) or into "+N more".
+    const Live = () => {
+      const [on, setOn] = React.useState(["game:pplus", "catalog:rex"]);
+      return (
+        <GameChipsView
+          chips={all.filter((c) => on.includes(c.item.key))}
+          rest={all.filter((c) => !on.includes(c.item.key))}
+          ticked={["game:pplus"]}
+          coversUrl={null}
+          onTick={vi.fn()}
+          onOpenGames={vi.fn()}
+          onToggleLine={(g) => setOn((o) => (o.includes(g.key) ? o.filter((k) => k !== g.key) : [...o, g.key]))}
+        />
+      );
+    };
+    const { getByTestId, queryByTestId } = render(<Live />);
+    const rows = () =>
+      within(getByTestId("customize-panel"))
+        .getAllByRole("menuitemcheckbox")
+        .map((r) => `${r.textContent}${r.getAttribute("aria-checked") === "true" ? " on" : ""}`);
+    fireEvent.click(getByTestId("game-chips-more"));
+    expect(rows()).toEqual(["Project+42 on", "REX6 on", "R+9", "Cobalt X2"]);
+    fireEvent.click(getByTestId("customize-catalog:rex"));
+    fireEvent.click(getByTestId("customize-catalog:cobalt-x"));
+    // Only the boxes changed (the line did: REX is in "+N more", Cobalt X on it).
+    expect(rows()).toEqual(["Project+42 on", "REX6", "R+9", "Cobalt X2 on"]);
+    expect(getByTestId("game-chip-catalog:cobalt-x")).toBeTruthy();
+    expect(queryByTestId("game-chip-catalog:rex")).toBeNull();
+    // Opened again, each row is in its group.
+    fireEvent.keyDown(getByTestId("customize-panel"), { key: "Escape" });
+    await waitFor(() => expect(queryByTestId("customize-panel")).toBeNull());
+    fireEvent.click(getByTestId("game-chips-more"));
+    expect(rows()).toEqual(["Project+42 on", "Cobalt X2 on", "R+9", "REX6"]);
   });
 
   it("drags the line's games into another order in Customize", () => {

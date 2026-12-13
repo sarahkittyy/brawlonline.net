@@ -35,6 +35,30 @@ export type CustomizeGame = {
   locked?: boolean;
 };
 
+/** The menu's rows by key: the line's games (`top`, in its order) and the others (`bottom`, most played first). */
+type Layout = { top: string[]; bottom: string[] };
+
+const layoutOf = (games: readonly CustomizeGame[]): Layout => ({
+  top: games.filter((g) => g.on).map((g) => g.item.key),
+  bottom: games
+    .filter((g) => !g.on)
+    .sort((a, b) => b.players - a.players)
+    .map((g) => g.item.key),
+});
+
+/** A kept layout with today's games: one gone is left out, one new (a catalog read while open) goes last. */
+function placed(layout: Layout, games: readonly CustomizeGame[]): Layout {
+  const keys = new Set(games.map((g) => g.item.key));
+  const known = new Set([...layout.top, ...layout.bottom]);
+  return {
+    top: layout.top.filter((k) => keys.has(k)),
+    bottom: [
+      ...layout.bottom.filter((k) => keys.has(k)),
+      ...games.filter((g) => !known.has(g.item.key)).map((g) => g.item.key),
+    ],
+  };
+}
+
 /** Past this many games the panel has its search. */
 const SEARCH_FROM = 11;
 
@@ -44,7 +68,7 @@ const SEARCH_FROM = 11;
  * takes it off; Reset to default goes back to the catalog's line; Games opens the Games page, where every other game is.
  */
 export const CustomizePanel = ({
-  anchor,
+  at,
   games,
   coversUrl,
   onClose,
@@ -53,7 +77,8 @@ export const CustomizePanel = ({
   onReset,
   onOpenGames,
 }: {
-  anchor: HTMLElement | null;
+  /** Where its top right corner goes (under "+N more"), or null: closed. */
+  at: { top: number; left: number } | null;
   games: readonly CustomizeGame[];
   coversUrl: string | null;
   onClose: () => void;
@@ -65,20 +90,36 @@ export const CustomizePanel = ({
 }) => {
   const [query, setQuery] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
-  const on = games.filter((g) => g.on);
-  const off = games.filter((g) => !g.on).sort((a, b) => b.players - a.players);
+  const open = at !== null;
+  /**
+   * The rows' places, taken when the menu opens (and on Reset to default) and kept while it is open: a box ticked or
+   * cleared changes only the box, where the row moved between the groups (and the unticked by players) under the
+   * pointer. The next opening puts each in its group.
+   */
+  const layout = useRef<Layout | null>(null);
+  const wasOpen = useRef(false);
+  if (open && (!wasOpen.current || !layout.current)) {
+    layout.current = layoutOf(games);
+  }
+  wasOpen.current = open;
+  // Closing, it fades out where it was, as it was.
+  const lastAt = useRef(at);
+  if (at) {
+    lastAt.current = at;
+  }
+  const { top, bottom } = placed(layout.current ?? layoutOf(games), games);
+  const byKey = new Map(games.map((g) => [g.item.key, g]));
   const filtering = query.trim().length > 0;
   const match = (g: CustomizeGame) => g.label.toLowerCase().includes(query.trim().toLowerCase());
-  const drag = useChipDrag(
-    listRef,
-    on.map((g) => g.item.key),
-    filtering ? undefined : onReorder,
-    () => undefined,
-    "y",
-  );
-  const shownOn = drag.order
-    ? drag.order.map((k) => on.find((g) => g.item.key === k)).filter((g): g is CustomizeGame => !!g)
-    : on;
+  /** The line's games among the top rows, in the line's order: the ones dragged. */
+  const topOn = games.filter((g) => g.on && top.includes(g.item.key)).map((g) => g.item.key);
+  const drag = useChipDrag(listRef, topOn, filtering ? undefined : onReorder, () => undefined, "y");
+  // The line's rows take the top rows' places of the line's games, in its order (or the drag's); a row unticked since
+  // the menu opened keeps its place among them.
+  const order = drag.order ?? topOn;
+  let next = 0;
+  const topRows = top.map((k) => (byKey.get(k)?.on ? order[next++] : k)).map((k) => byKey.get(k) as CustomizeGame);
+  const bottomRows = bottom.map((k) => byKey.get(k) as CustomizeGame);
 
   const row = (g: CustomizeGame, draggable: boolean) => (
     <div
@@ -131,13 +172,15 @@ export const CustomizePanel = ({
 
   return (
     <Popover
-      open={!!anchor}
-      anchorEl={anchor}
+      open={open}
+      anchorReference="anchorPosition"
+      anchorPosition={at ?? lastAt.current ?? undefined}
       onClose={onClose}
-      anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       transformOrigin={{ vertical: "top", horizontal: "right" }}
       slotProps={{ paper: { className: styles.paper } }}
-      TransitionProps={{ onExited: () => setQuery("") }}
+      TransitionProps={{
+        onExited: () => setQuery(""),
+      }}
     >
       <div data-testid="customize-panel">
         <div className={styles.title}>{GameSettingsMessages.inputDisplayCustomize()}</div>
@@ -154,14 +197,21 @@ export const CustomizePanel = ({
         )}
         <div className={styles.list}>
           <div ref={listRef} className={styles.lineList}>
-            {(filtering ? on.filter(match) : shownOn).map((g) => row(g, !filtering))}
+            {(filtering ? topRows.filter(match) : topRows).map((g) => row(g, !filtering && g.on))}
           </div>
-          {off.length > 0 && <div className={styles.divider} />}
-          {(filtering ? off.filter(match) : off).map((g) => row(g, false))}
+          {topRows.length > 0 && bottomRows.length > 0 && <div className={styles.divider} />}
+          {(filtering ? bottomRows.filter(match) : bottomRows).map((g) => row(g, false))}
         </div>
         <div className={styles.divider} />
         <div className={styles.foot}>
-          <ButtonBase className={styles.footButton} onClick={onReset} data-testid="customize-reset">
+          <ButtonBase
+            className={styles.footButton}
+            onClick={() => {
+              layout.current = null;
+              onReset();
+            }}
+            data-testid="customize-reset"
+          >
             <RestartAltRoundedIcon />
             {ThemeColorMessages.resetToDefault()}
           </ButtonBase>
