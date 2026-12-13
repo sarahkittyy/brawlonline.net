@@ -285,9 +285,12 @@ namespace RoomRules {
         ru.timeMinutes = r[8];
         ru.teamAttack = r[9] ? 1 : 0;
         ru.pause = r[0xA] ? 1 : 0;
-        ru.autoLCancel = r[0xB] ? 1 : 0;
-        // (Brawl's damage gauge where the build has no input assist, which applyRules keeps ON)
-        if (Build::damageAlwaysShown()) ru.inputAssist = r[0xC] ? 1 : 0;
+        // (Brawl's score display and damage gauge where the build has no auto L-cancel nor input
+        // assist: not rules; applyRules keeps the score display OFF and the gauge ON)
+        if (Build::lCancelRules()) {
+            ru.autoLCancel = r[0xB] ? 1 : 0;
+            ru.inputAssist = r[0xC] ? 1 : 0;
+        }
         ru.itemFrequency = m[0];
         memcpy(ru.itemSwitch, m + 8, sizeof(ru.itemSwitch));
         StageSwitch::hazards(ru);   // the STAGE SWITCH's Z (every stage, or one)
@@ -373,7 +376,8 @@ namespace RoomRules {
     //     3 damage ratio, 4 stage choice, 5 ITEM SWITCH, 6 MORE RULES (the bottom row, left / right
     //     between the two). Left / right change a value line; so does A (A on style cycled it).
     //   MORE RULES (+0x26C): 0 time limit, 1 team attack, 2 pause, 3 auto L-cancel, 4 input assist,
-    //     5 RANDOM STAGE SWITCH.
+    //     5 RANDOM STAGE SWITCH. (3 and 4 are Brawl's SCORE DISPLAY and DAMAGE GAUGE on a build
+    //     without P+'s auto L-cancel, vBrawl and Combo Mode: read-only, Build::lCancelRules.)
     //   The item switch (+0x270) and the random stage switch (+0x274): A toggles, L / R presets.
     // A viewer only moves, opens the pages and goes back. The host edits every line that is a room
     // rule; the others (stock control: handicap is left out, decision 19; stage choice: the session
@@ -409,6 +413,7 @@ namespace RoomRules {
         }
         if (page == *(u32*)(rt + RULES_PAGE2)) {
             if (line >= 5) return bits & (IN_MOVE | IN_A | IN_B);              // RANDOM STAGE SWITCH
+            if ((line == 3 || line == 4) && !Build::lCancelRules()) return bits & (IN_MOVE | IN_B);
             return s.readOnly ? bits & (IN_MOVE | IN_B) : bits;
         }
         if (page == *(u32*)(rt + RULES_ITEMS)) return s.readOnly ? bits & (IN_DIRS | IN_B) : bits;

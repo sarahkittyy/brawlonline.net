@@ -1731,7 +1731,8 @@ namespace OnlineMenu {
             r[8] = ru.timeMinutes;                         // time limit, every style (P+)
             r[9] = ru.teamAttack ? 1 : 0;
             r[0xA] = ru.pause ? 1 : 0;                     // 1 normal, 0 hold START
-            r[0xB] = ru.autoLCancel ? 1 : 0;
+            // (where +0xB is Brawl's SCORE DISPLAY, vBrawl and Combo Mode: off, as below)
+            r[0xB] = ru.autoLCancel && Build::lCancelRules() ? 1 : 0;
             r[0xC] = ru.inputAssist ? 1 : 0;
             // P+'s STOCK CONTROL (+5, `m_handicap`: 2 on), stock matches only as its menu has it
             // (with regen its FRAME CONTROL, any style); each player's count is their match
@@ -1753,7 +1754,7 @@ namespace OnlineMenu {
             r[0xA] = (s.mode == PPOM::MODE_DIRECT) ? 1 : 0;   // m_allowPause
             // Auto L-cancel: the build's (layout.h; Cobalt's on), which its matches play too. This
             // is what the waiting room plays: it is set up from here, before any ticket's rules.
-            r[0xB] = g_autoLCancelDefault ? 1 : 0;
+            r[0xB] = g_autoLCancelDefault && Build::lCancelRules() ? 1 : 0;
             m[0] = 0;                                          // item frequency: none
             memcpy(m + ITEM_SWITCH, PPLUS_ITEM_SWITCH, sizeof(PPLUS_ITEM_SWITCH));
             if (st) st[HAZARD] = 1;                            // hazards off

@@ -101,6 +101,16 @@ describe("the ruleset editor's tabs", () => {
     expect(screen.getByTestId("stages-section").querySelector("[data-hazards]")).toBeNull();
   });
 
+  it("shows no auto L-cancel or input assist for a game without them (Combo Mode, vBrawl)", () => {
+    render(<Editor start={newRuleset("combo-1.2.1")} />);
+    expect(screen.queryByText("Auto L-cancel")).toBeNull();
+    expect(screen.queryByText("Input assist (3-frame buffer)")).toBeNull();
+    cleanup();
+    render(<Editor start={newRuleset("cobalt-1.35")} />);
+    expect(screen.getByText("Auto L-cancel")).toBeTruthy();
+    expect(screen.getByText("Input assist (3-frame buffer)")).toBeTruthy();
+  });
+
   it("lists a mod's own stages for its ruleset, its lists first (card 1298)", () => {
     render(<Editor start={newRuleset("cobalt-1.34")} />);
     const tile = (id: number) => screen.getByTestId("stages-section").querySelector(`[data-stage="${id}"]`);

@@ -403,7 +403,14 @@ choices at boot other folders' codesets). Its releases are on GitHub
   Island `0x0D` and Wario Land `0x41` (a walled stage, as P+'s Luigi's Mansion and Temple of Time);
   counterpicks Final Destination (Melee) `0x02`, Snowman's Land `0x40` (Dream Land's layout, which
   is its R alternate; a P+ counterpick), Green Hill Zone (P+) `0x43`, Delfino Plaza `0x03`, Frigate
-  Husk `0x42`. 3 stocks.
+  Husk `0x42`. A room's default plays the casual 13 in its single games' random draws and the
+  Ranked ten in its sets (strikes, counterpicks) and when the loser picks from the list. Every mode
+  is 4 stocks, 8 minutes, as Project M (the user's, 2026-12-13).
+- **No auto L-cancel.** Its rules menu's MORE RULES has Brawl's SCORE DISPLAY and DAMAGE GAUGE where
+  P+'s has AUTO L-CANCEL and INPUT ASSIST (it has no P+ L-Cancel.asm), as vBrawl's. A room's menu
+  keeps both lines read-only and sends no auto L-cancel from them, the match plays the score
+  display off and the gauge on (`Build::lCancelRules`), and the launcher's ruleset editor and
+  details show neither switch for Combo or vBrawl (`game_special.ts lCancelRules`).
 - **The LEGAL button** at the bottom right of its stage select is P+'s page button with Combo's
   art: "LEGAL" with a tick on the first page, "NOT LEGAL" with a cross on the others. Anyone picks
   shares the page as on P+ (`sss_cursors.cpp`: a turn turns the other players' pages, two turns at

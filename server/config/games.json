@@ -305,22 +305,22 @@
           "stages": [2, 64, 67, 3, 66, 1, 20, 33, 13, 65],
           "starters": [1, 20, 33, 13, 65],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
         },
         "direct": {
           "stages": [1, 2, 20, 33, 13, 64, 65, 67, 3, 66, 68, 70, 71],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "normal", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "normal", "hazards": false}
         },
         "unranked": {
           "stages": [1, 2, 20, 33, 13, 64, 65, 67, 3, 66, 68, 70, 71],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
         },
         "twos": {
           "stages": [2, 64, 67, 3, 66, 1, 20, 33, 13, 65],
           "items": 0,
-          "rules": {"style": "stock", "stocks": 3, "timeMinutes": 8, "pause": "hold", "hazards": false}
+          "rules": {"style": "stock", "stocks": 4, "timeMinutes": 8, "pause": "hold", "hazards": false}
         }
       }
     }

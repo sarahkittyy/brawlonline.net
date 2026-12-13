@@ -653,7 +653,7 @@ mod tests {
     /// Battlefield 0x01, Pokémon Stadium 3 0x14, Smashville 0x21, Yoshi's Island 0x0D, Wario Land
     /// 0x41; counterpicks Final Destination (Melee) 0x02, Snowman's Land 0x40 (Dream Land's
     /// layout, a P+ counterpick), Green Hill Zone 0x43, Delfino Plaza 0x03, Frigate Husk 0x42. Olimar 0x1A and Greninja 0x44 (RANDOM's extra
-    /// fighters, unfinished: they crash) do not play online.
+    /// fighters, unfinished: they crash) do not play online. Every mode is 4 stocks, 8 minutes.
     #[test]
     fn combo_mode_reads_its_codesets_a_folder_up() {
         let g = Games::default();
@@ -682,6 +682,11 @@ mod tests {
         }
         assert!(combo.stage_select.contains(&0x45) && !combo.starters.contains(&0x45), "The Pit");
         assert_eq!(combo.banned_characters, vec![0x1A, 0x44]);
+        // 4 stocks, 8 minutes, as Project M plays (the user's, 2026-12-13).
+        for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
+            let r = g.rules(combo, mode, &shared).rules;
+            assert_eq!((r.stocks, r.time_minutes), (4, 8), "{mode:?}");
+        }
     }
 
     /// REX Raturdays TE 1.2.0's own stage table (its Source/Project+/StageTable.asm and

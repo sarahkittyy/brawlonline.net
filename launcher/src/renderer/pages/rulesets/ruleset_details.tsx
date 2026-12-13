@@ -1,4 +1,4 @@
-import { pplusSpecial } from "@common/game_special";
+import { lCancelRules, pplusSpecial } from "@common/game_special";
 import { gameHazards, HAZARDS_NONE, HAZARDS_PER_STAGE } from "@common/game_stages";
 import type { Ruleset } from "@common/rulesets";
 import { picksUsed, SPECIAL_ROWS, specialOn, stageName } from "@common/rulesets";
@@ -66,7 +66,9 @@ function ruleRows(r: Ruleset): [string, string][] {
         : onOff(m.hazards),
     ]);
   }
-  rows.push([Messages.autoLCancel(), onOff(m.autoLCancel)], [Messages.inputAssist(), onOff(m.inputAssist)]);
+  if (lCancelRules(r.game)) {
+    rows.push([Messages.autoLCancel(), onOff(m.autoLCancel)], [Messages.inputAssist(), onOff(m.inputAssist)]);
+  }
   return rows;
 }
 

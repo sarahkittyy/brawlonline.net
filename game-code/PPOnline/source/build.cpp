@@ -704,6 +704,7 @@ namespace Build {
     // game's own code at 0x8005063C, so the damage is shown whatever the set rule's +0xC says.
     static const u32 DAMAGE_GAUGE_READ = 0x8005063C, LI_R3_1 = 0x38600001;
     bool damageAlwaysShown() { return *(const u32*)DAMAGE_GAUGE_READ == LI_R3_1; }
+    bool lCancelRules() { return damageAlwaysShown(); }
     bool setStageAlternate(u16 buttons)
     {
         if (!stageAlternates()) return false;

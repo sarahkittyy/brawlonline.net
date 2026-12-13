@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { gameSpecialHelp, gameSpecialRow, gameSpecialValue, pplusSpecial } from "./game_special";
+import { gameSpecialHelp, gameSpecialRow, gameSpecialValue, lCancelRules, pplusSpecial } from "./game_special";
+
+describe("each game's auto L-cancel and input assist", () => {
+  it("are P+'s on Project+ and its mods with P+'s L-cancel code, none on vBrawl and Combo Mode", () => {
+    for (const game of [undefined, "", "pplus", "pex-1.8", "cobalt-1.35", "rex-0.5", "rplus"]) {
+      expect(lCancelRules(game)).toBe(true);
+    }
+    expect(lCancelRules("vbrawl-v4")).toBe(false);
+    expect(lCancelRules("combo-1.2.1")).toBe(false);
+  });
+});
 
 describe("each game's Special Versus words", () => {
   it("are P+'s on Project+ and its own on a mod whose box differs", () => {

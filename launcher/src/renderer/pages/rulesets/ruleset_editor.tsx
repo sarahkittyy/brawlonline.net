@@ -1,4 +1,4 @@
-import { pplusSpecial } from "@common/game_special";
+import { lCancelRules, pplusSpecial } from "@common/game_special";
 import { gameHazards, HAZARDS_PER_STAGE } from "@common/game_stages";
 import type { MatchRules, Ruleset, StageChoice } from "@common/rulesets";
 import {
@@ -241,12 +241,16 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
             ]}
           />
         </Row>
-        <Row label={Messages.autoLCancel()}>
-          <Switch checked={r.rules.autoLCancel} onChange={(e) => setRules({ autoLCancel: e.target.checked })} />
-        </Row>
-        <Row label={Messages.inputAssist()}>
-          <Switch checked={r.rules.inputAssist} onChange={(e) => setRules({ inputAssist: e.target.checked })} />
-        </Row>
+        {lCancelRules(r.game) && (
+          <>
+            <Row label={Messages.autoLCancel()}>
+              <Switch checked={r.rules.autoLCancel} onChange={(e) => setRules({ autoLCancel: e.target.checked })} />
+            </Row>
+            <Row label={Messages.inputAssist()}>
+              <Switch checked={r.rules.inputAssist} onChange={(e) => setRules({ inputAssist: e.target.checked })} />
+            </Row>
+          </>
+        )}
       </Section>
 
       <section className={styles.section}>
