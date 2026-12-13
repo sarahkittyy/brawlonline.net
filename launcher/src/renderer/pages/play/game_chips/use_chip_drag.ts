@@ -11,7 +11,10 @@ type Point = { x: number; y: number };
 
 const chipEls = (row: HTMLElement) => Array.from(row.querySelectorAll<HTMLElement>("[data-chip]"));
 
-/** Where a chip is laid out on the screen, without the transform a slide or the drag gives it. */
+/**
+ * Where a chip is laid out on the screen, without the transform a slide or the drag gives it. The row must be the
+ * chips' offsetParent (positioned), or this is off by wherever that parent is.
+ */
 function laidOut(row: HTMLElement, el: HTMLElement) {
   const r = row.getBoundingClientRect();
   return { left: r.left + el.offsetLeft, top: r.top + el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };

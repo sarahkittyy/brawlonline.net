@@ -50,6 +50,12 @@
   overflow: hidden auto;
 }
 
+/* The line's games, dragged into order: the rows' offsetParent, which useChipDrag measures them from (without it,
+   the paper, a title and the list's scroll away, and a dragged row jumped and swapped a row late). */
+.lineList {
+  position: relative;
+}
+
 .row {
   position: relative;
   display: flex;

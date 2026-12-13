@@ -153,7 +153,9 @@ export const CustomizePanel = ({
           </label>
         )}
         <div className={styles.list}>
-          <div ref={listRef}>{(filtering ? on.filter(match) : shownOn).map((g) => row(g, !filtering))}</div>
+          <div ref={listRef} className={styles.lineList}>
+            {(filtering ? on.filter(match) : shownOn).map((g) => row(g, !filtering))}
+          </div>
           {off.length > 0 && <div className={styles.divider} />}
           {(filtering ? off.filter(match) : off).map((g) => row(g, false))}
         </div>
