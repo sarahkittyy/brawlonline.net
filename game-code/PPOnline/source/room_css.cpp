@@ -1010,6 +1010,25 @@ namespace RoomCss {
         return cx >= rect[0] && cx <= rect[1] && cy >= rect[2] && cy <= rect[3];
     }
 
+    // Each area's coin (area+0x1AC, the object sel_char 0x8068628C returns; its model the MuObject
+    // at +0x4, placed by its setPos offset, found live) waits on the area's own card while no
+    // controller holds it (areas 1-3: area+0x1DC = -1), labelled with the area's number. It is
+    // nobody's in a room (the local player's coin is area 0's, in the hand; the others' are on
+    // their machines), and it stays at the area's own place, where another slot's card may be
+    // shown. On Combo Mode's cards (s_ownPlaces) it is drawn over the card's name plate: a joiner
+    // at P2 saw area 1's "P2" coin over their own name, and the coin in their hand said P1 (board
+    // card, 2026-12-13); on the host's screen every other card's name was under its coin. So
+    // there those coins are put out of sight (an offset far above the screen: nothing moves a
+    // coin that waits). P+'s row has them at the card's corner, under no name: as before.
+    static const float COIN_AWAY_Y = 500.0f;
+    static void hideParkedCoin(u8* ar)
+    {
+        if (*(int*)(ar + 0x1DC) != -1) return;
+        u8* coin = *(u8**)(ar + 0x1AC);
+        u8* model = isPtr((u32)coin) ? *(u8**)(coin + 0x4) : NULL;
+        if (isScnMdlObj(model)) placeObj(model, 0.0f, COIN_AWAY_Y, true);
+    }
+
     static void placeAreas(u8* task)
     {
         learnPlaces(task);
@@ -1047,6 +1066,7 @@ namespace RoomCss {
                 if (a > 0) s_shown[a].kind = 0xFF;   // the state again, with its "P<n>"
                 else s_meReadyShown = -1;
             }
+            if (a > 0 && s_ownPlaces) hideParkedCoin(ar);
         }
     }
 

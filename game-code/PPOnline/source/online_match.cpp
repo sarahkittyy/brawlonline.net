@@ -86,11 +86,23 @@ namespace OnlineMatch {
     // so the CSS comes back with this player's own character and not the host's.
     static u8 s_savedSel[4 * PLAYER_SIZE];
     static u8 s_savedTeams = 0;
+    static u8 s_savedCss[4];
     static bool s_haveSaved = false;
     // gmSelCharData+0x33: the CSS's team battle switch; sqVsMelee's setup copies it into the
     // match (gmMeleeInitData.m_isTeams, sora_scene text+0x219A4). Each player's team is its
     // record's +0x0B, which the setup copies too.
     static const u32 SEL_TEAMS = 0x33;
+    // gmSelCharData+0x0A + slot * 4: the CSS id on each slot's coin (the stage select's strip
+    // draws its icons from it; sssRecords).
+    static const u32 SEL_CSS = 0x0A;
+    static void saveSel(const u8* sel)
+    {
+        if (s_haveSaved) return;
+        memcpy(s_savedSel, sel + SEL_PLAYERS, sizeof(s_savedSel));
+        s_savedTeams = sel[SEL_TEAMS];
+        for (int i = 0; i < 4; i++) s_savedCss[i] = sel[SEL_CSS + i * 4];
+        s_haveSaved = true;
+    }
     static u16 s_pickedStage = 0xFFFF;
     static u16 s_pickedAsl = 0;   // PPOM::aslWord's
     // The buttons held at the last A/START press on the online stage select (noteSssButtons). P+'s
@@ -460,11 +472,7 @@ namespace OnlineMatch {
                 return false;
             }
         }
-        if (!s_haveSaved) {
-            memcpy(s_savedSel, sel + SEL_PLAYERS, sizeof(s_savedSel));
-            s_savedTeams = sel[SEL_TEAMS];
-            s_haveSaved = true;
-        }
+        saveSel(sel);
         // Every player record starts from the same fixed template on every machine: the empty
         // record the online CSS starts with (no character, no name tag: m_nameIndex 0x78), so
         // that nothing of this machine's own CSS (a name tag and its controls, rumble) gets into
@@ -698,10 +706,60 @@ namespace OnlineMatch {
         if (sel && s_haveSaved) {
             memcpy(sel + SEL_PLAYERS, s_savedSel, sizeof(s_savedSel));
             sel[SEL_TEAMS] = s_savedTeams;
+            for (int i = 0; i < 4; i++) sel[SEL_CSS + i * 4] = s_savedCss[i];
         }
         s_haveSaved = false;
         OnlineMenu::restoreCss();
         memoryChangeTo(seq, 1, 0xD);
+    }
+
+    // The players as the stage select shows them. Brawl's own stage select has a strip with the
+    // mode, the stocks and each port's character (P1-P4): a port whose record (+0x01) is a player,
+    // with the icon of the CSS id on its coin (gmSelCharData+0x0A + port * 4). P+ hides it, Combo
+    // Mode 1.2.1 shows it (board card, 2026-12-13). The online CSS's are not the match's: record 0
+    // is this player's own whatever their port, a room's CSS marks 1-3 players
+    // (RoomCss::prepareRecords), and the coins stay 0, Mario's id, so the strip showed Mario for
+    // the others. So each port is the player who plays there, as far as this machine knows before
+    // the match: a room's slots (their lock-ins), Ranked's players (GameStep pv), else the last
+    // game's (SESSION); RANDOM's icon for a player on RANDOM (nobody sees the character before
+    // the match), none for a port nobody plays from. The CSS's are saved first and come back with
+    // it (backToCss); the match's setup writes the records again.
+    static void sssRecords(u8* sel)
+    {
+        saveSel(sel);
+        const PPOM::Session& se = PPOM::g_block.session;
+        const PPOM::GameStep* st = OnlineMenu::rankedStep();
+        const bool room = OnlineMenu::roomCss();
+        for (int i = 0; i < 4; i++) {
+            int kind = -1, costume = 0;
+            const PPOM::SessionPlayer& pl = se.players[i];
+            if (room) {
+                if ((pl.roomSlot & PPOM::SLOT_READY) && !(pl.roomSlot & PPOM::SLOT_SITTING_OUT) && pl.roomChar != 0xFF) {
+                    kind = pl.roomChar;
+                    costume = pl.roomCostume;
+                }
+            } else if (st && st->pvCount) {
+                if (i < st->pvCount && i < 2 && st->pv[i].present) {
+                    kind = st->pv[i].charKind;
+                    costume = st->pv[i].costume;
+                }
+            } else if (i < se.numPlayers && pl.present) {
+                kind = pl.charKind;
+                costume = pl.costume;
+            }
+            const int css = kind >= 0 && OnlineMenu::selectableCharKind(kind) ? Build::cssOfKind(kind) : -1;
+            u8* p = sel + SEL_PLAYERS + i * PLAYER_SIZE;
+            if (css >= 0) {
+                p[0x00] = (u8)kind;
+                p[0x01] = 0;                 // human
+                p[0x05] = (u8)(costume & PPOM::COSTUME_COLOUR);
+                sel[SEL_CSS + i * 4] = (u8)((costume & PPOM::COSTUME_RANDOM) ? Build::CSS_RANDOM : css);
+            } else {
+                p[0x00] = 0x28;
+                p[0x01] = 3;                 // none
+                sel[SEL_CSS + i * 4] = (u8)Build::CSS_NONE;
+            }
+        }
     }
 
     typedef void (*SetNextSceneFn)(void* mgr, const char* name, int arg);
@@ -730,6 +788,7 @@ namespace OnlineMatch {
             // every CSS entry), 0 Versus (sqVsMelee state 3). The stage select runs its Wi-Fi
             // paths on 0x10 even when opened with 0.
             sel[4] = 0;
+            sssRecords(sel);
             ((VoidFn)0x806F882C)();
             ((SetNextSceneFn)0x8002D5AC)(mgr, "scSelStage", 0);
             *(u32*)(seq + 8) = 4;

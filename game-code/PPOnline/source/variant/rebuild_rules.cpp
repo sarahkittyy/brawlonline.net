@@ -90,8 +90,8 @@ namespace RulesRebuild {
     // so the menu was made from nothing and the game crashed (an invalid write to 0xD0 at
     // 0x801AB00C, then a jump to 0). Such a build's room asks Dolphin for its own main menu's rules
     // archive (CMD_MENU_ARCHIVE: Online/SpecialAssets), keeps it in Fighter1Resoruce (free on the
-    // character select, as the SPECIAL box's buffer is) with a gfArchive the game makes of it
-    // (setFileImage), and opens the menu from that. Asked for as the room's CSS comes up, so the
+    // character select, as the SPECIAL box's buffer is; else another heap with room, heapFor)
+    // with a gfArchive the game makes of it (setFileImage), and opens the menu from that. Asked for as the room's CSS comes up, so the
     // first RULES opens at once; freed with the character select (taskGone), before any fighter
     // is loaded there.
     typedef void* (*ArcGetDataFn)(void* arc, int type, int index, u32 kind);
@@ -107,6 +107,11 @@ namespace RulesRebuild {
     static const HeapAllocFn HEAP_ALLOC = (HeapAllocFn)0x800249E4;
     static const HeapFreeFn HEAP_FREE = (HeapFreeFn)0x80024A4C;
     static const int HEAP_FIGHTER1 = 18;
+    static const int HEAP_FIGHTER2 = 19, HEAP_FIGHTER3 = 20, HEAP_FIGHTER4 = 21;
+    typedef u32 (*HeapMaxFreeFn)(int heap);
+    static const HeapMaxFreeFn HEAP_MAX_FREE = (HeapMaxFreeFn)0x80024A34;   // gfHeapManager::getMaxFreeSize
+    static const int MENU_INSTANCE = 0x2A;
+    static const u32 RULES_MENU_NEED = 0x180000;   // (Room for the menu, below)
     static const u32 ARC_SIZE = 0x80;              // (the constructor's last field is +0x7C)
     static const u32 MENU_MAGIC = 0x4D415243;      // "MARC" (SpecialAssets::MENU_MAGIC)
     static const u32 MENU_MAX = 0x400000;
@@ -122,7 +127,27 @@ namespace RulesRebuild {
         bool asked;
         int askIn;
         u8* arc;           // the gfArchive on the buffer, once written
+        int heap;          // where the buffer and the archive are
+        bool noRoom;       // no heap had the buffer's room: the next RULES tries again
     } m;
+
+    // Where the buffer goes. Fighter1Resoruce is free on a fresh room CSS, but not always on the
+    // one a game comes back to: after a game the opponent left (Combo Mode, 2026-12-13: 4.39 and
+    // 4.89 of its 5.67 MB still taken), the 1.8 MB archive did not fit and the room said the
+    // rules menu was not on the card (the harness: 4.70 and 4.82 MB of Fighter1's and Fighter2's
+    // taken there, Fighter3's and Fighter4's empty). So the first fighter heap with the room (the
+    // character select loads nothing into them; the stage select and the match after it load
+    // only once the archive is freed with the character select), then MenuInstance if the menu's
+    // own models still fit beside it; -1: none has the room.
+    static int heapFor(u32 size)
+    {
+        static const int HEAPS[] = {HEAP_FIGHTER1, HEAP_FIGHTER2, HEAP_FIGHTER3, HEAP_FIGHTER4};
+        for (u32 i = 0; i < sizeof(HEAPS) / sizeof(HEAPS[0]); i++) {
+            if (HEAP_MAX_FREE(HEAPS[i]) >= size) return HEAPS[i];
+        }
+        if (HEAP_MAX_FREE(MENU_INSTANCE) >= size + RULES_MENU_NEED) return MENU_INSTANCE;
+        return -1;
+    }
 
     static bool hasRulesModels(void* arc) { return isPtr((u32)arc) && ARC_GET_DATA(arc, 2, 0, 0xFFFE) != NULL; }
 
@@ -139,9 +164,11 @@ namespace RulesRebuild {
     static void menuAsk()
     {
         if (m.capacity && !m.raw) {
-            m.raw = (u8*)HEAP_ALLOC(HEAP_FIGHTER1, m.capacity + 32);
+            m.heap = heapFor(m.capacity + 32 + ARC_SIZE + 0x1000);   // (and the archive's index)
+            m.raw = m.heap >= 0 ? (u8*)HEAP_ALLOC(m.heap, m.capacity + 32) : NULL;
             if (!m.raw) {
                 m.state = PPOM::SA_UNAVAILABLE;
+                m.noRoom = true;
                 return;
             }
             m.buf = (u8*)(((u32)m.raw + 31) & ~31u);
@@ -165,11 +192,11 @@ namespace RulesRebuild {
                               r.payload[0] <= PPOM::SA_UNAVAILABLE ? r.payload[0] : PPOM::SA_UNAVAILABLE;
         const u32 size = *(const u32*)(r.payload + 4);
         if (st == PPOM::SA_READY && r.payload[1] && m.buf && *(u32*)m.buf == ARC_MAGIC && size <= m.capacity) {
-            u8* arc = (u8*)HEAP_ALLOC(HEAP_FIGHTER1, ARC_SIZE);
+            u8* arc = (u8*)HEAP_ALLOC(m.heap, ARC_SIZE);
             if (arc) {
                 memset(arc, 0, ARC_SIZE);
                 ARC_CT(arc);
-                ARC_SET_IMAGE(arc, m.buf, size, HEAP_FIGHTER1);
+                ARC_SET_IMAGE(arc, m.buf, size, m.heap);
                 m.arc = arc;
             }
             m.state = m.arc && hasRulesModels(m.arc) ? PPOM::SA_READY : PPOM::SA_UNAVAILABLE;
@@ -199,17 +226,15 @@ namespace RulesRebuild {
     // is made (g_HeapInfos[0x2A]'s pool, put back right after): a block remembers its own pool
     // (gfMemoryPool block +0), so everything is freed where it was taken, the menu's models when it
     // closes, before any fighter is loaded there. P+'s room CSS has the room and is as before.
-    typedef u32 (*HeapMaxFreeFn)(int heap);
-    static const HeapMaxFreeFn HEAP_MAX_FREE = (HeapMaxFreeFn)0x80024A34;   // gfHeapManager::getMaxFreeSize
-    static const int MENU_INSTANCE = 0x2A;
-    static const u32 RULES_MENU_NEED = 0x180000;
     // The pool to put in for the menu's making (NULL: MenuInstance has the room, or nothing has).
     static gfMemoryPool* roomForMenu()
     {
         if (HEAP_MAX_FREE(MENU_INSTANCE) >= RULES_MENU_NEED) return NULL;
-        gfMemoryPool* f1 = g_HeapInfos[HEAP_FIGHTER1].m_memoryPool;
-        if (!isPtr((u32)f1) || HEAP_MAX_FREE(HEAP_FIGHTER1) < RULES_MENU_NEED) return NULL;
-        return f1;
+        // (Fighter1Resoruce, or another fighter heap where a game left Fighter1's taken: heapFor)
+        const int heap = heapFor(RULES_MENU_NEED);
+        if (heap < 0 || heap == MENU_INSTANCE) return NULL;
+        gfMemoryPool* pool = g_HeapInfos[heap].m_memoryPool;
+        return isPtr((u32)pool) ? pool : NULL;
     }
 
     // The character select's own archive has the menu's models (P+, its mods): nothing to do.
@@ -243,6 +268,17 @@ namespace RulesRebuild {
         if (archive) {
             s_rulesArchive = archive;   // (for the call that follows)
             return MENU_REBUILT;
+        }
+        if (m.state == PPOM::SA_UNAVAILABLE && m.noRoom) {
+            // (no room when it came: maybe now)
+            m.noRoom = false;
+            m.state = PPOM::SA_LOADING;
+            m.askIn = 0;
+            archive = menuArchive(task);
+            if (archive) {
+                s_rulesArchive = archive;
+                return MENU_REBUILT;
+            }
         }
         if (m.state == PPOM::SA_UNAVAILABLE) return MENU_MISSING;
         s_pending = true;
