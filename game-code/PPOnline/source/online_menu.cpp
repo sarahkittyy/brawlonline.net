@@ -4887,6 +4887,15 @@ namespace OnlineMenu {
             s.paired = queue >= 0 && launcherPaired();
             pairedChime();
             s_switchKind = queue >= 0 ? launcherKind() : -1;
+            // A paired Play on the menus is most often a game switch's, whose game came up from a
+            // snapshot (bug report #678: the name tag was gone after every switch). This plugin's
+            // state is then the snapshot maker's: signed out, its User folder's last tag (none),
+            // never on a CSS. Ask again, so the CSS (prepareCss, frames from now) starts with the
+            // tag of the last lock-in, the game before the switch's, where this save has it.
+            if (s.paired) {
+                s.tagChosen = false;
+                PPOM::post(PPOM::CMD_GET_ONLINE_STATUS, NULL, 0);
+            }
             s_directSeen = j;
             s_jumpPage = NULL;
             PPOM::g_block.debug.scratch[9] += 0x1000000;   // tests: launcher Direct invites / Plays taken

@@ -237,6 +237,16 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 
 - RANKED (UNRANKED) in the rating box; the mode and games in the header and the training room's
   banner; the character placed after a switch; the games toggle (4.6).
+- **The name tag after a switch (bug report #678, 2026-12-13).** A game that comes up from a snapshot has
+  the plugin's state of the boot that made it: a snapshot maker's is signed out, with its own User folder's last
+  tag (none), and was never on a CSS. The plugin asks for the account and the last tag (GET_ONLINE_STATUS) only as
+  the menus load, which a switch never does again: every switch put the player on the new game's CSS without the
+  tag of their last lock-in, and with no tag that lock-in then cleared `last-tag.json` for every game. Now a paired
+  Play taken on the menus asks again (`launcherDirect`, `s.tagChosen` reset): the answer comes a frame later,
+  before the CSS is built, and `restoreTag` gives its panel that tag, found by name in this game's save. Tags are
+  each build's save's (brawl-mods.md, saves per build): a game whose save has no tag of that name still starts
+  without one. Test: `test_a_snapshot_made_ahead_switches` (A's `last-tag.json` NoTap; Cobalt's CSS after the
+  switch has it). With the plugin before, the tag was -1 there.
 
 ### 4.6 Which games a search from the game's own menus covers (decided 2026-12-08)
 

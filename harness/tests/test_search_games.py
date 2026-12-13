@@ -11,6 +11,7 @@ what ``test_online_unranked.py`` needs.
 from __future__ import annotations
 
 import json
+import os
 import struct
 import time
 from pathlib import Path
@@ -198,7 +199,8 @@ def test_search_games_unranked_and_the_room_banner(backend: OnlineBackend, dolph
 # (Dolphin opens it shared; writes are off here, so its time, part of a snapshot's fingerprint, stays).
 # With PPHARNESS_RECOMP and PPHARNESS_RECOMP_NAMES=sg-sw-a, player A is an EmissaryRecomp (its snapshots are the
 # recomp's game switch's, game_switch.cpp) and B a Dolphin.
-COBALT_KEY = "Cobalt:ee8a6422b0cd2077861a51574b09e742"   # Cobalt Launcher.dol's build key
+# PPHARNESS_SG_COBALT_KEY: another Cobalt release's build key (dolphin.log "GameBuild: the game is").
+COBALT_KEY = os.environ.get("PPHARNESS_SG_COBALT_KEY") or "Cobalt:ee8a6422b0cd2077861a51574b09e742"   # Cobalt Launcher.dol's
 PPLUS_KEY = "Project+:bc298983bc1e2e55afc2156e77069341"
 SWITCH_LOG = r"(?:GameSwitch|game switch): "   # Dolphin's log lines, EmissaryRecomp's
 
@@ -412,16 +414,24 @@ def _make_snapshot(dolphin: Callable[..., DolphinInstance], name: str, card: str
 def test_a_snapshot_made_ahead_switches(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                        gpu_backend: str) -> None:
     """A never ran Cobalt: a snapshot maker made A's Cobalt snapshot before A started. A, on Project+ with the list
-    Project+ and Cobalt, is paired in Cobalt and switches to it in place, and the match plays."""
+    Project+ and Cobalt, is paired in Cobalt and switches to it in place, and the match plays.
+
+    A's last lock-in had a name tag (last-tag.json, NoTap, which the save has): Cobalt's CSS after the switch starts
+    with it (bug report #678: the snapshot's plugin had the signed-out maker's state, no tag, so every switch lost
+    it)."""
     import os
+    from test_name_tags import NOTAP
     cobalt, cobalt_boot = os.environ.get("PPHARNESS_SG_COBALT"), os.environ.get("PPHARNESS_SG_COBALT_BOOT")
     if not cobalt or not cobalt_boot:
         pytest.skip("PPHARNESS_SG_COBALT / PPHARNESS_SG_COBALT_BOOT not set")
     from test_rooms_game import pick
     ua, ub = backend.create_user("annm", "ANNM"), backend.create_user("benm", "BENM")
     made: list[Path] = []
-    a = _boot_game(dolphin, "sg-mk-a", backend, ua, gpu_backend, None, None,
-                   before=lambda d: made.append(_make_snapshot(dolphin, "sg-mk-maker", cobalt, cobalt_boot, d)))
+
+    def before(d: Path) -> None:
+        made.append(_make_snapshot(dolphin, "sg-mk-maker", cobalt, cobalt_boot, d))
+        (d / "Online" / "last-tag.json").write_text(json.dumps({"tag": NOTAP}), encoding="utf-8")
+    a = _boot_game(dolphin, "sg-mk-a", backend, ua, gpu_backend, None, None, before=before)
     assert made and made[0].name.startswith("Cobalt"), made
     pplus_card = _card(a)
     (Path(a.inst.user_dir) / "Online" / "search-games.json").write_text(json.dumps({"version": 1, "onlyThis": False,
@@ -434,6 +444,7 @@ def test_a_snapshot_made_ahead_switches(backend: OnlineBackend, dolphin: Callabl
     pick(b)
     _queue(a, "unranked")
     pick(a)
+    assert a.tag() == 0, a.tag()   # Project+'s CSS: the last lock-in's tag
     n = b.finds()
     b.press_until("START", lambda: b.finds() > n, "B's FIND_OPPONENT")
     time.sleep(2)
@@ -445,6 +456,7 @@ def test_a_snapshot_made_ahead_switches(backend: OnlineBackend, dolphin: Callabl
     _wait(lambda: a.scene() == "scSelctCharacter", 30, "Cobalt's CSS on A")
     a.steps("wait 90")
     a.shot("31-maker-snapshot-cobalt-css")
+    assert a.tag() == 0, a.tag()   # NoTap, the save's first tag
     n = a.finds()
     a.press_until("START", lambda: a.finds() > n, "A's search in Cobalt")
     _wait(lambda: a.scene() == "scMelee" and b.scene() == "scMelee", 90, "the match on both")
