@@ -404,31 +404,39 @@ describe("the games of the page", () => {
     ]);
   });
 
-  it("shows the player's copy of a catalog game, file for file, as that game: one row, the catalog's", () => {
+  it("shows the player's copy of a catalog game, file for file, as that game once the catalog's is downloaded", () => {
     const sha = (c: string) => c.repeat(64);
-    const raturdays: GameEntry = {
-      ...entry("raturdays", "notInstalled", "raturdays-card"),
+    const raturdays = (status: GameEntry["status"]): GameEntry => {
+      const e = entry("raturdays", status, "raturdays-card");
+      e.game.launcher = { ...e.game.launcher!, sha256: sha("5") };
+      return e;
     };
-    raturdays.game.launcher = { ...raturdays.game.launcher!, sha256: sha("5") };
-    // Added before the catalog had it: the catalog's card and launcher (its files moved since).
+    // Added before the catalog had it: the catalog's card and launcher.
     const copy = build("copy", {
       name: "Rex Raturdays TE 1.1.1",
       parts: { disc: DISC, launcher: sha("5"), sd: true, sdCard: "raturdays-card" },
     });
     // The same card with another launcher: the player's own version, a row of its own.
     const edited = build("edited", { parts: { disc: DISC, launcher: sha("6"), sd: true, sdCard: "raturdays-card" } });
-    const items = buildGameItems({
-      ...base,
-      builds: [copy, edited],
-      games: state([raturdays]),
-      rooms: [room("AAAA", copy, 2, 4)],
-      catalogDisc: DISC,
-    });
-    expect(items.map((i) => [i.key, i.build?.id ?? null, playersOf(i)])).toEqual([
-      ["game:edited", "edited", 0],
-      ["catalog:raturdays", null, 2],
+    const downloaded = build("dl", { catalogId: "raturdays", builtIn: true, catalogRelease: "2" });
+    const rows = (status: GameEntry["status"], builds: ModBuild[]) =>
+      buildGameItems({ ...base, builds, games: state([raturdays(status)]), rooms: [], catalogDisc: DISC });
+
+    // Bug #648: the catalog's not downloaded (a download no longer takes the player's copy): their copy is a row of
+    // its own, which plays, beside the catalog's Download.
+    const before = rows("notInstalled", [copy, edited]);
+    expect(before.map((i) => [i.key, i.build?.id ?? null])).toEqual([
+      ["game:copy", "copy"],
+      ["game:edited", "edited"],
+      ["catalog:raturdays", null],
     ]);
-    expect(needsDownload(items[1])).toBe("install");
+    expect(needsDownload(before[2])).toBe("install");
+
+    // Downloaded: one row, the catalog's.
+    expect(rows("installed", [copy, edited, downloaded]).map((i) => [i.key, i.build?.id ?? null])).toEqual([
+      ["game:edited", "edited"],
+      ["catalog:raturdays", "dl"],
+    ]);
   });
 
   it("puts the games to download under the ones on this computer, starred ones still first", () => {

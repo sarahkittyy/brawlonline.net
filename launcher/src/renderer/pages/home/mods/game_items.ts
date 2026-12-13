@@ -275,8 +275,12 @@ export function buildGameItems(input: {
     (build.sdPath && build.parts?.sdCard ? cardArt.get(build.parts.sdCard) : undefined) ??
     (build.parts?.launcher ? launcherArt.get(build.parts.launcher) : undefined);
   // A game the player added that is a catalog game file for file (its card and launcher are the catalog's) is that
-  // game: one row, the catalog's, which downloads it (from that copy, while its files are there) and is never
-  // edited (a built-in mod is downloaded again, never edited). A copy with any other card or launcher is the player's own.
+  // game while the catalog's download of that release is on this computer: one row, the catalog's (a built-in mod is
+  // downloaded again, never edited). Not while it is not: since one card per game (b95ff57d1) a download no longer
+  // takes the player's copy, so the copy is their own row, which plays offline and in rooms beside the catalog's
+  // Download (bug #648: a REX the player added again, after the migration left the catalog's REX not whole, was
+  // hidden, Add again said "You already have this game", and the one REX row asked for 8 GB their drive did not
+  // have). A copy with any other card or launcher is the player's own.
   const isCatalogCopy = (build: ModBuild) =>
     !build.builtIn &&
     !build.catalogId &&
@@ -284,7 +288,11 @@ export function buildGameItems(input: {
     !!build.parts?.sdCard &&
     !!build.parts.launcher &&
     [...entries.values()].some(
-      (e) => e.game.card.root === build.parts!.sdCard && e.game.launcher?.sha256 === build.parts!.launcher,
+      (e) =>
+        e.status === "installed" &&
+        !e.missing &&
+        e.game.card.root === build.parts!.sdCard &&
+        e.game.launcher?.sha256 === build.parts!.launcher,
     );
   const listed = builds.filter((b) => !isCatalogCopy(b));
   // A catalog game whose files are gone: the games manager says so, or the launcher's list still has the game and
