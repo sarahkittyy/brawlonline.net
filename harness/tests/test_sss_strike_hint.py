@@ -81,7 +81,7 @@ def test_strike_hint(dolphin: Callable[..., DolphinInstance], gpu_backend: str) 
     c = inst.client
     c.wait_state("running", timeout=120)
     ART.mkdir(parents=True, exist_ok=True)
-    name = mod_adapt.MOD_FOLDER or "Project+"
+    name = (mod_adapt.MOD_FOLDER or "Project+").replace("/", "_")
     # With the plugin the boot goes to the ONLINE page: B to the main menu, GROUP > BRAWL.
     B.wait_scene(c, [B.Scene.MAIN_MENU, B.Scene.CSS], 60 * 60)
     B.step(c, 120)

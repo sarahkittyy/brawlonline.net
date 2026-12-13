@@ -65,7 +65,14 @@ def run_one(target: str, out: Path, env: dict[str, str], tag: str, timeout: floa
             p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             import signal
-            for sig in (signal.SIGTERM, signal.SIGKILL):
+            # Windows has no process groups to signal (nor SIGKILL): the pytest's own tree, by its PID.
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+                try:
+                    p.wait(timeout=20)
+                except subprocess.TimeoutExpired:
+                    pass
+            for sig in (() if os.name == "nt" else (signal.SIGTERM, signal.SIGKILL)):
                 try:
                     os.killpg(p.pid, sig)
                 except ProcessLookupError:
