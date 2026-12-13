@@ -3,8 +3,11 @@
 
 import type { BrawlbackAccount } from "./types";
 
-/** Brawlback's production server (its client's default `serverUrl`). */
-export const BRAWLBACK_SERVER = "wss://15.204.91.26";
+/**
+ * Brawlback's production server (its client's default `serverUrl` since v1.0.3; wss://15.204.91.26
+ * before, gone since). Only when neither the installed nor the latest release's could be read.
+ */
+export const BRAWLBACK_SERVER = "wss://mm.brawlback.gg";
 
 type Fetch = typeof fetch;
 

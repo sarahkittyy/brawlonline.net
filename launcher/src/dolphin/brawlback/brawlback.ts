@@ -19,7 +19,14 @@ import { throttleProgress } from "utils/copy_file";
 
 import { SignInCancelled, SignInListener, signInWithBrowser } from "./auth";
 import { controllerIsHeldByOurGame, NO_TAG, ourPad, ourTag, padNeedsOurGameToLetGo } from "./controls";
-import type { BrawlbackRelease, CardImage, InstalledGame, InstallState, PlatformPackage } from "./install";
+import type {
+  BrawlbackRelease,
+  CardImage,
+  InstalledGame,
+  InstallState,
+  PlatformPackage,
+  ReleaseSettings,
+} from "./install";
 import {
   BrawlbackCancelled,
   BrawlbackFiles,
@@ -204,6 +211,12 @@ export class Brawlback {
   private signIn: AbortController | null = null;
   /** Where the browser comes back to after a sign-in: open and tried from the launcher's start (auth.ts). */
   private signInListener: SignInListener | null = null;
+  /**
+   * The latest release's settings, read for a sign-in when they are not the installed release's
+   * (`readLatestSettings`). They come before the installed release's until the next install or
+   * update reads that release's own.
+   */
+  private latestSettings: (ReleaseSettings & { version: string }) | null = null;
   private setUpRun: { abort: AbortController; done: Promise<void> } | null = null;
 
   private ourSearch: OurSearch = "idle";
@@ -251,7 +264,8 @@ export class Brawlback {
 
   /** Brawlback's server, as the installed release's client is built to find it. */
   private get api(): BrawlbackServerApi {
-    const url = this.opts.serverUrl ?? this.install.settings?.serverUrl ?? BRAWLBACK_SERVER;
+    const url =
+      this.opts.serverUrl ?? this.latestSettings?.serverUrl ?? this.install.settings?.serverUrl ?? BRAWLBACK_SERVER;
     if (this.serverApi?.serverUrl !== url) {
       this.serverApi = new BrawlbackServerApi(url, this.opts.fetch ?? fetch, this.opts.userAgent);
     }
@@ -474,15 +488,17 @@ export class Brawlback {
     this.error = null;
     this.changed();
     try {
+      await this.readLatestSettings();
       let session: BrawlbackSession;
       if (this.opts.testPlayer !== undefined) {
         session = await this.api.createTestSession(this.opts.testPlayer, this.opts.testName);
       } else {
+        const clientId = this.latestSettings?.workosClientId ?? this.install.settings?.workosClientId;
         const answer = await (this.opts.signIn ?? signInWithBrowser)({
           mode,
           openUrl: this.opts.openUrl,
           signal: abort.signal,
-          ...(this.install.settings?.workosClientId ? { clientId: this.install.settings.workosClientId } : {}),
+          ...(clientId ? { clientId } : {}),
           log: this.opts.log,
           ...(this.openSignInListener() ? { listener: this.signInListener! } : {}),
         });
@@ -505,6 +521,45 @@ export class Brawlback {
     }
     void this.setUp({ checkLatest: true });
     return this.state();
+  }
+
+  /**
+   * Before a sign-in: the server and sign-in client of Brawlback's latest release, when the
+   * installed release is another one or none is installed yet. Brawlback moved its server from
+   * wss://15.204.91.26 to wss://mm.brawlback.gg in v1.0.3 (2026-12-11) and the old one stopped
+   * answering, so a sign-in on a launcher with no release installed, or with v1.0.2's settings,
+   * went to a server that is gone, and the update that would have moved it waits for a session.
+   * When the latest release can't be looked up, the sign-in goes where it would have.
+   */
+  private async readLatestSettings(): Promise<void> {
+    if (this.opts.serverUrl || !this.pkg) {
+      return;
+    }
+    // A release from a file (tests, staging) has no tag to read from.
+    const read = this.opts.releaseSettings ?? (this.opts.release ? null : releaseSettings);
+    if (!read) {
+      return;
+    }
+    const fetchFn = this.opts.fetch ?? fetch;
+    try {
+      const release = this.opts.release ?? (await latestRelease(this.pkg, fetchFn));
+      if (release.version === this.install.settings?.version || release.version === this.latestSettings?.version) {
+        return;
+      }
+      const settings = await read(release.version, fetchFn);
+      this.latestSettings = { ...settings, version: release.version };
+      this.opts.log(
+        `Brawlback's sign-in: the latest release ${release.version} has server ${
+          settings.serverUrl ?? "(as known)"
+        } (installed: ${
+          this.install.settings
+            ? `${this.install.settings.version}, ${this.install.settings.serverUrl ?? "(as known)"}`
+            : "none"
+        })`,
+      );
+    } catch (err) {
+      this.opts.log(`Brawlback's sign-in: could not look up the latest release: ${messageOf(err)}`);
+    }
   }
 
   cancelConnect(): void {
@@ -677,6 +732,8 @@ export class Brawlback {
         this.install = await this.files.update((state) => {
           state.settings = { ...settings, version: installed.version };
         });
+        // The installed release is the latest one looked up now, or newer than the one read for a sign-in.
+        this.latestSettings = null;
         this.opts.log(
           `Brawlback ${installed.version}: server ${settings.serverUrl ?? "(as known)"}, card ${
             settings.card?.sha256.slice(0, 12) ?? "(as known)"

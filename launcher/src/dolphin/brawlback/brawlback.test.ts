@@ -740,6 +740,37 @@ describe("Brawlback crossplay", () => {
     expect(a.brawlback.state().status).toBe("signedOut");
   });
 
+  it("signs in on the latest release's server when no release is installed yet", async () => {
+    // Brawlback v1.0.3 moved its server; a launcher with nothing installed signed in on the old one.
+    const zipFile = path.join(dir, "Brawlback-Windows.zip");
+    await fs.promises.writeFile(zipFile, releaseZip());
+    const pplusZip = path.join(dir, "pplus.zip");
+    await fs.promises.writeFile(pplusZip, makeZip([{ name: "user/Wii/sd.raw", data: CARD_DATA }]));
+    const asked: string[] = [];
+    const a = await player(1, {
+      fresh: true,
+      signedIn: false,
+      options: {
+        // No fixed server: only the release's own settings lead to the stand-in.
+        serverUrl: undefined,
+        testPlayer: 7,
+        release: { version: "v1.0.3", url: pathToFileURL(zipFile).toString(), size: 0 },
+        releaseSettings: async (version) => {
+          asked.push(version);
+          return { serverUrl: fake.serverUrl, workosClientId: null, card: null };
+        },
+        pplusZipUrl: pathToFileURL(pplusZip).toString(),
+      },
+    });
+    expect((await a.brawlback.connect()).account).toMatchObject({ id: "test-player-7" });
+    expect(asked).toEqual(["v1.0.3"]);
+    expect(a.logs.some((line) => line.includes("the latest release v1.0.3 has server"))).toBe(true);
+    // The install that follows reads the same release's settings for itself.
+    await a.brawlback.setUp();
+    expect(asked).toEqual(["v1.0.3", "v1.0.3"]);
+    expect(a.brawlback.state().account).toMatchObject({ id: "test-player-7" });
+  });
+
   it("names a test player after staging's account, again after a disconnect", async () => {
     const a = await player(1, { fresh: true, signedIn: false, options: { testPlayer: 3, testName: "Red" } });
     expect((await a.brawlback.connect()).account).toMatchObject({ id: "test-player-3", displayName: "Red" });

@@ -284,6 +284,12 @@ by itself:
   PC's own, from the Project+ release the launcher installs from, or from Project+'s current
   `sd.raw` download (where Brawlback's FAQ sends its players), whichever has that SHA-256. Values
   that can't be read, or are not a `wss://` address, a client id or a card, are left as known.
+  A sign-in reads the latest release's server and client id first when that release is not the
+  installed one (none installed yet, or an older one), and uses them until the install that
+  follows reads its own: the update that would move the server waits for a session, so a sign-in
+  that went by the installed release's settings went to a server that was gone (v1.0.3,
+  2026-12-11, moved from `wss://15.204.91.26` to `wss://mm.brawlback.gg`, and the old address
+  answers 502).
 - **Whether its Dolphin still takes our tickets** is asked of that Dolphin after every install
   and after every launcher update (`--validate-brawlback-ticket` on a sample ticket). When it
   refuses, the status is `outdated`: no search, no rooms, and the card and Other Games' section
