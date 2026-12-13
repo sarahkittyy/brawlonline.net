@@ -36,6 +36,17 @@ export function lCancelRules(game: GameRef): boolean {
 }
 
 const NO_L_CANCEL = new Set(["vbrawl-v4", "combo-1.2.1"]);
+
+/**
+ * Whether a game's rules menu has the MK stage clause in place of Brawl's damage gauge (vBrawl; the server's games.json
+ * layout `mkClause`): a ruleset of it shows MK Stage Clause where Combo Mode's shows Damage gauge, and a new one starts
+ * with it on, as its Ranked and its rooms' default play it.
+ */
+export function mkStageClause(game: GameRef): boolean {
+  return MK_STAGE_CLAUSE.has(tableOf(game));
+}
+
+const MK_STAGE_CLAUSE = new Set(["vbrawl-v4"]);
 /** Cobalt's releases (mm's ids): its OTHER 1 is War. */
 const COBALT = new Set(["cobalt-1.34", "cobalt-1.35"]);
 

@@ -320,6 +320,14 @@ launcher never starts a mod in one (section 4).
     card art: [[-7.9, 6.4, -9.4, 8.6], [-5.1, 7.0, -9.35, -6.05], [-8.1, -4.3, 4.5, 8.0]] (the
     harness's hand over its local card: Brawl's buttons there, and the card's art in screenshots).
     LAYOUT grew from 0x10C to 0x13C bytes; with an older Dolphin the rects stay P+'s, scaled.
+  - `mkClause` ([1] on; 2026-12-13, vBrawl): the rules menu's DAMAGE GAUGE line (MORE RULES, set
+    rule +0xC) is the MK stage clause instead (`stage_switch.cpp` relabels the row "MK STAGE
+    CLAUSE", `rules_pages.cpp` its footer, `room_rules.cpp` edits and sends it as
+    `RoomRulesRequest.mkClause` +0x2F; SESSION `Special.mkClause` +0x28). The match itself plays
+    the gauge from `damageGauge` as before: the menu's line holds the clause only while the menu
+    is open, and its closing puts the gauge back. See "The MK stage clause" in
+    `docs/design/room-rules.md` §5. LAYOUT grew from 0x13C to 0x140 bytes; with an older Dolphin
+    the line stays DAMAGE GAUGE.
 - **Records.** `mm_matches.game` (`migrations/0054`; `0055` lets mm's own database role read it
   back with its recent matches after a restart) is the id, empty for P+. The match history
   carries it (`game`), the room list carries a mod room's id and name (`game`, `gameName`), and

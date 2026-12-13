@@ -106,6 +106,9 @@ pub struct GameDefaults {
     pub hazards: u8,
     /// Every stage its stage select offers (`crate::games::Game::stage_select`; empty: not known).
     pub stage_select: Vec<u16>,
+    /// Its Ranked plays the MK stage clause (vBrawl): so does its default ruleset, whose sets and
+    /// struck games are its rooms' striking (board card, 2026-12-13).
+    pub mk_stage_clause: bool,
 }
 
 impl Default for RoomsConfig {
@@ -1202,6 +1205,7 @@ impl RoomBook {
             game: game.into(),
             ..Default::default()
         };
+        r.rules.mk_stage_clause |= g.mk_stage_clause;
         if !g.starters.is_empty() {
             r.strikes = room_set::default_strikes(g.starters.len());
             r.stages = StageLists { starters: g.starters.clone(), counterpicks: g.counterpicks.clone() };
@@ -3452,6 +3456,7 @@ mod tests {
                 starters: vec![1, 2, 33, 13, 46],
                 counterpicks: vec![19, 25, 3, 14, 12],
                 casual: vb_casual.clone(),
+                mk_stage_clause: true,
                 ..Default::default()
             },
         );
@@ -3464,6 +3469,10 @@ mod tests {
         t.book.request(t.now, 2, &vb, create, &mut out);
         let v = last_state(&out, 2)["code"].as_str().unwrap().to_string();
         let random = |t: &T, code: &str| t.book.random_stages(&t.book.rooms[code]);
+        // vBrawl's default plays its Ranked's MK stage clause (board card, 2026-12-13); P+'s has none.
+        assert!(t.book.rooms[&v].ruleset.rules.mk_stage_clause);
+        assert!(!t.book.rooms[&p].ruleset.rules.mk_stage_clause);
+        assert_eq!(last_state(&out, 2)["rules"]["mkStageClause"], true);
         assert_eq!(random(&t, &p), p_casual);
         assert_eq!(random(&t, &v), vb_casual);
         // The default's lists are Ranked's nine.
@@ -3495,6 +3504,7 @@ mod tests {
                 casual: vec![1, 2, 33, 13, 46, 19, 25, 3, 14, 12, 20],
                 hazards: 0,
                 stage_select: vec![1, 2, 3, 12, 13, 14, 19, 20, 25, 33, 46],
+                mk_stage_clause: false,
             },
         );
         let mut t = T { book: RoomBook::new(cfg), now: Instant::now() };

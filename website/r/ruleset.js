@@ -73,6 +73,8 @@
   // Games whose MORE RULES have Brawl's SCORE DISPLAY and DAMAGE GAUGE in place of P+'s auto L-cancel and input
   // assist (launcher/src/common/game_special.ts lCancelRules).
   const BRAWL_MORE_RULES = ["vbrawl-v4", "combo-1.2.1"];
+  // Games whose DAMAGE GAUGE line is the MK stage clause (game_special.ts mkStageClause).
+  const MK_STAGE_CLAUSE = ["vbrawl-v4"];
 
   function rulesRows(rules, game) {
     const style = { stock: "Stock", time: "Time", coin: "Coin" }[rules.style] || rules.style;
@@ -93,7 +95,12 @@
       ["Stage hazards", hazardsText(rules)],
     );
     if (BRAWL_MORE_RULES.includes(game)) {
-      rows.push(["Score display", onOff(rules.scoreDisplay)], ["Damage gauge", onOff(rules.damageGauge !== false)]);
+      rows.push(
+        ["Score display", onOff(rules.scoreDisplay)],
+        MK_STAGE_CLAUSE.includes(game)
+          ? ["MK Stage Clause", onOff(rules.mkStageClause)]
+          : ["Damage gauge", onOff(rules.damageGauge !== false)],
+      );
     } else {
       rows.push(["Auto L-cancel", onOff(rules.autoLCancel)], ["Input assist", onOff(rules.inputAssist)]);
     }

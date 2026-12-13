@@ -796,7 +796,9 @@ namespace PPOM {
         // plugin without them, as post zeroes the rest of the request).
         u8 scoreDisplay;  // +0x2D
         u8 hideDamage;
-    };                    // 0x2F
+        // The MK stage clause (Special.mkClause; 0 from a plugin without it).
+        u8 mkClause;      // +0x2F
+    };                    // 0x30
 
     // CMD_ROOM payload for ROOM_FORMAT (v9): the MATCH SETUP page (the room's ruleset's stage
     // choice, bans, DSR, alternate stages and strike pattern).
@@ -841,7 +843,10 @@ namespace PPOM {
         // Build::lCancelRules). Still v15: these were reserved, 0 from a core without them.
         u8 scoreDisplay;  // +0x26
         u8 hideDamage;    // +0x27
-        u8 _reserved[0x18];
+        // The rules' MK stage clause (1 on; vBrawl's, in its DAMAGE GAUGE line: layout mkClause).
+        // Still v15: reserved before, 0 from a core without it.
+        u8 mkClause;      // +0x28
+        u8 _reserved[0x17];
     };                    // 0x40
 
     struct Session {
@@ -989,11 +994,11 @@ namespace PPOM {
     // sssCards (2026-12-07) is at the end: a core writes it only into a LAYOUT as big as its end
     // (layoutSize), and an older core, which knows 0xD0 bytes, writes the first four groups.
     // cssText (2026-12-08) after it, likewise: a core from before it leaves P+'s there; hazards
-    // (2026-12-08) after that, sssHint (2026-12-09) after those, autoLCancel (2026-12-10), then
-    // cardRects (2026-12-12) last.
+    // (2026-12-08) after that, sssHint (2026-12-09) after those, autoLCancel (2026-12-10),
+    // cardRects (2026-12-12), then mkClause (2026-12-13) last.
     enum { LAYOUT_SSS_LINE = 1, LAYOUT_CARD_PLATES = 2, LAYOUT_CSS_BAR = 4, LAYOUT_CSS_BUTTONS = 8,
            LAYOUT_SSS_CARDS = 16, LAYOUT_CSS_TEXT = 32, LAYOUT_HAZARDS = 64, LAYOUT_SSS_HINT = 128,
-           LAYOUT_AUTO_L_CANCEL = 256, LAYOUT_CARD_RECTS = 512 };
+           LAYOUT_AUTO_L_CANCEL = 256, LAYOUT_CARD_RECTS = 512, LAYOUT_MK_CLAUSE = 1024 };
     struct Layout {
         u32 seq;
         u32 set;                  // LAYOUT_* bits
@@ -1007,7 +1012,8 @@ namespace PPOM {
         f32 sssHint[3];           // +0xFC
         f32 autoLCancel[1];       // +0x108
         f32 cardRects[3][4];      // +0x10C
-    };                            // 0x13C
+        f32 mkClause[1];          // +0x13C
+    };                            // 0x140
 
     // Offsets are from the header's own address.
     struct Header {

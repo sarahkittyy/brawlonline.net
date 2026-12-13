@@ -1282,8 +1282,9 @@ Response RoomResponse(const Core::CPUThreadGuard& guard, u32 payload, u16 versio
     std::array<u8, SPECIAL_RULES_SIZE> sp{};
     for (u32 i = 0; i < SPECIAL_RULES_SIZE; ++i)
       sp[i] = R8(guard, payload + RR_RULES + RULES_SIZE + i);
-    // Then Brawl's score display and damage gauge (BrawlRulesBytes' layout; 0 from a plugin
-    // without them, which zeroed the request's unused bytes: Brawl's defaults).
+    // Then Brawl's score display and damage gauge, and the MK stage clause (BrawlRulesBytes'
+    // layout; 0 from a plugin without them, which zeroed the request's unused bytes: Brawl's
+    // defaults, no clause).
     std::array<u8, BRAWL_RULES_SIZE> brawl{};
     for (u32 i = 0; i < BRAWL_RULES_SIZE; ++i)
       brawl[i] = R8(guard, payload + RR_RULES + RULES_SIZE + SPECIAL_RULES_SIZE + i);
@@ -2058,7 +2059,7 @@ void PutLayout(const Core::CPUThreadGuard& guard, const Located& loc)
         {L::CSS_BAR, L::CSS_BAR_AT, 14}, {L::CSS_BUTTONS, L::CSS_BUTTONS_AT, 28},
         {L::SSS_CARDS, L::SSS_CARDS_AT, 5}, {L::CSS_TEXT, L::CSS_TEXT_AT, 5}, {L::HAZARDS, L::HAZARDS_AT, 1},
         {L::SSS_HINT, L::SSS_HINT_AT, 3}, {L::AUTO_L_CANCEL, L::AUTO_L_CANCEL_AT, 1},
-        {L::CARD_RECTS, L::CARD_RECTS_AT, 12}})
+        {L::CARD_RECTS, L::CARD_RECTS_AT, 12}, {L::MK_CLAUSE, L::MK_CLAUSE_AT, 1}})
   {
     if (!(layout.set & bit) || LAYOUT_VALUES + 4 * (at + count) > loc.layout_size)
       continue;

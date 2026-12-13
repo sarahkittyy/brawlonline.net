@@ -1192,3 +1192,101 @@ def test_room_2v2_set_crossplay(variant: str, backend: OnlineBackend, dolphin: C
     """A 2v2 room set (two recomps against two Dolphins)."""
     crossplay.run(variant, "dbl-[bd]$", "dbl-[a-d]$", monkeypatch, backend, dolphin,
                   lambda d: test_room_2v2_set(backend, d, gpu_backend))
+
+
+# vBrawl's lists (server/config/games.json vbrawl-v4): its starters, then its counterpicks.
+VB_STARTERS = [0x01, 0x02, 0x21, 0x0D, 0x2E]
+VB_COUNTERPICKS = [0x13, 0x19, 0x03, 0x0E, 0x0C]
+MK_BO3 = {"format": 1, "name": "MK Clause Test", "game": "vbrawl-v4",
+          "rules": {"stocks": 1, "timeMinutes": 2, "hazards": True, "mkStageClause": True},
+          "stages": {"starters": VB_STARTERS, "counterpicks": VB_COUNTERPICKS},
+          "bestOf": 3, "stageChoice": "loser-picks", "strikes": [1, 2, 1], "bans": 2, "dsr": True}
+
+
+def mk_clause(g: Game) -> bool:
+    return ppom.read_session(g.c, ppom.find_block(g.c))["special"]["mk_clause"]
+
+
+@pytest.mark.slow
+def test_room_set_mk_stage_clause(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                  gpu_backend: str) -> None:
+    """vBrawl's MK stage clause (board card, 2026-12-13; SetFormat.h Format::mk_clause), on the vBrawl
+    template (PPHARNESS_TEMPLATE; skipped elsewhere). The rules menu's DAMAGE GAUGE line is MK STAGE
+    CLAUSE there: the host turns it off and on again, everyone gets the rules' mkStageClause, and the
+    set rule's +0xC is the damage gauge (on) again once the menu closes. Game 1 with Meta Knight (A)
+    against B's character: no strikes, B picks the stage from every stage of the set, a counterpick
+    here. Game 2: A changes to Mario, so the usual steps come back (the winner bans two)."""
+    from test_room_rules import close_menu, open_rules, rules_working, set_rule, tap
+    a, b, code = bo3_room(backend, dolphin, gpu_backend, "mkclause", MK_BO3)
+    layout = ppom.read_layout(a.c, ppom.find_block(a.c)) or {}
+    if "mkClause" not in layout.get("set", []):
+        pytest.skip(f"not a build whose DAMAGE GAUGE line is the MK stage clause (layout {layout.get('set')})")
+    for g in (a, b):
+        _wait(lambda g=g: mk_clause(g), 20, f"{g.name}: the ruleset's MK stage clause")
+
+    # The host's rules menu: MORE RULES' fifth line, off and on again.
+    for on in (False, True):
+        open_rules(a)
+        tap(a, *["DDOWN"] * 5, "DRIGHT")                  # the bottom row: MORE RULES
+        tap(a, "A")
+        a.steps("wait 20")
+        assert rules_working(a)[1][4] == (0 if on else 1), rules_working(a)[1].hex()
+        tap(a, *["DDOWN"] * 4)
+        a.steps("wait 20")
+        a.shot(f"01-mk-clause-{'off' if on else 'on'}")   # "MK STAGE CLAUSE" and its description
+        tap(a, "DRIGHT" if on else "DLEFT")
+        assert rules_working(a)[1][4] == (1 if on else 0), rules_working(a)[1].hex()
+        a.shot(f"02-mk-clause-{'on' if on else 'off'}")
+        tap(a, "B")
+        close_menu(a)
+        for g in (a, b):
+            _wait(lambda g=g: mk_clause(g) == on, 20, f"{g.name}: the MK stage clause {on}", interval=0.3)
+        assert set_rule(a)[0xC] == 1, set_rule(a).hex()     # the damage gauge, on
+        assert (session_rules(a) or {}).get("stocks") == 1, session_rules(a)
+
+    # A on Meta Knight (B stays on bo3_room's pick).
+    placed = B.css_pick_character(a.c, 0, B.CSS_ID["meta_knight"])
+    assert placed.placed and placed.character == B.CSS_ID["meta_knight"], placed
+    a.steps("tap START 8", "wait 40")
+    _wait(lambda: ppom.read_room(b.c, ppom.find_block(b.c))["slots"][0]["bits"] & ppom.SLOT_READY, 20, "B sees A ready")
+    b.steps("tap START 8", "wait 10")
+    players = [a, b]
+    online_set.wait(lambda: all(online_set.scene(g.c) == SSS for g in players), 120, "game 1: both on the stage select")
+    every = VB_COUNTERPICKS + VB_STARTERS
+    vb = until_setup(b, lambda v: v["active"] and v["type"] == 2, "B's pick")
+    va = until_setup(a, lambda v: v["active"] and v["type"] == 2, "A waits on B's pick")
+    assert vb["my_turn"] and not va["my_turn"], (va, vb)
+    assert sorted(vb["selectable"]) == sorted(every) and sorted(va["selectable"]) == sorted(every), (va, vb)
+    for g in players:
+        st = g.c.online_status()["ranked"]["setup"]
+        assert st["mk_clause"] and st["mk_picker"] == 1, (g.name, st)
+    b.shot("03-g1-free-pick")
+    a.shot("03-g1-waiting")
+    B.sss_pick_stage(b.c, 0x13, 0)                          # B picks Lylat Cruise, a counterpick
+    play_steps(players, 1)                                  # both see the pick
+    games = [online_set.play_game(players, 1)]
+    assert games[0]["checksums"]["mismatches"] == 0, games[0]
+    assert games[0]["stage"] == 0x13, games[0]
+
+    # Game 2: A changes to Mario, so the usual steps come back: the winner's bans, as any game 2.
+    st = _wait(lambda: (lambda st: st if st and sum(st["score"]) >= 1 else None)(rooms(a).get("set")), 30,
+               "game 1 counted by the server")
+    online_set.wait(lambda: all(online_set.scene(g.c) == CSS for g in players), 120, "game 2: both on the CSS")
+
+    def lock(g: Game, mario: bool) -> None:                # character first: the winner's side, then the loser's
+        _wait(lambda: (lambda v: v["type"] == 3 and v["my_turn"])(setup_view(g)), 60, f"game 2: {g.name}'s turn")
+        if mario:
+            placed = B.css_pick_character(g.c, 0, B.CSS_ID["mario"])
+            assert placed.placed and placed.character == B.CSS_ID["mario"], placed
+        g.steps("tap START 8", "wait 30")
+    for g in ([a, b] if st["score"][0] > st["score"][1] else [b, a]):
+        lock(g, g is a)
+    online_set.wait(lambda: all(online_set.scene(g.c) == SSS for g in players), 120, "game 2: both on the stage select")
+    for g in players:
+        v = until_setup(g, lambda v: v["game"] == 2 and v["type"] in (1, 2), "game 2's steps")
+        assert v["type"] == 1, (g.name, v)                  # the winner bans
+        assert g.c.online_status()["ranked"]["setup"]["mk_picker"] == -1, g.name
+    a.shot("04-g2-bans")
+    play_steps(players, 2)
+    rep = online_set.play_game(players, 2)
+    assert rep["checksums"]["mismatches"] == 0, rep

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { gameSpecialHelp, gameSpecialRow, gameSpecialValue, lCancelRules, pplusSpecial } from "./game_special";
+import {
+  gameSpecialHelp,
+  gameSpecialRow,
+  gameSpecialValue,
+  lCancelRules,
+  mkStageClause,
+  pplusSpecial,
+} from "./game_special";
 
 describe("each game's auto L-cancel and input assist", () => {
   it("are P+'s on Project+ and its mods with P+'s L-cancel code; Brawl's score display and damage gauge on vBrawl and Combo Mode", () => {
@@ -36,5 +43,14 @@ describe("each game's Special Versus words", () => {
     // The rows Brawl and P+ share keep P+'s words.
     expect(gameSpecialValue("vbrawl-v4", "metal")).toBeUndefined();
     expect(gameSpecialRow("vbrawl-v4", "size")).toBeUndefined();
+  });
+});
+
+describe("the MK stage clause", () => {
+  it("is only vBrawl's DAMAGE GAUGE line", () => {
+    expect(mkStageClause("vbrawl-v4")).toBe(true);
+    for (const game of [undefined, "", "pplus", "combo-1.2.1", "cobalt-1.35"]) {
+      expect(mkStageClause(game)).toBe(false);
+    }
   });
 });

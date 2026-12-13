@@ -67,6 +67,13 @@ namespace StageSwitch {
     static const int PAGES = Build::STAGE_PAGES, PAGE_BYTES = PAGES * 6;
     static const u32 RULES_SWITCH = 0x274;      // muRuleTask: the stage switch page
     static const u32 RULES_MORE_ROW = 0xA4;     // muRuleTask: MORE RULES' RANDOM STAGE SWITCH row
+    // muRuleTask: MORE RULES' fifth row (Brawl's DAMAGE GAUGE, P+'s INPUT ASSIST) and its label.
+    // P+'s row binds its label as MenMainAddRulefont06 and its ON / OFF strip as
+    // MenMainAddRuleSel02 (rules_pages.cpp ROW); vBrawl's own mu_menumain.pac has the two names
+    // the other way round in each row's materials, so there the label is found by the strip's name
+    // (font06 drew the text into the ON / OFF strip).
+    static const u32 RULES_MK_ROW = 0xA0;
+    static const char* const MK_ROW_TEX = "MenMainAddRuleSel02";
     // muProcStageSwitch (P+ Random.asm): the objects, the cursor, the page shown, its tile counts.
     // The page's tiles are Brawl's two groups (its own stages and its Melee stages), which P+
     // fills with a page's first 31 stages and the rest: 31 at the most in rows of 5 (the cursor's
@@ -138,6 +145,7 @@ namespace StageSwitch {
         int navCol;           // the column the cursor goes up and down in (rows of 7)
         u8* page;             // the switch page, while it is shown (its cursor: the footer's text)
         LabelTex title, bar, moreRow;
+        LabelTex mkRow;       // MORE RULES' DAMAGE GAUGE row as the MK stage clause (vBrawl)
         // Starters: their tiles' ON label (MenMainSwitch05On, the same in every tile's model)
         // swapped for "STR" in each tile's own ScnMdl.
         u8* strTex;
@@ -330,6 +338,7 @@ namespace StageSwitch {
         unlabel(s.title, "MenMainSwitch10Panel");
         unlabel(s.bar, "MenMainSwitch11Panel");
         unlabel(s.moreRow, "MenMainAddRulefont05");
+        unlabel(s.mkRow, MK_ROW_TEX);
         if (s.saved && Build::stageRandomSwitch()) memcpy((void*)Build::stageRandomSwitch(), s.savedSwitch, PAGE_BYTES);
         s.saved = false;
         bool changed = s.on && s.canEdit &&
@@ -348,6 +357,7 @@ namespace StageSwitch {
         memset(&s.title, 0, sizeof(s.title));
         memset(&s.bar, 0, sizeof(s.bar));
         memset(&s.moreRow, 0, sizeof(s.moreRow));
+        memset(&s.mkRow, 0, sizeof(s.mkRow));
         s.strTex = NULL;
         s.onWord = s.strWord = 0;
         for (int i = 0; i < MAX_TILES; i++) s.onSlot[i] = NULL;
@@ -593,6 +603,9 @@ namespace StageSwitch {
         // MORE RULES' row, whenever the menu is open in a room.
         u8* more = *(u8**)(rt + RULES_MORE_ROW);
         label(more, "MenMainAddRulefont05", s.moreRow, 0, "STAGE SWITCH", NULL);
+        // Where the rules menu's DAMAGE GAUGE line is the MK stage clause (vBrawl, layout.h
+        // g_mkClauseLine; room_rules.cpp keeps its value), its label says so.
+        if (g_mkClauseLine) label(*(u8**)(rt + RULES_MK_ROW), MK_ROW_TEX, s.mkRow, 0, "MK STAGE CLAUSE", NULL);
         if (!isPtr((u32)page)) return;
         bool active = s.activeFrames > 0;
         if (s.activeFrames > 0) s.activeFrames--;

@@ -1022,6 +1022,10 @@ pub struct Layout {
     /// P+'s card's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card_rects: Option<[[f32; 4]; 3]>,
+    /// Whether the rules menu's DAMAGE GAUGE line is the MK stage clause (1; vBrawl's, the rules'
+    /// `mkStageClause`) or Brawl's damage gauge (0, or without it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mk_clause: Option<[f32; 1]>,
 }
 
 /// [`Layout::hazards`]: P+'s per-stage hazards (its stage select's Z on a stage).
@@ -1058,6 +1062,7 @@ impl Layout {
             && self.sss_hint.as_ref().map_or(true, |v| ok(v) && v[2] > 0.0)
             && self.auto_l_cancel.map_or(true, |[k]| k == 0.0 || k == 1.0)
             && self.card_rects.as_ref().map_or(true, |rows| rows.iter().all(|r| ok(r) && r[0] < r[1] && r[2] < r[3]))
+            && self.mk_clause.map_or(true, |[k]| k == 0.0 || k == 1.0)
     }
 }
 

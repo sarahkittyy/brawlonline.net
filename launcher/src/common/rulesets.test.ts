@@ -52,6 +52,7 @@ describe("rulesets", () => {
       inputAssist: false,
       scoreDisplay: false,
       damageGauge: true,
+      mkStageClause: false,
       stockControl: false,
       special: {},
       staminaType: 1,
@@ -181,6 +182,14 @@ describe("rulesets", () => {
     expect(rulesetFromJson(rulesetToJson(brawl))).toEqual(brawl);
     expect("damageGauge" in rulesetForServer(weekly()).rules).toBe(false);
     expect(() => rulesetFromJson(`{"rules": {"damageGauge": "off"}}`)).toThrow("bad value");
+    // The MK stage clause (vBrawl): written only when on, read back; a new vBrawl ruleset starts with it on.
+    expect("mkStageClause" in rulesetForServer(weekly()).rules).toBe(false);
+    const mk = weekly({ rules: { ...defaultRuleset().rules, mkStageClause: true } });
+    expect(rulesetForServer(mk).rules.mkStageClause).toBe(true);
+    expect(rulesetFromJson(rulesetToJson(mk))).toEqual(mk);
+    expect(() => rulesetFromJson(`{"rules": {"mkStageClause": 1}}`)).toThrow("bad value");
+    expect(newRuleset("vbrawl-v4").rules.mkStageClause).toBe(true);
+    expect(newRuleset("combo-1.2.1").rules.mkStageClause).toBe(false);
     // Alternate stages too: written only when on, read back.
     expect("alternateStages" in JSON.parse(text)).toBe(false);
     const alts = weekly({ alternateStages: true });

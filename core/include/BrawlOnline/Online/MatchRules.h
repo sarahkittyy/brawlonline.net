@@ -53,6 +53,10 @@ struct MatchRules
   // Brawl's default (score display off, damage gauge on).
   bool score_display = false;
   bool damage_gauge = true;
+  // The MK stage clause (vBrawl's, in its rules menu's DAMAGE GAUGE line): a set's game between
+  // Meta Knight and another character, the other picks any of the set's stages (SetFormat.h
+  // Format::mk_clause). The server sends it only when on.
+  bool mk_stage_clause = false;
   // RULES' STOCK CONTROL: each player picks their own stock count on their panel (the lock-in's
   // port values carry it); stock matches only. The server sends it only when on.
   bool stock_control = false;
@@ -112,7 +116,8 @@ std::array<u8, SPECIAL_RULES_SIZE> SpecialBytes(const std::optional<MatchRules>&
 // Brawl's score display (1 on) and damage gauge (1 OFF), SESSION's Special +0x26 (ppom.h
 // Special.scoreDisplay, hideDamage) and the end of ROOM_RULES' request (RoomRulesRequest's). Both
 // were 0 before them (reserved bytes; a request's unused bytes are zeroed): Brawl's defaults.
-constexpr u32 BRAWL_RULES_SIZE = 2;
+// Then the MK stage clause (1 on; Special.mkClause, +0x28), 0 the same way before it.
+constexpr u32 BRAWL_RULES_SIZE = 3;
 std::array<u8, BRAWL_RULES_SIZE> BrawlRulesBytes(const std::optional<MatchRules>& rules);
 // The other way (the game's edited rules, ROOM_RULES): nullopt unless `valid` is 1 and every
 // value is in range, as ParseRules checks the server's. `special` (a v9 game's request): the 8

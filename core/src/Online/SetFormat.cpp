@@ -229,14 +229,37 @@ bool SetOver(const Format& f, const SetState& set)
   return set.wins[0] >= need || set.wins[1] >= need;
 }
 
+int MkClausePicker(const Format& f, const std::array<std::vector<u8>, 2>& side_chars)
+{
+  if (!f.mk_clause)
+    return -1;
+  const auto mk = [](const std::vector<u8>& chars) {
+    return std::find(chars.begin(), chars.end(), KIND_META_KNIGHT) != chars.end();
+  };
+  const bool mk0 = mk(side_chars[0]), mk1 = mk(side_chars[1]);
+  return mk0 == mk1 ? -1 : mk0 ? 1 : 0;
+}
+
 Steps EvaluateSteps(const Format& f, const SetState& set, u32 game,
-                    const std::array<const std::vector<u8>*, 2>& actions)
+                    const std::array<const std::vector<u8>*, 2>& actions, int free_picker)
 {
   Steps e;
-  e.striking = game <= 1 || set.last_winner > 1 || f.strike_every_game;
-  const std::vector<u16>& pool = e.striking ? f.starters : f.counterpicks;
+  const bool free_pick = free_picker == 0 || free_picker == 1;
+  e.striking = !free_pick && (game <= 1 || set.last_winner > 1 || f.strike_every_game);
+  // The MK stage clause: every stage of the set (the counterpicks, then any starter they lack).
+  std::vector<u16> every;
+  if (free_pick)
+  {
+    every = f.counterpicks;
+    every.insert(every.end(), f.starters.begin(), f.starters.end());
+  }
+  const std::vector<u16>& pool = free_pick ? every : e.striking ? f.starters : f.counterpicks;
   int loser = 0;
-  if (!e.striking)
+  if (free_pick)
+  {
+    e.steps.push_back({free_picker, StepType::Pick, 1, 30});
+  }
+  else if (!e.striking)
   {
     const int winner = set.last_winner;
     loser = 1 - winner;
@@ -262,7 +285,7 @@ Steps EvaluateSteps(const Format& f, const SetState& set, u32 game,
     if (std::find(e.remaining.begin(), e.remaining.end(), static_cast<u8>(k)) != e.remaining.end())
       continue;
     // Dave's stupid rule: the loser cannot pick the stage they last won on.
-    if (!e.striking && f.dsr && set.wins[loser] > 0 && k == set.last_win_stage[loser])
+    if (!e.striking && !free_pick && f.dsr && set.wins[loser] > 0 && k == set.last_win_stage[loser])
       continue;
     e.remaining.push_back(static_cast<u8>(k));
   }
@@ -302,9 +325,9 @@ namespace
 // Applies `p` (a press of `side`) to `lists` when the steps are on its step, its side's turn, and
 // the stage can be chosen. True when it counted.
 bool Apply(const Format& f, const SetState& set, u32 game, int side, const Press& p,
-           std::array<std::vector<u8>, 2>& lists)
+           std::array<std::vector<u8>, 2>& lists, int free_picker)
 {
-  const Steps e = EvaluateSteps(f, set, game, {&lists[0], &lists[1]});
+  const Steps e = EvaluateSteps(f, set, game, {&lists[0], &lists[1]}, free_picker);
   if (e.step_idx < 0 || e.step_idx != p.step || e.steps[e.step_idx].player != side ||
       std::find(e.remaining.begin(), e.remaining.end(), p.stage) == e.remaining.end() ||
       lists[side].size() >= 64)
@@ -319,7 +342,8 @@ bool Apply(const Format& f, const SetState& set, u32 game, int side, const Press
 std::vector<std::pair<int, Press>>
 TakePresses(const Format& f, const SetState& set, u32 game,
             const std::array<int, MAX_PORTS_SHARED>& side_of_port,
-            const std::array<std::vector<Press>, MAX_PORTS_SHARED>& presses, SharedSteps& host)
+            const std::array<std::vector<Press>, MAX_PORTS_SHARED>& presses, SharedSteps& host,
+            int free_picker)
 {
   std::vector<std::pair<int, Press>> dropped;
   for (bool any = true; any;)
@@ -332,7 +356,7 @@ TakePresses(const Format& f, const SetState& set, u32 game,
       const Press p = presses[port][host.taken[port]++];
       any = true;
       const int side = side_of_port[port];
-      if (side < 0 || side > 1 || !Apply(f, set, game, side, p, host.actions))
+      if (side < 0 || side > 1 || !Apply(f, set, game, side, p, host.actions, free_picker))
         dropped.emplace_back(port, p);
     }
   }
@@ -341,13 +365,13 @@ TakePresses(const Format& f, const SetState& set, u32 game,
 
 std::array<std::vector<u8>, 2> WithPending(const Format& f, const SetState& set, u32 game, int side,
                                            const std::array<std::vector<u8>, 2>& host,
-                                           const std::vector<Press>& pending)
+                                           const std::vector<Press>& pending, int free_picker)
 {
   std::array<std::vector<u8>, 2> lists = host;
   if (side < 0 || side > 1)
     return lists;
   for (const Press& p : pending)
-    Apply(f, set, game, side, p, lists);
+    Apply(f, set, game, side, p, lists, free_picker);
   return lists;
 }
 }  // namespace Online::GameSetup

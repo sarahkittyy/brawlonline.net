@@ -24,6 +24,7 @@
 
 #include "build.h"
 #include "labels.h"
+#include "layout.h"
 #include "online.h"
 #include "ppom.h"
 #include "page_hints.h"
@@ -463,6 +464,9 @@ namespace RulesPages {
         s.footLine = line;
         if (s.view == V_SETUP) return rowHelp(cursor());
         if (s.view == V_SPECIAL) return SpecialBox::footer();
+        // The DAMAGE GAUGE line as the MK stage clause (vBrawl, layout.h g_mkClauseLine).
+        if (g_mkClauseLine && Online::msbinLineContains(msbin, (int)line, "damage percentages"))
+            return "Give a non-MK player full stage choice against MK.";
         return NULL;
     }
 

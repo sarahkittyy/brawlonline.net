@@ -642,6 +642,17 @@ mod tests {
             assert!(r.rules.hazard_stages.is_empty(), "{mode:?}");
             assert!(!r.stages.contains(&0x09), "{mode:?}: Pirate Ship");
         }
+        // The MK stage clause (board card, 2026-12-13): Ranked plays it, and its rules menu's DAMAGE
+        // GAUGE line is it; no other game has it.
+        assert!(ranked.rules.mk_stage_clause);
+        for mode in [Mode::Unranked, Mode::Direct, Mode::Twos] {
+            assert!(!g.rules(vb, mode, &shared).rules.mk_stage_clause, "{mode:?}");
+        }
+        assert_eq!(vb.layout.as_ref().and_then(|l| l.mk_clause), Some([1.0]));
+        for other in g.all().iter().filter(|o| o.id != vb.id) {
+            assert!(other.layout.as_ref().and_then(|l| l.mk_clause).is_none(), "{}", other.id);
+            assert!(!g.rules(other, Mode::Ranked, &shared).rules.mk_stage_clause, "{}", other.id);
+        }
     }
 
     /// Combo Mode 1.2.1: its files are in "ComboMode+/rsbe" and its codesets one folder up, in

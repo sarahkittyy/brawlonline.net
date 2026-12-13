@@ -1,4 +1,4 @@
-import { lCancelRules, pplusSpecial } from "@common/game_special";
+import { lCancelRules, mkStageClause, pplusSpecial } from "@common/game_special";
 import { gameHazards, HAZARDS_NONE, HAZARDS_PER_STAGE } from "@common/game_stages";
 import type { Ruleset } from "@common/rulesets";
 import { picksUsed, SPECIAL_ROWS, specialOn, stageName } from "@common/rulesets";
@@ -71,7 +71,9 @@ function ruleRows(r: Ruleset): [string, string][] {
   } else {
     rows.push(
       [Messages.scoreDisplay(), onOff(m.scoreDisplay ?? false)],
-      [Messages.damageGauge(), onOff(m.damageGauge ?? true)],
+      mkStageClause(r.game)
+        ? [Messages.mkStageClause(), onOff(m.mkStageClause ?? false)]
+        : [Messages.damageGauge(), onOff(m.damageGauge ?? true)],
     );
   }
   return rows;

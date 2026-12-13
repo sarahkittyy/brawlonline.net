@@ -73,7 +73,7 @@ ParsedRules ParseRules(const picojson::object& resp)
                                           "itemFrequency", "itemSwitch", "hazards",
                                           "autoLCancel",   "inputAssist", "stockControl",
                                           "hazardStages",  "special",    "staminaType",
-                                          "scoreDisplay",  "damageGauge"};
+                                          "scoreDisplay",  "damageGauge", "mkStageClause"};
   for (const auto& [key, value] : o)
   {
     if (std::find(std::begin(KNOWN), std::end(KNOWN), key) == std::end(KNOWN))
@@ -124,8 +124,9 @@ ParsedRules ParseRules(const picojson::object& resp)
   const auto stock_control = GetFlag(o, "stockControl", r.stock_control, &out.detail);
   const auto score_display = GetFlag(o, "scoreDisplay", r.score_display, &out.detail);
   const auto damage_gauge = GetFlag(o, "damageGauge", r.damage_gauge, &out.detail);
+  const auto mk_clause = GetFlag(o, "mkStageClause", r.mk_stage_clause, &out.detail);
   if (!stocks || !time || !frequency || !team_attack || !hazards || !alc || !assist ||
-      !stock_control || !stamina_type || !score_display || !damage_gauge)
+      !stock_control || !stamina_type || !score_display || !damage_gauge || !mk_clause)
   {
     return fail(INVALID_TEXT);
   }
@@ -140,6 +141,7 @@ ParsedRules ParseRules(const picojson::object& resp)
   r.stock_control = *stock_control;
   r.score_display = *score_display;
   r.damage_gauge = *damage_gauge;
+  r.mk_stage_clause = *mk_clause;
 
   if (const auto d = o.find("damageRatio"); d != o.end())
   {
@@ -257,6 +259,7 @@ std::array<u8, BRAWL_RULES_SIZE> BrawlRulesBytes(const std::optional<MatchRules>
     return b;
   b[0] = rules->score_display ? 1 : 0;
   b[1] = rules->damage_gauge ? 0 : 1;
+  b[2] = rules->mk_stage_clause ? 1 : 0;
   return b;
 }
 
@@ -341,10 +344,11 @@ std::optional<MatchRules> FromSessionBytes(const std::array<u8, RULES_SIZE>& b,
   }
   if (brawl)
   {
-    if ((*brawl)[0] > 1 || (*brawl)[1] > 1)
+    if ((*brawl)[0] > 1 || (*brawl)[1] > 1 || (*brawl)[2] > 1)
       return std::nullopt;
     r.score_display = (*brawl)[0] != 0;
     r.damage_gauge = (*brawl)[1] == 0;
+    r.mk_stage_clause = (*brawl)[2] != 0;
   }
   return r;
 }
@@ -375,6 +379,8 @@ picojson::object ToJson(const MatchRules& r)
     o["scoreDisplay"] = picojson::value(true);
   if (!r.damage_gauge)
     o["damageGauge"] = picojson::value(false);
+  if (r.mk_stage_clause)
+    o["mkStageClause"] = picojson::value(true);
   picojson::object special;
   for (size_t i = 0; i < r.special.size(); ++i)
   {

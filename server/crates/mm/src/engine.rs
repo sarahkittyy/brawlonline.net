@@ -1113,6 +1113,7 @@ impl Engine {
                     casual: cfg.games.rules(g, Mode::Unranked, &cfg.rulesets).stages,
                     hazards: common::rooms::hazards_of(g.layout.as_ref()),
                     stage_select: g.stage_select.clone(),
+                    mk_stage_clause: cfg.games.rules(g, Mode::Ranked, &cfg.rulesets).rules.mk_stage_clause,
                 };
                 (g.id.clone(), d)
             })

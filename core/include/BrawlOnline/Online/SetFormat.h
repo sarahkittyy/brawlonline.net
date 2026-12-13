@@ -46,7 +46,20 @@ struct Format
   // Who strikes first in a struck game: bit (game - 1) % 32 of this (in-game port 0 or 1).
   // Ranked: 0 (the host). Rooms: random per set, from the server.
   u32 first_striker_bits = 0;
+  // The MK stage clause (the rules' mkStageClause; vBrawl's, board card 2026-12-13): in a game
+  // where one side plays Meta Knight and the other does not, the other picks the stage from every
+  // stage of the set (starters and counterpicks), with no strikes, bans or Dave's rule. Both on
+  // Meta Knight, or neither: the game's usual steps. A team of two with one or two Meta Knights
+  // is a Meta Knight side.
+  bool mk_clause = false;
 };
+
+// Meta Knight's gmCharacterKind (Brawl's, every build's).
+constexpr u8 KIND_META_KNIGHT = 0x18;
+// The MK stage clause's picker (Format::mk_clause): the side (0 / 1) without a Meta Knight when
+// the other has one; -1 when the clause is off or does not apply (both sides or neither).
+// `side_chars`: each side's players' characters (gmCharacterKind).
+int MkClausePicker(const Format& f, const std::array<std::vector<u8>, 2>& side_chars);
 
 // Ranked's (Slippi's) format over these lists.
 Format RankedFormat(std::vector<u16> starters, std::vector<u16> counterpicks);
@@ -82,9 +95,10 @@ struct Steps
 
 // The steps of `game` (1-based) with both players' actions applied, in order: `actions[p]` is
 // in-game port p's struck / banned / picked stages. A stage that is not selectable is ignored (a
-// peer's bad action).
+// peer's bad action). `free_picker` (MkClausePicker, 0 / 1): that side picks the stage from every
+// stage of the set, one step and nothing else.
 Steps EvaluateSteps(const Format& f, const SetState& set, u32 game,
-                    const std::array<const std::vector<u8>*, 2>& actions);
+                    const std::array<const std::vector<u8>*, 2>& actions, int free_picker = -1);
 // Someone has won the set (never with best_of 0).
 bool SetOver(const Format& f, const SetState& set);
 // The striking order's first player for `game`.
@@ -117,16 +131,18 @@ struct SharedSteps
 
 // The host takes every press of `presses` (per port, in its order) not taken yet. `side_of_port`
 // is each port's side (-1: no player of the set). Returns the presses it dropped (port, press).
+// `free_picker`: EvaluateSteps'.
 std::vector<std::pair<int, Press>>
 TakePresses(const Format& f, const SetState& set, u32 game,
             const std::array<int, MAX_PORTS_SHARED>& side_of_port,
-            const std::array<std::vector<Press>, MAX_PORTS_SHARED>& presses, SharedSteps& host);
+            const std::array<std::vector<Press>, MAX_PORTS_SHARED>& presses, SharedSteps& host,
+            int free_picker = -1);
 
 // What a player of `side` shows: the host's lists with its own presses the host has not taken yet
 // (`pending`) applied where they still fit the step they were made for.
 std::array<std::vector<u8>, 2> WithPending(const Format& f, const SetState& set, u32 game, int side,
                                            const std::array<std::vector<u8>, 2>& host,
-                                           const std::vector<Press>& pending);
+                                           const std::vector<Press>& pending, int free_picker = -1);
 
 // A room's set as the server starts its session (get-ticket-resp `set`, ours; the server's
 // common::proto::SetTicket): the format, the score so far and the set's game the session starts

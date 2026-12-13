@@ -4,6 +4,7 @@
  * can say what is wrong before publishing; the server checks again and has the last word.
  */
 
+import { mkStageClause as gameMkStageClause } from "./game_special";
 import { gameAutoLCancel, gameCompetitiveLists, gameHazards, gameStageInfo, HAZARDS_NONE } from "./game_stages";
 
 export type RuleStyle = "time" | "stock" | "coin";
@@ -64,6 +65,12 @@ export type MatchRules = {
    */
   scoreDisplay?: boolean;
   damageGauge?: boolean;
+  /**
+   * The MK stage clause (vBrawl's, in its DAMAGE GAUGE line: game_special.ts mkStageClause): in a set's game (or a
+   * struck game) where one side plays Meta Knight and the other has none, the other picks any of the ruleset's stages,
+   * with no strikes, bans or DSR. The server writes it only when on.
+   */
+  mkStageClause?: boolean;
   /**
    * P+'s STOCK CONTROL: each player picks their own stock count on their panel's STOCKS box (none picked: `stocks`).
    * Stock matches only. The server writes it only when on, so older rulesets (and their hashes) stay the same.
@@ -192,6 +199,7 @@ export function defaultMatchRules(): MatchRules {
     inputAssist: false,
     scoreDisplay: false,
     damageGauge: true,
+    mkStageClause: false,
     stockControl: false,
     special: {},
     staminaType: 1,
@@ -250,6 +258,8 @@ export function newRuleset(game?: string): Ruleset {
         hazardStages: lists.hazardStages,
         // (Cobalt plays auto L-cancel on by default: mm's rules of it)
         autoLCancel: gameAutoLCancel(game),
+        // (vBrawl's Ranked and rooms play the MK stage clause)
+        mkStageClause: gameMkStageClause(game),
       },
     };
   }
@@ -544,7 +554,7 @@ export function rulesetFromJson(text: string): Ruleset {
  * know) still takes every ruleset that does not use them.
  */
 export function rulesetForServer(r: Ruleset): Ruleset {
-  const { special, staminaType, scoreDisplay, damageGauge, ...rules } = r.rules;
+  const { special, staminaType, scoreDisplay, damageGauge, mkStageClause, ...rules } = r.rules;
   const on = specialOn(special);
   // (`game` only when set, as the server writes it: P+'s rulesets and their hashes stay the same)
   const { game, ...rest } = r;
@@ -558,6 +568,7 @@ export function rulesetForServer(r: Ruleset): Ruleset {
       // (Brawl's score display and damage gauge, the same: only when not Brawl's default)
       ...(scoreDisplay ? { scoreDisplay } : {}),
       ...(damageGauge === false ? { damageGauge } : {}),
+      ...(mkStageClause ? { mkStageClause } : {}),
     },
   };
 }
@@ -618,6 +629,7 @@ function checkTypes(r: Ruleset): string | null {
       m.stockControl ?? false,
       m.scoreDisplay ?? false,
       m.damageGauge ?? true,
+      m.mkStageClause ?? false,
     ].every((b) => typeof b === "boolean")
   ) {
     return "a rule";

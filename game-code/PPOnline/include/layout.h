@@ -63,3 +63,7 @@ enum { HAZARDS_PER_STAGE = 0, HAZARDS_NONE = 1 };
 // practice match, which plays before any ticket): 0 P+'s, off; 1 on (Cobalt, whose matches play
 // it on: mm sends it from the build's Unranked rules, not from games.json's layout).
 #define g_autoLCancelDefault (PPOM::g_block.layout.autoLCancel[0] != 0.0f)
+// Whether the rules menu's DAMAGE GAUGE line (MORE RULES' fifth, set rule +0xC) is the MK stage
+// clause in a room (1: vBrawl's, the rules' mkStageClause, SESSION's Special.mkClause; the gauge
+// is then always on) or the game's own (0, P+'s).
+#define g_mkClauseLine (PPOM::g_block.layout.mkClause[0] != 0.0f)

@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "build.h"
+#include "layout.h"
 #include "online_menu.h"
 #include "ppom.h"
 #include "room_play.h"
@@ -233,6 +234,10 @@ namespace RoomRules {
         // The menu shows what is in the set rule and the menu record: the room's rules; its stage
         // switch the room's stages.
         OnlineMenu::applyRules();
+        // vBrawl's DAMAGE GAUGE line is the MK stage clause (layout.h g_mkClauseLine): the menu
+        // shows and edits it in the set rule's +0xC, which the match never sees (applyRules writes
+        // the gauge there again before every match, and putGaugeBack when the menu closes).
+        if (g_mkClauseLine && setRule()) setRule()[0xC] = se.special.mkClause ? 1 : 0;
         cssRuleBarFromSetRule(task);
         StageSwitch::open(!s.readOnly);
         RulesPages::open(!s.readOnly);
@@ -288,9 +293,15 @@ namespace RoomRules {
         // (Brawl's score display and damage gauge where the build has no auto L-cancel nor input
         // assist, vBrawl and Combo Mode: rules of their own, Special's bytes)
         const PPOM::Special& sp = PPOM::g_block.session.special;
+        req.mkClause = sp.mkClause ? 1 : 0;
         if (Build::lCancelRules()) {
             ru.autoLCancel = r[0xB] ? 1 : 0;
             ru.inputAssist = r[0xC] ? 1 : 0;
+        } else if (g_mkClauseLine) {
+            // (vBrawl: the line is the MK stage clause; the gauge stays the rules')
+            req.scoreDisplay = r[0xB] ? 1 : 0;
+            req.hideDamage = sp.hideDamage ? 1 : 0;
+            req.mkClause = r[0xC] ? 1 : 0;
         } else {
             req.scoreDisplay = r[0xB] ? 1 : 0;
             req.hideDamage = r[0xC] ? 0 : 1;
@@ -305,7 +316,8 @@ namespace RoomRules {
         if (req.special[PPOM::SR_STAMINA] != 2) req.staminaType = 1;
         bool specialSame = same(req.special, sp.rows, sizeof(req.special)) &&
                            req.staminaType == (sp.staminaType ? sp.staminaType : 1) &&
-                           req.scoreDisplay == (sp.scoreDisplay ? 1 : 0) && req.hideDamage == (sp.hideDamage ? 1 : 0);
+                           req.scoreDisplay == (sp.scoreDisplay ? 1 : 0) && req.hideDamage == (sp.hideDamage ? 1 : 0) &&
+                           req.mkClause == (sp.mkClause ? 1 : 0);
         if (same(&ru, &cur, sizeof(ru)) && specialSame) return;
         if (ru.style != PPOM::STYLE_STOCK && ru.timeMinutes == 0) {
             say("A time match needs a time limit.", true);
@@ -318,6 +330,14 @@ namespace RoomRules {
             return;
         }
         PPOM::post(PPOM::CMD_ROOM, &req, sizeof(req));
+    }
+
+    // vBrawl's DAMAGE GAUGE line held the MK stage clause while the menu was open (open): the
+    // set rule's +0xC is the rules' damage gauge again, as applyRules writes it.
+    static void putGaugeBack()
+    {
+        u8* r = setRule();
+        if (g_mkClauseLine && r) r[0xC] = PPOM::g_block.session.special.hideDamage ? 0 : 1;
     }
 
     bool tick(bool inRoom, bool host, bool waiting, bool setBetween)
@@ -361,6 +381,7 @@ namespace RoomRules {
             if (edits) sendEdits();                  // (with the STAGE SWITCH's hazards)
             RulesPages::close(edits);                // (ROOM_FORMAT: the MATCH SETUP page)
             bool stages = StageSwitch::close();
+            putGaugeBack();
             s.opened = false;
             s.readOnly = false;
             s.setOnly = false;

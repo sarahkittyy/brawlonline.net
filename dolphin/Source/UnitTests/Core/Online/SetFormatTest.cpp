@@ -334,3 +334,70 @@ TEST(SetFormat, PendingPressesShowUntilTheHostAnswers)
   shown = WithPending(f, {}, 1, 0, host, {{0, 0x02}});
   EXPECT_EQ(shown, host);
 }
+
+TEST(SetFormat, MkStageClause)
+{
+  Format f = RankedFormat(STARTERS, COUNTERPICKS);
+  constexpr u8 MK = KIND_META_KNIGHT, FOX = 0x07, WARIO = 0x17;
+  // Off: never a picker.
+  EXPECT_EQ(MkClausePicker(f, {{{MK}, {FOX}}}), -1);
+  f.mk_clause = true;
+  EXPECT_EQ(MkClausePicker(f, {{{MK}, {FOX}}}), 1);
+  EXPECT_EQ(MkClausePicker(f, {{{FOX}, {MK}}}), 0);
+  EXPECT_EQ(MkClausePicker(f, {{{MK}, {MK}}}), -1);
+  EXPECT_EQ(MkClausePicker(f, {{{FOX}, {WARIO}}}), -1);
+  // Teams: a side with one or two Meta Knights is a Meta Knight side.
+  EXPECT_EQ(MkClausePicker(f, {{{FOX, MK}, {WARIO, FOX}}}), 1);
+  EXPECT_EQ(MkClausePicker(f, {{{FOX, WARIO}, {MK, MK}}}), 0);
+  EXPECT_EQ(MkClausePicker(f, {{{FOX, MK}, {MK, WARIO}}}), -1);
+
+  // Game 1, side 1 against Meta Knight: one pick from every stage of the set (the counterpicks,
+  // then any starter they lack), no strikes.
+  Steps e = EvaluateSteps(f, {}, 1, {nullptr, nullptr}, 1);
+  EXPECT_FALSE(e.striking);
+  ASSERT_EQ(e.steps.size(), 1u);
+  EXPECT_EQ(e.steps[0].player, 1);
+  EXPECT_EQ(e.steps[0].type, StepType::Pick);
+  EXPECT_EQ(e.steps[0].count, 1);
+  EXPECT_EQ(e.remaining.size(), 8u);
+  const std::vector<u8> none, pick{0x1F};
+  e = EvaluateSteps(f, {}, 1, {&none, &pick}, 1);
+  EXPECT_EQ(e.step_idx, -1);
+  EXPECT_EQ(e.stage, 0x1F);
+  // The Meta Knight player's own actions do nothing.
+  const std::vector<u8> mk_tries{0x01};
+  e = EvaluateSteps(f, {}, 1, {&mk_tries, &none}, 1);
+  EXPECT_EQ(e.step_idx, 0);
+
+  // Game 3, side 0 won game 2 on 0x1F and lost game 1 there too: no bans, no Dave's rule, and the
+  // winner may pick (side 0 is the one against Meta Knight).
+  SetState set;
+  set.wins = {1, 1};
+  set.last_winner = 0;
+  set.last_win_stage = {0x1F, 0x02};
+  e = EvaluateSteps(f, set, 3, {nullptr, nullptr}, 0);
+  ASSERT_EQ(e.steps.size(), 1u);
+  EXPECT_EQ(e.steps[0].player, 0);
+  EXPECT_EQ(std::count(e.remaining.begin(), e.remaining.end(), 0x1F), 1);
+  // The loser against Meta Knight may pick the stage they won on.
+  e = EvaluateSteps(f, set, 3, {nullptr, nullptr}, 1);
+  EXPECT_EQ(e.steps[0].player, 1);
+  EXPECT_EQ(std::count(e.remaining.begin(), e.remaining.end(), 0x02), 1);
+  // No picker: the usual steps (the winner bans two, the loser picks, Dave's rule).
+  e = EvaluateSteps(f, set, 3, {nullptr, nullptr}, -1);
+  ASSERT_EQ(e.steps.size(), 2u);
+  EXPECT_EQ(e.steps[0].type, StepType::Strike);
+  EXPECT_EQ(std::count(e.remaining.begin(), e.remaining.end(), 0x02), 0);
+
+  // Teams: either teammate of the side against Meta Knight picks, through the host.
+  const std::array<int, MAX_PORTS_SHARED> sides{0, 0, 1, 1};
+  std::array<std::vector<Press>, MAX_PORTS_SHARED> presses;
+  presses[0] = {{0, 0x01}};  // the Meta Knight side's press: dropped
+  presses[3] = {{0, 0x23}};
+  SharedSteps host;
+  const auto dropped = TakePresses(f, {}, 1, sides, presses, host, 1);
+  ASSERT_EQ(dropped.size(), 1u);
+  EXPECT_EQ(dropped[0].first, 0);
+  e = EvaluateSteps(f, {}, 1, {&host.actions[0], &host.actions[1]}, 1);
+  EXPECT_EQ(e.stage, 0x23);
+}

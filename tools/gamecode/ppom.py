@@ -390,8 +390,8 @@ def read_build(c: HarnessClient, b: Block) -> dict | None:
 H_LAYOUT_OFF = 0x1C
 LAYOUT_GROUPS = (("sssLine", 1, 0, 5), ("cardPlates", 2, 5, 3), ("cssBar", 4, 8, 14), ("cssButtons", 8, 22, 28),
                  ("sssCards", 16, 50, 5), ("cssText", 32, 55, 5), ("hazards", 64, 60, 1), ("sssHint", 128, 61, 3),
-                 ("autoLCancel", 256, 64, 1), ("cardRects", 512, 65, 12))
-LAYOUT_VALUES = 77
+                 ("autoLCancel", 256, 64, 1), ("cardRects", 512, 65, 12), ("mkClause", 1024, 77, 1))
+LAYOUT_VALUES = 78
 LAYOUT_MIN_VALUES = 50   # (a plugin before sssCards; each group after it is there when the LAYOUT is big enough)
 
 
@@ -559,7 +559,9 @@ def read_special(d: bytes) -> dict:
             "strikes": list(d[0xC:0xC + d[0xB]]),
             "room_hp": list(struct.unpack_from(">4H", d, 0x1C)), "alternates": bool(d[0x24]),
             # Brawl's score display and damage gauge (vBrawl, Combo Mode: +0x26 1 on, +0x27 1 OFF)
-            "score_display": bool(d[0x26]), "damage_gauge": not d[0x27]}
+            "score_display": bool(d[0x26]), "damage_gauge": not d[0x27],
+            # the MK stage clause (vBrawl's DAMAGE GAUGE line: +0x28 1 on)
+            "mk_clause": bool(d[0x28])}
 
 
 def read_port_extra(d: bytes, more: bytes = b"") -> dict:

@@ -73,6 +73,13 @@ pub struct MatchRules {
     /// `score_display`): false hides every player's damage. Not written when on (Brawl's default).
     #[serde(skip_serializing_if = "is_true")]
     pub damage_gauge: bool,
+    /// The MK stage clause (vBrawl's, its rules menu's DAMAGE GAUGE line; board card 2026-12-13):
+    /// in a game of a set (or a struck game) where one side plays Meta Knight and the other has
+    /// none, the other side picks the stage from all of the set's stages, with no strikes, bans or
+    /// DSR; a team with one or two Meta Knights is a Meta Knight side. Not written when off, so the
+    /// hash of every ruleset from before it stays the same (an older client refuses rules with it).
+    #[serde(skip_serializing_if = "is_false")]
+    pub mk_stage_clause: bool,
     /// RULES' STOCK CONTROL (P+'s rename of Brawl's handicap): each player picks their own stock
     /// count on their panel's STOCKS box; a player who picks none plays `stocks`. Stock matches
     /// only, as P+'s menu (the box is hidden in time and coin). Not written when off, so that the
@@ -266,6 +273,7 @@ impl Default for MatchRules {
             input_assist: false,
             score_display: false,
             damage_gauge: true,
+            mk_stage_clause: false,
             stock_control: false,
             special: SpecialRules::default(),
             stamina_type: 1,
@@ -758,6 +766,9 @@ mod tests {
         let back: MatchRules = serde_json::from_value(serde_json::to_value(&hz).unwrap()).unwrap();
         assert_eq!(back, hz);
         // Brawl's score display and damage gauge, the same: written only when not Brawl's default.
+        let mk = serde_json::to_value(MatchRules { mk_stage_clause: true, ..Default::default() }).unwrap();
+        assert_eq!(mk["mkStageClause"], serde_json::json!(true));
+        assert!(serde_json::to_value(MatchRules::default()).unwrap().get("mkStageClause").is_none());
         let brawl = MatchRules { score_display: true, damage_gauge: false, ..Default::default() };
         let v = serde_json::to_value(&brawl).unwrap();
         assert_eq!((&v["scoreDisplay"], &v["damageGauge"]), (&serde_json::json!(true), &serde_json::json!(false)));
