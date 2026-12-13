@@ -6,7 +6,7 @@ import os from "os";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { netplayStageSwitchFix, randomSwitch, switchFilePages } from "./netplay_stages";
+import { netplayStageSwitchFix, randomSwitch, switchFilePages, withoutStages } from "./netplay_stages";
 
 // P+'s SwitchFF.rss's switch: page 1 positions 1, 7..20 (its 15 legal stages), its hazard switch after it.
 const PPLUS_SWITCH = "0000001fff82000000000000000000000000000000000000000000000000000000019200";
@@ -74,6 +74,32 @@ describe("switchFilePages", () => {
 
   it("has none in the older design's 0x40-byte file", () => {
     expect(switchFilePages(Buffer.alloc(0x40))).toBeNull();
+  });
+});
+
+describe("withoutStages", () => {
+  it("takes a stage off its page, the stages after it one place on with their switch bits", () => {
+    const pages = [
+      [1, 2, 3, 4],
+      [5, 6],
+    ];
+    const rss = randomSwitch(v32File(pages), pages, [2, 4, 6])!;
+    const out = withoutStages(rss, [3])!;
+    const left = [
+      [1, 2, 4],
+      [5, 6],
+    ];
+    expect(switchFilePages(out)).toEqual(left);
+    expect(onStages(out, left)).toEqual([2, 4, 6]);
+    // The page's other slot bytes are cleared; the slot table and the hazard switch stay.
+    expect(out[0x3c + 4]).toBe(0);
+    expect(out.subarray(0x104).equals(rss.subarray(0x104))).toBe(true);
+    expect(out.subarray(0x1e, 0x3c).equals(rss.subarray(0x1e, 0x3c))).toBe(true);
+  });
+
+  it("is null for a file without the stage or without pages", () => {
+    expect(withoutStages(v32File([[1, 2]]), [3])).toBeNull();
+    expect(withoutStages(Buffer.alloc(0x40), [3])).toBeNull();
   });
 });
 
@@ -212,6 +238,38 @@ describe("netplayStageSwitchFix", () => {
     );
     expect(fix).toEqual([]);
     expect(logs.join("\n")).toContain("is kept");
+  });
+
+  it("takes Combo Mode's The Pit off the stage select of its netplay switch and of its other presets", async () => {
+    const pages = gameStagePages("combo-1.2.1")!;
+    // The card's pages: The Pit (0x45) after Metal Cavern (0x44) on page 1.
+    const at = pages[0].indexOf(0x44) + 1;
+    const cardPages = [[...pages[0].slice(0, at), 0x45, ...pages[0].slice(at)], pages[1], pages[2]];
+    expect(cardPages[0]).toHaveLength(14);
+    const dir = "/ComboMode+/rsbe/pf/stage/switch";
+    const all = randomSwitch(v32File(cardPages), cardPages, cardPages.flat())!;
+    const logs: string[] = [];
+    const fix = await netplayStageSwitchFix(
+      await card({ [`${dir}/SwitchFF.rss`]: v32File(cardPages), [`${dir}/Switch02.rss`]: all }),
+      "ComboMode+/rsbe",
+      "combo-1.2.1",
+      (m) => logs.push(m),
+    );
+    expect(fix.map((f) => f.sdPath)).toEqual([`${dir}/SwitchFF.rss`, `${dir}/Switch02.rss`]);
+    expect(switchFilePages(fix[0].data)).toEqual(pages);
+    expect(onStages(fix[0].data, pages)).toEqual(sorted(gameCasualStages("combo-1.2.1")!));
+    // A preset keeps its own switch: every stage but The Pit.
+    expect(switchFilePages(fix[1].data)).toEqual(pages);
+    expect(onStages(fix[1].data, pages)).toEqual(sorted(pages.flat()));
+    expect(logs.join("\n")).toContain("without 69");
+    // A card of another release (its first page in another order) keeps its switch.
+    const moved = [cardPages[0].slice().reverse(), pages[1], pages[2]];
+    const other = await netplayStageSwitchFix(
+      await card({ [`${dir}/SwitchFF.rss`]: v32File(moved) }),
+      "ComboMode+/rsbe",
+      "combo-1.2.1",
+    );
+    expect(other).toEqual([]);
   });
 
   it("leaves Project+, an unknown game and a card without the file alone", async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import catalog from "../../../server/config/games.json";
 import {
+  gameHiddenStages,
   gameKnownStages,
   gameOfBuild,
   gameStageInfo,
@@ -20,6 +21,7 @@ type CatalogGame = {
   rulesets?: Record<string, { stages: number[] }>;
 };
 const GAMES = catalog.games as CatalogGame[];
+const sorted = (list: number[]) => [...list].sort((a, b) => a - b);
 
 describe("game stages", () => {
   it("has P+'s table for Project+ and for no game", () => {
@@ -87,6 +89,20 @@ describe("game stages", () => {
     expect(gameStageInfo("cobalt-1.35", pages[1][0])?.name).toBe("Rumble Falls");
     expect(gameStageInfo("cobalt-1.35", pages[1][32])?.name).toBe("Training Room");
     expect(gameStagePages("cobalt-1.34")!.map((p) => p.length)).toEqual([21, 21, 19]);
+  });
+
+  it("takes Combo Mode's The Pit off its stage select, keeping its name and icon", () => {
+    expect(gameHiddenStages("combo-1.2.1")).toEqual([0x45]);
+    expect(gameHiddenStages("pplus")).toEqual([]);
+    expect(gameHiddenStages("cobalt-1.35")).toEqual([]);
+    expect(gameStages("combo-1.2.1").some((s) => s.id === 0x45)).toBe(false);
+    expect(gameStagePages("combo-1.2.1")!.map((p) => p.length)).toEqual([13, 14, 21]);
+    expect(gameStagePages("combo-1.2.1")!.flat()).not.toContain(0x45);
+    expect(gameStageInfo("combo-1.2.1", 0x45)?.name).toBe("The Pit");
+    expect(gameKnownStages("combo-1.2.1").some((s) => s.id === 0x45)).toBe(true);
+    // mm's games table has the same stage select.
+    const combo = GAMES.find((g) => g.id === "combo-1.2.1") as CatalogGame & { stageSelect: number[] };
+    expect(sorted(combo.stageSelect)).toEqual(sorted(gameStagePages("combo-1.2.1")!.flat()));
   });
 
   it("knows no stages of a game it has no table for", () => {

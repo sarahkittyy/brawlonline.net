@@ -674,7 +674,8 @@ mod tests {
         assert!(g.resolve("ComboMode+/rsbe:00000000000000000000000000000000").is_err());
         let combo = g.get("combo-1.2.1");
         assert!(combo.own_launcher);
-        assert_eq!(combo.stage_select.len(), 49);
+        // 49 on its stage select, The Pit off ours (the launcher takes it off the card's pages).
+        assert_eq!(combo.stage_select.len(), 48);
         assert_eq!(combo.starters.len(), 5);
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
             let r = g.rules(combo, mode, &shared);
@@ -691,7 +692,7 @@ mod tests {
         for mode in [Mode::Unranked, Mode::Direct] {
             assert_eq!(g.rules(combo, mode, &shared).stages, casual, "{mode:?}");
         }
-        assert!(combo.stage_select.contains(&0x45) && !combo.starters.contains(&0x45), "The Pit");
+        assert!(!combo.stage_select.contains(&0x45), "The Pit");
         assert_eq!(combo.banned_characters, vec![0x1A, 0x44]);
         // 4 stocks, 8 minutes, as Project M plays (the user's, 2026-12-13).
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {

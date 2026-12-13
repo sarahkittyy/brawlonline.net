@@ -403,7 +403,15 @@ choices at boot other folders' codesets). Its releases are on GitHub
   pages): 49 kinds on three pages of 14/14/21, its default random switch the first page. Names are
   from its stage name images (`game_stages.ts COMBO`). Its legal stages are its first page (rows of
   4, 4, 4 and 2) but The Pit `0x45`, a smaller Final Destination, which no list has (the user's
-  list, 2026-12-13). Unranked and Direct (and a room's default's random draws, the netplay random
+  list, 2026-12-13). The Pit is not played online at all (board card, 2026-12-13): our copy of the
+  card takes it off the first page of `SwitchFF.rss` and of its presets `Switch00`-`02` (the game
+  loads a preset's page table with its switch; `game_stages.ts HIDDEN`, `netplay_stages.ts
+  withoutStages`: the page table without its slot, the stages after it one place on with their
+  random switch bits), so the netplay boot's stage select (online, and offline play there) shows 13
+  on page 1, which Combo's own `MenSelmapPos_TopN` lays out as rows of 3, 4, 4 and 2. mm's
+  `stageSelect` leaves it out (no ruleset of Combo may name it) and the Rulesets page does not offer
+  it; its name and icon stay for a recording. A host whose launcher is older still has it, and a
+  machine whose stage select lacks it refuses a session on it (`StageLegal::selectableKind`). Unranked and Direct (and a room's default's random draws, the netplay random
   switch) play those 13. Ranked, 2v2 and a room's default play the first ten, leaving out Metal
   Cavern `0x44` and the bottom row's Edo Town `0x46` and Bugaria Outskirts `0x47` (players asked for
   that), five each, Final Destination a counterpick and the rest as P+'s are: starters

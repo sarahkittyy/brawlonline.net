@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FatImage } from "@brawl_assets/fat32";
-import { gameCasualStages, gameStagePages } from "@common/game_stages";
+import { gameCasualStages, gameHiddenStages, gameStagePages } from "@common/game_stages";
 
 import type { CardFile } from "./netplay_menu";
 
@@ -25,9 +25,14 @@ import type { CardFile } from "./netplay_menu";
  * 2026-12-11) gets that preset as the file, its page table, hazard switch and all, with the casual list on: the netplay
  * boot shows its pages (online, and offline play in the same Dolphin) where it showed P+'s. The slot table is the same
  * in both files. The netplay boot's presets (L/R in the STAGE SWITCH) are the card's: FF (this file), then 01..06.
+ *
+ * A game with stages that are not played online (`gameHiddenStages`: Combo Mode's The Pit) gets them off the pages of
+ * this file and of the card's other presets (each loads its own page table into the game with its switch), the
+ * positions after them one down with their bits: the netplay boot's stage select never shows them.
  */
 
-const SWITCH = "pf/stage/switch/SwitchFF.rss";
+const SWITCH_DIR = "pf/stage/switch";
+const SWITCH = `${SWITCH_DIR}/SwitchFF.rss`;
 /** The preset whose stage select a game's netplay boot shows, by mm's id; P+'s design files only. */
 const OWN_SELECT: Record<string, string> = {
   "cobalt-1.35": "pf/stage/switch/Switch00.rss",
@@ -57,6 +62,46 @@ export function switchFilePages(rss: Buffer): number[][] | null {
     pages.push([...rss.subarray(at + 1, at + 1 + count)].map((slot) => rss[SLOT_TABLE + 2 * slot]));
   }
   return pages;
+}
+
+const isOn = (rss: Buffer, page: number, pos: number) =>
+  pos < MAIN_BITS
+    ? (rss.readUInt32BE(page * PAGE_BYTES + 2) >>> pos) & 1
+    : (rss[page * PAGE_BYTES + 1] >> (pos - MAIN_BITS)) & 1;
+
+/**
+ * A P+ v3.2 design switch file with `hide`'s stages off its own pages: their slots out of the page table, the stages
+ * after them one place on, each with its random switch bit; null when no page has one (or the file has no pages).
+ */
+export function withoutStages(rss: Buffer, hide: readonly number[]): Buffer | null {
+  const pages = switchFilePages(rss);
+  if (!pages || !pages.some((page) => page.some((id) => hide.includes(id)))) {
+    return null;
+  }
+  const out = Buffer.from(rss);
+  pages.forEach((page, p) => {
+    const at = PAGE_TABLE + PAGE_TABLE_STRIDE * p;
+    const kept = page.map((id, pos) => ({ id, pos })).filter(({ id }) => !hide.includes(id));
+    const slots = kept.map(({ pos }) => rss[at + 1 + pos]);
+    out.fill(0, at, at + PAGE_TABLE_STRIDE);
+    out[at] = slots.length;
+    out.set(slots, at + 1);
+    let main = 0;
+    let ext = 0;
+    kept.forEach(({ pos }, to) => {
+      if (!isOn(rss, p, pos)) {
+        return;
+      }
+      if (to < MAIN_BITS) {
+        main |= 1 << to;
+      } else {
+        ext |= 1 << (to - MAIN_BITS);
+      }
+    });
+    out[p * PAGE_BYTES + 1] = ext;
+    out.writeUInt32BE(main >>> 0, p * PAGE_BYTES + 2);
+  });
+  return out;
 }
 
 /**
@@ -101,7 +146,8 @@ const sortedIds = (pages: readonly (readonly number[])[]) => pages.flat().sort((
  * The netplay random switch our copy of a mod's card needs (`game`: mm's id): its casual list on, in its own stage
  * select's file (OWN_SELECT) where it has one. Nothing for Project+, a game whose pages or lists the launcher doesn't
  * know, a card without the file (or the preset), a card whose page table is not the launcher's (another release: the
- * places would be other stages), or a card whose switch is that already.
+ * places would be other stages), or a card whose switch is that already. With hidden stages, also the card's other
+ * presets without them.
  */
 export async function netplayStageSwitchFix(
   image: string,
@@ -127,13 +173,16 @@ export async function netplayStageSwitchFix(
       log?.(`${folder} has no ${presetPath}: its netplay stage switch is kept`);
       return [];
     }
-    const base = presetPath ? await fat.readFile(presetPath) : rss;
+    const hide = gameHiddenStages(game);
+    const card = presetPath ? await fat.readFile(presetPath) : rss;
+    // The launcher's pages are the card's without its hidden stages.
+    const base = (hide.length && withoutStages(card, hide)) || card;
     const own = switchFilePages(base);
     // A preset may order its stages otherwise from release to release (Cobalt 1.35's Switch00 has Training Room on
     // page 1 and 1.35.1's on page 2): its own pages place the list, as long as they hold the build's stages.
     const fits = (o: number[][]) =>
       presetPath ? sameStages([sortedIds(o)], [sortedIds(pages)]) : sameStages(o, pages);
-    if ((own && !fits(own)) || (presetPath && (!own || base.length !== rss.length))) {
+    if ((own && !fits(own)) || (presetPath && (!own || base.length !== rss.length)) || (hide.length && !own)) {
       log?.(`${folder}'s stage select is not ${game}'s as the launcher knows it: its netplay stage switch is kept`);
       return [];
     }
@@ -143,12 +192,30 @@ export async function netplayStageSwitchFix(
       return [];
     }
     const fixed = randomSwitch(base, presetPath && own ? own : pages, stages) ?? base;
-    if (fixed.equals(rss)) {
-      return [];
+    const out: CardFile[] = [];
+    if (!fixed.equals(rss)) {
+      const from = presetPath ? `${presetPath}'s stage select, ` : "";
+      const off = hide.length ? `, without ${hide.join(", ")}` : "";
+      log?.(
+        `${folder}'s netplay stage switch: ${from}${game}'s casual list on (${stages.length} stages${off}, ${sdPath})`,
+      );
+      out.push({ sdPath, data: fixed });
     }
-    const from = presetPath ? `${presetPath}'s stage select, ` : "";
-    log?.(`${folder}'s netplay stage switch: ${from}${game}'s casual list on (${stages.length} stages, ${sdPath})`);
-    return [{ sdPath, data: fixed }];
+    // The card's other presets: their own switches, without the hidden stages.
+    if (hide.length) {
+      for (const e of await fat.readdir(`/${folder}/${SWITCH_DIR}`)) {
+        const presetFile = `/${folder}/${SWITCH_DIR}/${e.name}`;
+        if (e.isDirectory || !/^Switch.*\.rss$/i.test(e.name) || presetFile.toLowerCase() === sdPath.toLowerCase()) {
+          continue;
+        }
+        const data = withoutStages(await fat.readFile(presetFile), hide);
+        if (data) {
+          log?.(`${folder}'s stage switch preset ${e.name}: without ${hide.join(", ")}`);
+          out.push({ sdPath: presetFile, data });
+        }
+      }
+    }
+    return out;
   } catch (err) {
     log?.(`Could not check ${folder}'s stage switch on ${image}: ${err instanceof Error ? err.message : String(err)}`);
     return [];

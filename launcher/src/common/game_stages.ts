@@ -345,6 +345,26 @@ const COMBO: StageRow[] = [
 const rows = (list: StageRow[]): readonly StageInfo[] => list.map(([id, name, icon]) => ({ id, name, icon }));
 
 /**
+ * Stages a game's card has on its stage select that are not played online, by mm's id: our copy of the card takes them
+ * off its stage select's pages (mods/netplay_stages.ts), so they can be neither seen nor picked in the netplay boot
+ * (online, and offline play there), mm's games table leaves them out of `stageSelect` (no ruleset of it may name
+ * them), and the Rulesets page doesn't offer them. Combo Mode's The Pit 0x45, a smaller Final Destination (the user's,
+ * 2026-12-13): its first page shows 13, which Combo's stage select lays out as rows of 3, 4, 4 and 2 (its
+ * MenSelmapPos_TopN CHR0). Names and icons are kept (OFF_SELECT) for a recording from before.
+ */
+const HIDDEN: Record<string, readonly number[]> = {
+  "combo-1.2.1": [0x45],
+};
+const shown = (game: string, list: StageRow[]) => list.filter(([id]) => !HIDDEN[game]?.includes(id));
+const hidden = (game: string, list: StageRow[]) => list.filter(([id]) => HIDDEN[game]?.includes(id));
+
+/** The stages our copy of a game's card takes off its stage select's pages (HIDDEN); none for most games. */
+export function gameHiddenStages(game: GameRef): readonly number[] {
+  const key = tableOf(game);
+  return (key && HIDDEN[key]) || [];
+}
+
+/**
  * Cobalt 1.35 (2026-12-08): 1.34's stages with two renamed in their name images: 0x29 Mementos is "Entrance" (new
  * icon, the same stage files), and 0x52 Venom is "Velvet Room" (a new stage in that slot: stageslot/52.asl names
  * Velvet where it named Venom and Venom_R).
@@ -391,7 +411,7 @@ const TABLES: Record<string, readonly StageInfo[]> = {
   // R+ (2026-12-10): Raturdays renamed, its stage table and SwitchFF.rss unchanged.
   rplus: rows(RATURDAYS),
   "vbrawl-v4": rows(VBRAWL),
-  "combo-1.2.1": rows(COMBO),
+  "combo-1.2.1": rows(shown("combo-1.2.1", COMBO)),
 };
 
 /**
@@ -407,12 +427,14 @@ const PAGE_SIZES: Record<string, readonly number[]> = {
   "rex-raturdays-1.2.0": [10, 10],
   rplus: [10, 10],
   "vbrawl-v4": [15, 19, 7],
-  "combo-1.2.1": [14, 14, 21],
+  // The card's pages are 14, 14 and 21; The Pit (HIDDEN) is off our copy's first.
+  "combo-1.2.1": [13, 14, 21],
 };
 
 /** A game's stages that are not on its stage select's pages: names and icons only (a recording, a ruleset). */
 const OFF_SELECT: Record<string, readonly StageInfo[]> = {
   "cobalt-1.35": rows(COBALT_1_35_OFF),
+  "combo-1.2.1": rows(hidden("combo-1.2.1", COMBO)),
 };
 
 const BY_ID = new Map(
@@ -422,7 +444,10 @@ const BY_ID = new Map(
   ]),
 );
 
-/** A mod's stage select page by page (its stage ids); null for Project+ and a game whose pages are not known. */
+/**
+ * A mod's stage select page by page (its stage ids) as our copy of its card has it (without its hidden stages); null for
+ * Project+ and a game whose pages are not known.
+ */
 export function gameStagePages(game: GameRef): number[][] | null {
   const key = tableOf(game);
   const sizes = key ? PAGE_SIZES[key] : undefined;
