@@ -129,6 +129,13 @@ export function gameDownloadBytes(game: CatalogGame): number {
  */
 export type CatalogIcon = { launcher?: string; card?: string; art: { url: string; cover: boolean } };
 
+/**
+ * Home's game chips as the catalog sets them (`home`; docs/design/every-game.md §1.1), so the list changes without a
+ * launcher release: `featured`, the games on every player's line by default, in this order; `more`, games with a chip
+ * that start in "+N more" (a player can put them on their line). Ids are catalog game ids, and "pplus" for Project+.
+ */
+export type CatalogHome = { featured: string[]; more: string[] };
+
 /** What the launcher has of a game: its files are in `<games>/<id>/`. */
 export type InstalledGame = {
   id: string;
@@ -214,6 +221,8 @@ export type GamesState = {
   coversUrl: string;
   /** Pictures for the player's own mods, by launcher file (the catalog's `icons`). */
   icons?: CatalogIcon[];
+  /** Home's chips (the catalog's `home`); absent: the catalog has none (the launcher's own list then). */
+  home?: CatalogHome;
   games: GameEntry[];
   job: GameJob | null;
   /** Games whose download waits for the one running (one runs at a time), in the order they will run. */

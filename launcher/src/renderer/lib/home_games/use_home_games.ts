@@ -35,13 +35,13 @@ export function useHomeGames(): HomeGames {
   const serverModes = useRoomList().query.data?.gameModes;
   const chips = useMemo(
     () =>
-      chipItems(library.items).map((item): HomeGame => {
+      chipItems(library.items, library.home).map((item): HomeGame => {
         const caps = gameCaps(item, serverModes);
         // Project+ has the launcher's own colour; a mod its games-table theme colour; other games the accent.
         const color = item.pplus ? DEFAULT_THEME_COLOR : caps.online?.themeColor;
         return { item, label: chipLabel(item), caps, ...(color ? { color } : {}) };
       }),
-    [library.items, serverModes],
+    [library.items, library.home, serverModes],
   );
   const ticked = useMemo(
     () =>

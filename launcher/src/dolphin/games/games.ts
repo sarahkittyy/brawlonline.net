@@ -20,11 +20,12 @@ import type { CatalogNewest } from "../mods/online_release";
 import type { CardCodeset } from "../mods/types";
 import type { AssembleSource, CardFiles } from "./card_files";
 import { assembleFromFiles, parseCardFiles } from "./card_files";
-import { catalogGameName, parseCatalog, parseCatalogIcons } from "./catalog";
+import { catalogGameName, parseCatalog, parseCatalogHome, parseCatalogIcons } from "./catalog";
 import type { PackIndex, PackProgress, RangeFetch } from "./pack";
 import { assembleCard, httpRangeFetch, parseIndex, plainCardIndex } from "./pack";
 import type {
   CatalogGame,
+  CatalogHome,
   CatalogIcon,
   CatalogSource,
   GameEntry,
@@ -153,6 +154,7 @@ export type GamesOptions = {
 export class Games {
   private catalog: CatalogGame[] | null = null;
   private icons: CatalogIcon[] = [];
+  private home: CatalogHome | null = null;
   private catalogAt = 0;
   private catalogOk = false;
   private job: GameJob | null = null;
@@ -195,6 +197,7 @@ export class Games {
       const text = await response.text();
       this.catalog = parseCatalog(text, this.options.catalogUrl);
       this.icons = parseCatalogIcons(text, this.options.catalogUrl);
+      this.home = parseCatalogHome(text);
       this.catalogOk = true;
       await mkdir(this.options.root(), { recursive: true });
       await writeFile(cache, JSON.stringify({ url: this.options.catalogUrl, text }));
@@ -206,6 +209,7 @@ export class Games {
           const kept = JSON.parse(await readFile(cache, "utf8")) as { url: string; text: string };
           this.catalog = parseCatalog(kept.text, kept.url);
           this.icons = parseCatalogIcons(kept.text, kept.url);
+          this.home = parseCatalogHome(kept.text);
         } catch {
           this.catalog = [];
         }
@@ -309,6 +313,7 @@ export class Games {
       catalog: this.catalogOk ? "ready" : "unreachable",
       coversUrl: new URL("covers/", this.options.catalogUrl).toString(),
       icons: this.icons,
+      ...(this.home ? { home: this.home } : {}),
       games,
       job: this.job,
       queued: [...new Set(this.queued)].filter((q) => q !== this.job?.id),

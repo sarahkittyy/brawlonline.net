@@ -1,0 +1,210 @@
+/* Customize, opened from Home's "+N more" (docs/design/every-game.md §1.1; mockups run/design/chip-scaling d2). */
+
+.paper {
+  width: 300px;
+  margin-top: 6px;
+  padding: 6px 0;
+  border-radius: 10px !important;
+  background-color: var(--raised-menu, #262b45) !important;
+  background-image: none !important;
+  border: 1px solid var(--line-soft, rgb(255 255 255 / 10%));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 55%) !important;
+}
+
+.title {
+  padding: 6px 12px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 22%);
+  color: var(--text-very-dim);
+}
+
+.search svg {
+  font-size: 17px;
+}
+
+.search input {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.search input::placeholder {
+  color: var(--text-very-dim);
+}
+
+.list {
+  max-height: 400px;
+  overflow: hidden auto;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px 5px 8px;
+  font-size: 14px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.row:hover,
+.row:focus-visible {
+  outline: none;
+  background-color: rgb(255 255 255 / 7%);
+}
+
+.off {
+  color: var(--text-secondary);
+}
+
+.locked {
+  cursor: default;
+}
+
+.locked .box {
+  opacity: 0.5;
+}
+
+/* Held and moved: over the others, under the pointer. */
+.dragging {
+  z-index: 2;
+  border-radius: 8px;
+  background-color: #313759;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 50%);
+  cursor: grabbing;
+}
+
+.handle {
+  font-size: 18px !important;
+  color: var(--text-very-dim);
+  cursor: grab;
+}
+
+.handleOff {
+  visibility: hidden;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+  border: 1.5px solid var(--text-very-dim);
+}
+
+.boxOn {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: #fff;
+}
+
+.boxOn svg {
+  font-size: 14px;
+}
+
+.art {
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.newTag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.count svg {
+  font-size: 14px;
+}
+
+.download {
+  font-size: 16px !important;
+  color: var(--text-secondary);
+}
+
+.divider {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--line-soft, rgb(255 255 255 / 10%));
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 2px;
+}
+
+.footButton {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px !important;
+  border-radius: 7px !important;
+  font-size: 13px !important;
+  color: var(--text-secondary) !important;
+}
+
+.footButton:hover {
+  background-color: rgb(255 255 255 / 7%) !important;
+  color: var(--text-primary) !important;
+}
+
+.footButton svg {
+  font-size: 16px;
+}
+
+.games {
+  margin-left: auto;
+  border: 1px solid rgb(255 255 255 / 25%) !important;
+  color: var(--text-primary) !important;
+}

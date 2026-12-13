@@ -100,8 +100,8 @@ describe("profiles per game", () => {
       "vbrawl-v4",
       "rex-0.5",
       "cobalt-1.34",
-      "rex-raturdays-1.2.0",
       "combo-1.2.1",
+      "rex-raturdays-1.2.0",
     ]);
   });
 

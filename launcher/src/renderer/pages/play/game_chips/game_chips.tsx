@@ -1,14 +1,21 @@
 import { withoutIpcPrefix } from "@common/disk_space";
 import { gameDownloadBytes } from "@dolphin/games/types";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { usePlay } from "@/lib/dolphin/use_play";
-import { installGame, removeGame, useGames } from "@/lib/games/use_games";
+import { installGame, refreshGames, removeGame, useGames } from "@/lib/games/use_games";
 import { chipPlayers, onlineGameOf } from "@/lib/home_games/home_game";
-import { chipOrderKey, inSavedOrder, tickedAfter, useGameChips } from "@/lib/home_games/use_game_chips";
+import {
+  chipOrderKey,
+  inSavedOrder,
+  lineChips,
+  orderAfterMove,
+  tickedAfter,
+  useGameChips,
+} from "@/lib/home_games/use_game_chips";
 import type { HomeGames } from "@/lib/home_games/use_home_games";
-import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import { featuredByDefault } from "@/lib/home_games/use_library";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import { useRoomList } from "@/lib/social/use_room_list";
@@ -23,13 +30,17 @@ import { GameChipMenu } from "./game_chip_menu";
 import type { ChipDownload } from "./game_chips_view";
 import { GameChipsView } from "./game_chips_view";
 
-/** Home's chips folded into one line (kept on this computer). */
-const FOLDED_KEY = "HOME_GAMES_FOLDED";
+/**
+ * How often Home reads the catalog again while it is open, so a change of the catalog's `home` (the featured games)
+ * reaches launchers without a restart. The catalog is a small file, served uncached.
+ */
+const HOME_CATALOG_REFRESH_MS = 5 * 60_000;
 
 /**
- * Home's game chips (docs/design/every-game.md §1): Project+, vBrawl, REX, Cobalt X and REX Raturdays for everyone,
- * with the "+" that opens the Games page for every other game. A click ticks or unticks a chip (one stays ticked); a
- * game not on this computer asks "Download?" first, and its download ticks its chip.
+ * Home's game chips (docs/design/every-game.md §1.1): the catalog's `home` games for everyone, the featured ones on
+ * the line by default, "+N more" at its end for the rest and the ones that do not fit, which opens Customize (put a
+ * game on the line or off it, drag the order, Reset to default, Games). A click ticks or unticks a chip (one stays
+ * ticked); a game not on this computer asks "Download?" first, and its download ticks its chip.
  * A right click: Play offline, and Delete locally (Remove for a game the player added), as the Games page's sidebar.
  * The player drags the chips into the order they like (kept on this computer); ticking one does not move it.
  */
@@ -37,19 +48,60 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   const setTicked = useGameChips((s) => s.setTicked);
   const order = useGameChips((s) => s.order);
   const setOrder = useGameChips((s) => s.setOrder);
+  const on = useGameChips((s) => s.on);
+  const off = useGameChips((s) => s.off);
+  const setOnLine = useGameChips((s) => s.setOnLine);
+  const resetLine = useGameChips((s) => s.resetLine);
+  const seen = useGameChips((s) => s.seen);
+  const setSeen = useGameChips((s) => s.setSeen);
   const navigate = useNavigate();
-  const [folded, setFolded] = useLocalStorage(FOLDED_KEY, false);
   const downloads = useChipDownloads(home.library.items);
   const keys = home.chips.map((c) => c.item.key);
   const { uid, query } = useRoomList();
   const list = uid && !query.isError ? query.data : undefined;
-  // In the order the player dragged them into (the + stays first); ticking one does not move it. Each with its Play
-  // rows' players: Unranked, Ranked and 2v2, searching and in a match (board card, 2026-12-09: the chips counted
-  // whole-machine lobbies alone, so a game with players in its rows had none on its chip).
-  const chips = useMemo(
+  const homeList = home.library.home;
+  useEffect(() => {
+    const timer = setInterval(() => void refreshGames(true), HOME_CATALOG_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+  // In the order the player dragged them into; ticking one does not move it. Each with its Play rows' players:
+  // Unranked, Ranked and 2v2, searching and in a match (board card, 2026-12-09: the chips counted whole-machine
+  // lobbies alone, so a game with players in its rows had none on its chip).
+  const all = useMemo(
     () => inSavedOrder(home.chips, order).map((c) => ({ ...c, players: chipPlayers(c.item, list) })),
     [home.chips, order, list],
   );
+  const { line, rest } = useMemo(
+    () => lineChips(all, home.ticked, { on, off }, (item) => featuredByDefault(homeList, item)),
+    [all, home.ticked, on, off, homeList],
+  );
+  const allOrder = all.map((c) => chipOrderKey(c.item));
+  // Nothing is new on a computer that never opened Customize (the chips it has now are its first).
+  useEffect(() => {
+    if (seen === null && allOrder.length > 1) {
+      setSeen(allOrder);
+    }
+  }, [seen, allOrder.join("\n"), setSeen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const newKeys = seen === null ? [] : all.filter((c) => !seen.includes(chipOrderKey(c.item))).map((c) => c.item.key);
+  const moved = (next: string[]) => {
+    const byKey = new Map(all.map((c) => [c.item.key, c.item]));
+    const ordered = next
+      .map((k) => byKey.get(k))
+      .filter((i): i is GameItem => !!i)
+      .map(chipOrderKey);
+    setOrder(orderAfterMove(allOrder, ordered));
+  };
+  const toggleLine = (item: GameItem) => {
+    const onLine = line.some((c) => c.item.key === item.key);
+    if (onLine && home.ticked.includes(item.key)) {
+      // Taken off the line, it is no longer ticked (the one ticked chip can't be: Customize locks its box).
+      if (home.ticked.length === 1) {
+        return;
+      }
+      setTicked(home.ticked.filter((k) => k !== item.key));
+    }
+    setOnLine(chipOrderKey(item), !onLine, featuredByDefault(homeList, item));
+  };
   const [menu, setMenu] = useState<ChipMenuAt | null>(null);
   const play = usePlay();
   const { game: online, setGame } = useOnlineGame();
@@ -90,24 +142,19 @@ export const GameChips = React.memo(function GameChips({ home }: { home: HomeGam
   return (
     <>
       <GameChipsView
-        chips={chips}
+        chips={line}
+        rest={rest}
         ticked={home.ticked}
         coversUrl={home.library.coversUrl}
         downloads={downloads}
-        folded={folded}
-        onFold={setFolded}
+        newKeys={newKeys}
         onTick={(key) => setTicked(tickedAfter(keys, home.ticked, key))}
-        onReorder={(next) => {
-          const byKey = new Map(chips.map((c) => [c.item.key, c.item]));
-          setOrder(
-            next
-              .map((k) => byKey.get(k))
-              .filter((i): i is GameItem => !!i)
-              .map(chipOrderKey),
-          );
-        }}
+        onReorder={moved}
         onDownload={download}
         onChipMenu={(item, x, y) => setMenu({ item, x, y })}
+        onToggleLine={toggleLine}
+        onCustomize={() => setSeen([...new Set([...(seen ?? []), ...allOrder])])}
+        onResetLine={resetLine}
         onOpenGames={() => navigate(OTHER_GAMES_PATH)}
       />
       <GameChipMenu

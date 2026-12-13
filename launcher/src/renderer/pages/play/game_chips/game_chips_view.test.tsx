@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { GameItem } from "@/pages/home/mods/game_items";
@@ -37,22 +37,113 @@ const view = (over: Partial<Parameters<typeof GameChipsView>[0]> = {}) => {
 afterEach(cleanup);
 
 describe("GameChipsView", () => {
-  it("shows the chips after the + with who plays each, the ticked ones pressed in their game's colour", () => {
+  it("shows the line's chips with who plays each, the ticked ones pressed in their game's colour", () => {
     const { getByTestId, props } = view({ ticked: ["catalog:rex"] });
     const chip = getByTestId("game-chip-catalog:rex");
     expect(chip.getAttribute("aria-pressed")).toBe("true");
     expect(chip.style.backgroundColor).toBe("rgb(123, 85, 188)");
     expect(chip.textContent).toBe("REX6");
     expect(getByTestId("game-chip-game:pplus").getAttribute("aria-pressed")).toBe("false");
-    expect(getByTestId("game-chips").firstElementChild).toBe(getByTestId("game-chips-add"));
+    // Nothing off the line: its end is Customize's icon alone (no "+N more").
+    expect(getByTestId("game-chips").lastElementChild).toBe(getByTestId("game-chips-more"));
+    expect(getByTestId("game-chips-more").getAttribute("aria-label")).toBe("Customize");
     fireEvent.click(getByTestId("game-chip-game:pplus"));
     expect(props.onTick).toHaveBeenCalledWith("game:pplus");
   });
 
-  it("opens the Games page from the +", () => {
-    const { getByTestId, props } = view();
-    fireEvent.click(getByTestId("game-chips-add"));
+  it("counts the games off the line in +N more, which opens Customize, and Games there opens the Games page", () => {
+    const cobalt = item("catalog:cobalt-x", "Cobalt X", { inGame: 2 });
+    const rplus = item("catalog:rplus", "R+", { inGame: 9 });
+    const { getByTestId, queryByTestId, props } = view({
+      rest: [
+        { item: cobalt, label: "Cobalt X" },
+        { item: rplus, label: "R+" },
+      ],
+    });
+    const more = getByTestId("game-chips-more");
+    expect(more.textContent).toBe("+2 more");
+    expect(queryByTestId("game-chips-new")).toBeNull();
+    fireEvent.click(more);
+    const panel = getByTestId("customize-panel");
+    // The line's games first, in its order, then the others by who plays them now.
+    const rows = within(panel)
+      .getAllByRole("menuitemcheckbox")
+      .map((r) => [r.textContent, r.getAttribute("aria-checked")]);
+    expect(rows).toEqual([
+      ["Project+42", "true"],
+      ["REX6", "true"],
+      ["R+9", "false"],
+      ["Cobalt X2", "false"],
+    ]);
+    fireEvent.click(getByTestId("customize-games"));
     expect(props.onOpenGames).toHaveBeenCalled();
+  });
+
+  it("puts a game on the line or off it from Customize, never the one ticked chip, and resets", () => {
+    const cobalt = item("catalog:cobalt-x", "Cobalt X");
+    const onToggleLine = vi.fn();
+    const onResetLine = vi.fn();
+    const onCustomize = vi.fn();
+    const { getByTestId } = view({
+      rest: [{ item: cobalt, label: "Cobalt X" }],
+      onToggleLine,
+      onResetLine,
+      onCustomize,
+    });
+    fireEvent.click(getByTestId("game-chips-more"));
+    expect(onCustomize).toHaveBeenCalled();
+    fireEvent.click(getByTestId("customize-catalog:cobalt-x"));
+    expect(onToggleLine).toHaveBeenLastCalledWith(cobalt);
+    fireEvent.click(getByTestId("customize-catalog:rex"));
+    expect(onToggleLine).toHaveBeenLastCalledWith(rex);
+    // Project+ is the one ticked: its box stays.
+    expect(getByTestId("customize-game:pplus").getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(getByTestId("customize-game:pplus"));
+    expect(onToggleLine).toHaveBeenCalledTimes(2);
+    fireEvent.click(getByTestId("customize-reset"));
+    expect(onResetLine).toHaveBeenCalled();
+  });
+
+  it("drags the line's games into another order in Customize", () => {
+    const onReorder = vi.fn();
+    const onToggleLine = vi.fn();
+    const { getByTestId } = view({ onReorder, onToggleLine });
+    fireEvent.click(getByTestId("game-chips-more"));
+    // (jsdom has no layout: each row 36 px tall, one under the other)
+    ["game:pplus", "catalog:rex"].forEach((key, i) => {
+      const el = getByTestId(`customize-${key}`);
+      Object.defineProperty(el, "offsetTop", { value: i * 36 });
+      Object.defineProperty(el, "offsetWidth", { value: 300 });
+      Object.defineProperty(el, "offsetHeight", { value: 36 });
+    });
+    const move = (type: string, y: number) => {
+      const ev = new MouseEvent(type, { clientX: 50, clientY: y, bubbles: true });
+      Object.defineProperty(ev, "pointerId", { value: 1 });
+      return ev;
+    };
+    fireEvent.pointerDown(getByTestId("customize-game:pplus"), { button: 0, pointerId: 1, clientX: 50, clientY: 10 });
+    // Past REX's middle: after it.
+    act(() => void window.dispatchEvent(move("pointermove", 60)));
+    act(() => void window.dispatchEvent(move("pointerup", 60)));
+    expect(onReorder).toHaveBeenCalledWith(["catalog:rex", "game:pplus"]);
+    // The click that ends the drag does not take the game off the line.
+    fireEvent.click(getByTestId("customize-game:pplus"));
+    expect(onToggleLine).not.toHaveBeenCalled();
+  });
+
+  it("marks +N more while a game in it is new, and the game in Customize", () => {
+    const combo = item("catalog:combo-mode", "Combo Mode");
+    const { getByTestId, queryByTestId } = view({
+      rest: [{ item: combo, label: "Combo Mode" }],
+      newKeys: ["catalog:combo-mode"],
+    });
+    expect(getByTestId("game-chips-new")).toBeTruthy();
+    fireEvent.click(getByTestId("game-chips-more"));
+    expect(getByTestId("customize-catalog:combo-mode").textContent).toContain("New");
+    cleanup();
+    // A new game on the line itself is seen there: no dot.
+    view({ newKeys: ["catalog:rex"] });
+    expect(queryByTestId("game-chips-new")).toBeNull();
   });
 
   it("fills a ticked chip without a colour of its own with the accent, as the coloured ones are", () => {
@@ -85,18 +176,6 @@ describe("GameChipsView", () => {
     expect(props.onTick).not.toHaveBeenCalled();
     fireEvent.click(chip);
     expect(onDownload).toHaveBeenCalledWith(rex);
-  });
-
-  it("folds into the chips' pictures alone once they would take more than a line", () => {
-    const onFold = vi.fn();
-    const { queryByTestId, getByTestId } = view({ folded: true, onFold });
-    // (jsdom has no layout: nothing wraps, so the folded chips keep their names and the arrow unfolds)
-    expect(getByTestId("game-chip-catalog:rex").textContent).toBe("REX6");
-    fireEvent.click(getByTestId("game-chips-fold"));
-    expect(onFold).toHaveBeenCalledWith(false);
-    cleanup();
-    view({ folded: false, onFold });
-    expect(queryByTestId("game-chips-fold")).toBeNull();
   });
 
   it("drags a chip to another place, the click that ends the drag not ticking it", () => {

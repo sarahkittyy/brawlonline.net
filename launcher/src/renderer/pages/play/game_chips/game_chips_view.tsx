@@ -1,20 +1,20 @@
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
-import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
-import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import HourglassEmptyRoundedIcon from "@mui/icons-material/HourglassEmptyRounded";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
 import React, { useLayoutEffect, useRef, useState } from "react";
 
-import { ShellMessages } from "@/app/shell/shell.messages";
+import { CodesMessages } from "@/pages/home/mods/codes.messages";
 import { GameArt } from "@/pages/home/mods/game_art";
 import type { GameItem } from "@/pages/home/mods/game_items";
 import { playersOf } from "@/pages/home/mods/game_items";
 import { ModsMessages } from "@/pages/home/mods/mods.messages";
-import { PlayButtonsMessages } from "@/pages/home/play_buttons/play_buttons.messages";
+import { GameSettingsMessages } from "@/pages/settings/game_settings/game_settings.messages";
 
+import type { CustomizeGame } from "./customize_panel";
+import { CustomizePanel } from "./customize_panel";
 import styles from "./game_chips.module.css";
 import { useChipDrag } from "./use_chip_drag";
 
@@ -37,28 +37,40 @@ export type ChipDownload =
   | { kind: "running"; fill: number };
 
 export type GameChipsViewProps = {
+  /** Home's line (lineChips: the chips on it, in order). */
   chips: readonly ChipGame[];
+  /** The other chips (off the line): counted in "+N more", listed in Customize. */
+  rest?: readonly ChipGame[];
   /** The ticked chips' keys. */
   ticked: readonly string[];
   coversUrl: string | null;
   /** The games of the library whose files are not here and whole, by key (absent: here, or nothing to get). */
   downloads?: Readonly<Record<string, ChipDownload>>;
-  /** The chips on one line: as they are when they fit, else their pictures alone. */
-  folded?: boolean;
-  onFold?: (folded: boolean) => void;
+  /** Chips not shown in Customize before: "+N more"'s dot while one is in it, and "New" in Customize. */
+  newKeys?: readonly string[];
   onTick: (key: string) => void;
-  /** The chips dragged into a new order (their keys, the whole row); absent: they do not move. */
+  /** The line's chips dragged into a new order (their keys); absent: they do not move. */
   onReorder?: (keys: string[]) => void;
   /** Gets a game's files (a "needed" one, after its "Download?"). */
   onDownload?: (item: GameItem) => void;
   /** A chip's right click (its game, where the pointer was): its menu (game_chip_menu.tsx). */
   onChipMenu?: (item: GameItem, x: number, y: number) => void;
-  /** The "+": every other game, on the Games page. */
+  /** Customize: a game put on the line or taken off it. */
+  onToggleLine?: (item: GameItem) => void;
+  /** Customize opened (what it lists counts as seen from now). */
+  onCustomize?: () => void;
+  /** Customize's Reset to default. */
+  onResetLine?: () => void;
+  /** Customize's Games: every other game, on the Games page. */
   onOpenGames: () => void;
 };
 
-/** The fold arrow's width and the gap before it: the chips' line has that much less room. */
-const FOLD_ROOM = 34;
+/**
+ * The looks of "+N more" the measure has, by the count they are drawn with: its icon alone (0), one, two and three
+ * pictures with a one-digit count, and three with two digits. Each is found by its `data-measure` (`+more<count>`).
+ */
+const MORE_LOOKS = [0, 1, 2, 3, 10] as const;
+const moreLook = (hidden: number) => (hidden >= 10 ? 10 : Math.min(hidden, 3));
 
 /** The colour a chip is filled with when ticked. */
 const fillOf = (color: string | undefined) => color ?? "var(--accent-primary)";
@@ -97,26 +109,29 @@ const DownloadMark = ({ dl, held }: { dl: ChipDownload; held?: boolean }) =>
   );
 
 /**
- * The game chips (docs/design/every-game.md §1): Project+, vBrawl, REX, Cobalt X and REX Raturdays (chipItems), each
- * ticked or not; the ticked ones are what Home's searches and rooms are about. The "+" at the row's left edge opens
- * the Games page, where every other game is.
+ * The game chips (docs/design/every-game.md §1.1): Home's line of games, each ticked or not; the ticked ones are what
+ * Home's searches and rooms are about. One line that never wraps: the chips that do not fit (unticked ones first, from
+ * the end) and the games off the line are "+N more" at its end, which opens Customize (boxes and order); when there is
+ * nothing to count, it is Customize's icon alone.
  *
  * A game not on this computer is grey with the download mark: its first click asks "Download?", the second
- * downloads it (and ticks its chip); while it downloads its chip fills from the left. The arrow at the right
- * end (there only when the chips take more than one line) folds them into one line of their pictures.
- * A chip held and moved is dragged to another place on the row (useChipDrag); ticking one does not move it.
+ * downloads it (and ticks its chip); while it downloads its chip fills from the left.
+ * A chip held and moved is dragged to another place on the line (useChipDrag); ticking one does not move it.
  */
 export const GameChipsView = ({
   chips,
+  rest = [],
   ticked,
   coversUrl,
   downloads = {},
-  folded = false,
-  onFold,
+  newKeys = [],
   onTick,
   onReorder,
   onDownload,
   onChipMenu,
+  onToggleLine,
+  onCustomize,
+  onResetLine,
   onOpenGames,
 }: GameChipsViewProps) => {
   /** The chip whose "Download?" shows. */
@@ -129,21 +144,48 @@ export const GameChipsView = ({
   const barRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  /** The chips as they are take more than the line has. */
-  const [wraps, setWraps] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [customizing, setCustomizing] = useState(false);
+  /** The line's chips that do not fit it (in "+N more" with the games off the line). */
+  const [overflow, setOverflow] = useState<readonly string[]>([]);
+  const lineKeys = chips.map((c) => c.item.key).join("\n");
+  const tickedKeys = ticked.join("\n");
   useLayoutEffect(() => {
     const bar = barRef.current;
     const measure = measureRef.current;
-    if (!bar || !measure || typeof ResizeObserver === "undefined") {
+    if (!bar || !measure) {
       return;
     }
-    const check = () => setWraps(measure.scrollWidth > bar.clientWidth - FOLD_ROOM);
+    const check = () => {
+      const gap = parseFloat(getComputedStyle(measure).columnGap) || 0;
+      const els = Array.from(measure.children) as HTMLElement[];
+      const width = (k: string) => els.find((el) => el.dataset.measure === k)?.offsetWidth ?? 0;
+      const room = bar.clientWidth;
+      const keys = chips.map((c) => c.item.key);
+      const total = (shown: string[], hiddenCount: number) =>
+        shown.reduce((n, k) => n + width(k) + gap, 0) + width(`+more${moreLook(hiddenCount)}`);
+      let kept = keys;
+      const out: string[] = [];
+      while (total(kept, out.length + rest.length) > room) {
+        const at = kept.map((k) => ticked.includes(k)).lastIndexOf(false);
+        if (at < 0) {
+          break;
+        }
+        out.unshift(kept[at]);
+        kept = kept.filter((_, i) => i !== at);
+      }
+      setOverflow((was) => (was.join("\n") === out.join("\n") ? was : out));
+    };
     check();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
     const observer = new ResizeObserver(check);
     observer.observe(bar);
     observer.observe(measure);
     return () => observer.disconnect();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the chips' keys, the ticks and rest's size are its inputs
+  }, [lineKeys, tickedKeys, rest.length]);
   const drag = useChipDrag(
     rowRef,
     chips.map((c) => c.item.key),
@@ -154,8 +196,7 @@ export const GameChipsView = ({
   const shown = drag.order
     ? drag.order.map((k) => chips.find((c) => c.item.key === k)).filter((c): c is ChipGame => !!c)
     : chips;
-  const compact = folded && wraps;
-  const askingKey = armed && !compact && downloads[armed]?.kind === "needed" ? armed : null;
+  const askingKey = armed && downloads[armed]?.kind === "needed" ? armed : null;
   useLayoutEffect(() => {
     const row = rowRef.current;
     const els = row ? (Array.from(row.children) as HTMLElement[]) : [];
@@ -206,7 +247,6 @@ export const GameChipsView = ({
     const look = dl ? downloadStyle(on, fill, dl) : on ? { backgroundColor: fill, borderColor: fill } : undefined;
     const moved = !measure && shift?.keys.includes(item.key);
     const style = moved ? { ...look, transform: `translateX(${shift?.by}px)` } : look;
-    const iconOnly = compact && !measure;
     const button = (
       <button
         key={item.key}
@@ -216,14 +256,12 @@ export const GameChipsView = ({
           on && styles.on,
           dl?.kind === "needed" && styles.absent,
           dl?.kind === "queued" && styles.waiting,
-          iconOnly && styles.iconOnly,
           asking && styles.asking,
           !measure && drag.dragging === item.key && styles.dragging,
         )}
         style={style}
         tabIndex={measure ? -1 : undefined}
         aria-pressed={measure ? undefined : on}
-        aria-label={iconOnly ? label : undefined}
         onPointerDown={measure ? undefined : (e) => drag.onPointerDown(e, item.key)}
         onClick={
           measure
@@ -251,22 +289,22 @@ export const GameChipsView = ({
         }
         data-testid={measure ? undefined : `game-chip-${item.key}`}
         data-chip={measure ? undefined : item.key}
+        data-measure={measure ? item.key : undefined}
       >
         <GameArt item={item} coversUrl={coversUrl} size={24} className={styles.art} />
-        {!iconOnly && <span className={styles.label}>{label}</span>}
-        {!iconOnly &&
-          (dl ? (
-            <DownloadMark dl={dl} held={true} />
-          ) : (
-            playing > 0 && (
-              <span className={styles.count}>
-                <PersonOutlineIcon />
-                {playing}
-              </span>
-            )
-          ))}
+        <span className={styles.label}>{label}</span>
+        {dl ? (
+          <DownloadMark dl={dl} held={true} />
+        ) : (
+          playing > 0 && (
+            <span className={styles.count}>
+              <PersonOutlineIcon />
+              {playing}
+            </span>
+          )
+        )}
         {/* Its "Download?" over it: grows past it, and the chips after it on its line move along (`shift`). */}
-        {!iconOnly && !measure && dl?.kind === "needed" && (
+        {!measure && dl?.kind === "needed" && (
           <span
             className={clsx(styles.askLayer, asking && styles.askShown)}
             aria-hidden={!asking}
@@ -280,8 +318,62 @@ export const GameChipsView = ({
         )}
       </button>
     );
-    return iconOnly ? (
-      <Tooltip key={item.key} title={label} placement="top" disableInteractive={true}>
+    return button;
+  };
+
+  const hidden = [...chips.filter((c) => overflow.includes(c.item.key)), ...rest];
+  const fresh = hidden.some((c) => newKeys.includes(c.item.key));
+  const customizeGames: CustomizeGame[] = [
+    ...chips.map((c) => ({ c, on: true })),
+    ...rest.map((c) => ({ c, on: false })),
+  ].map(({ c, on }) => ({
+    item: c.item,
+    label: c.label,
+    on,
+    players: c.players ?? playersOf(c.item),
+    absent: downloads[c.item.key]?.kind === "needed",
+    isNew: newKeys.includes(c.item.key),
+    locked: on && ticked.length === 1 && ticked[0] === c.item.key,
+  }));
+  const openCustomize = () => {
+    setArmed(null);
+    setCustomizing(true);
+    onCustomize?.();
+  };
+  /** "+N more" (the hidden games' pictures, stacked), or Customize's icon alone when nothing is hidden. */
+  const more = (measure: number | null) => {
+    const count = measure ?? hidden.length;
+    const label = GameSettingsMessages.inputDisplayCustomize();
+    const button = (
+      <button
+        ref={measure !== null ? undefined : moreRef}
+        type="button"
+        className={clsx(styles.chip, styles.more, count === 0 && styles.iconOnly, customizing && styles.moreOpen)}
+        tabIndex={measure !== null ? -1 : undefined}
+        aria-label={count === 0 ? label : undefined}
+        aria-haspopup={measure !== null ? undefined : "dialog"}
+        aria-expanded={measure !== null ? undefined : customizing}
+        onClick={measure !== null ? undefined : openCustomize}
+        data-testid={measure !== null ? undefined : "game-chips-more"}
+        data-measure={measure !== null ? `+more${measure}` : undefined}
+      >
+        {count === 0 ? (
+          <TuneRoundedIcon className={styles.tune} />
+        ) : (
+          <>
+            <span className={styles.stack}>
+              {(measure !== null ? [...chips, ...rest] : hidden).slice(0, Math.min(count, 3)).map((c) => (
+                <GameArt key={c.item.key} item={c.item} coversUrl={coversUrl} size={20} />
+              ))}
+            </span>
+            {CodesMessages.more(count)}
+          </>
+        )}
+        {measure === null && fresh && <span className={styles.dot} data-testid="game-chips-new" />}
+      </button>
+    );
+    return count === 0 && measure === null ? (
+      <Tooltip title={label} placement="top" disableInteractive={true}>
         {button}
       </Tooltip>
     ) : (
@@ -291,44 +383,30 @@ export const GameChipsView = ({
 
   return (
     <div className={styles.bar} ref={barRef}>
-      <div className={clsx(styles.row, compact && styles.oneLine)} ref={rowRef} data-testid="game-chips">
-        <Tooltip title={PlayButtonsMessages.otherGamesTooltip()} placement="top" disableInteractive={true}>
-          <button
-            type="button"
-            className={styles.add}
-            onClick={onOpenGames}
-            aria-label={PlayButtonsMessages.otherGamesTooltip()}
-            data-testid="game-chips-add"
-          >
-            <AddRoundedIcon />
-          </button>
-        </Tooltip>
-        {shown.map((c) => chip(c, false))}
+      <div className={styles.row} ref={rowRef} data-testid="game-chips">
+        {shown.filter((c) => !overflow.includes(c.item.key)).map((c) => chip(c, false))}
+        {more(null)}
       </div>
-      {(wraps || folded) && onFold && (
-        <Tooltip
-          title={folded ? ShellMessages.openSidebar() : ShellMessages.foldSidebar()}
-          placement="top"
-          disableInteractive={true}
-        >
-          <button
-            type="button"
-            className={styles.fold}
-            onClick={() => onFold(!folded)}
-            aria-label={folded ? ShellMessages.openSidebar() : ShellMessages.foldSidebar()}
-            aria-expanded={!folded}
-            data-testid="game-chips-fold"
-          >
-            {folded ? <ExpandMoreRoundedIcon /> : <ExpandLessRoundedIcon />}
-          </button>
-        </Tooltip>
-      )}
-      {/* The chips at their full size on one line, unseen: whether they fit the line (the fold arrow, and the
-          folded row's pictures alone). */}
+      {/* Every chip of the line at its full size, and both looks of "+N more", unseen: how many fit the line. */}
       <div className={styles.measure} ref={measureRef} aria-hidden={true}>
-        <span className={styles.add} />
-        {shown.map((c) => chip(c, true))}
+        {chips.map((c) => chip(c, true))}
+        {MORE_LOOKS.map((n) => (
+          <React.Fragment key={n}>{more(n)}</React.Fragment>
+        ))}
       </div>
+      <CustomizePanel
+        anchor={customizing ? moreRef.current : null}
+        games={customizeGames}
+        coversUrl={coversUrl}
+        onClose={() => setCustomizing(false)}
+        onToggle={(item) => onToggleLine?.(item)}
+        onReorder={(keys) => onReorder?.(keys)}
+        onReset={() => onResetLine?.()}
+        onOpenGames={() => {
+          setCustomizing(false);
+          onOpenGames();
+        }}
+      />
     </div>
   );
 };

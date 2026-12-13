@@ -20,19 +20,25 @@ vi.mock("@/lib/hooks/use_online_game", () => ({
 }));
 
 const setTicked = vi.fn();
-vi.mock("@/lib/home_games/use_game_chips", () => ({
-  useGameChips: (pick: (s: { setTicked: typeof setTicked; order: string[]; setOrder: () => void }) => unknown) =>
-    pick({ setTicked, order: [], setOrder: () => {} }),
-  inSavedOrder: (chips: unknown[]) => chips,
-  chipOrderKey: (item: { key: string }) => item.key,
-  tickedAfter: (_keys: string[], ticked: string[]) => ticked,
-}));
+vi.mock("@/lib/home_games/use_game_chips", () => {
+  const store = { order: [], setOrder: () => {}, on: [], off: [], setOnLine: () => {}, resetLine: () => {} };
+  return {
+    useGameChips: (pick: (s: Record<string, unknown>) => unknown) =>
+      pick({ ...store, setTicked, seen: [], setSeen: () => {} }),
+    inSavedOrder: (chips: unknown[]) => chips,
+    lineChips: (chips: unknown[]) => ({ line: chips, rest: [] }),
+    orderAfterMove: (all: string[]) => all,
+    chipOrderKey: (item: { key: string }) => item.key,
+    tickedAfter: (_keys: string[], ticked: string[]) => ticked,
+  };
+});
 
 const navigate = vi.fn();
 vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
 
 vi.mock("@/lib/games/use_games", () => ({
   installGame: vi.fn(),
+  refreshGames: vi.fn(),
   removeGame: vi.fn(),
   useGames: (pick: (s: { state: null }) => unknown) => pick({ state: null }),
 }));

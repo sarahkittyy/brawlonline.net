@@ -9,12 +9,14 @@ import {
   chipOrderKey,
   inSavedOrder,
   LAUNCH_GAME_KEY,
+  lineChips,
+  orderAfterMove,
   ROOM_GAME_KEY,
   tickedAfter,
   tickedChips,
   useGameChips,
 } from "./use_game_chips";
-import { chipItems, PPLUS_CHIP } from "./use_library";
+import { chipItems, featuredByDefault, HOME_DEFAULT, PPLUS_CHIP } from "./use_library";
 
 const item = (key: string, over: Partial<GameItem> = {}): GameItem => ({
   key,
@@ -94,6 +96,64 @@ describe("game chips", () => {
     expect(onlineGameOf(PPLUS_CHIP)?.id).toBe("pplus");
     // No library yet: no chips (Home as before the chips).
     expect(chipItems([])).toEqual([]);
+  });
+});
+
+describe("Home's line", () => {
+  const items = [
+    catalog("rex-raturdays-te"),
+    catalog("combo-mode"),
+    catalog("cobalt-x"),
+    catalog("rex"),
+    catalog("vbrawl"),
+    item("game:pplus", { pplus: true }),
+  ];
+
+  it("follows the catalog's home: featured then more, in its order, Project+ where it says or first", () => {
+    const home = { featured: ["rex", "pplus", "combo-mode"], more: ["rex-raturdays-te", "minus"] };
+    expect(chipItems(items, home).map((i) => i.key)).toEqual([
+      "catalog:rex",
+      "game:pplus",
+      "catalog:combo-mode",
+      "catalog:rex-raturdays-te",
+    ]);
+    expect(chipItems(items, { featured: ["vbrawl"], more: [] }).map((i) => i.key)).toEqual([
+      "game:pplus",
+      "catalog:vbrawl",
+    ]);
+    // The launcher's own list (no home in the catalog): Combo Mode before R+.
+    expect(chipItems(items, HOME_DEFAULT).map((i) => i.key)).toEqual([
+      "game:pplus",
+      "catalog:vbrawl",
+      "catalog:rex",
+      "catalog:cobalt-x",
+      "catalog:combo-mode",
+      "catalog:rex-raturdays-te",
+    ]);
+  });
+
+  it("is the featured chips, the ones put on it, less the ones taken off, and every ticked one", () => {
+    const home = { featured: ["pplus", "rex", "combo-mode"], more: ["rex-raturdays-te"] };
+    const chips = chipItems(items, home).map((i) => ({ item: i }));
+    const split = (ticked: string[], on: string[], off: string[]) => {
+      const { line, rest } = lineChips(chips, ticked, { on, off }, (i) => featuredByDefault(home, i));
+      return [line.map((c) => c.item.key), rest.map((c) => c.item.key)];
+    };
+    expect(split(["game:pplus"], [], [])).toEqual([
+      ["game:pplus", "catalog:rex", "catalog:combo-mode"],
+      ["catalog:rex-raturdays-te"],
+    ]);
+    expect(split(["game:pplus"], ["catalog:rex-raturdays-te"], ["catalog:rex"])).toEqual([
+      ["game:pplus", "catalog:combo-mode", "catalog:rex-raturdays-te"],
+      ["catalog:rex"],
+    ]);
+    // A ticked chip is on the line whatever was chosen.
+    expect(split(["catalog:rex"], [], ["catalog:rex", "pplus"])[0]).toEqual(["catalog:rex", "catalog:combo-mode"]);
+  });
+
+  it("keeps the other chips' places when some are moved among themselves", () => {
+    expect(orderAfterMove(["a", "b", "c", "d", "e"], ["d", "b"])).toEqual(["a", "d", "c", "b", "e"]);
+    expect(orderAfterMove(["a", "b", "c"], ["c", "b", "a"])).toEqual(["c", "b", "a"]);
   });
 });
 

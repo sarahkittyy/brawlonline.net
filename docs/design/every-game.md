@@ -20,9 +20,10 @@ Windows, Linux and macOS.
     (rooms) and Play (the client-side search of `play-anything.md`).
 - **What a game can do** (`capabilities`) comes from its kind and its games-table entry (`modes`), never
   from its name. A feature a game cannot do is not shown for it.
-- **Chips** are the same five games for every player, in this order: Project+, vBrawl, REX, Cobalt X and REX
-  Raturdays (`use_library.ts` `chipItems`; 2026-12-08, replacing the player's stars), whatever they starred or added;
-  one the catalog does not have yet shows once it does. Every other game (Brawl's own disc, Brawl Minus, games the
+- **Chips** are the same games for every player: the catalog's `home` list (§1.1), Project+, Brawl (vBrawl), REX,
+  Cobalt X, Combo Mode and R+ now (`use_library.ts` `chipItems`; 2026-12-08 it replaced the player's stars; the list
+  came out of the launcher into the catalog on 2026-12-13), whatever they starred or added; one the catalog does not
+  have yet shows once it does. Every other game (Brawl's own disc, Brawl Minus, games the
   player added, ...) is on the Games page only. The library's stars only order the Games page. That order is the
   row's until the player drags the chips into their own (board card 1408, 2026-12-09; `HOME_GAMES_ORDER` on this
   computer, Project+ kept as `pplus` whichever item stands for it; a game new to the row goes last); ticking or
@@ -56,8 +57,46 @@ Windows, Linux and macOS.
     Every room has its game's picture, the player's own too, with one game ticked as with several (board card,
     2026-12-09). No line when the ticked games have no rooms. The player's own room is first wherever it is. Each
     part keeps `room_order.ts`'s order.
-- **The "+" chip** sits at the row's left edge and opens the Games page (2026-12-08; it was a panel of the library
-  with stars that added or removed chips, round 3).
+- **The "+" chip** is gone (2026-12-13). It sat at the row's left edge and opened the Games page (2026-12-08; before
+  that, round 3, a panel of the library with stars that added or removed chips). The Games page is now Customize's
+  "Games" button (§1.1), and the sidebar's.
+
+## 1.1 One line, "+N more" and Customize (board card, 2026-12-12/13)
+
+The row wrapped once there were more games than five (mockups run/design/chip-scaling: `wrap.png`; rounds A/B/C,
+then her round 2, d1-d9). Her calls: some games are always featured by default, with their names (pictures alone say
+too little); "+N more" stays; the "+" goes; "+N more" opens Customize, with the order and the boxes; she sets the
+featured list, and it changes without a launcher release; Combo Mode before R+; while the games fit, nothing changes.
+
+- **The catalog sets the list** (`catalog.json` `home`: `{ "featured": [ids], "more": [ids] }`, `parseCatalogHome`;
+  `games.py home --store <dir> --featured pplus,vbrawl,... --more ...`). `featured` are on every player's line by
+  default, in that order; `more` have a chip but start in "+N more". Ids are catalog game ids, and `pplus` for
+  Project+ (first when not named). A catalog without `home` (an older one, or none read yet): the launcher's own
+  `HOME_DEFAULT`, every chip game featured in `CHIP_GAMES`' order. Home reads the catalog again every 5 minutes while
+  it is open (`HOME_CATALOG_REFRESH_MS`; the file is served `no-cache`), so a change reaches running launchers.
+  Published to the staging store 2026-12-13: featured Project+, Brawl, REX, Cobalt X, Combo Mode, R+; more none.
+- **The line** (`lineChips`) is the featured chips, plus the ones the player put on it, less the ones they took off
+  (`HOME_GAMES_ON` / `HOME_GAMES_OFF`, against the catalog's default, so a change of the catalog still reaches a
+  player who never touched that game), plus every ticked chip whatever was chosen. In the player's dragged order
+  (`HOME_GAMES_ORDER`), else the catalog's.
+- **One line, never wrapped** (`game_chips_view.tsx`). The chips are measured at full size, hidden, with each look of
+  "+N more"; what does not fit goes into "+N more", unticked chips first, from the end (a ticked chip is never
+  hidden). At the default window (1264 px, both side columns open) five named chips fit beside "+1 more", so R+, last,
+  is in it; at 1400 px all six fit.
+- **"+N more"** is at the line's end: the hidden games' pictures stacked (three at most) and "+{0} more" (the codes
+  list's words). N counts the chips that did not fit and the games off the line. With nothing hidden it is
+  Customize's icon alone (tooltip "Customize"). A dot on it while a game in it is new: not yet shown in Customize on
+  this computer (`HOME_GAMES_SEEN`; a computer that never opened it starts with the chips it has, so only games the
+  catalog adds later are new).
+- **Customize** (`customize_panel.tsx`, a popover under "+N more"): title "Customize"; a search past 10 games; the
+  line's games with ticked boxes, in its order, dragged into another (the whole row; `useChipDrag` with axis "y");
+  a line; the other games by who plays them now. A click or Space on a row puts it on the line or takes it off;
+  taking a ticked chip off unticks it, and the one ticked chip's box is locked (Home always has one ticked). A game
+  not here shows the download mark, a new one "New" (the Leaderboard's word). The foot: Reset to default (clears
+  on/off and the order) and Games (the Games page).
+- **Gone:** the "+" and the fold arrow (`HOME_GAMES_FOLDED`, pictures only on one line, 2026-12-08), which only
+  existed because the row wrapped.
+- **Words:** all existing ("Customize", "Search", "Reset to default", "Games", "+{0} more", "New"); none new.
 
 ## 2. One plugin for every build
 

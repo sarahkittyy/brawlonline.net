@@ -11,6 +11,14 @@ export const TICKED_KEY = "HOME_GAMES_TICKED";
 export const ORDER_KEY = "HOME_GAMES_ORDER";
 /** The game Play's Launch starts, and the one Create room makes a room in (picked in their menus). */
 export const LAUNCH_GAME_KEY = "HOME_LAUNCH_GAME";
+/**
+ * The chips the player put on Home's line, and the ones they took off it, in Customize (chipOrderKey of each): each
+ * differs from the catalog's default (featured on, more off). Reset to default clears both, and the order.
+ */
+export const LINE_ON_KEY = "HOME_GAMES_ON";
+export const LINE_OFF_KEY = "HOME_GAMES_OFF";
+/** The chips this computer has shown in Customize (chipOrderKey): a chip not among them is new ("+N more"'s dot). */
+export const SEEN_KEY = "HOME_GAMES_SEEN";
 export const ROOM_GAME_KEY = "HOME_ROOM_GAME";
 
 function read(key: string): string[] {
@@ -68,6 +76,16 @@ type GameChipsStore = {
   /** The game Launch starts (`GameItem.key`); null: Project+. Picked in Launch's menu, kept until another is. */
   launchGame: string | null;
   setLaunchGame: (key: string) => void;
+  /** Chips put on the line, and taken off it, against the catalog's default (chipOrderKey). */
+  on: string[];
+  off: string[];
+  /** Puts a chip on Home's line or takes it off (`featured`: whether it is on by default). */
+  setOnLine: (key: string, line: boolean, featured: boolean) => void;
+  /** Customize's Reset to default: the catalog's line, in its order. */
+  resetLine: () => void;
+  /** The chips shown in Customize so far; null: never opened (nothing counts as new until it is first seen). */
+  seen: string[] | null;
+  setSeen: (keys: string[]) => void;
   /**
    * The game Create room makes a room in, picked in its menu of every chip; null (or no chip): the ticked plugin game
    * the client plays, else the first ticked. A change of the ticks clears it, so the room follows them again.
@@ -113,6 +131,27 @@ export const useGameChips = create<GameChipsStore>((set, get) => ({
     writeOne(LAUNCH_GAME_KEY, key);
     set({ launchGame: key });
   },
+  on: read(LINE_ON_KEY),
+  off: read(LINE_OFF_KEY),
+  setOnLine: (key, line, featured) => {
+    const { on, off } = get();
+    const nextOn = on.filter((k) => k !== key).concat(line && !featured ? [key] : []);
+    const nextOff = off.filter((k) => k !== key).concat(!line && featured ? [key] : []);
+    write(LINE_ON_KEY, nextOn);
+    write(LINE_OFF_KEY, nextOff);
+    set({ on: nextOn, off: nextOff });
+  },
+  resetLine: () => {
+    write(LINE_ON_KEY, []);
+    write(LINE_OFF_KEY, []);
+    write(ORDER_KEY, []);
+    set({ on: [], off: [], order: [] });
+  },
+  seen: localStorage.getItem(SEEN_KEY) === null ? null : read(SEEN_KEY),
+  setSeen: (keys) => {
+    write(SEEN_KEY, keys);
+    set({ seen: keys });
+  },
   roomGame: readOne(ROOM_GAME_KEY),
   setRoomGame: (key) => {
     writeOne(ROOM_GAME_KEY, key);
@@ -157,4 +196,34 @@ export function inSavedOrder<T extends { item: { key: string; pplus?: boolean } 
   const at = (c: T) => order.indexOf(chipOrderKey(c.item));
   const known = chips.filter((c) => at(c) >= 0).sort((a, b) => at(a) - at(b));
   return [...known, ...chips.filter((c) => at(c) < 0)];
+}
+
+/**
+ * Home's line (docs/design/every-game.md §1.1): the chips on it (the catalog's featured ones, and the ones the player
+ * put on it in Customize, less the ones they took off) and every ticked chip, whichever it is; `rest` are the others,
+ * counted in "+N more". Both in the row's order (inSavedOrder first).
+ */
+export function lineChips<T extends { item: { key: string; pplus?: boolean } }>(
+  chips: readonly T[],
+  ticked: readonly string[],
+  choice: { on: readonly string[]; off: readonly string[] },
+  featured: (item: T["item"]) => boolean,
+): { line: T[]; rest: T[] } {
+  const onLine = (c: T) => {
+    const k = chipOrderKey(c.item);
+    if (ticked.includes(c.item.key) || choice.on.includes(k)) {
+      return true;
+    }
+    return !choice.off.includes(k) && featured(c.item);
+  };
+  return { line: chips.filter(onLine), rest: chips.filter((c) => !onLine(c)) };
+}
+
+/**
+ * The whole row's order after some of its chips were moved among themselves (`moved`, in their new order: the line's
+ * chips dragged on it, or the checked ones in Customize): each takes the next of the places those chips had.
+ */
+export function orderAfterMove(all: readonly string[], moved: readonly string[]): string[] {
+  const queue = [...moved];
+  return all.map((k) => (moved.includes(k) ? (queue.shift() as string) : k));
 }

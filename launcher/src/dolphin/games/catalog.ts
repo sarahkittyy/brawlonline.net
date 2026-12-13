@@ -5,7 +5,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { CardCodeset } from "../mods/types";
-import type { CatalogGame, CatalogIcon, CatalogRelease, CatalogSave, CatalogSource, StoreFile } from "./types";
+import type {
+  CatalogGame,
+  CatalogHome,
+  CatalogIcon,
+  CatalogRelease,
+  CatalogSave,
+  CatalogSource,
+  StoreFile,
+} from "./types";
 
 /** The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same. */
 export const CATALOG_FORMAT = 1;
@@ -390,6 +398,38 @@ export function parseCatalogIcons(json: string, base: string): CatalogIcon[] {
     }
   }
   return icons;
+}
+
+/** A catalog game's id as the catalog writes it (and "pplus", Project+, in `home`). */
+const GAME_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const MAX_HOME = 64;
+
+/**
+ * Home's chips (`home`: `{ featured: [ids], more?: [ids] }`), or null when the catalog has none or it can't be read:
+ * the launcher's own list then. An id twice, or not an id, is left out; one in both lists is featured.
+ */
+export function parseCatalogHome(json: string): CatalogHome | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const home = isObject(value) ? value.home : null;
+  if (!isObject(home) || !Array.isArray(home.featured)) {
+    return null;
+  }
+  const seen = new Set<string>();
+  const ids = (v: unknown) =>
+    (Array.isArray(v) ? v.slice(0, MAX_HOME) : []).flatMap((id): string[] => {
+      if (typeof id !== "string" || !GAME_ID.test(id) || seen.has(id)) {
+        return [];
+      }
+      seen.add(id);
+      return [id];
+    });
+  const featured = ids(home.featured);
+  return { featured, more: ids(home.more) };
 }
 
 /** The games of a catalog file read from `base` (its own address). Throws when it is no catalog at all. */

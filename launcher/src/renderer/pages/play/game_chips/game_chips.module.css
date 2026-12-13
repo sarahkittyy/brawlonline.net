@@ -1,57 +1,28 @@
-/* The game chips (docs/design/every-game.md §1; mockups run/design/game-chips). */
+/* The game chips (docs/design/every-game.md §1; mockups run/design/game-chips, run/design/chip-scaling). */
 
-/* Home's chips: the row, the fold arrow at its right end, and the panel over them. Under the head's 16px margin,
-   which holds EmissaryRecomp's version under the Launch button (a negative margin here covered it). */
+/* Home's chips: one line that never wraps (docs/design/every-game.md §1.1), "+N more" at its end. Under the head's
+   16px margin, which holds EmissaryRecomp's version under the Launch button (a negative margin here covered it). */
 .bar {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 6px;
   margin: 0 0 12px;
   flex: none;
+  min-width: 0;
 }
 
 .bar > .row {
   flex: 1;
   min-width: 0;
   margin: 0;
+  flex-wrap: nowrap;
 
-  /* A line a "Download?" lengthens runs past the row's end, cut there (no scrollbar), short of the fold arrow. */
+  /* A line a "Download?" lengthens runs past the row's end, cut there (no scrollbar). */
   overflow-x: clip;
   overflow-clip-margin: 4px;
 }
 
-/* Folded: one line of the chips' pictures. */
-.oneLine {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.fold {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 32px;
-  flex: none;
-  border-radius: 8px;
-  color: var(--text-dim);
-  cursor: pointer;
-}
-
-.fold:hover {
-  background-color: var(--raised);
-  color: var(--text-primary);
-}
-
-.fold:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 1px;
-}
-
-/* The chips at full size on one line, unseen, for their width. */
+/* The line's chips at full size and both looks of "+N more", unseen, for their widths. */
 .measure {
   position: absolute;
   left: 0;
@@ -74,8 +45,7 @@
   flex: none;
 }
 
-.chip,
-.add {
+.chip {
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
@@ -102,8 +72,7 @@
   color: var(--text-secondary);
 }
 
-.chip:focus-visible,
-.add:focus-visible {
+.chip:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 1px;
 }
@@ -275,19 +244,52 @@
   font-size: 13px;
 }
 
-.add {
-  width: 32px;
-  padding: 0;
-  justify-content: center;
-  background: none;
-  border: 1.5px dashed var(--text-very-dim);
+/* "+N more": the hidden games' pictures stacked, then the count; Customize's icon alone when nothing is hidden. */
+.more {
+  position: relative;
+  flex: none;
+  gap: 6px;
+  padding-left: 6px;
 }
 
-.add:hover {
-  border-color: var(--text-dim);
+.more.iconOnly {
+  padding: 0;
+}
+
+.moreOpen,
+.chip.moreOpen:hover {
+  background-color: var(--raised-hover);
   color: var(--text-primary);
 }
 
-.add svg {
-  font-size: 18px;
+.stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.stack > * {
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--raised);
+  opacity: 0.8;
+}
+
+.stack > * + * {
+  margin-left: -7px;
+}
+
+.tune {
+  font-size: 18px !important;
+}
+
+/* A game in it not shown in Customize before. */
+.dot {
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--page);
 }

@@ -11,7 +11,7 @@ import { inflate64Sync } from "../brawlback/inflate64";
 import type { ZipSource } from "../brawlback/testing";
 import { makeZip } from "../brawlback/testing";
 import { knownOf, makeList } from "./card_files_testing";
-import { parseCatalog, parseCatalogIcons } from "./catalog";
+import { parseCatalog, parseCatalogHome, parseCatalogIcons } from "./catalog";
 import { Games, GamesCancelled } from "./games";
 import type { RangeFetch } from "./pack";
 import { assembleCard, CHUNK_BYTES, chunkHash, parseIndex, planRuns } from "./pack";
@@ -428,6 +428,23 @@ describe("the catalog", () => {
     ]);
     expect(icons(undefined)).toEqual([]);
     expect(parseCatalogIcons("<html>", "https://host/")).toEqual([]);
+  });
+
+  it("reads Home's chips (home), leaving out what is not an id or is there twice", () => {
+    const home = (value: unknown) => parseCatalogHome(JSON.stringify({ format: 1, games: [], home: value }));
+    expect(home({ featured: ["pplus", "vbrawl", "combo-mode"], more: ["rex-raturdays-te"] })).toEqual({
+      featured: ["pplus", "vbrawl", "combo-mode"],
+      more: ["rex-raturdays-te"],
+    });
+    expect(home({ featured: ["rex", "REX", "../x", 3, "rex"], more: ["rex", "cobalt-x"] })).toEqual({
+      featured: ["rex"],
+      more: ["cobalt-x"],
+    });
+    expect(home({ featured: ["rex"] })).toEqual({ featured: ["rex"], more: [] });
+    // None, or not a list: the launcher's own.
+    expect(home(undefined)).toBeNull();
+    expect(home({ more: ["rex"] })).toBeNull();
+    expect(parseCatalogHome("<html>")).toBeNull();
   });
 });
 

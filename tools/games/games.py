@@ -36,6 +36,9 @@ catalog: then only card.index (to check the download against) is ours to serve; 
                                                                         its makers' downloads, and what our store serves
     python tools/games/games.py mirror --store <dir> --id cobalt-x       our copy, packed from its makers' download as it
                                                                         downloads (on the server: no upload)
+    python tools/games/games.py home --store <dir> --featured pplus,vbrawl,rex --more cobalt-x
+                                                                        Home's game chips: featured (on the line by
+                                                                        default, in order) and +N more
     python tools/games/games.py save --store <dir> --id rex <link, archive or folder>
                                                                         the save the game starts from, out of its makers'
                                                                         download (their rules: items off)
@@ -813,6 +816,25 @@ def set_art(args) -> None:
     print(f"{game['name']}: {game['art']['file']}", flush=True)
 
 
+def set_home(args) -> None:
+    """Home's game chips (docs/design/every-game.md section 1.1): `featured`, the games on every player's line by
+    default, in this order; `more`, games with a chip that start in "+N more". Ids are the catalog's games, and
+    "pplus" for Project+ (first when not named). Launchers read it again within minutes, without a release."""
+    store = Path(args.store)
+    catalog = read_catalog(store)
+    known = {g["id"] for g in catalog["games"]} | {"pplus"}
+    featured = [i.strip() for i in args.featured.split(",") if i.strip()]
+    more = [i.strip() for i in (args.more or "").split(",") if i.strip()]
+    unknown = [i for i in featured + more if i not in known]
+    if unknown:
+        raise SystemExit(f"not games of {store / 'catalog.json'}: {', '.join(unknown)}")
+    if len(set(featured + more)) != len(featured) + len(more):
+        raise SystemExit("a game is named twice")
+    catalog["home"] = {"featured": featured, "more": more}
+    write_catalog(store, catalog)
+    print(f"featured: {', '.join(featured)}; more: {', '.join(more) or '(none)'}", flush=True)
+
+
 def set_icon(args) -> None:
     """A picture for a mod that players add themselves (it is no game of the catalog, or they have their own copy),
     told by its launcher file (the file itself, or its SHA-256), or by its card (`--card`, the card's root as
@@ -1576,6 +1598,11 @@ def main() -> None:
     i.add_argument("--cover", action="store_true", help="the picture is box art, not a logo")
     i.add_argument("--name", help="what the mod is, for whoever reads the catalog")
 
+    h = sub.add_parser("home", help="Home's game chips: the featured games, in order, and the ones in +N more")
+    h.add_argument("--store", required=True)
+    h.add_argument("--featured", required=True, help="ids, comma-separated, in order (pplus = Project+)")
+    h.add_argument("--more", help="ids, comma-separated: chips that start in +N more")
+
     s = sub.add_parser("serve", help="serve the store with Range requests (tests)")
     s.add_argument("--store", required=True)
     s.add_argument("--port", type=int, default=8787)
@@ -1600,6 +1627,8 @@ def main() -> None:
         set_art(args)
     elif args.command == "icon":
         set_icon(args)
+    elif args.command == "home":
+        set_home(args)
     elif args.command == "covers":
         covers(args)
     else:

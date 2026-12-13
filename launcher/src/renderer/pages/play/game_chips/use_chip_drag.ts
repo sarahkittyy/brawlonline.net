@@ -24,12 +24,14 @@ function laidOut(row: HTMLElement, el: HTMLElement) {
  *
  * `keys` is the row's order; the hook's `order` is the order to draw while a chip is dragged (null: `keys`).
  * A drag's own click (on letting go) is not a tick: the chip's click asks `consumeClick` first.
+ * `axis` "y": a list (Customize's), where over another item's top half the dragged one goes before it.
  */
 export function useChipDrag(
   rowRef: React.RefObject<HTMLDivElement | null>,
   keys: readonly string[],
   onReorder: ((keys: string[]) => void) | undefined,
   onStart: () => void,
+  axis: "x" | "y" = "x",
 ) {
   const [drag, setDrag] = useState<Drag | null>(null);
   /** The pointer, and where on the dragged chip it holds it. */
@@ -135,7 +137,8 @@ export function useChipDrag(
       if (over) {
         const r = laidOut(row, over);
         const rest = order.filter((k) => k !== key);
-        const at = rest.indexOf(over.dataset.chip as string) + (ev.clientX >= r.left + r.width / 2 ? 1 : 0);
+        const past = axis === "y" ? ev.clientY >= r.top + r.height / 2 : ev.clientX >= r.left + r.width / 2;
+        const at = rest.indexOf(over.dataset.chip as string) + (past ? 1 : 0);
         const next = [...rest.slice(0, at), key, ...rest.slice(at)];
         if (next.some((k, i) => k !== order?.[i])) {
           before.current = snapshot(row);
