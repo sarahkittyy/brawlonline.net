@@ -19,6 +19,7 @@ import { PPLUS_STAGES } from "./stages";
  *   as P+'s stage select maps it (35-49 are icons 80-94, 61-64 are 95-98); the names are its name images, with
  *   "(Melee)" added to Melee's Yoshi's Island, which the game names like Brawl's.
  * - Project+ Ex 1.8: not read (no card here); P+'s own until it is.
+ * - Combo Mode 1.2.1 (P+ v3.2's design over vanilla Brawl, 2026-12-12): its SwitchFF.rss, as COMBO says.
  */
 
 /** [stage id, name, icon]. */
@@ -280,6 +281,67 @@ const VBRAWL: StageRow[] = [
   [0x32, "Brinstar", 58],
 ];
 
+/**
+ * Combo Mode 1.2.1 (P+ v3.2's design over vanilla Brawl, 2026-12-12): its SwitchFF.rss (49 slots on pages of 14, 14
+ * and 21; Switch00..02 have the same pages), the icon its slot's cosmetic (the card's sc_selmap.pac names its icons by
+ * cosmetic, 32 and 35-41 for its own stages); the names are its name images. Two are "GREEN HILL ZONE" there: 0x43 is
+ * P+'s (GreenHillZone_PPlus.param), named "(P+)" here as Melee's Yoshi's Island is "(Melee)" on vBrawl's.
+ */
+const COMBO: StageRow[] = [
+  // Page 1
+  [0x01, "Battlefield", 1],
+  [0x02, "Final Destination (Melee)", 2],
+  [0x14, "Pokémon Stadium 3", 16],
+  [0x21, "Smashville", 27],
+  [0x0d, "Yoshi's Island", 13],
+  [0x40, "Snowman's Land", 35],
+  [0x41, "Wario Land", 36],
+  [0x43, "Green Hill Zone (P+)", 38],
+  [0x03, "Delfino Plaza", 3],
+  [0x42, "Frigate Husk", 37],
+  [0x44, "Metal Cavern", 39],
+  [0x45, "The Pit", 40],
+  [0x46, "Edo Town", 41],
+  [0x47, "Bugaria Outskirts", 32],
+  // Page 2
+  [0x33, "Bridge of Eldin", 10],
+  [0x0b, "Norfair", 11],
+  [0x0c, "Frigate Orpheon", 12],
+  [0x0e, "Halberd", 14],
+  [0x13, "Lylat Cruise", 15],
+  [0x19, "Castle Siege", 21],
+  [0x1c, "WarioWare, Inc.", 22],
+  [0x1e, "Skyworld", 24],
+  [0x24, "PictoChat", 30],
+  [0x2a, "Yoshi's Story", 51],
+  [0x2b, "Jungle Japes", 52],
+  [0x30, "Corneria", 56],
+  [0x2d, "Green Greens", 54],
+  [0x2e, "Pokémon Stadium", 59],
+  // Page 3
+  [0x04, "Luigi's Mansion", 4],
+  [0x05, "Mushroomy Kingdom", 5],
+  [0x06, "Mario Circuit", 6],
+  [0x08, "Rumble Falls", 8],
+  [0x09, "Pirate Ship", 9],
+  [0x15, "Spear Pillar", 17],
+  [0x16, "Port Town Aero Dive", 18],
+  [0x1d, "Distant Planet", 23],
+  [0x20, "New Pork City", 26],
+  [0x17, "Summit", 19],
+  [0x07, "75 m", 7],
+  [0x1f, "Mario Bros.", 25],
+  [0x18, "Flat Zone 2", 20],
+  [0x25, "Hanenbow", 31],
+  [0x22, "Shadow Moses Island", 28],
+  [0x23, "Green Hill Zone", 29],
+  [0x29, "Temple", 50],
+  [0x2c, "Onett", 53],
+  [0x2f, "Rainbow Cruise", 55],
+  [0x31, "Big Blue", 57],
+  [0x32, "Brinstar", 58],
+];
+
 const rows = (list: StageRow[]): readonly StageInfo[] => list.map(([id, name, icon]) => ({ id, name, icon }));
 
 /**
@@ -329,6 +391,7 @@ const TABLES: Record<string, readonly StageInfo[]> = {
   // R+ (2026-12-10): Raturdays renamed, its stage table and SwitchFF.rss unchanged.
   rplus: rows(RATURDAYS),
   "vbrawl-v4": rows(VBRAWL),
+  "combo-1.2.1": rows(COMBO),
 };
 
 /**
@@ -344,6 +407,7 @@ const PAGE_SIZES: Record<string, readonly number[]> = {
   "rex-raturdays-1.2.0": [10, 10],
   rplus: [10, 10],
   "vbrawl-v4": [15, 19, 7],
+  "combo-1.2.1": [14, 14, 21],
 };
 
 /** A game's stages that are not on its stage select's pages: names and icons only (a recording, a ruleset). */

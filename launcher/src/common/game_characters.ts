@@ -106,6 +106,28 @@ const COBALT: Record<number, string> = {
   0xa6: "donkey_kong", // Giant D.K.
 };
 
+/**
+ * Combo Mode 1.2.1 (2026-12-12): its CosmeticConfig names from 0x40. Its own fighters there (Dr. Mario, Ven, Little
+ * Mac, Greninja, Shadow, Lucina, King K. Rool, Geno, Sub-Zero, Dark Samus, Sephiroth, PAC-MAN, Heihachi, Cloud,
+ * Incineroar, Isabelle, Kumatora, Car, Daisy, Kazuya Mishima, Goemon) P+ has not. Its L-loads of P+ characters are
+ * forms of them: Fox (Melee), Roy (Melee), Ganon and Mage Ganondorf, King Dedede (Ultimate), Falco (Melee), Wolf
+ * (Ultimate), Lucario (Brawl), Lucario (P+), Snake (P+).
+ */
+const COMBO: Record<number, string> = {
+  0x43: "mewtwo",
+  0x47: "knuckles",
+  0x55: "fox", // Fox (Melee)
+  0x56: "roy", // Roy (Melee)
+  0x5a: "ganondorf", // Ganon
+  0x5b: "king_dedede", // King Dedede (Ultimate)
+  0x5c: "ganondorf", // Mage Ganondorf
+  0x5d: "falco", // Falco (Melee)
+  0x5e: "wolf", // Wolf (Ultimate)
+  0x5f: "lucario", // Lucario (Brawl)
+  0x60: "lucario", // Lucario (P+)
+  0x61: "snake", // Snake (P+)
+};
+
 /** The mods' fighters past P+'s kinds, by mm's id (server/config/games.json). */
 const EX_FIGHTERS: Record<string, Record<number, string>> = {
   "cobalt-1.34": COBALT,
@@ -114,6 +136,7 @@ const EX_FIGHTERS: Record<string, Record<number, string>> = {
   "rex-raturdays-1.2.0": RATURDAYS,
   rplus: RATURDAYS,
   "vbrawl-v4": {},
+  "combo-1.2.1": COMBO,
 };
 
 /** The first kind past P+'s range: BrawlEx's own fighters. */

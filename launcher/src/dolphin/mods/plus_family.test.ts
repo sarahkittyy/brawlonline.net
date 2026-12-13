@@ -8,6 +8,8 @@ import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  cardKey,
+  codeFolders,
   CODESETS,
   gameKey,
   identifyPlusFamilyCard,
@@ -74,6 +76,7 @@ describe("the supported builds", () => {
       "rex-0.5",
       "rplus",
       "vbrawl-v4",
+      "combo-1.2.1",
       "cobalt-1.34",
       "rex-raturdays-1.2.0",
     ]);
@@ -83,11 +86,12 @@ describe("the supported builds", () => {
       expect(b.folder).not.toBe("Project+");
       expect(plusFamilyBuild(b.id)).toBe(b);
     }
-    // REX, R+ (and the REX Raturdays TE before it) and vBrawl boot their own launchers; the P+Ex builds boot P+'s.
+    // REX, R+ (and the REX Raturdays TE before it), vBrawl and Combo Mode boot their own launchers; the P+Ex builds boot P+'s.
     expect(PLUS_FAMILY_BUILDS.filter((b) => b.ownLauncher).map((b) => b.id)).toEqual([
       "rex-0.5",
       "rplus",
       "vbrawl-v4",
+      "combo-1.2.1",
       "rex-raturdays-1.2.0",
     ]);
     // One plugin for every build (game-code/PPOnline/include/variant.h): no entry names a file.
@@ -176,6 +180,35 @@ describe("identifyPlusFamilyCard", () => {
       expect(await identifyPlusFamilyCard({ sdPath: image }, path.join(root, "missing.dol"))).toBeNull();
     } finally {
       (cobalt as { codes: readonly string[] }).codes = real;
+    }
+  });
+
+  it("reads Combo Mode's codesets from its code folder, the one above its files' (core CodeFolders)", async () => {
+    expect(codeFolders("Project+")).toEqual(["Project+"]);
+    expect(codeFolders("ComboMode+/rsbe")).toEqual(["ComboMode+/rsbe", "ComboMode+"]);
+    const boot = path.join(root, "combo.elf");
+    await fs.promises.writeFile(boot, pattern(4096, 11));
+    const codesets = [pattern(1000, 12), pattern(1200, 13), pattern(900, 14), pattern(800, 15)];
+    const files: Record<string, Buffer> = { "/ComboMode+/rsbe/pf/plugins/x.rel": pattern(64, 16) };
+    CODESETS.forEach((name, i) => (files[`/ComboMode+/${name}`] = codesets[i]));
+    const image = await card("combo.raw", files);
+    const key = gameKey("ComboMode+/rsbe", sha256(pattern(4096, 11)), codesets.map(sha256));
+    expect(await cardKey(image, "ComboMode+/rsbe", boot)).toBe(key);
+    const combo = PLUS_FAMILY_BUILDS.find((b) => b.folder === "ComboMode+/rsbe")!;
+    expect(combo.ownLauncher).toBe(true);
+    const real = combo.codes;
+    (combo as { codes: readonly string[] }).codes = [key.split(":")[1]];
+    try {
+      expect(await identifyPlusFamilyCard({ sdPath: image, launcherPath: boot }, "/pplus.dol")).toEqual({
+        build: combo,
+        key,
+        bootFile: boot,
+      });
+      // A codeset in the files' folder is the one that counts (every other build keeps them there).
+      const own = await card("combo-own.raw", { ...files, "/ComboMode+/rsbe/NETPLAY.GCT": pattern(1000, 17) });
+      expect(await cardKey(own, "ComboMode+/rsbe", boot)).not.toBe(key);
+    } finally {
+      (combo as { codes: readonly string[] }).codes = real;
     }
   });
 

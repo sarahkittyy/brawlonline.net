@@ -11,6 +11,8 @@ import { isPPlus } from "./game_stages";
  * - REX 0.5, REX Raturdays TE 1.2.0 and R+: P+'s, but OTHER's first value is "Final Smash Meter".
  * - vBrawl V4: Brawl's own Special Brawl (no P+ special codes on its card): HEAD Flower / Bunny, STATUS Curry /
  *   Reflect, SPEED Slow / Fast, CAMERA Fixed / Angled; no stamina type, no frame control, no All-Star.
+ * - Combo Mode 1.2.1 (2026-12-12): Brawl's own Special Brawl, as vBrawl's (its card has no P+ special codes: no hook
+ *   at P+'s "Reflect is Bunny" word, so the game code's Build::pplusSpecial is off there too).
  *
  * A ruleset keeps P+'s names for the values (`common/rulesets.ts` SPECIAL_ROWS: the box's positions); these are only
  * the words a game shows for them.
@@ -21,7 +23,7 @@ export function pplusSpecial(game: GameRef): boolean {
   return !BRAWL_SPECIAL.has(tableOf(game));
 }
 
-const BRAWL_SPECIAL = new Set(["vbrawl-v4"]);
+const BRAWL_SPECIAL = new Set(["vbrawl-v4", "combo-1.2.1"]);
 /** Cobalt's releases (mm's ids): its OTHER 1 is War. */
 const COBALT = new Set(["cobalt-1.34", "cobalt-1.35"]);
 

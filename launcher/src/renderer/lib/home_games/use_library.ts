@@ -72,10 +72,10 @@ export function useLibrary(): Library {
 }
 
 /** The catalog games Home has a chip for, after Project+, in this order. */
-export const CHIP_GAMES = ["vbrawl", "rex", "cobalt-x", "rex-raturdays-te"] as const;
+export const CHIP_GAMES = ["vbrawl", "rex", "cobalt-x", "rex-raturdays-te", "combo-mode"] as const;
 
 /**
- * Home's chips: Project+, vBrawl, REX, Cobalt X and REX Raturdays, in that order, for every player whatever they
+ * Home's chips: Project+, vBrawl, REX, Cobalt X, REX Raturdays (R+) and Combo Mode, in that order, for every player whatever they
  * starred or added (a game the catalog does not have yet shows once it does). Every other game, Brawl's own disc
  * too, is on the Games page only.
  *

@@ -101,6 +101,7 @@ describe("profiles per game", () => {
       "rex-0.5",
       "cobalt-1.34",
       "rex-raturdays-1.2.0",
+      "combo-1.2.1",
     ]);
   });
 
@@ -108,7 +109,7 @@ describe("profiles per game", () => {
     const view = open("them");
     await waitFor(() => expect(view.getByTestId("profile-standing").textContent).toBe("Diamond 3"));
     expect(pressed(view)).toEqual(["profile-ranked-game-vbrawl-v4"]);
-    expect(view.getByTestId("profile-ranked-games").children).toHaveLength(5);
+    expect(view.getByTestId("profile-ranked-games").children).toHaveLength(6);
     expect(fetchProfile).toHaveBeenCalledTimes(1);
     // Project+'s numbers come with the profile.
     fireEvent.click(view.getByTestId("profile-ranked-game-pplus"));

@@ -640,6 +640,31 @@ mod tests {
         }
     }
 
+    /// Combo Mode 1.2.1: its files are in "ComboMode+/rsbe" and its codesets one folder up, in
+    /// "ComboMode+" (core's GameBuild CodeFolders), so the key is the file folder and the codesets
+    /// read there. Its stage select is the 49 stages of its three pages (14/14/21). The lists are
+    /// a first pick from its first page until the user's legal list.
+    #[test]
+    fn combo_mode_reads_its_codesets_a_folder_up() {
+        let g = Games::default();
+        let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
+        assert_eq!(g.resolve("ComboMode+/rsbe:1176eda1848df7dc6ecdc40b9e3abb03").unwrap().id, "combo-1.2.1");
+        assert_eq!(g.resolve("ComboMode+/rsbe:8ba7f4796a8ea25e189bae6bf45a381c").unwrap().id, "combo-1.2.1");
+        assert!(g.resolve("ComboMode+/rsbe:00000000000000000000000000000000").is_err());
+        let combo = g.get("combo-1.2.1");
+        assert!(combo.own_launcher);
+        assert_eq!(combo.stage_select.len(), 49);
+        assert_eq!(combo.starters.len(), 5);
+        for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Twos] {
+            let r = g.rules(combo, mode, &shared);
+            assert!(r.stages.iter().all(|s| combo.stage_select.contains(s)), "{mode:?}");
+            assert!(r.rules.hazard_stages.is_empty(), "{mode:?}");
+        }
+        let ranked = g.rules(combo, Mode::Ranked, &shared);
+        let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !combo.starters.contains(s)).collect();
+        assert_eq!(combo.counterpicks, counterpicks);
+    }
+
     /// REX Raturdays TE 1.2.0's own stage table (its Source/Project+/StageTable.asm and
     /// pf/stage/stageslot): 0x07 is Q*bert, 0x0C Lumine Hall and 0x1F Brinstar there, not REX's
     /// Fountain of Dreams and Frigate Husk. Its lists (the user's Ranked list, 2026-12-07):
