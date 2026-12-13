@@ -8,8 +8,11 @@
 
 #pragma once
 
+#include <array>
+#include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "Common/CommonTypes.h"
 #include "Common/IOFile.h"
@@ -50,6 +53,38 @@ public:
 private:
   File::IOFile m_file;
   std::unique_ptr<SDCardReadAhead> m_read_ahead;
+};
+
+// The SD card image file, read only, with some of its bytes replaced (`[Core] WiiSDCardOverlay`,
+// a file the launcher writes: the launcher's Skins tab shows a skin in a preview match without
+// touching the player's card, docs/design/skins.md). The overlay file is the launcher's FAT
+// writer's changes to the card, kept apart: "BOSDOVL1", u32 count, u32 0, then `count` ranges of
+// (u64 offset, u32 length, u32 0, `length` bytes), little-endian, in offset order, apart from one
+// another, inside the card. The game's own writes (none unless [Core] WiiSDCardAllowWrites) land
+// in memory and are gone when it closes.
+class SDCardOverlayStorage final : public SDCardStorage
+{
+public:
+  // nullptr (and `error`) when the card does not open or the overlay file is not one.
+  static std::shared_ptr<SDCardOverlayStorage> Open(const std::string& card_path,
+                                                    const std::string& overlay_path,
+                                                    std::string* error);
+
+  bool IsOpen() const override;
+  u64 GetSize() const override;
+  bool Read(u64 offset, u8* dst, u64 size) override;
+  bool Write(u64 offset, const u8* src, u64 size) override;
+
+  size_t RangeCount() const { return m_ranges.size(); }
+
+private:
+  explicit SDCardOverlayStorage(const std::string& card_path);
+
+  static constexpr u64 SECTOR = 512;
+  SDCardFileStorage m_base;
+  // offset -> bytes; ranges never overlap.
+  std::map<u64, std::vector<u8>> m_ranges;
+  std::map<u64, std::array<u8, SECTOR>> m_written;  // by sector
 };
 
 // The storage of the emulated session about to boot, or nullptr for the image file. Set by

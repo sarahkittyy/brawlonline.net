@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <mutex>
 #include <utility>
 #include <vector>
@@ -143,6 +144,133 @@ bool SDCardFileStorage::Write(u64 offset, const u8* src, u64 size)
 {
   return m_file.Seek(static_cast<s64>(offset), File::SeekOrigin::Begin) &&
          m_file.WriteBytes(src, size);
+}
+
+SDCardOverlayStorage::SDCardOverlayStorage(const std::string& card_path)
+    : m_base(card_path, true)
+{
+}
+
+std::shared_ptr<SDCardOverlayStorage> SDCardOverlayStorage::Open(const std::string& card_path,
+                                                                 const std::string& overlay_path,
+                                                                 std::string* error)
+{
+  // An overlay holds a few costume and portrait files: far less than this.
+  constexpr u64 MAX_OVERLAY_BYTES = 256ull << 20;
+  constexpr u32 MAX_RANGES = 1u << 20;
+  const auto fail = [&](std::string why) {
+    if (error)
+      *error = std::move(why);
+    return std::shared_ptr<SDCardOverlayStorage>();
+  };
+  std::shared_ptr<SDCardOverlayStorage> s(new SDCardOverlayStorage(card_path));
+  if (!s->m_base.IsOpen())
+    return fail("the SD card image does not open");
+  const u64 card_size = s->m_base.GetSize();
+  ::File::IOFile f(overlay_path, "rb");
+  if (!f.IsOpen())
+    return fail("the overlay file does not open");
+  const u64 size = f.GetSize();
+  if (size < 16 || size > MAX_OVERLAY_BYTES)
+    return fail("the overlay file is not one");
+  std::vector<u8> data(size);
+  if (!f.ReadBytes(data.data(), data.size()))
+    return fail("the overlay file does not read");
+  const auto u32_at = [&](u64 at) {
+    return static_cast<u32>(data[at]) | static_cast<u32>(data[at + 1]) << 8 |
+           static_cast<u32>(data[at + 2]) << 16 | static_cast<u32>(data[at + 3]) << 24;
+  };
+  if (std::memcmp(data.data(), "BOSDOVL1", 8) != 0)
+    return fail("the overlay file is not one");
+  const u32 count = u32_at(8);
+  if (count > MAX_RANGES || u32_at(12) != 0)
+    return fail("the overlay file is damaged");
+  u64 at = 16;
+  u64 end_of_last = 0;
+  for (u32 i = 0; i < count; ++i)
+  {
+    if (size - at < 16)
+      return fail("the overlay file is cut short");
+    const u64 offset = static_cast<u64>(u32_at(at)) | static_cast<u64>(u32_at(at + 4)) << 32;
+    const u32 length = u32_at(at + 8);
+    if (u32_at(at + 12) != 0 || length == 0 || size - at - 16 < length || offset < end_of_last ||
+        offset > card_size || card_size - offset < length)
+    {
+      return fail("the overlay file is damaged");
+    }
+    at += 16;
+    s->m_ranges.emplace(offset, std::vector<u8>(data.begin() + at, data.begin() + at + length));
+    at += length;
+    end_of_last = offset + length;
+  }
+  if (at != size)
+    return fail("the overlay file is damaged");
+  return s;
+}
+
+bool SDCardOverlayStorage::IsOpen() const
+{
+  return m_base.IsOpen();
+}
+
+u64 SDCardOverlayStorage::GetSize() const
+{
+  return m_base.GetSize();
+}
+
+bool SDCardOverlayStorage::Read(u64 offset, u8* dst, u64 size)
+{
+  if (!m_base.Read(offset, dst, size))
+    return false;
+  const u64 end = offset + size;
+  // The ranges that start before `end`, from the last one starting at or before `offset`.
+  auto it = m_ranges.upper_bound(offset);
+  if (it != m_ranges.begin())
+    --it;
+  for (; it != m_ranges.end() && it->first < end; ++it)
+  {
+    const u64 r_begin = it->first;
+    const u64 r_end = r_begin + it->second.size();
+    const u64 from = std::max(offset, r_begin);
+    const u64 to = std::min(end, r_end);
+    if (from < to)
+      std::memcpy(dst + (from - offset), it->second.data() + (from - r_begin), to - from);
+  }
+  if (!m_written.empty())
+  {
+    for (u64 sector = offset / SECTOR; sector * SECTOR < end; ++sector)
+    {
+      const auto w = m_written.find(sector);
+      if (w == m_written.end())
+        continue;
+      const u64 from = std::max(offset, sector * SECTOR);
+      const u64 to = std::min(end, (sector + 1) * SECTOR);
+      std::memcpy(dst + (from - offset), w->second.data() + (from - sector * SECTOR), to - from);
+    }
+  }
+  return true;
+}
+
+bool SDCardOverlayStorage::Write(u64 offset, const u8* src, u64 size)
+{
+  if (offset > GetSize() || GetSize() - offset < size)
+    return false;
+  const u64 end = offset + size;
+  for (u64 sector = offset / SECTOR; sector * SECTOR < end; ++sector)
+  {
+    auto w = m_written.find(sector);
+    if (w == m_written.end())
+    {
+      std::array<u8, SECTOR> fresh;
+      if (!Read(sector * SECTOR, fresh.data(), SECTOR))
+        return false;
+      w = m_written.emplace(sector, fresh).first;
+    }
+    const u64 from = std::max(offset, sector * SECTOR);
+    const u64 to = std::min(end, (sector + 1) * SECTOR);
+    std::memcpy(w->second.data() + (from - sector * SECTOR), src + (from - offset), to - from);
+  }
+  return true;
 }
 
 static std::mutex s_session_storage_mutex;

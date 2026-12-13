@@ -3,5 +3,6 @@ export const CreateAppMessages = {
   replays: () => "Replays",
   leaderboard: () => "Leaderboard",
   rulesets: () => "Rulesets",
+  skins: () => "Skins",
   matchHistory: () => "Match history",
 };

@@ -53,6 +53,11 @@
 // file is complete, "error" (the file deleted) when it could not be. A new request gives up a
 // render still going.
 //
+// Ours, `"preview": true` (with any mode but mirror; the launcher's Skins tab renders one, docs/
+// design/skins.md): the files are matches the launcher made up, one fighter walking, never
+// recordings. They play anyway, and no setup key, sync block, task list or frame checksum is
+// compared or applied (Session::ArmPlayback's `preview`). A replay file cannot ask for it.
+//
 // Spectator chat (Online/SpectatorChat.h): the launcher writes it to <comm.json>.chat.json, and
 // what the spectator types goes back in the status as "chat".
 //

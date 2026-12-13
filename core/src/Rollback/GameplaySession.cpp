@@ -997,6 +997,8 @@ struct State
     std::string end_method;
     s64 final_frame = -1;
     bool play_anyway = false;
+    // A made-up match (ArmPlayback's `preview`): nothing compared with or taken from a recording.
+    bool preview = false;
     // A room's game watched from the room CSS (ArmPlayback's `room_watch`, Online/RoomWatch.h):
     // the game leaves the room CSS for its match and comes back to it.
     bool room_watch = false;
@@ -6064,7 +6066,8 @@ void PerformQueuedSave(Core::System& system)
     const u32 crc = FrameChecksum(g, &rec);
     RecordFrame(f, crc, rec);
     const auto& file = *s.pb.file;
-    if (f >= file.first_frame && f - file.first_frame < static_cast<s64>(file.checksums.size()) &&
+    if (!s.pb.preview && f >= file.first_frame &&
+        f - file.first_frame < static_cast<s64>(file.checksums.size()) &&
         (s.pb.final_frame < 0 || f <= s.pb.final_frame))
     {
       ++s.pb.frames_checked;
@@ -10606,7 +10609,8 @@ void ReadPlaybackEnd(const std::string& endg, std::string* method, s64* final_fr
 }
 
 std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file, bool play_anyway,
-                                       bool hold_at_end, bool live, bool catch_up, bool room_watch)
+                                       bool hold_at_end, bool live, bool catch_up, bool room_watch,
+                                       bool preview)
 {
   if (!file)
     return "no replay";
@@ -10624,7 +10628,8 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
     return it == o.end() ? nullptr : &it->second;
   };
   State::Playback pb;
-  pb.play_anyway = play_anyway;
+  pb.preview = preview && !live && !room_watch;
+  pb.play_anyway = play_anyway || pb.preview;
   pb.hold_at_end = hold_at_end;
   // Who played and what, for the overlay (display only: cleaned and cut to length).
   {
@@ -10668,7 +10673,7 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
       pb.title = g && *g ? fmt::format("{} - Game {}", label, *g) : std::string(label);
     }
   }
-  const auto sim = PeerData::JsonUInt(get("sim"), 0xFFFFFFFF);
+  const auto sim = pb.preview ? std::optional<u64>(Replay::SIM_VERSION) : PeerData::JsonUInt(get("sim"), 0xFFFFFFFF);
   if (!sim || (!Replay::SimVersionPlays(*sim) && !play_anyway))
   {
     return fmt::format("the replay was recorded with another version of the game's netcode ({}, "
@@ -10700,14 +10705,26 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
       return std::nullopt;
     return PeerData::ParseHex(x->get<std::string>(), n);
   };
-  const auto init = hex("init", PeerData::INIT_BLOCK_SIZE, PeerData::INIT_BLOCK_SIZE);
-  const auto key = hex("setup_key", 1, 16 * 1024);
+  auto init = hex("init", PeerData::INIT_BLOCK_SIZE, PeerData::INIT_BLOCK_SIZE);
+  auto key = hex("setup_key", 1, 16 * 1024);
   // (Any plugin's SESSION: v9's 0x420 bytes since 2026-10-27, v13's 0x640 since bug #351,
   // PlaybackSession takes each size.)
   const auto session =
       hex("session", Online::GameBridge::SESSION_MIN_SIZE, Online::GameBridge::SESSION_MAX_SIZE);
-  const auto sync = get("sync") ? SyncBlockFromJson(*get("sync")) : std::nullopt;
-  const auto tasks = get("tasks") ? TaskListsFromJson(*get("tasks")) : std::nullopt;
+  auto sync = get("sync") ? SyncBlockFromJson(*get("sync")) : std::nullopt;
+  auto tasks = get("tasks") ? TaskListsFromJson(*get("tasks")) : std::nullopt;
+  if (pb.preview)
+  {
+    // Nothing of a recording: the game's own state plays (the barrier applies none of these).
+    if (!init)
+      init = std::vector<u8>(PeerData::INIT_BLOCK_SIZE, 0);
+    if (!key)
+      key = std::vector<u8>(1, 0);
+    if (!sync)
+      sync.emplace();
+    if (!tasks)
+      tasks.emplace();
+  }
   if (!init || !key || !session || !sync || !tasks)
     return "the replay's match setup is damaged";
   pb.init = *init;
@@ -10717,6 +10734,8 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
   pb.tasks = *tasks;
   if (const auto* x = get("sync_task_order"); x && x->is<bool>())
     pb.sync_task_order = x->get<bool>();
+  if (pb.preview)
+    pb.sync_task_order = false;
   // The countdown's buttons (SIM_VERSION 2); a SIM_VERSION 1 file has none: its countdown ran
   // neutral.
   if (const auto* x = get("holds"); x && x->is<picojson::array>())
@@ -12164,7 +12183,8 @@ void ApplyPlaybackStart(Core::System& system, std::string_view when)
   const Guest g(system.GetMemory());
   const auto mine = InitBlock(g);
   bool rejected = false;
-  const auto merged = PeerData::MergeInitBlock(mine, s.pb.init, &rejected);
+  // (A preview keeps the game's own init block: it has no recorded one.)
+  const auto merged = s.pb.preview ? mine : PeerData::MergeInitBlock(mine, s.pb.init, &rejected);
   if (rejected)
   {
     WARN_LOG_FMT(BRAWLBACK, "replay: the recorded match init block differs beyond the stage variant; "
@@ -12174,8 +12194,11 @@ void ApplyPlaybackStart(Core::System& system, std::string_view when)
   if (const auto mm = ModeMeleeAddr(g); mm && merged != mine)
     system.GetMemory().CopyToEmu(*mm + INIT_BLOCK_OFFSET, merged.data(), merged.size());
   PinSubstage(system, false, "at the match start");
-  RestoreLegacyTeamCostumes(system, g);
-  ApplyRecordedCodeMenu(system, g);
+  if (!s.pb.preview)
+  {
+    RestoreLegacyTeamCostumes(system, g);
+    ApplyRecordedCodeMenu(system, g);
+  }
   PinScreenSetting(system);
   const auto seeds = MatchSeeds(s.pb.seed, s.pb.match_index);
   WriteU32(system, Addr::MTRAND_DEFAULT_SEED, seeds[0]);
@@ -12279,7 +12302,11 @@ bool PlaybackLoopTop(const Core::CPUThreadGuard& guard)
   const auto key = SetupKey(g);
   const auto recorded = PeerData::ReplaySetupKey(key, PeerData::DamageGaugeSetupKey(s.pb.setup_key),
                                                  ReplayCodeMenuLines(g, CodeMenuValueLines(g)));
-  if (key != recorded)
+  if (s.pb.preview)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "replay: a preview (made up by the launcher): its setup is not compared");
+  }
+  else if (key != recorded)
   {
     WARN_LOG_FMT(BRAWLBACK, "replay: the match's setup differs from the recording's:\n  here {}\n  file {}",
                  Hex(key), Hex(s.pb.setup_key));
@@ -12312,7 +12339,9 @@ bool PlaybackLoopTop(const Core::CPUThreadGuard& guard)
     s.gone_addr = s.session_addr + GONE_FLAG_OFFSET;
     s.quit_addr = s.session_addr + Online::GameBridge::SESSION_QUIT_PORTS;
   }
-  WriteSyncBlock(system, s.pb.sync);
+  // (A preview plays its own boot's state: no recorded host to take it from.)
+  if (!s.pb.preview)
+    WriteSyncBlock(system, s.pb.sync);
   s.holds = s.pb.holds;
   s.holds_valid = true;
   CountdownInputReset();

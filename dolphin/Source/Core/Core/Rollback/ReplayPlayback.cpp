@@ -47,6 +47,9 @@ struct Request
   // Mirror: the games whose rest won't come (`"cut": true` in the queue).
   std::vector<bool> cut;
   bool play_anyway = false;
+  // `"preview": true`: the files are matches the launcher made up (skin previews,
+  // docs/design/skins.md), never recordings: Session::ArmPlayback's `preview`.
+  bool preview = false;
   // The last replay holds at its last frame (the launcher's), or ends its match (the harness).
   bool hold_at_end = true;
   // Spectating (`mirror`, docs/design/spectating.md §6.2): the files are a live stream's games,
@@ -286,6 +289,9 @@ std::optional<Request> ReadComm(const std::string& path)
   }
   r.render = str("mode") == "render";
   r.highlights = str("mode") == "highlights" || r.render;
+  r.preview = !r.mirror && flag("preview");
+  if (r.preview)
+    r.play_anyway = true;
   if (r.render)
   {
     r.output = str("output");
@@ -542,8 +548,8 @@ void ArmCurrent()
       // (A game that has already ended, e.g. a finished stream watched afterwards, plays from its
       // start. Whether it catches up is decided at its barrier, from the frames there by then.)
       const bool catch_up = s_request.mirror && !s_mirror_started && file->endg.empty();
-      if (const auto e =
-              Session::ArmPlayback(file, s_request.play_anyway, hold, s_request.mirror, catch_up))
+      if (const auto e = Session::ArmPlayback(file, s_request.play_anyway, hold, s_request.mirror,
+                                              catch_up, false, s_request.preview))
       {
         error = *e;
         s_needs_play_anyway = !s_request.mirror && (e->find("another version") != std::string::npos ||

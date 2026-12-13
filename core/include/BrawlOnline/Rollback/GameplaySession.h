@@ -672,10 +672,15 @@ LinkHealth GetLinkHealth();
 // `room_watch`: a room's game watched from the room CSS (Online/RoomWatch.h): GameBridge keeps the
 // room in LOCAL and SESSION and marks the replay's SESSION RF_WATCH instead of asking the game for a
 // playback; it is a live playback otherwise.
+// `preview`: a match the launcher made up (a skin preview: one fighter walking, docs/design/skins.md),
+// never a recording. Its setup needs only the SESSION, ports and frames: no setup key, sync block
+// or task lists are compared or applied (the game plays its own boot's state), and no frame's
+// checksum is compared. Only the launcher's comm file asks for it, never a replay file.
 constexpr size_t LIVE_JOIN_CATCH_UP_FRAMES = 20 * 60;
 std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file, bool play_anyway,
                                        bool hold_at_end = false, bool live = false,
-                                       bool catch_up = false, bool room_watch = false);
+                                       bool catch_up = false, bool room_watch = false,
+                                       bool preview = false);
 // A live playback's file as read again: its frames past those already known are added, and its
 // ENDG once there. `hold_at_end` replaces the armed value (a set's next game arrived: the game
 // ends its match and the next one plays). `cut`: the stream says the rest of the game won't come

@@ -36,6 +36,11 @@ export type ReplayCommunication = {
   /** Ours: play a replay recorded with another version anyway (the player was asked). */
   playAnyway?: boolean;
   /**
+   * Ours: a skin preview's made-up replay (skins/preview_replay.ts): the game's own state plays, nothing of a
+   * recording is applied or compared (ReplayPlayback.h).
+   */
+  preview?: boolean;
+  /**
    * Ours, `mirror` (spectating, docs/design/spectating.md §6.2): `queue` is the live stream's games, still growing
    * (games are only added at its end, under the same commandId); `streamOver` once no more come; at its end, with
    * `closeOnEnd`, Dolphin counts down and asks to be closed (status `close`), else it shows `banner`.

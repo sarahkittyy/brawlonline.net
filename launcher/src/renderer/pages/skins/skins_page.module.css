@@ -1,0 +1,116 @@
+.page {
+  display: flex;
+  gap: 20px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+.fighters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 40px);
+  gap: 4px;
+  align-content: start;
+  flex: 0 0 300px;
+}
+
+.fighter {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.fighter:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.picked {
+  border-color: var(--mui-palette-primary-main, #fff);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 900px;
+}
+
+/* The game's 854x480 video, zoomed on the fighter: the HUD (the bottom sixth) is left out. */
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #000;
+}
+
+.stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.5);
+  transform-origin: 50% 42%;
+}
+
+.busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 35%);
+}
+
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.slot {
+  min-width: 34px;
+  height: 30px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.slot[aria-pressed="true"] {
+  border-color: var(--mui-palette-primary-main, #fff);
+  background: rgb(255 255 255 / 8%);
+}
+
+.hd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 4%);
+}
+
+.hdTitle {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+.progress {
+  flex: 1 1 200px;
+}

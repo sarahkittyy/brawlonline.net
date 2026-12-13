@@ -597,6 +597,23 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
     INFO_LOG_FMT(CORE, "SD card: a machine session plays the session's card; its writes are "
                        "thrown away");
   }
+  else if (system.IsWii() && !Config::Get(Config::MAIN_WII_SD_CARD_OVERLAY).empty())
+  {
+    // The launcher's skin preview (docs/design/skins.md): the card with some files replaced.
+    std::string error;
+    const std::string overlay = Config::Get(Config::MAIN_WII_SD_CARD_OVERLAY);
+    if (auto storage = IOS::HLE::SDCardOverlayStorage::Open(
+            File::GetUserPath(F_WIISDCARDIMAGE_IDX), overlay, &error))
+    {
+      INFO_LOG_FMT(CORE, "SD card: {} ranges replaced from {} (read only)", storage->RangeCount(),
+                   overlay);
+      sd_card_session = std::move(storage);
+    }
+    else
+    {
+      ERROR_LOG_FMT(CORE, "SD card: overlay {} not used: {}", overlay, error);
+    }
+  }
   bool sync_sd_folder = !sd_card_session && system.IsWii() &&
                         Config::Get(Config::MAIN_WII_SD_CARD) &&
                         Config::Get(Config::MAIN_WII_SD_CARD_ENABLE_FOLDER_SYNC);

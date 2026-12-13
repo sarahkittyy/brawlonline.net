@@ -1,0 +1,141 @@
+# Skins
+
+The launcher's Skins tab: a fighter's costumes shown the way the game draws them, walking on a
+stage; a costume file tried in a slot before it is installed; and the Project+ HD texture pack in
+one click. Branch `skins-preview` (2026-12-13, board card). Not on main and not released.
+
+Background research (what a skin is, sources, shared skins online, import checks) is in the local
+`research/09-skins.md` §10-12. This document covers what the branch builds.
+
+## 1. Why the game renders the preview
+
+Rendering a costume outside the game (a BRRES viewer in the launcher) has been tried, and it
+broke in ways players notice: props a fighter's moveset attaches (swords, guns, Olimar's
+Pikmin) were missing, and fighters drawn by special effects looked wrong. Game & Watch is the
+clearest case: he is flat black with an outline because of the game's own code and his costume's
+animations, not his model. A previewer that is not the game will keep finding these.
+
+So the preview *is* the game: the render Dolphin (docs/design/highlights.md §5) plays a short
+replay the launcher makes up, and writes it to video. Every effect, prop, shader and costume rule
+is the game's.
+
+## 2. Costume files (Project+)
+
+A costume is `pf/fighter/<folder>/Fit<Name><NN>.pac`. Which file each CSS slot loads is in
+Masquerade's list `pf/info/costumeslots/<id>.masq`: 102 bytes of (team colour, file number) pairs,
+the first slot first, ending at the pair whose colour byte is 0x0C. `<id>` is Masquerade's
+cosmetic id in decimal (Mario 00 ... Game & Watch 18, Ganondorf 20, Mewtwo 40, Roy 41, Knuckles
+42; the card's `_IDs and Info.txt`), not gmCharacterKind. File numbers are decimal in the name
+(0x0F is `FitMario15.pac`). Game & Watch has one model per range of numbers (00-19 file 00,
+20-29 file 01, 30-39 file 02, 40 and up file 03; P+'s `LoadFlags.asm`). `launcher/src/skins/
+costume_slots.ts` has the table for P+'s 42 fighters.
+
+The CSS slot index is what SESSION and the replay carry as the costume.
+
+## 3. The preview
+
+### 3.1 The replay (`launcher/src/skins/preview_replay.ts`)
+
+A .brep (format 1.0) with INFO, a SETP whose SESSION is built from scratch, and FRMS chunks:
+
+- Three ports in a time match (5 minutes, team attack on), on Smashville. Port 1 is the
+  previewed fighter and costume. Ports 2 and 3 are the same fighter, and their pads carry the gone
+  marker ("GON" at +0x39) from the first frame, so the plugin takes them out as it does a player
+  who left. Gone ports only exist in 3-4 player matches, hence three. A time match goes on with
+  one fighter left; a stock match would end.
+- Port 1 starts at the right edge of Smashville facing the middle. The tape stands until frame
+  165, walks left 80 frames (stick X -0x50, ramped in by 0x10 a frame so it is a walk, not a
+  dash), stands, walks right 80 frames back to the start, stands, and turns left again at frame
+  381, so the video loops. Walking goes off edges in Brawl. On Battlefield the fighter starts on a
+  side platform and walked off, so the walk only goes towards the middle and back.
+- The video is frames 155-398. GO! is gone by 155; the countdown and the song's name are before
+  it.
+- Checksums are zero; there is no sync block, task order or init block.
+
+### 3.2 Dolphin's preview mode
+
+The comm file's `"preview": true` (any mode but mirror; `Dolphin/Source/Core/Core/Rollback/
+ReplayPlayback.h`) arms the playback with `Session::ArmPlayback(..., preview = true)`:
+
+- The game's own state plays. The barrier applies no recorded sync block, the setup key is not
+  compared, task order is not synced, the init block is the local one (no MergeInitBlock), and
+  legacy team costumes and the recorded code menu are not applied.
+- Checksums are never compared, and the replay's sim version is taken as this one's
+  (`play_anyway`).
+- SESSION still goes through `PlaybackSession`, which checks every byte it takes, so a made-up
+  file can't put more into the game than a recorded one.
+
+### 3.3 Skins that are not on the card: the SD card overlay
+
+A costume file being tried must reach the game as the card's own file, without writing the card:
+the card may be open in the Play Dolphin, and a preview must never damage it.
+
+`-C Dolphin.Core.WiiSDCardOverlay=<file>` opens the card read-only through
+`SDCardOverlayStorage` (`IOS/SDIO/SDCardStorage.h`), which reads the card and puts the overlay's
+byte ranges over it. Writes go to memory and are thrown away. File format, little-endian:
+"BOSDOVL1", u32 range count, u32 0, then per range u64 offset, u32 length, u32 0 and the bytes.
+Ranges are sorted, apart and inside the card; at most 256 MB and 1M ranges, otherwise the overlay
+is refused and the card is read as it is.
+
+The launcher writes overlays with its FAT32 writer on a handle whose writes stay in memory
+(`launcher/src/skins/card_overlay.ts`, `Fat32Volume.openHandle`): `writeFile` the costume at the
+slot's path, flush, and the written sectors (file clusters, directory entry, both FATs, FSInfo)
+are the overlay. A 430 KB costume makes a 436 KB overlay in about 0.1 s.
+
+### 3.4 The launcher side
+
+- `SkinPreviewService` (`launcher/src/skins/preview_service.ts`) writes the replay, and an overlay
+  when a file is tried, then asks the render Dolphin for one clip (`mode: "render"`, 480 lines,
+  silent, `preview: true`). Videos are kept in `<userData>/skins/previews/<key>.mp4` (key: the
+  replay's bytes, the tried file's hash and slot path, the card's size and time), so a costume
+  seen once shows at once. At most 200 are kept. One preview at a time.
+- It is the render Dolphin (one User folder, `DolphinManager.launchSkinPreviewDolphin`), so a
+  preview is refused while a render (Replays' videos) runs. The Dolphin stays open for 2 minutes
+  for the next costume. One started with another overlay, or none, starts again (the overlay's key
+  is in its render settings). The overlay is written after the card is prepared, against the card
+  as that Dolphin boots it.
+- The Skins tab (`launcher/src/renderer/pages/skins/`) has a fighter grid (stock icons), the
+  looping muted video, the CSS slots as numbered buttons, a "try a costume file" button (.pac),
+  and the HD textures row. The video is zoomed 1.5x on the fighter so the HUD (three damage
+  panels, the bottom sixth of the picture) is left out.
+- On a recent PC a preview takes about 4 s to render once the Dolphin is up; booting it adds the
+  game's start (10-20 s) for the first one.
+
+## 4. Project+ HD textures
+
+`launcher/src/skins/hd_textures.ts`. The P+ team's pack is a release asset of
+`Project-Plus-Development-Team/Project-Plus-Dolphin` (v3.2.1b; v3.2.0 and v3.2.1 have the same
+270,342,223-byte archive). It holds 4,756 .dds files (602 MB unpacked) under
+`Project+ v3.2 HD Textures For Dolphin/Load/Textures/RSBE01/`.
+
+- Install reads only the texture entries out of the archive with Range requests
+  (`dolphin/brawlback/remote_zip.ts`), each CRC-checked, into
+  `<netplay User>/Load/Textures/RSBE01/Project+ HD`; a stopped install goes on where it was. The
+  archive's size and the SHA-256 of its file list (sorted "name, CRC, size" lines) are pinned, so
+  a changed upload is refused. Names leaving the folder are refused. Then the netplay Dolphin's
+  custom textures are turned on (GFX.ini `[Settings] HiresTextures`), and replays and renders use
+  the pack too (playback_textures.ts). Measured: 39 s on this connection.
+- On/off switches that setting; Remove deletes only the pack's folder.
+- EmissaryRecomp is not covered yet: it reads `UserData/texture_replacements`, which the launcher
+  would link to the same folder.
+
+## 5. What this branch does not do yet
+
+- Mods other than Project+. The pieces are per build: a mod's card, its game folder, its costume
+  lists (BrawlEx `CSSSlotConfig` / `CosmeticConfig` in Cobalt, REX and Raturdays; vBrawl uses
+  Brawl's own fixed slots), its stage and its fighter table. Skeletons differ between builds for
+  some fighters (research/09-skins.md §12), so checks of a skin are per build too.
+- CSS portraits and stock icons of a tried skin, adding costumes past a fighter's list, skins
+  online (both players fetching a skin), and import checks.
+- The Dolphin changes need a Dolphin release before the launcher's previews work for players; the
+  current bundled Dolphin refuses a preview replay ("the replay's match setup is damaged").
+
+## 6. Tests
+
+- `harness/tests/test_skin_preview.py`: the preview replay (made in Python, the same bytes as the
+  launcher's) walks left and back to where it started with the other two fighters taken out; the
+  plugin taken off the card and given back only through an overlay plays the preview (Dolphin
+  read the overlay).
+- `launcher/src/skins/*.test.ts`: the replay's chunks and SESSION, costume paths, the overlay
+  (applied to the card, the FAT reads the new file and checks clean, the card is unchanged), the
+  service (cache, overlay, refusals), the HD pack's file filter and list hash.
