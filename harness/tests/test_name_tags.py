@@ -188,3 +188,59 @@ def test_tag_kept_through_an_unplug(backend: OnlineBackend, dolphin: Callable[..
     locks = [line for line in log.splitlines() if "local lock-in ready" in line]
     assert locks and "tag yes" in locks[-1], locks
     g.c.mm_cancel()
+
+
+def test_tag_list_follows_the_controller_used(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
+                                              gpu_backend: str) -> None:
+    """Bug report #665 (VERA#19 on EmissaryRecomp: in a room the tag list would not scroll until
+    they unplugged their controller and plugged it in again, while the hand moved fine; their
+    GameCube controller was P3, P1 an XInput pad). The hand follows the controller used
+    (online_menu.cpp followUsedPad, bug report #462), but the tag list takes its moves and its A
+    from the panel's key repeat (muSelCharPlayerArea+4), which kept the CSS's first pad. A room
+    made with port 1; port 2's stick takes the hand to the pencil and its A opens the list; its
+    D-pad Down and A pick the save's first tag (the plugin before: the list stayed on PLAYER 1,
+    port 1's Down moved it)."""
+    import struct
+    from ppharness.client import PadInput
+    u = backend.create_user("taglist", "TGLS")
+    g = _boot(dolphin, "tags-list", backend, u, gpu_backend, "list-pad", "gameplay", artifacts=ART)
+    r = g.c.read_u32
+
+    def area() -> int:
+        return r(r(r(r(0x805A0060) + 4) + 0x400) + 0x44)
+
+    def hand_at() -> tuple[float, float]:
+        h = r(area() + 0x1A8)
+        return tuple(struct.unpack(">f", struct.pack(">I", r(h + o)))[0] for o in (0x90, 0x94))  # type: ignore[return-value]
+
+    g.to_main_menu()
+    g.to_online_page()
+    create_room(g)
+    assert r(area() + 0x1DC) == 0, "the room's CSS is port 1's"
+    # Port 2's stick: a tilt past the plugin's STICK_SIDE gives it the hand, then small ones take
+    # the hand onto the pencil left of the plate (P+'s card: x -34..-27.75, y -17.75..-21;
+    # room_css.cpp).
+    g.c.pad_set(1)   # (the harness's pad reads as unplugged until set)
+    g.steps("wait 30")
+    g.c.pad_script(1, [PadInput(main=(48, 128), hold=1), PadInput(hold=2)])
+    g.steps("wait 5")
+    for _ in range(80):
+        x, y = hand_at()
+        if -33 < x < -29 and -20.5 < y < -18.5:
+            break
+        dx = -30 if x > -29.5 else (30 if x < -32.5 else 0)
+        dy = 30 if y < -20 else (-30 if y > -19 else 0)
+        g.c.pad_script(1, [PadInput(main=(128 + dx, 128 + dy), hold=2), PadInput(hold=2)])
+        g.steps("wait 5")
+    else:
+        raise AssertionError(f"the hand did not reach the pencil: {hand_at()}")
+    assert r(area() + 0x1DC) == 1, "port 2's stick took the hand"
+    g.pad = 1
+    g.steps("tap A 8", "wait 40")
+    assert r(r(area() + 0x1A8) + 0xA4) == 7, "port 2's A opened the tag list"
+    g.shot("01-list-open")
+    g.steps("tap DDOWN 8", "wait 20")
+    g.shot("02-port-2-down")
+    g.steps("tap A 8", "wait 40")
+    g.shot("03-port-2-picked")
+    assert g.tag() == 0, g.tag()   # NoTap, under PLAYER 1
