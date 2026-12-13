@@ -343,11 +343,44 @@ namespace NetMenu {
         pillScnMdl(obj);
     }
 
+    // WITH ANYONE's black globe on the ONLINE page (MenMainIcon0302_TopN: eight cylinders under
+    // the bone billboadN, a rotation billboard, bone +0x18 = 3; its children name it at +0x1C and
+    // carry flag 0x400). On Combo Mode the globe was never drawn (board card, 2026-12-13): with
+    // Combo's menu background loaded (MenMainBg_TopN, a stage model of 179 bones) the billboard's
+    // matrices came out degenerate, each row the same vector (read live from the button's
+    // ScnMdl), so the cylinders collapsed; with P+'s background in Combo's menu file they were a
+    // plain 0.9 scale and the globe showed. Why the background changes the billboard is not
+    // known: drawing it or not, its animations, its size and its node names made no difference.
+    // The menu's camera faces the buttons and nothing above billboadN rotates, so the billboard
+    // has nothing to undo there: the bones are made plain ones in the button's file before its
+    // object is made, and the globe draws, on Combo as on P+.
+    static void globeWithoutBillboard(u8* bres)
+    {
+        u8* mdl = findModel(bres);
+        if (!mdl || *(u32*)(mdl + 8) != 9) return;
+        s32 off = *(s32*)(mdl + 0x10 + 1 * 4);   // MDL0 v9 section 1: the bones' ResDic
+        if (off <= 0) return;
+        u8* dic = mdl + off;
+        u32 count = *(u32*)(dic + 4);
+        for (u32 i = 1; i <= count && i < 64; i++) {
+            u8* bone = dic + *(s32*)(dic + 8 + 16 * i + 12);
+            u32* flags = (u32*)(bone + 0x14);
+            u32* billboard = (u32*)(bone + 0x18);
+            u32* billboardParent = (u32*)(bone + 0x1C);
+            if (!*billboard && !(*flags & 0x400) && !*billboardParent) continue;
+            *flags &= ~0x400u;
+            *billboard = 0;
+            *billboardParent = 0;
+            DCFlushRange(bone, 0x20);
+        }
+    }
+
     static void* hkMuCreate(u8** file, int index, int prio, int arg, int heap)
     {
         if ((PPOM::g_block.debug.cfg & PPOM::CFG_WIFI_HOOKS) && file && menuPtr((u32)*file) &&
             *(u32*)*file == 0x62726573 /* bres */) {
             const char* name = modelName(*file);
+            if (name && strcmp(name, "MenMainIcon0302_TopN") == 0) globeWithoutBillboard(*file);
             if (name && strcmp(name, "MenMainIcon0321_TopN") == 0) {
                 s_pillMade = false;
                 u8* pill = copyPill(*file);
