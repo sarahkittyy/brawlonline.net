@@ -26,7 +26,12 @@ import { fileExists } from "utils/file_exists";
 import { isSubdirectory } from "utils/is_subdirectory";
 import { removeTree } from "utils/remove_tree";
 
-import { isBrawlOnlineDolphinVersion, notBrawlOnlineDolphinMessage } from "./brawl_online_build";
+import {
+  isBrawlOnlineDolphinVersion,
+  isOlderReleaseDolphin,
+  notBrawlOnlineDolphinMessage,
+  olderReleaseDolphinMessage,
+} from "./brawl_online_build";
 import { IniFile } from "./config/ini_file";
 import { isAbnormalExit, keepCrashLog, keepEmissaryLog } from "./crash_log";
 import { dolphinToolNextTo } from "./dolphin_tool";
@@ -3159,6 +3164,11 @@ export class DolphinManager {
     if (version && !isBrawlOnlineDolphinVersion(version)) {
       log.warn(`Not starting ${exePath}: not Brawl Online's Dolphin (version: ${version})`);
       throw new Error(notBrawlOnlineDolphinMessage(exePath, version));
+    }
+    // Ours, but an old copy the server turns away (bug report #643). Replays and its settings still open.
+    if (dolphinType === DolphinLaunchType.NETPLAY && forGame && isOlderReleaseDolphin(version, app.getVersion())) {
+      log.warn(`Not starting ${exePath}: version ${version} is older than the launcher's ${app.getVersion()}`);
+      throw new Error(olderReleaseDolphinMessage(exePath, version!, app.getVersion()));
     }
   }
 

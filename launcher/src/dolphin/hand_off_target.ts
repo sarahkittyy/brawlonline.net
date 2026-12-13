@@ -50,3 +50,13 @@ export function queueOf(code: QueueTarget): { queue: "unranked" | "ranked" | "tw
 export function isRoomCode(code: string): boolean {
   return /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/.test(code);
 }
+
+/**
+ * A typed room code with an O or a 0 read as the Q it is (bug report #643: SKQN typed as SKON gave
+ * "Room not found" on every try): codes have no vowels and no digits, so neither can be in one.
+ * Anything that does not become a room code that way comes back as it was.
+ */
+export function correctRoomCode(code: string): string {
+  const fixed = code.replace(/[O0]/g, "Q");
+  return fixed !== code && isRoomCode(fixed) ? fixed : code;
+}

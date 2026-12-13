@@ -1423,7 +1423,7 @@ impl RoomBook {
         if self.join_limiter.check(&who.uid, now).is_err() {
             return Err(msg::JOINS_TOO_OFTEN);
         }
-        let code = rooms::parse_room_code(typed).ok_or(msg::ROOM_NOT_FOUND)?;
+        let code = rooms::parse_typed_room_code(typed).ok_or(msg::ROOM_NOT_FOUND)?;
         let mine = self.member_of.get(&conn).cloned();
         let in_party = mine.as_ref().and_then(|c| self.rooms.get(c)).is_some_and(|r| r.twos);
         let Some(room) = self.rooms.get(&code) else {

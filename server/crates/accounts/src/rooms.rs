@@ -281,7 +281,8 @@ pub async fn mod_room(
         ApiError::rate_limited(wait)
             .with_message(format!("Too many requests. Try again in {} s.", wait.as_secs().max(1)))
     })?;
-    let code = code.trim().to_ascii_uppercase();
+    // A typed O or 0 is the code's Q (parse_typed_room_code; bug report #643: SKON for SKQN).
+    let code = common::rooms::parse_typed_room_code(&code).unwrap_or_else(|| code.trim().to_ascii_uppercase());
     let status = state.mm_status.get().await.map_err(|e| {
         tracing::warn!("mm status unavailable: {e}");
         ApiError::new(

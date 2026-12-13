@@ -10,6 +10,7 @@ import { throttleProgress } from "utils/copy_file";
 
 import { BRAWL_NTSC_U_DISC } from "../brawl_disc";
 import type { InstalledGame } from "../games/types";
+import { correctRoomCode } from "../hand_off_target";
 import { BRAWL_SAVE_DIR } from "../install/brawl_save";
 import { NETPLAY_SAVE_DIR, PPLUS_RELEASE } from "../install/pplus_release";
 import type { DolphinManager } from "../manager";
@@ -144,7 +145,7 @@ const LISTING_KEEP_MS = 10 * 60_000;
 
 /** A room code as players type it: letters and digits (mm's codes are upper case). */
 export function normalizeRoomCode(code: string): string | null {
-  const c = code.trim().toUpperCase();
+  const c = correctRoomCode(code.trim().toUpperCase());
   return /^[A-Z0-9]{2,16}$/.test(c) ? c : null;
 }
 

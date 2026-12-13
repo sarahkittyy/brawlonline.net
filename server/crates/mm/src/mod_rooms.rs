@@ -385,7 +385,7 @@ impl ModRoomBook {
                 if self.join_limiter.check(&who.uid, now).is_err() {
                     return mods_error(out, conn, mods::MODS_JOIN, TOO_MANY);
                 }
-                let Some(code) = common::rooms::parse_room_code(&code) else {
+                let Some(code) = common::rooms::parse_typed_room_code(&code) else {
                     return mods_error(out, conn, mods::MODS_JOIN, NOT_FOUND);
                 };
                 if self.member_of.get(&conn) == Some(&code) {

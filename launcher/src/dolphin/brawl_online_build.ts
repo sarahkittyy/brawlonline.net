@@ -38,3 +38,40 @@ export function notBrawlOnlineDolphinMessage(executable: string, version: string
     'Press "Use the default" under it in Settings > Dolphin to play with Brawl Online\'s Dolphin.'
   );
 }
+
+/** [major, minor, patch] of the first semver in `version`, null without one (a local build's commit). */
+function semverOf(version: string | undefined | null): [number, number, number] | null {
+  const m = version?.match(/(\d+)\.(\d+)\.(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/**
+ * Whether a Dolphin set in Settings > Dolphin is one of our releases older than the launcher's (bug
+ * report #643: launcher 0.2.46 starting a 0.2.36 copy). mm turns away every game older than the
+ * newest build ("Close Dolphin and update to 0.2.46"), and that Dolphin never updates with the
+ * launcher, so its rooms and searches retry forever. A version without a semver (a local build) is
+ * not judged, nor a newer one (a test build).
+ */
+export function isOlderReleaseDolphin(version: string | undefined | null, launcherVersion: string): boolean {
+  const have = semverOf(version);
+  const want = semverOf(launcherVersion.trim().split(/[-+]/)[0]);
+  if (!have || !want || have[0] !== 0) {
+    return false;
+  }
+  for (let i = 0; i < 3; i++) {
+    if (have[i] !== want[i]) {
+      return have[i] < want[i];
+    }
+  }
+  return false;
+}
+
+/** Why a game does not start on the Dolphin Settings name when it is older than the launcher (#643). */
+export function olderReleaseDolphinMessage(executable: string, version: string, launcherVersion: string): string {
+  const release = launcherVersion.trim().split(/[-+]/)[0];
+  return (
+    `The Dolphin set in Settings > Dolphin is version ${version}, older than the launcher's ${release}: ` +
+    `${executable}. The server only lets ${release} play online. ` +
+    'Press "Use the default" under it in Settings > Dolphin to play with Brawl Online\'s Dolphin, which updates with the launcher.'
+  );
+}

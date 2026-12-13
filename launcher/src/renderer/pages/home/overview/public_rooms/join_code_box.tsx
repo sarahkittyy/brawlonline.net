@@ -1,4 +1,4 @@
-import { isRoomCode } from "@dolphin/hand_off_target";
+import { correctRoomCode, isRoomCode } from "@dolphin/hand_off_target";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import TextField from "@mui/material/TextField";
@@ -70,11 +70,14 @@ export const JoinCodeBox = ({ onJoin, joining, disabled }: JoinCodeBoxProps) => 
           }}
           onChange={(e) => {
             setTried(false);
+            // An O becomes the Q it must be (codes have no vowels; bug report #643).
             setText(
-              e.target.value
-                .toUpperCase()
-                .replace(/[^A-Z]/g, "")
-                .slice(0, 4),
+              correctRoomCode(
+                e.target.value
+                  .toUpperCase()
+                  .replace(/[^A-Z]/g, "")
+                  .slice(0, 4),
+              ),
             );
           }}
           onBlur={() => setTried(false)}

@@ -78,6 +78,15 @@ pub fn parse_room_code(input: &str) -> Option<String> {
         .then_some(normalized)
 }
 
+/// [`parse_room_code`] of a code a player typed to join: an O or a 0 is the Q it was read as (bug
+/// report #643: SKQN typed as SKON was "Room not found" on every try), as codes have no vowels or
+/// digits. Not for input that may also be a player's name (pp-admin's targets): BOBS is no code.
+pub fn parse_typed_room_code(input: &str) -> Option<String> {
+    let fixed: String =
+        input.chars().map(|c| if matches!(c, 'O' | 'o' | '0' | 'Ｏ' | 'ｏ' | '０') { 'Q' } else { c }).collect();
+    parse_room_code(&fixed)
+}
+
 /// Decodes the room code a room game ticket carries in `search.connectCode`: the game's
 /// Shift-JIS keypad buffer (usually full width) or plain ASCII, trailing NULs stripped.
 pub fn decode_room_search_code(bytes: &[u8]) -> Option<String> {
@@ -90,7 +99,7 @@ pub fn decode_room_search_code(bytes: &[u8]) -> Option<String> {
     if had_errors {
         return None;
     }
-    parse_room_code(&decoded)
+    parse_typed_room_code(&decoded)
 }
 
 /// A random room code (the caller retries while it is taken).
@@ -1430,6 +1439,13 @@ mod tests {
         assert_eq!(parse_room_code("kfqb").as_deref(), Some("KFQB"));
         assert_eq!(parse_room_code(" KFQB ").as_deref(), Some("KFQB"));
         assert_eq!(parse_room_code("ＫＦＱＢ").as_deref(), Some("KFQB"));
+        // Typed to join, an O or a 0 is a Q (bug report #643); a name like BOBS is still no code.
+        assert_eq!(parse_room_code("SKON"), None);
+        assert_eq!(parse_typed_room_code("SKON").as_deref(), Some("SKQN"));
+        assert_eq!(parse_typed_room_code("sk0n").as_deref(), Some("SKQN"));
+        assert_eq!(parse_typed_room_code("ＳＫＯＮ").as_deref(), Some("SKQN"));
+        assert_eq!(parse_typed_room_code("SKAN"), None);
+        assert_eq!(decode_room_search_code(b"SKON\0\0").as_deref(), Some("SKQN"));
         for bad in ["", "KFQ", "KFQBB", "KAQB", "KYQB", "KF#B", "KF B", "1234"] {
             assert_eq!(parse_room_code(bad), None, "{bad:?}");
         }
