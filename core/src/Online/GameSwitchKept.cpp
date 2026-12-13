@@ -323,6 +323,11 @@ bool CardShown()
 
 Card GetCard()
 {
+  // Read before s_card_mutex: Rooms' lock is never taken under it. Rooms' thread asks RebootBeforeBoot under its
+  // own lock (DecideLaunch), so this frame's draw holding the card's lock and waiting for Rooms' froze the game for
+  // good, the window too at the next mouse move over it (bug report #660: a REX search paired into Project+, the
+  // reboot's card up).
+  const bool on_css = Rooms::GetScreen() == Rooms::Screen::OnlineCss;
   std::lock_guard lk(s_card_mutex);
   if (s_card_name.empty())
     return {};
@@ -330,7 +335,7 @@ Card GetCard()
   // Held until the new game is on its online character select (CARD_CSS_SETTLE, or for CARD_HOLD_MAX), then it
   // leaves.
   // (A reboot's: the new boot's online CSS, not the old game's; longer, a boot takes seconds.)
-  const bool on_new_css = Rooms::GetScreen() == Rooms::Screen::OnlineCss && (!s_card_reboot || s_card_booted);
+  const bool on_new_css = on_css && (!s_card_reboot || s_card_booted);
   // (Kept once seen: a paired Ranked search starts on its own at once, and the screen is a search's.)
   if (on_new_css && s_card_switched_set && !s_card_css_set)
   {

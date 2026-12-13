@@ -82,7 +82,8 @@ void OnBoot();
 bool RebootHolding();
 // A reboot's card is up and the new game has not started booting yet (OnBoot): the old game is
 // still stopping. Rooms holds the switch's own Play (QueueSelf) meanwhile: the old game's screen
-// (its search's) would refuse it as busy. Any thread.
+// (its search's) would refuse it as busy. Any thread, under Rooms' lock too (so nothing here takes
+// Rooms' lock under the card's).
 bool RebootBeforeBoot();
 // The new game was handed the switch's own paired Play (Rooms, at once after the switch: the game
 // is at its menus): its plugin plays the confirm sound as it takes it, and the card's picture
