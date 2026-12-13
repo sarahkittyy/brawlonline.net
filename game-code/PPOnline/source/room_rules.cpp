@@ -286,22 +286,26 @@ namespace RoomRules {
         ru.teamAttack = r[9] ? 1 : 0;
         ru.pause = r[0xA] ? 1 : 0;
         // (Brawl's score display and damage gauge where the build has no auto L-cancel nor input
-        // assist: not rules; applyRules keeps the score display OFF and the gauge ON)
+        // assist, vBrawl and Combo Mode: rules of their own, Special's bytes)
+        const PPOM::Special& sp = PPOM::g_block.session.special;
         if (Build::lCancelRules()) {
             ru.autoLCancel = r[0xB] ? 1 : 0;
             ru.inputAssist = r[0xC] ? 1 : 0;
+        } else {
+            req.scoreDisplay = r[0xB] ? 1 : 0;
+            req.hideDamage = r[0xC] ? 0 : 1;
         }
         ru.itemFrequency = m[0];
         memcpy(ru.itemSwitch, m + 8, sizeof(ru.itemSwitch));
         StageSwitch::hazards(ru);   // the STAGE SWITCH's Z (every stage, or one)
         // The MATCH SETUP page's stock control and the SPECIAL page's rows (rules_pages.cpp).
-        const PPOM::Special& sp = PPOM::g_block.session.special;
         memcpy(req.special, sp.rows, sizeof(req.special));
         req.staminaType = sp.staminaType ? sp.staminaType : 1;
         RulesPages::rulesEdits(ru, req.special, &req.staminaType);
         if (req.special[PPOM::SR_STAMINA] != 2) req.staminaType = 1;
         bool specialSame = same(req.special, sp.rows, sizeof(req.special)) &&
-                           req.staminaType == (sp.staminaType ? sp.staminaType : 1);
+                           req.staminaType == (sp.staminaType ? sp.staminaType : 1) &&
+                           req.scoreDisplay == (sp.scoreDisplay ? 1 : 0) && req.hideDamage == (sp.hideDamage ? 1 : 0);
         if (same(&ru, &cur, sizeof(ru)) && specialSame) return;
         if (ru.style != PPOM::STYLE_STOCK && ru.timeMinutes == 0) {
             say("A time match needs a time limit.", true);
@@ -377,7 +381,7 @@ namespace RoomRules {
     //     between the two). Left / right change a value line; so does A (A on style cycled it).
     //   MORE RULES (+0x26C): 0 time limit, 1 team attack, 2 pause, 3 auto L-cancel, 4 input assist,
     //     5 RANDOM STAGE SWITCH. (3 and 4 are Brawl's SCORE DISPLAY and DAMAGE GAUGE on a build
-    //     without P+'s auto L-cancel, vBrawl and Combo Mode: read-only, Build::lCancelRules.)
+    //     without P+'s auto L-cancel, vBrawl and Combo Mode, Build::lCancelRules: rules too.)
     //   The item switch (+0x270) and the random stage switch (+0x274): A toggles, L / R presets.
     // A viewer only moves, opens the pages and goes back. The host edits every line that is a room
     // rule; the others (stock control: handicap is left out, decision 19; stage choice: the session
@@ -413,7 +417,6 @@ namespace RoomRules {
         }
         if (page == *(u32*)(rt + RULES_PAGE2)) {
             if (line >= 5) return bits & (IN_MOVE | IN_A | IN_B);              // RANDOM STAGE SWITCH
-            if ((line == 3 || line == 4) && !Build::lCancelRules()) return bits & (IN_MOVE | IN_B);
             return s.readOnly ? bits & (IN_MOVE | IN_B) : bits;
         }
         if (page == *(u32*)(rt + RULES_ITEMS)) return s.readOnly ? bits & (IN_DIRS | IN_B) : bits;

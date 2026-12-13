@@ -50,6 +50,8 @@ describe("rulesets", () => {
       hazardStages: [],
       autoLCancel: false,
       inputAssist: false,
+      scoreDisplay: false,
+      damageGauge: true,
       stockControl: false,
       special: {},
       staminaType: 1,
@@ -171,6 +173,14 @@ describe("rulesets", () => {
     expect(JSON.parse(rulesetToJson(sc)).rules.stockControl).toBe(true);
     expect(rulesetFromJson(rulesetToJson(sc))).toEqual(sc);
     expect(() => rulesetFromJson(`{"rules": {"stockControl": 1}}`)).toThrow("bad value");
+    // Brawl's score display and damage gauge (vBrawl, Combo Mode): written only when not Brawl's default, read back.
+    expect("scoreDisplay" in JSON.parse(text).rules || "damageGauge" in JSON.parse(text).rules).toBe(false);
+    const brawl = weekly({ rules: { ...defaultRuleset().rules, scoreDisplay: true, damageGauge: false } });
+    expect(JSON.parse(rulesetToJson(brawl)).rules).toMatchObject({ scoreDisplay: true, damageGauge: false });
+    expect(rulesetForServer(brawl).rules).toMatchObject({ scoreDisplay: true, damageGauge: false });
+    expect(rulesetFromJson(rulesetToJson(brawl))).toEqual(brawl);
+    expect("damageGauge" in rulesetForServer(weekly()).rules).toBe(false);
+    expect(() => rulesetFromJson(`{"rules": {"damageGauge": "off"}}`)).toThrow("bad value");
     // Alternate stages too: written only when on, read back.
     expect("alternateStages" in JSON.parse(text)).toBe(false);
     const alts = weekly({ alternateStages: true });

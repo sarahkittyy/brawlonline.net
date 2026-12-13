@@ -41,6 +41,12 @@ def session_rules(g: Game) -> dict[str, Any] | None:
     return ppom.read_session(g.c, ppom.find_block(g.c))["rules"]
 
 
+def brawl_rules(g: Game) -> tuple[bool, bool]:
+    """Brawl's score display and damage gauge as the session's rules have them (SESSION Special)."""
+    sp = ppom.read_session(g.c, ppom.find_block(g.c))["special"]
+    return sp["score_display"], sp["damage_gauge"]
+
+
 def open_rules(g: Game) -> None:
     ppom.set_cfg_bits(g.c, ppom.CFG_TEST_OPEN_RULES)
     _wait(lambda: menu_open(g), 10, f"{g.name}: the rules menu open")
@@ -104,9 +110,10 @@ def test_host_edits_the_room_rules_everyone_plays_them(backend: OnlineBackend,
     room rule) does not move for the host either. When the menu closes the rules reach the other
     player (SESSION Rules from room-state), whose ready is taken back. The other player opens the
     same menu and can change nothing. Both ready: the game is played with the host's rules on both
-    machines, in sync. On a build without P+'s auto L-cancel (vBrawl, Combo Mode) that MORE RULES line is
-    Brawl's SCORE DISPLAY: the host's right there changes nothing and no auto L-cancel is sent
-    (Build::lCancelRules), and the match plays the score display off."""
+    machines, in sync. On a build without P+'s auto L-cancel (vBrawl, Combo Mode) those MORE RULES
+    lines are Brawl's SCORE DISPLAY and DAMAGE GAUGE (Build::lCancelRules): the host turns the score
+    display on and the damage gauge off, which reach everyone as the rules' scoreDisplay and
+    damageGauge (no auto L-cancel), and the match plays them."""
     a, b, code = two_in_a_room(backend, dolphin, gpu_backend, "host-edits")
     # P+'s L-Cancel.asm, as the game code reads it: "Ignore Damage Gauge Setting" (li r3,1).
     alc = a.c.read_u32(0x8005063C) == 0x38600001
@@ -130,9 +137,12 @@ def test_host_edits_the_room_rules_everyone_plays_them(backend: OnlineBackend,
     tap(a, "A")
     a.steps("wait 20")
     tap(a, *["DLEFT"] * 7)                         # time limit 8 -> 1
-    tap(a, "DDOWN", "DDOWN", "DDOWN", "DRIGHT")    # auto L-cancel on (SCORE DISPLAY: read-only)
+    tap(a, "DDOWN", "DDOWN", "DDOWN", "DRIGHT")    # auto L-cancel on (or SCORE DISPLAY on)
+    if not alc:
+        tap(a, "DDOWN", "DLEFT")                   # DAMAGE GAUGE off
     _, w2 = rules_working(a)
-    assert (w2[0], w2[3]) == (1, int(alc)), w2.hex()
+    # (input assist stays off; the damage gauge was on, applyRules)
+    assert (w2[0], w2[3], w2[4]) == (1, 1, 0), w2.hex()
     a.shot("03-host-more-rules")
     # The item switch, for the record (its layout is not mapped yet).
     tap(a, "B")
@@ -147,6 +157,7 @@ def test_host_edits_the_room_rules_everyone_plays_them(backend: OnlineBackend,
             "hazardStages": [0x1F]}
     for g in (a, b):
         _wait(lambda g=g: session_rules(g) == want, 20, f"{g.name}: the host's rules", interval=0.3)
+        assert brawl_rules(g) == ((False, True) if alc else (True, False)), (g.name, brawl_rules(g))
     _wait(lambda: not menu_open(b), 10, "B's out-of-date rules menu closed by the change")
     v = until_view(b, lambda v: not v["slots"][1]["bits"] & ppom.SLOT_READY, "B's ready taken back")
     b.steps("wait 20")
@@ -162,7 +173,7 @@ def test_host_edits_the_room_rules_everyone_plays_them(backend: OnlineBackend,
     tap(b, "A")
     b.steps("wait 20")
     more = rules_working(b)[1]                     # (the page fills its copy when it opens)
-    assert (more[0], more[3]) == (1, int(alc)), more.hex()
+    assert (more[0], more[3], more[4]) == (1, 1, 0), more.hex()
     tap(b, "DLEFT", "DDOWN", "DLEFT", "DDOWN", "DLEFT", "DDOWN", "DLEFT")
     assert rules_working(b)[1] == more, (more.hex(), rules_working(b)[1].hex())
     b.shot("06-viewer-more-rules")
@@ -183,8 +194,8 @@ def test_host_edits_the_room_rules_everyone_plays_them(backend: OnlineBackend,
         mm = B.Mem(g.c.read_mem).chain(B.GAME_GLOBAL_PTR, B.GG_MODE_MELEE)
         raw = g.c.read_mem(mm, 0x98 + 2 * 0x5C)
         flags = g.c.read_mem(mm + 0xE5, 1)[0] & 3
-        # (without P+'s code: the score display off and the damage gauge on, applyRules)
-        assert (r[4], r[8], r[0xB], r[0xC]) == ((3, 1, 1, 0) if alc else (3, 1, 0, 1)), (g.name, r.hex())
+        # (auto L-cancel on, input assist off; or the score display on, the damage gauge off)
+        assert (r[4], r[8], r[0xB], r[0xC]) == (3, 1, 1, 0), (g.name, r.hex())
         assert [raw[0x98 + 4], raw[0x98 + 0x5C + 4]] == [3, 3], (g.name, raw[0x98:0x9D].hex())
         assert not alc or flags == 1, (g.name, flags)
     rep = online_set.play_game([a, b], game)
@@ -193,6 +204,7 @@ def test_host_edits_the_room_rules_everyone_plays_them(backend: OnlineBackend,
     for g in (a, b):
         g.steps("wait 60")
         assert session_rules(g) == want, (g.name, session_rules(g))
+        assert brawl_rules(g) == ((False, True) if alc else (True, False)), (g.name, brawl_rules(g))
         g.shot("07-back-in-the-room")
 
 

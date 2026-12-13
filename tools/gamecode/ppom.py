@@ -557,7 +557,9 @@ def read_special(d: bytes) -> dict:
     rows = {k: vals[d[i] - 1] for i, (k, vals) in enumerate(SPECIAL_ROWS) if d[i] in (1, 2)}
     return {"rows": list(d[0:8]), "special": rows, "stamina_type": d[8], "bans": d[9], "dsr": bool(d[0xA]),
             "strikes": list(d[0xC:0xC + d[0xB]]),
-            "room_hp": list(struct.unpack_from(">4H", d, 0x1C)), "alternates": bool(d[0x24])}
+            "room_hp": list(struct.unpack_from(">4H", d, 0x1C)), "alternates": bool(d[0x24]),
+            # Brawl's score display and damage gauge (vBrawl, Combo Mode: +0x26 1 on, +0x27 1 OFF)
+            "score_display": bool(d[0x26]), "damage_gauge": not d[0x27]}
 
 
 def read_port_extra(d: bytes, more: bytes = b"") -> dict:

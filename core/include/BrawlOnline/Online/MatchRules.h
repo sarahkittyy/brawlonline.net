@@ -48,6 +48,11 @@ struct MatchRules
   std::vector<u8> hazard_stages;
   bool auto_l_cancel = false;  // MORE RULES' AUTO L-CANCEL
   bool input_assist = false;   // MORE RULES' INPUT ASSIST (P+'s 3-frame buffer)
+  // Brawl's MORE RULES SCORE DISPLAY and DAMAGE GAUGE, where a build has them in place of P+'s
+  // auto L-cancel and input assist (vBrawl, Combo Mode). The server sends each only when it is not
+  // Brawl's default (score display off, damage gauge on).
+  bool score_display = false;
+  bool damage_gauge = true;
   // RULES' STOCK CONTROL: each player picks their own stock count on their panel (the lock-in's
   // port values carry it); stock matches only. The server sends it only when on.
   bool stock_control = false;
@@ -104,11 +109,17 @@ std::array<u8, RULES_SIZE> SessionBytes(const std::optional<MatchRules>& rules);
 // type (all 0 without rules).
 constexpr u32 SPECIAL_RULES_SIZE = 9;
 std::array<u8, SPECIAL_RULES_SIZE> SpecialBytes(const std::optional<MatchRules>& rules);
+// Brawl's score display (1 on) and damage gauge (1 OFF), SESSION's Special +0x26 (ppom.h
+// Special.scoreDisplay, hideDamage) and the end of ROOM_RULES' request (RoomRulesRequest's). Both
+// were 0 before them (reserved bytes; a request's unused bytes are zeroed): Brawl's defaults.
+constexpr u32 BRAWL_RULES_SIZE = 2;
+std::array<u8, BRAWL_RULES_SIZE> BrawlRulesBytes(const std::optional<MatchRules>& rules);
 // The other way (the game's edited rules, ROOM_RULES): nullopt unless `valid` is 1 and every
 // value is in range, as ParseRules checks the server's. `special` (a v9 game's request): the 8
-// rows and the stamina type; without it the rules have none.
+// rows and the stamina type; without it the rules have none. `brawl`: BrawlRulesBytes' layout.
 std::optional<MatchRules> FromSessionBytes(const std::array<u8, RULES_SIZE>& b,
-                                           const std::array<u8, SPECIAL_RULES_SIZE>* special = nullptr);
+                                           const std::array<u8, SPECIAL_RULES_SIZE>* special = nullptr,
+                                           const std::array<u8, BRAWL_RULES_SIZE>* brawl = nullptr);
 
 // For logs, the harness and the client status (the server's field names).
 picojson::object ToJson(const MatchRules& rules);

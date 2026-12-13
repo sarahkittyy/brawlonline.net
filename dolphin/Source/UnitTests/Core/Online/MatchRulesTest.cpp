@@ -145,6 +145,38 @@ TEST(MatchRules, StockControl)
   EXPECT_FALSE(Parse(R"({"stockControl": 1})").rules);
 }
 
+TEST(MatchRules, BrawlScoreDisplayAndDamageGauge)
+{
+  // vBrawl's and Combo Mode's MORE RULES lines (2026-12-13): sent only when not Brawl's default.
+  const auto def = Parse(R"({"stocks": 3})");
+  ASSERT_TRUE(def.rules) << def.detail;
+  EXPECT_FALSE(def.rules->score_display);
+  EXPECT_TRUE(def.rules->damage_gauge);
+  EXPECT_EQ(BrawlRulesBytes(def.rules), (std::array<u8, BRAWL_RULES_SIZE>{0, 0}));
+  EXPECT_EQ(BrawlRulesBytes(std::nullopt), (std::array<u8, BRAWL_RULES_SIZE>{0, 0}));
+  EXPECT_EQ(ToJson(MatchRules{}).count("scoreDisplay"), 0u);
+  EXPECT_EQ(ToJson(MatchRules{}).count("damageGauge"), 0u);
+  const auto p = Parse(R"({"scoreDisplay": true, "damageGauge": false})");
+  ASSERT_TRUE(p.rules) << p.detail;
+  EXPECT_TRUE(p.rules->score_display);
+  EXPECT_FALSE(p.rules->damage_gauge);
+  const auto brawl = BrawlRulesBytes(p.rules);
+  EXPECT_EQ(brawl, (std::array<u8, BRAWL_RULES_SIZE>{1, 1}));
+  EXPECT_EQ(FromSessionBytes(SessionBytes(p.rules), nullptr, &brawl), p.rules);
+  EXPECT_EQ(ToJson(*p.rules).at("scoreDisplay").get<bool>(), true);
+  EXPECT_EQ(ToJson(*p.rules).at("damageGauge").get<bool>(), false);
+  // A game without them (zeroed bytes) plays Brawl's defaults; anything else is refused.
+  const std::array<u8, BRAWL_RULES_SIZE> zero{};
+  EXPECT_EQ(FromSessionBytes(SessionBytes(MatchRules{}), nullptr, &zero), MatchRules{});
+  for (const std::array<u8, BRAWL_RULES_SIZE> bad : {std::array<u8, BRAWL_RULES_SIZE>{2, 0},
+                                                     std::array<u8, BRAWL_RULES_SIZE>{0, 2}})
+  {
+    EXPECT_FALSE(FromSessionBytes(SessionBytes(MatchRules{}), nullptr, &bad));
+  }
+  EXPECT_FALSE(Parse(R"({"scoreDisplay": 1})").rules);
+  EXPECT_FALSE(Parse(R"({"damageGauge": "off"})").rules);
+}
+
 TEST(MatchRules, HazardStages)
 {
   // The stages whose hazards are the other way from `hazards` (Fountain of Dreams in Ranked,

@@ -407,10 +407,16 @@ choices at boot other folders' codesets). Its releases are on GitHub
   Ranked ten in its sets (strikes, counterpicks) and when the loser picks from the list. Every mode
   is 4 stocks, 8 minutes, as Project M (the user's, 2026-12-13).
 - **No auto L-cancel.** Its rules menu's MORE RULES has Brawl's SCORE DISPLAY and DAMAGE GAUGE where
-  P+'s has AUTO L-CANCEL and INPUT ASSIST (it has no P+ L-Cancel.asm), as vBrawl's. A room's menu
-  keeps both lines read-only and sends no auto L-cancel from them, the match plays the score
-  display off and the gauge on (`Build::lCancelRules`), and the launcher's ruleset editor and
-  details show neither switch for Combo or vBrawl (`game_special.ts lCancelRules`).
+  P+'s has AUTO L-CANCEL and INPUT ASSIST (it has no P+ L-Cancel.asm), as vBrawl's
+  (`Build::lCancelRules`). Those two are rules of their own (the user's, 2026-12-13): `MatchRules`
+  `scoreDisplay` (default off) and `damageGauge` (default on), each written only when not Brawl's
+  default. A room's host switches them on the menu's lines; SESSION carries them in Special's
+  +0x26 / +0x27 (`hideDamage`: 1 hides the gauge; 0 from a core without them), ROOM_RULES' request
+  at its +0x2D, and `applyRules` puts them into set rule +0xB / +0xC. No auto L-cancel or input
+  assist is played or sent there. The launcher's ruleset editor and details show Score display
+  and Damage gauge instead of Auto L-cancel and Input assist for Combo and vBrawl
+  (`game_special.ts lCancelRules`; the website's ruleset page the same). An older Dolphin or
+  EmissaryRecomp core refuses rules that use either ("Update to play with these rules.").
 - **The LEGAL button** at the bottom right of its stage select is P+'s page button with Combo's
   art: "LEGAL" with a tick on the first page, "NOT LEGAL" with a cross on the others. Anyone picks
   shares the page as on P+ (`sss_cursors.cpp`: a turn turns the other players' pages, two turns at

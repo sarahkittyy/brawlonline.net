@@ -152,7 +152,8 @@ namespace Build {
     // Whether MORE RULES' fourth and fifth lines are P+'s AUTO L-CANCEL (set rule +0xB) and INPUT
     // ASSIST (+0xC): P+'s L-Cancel.asm, the file of that same "Ignore Damage Gauge Setting"
     // (damageAlwaysShown). False on vBrawl and Combo Mode, which have no auto L-cancel: there they
-    // are Brawl's SCORE DISPLAY and DAMAGE GAUGE, which a room neither edits nor sends as rules.
+    // are Brawl's SCORE DISPLAY and DAMAGE GAUGE, rules of their own (the rules' scoreDisplay and
+    // damageGauge, SESSION's Special.scoreDisplay / hideDamage).
     bool lCancelRules();
 
     // The build's stage select tables (build.cpp, "Stage select"). Two designs of P+'s

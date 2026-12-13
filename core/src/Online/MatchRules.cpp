@@ -72,7 +72,8 @@ ParsedRules ParseRules(const picojson::object& resp)
                                           "damageRatio",   "teamAttack", "pause",
                                           "itemFrequency", "itemSwitch", "hazards",
                                           "autoLCancel",   "inputAssist", "stockControl",
-                                          "hazardStages",  "special",    "staminaType"};
+                                          "hazardStages",  "special",    "staminaType",
+                                          "scoreDisplay",  "damageGauge"};
   for (const auto& [key, value] : o)
   {
     if (std::find(std::begin(KNOWN), std::end(KNOWN), key) == std::end(KNOWN))
@@ -121,8 +122,10 @@ ParsedRules ParseRules(const picojson::object& resp)
   const auto alc = GetFlag(o, "autoLCancel", r.auto_l_cancel, &out.detail);
   const auto assist = GetFlag(o, "inputAssist", r.input_assist, &out.detail);
   const auto stock_control = GetFlag(o, "stockControl", r.stock_control, &out.detail);
+  const auto score_display = GetFlag(o, "scoreDisplay", r.score_display, &out.detail);
+  const auto damage_gauge = GetFlag(o, "damageGauge", r.damage_gauge, &out.detail);
   if (!stocks || !time || !frequency || !team_attack || !hazards || !alc || !assist ||
-      !stock_control || !stamina_type)
+      !stock_control || !stamina_type || !score_display || !damage_gauge)
   {
     return fail(INVALID_TEXT);
   }
@@ -135,6 +138,8 @@ ParsedRules ParseRules(const picojson::object& resp)
   r.auto_l_cancel = *alc;
   r.input_assist = *assist;
   r.stock_control = *stock_control;
+  r.score_display = *score_display;
+  r.damage_gauge = *damage_gauge;
 
   if (const auto d = o.find("damageRatio"); d != o.end())
   {
@@ -245,6 +250,16 @@ std::array<u8, SPECIAL_RULES_SIZE> SpecialBytes(const std::optional<MatchRules>&
   return b;
 }
 
+std::array<u8, BRAWL_RULES_SIZE> BrawlRulesBytes(const std::optional<MatchRules>& rules)
+{
+  std::array<u8, BRAWL_RULES_SIZE> b{};
+  if (!rules)
+    return b;
+  b[0] = rules->score_display ? 1 : 0;
+  b[1] = rules->damage_gauge ? 0 : 1;
+  return b;
+}
+
 std::array<u8, RULES_SIZE> SessionBytes(const std::optional<MatchRules>& rules)
 {
   std::array<u8, RULES_SIZE> b{};
@@ -271,7 +286,8 @@ std::array<u8, RULES_SIZE> SessionBytes(const std::optional<MatchRules>& rules)
 }
 
 std::optional<MatchRules> FromSessionBytes(const std::array<u8, RULES_SIZE>& b,
-                                           const std::array<u8, SPECIAL_RULES_SIZE>* special)
+                                           const std::array<u8, SPECIAL_RULES_SIZE>* special,
+                                           const std::array<u8, BRAWL_RULES_SIZE>* brawl)
 {
   if (b[RU_VALID] != 1 || b[RU_STYLE] > MatchRules::STYLE_COIN || b[RU_STOCKS] < 1 ||
       b[RU_STOCKS] > 99 || b[RU_TIME] > 99 ||
@@ -323,6 +339,13 @@ std::optional<MatchRules> FromSessionBytes(const std::array<u8, RULES_SIZE>& b,
       return std::nullopt;
     r.stamina_type = r.special[0] == 2 ? type : 1;
   }
+  if (brawl)
+  {
+    if ((*brawl)[0] > 1 || (*brawl)[1] > 1)
+      return std::nullopt;
+    r.score_display = (*brawl)[0] != 0;
+    r.damage_gauge = (*brawl)[1] == 0;
+  }
   return r;
 }
 
@@ -348,6 +371,10 @@ picojson::object ToJson(const MatchRules& r)
   // Only when on, as the server writes it (an older server refuses a key it does not know).
   if (r.stock_control)
     o["stockControl"] = picojson::value(true);
+  if (r.score_display)
+    o["scoreDisplay"] = picojson::value(true);
+  if (!r.damage_gauge)
+    o["damageGauge"] = picojson::value(false);
   picojson::object special;
   for (size_t i = 0; i < r.special.size(); ++i)
   {

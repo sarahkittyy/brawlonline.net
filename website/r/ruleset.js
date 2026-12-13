@@ -70,7 +70,11 @@
     return `${onOff(rules.hazards)} (${rules.hazards ? "off" : "on"}: ${own.map(stageName).join(", ")})`;
   }
 
-  function rulesRows(rules) {
+  // Games whose MORE RULES have Brawl's SCORE DISPLAY and DAMAGE GAUGE in place of P+'s auto L-cancel and input
+  // assist (launcher/src/common/game_special.ts lCancelRules).
+  const BRAWL_MORE_RULES = ["vbrawl-v4", "combo-1.2.1"];
+
+  function rulesRows(rules, game) {
     const style = { stock: "Stock", time: "Time", coin: "Coin" }[rules.style] || rules.style;
     const time = rules.timeMinutes === 0 ? "No limit" : `${rules.timeMinutes} min`;
     const rows = [["Style", style]];
@@ -87,9 +91,12 @@
       ["Team attack", onOff(rules.teamAttack)],
       ["Pause", rules.pause === "hold" ? "Hold START" : "On"],
       ["Stage hazards", hazardsText(rules)],
-      ["Auto L-cancel", onOff(rules.autoLCancel)],
-      ["Input assist", onOff(rules.inputAssist)],
     );
+    if (BRAWL_MORE_RULES.includes(game)) {
+      rows.push(["Score display", onOff(rules.scoreDisplay)], ["Damage gauge", onOff(rules.damageGauge !== false)]);
+    } else {
+      rows.push(["Auto L-cancel", onOff(rules.autoLCancel)], ["Input assist", onOff(rules.inputAssist)]);
+    }
     return rows;
   }
 
@@ -226,7 +233,7 @@
 
     const grid = el("div", "grid");
     grid.appendChild(table(null, formatRows(r)));
-    grid.appendChild(table("Rules", rulesRows(r.rules)));
+    grid.appendChild(table("Rules", rulesRows(r.rules, r.game)));
     const special = specialRows(r.rules);
     if (special.length > 0) grid.appendChild(table("Special", special));
     grid.appendChild(itemsGroup(r.rules));

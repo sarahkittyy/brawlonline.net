@@ -68,9 +68,11 @@ namespace PPOM {
                   sizeof(RosterMore) == 0x88 && __builtin_offsetof(Session, more) == 0x420, "port extra");
     static_assert(sizeof(Special) == 0x40 && __builtin_offsetof(Special, bans) == 9 &&
                   __builtin_offsetof(Special, strikes) == 0x0C && __builtin_offsetof(Special, roomHp) == 0x1C &&
-                  __builtin_offsetof(Special, alternates) == 0x24 && __builtin_offsetof(Special, aslHigh) == 0x25, "special");
+                  __builtin_offsetof(Special, alternates) == 0x24 && __builtin_offsetof(Special, aslHigh) == 0x25 &&
+                  __builtin_offsetof(Special, scoreDisplay) == 0x26 && __builtin_offsetof(Special, hideDamage) == 0x27, "special");
     static_assert(__builtin_offsetof(Session, special) == 0x2C0 && __builtin_offsetof(Session, extra) == 0x300, "session special");
-    static_assert(sizeof(RoomFormatRequest) == 0x18 && __builtin_offsetof(RoomRulesRequest, special) == 0x24, "room format");
+    static_assert(sizeof(RoomFormatRequest) == 0x18 && __builtin_offsetof(RoomRulesRequest, special) == 0x24 &&
+                  __builtin_offsetof(RoomRulesRequest, scoreDisplay) == 0x2D, "room format");
     static_assert(__builtin_offsetof(Local, lockPad) == 0x35, "lock pad");
     static_assert(sizeof(SessionPlayer) == 0x80, "session player");
     static_assert(sizeof(Session) == 0x640, "session");

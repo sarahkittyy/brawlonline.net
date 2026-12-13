@@ -27,9 +27,9 @@ const BRAWL_SPECIAL = new Set(["vbrawl-v4", "combo-1.2.1"]);
 
 /**
  * Whether a game has P+'s auto L-cancel and input assist (P+'s L-Cancel.asm, which turns the rules menu's SCORE
- * DISPLAY and DAMAGE GAUGE lines into them). vBrawl and Combo Mode have neither: their lines are Brawl's, the game
- * code takes no rule from them and plays the score display off (Build::lCancelRules), so a ruleset of theirs shows
- * neither switch.
+ * DISPLAY and DAMAGE GAUGE lines into them). vBrawl and Combo Mode have neither: their lines are Brawl's, rules of
+ * their own (the rules' scoreDisplay and damageGauge; Build::lCancelRules), so a ruleset of theirs shows those two
+ * switches instead.
  */
 export function lCancelRules(game: GameRef): boolean {
   return !NO_L_CANCEL.has(tableOf(game));

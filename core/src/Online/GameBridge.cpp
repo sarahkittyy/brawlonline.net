@@ -248,13 +248,16 @@ constexpr u32 S_SPECIAL = 0x2C0, SPX_ROWS = 0, SPX_BANS = 0x09, SPX_DSR = 0x0A,
 // v15 (Special's first reserved byte): SESSION asl's buttons above its byte (ppom.h
 // Special.aslHigh; Gprb::Session::AslWord). Not by the byte: SESSION has no room there.
 constexpr u32 SPX_ASL_HIGH = 0x25, S_ASL_HIGH = S_SPECIAL + SPX_ASL_HIGH;
+// Special's next reserved bytes (0 from a core without them): Brawl's score display and damage
+// gauge (MatchRules BrawlRulesBytes; ppom.h Special.scoreDisplay, hideDamage).
+constexpr u32 SPX_BRAWL_RULES = 0x26;
 // v9: ppom.h PortExtra per in-game port (Gprb::Session::PortExtra's first PX_V9 bytes).
 constexpr u32 S_EXTRA = 0x300;
 // v13: ppom.h RosterMore per in-game port (the rest of Gprb::Session::PortExtra).
 constexpr u32 S_MORE = 0x420;
 static_assert(SPX_ROWS + SPECIAL_RULES_SIZE <= SPX_BANS && SPX_STRIKES + SPX_MAX_STRIKES == SPX_ROOM_HP &&
               SPX_ROOM_HP + 8 <= SPX_ALTERNATES && SPX_ALTERNATES < SPX_ASL_HIGH &&
-              SPX_ASL_HIGH < SPECIAL_SIZE);
+              SPX_ASL_HIGH < SPX_BRAWL_RULES && SPX_BRAWL_RULES + BRAWL_RULES_SIZE <= SPECIAL_SIZE);
 static_assert(S_SPECIAL == SESSION_SIZE_V7 && S_SPECIAL + SPECIAL_SIZE == S_EXTRA &&
               S_EXTRA + 4 * PX_V9 == SESSION_SIZE_V9 && S_MORE == SESSION_SIZE_V9 &&
               S_MORE + 4 * PX_MORE == SESSION_SIZE);
@@ -1279,7 +1282,12 @@ Response RoomResponse(const Core::CPUThreadGuard& guard, u32 payload, u16 versio
     std::array<u8, SPECIAL_RULES_SIZE> sp{};
     for (u32 i = 0; i < SPECIAL_RULES_SIZE; ++i)
       sp[i] = R8(guard, payload + RR_RULES + RULES_SIZE + i);
-    r.rules = FromSessionBytes(b, version >= 9 ? &sp : nullptr);
+    // Then Brawl's score display and damage gauge (BrawlRulesBytes' layout; 0 from a plugin
+    // without them, which zeroed the request's unused bytes: Brawl's defaults).
+    std::array<u8, BRAWL_RULES_SIZE> brawl{};
+    for (u32 i = 0; i < BRAWL_RULES_SIZE; ++i)
+      brawl[i] = R8(guard, payload + RR_RULES + RULES_SIZE + SPECIAL_RULES_SIZE + i);
+    r.rules = FromSessionBytes(b, version >= 9 ? &sp : nullptr, version >= 9 ? &brawl : nullptr);
     ok = r.rules.has_value();
     break;
   }
@@ -2291,6 +2299,8 @@ std::vector<u8> PlaybackSession(const std::vector<u8>& rec, u16 version)
       out[S_SPECIAL + SPX_ROWS + k] = rec[S_SPECIAL + SPX_ROWS + k] <= 2 ? rec[S_SPECIAL + SPX_ROWS + k] : 0;
     const u8 type = rec[S_SPECIAL + SPX_ROWS + 8];
     out[S_SPECIAL + SPX_ROWS + 8] = type >= 1 && type <= STAMINA_TYPES ? type : 1;
+    for (u32 k = 0; k < BRAWL_RULES_SIZE; ++k)
+      out[S_SPECIAL + SPX_BRAWL_RULES + k] = rec[S_SPECIAL + SPX_BRAWL_RULES + k] == 1 ? 1 : 0;
     for (int i = 0; i < SESSION_PLAYERS; ++i)
     {
       if (!out[S_PLAYERS + i * SP_SIZE + SP_PRESENT])
@@ -2917,6 +2927,8 @@ void SyncSession(const Core::CPUThreadGuard& guard, const Located& loc)
   {
     const auto special = SpecialBytes(rules);
     std::copy(special.begin(), special.end(), session.begin() + S_SPECIAL + SPX_ROWS);
+    const auto brawl = BrawlRulesBytes(rules);
+    std::copy(brawl.begin(), brawl.end(), session.begin() + S_SPECIAL + SPX_BRAWL_RULES);
     if (in_room && !party_session)
       PutRoomSpecial(session, room, lobby);
   }

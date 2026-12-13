@@ -58,6 +58,13 @@ export type MatchRules = {
   autoLCancel: boolean;
   inputAssist: boolean;
   /**
+   * Brawl's SCORE DISPLAY and DAMAGE GAUGE, where a game has them in place of auto L-cancel and input assist (vBrawl,
+   * Combo Mode: game_special.ts lCancelRules). The server writes each only when not Brawl's default (score display
+   * off, damage gauge on), so older rulesets (and their hashes) stay the same.
+   */
+  scoreDisplay?: boolean;
+  damageGauge?: boolean;
+  /**
    * P+'s STOCK CONTROL: each player picks their own stock count on their panel's STOCKS box (none picked: `stocks`).
    * Stock matches only. The server writes it only when on, so older rulesets (and their hashes) stay the same.
    */
@@ -183,6 +190,8 @@ export function defaultMatchRules(): MatchRules {
     hazardStages: [],
     autoLCancel: false,
     inputAssist: false,
+    scoreDisplay: false,
+    damageGauge: true,
     stockControl: false,
     special: {},
     staminaType: 1,
@@ -535,7 +544,7 @@ export function rulesetFromJson(text: string): Ruleset {
  * know) still takes every ruleset that does not use them.
  */
 export function rulesetForServer(r: Ruleset): Ruleset {
-  const { special, staminaType, ...rules } = r.rules;
+  const { special, staminaType, scoreDisplay, damageGauge, ...rules } = r.rules;
   const on = specialOn(special);
   // (`game` only when set, as the server writes it: P+'s rulesets and their hashes stay the same)
   const { game, ...rest } = r;
@@ -546,6 +555,9 @@ export function rulesetForServer(r: Ruleset): Ruleset {
       ...rules,
       ...(Object.keys(on).length ? { special: on } : {}),
       ...(staminaType !== undefined && staminaType !== 1 ? { staminaType } : {}),
+      // (Brawl's score display and damage gauge, the same: only when not Brawl's default)
+      ...(scoreDisplay ? { scoreDisplay } : {}),
+      ...(damageGauge === false ? { damageGauge } : {}),
     },
   };
 }
@@ -598,9 +610,15 @@ function checkTypes(r: Ruleset): string | null {
     return "a rule";
   }
   if (
-    ![m.teamAttack, m.hazards, m.autoLCancel, m.inputAssist, m.stockControl ?? false].every(
-      (b) => typeof b === "boolean",
-    )
+    ![
+      m.teamAttack,
+      m.hazards,
+      m.autoLCancel,
+      m.inputAssist,
+      m.stockControl ?? false,
+      m.scoreDisplay ?? false,
+      m.damageGauge ?? true,
+    ].every((b) => typeof b === "boolean")
   ) {
     return "a rule";
   }

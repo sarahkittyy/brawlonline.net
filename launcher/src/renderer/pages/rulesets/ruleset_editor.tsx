@@ -251,6 +251,22 @@ export const RulesetEditor = ({ value, onChange }: { value: Ruleset; onChange: (
             </Row>
           </>
         )}
+        {!lCancelRules(r.game) && (
+          <>
+            <Row label={Messages.scoreDisplay()}>
+              <Switch
+                checked={r.rules.scoreDisplay ?? false}
+                onChange={(e) => setRules({ scoreDisplay: e.target.checked })}
+              />
+            </Row>
+            <Row label={Messages.damageGauge()}>
+              <Switch
+                checked={r.rules.damageGauge ?? true}
+                onChange={(e) => setRules({ damageGauge: e.target.checked })}
+              />
+            </Row>
+          </>
+        )}
       </Section>
 
       <section className={styles.section}>

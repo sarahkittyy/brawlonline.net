@@ -792,7 +792,11 @@ namespace PPOM {
         // (1-5), SpecialRules' first bytes.
         u8 special[8];
         u8 staminaType;
-    };                    // 0x2D
+        // Brawl's score display and damage gauge (Special.scoreDisplay, hideDamage; 0 from a
+        // plugin without them, as post zeroes the rest of the request).
+        u8 scoreDisplay;  // +0x2D
+        u8 hideDamage;
+    };                    // 0x2F
 
     // CMD_ROOM payload for ROOM_FORMAT (v9): the MATCH SETUP page (the room's ruleset's stage
     // choice, bans, DSR, alternate stages and strike pattern).
@@ -832,7 +836,12 @@ namespace PPOM {
         // Session.asl's buttons above its byte (ASL_HIGH; aslWord), v15 (this was reserved; a core
         // without it leaves 0). Here, not by the byte: SESSION had no room left there.
         u8 aslHigh;
-        u8 _reserved[0x1A];
+        // Brawl's MORE RULES SCORE DISPLAY (1 on) and DAMAGE GAUGE (1 OFF) from the rules, where
+        // the build has them in place of P+'s auto L-cancel and input assist (vBrawl, Combo Mode;
+        // Build::lCancelRules). Still v15: these were reserved, 0 from a core without them.
+        u8 scoreDisplay;  // +0x26
+        u8 hideDamage;    // +0x27
+        u8 _reserved[0x18];
     };                    // 0x40
 
     struct Session {

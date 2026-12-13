@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { gameSpecialHelp, gameSpecialRow, gameSpecialValue, lCancelRules, pplusSpecial } from "./game_special";
 
 describe("each game's auto L-cancel and input assist", () => {
-  it("are P+'s on Project+ and its mods with P+'s L-cancel code, none on vBrawl and Combo Mode", () => {
+  it("are P+'s on Project+ and its mods with P+'s L-cancel code; Brawl's score display and damage gauge on vBrawl and Combo Mode", () => {
     for (const game of [undefined, "", "pplus", "pex-1.8", "cobalt-1.35", "rex-0.5", "rplus"]) {
       expect(lCancelRules(game)).toBe(true);
     }

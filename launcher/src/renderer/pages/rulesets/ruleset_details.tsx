@@ -68,6 +68,11 @@ function ruleRows(r: Ruleset): [string, string][] {
   }
   if (lCancelRules(r.game)) {
     rows.push([Messages.autoLCancel(), onOff(m.autoLCancel)], [Messages.inputAssist(), onOff(m.inputAssist)]);
+  } else {
+    rows.push(
+      [Messages.scoreDisplay(), onOff(m.scoreDisplay ?? false)],
+      [Messages.damageGauge(), onOff(m.damageGauge ?? true)],
+    );
   }
   return rows;
 }
