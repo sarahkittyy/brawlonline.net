@@ -148,6 +148,12 @@ export type GamesOptions = {
   /** A copy of the game the player added themselves, file for file (its card's root and its launcher the
    * catalog's), that is still on this computer: used as the game where it is. */
   ownCopy?: (game: CatalogGame) => Promise<{ launcherPath: string | null; sdPath: string } | null>;
+  /**
+   * The cards of the player's own copies of the game they added (Other Games), which its download copies the pieces
+   * they have from instead of fetching them (bug #670: a REX of theirs, 7 chunks from the catalog's, and the launcher's
+   * REX downloaded whole, 6.4 GB). Only read.
+   */
+  playerCards?: (game: CatalogGame) => Promise<string[]>;
   now?: () => number;
 };
 
@@ -664,18 +670,19 @@ export class Games {
         return index;
       };
       // The cards here a list's pieces are copied from: the release before (the player's own copy, if it was
-      // theirs), and the game's older releases kept for replays.
-      const local = list
-        ? await this.localCards(id, [sdPath, ...(record?.own?.sdPath ? [record.own.sdPath] : [])])
-        : [];
+      // theirs), the player's own copies they added, and the game's older releases kept for replays. Our store's
+      // chunks come from the same cards, at the same place on them (the card being made is not one of them).
+      const theirs = (await this.options.playerCards?.(game).catch(() => [])) ?? [];
+      const ownCards = [...(record?.own?.sdPath ? [record.own.sdPath] : []), ...theirs];
+      const local = await this.localCards(id, list ? [sdPath, ...ownCards] : ownCards);
+      const chunkLocal = list ? [] : local.filter((c) => path.resolve(c) !== path.resolve(sdPath));
       if (!list) {
         // An older release that was the player's own copy: its card is where this one starts from (copied in;
         // their files are left as they are).
         await this.seedFromOwn(game, record, sdPath);
       }
-      // A card here already (an older release, or a download that stopped): our store first, which fetches only the
-      // chunks that differ, where a makers'
-      // download is the whole card again. Else its makers' downloads first, our store last. A failure goes on to
+      // A card here already (an older release, or a download that stopped) or cards to copy from: our store first,
+      // which fetches only the chunks that differ, where a makers' download is the whole card again. Else its makers' downloads first, our store last. A failure goes on to
       // the next one; only the last one's reaches the player.
       const store: Route[] =
         (!game.launcher || game.launcher.url) && (game.card.parts.length > 0 || (list && game.card.packs?.length))
@@ -711,6 +718,7 @@ export class Games {
               ? await this.fromStore(game, await getIndex(), game.card.parts, {
                   launcherPath,
                   sdPath,
+                  local: chunkLocal,
                   fetchRange,
                   signal,
                 })
@@ -718,6 +726,7 @@ export class Games {
               ? await this.fromStore(game, plainCardIndex(await getIndex()), [route.source], {
                   launcherPath,
                   sdPath,
+                  local: chunkLocal,
                   fetchRange,
                   signal,
                 })
@@ -936,9 +945,15 @@ export class Games {
     game: CatalogGame,
     index: PackIndex,
     parts: readonly StoreFile[],
-    opts: { launcherPath: string | null; sdPath: string; fetchRange: RangeFetch; signal: AbortSignal },
+    opts: {
+      launcherPath: string | null;
+      sdPath: string;
+      local?: readonly string[];
+      fetchRange: RangeFetch;
+      signal: AbortSignal;
+    },
   ): Promise<number> {
-    const { launcherPath, sdPath, fetchRange, signal } = opts;
+    const { launcherPath, sdPath, local, fetchRange, signal } = opts;
     // Room for the card before its first byte: its whole size for a first install, nothing more for an update.
     const have = await stat(sdPath).then(
       (s) => s.size,
@@ -962,7 +977,11 @@ export class Games {
       fetchRange,
       signal,
       onProgress: (p) => this.setJob(game.id, p),
+      local,
     });
+    if (result.copiedChunks > 0) {
+      this.log(`${game.name} ${game.release}: ${result.copiedChunks} chunks copied from the cards here`);
+    }
     return fetched + result.fetchedBytes;
   }
 

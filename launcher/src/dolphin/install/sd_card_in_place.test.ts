@@ -4,7 +4,7 @@ import { makeEmptyFat32Image, pattern } from "@brawl_assets/testing/fat_image";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SdCardInUseError, sha256 } from "./sd_card";
 import {
@@ -14,6 +14,7 @@ import {
   prepareCardInPlace,
   readInPlaceState,
   recordCardInPlace,
+  waitForCard,
 } from "./sd_card_in_place";
 
 const PLUGIN = "/Cobalt/pf/plugins/PPOnline.rel";
@@ -188,5 +189,48 @@ describe("cardOnlineFiles", () => {
     const again = await cardOnlineFiles(card, "b", make);
     expect(made).toBe(2);
     expect(again).toEqual(files);
+  });
+});
+
+describe("a card another program holds without sharing it (bug report #670)", () => {
+  let tmp: string;
+  beforeEach(async () => {
+    tmp = await fs.promises.mkdtemp(path.join(os.tmpdir(), "card-busy-"));
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await fs.promises.rm(tmp, { recursive: true, force: true });
+  });
+
+  const busy = () => Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+
+  it("is waited for until it can be opened", async () => {
+    const image = path.join(tmp, "sd.raw");
+    await fs.promises.writeFile(image, "card");
+    const realOpen = fs.promises.open.bind(fs.promises);
+    let refused = 0;
+    vi.spyOn(fs.promises, "open").mockImplementation(async (...args: Parameters<typeof fs.promises.open>) => {
+      if (refused < 3) {
+        refused++;
+        throw busy();
+      }
+      return realOpen(...args);
+    });
+    const said: string[] = [];
+    await waitForCard(image, { retryMs: 1, log: (m) => said.push(m) });
+    expect(refused).toBe(3);
+    expect(said).toHaveLength(2);
+  });
+
+  it("throws the error once the wait is over, and at once for another error", async () => {
+    const image = path.join(tmp, "sd.raw");
+    await fs.promises.writeFile(image, "card");
+    const spy = vi.spyOn(fs.promises, "open").mockRejectedValue(busy());
+    await expect(waitForCard(image, { waitMs: 20, retryMs: 5 })).rejects.toMatchObject({ code: "EBUSY" });
+    expect(spy.mock.calls.length).toBeGreaterThan(1);
+    spy.mockRestore();
+    await expect(waitForCard(path.join(tmp, "none.raw"), { waitMs: 10_000 })).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 });

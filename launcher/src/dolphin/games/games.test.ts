@@ -190,6 +190,40 @@ describe("a card from a pack", () => {
     expect(() => parseIndex(zlib.deflateSync(Buffer.from("not an index at all, but long enough")))).toThrow();
   });
 
+  it("copies the chunks another card has right at the same place, and fetches the rest", async () => {
+    const card = makeCard(64, 10, 500);
+    const pack = makePack(card);
+    const { fetchRange, asked } = fakeStore({ pack: pack.parts[0] });
+    const other = Buffer.from(card);
+    other.fill("other bytes ", 13 * CHUNK_BYTES, 14 * CHUNK_BYTES);
+    const otherPath = path.join(dir, "other.raw");
+    // Cut short: the last chunks are not on it.
+    await writeFile(otherPath, other.subarray(0, 60 * CHUNK_BYTES));
+    const file = path.join(dir, "sd.raw");
+    const result = await assembleCard({
+      file,
+      index: parseIndex(pack.index),
+      parts: [{ url: "pack", bytes: pack.parts[0].length }],
+      fetchRange,
+      local: [path.join(dir, "missing.raw"), otherPath, file],
+    });
+    expect((await readFile(file)).equals(card)).toBe(true);
+    expect(result.copiedChunks).toBeGreaterThan(30);
+    // Only chunk 13 and the ones past the other card's end (60..64, the short one too) are fetched.
+    const fetchedAlone = await (async () => {
+      const again = fakeStore({ pack: pack.parts[0] });
+      await assembleCard({
+        file: path.join(dir, "alone.raw"),
+        index: parseIndex(pack.index),
+        parts: [{ url: "pack", bytes: pack.parts[0].length }],
+        fetchRange: again.fetchRange,
+      });
+      return again.asked.pack;
+    })();
+    expect(asked.pack).toBeLessThan(fetchedAlone / 4);
+    expect(result.keptChunks + result.writtenChunks).toBe(65);
+  });
+
   it("asks for chunks next to each other in one request", () => {
     const index = parseIndex(makePack(makeCard(16, 6)).index);
     const all = Array.from({ length: 16 }, (_, i) => i).filter((i) => index.lengths[i] !== 0);
@@ -460,7 +494,13 @@ describe("the games on this computer", () => {
   });
 
   /** A store with one game, and a Games over it; `save`: the game's save, its files by name. */
-  function setUp(card: Buffer, release: string, save?: Record<string, Buffer>, cardOnly = false) {
+  function setUp(
+    card: Buffer,
+    release: string,
+    save?: Record<string, Buffer>,
+    cardOnly = false,
+    playerCards?: () => Promise<string[]>,
+  ) {
     const launcher = Buffer.from(`launcher of ${release}`);
     const pack = makePack(card);
     const base = "https://store.test/";
@@ -526,9 +566,35 @@ describe("the games on this computer", () => {
       onInstalled: (list) => {
         installedSeen.push(list);
       },
+      ...(playerCards ? { playerCards } : {}),
     });
     return { games, store, state, launcher };
   }
+
+  it("copies what the player's own copy of the game has instead of downloading it (bug #670)", async () => {
+    const card = makeCard(64, 9);
+    // Theirs, played offline in their own Dolphin: two chunks the game wrote.
+    const theirs = Buffer.from(card);
+    theirs.fill("their save ", 5 * CHUNK_BYTES, 6 * CHUNK_BYTES);
+    theirs.fill("their replay ", 33 * CHUNK_BYTES, 34 * CHUNK_BYTES);
+    const theirPath = path.join(dir, "their REX", "sd.raw");
+    await mkdir(path.dirname(theirPath), { recursive: true });
+    await writeFile(theirPath, theirs);
+    const without = setUp(card, "1");
+    await without.games.install("rex");
+    const whole = without.store.asked["https://store.test/rex/card.pack.000"];
+    await rm(path.join(dir, "games"), { recursive: true, force: true });
+
+    const one = setUp(card, "1", undefined, false, async () => [theirPath, path.join(dir, "gone", "sd.raw")]);
+    await one.games.install("rex");
+    const [installed] = await one.games.installed();
+    expect((await readFile(installed.sdPath)).equals(card)).toBe(true);
+    // Two chunks of repeating text fetched, not the card.
+    expect(one.store.asked["https://store.test/rex/card.pack.000"]).toBeLessThan(2000);
+    expect(whole).toBeGreaterThan(10 * CHUNK_BYTES);
+    // Their card is only read.
+    expect((await readFile(theirPath)).equals(theirs)).toBe(true);
+  });
 
   it("installs a game, lists it, updates it for what changed, and deletes it", async () => {
     const v1 = makeCard(32, 7);

@@ -3888,6 +3888,11 @@ export class DolphinManager {
       if (err instanceof SdCardInUseError) {
         throw new Error("The game's SD card needs an update. Close the other Dolphin window, then try again.");
       }
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      if (code === "EBUSY" || code === "EPERM") {
+        // Windows: another program still has the card open after prepareCardInPlace waited for it (bug report #670)
+        throw new Error("Another Dolphin is using the game files. Close it, then try again.");
+      }
       throw new Error(
         `Could not install the online game plugin on ${card.build.name}'s SD card: ${
           err instanceof Error ? err.message : String(err)

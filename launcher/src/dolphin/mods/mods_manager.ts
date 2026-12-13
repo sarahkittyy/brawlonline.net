@@ -607,6 +607,26 @@ export class ModsManager {
     return null;
   }
 
+  /**
+   * The cards of the player's own games that are the catalog game `game` (its launcher file, or its card as the
+   * catalog has it, as last checked), whatever was written to them since: a download of that game copies what they
+   * have (games.ts playerCards). Only cards still where they were picked.
+   */
+  async playerCardsOf(game: { cardRoot?: string; launcherSha256: string | null }): Promise<string[]> {
+    const cards: string[] = [];
+    for (const b of this.builds()) {
+      if (b.builtIn || b.catalogId || !b.sdPath) {
+        continue;
+      }
+      const sameLauncher = !!game.launcherSha256 && b.parts?.launcher === game.launcherSha256;
+      const sameCard = !!game.cardRoot && b.parts?.sdCard === game.cardRoot;
+      if ((sameLauncher || sameCard) && (await isFile(b.sdPath)) && !cards.includes(b.sdPath)) {
+        cards.push(b.sdPath);
+      }
+    }
+    return cards;
+  }
+
   /** The catalog game the running room plays, if it is one. */
   runningCatalogId(): string | null {
     return (this.running && this.builds().find((b) => b.id === this.runningBuildId)?.catalogId) || null;

@@ -59,6 +59,9 @@ export default function setupGamesIpc({
           void ipc_gamesState.main!.trigger(state).catch(log.error);
         },
         onInstalled: (list, removed) => mods.setCatalogGames(list, removed),
+        // The player's own copies of a game are where its download copies from (bug #670), never the game itself.
+        playerCards: (game) =>
+          mods.playerCardsOf({ cardRoot: game.card.root, launcherSha256: game.launcher?.sha256 ?? null }),
       });
     }
     return store;

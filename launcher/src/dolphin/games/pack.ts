@@ -10,7 +10,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { createHash } from "crypto";
-import { open } from "fs/promises";
+import { type FileHandle, open } from "fs/promises";
+import path from "path";
 import zlib from "zlib";
 
 export const CHUNK_BYTES = 64 * 1024;
@@ -175,8 +176,14 @@ export async function assembleCard(options: {
   fetchRange: RangeFetch;
   signal?: AbortSignal;
   onProgress?: (progress: PackProgress) => void;
-}): Promise<{ fetchedBytes: number; keptChunks: number; writtenChunks: number }> {
+  /**
+   * Other cards on this computer (the player's own copy of the game): a chunk one of them has right at the same
+   * place is copied from it, not fetched. One that can't be read is passed over.
+   */
+  local?: readonly string[];
+}): Promise<{ fetchedBytes: number; keptChunks: number; writtenChunks: number; copiedChunks: number }> {
   const { file, index, parts, fetchRange, signal, onProgress } = options;
+  const local = (options.local ?? []).filter((c) => path.resolve(c) !== path.resolve(file));
   const packBytes = parts.reduce((n, p) => n + p.bytes, 0);
   const handle = await open(file, "a+").then(async (created) => {
     await created.close();
@@ -187,8 +194,9 @@ export async function assembleCard(options: {
     if (before !== index.cardBytes) {
       await handle.truncate(index.cardBytes);
     }
-    // What the file holds now, chunk by chunk.
-    const wanted: number[] = [];
+    // What the file holds now, chunk by chunk. With other cards to copy from, each counts once more in the check.
+    const checkTotal = index.cardBytes * (1 + local.length);
+    let wanted: number[] = [];
     const zeros: number[] = [];
     let kept = 0;
     const buffer = Buffer.alloc(64 * CHUNK_BYTES);
@@ -215,11 +223,26 @@ export async function assembleCard(options: {
       onProgress?.({
         phase: "check",
         done: Math.min(index.cardBytes, (i + count) * CHUNK_BYTES),
-        total: index.cardBytes,
+        total: checkTotal,
       });
     }
     for (const i of zeros) {
       await handle.write(Buffer.alloc(chunkSize(index, i)), 0, chunkSize(index, i), i * CHUNK_BYTES);
+    }
+    let copied = 0;
+    for (const [n, card] of local.entries()) {
+      if (wanted.length === 0) {
+        break;
+      }
+      const result = await copyChunks(card, handle, index, wanted, signal, (fraction) =>
+        onProgress?.({
+          phase: "check",
+          done: Math.round(index.cardBytes * (1 + n + fraction)),
+          total: checkTotal,
+        }),
+      );
+      copied += result.copied;
+      wanted = result.left;
     }
     const runs = planRuns(index, wanted);
     const total = runs.reduce((n, r) => n + (r.last - r.first + 1), 0);
@@ -255,10 +278,75 @@ export async function assembleCard(options: {
     };
     await Promise.all(Array.from({ length: Math.min(PARALLEL, runs.length) }, worker));
     await handle.sync();
-    return { fetchedBytes: total, keptChunks: kept, writtenChunks: wanted.length + zeros.length };
+    return {
+      fetchedBytes: total,
+      keptChunks: kept,
+      writtenChunks: wanted.length + zeros.length + copied,
+      copiedChunks: copied,
+    };
   } finally {
     await handle.close();
   }
+}
+
+/**
+ * The `wanted` chunks `card` has right at the same place, written into `target`: read a run of neighbours at a time.
+ * Resolves with how many it copied and the chunks still wanted. A card that can't be opened or read (gone, or open
+ * in a program that does not share it) copies none.
+ */
+async function copyChunks(
+  card: string,
+  target: FileHandle,
+  index: PackIndex,
+  wanted: readonly number[],
+  signal: AbortSignal | undefined,
+  onFraction: (fraction: number) => void,
+): Promise<{ copied: number; left: number[] }> {
+  let source: FileHandle;
+  try {
+    source = await open(card, "r");
+  } catch {
+    return { copied: 0, left: [...wanted] };
+  }
+  const left: number[] = [];
+  let copied = 0;
+  const buffer = Buffer.alloc(64 * CHUNK_BYTES);
+  try {
+    for (let w = 0; w < wanted.length; ) {
+      signal?.throwIfAborted();
+      // Neighbouring chunks, up to 64, in one read.
+      let end = w + 1;
+      while (end < wanted.length && end - w < 64 && wanted[end] === wanted[end - 1] + 1) {
+        end++;
+      }
+      const first = wanted[w];
+      const last = wanted[end - 1];
+      const want = (last - first) * CHUNK_BYTES + chunkSize(index, last);
+      let bytesRead = 0;
+      try {
+        ({ bytesRead } = await source.read(buffer, 0, want, first * CHUNK_BYTES));
+      } catch {
+        left.push(...wanted.slice(w));
+        break;
+      }
+      for (let k = w; k < end; k++) {
+        const at = (wanted[k] - first) * CHUNK_BYTES;
+        const size = chunkSize(index, wanted[k]);
+        const chunk = buffer.subarray(at, at + size);
+        if (at + size <= bytesRead && chunkHash(chunk).equals(hashAt(index, wanted[k]))) {
+          await target.write(chunk, 0, size, wanted[k] * CHUNK_BYTES);
+          copied++;
+        } else {
+          left.push(wanted[k]);
+        }
+      }
+      w = end;
+      onFraction(w / wanted.length);
+    }
+  } finally {
+    await source.close();
+  }
+  return { copied, left };
 }
 
 /**

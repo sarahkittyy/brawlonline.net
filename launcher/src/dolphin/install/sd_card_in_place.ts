@@ -45,6 +45,44 @@ export type InPlaceOptions = {
   prune?: { lowFreeBytes: number; targetFreeBytes: number } | false;
 };
 
+/** How long a card another program holds without sharing it (Windows) is waited for, and how often it is tried. */
+export const CARD_BUSY_WAIT_MS = 30_000;
+const CARD_BUSY_RETRY_MS = 500;
+
+/**
+ * Resolves once `image` can be opened. Windows: a program that opened it without sharing (an antivirus reading a card
+ * the moment its download finished; bug report #670, EBUSY 2 s after REX's 8 GB card was written) keeps every other
+ * open out for a while; it is tried again until `waitMs` has gone by, then the last error is thrown.
+ */
+export async function waitForCard(
+  image: string,
+  opts: { waitMs?: number; retryMs?: number; log?: (message: string) => void } = {},
+): Promise<void> {
+  const waitMs = opts.waitMs ?? CARD_BUSY_WAIT_MS;
+  const retryMs = opts.retryMs ?? CARD_BUSY_RETRY_MS;
+  const started = Date.now();
+  let said = false;
+  for (;;) {
+    try {
+      await (await fs.promises.open(image, "r")).close();
+      if (said) {
+        opts.log?.(`${image} could be opened after ${Date.now() - started} ms`);
+      }
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== "EBUSY" || Date.now() - started >= waitMs) {
+        throw err;
+      }
+      if (!said) {
+        said = true;
+        opts.log?.(`${image} is open in another program (${code}): waiting for it`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, retryMs));
+    }
+  }
+}
+
 /** `<card>.online`, the folder beside the card. */
 export function inPlaceStateDir(image: string): string {
   return `${image}${STATE_DIR_SUFFIX}`;
@@ -168,6 +206,7 @@ export async function prepareCardInPlace(opts: InPlaceOptions): Promise<{ image:
   if (!(await fs.promises.stat(image).catch(() => null))?.isFile()) {
     throw new SdCardError(`The game's SD card was not found at ${image}.`);
   }
+  await waitForCard(image, { log });
   const state: InPlaceState = (await readInPlaceState(image)) ?? {
     version: 1,
     written: [],
