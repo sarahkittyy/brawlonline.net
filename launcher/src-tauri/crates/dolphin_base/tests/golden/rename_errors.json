@@ -1,0 +1,240 @@
+{
+ "cases": [
+  {
+   "call": "writeInputDelayRequest",
+   "setup": "none",
+   "result": null,
+   "logged": [],
+   "files": [
+    "input-delay.json: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"inputDelay\": 2,\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "writeInputDelayRequest",
+   "setup": "folder with a file",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c1\\input-delay.json.<id>.tmp' -> '<tmp>\\c1\\input-delay.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "input-delay.json/",
+    "input-delay.json/inside: y",
+    "input-delay.json.<id>.tmp: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"inputDelay\": 2,\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "writeInputDelayRequest",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c2\\input-delay.json.<id>.tmp' -> '<tmp>\\c2\\input-delay.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "input-delay.json: old",
+    "input-delay.json.<id>.tmp: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"inputDelay\": 2,\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "writeInputDelayRequest",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c3\\input-delay.json.<id>.tmp' -> '<tmp>\\c3\\input-delay.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "input-delay.json: old",
+    "input-delay.json.<id>.tmp: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"inputDelay\": 2,\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "writeRoomRequest",
+   "setup": "none",
+   "result": null,
+   "logged": [],
+   "files": [
+    "join-room.json: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"kind\": \"create\",\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "writeRoomRequest",
+   "setup": "folder with a file",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c5\\join-room.json.<id>.tmp' -> '<tmp>\\c5\\join-room.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "join-room.json/",
+    "join-room.json/inside: y",
+    "join-room.json.<id>.tmp: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"kind\": \"create\",\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "writeRoomRequest",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c6\\join-room.json.<id>.tmp' -> '<tmp>\\c6\\join-room.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "join-room.json: old",
+    "join-room.json.<id>.tmp: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"kind\": \"create\",\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "writeRoomRequest",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c7\\join-room.json.<id>.tmp' -> '<tmp>\\c7\\join-room.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "join-room.json: old",
+    "join-room.json.<id>.tmp: {\n  \"version\": 1,\n  \"id\": \"<id>\",\n  \"kind\": \"create\",\n  \"createdAt\": \"<time>\"\n}"
+   ]
+  },
+  {
+   "call": "closeIfIdle",
+   "setup": "none",
+   "result": "false",
+   "logged": [],
+   "files": []
+  },
+  {
+   "call": "closeIfIdle",
+   "setup": "folder with a file",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c9\\quit-if-idle.json.<id>.tmp' -> '<tmp>\\c9\\quit-if-idle.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "quit-if-idle.json/",
+    "quit-if-idle.json/inside: y",
+    "quit-if-idle.json.<id>.tmp: {\"version\":1,\"id\":\"<id>\",\"createdAt\":\"<time>\"}"
+   ]
+  },
+  {
+   "call": "closeIfIdle",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c10\\quit-if-idle.json.<id>.tmp' -> '<tmp>\\c10\\quit-if-idle.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "quit-if-idle.json: old",
+    "quit-if-idle.json.<id>.tmp: {\"version\":1,\"id\":\"<id>\",\"createdAt\":\"<time>\"}"
+   ]
+  },
+  {
+   "call": "closeIfIdle",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c11\\quit-if-idle.json.<id>.tmp' -> '<tmp>\\c11\\quit-if-idle.json'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "quit-if-idle.json: old",
+    "quit-if-idle.json.<id>.tmp: {\"version\":1,\"id\":\"<id>\",\"createdAt\":\"<time>\"}"
+   ]
+  },
+  {
+   "call": "RoomWatchFiles overlay",
+   "setup": "none",
+   "result": null,
+   "logged": [],
+   "files": [
+    "room-watch-overlay.json: {\"accent\":\"#3366ff\",\"toasts\":[]}"
+   ]
+  },
+  {
+   "call": "RoomWatchFiles overlay",
+   "setup": "folder with a file",
+   "result": null,
+   "logged": [
+    "warn [dolphin/room-watch] room watch overlay: EPERM: operation not permitted, rename '<tmp>\\c13\\room-watch-overlay.json.tmp' -> '<tmp>\\c13\\room-watch-overlay.json'"
+   ],
+   "files": [
+    "room-watch-overlay.json/",
+    "room-watch-overlay.json/inside: y",
+    "room-watch-overlay.json.tmp: {\"accent\":\"#3366ff\",\"toasts\":[]}"
+   ]
+  },
+  {
+   "call": "RoomWatchFiles overlay",
+   "setup": "read-only",
+   "result": null,
+   "logged": [
+    "warn [dolphin/room-watch] room watch overlay: EPERM: operation not permitted, rename '<tmp>\\c14\\room-watch-overlay.json.tmp' -> '<tmp>\\c14\\room-watch-overlay.json'"
+   ],
+   "files": [
+    "room-watch-overlay.json: old",
+    "room-watch-overlay.json.tmp: {\"accent\":\"#3366ff\",\"toasts\":[]}"
+   ]
+  },
+  {
+   "call": "RoomWatchFiles overlay",
+   "setup": "held",
+   "result": null,
+   "logged": [
+    "warn [dolphin/room-watch] room watch overlay: EPERM: operation not permitted, rename '<tmp>\\c15\\room-watch-overlay.json.tmp' -> '<tmp>\\c15\\room-watch-overlay.json'"
+   ],
+   "files": [
+    "room-watch-overlay.json: old",
+    "room-watch-overlay.json.tmp: {\"accent\":\"#3366ff\",\"toasts\":[]}"
+   ]
+  },
+  {
+   "call": "SnapshotMakers record",
+   "setup": "none",
+   "result": null,
+   "logged": [
+    "maker Game switch snapshot of Cobalt X (dolphin) made in <n> ms"
+   ],
+   "files": [
+    "made.json: {\n \"dolphin/Cobalt:ee8a6422b0cd2077861a51574b09e742\": \"adfee4eabf501f2eeb6a5ec302d8408edcfb64b12e6179d4d470d6260b376bcb\"\n}",
+    "snap/",
+    "snap/Cobalt.json: {}",
+    "snap/Cobalt.sav: sav"
+   ]
+  },
+  {
+   "call": "SnapshotMakers record",
+   "setup": "folder with a file",
+   "result": null,
+   "logged": [
+    "maker Game switch snapshot of Cobalt X (dolphin) made in <n> ms",
+    "maker Game switch snapshots: EPERM: operation not permitted, rename '<tmp>\\c17\\made.json.tmp' -> '<tmp>\\c17\\made.json'"
+   ],
+   "files": [
+    "made.json/",
+    "made.json/inside: y",
+    "made.json.tmp: {\n \"dolphin/Cobalt:ee8a6422b0cd2077861a51574b09e742\": \"adfee4eabf501f2eeb6a5ec302d8408edcfb64b12e6179d4d470d6260b376bcb\"\n}",
+    "snap/",
+    "snap/Cobalt.json: {}",
+    "snap/Cobalt.sav: sav"
+   ]
+  },
+  {
+   "call": "SnapshotMakers record",
+   "setup": "read-only",
+   "result": null,
+   "logged": [
+    "maker Game switch snapshot of Cobalt X (dolphin) made in <n> ms",
+    "maker Game switch snapshots: EPERM: operation not permitted, rename '<tmp>\\c18\\made.json.tmp' -> '<tmp>\\c18\\made.json'"
+   ],
+   "files": [
+    "made.json: old",
+    "made.json.tmp: {\n \"dolphin/Cobalt:ee8a6422b0cd2077861a51574b09e742\": \"adfee4eabf501f2eeb6a5ec302d8408edcfb64b12e6179d4d470d6260b376bcb\"\n}",
+    "snap/",
+    "snap/Cobalt.json: {}",
+    "snap/Cobalt.sav: sav"
+   ]
+  },
+  {
+   "call": "SnapshotMakers record",
+   "setup": "held",
+   "result": null,
+   "logged": [
+    "maker Game switch snapshot of Cobalt X (dolphin) made in <n> ms",
+    "maker Game switch snapshots: EPERM: operation not permitted, rename '<tmp>\\c19\\made.json.tmp' -> '<tmp>\\c19\\made.json'"
+   ],
+   "files": [
+    "made.json: old",
+    "made.json.tmp: {\n \"dolphin/Cobalt:ee8a6422b0cd2077861a51574b09e742\": \"adfee4eabf501f2eeb6a5ec302d8408edcfb64b12e6179d4d470d6260b376bcb\"\n}",
+    "snap/",
+    "snap/Cobalt.json: {}",
+    "snap/Cobalt.sav: sav"
+   ]
+  }
+ ]
+}

@@ -46,6 +46,7 @@ package. Some take what they need of another package as a parameter (see
 | Node's `child_process.spawn` / `execFile` on Windows (libuv 1.46's `uv_spawn`: command line, environment block, flags, start-up info, pipes, the global job) | `src/node_spawn.rs` (`spawn`); `spawn_probe/main.rs` is the probe the golden starts | 2 (quoting, environment order) | `spawn.json`: 17 spawns of the probe by Node and by the port: the raw `GetCommandLineW`, the environment block's names in order, the working folder, the start-up flags and show state, the C runtime's descriptor table, the handles it got; awkward arguments, a program in a folder with a space and non-ASCII name, no extension, verbatim arguments, hidden, detached, ignored output, names in any case, the launcher's environment, a kill, a missing program and folder |
 | `dolphin/search_game_art.ts` | `src/search_game_art.rs` | none in the original | `art.json`: 90 folders with older pictures and near misses in them, 182 calls (95 pictures kept, 9 that are no picture, 78 failures): the file's name, the size asked for, the folder afterwards. The picture and the download are stand-ins on both sides. `file_url.json` (made by `tests/golden/file_url.golden.js`, run with the launcher's Electron as Node: `ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe src-tauri/crates/dolphin_base/tests/golden/file_url.golden.js`): 94 `file:` URLs (drive letters, `C\|`, hosts, encoded slashes and backslashes, bad escapes, non-ASCII hosts, not URLs) through `new URL` and Node 20's win32 `fileURLToPath`, the path or the error's text and code; `file_url_to_path` follows it, and a picture read from such a path fails with Node's `readFile` text |
 | A failed file call (Node's `err.message` and `err.code`) | `error.rs` (`DolphinError::fs`, `fs_dest`, `read_file`), `node_fs.rs` (`mkdir_recursive`) | none | `io_errors.json`: 21 calls of writePlayKeyFile, deletePlayKeyFile, writeInputDelayRequest, writeRoomRequest, closeIfIdle, findMissingDlls and `fs.promises.mkdir(recursive)` on a missing folder, a folder in a file's place and a file in a folder's: `String(err)` and `err.code`, or what it answered |
+| The writes that rename a temporary file into place (input_delay_handoff, room_handoff, quit_if_idle, room_watch_files' overlay, snapshot_makers' record) | ppo-common's `node_fs::rename` | `tests/rename_errors.rs` (its own binary: it collects the log) | `rename_errors.json` (`tests/golden/rename_errors.golden.ts`): 20 writes, each with nothing, a folder with a file, a read-only file and a file held open at the target: the answer or `String(err)` and code, the lines logged, the files left |
 | Node 20's `fs.promises.rm` / `fs.rm` / `fs.promises.unlink` / `fs.promises.rmdir` on Windows (libuv 1.46: the plain delete flag, no POSIX semantics) | ppo-common's `node_fs::rm`, `unlink_path`, `rmdir_path` (the trees' deletes, `from_others.rs`); `holder/main.rs` is `ppo-file-holder`, the other program holding a file open | `tests/node_rm.rs` | `node_rm.json` (`tests/golden/node_rm.golden.ts`, needs `cargo build -p ppo-dolphin-base --bin ppo-file-holder` first): 112 calls, rm with five sets of options, fs.rm's callback, unlink and rmdir, on a file, a read-only file, a file held open with and without FILE_SHARE_DELETE, folders with files, with a read-only file, with a held file each way and with a junction, an empty folder, a missing path, links to a file and a folder, a junction: `String(err)`, code, syscall, path, the folder while held and after. ppo-common's older delete (`rm_recursive_force`) differs in 4 of its 28 cases (a file held shared for delete: deleted at once) |
 
 Helpers the port stands on are ppo-common's since work package 25; the modules
@@ -143,12 +144,13 @@ replay folder for `get_online_settings`.
   raw values, which only `serde_json`'s own serializers understand; the crate
   turns on its `raw_value` feature. The text written is JavaScript's; a caller that
   serializes a `JsNumber` with another serializer gets an error. Nothing outside shows it.
-- input_delay_handoff, quit_if_idle, room_handoff, room_watch_files, search_game_art and
-  snapshot_makers write a temporary file and put it in place with Rust's rename, which replaces a
-  target another program holds open (shared for delete), where libuv's MoveFileExW fails with
-  EPERM. Seen only when another program has that file open at that moment: the original's write
-  fails (its error or log line), the port's goes through. (`IniFile::save` and the trees use
-  ppo-common's libuv-style rename since 12-14.)
+- (Not a difference since 12-14: input_delay_handoff, quit_if_idle, room_handoff,
+  room_watch_files, search_game_art and snapshot_makers put their temporary file in place with
+  ppo-common's `node_fs::rename`, libuv's MoveFileExW, as `IniFile::save` and the trees do; Rust's
+  rename replaced a target another program held open, shared for delete, where the original fails
+  with EPERM. `rename_errors.json`: the first five with a folder with a file, a read-only file and
+  a held file at the target; the five held cases differed before. search_game_art renames only
+  when `fileExists` finds nothing at the target, so no case of it can differ there.)
 - `game_data`, `dolphin_tool`: the child's output is decoded whole (the
   original decodes each chunk: a character split between two chunks is
   U+FFFD characters there, itself here). Not made the same: a chunk is what

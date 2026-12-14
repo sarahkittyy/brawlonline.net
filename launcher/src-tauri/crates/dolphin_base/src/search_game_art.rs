@@ -245,7 +245,7 @@ pub async fn keep_search_game_art(host: &dyn SearchGameArtHost, url: &str, dir: 
     if !file_exists(&file).await {
         let tmp = format!("{file}.tmp");
         tokio::fs::write(&tmp, &png).await.map_err(|e| DolphinError::fs(&e, "open", &tmp))?;
-        tokio::fs::rename(&tmp, &file).await.map_err(|e| DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
+        ppo_common::node_fs::rename(&tmp, &file).await.map_err(DolphinError::from)?;
     }
     let mut others: Vec<String> = Vec::new();
     if let Ok(mut entries) = tokio::fs::read_dir(dir).await {

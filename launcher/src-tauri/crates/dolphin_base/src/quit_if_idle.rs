@@ -98,7 +98,7 @@ pub async fn close_if_idle(
     let request =
         Request { version: 1, id: &id, created_at: to_iso_string(now()), force: (opts.force == Some(true)).then_some(true) };
     tokio::fs::write(&tmp, json_stringify(&request)).await.map_err(|e| DolphinError::fs(&e, "open", &tmp))?;
-    tokio::fs::rename(&tmp, &file).await.map_err(|e| DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
+    ppo_common::node_fs::rename(&tmp, &file).await.map_err(DolphinError::from)?;
     let mut deadline = now() + opts.answer_timeout_ms.unwrap_or(ANSWER_TIMEOUT_MS);
     let mut answered = false;
     let mut in_game = false;

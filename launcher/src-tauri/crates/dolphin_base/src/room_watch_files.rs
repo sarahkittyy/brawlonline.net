@@ -163,7 +163,7 @@ impl RoomWatchFiles {
             if overlay.is_some() {
                 let tmp = format!("{file}.tmp");
                 tokio::fs::write(&tmp, &text).await.map_err(|e| crate::error::DolphinError::fs(&e, "open", &tmp))?;
-                tokio::fs::rename(&tmp, &file).await.map_err(|e| crate::error::DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
+                ppo_common::node_fs::rename(&tmp, &file).await.map_err(crate::error::DolphinError::from)?;
             } else {
                 let _ = tokio::fs::remove_file(&file).await;
             }

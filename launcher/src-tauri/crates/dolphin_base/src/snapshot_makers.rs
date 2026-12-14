@@ -498,7 +498,7 @@ impl Inner {
         crate::node_fs::mkdir_recursive(&dir).await?;
         let tmp = format!("{file}.tmp");
         tokio::fs::write(&tmp, record.text()).await.map_err(|e| DolphinError::fs(&e, "open", &tmp))?;
-        tokio::fs::rename(&tmp, &file).await.map_err(|e| DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
+        ppo_common::node_fs::rename(&tmp, &file).await.map_err(DolphinError::from)?;
         Ok(())
     }
 
