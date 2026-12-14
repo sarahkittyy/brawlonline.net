@@ -223,10 +223,10 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
   twice in `builds` would be left out twice there (the builds are distinct objects in every caller).
 - `save_import`: a failed recursive `mkdir` reports the path asked for; Node's names the first
   folder it could not make.
-- `setup`: each handler takes the page's value as it is and reads it as setup.ts and the manager do (payload.rs),
-  with V8's and Node's texts; what still differs:
-  - a null payload, and an `undefined` in a list, arrive as no payload and a null (ppo-ipc's plain value cannot
-    tell them apart): `Cannot destructure property 'id' of 'object null'` is said of 'undefined';
+- `setup`: each handler takes the page's value as it is (`Registry::handle_wire`: a null payload is null, an
+  `undefined` in a list undefined, as in the original; tests/golden_payload.rs compares those steps with the
+  original's own, 26 differed before) and reads it as setup.ts and the manager do (payload.rs), with V8's and
+  Node's texts; what still differs:
   - a uid that is truthy but whose text is empty (`[]`, `[""]`) is none: the original looks the room up with it,
     starts the room's save and sends the card's listing (`NOT_PORTED` in tests/golden_payload.rs); any other uid
     that is no text goes to the accounts manager as its text, and `mods_joinByCode`'s always does ("undefined"

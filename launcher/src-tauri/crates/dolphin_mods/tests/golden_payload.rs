@@ -4,10 +4,9 @@
 //! settings are put back, as the script does. One test in a binary of its own: it points
 //! USERPROFILE, APPDATA and TZ at its own and collects the process's log.
 //!
-//! Three things the golden file has that the port cannot give, each compared as named here:
-//! - a null payload, and an `undefined` in a list, arrive as the bridge sends them, which is the
-//!   same as no payload and a null (ppo_ipc's `plain`): those steps are compared with the step of
-//!   the value they arrive as;
+//! Two things the golden file has that the port cannot give, each compared as named here (a null
+//! payload and an `undefined` in a list are compared with the original's own steps: the handlers
+//! take the bridge's value, where undefined and null are two things):
 //! - texts that name a variable are the launcher's bundle's (`n.trim is not a function`), where the
 //!   golden script ran the TypeScript (`code.trim is not a function`);
 //! - a Date's text names its zone by the IANA name (V8: ICU's long name).
@@ -319,9 +318,6 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
     }
 
     let steps = file["steps"].as_array().unwrap();
-    let of = |channel: &str, name: &str| -> &Value {
-        steps.iter().find(|s| s["channel"] == channel && s["name"] == name).unwrap_or_else(|| panic!("no step {channel} {name}"))
-    };
     let mut wrong = Vec::new();
     for (i, step) in steps.iter().enumerate() {
         let channel = step["channel"].as_str().unwrap();
@@ -351,14 +347,7 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
         mods.dismiss_error();
         recorded.take();
 
-        // What the step's payload arrives as.
-        let theirs = if name == "payload null" {
-            of(channel, "payload no payload")
-        } else if name.contains("[undefined]") {
-            of(channel, &name.replace("[undefined]", "[null]"))
-        } else {
-            step
-        };
+        let theirs = step;
         let mut expected = json!({});
         for key in ["result", "error", "events", "calls", "log"] {
             if let Some(v) = theirs.get(key) {

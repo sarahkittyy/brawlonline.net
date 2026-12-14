@@ -260,7 +260,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
     // handler's destructuring and the manager's code read it, and after an answer, written for
     // utils/ipc.ts's hash (a BigInt in it fails the call).
     let m = mods.clone();
-    registry.handle(MODS_GET_STATE, move |raw: Value| {
+    registry.handle_wire(MODS_GET_STATE, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -269,7 +269,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_ADD_BUILD, move |raw: Value| {
+    registry.handle_wire(MODS_ADD_BUILD, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -278,7 +278,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_UPDATE_BUILD, move |raw: Value| {
+    registry.handle_wire(MODS_UPDATE_BUILD, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -287,7 +287,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_REMOVE_BUILD, move |raw: Value| {
+    registry.handle_wire(MODS_REMOVE_BUILD, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -297,7 +297,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_HASH_BUILD, move |raw: Value| {
+    registry.handle_wire(MODS_HASH_BUILD, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -306,7 +306,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_INSPECT_FOLDER, move |raw: Value| {
+    registry.handle_wire(MODS_INSPECT_FOLDER, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -317,7 +317,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_HOST, move |raw: Value| {
+    registry.handle_wire(MODS_HOST, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -328,7 +328,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_PLAY_OFFLINE, move |raw: Value| {
+    registry.handle_wire(MODS_PLAY_OFFLINE, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -338,7 +338,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_JOIN, move |raw: Value| {
+    registry.handle_wire(MODS_JOIN, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -366,7 +366,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     };
     let (bo, d) = (build_of.clone(), dolphin.clone());
-    registry.handle(MODS_ONLINE_BUILD_OF, move |raw: Value| {
+    registry.handle_wire(MODS_ONLINE_BUILD_OF, move |raw: Value| {
         let (bo, d) = (bo.clone(), d.clone());
         async move {
             let p = js::of(&raw);
@@ -380,7 +380,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let (bo, ds) = (build_of.clone(), dolphin_setup.clone());
-    registry.handle(MODS_PLAY_ONLINE, move |raw: Value| {
+    registry.handle_wire(MODS_PLAY_ONLINE, move |raw: Value| {
         let (bo, ds) = (bo.clone(), ds.clone());
         async move {
             let p = js::of(&raw);
@@ -423,7 +423,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         })
     };
     let (og, ds) = (online_game_build.clone(), dolphin_setup.clone());
-    registry.handle(MODS_PLAY_ONLINE_GAME, move |raw: Value| {
+    registry.handle_wire(MODS_PLAY_ONLINE_GAME, move |raw: Value| {
         let (og, ds) = (og.clone(), ds.clone());
         async move {
             let p = js::of(&raw);
@@ -436,7 +436,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let og = online_game_build.clone();
-    registry.handle(MODS_HAS_ONLINE_GAME, move |raw: Value| {
+    registry.handle_wire(MODS_HAS_ONLINE_GAME, move |raw: Value| {
         let og = og.clone();
         async move {
             let p = js::of(&raw);
@@ -445,7 +445,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_JOIN_BY_CODE, move |raw: Value| {
+    registry.handle_wire(MODS_JOIN_BY_CODE, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -456,7 +456,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_SET_ROOM_GAME, move |raw: Value| {
+    registry.handle_wire(MODS_SET_ROOM_GAME, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -471,7 +471,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CHECK_ROOM_CARDS, move |raw: Value| {
+    registry.handle_wire(MODS_CHECK_ROOM_CARDS, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -487,7 +487,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_REQUEST, move |raw: Value| {
+    registry.handle_wire(MODS_REQUEST, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -504,7 +504,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_SET_CONTROLLER, move |raw: Value| {
+    registry.handle_wire(MODS_SET_CONTROLLER, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -513,7 +513,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_REFRESH_CONTROLLERS, move |raw: Value| {
+    registry.handle_wire(MODS_REFRESH_CONTROLLERS, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -522,7 +522,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_DISMISS_ERROR, move |raw: Value| {
+    registry.handle_wire(MODS_DISMISS_ERROR, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -531,7 +531,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CONFIGURE_CONTROLLERS, move |raw: Value| {
+    registry.handle_wire(MODS_CONFIGURE_CONTROLLERS, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -540,7 +540,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CHECK_FILES, move |raw: Value| {
+    registry.handle_wire(MODS_CHECK_FILES, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -549,7 +549,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_SAVE_INFO, move |raw: Value| {
+    registry.handle_wire(MODS_SAVE_INFO, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -558,7 +558,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CARD_CODESETS, move |raw: Value| {
+    registry.handle_wire(MODS_CARD_CODESETS, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -567,7 +567,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CODE_LISTS, move |raw: Value| {
+    registry.handle_wire(MODS_CODE_LISTS, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -576,7 +576,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_SET_CODES, move |raw: Value| {
+    registry.handle_wire(MODS_SET_CODES, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -585,7 +585,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_DATABASE_CODES, move |raw: Value| {
+    registry.handle_wire(MODS_DATABASE_CODES, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -594,7 +594,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_IMPORT_SAVE, move |raw: Value| {
+    registry.handle_wire(MODS_IMPORT_SAVE, move |raw: Value| {
         let m = m.clone();
         async move {
             let p = js::of(&raw);
@@ -603,7 +603,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_OPEN_SAVE_FOLDER, move |raw: Value| {
+    registry.handle_wire(MODS_OPEN_SAVE_FOLDER, move |raw: Value| {
         let (m, open_path) = (m.clone(), open_path.clone());
         async move {
             let p = js::of(&raw);
