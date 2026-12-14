@@ -6,6 +6,7 @@
 //! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
 
 pub mod hash;
+pub mod node_rename;
 pub mod serde_js;
 
 pub mod build_hash;
@@ -14,6 +15,7 @@ pub mod code_keys;
 pub mod controllers;
 pub mod online_release;
 pub mod plus_family;
+pub mod save_import;
 pub mod sd_hash;
 pub mod types;
 pub mod wad;
