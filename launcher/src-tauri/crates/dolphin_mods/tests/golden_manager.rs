@@ -115,11 +115,10 @@ fn write(file: &str, text: &str) {
     std::fs::write(file, text).unwrap();
 }
 
-/// The bridge's undefined is the script's null (its replacer writes undefined as null); a whole
-/// number is written as JavaScript writes it (the page reads `1.0` and `1` as the same number).
+/// The bridge's undefined is the script's null (its replacer writes undefined as null). Numbers
+/// are left as they are: the comparison is of the JSON text, so `1.0` for `1` is a difference.
 fn undefined_to_null(v: Value) -> Value {
     match v {
-        Value::Number(n) if n.is_f64() && n.as_f64().is_some_and(|f| f.fract() == 0.0 && f.abs() < 9e15) => json!(n.as_f64().unwrap() as i64),
         Value::Object(map) if ppo_ipc::js::is_undefined(&Value::Object(map.clone())) => Value::Null,
         Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, undefined_to_null(v))).collect()),
         Value::Array(items) => Value::Array(items.into_iter().map(undefined_to_null).collect()),
@@ -465,7 +464,8 @@ async fn the_manager_does_what_the_typescript_did() {
             if key == "log" && interleaved(&got["log"], &want["log"], &["Project+ v3.2.1", "Brawl (USA)"]) {
                 continue;
             }
-            if got.get(key) != want.get(key) {
+            // As text: a parsed comparison could take `1.0` for `1`.
+            if got.get(key).map(Value::to_string) != want.get(key).map(Value::to_string) {
                 wrong.push(format!("step {}, {key}:\n  got  {}\n  want {}", want["step"], got.get(key).map(|v| v.to_string()).unwrap_or_default(), want.get(key).map(|v| v.to_string()).unwrap_or_default()));
             }
         }

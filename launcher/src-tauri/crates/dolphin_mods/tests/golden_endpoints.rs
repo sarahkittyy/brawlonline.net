@@ -153,16 +153,6 @@ fn write(file: &str, text: &str) {
     std::fs::write(file, text).unwrap();
 }
 
-/// A whole number as JavaScript writes it (the page reads `1.0` and `1` as the same number).
-fn js_numbers(v: Value) -> Value {
-    match v {
-        Value::Number(n) if n.is_f64() && n.as_f64().is_some_and(|f| f.fract() == 0.0 && f.abs() < 9e15) => json!(n.as_f64().unwrap() as i64),
-        Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, js_numbers(v))).collect()),
-        Value::Array(items) => Value::Array(items.into_iter().map(js_numbers).collect()),
-        other => other,
-    }
-}
-
 struct Run {
     dir: String,
     registry: Registry,
@@ -227,8 +217,8 @@ impl Run {
             .filter(|l| !l.starts_with("error (ipc)"))
             .collect();
         let map = step.as_object_mut().unwrap();
-        map.insert("output".into(), js_numbers(output.clone()));
-        map.insert("events".into(), js_numbers(Value::Array(events)));
+        map.insert("output".into(), output.clone());
+        map.insert("events".into(), Value::Array(events));
         map.insert("calls".into(), json!(calls));
         map.insert("log".into(), json!(log));
         let masked = self.mask(&step);
@@ -442,7 +432,8 @@ async fn every_channel_answers_as_setup_ts_does() {
     let mut wrong = Vec::new();
     for (got, want) in r.steps.iter().zip(want) {
         for key in ["op", "channel", "output", "events", "calls", "log"] {
-            if got.get(key) != want.get(key) {
+            // As text: a parsed comparison could take `1.0` for `1`.
+            if got.get(key).map(Value::to_string) != want.get(key).map(Value::to_string) {
                 let show = |v: Option<&Value>| v.map(|v| v.to_string()).unwrap_or_default();
                 wrong.push(format!("step {} {}, {key}:\n  got  {}\n  want {}", want["op"], want["channel"], show(got.get(key)), show(want.get(key))));
             }

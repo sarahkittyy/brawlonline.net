@@ -90,6 +90,10 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
 
 ## How other crates use this
 
+- Numbers: every `f64` field that is serialized carries `#[serde(with = "crate::serde_js::number")]` (or
+  `opt_number`), which writes it as `JSON.stringify` does (`ppo_dolphin_base::js::JsNumber`: `1`, not serde_json's
+  `1.0`); numbers the manager puts into its JSON objects go through `mods_manager::num`. A new `f64` field needs the
+  same. The goldens compare the JSON text, so a `1.0` fails them.
 - `types`: `x?: T` is `Option<T>` left out when `None`; `x?: T | null` is `Option<Option<T>>`
   (`None` absent, `Some(None)` null). Unions of strings that only pass through (a room status'
   `kind`, `state`, `step`) are `String`. Numbers Dolphin writes are `f64`. `ModsState.status` is
@@ -227,5 +231,3 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
   original's optional reads give.
 - `mods_manager`: the log lines of work running at once (the built-in P+ and Brawl hashed together) can come in
   another interleaving than Node's; each task's own lines are in the original's order.
-- `mods_manager` / `setup`: whole numbers the manager computes go out as `1.0` where Node writes `1`; JSON readers
-  (the page, settings.json) read the same number.

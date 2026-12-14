@@ -397,6 +397,7 @@ pub struct ModRoom {
 pub struct ModSessionPeer {
     pub slot: i64,
     pub connected: bool,
+    #[serde(with = "crate::serde_js::number")]
     pub rtt_ms: f64,
 }
 
@@ -415,16 +416,20 @@ pub struct ModLocalInput {
 pub struct ModSdSync {
     /// "checking" | "ask" | "downloading" | "writing" | "ready" | "failed".
     pub step: String,
+    #[serde(with = "crate::serde_js::number")]
     pub checked: f64,
+    #[serde(with = "crate::serde_js::number")]
     pub bytes: f64,
+    #[serde(with = "crate::serde_js::number")]
     pub files: f64,
     pub names: Vec<String>,
+    #[serde(with = "crate::serde_js::number")]
     pub eta_s: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub done: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub total: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub rate: Option<f64>,
 }
 
@@ -437,27 +442,27 @@ pub struct ModSession {
     pub sd_sync: Option<ModSdSync>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub players: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub epoch: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub frame: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub slot: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peers: Option<Vec<ModSessionPeer>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub stall_polls: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub frames_ahead: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub speed: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub rollbacks: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub frames_resimulated: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::opt_number")]
     pub desyncs: Option<f64>,
 }
 
@@ -476,6 +481,7 @@ pub struct ModLastRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModRoomStatus {
+    #[serde(with = "crate::serde_js::number")]
     pub version: f64,
     /// "host" | "join" | "none".
     pub kind: String,
@@ -487,6 +493,7 @@ pub struct ModRoomStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input: Option<ModLocalInput>,
     pub last_request: Option<ModLastRequest>,
+    #[serde(with = "crate::serde_js::number")]
     pub pid: f64,
     pub updated_at: String,
 }
@@ -524,6 +531,7 @@ pub enum ModRoomRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModsHashProgress {
     pub id: String,
+    #[serde(with = "crate::serde_js::opt_number")]
     pub fraction: Option<f64>,
 }
 
@@ -587,7 +595,9 @@ pub struct ModBuildFiles {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModOwnDolphinSave {
     pub folder: String,
+    #[serde(with = "crate::serde_js::number")]
     pub files: f64,
+    #[serde(with = "crate::serde_js::number")]
     pub bytes: f64,
     pub modified: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -599,7 +609,9 @@ pub struct ModOwnDolphinSave {
 #[serde(rename_all = "camelCase")]
 pub struct ModSaveInfo {
     pub folder: String,
+    #[serde(with = "crate::serde_js::number")]
     pub files: f64,
+    #[serde(with = "crate::serde_js::number")]
     pub bytes: f64,
     pub modified: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::nullable")]
@@ -631,7 +643,14 @@ pub enum ModSdCardCheck {
     #[serde(rename = "same")]
     Same,
     #[serde(rename = "differs", rename_all = "camelCase")]
-    Differs { bytes: f64, files: f64, names: Vec<String>, files_known: bool },
+    Differs {
+        #[serde(with = "crate::serde_js::number")]
+        bytes: f64,
+        #[serde(with = "crate::serde_js::number")]
+        files: f64,
+        names: Vec<String>,
+        files_known: bool,
+    },
     #[serde(rename = "unknown")]
     Unknown,
 }

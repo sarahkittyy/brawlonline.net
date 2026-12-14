@@ -48,7 +48,9 @@ pub fn search_room_slots_to_close(room: &ModRoom) -> Vec<i64> {
 pub struct SearchRoom {
     pub code: String,
     pub build: ModRoomBuild,
+    #[serde(with = "crate::serde_js::number")]
     pub players: f64,
+    #[serde(with = "crate::serde_js::number")]
     pub open: f64,
 }
 

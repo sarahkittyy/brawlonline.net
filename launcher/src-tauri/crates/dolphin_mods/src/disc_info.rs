@@ -27,6 +27,7 @@ pub struct DiscInfo {
     pub game_id: String,
     /// The disc's internal name ("New SUPER MARIO BROS. Wii").
     pub title: String,
+    #[serde(with = "crate::serde_js::number")]
     pub revision: f64,
     pub platform: DiscPlatform,
     /// A Wii game's title ID (16 hex digits), where its save is kept; `None` for a GameCube disc.

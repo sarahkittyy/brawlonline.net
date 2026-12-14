@@ -126,7 +126,11 @@ fn finds_and_imports() {
             now: case["now"].as_f64(),
         };
         let result = match rt.block_on(import_save(options)) {
-            Ok(r) => json!({ "files": r.save.files as u64, "bytes": r.save.bytes as u64, "folder": mask(&r.save.folder), "backup": r.backup.map(|b| mask(&b)) }),
+            Ok(r) => {
+                // As serialized: whole numbers without ".0".
+                let save = serde_json::to_value(&r.save).unwrap();
+                json!({ "files": save["files"], "bytes": save["bytes"], "folder": mask(&r.save.folder), "backup": r.backup.map(|b| mask(&b)) })
+            }
             Err(e) => err_obj(mask(&e.message)),
         };
         assert_eq!(result, case["result"], "{n}");

@@ -9,25 +9,18 @@ use serde_json::{json, Value};
 
 use crate::common::{golden, rt};
 
-/// A number as the golden file has it (emit: whole numbers plain, the infinities as text).
-fn num(n: f64) -> Value {
-    if !n.is_finite() {
-        json!(if n.is_nan() { "NaN".to_owned() } else if n > 0.0 { "Infinity".to_owned() } else { "-Infinity".to_owned() })
-    } else if n.fract() == 0.0 && n.abs() < 9e15 {
-        json!(n as i64)
-    } else {
-        json!(n)
-    }
-}
-
+/// The check as serialized (whole numbers without ".0"), except that a number JSON cannot hold
+/// is the text the golden file's emit writes for it (JSON.stringify would write null there too).
 fn wire(check: &ModSdCardCheck) -> Value {
-    match check {
-        ModSdCardCheck::Same => json!({ "kind": "same" }),
-        ModSdCardCheck::Unknown => json!({ "kind": "unknown" }),
-        ModSdCardCheck::Differs { bytes, files, names, files_known } => {
-            json!({ "kind": "differs", "bytes": num(*bytes), "files": num(*files), "names": names, "filesKnown": files_known })
+    let mut v = serde_json::to_value(check).unwrap();
+    if let ModSdCardCheck::Differs { bytes, files, .. } = check {
+        for (key, n) in [("bytes", *bytes), ("files", *files)] {
+            if !n.is_finite() {
+                v[key] = json!(if n.is_nan() { "NaN" } else if n > 0.0 { "Infinity" } else { "-Infinity" });
+            }
         }
     }
+    v
 }
 
 #[test]

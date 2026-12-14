@@ -12,7 +12,8 @@ use serde_json::{json, Value};
 
 use crate::common::{golden, opt_str, rt, TempDir};
 
-/// JSON numbers as JavaScript writes them: a whole float is an integer, -0 is 0.
+/// JSON numbers as JavaScript writes them: a whole float is an integer, -0 is 0. Only for what
+/// the test itself records (the progress calls), never for what the crate serializes.
 fn js_numbers(v: Value) -> Value {
     match v {
         Value::Number(n) => match n.as_f64() {
@@ -27,7 +28,8 @@ fn js_numbers(v: Value) -> Value {
 
 fn info_json(r: Result<DiscInfo, ppo_common::node_error::NodeError>) -> (Value, Option<String>) {
     match r {
-        Ok(info) => (js_numbers(json!(info)), None),
+        // As serialized: `revision` must be written `1`, not `1.0`.
+        Ok(info) => (json!(info), None),
         Err(e) => (Value::Null, Some(e.message)),
     }
 }

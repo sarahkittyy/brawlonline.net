@@ -72,7 +72,9 @@ pub struct SaveEntry {
 pub struct SaveSummary {
     /// The save's folder in the store.
     pub folder: String,
+    #[serde(with = "crate::serde_js::number")]
     pub files: f64,
+    #[serde(with = "crate::serde_js::number")]
     pub bytes: f64,
     /// The newest file's modification time (ISO), or null for no save.
     pub modified: Option<String>,

@@ -105,9 +105,10 @@ fn saves_found_in_folders_and_imported() {
             now: case["now"].as_f64(),
         };
         let result = match import_gc_save_sync(&options) {
+            // As serialized: whole numbers without ".0".
             Ok(r) => json!({
-                "files": r.save.files as u64,
-                "bytes": r.save.bytes as u64,
+                "files": serde_json::to_value(&r.save).unwrap()["files"],
+                "bytes": serde_json::to_value(&r.save).unwrap()["bytes"],
                 "folder": mask(&r.save.folder),
                 "modified": r.save.modified.is_some(),
                 "backup": r.backup.map(|b| mask(&b)),
