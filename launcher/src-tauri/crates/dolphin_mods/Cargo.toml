@@ -29,6 +29,10 @@ aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }
 md-5 = "0.11"
 uuid = { version = "1", features = ["v4"] }
+# zlib.inflateRawSync of a room's save pack (room_save.rs): zlib-rs takes and refuses the streams zlib does.
+flate2 = { version = "1", features = ["zlib-rs"] }
+# The zone Date.parse reads local times in (room_files.rs isFreshStatus).
+chrono-tz = "0.10"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

@@ -7,5 +7,6 @@ mod common;
 mod gc_saves;
 mod hashes;
 mod leaves;
+mod room_saves;
 mod rooms;
 mod saves;

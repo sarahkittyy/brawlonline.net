@@ -10,6 +10,8 @@ mod controllers;
 mod gc_save;
 mod online_release;
 mod plus_family;
+mod room_files;
+mod room_save;
 mod save_import;
 mod search_room;
 mod template_saves;

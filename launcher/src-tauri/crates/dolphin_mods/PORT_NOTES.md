@@ -9,7 +9,7 @@ per TypeScript file, with its name. Kept current with every commit.
 1. `types`, then what Emissary, Brawlback and games need first: `plus_family`, `controllers`,
    `online_release`. (done)
 2. Hashing: `build_hash_text`, `build_hash`, `code_keys`, `sd_hash`, `wad`. (done)
-3. Leaves of files: `save_import`, `gc_save`, `template_saves` (done), `room_save`, `room_files`.
+3. Leaves of files: `save_import`, `gc_save`, `template_saves`, `room_save`, `room_files`. (done)
 4. Codes: `code_rules`, `codes` (+ `dolphin_codes.json`, `recommended_codes.json`, read from
    `src/` with `include_str!`), `card_codes`.
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
@@ -36,6 +36,8 @@ runs it. Not to be ported.
 | `search_room.ts` | `src/search_room.rs` | 4 / 4 | `rooms.json`: 80 `searchMoveTarget` (non-ASCII codes: UTF-16 order), 14 `roomIsExact`, 12 `isLoneSearchRoom`, 60 `searchRoomSlotsToClose` |
 | `known_builds.ts` | `src/known_builds.rs` | none in the original | `rooms.json`: 9 names |
 | `gc_save.ts` | `src/gc_save.rs` | 9 / 9 | `gc_saves.json`: 60 `.gci` files (cut short, patched, blocks added), 60 card images of 6 to 2048 blocks (cut short, directory and block map bytes patched), a card too big, 27 `gciFileName`; 232 `readGcSaves` over 5 folder layouts (GCI folders, region folders, raw cards, damaged files; Node's ENOENT text); 10 imports in a row into one store (cards, `.gci` files, another game's, damaged, two saves whose names differ in case), each with its result and the whole tree with SHA-256s |
+| `room_save.ts` | `src/room_save.rs` | 10 / 10 | `room_saves.json`: 74 save folders packed (Wii and GameCube, names upper case, non-ASCII, too long, sub-folders, empty folders, too deep, 33 and 128 files, 129 files, a pack past 4 MB; the key of every pack, so its raw deflate bytes), 17 packs unpacked, 49 damaged or cut short, 27 hand-made headers (reserved names, case clashes, sizes that do not add up, trailing bytes); 12 start saves written with the tree after each, the clears; 6 `emptyCollectVff`; 10 `isBrawlTitle` |
+| `room_files.ts` | `src/room_files.rs` | 4 / 5 (the fifth, `normalizeRoomCode`, is `mods_manager.ts`'s: with the manager) | `room_saves.json`: the 9 requests' text, 17 status files (BOM, repeated keys, index keys, invalid UTF-8), 14 dates' freshness with local times in New York |
 | `template_saves.ts` | `src/template_saves.rs` | 2 / 2 | `gc_saves.json`: 5 `Saves` layouts, each cleared twice (the stores cleared, the log lines, the tree, the marker's text) |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
@@ -46,8 +48,8 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
-`netplay_menu`, `netplay_stages`, `one_card`, `room_files`, `room_match`, `room_save`,
+Steps 4 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
+`netplay_menu`, `netplay_stages`, `one_card`, `room_match`,
 `room_stage`, `sd_listing`, `stage_substages`, and wad.test.ts' fifth case, with their tests and golden files.
 
 ## Needs from others
@@ -96,6 +98,17 @@ Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_im
   `import_gc_save` returns `save_import::ImportSaveResult`; `ImportGcSaveOptions.now` is milliseconds.
 - `template_saves`: `clear_template_seeded_saves(user_folder, log)` (the original's default `log`
   does nothing: pass `|_| {}`).
+- `room_save`: what the original throws is `RoomSaveFailure` (`RoomSave(message)` for
+  `RoomSaveError`, `Other(NodeError)` for a file that cannot be read); `pack_room_save(dir, kind)`
+  (the original's default kind is `RoomSaveKind::Wii`); `empty_collect_vff(user, expected)` (its
+  default is `EMPTY_COLLECT_VFF_SHA256`); `RoomSaveStore` is a trait (`NoRoomSaves` is `noRoomSaves`)
+  whose errors are `NodeError`s. The deflate is `ppo_brawl_assets::deflate`'s (Chromium's zlib),
+  the zlib stream's header and Adler-32 cut off.
+- `room_files`: `read_mod_room_status` gives the `JsValue` `JSON.parse` gives (key order, numbers
+  and fields as written); `is_fresh_status(updated_at, now, tz)` takes the zone `Date.parse` reads
+  local times in (`js_date::local_zone()` in the app); `write_mod_room_request` takes the typed
+  `ModRoomRequest` and writes `op` and its fields in the enum's order (the TypeScript literals'
+  order in mods_manager.ts: check at the manager's port).
 - `wad`: `wad_identity_of_tmd` returns `Result` (Node's RangeError text for a short TMD);
   `read_wad_tmd_sync` reads on the caller's thread.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,

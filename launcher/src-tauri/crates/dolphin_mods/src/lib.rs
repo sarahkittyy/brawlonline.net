@@ -17,6 +17,8 @@ pub mod gc_save;
 pub mod known_builds;
 pub mod online_release;
 pub mod plus_family;
+pub mod room_files;
+pub mod room_save;
 pub mod save_import;
 pub mod sd_hash;
 pub mod search_room;
