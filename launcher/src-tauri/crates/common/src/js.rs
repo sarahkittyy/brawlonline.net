@@ -1,0 +1,252 @@
+//! JavaScript's own behaviour where Rust's differs and the launcher's results depend on it: strings
+//! are UTF-16 (`length`, `slice`, default `sort()`), `trim()` has its own idea of white space,
+//! numbers print their own way. Not a file of the TypeScript: what its ports share.
+
+use std::cmp::Ordering;
+use std::time::Duration;
+
+/// `s.length`: UTF-16 code units.
+pub fn length(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// `s.slice(start, end)` by UTF-16 code units (negative indexes count from the end; `None` = to the
+/// end). A surrogate pair cut in half becomes U+FFFD, since a Rust string cannot hold half of one.
+pub fn slice(s: &str, start: i64, end: Option<i64>) -> String {
+    let units: Vec<u16> = s.encode_utf16().collect();
+    let len = units.len() as i64;
+    let clamp = |i: i64| if i < 0 { (len + i).max(0) } else { i.min(len) } as usize;
+    let from = clamp(start);
+    let to = clamp(end.unwrap_or(len));
+    if from >= to {
+        return String::new();
+    }
+    String::from_utf16_lossy(&units[from..to])
+}
+
+/// What `\s` and `String.prototype.trim` take as white space: WhiteSpace and LineTerminator of the
+/// language (Unicode's Space_Separator, tab, VT, FF, NBSP, the BOM, LF, CR, LS, PS). Unlike Rust's
+/// `char::is_whitespace` it has U+FEFF and has not U+0085.
+pub fn is_white_space(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0009}'..='\u{000D}'
+            | '\u{0020}'
+            | '\u{00A0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200A}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202F}'
+            | '\u{205F}'
+            | '\u{3000}'
+            | '\u{FEFF}'
+    )
+}
+
+/// `s.trim()`.
+pub fn trim(s: &str) -> &str {
+    s.trim_matches(is_white_space)
+}
+
+/// `s.trimStart()`.
+pub fn trim_start(s: &str) -> &str {
+    s.trim_start_matches(is_white_space)
+}
+
+/// `s.trimEnd()`.
+pub fn trim_end(s: &str) -> &str {
+    s.trim_end_matches(is_white_space)
+}
+
+/// The order of `a < b` on strings and of `sort()` without a function: by UTF-16 code units (so
+/// U+FF5E sorts before U+1F600, whose first unit is 0xD83D; Rust's `str` order has them the other way).
+pub fn compare(a: &str, b: &str) -> Ordering {
+    a.encode_utf16().cmp(b.encode_utf16())
+}
+
+/// The delay Node gives `setTimeout(f, ms)`: whole milliseconds, and 1 ms for anything outside
+/// 1..=2^31-1 (0, negatives, NaN, too long).
+pub fn timeout_duration(ms: f64) -> Duration {
+    if ms >= 1.0 && ms <= 2_147_483_647.0 {
+        Duration::from_millis(ms.trunc() as u64)
+    } else {
+        Duration::from_millis(1)
+    }
+}
+
+/// `String(n)` / `${n}` of a number.
+pub fn number_to_string(n: f64) -> String {
+    if n.is_nan() {
+        return "NaN".into();
+    }
+    if n == 0.0 {
+        return "0".into();
+    }
+    if n.is_infinite() {
+        return if n > 0.0 { "Infinity".into() } else { "-Infinity".into() };
+    }
+    let sign = if n < 0.0 { "-" } else { "" };
+    // The shortest digits that read back as the same double, as JavaScript picks them: Rust's `{:e}`.
+    let exp_form = format!("{:e}", n.abs());
+    let (mantissa, exponent) = exp_form.split_once('e').expect("an exponent");
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let k = digits.len() as i32;
+    // The number is 0.d1d2..dk * 10^point.
+    let point = exponent.parse::<i32>().expect("a number") + 1;
+    let body = if k <= point && point <= 21 {
+        format!("{digits}{}", "0".repeat((point - k) as usize))
+    } else if 0 < point && point <= 21 {
+        format!("{}.{}", &digits[..point as usize], &digits[point as usize..])
+    } else if -6 < point && point <= 0 {
+        format!("0.{}{digits}", "0".repeat((-point) as usize))
+    } else {
+        let e = point - 1;
+        let e_sign = if e < 0 { '-' } else { '+' };
+        if k == 1 {
+            format!("{digits}e{e_sign}{}", e.abs())
+        } else {
+            format!("{}.{}e{e_sign}{}", &digits[..1], &digits[1..], e.abs())
+        }
+    };
+    format!("{sign}{body}")
+}
+
+/// `n.toFixed(digits)`: the exact value rounded to `digits` decimals, halves away from zero
+/// (Rust's `{:.N}` rounds halves to even: 0.5 is "0", 2.5 is "2"). `digits` up to 100.
+pub fn to_fixed(n: f64, digits: usize) -> String {
+    if !n.is_finite() || n.abs() >= 1e21 {
+        return number_to_string(n);
+    }
+    let negative = n < 0.0 || (n == 0.0 && n.is_sign_negative());
+    let x = n.abs();
+    // The value's exact decimal expansion (a double has at most 1074 decimals).
+    let exact = format!("{x:.1080}");
+    let (int_part, frac_part) = exact.split_once('.').expect("a decimal point");
+    let mut kept: Vec<u8> = int_part.bytes().chain(frac_part.bytes().take(digits)).map(|b| b - b'0').collect();
+    let round_up = frac_part.as_bytes()[digits] >= b'5';
+    if round_up {
+        let mut i = kept.len();
+        loop {
+            if i == 0 {
+                kept.insert(0, 1);
+                break;
+            }
+            i -= 1;
+            if kept[i] == 9 {
+                kept[i] = 0;
+            } else {
+                kept[i] += 1;
+                break;
+            }
+        }
+    }
+    let int_len = kept.len() - digits;
+    let mut out = String::new();
+    // -0 and values that round to zero: (-0.0001).toFixed(2) is "-0.00", (-0).toFixed(2) is "0.00".
+    if negative && n != 0.0 {
+        out.push('-');
+    }
+    out.extend(kept[..int_len].iter().map(|d| (b'0' + d) as char));
+    if digits > 0 {
+        out.push('.');
+        out.extend(kept[int_len..].iter().map(|d| (b'0' + d) as char));
+    }
+    out
+}
+
+/// `Math.round(n)`: halves go up (towards +Infinity), also for negatives: -2.5 is -2.
+pub fn math_round(n: f64) -> f64 {
+    if !n.is_finite() {
+        return n;
+    }
+    let floor = n.floor();
+    if n - floor >= 0.5 {
+        // -0.5 rounds to -0, as in JavaScript.
+        (floor + 1.0).copysign(n)
+    } else {
+        floor
+    }
+}
+
+/// `JSON.stringify(s)` of a string.
+pub fn json_string(s: &str) -> String {
+    serde_json::to_string(s).expect("a string is JSON")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    #[test]
+    fn strings_are_utf16() {
+        assert_eq!(length("abc"), 3);
+        assert_eq!(length("é😀"), 3);
+        assert_eq!(slice("a😀b", 1, Some(3)), "😀");
+        assert_eq!(slice("abcdef", -2, None), "ef");
+        assert_eq!(slice("abcdef", 2, Some(-1)), "cde");
+        assert_eq!(slice("abcdef", 4, Some(2)), "");
+        assert_eq!(slice("abc", 0, Some(99)), "abc");
+        assert_eq!(compare("\u{FF5E}", "😀"), Ordering::Greater);
+        assert_eq!("\u{FF5E}".cmp("😀"), Ordering::Less);
+        assert_eq!(compare("a", "ab"), Ordering::Less);
+        assert_eq!(compare("B", "a"), Ordering::Less);
+    }
+
+    #[test]
+    fn trim_takes_javascripts_white_space() {
+        assert_eq!(trim(" \t\r\n\u{FEFF}\u{00A0}a b\u{3000}\u{2028}"), "a b");
+        assert_eq!(trim("\u{0085}a\u{0085}"), "\u{0085}a\u{0085}");
+        assert_eq!(trim("\u{200B}a"), "\u{200B}a");
+        assert_eq!(trim_start("  a  "), "a  ");
+        assert_eq!(trim_end("  a  "), "  a");
+    }
+
+    #[test]
+    fn timeouts_are_nodes() {
+        assert_eq!(timeout_duration(0.0), Duration::from_millis(1));
+        assert_eq!(timeout_duration(-5.0), Duration::from_millis(1));
+        assert_eq!(timeout_duration(f64::NAN), Duration::from_millis(1));
+        assert_eq!(timeout_duration(200.0), Duration::from_millis(200));
+        assert_eq!(timeout_duration(1.9), Duration::from_millis(1));
+        assert_eq!(timeout_duration(3e9), Duration::from_millis(1));
+    }
+
+    /// tests/golden/js.json, made by js.golden.ts from JavaScript itself.
+    #[test]
+    fn golden_js() {
+        let golden: Value = serde_json::from_str(include_str!("../tests/golden/js.json")).unwrap();
+        let bits = |v: &Value| f64::from_bits(u64::from_str_radix(v.as_str().unwrap(), 16).unwrap());
+        let mut count = 0;
+        for case in golden["numberToString"].as_array().unwrap() {
+            assert_eq!(number_to_string(bits(&case["bits"])), case["text"].as_str().unwrap(), "{case}");
+            count += 1;
+        }
+        for case in golden["toFixed"].as_array().unwrap() {
+            let digits = case["digits"].as_u64().unwrap() as usize;
+            assert_eq!(to_fixed(bits(&case["bits"]), digits), case["text"].as_str().unwrap(), "{case}");
+            count += 1;
+        }
+        for case in golden["round"].as_array().unwrap() {
+            let rounded = math_round(bits(&case["bits"]));
+            assert_eq!(format!("{:016x}", rounded.to_bits()), case["rounded"].as_str().unwrap(), "{case}");
+            count += 1;
+        }
+        for case in golden["strings"].as_array().unwrap() {
+            let s = case["s"].as_str().unwrap();
+            assert_eq!(length(s) as u64, case["length"].as_u64().unwrap(), "{case}");
+            assert_eq!(trim(s), case["trim"].as_str().unwrap(), "{case}");
+            assert_eq!(s.to_lowercase(), case["lower"].as_str().unwrap(), "{case}");
+            assert_eq!(s.to_uppercase(), case["upper"].as_str().unwrap(), "{case}");
+            assert_eq!(json_string(s), case["json"].as_str().unwrap(), "{case}");
+            assert_eq!(slice(s, 1, Some(-1)), case["slice"].as_str().unwrap(), "{case}");
+            count += 1;
+        }
+        let sorted: Vec<&str> = golden["sorted"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let mut mine: Vec<&str> = golden["strings"].as_array().unwrap().iter().map(|c| c["s"].as_str().unwrap()).collect();
+        mine.sort_by(|a, b| compare(a, b));
+        assert_eq!(mine, sorted);
+        assert!(count > 2000, "{count} cases");
+    }
+}

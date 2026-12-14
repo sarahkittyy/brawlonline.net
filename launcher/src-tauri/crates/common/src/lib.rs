@@ -1,0 +1,16 @@
+//! What the launcher's modules share: `src/common` and `src/utils` of the TypeScript, as far as the
+//! main process uses them. One module per file, with the file's name; see PORT_NOTES.md.
+
+pub mod js;
+
+// src/common
+pub mod chunk;
+pub mod clip_resolution;
+pub mod constants;
+pub mod delay;
+pub mod interface_zoom;
+pub mod launcher_update;
+pub mod preconditions;
+pub mod product;
+pub mod test_mode;
+pub mod types;
