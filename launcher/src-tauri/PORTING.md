@@ -124,7 +124,7 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    tries a connection again when it is not made; a golden script reaches a pipe by replacing
    `globalThis.fetch` with one on an undici dispatcher with `socketPath`: `fetchOver` in
    `crates/spectate/tests/golden`). A golden script whose only live handle is an `unref()`ed timer
-   exits with code 0 and an empty file. Write U+2028 and U+FEFF in a script as `\u` escapes.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   exits with code 0 and an empty file. Write U+2028 and U+FEFF in a script as `\u` escapes. A script that measures time (pings, timers) gives counts that differ by one or two between runs on Windows (the 15.6 ms timer tick): compare those with a tolerance. Source files in this checkout have CRLF line ends (`core.autocrlf`), so a scripted replace of text with a line break in it finds nothing.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -415,7 +415,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | tests ported (Windows); golden files and its listed deviations: doing |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
-| 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | protocol, decoders, controls, card, server API, WebSocket ported; sign-in, match, install, the manager, endpoints: doing |
+| 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | every file but the manager ported (protocol, decoders, controls, card, server API, WebSocket, sign-in, peer ping, install, match, the hand-over window's logic); the manager (`brawlback.ts`), its stand-in server, `setup.ts` + `ipc.ts`: doing |
 | 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | doing |
 | 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | todo (after 19, 15) |
 | 19c | dolphin core C | snapshot makers, the card migration, `setup.ts` + `ipc.ts`, the traits other crates wait for | `ppo-dolphin` | todo (after 19b) |
