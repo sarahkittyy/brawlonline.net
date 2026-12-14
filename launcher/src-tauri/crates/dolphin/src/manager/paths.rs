@@ -70,6 +70,30 @@ impl DolphinManager {
         dolphin_tool_next_to(&self.with_path_env(|env| default_dolphin_executable(DolphinLaunchType::Netplay, env)))
     }
 
+    /// `getDolphinExecutablePath(type)` where `None` is a `dolphinType` the page sent that is neither
+    /// (setup.ts passes it on): Settings' `getDolphinPath` answers nothing for it (its switch has no
+    /// case), so it is the default executable, whatever Settings name.
+    pub fn get_dolphin_executable_path_of(&self, launch_type: Option<DolphinLaunchType>) -> String {
+        match launch_type {
+            Some(launch_type) => self.get_dolphin_executable_path(launch_type),
+            None => self.with_path_env(|env| default_dolphin_executable(DolphinLaunchType::Playback, env)),
+        }
+    }
+
+    /// `getInstallation(type)` where `None` is a `dolphinType` that is neither: not netplay, so no
+    /// template and `<userData>/playback` (`launchTypeFolder` answers "playback" for any other type),
+    /// with the default executable (see [`Self::get_dolphin_executable_path_of`]).
+    pub fn get_installation_of(&self, launch_type: Option<DolphinLaunchType>) -> LocalDolphinInstallation {
+        let Some(launch_type) = launch_type else {
+            let exe_path = self.get_dolphin_executable_path_of(None);
+            let portable = std::path::Path::new(&node_path::join(&[&node_path::dirname(&exe_path), "portable.txt"])).exists();
+            let data_folder = node_path::join(&[&self.user_data(), launch_type_folder(DolphinLaunchType::Playback)]);
+            return LocalDolphinInstallation::new(DolphinLaunchType::Playback, &exe_path, &data_folder, None, portable)
+                .with_default_root_slp_path(self.0.settings.defaults().settings.root_slp_path.clone());
+        };
+        self.get_installation(launch_type)
+    }
+
     pub fn get_installation(&self, launch_type: DolphinLaunchType) -> LocalDolphinInstallation {
         let exe_path = self.get_dolphin_executable_path(launch_type);
         let portable = std::path::Path::new(&node_path::join(&[&node_path::dirname(&exe_path), "portable.txt"])).exists();

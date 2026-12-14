@@ -250,6 +250,11 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
   }
   await invoke("openDolphinSettingsFolder", { dolphinType: "netplay" });
   await invoke("openDolphinSettingsFolder", { dolphinType: "playback" });
+  // A dolphinType that is neither, or none: setup.ts passes it on, and the manager takes it as not netplay.
+  await invoke("getDolphinPaths", { dolphinType: "nonsense" });
+  await invoke("getDolphinPaths", {});
+  await invoke("getDolphinPaths", { dolphinType: 5 });
+  await invoke("openDolphinSettingsFolder", { dolphinType: "nonsense" });
 
   const key = { uid: "u1", playKey: "k1", connectCode: "AB#1", displayName: "Ab" };
   await invoke("checkPlayKeyExists", { key });
@@ -280,9 +285,13 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
   });
   await invoke("setPlaybackOverlay", { overlay: { accent: "#12abef", clip: "#ef5412", toasts: [] } });
   await invoke("setPlaybackOverlay", { overlay: null });
+  await invoke("setPlaybackOverlay", { overlay: { accent: "#12abef" } });
+  await invoke("setPlaybackOverlay", { overlay: { toasts: [], mine: 1 } });
+  await invoke("setPlaybackOverlay", {});
   await invoke("getRenderJobs", {});
   await invoke("cancelRender", { jobId: "nope" });
   await invoke("findMissingDlls", { dolphinType: "netplay" });
+  await invoke("findMissingDlls", { dolphinType: "nonsense" });
 
   await invoke("getPPlusVersions", {});
   await invoke("removePPlusRelease", { release: "2.3" });
@@ -314,6 +323,9 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
   // Configure: the stand-in as the netplay Dolphin, until it closes.
   await invoke("configureDolphin", { dolphinType: "netplay" }, () => !manager.isNetplayRunning());
   await invoke("closeNetplayIfIdle", {});
+  // Neither Dolphin: the checks and the playback folder's settings, and nothing starts.
+  await invoke("configureDolphin", { dolphinType: "nonsense" });
+  await invoke("configureDolphin", {});
 
   delete process.env.PPO_DOLPHIN_PATH;
   delete process.env.PPO_DOLPHIN_USER_TEMPLATE;

@@ -56,10 +56,48 @@ fn success() -> Value {
     json!({ "success": true })
 }
 
+/// `{ dolphinType }`, taken as setup.ts takes it: any value. "netplay" and "playback" are the two
+/// Dolphins; the manager takes anything else as neither (`getInstallation`'s other branch).
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TypePayload {
-    dolphin_type: DolphinLaunchType,
+    #[serde(default, deserialize_with = "present")]
+    dolphin_type: Option<Value>,
+}
+
+/// A field that is there, `null` included (absent: `None`, JavaScript's `undefined`).
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
+}
+
+impl TypePayload {
+    /// The Dolphin it names, or `None` for a value that is neither.
+    fn known(&self) -> Option<DolphinLaunchType> {
+        match self.dolphin_type.as_ref().and_then(Value::as_str) {
+            Some("netplay") => Some(DolphinLaunchType::Netplay),
+            Some("playback") => Some(DolphinLaunchType::Playback),
+            _ => None,
+        }
+    }
+
+    /// `String(dolphinType)` (the configure log line's text).
+    fn name(&self) -> String {
+        match &self.dolphin_type {
+            None => "undefined".to_owned(),
+            Some(Value::String(s)) => s.clone(),
+            Some(Value::Number(n)) => ppo_common::js::number_to_string(n.as_f64().unwrap_or(f64::NAN)),
+            Some(Value::Array(_)) => "[array]".to_owned(),
+            Some(Value::Object(_)) => "[object Object]".to_owned(),
+            Some(other) => other.to_string(),
+        }
+    }
+
+    /// The type the install and reset channels take; a value that is neither is refused (PORT_NOTES, Deviations).
+    fn required(&self, channel: &str) -> IpcResult<DolphinLaunchType> {
+        self.known().ok_or_else(|| {
+            IpcError::new(format!("{channel}: the payload is not what the endpoint takes: dolphinType {} is neither netplay nor playback", self.name()))
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -105,9 +143,11 @@ struct RenderPayload {
     choice: Option<ReplayPlayChoice>,
 }
 
+/// `{ overlay }`: any value, passed on as setup.ts does (`null` or missing: none).
 #[derive(Deserialize)]
 struct OverlayPayload {
-    overlay: Option<PlaybackOverlayFile>,
+    #[serde(default)]
+    overlay: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -241,7 +281,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     registry.handle(DOWNLOAD_DOLPHIN, move |p: TypePayload| {
         let m = m.clone();
         async move {
-            m.install_dolphin(p.dolphin_type).await.map_err(ipc_error)?;
+            m.install_dolphin(p.required(DOWNLOAD_DOLPHIN)?).await.map_err(ipc_error)?;
             Ok(success())
         }
     });
@@ -251,7 +291,10 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let m = m.clone();
         async move {
             println!("configuring dolphin...");
-            m.configure_dolphin(p.dolphin_type, Default::default()).await.map_err(ipc_error)?;
+            match p.known() {
+                Some(dolphin_type) => m.configure_dolphin(dolphin_type, Default::default()).await.map_err(ipc_error)?,
+                None => m.configure_dolphin_of_other(&p.name()).await.map_err(ipc_error)?,
+            }
             Ok(success())
         }
     });
@@ -261,7 +304,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let m = m.clone();
         async move {
             println!("soft resetting dolphin...");
-            m.reinstall_dolphin(p.dolphin_type, false).await.map_err(ipc_error)?;
+            m.reinstall_dolphin(p.required(SOFT_RESET_DOLPHIN)?, false).await.map_err(ipc_error)?;
             Ok(success())
         }
     });
@@ -271,7 +314,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let (m, h) = (m.clone(), h.clone());
         async move {
             // Our Dolphin always runs with `-u <User folder>`, so that is where its settings are.
-            let install = m.get_installation(p.dolphin_type);
+            let install = m.get_installation_of(p.known());
             install.ensure_user_folder(None).await.map_err(ipc_error)?;
             h.open_path(install.user_folder().to_owned()).await;
             Ok(success())
@@ -283,7 +326,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let m = m.clone();
         async move {
             println!("hard resetting dolphin...");
-            m.reinstall_dolphin(p.dolphin_type, true).await.map_err(ipc_error)?;
+            m.reinstall_dolphin(p.required(HARD_RESET_DOLPHIN)?, true).await.map_err(ipc_error)?;
             Ok(success())
         }
     });
@@ -292,11 +335,11 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     registry.handle(GET_DOLPHIN_PATHS, move |p: TypePayload| {
         let m = m.clone();
         async move {
-            let installation = m.get_installation(p.dolphin_type);
+            let installation = m.get_installation_of(p.known());
             let user_folder = installation.user_folder().to_owned();
             let play_key_file = node_path::join(&[&user_folder, DOLPHIN_ONLINE_DIR, "user.json"]);
             Ok(json!({
-                "executable": m.get_dolphin_executable_path(p.dolphin_type),
+                "executable": m.get_dolphin_executable_path_of(p.known()),
                 "userFolder": user_folder,
                 "playKeyFile": play_key_file,
                 "gameFilesFolder": m.netplay_folder(),
@@ -396,7 +439,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     registry.handle(SET_PLAYBACK_OVERLAY, move |p: OverlayPayload| {
         let m = m.clone();
         async move {
-            m.set_playback_overlay(p.overlay).await;
+            m.set_playback_overlay(p.overlay.map(PlaybackOverlayFile::from_raw)).await;
             Ok(success())
         }
     });
@@ -508,7 +551,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     registry.handle(FIND_MISSING_DLLS, move |p: TypePayload| {
         let m = m.clone();
         async move {
-            let exe = m.get_installation(p.dolphin_type).find_dolphin_executable().await.map_err(ipc_error)?;
+            let exe = m.get_installation_of(p.known()).find_dolphin_executable().await.map_err(ipc_error)?;
             let dlls = ppo_dolphin_base::missing_dlls::find_missing_dlls(&exe, None, None).await.map_err(dolphin_error)?;
             let listed: Vec<String> = dlls
                 .iter()

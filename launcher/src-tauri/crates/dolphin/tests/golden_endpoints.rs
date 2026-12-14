@@ -217,6 +217,10 @@ async fn every_channel_answers_as_setup_ts_does() {
     }
     r.invoke("openDolphinSettingsFolder", json!({ "dolphinType": "netplay" })).await;
     r.invoke("openDolphinSettingsFolder", json!({ "dolphinType": "playback" })).await;
+    r.invoke("getDolphinPaths", json!({ "dolphinType": "nonsense" })).await;
+    r.invoke("getDolphinPaths", json!({})).await;
+    r.invoke("getDolphinPaths", json!({ "dolphinType": 5 })).await;
+    r.invoke("openDolphinSettingsFolder", json!({ "dolphinType": "nonsense" })).await;
 
     let key = json!({ "uid": "u1", "playKey": "k1", "connectCode": "AB#1", "displayName": "Ab" });
     r.invoke("checkPlayKeyExists", json!({ "key": key })).await;
@@ -251,9 +255,13 @@ async fn every_channel_answers_as_setup_ts_does() {
     .await;
     r.invoke("setPlaybackOverlay", json!({ "overlay": { "accent": "#12abef", "clip": "#ef5412", "toasts": [] } })).await;
     r.invoke("setPlaybackOverlay", json!({ "overlay": null })).await;
+    r.invoke("setPlaybackOverlay", json!({ "overlay": { "accent": "#12abef" } })).await;
+    r.invoke("setPlaybackOverlay", json!({ "overlay": { "toasts": [], "mine": 1 } })).await;
+    r.invoke("setPlaybackOverlay", json!({})).await;
     r.invoke("getRenderJobs", json!({})).await;
     r.invoke("cancelRender", json!({ "jobId": "nope" })).await;
     r.invoke("findMissingDlls", json!({ "dolphinType": "netplay" })).await;
+    r.invoke("findMissingDlls", json!({ "dolphinType": "nonsense" })).await;
 
     r.invoke("getPPlusVersions", json!({})).await;
     r.invoke("removePPlusRelease", json!({ "release": "2.3" })).await;
@@ -288,6 +296,8 @@ async fn every_channel_answers_as_setup_ts_does() {
     // Configure: the stand-in as the netplay Dolphin, until it closes.
     r.invoke_until("configureDolphin", json!({ "dolphinType": "netplay" }), |m| !m.is_netplay_running()).await;
     r.invoke("closeNetplayIfIdle", json!({})).await;
+    r.invoke("configureDolphin", json!({ "dolphinType": "nonsense" })).await;
+    r.invoke("configureDolphin", json!({})).await;
 
     let want = &golden["steps"].as_array().unwrap()[1..];
     assert_eq!(r.steps.len(), want.len());

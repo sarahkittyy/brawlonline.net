@@ -141,6 +141,147 @@
    ]
   },
   {
+   "channel": "getDolphinPaths",
+   "payload": {
+    "dolphinType": "nonsense"
+   },
+   "result": {
+    "executable": "<tmp>\\bin\\Dolphin.exe",
+    "userFolder": "<tmp>\\userData\\playback\\User",
+    "playKeyFile": "<tmp>\\userData\\playback\\User\\Online\\user.json",
+    "gameFilesFolder": "<tmp>\\userData\\netplay"
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "getDolphinPaths",
+   "payload": {},
+   "result": {
+    "executable": "<tmp>\\bin\\Dolphin.exe",
+    "userFolder": "<tmp>\\userData\\playback\\User",
+    "playKeyFile": "<tmp>\\userData\\playback\\User\\Online\\user.json",
+    "gameFilesFolder": "<tmp>\\userData\\netplay"
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "getDolphinPaths",
+   "payload": {
+    "dolphinType": 5
+   },
+   "result": {
+    "executable": "<tmp>\\bin\\Dolphin.exe",
+    "userFolder": "<tmp>\\userData\\playback\\User",
+    "playKeyFile": "<tmp>\\userData\\playback\\User\\Online\\user.json",
+    "gameFilesFolder": "<tmp>\\userData\\netplay"
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "openDolphinSettingsFolder",
+   "payload": {
+    "dolphinType": "nonsense"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "opened": [
+    "<tmp>\\userData\\playback\\User"
+   ],
+   "log": [],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
    "channel": "checkPlayKeyExists",
    "payload": {
     "key": {
@@ -1059,6 +1200,159 @@
    ]
   },
   {
+   "channel": "setPlaybackOverlay",
+   "payload": {
+    "overlay": {
+     "accent": "#12abef"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "Main/"
+    ],
+    [
+     "Main/Game Files/"
+    ],
+    [
+     "Main/Game Files/User/"
+    ],
+    [
+     "Main/Game Files/User/Config/"
+    ],
+    [
+     "Main/Game Files/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "Main/Game Files/User/Online/"
+    ],
+    [
+     "Main/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "setPlaybackOverlay",
+   "payload": {
+    "overlay": {
+     "toasts": [],
+     "mine": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "Main/"
+    ],
+    [
+     "Main/Game Files/"
+    ],
+    [
+     "Main/Game Files/User/"
+    ],
+    [
+     "Main/Game Files/User/Config/"
+    ],
+    [
+     "Main/Game Files/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "Main/Game Files/User/Online/"
+    ],
+    [
+     "Main/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "setPlaybackOverlay",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "Main/"
+    ],
+    [
+     "Main/Game Files/"
+    ],
+    [
+     "Main/Game Files/User/"
+    ],
+    [
+     "Main/Game Files/User/Config/"
+    ],
+    [
+     "Main/Game Files/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "Main/Game Files/User/Online/"
+    ],
+    [
+     "Main/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
    "channel": "getRenderJobs",
    "payload": {},
    "result": {
@@ -1160,6 +1454,58 @@
    "channel": "findMissingDlls",
    "payload": {
     "dolphinType": "netplay"
+   },
+   "result": {
+    "dlls": []
+   },
+   "events": [],
+   "opened": [],
+   "log": [
+    "warn (): Dolphin could not load: no missing DLL found"
+   ],
+   "tree": [
+    [
+     "Main/"
+    ],
+    [
+     "Main/Game Files/"
+    ],
+    [
+     "Main/Game Files/User/"
+    ],
+    [
+     "Main/Game Files/User/Config/"
+    ],
+    [
+     "Main/Game Files/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "Main/Game Files/User/Online/"
+    ],
+    [
+     "Main/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "findMissingDlls",
+   "payload": {
+    "dolphinType": "nonsense"
    },
    "result": {
     "dlls": []
@@ -2689,9 +3035,157 @@
      "userData/playback/User/"
     ]
    ]
+  },
+  {
+   "channel": "configureDolphin",
+   "payload": {
+    "dolphinType": "nonsense"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "opened": [],
+   "log": [
+    "debug (dolphin/manager): configuring nonsense dolphin..."
+   ],
+   "tree": [
+    [
+     "Main/"
+    ],
+    [
+     "Main/Game Files/"
+    ],
+    [
+     "Main/Game Files/User/"
+    ],
+    [
+     "Main/Game Files/User/Config/"
+    ],
+    [
+     "Main/Game Files/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "Main/Game Files/User/Online/"
+    ],
+    [
+     "Main/Game Files/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "Main/Game Files/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "Main/Game Files/pplus/"
+    ],
+    [
+     "Main/Game Files/pplus/removed.json",
+     "{\n  \"release\": \"v3.2.1\",\n  \"removedAt\": \"<time>\"\n}\n"
+    ],
+    [
+     "Main/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ],
+    [
+     "userData/playback/User/Config/"
+    ],
+    [
+     "userData/playback/User/Config/Dolphin.ini",
+     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ]
+   ]
+  },
+  {
+   "channel": "configureDolphin",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "opened": [],
+   "log": [
+    "debug (dolphin/manager): configuring undefined dolphin..."
+   ],
+   "tree": [
+    [
+     "Main/"
+    ],
+    [
+     "Main/Game Files/"
+    ],
+    [
+     "Main/Game Files/User/"
+    ],
+    [
+     "Main/Game Files/User/Config/"
+    ],
+    [
+     "Main/Game Files/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "Main/Game Files/User/Online/"
+    ],
+    [
+     "Main/Game Files/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "Main/Game Files/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "Main/Game Files/pplus/"
+    ],
+    [
+     "Main/Game Files/pplus/removed.json",
+     "{\n  \"release\": \"v3.2.1\",\n  \"removedAt\": \"<time>\"\n}\n"
+    ],
+    [
+     "Main/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ],
+    [
+     "userData/playback/User/Config/"
+    ],
+    [
+     "userData/playback/User/Config/Dolphin.ini",
+     "[Online]\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ]
+   ]
   }
  ],
  "printed": [
+  "configuring dolphin...",
+  "configuring dolphin...",
   "configuring dolphin..."
  ]
 }

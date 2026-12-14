@@ -151,10 +151,26 @@ impl DolphinManager {
         Ok(())
     }
 
+    /// `configureDolphin(type)` of a `dolphinType` the page sent that is neither (`name`: its
+    /// `String()`): the installation's checks and settings, then neither Dolphin starts.
+    pub async fn configure_dolphin_of_other(&self, name: &str) -> ManagerResult<()> {
+        LOG.debug(format!("configuring {name} dolphin..."));
+        self.assert_not_moving()?;
+        let installation = self.get_installation_of(None);
+        installation.find_dolphin_executable().await?;
+        installation.ensure_user_folder(None).await?;
+        self.update_dolphin_settings_of(None).await
+    }
+
     pub(crate) async fn update_dolphin_settings(&self, launch_type: DolphinLaunchType) -> ManagerResult<()> {
-        let installation = self.get_installation(launch_type);
+        self.update_dolphin_settings_of(Some(launch_type)).await
+    }
+
+    /// `_updateDolphinSettings(type)`; `None`: a type that is neither (see `get_installation_of`).
+    async fn update_dolphin_settings_of(&self, launch_type: Option<DolphinLaunchType>) -> ManagerResult<()> {
+        let installation = self.get_installation_of(launch_type);
         let s = &self.0.settings;
-        let netplay = launch_type == DolphinLaunchType::Netplay;
+        let netplay = launch_type == Some(DolphinLaunchType::Netplay);
         let options = PartialSyncedDolphinSettings {
             replay_path: Some(s.get_root_slp_path()),
             enable_netplay_replays: Some(s.get_enable_netplay_replays()),
