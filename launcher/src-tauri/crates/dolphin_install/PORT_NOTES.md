@@ -170,7 +170,15 @@ fetches at once race (see Looks wrong).
 - `brawl_save`: `ensure_brawl_save(EnsureBrawlSave { with_unlocks: true, ..EnsureBrawlSave::new(nand_root, &template_roots) })`;
   `BrawlSaveResult` is an enum (`action()` gives the original's text); a file's size is -1 where it could not be read.
 - `clock`: `Date.now()` of this crate (backup folder names, markers, manifests); tests can fix it.
-- `execute_command(command, args, env)`: `env` is the child's whole environment as pairs, or `None`.
+- `execute_command(command, args, env)`: `env` is the child's whole environment as pairs, or `None`. It starts the
+  program with `ppo_common::node_spawn` as `spawn(command, args, { env })` does (libuv's command line, environment
+  block, pipes, start-up flags; a batch file refused with `spawn EINVAL`). spawn.json (`tests/golden/spawn.golden.ts`,
+  Windows): the original's `executeCommand` with ppo-common's stand-in as Dolphin, 5 calls (the launcher's
+  environment, `{ ...process.env, more }`, a small environment with two names differing in case, arguments to
+  quote, failures); `tests/spawn.rs` compares what the program saw and the answer. With tokio's Command before, all
+  5 differed: the two Windows-hidden `=` variables Node's `process.env` leaves out, no `STARTF_USESHOWWINDOW`
+  (libuv's `SW_SHOWDEFAULT`), and an argument with a quote but no space (`tail\"`) left unquoted where libuv
+  quotes it. A program to give a caller's `process.env` copy to: `ppo_common::node_spawn::process_env()`.
 - `download_latest_dolphin(url, folder, on_progress)`; `_with(transport, ...)` takes the `fetch`.
 - Options objects are structs with `::new(required...)` and the rest by struct update:
   `SdInstallOptions { in_use: true, ..SdInstallOptions::new(source_image, output_dir, &plugin) }`,

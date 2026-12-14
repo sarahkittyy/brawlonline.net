@@ -1,0 +1,485 @@
+{
+ "runs": [
+  {
+   "name": "--version, the launcher's environment",
+   "args": [
+    "--version"
+   ],
+   "env": null,
+   "config": [
+    [
+     "stdout",
+     "Dolphin 5.0-1234\\r\\n"
+    ]
+   ],
+   "result": {
+    "ok": "Dolphin 5.0-1234"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Dolphin Folder\\Dolphin.exe\" --version",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "--version, the version on stderr",
+   "args": [
+    "--version"
+   ],
+   "env": "dolphin",
+   "config": [
+    [
+     "stderr",
+     "  version 1.2.3\\n"
+    ]
+   ],
+   "result": {
+    "ok": "version 1.2.3"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Dolphin Folder\\Dolphin.exe\" --version",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_DOLPHIN",
+      "1"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "arguments to quote, a small environment",
+   "args": [
+    "a b",
+    "say \"hi\"",
+    "back\\slash\\",
+    "tail\\\"",
+    "",
+    "ünï côdé"
+   ],
+   "env": "small",
+   "config": [
+    [
+     "stdout",
+     "x"
+    ]
+   ],
+   "result": {
+    "ok": "x"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Dolphin Folder\\Dolphin.exe\" \"a b\" \"say \\\"hi\\\"\" back\\slash\\ \"tail\\\\\\\"\" \"\" \"ünï côdé\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_A",
+      ""
+     ],
+     [
+      "PPO_PROBE_B",
+      "ünï=côdé"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": false,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a failure, nothing printed",
+   "args": [
+    "--version"
+   ],
+   "env": null,
+   "config": [
+    [
+     "exit",
+     "3"
+    ]
+   ],
+   "result": {
+    "error": "Command failed with code 3: ",
+    "code": null
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Dolphin Folder\\Dolphin.exe\" --version",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a failure, stderr",
+   "args": [
+    "--version"
+   ],
+   "env": "dolphin",
+   "config": [
+    [
+     "stderr",
+     "bad\\n"
+    ],
+    [
+     "exit",
+     "4"
+    ]
+   ],
+   "result": {
+    "ok": "bad"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Dolphin Folder\\Dolphin.exe\" --version",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_DOLPHIN",
+      "1"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  }
+ ]
+}
