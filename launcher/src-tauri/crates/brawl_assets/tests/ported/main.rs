@@ -1,0 +1,13 @@
+//! The cases of the TypeScript's `*.test.ts` files, one module per file, each test under the name of its case.
+
+#[path = "../common/mod.rs"]
+mod common;
+
+mod archives;
+mod brsar;
+mod dsp_adpcm;
+mod gx;
+mod lz77;
+mod png;
+mod rfnt;
+mod wav;

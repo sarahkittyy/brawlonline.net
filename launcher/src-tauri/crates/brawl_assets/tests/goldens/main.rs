@@ -1,0 +1,10 @@
+//! The crate against what the TypeScript gave for the same inputs: tests/golden/<name>.json, made by
+//! tests/golden/<name>.golden.ts (`node src-tauri/tools/golden/run.js <script> > <json>` from `launcher/`).
+
+#[path = "../common/mod.rs"]
+mod common;
+
+mod deflate;
+mod font;
+mod formats;
+mod sound;
