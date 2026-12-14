@@ -37,9 +37,23 @@ impl TempDir {
     }
 }
 
+/// Also when the test fails (dropped as it unwinds). On Windows a file the test has just closed can
+/// still be held for a moment (the indexer, a virus scanner), so a removal that fails is tried
+/// again for up to 10 s; one that never succeeds is named on stderr.
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            match std::fs::remove_dir_all(&self.0) {
+                Ok(()) => return,
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => return,
+                Err(err) if std::time::Instant::now() >= deadline => {
+                    eprintln!("scratch folder {} left: {err}", self.0.display());
+                    return;
+                }
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)),
+            }
+        }
     }
 }
 

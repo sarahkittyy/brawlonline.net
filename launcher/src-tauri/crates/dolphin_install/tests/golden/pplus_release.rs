@@ -471,7 +471,9 @@ async fn pplus_release_matches_the_typescript() {
             p.lock().unwrap().push(json!([pr.phase.as_str(), pr.current, total]))
         };
         requests.lock().unwrap().clear();
-        let result = install_project_plus_files(InstallProjectPlusFiles {
+        // (a run takes about 30 s: an install that hangs fails the test after 3 minutes, so that the
+        // scratch folder is removed as the test unwinds, where a run stopped from outside left it)
+        let install = install_project_plus_files(InstallProjectPlusFiles {
             release: Some(&release),
             on_progress: Some(&mut on_progress),
             log: Some(&log),
@@ -480,8 +482,8 @@ async fn pplus_release_matches_the_typescript() {
             download_file: Some(through_stand),
             free_bytes: Some(if how.small { small } else { roomy }),
             ..InstallProjectPlusFiles::new(&target)
-        })
-        .await;
+        });
+        let result = tokio::time::timeout(Duration::from_secs(180), install).await.unwrap_or_else(|_| panic!("install {name:?} hung"));
         let mut s = Map::new();
         s.insert("name".into(), json!(name));
         s.insert("release".into(), release_json(&release, &c));
