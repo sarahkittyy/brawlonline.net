@@ -14,6 +14,7 @@ pub mod games;
 pub mod ipc;
 mod file;
 pub mod pack;
+pub mod payload;
 pub mod setup;
 pub mod types;
 

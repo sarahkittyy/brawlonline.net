@@ -28,6 +28,7 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 | `games.ts` | `src/games.rs` | 29 / 29 (games.test.ts: "the games on this computer" 13 in `tests/games_local.rs`; "a game from its makers' download" 7, "a game from its makers' card file" 3, "a game listed by its files" 6 in `tests/games_sources.rs`) | `tests/golden/games.json.gz`: 95 steps on one scratch folder through a fetch stand-in (fixed clock): installs from a pack list (with save), chunks in parts, a makers' zip, a card-only game, a makers' card file, an update over the release before, two installs at once, a cancel mid-download and the try after it, a launcher of the wrong sha, too little disk space, the catalog down, older releases for replays (reasons "replay", "download", another text and none, unknown releases), stray, damaged, `null` and partial folders beside the games and the releases, `installed`/`state`/`busy`/`releases`/`onDisk`/`newestRelease`, `fetchSaves`, `remove`/`removeRelease`, `adoptOwnCopies` with the player's own copies and cards; answers or errors, states sent, games told, log lines, requests and the tree on disk after each step |
 | `ipc.ts` | `src/ipc.rs` | (channel names) | - |
 | `setup.ts` | `src/setup.rs` | no TS tests; `tests/endpoints.rs` (every channel, the start, the event, the stand-ins' calls) | `tests/golden/endpoints.json.gz`: the real setup.ts with Electron, the two managers and `fetch` stood in for, 101 steps and 5 setups: every channel (`refresh` true, false and absent; installs refused while a room or a mod plays the game; installs, an update, unknown and bad ids; older releases with `reason` absent, "download", null, other texts, a number, an object, "", 0, true, an array; a kept release whose installed.json is null; `openPath` answering "" and an error; removals while the mods manager fails), both hooks given the managers, the start at `whenReady` (and its failure), a move of the game files' folder, the catalog down, test mode with `PPO_GAMES_CATALOG` and the cases where it does not apply; answers as the bridge sends them or the rejection's text, events, calls of the managers (arguments as the bridge would carry them), URLs fetched, folders opened, log lines and the tree on disk |
+| `setup.ts` with payloads of any shape | `src/payload.rs`, `src/setup.rs` | none in the original | `tests/golden/payload.json` (`tests/golden_payload.rs`, a binary of its own: it collects the log and sets TZ): 241 steps, every one of the 8 channels given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, then each field (`refresh`, `id`, `release`, `reason`) missing, null, numbers, NaN, texts, booleans, lists, objects, a BigInt or a Date, with the catalog down and no game on disk: answers as the bridge sends them or the rejection's text, events, calls of the managers, URLs fetched, folders opened and log lines. 17 `games_install` steps are not compared (below) |
 
 ## Needs from others
 
@@ -81,6 +82,20 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   an entry whose id has spaces around it goes after the others. Ported as it is.
 
 ## Deviations
+
+- The endpoints take the page's value as it is (src/payload.rs): the destructuring's TypeError for
+  no payload, `runningCatalogId() === id` (a null id is "Close the game first." while nothing
+  runs), the id's test of its text (`/^[a-z0-9][a-z0-9-]*$/.test(5)` passes) before `path.join`
+  refuses one that is no text (ERR_INVALID_ARG_TYPE), `removeRelease`'s read of null's `release`
+  for an undefined id while no download runs, a release that is no text found in no folder, and
+  utils/ipc.ts's hash failing for a BigInt after the answer. What still differs: a null payload is
+  no payload (ppo-ipc's plain value cannot tell them apart); an id or release that is no text goes
+  to the games manager as its text (`install`'s queue keeps the page's value itself, so a state
+  event can show 5 where the port shows nothing); a Date's text names its zone by the IANA name.
+- `install`'s first state event: the original's, sent while the download waits its turn, lists the
+  id in `queued` (its emit reads the state before the queue is spliced); the port's is sent after
+  the splice and lists none. Seen with the catalog down in payload.json with any id (17 steps not
+  compared, `NOT_PORTED`); a page that shows the queue sees the waiting chip one event later.
 
 - `catalogGameName(id, name)` is `SHOWN_NAMES[id] ?? name` on a plain object: for an id that is a
   property of `Object.prototype` the original answers that property. The only one a catalog game

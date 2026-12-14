@@ -12,7 +12,9 @@ use futures::future::BoxFuture;
 use ppo_common::node_path;
 use ppo_common::test_mode::read_test_mode;
 use ppo_core::Scope;
-use ppo_ipc::{Events, IpcError, Registry, Success};
+use crate::payload as js;
+use ppo_common::js_value::JsValue;
+use ppo_ipc::{Events, IpcError, IpcResult, Registry, Success};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
@@ -142,24 +144,22 @@ impl GamesHandle {
     }
 }
 
-fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0 && !f.is_nan()),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(_) => true,
+/// `runningCatalogId() === id`: none is null.
+fn running_is(running: Option<String>, id: &JsValue) -> bool {
+    match (running, id) {
+        (None, JsValue::Null) => true,
+        (Some(running), JsValue::String(id)) => running == *id,
+        _ => false,
     }
 }
 
-/// A payload's field as the text the store is given (anything else: `String(value)` of it).
-fn text(payload: &Value, key: &str) -> String {
-    match payload.get(key) {
-        Some(Value::String(s)) => s.clone(),
-        None => "undefined".to_owned(),
-        Some(Value::Null) => "null".to_owned(),
-        Some(v) => v.to_string(),
+/// A game's id past the `/^[a-z0-9][a-z0-9-]*$/` test (of its text), for `path.join`: one that is no
+/// text is refused there.
+fn game_id(id: &JsValue) -> IpcResult<&str> {
+    if !crate::catalog::is_game_id(&js::string_of(id)) {
+        return Err(IpcError::new("Not a game."));
     }
+    Ok(js::path_text("path", id)?)
 }
 
 /// `{ ok: true, state } | { ok: false, cancelled, message }`
@@ -196,11 +196,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     // The games already here are in the list before the page is opened: `app.whenReady().then(...)`
     // is `GamesHandle::when_ready`, which the app calls once it is ready.
 
+    // Each endpoint takes its payload as the page sent it, whatever it is (payload.rs): read as the
+    // handler's destructuring and the games manager read it, and after an answer, written for
+    // utils/ipc.ts's hash (a BigInt in it fails the call).
     let (h, m) = (handle.clone(), mods.clone());
-    registry.handle(GAMES_GET_STATE, move |payload: Value| {
+    registry.handle(GAMES_GET_STATE, move |raw: Value| {
         let (h, m) = (h.clone(), m.clone());
         async move {
-            let refresh = truthy(payload.get("refresh"));
+            let p = js::of(&raw);
+            let refresh = !js::falsy(&js::destructure(&p, "refresh")?);
             let state = h.games().state(refresh).await?;
             if refresh {
                 // The page opened: files deleted since are seen (the games manager's list says they are missing).
@@ -212,84 +216,111 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
                     }
                 });
             }
-            Ok(serde_json::to_value(state)?)
+            Ok(js::hashed(&p, serde_json::to_value(state)?)?)
         }
     });
 
     let (h, d, m) = (handle.clone(), dolphin.clone(), mods.clone());
-    registry.handle(GAMES_INSTALL, move |payload: Value| {
+    registry.handle(GAMES_INSTALL, move |raw: Value| {
         let (h, d, m) = (h.clone(), d.clone(), m.clone());
         async move {
-            let id = text(&payload, "id");
+            let p = js::of(&raw);
+            let id = js::destructure(&p, "id")?;
             // Its files are open in Dolphin while a room or online mod plays it.
-            if m.running_catalog_id().as_deref() == Some(id.as_str()) || d.running_catalog_id().as_deref() == Some(id.as_str()) {
-                return Ok(install_answer(Err(GamesError::error("Close the game first."))));
+            if running_is(m.running_catalog_id(), &id) || running_is(d.running_catalog_id(), &id) {
+                return Ok(js::hashed(&p, install_answer(Err(GamesError::error("Close the game first."))))?);
             }
-            Ok(install_answer(h.games().install(&id).await))
+            Ok(js::hashed(&p, install_answer(h.games().install(&js::string_of(&id)).await))?)
         }
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_INSTALL_RELEASE, move |payload: Value| {
+    registry.handle(GAMES_INSTALL_RELEASE, move |raw: Value| {
         let h = h.clone();
         async move {
+            let p = js::of(&raw);
+            let id = js::string_of(&js::destructure(&p, "id")?);
             // (`reason` as the page sent it; absent is undefined: "replay")
-            let reason = payload.get("reason").cloned();
-            Ok(install_answer(h.games().install_release(&text(&payload, "id"), &text(&payload, "release"), reason).await))
+            let reason = match js::prop(&p, "reason") {
+                JsValue::Undefined => None,
+                other => Some(other.to_plain()),
+            };
+            let answer = install_answer(h.games().install_release(&id, &js::string_of(&js::prop(&p, "release")), reason).await);
+            Ok(js::hashed(&p, answer)?)
         }
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_CANCEL, move |_: Value| {
+    registry.handle(GAMES_CANCEL, move |raw: Value| {
         let h = h.clone();
         async move {
+            let p = js::of(&raw);
             h.games().cancel();
-            Ok(Success::OK)
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
 
     let (h, d, m) = (handle.clone(), dolphin.clone(), mods.clone());
-    registry.handle(GAMES_REMOVE, move |payload: Value| {
+    registry.handle(GAMES_REMOVE, move |raw: Value| {
         let (h, d, m) = (h.clone(), d.clone(), m.clone());
         async move {
-            let id = text(&payload, "id");
-            if m.running_catalog_id().as_deref() == Some(id.as_str()) || d.running_catalog_id().as_deref() == Some(id.as_str()) {
+            let p = js::of(&raw);
+            let id = js::destructure(&p, "id")?;
+            if running_is(m.running_catalog_id(), &id) || running_is(d.running_catalog_id(), &id) {
                 return Err(IpcError::new("Close the game first."));
             }
-            h.games().remove(&id).await?;
-            Ok(Success::OK)
+            h.games().remove(game_id(&id)?).await?;
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_REMOVE_RELEASE, move |payload: Value| {
+    registry.handle(GAMES_REMOVE_RELEASE, move |raw: Value| {
         let h = h.clone();
         async move {
-            // (a replay plays on a copy of its card, _preparePlusFamilySdCard: nothing of it is open)
-            h.games().remove_release(&text(&payload, "id"), &text(&payload, "release")).await?;
-            Ok(Success::OK)
-        }
-    });
-
-    let h = handle.clone();
-    registry.handle(GAMES_ON_DISK, move |_: Value| {
-        let h = h.clone();
-        async move { Ok(h.games().on_disk().await?) }
-    });
-
-    let h = handle.clone();
-    registry.handle(GAMES_OPEN_FOLDER, move |payload: Value| {
-        let (h, open_path) = (h.clone(), open_path.clone());
-        async move {
-            let id = text(&payload, "id");
-            if !crate::catalog::is_game_id(&id) {
+            let p = js::of(&raw);
+            let id = js::destructure(&p, "id")?;
+            let release = js::prop(&p, "release");
+            if !crate::catalog::is_game_id(&js::string_of(&id)) {
                 return Err(IpcError::new("Not a game."));
             }
-            let error = open_path(h.games().folder(&id)).await;
+            // (`this.job?.id === id && this.job.release === release`: with no download running, an
+            // undefined id passes the first half and the second reads null's `release`.)
+            if id.is_undefined() && !h.games().busy(None) {
+                return Err(js::type_error("Cannot read properties of null (reading 'release')"));
+            }
+            let id = game_id(&id)?;
+            // (a replay plays on a copy of its card, _preparePlusFamilySdCard: nothing of it is open)
+            if let JsValue::String(release) = &release {
+                h.games().remove_release(id, release).await?;
+            }
+            Ok(js::hashed(&p, Success::OK)?)
+        }
+    });
+
+    let h = handle.clone();
+    registry.handle(GAMES_ON_DISK, move |raw: Value| {
+        let h = h.clone();
+        async move {
+            let p = js::of(&raw);
+            Ok(js::hashed(&p, h.games().on_disk().await?)?)
+        }
+    });
+
+    let h = handle.clone();
+    registry.handle(GAMES_OPEN_FOLDER, move |raw: Value| {
+        let (h, open_path) = (h.clone(), open_path.clone());
+        async move {
+            let p = js::of(&raw);
+            let id = js::destructure(&p, "id")?;
+            if !crate::catalog::is_game_id(&js::string_of(&id)) {
+                return Err(IpcError::new("Not a game."));
+            }
+            let error = open_path(h.games().folder(game_id(&id)?)).await;
             if !error.is_empty() {
                 return Err(IpcError::new(error));
             }
-            Ok(Success::OK)
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
 
