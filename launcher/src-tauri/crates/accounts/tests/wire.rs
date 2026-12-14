@@ -312,6 +312,68 @@ async fn call(manager: &AccountsManager, client: &AccountsHttpClient, target: Op
     Out::Result(result_value(&result))
 }
 
+/// The names ipc.ts gives an endpoint's payload, in the order of the manager method's
+/// arguments ("*": the fields of the argument that is the query). `None`: no endpoint.
+fn payload_names(method: &str) -> Option<&'static [&'static str]> {
+    Some(match method {
+        "signUp" => &["req"],
+        "login" => &["email", "password"],
+        "requestPasswordReset" => &["email"],
+        "launcherSettings" | "latestChangelog" => &[],
+        "leaderboard" | "changelogs" | "browseRulesets" => &["*"],
+        "matchHistory" => &["uid", "*"],
+        "logout" | "hasSession" | "me" | "resendVerification" | "cooldownNotice" | "dismissCooldownNotice" | "twitchLink"
+        | "twitchConnect" | "twitchDisconnect" | "twitchStreams" | "rooms" | "cancelSearch" | "searchStatus" | "myRulesets"
+        | "recentRulesets" | "rememberedRuleset" => &["uid"],
+        "changeEmail" => &["uid", "email"],
+        "initNetplay" => &["uid", "codeStart"],
+        "rename" => &["uid", "displayName"],
+        "publicUser" | "friendsLeaderboard" => &["uid", "game"],
+        "profile" => &["id", "game"],
+        "updateProfile" => &["uid", "update"],
+        "opponents" | "adminPlayers" => &["uid", "q"],
+        "startSearch" => &["uid", "mode", "games"],
+        "setRoomName" => &["uid", "kind", "name"],
+        "adminUser" => &["uid", "target"],
+        "adminSetMuted" => &["uid", "target", "muted"],
+        "adminSetBanned" => &["uid", "target", "banned"],
+        "adminUpdateUser" => &["uid", "target", "update"],
+        "adminCodeOwner" | "setRememberedRuleset" => &["uid", "code"],
+        "adminRenameRoom" => &["uid", "code", "name"],
+        "ruleset" => &["code"],
+        "publishRuleset" | "createRulesetDraft" => &["uid", "req"],
+        "setRulesetHidden" => &["uid", "code", "hidden"],
+        "updateRulesetDraft" => &["uid", "id", "req"],
+        "deleteRulesetDraft" => &["uid", "id"],
+        _ => return None,
+    })
+}
+
+/// The call through its endpoint, as the page makes it: the accounts set up on a profile folder
+/// (`root`/userData, with the case's sessions file) and the server of the case.
+async fn call_endpoint(base_url: String, root: &std::path::Path, method: &str, args: &[Value]) -> Out {
+    let mut payload = Map::new();
+    for (i, name) in payload_names(method).unwrap().iter().enumerate() {
+        match (real_arg(args.get(i)).0, *name) {
+            // (the bridge leaves out a field that is undefined)
+            (None, _) => {}
+            (Some(Value::Object(query)), "*") => payload.extend(query),
+            (Some(value), name) => {
+                payload.insert(name.to_owned(), value);
+            }
+        }
+    }
+    let mut registry = ppo_ipc::Registry::new();
+    let mut app = ppo_core::AppInfo::for_tests(root);
+    // (no encryption, as the script's store has none: the launcher's own case of macOS in test mode)
+    app.platform = ppo_core::Platform::Mac;
+    let env = move |name: &str| (name == "PPO_ACCOUNTS_URL").then(|| base_url.clone());
+    let deps = ppo_accounts::AccountsSetup { app, env: Arc::new(env), test_mode_active: true };
+    ppo_accounts::setup(&mut registry, ppo_ipc::Events::new(ppo_ipc::RecordedEvents::new()), deps);
+    let answer = registry.invoke(&format!("accounts_{method}"), Value::Object(payload)).expect("the endpoint is there").await;
+    Out::Result(answer.expect("the endpoint answers"))
+}
+
 static FILES: AtomicU32 = AtomicU32::new(0);
 
 struct Ran {
@@ -344,20 +406,31 @@ async fn run(rig: &Rig, seed: &Value, case: &Value) -> Ran {
     let http = fetch_client();
 
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(format!("{}-{}.json", std::process::id(), FILES.fetch_add(1, Ordering::Relaxed)));
+    let endpoint = case.get("$endpoint").is_some();
+    let name = format!("{}-{}", std::process::id(), FILES.fetch_add(1, Ordering::Relaxed));
+    // (an endpoint's sessions are in the profile folder the accounts are set up with)
+    let file = if endpoint { dir.join(&name).join("userData").join("sessions.json") } else { dir.join(format!("{name}.json")) };
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     let seed_text = ppo_social::js::json_stringify_pretty(&json!({ "version": 1, "sessions": seed }), 2);
     std::fs::write(&file, &seed_text).unwrap();
 
     let base_url = fill(case.get("baseUrl").and_then(Value::as_str).unwrap_or("http://127.0.0.1:<port>"));
-    let client = AccountsHttpClient::with_http(base_url, "brawl-online-launcher/0.2.44", http);
-    let manager = AccountsManager::new(client.clone(), Arc::new(SessionStore::new(&file, None)));
     let args = case["args"].as_array().cloned().unwrap_or_default();
-    let out = call(&manager, &client, case.get("target").and_then(Value::as_str), case["method"].as_str().unwrap(), &args).await;
+    let out = if endpoint {
+        drop(http);
+        call_endpoint(base_url, &dir.join(&name), case["method"].as_str().unwrap(), &args).await
+    } else {
+        let client = AccountsHttpClient::with_http(base_url, "brawl-online-launcher/0.2.44", http);
+        let manager = AccountsManager::new(client.clone(), Arc::new(SessionStore::new(&file, None)));
+        call(&manager, &client, case.get("target").and_then(Value::as_str), case["method"].as_str().unwrap(), &args).await
+    };
     rig.a.close();
     rig.b.close();
     let after = std::fs::read_to_string(&file).unwrap();
     let _ = std::fs::remove_file(&file);
+    if endpoint {
+        let _ = std::fs::remove_dir_all(dir.join(&name));
+    }
     let requests = log
         .lock()
         .unwrap()
@@ -515,4 +588,80 @@ async fn the_15_seconds_end_as_in_the_typescript() {
         differ.extend(differences(&format!("{} ({})", case["name"], case["method"]), case, ran, true));
     }
     report(differ, slow.len());
+}
+
+/// The endpoints of setup.ts, called as the page calls them (one object, a field that is
+/// undefined left out), send and answer what the manager's methods do in wire.json.
+#[tokio::test]
+async fn every_endpoint_is_its_method() {
+    let golden = golden();
+    let rig = Rig::new().await;
+    let agent = format!("user-agent: brawl-online-launcher/{}", ppo_common::constants::app_version());
+    let mut differ = Vec::new();
+    let mut endpoints = std::collections::BTreeSet::new();
+    for case in golden["calls"].as_array().unwrap() {
+        let method = case["method"].as_str().unwrap();
+        if case.get("target").is_some() || payload_names(method).is_none() {
+            continue;
+        }
+        endpoints.insert(method.to_owned());
+        let mut asked = case.clone();
+        asked["$endpoint"] = true.into();
+        // (the launcher's own version in the user agent)
+        let mut expected = case.clone();
+        for request in expected["requests"].as_array_mut().unwrap() {
+            for header in request["headers"].as_array_mut().unwrap() {
+                if header.as_str().unwrap().starts_with("user-agent: ") {
+                    *header = agent.clone().into();
+                }
+            }
+        }
+        differ.extend(check(&rig, &golden["seed"], &format!("{} ({method})", case["name"]), &asked, &expected, true).await);
+    }
+    assert_eq!(endpoints.len(), 49);
+    report(differ, endpoints.len());
+}
+
+/// The endpoints are the 50 of ipc.ts, and `accounts_serviceUrls` answers the URLs as
+/// `resolveServiceUrls` writes them.
+#[tokio::test]
+async fn the_endpoints_are_those_of_ipc_ts() {
+    let ipc = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src/accounts/ipc.ts")).unwrap();
+    let mut theirs: Vec<String> = ipc
+        .split('"')
+        .filter(|part| part.starts_with("accounts_") && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+        .map(str::to_owned)
+        .collect();
+    theirs.sort();
+    assert_eq!(theirs.len(), 50);
+
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire").join(format!("{}-setup", std::process::id()));
+    let mut registry = ppo_ipc::Registry::new();
+    let env = |name: &str| match name {
+        "PPO_ACCOUNTS_URL" => Some(" http://127.0.0.1:9/// ".to_owned()),
+        _ => None,
+    };
+    let deps = ppo_accounts::AccountsSetup { app: ppo_core::AppInfo::for_tests(&root), env: Arc::new(env), test_mode_active: true };
+    let accounts = ppo_accounts::setup(&mut registry, ppo_ipc::Events::new(ppo_ipc::RecordedEvents::new()), deps);
+    let mut ours = registry.channels();
+    ours.sort();
+    assert_eq!(ours, theirs);
+    let mut named: Vec<String> = ppo_accounts::ipc::CHANNELS.iter().map(|name| (*name).to_owned()).collect();
+    named.sort();
+    assert_eq!(named, theirs);
+
+    assert_eq!(accounts.service_urls.accounts_api, "http://127.0.0.1:9");
+    let urls = registry.invoke("accounts_serviceUrls", json!({})).unwrap().await.unwrap();
+    assert_eq!(
+        urls.to_string(),
+        r#"{"accountsApi":"http://127.0.0.1:9","website":"http://127.0.0.1:9","matchmakingHost":"mm.brawlonline.net","launcherUpdates":"https://brawlonline.net/updates/launcher"}"#
+    );
+    // No account, no request: the answer of a call without a session, as the page gets it.
+    let none = registry.invoke("accounts_rooms", json!({ "uid": "nobody" })).unwrap().await.unwrap();
+    assert_eq!(
+        none.to_string(),
+        r#"{"ok":false,"error":{"code":"no_session","message":"Your session has expired. Please log in again.","status":401}}"#
+    );
+    assert_eq!(accounts.accounts_manager.session_token("nobody").await, None);
+    let _ = std::fs::remove_dir_all(&root);
 }

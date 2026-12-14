@@ -1,0 +1,154 @@
+//! accounts/setup.ts: the accounts endpoints.
+
+use crate::accounts_manager::AccountsManager;
+use crate::client::AccountsHttpClient;
+use crate::config::{resolve_service_urls, service_urls_value};
+use crate::ipc::*;
+use crate::safe_storage::SafeStorage;
+use crate::session_store::{Cipher, SessionStore};
+use crate::types::{result_value, BrowseRulesetsQuery, ChangelogPageQuery, Js, LeaderboardQuery, MatchHistoryQuery};
+use ppo_common::constants::app_version;
+use ppo_common::product::{ServiceUrls, PRODUCT_SLUG};
+use ppo_core::{AppInfo, Platform, Scope};
+use ppo_ipc::{Events, Registry};
+use serde_json::Value;
+use std::sync::Arc;
+
+const LOG: Scope = Scope::new("accounts");
+
+/// What `setupAccountsIpc` took from the rest of the main process.
+pub struct AccountsSetup {
+    /// Electron's `app`: its name (the Keychain item is named after it on macOS), its platform
+    /// and `app.getPath("userData")`, where `sessions.json` and (on Windows) the key's `Local
+    /// State` are.
+    pub app: AppInfo,
+    /// `process.env` (`ppo_common::test_mode::process_env`): the service URLs' overrides.
+    pub env: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
+    /// `readTestMode(process.env, app.isPackaged).active`.
+    pub test_mode_active: bool,
+}
+
+/// What `setupAccountsIpc` returns.
+pub struct Accounts {
+    pub accounts_manager: AccountsManager,
+    pub service_urls: ServiceUrls,
+}
+
+/// `payload.uid`, as the key the sessions are kept under.
+fn uid(payload: &Value) -> String {
+    Js::field(payload, "uid").to_js_string()
+}
+
+fn f(payload: &Value, key: &str) -> Js {
+    Js::field(payload, key)
+}
+
+/// Registers the 50 endpoints of ipc.ts. `events` is not used: the accounts send the page nothing.
+///
+/// On Windows this reads the profile's encryption key, and makes it when the profile has none
+/// (see [`crate::safe_storage::windows`]): it has to run before an Electron is started on the
+/// same profile.
+pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> Accounts {
+    let urls = resolve_service_urls(&*deps.env);
+    LOG.info(format!("Accounts API: {}", urls.accounts_api));
+    let client = AccountsHttpClient::new(urls.accounts_api.clone(), format!("{PRODUCT_SLUG}-launcher/{}", app_version()));
+    // macOS test mode runs on Chromium's mock keychain (main.ts), whose key is not the same from one
+    // start to the next: every token it encrypted failed to decrypt at the next start, so a staging
+    // Mac client was logged out each time. There the tokens are kept as they are (`plain:`), as on a
+    // system without encryption.
+    let mock_keychain = deps.test_mode_active && deps.app.platform == Platform::Mac;
+    let cipher: Option<Arc<dyn Cipher>> =
+        if mock_keychain { None } else { Some(Arc::new(SafeStorage::for_app(&deps.app.name, &deps.app.paths.user_data))) };
+    let sessions = Arc::new(SessionStore::new(SessionStore::default_path(&deps.app.paths.user_data), cipher));
+    sessions.load_sync();
+    let manager = AccountsManager::new(client, sessions);
+
+    // `|m, p| call`: the endpoint's handler, with the manager and the payload.
+    macro_rules! endpoint {
+        ($channel:expr, |$m:ident, $p:ident| $call:expr) => {{
+            let manager = manager.clone();
+            registry.handle($channel, move |$p: Value| {
+                let $m = manager.clone();
+                async move {
+                    let result = $call.await;
+                    Ok(result_value(&result))
+                }
+            });
+        }};
+    }
+
+    endpoint!(ACCOUNTS_SIGN_UP, |m, p| m.sign_up(&f(&p, "req")));
+    endpoint!(ACCOUNTS_LOGIN, |m, p| m.login(&f(&p, "email"), &f(&p, "password")));
+    endpoint!(ACCOUNTS_LOGOUT, |m, p| m.logout(&uid(&p)));
+    endpoint!(ACCOUNTS_HAS_SESSION, |m, p| m.has_session(&uid(&p)));
+    endpoint!(ACCOUNTS_ME, |m, p| m.me(&uid(&p)));
+    endpoint!(ACCOUNTS_RESEND_VERIFICATION, |m, p| m.resend_verification(&uid(&p)));
+    endpoint!(ACCOUNTS_CHANGE_EMAIL, |m, p| m.change_email(&uid(&p), &f(&p, "email")));
+    endpoint!(ACCOUNTS_REQUEST_PASSWORD_RESET, |m, p| m.request_password_reset(&f(&p, "email")));
+    endpoint!(ACCOUNTS_INIT_NETPLAY, |m, p| m.init_netplay(&uid(&p), &f(&p, "codeStart")));
+    endpoint!(ACCOUNTS_RENAME, |m, p| m.rename(&uid(&p), &f(&p, "displayName")));
+    endpoint!(ACCOUNTS_PUBLIC_USER, |m, p| m.public_user(&uid(&p), &f(&p, "game")));
+    endpoint!(ACCOUNTS_PROFILE, |m, p| m.profile(&f(&p, "id"), &f(&p, "game")));
+    endpoint!(ACCOUNTS_UPDATE_PROFILE, |m, p| m.update_profile(&uid(&p), &f(&p, "update")));
+    endpoint!(ACCOUNTS_LAUNCHER_SETTINGS, |m, _p| m.launcher_settings());
+    endpoint!(ACCOUNTS_COOLDOWN_NOTICE, |m, p| m.cooldown_notice(&uid(&p)));
+    endpoint!(ACCOUNTS_DISMISS_COOLDOWN_NOTICE, |m, p| m.dismiss_cooldown_notice(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_LINK, |m, p| m.twitch_link(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_CONNECT, |m, p| m.twitch_connect(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_DISCONNECT, |m, p| m.twitch_disconnect(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_STREAMS, |m, p| m.twitch_streams(&uid(&p)));
+    endpoint!(ACCOUNTS_LEADERBOARD, |m, p| m.leaderboard(&LeaderboardQuery {
+        limit: f(&p, "limit"),
+        after: f(&p, "after"),
+        q: f(&p, "q"),
+        game: f(&p, "game"),
+    }));
+    endpoint!(ACCOUNTS_MATCH_HISTORY, |m, p| m.match_history(
+        &uid(&p),
+        &MatchHistoryQuery { mode: f(&p, "mode"), limit: f(&p, "limit"), before: f(&p, "before"), opponent: f(&p, "opponent") }
+    ));
+    endpoint!(ACCOUNTS_FRIENDS_LEADERBOARD, |m, p| m.friends_leaderboard(&uid(&p), &f(&p, "game")));
+    endpoint!(ACCOUNTS_OPPONENTS, |m, p| m.opponents(&uid(&p), &f(&p, "q")));
+    endpoint!(ACCOUNTS_ROOMS, |m, p| m.rooms(&uid(&p)));
+    endpoint!(ACCOUNTS_SET_ROOM_NAME, |m, p| m.set_room_name(&uid(&p), &f(&p, "kind"), &f(&p, "name")));
+    endpoint!(ACCOUNTS_START_SEARCH, |m, p| m.start_search(&uid(&p), &f(&p, "mode"), &f(&p, "games")));
+    endpoint!(ACCOUNTS_CANCEL_SEARCH, |m, p| m.cancel_search(&uid(&p)));
+    endpoint!(ACCOUNTS_SEARCH_STATUS, |m, p| m.search_status(&uid(&p)));
+    endpoint!(ACCOUNTS_ADMIN_PLAYERS, |m, p| m.admin_players(&uid(&p), &f(&p, "q")));
+    endpoint!(ACCOUNTS_ADMIN_USER, |m, p| m.admin_user(&uid(&p), &f(&p, "target")));
+    endpoint!(ACCOUNTS_ADMIN_SET_MUTED, |m, p| m.admin_set_muted(&uid(&p), &f(&p, "target"), &f(&p, "muted")));
+    endpoint!(ACCOUNTS_ADMIN_SET_BANNED, |m, p| m.admin_set_banned(&uid(&p), &f(&p, "target"), &f(&p, "banned")));
+    endpoint!(ACCOUNTS_ADMIN_UPDATE_USER, |m, p| m.admin_update_user(&uid(&p), &f(&p, "target"), &f(&p, "update")));
+    endpoint!(ACCOUNTS_ADMIN_CODE_OWNER, |m, p| m.admin_code_owner(&uid(&p), &f(&p, "code")));
+    endpoint!(ACCOUNTS_ADMIN_RENAME_ROOM, |m, p| m.admin_rename_room(&uid(&p), &f(&p, "code"), &f(&p, "name")));
+    endpoint!(ACCOUNTS_RULESET, |m, p| m.ruleset(&f(&p, "code")));
+    endpoint!(ACCOUNTS_LATEST_CHANGELOG, |m, _p| m.latest_changelog());
+    endpoint!(ACCOUNTS_CHANGELOGS, |m, p| m.changelogs(&ChangelogPageQuery {
+        limit: f(&p, "limit"),
+        before: f(&p, "before"),
+        after: f(&p, "after"),
+        emissary: f(&p, "emissary"),
+    }));
+    endpoint!(ACCOUNTS_BROWSE_RULESETS, |m, p| m.browse_rulesets(&BrowseRulesetsQuery {
+        q: f(&p, "q"),
+        game: f(&p, "game"),
+        limit: f(&p, "limit"),
+        after: f(&p, "after"),
+    }));
+    endpoint!(ACCOUNTS_MY_RULESETS, |m, p| m.my_rulesets(&uid(&p)));
+    endpoint!(ACCOUNTS_RECENT_RULESETS, |m, p| m.recent_rulesets(&uid(&p)));
+    endpoint!(ACCOUNTS_PUBLISH_RULESET, |m, p| m.publish_ruleset(&uid(&p), &f(&p, "req")));
+    endpoint!(ACCOUNTS_SET_RULESET_HIDDEN, |m, p| m.set_ruleset_hidden(&uid(&p), &f(&p, "code"), &f(&p, "hidden")));
+    endpoint!(ACCOUNTS_CREATE_RULESET_DRAFT, |m, p| m.create_ruleset_draft(&uid(&p), &f(&p, "req")));
+    endpoint!(ACCOUNTS_UPDATE_RULESET_DRAFT, |m, p| m.update_ruleset_draft(&uid(&p), &f(&p, "id"), &f(&p, "req")));
+    endpoint!(ACCOUNTS_DELETE_RULESET_DRAFT, |m, p| m.delete_ruleset_draft(&uid(&p), &f(&p, "id")));
+    endpoint!(ACCOUNTS_REMEMBERED_RULESET, |m, p| m.remembered_ruleset(&uid(&p)));
+    endpoint!(ACCOUNTS_SET_REMEMBERED_RULESET, |m, p| m.set_remembered_ruleset(&uid(&p), &f(&p, "code")));
+    let answer = service_urls_value(&urls);
+    registry.handle(ACCOUNTS_SERVICE_URLS, move |_: Value| {
+        let answer = answer.clone();
+        async move { Ok(answer) }
+    });
+
+    Accounts { accounts_manager: manager, service_urls: urls }
+}

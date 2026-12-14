@@ -6,9 +6,12 @@ pub mod accounts_manager;
 pub mod client;
 pub mod config;
 pub mod fetch;
+pub mod ipc;
 pub mod safe_storage;
 pub mod session_store;
+pub mod setup;
 pub mod types;
 
 pub use accounts_manager::AccountsManager;
-pub use types::{AccountsErrorBody, AccountsResult, Js};
+pub use setup::{setup, Accounts, AccountsSetup};
+pub use types::{AccountsErrorBody, AccountsResult, BugReportSent, Js};
