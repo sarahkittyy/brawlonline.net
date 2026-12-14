@@ -11,12 +11,20 @@ game frame 117-124, past the countdown, where its player's first GekkoNet inputs
 every port's hold is also kept up to game frame 140 (HoldsAfterCountdown, bug report #486: P2 never
 got ice mode).
 
-A Direct game, Samus against Samus: the player in port `holder` holds D-pad right from the stage
-select through the load, the other holds nothing. After GO both forward smash: the holder's must be
-ice, the other's fire, on both machines (screenshots), with every confirmed frame agreeing. Then a
-fresh Dolphin plays the holder's replay of the game back (the countdown's buttons are in its SETP,
-the kept holds in its inputs) with every frame's checksum equal to the recorded one, and shows the
-same smashes.
+The fighters' entrances read the hotkey on one game frame each: 30 and 120 for a 1v1's P1 and P2
+(measured offline, P+ v3.2.1). Bug report #696: players press it once the match is on screen (as
+the countdown runs), and in Unranked the match appears without warning, so a hold through the load
+was not an option there: the countdown now also takes the buttons pressed during it, agreed frame by
+frame before they are used (GameplaySession.cpp CountdownInput).
+
+A Direct game, Samus against Samus: the player in port `holder` holds D-pad right either from the
+stage select through the load (`when` "load") or only from a game frame after the match appeared
+(`when` "countdown": frame 10 as P1, 60 as P2, while "3" shows) to frame 150; the other holds
+nothing. The holder's Samus must be in ice mode and the other's not, on both machines (her ice
+colour in her fighter's memory), with every confirmed frame agreeing. After GO both forward smash
+(screenshots). Then a fresh Dolphin plays the holder's replay of the game back (the countdown's
+buttons are in its SETP, the kept holds in its inputs) with every frame's checksum equal to the
+recorded one, and shows the same smashes.
 
 Screenshots: run/artifacts/game-bridge/start-hotkeys-p<holder>/ (live),
 run/artifacts/replays/start-hotkeys-p<holder>/ (playback).
@@ -44,6 +52,14 @@ import online_set  # noqa: E402
 pytestmark = [pytest.mark.dolphin, pytest.mark.server, pytest.mark.gpu, pytest.mark.slow]
 
 DPAD_RIGHT = 0x0002   # gfPadStatus +0x0 (the bitfield's m_dpadRight; BrawlHeaders' #define says 0x1)
+# P+ Samus's mode colour in her fighter's instance heap (Fighter<n>Instance + 0x4E2B4), set by her
+# entrance (found offline by comparing an entrance with and without the side taunt held).
+# RGB (the fourth byte moves).
+SAMUS_COLOUR_OFF = 0x4E2B4
+SAMUS_ICE = bytes.fromhex("d2ffff")
+SAMUS_FIRE = bytes.fromhex("fa5a32")
+PRESS_AT = {0: 10, 1: 60}   # "countdown": the game frame the holder starts to hold, by port
+RELEASE_AT = 150            # ... and lets go (after the last read at 120, before GO at 214)
 SMASH_FRAME = 150     # session frame of the forward smashes (game frame 270, after GO at 214)
 SHOT_OFFSETS = (10, 14, 18, 24)   # frames into the smash for the screenshots
 
@@ -63,6 +79,15 @@ def _countdown_buttons(g: Game) -> list[int]:
     return [int(v, 16) for v in m[-1]]
 
 
+def _samus_colour(g: Game, port: int) -> bytes:
+    heaps = {h.name: h for h in B.read_heap_table(g.c.read_mem)}
+    return g.c.read_mem(heaps[f"Fighter{port + 1}Instance"].start + SAMUS_COLOUR_OFF, 3)
+
+
+def _game_frame(g: Game) -> int:
+    return B.read_frame_counters(g.c.read_mem)["game_frame"] or 0
+
+
 def _smash_and_shoot(g: Game, frame_of: Callable[[], int], prefix: str) -> None:
     """Forward smash (the C-stick the way its fighter faces) at SMASH_FRAME, screenshots during it."""
     _wait(lambda: frame_of() >= SMASH_FRAME, 60, f"{g.name}: frame {SMASH_FRAME}")
@@ -76,17 +101,34 @@ def _smash_and_shoot(g: Game, frame_of: Callable[[], int], prefix: str) -> None:
         g.shot(f"{prefix}-fsmash-{off:02d}")
 
 
+def _countdown_input(g: Game) -> str:
+    m = re.findall(r"gprb: countdown input: (.*) \(waited", _log(g))
+    assert m, (g.name, "no countdown input logged")
+    return m[-1]
+
+
+@pytest.mark.parametrize("when", ["load", "countdown"])
 @pytest.mark.parametrize("holder", [0, 1], ids=["p1-holds", "p2-holds"])
 def test_samus_starts_in_ice_mode_online(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
-                                         gpu_backend: str, holder: int) -> None:
-    g1, g2, _, _ = _connected_direct(backend, dolphin, gpu_backend, f"start-hotkeys-p{holder + 1}",
+                                         gpu_backend: str, holder: int, when: str) -> None:
+    name = f"start-hotkeys-p{holder + 1}" + ("-cd" if when == "countdown" else "")
+    g1, g2, _, _ = _connected_direct(backend, dolphin, gpu_backend, name,
                                      ("ivy", "flint"), stocks=1, on_css=(_pick_samus, _pick_samus),
                                      pick_game_1=False)
-    # A: the player in port `holder` (whoever searched first is not always P1), from the stage
-    # select through the load.
+    # A: the player in port `holder` (whoever searched first is not always P1).
     a, b = (g1, g2) if online_set.local(g1.c)["local_port"] == holder else (g2, g1)
-    a.c.pad_set(0, buttons=["DRIGHT"])
+    if when == "load":   # from the stage select through the load
+        a.c.pad_set(0, buttons=["DRIGHT"])
     online_set.random_pick_where_anyone_picks([g1, g2], 1)
+    if when == "countdown":   # only once the match is on screen, as the countdown runs
+        # The session's phase, not the game frame: g_GameFrame holds a stale count during the load.
+        online_set.wait(lambda: online_set.gstatus(a.c)["phase"] == "countdown", 240, "the countdown",
+                        every=0.05)
+        online_set.wait(lambda: _game_frame(a) >= PRESS_AT[holder], 30, "the press's frame")
+        a.c.pad_set(0, buttons=["DRIGHT"])
+        print("pressed at game frame", _game_frame(a))
+        online_set.wait(lambda: _game_frame(a) >= RELEASE_AT, 30, "the release's frame")
+        a.c.pad_set(0)
     online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b)), 240,
                     "the match to run on both")
     a.c.pad_set(0)   # released once the countdown's buttons are fixed (before GO: no side taunt)
@@ -96,12 +138,23 @@ def test_samus_starts_in_ice_mode_online(backend: OnlineBackend, dolphin: Callab
     assert port_a == holder, (port_a, holder)
     for g in (a, b):
         held = _countdown_buttons(g)
-        print(g.name, "countdown buttons", [hex(v) for v in held])
-        assert held[port_a] & DPAD_RIGHT, (g.name, held)
+        print(g.name, "countdown buttons", [hex(v) for v in held], _countdown_input(g))
+        assert bool(held[port_a] & DPAD_RIGHT) == (when == "load"), (g.name, held)
         assert held[port_b] == 0, (g.name, held)
-        # Kept past the countdown (P2's entry reads them at game frames 117-124), on both.
-        assert re.search(r"gprb: countdown buttons .*, kept until game frame 140", _log(g)), g.name
+        # Kept past the countdown (P2's entry reads them at game frame 120), on both.
+        assert re.search(r"gprb: countdown buttons .*, kept until game frame 140, live from game frame",
+                         _log(g)), g.name
     assert _countdown_buttons(a) == _countdown_buttons(b)
+    assert _countdown_input(a) == _countdown_input(b)
+    if when == "countdown":
+        assert f"P{port_a + 1} 0x0002@" in _countdown_input(a), _countdown_input(a)
+        assert f"P{port_b + 1} none" in _countdown_input(a), _countdown_input(a)
+    for g in (a, b):
+        online_set.wait(lambda g=g: online_set.gstatus(g.c)["current_frame"] >= 30, 60, "session frame 30")
+        colours = {p: _samus_colour(g, p) for p in (port_a, port_b)}
+        print(g.name, "Samus colours", {p: c.hex() for p, c in colours.items()})
+        assert colours[port_a] == SAMUS_ICE, (g.name, colours)
+        assert colours[port_b] == SAMUS_FIRE, (g.name, colours)
 
     def frame(g: Game) -> Callable[[], int]:
         return lambda: online_set.gstatus(g.c)["current_frame"]

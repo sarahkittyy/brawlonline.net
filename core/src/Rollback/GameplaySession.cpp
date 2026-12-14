@@ -281,6 +281,14 @@ struct PeerView
   // "holds"; 0 = none: an older build somewhere in the session). See HoldsAfterCountdown.
   bool hold_after = false;
   u32 holds_until = 0;
+  // Countdown input (CountdownInput below): its build takes every player's buttons during the
+  // countdown (its state's "cdl", with "hold"); the host's frames ahead for them ("cd_ahead", with
+  // "holds"; 0 = off); its own buttons for game frames from cd_from on (its "cd" messages); and,
+  // from the host, every port's buttons as the host fixed them.
+  bool cd_ok = false;
+  u32 cd_ahead = 0;
+  std::vector<u16> cd_own;
+  std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> cd_agreed;
   u32 session_seed = 0;
   u32 match_index = 0;
   // The host's gmGlobalModeMelee init block (stage, rules, stage variant) for match init_match.
@@ -539,6 +547,22 @@ struct State
   // The game frames up to which the holds still count after the countdown (HoldsAfterCountdown;
   // 0 = they end with it), fixed by the host with them.
   u32 holds_until = 0;
+  // Countdown input (CountdownInput below; bug report #696): the countdown also takes every
+  // player's buttons as they press them, `cd_ahead` frames after they are sampled, from game
+  // frame `cd_from` on. `cd_own`: this player's samples for frames cd_from..; `cd_agreed`: every
+  // port's, as the host fixed them (host: from everyone's samples; joiner: the host's; replay: the
+  // file's). Off (cd_on false) when a player's build lacks it, in sync tests, and in replays
+  // without them.
+  bool cd_on = false;
+  u32 cd_ahead = 0;
+  u32 cd_from = 0;
+  std::vector<u16> cd_own;
+  std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> cd_agreed;
+  Clock::time_point cd_sent_at{};
+  size_t cd_sent_own = 0, cd_sent_agreed = 0;
+  // Its waits on the host this match (CountdownWait), for the start barrier's log line.
+  u32 cd_waits = 0;
+  double cd_wait_ms = 0, cd_wait_ms_max = 0;
   // This player's input delay for the current game, picked when its GekkoNet session is created
   // and changed mid-game by the player's setting (ApplyLiveDelay).
   int input_delay = DEFAULT_INPUT_DELAY;
@@ -958,6 +982,9 @@ struct State
     u32 sim = Replay::SIM_VERSION;
     std::vector<u8> session;
     std::array<u16, MAX_LOBBY_PLAYERS> holds{};  // the countdown's buttons (SETP "holds")
+    // The countdown's live buttons per port from game frame cd_from on (SETP "cd"; none: off).
+    u32 cd_from = 0;
+    std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> cd;
     std::string end_method;
     s64 final_frame = -1;
     bool play_anyway = false;
@@ -1107,6 +1134,9 @@ namespace
 bool Twos();
 void KeepPortType(u8* rec, int port);  // below, with the countdown's holds
 void HoldsAfterCountdown(u8* rec, int port, s64 frame);
+void CountdownInputAfter(PadSlots* slots, s64 frame);
+bool HandleCountdownInput(int slot, const picojson::object& o);
+void CountdownInputReset();
 // Sound bookkeeping (defined with OnSoundAlloc below).
 bool RunSoundStops(const Core::CPUThreadGuard& guard);
 void CommitSoundPass();
@@ -3178,6 +3208,8 @@ void SendState(bool tick = false)
     {
       o["hold"] = picojson::value(static_cast<double>(s.hold));
       o["hold_after"] = picojson::value(true);
+      // Takes every player's buttons during the countdown (CountdownInput).
+      o["cdl"] = picojson::value(1.0);
     }
     // The setup hash's bytes while at the barrier (about 0.9 KB), so that a peer whose hash
     // differs logs which fields do (bug report #40: only the hashes were known).
@@ -3254,6 +3286,8 @@ void SendState(bool tick = false)
         o["holds"] = picojson::value(holds);
         if (s.holds_until)
           o["holds_until"] = picojson::value(static_cast<double>(s.holds_until));
+        if (s.cd_on)
+          o["cd_ahead"] = picojson::value(static_cast<double>(s.cd_ahead));
       }
     }
   }
@@ -3722,6 +3756,12 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
     }
     return;
   }
+  if (const auto t = o.find("t"); t != o.end() && t->second.is<std::string>() &&
+                                  t->second.get<std::string>() == "cd")
+  {
+    HandleCountdownInput(slot, o);
+    return;
+  }
   auto& p = s.peers[slot];
   if (p.left)
     return;  // a peer that left stays gone (its last packets may still arrive)
@@ -3794,6 +3834,8 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
     p.hold_valid = true;
     const auto* after = get("hold_after");
     p.hold_after = after && after->is<bool>() && after->get<bool>();
+    const auto cdl = PeerData::JsonUInt(get("cdl"), 0xFF);
+    p.cd_ok = cdl && *cdl >= 1;
   }
   if (const auto* x = get("init"); x && x->is<std::string>())
   {
@@ -3976,6 +4018,8 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
       p.holds_valid = true;
       // An older host sends none: the holds end with the countdown, as on its machine.
       p.holds_until = static_cast<u32>(PeerData::JsonUInt(get("holds_until"), 0xFFFF).value_or(0));
+      // An older host sends none: no countdown input.
+      p.cd_ahead = static_cast<u32>(PeerData::JsonUInt(get("cd_ahead"), 0xFFFF).value_or(0));
     }
   }
   if (first)
@@ -5617,6 +5661,10 @@ void EndRunning(Core::System& system, const std::string& reason)
       p.hold_valid = p.holds_valid = false;
       p.hold_after = false;
       p.holds_until = 0;
+      p.cd_ok = false;
+      p.cd_ahead = 0;
+      p.cd_own.clear();
+      p.cd_agreed.clear();
     });
     s.phase = seen && !s.peer_left ? Phase::Connected : Phase::Ended;
     // 2v2 (docs/design/2v2.md): a player who left during the match broke the group up: the others
@@ -5639,6 +5687,7 @@ void EndRunning(Core::System& system, const std::string& reason)
     s.at_s = s.applied = s.at_start = s.go = false;
     s.holds_valid = false;
     s.holds_until = 0;
+    CountdownInputReset();
     s.did_frame0 = false;
     s.sync = {};
     s.start_at.reset();
@@ -8110,7 +8159,332 @@ void KeepPortType(u8* rec, int port)
 // Countdown: every port reads as a connected controller of its player's type holding their
 // sampled buttons (else neutral; ports nobody plays as unplugged), identically on every machine,
 // and nothing is rolled back.
-PadSlots CountdownSlots()
+// ---- Countdown input (bug report #696) ------------------------------------------------------
+// Measured offline (P+ v3.2.1, Samus on Final Destination, D-pad right held on a single game
+// frame, harness frame stepping from a savestate): each fighter's entrance reads its start-of-match
+// hotkey on one game frame only, 28 after it enters: frames 30, 60, 90 and 120 for P1-P4 of a
+// 4-player game, 30 and 120 for a 1v1's P1 and P2. The countdown's "3" shows from about frame 40,
+// "2" from about 95, "1" from about 155, GO at 214. So offline a held side taunt counts from the
+// stage select on, and once the match is on screen for every entrance but the first (whose read
+// comes before the "3"). Online the countdown ran with the buttons held when the match appeared
+// (the barrier's holds), and in Unranked the match appears the moment the opponent locks in or the
+// search finds someone, so nobody could know to hold then (bug report #696: Samus never started
+// in ice mode in Unranked).
+// The countdown cannot be rolled back (DEFAULT_START_FRAME), so its input is agreed frame by frame
+// before it is used, as in delay-based netplay. Every machine samples its player's buttons at
+// each countdown frame for the frame `cd_ahead` later (the slowest round trip at the barrier in
+// frames, and CD_MARGIN more) and sends its samples to everyone ("cd" messages). The host fixes
+// every port's buttons of a frame once it has every player's (one who left: none) and sends the
+// fixed list with its samples; every machine runs a frame only with the host's buttons for it,
+// waiting on the host when they are late (CountdownWait). A port's countdown buttons are its
+// barrier hold ORed with them, so a hold through the load counts as before. The last countdown
+// frame's buttons are also kept into the first frames of the match with the holds
+// (CountdownInputAfter): a 1v1's P2 reads at frame 120, the session's first, whose input nobody
+// sent (the input delay's frames).
+// Only when every player's build does this (its state's "cdl"); the host says so with the holds
+// ("cd_ahead"), so an older build anywhere keeps the countdown as before and nothing else changes.
+// Replays: SETP "cd" (BeginReplay is at the start barrier, when the countdown is over);
+// SIM_VERSION 5 when anyone pressed anything in it, else 4 as before.
+constexpr u32 CD_MARGIN = 2;
+constexpr u32 CD_AHEAD_MIN = 3;
+constexpr u32 CD_AHEAD_MAX = 30;
+constexpr double CD_UNKNOWN_RTT_MS = 150;
+// The first frame with live buttons is this many frames after cd_ahead: the barrier's own frame
+// and the frame after it are run before a machine's first countdown loop top can sample.
+constexpr u32 CD_FROM_AFTER_AHEAD = 3;
+constexpr auto CD_RESEND = std::chrono::milliseconds(10);
+constexpr auto CD_WAIT_MAX = std::chrono::seconds(10);
+constexpr size_t CD_MAX_FRAMES = 600;  // as a replay's start_frame
+
+u32 CountdownAhead(double rtt_ms)
+{
+  if (!(rtt_ms > 0))
+    rtt_ms = CD_UNKNOWN_RTT_MS;
+  const u32 frames = static_cast<u32>(std::ceil(rtt_ms * 1000.0 / FRAME_US)) + CD_MARGIN;
+  return std::clamp(frames, CD_AHEAD_MIN, CD_AHEAD_MAX);
+}
+
+void CountdownInputReset()
+{
+  s.cd_on = false;
+  s.cd_ahead = 0;
+  s.cd_from = 0;
+  s.cd_own.clear();
+  s.cd_agreed.clear();
+  s.cd_sent_at = {};
+  s.cd_sent_own = s.cd_sent_agreed = 0;
+  s.cd_waits = 0;
+  s.cd_wait_ms = s.cd_wait_ms_max = 0;
+}
+
+// `ahead` 0: off.
+void CountdownInputStart(u32 ahead)
+{
+  CountdownInputReset();
+  if (ahead == 0 || ahead + CD_FROM_AFTER_AHEAD >= StartFrame())
+    return;
+  s.cd_on = true;
+  s.cd_ahead = ahead;
+  s.cd_from = ahead + CD_FROM_AFTER_AHEAD;
+}
+
+std::string CountdownInputStartText()
+{
+  return s.cd_on ? fmt::format(", live from game frame {} ({} frames ahead)", s.cd_from, s.cd_ahead) :
+                   std::string();
+}
+
+// The frames from cd_from that can have live buttons (to the countdown's last).
+size_t CountdownFrames()
+{
+  return s.cd_on && StartFrame() > s.cd_from ? StartFrame() - s.cd_from : 0;
+}
+
+// Port `port`'s live buttons on game frame `frame` (0 before cd_from, or not yet agreed).
+u16 CountdownLive(u32 frame, int port)
+{
+  if (!s.cd_on || frame < s.cd_from || port < 0 || port >= MAX_LOBBY_PLAYERS)
+    return 0;
+  const size_t i = frame - s.cd_from;
+  return i < s.cd_agreed.size() ? static_cast<u16>(s.cd_agreed[i][port] & HOLD_BUTTONS) : 0;
+}
+
+// Runs of equal values, flat: [value, count, value, count, ...].
+template <typename Get>
+picojson::array CountdownRuns(size_t n, Get get)
+{
+  picojson::array a;
+  size_t i = 0;
+  while (i < n)
+  {
+    const u16 v = get(i);
+    size_t k = i + 1;
+    while (k < n && get(k) == v)
+      ++k;
+    a.emplace_back(static_cast<double>(v));
+    a.emplace_back(static_cast<double>(k - i));
+    i = k;
+  }
+  return a;
+}
+
+std::optional<std::vector<u16>> CountdownRunsFrom(const picojson::value* x, size_t max)
+{
+  if (!x || !x->is<picojson::array>())
+    return std::nullopt;
+  const auto& a = x->get<picojson::array>();
+  if (a.size() % 2 != 0 || a.size() > 2 * max)
+    return std::nullopt;
+  std::vector<u16> out;
+  for (size_t i = 0; i < a.size(); i += 2)
+  {
+    const auto v = PeerData::JsonUInt(&a[i], 0xFFFF);
+    const auto n = PeerData::JsonUInt(&a[i + 1], static_cast<u32>(max));
+    if (!v || !n || *n == 0 || out.size() + *n > max)
+      return std::nullopt;
+    out.insert(out.end(), *n, static_cast<u16>(*v & HOLD_BUTTONS));
+  }
+  return out;
+}
+
+picojson::array CountdownAgreedJson(const std::vector<std::array<u16, MAX_LOBBY_PLAYERS>>& rows)
+{
+  picojson::array ports;
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+    ports.emplace_back(CountdownRuns(rows.size(), [&](size_t i) { return rows[i][port]; }));
+  return ports;
+}
+
+std::optional<std::vector<std::array<u16, MAX_LOBBY_PLAYERS>>>
+CountdownAgreedFrom(const picojson::value* x, size_t max)
+{
+  if (!x || !x->is<picojson::array>() || x->get<picojson::array>().size() != MAX_LOBBY_PLAYERS)
+    return std::nullopt;
+  const auto& a = x->get<picojson::array>();
+  std::vector<std::array<u16, MAX_LOBBY_PLAYERS>> rows;
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    const auto runs = CountdownRunsFrom(&a[port], max);
+    if (!runs || (port > 0 && runs->size() != rows.size()))
+      return std::nullopt;
+    rows.resize(runs->size());
+    for (size_t i = 0; i < runs->size(); ++i)
+      rows[i][port] = (*runs)[i];
+  }
+  return rows;
+}
+
+// This player's samples (and the host's fixed list) to everyone: at once when either grew, else
+// every CD_RESEND while the countdown and the start barrier last (a lost message is replaced:
+// each carries everything from cd_from on).
+void SendCountdownInput()
+{
+  if (!s.cd_on || s.mode != Mode::Network || !s.socket ||
+      (s.phase != Phase::Countdown && s.phase != Phase::StartBarrier))
+  {
+    return;
+  }
+  const auto now = Clock::now();
+  const bool grew = s.cd_own.size() != s.cd_sent_own || s.cd_agreed.size() != s.cd_sent_agreed;
+  if (!grew && now - s.cd_sent_at < CD_RESEND)
+    return;
+  picojson::object o;
+  o["t"] = picojson::value("cd");
+  o["v"] = picojson::value(1.0);
+  o["m"] = picojson::value(static_cast<double>(s.match_index));
+  o["f"] = picojson::value(static_cast<double>(s.cd_from));
+  o["o"] = picojson::value(CountdownRuns(s.cd_own.size(), [](size_t i) { return s.cd_own[i]; }));
+  if (IsHost())
+    o["a"] = picojson::value(CountdownAgreedJson(s.cd_agreed));
+  SendControlCopy(picojson::value(o).serialize(), s.control_id.fetch_add(1));
+  s.cd_sent_at = now;
+  s.cd_sent_own = s.cd_own.size();
+  s.cd_sent_agreed = s.cd_agreed.size();
+}
+
+// A "cd" message from P(slot + 1) (under s.mutex). Each carries everything from cd_from on, so
+// only a longer list than the one kept replaces it.
+bool HandleCountdownInput(int slot, const picojson::object& o)
+{
+  PeerView& p = s.peers[slot];
+  if (p.left || !s.cd_on)
+    return false;
+  auto get = [&](const char* k) -> const picojson::value* {
+    const auto it = o.find(k);
+    return it == o.end() ? nullptr : &it->second;
+  };
+  const auto m = PeerData::JsonUInt(get("m"), 0xFFFFFFFF);
+  const auto f = PeerData::JsonUInt(get("f"), 0xFFFF);
+  if (!m || *m != s.match_index || !f || *f != s.cd_from)
+    return false;
+  const size_t max = CountdownFrames();
+  if (const auto own = CountdownRunsFrom(get("o"), max); own && own->size() > p.cd_own.size())
+    p.cd_own = *own;
+  if (slot == HostSlot() && !IsHost())
+  {
+    if (const auto rows = CountdownAgreedFrom(get("a"), max);
+        rows && rows->size() > p.cd_agreed.size())
+    {
+      p.cd_agreed = *rows;
+    }
+  }
+  return true;
+}
+
+// The host fixes every port's buttons for the frames every player still in the session has sent
+// (a player who left: what it sent, then none); a joiner takes the host's list (under s.mutex).
+void CountdownAgree()
+{
+  if (!s.cd_on)
+    return;
+  if (!IsHost())
+  {
+    if (const PeerView* hp = HostPeer(); hp && hp->cd_agreed.size() > s.cd_agreed.size())
+      s.cd_agreed = hp->cd_agreed;
+    return;
+  }
+  size_t n = s.cd_own.size();
+  ForEachPeer([&](int slot, const PeerView& p) {
+    if (!p.left && ((s.match_ports >> slot) & 1))
+      n = std::min(n, p.cd_own.size());
+  });
+  while (s.cd_agreed.size() < n)
+  {
+    const size_t i = s.cd_agreed.size();
+    std::array<u16, MAX_LOBBY_PLAYERS> row{};
+    for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+    {
+      if (!((s.match_ports >> port) & 1))
+        continue;
+      if (port == s.local_slot)
+        row[port] = s.cd_own[i];
+      else if (i < s.peers[port].cd_own.size())
+        row[port] = s.peers[port].cd_own[i];
+    }
+    s.cd_agreed.push_back(row);
+  }
+}
+
+// At the countdown's loop top before game frame fc + 1: this player's buttons now, for every
+// frame up to fc + 1 + cd_ahead not sampled yet.
+void CountdownSample(u32 fc)
+{
+  if (!s.cd_on || s.mode != Mode::Network)
+    return;
+  const u32 last = std::min(fc + 1 + s.cd_ahead, StartFrame() - 1);
+  if (last < s.cd_from)
+    return;
+  const size_t want = last - s.cd_from + 1;
+  if (s.cd_own.size() >= want)
+    return;
+  const u16 b = static_cast<u16>(SampleHold() & HOLD_BUTTONS);
+  s.cd_own.resize(want, b);
+}
+
+// Waits on the host until the host's buttons for game frame `frame` are in. Went: they came, or
+// a player left (the session ends at the next loop top). Paused: the emulation paused or is
+// stopping; the loop top skips this pass and waits again on the next. NeverCame: CD_WAIT_MAX
+// passed; the session ends.
+enum class CountdownWaitResult { Went, Paused, NeverCame };
+
+CountdownWaitResult CountdownWait(Core::System& system, u32 frame)
+{
+  if (!s.cd_on || frame < s.cd_from || frame >= StartFrame())
+    return CountdownWaitResult::Went;
+  const size_t need = frame - s.cd_from + 1;
+  CountdownAgree();
+  if (s.cd_agreed.size() >= need)
+    return CountdownWaitResult::Went;
+  const auto t0 = Clock::now();
+  bool gone = false;
+  const bool came = HostWait(
+      system,
+      [&] {
+        CountdownAgree();
+        if (s.cd_agreed.size() >= need)
+          return true;
+        // Everyone else left, or the host did: the session ends at the next loop top.
+        if (s.peer_left || HostSlot() != s.barrier_host || (!IsHost() && !HostPeer()))
+        {
+          gone = true;
+          return true;
+        }
+        if (s.gekko && s.gekko_started)
+        {
+          gekko_network_poll(s.gekko);
+          NoteGekkoPoll();
+        }
+        SendCountdownInput();
+        return false;
+      },
+      std::chrono::duration_cast<std::chrono::milliseconds>(CD_WAIT_MAX));
+  const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+  BrawlOnline::GetEngine().ResetThrottleToNow();
+  // HostWait also gives up when the CPU is not running (a pause, a harness memory read, a stop):
+  // that is no reason to end the session, nor a wait on the network.
+  const bool paused = !came && !CpuRunning(system) &&
+                      ms < std::chrono::duration<double, std::milli>(CD_WAIT_MAX).count();
+  if (!paused)
+  {
+    ++s.cd_waits;
+    s.cd_wait_ms += ms;
+    s.cd_wait_ms_max = std::max(s.cd_wait_ms_max, ms);
+  }
+  if ((!came && !paused) || ms >= 50)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "gprb: countdown input for game frame {} waited {:.1f} ms{}", frame, ms,
+                 came ? (gone ? " (a player left)" : "") :
+                        paused ? " (the emulation paused)" : " and never came");
+  }
+  return came ? CountdownWaitResult::Went :
+                paused ? CountdownWaitResult::Paused : CountdownWaitResult::NeverCame;
+}
+
+// The countdown's buttons for game frame `frame` (0: the barrier's, before any live ones): every
+// port reads as a connected controller of its player's type holding its barrier hold and, from
+// cd_from, the buttons the host fixed for it (else neutral; ports nobody plays unplugged),
+// identically on every machine, and nothing is rolled back.
+PadSlots CountdownSlots(u32 frame = 0)
 {
   PadSlots slots{};
   const u32 ports = s.mode == Mode::SyncTest ? s.st_opts.ports : s.match_ports ? s.match_ports : 0x3u;
@@ -8122,7 +8496,8 @@ PadSlots CountdownSlots()
       pad[0x38] = 0xFF;  // gfPadError NO_CONTROLLER
       continue;
     }
-    const u16 hold = s.holds_valid ? static_cast<u16>(s.holds[port] & HOLD_BUTTONS) : 0;
+    const u16 hold = static_cast<u16>((s.holds_valid ? s.holds[port] & HOLD_BUTTONS : 0) |
+                                      CountdownLive(frame, static_cast<int>(port)));
     for (u32 off : {0x0u, 0x4u})  // current buttons, and its copy (both big-endian u32)
     {
       pad[off + 2] = static_cast<u8>(hold >> 8);
@@ -8132,6 +8507,67 @@ PadSlots CountdownSlots()
       pad[Addr::PAD_TYPE_OFF] = static_cast<u8>((s.holds[port] & HOLD_TYPE_MASK) >> HOLD_TYPE_SHIFT);
   }
   return slots;
+}
+
+// The last countdown frame's live buttons stay held into the match up to holds_until, as the
+// barrier's holds do (HoldsAfterCountdown): applied to a pass's input before it runs and is
+// recorded, once the countdown is over (the start barrier), so every machine has them all.
+void CountdownInputAfter(PadSlots* slots, s64 frame)
+{
+  if (!s.cd_on || !s.holds_valid || !s.holds_until || s.mode != Mode::Network ||
+      static_cast<s64>(StartFrame()) + frame >= static_cast<s64>(s.holds_until))
+  {
+    return;
+  }
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    if (!((s.match_ports >> port) & 1))
+      continue;
+    const u16 b = CountdownLive(StartFrame() - 1, port);
+    u8* rec = slots->data() + port * INPUT_SIZE;
+    for (u32 off : {0x0u, 0x4u})
+    {
+      rec[off + 2] |= static_cast<u8>(b >> 8);
+      rec[off + 3] |= static_cast<u8>(b);
+    }
+  }
+}
+
+// Whether any live countdown button was pressed (the replay's version), and the presses as a log
+// line: per port, the frames where its buttons changed.
+bool CountdownInputPressed()
+{
+  for (const auto& row : s.cd_agreed)
+  {
+    for (const u16 b : row)
+    {
+      if (b & HOLD_BUTTONS)
+        return true;
+    }
+  }
+  return false;
+}
+
+std::string CountdownInputText()
+{
+  std::string out;
+  for (int port = 0; port < MAX_LOBBY_PLAYERS; ++port)
+  {
+    if (!((s.match_ports >> port) & 1))
+      continue;
+    std::string changes;
+    u16 prev = 0;
+    for (size_t i = 0; i < s.cd_agreed.size(); ++i)
+    {
+      const u16 b = s.cd_agreed[i][port];
+      if (b != prev)
+        changes += fmt::format(" {:#06x}@{}", b, s.cd_from + i);
+      prev = b;
+    }
+    out += fmt::format("{}P{}{}", out.empty() ? "" : ", ", port + 1,
+                       changes.empty() ? std::string(" none") : changes);
+  }
+  return out;
 }
 
 // Pass log / replay format (little-endian host order): a header
@@ -9243,6 +9679,9 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
   // The picture this pass draws is the one the next displayed pass copies.
   s.trace_last_pass_frame = static_cast<s64>(StartFrame()) + s.ops.adv_frame[i];
   s.trace_last_pass_confirmed = s.trace_confirmed;
+  // The last countdown frame's live buttons, kept into the match's first frames (every machine,
+  // before the pass is recorded).
+  CountdownInputAfter(&s.ops.slots[i], static_cast<s64>(s.ops.adv_frame[i]));
   // The replay: this pass's input (a later pass of the frame overwrites it), once per update the
   // frames no rollback can reach any more.
   if (i == 0)
@@ -10089,6 +10528,23 @@ std::optional<std::string> ArmPlayback(std::shared_ptr<const Replay::File> file,
         return "the replay's match setup is damaged";
       pb.holds[i] = static_cast<u16>(*n & HOLD_MASK);
     }
+  }
+  // The countdown's live buttons (SIM_VERSION 5); none: its countdown ran with the holds alone.
+  pb.cd_from = 0;
+  pb.cd.clear();
+  if (const auto* x = get("cd"); x && x->is<picojson::object>())
+  {
+    const auto& cd = x->get<picojson::object>();
+    const auto from_it = cd.find("from");
+    const auto a_it = cd.find("a");
+    const auto from = PeerData::JsonUInt(from_it != cd.end() ? &from_it->second : nullptr, 0xFFFF);
+    if (!from || *from < 1 || *from >= pb.start_frame || a_it == cd.end())
+      return "the replay's match setup is damaged";
+    const auto rows = CountdownAgreedFrom(&a_it->second, pb.start_frame - *from);
+    if (!rows)
+      return "the replay's match setup is damaged";
+    pb.cd_from = static_cast<u32>(*from);
+    pb.cd = *rows;
   }
   // A live game may be armed from its setup alone: its match loads while its first frames come,
   // and the barrier waits for them (PlaybackLoopTop).
@@ -11130,8 +11586,10 @@ void BeginReplay(Core::System& system)
   const std::vector<u8>& init = host ? s.init_block : hp->init_block;
 
   // Every game since the frame-end present is a version 4 file (before it, a Wii Remote in the
-  // game made a 3 and GameCube controllers alone a 2).
-  const u32 sim = Replay::SIM_VERSION;
+  // game made a 3 and GameCube controllers alone a 2); one where a live countdown button was
+  // pressed is a 5 (CountdownInput), which older builds refuse: they would run its countdown
+  // without them.
+  const u32 sim = CountdownInputPressed() ? Replay::SIM_VERSION : Replay::SIM_VERSION_FRAME_END;
   picojson::object o;
   o["v"] = picojson::value(1.0);
   o["sim"] = picojson::value(static_cast<double>(sim));
@@ -11164,6 +11622,14 @@ void BeginReplay(Core::System& system)
     for (const u16 h : s.holds)
       holds.emplace_back(static_cast<double>(s.holds_valid ? h : 0));
     o["holds"] = picojson::value(holds);
+  }
+  // The countdown's live buttons per port from game frame "from" on (CountdownInput; SIM_VERSION 5).
+  if (s.cd_on)
+  {
+    picojson::object cd;
+    cd["from"] = picojson::value(static_cast<double>(s.cd_from));
+    cd["a"] = picojson::value(CountdownAgreedJson(s.cd_agreed));
+    o["cd"] = picojson::value(cd);
   }
   // SESSION as the game built this match from it (the same on every machine).
   std::vector<u8> session;
@@ -11624,6 +12090,13 @@ bool PlaybackLoopTop(const Core::CPUThreadGuard& guard)
   WriteSyncBlock(system, s.pb.sync);
   s.holds = s.pb.holds;
   s.holds_valid = true;
+  CountdownInputReset();
+  if (s.pb.cd_from)
+  {
+    s.cd_on = true;
+    s.cd_from = s.pb.cd_from;
+    s.cd_agreed = s.pb.cd;
+  }
   int relinked = 0;
   if (s.pb.sync_task_order)
   {
@@ -11892,7 +12365,30 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
       return false;
     }
     const u32 fc = g.U32(Addr::GAME_FRAME + 4).value_or(0);
-    PadsSetCurrent(0xF, CountdownSlots());
+    // Live countdown buttons: this player's, then the host's for the frame about to run.
+    if (s.mode == Mode::Network && s.cd_on)
+    {
+      if (s.phase == Phase::Countdown)
+        CountdownSample(fc);
+      CountdownAgree();
+      SendCountdownInput();
+      const CountdownWaitResult waited =
+          s.phase == Phase::Countdown ? CountdownWait(system, fc + 1) : CountdownWaitResult::Went;
+      if (waited == CountdownWaitResult::Paused)
+      {
+        Spin("the emulation is paused or stopping (countdown input)");
+        return true;
+      }
+      if (waited == CountdownWaitResult::NeverCame)
+      {
+        s.error = "the countdown's input never came";
+        EndRunning(system, s.error);
+        s.phase = Phase::Error;
+        SetLoopDefault();
+        return true;
+      }
+    }
+    PadsSetCurrent(0xF, CountdownSlots(fc + 1));
     PadsOnLoopTop(system);
     ApplyPeerDrops();
     if (s.mode == Mode::Network && s.phase == Phase::Countdown && !PumpGekkoInCountdown(system))
@@ -11951,6 +12447,13 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
         s.error = "gekko_create failed";
         return false;
       }
+      if (s.cd_on)
+      {
+        INFO_LOG_FMT(BRAWLBACK, "gprb: countdown input: {} (waited {} times, {:.1f} ms, at most {:.1f})",
+                     CountdownInputText(), s.cd_waits, s.cd_wait_ms, s.cd_wait_ms_max);
+      }
+      // The replay, now that the countdown's input is all known (its SETP has it).
+      BeginReplay(system);
       // The region set is in place now: the save of frame 0 the countdown's handshake returned.
       s.defer_initial_save = false;
       if (s.initial_save_deferred)
@@ -12000,6 +12503,8 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
         gekko_network_poll(s.gekko);
         NoteGekkoPoll();
       }
+      // The host's last countdown buttons again, for a joiner whose copy of them was lost.
+      SendCountdownInput();
       ApplyPeerDrops();
       // Every player still in the match is at the start barrier; the host waits for the slowest
       // round trip's half (a 1v1: the peer's).
@@ -12070,6 +12575,7 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
       return false;
     s.holds_valid = false;  // neutral countdown
     s.holds_until = 0;
+    CountdownInputReset();
     s.phase = Phase::Countdown;
     PadsSetCurrent(0xF, CountdownSlots());
     PadsOnLoopTop(system);
@@ -12192,6 +12698,7 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     s.hold = SampleHold();
     s.holds_valid = false;
     s.holds_until = 0;
+    CountdownInputReset();
     s.at_s = true;
     s.applied = IsHost();
     s.barrier_host = HostSlot();
@@ -12268,6 +12775,8 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     {
       bool all_holds = true;
       bool all_after = true;
+      bool all_cd = true;
+      double rtt = 0;
       std::array<u16, MAX_LOBBY_PLAYERS> holds{};
       holds[s.local_slot] = s.hold;
       ForEachPeer([&](int slot, const PeerView& p) {
@@ -12275,6 +12784,9 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
           return;
         all_holds = all_holds && p.at_s && p.hold_valid;
         all_after = all_after && p.hold_after;
+        all_cd = all_cd && p.cd_ok;
+        rtt = std::max(rtt, p.rtt_ms > 0 ? std::min(p.rtt_ms, PeerData::MAX_RTT_MS) :
+                                           CD_UNKNOWN_RTT_MS);
         holds[slot] = p.hold;
       });
       if (all_holds)
@@ -12284,8 +12796,11 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
         s.holds_valid = true;
         // Only if every player's build keeps them too (an older one would desync).
         s.holds_until = all_after ? HOLDS_AFTER_UNTIL : 0;
-        INFO_LOG_FMT(BRAWLBACK, "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x}{}",
-                     s.holds[0], s.holds[1], s.holds[2], s.holds[3], HoldsUntilText());
+        // Live countdown buttons only if every player's build takes them (and keeps the holds).
+        CountdownInputStart(all_cd && all_after ? CountdownAhead(rtt) : 0);
+        INFO_LOG_FMT(BRAWLBACK, "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x}{}{}",
+                     s.holds[0], s.holds[1], s.holds[2], s.holds[3], HoldsUntilText(),
+                     CountdownInputStartText());
         SendState();
       }
     }
@@ -12297,9 +12812,11 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
         h &= HOLD_MASK;
       s.holds_valid = true;
       s.holds_until = std::min(hp->holds_until, HOLDS_AFTER_MAX);
+      CountdownInputStart(s.holds_until ? std::min(hp->cd_ahead, CD_AHEAD_MAX) : 0);
       INFO_LOG_FMT(BRAWLBACK,
-                   "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x}{} (the host's)",
-                   s.holds[0], s.holds[1], s.holds[2], s.holds[3], HoldsUntilText());
+                   "gprb: countdown buttons {:#06x} {:#06x} {:#06x} {:#06x}{}{} (the host's)",
+                   s.holds[0], s.holds[1], s.holds[2], s.holds[3], HoldsUntilText(),
+                   CountdownInputStartText());
       WriteSyncBlock(system, hp->sync);
       int relinked = 0;
       if (s.net_opts.sync_task_order)
@@ -12331,7 +12848,6 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     if (proceed)
     {
       s.phase = Phase::Countdown;
-      BeginReplay(system);
       ct.ResetThrottleToNow();
       // GekkoNet's handshake runs during the countdown (PumpGekkoInCountdown).
       if (CreateGekko(false, std::popcount(s.match_ports)))

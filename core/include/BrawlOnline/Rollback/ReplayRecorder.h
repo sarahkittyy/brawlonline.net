@@ -57,7 +57,11 @@ namespace Gprb::Replay
 // game's commands at every loop top (Engine::FlushGpuAtLoopTop), which moves when the game's GPU
 // interrupts come in emulated time. Every game is written as 4; playback plays a file of 3 or
 // less as it was recorded (no frame-end present, Dolphin's GPU fed at its own sync slots).
-constexpr u32 SIM_VERSION = 4;
+// 5 (2026-12-14, bug report #696): the countdown also takes the buttons players press during it
+// (SETP "cd", GameplaySession's CountdownInput). A game where nobody pressed any simulates as
+// before and is still written as 4, so that older builds play it; one where someone did is 5,
+// which they refuse.
+constexpr u32 SIM_VERSION = 5;
 constexpr u32 SIM_VERSION_FRAME_END = 4;
 // The versions before 4: a game with a Wii Remote, and GameCube controllers alone.
 constexpr u32 SIM_VERSION_WII = 3;
