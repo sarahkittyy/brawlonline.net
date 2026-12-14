@@ -15,7 +15,7 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 2. `ini_text`, `qt_geometry`, `transition_page` (pure text), `types` (enums and small types) - done
 3. `protocol` (pure: messages, hashes, ticket, game configs) - done
 4. `sdl_mapping`, `controls` (file text; `mods/controllers` from `ppo-dolphin-mods`) - done
-5. `pplus_card_blocks`, `card_build` (SD card from blocks; `ppo-brawl-assets`' writer)
+5. `pplus_card_blocks`, `card_build` (the card from the player's own and fetched blocks) - done
 6. `types`, `server_api`, `ws_client`, `auth` (the wire; golden against stand-in servers)
 7. `peer_ping` (UDP), `match` (the child process, its files)
 8. `install` (the emulator's tree, its release zip through `ppo-dolphin-install::remote_zip`)
@@ -34,13 +34,16 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 | `protocol.ts` | `src/protocol.rs` (+ `src/jsv.rs`: `isRecord`/`isText`/`isInt`, `String(value)`, compact `JSON.stringify` over `ppo_settings::js_value::JsValue`) | 20 / 20 | `protocol.json`: 472 server messages (every field of a match_found, its players and a match_probe made wrong in turn with 18 odd values; every event type; lobbies, users, counts), 32 status files, 118 game configs through both parsers (with V8's SyntaxError texts), 3 game hashes, 9 release tags, 2 queue_join requests, 4 launch tickets (key order, overrides, codes hashing) |
 | `sdl_mapping.ts` | `src/sdl_mapping.rs` | 11 / 11 | `controls.json.gz`: 10 device names, 10 bitmaps (with BigInt's error text), evdev controls of 60 made-up nodes and their device names, 21 expressions and 8 section lines renamed for 3 backends |
 | `controls.ts` | `src/controls.rs` | 12 / 12 (+ 2 of `transition_page.test.ts` and 1 ini section case) | `controls.json.gz`: 4 saves x 10 tag names, 20 layouts, 180 User folders (5 Dolphin.ini x 3 GCPadNew.ini x 3 WiimoteNew.ini x 4 pick sets) x 4 runs: `carryOverControls`' answer and the files it leaves, `padNeedsOurGameToLetGo`, `controllerIsHeldByOurGame`, `ourPad`; `ourTag` over 11 last-tag.json files |
+| `card_build.ts` | `src/card_build.rs` (fetch is `ppo_dolphin_install::fetch::Fetch`, the signal its `AbortSignal`) | 7 / 9 (the 2 cases of install.ts' `ensureCard` come with install) | `card_build.json`: `blockRuns` over 11 index lists and block sizes; `buildCardFromLocal` over 22 cards (changed in 0 to more than half the blocks, odd and whole block sizes, runs longer than a request, the release replaced, cut short, cut before the block, missing, no or a short local card, hash lists too long/short, 4- and 32-byte hashes, cancelled): the answer or error text, the requests, the copy progress, the download progress' first/last/count, the log, the card written |
+| `pplus_card_blocks.ts` | `src/pplus_card_blocks.rs` + `src/pplus_card_blocks.bin` (the base64 decoded: 64,000 bytes, SHA-256 896da4ad...) | 1 / 1 (in card_build) | - |
 | `testing.ts` | `src/testing.rs` | - | `saveWithTags` only so far (`makeZip`, the stand-in server and `until` come with install/brawlback) |
 | `types.ts` | `src/types.rs` | - | - (the state's struct comes with the manager's port: `installed` and `match` are spread copies of the manager's own objects) |
 
 ## What is left
 
-Everything from step 5 on (see the order above). Tests not yet ported: all of `*.test.ts` except
-`inflate64`, `qt_geometry`, `protocol`, `sdl_mapping`, `controls`, `transition_page`. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
+Everything from step 6 on (see the order above). Tests not yet ported: all of `*.test.ts` except
+`inflate64`, `qt_geometry`, `protocol`, `sdl_mapping`, `controls`, `transition_page`, `card_build`
+(7 of its 9: the two `ensureCard` cases wait for install). `brawlback.e2e.test.ts` is not part of the normal test run (it needs
 `BRAWLBACK_E2E=1`, Brawlback's real release, a card and a disc, and starts two real Dolphins): it is
 not to be ported as a test that runs; `updates.test.ts` runs in the normal run (install.ts'
 `releaseSettings`, `latestRelease`, `platformPackage`, `isReleaseAsset`, `checkedSettings`).
@@ -85,5 +88,11 @@ not to be ported as a test that runs; `updates.test.ts` runs in the normal run (
 
 ## Deviations
 
-None so far. (`toLowerCase` is Rust's `to_lowercase`: both full Unicode lower-casing with the final
+- `card_build.rs`: when one request fails for good, `Promise.all` rejects but the original's other
+  workers go on fetching (and writing into the closed file) in the background; the Rust drops them
+  (`try_join_all`). Nothing the caller sees differs: the answer, the error and the deleted `out` are
+  the same. The local card and `out` are read and written with tokio's file (the original's
+  `FileHandle` reads/writes at offsets).
+
+(`toLowerCase` is Rust's `to_lowercase`: both full Unicode lower-casing with the final
 sigma rule; their Unicode versions may differ for letters added lately.)
