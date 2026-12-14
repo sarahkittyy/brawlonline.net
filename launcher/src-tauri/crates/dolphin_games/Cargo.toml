@@ -31,5 +31,5 @@ url = "2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
-# inflate64Sync of the test's Deflate64 fixture.
-deflate64 = "0.1"
+# inflate64Sync of the test's Deflate64 fixture (brawlback/inflate64.ts).
+ppo-brawlback-inflate64 = { path = "../brawlback_inflate64" }
