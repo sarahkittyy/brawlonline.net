@@ -65,7 +65,7 @@ async fn one_check_per_image_with_its_progress_and_log_lines() {
     let (a, b) = tokio::join!(checker.check_iso(&image, reader.clone()), checker.check_iso(&image, reader.clone()));
     assert_eq!((a, b), (IsoValidity::Valid, IsoValidity::Valid));
     assert_eq!(calls.load(Ordering::Relaxed), 1);
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         recorded.take(),
         vec![
             ("isoVerification_progress".to_string(), json!({ "path": image, "current": 0, "total": 8511160320u64 })),

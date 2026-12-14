@@ -369,7 +369,7 @@ async fn an_update_is_told_to_the_page_kept_for_the_next_start_and_installed_onc
     rig.update_events.download_progress(&ProgressInfo { total: 200.0, transferred: 25.0, percent: 12.5 });
     rig.update_events.update_downloaded("0.2.47");
     flush().await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         rig.recorded.take(),
         vec![
             ("launcherupdate_found".to_string(), json!({ "version": "0.2.47" })),
@@ -382,7 +382,7 @@ async fn an_update_is_told_to_the_page_kept_for_the_next_start_and_installed_onc
     assert_eq!(*rig.engine.calls.lock().unwrap(), ["quit false true"]);
     assert_eq!(invoke(&rig, "requiredLauncherUpdate", json!({})).await, Ok(json!({ "version": "0.2.47" })));
     UpdateEvents::failed_event(Events::new(rig.recorded.clone()))();
-    assert_eq!(rig.recorded.take(), vec![("launcherupdate_failed".to_string(), json!({}))]);
+    ppo_common::assert_json_eq!(rig.recorded.take(), vec![("launcherupdate_failed".to_string(), json!({}))]);
 }
 
 #[tokio::test]
@@ -463,8 +463,8 @@ async fn the_logs_are_saved_where_the_player_chose_and_shown() {
 async fn a_bug_report_goes_out_with_the_logs_and_the_network_check() {
     let rig = rig("linux");
     let sent = invoke(&rig, "sendBugReport", json!({ "uid": null, "description": "it froze" })).await.unwrap();
-    assert_eq!(sent["ok"], json!(true));
-    assert_eq!(sent["value"]["logsSent"], json!(true), "{sent}");
+    ppo_common::assert_json_eq!(sent["ok"], json!(true));
+    ppo_common::assert_json_eq!(sent["value"]["logsSent"], json!(true), "{sent}");
     assert!(sent["value"]["bytes"].as_u64().unwrap() > 200);
     assert_eq!(
         *rig.accounts.requests.lock().unwrap(),

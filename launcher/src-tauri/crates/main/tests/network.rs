@@ -46,11 +46,11 @@ fn golden_trace_programs() {
     let golden = common::golden("network");
     for (trace, expected) in [traceroute(), tracert(), tracepath()].iter().zip(golden["traceroute"]["args"].as_array().unwrap()) {
         assert_eq!(trace.command, expected["command"].as_str().unwrap());
-        assert_eq!(serde_json::json!((trace.args)("203.0.113.7")), expected["args"]);
+        ppo_common::assert_json_eq!(serde_json::json!((trace.args)("203.0.113.7")), expected["args"]);
     }
     for (name, platform) in [("linux", Platform::Linux), ("darwin", Platform::Mac), ("win32", Platform::Windows)] {
         let commands: Vec<String> = trace_commands(platform).into_iter().map(|t| t.command).collect();
-        assert_eq!(serde_json::json!(commands), golden["traceroute"]["commands"][name]);
+        ppo_common::assert_json_eq!(serde_json::json!(commands), golden["traceroute"]["commands"][name]);
     }
     for case in golden["traceroute"]["isIp"].as_array().unwrap() {
         let address = case[0].as_str().unwrap();
@@ -104,7 +104,7 @@ fn golden_stun_messages() {
                     None => Value::Null,
                     Some(a) => serde_json::json!({ "port": a.port, "family": a.family, "address": a.address }),
                 };
-                assert_eq!(xor, case["xor"], "{case}");
+                ppo_common::assert_json_eq!(xor, case["xor"], "{case}");
             }
         }
     }
@@ -120,8 +120,8 @@ impl Spawner for Replay {
     fn spawn(&self, cmds: Vec<String>, input: Option<String>) -> BoxFuture<'_, Result<String, GatewayError>> {
         Box::pin(async move {
             let call = self.calls.lock().unwrap().pop_front().unwrap_or_else(|| panic!("a call the package does not make: {cmds:?}"));
-            assert_eq!(serde_json::json!(cmds), call["cmds"]);
-            assert_eq!(serde_json::json!(input), call["input"], "{cmds:?}");
+            ppo_common::assert_json_eq!(serde_json::json!(cmds), call["cmds"]);
+            ppo_common::assert_json_eq!(serde_json::json!(input), call["input"], "{cmds:?}");
             match call["output"].as_str() {
                 Some(output) => Ok(output.to_string()),
                 None => Err(GatewayError("Error while parsing node command".into())),
@@ -148,7 +148,7 @@ async fn golden_default_gateway() {
             Ok(gateway) => {
                 assert!(case["error"].is_null(), "{result:?} for {case}");
                 assert_eq!(gateway.is_some(), case["has"].as_bool().unwrap(), "{case}");
-                assert_eq!(gateway.clone().unwrap_or(Value::Null), case["gateway"], "{case}");
+                ppo_common::assert_json_eq!(gateway.clone().unwrap_or(Value::Null), case["gateway"], "{case}");
             }
         }
         assert!(replay.calls.lock().unwrap().is_empty(), "fewer calls than the package makes: {case}");
@@ -159,7 +159,7 @@ async fn golden_default_gateway() {
 fn golden_nat_pmp() {
     let golden = common::golden("network");
     let request = &golden["pmp"]["request"];
-    assert_eq!(request["options"], serde_json::json!({ "type": "udp4", "reuseAddr": true }));
+    ppo_common::assert_json_eq!(request["options"], serde_json::json!({ "type": "udp4", "reuseAddr": true }));
     assert_eq!(request["bound"]["port"], nat_api::PMP_CLIENT_PORT);
     assert_eq!(request["sent"][0]["hex"], hex(&nat_api::PMP_EXTERNAL_IP_REQUEST));
     assert_eq!(request["sent"][0]["port"], nat_api::PMP_SERVER_PORT);
@@ -269,9 +269,9 @@ async fn golden_upnp() {
     // The search as the package sends it: from the PC's one address that is not internal, to the multicast address.
     let search = &cases[0]["searches"];
     assert_eq!(search.as_array().unwrap().len(), 1);
-    assert_eq!(search[0]["bound"], serde_json::json!({ "port": 0, "address": "192.0.2.10" }));
+    ppo_common::assert_json_eq!(search[0]["bound"], serde_json::json!({ "port": 0, "address": "192.0.2.10" }));
     let real = NatTargets::default();
-    assert_eq!(search[0]["sent"], serde_json::json!([{ "hex": hex(&nat_api::search_query(real.ssdp, nat_api::GATEWAY_DEVICE)), "port": 1900, "address": "239.255.255.250" }]));
+    ppo_common::assert_json_eq!(search[0]["sent"], serde_json::json!([{ "hex": hex(&nat_api::search_query(real.ssdp, nat_api::GATEWAY_DEVICE)), "port": 1900, "address": "239.255.255.250" }]));
 
     let run = |case: &Value| {
         let case = case.clone();
@@ -308,7 +308,7 @@ async fn golden_upnp() {
             if !expected.contains("Cannot read properties") {
                 assert_eq!(outcome, expected, "{name}");
             }
-            assert_eq!(serde_json::json!(*requests.lock().unwrap()), case["requests"], "{name}");
+            ppo_common::assert_json_eq!(serde_json::json!(*requests.lock().unwrap()), case["requests"], "{name}");
         }
     };
     for batch in cases.chunks(16) {
@@ -428,7 +428,7 @@ async fn the_check_finds_a_normal_nat_a_router_with_upnp_and_nat_pmp_and_no_nat_
     assert_eq!(result, expected);
     assert_eq!(*found.lock().unwrap(), PartialNetworkDiagnostics::from(expected.clone()));
     assert_eq!(*traced.lock().unwrap(), ["109.55.79.131"]);
-    assert_eq!(serde_json::json!(*requests.lock().unwrap()), case["requests"]);
+    ppo_common::assert_json_eq!(serde_json::json!(*requests.lock().unwrap()), case["requests"]);
     assert_eq!(
         serde_json::to_string(&result).unwrap(),
         r#"{"address":"109.55.79.131","cgnat":"ABSENT","natType":"NORMAL","portMapping":{"upnp":"PRESENT","natpmp":"PRESENT"}}"#
@@ -512,5 +512,5 @@ fn the_pcs_addresses_are_what_node_lists() {
             ours.push(serde_json::json!([name, info.address, info.family, info.internal, info.netmask, info.cidr]));
         }
     }
-    assert_eq!(serde_json::json!(ours), serde_json::json!(expected));
+    ppo_common::assert_json_eq!(serde_json::json!(ours), serde_json::json!(expected));
 }

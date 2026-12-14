@@ -570,7 +570,7 @@ fn logs_json(rec: &Record) -> Value {
 }
 
 fn check_eq(differ: &mut Vec<String>, what: &str, mine: &Value, expected: &Value) {
-    if mine != expected {
+    if !ppo_common::testing::same_json(mine, expected) {
         differ.push(format!("{what}:\n  rust:     {mine}\n  electron: {expected}"));
     }
 }
@@ -693,7 +693,7 @@ async fn the_checks(scratch: &str, differ: &mut Vec<String>) {
         } else {
             let mut gc = gs["check"].clone();
             if let Some(o) = gc.as_object_mut() {
-                o.remove("versionInfoSame");
+                o.shift_remove("versionInfoSame");
             }
             check_eq(differ, &what("check"), mine.get("check").unwrap_or(&Value::Null), &norm(&gc, &golden_norm));
             check_eq(differ, &what("download"), mine.get("download").unwrap_or(&Value::Null), &norm(&gs["download"], &golden_norm));

@@ -126,7 +126,7 @@ fn golden_parse_dn() {
     assert!(cases.len() > 300);
     for case in cases {
         let ours: Vec<Value> = parse_dn(case[0].as_str().unwrap()).into_iter().map(|(key, value)| json!([key, value])).collect();
-        assert_eq!(json!(ours), case[1], "{}", case[0]);
+        ppo_common::assert_json_eq!(json!(ours), case[1], "{}", case[0]);
     }
 }
 
@@ -171,9 +171,9 @@ async fn golden_verify() {
             Err(err) => json!({ "error": err.message }),
         };
         let shown = json!({ "names": case["names"], "signature": case["signature"], "test": case["test"] });
-        assert_eq!(outcome, case["outcome"], "{shown}");
-        assert_eq!(json!(*calls.lock().unwrap()), case["calls"], "{shown}");
-        assert_eq!(json!(*lines.lock().unwrap()), case["lines"], "{shown}");
+        ppo_common::assert_json_eq!(outcome, case["outcome"], "{shown}");
+        ppo_common::assert_json_eq!(json!(*calls.lock().unwrap()), case["calls"], "{shown}");
+        ppo_common::assert_json_eq!(json!(*lines.lock().unwrap()), case["lines"], "{shown}");
     }
 }
 

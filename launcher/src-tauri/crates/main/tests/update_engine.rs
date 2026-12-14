@@ -85,7 +85,7 @@ fn semver_parse_and_compare() {
                         Identifier::Text(t) => Value::String(t.clone()),
                     })
                     .collect();
-                assert_eq!(Value::Array(pre), row[2], "{text:?}");
+                ppo_common::assert_json_eq!(Value::Array(pre), row[2], "{text:?}");
                 valid.push(v.clone());
             }
             (p, t) => panic!("{text:?}: {p:?} vs {t:?}"),
@@ -104,7 +104,7 @@ fn semver_parse_and_compare() {
     for row in g["semver"]["lt"].as_array().unwrap() {
         let answer = semver::lt(&JsValue::String(row[0].as_str().unwrap().into()), &dec(&row[1]));
         match answer {
-            Ok(b) => assert_eq!(Value::Bool(b), row[2], "{row}"),
+            Ok(b) => ppo_common::assert_json_eq!(Value::Bool(b), row[2], "{row}"),
             Err(m) => assert_eq!(m, row[2]["error"].as_str().unwrap_or("?"), "{row}"),
         }
     }
@@ -120,7 +120,7 @@ fn yaml_reads_as_js_yaml() {
         match (&mine, row[1].get("error")) {
             (Err(_), Some(_)) => {}
             (Ok(v), None) => {
-                if enc(v) != row[1] {
+                if !ppo_common::testing::same_json(&enc(v), &row[1]) {
                     differ.push(format!("{text:?}: {} vs {}", enc(v), row[1]));
                 }
             }
@@ -223,14 +223,14 @@ fn the_decision() {
         } else {
             row["answer"].clone()
         };
-        assert_eq!(answer, expected, "row {i}: {row}");
+        ppo_common::assert_json_eq!(answer, expected, "row {i}: {row}");
         let logs: Vec<Value> = lines
             .lock()
             .unwrap()
             .iter()
             .map(|(l, m)| serde_json::json!([if l == "info-as-warn" { "warn" } else { l.as_str() }, m]))
             .collect();
-        assert_eq!(Value::Array(logs), row["logs"], "row {i}");
+        ppo_common::assert_json_eq!(Value::Array(logs), row["logs"], "row {i}");
     }
     let _ = std::fs::remove_dir_all(&scratch);
 }
@@ -270,7 +270,7 @@ fn urls_and_files() {
             ),
             Err(e) => serde_json::json!({ "error": { "name": e.name, "message": e.message, "code": e.code } }),
         };
-        assert_eq!(answer, row[1], "{}", row[0]);
+        ppo_common::assert_json_eq!(answer, row[1], "{}", row[0]);
     }
     for row in g["urls"]["findFile"].as_array().unwrap() {
         let arch = row[0].as_str().unwrap();
@@ -292,7 +292,7 @@ fn urls_and_files() {
                 Err(e) => serde_json::json!({ "error": { "name": e.name, "message": e.message, "code": e.code } }),
             }
         };
-        assert_eq!(answer, row[3], "{row}");
+        ppo_common::assert_json_eq!(answer, row[3], "{row}");
     }
 }
 
@@ -327,7 +327,7 @@ fn progress_events() {
                 }
             }
             let encoded: Vec<Value> = out.iter().map(progress_enc).collect();
-            if &encoded == expected {
+            if encoded.len() == expected.len() && encoded.iter().zip(expected).all(|(a, b)| ppo_common::testing::same_json(a, b)) {
                 found = Some(s);
                 events = encoded;
                 break;
@@ -451,10 +451,10 @@ fn nsis_install_commands() {
             o[1].as_bool().unwrap(),
             dec(&o[2]).truthy(),
         );
-        assert_eq!(Value::Bool(answer), row["answer"]);
+        ppo_common::assert_json_eq!(Value::Bool(answer), row["answer"]);
         let spawned: Vec<Value> = record.calls.lock().unwrap().iter().map(|c| serde_json::json!([c[1], c[2]])).collect();
-        assert_eq!(Value::Array(spawned), row["spawned"], "{row}");
-        assert_eq!(Value::Array(logs.into_inner().unwrap()), row["logs"], "{row}");
+        ppo_common::assert_json_eq!(Value::Array(spawned), row["spawned"], "{row}");
+        ppo_common::assert_json_eq!(Value::Array(logs.into_inner().unwrap()), row["logs"], "{row}");
     }
 }
 
@@ -487,7 +487,7 @@ fn appimage_install_commands() {
             Ok(b) => Value::Bool(b),
             Err(e) => serde_json::json!({ "error": { "name": e.name, "message": e.message, "code": e.code } }),
         };
-        assert_eq!(answer, row["answer"], "{row}");
+        ppo_common::assert_json_eq!(answer, row["answer"], "{row}");
         let calls: Vec<Value> = record
             .calls
             .lock()
@@ -495,8 +495,8 @@ fn appimage_install_commands() {
             .iter()
             .map(|c| if c[0] == "spawnLog" { serde_json::json!(["spawnLog", c[1], c[2], c[3]]) } else { c.clone() })
             .collect();
-        assert_eq!(Value::Array(calls), row["calls"], "{row}");
-        assert_eq!(Value::Array(logs.into_inner().unwrap()), without_frames(&row["logs"]), "{row}");
+        ppo_common::assert_json_eq!(Value::Array(calls), row["calls"], "{row}");
+        ppo_common::assert_json_eq!(Value::Array(logs.into_inner().unwrap()), without_frames(&row["logs"]), "{row}");
     }
 }
 

@@ -340,7 +340,7 @@ fn golden_headers_md5s_and_game_data() {
     for case in judged {
         let data: GameData = serde_json::from_value(case["data"].clone()).unwrap();
         let answer = judge_game_data(&data);
-        assert_eq!(json!({ "valid": answer.valid.as_str(), "detail": answer.detail }), case["judged"], "{case}");
+        ppo_common::assert_json_eq!(json!({ "valid": answer.valid.as_str(), "detail": answer.detail }), case["judged"], "{case}");
     }
 }
 
@@ -366,13 +366,13 @@ async fn golden_checks_of_files() {
             Ok(check) => json!({ "valid": check.valid.as_str(), "detail": check.detail }),
             Err(err) => json!({ "error": err.message.replace(&prefix, "%DIR%"), "code": err.code }),
         };
-        assert_eq!(answer, case["answer"], "{} {}", case["file"], case["mode"]);
+        ppo_common::assert_json_eq!(answer, case["answer"], "{} {}", case["file"], case["mode"]);
         let expected: Vec<Value> = case["progress"].as_array().unwrap().iter().map(|p| json!([p[0].as_f64(), p[1].as_f64()])).collect();
-        assert_eq!(*progress.lock().unwrap(), expected, "{} {}", case["file"], case["mode"]);
+        ppo_common::assert_json_eq!(*progress.lock().unwrap(), expected, "{} {}", case["file"], case["mode"]);
     }
     for case in golden["missing"].as_array().unwrap() {
         let err = verify_iso_detailed(&dir.path("gone.iso"), None, game_data_of(&case["mode"])).await.unwrap_err();
-        assert_eq!(json!({ "error": err.message.replace(&prefix, "%DIR%"), "code": err.code }), json!({ "error": case["error"], "code": case["code"] }));
+        ppo_common::assert_json_eq!(json!({ "error": err.message.replace(&prefix, "%DIR%"), "code": err.code }), json!({ "error": case["error"], "code": case["code"] }));
     }
 }
 
@@ -405,7 +405,7 @@ async fn golden_cache_files() {
             Ok(check) => json!({ "valid": check.valid.as_str(), "detail": check.detail, "cached": check.cached }),
             Err(err) => json!({ "error": err.message.replace(&path, "%PATH%") }),
         };
-        assert_eq!(answer, case["answer"], "{} {} {}", case["file"], case["template"], case["mode"]);
+        ppo_common::assert_json_eq!(answer, case["answer"], "{} {} {}", case["file"], case["template"], case["mode"]);
         let after = std::fs::read_to_string(&cache_file).ok().map(|after| {
             after
                 .replace(&json_path, "%PATH%")
@@ -414,7 +414,7 @@ async fn golden_cache_files() {
                 .replace("\"checkedAt\": \"2026-12-13T10:00:00.123Z\"", "\"checkedAt\": \"%NOW%\"")
                 .replace("\"checkedAt\": \"2026-12-01T10:00:00.000Z\"", "\"checkedAt\": \"%NOW%\"")
         });
-        assert_eq!(json!(after), case["after"], "{} {} {}", case["file"], case["template"], case["mode"]);
+        ppo_common::assert_json_eq!(json!(after), case["after"], "{} {} {}", case["file"], case["template"], case["mode"]);
     }
 }
 

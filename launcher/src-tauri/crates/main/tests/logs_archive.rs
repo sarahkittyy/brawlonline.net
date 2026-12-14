@@ -358,12 +358,12 @@ fn golden_files_of_seeded_folders() {
             };
             listed += files.len();
             if cfg!(windows) {
-                assert_eq!(shown(&dir, &files), call["result"], "{call}");
+                ppo_common::assert_json_eq!(shown(&dir, &files), call["result"], "{call}");
             } else {
                 // Windows' answer in the order: the golden file lists a folder as Windows does, where
                 // Node on macOS and Linux sorts the names by their bytes (proved against Node by
                 // a_folders_files_come_in_nodes_readdir_order). The files themselves are compared.
-                assert_eq!(by_name(shown(&dir, &files)), by_name(call["result"].clone()), "{call}");
+                ppo_common::assert_json_eq!(by_name(shown(&dir, &files)), by_name(call["result"].clone()), "{call}");
             }
         }
     }
@@ -458,7 +458,7 @@ fn golden_zips() {
         let result = write_logs_archive_with(&dest, &from_shown(&dir, &case["files"]), 100, &golden_env(zips, None));
         assert_eq!(result.as_ref().err().map(|e| e.message.as_str()), case["message"].as_str(), "{case}");
         let left: Vec<String> = ["bad.zip", "bad.zip.partial"].iter().filter(|n| dir.0.join(n).exists()).map(|n| n.to_string()).collect();
-        assert_eq!(serde_json::json!(left), case["left"], "{case}");
+        ppo_common::assert_json_eq!(serde_json::json!(left), case["left"], "{case}");
         let _ = std::fs::remove_file(&dest);
     }
 }
