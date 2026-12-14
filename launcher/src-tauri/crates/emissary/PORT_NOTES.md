@@ -43,10 +43,8 @@ A golden file of the records written (current.json, game.json); the ported tests
 
 - `codeFolders(folder)` of `mods/plus_family.ts` (ppo-dolphin-mods, not committed yet): launch.rs takes it as
   `launch::CodeFolders` (`Arc<dyn Fn(&str) -> Vec<String>>`); pass `ppo_dolphin_mods::plus_family::code_folders`.
-
 - `EmissaryRecomp` takes from the Dolphin manager and Settings only closures (`EmissaryOptions`: `iso_path`,
   `iso_valid`, `check_disc`, `dolphin_tool`, `missing_cpu`), as the TypeScript's options.
-
 - setup.ts' calls of the Dolphin manager and the settings manager: `setup::EmissaryDolphin` (`netplayFolder`,
   `dolphinToolPath`, `isEmissaryRunning`, `netplayOnlineDir`, `closeEmissaryForUpdate`) for the Dolphin manager
   (not ported); `setup::EmissarySettings` is implemented here for `ppo_settings::SettingsManager`. `checkIso` is a
@@ -63,8 +61,8 @@ A golden file of the records written (current.json, game.json); the ported tests
 - `launch.ts` `prepareEmissaryLaunch` copies the save template with `fs.cp(..., { recursive: true })`
   (force, no errorOnExist); the port uses `ppo_common::node_fs::cp_recursive` (errorOnExist, no force).
   The destination was removed just before, so nothing differs.
-
-- `parseRelease` takes an asset of size NaN (`NaN <= 0` and `NaN > MAX` are both false); JSON can't hold NaN, so it never\n  comes. The port refuses it.
+- `parseRelease` takes an asset of size NaN (`NaN <= 0` and `NaN > MAX` are both false); JSON can't hold NaN, so it never
+  comes. The port refuses it.
 - `emissary.ts` `readManifest`: a manifest.json that answers 404 is read as `JSON.parse("")`, so the log says
   `(Unexpected end of JSON input)` instead of the HTTP status the next line was written for. Ported as it is.
 
@@ -73,7 +71,6 @@ A golden file of the records written (current.json, game.json); the ported tests
 - setup.rs' timers are Tokio tasks on the runtime `setup` is called on (the original's are unref'd Node timers). The
   update watch's 2 s interval skips ticks while one runs, as the original's `watching` flag.
 - The endpoints golden compares answers and events as JSON (undefined fields absent), not through the bridge's codec.
-
 - current.json, staged.json and game.json are kept as the JSON object read (every key written back as it was), but a
   field of the wrong type (`programBytes: "x"`, `installedAt: 5`) reads as absent (0, "") where the TypeScript
   would hand it on as it is. Only a hand-edited file has one.
