@@ -642,11 +642,11 @@ mod tests {
         assert_eq!(read.settings.quick_chat, d.settings.quick_chat);
         assert_eq!(read.settings.play_project_plus_with, PlayProjectPlusWith::Emissary);
         assert_eq!(read.settings.input_display, InputDisplaySettings { enabled: true, x: 1, y: 467, width: 600 });
-        assert_eq!(read.settings.clip_hotkeys, vec![json!({ "buttons": 16, "since": 5 }), json!("x")]);
+        ppo_common::assert_json_eq!(read.settings.clip_hotkeys, vec![json!({ "buttons": 16, "since": 5 }), json!("x")]);
         assert_eq!(read.accounts.active_id, None);
         assert_eq!(read.accounts.list.len(), 1);
-        assert_eq!(read.accounts.list[0].last_active, json!("2026-12-01T10:00:00.000Z"));
-        assert_eq!(read.mod_room_games.unwrap().get("abc"), Some(&json!("pplus")));
+        ppo_common::assert_json_eq!(read.accounts.list[0].last_active, json!("2026-12-01T10:00:00.000Z"));
+        ppo_common::assert_json_eq!(read.mod_room_games.unwrap().get("abc"), Some(&json!("pplus")));
         assert_eq!(read.changelog_pending, Some(true));
         assert_eq!(read.last_run_version, None);
         assert_eq!(read.mod_builds, None);

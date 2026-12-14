@@ -656,10 +656,10 @@ pub(crate) mod tests {
 
         // Nothing has answered from the disk yet.
         assert!(manager.get_potato_mode());
-        assert_eq!(updates_told(&told), vec![json!([{ "key": "potatoMode", "value": true }])]);
-        assert_eq!(*seen.lock().unwrap(), vec![json!([true, false, true])]);
+        ppo_common::assert_json_eq!(updates_told(&told), vec![json!([{ "key": "potatoMode", "value": true }])]);
+        ppo_common::assert_json_eq!(*seen.lock().unwrap(), vec![json!([true, false, true])]);
         assert_eq!(disk.settle(1), 1);
-        assert_eq!(disk.saves(), vec![("settings.potatoMode".to_string(), json!(true))]);
+        ppo_common::assert_json_eq!(disk.saves(), vec![("settings.potatoMode".to_string(), json!(true))]);
         assert!(change.clone().now_or_never().is_none());
         assert!(manager.is_saving());
 
@@ -674,7 +674,7 @@ pub(crate) mod tests {
         let first = manager.update_setting("potatoMode", true);
         let second = manager.update_setting("enableMusic", false);
         let third = manager.update_setting("potatoMode", false);
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             updates_told(&told).iter().map(|updates| updates[0].clone()).collect::<Vec<_>>(),
             vec![
                 json!({ "key": "potatoMode", "value": true }),
@@ -694,7 +694,7 @@ pub(crate) mod tests {
         disk.settle(3);
         disk.finish(2, Ok(()));
         wait(third).unwrap();
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             disk.saves(),
             vec![
                 ("settings.potatoMode".to_string(), json!(true)),
@@ -708,7 +708,7 @@ pub(crate) mod tests {
     fn does_nothing_for_a_value_the_setting_already_has() {
         let (manager, disk, told) = manager();
         wait(manager.update_setting("potatoMode", false)).unwrap();
-        assert_eq!(updates_told(&told), Vec::<Value>::new());
+        ppo_common::assert_json_eq!(updates_told(&told), Vec::<Value>::new());
         assert_eq!(disk.settle(0), 0);
         assert!(!manager.is_saving());
     }
@@ -789,7 +789,7 @@ pub(crate) mod tests {
                 "any pendingUpdateVersion \"1.0.0\" was {\"$ppo\":\"undefined\"}",
             ]
         );
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             updates_told(&told),
             vec![
                 json!([{ "key": "isoPath", "value": "D:\\b.iso" }, { "key": "pendingUpdateVersion", "value": "1.0.0" }]),
@@ -868,7 +868,7 @@ pub(crate) mod tests {
         };
         futures::executor::block_on(note_launch_version(&manager, "0.2.49")).unwrap();
         finisher.join().unwrap();
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             updates_told(&told),
             vec![json!([{ "key": "changelogPending", "value": true }]), json!([{ "key": "lastRunVersion", "value": "0.2.49" }])]
         );
