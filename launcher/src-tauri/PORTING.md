@@ -215,6 +215,11 @@ ciphers.
 
 Several agents work in this worktree at the same time.
 
+- One checkout: do not make another worktree or copy of the repo that builds into the shared
+  `CARGO_TARGET_DIR` (cargo builds a workspace crate under the same name whatever folder it is
+  in, and the two overwrite each other's builds). An edit to a crate others depend on must build
+  at every save, as a new crate must: if the tree does not build because of someone else's
+  half-made edit, wait a few minutes and try again.
 - Touch only your crate (`src-tauri/crates/<yours>/`), your probe and golden files. Not the
   workspace `Cargo.toml` (members are `crates/*`: a new crate is picked up), not `app/`, not other
   crates, not `src/` (the TypeScript is read-only for the port), not this file: put status and
@@ -272,7 +277,7 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   `hand_off_target` `queue_of` answers the unranked queue for a code that is no target where the
   original answers the code; `render_queue` compares a status through its typed struct, so a
   status-file field the type lacks is not progress, and the stall's log line has the type's key
-  order; `Date.parse` takes ISO dates only; `game_data` and `dolphin_tool` decode a child's output
+  order; `game_data` and `dolphin_tool` decode a child's output
   whole and kill at once on a timeout; `mp4_concat` joins a piece of more than about 125,000
   samples a track (the original throws), reads pieces in turn, and sorts NaN times its own way;
   `search_game_art` reads `file:` URLs with the `url` crate.
@@ -308,6 +313,20 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   as ""; at a stream's end the chat file may be written after the last playback request (the
   original: before; two chains that both wait for the disk); `MOD_RELEASE_PREFIX` is a copy of
   `mods/plus_family.ts`'s until `ppo-dolphin-mods` has it.
+- `ppo-dolphin-install` (full list in its `PORT_NOTES.md`): manifest entries and clip paths that
+  are not text are handled differently; `fs.cp`'s refusals differ; the syscall named in
+  Dolphin.ini errors is "open"; link sizes from lstat and the form of link targets differ;
+  whole-archive extraction is the port's own.
+- `ppo-dolphin-mods`: `sd_hash` decodes DolphinTool's output per line (Node: per chunk);
+  `save_import` skips a file that vanishes mid-check (the original fails) and names the asked
+  path in a folder creation error (Node: the first folder it could not make).
+- The app: the first start does not move the old file:// localStorage (package 24); quit
+  listeners are always waited for (Electron sometimes exits before "Worker pool terminated");
+  while the sidecar runs, Rust-side log lines can land later among the modules' lines.
+- Rust's file calls that differ from libuv's on Windows and have no shared Node-like version
+  yet: `rename` onto a folder with files (ENOTEMPTY; Node: EPERM; `ppo-dolphin-mods` has
+  `node_rename.rs`), `remove_file` of a file another program has open (the name is freed at
+  once; Node keeps it until the file is closed; `ppo-dolphin-install` has a Node-style delete).
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -340,6 +359,11 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
 - **The window shows** when the page has loaded, not at its first paint.
 - **Web page windows** leave a `webview-external/<host>` folder each; quitting waits at most 60 s
   for the sidecar.
+- **A second start** (a link clicked while the launcher runs) installs every module and writes
+  their lines into the running launcher's main.log before it exits, in the original; ported so
+  (it costs a sidecar start now). Keep, or hand over and end at once.
+- **A bad test switch** leaves a windowless process after its error box, in the original; ported
+  so. Keep, or exit.
 - **Updating** from the Electron launcher to this one, and this one's own updates (the feed and
   signature check stay; the installer differs).
 - **The legacy profile folder move never happens** in the Electron launcher (asking Electron for
@@ -369,7 +393,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | ported (Windows) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows); its endpoints test fails on some runs, cause being found |
-| 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
+| 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; golden files for the SD card files, saves and releases still to make) |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | doing |
@@ -377,9 +401,9 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback` | doing |
 | 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
-| 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | doing |
+| 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | done (Windows; the table and what each crate registers at the switch-over are in `app/PORT_NOTES.md` section 7) |
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | - | todo |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | doing |
-| 25 | one copy of each helper | `ppo-common`'s two bugs; the private `js`, `node_path`, `node_fs`, date and JSON helpers of the ported crates moved into `ppo-common` | `ppo-common` and the ported crates | doing |
+| 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`) |
