@@ -21,7 +21,7 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 | TypeScript | Rust | Tests ported / total | Golden cases |
 | --- | --- | --- | --- |
 | `types.ts` | `src/types.rs` | (no tests) | - |
-| `catalog.ts` | `src/catalog.rs` | 11 / 11 ("the catalog" of games.test.ts) | none yet |
+| `catalog.ts` | `src/catalog.rs` | 11 / 11 ("the catalog" of games.test.ts) | `tests/golden/catalog.json.gz`: 6,226 texts (the published catalog of 2026-12-14 from 7 bases, every field of a game of each kind made wrong 18 to 23 ways, ids, names, discs, launcher names, 50 addresses, duplicates, `ahead` blocks, top levels and non-JSON, huge lists, saves, card codes, icons, home, 300 random damages) through all three parsers, and `catalogGameName` |
 | `pack.ts` | `src/pack.rs` | 4 / 4 (pack.test.ts) + 7 / 7 ("a card from a pack" of games.test.ts) | none yet |
 | `card_files.ts` | `src/card_files.rs` | 8 / 8, each on FAT16 and FAT32 (16 runs) | none yet |
 | `card_files_testing.ts` | `src/card_files_testing.rs` | (helper) | - |
@@ -33,9 +33,13 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 
 - An endpoints golden running the real setup.ts (as crates/replays/tests/golden/endpoints.golden.ts
   does): `tests/endpoints.rs` checks the answers against what setup.ts says, not against its run.
-- A catalog golden (parseCatalog over many made-wrong catalogs).
+
 
 ## Needs from others
+
+- `ppo_common::js_json::parse` recurses: a catalog of some thousands of nested brackets (V8 reads
+  it) overflows the stack. The catalog golden runs on a 256 MiB stack until ppo-common's parser
+  does not recurse.
 
 - `CardCodeset` (mods/types.ts) is defined here (`types::CardCodeset`, same two fields): the mods
   manager imports this crate's `InstalledGame`, so this crate cannot depend on ppo-dolphin-mods.
@@ -61,6 +65,12 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   an entry whose id has spaces around it goes after the others. Ported as it is.
 
 ## Deviations
+
+- `catalogGameName(id, name)` is `SHOWN_NAMES[id] ?? name` on a plain object: for an id that is a
+  property of `Object.prototype` the original answers that property. The only one a catalog game
+  can have (`/^[a-z0-9][a-z0-9-]*$/`) is `constructor`, whose name becomes the function `Object`
+  (JSON drops it; Electron cannot send the state to the page). The port answers the catalog's name.
+  An outsider can tell only from a catalog that publishes a game with the id `constructor`.
 
 - One download at a time: the original chains each install on a promise; here a fair tokio mutex
   is taken in the order asked (same order, same queue shown).

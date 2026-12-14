@@ -1,0 +1,46 @@
+//! The golden files of this crate: what the launcher's TypeScript answered (each `<name>.json` or
+//! `<name>.json.gz` here was made by `<name>.golden.ts`, run as its first lines say), which this
+//! crate must answer too.
+
+mod catalog;
+
+/// A golden file of this folder, parsed (gunzipped first when its name ends in `.gz`).
+pub fn golden(name: &str) -> serde_json::Value {
+    use std::io::Read;
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join(name);
+    let bytes = std::fs::read(&file).unwrap_or_else(|err| panic!("{}: {err}", file.display()));
+    let mut text = String::new();
+    if name.ends_with(".gz") {
+        flate2::read::GzDecoder::new(&bytes[..]).read_to_string(&mut text).unwrap();
+    } else {
+        text = String::from_utf8(bytes).unwrap();
+    }
+    serde_json::from_str(&text).unwrap()
+}
+
+/// Mismatches collected over many cases, shown together.
+#[derive(Default)]
+pub struct Diffs(Vec<String>);
+
+impl Diffs {
+    pub fn check(&mut self, case: &str, what: &str, got: &str, want: &str) {
+        if got != want {
+            self.0.push(format!("{case}: {what}\n   got: {}\n  want: {}", clip(got), clip(want)));
+        }
+    }
+
+    pub fn finish(self, total: usize) {
+        if !self.0.is_empty() {
+            let shown: Vec<&String> = self.0.iter().take(25).collect();
+            panic!("{} of {total} differ:\n{}", self.0.len(), shown.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n"));
+        }
+    }
+}
+
+fn clip(s: &str) -> String {
+    if s.chars().count() > 1500 {
+        format!("{}...", s.chars().take(1500).collect::<String>())
+    } else {
+        s.to_owned()
+    }
+}
