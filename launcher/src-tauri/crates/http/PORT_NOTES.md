@@ -1,0 +1,217 @@
+# ppo-http: requests byte for byte (work package 27, first half)
+
+Not a TypeScript module: what the original's runtime does when the main process makes a request. One
+crate, one client per stack the main process uses, each writing the request line and headers as that
+stack writes them, proved against the real stacks by golden runs.
+
+| Stack in the original | Here |
+|---|---|
+| global `fetch` (Node 20.19.1's undici 6) | `undici::Fetch` (`fetch(url, RequestInit)` -> `Response`) |
+| `http.request` / `https.request` / `http.get` | `node_http::NodeHttp` (`request(&Options)` -> `Outcome`) |
+| Electron's `net.fetch` / `net.request` (Chromium 132) | `electron_net::NetSession` (`call(Api::Fetch \| Api::Request, ..)` -> `NetResponse`) |
+| `AbortController`, `AbortSignal.timeout` | `signal::{AbortController, Signal}` |
+| the thrown values | `error::HttpError` (`name`, `message`, `code`, `cause`) |
+
+## Inventory: every request of the main process
+
+From `launcher/src` without `src/renderer`, tests and golden scripts. "fetch" is Node's global fetch.
+
+| File | Stack | Method | Headers it sets | Redirect | Body | Timeout / abort |
+|---|---|---|---|---|---|---|
+| `accounts/client.ts` `request` | fetch (`fetchImpl`) | the caller's (GET, POST, PUT, PATCH, DELETE) | object: `accept: application/json`, `user-agent`, the caller's `headers`, `authorization: Bearer` (with a token), `content-type` (with a body) | follow | JSON text, or a `Uint8Array` with its content type | `AbortSignal.timeout(opts.timeoutMs ?? REQUEST_TIMEOUT_MS)` |
+| `social/social_client.ts` stream | fetch | GET `/v1/social/stream` | `Authorization`, `Accept: text/event-stream`, `User-Agent`, `X-Chat-Key`, `X-Chat-Kx`, `X-Chat-Kx-Sig` | follow | none | `AbortController`, aborted by an idle timer |
+| `social/social_client.ts` `request` | fetch | GET, POST, PUT, DELETE | `Authorization`, `Content-Type: application/json` (with a body), `User-Agent` | follow | JSON text | `AbortSignal.timeout(10000)` |
+| `spectate/spectate_client.ts` `get` | fetch | GET | `Authorization`, `User-Agent` | follow | none | none |
+| `spectate/spectate_client.ts` watch | fetch | GET `/v1/live/<stream>/watch` (event stream) | `Authorization`, `Accept: text/event-stream`, `User-Agent` | follow | none | `AbortController` (idle timer) |
+| `spectate/spectator_chat.ts` `request` | fetch | GET, POST | `Authorization`, `User-Agent`, `Content-Type` (with a body) | follow | JSON text | none |
+| `utils/download.ts` (through `fetch_error.ts` `fetchRetrying` in its callers) | fetch | GET | `Range: bytes=<have>-` when resuming | follow | none | none |
+| `dolphin/emissary/emissary.ts` | fetch (`fetchRetrying`) | GET release API; HEAD latest-release page; GET manifest; GET download | `Accept: application/vnd.github+json` + `User-Agent: BrawlOnline-Launcher` (API); `User-Agent` (others) | follow; `manual` for the HEAD | none | the install's signal for the download |
+| `dolphin/project_punch/project_punch.ts` | fetch (`fetchRetrying`) | GET release API, GET download | as Emissary's | follow | none | the install's signal |
+| `dolphin/install/pplus_versions.ts` `fetchBytes` | fetch | GET index, manifests, blobs | none | follow | none | the caller's signal |
+| `dolphin/mods/mods_manager.ts` `fetchCodeDatabase` | fetch | GET | none | follow | none | `AbortSignal.timeout(15000)` |
+| `dolphin/games/games.ts` catalog | fetch | GET | none (`cache: "no-store"` adds `pragma` and `cache-control`) | follow | none | `AbortSignal.timeout(CATALOG_TIMEOUT_MS)` |
+| `dolphin/games/pack.ts` range reads (card files, saves, launcher, packs) | fetch | GET | `Range: bytes=a-b`, `User-Agent` when given | follow | none | `AbortController` (stall timer and the caller's signal) |
+| `dolphin/brawlback/server_api.ts` | fetch | POST `/v1/accounts/session`, POST `/v1/test/session`, GET `/v1/account/profile`, DELETE `/v1/accounts/session`, POST `/v1/ws-ticket` | `user-agent: BrawlOnline` then `content-type: application/json` or `authorization: Bearer` | follow | JSON text; none for the ticket (so `content-length: 0`) | `AbortSignal.timeout(SESSION_TIMEOUT_MS)` for the session |
+| `dolphin/brawlback/install.ts` | fetch | GET raw source files, GET releases/latest API, GET release page, GET `SHA256SUMS`, GET card download | `accept: application/vnd.github+json` (API); `Range` when resuming | follow; `manual` for the release page (the redirected address is the answer) | none | the caller's signal |
+| `dolphin/brawlback/remote_zip.ts` `fetchRange`, `card_build.ts` | fetch | GET | `Range: bytes=a-b` | follow | none | the caller's signal |
+| `dolphin/brawlback/auth.ts` `tryOnce` | `http.get` | GET `/` warm-up path on 127.0.0.1 | none (`agent: false`) | none | none | `timeout: WARM_UP_TRY_MS` (then destroyed) |
+| `dolphin/brawlback/ws_client.ts` `openWebSocket` | `http.request` / `https.request` | GET with upgrade | `Connection: Upgrade`, `Upgrade: websocket`, `Sec-WebSocket-Key`, `Sec-WebSocket-Version: 13` | none | none | `timeout: 15000` (socket idle) |
+| `dolphin/search_game_art.ts` `artBytes` | Electron `net.fetch`, default session | GET | none | follow | none | `AbortSignal.timeout(8000)` |
+| `main/app_updater.ts` (electron-updater 6.8.9's `ElectronHttpExecutor`) | Electron `net.request`, partition `electron-updater` | GET feed (`latest.yml?noCache=`), GET download | `x-user-staging-id`, `User-Agent: electron-builder`, `Cache-Control: no-cache` (feed); `accept: */*`, the same two (download) | Chromium follows the feed's; the download's are taken by hand | none | none |
+
+Not requests over the network: `game_assets/protocol.ts` and `main/app_scheme.ts` call `net.fetch` on
+`file://` URLs; `main/network_diagnostics.ts` does DNS lookups and UDP STUN only;
+`dolphin/install/fetch_latest_version.ts` asks nothing; `dolphin/install/pplus_builds_cli.ts` is a
+development tool (not ported). WebSocket clients: the main process has no `ws` package; its only
+WebSocket is `ws_client.ts`'s own, over `http(s).request` (above). The sign-in listener (`auth.ts`) is a
+server, not a client (ppo-brawlback's own).
+
+## What each stack writes (all from the golden runs)
+
+**undici fetch** (`node_stacks.json`, 140 fetch cases): request line; `host` (the URL's: a caller's
+`Host` is dropped); `connection: keep-alive` (`close` for HEAD or a caller's `Connection: close`); the
+caller's headers in insertion order, the case of the first of each name, repeats joined with ", " (a
+`Headers` object is taken as its list: the same); `content-type: text/plain;charset=UTF-8` for a text body
+without one; then what the caller did not set: `accept: */*`, `accept-language: *`; `sec-fetch-mode: cors`
+always (put in the caller's place, lower-cased, if it set one); `user-agent: node`; `pragma: no-cache` and
+`cache-control: no-cache` (no-store, reload) or `cache-control: max-age=0` (no-cache); `accept-encoding:
+identity` with a Range, else `gzip, deflate` (http) or `br, gzip, deflate` (https); last `content-length: N`
+(also `0` for PUT, POST, PATCH, PROPFIND without a body), or `transfer-encoding: chunked` for a stream.
+Refused before connecting: `connection` other than close/keep-alive, `transfer-encoding`, `keep-alive`,
+`upgrade` (InvalidArgumentError), `expect` (NotSupportedError), a body on GET/HEAD, CONNECT/TRACE/TRACK,
+`only-if-cached`. Method names are upper-cased only for DELETE, GET, HEAD, OPTIONS, POST, PUT ("patch"
+goes out as is). Redirects: up to 20 (the 21st is `redirect count exceeded`); POST becomes GET on 301/302,
+anything but GET/HEAD on 303, dropping the body and `content-encoding/-language/-location/-type`; 307/308
+send the body again (a byte body cannot be sent again: the detached ArrayBuffer TypeError); another origin
+drops `authorization`, `proxy-authorization`, `cookie`; the answer's `url` has no fragment, `redirected` is
+true, `type` becomes "cors" after another origin. `manual` hands the 3xx on with its body; `error` is
+`unexpected redirect`. Answers: llhttp's refusals with its codes (`HPE_INVALID_CONSTANT`, ...), a 1xx is
+`bad response`, a status under 100 an AssertionError; `gzip`/`x-gzip`/`deflate` (zlib or raw)/`br`
+unpacked in reverse order, an unknown coding leaves the body as it came, a cut gzip ends without an error,
+a damaged one is `terminated` with zlib's text and `Z_DATA_ERROR`. A connection is kept 4 s (or the
+server's `Keep-Alive: timeout` less 1 s) and is not free for a request made at once after the answer.
+ALPN over TLS: `http/1.1`.
+
+**Node http/https** (`node_stacks.json`, 15 cases): the caller's headers in order and case (an array is a
+line per value), `Host` (port only when not the scheme's) unless given, `Connection: close` (no agent) or
+`keep-alive` (global agent, socket reused, free 5 s) unless given, `Content-Length` for a body and `0` for
+methods other than GET, HEAD, DELETE, OPTIONS, TRACE, CONNECT. No ALPN. A 101 hands the socket and the bytes
+after the head on (`upgrade`); answers are not unpacked, redirects not followed. Errors: `socket hang up`
+(ECONNRESET), `Parse Error: <reason>` with llhttp's code, `connect ECONNREFUSED <ip>:<port>`.
+
+**Electron net** (`electron_net.json`, 91 cases): `Host`, `Connection: keep-alive`, `Content-Length` (a
+body, or 0 for POST/PUT), the caller's headers (`net.fetch`: lower case, sorted, repeats joined;
+`net.request`: `setHeader` order, a name set again keeps its place with the new case and value),
+`Sec-Fetch-Site: none`, `Sec-Fetch-Mode: no-cors`, `Sec-Fetch-Dest: empty`, then unless set: the session's
+`User-Agent`, `Accept-Encoding: gzip, deflate, br, zstd` (`identity` with a Range), `Accept-Language`
+(the app's locale); `net.fetch` puts a Range after those and the session's cookies last (a Range and a cookie together were not captured: the port writes the Range first); `net.request`
+neither sends nor stores cookies. Redirects: 20 (then `net::ERR_TOO_MANY_REDIRECTS`), POST to GET on
+301/302, non-HEAD to GET on 303 (the body and its `Content-Type` dropped), `authorization` kept across
+origins; `net.fetch` manual is `Redirect was cancelled`, error mode `Attempted to redirect, but redirect
+policy was 'error'`; `net.request` emits `redirect` (status, new method, URL, the answer's headers by
+lower-case name). `net.fetch`'s answer has `url` "" and `redirected` false. Errors are `net::ERR_...`
+(`EMPTY_RESPONSE`, `INVALID_HTTP_RESPONSE`, `CONNECTION_REFUSED`, `CONTENT_LENGTH_MISMATCH`,
+`CONTENT_DECODING_FAILED`). Chromium offers ALPN `h2, http/1.1`.
+
+## Why not hyper or reqwest
+
+hyper (and reqwest on it) stores headers in `http::HeaderMap`: names are lower-cased, a repeated name is
+grouped, and hyper writes its own `host` and order; reqwest adds `accept: */*` to every request and cannot
+leave it out. A server sees all of that. The request here is a byte string built as the stack builds it,
+written over tokio's `TcpStream` or rustls' `TlsStream`; the answer is read by `parse.rs` (llhttp's rules).
+
+## Proof
+
+- `tests/golden/node_stacks.golden.ts` (run with `tools/golden/run.js`: the launcher's Electron as Node)
+  and `tests/golden/electron_net.golden.ts` (the runner holds the server and starts the real Electron 34
+  on a scratch app, without a window, which takes each case's calls over a local socket; stdin does not
+  reach Electron's main process on Windows) against `tests/golden/_raw_server.ts`: a raw server on
+  127.0.0.1 (the first free ports from 19240 and 19250) that records every request's bytes by connection
+  and port, the ALPN list offered over TLS (a P-256 certificate made by the script), and answers with the
+  case's bytes.
+- `tests/golden_node.rs`, `tests/golden_electron.rs`: the same calls through this crate against
+  `tests/common/mod.rs` (the server in Rust, with its own fresh certificate trusted as an extra root)
+  must give the same bytes for every request (ports masked as `<pN>`), the same connection numbers (reuse),
+  the same ALPN for the Node stacks, and the same answers and errors. `PPO_HTTP_CASE=<part of a name>`
+  runs only the matching cases of the Node file.
+- `cargo test -p ppo-http`: 1 unit test (errno names), `golden_electron_net` (91 cases),
+  `golden_node_stacks` (155 cases): all pass.
+
+Making the files again: `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/node_stacks.golden.ts > src-tauri/crates/http/tests/golden/node_stacks.json`
+(about 2 minutes) and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_net.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_net.json`
+(about 3 minutes), from `launcher/`.
+
+## How each existing client switches
+
+ppo-http depends on no crate of the port (its socket errno names are `errno.rs`, the socket subset of
+`ppo_common::node_error::code_of`), so `ppo-common` can depend on it. The switch is package 27's second
+half; nothing here touches the other crates.
+
+- `ppo-common`: add `ppo-http = { path = "../http" }` and `impl From<ppo_http::HttpError> for
+  fetch_error::JsError` (class TypeError when `name == "TypeError"`, else Error; text `code` and `cause`
+  carried over; an AbortError/TimeoutError's numeric code dropped as JsError has none). Then
+  `node_fetch::NodeFetch::fetch` becomes: one `static FETCH: OnceLock<ppo_http::undici::Fetch>`,
+  `FETCH.fetch(url, RequestInit { headers: HeadersInit::List(headers), ..Default::default() })`, and
+  `FetchResponse { status, status_text, headers: response.headers, body: Some(Box::new(..)) }` whose
+  `chunk()` is `response.chunk()`; the `Range` -> `identity` rule and the redirect handling in
+  node_fetch.rs go (the crate does both). reqwest and hyper leave ppo-common's dependencies.
+- `ppo-accounts` `fetch.rs`: `fetch(http, url, method, headers, body, deadline)` becomes
+  `Fetch::fetch(url, RequestInit { method, headers: HeadersInit::List(headers), body: Some(Body::Text|Bytes), signal: Some(Signal::timeout(ms)), .. })`;
+  `read_body` is `response.bytes()`; `JsThrown { name, message }` is `HttpError { name, message }` (same
+  texts: `fetch failed`, `terminated`, TimeoutError's). Its own redirect loop and header checks go.
+- `ppo-social`, `ppo-spectate` (stream, chat, get): `Fetch` with `HeadersInit::List` in the TypeScript's
+  object order, `Signal::timeout(10_000)` or an `AbortController` for the idle timers; event streams read
+  with `response.chunk()`. This removes "request header names go out lower-case in hyper's order".
+- `ppo-dolphin-install` (`fetch.rs`, `remote_zip.rs`, `pplus_versions.rs`, `download.rs`), `ppo-emissary`
+  (`fetch.rs`, including the HEAD with `Redirect::Manual`: its own client goes), `ppo-project-punch`,
+  `ppo-dolphin-games` (`games.rs` with `Cache::NoStore`, `pack.rs`), `ppo-brawlback` (`server_api.rs`,
+  `install.rs` with `Redirect::Manual`: the 3xx's `location` is read from `Response::header`,
+  `card_build.rs`), `ppo-dolphin-mods` (code database, `Signal::timeout(15000)`): one shared `Fetch` (the
+  global dispatcher's pool) through ppo-common's `NodeFetch` or directly.
+- `ppo-brawlback` `ws_client.rs`: `NodeHttp::request(&Options { headers: [Connection, Upgrade,
+  Sec-WebSocket-Key, Sec-WebSocket-Version], agent: Agent::Global, timeout: Some(15 s), .. })`; an
+  `Outcome::Upgrade` gives the stream and the bytes after the head for the frames; `auth.rs`'s warm-up is
+  `Options { agent: Agent::None, timeout: Some(WARM_UP_TRY_MS), .. }`.
+- `ppo-main` update engine (`update_engine/http.rs`): one `NetSession::new(<the launcher's user agent>,
+  <app locale>, Trust::System { extra: vec![] })` for the `electron-updater` partition, `call(Api::Request,
+  ..)` with the headers in electron-updater's `setHeader` order; the feed with `Redirect::Follow`, the
+  download with `Redirect::Manual` (the event gives the next URL, asked again by hand as now). This removes
+  its extra `accept`, the lower case and order, and the missing zstd.
+- `search_game_art` (in `ppo-dolphin`, not ported yet): `NetSession` for the default session,
+  `call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
+
+## Deviations (what an outsider could tell)
+
+- **TLS ClientHello.** rustls writes its own: cipher suites, extensions, their order, GREASE (Chromium
+  sends GREASE values, rustls none), the key shares. A server that fingerprints TLS (JA3/JA4) tells the
+  port from Node's OpenSSL 3.0 and from Chromium's BoringSSL. The Node stacks use ring's provider (no
+  post-quantum key share, like Node 20); the Chromium one uses aws-lc-rs' (X25519MLKEM768 offered first, as
+  Chrome 131+). ALPN is the Node stacks' (`http/1.1` for fetch, none for https); Chromium's
+  `h2, http/1.1` is NOT offered: offering h2 would require speaking it.
+- **No HTTP/2 for Electron's net.** Chromium speaks HTTP/2 to any server that picks it over TLS (GitHub,
+  and nginx with http2 on). The port speaks HTTP/1.1 there, so such a server sees an HTTP/1.1 client with
+  Chromium's header case and order where the original was an h2 client (pseudo-headers, HPACK, SETTINGS).
+  Which of the launcher's hosts speak h2 was not checked (no real server may be contacted here).
+- **Root certificates.** Node's bundled list (Node 20.19.1's copy of NSS) vs webpki-roots' (a newer copy
+  of the same Mozilla list): a CA added or removed between the two is trusted by one only. TLS error texts
+  are rustls' (Node: OpenSSL's text and code; Chromium: `net::ERR_CERT_...`, mapped to
+  `ERR_CERT_AUTHORITY_INVALID` for every TLS failure).
+- **TCP.** One address of a name is tried (Node 20's happy eyeballs tries IPv4 and IPv6 in turn with
+  250 ms between them; Chromium races them); socket options and window sizes are tokio's.
+- **Keep-alive timing.** undici makes a connection free again a tick after the answer; here 2 ms after
+  (`Pool::settle`), which gives the golden file's connections; a request made between the two could take
+  another connection than in Node. Node http's socket `timeout` is an idle timeout; here it covers the
+  whole exchange (the two callers use it for the handshake only).
+- **Electron net** (beyond the above): no proxy resolution (Chromium reads the system's proxy and WPAD),
+  no HTTP cache, cookies in memory only (Electron's default session keeps them in the profile's Cookies
+  database: the art host's cookies are sent after a restart there, not here), cookie attributes other than
+  `Path`, `Domain` and `Max-Age=0` ignored; a body's `Content-Type` when `net.fetch` is given text without
+  one was not captured; zstd answers are unpacked at their end, not piece by piece.
+- **Errors not compared with the original:** brotli's error text and code (Node: `Decompression failed`
+  with a `ERR__ERROR_FORMAT_*` code, here a placeholder); a name that does not resolve (Node's
+  `getaddrinfo ENOTFOUND <host>` is written, not run); undici's connect timeout text (undici 6.21 may add
+  the address and timeout to `Connect Timeout Error`); `read ECONNRESET` in the middle of a body.
+
+## Not covered by the golden runs
+
+- `net.request` after a 308: in the Electron run the request never finished (15 s) and the following
+  cases received its leftover request, so 308 is left out for `net.request` (in `net.fetch` it is in).
+  The port follows a 308 like a 307.
+- Answers with `Transfer-Encoding` and `Content-Length` together, obsolete line folding, a gzip of several
+  members: llhttp's lenient flags were not explored.
+
+## What is left (with the next step)
+
+1. HTTP/2 for `electron_net` over TLS: offer `h2, http/1.1`, and on `h2` speak it with the `h2` crate
+   (already in Cargo.lock) with Chromium's SETTINGS (header table 65536, push off, initial window 6291456,
+   max header list 262144), its connection window update (15663105) and pseudo-header order
+   `:method, :authority, :scheme, :path`; golden: an h2 server in the Electron runner (Node's `http2`
+   module records the frames and headers' order) and a Rust h2 server in the test.
+2. Switch the clients (list above), one crate at a time, each with its golden tests rerun.
+3. `ppo-main`'s update engine through `NetSession` (it keeps its own golden files; the header lines in its
+   PORT_NOTES change from "Differences" to proved).
+
+## Needs from others
+
+- `Cargo.lock` gains `ruzstd` (and this crate's entry): not committed here (the coordinator commits it).
+- The workspace `Cargo.toml` needs no line: its members are `crates/*`.

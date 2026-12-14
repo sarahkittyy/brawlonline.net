@@ -1,0 +1,24 @@
+//! One HTTP client that writes a request exactly as the original launcher's runtime writes it (work
+//! package 27): Node's global `fetch` (undici), Node's `http`/`https` modules, and Electron's `net`
+//! (Chromium). Each stack's request line and headers (names' case, order, the defaults it adds), body
+//! framing, redirects, content codings, connection reuse and error texts are its own, proved byte for byte
+//! against the real stacks by tests/golden (PORT_NOTES.md).
+//!
+//! The request is written by hand over tokio's TCP and rustls rather than through hyper or reqwest: both
+//! lower-case header names, put them in their own order and add headers of their own (reqwest's
+//! `accept: */*`), which a server can see.
+
+pub mod conn;
+pub mod decode;
+pub mod electron_net;
+pub mod errno;
+pub mod error;
+pub mod exchange;
+pub mod node_http;
+pub mod parse;
+pub mod signal;
+pub mod undici;
+
+pub use conn::Trust;
+pub use error::{Code, HttpError};
+pub use signal::{AbortController, Signal};
