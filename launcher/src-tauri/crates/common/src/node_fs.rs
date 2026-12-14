@@ -403,6 +403,16 @@ fn on_link(dest_stat: Option<fs::Metadata>, src: &Path, dest: &Path) -> Result<(
     made.map_err(|err| NodeError::from_io_dest(&err, "symlink", &resolved_src, dest))
 }
 
+/// Puts a folder's entries, as `read_dir` gave them, in the order `fs.readdir` lists them. On macOS
+/// and Linux libuv's scandir sorts the names by their bytes (strcmp), where `read_dir` (and
+/// `fs.opendir`) give the file system's order; on Windows libuv keeps the system's order, as
+/// `read_dir` does, and nothing is moved.
+pub fn sort_as_readdir<T>(entries: &mut [T], name: impl Fn(&T) -> &str) {
+    if cfg!(unix) {
+        entries.sort_by(|a, b| name(a).as_bytes().cmp(name(b).as_bytes()));
+    }
+}
+
 /// A file's time as Node's `Stats` has it in milliseconds (`mtimeMs`, `birthtimeMs`): seconds and
 /// nanoseconds made one double.
 pub fn time_ms(time: std::time::SystemTime) -> f64 {
