@@ -96,7 +96,8 @@ type Kind =
   | "play-fails"
   | "status-null"
   | "read-fails"
-  | "close-fails";
+  | "close-fails"
+  | "odd";
 
 type JobSpec = { name: string; music: boolean; playAnyway: boolean; resolution: 480 | 720 | 1080; wholeMatch?: boolean; pieces: [string | null, number][] };
 type Action = { at: number; cancel?: number; add?: JobSpec[] };
@@ -124,6 +125,14 @@ class FakeDolphin implements RenderDolphin {
       return;
     }
     for (let i = 0; i < n; i++) {
+      if (this.kind === "odd") {
+        // Fields of other types, as a hand-made or damaged status file has them.
+        const odd = (x: unknown) => x as number;
+        this.steps.push({ commandId: id, state: "seeking", index: odd(String(i)), frame: odd("10"), seekFrom: odd(["0"]), clipStart: odd(" 20 "), rendered: odd([i]) });
+        this.steps.push({ commandId: id, state: "playing", index: odd(i === 0 ? true : "x"), frame: odd([25]), clipStart: 20, clipEnd: odd("30"), rendered: odd(null) });
+        this.steps.push({ commandId: id, state: "playing", index: odd({}), frame: 25, clipStart: odd(false), clipEnd: odd(""), rendered: odd(`${i}`) });
+        continue;
+      }
       this.steps.push({ commandId: id, state: "seeking", index: i, frame: 10, seekFrom: 0, clipStart: 20, rendered: i });
       this.steps.push({ commandId: id, state: "playing", index: i, frame: 25, clipStart: 20, clipEnd: 30, rendered: i });
     }
@@ -309,6 +318,40 @@ for (let i = 0; i < 60; i++) {
   });
 }
 
+// A Dolphin whose statuses have fields of other types (after the random ones, so those stay as they were).
+scenarios.push({ jobs: [job("odd", true, [null, 2]), job("odd 3", false, [null, 3])], kinds: ["odd"], actions: [], concat: "write" });
+scenarios.push({ jobs: [job("first", true, [null, 1]), job("odd", false, ["v3.2.0", 2], [null, 1])], kinds: ["ok", "odd"], actions: [], concat: "write" });
+
+// Progress from statuses whose numbers are of other types: what the arithmetic makes of them
+// (NaN is written as "NaN": its bits are the machine's).
+const oddRandom = rng(7708);
+const oddValues: unknown[] = ["1", " 2 ", "", "abc", "0x1", "-1", "1e3", "Infinity", "-0", true, false, null, [], [1], [2, 3], [[1]], [null], ["7"], {}, 1.5];
+const oddFields = ["index", "rendered", "frame", "clipStart", "clipEnd", "seekFrom"] as const;
+const oddBase = (): Record<string, unknown> => ({ state: "seeking", index: 0, rendered: 0, frame: 600, clipStart: 1000, clipEnd: 1300, seekFrom: 100 });
+const oddProgress: { status: unknown; clips: number; value: string }[] = [];
+const valueOf = (x: number) => (Number.isNaN(x) ? "NaN" : double(x));
+for (const field of oddFields) {
+  for (const value of oddValues) {
+    for (const state of ["seeking", "playing"]) {
+      for (const clips of [1, 3]) {
+        const status = { ...oddBase(), state, [field]: value };
+        oddProgress.push({ status, clips, value: valueOf(renderProgress(status as ReplayPlaybackStatus, clips)) });
+      }
+    }
+  }
+}
+for (let i = 0; i < 300; i++) {
+  const status: Record<string, unknown> = {};
+  if (oddRandom() < 0.9) status.state = pick(oddRandom, ["seeking", "playing", "playing", "ended", "error", 5]);
+  for (const field of oddFields) {
+    const r = oddRandom();
+    if (r < 0.35) status[field] = pick(oddRandom, oddValues);
+    else if (r < 0.75) status[field] = pick(oddRandom, [0, 1, 2, -1, 20, 100, 1000, 1300, 5000]);
+  }
+  const clips = pick(oddRandom, [1, 2, 3, 6]);
+  oddProgress.push({ status, clips, value: valueOf(renderProgress(status as ReplayPlaybackStatus, clips)) });
+}
+
 async function main() {
   const runs: unknown[] = [];
   for (const sc of scenarios) {
@@ -316,7 +359,7 @@ async function main() {
   }
   // (One line a case: the shared `emit` writes a line a value.)
   const list = (name: string, items: unknown[]) => `"${name}": [\n${items.map((item) => JSON.stringify(item)).join(",\n")}\n]`;
-  process.stdout.write(`{\n${[list("names", safeNames), list("progress", progress), list("runs", runs)].join(",\n")}\n}\n`);
+  process.stdout.write(`{\n${[list("names", safeNames), list("progress", progress), list("runs", runs), list("oddProgress", oddProgress)].join(",\n")}\n}\n`);
 }
 
 main().catch((err) => {

@@ -106,6 +106,14 @@ impl RenderDolphin for FakeDolphin {
             steps.push(json!({ "commandId": id, "state": "loading" }));
             if self.kind != "stall" {
                 for i in 0..n {
+                    if self.kind == "odd" {
+                        // Fields of other types, as a hand-made or damaged status file has them.
+                        steps.push(json!({ "commandId": id, "state": "seeking", "index": i.to_string(), "frame": "10", "seekFrom": ["0"], "clipStart": " 20 ", "rendered": [i] }));
+                        let index = if i == 0 { json!(true) } else { json!("x") };
+                        steps.push(json!({ "commandId": id, "state": "playing", "index": index, "frame": [25], "clipStart": 20, "clipEnd": "30", "rendered": null }));
+                        steps.push(json!({ "commandId": id, "state": "playing", "index": {}, "frame": 25, "clipStart": false, "clipEnd": "", "rendered": i.to_string() }));
+                        continue;
+                    }
                     steps.push(json!({ "commandId": id, "state": "seeking", "index": i, "frame": 10, "seekFrom": 0, "clipStart": 20, "rendered": i }));
                     steps.push(json!({ "commandId": id, "state": "playing", "index": i, "frame": 25, "clipStart": 20, "clipEnd": 30, "rendered": i }));
                 }
@@ -115,7 +123,7 @@ impl RenderDolphin for FakeDolphin {
                     _ => json!({ "commandId": id, "state": "ended", "rendered": n }),
                 });
             }
-            state.steps = steps.into_iter().map(status).collect();
+            state.steps = steps.into_iter().map(ReplayPlaybackStatus::from_raw).collect();
             Ok(())
         })
     }
@@ -346,6 +354,23 @@ fn golden_render_progress() {
         let parsed = (!case["status"].is_null()).then(|| status(case["status"].clone()));
         let value = render_progress(parsed.as_ref(), case["clips"].as_f64().unwrap());
         assert_eq!(value.to_bits(), from_bits(case["bits"].as_str().unwrap()).to_bits(), "{case}: {value}");
+    }
+}
+
+/// Statuses whose numbers are text, booleans, lists, objects: the progress JavaScript's arithmetic
+/// makes of them (NaN written as "NaN", its bits being the machine's).
+#[test]
+fn golden_render_progress_of_fields_of_other_types() {
+    let g = golden("render");
+    let cases = g["oddProgress"].as_array().unwrap();
+    assert_eq!(cases.len(), 6 * 20 * 2 * 2 + 300);
+    for case in cases {
+        let parsed = ReplayPlaybackStatus::from_raw(case["status"].clone());
+        let value = render_progress(Some(&parsed), case["clips"].as_f64().unwrap());
+        match case["value"].as_str().unwrap() {
+            "NaN" => assert!(value.is_nan(), "{case}: {value}"),
+            bits => assert_eq!(value.to_bits(), from_bits(bits).to_bits(), "{case}: {value}"),
+        }
     }
 }
 

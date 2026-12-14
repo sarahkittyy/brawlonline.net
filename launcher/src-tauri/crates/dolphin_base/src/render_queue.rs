@@ -135,30 +135,76 @@ pub fn render_progress(status: Option<&ReplayPlaybackStatus>, clips: f64) -> f64
     if status.state == Some(ReplayPlaybackState::Ended) {
         return 1.0;
     }
-    let number = |x: Option<JsNumber>, or: f64| x.map_or(or, JsNumber::get);
-    let index = number(status.index, 0.0).max(0.0).min(clips - 1.0);
+    // (`x ?? d` keeps any value that is not null or undefined, and every use of it is arithmetic or
+    // `Math.min`/`Math.max`, which take its ToNumber: a text, a boolean, a list. Where `from` is
+    // `start` itself, `start > from` compares a value with itself, false as for the numbers.)
+    let number = |key: &str, or: f64| status_number(status, key).unwrap_or(or);
+    let index = math_min(math_max(number("index", 0.0), 0.0), clips - 1.0);
     // (Rendered clips are done whatever the state says: the next one may not have started.)
-    let rendered = number(status.rendered, 0.0).min(clips);
+    let rendered = math_min(number("rendered", 0.0), clips);
     if rendered > index {
         return rendered / clips;
     }
-    let frame = number(status.frame, -1.0);
-    let start = number(status.clip_start, 0.0);
-    let end = number(status.clip_end, start).max(start);
-    let from = match status.seek_from {
-        Some(seek_from) if seek_from.get() >= 0.0 => seek_from.get().min(start),
+    let frame = number("frame", -1.0);
+    let start = number("clipStart", 0.0);
+    let end = math_max(number("clipEnd", start), start);
+    let from = match status_number(status, "seekFrom") {
+        Some(seek_from) if seek_from >= 0.0 => math_min(seek_from, start),
         _ => start,
     };
     let seek_cost = (start - from) * SEEK_FRAME_COST;
-    let clip_cost = (end - start).max(1.0);
-    let clamp = |x: f64| 1f64.min(0f64.max(x));
+    let clip_cost = math_max(end - start, 1.0);
+    let clamp = |x: f64| math_min(1.0, math_max(0.0, x));
     let mut part = 0.0;
     if status.state == Some(ReplayPlaybackState::Seeking) && start > from {
         part = (seek_cost * clamp((frame - from) / (start - from))) / (seek_cost + clip_cost);
     } else if status.state == Some(ReplayPlaybackState::Playing) {
         part = (seek_cost + clip_cost * clamp((frame - start) / clip_cost)) / (seek_cost + clip_cost);
     }
-    1f64.min((index + part) / clips)
+    math_min(1.0, (index + part) / clips)
+}
+
+/// `status[key]` as JavaScript's arithmetic takes it, `None` when it is null or undefined: a number
+/// as it is, a boolean as 0 or 1, a text as `Number(text)`, a list as `Number` of its joined text
+/// (`[]` 0, `[7]` 7, `[1, 2]` NaN), an object NaN.
+fn status_number(status: &ReplayPlaybackStatus, key: &str) -> Option<f64> {
+    let value = status.raw_field(key)?;
+    Some(match &value {
+        serde_json::Value::Null => return None,
+        serde_json::Value::Bool(b) => f64::from(u8::from(*b)),
+        serde_json::Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        other => crate::js::string_to_number(&crate::types::js_string_of(other)),
+    })
+}
+
+/// `Math.min(a, b)`: NaN when either is, -0 below +0.
+fn math_min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a == b {
+        if a.is_sign_negative() {
+            a
+        } else {
+            b
+        }
+    } else {
+        a.min(b)
+    }
+}
+
+/// `Math.max(a, b)`: NaN when either is, +0 above -0.
+fn math_max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a == b {
+        if a.is_sign_negative() {
+            b
+        } else {
+            a
+        }
+    } else {
+        a.max(b)
+    }
 }
 
 struct Entry {
@@ -588,9 +634,9 @@ impl Inner {
                     return Ok(true);
                 }
                 let progress = (before as f64 + render_progress(Some(status), count) * count) / total as f64;
-                let index = status.index.map_or(0.0, JsNumber::get);
-                let rendered = status.rendered.map_or(0.0, JsNumber::get);
-                let clip = before as f64 + count.min(index.max(rendered) + 1.0);
+                let index = status_number(status, "index").unwrap_or(0.0);
+                let rendered = status_number(status, "rendered").unwrap_or(0.0);
+                let clip = before as f64 + math_min(count, math_max(index, rendered) + 1.0);
                 let changed = {
                     let state = self.lock();
                     let info = &state.entries[i].info;
