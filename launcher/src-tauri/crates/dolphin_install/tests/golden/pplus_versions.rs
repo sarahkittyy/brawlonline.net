@@ -3,6 +3,7 @@
 //! same requests and leave the same files, with the same answers, errors, log lines and progress
 //! calls; findProjectPlusCard must find the same cards.
 
+use crate::stand::{self, Stand, StandFetch};
 use crate::support::{join, TempDir};
 use crate::{base64, golden, whole_numbers};
 use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, pattern};
@@ -13,10 +14,9 @@ use ppo_dolphin_install::{clock, InstallError, InstallResult};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
-use std::io::{Read, Write};
-use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
+use tokio::io::AsyncWriteExt;
 
 type Requests = Arc<Mutex<Vec<Vec<String>>>>;
 
@@ -37,19 +37,20 @@ struct Server {
 }
 
 impl Server {
-    fn turn(&self, target: &str) {
+    /// The script's `turn`: a blob of the sequence waits for the one before it, and is answered 600 ms after it.
+    async fn turn(&self, target: &str) {
         let Some(at) = self.sequence.lock().unwrap().blobs.iter().position(|b| b == target) else {
             return;
         };
         while self.sequence.lock().unwrap().answered != at {
-            std::thread::sleep(Duration::from_millis(5));
+            tokio::time::sleep(Duration::from_millis(5)).await;
         }
         let last = self.sequence.lock().unwrap().last;
         if let (true, Some(last)) = (at > 0, last) {
             let due = last + Duration::from_millis(600);
             let now = Instant::now();
             if due > now {
-                std::thread::sleep(due - now);
+                tokio::time::sleep(due - now).await;
             }
         }
         let mut s = self.sequence.lock().unwrap();
@@ -57,47 +58,33 @@ impl Server {
         s.last = Some(Instant::now());
     }
 
-    /// The script's server, on the first free port from 18765.
-    fn start(&self) -> u16 {
-        let listener = (18765u16..).find_map(|port| TcpListener::bind(("127.0.0.1", port)).ok()).unwrap();
-        let port = listener.local_addr().unwrap().port();
+    /// The script's server (`crate::stand`: on Windows behind a named pipe, elsewhere on the first
+    /// free port from 18765, as the script's). Each answer is written whole once its turn came.
+    fn start(&self) -> Stand {
         let server = self.clone();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { continue };
-                let server = server.clone();
-                std::thread::spawn(move || {
-                    let mut got = Vec::new();
-                    let mut buf = [0u8; 4096];
-                    let end = loop {
-                        let Ok(n) = stream.read(&mut buf) else { return };
-                        if n == 0 {
-                            return;
-                        }
-                        got.extend_from_slice(&buf[..n]);
-                        if let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") {
-                            break end;
-                        }
-                    };
-                    let lines: Vec<String> = String::from_utf8_lossy(&got[..end]).split("\r\n").map(str::to_owned).collect();
-                    server.requests.lock().unwrap().push(lines.clone());
-                    let path = lines[0].split(' ').nth(1).unwrap_or("");
-                    let target = path.strip_prefix("/pplus/").unwrap_or(path).to_owned();
-                    let body = server.served.lock().unwrap().get(&target).cloned();
-                    server.turn(&target);
-                    let answer = match body {
-                        None => b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
-                        Some(body) => {
-                            [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes(), body].concat()
-                        }
-                    };
-                    let _ = stream.write_all(&answer);
-                    let _ = stream.shutdown(std::net::Shutdown::Write);
-                    std::thread::sleep(Duration::from_millis(50));
-                });
+        stand::serve("pplus-versions", 24103, move |mut conn| {
+            let server = server.clone();
+            async move {
+                let Some(got) = stand::head(&mut conn).await else { return };
+                let lines: Vec<String> = String::from_utf8_lossy(&got).split("\r\n").map(str::to_owned).collect();
+                server.requests.lock().unwrap().push(lines.clone());
+                let path = lines[0].split(' ').nth(1).unwrap_or("");
+                let target = path.strip_prefix("/pplus/").unwrap_or(path).to_owned();
+                let body = server.served.lock().unwrap().get(&target).cloned();
+                server.turn(&target).await;
+                let answer = match body {
+                    None => b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+                    Some(body) => {
+                        [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes(), body].concat()
+                    }
+                };
+                if conn.write_all(&answer).await.is_err() {
+                    return;
+                }
+                stand::delivered(&conn).await;
+                stand::end(conn).await;
             }
-        });
-        port
+        })
     }
 }
 
@@ -208,10 +195,12 @@ struct Run {
 }
 
 impl Run {
-    fn make(&self, root: &str, base: &str) -> PPlusVersions {
+    /// `fetch`: Node's fetch to the stand-in, or None for Node's own (an address nothing listens on).
+    fn make(&self, root: &str, base: &str, fetch: Option<&Arc<StandFetch>>) -> PPlusVersions {
         let logs = self.logs.clone();
         PPlusVersions::new(PPlusVersionsOptions {
             base_url: Some(base.to_owned()),
+            fetch: fetch.map(|fetch| fetch.clone() as Arc<dyn ppo_dolphin_install::fetch::Fetch>),
             log: Some(Arc::new(move |m| logs.lock().unwrap().push(m))),
             ..PPlusVersionsOptions::new(self.c.root.join(&[root]), "v3.2.1")
         })
@@ -302,7 +291,8 @@ async fn pplus_versions_match_the_typescript() {
         m320["files"].as_array().unwrap().iter().map(|f| format!("blobs/{}.zlib", f["sha256"].as_str().unwrap())).collect();
 
     let server = Server { served: Arc::new(Mutex::new(hosted.clone())), requests: Arc::default(), sequence: Arc::default() };
-    let port = server.start();
+    let stand = server.start();
+    let (port, fetch) = (stand.port, Some(&stand.fetch));
     let mut run = Run { c: Ctx { root: TempDir::new("pplus-versions-"), port }, server, logs: Arc::default(), steps: vec![want[0].clone()] };
     let base = format!("http://127.0.0.1:{port}/pplus");
     let served = run.server.served.clone();
@@ -357,7 +347,7 @@ async fn pplus_versions_match_the_typescript() {
         Arc::new(move |c, t| progress.lock().unwrap().push(json!([c, t])))
     };
 
-    let a = &run.make("a", &base);
+    let a = &run.make("a", &base, fetch);
     let (user_card, plugin) = (&user_card, &plugin);
     run.step("index", Some("a"), |_| async { Ok(a.index(false).await.map_or(Value::Null, |i| i.value.clone())) }).await;
     run.step("state before anything", Some("a"), |_| async { Ok(state_json(&a.state("v3.2.0").await)) }).await;
@@ -445,7 +435,7 @@ async fn pplus_versions_match_the_typescript() {
     serve("index.json", Some(&variants["index other"]));
     run.step("index refreshed: not one it reads", Some("a"), |_| async { Ok(a.index(true).await.map_or(Value::Null, |i| json!(i.newest))) }).await;
     serve("index.json", Some(&hosted["index.json"]));
-    let offline = run.make("a", "http://127.0.0.1:1/pplus");
+    let offline = run.make("a", "http://127.0.0.1:1/pplus", None);
     run.step("offline: plan from disk", Some("a"), |_| async { offline.plan("v3.2.0").await.map(|p| plan_json(&p)) }).await;
     run.step("offline: download", Some("a"), |_| async { offline.download("v3.2.0", None, None).await.map(|n| json!(n)) }).await;
     run.step("offline: remove", Some("a"), |_| async {
@@ -455,16 +445,16 @@ async fn pplus_versions_match_the_typescript() {
     .await;
 
     serve("index.json", None);
-    let c = run.make("c", &base);
+    let c = run.make("c", &base, fetch);
     run.step("index: not found", Some("c"), |_| async { Ok(c.index(false).await.map_or(Value::Null, |i| i.value.clone())) }).await;
     run.step("manifest: no index", Some("c"), |_| async { c.manifest("v3.2.0").await.map(|m| manifest_json(&m)) }).await;
     run.step("states: no index", Some("c"), |_| async { Ok(states_json(&c.states().await)) }).await;
     run.step("remove: no index", Some("c"), |_| async { c.remove("v3.2.0").await.map(|_| Value::Null) }).await;
     serve("index.json", Some(&variants["index broken"]));
-    let d = run.make("d", &base);
+    let d = run.make("d", &base, fetch);
     run.step("index: not JSON", Some("d"), |_| async { Ok(d.index(false).await.map_or(Value::Null, |i| i.value.clone())) }).await;
     serve("index.json", Some(&variants["index other"]));
-    let e = run.make("e", &base);
+    let e = run.make("e", &base, fetch);
     run.step("index: not one it reads", Some("e"), |_| async { Ok(e.index(false).await.map_or(Value::Null, |i| i.value.clone())) }).await;
     serve("index.json", Some(&hosted["index.json"]));
     run.step("index: back", Some("e"), |_| async { Ok(e.index(true).await.map_or(Value::Null, |i| json!(i.newest))) }).await;

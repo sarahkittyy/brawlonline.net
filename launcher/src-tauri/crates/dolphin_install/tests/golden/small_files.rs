@@ -4,18 +4,18 @@
 //! output or error; fetchLatestVersion the same answer and log line.
 
 use crate::golden;
+use crate::stand::{self, Stand};
 use crate::support::{join, TempDir};
 use ppo_dolphin_base::types::DolphinLaunchType;
-use ppo_dolphin_install::download::download_latest_dolphin;
+use ppo_dolphin_install::download::{download_latest_dolphin, download_latest_dolphin_with};
 use ppo_dolphin_install::error::ErrorKind;
 use ppo_dolphin_install::execute_command::execute_command;
 use ppo_dolphin_install::fetch_latest_version::fetch_latest_version;
 use ppo_dolphin_install::InstallError;
 use serde_json::{json, Map, Value};
-use std::io::{Read, Write};
-use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::io::AsyncWriteExt;
 
 fn bytes(n: usize, seed: u32) -> Vec<u8> {
     let mut s = seed;
@@ -59,45 +59,35 @@ fn answer(path: &str) -> Answer {
     }
 }
 
-/// The script's server, on the first free port from 18765 (as the script's).
-fn serve(requests: Arc<Mutex<Vec<Vec<String>>>>) -> u16 {
-    let listener = (18765u16..).find_map(|port| TcpListener::bind(("127.0.0.1", port)).ok()).unwrap();
-    let port = listener.local_addr().unwrap().port();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let requests = requests.clone();
-            std::thread::spawn(move || {
-                let mut got = Vec::new();
-                let mut buf = [0u8; 4096];
-                let end = loop {
-                    let Ok(n) = stream.read(&mut buf) else { return };
-                    if n == 0 {
-                        return;
-                    }
-                    got.extend_from_slice(&buf[..n]);
-                    if let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") {
-                        break end;
-                    }
-                };
-                let lines: Vec<String> = got[..end].split(|b| *b == b'\n').map(|l| String::from_utf8_lossy(l).trim_end_matches('\r').to_owned()).collect();
-                let target = lines[0].split(' ').nth(1).unwrap_or("").to_owned();
-                requests.lock().unwrap().push(lines);
-                let answer = answer(target.split('?').next().unwrap());
-                let _ = stream.write_all(answer.head.as_bytes());
-                for piece in &answer.pieces {
-                    std::thread::sleep(Duration::from_millis(150));
-                    let _ = stream.write_all(piece);
+/// The script's server (`crate::stand`: on Windows behind a named pipe, elsewhere on the first
+/// free port from 18765, as the script's): the head, then each piece 150 ms after the one before,
+/// each written once the client has read the one before.
+fn serve(requests: Arc<Mutex<Vec<Vec<String>>>>) -> Stand {
+    stand::serve("small-files", 24102, move |mut conn| {
+        let requests = requests.clone();
+        async move {
+            let Some(got) = stand::head(&mut conn).await else { return };
+            let lines: Vec<String> = got.split(|b| *b == b'\n').map(|l| String::from_utf8_lossy(l).trim_end_matches('\r').to_owned()).collect();
+            let target = lines[0].split(' ').nth(1).unwrap_or("").to_owned();
+            requests.lock().unwrap().push(lines);
+            let answer = answer(target.split('?').next().unwrap());
+            if conn.write_all(answer.head.as_bytes()).await.is_err() {
+                return;
+            }
+            stand::delivered(&conn).await;
+            for piece in &answer.pieces {
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                if conn.write_all(piece).await.is_err() {
+                    return;
                 }
-                std::thread::sleep(Duration::from_millis(150));
-                if !answer.cut {
-                    let _ = stream.shutdown(std::net::Shutdown::Write);
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-            });
+                stand::delivered(&conn).await;
+            }
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            if !answer.cut {
+                stand::end(conn).await;
+            }
         }
-    });
-    port
+    })
 }
 
 fn class(err: &InstallError) -> &'static str {
@@ -114,7 +104,8 @@ async fn small_files_match_the_typescript() {
     let want = expected["steps"].as_array().unwrap();
     let root = TempDir::new("small-files-");
     let requests: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
-    let port = serve(requests.clone());
+    let stand = serve(requests.clone());
+    let port = stand.port;
     let masked = |text: &str| text.replace(&root.str(), "<root>").replace(&port.to_string(), "<port>");
     let base = format!("http://127.0.0.1:{port}");
     let captured = ppo_core::log::capture();
@@ -151,7 +142,14 @@ async fn small_files_match_the_typescript() {
         let mut s = Map::new();
         s.insert("name".into(), json!(name));
         s.insert("url".into(), json!(masked(&url)));
-        match download_latest_dolphin(&url, &dest, Some(&mut on_progress)).await {
+        // (the stand-in's addresses through Node's fetch to it; "not a URL" and "nothing listening"
+        // through Node's own, a port of 127.0.0.1 nothing listens on)
+        let downloaded = if url.starts_with(&base) {
+            download_latest_dolphin_with(&*stand.fetch, &url, &dest, Some(&mut on_progress)).await
+        } else {
+            download_latest_dolphin(&url, &dest, Some(&mut on_progress)).await
+        };
+        match downloaded {
             Ok(file) => {
                 s.insert("result".into(), json!(masked(&file)));
             }

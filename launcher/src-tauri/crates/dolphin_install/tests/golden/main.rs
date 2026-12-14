@@ -16,6 +16,7 @@ mod pplus_versions;
 mod remote_zip;
 mod sd_cards;
 mod small_files;
+mod stand;
 
 /// The golden files were made by running the TypeScript on Windows. An expected step that holds
 /// Windows' answer, not this system's, is not compared on macOS and Linux, and its name is printed
