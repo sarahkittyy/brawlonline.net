@@ -218,6 +218,16 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   { name: "a length that is not the body's", answers: [{ ...whole(), headers: [["content-length", "5"]] }] },
+  { name: "a length of letters", answers: [{ ...whole(), headers: [["content-length", "abc"]] }] },
+  { name: "a length of a fraction", answers: [{ ...whole(), headers: [["content-length", "1.5"]] }] },
+  { name: "a length of hex digits", answers: [{ ...whole(), headers: [["content-length", "0x10"]] }] },
+  {
+    name: "a length of more than 2^64",
+    answers: [{ ...whole(), headers: [["content-length", "99999999999999999999"]] }],
+  },
+  { name: "a length of a minus", answers: [{ ...whole(), headers: [["content-length", "-5"]] }] },
+  { name: "a length of an exponent", answers: [{ ...whole(), headers: [["content-length", "1e3"]] }] },
+  { name: "a length of Infinity", answers: [{ ...whole(), headers: [["content-length", "Infinity"]] }] },
   { name: "the connection drops", answers: [{ ...whole(), body: { pieces: [[0, 30_000]], fails: terminated } }] },
   {
     name: "the connection drops, resume keeps what came",

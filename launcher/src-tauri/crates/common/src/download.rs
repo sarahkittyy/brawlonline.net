@@ -8,6 +8,7 @@
 use crate::fetch_error::JsError;
 use crate::file_exists::file_exists;
 use crate::js;
+use crate::js_number::JsNumber;
 use crate::node_error::NodeError;
 use serde::Serialize;
 use std::future::Future;
@@ -57,13 +58,23 @@ pub trait Transport: Sync {
     fn fetch<'a>(&'a self, url: &'a str, headers: &'a [(&'static str, String)]) -> BoxFuture<'a, Result<FetchResponse, JsError>>;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadProgress {
     pub transferred_bytes: u64,
-    /// The file's size as the server gave it; 0 when it gave none.
+    /// The file's size as the server gave it, as a whole number of bytes: 0 when it gave none, or no number
+    /// of bytes (see `total`).
+    #[serde(skip)]
     pub total_bytes: u64,
+    /// The original's `totalBytes`: `Number()` of the header (Content-Range's total on a resumed part,
+    /// else Content-Length, `0` without one), so NaN for one that is not a number, and a fraction, a
+    /// negative number or Infinity as written. Written as `totalBytes`.
+    #[serde(rename = "totalBytes")]
+    pub total: JsNumber,
 }
+
+// (NaN in `total` is not equal to itself; nothing keys on a progress report.)
+impl Eq for DownloadProgress {}
 
 pub struct DownloadOptions<'a> {
     pub url: &'a str,
@@ -164,10 +175,12 @@ async fn attempt(transport: &dyn Transport, options: &mut DownloadOptions<'_>, h
     }
 
     let mut transferred_bytes = if continues { have } else { 0 };
-    let total_bytes = match range {
-        Some((_, total)) if continues => byte_count(total),
-        _ => byte_count(&response.header("content-length").unwrap_or_else(|| "0".to_owned())),
+    let total_text = match range {
+        Some((_, total)) if continues => total.to_owned(),
+        _ => response.header("content-length").unwrap_or_else(|| "0".to_owned()),
     };
+    let total_bytes = byte_count(&total_text);
+    let total = JsNumber(js::string_to_number(&total_text));
 
     let mut open = tokio::fs::OpenOptions::new();
     if continues {
@@ -181,7 +194,7 @@ async fn attempt(transport: &dyn Transport, options: &mut DownloadOptions<'_>, h
         while let Some(value) = body.chunk().await? {
             transferred_bytes += value.len() as u64;
             if let Some(on_progress) = options.on_progress.as_mut() {
-                on_progress(DownloadProgress { transferred_bytes, total_bytes });
+                on_progress(DownloadProgress { transferred_bytes, total_bytes, total });
             }
             out.write_all(&value).await.map_err(|err| NodeError::from_io_call(&err, "write"))?;
         }
