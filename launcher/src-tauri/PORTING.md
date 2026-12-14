@@ -291,6 +291,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
 - `ppo-common` bugs found by `ppo-replays` (which keeps correct private copies):
   `js::number_to_string` picks another last digit on ties ("188.78738403320313" for JavaScript's
   "188.78738403320312"); `node_error::code_of` maps Windows error 267 to ENOENT (Node: ENOTDIR).
+- `ppo-game-assets`: `gameAssets_getGameStageIcons` with a `game` that is not text answers
+  without calling `findGameCard` (same answer, events and files; one call fewer). The app's
+  `protocols.rs` still gives its own `game-asset://` answer and `env.rs` its own cache root
+  (no development case, `PPO_ASSET_CACHE` not trimmed): the switch-over calls
+  `GameAssets::handle_game_asset_protocol` and `cache_dir()` instead.
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -349,7 +354,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | ported (Windows) |
 | 9 | settings | `settings/` | `ppo-settings` | ported (Windows) |
 | 10 | accounts | `accounts/` | `ppo-accounts` | doing |
-| 11 | game_assets | `game_assets/` | `ppo-game-assets` | doing |
+| 11 | game_assets | `game_assets/` | `ppo-game-assets` | ported (Windows) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | doing |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
