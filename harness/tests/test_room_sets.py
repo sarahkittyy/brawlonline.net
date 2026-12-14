@@ -1225,8 +1225,8 @@ def test_room_2v2_set_crossplay(variant: str, backend: OnlineBackend, dolphin: C
 
 
 # vBrawl's lists (server/config/games.json vbrawl-v4): its starters, then its counterpicks.
-VB_STARTERS = [0x01, 0x02, 0x21, 0x0D, 0x2E]
-VB_COUNTERPICKS = [0x13, 0x19, 0x03, 0x0E, 0x0C]
+VB_STARTERS = [0x01, 0x02, 0x21, 0x0D, 0x13]
+VB_COUNTERPICKS = [0x2E, 0x19, 0x03, 0x0E, 0x0C]
 MK_BO3 = {"format": 1, "name": "MK Clause Test", "game": "vbrawl-v4",
           "rules": {"stocks": 1, "timeMinutes": 2, "hazards": True, "mkStageClause": True},
           "stages": {"starters": VB_STARTERS, "counterpicks": VB_COUNTERPICKS},
@@ -1292,11 +1292,11 @@ def test_room_set_mk_stage_clause(backend: OnlineBackend, dolphin: Callable[...,
         assert st["mk_clause"] and st["mk_picker"] == 1, (g.name, st)
     b.shot("03-g1-free-pick")
     a.shot("03-g1-waiting")
-    B.sss_pick_stage(b.c, 0x13, 0)                          # B picks Lylat Cruise, a counterpick
+    B.sss_pick_stage(b.c, 0x2E, 0)                          # B picks Pokémon Stadium, a counterpick
     play_steps(players, 1)                                  # both see the pick
     games = [online_set.play_game(players, 1)]
     assert games[0]["checksums"]["mismatches"] == 0, games[0]
-    assert games[0]["stage"] == 0x13, games[0]
+    assert games[0]["stage"] == 0x2E, games[0]
 
     # Game 2: A changes to Mario, so the usual steps come back: the winner's bans, as any game 2.
     st = _wait(lambda: (lambda st: st if st and sum(st["score"]) >= 1 else None)(rooms(a).get("set")), 30,

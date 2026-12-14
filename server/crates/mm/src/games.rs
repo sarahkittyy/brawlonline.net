@@ -626,14 +626,14 @@ mod tests {
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
         let vb = g.get("vbrawl-v4");
         assert_eq!(vb.stage_select.len(), 41);
-        // Starters Battlefield, Final Destination, Smashville, Yoshi's Island, Pokémon Stadium 1;
-        // counterpicks Lylat Cruise, Castle Siege, Delfino Plaza, Halberd, Frigate Orpheon.
-        assert_eq!(vb.starters, [0x01, 0x02, 0x21, 0x0D, 0x2E]);
+        // Starters Battlefield, Final Destination, Smashville, Yoshi's Island, Lylat Cruise;
+        // counterpicks Pokémon Stadium 1, Castle Siege, Delfino Plaza, Halberd, Frigate Orpheon.
+        assert_eq!(vb.starters, [0x01, 0x02, 0x21, 0x0D, 0x13]);
         let ranked = g.rules(vb, Mode::Ranked, &shared);
         assert_eq!(ranked.starters, vb.starters);
         assert_eq!(ranked.stages.len(), 10);
         let counterpicks: Vec<u16> = ranked.stages.iter().copied().filter(|s| !vb.starters.contains(s)).collect();
-        assert_eq!(counterpicks, [0x13, 0x19, 0x03, 0x0E, 0x0C]);
+        assert_eq!(counterpicks, [0x2E, 0x19, 0x03, 0x0E, 0x0C]);
         assert_eq!(vb.counterpicks, counterpicks);
         // Unranked adds Pokémon Stadium 2. No Fountain of Dreams: no stage keeps its hazards.
         assert!(g.rules(vb, Mode::Unranked, &shared).stages.contains(&0x14));

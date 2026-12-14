@@ -271,7 +271,7 @@ describe("rulesets", () => {
       starters: [25, 33, 1, 46, 74],
       counterpicks: [35, 12, 2, 30],
     });
-    expect(newRuleset("vbrawl-v4").stages.counterpicks).toEqual([19, 25, 3, 14, 12]);
+    expect(newRuleset("vbrawl-v4").stages).toEqual({ starters: [1, 2, 33, 13, 19], counterpicks: [46, 25, 3, 14, 12] });
     // Auto L-cancel as mm plays the game: on for Cobalt 1.35, off elsewhere (P+ default's).
     expect(newRuleset("cobalt-1.35").rules.autoLCancel).toBe(true);
     for (const game of ["rex-0.5", "vbrawl-v4", "pplus", undefined]) {
