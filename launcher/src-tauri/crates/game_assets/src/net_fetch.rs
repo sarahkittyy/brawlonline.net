@@ -451,4 +451,14 @@ mod tests {
         assert_eq!(sniff_mime_type(b"RIFFxxxxWEBPVP8 "), "image/webp");
         assert_eq!(sniff_mime_type(b"<!doctype html>"), "text/plain");
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_is_asked_for_an_endings_type() {
+        // (Every Windows has this one; the rest is the PC's.)
+        assert_eq!(platform_mime_type("txt").as_deref(), Some("text/plain"));
+        assert_eq!(platform_mime_type("TXT").as_deref(), Some("text/plain"));
+        assert_eq!(platform_mime_type("no such ending of a file"), None);
+        assert_eq!(platform_mime_type(""), None);
+    }
 }
