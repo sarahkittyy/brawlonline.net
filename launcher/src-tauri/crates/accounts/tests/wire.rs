@@ -1,0 +1,518 @@
+//! wire.json (made by wire.golden.ts from the TypeScript manager and client with Node's fetch
+//! against a raw TCP server): the same calls here send the same requests, byte for byte, read the
+//! same answers the same way, and leave the same sessions file.
+
+use ppo_accounts::client::{AccountsHttpClient, Thrown};
+use ppo_accounts::fetch::fetch_client;
+use ppo_accounts::session_store::SessionStore;
+use ppo_accounts::types::{
+    result_value, BrowseRulesetsQuery, ChangelogPageQuery, Js, LeaderboardQuery, MatchHistoryQuery,
+};
+use ppo_accounts::AccountsManager;
+use serde_json::{json, Map, Value};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
+
+fn golden() -> Value {
+    serde_json::from_str(include_str!("golden/wire.json")).unwrap()
+}
+
+type Log = Arc<Mutex<Vec<Value>>>;
+
+struct Script {
+    answers: std::collections::VecDeque<Value>,
+    fill: Arc<dyn Fn(&str) -> String + Send + Sync>,
+    log: Log,
+}
+
+/// The script's `RawServer`: answers each request with the next of the case's answers as its
+/// bytes are. One listener serves every case of a test, one after the other (the script makes a
+/// new one for each; on this computer connections to 127.0.0.1 stop being made for a while after
+/// some hundreds of new listeners), and a case's connections are closed when it ends.
+struct RawServer {
+    port: u16,
+    script: Arc<Mutex<Option<Script>>>,
+    tasks: Arc<Mutex<Vec<JoinHandle<()>>>>,
+}
+
+impl RawServer {
+    async fn start(to: Option<&'static str>) -> RawServer {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let script: Arc<Mutex<Option<Script>>> = Arc::default();
+        let tasks: Arc<Mutex<Vec<JoinHandle<()>>>> = Arc::default();
+        let (playing, connections) = (script.clone(), tasks.clone());
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let playing = playing.clone();
+                connections.lock().unwrap().push(tokio::spawn(async move {
+                    let mut buf: Vec<u8> = Vec::new();
+                    loop {
+                        let (end, length) = loop {
+                            if let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                                let head = latin1(&buf[..end]);
+                                let length = head
+                                    .split("\r\n")
+                                    .skip(1)
+                                    .find(|h| h.to_ascii_lowercase().starts_with("content-length:"))
+                                    .and_then(|h| h.split(':').nth(1))
+                                    .and_then(|v| v.trim().parse::<usize>().ok())
+                                    .unwrap_or(0);
+                                if buf.len() >= end + 4 + length {
+                                    break (end, length);
+                                }
+                            }
+                            let mut chunk = [0u8; 16384];
+                            match socket.read(&mut chunk).await {
+                                Ok(0) | Err(_) => {
+                                    // (kept open: the script's sockets are, until the case ends)
+                                    std::future::pending::<()>().await;
+                                }
+                                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                            }
+                        };
+                        let head = latin1(&buf[..end]);
+                        let body = buf[end + 4..end + 4 + length].to_vec();
+                        buf.drain(..end + 4 + length);
+                        let mut lines = head.split("\r\n");
+                        let line = lines.next().unwrap_or("").to_owned();
+                        let headers: Vec<String> = lines.map(str::to_owned).collect();
+                        let is_json = headers.iter().any(|h| h.eq_ignore_ascii_case("content-type: application/json"));
+                        let mut rec = Map::new();
+                        if let Some(to) = to {
+                            rec.insert("to".into(), to.into());
+                        }
+                        rec.insert("line".into(), line.into());
+                        rec.insert("headers".into(), json!(headers));
+                        if !body.is_empty() && is_json {
+                            rec.insert("body".into(), String::from_utf8_lossy(&body).into_owned().into());
+                        } else if !body.is_empty() {
+                            rec.insert("bodyHex".into(), hex(&body).into());
+                        }
+                        let (bytes, then) = {
+                            let mut playing = playing.lock().unwrap();
+                            let Some(script) = playing.as_mut() else {
+                                return;
+                            };
+                            script.log.lock().unwrap().push(Value::Object(rec));
+                            let next = script.answers.pop_front().unwrap_or_else(|| {
+                                let body = r#"{"error":{"code":"not_found","message":"Not found"}}"#;
+                                json!({ "raw": format!("HTTP/1.1 404 Not Found\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}", body.len()) })
+                            });
+                            let bytes: Vec<u8> = (script.fill)(next["raw"].as_str().unwrap()).chars().map(|c| c as u32 as u8).collect();
+                            (bytes, next.get("then").and_then(Value::as_str).map(str::to_owned))
+                        };
+                        let then = then.as_deref();
+                        if !bytes.is_empty() {
+                            let _ = socket.write_all(&bytes).await;
+                        }
+                        if then == Some("end") {
+                            let _ = socket.shutdown().await;
+                            return;
+                        }
+                        if then == Some("stall") {
+                            std::future::pending::<()>().await;
+                        }
+                    }
+                }));
+            }
+        });
+        RawServer { port, script, tasks }
+    }
+
+    fn play(&self, answers: Vec<Value>, fill: Arc<dyn Fn(&str) -> String + Send + Sync>, log: Log) {
+        *self.script.lock().unwrap() = Some(Script { answers: answers.into(), fill, log });
+    }
+
+    fn close(&self) {
+        *self.script.lock().unwrap() = None;
+        for task in self.tasks.lock().unwrap().drain(..) {
+            task.abort();
+        }
+    }
+}
+
+/// The two servers of a case, and a port nothing listens on.
+struct Rig {
+    a: RawServer,
+    b: RawServer,
+    closed: u16,
+}
+
+impl Rig {
+    async fn new() -> Rig {
+        let closed = {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            listener.local_addr().unwrap().port()
+        };
+        Rig { a: RawServer::start(None).await, b: RawServer::start(Some("b")).await, closed }
+    }
+}
+
+fn latin1(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| b as char).collect()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Vec<u8> {
+    (0..text.len() / 2).map(|i| u8::from_str_radix(&text[i * 2..i * 2 + 2], 16).unwrap()).collect()
+}
+
+/// The script's `realArg`.
+fn real_arg(arg: Option<&Value>) -> Js {
+    fn fields(object: &Map<String, Value>) -> Value {
+        let mut out = Map::new();
+        for (key, value) in object {
+            match value {
+                Value::Object(inner) if inner.contains_key("$undefined") => {}
+                Value::Object(inner) => {
+                    out.insert(key.clone(), fields(inner));
+                }
+                other => {
+                    out.insert(key.clone(), other.clone());
+                }
+            }
+        }
+        Value::Object(out)
+    }
+    match arg {
+        None => Js::UNDEFINED,
+        Some(Value::Object(object)) if object.contains_key("$undefined") => Js::UNDEFINED,
+        Some(Value::Object(object)) => Js::of(fields(object)),
+        Some(other) => Js::of(other.clone()),
+    }
+}
+
+enum Out {
+    Result(Value),
+    Threw(Thrown),
+}
+
+fn bytes_result(result: Result<Vec<u8>, ppo_accounts::AccountsErrorBody>) -> Value {
+    match result {
+        Ok(bytes) => json!({ "ok": true, "value": { "$ppo": "bytes", "t": "Uint8Array", "v": ppo_ipc::js::base64_encode(&bytes) } }),
+        Err(error) => result_value::<Js>(&Err(error)),
+    }
+}
+
+fn thrown<T: serde::Serialize>(result: Result<T, Thrown>) -> Out {
+    match result {
+        Ok(value) => Out::Result(serde_json::to_value(value).unwrap()),
+        Err(err) => Out::Threw(err),
+    }
+}
+
+async fn call(manager: &AccountsManager, client: &AccountsHttpClient, target: Option<&str>, method: &str, args: &[Value]) -> Out {
+    let a = |i: usize| real_arg(args.get(i));
+    let s = |i: usize| real_arg(args.get(i)).to_js_string();
+    let b = |i: usize| unhex(args[i]["$bytes"].as_str().unwrap());
+    let f = |i: usize, key: &str| match a(i).0 {
+        Some(Value::Object(object)) => Js(object.get(key).cloned()),
+        _ => Js::UNDEFINED,
+    };
+    if target == Some("client") {
+        return match method {
+            "userJson" => thrown(client.user_json(&s(0)).await),
+            "me" => thrown(client.me(&s(0)).await),
+            "cooldownNotice" => thrown(client.cooldown_notice(&s(0)).await),
+            "uploadBugReportLogs" => thrown(client.upload_bug_report_logs(&a(0), &a(1), b(2)).await.map(|()| Js::UNDEFINED)),
+            other => panic!("no client method {other}"),
+        };
+    }
+    let m = manager;
+    let result = match method {
+        "signUp" => m.sign_up(&a(0)).await,
+        "login" => m.login(&a(0), &a(1)).await,
+        "logout" => m.logout(&s(0)).await,
+        "hasSession" => m.has_session(&s(0)).await,
+        "me" => m.me(&s(0)).await,
+        "resendVerification" => m.resend_verification(&s(0)).await,
+        "changeEmail" => m.change_email(&s(0), &a(1)).await,
+        "requestPasswordReset" => m.request_password_reset(&a(0)).await,
+        "initNetplay" => m.init_netplay(&s(0), &a(1)).await,
+        "rename" => m.rename(&s(0), &a(1)).await,
+        "publicUser" => m.public_user(&s(0), &a(1)).await,
+        "updateProfile" => m.update_profile(&s(0), &a(1)).await,
+        "profile" => m.profile(&a(0), &a(1)).await,
+        "cooldownNotice" => m.cooldown_notice(&s(0)).await,
+        "dismissCooldownNotice" => m.dismiss_cooldown_notice(&s(0)).await,
+        "twitchLink" => m.twitch_link(&s(0)).await,
+        "twitchConnect" => m.twitch_connect(&s(0)).await,
+        "twitchDisconnect" => m.twitch_disconnect(&s(0)).await,
+        "twitchStreams" => m.twitch_streams(&s(0)).await,
+        "launcherSettings" => m.launcher_settings().await,
+        "leaderboard" => {
+            m.leaderboard(&LeaderboardQuery { limit: f(0, "limit"), after: f(0, "after"), q: f(0, "q"), game: f(0, "game") }).await
+        }
+        "matchHistory" => {
+            let query = MatchHistoryQuery { mode: f(1, "mode"), limit: f(1, "limit"), before: f(1, "before"), opponent: f(1, "opponent") };
+            m.match_history(&s(0), &query).await
+        }
+        "opponents" => m.opponents(&s(0), &a(1)).await,
+        "friendsLeaderboard" => m.friends_leaderboard(&s(0), &a(1)).await,
+        "rooms" => m.rooms(&s(0)).await,
+        "startSearch" => m.start_search(&s(0), &a(1), &a(2)).await,
+        "cancelSearch" => m.cancel_search(&s(0)).await,
+        "searchStatus" => m.search_status(&s(0)).await,
+        "setRoomName" => m.set_room_name(&s(0), &a(1), &a(2)).await,
+        "adminPlayers" => m.admin_players(&s(0), &a(1)).await,
+        "adminUser" => m.admin_user(&s(0), &a(1)).await,
+        "adminSetMuted" => m.admin_set_muted(&s(0), &a(1), &a(2)).await,
+        "adminSetBanned" => m.admin_set_banned(&s(0), &a(1), &a(2)).await,
+        "adminUpdateUser" => m.admin_update_user(&s(0), &a(1), &a(2)).await,
+        "adminCodeOwner" => m.admin_code_owner(&s(0), &a(1)).await,
+        "adminRenameRoom" => m.admin_rename_room(&s(0), &a(1), &a(2)).await,
+        "modRoom" => m.mod_room(&s(0), &s(1)).await,
+        "uploadSdListing" => m.upload_sd_listing(&s(0), &s(1), b(2)).await,
+        "sdListing" => return Out::Result(bytes_result(m.sd_listing(&s(0), &s(1)).await)),
+        "uploadRoomSave" => m.upload_room_save(&s(0), &s(1), b(2)).await,
+        "roomSave" => return Out::Result(bytes_result(m.room_save(&s(0), &s(1)).await)),
+        "ruleset" => m.ruleset(&a(0)).await,
+        "latestChangelog" => m.latest_changelog().await,
+        "changelogs" => {
+            let query = ChangelogPageQuery { limit: f(0, "limit"), before: f(0, "before"), after: f(0, "after"), emissary: f(0, "emissary") };
+            m.changelogs(&query).await
+        }
+        "browseRulesets" => {
+            m.browse_rulesets(&BrowseRulesetsQuery { q: f(0, "q"), game: f(0, "game"), limit: f(0, "limit"), after: f(0, "after") }).await
+        }
+        "myRulesets" => m.my_rulesets(&s(0)).await,
+        "recentRulesets" => m.recent_rulesets(&s(0)).await,
+        "publishRuleset" => m.publish_ruleset(&s(0), &a(1)).await,
+        "setRulesetHidden" => m.set_ruleset_hidden(&s(0), &a(1), &a(2)).await,
+        "createRulesetDraft" => m.create_ruleset_draft(&s(0), &a(1)).await,
+        "updateRulesetDraft" => m.update_ruleset_draft(&s(0), &a(1), &a(2)).await,
+        "deleteRulesetDraft" => m.delete_ruleset_draft(&s(0), &a(1)).await,
+        "rememberedRuleset" => m.remembered_ruleset(&s(0)).await,
+        "setRememberedRuleset" => m.set_remembered_ruleset(&s(0), &a(1)).await,
+        "sendBugReport" => {
+            let logs = args[2].clone();
+            let sent = m
+                .send_bug_report(&a(0), &a(1), || async move {
+                    match logs.get("$logsError").and_then(Value::as_str) {
+                        Some(message) => Err(message.to_owned()),
+                        None => Ok(unhex(logs["$logs"].as_str().unwrap())),
+                    }
+                })
+                .await;
+            return Out::Result(result_value(&sent));
+        }
+        "sessionToken" => {
+            return Out::Result(serde_json::to_value(Js(m.session_token(&s(0)).await.map(Value::String))).unwrap());
+        }
+        other => panic!("no manager method {other}"),
+    };
+    Out::Result(result_value(&result))
+}
+
+static FILES: AtomicU32 = AtomicU32::new(0);
+
+struct Ran {
+    requests: Vec<Value>,
+    result: Option<Value>,
+    threw: Option<Thrown>,
+    sessions_after: Option<String>,
+}
+
+/// The script's `runOnce`.
+async fn run(rig: &Rig, seed: &Value, case: &Value) -> Ran {
+    let log: Log = Arc::default();
+    let closed = rig.closed;
+    let port_a = rig.a.port;
+    let port_b = if case.get("answersB").is_some() { rig.b.port } else { 0 };
+    let fill: Arc<dyn Fn(&str) -> String + Send + Sync> = Arc::new(move |s: &str| {
+        s.replace("<port>", &port_a.to_string()).replace("<portB>", &port_b.to_string()).replace("<closed>", &closed.to_string())
+    });
+    let mark = move |s: &str| {
+        let s = s.replace(&format!(":{port_a}"), ":<port>");
+        let s = if port_b == 0 { s } else { s.replace(&format!(":{port_b}"), ":<portB>") };
+        s.replace(&format!(":{closed}"), ":<closed>")
+    };
+    let answers = |key: &str| case.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
+    rig.a.play(answers("answers"), fill.clone(), log.clone());
+    if port_b != 0 {
+        rig.b.play(answers("answersB"), fill.clone(), log.clone());
+    }
+    // (a client of its own, as in the script: no connection is kept from one case to the next)
+    let http = fetch_client();
+
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(format!("{}-{}.json", std::process::id(), FILES.fetch_add(1, Ordering::Relaxed)));
+    let seed_text = ppo_social::js::json_stringify_pretty(&json!({ "version": 1, "sessions": seed }), 2);
+    std::fs::write(&file, &seed_text).unwrap();
+
+    let base_url = fill(case.get("baseUrl").and_then(Value::as_str).unwrap_or("http://127.0.0.1:<port>"));
+    let client = AccountsHttpClient::with_http(base_url, "brawl-online-launcher/0.2.44", http);
+    let manager = AccountsManager::new(client.clone(), Arc::new(SessionStore::new(&file, None)));
+    let args = case["args"].as_array().cloned().unwrap_or_default();
+    let out = call(&manager, &client, case.get("target").and_then(Value::as_str), case["method"].as_str().unwrap(), &args).await;
+    rig.a.close();
+    rig.b.close();
+    let after = std::fs::read_to_string(&file).unwrap();
+    let _ = std::fs::remove_file(&file);
+    let requests = log
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|rec| {
+            let mut rec = rec.clone();
+            rec["line"] = mark(rec["line"].as_str().unwrap()).into();
+            rec["headers"] = rec["headers"].as_array().unwrap().iter().map(|h| Value::from(mark(h.as_str().unwrap()))).collect();
+            rec
+        })
+        .collect();
+    let (result, threw) = match out {
+        Out::Result(value) => (Some(serde_json::from_str(&mark(&value.to_string())).unwrap()), None),
+        Out::Threw(Thrown::Http(mut err)) => {
+            err.message = mark(&err.message);
+            (None, Some(Thrown::Http(err)))
+        }
+        Out::Threw(Thrown::Other(message)) => (None, Some(Thrown::Other(mark(&message)))),
+    };
+    Ran { requests, result, threw, sessions_after: (after != seed_text).then_some(after) }
+}
+
+/// What differs between a run and the script's record of it.
+fn differences(what: &str, expected: &Value, ran: &Ran, requests: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    if requests {
+        let want = expected["requests"].as_array().cloned().unwrap_or_default();
+        if Value::Array(want.clone()).to_string() != Value::Array(ran.requests.clone()).to_string() {
+            out.push(format!("{what}: requests\n  want {}\n  got  {}", Value::Array(want), Value::Array(ran.requests.clone())));
+        }
+    } else if expected["asked"].as_u64() != Some(ran.requests.len() as u64) {
+        out.push(format!("{what}: asked {} times, not {}", ran.requests.len(), expected["asked"]));
+    }
+    match (expected.get("result"), &ran.result) {
+        // (as JavaScript writes them: the page reads `7.0` and `7` as the same number)
+        (Some(want), Some(got)) if ppo_social::js::json_stringify(want) == ppo_social::js::json_stringify(got) => {}
+        (None, None) => {}
+        (want, got) => out.push(format!("{what}: result\n  want {want:?}\n  got  {got:?} / threw {:?}", ran.threw)),
+    }
+    match (expected.get("threw"), &ran.threw) {
+        (None, None) => {}
+        (Some(want), Some(Thrown::Http(err))) => {
+            let got = json!({ "name": "AccountsHttpError", "message": err.message, "code": err.code, "status": err.status, "retryAfter": err.retry_after });
+            let want = json!({ "name": want["name"], "message": want["message"], "code": want.get("code"), "status": want.get("status"), "retryAfter": want.get("retryAfter") });
+            if ppo_social::js::json_stringify(&want) != ppo_social::js::json_stringify(&got) {
+                out.push(format!("{what}: threw\n  want {want}\n  got  {got}"));
+            }
+        }
+        (Some(want), Some(Thrown::Other(message))) => {
+            if want["name"] == "AccountsHttpError" || want["message"].as_str() != Some(message) {
+                out.push(format!("{what}: threw\n  want {want}\n  got  {message}"));
+            }
+        }
+        (want, got) => out.push(format!("{what}: threw\n  want {want:?}\n  got  {got:?}")),
+    }
+    let want_after = expected.get("sessionsAfter").and_then(Value::as_str);
+    if want_after != ran.sessions_after.as_deref() {
+        out.push(format!("{what}: sessions file\n  want {want_after:?}\n  got  {:?}", ran.sessions_after));
+    }
+    out
+}
+
+/// Runs a case and compares it. On this computer a connection to 127.0.0.1 is at times not made
+/// (the script that made the golden file meets the same, and runs such a case again): a run in
+/// which fewer requests arrived than the TypeScript's sent is run again.
+async fn check(rig: &Rig, seed: &Value, what: &str, case: &Value, expected: &Value, requests: bool) -> Vec<String> {
+    let want = if requests { expected["requests"].as_array().map_or(0, Vec::len) } else { expected["asked"].as_u64().unwrap_or(0) as usize };
+    for tries in 1.. {
+        let began = std::time::Instant::now();
+        let ran = run(rig, seed, case).await;
+        let differ = differences(what, expected, &ran, requests);
+        if differ.is_empty() || (ran.requests.len() >= want && began.elapsed().as_secs() < 2) || tries == 30 {
+            return differ;
+        }
+        eprintln!("{what}: no connection ({} of {want} requests in {:?}), again", ran.requests.len(), began.elapsed());
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    }
+    unreachable!()
+}
+
+fn report(differences: Vec<String>, cases: usize) {
+    if !differences.is_empty() {
+        let shown: Vec<&str> = differences.iter().take(12).map(String::as_str).collect();
+        panic!("{} differences in {cases} cases:\n{}", differences.len(), shown.join("\n"));
+    }
+}
+
+#[tokio::test]
+async fn every_call_sends_what_the_typescript_sends() {
+    let golden = golden();
+    let rig = Rig::new().await;
+    let mut differ = Vec::new();
+    let calls = golden["calls"].as_array().unwrap();
+    for case in calls {
+        differ.extend(check(&rig, &golden["seed"], &format!("{} ({})", case["name"], case["method"]), case, case, true).await);
+    }
+    assert!(calls.len() >= 109);
+    report(differ, calls.len());
+}
+
+#[tokio::test]
+async fn every_answer_is_read_as_the_typescript_reads_it() {
+    let golden = golden();
+    let rig = Rig::new().await;
+    let mut differ = Vec::new();
+    let mut cases = 0;
+    let readers = golden["readers"].as_array().unwrap();
+    for response in golden["responses"].as_array().unwrap() {
+        for (reader, expected) in readers.iter().zip(response["read"].as_array().unwrap()) {
+            let mut case = reader.clone();
+            case["answers"] = json!([response["answer"], response["answer"]]);
+            differ.extend(check(&rig, &golden["seed"], &format!("{} read by {}", response["name"], reader["method"]), &case, expected, false).await);
+            cases += 1;
+        }
+    }
+    assert!(cases >= 78 * 25);
+    report(differ, cases);
+}
+
+#[tokio::test]
+async fn every_failure_ends_as_in_the_typescript() {
+    let golden = golden();
+    let rig = Rig::new().await;
+    let mut differ = Vec::new();
+    let failures = golden["failures"].as_array().unwrap();
+    for case in failures.iter().filter(|case| case.get("slow").is_none()) {
+        differ.extend(check(&rig, &golden["seed"], &format!("{} ({})", case["name"], case["method"]), case, case, true).await);
+    }
+    report(differ, failures.len());
+}
+
+/// The cases that wait for the client's 15 s, beside each other.
+#[tokio::test]
+async fn the_15_seconds_end_as_in_the_typescript() {
+    let golden = golden();
+    let rigs = [Rig::new().await, Rig::new().await, Rig::new().await, Rig::new().await];
+    let slow: Vec<&Value> = golden["failures"].as_array().unwrap().iter().filter(|case| case.get("slow").is_some()).collect();
+    assert_eq!(slow.len(), 4);
+    let mut tries = 0;
+    let ran = loop {
+        tries += 1;
+        let began = std::time::Instant::now();
+        let ran = futures::future::join_all(slow.iter().zip(&rigs).map(|(case, rig)| run(rig, &golden["seed"], case))).await;
+        let waited = began.elapsed().as_secs_f64();
+        // (a connection that was not made: see `check`)
+        let arrived = slow.iter().zip(&ran).all(|(case, ran)| ran.requests.len() >= case["requests"].as_array().unwrap().len());
+        if arrived || tries == 5 {
+            assert!((14.5..17.0).contains(&waited), "waited {waited} s");
+            break ran;
+        }
+        eprintln!("no connection in {waited} s, again");
+    };
+    let mut differ = Vec::new();
+    for (case, ran) in slow.iter().zip(&ran) {
+        differ.extend(differences(&format!("{} ({})", case["name"], case["method"]), case, ran, true));
+    }
+    report(differ, slow.len());
+}
