@@ -142,6 +142,23 @@ fn type_error_undefined(property: &str) -> DolphinError {
 /// whole numbers, as a sound file's are; see PORT_NOTES.md.)
 const MAX_LISTED: u64 = 112_813_858;
 
+/// The original passes a list as a call's arguments (`out.samples.push(...samples)`,
+/// `be32(...sizes)`, `fullBox(..., ...runs)`), which V8 refuses past what its stack holds:
+/// "RangeError: Maximum call stack size exceeded". Measured with the launcher's Electron (30, as
+/// Node): a piece's samples pass `push` up to 125,599 (125,599 to 125,610 over five runs, two
+/// callbacks deep as concatMp4 calls it); a joined track's list passes `be32` up to 124,850 to
+/// 124,882 (`be32` calls `writeUInt32BE` for each, a frame deeper): 124,875 to 124,882 in a fresh
+/// process, after 0 to 2000 joins; 124,850 passed and 124,860 failed in the golden script, after
+/// its 2,000 joins of small pieces. The limit is V8's stack (its frames' sizes change as it
+/// optimizes), so the port takes the lowest seen: at most a track between 124,851 and 124,882
+/// samples is joined here where the original might fail.
+const PUSH_ARGUMENTS: usize = 125_599;
+const BE32_ARGUMENTS: usize = 124_850;
+
+fn stack_exceeded() -> DolphinError {
+    DolphinError::named("RangeError", "Maximum call stack size exceeded")
+}
+
 fn invalid_array_length() -> DolphinError {
     DolphinError::named("RangeError", "Invalid array length")
 }
@@ -665,6 +682,11 @@ fn build_stbl(t: &OutTrack, offsets: &[f64]) -> DolphinResult<Vec<u8>> {
     stsd_parts.extend(t.entries.iter().map(Vec::as_slice));
     let stsd = full_box("stsd", 0, &stsd_parts);
     let delta_runs = runs(s.iter().map(|x| x.delta));
+    // (Each list given as a call's arguments: see BE32_ARGUMENTS. `fullBox(..., ...entries)` is
+    // taken to hold as many as `be32`, unmeasured.)
+    if delta_runs.len() > BE32_ARGUMENTS {
+        return Err(stack_exceeded());
+    }
     let mut stts_body = be32(&[delta_runs.len() as f64]);
     for &(c, d) in &delta_runs {
         stts_body.extend(be32(&[c, d]));
@@ -685,10 +707,16 @@ fn build_stbl(t: &OutTrack, offsets: &[f64]) -> DolphinResult<Vec<u8>> {
             }
             body.extend_from_slice(&b);
         }
+        if r.len() > BE32_ARGUMENTS {
+            return Err(stack_exceeded());
+        }
         parts.push(full_box("ctts", u8::from(signed), &[&body]));
     }
     if s.iter().any(|x| !x.sync) {
         let syncs: Vec<f64> = s.iter().enumerate().filter(|(_, x)| x.sync).map(|(i, _)| (i + 1) as f64).collect();
+        if syncs.len() > BE32_ARGUMENTS {
+            return Err(stack_exceeded());
+        }
         parts.push(full_box("stss", 0, &[&be32(&[syncs.len() as f64]), &be32(&syncs)]));
     }
     // One sample a chunk: an entry wherever the description changes.
@@ -698,12 +726,18 @@ fn build_stbl(t: &OutTrack, offsets: &[f64]) -> DolphinResult<Vec<u8>> {
             stsc.push([(i + 1) as f64, 1.0, x.sdi as f64]);
         }
     }
+    if stsc.len() > BE32_ARGUMENTS {
+        return Err(stack_exceeded());
+    }
     let mut stsc_body = be32(&[stsc.len() as f64]);
     for e in &stsc {
         stsc_body.extend(be32(e));
     }
     parts.push(full_box("stsc", 0, &[&stsc_body]));
     let sizes: Vec<f64> = s.iter().map(|x| x.size as f64).collect();
+    if sizes.len() > BE32_ARGUMENTS {
+        return Err(stack_exceeded());
+    }
     parts.push(full_box("stsz", 0, &[&be32(&[0.0, s.len() as f64]), &be32(&sizes)]));
     let mut co = vec![0u8; 8 * offsets.len()];
     for (i, &o) in offsets.iter().enumerate() {
@@ -852,7 +886,7 @@ fn read_sample(handle: &mut Handle, size: u32, offset: f64) -> DolphinResult<Vec
 fn concat_mp4_blocking(parts: &[String], output: &str) -> DolphinResult<()> {
     let mut handles = Vec::new();
     for p in parts {
-        handles.push(Handle { file: File::open(p)?, cursor: 0 });
+        handles.push(Handle { file: File::open(p).map_err(|e| DolphinError::fs(&e, "open", p))?, cursor: 0 });
     }
     let mut movies = Vec::new();
     for (i, handle) in handles.iter_mut().enumerate() {
@@ -944,6 +978,10 @@ fn concat_mp4_blocking(parts: &[String], output: &str) -> DolphinResult<()> {
                     }
                 }
             }
+            // `out.samples.push(...samples)`: see PUSH_ARGUMENTS.
+            if samples.len() > PUSH_ARGUMENTS {
+                return Err(stack_exceeded());
+            }
             out.media_duration += samples.iter().fold(0.0, |a, s| a + s.delta);
             out.samples.extend(samples);
         }
@@ -982,7 +1020,7 @@ fn concat_mp4_blocking(parts: &[String], output: &str) -> DolphinResult<()> {
         return Err(DolphinError::new("MP4 index changed size"));
     }
 
-    let mut out = BufWriter::new(File::create(output)?);
+    let mut out = BufWriter::new(File::create(output).map_err(|e| DolphinError::fs(&e, "open", output))?);
     let copied = (|| -> DolphinResult<()> {
         out.write_all(&ftyp)?;
         out.write_all(&moov)?;

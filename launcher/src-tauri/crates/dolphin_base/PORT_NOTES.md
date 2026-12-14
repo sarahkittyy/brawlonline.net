@@ -41,7 +41,7 @@ package. Some take what they need of another package as a parameter (see
 | `dolphin/app_image_env/app_image_env.ts` | `src/app_image_env/app_image_env.rs` | 12 / 12 | `misc.json`: 200 environments (Linux, macOS, Windows) |
 | `dolphin/rosetta/install_rosetta.ts` | `src/rosetta/install_rosetta.rs` | none in the original | none (it runs macOS's osascript) |
 | `dolphin/snapshot_makers.ts` | `src/snapshot_makers.rs` | 19 / 19 (and one of the record file's text) | `snapshot.json`: 54 settings files (the held settings, their stamp, or the TypeError), 6 save folders with file times (file, folder, save and target stamps), 8 file names, 40 orders |
-| `dolphin/mp4_concat.ts` | `src/mp4_concat.rs` | 3 / 3 | `mp4.json`: 87 files described; 203 joins (150 files by SHA-256, size and tracks; 53 errors with what was left of the output); 522 damaged files, each described and joined three ways (1566 joins: 921 files, 645 errors of 28 kinds) |
+| `dolphin/mp4_concat.ts` | `src/mp4_concat.rs` | 3 / 3 | `mp4.json`: 87 files described; 203 joins (150 files by SHA-256, size and tracks; 53 errors with what was left of the output); 522 damaged files, each described and joined three ways (1566 joins: 921 files, 645 errors of 28 kinds); 6 joins of long pieces (124,850 to 130,000 samples: one file, five stack errors) |
 | `dolphin/render_queue.ts` | `src/render_queue.rs` | 6 / 6 | `render.json`: 197 names made safe; 400 statuses' progress, by the bits of the number; 158 queues run against a scripted Dolphin (404 jobs: 271 done, 67 cancelled, 66 failed in 9 ways; jobs cancelled and added at every moment): the 3429 states the queue reports in their order, what `add` returns, the 465 requests to 412 Dolphins, the files left |
 | Node's `child_process.spawn` / `execFile` on Windows (libuv 1.46's `uv_spawn`: command line, environment block, flags, start-up info, pipes, the global job) | `src/node_spawn.rs` (`spawn`); `spawn_probe/main.rs` is the probe the golden starts | 2 (quoting, environment order) | `spawn.json`: 17 spawns of the probe by Node and by the port: the raw `GetCommandLineW`, the environment block's names in order, the working folder, the start-up flags and show state, the C runtime's descriptor table, the handles it got; awkward arguments, a program in a folder with a space and non-ASCII name, no extension, verbatim arguments, hidden, detached, ignored output, names in any case, the launcher's environment, a kill, a missing program and folder |
 | `dolphin/search_game_art.ts` | `src/search_game_art.rs` | none in the original | `art.json`: 90 folders with older pictures and near misses in them, 182 calls (95 pictures kept, 9 that are no picture, 78 failures): the file's name, the size asked for, the folder afterwards. The picture and the download are stand-ins on both sides. `file_url.json` (made by `tests/golden/file_url.golden.js`, run with the launcher's Electron as Node: `ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe src-tauri/crates/dolphin_base/tests/golden/file_url.golden.js`): 94 `file:` URLs (drive letters, `C\|`, hosts, encoded slashes and backslashes, bad escapes, non-ASCII hosts, not URLs) through `new URL` and Node 20's win32 `fileURLToPath`, the path or the error's text and code; `file_url_to_path` follows it, and a picture read from such a path fails with Node's `readFile` text |
@@ -139,7 +139,13 @@ replay folder for `get_online_settings`.
 - `missing_dlls`: `read_pe` returns the error the original throws.
 - `game_data`, `dolphin_tool`: the child's output is decoded whole (the
   original decodes each chunk: a character split between two chunks is
-  U+FFFD characters there, itself here). They are started with `node_spawn` (as Node's
+  U+FFFD characters there, itself here). Not made the same: a chunk is what
+  one read of the pipe got (libuv reads up to 64 KiB, as much as the child
+  has written by then), so where the chunks end depends on the child's
+  writes and the timing, and the original itself gives the character on one
+  run and U+FFFD on another. An outsider sees it only when DolphinTool's
+  output has a character of several bytes (a game's title, a path) that a
+  read happens to cut, and then only in that run's text. They are started with `node_spawn` (as Node's
   `spawn`/`execFile` with `windowsHide`), and a timeout ends the child as
   `child.kill()` does (Windows: `TerminateProcess` with 1; elsewhere SIGTERM).
 - `playkey`: `write_play_key_file` takes the page's JSON as it was sent.
@@ -151,7 +157,12 @@ replay folder for `get_online_settings`.
   callers waits for it.
 - `mp4_concat`:
   - the pieces are read one after another (the original reads them at once:
-    of two bad pieces it reports the one that failed first, here the first);
+    of two bad pieces it reports the one that failed first, here the first).
+    Nothing else of it shows: the reads only read, nothing is logged, and the
+    output is opened after all of them. Which bad piece fails first there
+    depends on how its reads and the other's interleave on libuv's threads, so
+    the original has no one answer to copy; a piece that cannot be opened is
+    Node's `open` error (12-14);
   - a list longer than 112,813,858 numbers is "Invalid array length", V8's
     limit for a list of small whole numbers. V8's limit is 50,139,473 once the
     same list has held another kind of number in an earlier call, which the
@@ -164,8 +175,15 @@ replay folder for `get_online_settings`.
     nothing) that comparison is no order, and V8's result is its own sort's;
   - a sample said to be 2 GiB or larger is read as far as the file goes (in
     Node the length wraps to a negative number and the read is refused);
-  - a piece with more than about 125,000 samples in a track is joined (see
-    "Looks wrong").
+  - (since 12-14 a piece of more than 125,599 samples in a track, or a joined track of more than
+    124,850, fails as the original does, "RangeError: Maximum call stack size exceeded" with
+    nothing written: mp4.json's `long`, 6 joins.) The original's limit is V8's stack, which moves
+    with what ran before: over 5 runs a piece's `push` passed 125,599 to 125,610 samples; over 9
+    runs in three contexts (a fresh process, after 200 and 2,000 small joins, and the golden
+    script) the writer's `be32(...sizes)` passed 124,850 to 124,882. The port takes the lowest
+    seen, so a joined track of 124,851 to 124,882 samples (about 34 minutes 41 seconds of 60 fps
+    video) is joined here and may fail there. The writer's other lists (stts and ctts runs, stss,
+    stsc) are held to the same 124,850; only `be32`'s was measured.
 - `render_queue`:
   - (not a difference) `add` of a job whose name is `None` (setup.ts's `names[0]` of an empty
     list) fails as `safeFileName(undefined)` throws: a TypeError "Cannot read properties of
@@ -203,10 +221,12 @@ replay folder for `get_online_settings`.
   is text; `leaves.json`'s 111 codes are all compared).
 - `game_data.ts`: the tool's output is decoded chunk by chunk, so a character
   of several bytes split between two chunks becomes replacement characters.
-- `mp4_concat.ts`, `out.samples.push(...samples)`: a call's arguments are
-  limited by the stack. In the launcher's Electron 125,000 samples pass and
-  130,000 fail with "Maximum call stack size exceeded": a piece longer than
-  about 35 minutes of 60 fps video cannot be joined. The port joins it.
+- `mp4_concat.ts`, `out.samples.push(...samples)` and `be32(...sizes)`: a call's
+  arguments are limited by the stack. In the launcher's Electron a joined track
+  of 124,850 samples is written and one of 124,883 fails with "Maximum call
+  stack size exceeded": a render longer than about 34 minutes of 60 fps video
+  cannot be joined. Ported as it is (see "Where the port differs" for the
+  limits).
 - `mp4_concat.ts`, `topLevel`: one buffer is used for every box header, so a
   header cut short by the file's end is read with the bytes of the header
   before it. Ported as it is.

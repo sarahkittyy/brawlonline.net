@@ -267,6 +267,81 @@ async fn golden_joins() {
     assert!(joined > 100, "{joined}");
 }
 
+/// The golden script's long piece: one video track of `n` one-byte samples in one chunk.
+fn long_piece(n: i64, tag: u8) -> Vec<u8> {
+    let text = |s: &str| s.as_bytes().to_vec();
+    let ftyp = mp4_box("ftyp", &[text("isom"), be32(&[512]), text("isomavc1")]);
+    let moov = |offset: i64| {
+        mp4_box(
+            "moov",
+            &[
+                full("mvhd", &[be32(&[0, 0, 1000, 1000]), vec![0; 80]]),
+                mp4_box(
+                    "trak",
+                    &[
+                        full("tkhd", &[be32(&[0, 0, 1, 0, 1000]), vec![0; 60]]),
+                        mp4_box(
+                            "mdia",
+                            &[
+                                full("mdhd", &[be32(&[0, 0, 60, n]), be32(&[0])]),
+                                full("hdlr", &[be32(&[0]), text("vide"), vec![0; 12], text("ab\0\0")]),
+                                mp4_box(
+                                    "minf",
+                                    &[
+                                        full("vmhd", &[be32(&[0, 0])]),
+                                        mp4_box(
+                                            "stbl",
+                                            &[
+                                                full("stsd", &[be32(&[1]), mp4_box("avc1", &[vec![0; 8]])]),
+                                                full("stts", &[be32(&[1, n, 1])]),
+                                                full("stsc", &[be32(&[1, 1, n, 1])]),
+                                                full("stsz", &[be32(&[1, n])]),
+                                                full("stco", &[be32(&[1, offset])]),
+                                            ],
+                                        ),
+                                    ],
+                                ),
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        )
+    };
+    let size = moov(0).len() as i64;
+    let data = vec![tag; (n + (4 - n % 4) % 4) as usize];
+    [ftyp.clone(), moov(ftyp.len() as i64 + size + 8), mp4_box("mdat", &[data])].concat()
+}
+
+/// A piece's samples, and a joined track's, past what the original's stack holds as a call's
+/// arguments: "Maximum call stack size exceeded", nothing written (mp4.json's `long`).
+#[tokio::test]
+async fn golden_long_pieces() {
+    let g = golden("mp4");
+    let dir = TempDir::new("mp4-long-");
+    for (i, case) in g["long"].as_array().unwrap().iter().enumerate() {
+        let parts: Vec<String> = case["samples"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+            .map(|(k, n)| {
+                let n = n.as_i64().unwrap();
+                let file = dir.join(&[&format!("long-{n}-{}.mp4", 7 * k)]);
+                std::fs::write(&file, long_piece(n, 7 * k as u8)).unwrap();
+                file
+            })
+            .collect();
+        let mut out = join(&dir, &parts).await;
+        // (By its hash and size: its tracks' lists are long.)
+        out.as_object_mut().unwrap().shift_remove("tracks");
+        assert_json(&out, &case["out"], format!("long {i}: {}", case["samples"]));
+        for p in parts {
+            std::fs::remove_file(p).unwrap();
+        }
+    }
+}
+
 #[tokio::test]
 async fn golden_damaged_files() {
     let g = golden("mp4");

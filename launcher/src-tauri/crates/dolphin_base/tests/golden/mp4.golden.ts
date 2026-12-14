@@ -498,6 +498,56 @@ async function main() {
     }
   }
 
+  // Long pieces: a piece's samples join the output with `push(...samples)` and the joined track's
+  // sizes are written with `be32(...sizes)`, whose arguments the stack limits (Electron 30: a
+  // joined track of 124,850 samples was written in every run and context measured, one of
+  // 124,883 never; between, it depends on what ran before).
+  // One video track of n one-byte samples in one chunk (one stts entry, stsz's one size), built
+  // here as `mp4` lists a box's entries as arguments; the files are not listed.
+  const long: unknown[] = [];
+  const longPiece = (n: number, tag: number) => {
+    const file = path.join(dir, `long-${n}-${tag}.mp4`);
+    const ftyp = box("ftyp", text("isom"), be32(512), text("isomavc1"));
+    const moov = (offset: number) =>
+      box(
+        "moov",
+        full("mvhd", 0, be32(0, 0, 1000, 1000), Buffer.alloc(80)),
+        box(
+          "trak",
+          full("tkhd", 0, be32(0, 0, 1, 0, 1000), Buffer.alloc(60)),
+          box(
+            "mdia",
+            full("mdhd", 0, be32(0, 0, 60, n), be32(0)),
+            full("hdlr", 0, be32(0), text("vide"), Buffer.alloc(12), text("ab\0\0")),
+            box(
+              "minf",
+              full("vmhd", 0, be32(0, 0)),
+              box(
+                "stbl",
+                full("stsd", 0, be32(1), box("avc1", Buffer.alloc(8, 0))),
+                full("stts", 0, be32(1, n, 1)),
+                full("stsc", 0, be32(1, 1, n, 1)),
+                full("stsz", 0, be32(1, n)),
+                full("stco", 0, be32(1, offset)),
+              ),
+            ),
+          ),
+        ),
+      );
+    const size = moov(0).length;
+    const data = Buffer.alloc(n + ((4 - (n % 4)) % 4), tag & 0xff);
+    fs.writeFileSync(file, Buffer.concat([ftyp, moov(ftyp.length + size + 8), box("mdat", data)]));
+    return file;
+  };
+  for (const ns of [[124850], [124883], [62000, 62000], [63000, 63000], [125700], [1000, 130000]]) {
+    const parts = ns.map((n, k) => longPiece(n, 7 * k));
+    // (The joined file by its hash and size: its tracks' lists are long.)
+    const out = (await join(parts)) as { tracks?: unknown };
+    delete out.tracks;
+    long.push({ samples: ns, out });
+    parts.forEach((p) => fs.rmSync(p, { force: true }));
+  }
+
   fs.rmSync(dir, { recursive: true, force: true });
   // (One line a file and a case: the shared `emit` writes a line a number.)
   const line = (value: unknown) =>
@@ -512,6 +562,7 @@ async function main() {
       list("described", described),
       list("joins", joins),
       list("mutations", mutations),
+      list("long", long),
     ].join(",\n")}\n}\n`,
   );
 }
