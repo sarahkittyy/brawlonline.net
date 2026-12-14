@@ -1,0 +1,1450 @@
+{
+ "sqliteVersion": "3.49.2",
+ "compileOptions": [
+  "ATOMIC_INTRINSICS=0",
+  "COMPILER=msvc-1929",
+  "DEFAULT_AUTOVACUUM",
+  "DEFAULT_CACHE_SIZE=-16000",
+  "DEFAULT_FILE_FORMAT=4",
+  "DEFAULT_FOREIGN_KEYS",
+  "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+  "DEFAULT_MEMSTATUS=0",
+  "DEFAULT_MMAP_SIZE=0",
+  "DEFAULT_PAGE_SIZE=4096",
+  "DEFAULT_PCACHE_INITSZ=20",
+  "DEFAULT_RECURSIVE_TRIGGERS",
+  "DEFAULT_SECTOR_SIZE=4096",
+  "DEFAULT_SYNCHRONOUS=2",
+  "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+  "DEFAULT_WAL_SYNCHRONOUS=1",
+  "DEFAULT_WORKER_THREADS=0",
+  "DIRECT_OVERFLOW_READ",
+  "DQS=0",
+  "ENABLE_COLUMN_METADATA",
+  "ENABLE_DBSTAT_VTAB",
+  "ENABLE_FTS3",
+  "ENABLE_FTS3_PARENTHESIS",
+  "ENABLE_FTS4",
+  "ENABLE_FTS5",
+  "ENABLE_GEOPOLY",
+  "ENABLE_MATH_FUNCTIONS",
+  "ENABLE_RTREE",
+  "ENABLE_STAT4",
+  "ENABLE_UPDATE_DELETE_LIMIT",
+  "LIKE_DOESNT_MATCH_BLOBS",
+  "MALLOC_SOFT_LIMIT=1024",
+  "MAX_ATTACHED=10",
+  "MAX_COLUMN=2000",
+  "MAX_COMPOUND_SELECT=500",
+  "MAX_DEFAULT_PAGE_SIZE=8192",
+  "MAX_EXPR_DEPTH=1000",
+  "MAX_FUNCTION_ARG=1000",
+  "MAX_LENGTH=1000000000",
+  "MAX_LIKE_PATTERN_LENGTH=50000",
+  "MAX_MMAP_SIZE=0x7fff0000",
+  "MAX_PAGE_COUNT=0xfffffffe",
+  "MAX_PAGE_SIZE=65536",
+  "MAX_SQL_LENGTH=1000000000",
+  "MAX_TRIGGER_DEPTH=1000",
+  "MAX_VARIABLE_NUMBER=32766",
+  "MAX_VDBE_OP=250000000",
+  "MAX_WORKER_THREADS=8",
+  "MUTEX_W32",
+  "OMIT_DEPRECATED",
+  "OMIT_PROGRESS_CALLBACK",
+  "OMIT_SHARED_CACHE",
+  "OMIT_TCL_VARIABLE",
+  "SOUNDEX",
+  "SYSTEM_MALLOC",
+  "TEMP_STORE=1",
+  "THREADSAFE=2",
+  "USE_URI"
+ ],
+ "migrationNames": [
+  "20231030T2041_initial",
+  "20261020T1800_highlight_cache",
+  "20261020T2100_game_pplus_release",
+  "20261207T0400_game_build"
+ ],
+ "levels": [
+  {
+   "migrations": 1,
+   "results": [
+    {
+     "migrationName": "20231030T2041_initial",
+     "direction": "Up",
+     "status": "Success"
+    }
+   ],
+   "writes": [
+    {
+     "sql": "create table if not exists \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table if not exists \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration_lock\" (\"id\", \"is_locked\") values (?, ?)",
+     "parameters": [
+      "migration_lock",
+      0
+     ]
+    },
+    {
+     "sql": "create table \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_start_time_index\" on \"game\" (\"start_time\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"player_user_id_index\" on \"player\" (\"user_id\")",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20231030T2041_initial",
+      "<now>"
+     ]
+    }
+   ],
+   "master": [
+    {
+     "type": "table",
+     "name": "kysely_migration",
+     "tbl_name": "kysely_migration",
+     "sql": "CREATE TABLE \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_1",
+     "tbl_name": "kysely_migration",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "kysely_migration_lock",
+     "tbl_name": "kysely_migration_lock",
+     "sql": "CREATE TABLE \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_lock_1",
+     "tbl_name": "kysely_migration_lock",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "file",
+     "tbl_name": "file",
+     "sql": "CREATE TABLE \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_file_1",
+     "tbl_name": "file",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "game",
+     "tbl_name": "game",
+     "sql": "CREATE TABLE \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_game_1",
+     "tbl_name": "game",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "player",
+     "tbl_name": "player",
+     "sql": "CREATE TABLE \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_player_1",
+     "tbl_name": "player",
+     "sql": null
+    },
+    {
+     "type": "index",
+     "name": "game_session_id_game_number_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")"
+    },
+    {
+     "type": "index",
+     "name": "game_start_time_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_start_time_index\" on \"game\" (\"start_time\")"
+    },
+    {
+     "type": "index",
+     "name": "player_user_id_index",
+     "tbl_name": "player",
+     "sql": "CREATE INDEX \"player_user_id_index\" on \"player\" (\"user_id\")"
+    }
+   ],
+   "migrationRows": [
+    "20231030T2041_initial"
+   ],
+   "lockRows": [
+    {
+     "id": "migration_lock",
+     "is_locked": 0
+    }
+   ],
+   "userVersion": 2,
+   "journalMode": "wal",
+   "pageSize": 4096,
+   "size": 57344
+  },
+  {
+   "migrations": 2,
+   "results": [
+    {
+     "migrationName": "20231030T2041_initial",
+     "direction": "Up",
+     "status": "Success"
+    },
+    {
+     "migrationName": "20261020T1800_highlight_cache",
+     "direction": "Up",
+     "status": "Success"
+    }
+   ],
+   "writes": [
+    {
+     "sql": "create table if not exists \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table if not exists \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration_lock\" (\"id\", \"is_locked\") values (?, ?)",
+     "parameters": [
+      "migration_lock",
+      0
+     ]
+    },
+    {
+     "sql": "create table \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_start_time_index\" on \"game\" (\"start_time\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"player_user_id_index\" on \"player\" (\"user_id\")",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20231030T2041_initial",
+      "<now>"
+     ]
+    },
+    {
+     "sql": "create table \"highlight_cache\" (\"path\" text primary key, \"size_bytes\" integer not null, \"mtime_ms\" integer not null, \"detector_version\" integer not null, \"mode\" text not null, \"result\" text not null)",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20261020T1800_highlight_cache",
+      "<now>"
+     ]
+    }
+   ],
+   "master": [
+    {
+     "type": "table",
+     "name": "kysely_migration",
+     "tbl_name": "kysely_migration",
+     "sql": "CREATE TABLE \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_1",
+     "tbl_name": "kysely_migration",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "kysely_migration_lock",
+     "tbl_name": "kysely_migration_lock",
+     "sql": "CREATE TABLE \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_lock_1",
+     "tbl_name": "kysely_migration_lock",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "file",
+     "tbl_name": "file",
+     "sql": "CREATE TABLE \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_file_1",
+     "tbl_name": "file",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "game",
+     "tbl_name": "game",
+     "sql": "CREATE TABLE \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_game_1",
+     "tbl_name": "game",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "player",
+     "tbl_name": "player",
+     "sql": "CREATE TABLE \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_player_1",
+     "tbl_name": "player",
+     "sql": null
+    },
+    {
+     "type": "index",
+     "name": "game_session_id_game_number_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")"
+    },
+    {
+     "type": "index",
+     "name": "game_start_time_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_start_time_index\" on \"game\" (\"start_time\")"
+    },
+    {
+     "type": "index",
+     "name": "player_user_id_index",
+     "tbl_name": "player",
+     "sql": "CREATE INDEX \"player_user_id_index\" on \"player\" (\"user_id\")"
+    },
+    {
+     "type": "table",
+     "name": "highlight_cache",
+     "tbl_name": "highlight_cache",
+     "sql": "CREATE TABLE \"highlight_cache\" (\"path\" text primary key, \"size_bytes\" integer not null, \"mtime_ms\" integer not null, \"detector_version\" integer not null, \"mode\" text not null, \"result\" text not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_highlight_cache_1",
+     "tbl_name": "highlight_cache",
+     "sql": null
+    }
+   ],
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache"
+   ],
+   "lockRows": [
+    {
+     "id": "migration_lock",
+     "is_locked": 0
+    }
+   ],
+   "userVersion": 2,
+   "journalMode": "wal",
+   "pageSize": 4096,
+   "size": 65536
+  },
+  {
+   "migrations": 3,
+   "results": [
+    {
+     "migrationName": "20231030T2041_initial",
+     "direction": "Up",
+     "status": "Success"
+    },
+    {
+     "migrationName": "20261020T1800_highlight_cache",
+     "direction": "Up",
+     "status": "Success"
+    },
+    {
+     "migrationName": "20261020T2100_game_pplus_release",
+     "direction": "Up",
+     "status": "Success"
+    }
+   ],
+   "writes": [
+    {
+     "sql": "create table if not exists \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table if not exists \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration_lock\" (\"id\", \"is_locked\") values (?, ?)",
+     "parameters": [
+      "migration_lock",
+      0
+     ]
+    },
+    {
+     "sql": "create table \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_start_time_index\" on \"game\" (\"start_time\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"player_user_id_index\" on \"player\" (\"user_id\")",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20231030T2041_initial",
+      "<now>"
+     ]
+    },
+    {
+     "sql": "create table \"highlight_cache\" (\"path\" text primary key, \"size_bytes\" integer not null, \"mtime_ms\" integer not null, \"detector_version\" integer not null, \"mode\" text not null, \"result\" text not null)",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20261020T1800_highlight_cache",
+      "<now>"
+     ]
+    },
+    {
+     "sql": "alter table \"game\" add column \"pplus_release\" text",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20261020T2100_game_pplus_release",
+      "<now>"
+     ]
+    }
+   ],
+   "master": [
+    {
+     "type": "table",
+     "name": "kysely_migration",
+     "tbl_name": "kysely_migration",
+     "sql": "CREATE TABLE \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_1",
+     "tbl_name": "kysely_migration",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "kysely_migration_lock",
+     "tbl_name": "kysely_migration_lock",
+     "sql": "CREATE TABLE \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_lock_1",
+     "tbl_name": "kysely_migration_lock",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "file",
+     "tbl_name": "file",
+     "sql": "CREATE TABLE \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_file_1",
+     "tbl_name": "file",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "game",
+     "tbl_name": "game",
+     "sql": "CREATE TABLE \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null, \"pplus_release\" text)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_game_1",
+     "tbl_name": "game",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "player",
+     "tbl_name": "player",
+     "sql": "CREATE TABLE \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_player_1",
+     "tbl_name": "player",
+     "sql": null
+    },
+    {
+     "type": "index",
+     "name": "game_session_id_game_number_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")"
+    },
+    {
+     "type": "index",
+     "name": "game_start_time_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_start_time_index\" on \"game\" (\"start_time\")"
+    },
+    {
+     "type": "index",
+     "name": "player_user_id_index",
+     "tbl_name": "player",
+     "sql": "CREATE INDEX \"player_user_id_index\" on \"player\" (\"user_id\")"
+    },
+    {
+     "type": "table",
+     "name": "highlight_cache",
+     "tbl_name": "highlight_cache",
+     "sql": "CREATE TABLE \"highlight_cache\" (\"path\" text primary key, \"size_bytes\" integer not null, \"mtime_ms\" integer not null, \"detector_version\" integer not null, \"mode\" text not null, \"result\" text not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_highlight_cache_1",
+     "tbl_name": "highlight_cache",
+     "sql": null
+    }
+   ],
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release"
+   ],
+   "lockRows": [
+    {
+     "id": "migration_lock",
+     "is_locked": 0
+    }
+   ],
+   "userVersion": 2,
+   "journalMode": "wal",
+   "pageSize": 4096,
+   "size": 65536
+  },
+  {
+   "migrations": 4,
+   "results": [
+    {
+     "migrationName": "20231030T2041_initial",
+     "direction": "Up",
+     "status": "Success"
+    },
+    {
+     "migrationName": "20261020T1800_highlight_cache",
+     "direction": "Up",
+     "status": "Success"
+    },
+    {
+     "migrationName": "20261020T2100_game_pplus_release",
+     "direction": "Up",
+     "status": "Success"
+    },
+    {
+     "migrationName": "20261207T0400_game_build",
+     "direction": "Up",
+     "status": "Success"
+    }
+   ],
+   "writes": [
+    {
+     "sql": "create table if not exists \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table if not exists \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration_lock\" (\"id\", \"is_locked\") values (?, ?)",
+     "parameters": [
+      "migration_lock",
+      0
+     ]
+    },
+    {
+     "sql": "create table \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null)",
+     "parameters": []
+    },
+    {
+     "sql": "create table \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"game_start_time_index\" on \"game\" (\"start_time\")",
+     "parameters": []
+    },
+    {
+     "sql": "create index \"player_user_id_index\" on \"player\" (\"user_id\")",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20231030T2041_initial",
+      "<now>"
+     ]
+    },
+    {
+     "sql": "create table \"highlight_cache\" (\"path\" text primary key, \"size_bytes\" integer not null, \"mtime_ms\" integer not null, \"detector_version\" integer not null, \"mode\" text not null, \"result\" text not null)",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20261020T1800_highlight_cache",
+      "<now>"
+     ]
+    },
+    {
+     "sql": "alter table \"game\" add column \"pplus_release\" text",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20261020T2100_game_pplus_release",
+      "<now>"
+     ]
+    },
+    {
+     "sql": "alter table \"game\" add column \"game_build\" text",
+     "parameters": []
+    },
+    {
+     "sql": "insert into \"kysely_migration\" (\"name\", \"timestamp\") values (?, ?)",
+     "parameters": [
+      "20261207T0400_game_build",
+      "<now>"
+     ]
+    }
+   ],
+   "master": [
+    {
+     "type": "table",
+     "name": "kysely_migration",
+     "tbl_name": "kysely_migration",
+     "sql": "CREATE TABLE \"kysely_migration\" (\"name\" varchar(255) not null primary key, \"timestamp\" varchar(255) not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_1",
+     "tbl_name": "kysely_migration",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "kysely_migration_lock",
+     "tbl_name": "kysely_migration_lock",
+     "sql": "CREATE TABLE \"kysely_migration_lock\" (\"id\" varchar(255) not null primary key, \"is_locked\" integer default 0 not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_kysely_migration_lock_1",
+     "tbl_name": "kysely_migration_lock",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "file",
+     "tbl_name": "file",
+     "sql": "CREATE TABLE \"file\" (\"_id\" integer primary key, \"folder\" text not null, \"name\" text not null, \"size_bytes\" integer default 0 not null, \"birth_time\" text, constraint \"unique_folder_name_constraint\" unique (\"folder\", \"name\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_file_1",
+     "tbl_name": "file",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "game",
+     "tbl_name": "game",
+     "sql": "CREATE TABLE \"game\" (\"_id\" integer primary key, \"file_id\" integer not null unique references \"file\" (\"_id\") on delete cascade, \"is_ranked\" integer default 0 not null, \"is_teams\" integer default 0 not null, \"stage\" integer, \"start_time\" text, \"platform\" text, \"console_nickname\" text, \"mode\" integer, \"last_frame\" integer, \"timer_type\" integer, \"starting_timer_secs\" integer, \"session_id\" text, \"game_number\" integer default 1 not null, \"tiebreak_number\" integer default 0 not null, \"pplus_release\" text, \"game_build\" text)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_game_1",
+     "tbl_name": "game",
+     "sql": null
+    },
+    {
+     "type": "table",
+     "name": "player",
+     "tbl_name": "player",
+     "sql": "CREATE TABLE \"player\" (\"_id\" integer primary key, \"game_id\" integer not null references \"game\" (\"_id\") on delete cascade, \"port\" integer not null, \"type\" integer, \"character_id\" integer, \"character_color\" integer, \"team_id\" integer, \"is_winner\" integer, \"start_stocks\" integer, \"connect_code\" text, \"display_name\" text, \"tag\" text, \"user_id\" text, constraint \"unique_game_id_port_constraint\" unique (\"game_id\", \"port\"))"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_player_1",
+     "tbl_name": "player",
+     "sql": null
+    },
+    {
+     "type": "index",
+     "name": "game_session_id_game_number_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_session_id_game_number_index\" on \"game\" (\"session_id\", \"game_number\")"
+    },
+    {
+     "type": "index",
+     "name": "game_start_time_index",
+     "tbl_name": "game",
+     "sql": "CREATE INDEX \"game_start_time_index\" on \"game\" (\"start_time\")"
+    },
+    {
+     "type": "index",
+     "name": "player_user_id_index",
+     "tbl_name": "player",
+     "sql": "CREATE INDEX \"player_user_id_index\" on \"player\" (\"user_id\")"
+    },
+    {
+     "type": "table",
+     "name": "highlight_cache",
+     "tbl_name": "highlight_cache",
+     "sql": "CREATE TABLE \"highlight_cache\" (\"path\" text primary key, \"size_bytes\" integer not null, \"mtime_ms\" integer not null, \"detector_version\" integer not null, \"mode\" text not null, \"result\" text not null)"
+    },
+    {
+     "type": "index",
+     "name": "sqlite_autoindex_highlight_cache_1",
+     "tbl_name": "highlight_cache",
+     "sql": null
+    }
+   ],
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "lockRows": [
+    {
+     "id": "migration_lock",
+     "is_locked": 0
+    }
+   ],
+   "userVersion": 2,
+   "journalMode": "wal",
+   "pageSize": 4096,
+   "size": 65536
+  }
+ ],
+ "createDatabase": [
+  {
+   "name": "new",
+   "before": [],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 0. Latest version is 2.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20231030T2041_initial\" was executed successfully",
+    "info: Migration \"20261020T1800_highlight_cache\" was executed successfully",
+    "info: Migration \"20261020T2100_game_pplus_release\" was executed successfully",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal",
+    "replays.sqlite.bak"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 0,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ],
+    [
+     "replays.sqlite.bak",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "current",
+   "before": [
+    [
+     "replays.sqlite",
+     65536
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 1,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ]
+   ]
+  },
+  {
+   "name": "old_user_version",
+   "before": [
+    [
+     "replays.sqlite",
+     65536
+    ],
+    [
+     "replays.sqlite.bak",
+     15
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 1. Latest version is 2.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20231030T2041_initial\" was executed successfully",
+    "info: Migration \"20261020T1800_highlight_cache\" was executed successfully",
+    "info: Migration \"20261020T2100_game_pplus_release\" was executed successfully",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal",
+    "replays.sqlite.bak"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 0,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ],
+    [
+     "replays.sqlite.bak",
+     65536
+    ]
+   ]
+  },
+  {
+   "name": "newer_user_version",
+   "before": [
+    [
+     "replays.sqlite",
+     65536
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 3. Latest version is 2.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20231030T2041_initial\" was executed successfully",
+    "info: Migration \"20261020T1800_highlight_cache\" was executed successfully",
+    "info: Migration \"20261020T2100_game_pplus_release\" was executed successfully",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal",
+    "replays.sqlite.bak"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 0,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ],
+    [
+     "replays.sqlite.bak",
+     65536
+    ]
+   ]
+  },
+  {
+   "name": "not_a_database",
+   "before": [
+    [
+     "replays.sqlite",
+     104
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "warn: Failed to read database version from <dir>\\replays.sqlite. Database may be corrupted: SqliteError: file is not a database",
+    "warn: Database is corrupted or unreadable. Recreating database.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "warn: Failed to backup database: Error: EBUSY: resource busy or locked, rename '<dir>\\replays.sqlite' -> '<dir>\\replays.sqlite.bak'. Attempting to delete and recreate without backup.",
+    "error: Failed to delete corrupted database: Error: EBUSY: resource busy or locked, unlink '<dir>\\replays.sqlite'",
+    "warn: Error creating database: Error: Unable to recreate database. Please manually delete: <dir>\\replays.sqlite. Force retrying...",
+    "info: Using database at: <dir>\\replays.sqlite",
+    "warn: Failed to read database version from <dir>\\replays.sqlite. Database may be corrupted: SqliteError: file is not a database",
+    "warn: Database is corrupted or unreadable. Recreating database.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "warn: Failed to backup database: Error: EBUSY: resource busy or locked, rename '<dir>\\replays.sqlite' -> '<dir>\\replays.sqlite.bak'. Attempting to delete and recreate without backup.",
+    "error: Failed to delete corrupted database: Error: EBUSY: resource busy or locked, unlink '<dir>\\replays.sqlite'"
+   ],
+   "error": "Error: Unable to recreate database. Please manually delete: <dir>\\replays.sqlite",
+   "open": [
+    "replays.sqlite"
+   ]
+  },
+  {
+   "name": "empty_file",
+   "before": [
+    [
+     "replays.sqlite",
+     0
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 0. Latest version is 2.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20231030T2041_initial\" was executed successfully",
+    "info: Migration \"20261020T1800_highlight_cache\" was executed successfully",
+    "info: Migration \"20261020T2100_game_pplus_release\" was executed successfully",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal",
+    "replays.sqlite.bak"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 0,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ],
+    [
+     "replays.sqlite.bak",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "partial_m1",
+   "before": [
+    [
+     "replays.sqlite",
+     57344
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20261020T1800_highlight_cache\" was executed successfully",
+    "info: Migration \"20261020T2100_game_pplus_release\" was executed successfully",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 1,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ]
+   ]
+  },
+  {
+   "name": "partial_m2",
+   "before": [
+    [
+     "replays.sqlite",
+     65536
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20261020T2100_game_pplus_release\" was executed successfully",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 1,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ]
+   ]
+  },
+  {
+   "name": "partial_m3",
+   "before": [
+    [
+     "replays.sqlite",
+     65536
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal"
+   ],
+   "pragmas": {
+    "journal_mode": "wal",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 4096,
+    "foreign_keys": 1,
+    "user_version": 2,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 1,
+   "closed": [
+    [
+     "replays.sqlite",
+     "some"
+    ]
+   ]
+  },
+  {
+   "name": "memory",
+   "before": [],
+   "log": [
+    "info: Database path not provided. Using in-memory SQLite database",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "info: Migration \"20231030T2041_initial\" was executed successfully",
+    "info: Migration \"20261020T1800_highlight_cache\" was executed successfully",
+    "info: Migration \"20261020T2100_game_pplus_release\" was executed successfully",
+    "info: Migration \"20261207T0400_game_build\" was executed successfully",
+    "info: Successfully ran migrations"
+   ],
+   "open": [],
+   "pragmas": {
+    "journal_mode": "memory",
+    "synchronous": 1,
+    "cache_size": -32000,
+    "temp_store": 2,
+    "page_size": 8192,
+    "foreign_keys": 1,
+    "user_version": 0,
+    "auto_vacuum": 0,
+    "encoding": "UTF-8",
+    "busy_timeout": 5000,
+    "wal_autocheckpoint": 1000
+   },
+   "master": "latest",
+   "migrationRows": [
+    "20231030T2041_initial",
+    "20261020T1800_highlight_cache",
+    "20261020T2100_game_pplus_release",
+    "20261207T0400_game_build"
+   ],
+   "fileRows": 0,
+   "closed": []
+  },
+  {
+   "name": "missing_directory",
+   "before": null,
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "warn: Failed to read database version from <dir>\\replays.sqlite. Database may be corrupted: TypeError: Cannot open database because the directory does not exist",
+    "warn: Database is corrupted or unreadable. Recreating database.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "warn: Failed to backup database: Error: ENOENT: no such file or directory, rename '<dir>\\replays.sqlite' -> '<dir>\\replays.sqlite.bak'. Attempting to delete and recreate without backup.",
+    "error: Failed to create new database: TypeError: Cannot open database because the directory does not exist",
+    "warn: Error creating database: Error: Unable to create new database at: <dir>\\replays.sqlite. Force retrying...",
+    "info: Using database at: <dir>\\replays.sqlite",
+    "warn: Failed to read database version from <dir>\\replays.sqlite. Database may be corrupted: TypeError: Cannot open database because the directory does not exist",
+    "warn: Database is corrupted or unreadable. Recreating database.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "warn: Failed to backup database: Error: ENOENT: no such file or directory, rename '<dir>\\replays.sqlite' -> '<dir>\\replays.sqlite.bak'. Attempting to delete and recreate without backup.",
+    "error: Failed to create new database: TypeError: Cannot open database because the directory does not exist"
+   ],
+   "error": "Error: Unable to create new database at: <dir>\\replays.sqlite",
+   "open": null
+  },
+  {
+   "name": "future_migration",
+   "before": [
+    [
+     "replays.sqlite",
+     65536
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "warn: Error creating database: Error: Error migrating database: Error: corrupted migrations: previously executed migration 20990101T0000_future is missing. Force retrying...",
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "warn: Failed to backup database: Error: EBUSY: resource busy or locked, rename '<dir>\\replays.sqlite' -> '<dir>\\replays.sqlite.bak'. Attempting to delete and recreate without backup.",
+    "error: Failed to delete corrupted database: Error: EBUSY: resource busy or locked, unlink '<dir>\\replays.sqlite'"
+   ],
+   "error": "Error: Unable to recreate database. Please manually delete: <dir>\\replays.sqlite",
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal"
+   ]
+  },
+  {
+   "name": "migrations_out_of_order",
+   "before": [
+    [
+     "replays.sqlite",
+     65536
+    ]
+   ],
+   "log": [
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Applying SQLite PRAGMA settings for performance optimization",
+    "info: Enabled WAL journal mode",
+    "info: Set synchronous mode to NORMAL",
+    "info: Set cache size to 32MB",
+    "info: Set temp store to memory",
+    "info: Set page size to 8KB",
+    "info: Successfully applied all PRAGMA settings",
+    "info: Running migrations in <migrations>",
+    "warn: Error creating database: Error: Error migrating database: Error: corrupted migrations: expected previously executed migration 20261020T1800_highlight_cache to be at index 0 but 20231030T2041_initial was found in its place. New migrations must always have a name that comes alphabetically after the last executed migration.. Force retrying...",
+    "info: Using database at: <dir>\\replays.sqlite",
+    "info: Current database user version is 2. Latest version is 2.",
+    "info: Backing up database to: <dir>\\replays.sqlite.bak",
+    "warn: Failed to backup database: Error: EBUSY: resource busy or locked, rename '<dir>\\replays.sqlite' -> '<dir>\\replays.sqlite.bak'. Attempting to delete and recreate without backup.",
+    "error: Failed to delete corrupted database: Error: EBUSY: resource busy or locked, unlink '<dir>\\replays.sqlite'"
+   ],
+   "error": "Error: Unable to recreate database. Please manually delete: <dir>\\replays.sqlite",
+   "open": [
+    "replays.sqlite",
+    "replays.sqlite-shm",
+    "replays.sqlite-wal"
+   ]
+  }
+ ]
+}

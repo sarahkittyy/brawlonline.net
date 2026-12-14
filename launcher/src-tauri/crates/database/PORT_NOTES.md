@@ -1,0 +1,176 @@
+# ppo-database: port notes
+
+The port of `launcher/src/database/`: the replay database (`replays.sqlite`), which the Electron
+launcher reads and writes with better-sqlite3 11.10.0 through kysely and kysely-sqlite-worker. Here
+it is `rusqlite` 0.36.0 with its bundled SQLite, which is the same SQLite as better-sqlite3's
+(3.49.2; a test checks it against the golden file).
+
+## What is ported
+
+| TypeScript (`src/database/`) | Rust (`src/`) | Checked by |
+| --- | --- | --- |
+| `schema.ts` | `schema.rs` | golden queries (every column of every row, with its SQLite type) |
+| `create_database.ts` | `create_database.rs`, `database.rs` | golden schema: 13 scenarios |
+| `migrate_to_latest.ts` and kysely's `Migrator` | `migrate_to_latest.rs` | golden schema: 4 levels, 2 of the scenarios |
+| `migrations/*.ts` (4) | `migrations/*.rs` | golden schema: statements, `sqlite_master` and file bytes per level |
+| `utils.ts` | `utils.rs` | unit test |
+| `repositories/file_repository.ts` | `repositories/file_repository.rs` | golden queries |
+| `repositories/game_repository.ts` | `repositories/game_repository.rs` | golden queries |
+| `repositories/player_repository.ts` | `repositories/player_repository.rs` | golden queries |
+| `filters/types.ts` | `filters/types.rs` | golden queries (filters are read from the JSON the TypeScript took) |
+| `filters/apply.ts` | `filters/apply.rs` | golden queries |
+| kysely's query compiler, as far as the above use it | `kysely.rs` | golden queries (SQL text and parameters of every call) |
+| better-sqlite3's binding and reading of values | `sqlite.rs` | golden queries, unit tests |
+| what `${err}` gives for an error | `error.rs` | golden queries and schema (error texts), unit test |
+
+Not ported: the `Updateable` types of `schema.ts` (nothing uses them).
+
+## Tests
+
+See "Test cases of the TypeScript" at the end for the count per test file.
+
+Golden files, all made by the TypeScript (`tests/golden/*.golden.ts`, see "Golden files" below):
+
+- `schema.json` (`schema.golden.ts`): the SQLite version and compile options; for each of the 4
+  migrations the statements kysely ran, `sqlite_master`, the rows of kysely's two tables, the
+  pragmas and the file size; and 13 `createDatabase` scenarios (new, current, old_user_version,
+  newer_user_version, not_a_database, empty_file, partial_m1..3, memory, missing_directory,
+  future_migration, migrations_out_of_order), each with the files before, while open and when
+  closed, the log lines, the pragmas of the connection, the schema and the rows kept, or the error.
+- `empty_m1..4.sqlite.gz`: the database the TypeScript made with the first N migrations. The Rust
+  test makes the same file and compares the bytes (all 65536 of each are equal, but for the times
+  the migrations ran), and starts the scenarios from these files.
+- `queries.win32.json.gz`, `queries.posix.json.gz` (`queries.golden.ts`, with `path.sep` as on
+  Windows and as elsewhere): 209 inserts, 160 calls of every repository function (with the SQL text
+  and parameters kysely compiled, and the rows or the error text), 279 searches (136 chosen filter
+  lists, 140 random ones from a seed, continuation values; each with the SQL, the parameters, the
+  ids in order, the full rows, `countGames` and `getAllFilePaths`), 16 walks through the pages, and
+  the tables after the deletes, each value with its SQLite type.
+- `filled.sqlite.gz`: the database of `queries.win32`, made through the real `createDatabase`, plus
+  two `highlight_cache` rows.
+
+## How callers use it
+
+`create_database(path, migrations_folder).await` gives a `Database`: a handle to a thread
+("replay-database") that owns the one connection, as kysely-sqlite-worker's worker did. Nothing of
+SQLite runs on the async runtime's threads.
+
+```rust
+let db = ppo_database::create_database(Some(&path), &migrations_folder).await?;
+// One call:
+let files = db.call(|db| FileRepository::find_all_files_in_folder(db, "C:\\replays")).await?;
+// db.transaction().execute(async (trx) => { ... }):
+db.transaction(|trx| {
+    let file = FileRepository::insert_file(trx, &new_file)?;
+    GameRepository::insert_game(trx, &NewGame { file_id: file._id, ..game })?;
+    Ok(())
+}).await?;
+db.destroy().await;
+```
+
+- The repository functions have the TypeScript's names in snake_case and its parameters, are
+  synchronous, and take `&Connection` first (the TypeScript's `db: Kysely<Database>` or `trx`).
+  They are called inside `call` or `transaction`; the closure is the unit that the worker's mutex
+  made of each query.
+- Numbers that came from JavaScript and that SQLite sees (limits, ids in continuation values,
+  filter values) are `f64` where the TypeScript's own type was `number` and the value reaches a
+  statement: better-sqlite3 binds a number as an integer only when it is a 32-bit one, and as a
+  real otherwise, and that shows (a `limit` of 2.5 is "SqliteError: datatype mismatch").
+- `call_blocking`, `transaction_blocking`, `destroy_blocking` and `create_database_blocking` are
+  the same for code that is not async (the tests, mostly). Not to be called on a runtime thread.
+- Errors are `DatabaseError`; `to_string()` is what `${err}` gave in the original's log lines.
+  An error that came through the worker reads "[object Object]" there (see below) and keeps
+  SQLite's code in `code()` and its text in `sqlite_message()`.
+- For SQL of their own (the replays package has some: `highlight_cache`, the folder rebase),
+  `sqlite::{Statement, Param, all, run, all_objects}` run a statement as the worker did, and
+  `kysely::{Expr, SelectQueryBuilder}` write conditions as kysely wrote them.
+- `migrations_folder` is only named in a log line ("Running migrations in ..."): the migrations
+  are compiled in. The original takes it from `app.getAppPath()` (dev) or `process.resourcesPath`.
+
+Two things about the connection that are easy to lose (`database.rs`, `open_connection`):
+
+- `SQLITE_DBCONFIG_ENABLE_QPSG` is on. better-sqlite3 plans a statement from its text alone;
+  SQLite by default plans it again once the values are bound, and rusqlite lets it. With a bound
+  `LIMIT` the plan of `searchPlayers` then differs, and with it the order of rows that tie.
+- Statements are prepared for each run, not cached, as the worker did.
+
+## Golden files: how they are made
+
+From `launcher/`:
+
+```
+node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/schema.golden.ts
+node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/queries.golden.ts
+```
+
+`support.ts` finds better-sqlite3 and kysely from `src/database` (a script outside `src/` cannot
+resolve them), stands in for `electron` and `electron-log`, and keeps the log lines. Scratch files
+go to `E:\brawl-online-testing\tauri-launcher\database` (or `PPO_DATABASE_SCRATCH`).
+
+## What is left
+
+See the end of this file.
+
+## Known differences
+
+- kysely sorts migrations by `localeCompare`; here by bytes. The same for the four names there
+  are and for any name of the `<date>T<time>_<word>` form.
+- `Date.parse` of a migration's time: only the form `toISOString` writes is read.
+- With `DEBUG_REPLAY_DATABASE=1` the original prints `Params:` with `console.debug`'s formatting
+  of an array; here it is JSON.
+- The `down` of each migration runs the SQL kysely would compile, but no golden file has it
+  (nothing in the launcher runs a migration down).
+- A text column that holds something other than text or NULL is an error here; better-sqlite3
+  would give the number or the buffer. No statement of the launcher writes such a value.
+- Deleting the old database when it is a folder: the error text is not Node's.
+
+## Needs from others
+
+- `ppo_common::chunk` (`@common/chunk`): private copy in `player_repository.rs`.
+- Node's text for a file system error ("EBUSY: resource busy or locked, rename 'a' -> 'b'"):
+  private in `create_database.rs` (`NodeFsError`, `node_code`); ppo-common has `node_error.rs` now.
+- `gameFilterOf` (`@common/game_stages`): the replays package builds the game filter with it; this
+  crate only takes the filter.
+- The app: `create_database` needs the migrations folder for its log line (`app.getAppPath()` +
+  `src/database/migrations` in dev, `process.resourcesPath` + `migrations` when packaged), and
+  `ppo_core::AppInfo` has no app path.
+
+## Looks wrong in the original
+
+1. `GameRepository.findGameByFileId` always throws "SqliteError: ambiguous column name: _id"
+   (`where("_id", ...)` over the join of `file` and `game`). Nothing calls it. Ported as it is.
+2. On Windows a file that is not a database is never recovered. `getDatabaseUserVersion` throws
+   before its `close()`, the file stays open, the rename to `.bak` and the delete both fail with
+   EBUSY, and `createDatabase` rejects with "Unable to recreate database. Please manually delete:
+   <path>". Elsewhere the rename works and a new database is made.
+3. When the migrations fail (a migration the launcher does not know, or out of order), the first
+   Kysely instance is not destroyed, so on Windows the retry with a new file fails the same way.
+4. An error from the worker is logged as "[object Object]": only its `code` crosses, in a plain
+   object. So "Error initializing database: [object Object]" is all the log has.
+5. `PRAGMA page_size = 8192` does nothing for a file: it comes after `journal_mode = WAL`. Pages
+   are 4096 bytes. (An in-memory database does get 8192.)
+6. The "Failed to execute migration" log line cannot happen: kysely gives the error and no results
+   when the state of the migrations is wrong, and a migration that throws rolls all back.
+7. A database from a newer launcher that has one more migration is taken for a broken one: backed
+   up and made new (on Windows: see 3).
+8. A new profile is left with a 0-byte `replays.sqlite.bak`: reading the version of a file that is
+   not there creates it empty, its version 0 is not 2, so it is "backed up".
+9. `searchGames` with a `limit` that is not whole fails with "SqliteError: datatype mismatch".
+10. kysely warns "orderBy(array) is deprecated" for `searchGames` on every call (to the console).
+
+## Test cases of the TypeScript
+
+| Test file | Cases ported / total |
+| --- | --- |
+| `tests/database.test.ts` | 0 / 5 |
+| `tests/unique_constraint.test.ts` | 0 / 2 |
+| `tests/player_repository_search.test.ts` | 0 / 3 |
+| `tests/game_repository_filters.test.ts` | 0 / 45 |
+| `filters/apply.test.ts` | 0 / 17 |
+| `filters/game_filter.test.ts` | 0 / 7 |
+
+## Left to do
+
+- The test cases above, under their names.
+- A database made by this crate, checked by the TypeScript (`tests/golden/check_rust_db.ts`).
+- `filled.sqlite.gz` opened and read by the Rust side.

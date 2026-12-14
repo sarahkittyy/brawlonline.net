@@ -1,0 +1,22 @@
+[package]
+name = "ppo-database"
+description = "The replay database (replays.sqlite): its schema and migrations, the file, game and player repositories, and the replay filters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+# 0.36 bundles SQLite 3.49.2, the version better-sqlite3 11.10.0 (the Electron launcher's) has: the
+# same query planner, so the same row order where a query has no ORDER BY.
+rusqlite = { version = "=0.36.0", features = ["bundled"] }
+indexmap = "2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+flate2 = "1"
