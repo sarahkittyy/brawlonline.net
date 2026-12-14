@@ -362,6 +362,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   request, not the caller's object; the warnings for a failed texture look cannot appear;
   without the app's picture host (`DolphinHost::search_game_art_host`) no search picture is
   kept.
+- `ppo-dolphin` part C: its endpoints refuse a `dolphinType` that is neither netplay nor
+  playback (the original treats it as playback) and an overlay without `toasts`; a mod build
+  that does not parse as `ModBuild` fails with a TypeError; the snapshot maker's process is
+  started with CREATE_NO_WINDOW only and its NAND copy follows links; the play-key parse error
+  is logged with serde's text, not V8's; a render with no first name is named "".
 - The app: the first start on an Electron profile writes one log line of its own ("Moving N
   localStorage entries from the Electron launcher's profile"), a lone surrogate in a stored key
   or value arrives as U+FFFD, and what the Electron launcher stores after that start is not
@@ -497,10 +502,13 @@ golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse an
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | ported (Windows; the whole set-up with a real release zip is proved by the manager's golden run, not the endpoints'; `brawlback.e2e.test.ts`, which needs Brawlback's real release and two Dolphins, is not ported) |
 | 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | ported (Windows; not proved by a golden run: three move refusals that need something else running, a replays move that fails half-way, `importConfig`, `installDolphin` with Project+ or a disc image, EmissaryRecomp's closing branches) |
 | 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | ported (Windows). Proved by golden steps: an Other Games game offline, Project Punch without a disc, mods of Project+ refused, the search list, Remove on Project+, the refusals. NOT yet proved by a golden run, because they need Project+'s files in place: Play, a replay with a disc set, the render Dolphin, EmissaryRecomp's launch and close paths, `_repairBundledDolphin` (planned with 19c, with a made-up installed Project+) |
-| 19c | dolphin core C | the card migration, snapshot makers, `setup.ts` + `ipc.ts`, the traits other crates wait for, the launch paths' golden steps | `ppo-dolphin` | doing |
+| 19c | dolphin core C | the card migration, the snapshot makers' methods, `setup.ts` + `ipc.ts`, the traits other crates wait for | `ppo-dolphin` | ported (Windows; the endpoints golden runs the real setup.ts through 50 payloads but leaves out the channels that would download Project+; the snapshot makers running a game are not proved) |
+| 19d | dolphin core D | golden steps for the launch paths with a made-up installed Project+ (Play, replays, renders, plus-family builds, EmissaryRecomp, repair, crash exits), the endpoints left out, and four needs in other crates (`mkdir_p` as Node, `states()` Send, Project Punch's release version as a `Result`, the exit code's width and `DolphinError`'s name) | `ppo-dolphin` | doing |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | done (Windows; the table and what each crate registers at the switch-over are in `app/PORT_NOTES.md` section 7) |
-| 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
+| 22a | switch-over: host services | what the crates' setups need in place of Electron (shell, safeStorage, dialogs, the hand-over window, message boxes, pictures, system values) | `app` (`src/host/`) | done (Windows; compared window by window with Electron 34; not run against Electron: `openExternal`, a save-dialog pick, `showItemInFolder`, the toast; differs: a search picture's PNG bytes, GPU info in system.txt) |
+| 22b | switch-over: wiring | every crate's `setup` called from the app in `install_modules.ts`' order, `PPO_BACKEND=rust` with no sidecar, probes and screenshots per module against the Electron launcher | `app` | doing |
+| 22c | switch-over: the end | games started for real on staging in both launchers, the default backend changed, the sidecar deleted | `app` | todo (after 22b, 19d, 27) |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | done (Windows: the page's localStorage is read from the Electron profile's LevelDB at the first start, and an old file:// profile's as `app_scheme.ts` does; sessions are read by `ppo-accounts`; KWallet, macOS Keychain and Secret Service unverified) |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |
