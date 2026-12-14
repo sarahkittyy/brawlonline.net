@@ -23,6 +23,7 @@ import zlib from "zlib";
 
 import { knownOf, makeList } from "../../../../../src/dolphin/games/card_files_testing";
 import { Games, GamesCancelled, GamesError } from "../../../../../src/dolphin/games/games";
+import { encode } from "../../../../../src/tauri/codec";
 import type { TreeSpec } from "./_blobs";
 import { makeBlobs, makeIndex, pat } from "./_blobs";
 
@@ -390,7 +391,9 @@ async function main() {
     fetch: fetchStandIn as typeof fetch,
     freeBytes: async () => free,
     log: (line) => logged.push(line),
-    onChange: (state) => events.push(JSON.parse(JSON.stringify(state))),
+    // (The states and the answers reach the page: in the bridge's form, codec.ts encode, which keeps a key whose value
+    // is undefined as Electron's clone does; JSON.stringify drops it.)
+    onChange: (state) => events.push(JSON.parse(JSON.stringify(encode(state)))),
     onInstalled: (list, removed) => {
       told.push(JSON.parse(JSON.stringify({ games: list, ...(removed === undefined ? {} : { removed }) })));
     },
@@ -427,7 +430,7 @@ async function main() {
   const call = async (method: string, args: unknown[]) => {
     try {
       const answer = await (games as any)[method](...args);
-      return { answer: masked(answer) };
+      return { answer: masked(answer === undefined ? undefined : encode(answer)) };
     } catch (err) {
       return {
         error: mask(String(err)),
