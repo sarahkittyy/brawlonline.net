@@ -8,7 +8,7 @@
 (async () => {
   const e = window.electron;
   const g = window.__g22;
-  const norm = (v) => JSON.parse(JSON.stringify(v ?? null).replace(/games22c(\\\\|\/)[te]\b/g, "games22c/<profile>"));
+  const norm = (v) => JSON.parse(JSON.stringify(v ?? null).replace(/games22[a-z](\\\\|\/)[te]\b/g, "games22c/<profile>"));
   const step = async (name, f) => {
     try {
       g.calls[name] = { value: norm(await f()) };

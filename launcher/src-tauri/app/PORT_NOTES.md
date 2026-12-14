@@ -901,8 +901,11 @@ Not done (would start a game, Dolphin or a download): `configureDolphin`, `viewS
   port now does the same with Tauri: a second start builds a windowless app, sets `ready` in its
   `setup`, and ends on the next turn of the runtime (`main.rs`, `!lock_obtained`). What each second
   start logs before it ends is still a race of the setups' background tasks (see "Real games (22c)").
-- The launch gate's `LauncherUpdateRequiredError` reaches the Dolphin manager as an `InstallError`
-  with its message (`InstallError` has no free name). Manual clips that do not read as clips were
+- The launch gate's `LauncherUpdateRequiredError` reached the Dolphin manager as an `InstallError`
+  with its message only, so the page's rejection read `Error: ...`; fixed in 22c (`adapters.rs`
+  `launch_gate_error`: `InstallError::named(LauncherUpdateRequiredError::NAME, ...)`, with a test).
+  The Dolphin manager's message boxes take their window from `MessageBoxOptions::on_window`
+  (`host/dolphin_host.rs`), not from the title. Manual clips that do not read as clips were
   dropped when handed to the replays module; fixed in 22c (`adapters.rs` `manual_clips`,
   `manual_clips_to_save`: such entries are read leniently as the original's object spread does, and a
   save keeps every stored entry it did not change as it was).
@@ -938,7 +941,8 @@ hashes and the text of ini/json), and a screenshot of the game.
 | 11b. Second start with a replay path, with a `brawlonline://watch` link (packaged: Electron copy named `Brawl Online.exe` with `resources\app` a junction to `release\app`, against `PPO_PRETEND_PACKAGED=1`) | same in the first launcher: "Second instance detected", the replay plays (same events), the link reaches the page (`onBrawlLink`, the Spectate tab). The second process lived 2.6-3.4 s (Electron) and 0.5-1.3 s (Tauri); the lines it logs before it ends differ (below) |
 | 11c. Unpackaged second start | same: neither takes the single-instance lock unpackaged (main.ts:137), so both open a second launcher on the same profile |
 
-Not run:
+Not run (the room, the swapped accounts, Brawlback, spectating and a soak were run in the second
+half, below):
 - 6, a room (`mods.host`/`mods.join` or the page's rooms): the room is made in the game, which needs
   the pad driven through the room keypad; not done in the time. Swapping the accounts between the two
   launchers was also not done (each closed its game once instead).
@@ -991,8 +995,79 @@ the results are; the commands are what they ran):
   Unranked CSS the harness port picks (stick up 30 frames, A) and presses START
   (`HarnessClient.pad_script`, no window focus); both are matched within seconds.
 
-Next step: run the room flow, Brawlback against `fake_brawlback.mjs` and a verified
-`sendBugReport`; then make `rust` the default backend.
+### Second half (2026-12-14)
+
+The same set-up (Tauri `PPO_BACKEND=rust` on debug port 9361 and harness 9431, Electron on 9362 and
+9432, profiles under `E:\brawl-online-testing\tauri-launcher\games22e\`), both installing P+ v3.2.1
+from the kept zip first. Rooms are made through the page's own call, `joinRoomInGame(code)`
+(`prepareRoomLaunch` then `launchNetplayDolphin({bootGame: true})`; target `create` makes a room, a
+code joins it, `unranked` goes to the queue); the games are then driven with the harness port only.
+
+| Flow | Result |
+|---|---|
+| 1a. Room: Tauri (Red) hosts, Electron (Blue) joins; host leaves with B | same: calls and events (random mod build ids aside), command line (quote and harness port aside), working folder, environment additions (`=C:` only), the Online folder's files (`quick-chat.json`, `room-watch-overlay.json` identical, `user.json` same keys); the rooms list is the same in both pages, and after the host leaves the room passes to Blue in both; games closed by WM_CLOSE, CLOSED exitCode 0 in both |
+| 1b. Room: Electron (Blue) hosts, Tauri (Red) joins; both leave | same: command line, working folder, environment; the rooms list the same, the room gone from both after both leave; main.log differs by timing only (below) |
+| 1c. Unranked with the accounts swapped (Tauri as Blue, Electron as Red; both launchers quit by WM_CLOSE, signed in again, started again) | same: the play key written in both, matched, played to frame 2330 with 0 desyncs, Electron's game closed first; events, command line, working folder and environment the same |
+| 2. `spectate.list` during a match (probe `games22e_spectate_list.js`) | same answers: the running game listed (Blue against Red, unranked) in both; a refused list for an unknown account the same |
+| 3. Brawlback against `tools/staging/fake_brawlback.mjs` (probe `games22e_brawlback.js`): connect, `setUp`, rooms, disconnect | same: state sequence signedOut, signingIn, needsDolphin, download, needsCard, card verify, ready, connecting, online, off, signedOut in both; answers the same apart from the player (1 and 2); the rooms list empty in both (the stand-in has none); 1481 files identical, only `state.json`'s card `mtimeMs` differs; main.log the same apart from times; the stand-in logged the same messages for each player |
+| 7. Soak: Unranked with harness inputs, three games, the hand-off of `unranked` to the running game | same: the hand-off accepted in both (and "busy" in both while the game was in single-player); game 1 to frame 4509, game 2 to 2776, game 3 to 6101, 0 desyncs in each (0-2 rollbacks); the replay list has the same 3 file names in both (the files' start times differ by ms: each game writes its own); match history has the same two new matches; events the same |
+
+Screenshots (under `E:\brawl-online-testing\tauri-launcher\games22e\results\`): `1a-room\t-1.png`,
+`t-joined.png`, `e-joined-w0.png`, `t-after-b.png`, `e-after-host-left-w0.png`; `1b-room\e-host.png`,
+`t-joined.png`, `e-left.png`; `1c-swapped\t-match.png`, `e-match.png`; `7-soak\a-*.png`,
+`b-9432.png`, `c|d|e|f-*.png`. Probe outputs and both main.logs (`logs\main-tauri.log`,
+`logs\main-electron.log`) are beside them.
+
+Not run:
+- 4. Project Punch: its release feed is fixed to GitHub's `WispSSBM/ProjectPunch` releases (test
+  mode only offers `PPO_PROJECT_PUNCH_TAG`), so it cannot be pointed at a local stand-in.
+- 5. `sendBugReport`: the report and logs go to `PPO_ACCOUNTS_URL` (staging here) through
+  `accountsManager.sendBugReport`, but the same handler (`main/setup.ts`, `bugReportNetworkText()`
+  then `getNetworkDiagnostics`) makes DNS lookups, STUN requests to `stun.l.google.com:19302` and
+  `stun.cloudflare.com:3478` and UPnP/NAT-PMP requests to the router, which leave this PC; not sent.
+- 6. File > Open: not driven (a native dialog). Covered: Electron's `menu.ts` and Tauri's `menu.rs`
+  `Action::OpenReplay` both call `show_open_dialog({openFile})` and then the same
+  `open_replay_file`/`playReplayAndShowStats` that 11b ran (the replay plays, same events). Not
+  covered: the dialog itself, its cancel, and the menu's error path (the original logs it as an
+  unhandled rejection; the second start's path logs "Handling file encountered error").
+
+Differences seen, none the app's:
+- The catalog's failure line when the games store does not answer: "TypeError: fetch failed"
+  (Electron) against "TimeoutError: The operation was aborted due to timeout" (Tauri) in 1a. A stall
+  while connecting gives undici's 10 s connect error, a stall after it the 15 s AbortSignal; this
+  PC's loopback stalls at random, so it is not shown to be a port difference (listed below).
+- Timing: the cached ISO check logged at another moment (Tauri's install ended before the first
+  extraction, so DOWNLOAD_COMPLETE's refresh joined the running one); the update check at launch
+  skipped in Tauri in 1b (its 5-minute check had run 11 s before); the built-in P+ card hashed in one
+  and not the other when the page's 5-minute games refresh came before or after its Dolphin started
+  (hashing is skipped while Dolphin runs), so the card hash in 1c differs (634a8339 and 8a7aead4,
+  hashed before and after the game wrote to the card; the build hash 4ca0ebf7 the same); at the third
+  soak hand-off Electron logged "The open Dolphin did not answer and stayed open" and Tauri "is in a
+  game" (Electron's game had a 334 ms emulation stall over the 4 s answer time; accepted in both).
+- The update check's failure: ERR_CONNECTION_TIMED_OUT (Electron, a loopback stall) against
+  ERR_CONNECTION_REFUSED (Tauri) on the same dead address.
+- No Dolphin log names the GameCube adapter.
+
+How to repeat (scripts kept in `games22e\results\scripts\`):
+- `prep.py`: the profiles as above, plus in each `Dolphin.ini` `[Online]` the staging matchmaking
+  host and port, `AccountsUrl`, `UseDevServer = False` and `UPnP = False`, which keeps the snapshot
+  maker (which gets no extra args) off production; signs in staging's test accounts.
+- `start.ps1 -Which t|e`: the environment of the first half with debug ports 9361/9362, harness ports
+  9431/9432, `PPO_BRAWLBACK_SERVER=ws://127.0.0.1:18691` and `PPO_BRAWLBACK_TEST_PLAYER=1|2`.
+- Brawlback: run `node tools/staging/fake_brawlback.mjs` on port 18691 and copy staging's unchanged
+  P+ card (`run/staging/brawlback/sd.raw`, the sha256 `BRAWLBACK_PPLUS_CARD` names) into each
+  profile's `netplay/brawlback/sd.raw` first: without it `ensureCard` builds the card from blocks
+  fetched from GitHub. `setUp` does nothing signed out, so `connect` first.
+- `h.py`: harness shots, presses and a mash that stops when `game-status.json`'s screen is not
+  `match` (random B presses otherwise leave the set). A harness takes one client; connect once and
+  retry, not with a client that keeps half-open sockets. `shotwin.ps1` (PrintWindow of every window
+  of a PID) when a harness is held. `procinfo.py` (command line, working folder and environment from
+  the process), `logdiff.py` (masked main.log), `tree.py` (file trees).
+- This PC's loopback connections stall or reset at times: every tool retries its connect.
+
+Next step: make `rust` the default backend; then, on a PC where nothing outside may be reached
+except through a stand-in, `sendBugReport` with the network diagnostics pointed at local STUN and
+UPnP stand-ins, and Project Punch once its feed can be set in test mode.
 
 ## Found with real games (22c)
 
@@ -1012,7 +1087,14 @@ Crates' differences (not edited here):
 - Both launchers' snapshot maker (a hidden `-b --render` Dolphin 60 s after start, without
   `PPO_DOLPHIN_EXTRA_ARGS`) looks up the production matchmaking name (`mm6.brawlonline.net`) and
   tries NAT-PMP: the original does the same; not a port difference, noted because test profiles reach
-  for production there.
+  for production there. Staging's addresses and `UPnP = False` under `[Online]` in the base
+  `Dolphin.ini` keep it off production (second half).
+- Open: **ppo-http**/**ppo-games** catalog fetch when the games store does not answer: Electron
+  logged "TypeError: fetch failed", Tauri "TimeoutError: The operation was aborted due to timeout"
+  (room flow 1a). ppo-http's undici has a 10 s connect timeout as Node's has; which error comes
+  depends on whether the stall is in the connect or after it, and this PC's loopback stalls at
+  random. To settle it: a stand-in that accepts and never answers, and one that never accepts, each
+  against both launchers.
 
 ## Packaging (23)
 

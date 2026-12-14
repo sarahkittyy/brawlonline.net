@@ -5,7 +5,7 @@
 // (<scratch>\games22c\<t|e>) are written as <profile>.
 (async () => {
   const d = window.electron.dolphin;
-  const norm = (v) => JSON.parse(JSON.stringify(v ?? null).replace(/games22c(\\\\|\/)[te]\b/g, "games22c/<profile>"));
+  const norm = (v) => JSON.parse(JSON.stringify(v ?? null).replace(/games22[a-z](\\\\|\/)[te]\b/g, "games22c/<profile>"));
   const thrown = async (f) => {
     try {
       return { value: norm(await f()) };
