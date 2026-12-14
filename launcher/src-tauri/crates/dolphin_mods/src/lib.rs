@@ -8,7 +8,12 @@
 pub mod hash;
 pub mod serde_js;
 
+pub mod build_hash;
+pub mod build_hash_text;
+pub mod code_keys;
 pub mod controllers;
 pub mod online_release;
 pub mod plus_family;
+pub mod sd_hash;
 pub mod types;
+pub mod wad;

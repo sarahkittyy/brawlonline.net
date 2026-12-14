@@ -4,6 +4,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod build_hash;
+mod code_keys;
 mod controllers;
 mod online_release;
 mod plus_family;
+mod wad;

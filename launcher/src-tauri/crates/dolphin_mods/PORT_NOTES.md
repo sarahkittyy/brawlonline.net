@@ -8,8 +8,8 @@ per TypeScript file, with its name. Kept current with every commit.
 
 1. `types`, then what Emissary, Brawlback and games need first: `plus_family`, `controllers`,
    `online_release`. (done)
-2. Hashing: `build_hash_text`, `build_hash`, `code_keys`, `sd_hash`.
-3. Leaves of files: `wad`, `save_import`, `gc_save`, `template_saves`, `room_save`, `room_files`.
+2. Hashing: `build_hash_text`, `build_hash`, `code_keys`, `sd_hash`, `wad`. (done)
+3. Leaves of files: `save_import`, `gc_save`, `template_saves`, `room_save`, `room_files`.
 4. Codes: `code_rules`, `codes` (+ `dolphin_codes.json`, `recommended_codes.json`, read from
    `src/` with `include_str!`), `card_codes`.
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
@@ -27,6 +27,11 @@ runs it. Not to be ported.
 | `plus_family.ts` | `src/plus_family.rs` | 13 / 13 | the builds list; 47 `gameKey`; 9 `codeFolders`; 112 `plainBuildName`; 87 replays (29 game builds by 3 releases: `replayModBuild`, `replayModName`, `replayPlaysOn`); 8 releases; 4 plugin/card paths; 56 `plusFamilyGameSettings`; 11 cards made from file lists: 216 `cardKey`, 156 `identifyPlusFamilyCard` with mm's table and with each build given the card's key (594 more) |
 | `controllers.ts` | `src/controllers.rs` | 4 / 4 | 26 `deviceLabel` (Kelvin sign, full-width digits, unsafe integers); 80 User folders of random `Dolphin.ini`, `GCPadNew.ini`, `WiimoteNew.ini` |
 | `online_release.ts` | `src/online_release.rs` | 4 / 4 | 240 `onNewestRelease`, one `catalogGamesFirst` of 12 |
+| `build_hash_text.ts` | `src/build_hash_text.rs` | none in the original | `hashes.json`: 120 `combineBuildHash` (codes absent, null, empty, non-ASCII), 4 `cardCodesPart` |
+| `build_hash.ts` | `src/build_hash.rs` | 5 / 5 | `hashes.json`: 192 `buildHashKey` / `sdHashKey` over files with set times (fractional ms, missing files: Node's ENOENT text), 72 `computeBuildParts` with 6 scripted digests (the parts or the error, every progress call), 5 `shortHash` |
+| `code_keys.ts` | `src/code_keys.rs` | 3 / 3 | `hashes.json`: 40 `codeKey`, 60 `roomCodesFromLists` |
+| `sd_hash.ts` | `src/sd_hash.rs` | none in the original | `hashes.json`: 17 progress lines. `sdCardRoot` itself (it runs DolphinTool) has no golden case |
+| `wad.ts` | `src/wad.rs` | 4 / 5 (the fifth calls `disc_info`: with its port) | `hashes.json`: 182 WADs (7 kinds, cut short, header and TMD bytes patched): the TMD's SHA-256, the identity or the error; a missing file and a folder (Node's texts); 8 TMDs of any length to `wadIdentityOfTmd` (Node's buffer range errors); 12 `isWadPath` |
 
 Helpers: `src/hash.rs` (hex digests), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -36,11 +41,10 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Steps 2 to 6 above: `build_hash_text`, `build_hash`, `card_codes`, `code_keys`, `code_rules`,
-`codes`, `disc_info`, `folder_import`, `gc_save`, `known_builds`, `mod_textures`, `mods_args`,
+Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `gc_save`, `known_builds`, `mod_textures`, `mods_args`,
 `netplay_menu`, `netplay_stages`, `one_card`, `room_files`, `room_match`, `room_save`,
-`room_stage`, `save_import`, `sd_hash`, `sd_listing`, `search_room`, `stage_substages`,
-`template_saves`, `wad`, with their tests and golden files.
+`room_stage`, `save_import`, `sd_listing`, `search_room`, `stage_substages`,
+`template_saves`, and wad.test.ts' fifth case, with their tests and golden files.
 
 ## Needs from others
 
@@ -70,6 +74,16 @@ Steps 2 to 6 above: `build_hash_text`, `build_hash`, `card_codes`, `code_keys`, 
   `replay_plays_on(game_build, pplus_release, current)` returning `ReplayPlaysOn { release, is_mod }`
   (serialised `mod`).
 - `controllers`: `read_dolphin_controllers(user_folder).await`.
+- Errors of files are `ppo_common::node_error::NodeError` (Node's `code` and `message`; a plain
+  `new Error(text)` has code ""). `ByteProgress` is `build_hash::Progress`
+  (`Arc<dyn Fn(f64, f64)>`, JavaScript numbers).
+- `build_hash`: `Pick<ModBuild, paths>` is `BuildPaths` (`BuildPaths::of(&build)`); `DiscDigest`
+  is an `Arc` closure returning a boxed future; `sd_hash_key(sd_path)`.
+- `code_keys`: `code_key(kind, lines)`, `code_key_of(&ModCode)`; `room_codes_from_lists` takes
+  `(kind, lines)` pairs, `room_codes_from_codes` `ModCode`s.
+- `sd_hash`: `SdHashFn` is an `Arc` closure; `sd_card_root_fn()` is `sdCardRoot`.
+- `wad`: `wad_identity_of_tmd` returns `Result` (Node's RangeError text for a short TMD);
+  `read_wad_tmd_sync` reads on the caller's thread.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 
@@ -79,4 +93,6 @@ Nothing so far.
 
 ## Deviations
 
-None.
+- `sd_hash`: DolphinTool's output is decoded line by line (stderr) and whole (stdout); Node
+  decodes each chunk, so a multi-byte character split between two chunks would read as U+FFFD
+  there and whole here.
