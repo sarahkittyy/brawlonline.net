@@ -47,6 +47,7 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | (Node's fetch) | `node_fetch.rs` (on `ppo-http`'s undici) | - | `node_fetch.json`: 10 scenarios with Node's own fetch against a server on 127.0.0.1, each request head byte for byte |
 | (Node's fs errors) | `node_error.rs` | - | texts checked against the launcher's Node on Windows 11 (see below) |
 | (JavaScript's numbers, more) | `js.rs`: `parse_int_10`, `own_keys_in_order`, `math_hypot`, `sort_by_number` (ppo-replays'), `number_to_string_hex` (ppo-dolphin-base's) | - | `js_numbers.txt.gz`: `String(n)` of 150,000 doubles and 30,000 `toFixed`; `js_v8.json` (ppo-replays' `js.json`, same bytes): 533 numbers, 218 rounds, 5888 hypots, 300 sorts |
+| (JavaScript's `Array.prototype.sort`, any length) | `js_sort.rs`: `array_sort`, V8's TimSort (array-sort.tq) with its comparator calls in its order; `js::sort_by_number` is the same sort below 64 items and only an insertion sort above | - | `js_sort.json.gz` (`js_sort.golden.js`, run with the launcher's Electron as Node, V8 13.2): 599 arrays of 2 to 600 items under comparators that are no order (NaN differences; mp4_concat.ts's `a.time - b.time \|\| a.track - b.track`): the order left, the count of calls and a hash of the pairs called. `sort_by_number` differs from V8 (order or calls) on 482 of them, none below 64 items |
 | (JavaScript's Date) | `js_date.rs` (ppo-replays'): V8's `Date.parse` with its legacy forms, local time by IANA zone, `toISOString` | - | `js_v8.json`: 9230 parses, 1380 local dates, 1020 sets of fields in 6 zones, 170 ISO strings |
 | (Node's path, more) | `node_path.rs`: `join`, `normalize`, `extname`, `basename`, `dirname`, `sep`, `delimiter`, `Flavor`, `Cwd` (ppo-replays') | - | `node_path.json`: the union of ppo-replays' and ppo-dolphin-base's paths and more, 154 paths x 6 functions, 1200 pairs, 1209 lists per flavour; `js_v8.json` paths |
 | (JSON.parse / stringify) | `js_json.rs`, `js_value.rs` (ppo-settings') | - | `js_json.json.gz`: 569 texts parsed (417 refused with V8's message), 44 values written |
@@ -281,9 +282,7 @@ tested on Windows.
   - ppo-dolphin-base's `from_others` `remove_tree`/`move_tree` (io::Error, not Node's texts) and its
     `InputDisplaySettings`, `ChatKeyPress`, `HighlightPlayItem`/`HighlightListView` copies.
 - Not here yet: `JSON.parse` past the stack's depth (`js_json::parse` recurses; V8's parser has no
-  depth limit: a text of some ten thousand brackets would overflow the stack here), V8's sort for 64
-  items or more with a comparator that is not an order (`sort_by_number` is V8's binary insertion sort,
-  exact below 64), `parseFloat`, Node's base64 reading (ppo-replays' `continuation.rs` has one),
+  depth limit: a text of some ten thousand brackets would overflow the stack here), `parseFloat`, Node's base64 reading (ppo-replays' `continuation.rs` has one),
   `path.parse`.
 
 ## Looks wrong in the original
