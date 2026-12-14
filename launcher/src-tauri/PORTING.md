@@ -54,7 +54,8 @@ cargo build --manifest-path src-tauri/Cargo.toml -p brawl-online-launcher
 cargo test  --manifest-path src-tauri/Cargo.toml -p <your crate>
 ```
 
-(`npx`/`npm run` fail in sessions with a very long PATH: run the tools with node, e.g.
+(`npx`/`npm run` fail in sessions with a very long PATH: run the tools with node (or
+`.\node_modules\.bin\eslint.cmd`), e.g.
 `NODE_ENV=production TS_NODE_TRANSPILE_ONLY=true node node_modules/webpack/bin/webpack.js --config ./.erb/configs/webpack.config.tauri.bridge.ts`,
 `node node_modules/eslint/bin/eslint.js <files>`, and vitest as
 `ELECTRON_RUN_AS_NODE=true node_modules/electron/dist/electron.exe ./node_modules/vitest/vitest.mjs --run <path>` with `NODE_ENV` unset.)
@@ -312,8 +313,8 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   that Electron can write its own key over this one when it quits.
 - `ppo-spectate`: a failed write of the ignore list logs Rust's error text (`ppo-social`'s
   `write_hidden` should answer Node's); a payload `uid` that is not text reaches `sessionToken`
-  as ""; at a stream's end the chat file may be written after the last playback request (the
-  original: before; two chains that both wait for the disk); `MOD_RELEASE_PREFIX` is a copy of
+  as ""; at a stream's end the chat file may be written after the last playback request (in the
+  original the two wait for the disk with nothing ordering them); `MOD_RELEASE_PREFIX` is a copy of
   `mods/plus_family.ts`'s until `ppo-dolphin-mods` has it.
 - `ppo-dolphin-install` (full list in its `PORT_NOTES.md`): manifest entries and clip paths that
   are not text are handled differently; `fs.cp`'s refusals differ; the syscall named in
@@ -334,6 +335,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   order, `Accept-Encoding` has no zstd; no Chromium proxy discovery; js-yaml's error texts are
   not ported; a cancelled download's temp file is deleted at once; a spawn error is logged
   before the quit (Electron: after).
+- `ppo-emissary`: `compareTags` falls back to UTF-16 order where the original uses
+  `localeCompare` (differs where a capital meets another letter); a wrong-typed field of
+  current/staged/game.json reads as absent (the original passes it through); the HEAD request to
+  the latest-release page has its own client, so its no-answer error text is not Node's;
+  `parseRelease` refuses an asset of size NaN.
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -403,12 +409,12 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 10 | accounts | `accounts/` | `ppo-accounts` | ported (Windows; macOS/Linux keyring code never built) |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | ported (Windows) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
-| 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows); its endpoints test fails on some runs, cause being found |
+| 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows) |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; golden files for the SD card files, saves and releases still to make) |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | tests ported (Windows); golden files and its listed deviations: doing |
-| 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | doing |
+| 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback` | doing |
 | 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
