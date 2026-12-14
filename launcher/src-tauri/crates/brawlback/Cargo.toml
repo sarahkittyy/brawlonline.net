@@ -16,6 +16,8 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 futures.workspace = true
+# crash_log (isAbnormalExit, keepCrashLog: match.rs).
+ppo-dolphin-base = { path = "../dolphin_base" }
 # brawl_save (nandRootFor, BRAWL_SAVE_DIR); remote_zip.
 ppo-dolphin-install = { path = "../dolphin_install" }
 # mods/controllers (readDolphinControllers, defaultControllerKind).

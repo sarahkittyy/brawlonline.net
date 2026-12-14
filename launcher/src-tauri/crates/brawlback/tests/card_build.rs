@@ -1,6 +1,4 @@
-//! card_build.test.ts. Its two cases of install.ts' ensureCard ("is how the set-up gets the card
-//! when the player has one: no whole download", "falls back to the whole download when the card
-//! here can't be built from") come with install.rs.
+//! card_build.test.ts, with its two cases of install.ts' ensureCard.
 
 use ppo_brawlback::card_build::{block_runs, build_card_from_local, BlockRun, BuildOptions, CardBlocks};
 use ppo_brawlback::pplus_card_blocks::pplus_card_blocks;
@@ -188,4 +186,54 @@ fn has_the_block_list_of_the_card_brawlback_requires() {
     assert_eq!(blocks.hashes.len() as u64, blocks.bytes.div_ceil(blocks.block_bytes) * blocks.hash_bytes as u64);
     assert!(blocks.url.starts_with("https://github.com/Project-Plus-Development-Team/PPlusReleases/"));
     assert_eq!(hex::encode(Sha256::digest(&blocks.hashes[..])), "896da4add2387d878e93657a62d7dcada24297bb5f4d7ed6fa411b248427eada");
+}
+
+fn file_url(path: PathBuf) -> String {
+    url::Url::from_file_path(path).unwrap().to_string()
+}
+
+fn card_options(s: &Setup) -> ppo_brawlback::install::EnsureCardOptions {
+    ppo_brawlback::install::EnsureCardOptions {
+        fetch: Some(Arc::new(Recording { requests: s.requests.clone() })),
+        card: Some(ppo_brawlback::install::CardImage2 { bytes: s.blocks.bytes as f64, sha256: s.blocks.sha256.to_string() }),
+        blocks: Some(Some(s.blocks.clone())),
+        pplus_zip_url: Some(file_url(s.dir.path().join("no-such.zip"))),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn is_how_the_set_up_gets_the_card_when_the_player_has_one_no_whole_download() {
+    let s = Setup::new();
+    s.played(&[5, 6]);
+    let files = ppo_brawlback::install::BrawlbackFiles::new(s.dir.path().join("brawlback").to_string_lossy(), "Dolphin.exe");
+    let said = Arc::new(Mutex::new(Vec::<String>::new()));
+    let jobs = Arc::new(Mutex::new(std::collections::BTreeSet::<String>::new()));
+    let mut opts = card_options(&s);
+    // Nothing else to fall back to here: a whole download would fail the test.
+    opts.latest_card_url = Some(file_url(s.dir.path().join("no-such.raw")));
+    let j = jobs.clone();
+    opts.on_progress = Some(Arc::new(move |phase: &str, _, _| {
+        j.lock().unwrap().insert(phase.to_string());
+    }));
+    let l = said.clone();
+    opts.log = Some(Arc::new(move |m: &str| l.lock().unwrap().push(m.to_string())));
+    ppo_brawlback::install::ensure_card(&files, Some(&s.local().to_string_lossy()), opts).await.unwrap();
+    assert_eq!(std::fs::read(files.card()).unwrap(), s.card);
+    assert_eq!(s.requests(), vec!["bytes=5120-7167".to_string()]);
+    assert_eq!(*said.lock().unwrap(), vec!["Brawlback's SD card was built from the one here: 0 MB fetched".to_string()]);
+    assert_eq!(jobs.lock().unwrap().iter().cloned().collect::<Vec<_>>(), vec!["copy", "download", "verify"]);
+    let state = files.read_state().await;
+    assert_eq!(ppo_brawlback::jsv::as_string(ppo_brawlback::jsv::get(state.card.as_ref().unwrap(), "sha256")), Some(&*s.blocks.sha256));
+}
+
+#[tokio::test]
+async fn falls_back_to_the_whole_download_when_the_card_here_cant_be_built_from() {
+    let s = Setup::new();
+    s.played(&(0..35).collect::<Vec<_>>());
+    let files = ppo_brawlback::install::BrawlbackFiles::new(s.dir.path().join("brawlback").to_string_lossy(), "Dolphin.exe");
+    let mut opts = card_options(&s);
+    opts.latest_card_url = Some(s.blocks.url.to_string());
+    ppo_brawlback::install::ensure_card(&files, Some(&s.local().to_string_lossy()), opts).await.unwrap();
+    assert_eq!(std::fs::read(files.card()).unwrap(), s.card);
 }
