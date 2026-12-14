@@ -46,3 +46,5 @@ sha1 = "0.11"
 aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }
 md-5 = "0.11"
+# The manager's golden masks times, UUIDs and file times as its script does.
+regex = "1"
