@@ -22,6 +22,7 @@ pub mod network_diagnostics;
 pub mod network_report;
 pub mod setup;
 pub mod traceroute;
+pub mod update_engine;
 pub mod update_signature;
 pub mod verify_iso;
 

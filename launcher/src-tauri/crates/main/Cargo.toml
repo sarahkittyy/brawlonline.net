@@ -25,6 +25,11 @@ getrandom = "0.3"
 regex = "1"
 socket2 = "0.6"
 url = "2"
+# The update engine (electron-updater): the feed and the download as Electron's net makes them.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate", "http2"] }
+hyper = "1"
+sha1 = "0.10"
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
