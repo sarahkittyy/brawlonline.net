@@ -90,7 +90,9 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    (see `tools/golden/example.ts`). Keep the script beside the JSON as `<name>.golden.ts` so the
    file can be made again. (What needs Electron's main process itself, `app` or `dialog`, is a
    script run as `node_modules/electron/dist/electron.exe <script.js>`: see
-   `crates/platform/tests/golden`. The pre-commit hook reformats committed scripts with prettier.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   `crates/platform/tests/golden`. The pre-commit hook reformats committed scripts with prettier.
+   A script that opens a socket to 127.0.0.1 calls `net.setDefaultAutoSelectFamily(false)` first:
+   on this PC Node otherwise gives the connection up after 250 ms.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -147,7 +149,14 @@ events.emit("isoVerificationProgress", Progress { path, current, total });
   this one (and back) with the same profile folder.
 - HTTP: the same requests (method, path, headers, body bytes where a server could tell), the same
   timeouts and retries. Use `reqwest` (rustls). The `User-Agent` and other headers the old code
-  sent are part of the contract.
+  sent are part of the contract. Where the original used `fetch`, start from
+  `ppo_common::node_fetch` (Node's fetch behaviour and error texts); reqwest adds a `Referer` on
+  redirects that Node does not (`.referer(false)`).
+- JavaScript's own behaviour (number to text, `toFixed`, `Math.round`, `Number(text)`, UTF-16
+  length and slice, default sort order, Node's `path` and fs error texts) is in `ppo_common::js`,
+  `node_path`, `node_fs`, `node_error`: use those, do not write another.
+- JSON that the main process only passes along (a ruleset from the page to the server) stays a
+  `serde_json::Value`, so key order and fields this version does not know survive.
 - Logging: `const LOG: Scope = Scope::new("accounts");` with the original's scope name and the
   original's text. Bug reports are read by their log lines.
 - Child processes: the same executable, arguments, environment, working folder and stdio.
@@ -205,6 +214,18 @@ Several agents work in this worktree at the same time.
 
 None yet. Candidates found so far are in [Open questions](#open-questions).
 
+## Deviations to remove
+
+Places where a ported crate knowingly does not do what the original does. Each is a bug of the port
+until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has the detail.)
+
+- `ppo-common`: download progress `totalBytes` is 0 where the original has NaN; a surrogate pair
+  cut in half becomes U+FFFD; `comparePPlusReleases` compares characters where the original falls
+  back to `localeCompare`; ruleset codes are normalised with Unicode 16 tables (Node: 15.1).
+- `ppo-platform`: electron-log's `ipc` transport and its error box are not there; a Rust error's
+  log line has no stack.
+- `ppo-database`: migration names are compared by bytes, not `localeCompare`.
+
 ## Open questions
 
 - **The page's engine.** Tauri uses the system's web view: WebView2 on Windows (Chromium, but the
@@ -232,7 +253,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | # | Package | TypeScript | Crate | Status |
 |---|---------|------------|-------|--------|
 | 0 | Foundation: shell, bridge, sidecar, ipc, core, parity tools | - | `app`, `ppo-ipc`, `ppo-core` | done |
-| 1 | common + utils | `common/`, `utils/` (main side) | `ppo-common` | doing |
+| 1 | common + utils | `common/`, `utils/` (main side) | `ppo-common` | ported (Windows) |
 | 2 | brawl_assets | `brawl_assets/` | `ppo-brawl-assets` | doing |
 | 3 | database | `database/` | `ppo-database` | ported (Windows) |
 | 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | doing |
@@ -240,8 +261,8 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
 | 7 | social | `social/`, `social/discord/` | `ppo-social` | doing |
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | doing |
-| 9 | settings | `settings/` | `ppo-settings` | todo (after 1) |
-| 10 | accounts | `accounts/` | `ppo-accounts` | todo (after 1) |
+| 9 | settings | `settings/` | `ppo-settings` | doing |
+| 10 | accounts | `accounts/` | `ppo-accounts` | doing |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | todo (after 2) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | todo (after 3, 8) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | todo (after 7, 8) |
