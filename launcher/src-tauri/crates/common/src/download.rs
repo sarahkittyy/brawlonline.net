@@ -1,8 +1,8 @@
 //! utils/download.ts.
 //!
 //! The TypeScript calls Node's `fetch`. Here the request goes through a [`Transport`]:
-//! [`download`] uses `node_fetch::NodeFetch` (reqwest, with the headers and error texts of Node's
-//! fetch); [`download_with`] takes any, which is how the tests run the same answers the
+//! [`download`] uses `node_fetch::NodeFetch` (ppo-http's undici: Node's fetch, byte for byte, with its
+//! error texts); [`download_with`] takes any, which is how the tests run the same answers the
 //! TypeScript was given.
 
 use crate::fetch_error::JsError;

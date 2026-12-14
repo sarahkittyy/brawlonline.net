@@ -1,187 +1,109 @@
-//! Node's `fetch` (undici, as in the launcher's Electron 34 / Node 20.19) for `download`: the
-//! request headers it adds, its redirects, and its errors as [`JsError`]s with its texts. Not a
-//! file of the TypeScript: what `utils/download.ts` gets from the runtime.
+//! Node's `fetch` (undici, as in the launcher's Electron 34 / Node 20.19) for `download` and the ports that
+//! make requests: a thin form of `ppo_http::undici::Fetch`, which writes each request as undici writes it
+//! (the request line, `host`, `connection`, the caller's headers in their order and case, then `accept: */*`,
+//! `accept-language: *`, `sec-fetch-mode: cors`, `user-agent: node`, `accept-encoding`), follows redirects as
+//! undici does (or hands a 3xx on, or fails, as `redirect` asks), unpacks gzip, deflate and brotli, and
+//! throws its errors with its texts (crates/http/PORT_NOTES.md, proved byte for byte there against Node).
+//! Not a file of the TypeScript: what `utils/download.ts` and the others get from the runtime.
 //!
-//! From undici's source in that Electron (read out of the binary): every request has
-//! `accept: */*`, `accept-language: *`, `sec-fetch-mode: cors`, `user-agent: node` and
-//! `accept-encoding: gzip, deflate` (`br, gzip, deflate` over https; `identity` when the request
-//! has a `Range`); HTTP/1.1 with `connection: keep-alive`; up to 20 redirects; no body for a 101,
-//! 204, 205 or 304; gzip, deflate and brotli bodies are unpacked. No answer at all is
-//! `TypeError: fetch failed` with the reason as its `cause`.
+//! [`NodeFetch`] is `download`'s [`Transport`] (a GET with the caller's headers); [`NodeFetch::request`]
+//! takes the whole `init` (method, body, `redirect`, `cache`, signal) and answers the final `url` and
+//! `redirected` too. Both share one connection pool, as every fetch of a Node process shares the global
+//! dispatcher's.
 //!
-//! Checked against that Node with a server on 127.0.0.1 (tests/golden/node_fetch.json): the
-//! requests, a status's own words, a body that ends early, a port nothing listens on. A failed
-//! name lookup's text was read from it too. Not checked: errors of TLS (a certificate Node would
-//! refuse has OpenSSL's text and code there, rustls's text here) and names with several addresses.
+//! Checked against that Node with a server on 127.0.0.1 (tests/golden/node_fetch.json): the request heads
+//! byte for byte, a status's own words, a body that ends early, a port nothing listens on.
 
 use crate::download::{Body, BoxFuture, FetchResponse, Transport};
 use crate::fetch_error::JsError;
-use crate::node_error;
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
-use std::error::Error as _;
-use std::net::IpAddr;
+use ppo_http::undici::{Fetch, HeadersInit};
+pub use ppo_http::undici::{Body as RequestBody, Cache, Redirect, RequestInit};
+pub use ppo_http::{AbortController, Signal};
 use std::sync::OnceLock;
-use std::time::Duration;
 
-/// undici's connect timeout.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-
-fn client() -> &'static reqwest::Client {
-    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        let mut headers = HeaderMap::new();
-        headers.insert("connection", HeaderValue::from_static("keep-alive"));
-        headers.insert("accept", HeaderValue::from_static("*/*"));
-        headers.insert("accept-language", HeaderValue::from_static("*"));
-        headers.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
-        headers.insert("user-agent", HeaderValue::from_static("node"));
-        reqwest::Client::builder()
-            .http1_only()
-            .redirect(reqwest::redirect::Policy::limited(20))
-            // (reqwest would name the page a redirect came from; Node's fetch does not)
-            .referer(false)
-            .connect_timeout(CONNECT_TIMEOUT)
-            .default_headers(headers)
-            .build()
-            .expect("the HTTP client")
-    })
+/// The process's one `fetch` (its pool is undici's global dispatcher's).
+pub fn global() -> &'static Fetch {
+    static FETCH: OnceLock<Fetch> = OnceLock::new();
+    FETCH.get_or_init(Fetch::default)
 }
 
 /// `fetch` as Node's.
 pub struct NodeFetch;
 
-struct ResponseBody(reqwest::Response);
+/// What `fetch(url, init)` answers.
+pub struct NodeResponse {
+    pub status: u16,
+    /// `response.statusText`: the words the server sent after the status.
+    pub status_text: String,
+    /// `response.url`: the last address asked, without its fragment.
+    pub url: String,
+    /// `response.redirected`.
+    pub redirected: bool,
+    /// `[...response.headers]`: names in lowercase, sorted, repeats joined with ", " (each `set-cookie` on
+    /// its own).
+    pub headers: Vec<(String, String)>,
+    /// `response.body`: `None` where fetch has none (a 101, 204, 205 or 304, or the answer to a HEAD).
+    pub body: Option<Box<dyn Body>>,
+}
+
+impl NodeResponse {
+    /// `response.headers.get(name)` (`name` in lowercase).
+    pub fn header(&self, name: &str) -> Option<String> {
+        let values: Vec<&str> = self.headers.iter().filter(|(n, _)| n == name).map(|(_, v)| v.as_str()).collect();
+        if values.is_empty() {
+            None
+        } else {
+            Some(values.join(", "))
+        }
+    }
+
+    /// `response.ok`.
+    pub fn ok(&self) -> bool {
+        (200..=299).contains(&self.status)
+    }
+
+    /// The answer as `download`'s transports give it.
+    pub fn into_fetch_response(self) -> FetchResponse {
+        FetchResponse { status: self.status, status_text: self.status_text, headers: self.headers, body: self.body }
+    }
+}
+
+struct ResponseBody(ppo_http::undici::Response);
 
 impl Body for ResponseBody {
     fn chunk(&mut self) -> BoxFuture<'_, Result<Option<Vec<u8>>, JsError>> {
-        Box::pin(async move {
-            match self.0.chunk().await {
-                Ok(piece) => Ok(piece.map(|piece| piece.to_vec())),
-                Err(err) => Err(terminated(&err)),
-            }
+        Box::pin(async move { self.0.chunk().await.map_err(JsError::from) })
+    }
+}
+
+impl NodeFetch {
+    /// `fetch(url, init)`: the answer once its head is there, or what fetch throws.
+    pub async fn request(&self, url: &str, init: RequestInit) -> Result<NodeResponse, JsError> {
+        let response = global().fetch(url, init).await?;
+        Ok(NodeResponse {
+            status: response.status,
+            status_text: response.status_text.clone(),
+            url: response.url.clone(),
+            redirected: response.redirected,
+            headers: response.headers.clone(),
+            body: if response.has_body() { Some(Box::new(ResponseBody(response))) } else { None },
         })
     }
-}
 
-/// The io error under a reqwest error, if one is.
-fn io_error(err: &reqwest::Error) -> Option<&std::io::Error> {
-    let mut source = err.source();
-    while let Some(err) = source {
-        if let Some(io) = err.downcast_ref::<std::io::Error>() {
-            return Some(io);
-        }
-        source = err.source();
+    /// `fetch(url, { headers })`, the headers in the caller's order and case.
+    pub fn get_with<'a>(&'a self, url: &'a str, headers: Vec<(String, String)>) -> BoxFuture<'a, Result<NodeResponse, JsError>> {
+        Box::pin(async move {
+            let headers = if headers.is_empty() { HeadersInit::None } else { HeadersInit::List(headers) };
+            self.request(url, RequestInit { headers, ..RequestInit::default() }).await
+        })
     }
-    None
-}
-
-/// The last error's text under a reqwest error.
-fn innermost(err: &reqwest::Error) -> String {
-    let mut text = err.to_string();
-    let mut source = err.source();
-    while let Some(err) = source {
-        text = err.to_string();
-        source = err.source();
-    }
-    text
-}
-
-/// What reading a body throws when the connection ends early: `TypeError: terminated`, its cause undici's: the
-/// socket's error (`read ECONNRESET`), a body shorter than its `content-length`, or the other side closing.
-fn terminated(err: &reqwest::Error) -> JsError {
-    let code = io_error(err).map(node_error::code_of).filter(|code| !matches!(*code, "" | "UNKNOWN" | "EOF"));
-    let cause = if let Some(code) = code {
-        JsError::error(format!("read {code}")).with_code(code)
-    } else if innermost(err).contains("before message length reached") {
-        JsError::error("Response body length does not match content-length header").with_code("UND_ERR_RES_CONTENT_LENGTH_MISMATCH")
-    } else {
-        JsError::error("other side closed").with_code("UND_ERR_SOCKET")
-    };
-    JsError::type_error("terminated").with_cause(cause)
-}
-
-/// Whether the name lookup is what failed.
-fn is_lookup(err: &reqwest::Error) -> bool {
-    let mut source = err.source();
-    while let Some(err) = source {
-        if err.to_string().contains("dns error") || err.to_string().contains("failed to lookup address") {
-            return true;
-        }
-        source = err.source();
-    }
-    false
-}
-
-/// `TypeError: fetch failed` for a request that got no answer, with the cause Node gives:
-/// `getaddrinfo ENOTFOUND <host>`; `connect ECONNREFUSED <address>:<port>` (one error for each
-/// address of the name when it has several); `Connect Timeout Error`; else the error's own text.
-async fn fetch_failed(err: &reqwest::Error, url: &reqwest::Url) -> JsError {
-    let host = url.host_str().unwrap_or("");
-    let port = url.port_or_known_default().unwrap_or(80);
-    let cause = if err.is_connect() && is_lookup(err) {
-        JsError::error(format!("getaddrinfo ENOTFOUND {host}")).with_code("ENOTFOUND")
-    } else if err.is_connect() && err.is_timeout() {
-        JsError::error("Connect Timeout Error").with_code("UND_ERR_CONNECT_TIMEOUT")
-    } else if let Some(code) = io_error(err).filter(|_| err.is_connect()).map(node_error::code_of) {
-        let literal = host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().ok();
-        let addresses: Vec<IpAddr> = match literal {
-            Some(address) => vec![address],
-            None => tokio::net::lookup_host((host, port)).await.map(|found| found.map(|a| a.ip()).collect()).unwrap_or_default(),
-        };
-        let one = |address: &IpAddr| JsError::error(format!("connect {code} {address}:{port}")).with_code(code);
-        match addresses.as_slice() {
-            [] => JsError::error(format!("connect {code} {host}:{port}")).with_code(code),
-            [address] => one(address),
-            several => JsError::aggregate(several.iter().map(one).collect()).with_code(code),
-        }
-    } else {
-        JsError::error(innermost(err))
-    };
-    JsError::fetch_failed(cause)
 }
 
 impl Transport for NodeFetch {
     fn fetch<'a>(&'a self, url: &'a str, headers: &'a [(&'static str, String)]) -> BoxFuture<'a, Result<FetchResponse, JsError>> {
         Box::pin(async move {
-            let Ok(parsed) = reqwest::Url::parse(url) else {
-                let cause = JsError::type_error("Invalid URL").with_code("ERR_INVALID_URL");
-                return Err(JsError::type_error(format!("Failed to parse URL from {url}")).with_cause(cause));
-            };
-            if !matches!(parsed.scheme(), "http" | "https") {
-                return Err(JsError::fetch_failed(JsError::error("unknown scheme")));
-            }
-            let mut request = client().get(parsed.clone());
-            let mut ranged = false;
-            for (name, value) in headers {
-                let name = HeaderName::from_bytes(name.to_ascii_lowercase().as_bytes()).map_err(|_| JsError::type_error(format!("Header name must be a valid HTTP token [\"{name}\"]")))?;
-                let value = HeaderValue::from_str(value).map_err(|_| JsError::type_error(format!("Invalid value \"{value}\" for header \"{name}\"")))?;
-                ranged |= name == "range";
-                request = request.header(name, value);
-            }
-            let encodings = match (ranged, parsed.scheme()) {
-                (true, _) => "identity",
-                (false, "https") => "br, gzip, deflate",
-                (false, _) => "gzip, deflate",
-            };
-            let sent = request.header("accept-encoding", encodings).send().await;
-            let response = match sent {
-                Ok(response) => response,
-                Err(err) => return Err(fetch_failed(&err, &parsed).await),
-            };
-            let status = response.status();
-            // The words the server sent; hyper keeps them only when they are not the usual ones.
-            let status_text = match response.extensions().get::<hyper::ext::ReasonPhrase>() {
-                Some(reason) => String::from_utf8_lossy(reason.as_bytes()).into_owned(),
-                None => status.canonical_reason().unwrap_or("").to_owned(),
-            };
-            let headers = response.headers().iter().map(|(name, value)| (name.as_str().to_owned(), String::from_utf8_lossy(value.as_bytes()).into_owned())).collect();
-            let no_body = matches!(status.as_u16(), 101 | 204 | 205 | 304);
-            Ok(FetchResponse {
-                status: status.as_u16(),
-                status_text,
-                headers,
-                body: if no_body { None } else { Some(Box::new(ResponseBody(response))) },
-            })
+            let headers = headers.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
+            Ok(self.get_with(url, headers).await?.into_fetch_response())
         })
     }
 }
@@ -191,8 +113,9 @@ mod tests {
     use super::*;
     use crate::download::{download, DownloadOptions};
     use crate::fetch_error::{fetch_error_message, is_no_answer, Cause, ErrorClass};
-    use serde_json::{json, Value};
     use crate::test_support::temp_dir;
+    use serde_json::{json, Value};
+    use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, TcpStream};
 
@@ -243,11 +166,16 @@ mod tests {
         }
     }
 
-    /// Answers one request after the other as the scenario says; gives each request's lines (lowercase, headers sorted).
-    async fn serve(listener: &TcpListener, answers: &[Value]) -> Vec<Vec<String>> {
+    /// Answers one request after the other as the scenario says; gives each request's head as it arrived. A
+    /// connection that has not come after a minute is given up (this PC holds connections to 127.0.0.1 up at times):
+    /// the heads so far are what the test compares.
+    async fn serve(listener: &TcpListener, answers: &[Value]) -> Vec<String> {
         let mut asked = Vec::new();
         for answer in answers {
-            let (mut socket, _) = listener.accept().await.unwrap();
+            let Ok(accepted) = tokio::time::timeout(Duration::from_secs(60), listener.accept()).await else {
+                break;
+            };
+            let (mut socket, _) = accepted.unwrap();
             let mut head = Vec::new();
             let mut buffer = [0u8; 4096];
             while !head.windows(4).any(|w| w == b"\r\n\r\n") {
@@ -255,10 +183,7 @@ mod tests {
                 assert!(n > 0, "the request ended early");
                 head.extend_from_slice(&buffer[..n]);
             }
-            let text = String::from_utf8(head).unwrap();
-            let mut lines: Vec<String> = text.trim_end().split("\r\n").map(str::to_ascii_lowercase).collect();
-            lines[1..].sort();
-            asked.push(lines);
+            asked.push(head.iter().map(|b| *b as char).collect());
             let answer = answer.as_str().unwrap();
             let cut = answer.ends_with('!');
             let (top, body) = answer.trim_end_matches('!').split_once('|').unwrap();
@@ -278,8 +203,9 @@ mod tests {
     }
 
     /// tests/golden/node_fetch.json: the TypeScript's `download` with Node's own fetch against a server on 127.0.0.1,
-    /// and this one against a server that sends the same bytes: the same requests (the request line and every
-    /// header), the same end (the error with its causes and codes) and the same file.
+    /// and this one against a server that sends the same bytes: the same request heads byte for byte (the request
+    /// line, every header's name, case, value and place), the same end (the error with its causes and codes) and
+    /// the same file.
     #[tokio::test]
     async fn golden_node_fetch() {
         let Some(listener) = loopback().await else {
@@ -302,9 +228,9 @@ mod tests {
             let to = if case["closed"] == true { closed } else { port };
             let url = format!("http://127.0.0.1:{to}{}", case["path"].as_str().unwrap());
             let options = DownloadOptions { resume: case["resume"] == true, ..DownloadOptions::new(&url, &file) };
-            let (result, asked) = tokio::join!(download(options), serve(&listener, case["answers"].as_array().unwrap()));
-            let asked: Vec<Vec<String>> = asked.iter().map(|lines| lines.iter().map(|line| plain(line)).collect()).collect();
-            assert_eq!(json!(asked), case["asked"], "{name}");
+            let (result, heads) = tokio::join!(download(options), serve(&listener, case["answers"].as_array().unwrap()));
+            let heads: Vec<String> = heads.iter().map(|head| plain(head)).collect();
+            assert_eq!(json!(heads), case["heads"], "{name}");
             let error = result.err().map_or(Value::Null, |err| described(&err, &plain));
             assert_eq!(error, without_names(&case["error"]), "{name}");
             let after = std::fs::read(&file).ok().map(|bytes| bytes.iter().map(|b| *b as char).collect::<String>());
@@ -324,5 +250,47 @@ mod tests {
         let err = NodeFetch.fetch("ftp://127.0.0.1/file", &[]).await.err().unwrap();
         assert!(is_no_answer(&err));
         assert_eq!(fetch_error_message(&err), "fetch failed: unknown scheme");
+    }
+
+    /// `request`: a redirect followed gives the last address and `redirected`; `redirect: "manual"` hands the 3xx
+    /// on with its `location`; `redirect: "error"` throws undici's `unexpected redirect`; a HEAD, its method as
+    /// given (crates/http's golden files prove the bytes of each).
+    #[tokio::test]
+    async fn request_follows_hands_on_or_refuses_a_redirect() {
+        let Some(listener) = loopback().await else {
+            return;
+        };
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let moved = "HTTP/1.1 302 Found\r\nlocation: /new?y=2#f\r\ncontent-length: 0\r\nconnection: close\r\n\r\n|";
+        let fine = "HTTP/1.1 200 OK\r\ncontent-length: 5\r\nconnection: close\r\n\r\n|hello";
+
+        let (old, old_fragment, head_url) = (format!("{base}/old"), format!("{base}/old#x"), format!("{base}/h"));
+        let (answers_followed, answer_moved, answer_fine) = ([json!(moved), json!(fine)], [json!(moved)], [json!(fine)]);
+        let (response, heads) = tokio::join!(NodeFetch.request(&old_fragment, RequestInit::default()), serve(&listener, &answers_followed));
+        let mut response = response.unwrap();
+        assert_eq!((response.status, response.url.as_str(), response.redirected), (200, format!("{base}/new?y=2").as_str(), true));
+        assert_eq!(response.body.as_mut().unwrap().chunk().await.unwrap(), Some(b"hello".to_vec()));
+        assert!(heads[1].starts_with("GET /new?y=2 HTTP/1.1\r\nhost: "), "{}", heads[1]);
+
+        let init = RequestInit { redirect: Redirect::Manual, ..RequestInit::default() };
+        let (response, _) = tokio::join!(NodeFetch.request(&old, init), serve(&listener, &answer_moved));
+        let response = response.unwrap();
+        assert_eq!((response.status, response.header("location").as_deref(), response.redirected), (302, Some("/new?y=2#f"), false));
+        assert_eq!(response.url, format!("{base}/old"));
+
+        let init = RequestInit { redirect: Redirect::Error, ..RequestInit::default() };
+        let (err, _) = tokio::join!(NodeFetch.request(&old, init), serve(&listener, &answer_moved));
+        let err = err.err().unwrap();
+        assert!(is_no_answer(&err));
+        assert_eq!(fetch_error_message(&err), "fetch failed: unexpected redirect");
+
+        let init = RequestInit { method: Some("HEAD".into()), headers: HeadersInit::List(vec![("User-Agent".into(), "x".into())]), ..RequestInit::default() };
+        let (response, heads) = tokio::join!(NodeFetch.request(&head_url, init), serve(&listener, &answer_fine));
+        assert!(response.unwrap().body.is_none());
+        assert_eq!(
+            heads[0],
+            format!("HEAD /h HTTP/1.1\r\nhost: 127.0.0.1:{port}\r\nconnection: close\r\nUser-Agent: x\r\naccept: */*\r\naccept-language: *\r\nsec-fetch-mode: cors\r\naccept-encoding: gzip, deflate\r\n\r\n")
+        );
     }
 }

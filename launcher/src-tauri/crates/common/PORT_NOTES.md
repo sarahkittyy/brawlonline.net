@@ -44,7 +44,7 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `utils/move_tree.ts` | `move_tree.rs` (+ `node_fs.rs`: Node's `cp`) | 6 / 6 | - |
 | `utils/fetch_error.ts` | `fetch_error.rs` | 8 / 8 (the first, which makes a real request, is `node_fetch`'s test of the same name) | `fetch_error.json`: 800 error values |
 | `utils/download.ts` | `download.rs` | no test file | `download.json`: 42 scenarios with a scripted `fetch` (what was asked, how it ended, every progress report, the file) |
-| (Node's fetch) | `node_fetch.rs` | - | `node_fetch.json`: 10 scenarios with Node's own fetch against a server on 127.0.0.1 |
+| (Node's fetch) | `node_fetch.rs` (on `ppo-http`'s undici) | - | `node_fetch.json`: 10 scenarios with Node's own fetch against a server on 127.0.0.1, each request head byte for byte |
 | (Node's fs errors) | `node_error.rs` | - | texts checked against the launcher's Node on Windows 11 (see below) |
 | (JavaScript's numbers, more) | `js.rs`: `parse_int_10`, `own_keys_in_order`, `math_hypot`, `sort_by_number` (ppo-replays'), `number_to_string_hex` (ppo-dolphin-base's) | - | `js_numbers.txt.gz`: `String(n)` of 150,000 doubles and 30,000 `toFixed`; `js_v8.json` (ppo-replays' `js.json`, same bytes): 533 numbers, 218 rounds, 5888 hypots, 300 sorts |
 | (JavaScript's Date) | `js_date.rs` (ppo-replays'): V8's `Date.parse` with its legacy forms, local time by IANA zone, `toISOString` | - | `js_v8.json`: 9230 parses, 1380 local dates, 1020 sets of fields in 6 zones, 170 ISO strings |
@@ -120,7 +120,11 @@ How TypeScript shapes became Rust ones:
 - `download(DownloadOptions { on_progress: Some(&mut f), overwrite: true, ..DownloadOptions::new(url, file) })`
   returns `Result<(), JsError>`. `download_with(&transport, options)` takes the `fetch` to use (the
   original's tests swap the global `fetch`). `node_fetch::NodeFetch` is that transport as Node's
-  fetch: other ports that need a GET with Node's headers and error texts can use it.
+  fetch (a thin form of `ppo_http::undici::Fetch`, one per process: the request written as undici writes
+  it, the caller's header names in their case and order). `NodeFetch.request(url, RequestInit { method,
+  headers, body, redirect: Redirect::Manual | Error, cache, signal })` takes the whole `init` and answers a
+  `NodeResponse` with the final `url` and `redirected`; `JsError: From<ppo_http::HttpError>` (class, message,
+  text code and cause).
 - `appVersion` reads `release/app/package.json` with `include_str!` at build time (no copy).
 
 ## Tests not ported
@@ -166,12 +170,11 @@ How TypeScript shapes became Rust ones:
   throw, which ended the download as an error; no caller's does). The folder is
   `Path::parent`, not Node's `path.dirname`. The file is opened before the first piece is written,
   and failing to open it is the call's error (see "Looks wrong").
-- `node_fetch` (Node's fetch for `download`): for a name with several addresses none of which
-  answers, Node has one error for each address it tried; the port looks the name up again and
-  lists every address. A certificate Node refuses has OpenSSL's text and code there
-  (`unable to get local issuer certificate (UNABLE_TO_GET_ISSUER_CERT_LOCALLY)`) and rustls's
-  text here. Neither was run. The request, the redirects, statuses, a body cut short, a port
-  nothing listens on and a name that does not exist give Node's texts (golden file).
+- `node_fetch` is `ppo-http`'s undici: its deviations are that crate's (`crates/http/PORT_NOTES.md`,
+  "Deviations": the TLS ClientHello and TLS error texts are rustls', only a name's first address is tried, so
+  a name with several addresses none of which answers has one error where Node has an AggregateError).
+  `NODE_EXTRA_CA_CERTS` is not read. The request heads, redirects, statuses, a body cut short and a port
+  nothing listens on give Node's bytes and texts (golden file).
 - `fetch_error_message` takes an object; of a thrown value that is not one (a text, a number) the
   original gives `String(value)`.
 
@@ -257,7 +260,7 @@ tested on Windows.
 ## Needs from others
 
 - `launcher/src-tauri/Cargo.lock` is changed by cargo for this crate's dependencies (`md-5`,
-  `sha1`, `sha2`, `libc`, `unicode-normalization`, `url`, `reqwest`, `hyper`). This package's
+  `sha1`, `sha2`, `libc`, `unicode-normalization`, `url`, `ppo-http`; `reqwest` and `hyper` left). This package's
   commits do not include it: whoever owns the workspace files commits it.
 - Work package 25 moved the ported crates' private JavaScript and Node helpers here. Switched:
   ppo-replays, ppo-dolphin-base, ppo-brawl-assets, ppo-social, ppo-settings (the last four keep their

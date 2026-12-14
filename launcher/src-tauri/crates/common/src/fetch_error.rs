@@ -114,6 +114,18 @@ impl From<NodeError> for JsError {
     }
 }
 
+/// What ppo-http's stacks throw (crates/http/PORT_NOTES.md, "How each existing client switches"): a TypeError
+/// when its `name` is "TypeError", else an Error; `message`, a text `code` (`ECONNREFUSED`, `UND_ERR_SOCKET`,
+/// ...: the socket errors' names are ppo-http's `errno`, libuv's as `node_error`'s) and the `cause` carried
+/// over. A DOMException's number (AbortError 20, TimeoutError 23) is not a text code and is left out.
+impl From<ppo_http::HttpError> for JsError {
+    fn from(err: ppo_http::HttpError) -> Self {
+        let class = if err.name == "TypeError" { ErrorClass::TypeError } else { ErrorClass::Error };
+        let code = err.code_text().map(str::to_owned);
+        JsError { class, message: Some(err.message), code, errors: None, cause: err.cause.map_or(Cause::None, |cause| Cause::from(JsError::from(*cause))) }
+    }
+}
+
 impl From<JsError> for IpcError {
     fn from(err: JsError) -> Self {
         let name = if err.class == ErrorClass::TypeError { "TypeError" } else { "Error" };

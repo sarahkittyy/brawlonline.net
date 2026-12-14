@@ -3,7 +3,8 @@
  *   node src-tauri/tools/golden/run.js src-tauri/crates/common/tests/golden/node_fetch.golden.ts <scratch folder> > src-tauri/crates/common/tests/golden/node_fetch.json
  *
  * Each scenario: what the server answers (written here as the Rust test's server sends it, byte for byte), what it
- * was asked (the request line and headers in lowercase, the headers sorted), how `download` ended (the error with
+ * was asked (the request line and headers in lowercase, the headers sorted; and `heads`, each request's head as it
+ * arrived, byte for byte), how `download` ended (the error with
  * its causes) and the file. The server's port is written `<port>`, a port nothing listens on `<closed>`.
  * (Address family autoselection is off: with it, on the PC this was made on, Node gives up a connection to
  * 127.0.0.1 after 250 ms.)
@@ -96,6 +97,7 @@ async function main(): Promise<void> {
   const scratch = fs.mkdtempSync(path.join(process.argv[2], "nf-"));
   let answers: string[] = [];
   const asked: string[][] = [];
+  const heads: string[] = [];
   const server = net.createServer((socket) => {
     let head = "";
     socket.on("error", () => undefined);
@@ -104,6 +106,7 @@ async function main(): Promise<void> {
       if (!head.includes("\r\n\r\n")) {
         return;
       }
+      heads.push(head);
       const lines = head
         .trimEnd()
         .split("\r\n")
@@ -138,6 +141,7 @@ async function main(): Promise<void> {
     }
     answers = [...s.answers];
     asked.length = 0;
+    heads.length = 0;
     let error: unknown = null;
     try {
       await download({
@@ -151,6 +155,7 @@ async function main(): Promise<void> {
     cases.push({
       ...s,
       asked: asked.map((lines) => lines.map(plain)),
+      heads: heads.map(plain),
       error,
       after: fs.existsSync(file) ? fs.readFileSync(file).toString("latin1") : null,
     });
