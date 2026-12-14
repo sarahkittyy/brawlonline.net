@@ -590,7 +590,10 @@ async fn refusals(r: &mut Run) {
                 tokio::time::sleep(Duration::from_millis(25)).await;
             }
             let _ = std::fs::remove_file(&g);
-            Err(ppo_dolphin_install::InstallError::new("The launcher must be updated first."))
+            Err(ppo_dolphin_install::InstallError::named(
+                "LauncherUpdateRequiredError",
+                "Version 9.9.9 of the launcher is out. Update before starting Dolphin.",
+            ))
         }
         .boxed()
     }));
@@ -617,6 +620,9 @@ async fn refusals(r: &mut Run) {
     .await;
     let o = Ok(json!({ "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
     r.record("render: its start refused by the launch gate", o);
+    write(&gate, "x");
+    let o = val(r.manager.launch_netplay_dolphin(Some(true)).await);
+    r.record("play: refused by the launch gate", o);
 
     r.installed().await;
     r.set("isoPath", json!(r.at(&["disc.iso"]))).await;

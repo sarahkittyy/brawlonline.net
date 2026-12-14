@@ -519,7 +519,10 @@ async function refusals() {
     calls.push("gate");
     await until(() => fs.existsSync(gate));
     fs.rmSync(gate);
-    throw new Error("The launcher must be updated first.");
+    // app_updater.ts's LauncherUpdateRequiredError, as assertUpToDate throws it.
+    throw Object.assign(new Error("Version 9.9.9 of the launcher is out. Update before starting Dolphin."), {
+      name: "LauncherUpdateRequiredError",
+    });
   });
   manager.renders.add([
     {
@@ -538,6 +541,10 @@ async function refusals() {
     write(gate);
     await until(() => manager.renders.jobs().every((j) => j.state === "error") && !manager.renders.busy);
     return { jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };
+  });
+  await step("play: refused by the launch gate", async () => {
+    write(gate);
+    return manager.launchNetplayDolphin({ bootGame: true });
   });
 
   // Project+'s files without the card: Play gets them from the test mode's release, whose download the stand-in
