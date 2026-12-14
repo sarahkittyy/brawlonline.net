@@ -174,11 +174,14 @@ Several agents work in this worktree at the same time.
 - `cargo test -p <your crate>` only. The build folder is shared: cargo waits for another build to
   finish ("Blocking waiting for file lock"), that is normal. Do not `cargo clean`, do not
   `cargo build` the whole workspace, do not run more than one cargo at a time yourself.
-- Commit locally, never push. Commit only your own files, by path:
-  `git add <paths>` then `git commit -F <message file> -- <paths>`. Never `git add -A`, `git commit -a`,
-  `git stash`, `git reset --hard`, `git checkout -- .` or anything else that touches files that are not yours.
-  Commits are authored as the repo's user with no co-author or tool trailer. No `--no-verify`.
-  If `git` reports `index.lock`, wait a few seconds and try again.
+- Commit locally, never push. Commit only your own files, by path, with the script that gives the
+  repo's hooks a PATH they can run with (a plain `git commit` from an agent's shell fails with
+  "'husky-run' is not recognized"; never use `--no-verify`):
+  `powershell -NoProfile -File launcher/src-tauri/tools/commit.ps1 -MessageFile <message file> <path> [<path> ...]`
+  (paths relative to the worktree's root; it adds and commits exactly those paths). Never
+  `git add -A`, `git commit -a`, `git stash`, `git reset --hard`, `git checkout -- .` or anything
+  else that touches files that are not yours. Commits are authored as the repo's user with no
+  co-author or tool trailer.
 - Commit messages say what the launcher does now and how it was checked, in full sentences, like
   the rest of `git log`. No quotes of anyone's messages.
 - Do not start helper agents. Every wait has a timeout (10 minutes at most) and checks that what it
@@ -220,3 +223,27 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | # | Package | TypeScript | Crate | Status |
 |---|---------|------------|-------|--------|
 | 0 | Foundation: shell, bridge, sidecar, ipc, core, parity tools | - | `app`, `ppo-ipc`, `ppo-core` | done |
+| 1 | common + utils | `common/`, `utils/` (main side) | `ppo-common` | doing |
+| 2 | brawl_assets | `brawl_assets/` | `ppo-brawl-assets` | doing |
+| 3 | database | `database/` | `ppo-database` | doing |
+| 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | doing |
+| 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | doing |
+| 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
+| 7 | social | `social/`, `social/discord/` | `ppo-social` | doing |
+| 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | doing |
+| 9 | settings | `settings/` | `ppo-settings` | todo (after 1) |
+| 10 | accounts | `accounts/` | `ppo-accounts` | todo (after 1) |
+| 11 | game_assets | `game_assets/` | `ppo-game-assets` | todo (after 2) |
+| 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | todo (after 3, 8) |
+| 13 | spectate | `spectate/` | `ppo-spectate` | todo (after 7, 8) |
+| 14 | dolphin install | `dolphin/install/` | `ppo-dolphin-install` | todo (after 2, 4) |
+| 15 | dolphin mods | `dolphin/mods/` | `ppo-dolphin-mods` | todo (after 14) |
+| 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | todo (after 14) |
+| 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | todo (after 14) |
+| 18 | brawlback | `dolphin/brawlback/` | `ppo-brawlback` | todo (after 14) |
+| 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
+| 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater, `main/setup.ts` | `ppo-main` | todo |
+| 21 | life of the app | single instance, links, opened files, quitting | `app` | todo (after 6) |
+| 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
+| 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
+| 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | - | todo |
