@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CloneError, decode, encode } from "./codec";
+import { CloneError, decode, encode, wellFormed } from "./codec";
 
 function roundTrip(value: unknown): unknown {
   return decode(JSON.parse(JSON.stringify(encode(value))));
@@ -66,5 +66,18 @@ describe("the Tauri launcher's IPC values", () => {
   it("keeps an object that has the tag's own key apart from a tag", () => {
     const value = { $ppo: "date", v: 5 };
     expect(roundTrip(value)).toEqual(value);
+  });
+
+  it("sends a hole in a list as undefined, not as JSON's null", () => {
+    // eslint-disable-next-line no-sparse-arrays
+    expect(JSON.stringify(encode([1, , 3]))).toBe('[1,{"$ppo":"undefined"},3]');
+    expect(JSON.stringify(encode(new Array(2)))).toBe('[{"$ppo":"undefined"},{"$ppo":"undefined"}]');
+    expect(JSON.stringify(encode([null]))).toBe("[null]");
+  });
+
+  it("gives the Rust side a lone surrogate as U+FFFD, in texts and keys, and keeps pairs", () => {
+    const sent = wellFormed(encode({ a: "x\ud800y", "\udc00": ["\ud83d\ude00", "\ud83d"], n: 1 }));
+    expect(sent).toEqual({ a: "x\ufffdy", "\ufffd": ["\ud83d\ude00", "\ufffd"], n: 1 });
+    expect(wellFormed(encode(new Map([["\ud800", 1]])))).toEqual({ $ppo: "map", v: [["\ufffd", 1]] });
   });
 });

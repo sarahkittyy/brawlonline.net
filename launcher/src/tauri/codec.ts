@@ -107,7 +107,8 @@ function encodeValue(value: unknown, seen: Set<object>): unknown {
   seen.add(object);
   try {
     if (Array.isArray(object)) {
-      return object.map((item) => encodeValue(item, seen));
+      // A hole is sent as undefined (what reading it gives), not as JSON's null.
+      return Array.from(object, (item) => encodeValue(item, seen));
     }
     if (object instanceof Map) {
       return {
@@ -127,6 +128,34 @@ function encodeValue(value: unknown, seen: Set<object>): unknown {
   } finally {
     seen.delete(object);
   }
+}
+
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+function wellFormedText(text: string): string {
+  return text.replace(LONE_SURROGATE, "�");
+}
+
+/**
+ * An encoded value as the Rust side can read it: a lone surrogate in a text or a key is U+FFFD (as
+ * `toWellFormed` makes it). A Rust string cannot hold one, and the JSON reader of Tauri's calls
+ * refuses its escape, so the whole call would fail.
+ */
+export function wellFormed(encoded: unknown): unknown {
+  if (typeof encoded === "string") {
+    return wellFormedText(encoded);
+  }
+  if (Array.isArray(encoded)) {
+    return encoded.map(wellFormed);
+  }
+  if (encoded === null || typeof encoded !== "object") {
+    return encoded;
+  }
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(encoded)) {
+    setOwn(out, wellFormedText(key), wellFormed((encoded as Record<string, unknown>)[key]));
+  }
+  return out;
 }
 
 export function decode(value: unknown): unknown {

@@ -2,7 +2,7 @@
  * The page's line to the Tauri launcher's Rust side (src-tauri/app). Everything the preload script
  * did through Electron's `ipcRenderer` goes through here.
  */
-import { decode, encode } from "../codec";
+import { decode, encode, wellFormed } from "../codec";
 
 type TauriInternals = {
   invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -68,7 +68,10 @@ type InvokeAnswer = { native: boolean; value: unknown };
 
 /** A call the Rust side answers itself (names start with "ppo:"), not one of the launcher's endpoints. */
 export async function hostCall<T>(name: string, payload: unknown = {}): Promise<T> {
-  const answer = (await tauri().invoke("ipc_invoke", { channel: name, payload: encode(payload) })) as InvokeAnswer;
+  const answer = (await tauri().invoke("ipc_invoke", {
+    channel: name,
+    payload: wellFormed(encode(payload)),
+  })) as InvokeAnswer;
   return decode(answer.value) as T;
 }
 
@@ -84,9 +87,12 @@ async function payloadHash(payload: unknown): Promise<string> {
 
 /** `ipcRenderer.invoke`: rejects with the text Electron gives a handler's failure. */
 export async function invoke(channel: string, payload: unknown): Promise<unknown> {
+  // Before the call, as Electron clones it: a value it cannot clone (a function, a symbol) rejects
+  // with the clone's own text, not as a failure of the remote method.
+  const encoded = encode(payload);
   let answer: InvokeAnswer;
   try {
-    answer = (await tauri().invoke("ipc_invoke", { channel, payload: encode(payload) })) as InvokeAnswer;
+    answer = (await tauri().invoke("ipc_invoke", { channel, payload: wellFormed(encoded) })) as InvokeAnswer;
   } catch (err) {
     throw new Error(`Error invoking remote method '${channel}': ${err}`);
   }
@@ -102,13 +108,13 @@ export async function invoke(channel: string, payload: unknown): Promise<unknown
 export function send(channel: string, args: unknown[]): void {
   // Encoded here, not later: Electron clones the arguments as `send` is called (and throws for a function).
   const encoded = args.map(encode);
-  void tauri().invoke("ipc_send", { channel, args: encoded });
+  void tauri().invoke("ipc_send", { channel, args: wellFormed(encoded) });
 }
 
 export function sendSync(channel: string, args: unknown[]): unknown {
   const request = new XMLHttpRequest();
   request.open("POST", `${start.syncUrl}${encodeURIComponent(channel)}`, false);
-  request.send(JSON.stringify(args.map(encode)));
+  request.send(JSON.stringify(wellFormed(args.map(encode))));
   if (request.status !== 200) {
     throw new Error(`${channel}: ${request.status} ${request.responseText}`);
   }
