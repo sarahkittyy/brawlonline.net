@@ -54,11 +54,19 @@ the Rust launcher keeps these.
 | `font/trace.ts` | `src/font/trace.rs` | in rfnt's | font.json: 300 (every coordinate's bits) |
 | `font/ttf.ts` | `src/font/ttf.rs` | in rfnt's | font.json: 575 fonts written and read back, 6 refused |
 | `font/convert.ts` | `src/font/convert.rs` | 2 / 2 (rfnt) | font.json: 50 fonts (TTF, sheets, metrics text) |
-| `fat32.ts` | `src/fat32.rs` | 3 / 4 (`tests/ported/fat32.rs`; the SD source case waits for `sources`) | fat.json: 346 damaged images read, and the reader's whole view in the 171 below |
+| `fat32.ts` | `src/fat32.rs` | 4 / 4 (`tests/ported/fat32.rs`; the SD source case is in `tests/ported/sources.rs`) | fat.json: 346 damaged images read, and the reader's whole view in the 171 below |
 | `fat32_writer.ts` | `src/fat32_writer.rs` | 7 / 7 (`tests/ported/fat32_writer.rs`) | fat.json: 154 volumes (whole and damaged), 121 runs of writes with the image left, 7 files that are no image |
 | `testing/fat_image.ts` | `src/testing/fat_image.rs` | used by both | fat.json: 42 built images, 8 empty ones, 9 patterns |
 
-`cargo test -p ppo-brawl-assets`: 2 unit tests, 54 ported tests, 6 golden tests (7695 cases).
+| `catalog.ts` | `src/catalog.rs` | used by the others' | extract.json: the tables whole (roles, candidates, 45 characters), 234 stock names made, 216 read back, 25 card names |
+| `sources.ts` | `src/sources.rs`, `src/node_path.rs` | 5 / 5 (`tests/ported/sources.rs`) | extract.json: 40 folders and images opened and read (10 disc roots, 4 disc folders, 11 cards as folders, FAT16 and FAT32 images, 15 layered reads), 30 disc images through a DolphinTool that is a function (every call's arguments, what is left in the scratch folder) |
+| `sounds.ts` | `src/sounds.rs` | 7 / 7 (`tests/ported/sounds.rs`, with extract's) | in the 70 extractions below |
+| `items.ts` | `src/items.rs` | 3 / 3 (`tests/ported/items.rs`) | extract.json: 40 archives (with the stages') |
+| `stages.ts` | `src/stages.rs` | 3 / 3 (`tests/ported/stages.rs`) | extract.json: the same 40, and 12 other lists into other folders |
+| `extract.ts` | `src/extract.rs` | 2 / 2 (`tests/ported/extract.rs`) | extract.json: 70 extractions (2896 files written, the manifest's text, the progress), 83 manifests changed by hand and filled in again, 15 cards' files kept |
+| `integration.test.ts` | `tests/ported/integration.rs` | 8 / 8 (left out when the game files are not on the machine) | `tests/goldens/real_data.rs`, see below |
+
+`cargo test -p ppo-brawl-assets`: 2 unit tests, 83 ported tests, 9 golden tests (7891 cases).
 
 ### How the golden files work
 
@@ -96,16 +104,56 @@ naming gigabytes), which depends on the machine.
   from 1601 to 2500. After each run: every answer, the volume's view, the image's bytes, `check()` after
   reopening, and all the reader finds. A case in which a name had half a surrogate pair is not kept.
 
+### The launcher's look (catalog, sources, sounds, items, stages, extract)
+
+- A source is `trait GameFileSource` (`kind`, `label`, `read`, `close`); a file's bytes are
+  `FileData = Arc<Vec<u8>>`, shared between the source's cache, the extraction's and the caller.
+- `AssetManifest` is the JSON object itself (`serde_json::Map`, keys in JavaScript's order: number-like
+  keys first, rising, then the others as they came), not a struct: `extract_missing_sounds` takes whatever
+  an older or a hand-changed manifest.json has and writes it back with what it does not know kept, as the
+  original does. `to_json_pretty()` is `JSON.stringify(manifest, null, 2)` (numbers through
+  `ppo_common::js::number_to_string`, strings through `json_string`). `manifest["textures"]["button"]`
+  reads it.
+- `extractedAt` is the clock's (`chrono::Utc`, as `toISOString` writes it). The golden test checks its
+  shape and puts the golden file's time in its place.
+- `DiscIsoOptions::exec` is the original's `exec` (a function in place of DolphinTool, for tests);
+  `default_exec` is `execFile(file, args, { windowsHide: true, maxBuffer: 16 MiB })`.
+- `extract_stage_icons_of(sd, write_file, list, dir)` is `extractStageIcons` with its two last
+  arguments given (the other games' stage icons use them); `SdSource::open_at` and `from_fat_at`
+  likewise.
+- `src/node_path.rs` has Node's `path.join` and `path.dirname` (copied from ppo-dolphin-base's, which is
+  checked against Node), `os.tmpdir()` and `fs.mkdtemp`.
+- extract.json: a made-up disc and card per case (the catalog's archives with the textures, fonts, stock
+  icons and sounds the roles look for, some of another size, in another entry, compressed, missing or
+  damaged; the card a folder, a FAT16 or a FAT32 image), extracted with `extractBrawlAssets`. Compared:
+  the text of manifest.json, every file written (SHA-256), every progress call, then `keepSdFiles` with
+  and without the disc (the folder left), then up to three rounds of the manifest changed by hand (fields
+  deleted, of other types, other key orders, texts that are no manifest) and `extractMissingSounds`,
+  with what it returned or threw, the manifest left and the files. The scratch folder's path is `<tmp>`
+  in the file; it was made on Windows, and the test gives such paths Windows separators elsewhere (not
+  run elsewhere yet).
+- `tests/goldens/real_data.rs` compares, file by file, what the port extracts from the real game files with
+  what the original extracted from them into a folder (`tests/golden/real_data.ts <folder>`, then
+  `BRAWL_ASSETS_REFERENCE=<folder>`); left out when the variable is not set, and nothing of it is
+  committed. Run here on 2026-12-14 with the Brawl disc folder and the P+ card image of this machine:
+  1001 files with the card and every costume, 153 from the disc alone, the 6 and 5 files kept from the
+  card with and without the disc: all the same bytes (manifest.json but for its time).
+
 ## Left to do
 
-- `catalog.ts`, `sources.ts`, `sounds.ts`, `items.ts`, `stages.ts`, `extract.ts`
-- `integration.test.ts`
-- `cli.ts` (a developer tool; last, if at all)
+- `cli.ts` is not ported. It is a developer tool run with ts-node, not part of the launcher: it runs the
+  extraction into a folder (`--disc-folder` or `--iso` with `--dolphin-tool`, `--sd`, `--out`), lists every
+  texture and font of an archive (`survey <disc|sd>:<path> [<regex>]`), lists the sound archive's sounds
+  (`sounds [<regex>] [--details]`) and decodes one sound to a WAV file (`sound-export <name|id> <out.wav>`).
+  Everything it calls is ported.
 
 ## Needs from others
 
 - `ppo_common::items::ITEM_SWITCH` and `ppo_common::stages::{PPLUS_STAGES, stage_icon_texture, StageInfo}`
   are there since 1b60d9c17; `items.rs` and `stages.rs` use them.
+- `ppo_common::node_path` has `resolve`, `relative` and `is_absolute` but no `join`, `dirname`,
+  `os.tmpdir()` or `fs.mkdtemp`: this crate carries its own (`src/node_path.rs`, copied from
+  ppo-dolphin-base's), to be replaced by a shared one.
 - The workspace's `Cargo.lock` gains this crate's dependencies (`chrono`, `encoding_rs`, `flate2`,
   `indexmap`, `sha2` for tests) when it is built; it is not committed from here.
 
@@ -130,6 +178,18 @@ naming gigabytes), which depends on the machine.
 - `FatImage::open` and `Fat32Volume::open` of a folder: Node opens a folder on Windows (for reading and
   for writing) and the first read fails with `EISDIR: illegal operation on a directory, read`; Windows
   does not open one for Rust, so that error is made here when the path is a folder.
+
+- `read_manifest` reads with serde_json, which refuses three things `JSON.parse` takes: a number past
+  a double's range (`1e999`, Infinity in JavaScript), an escaped half of a surrogate pair on its own, and
+  nesting deeper than 128. Such a manifest.json counts as not there (the original never writes one).
+- A manifest.json changed by hand so that `sounds`, `missing` or `warnings` is of another type makes the
+  original throw a `TypeError`; the port gives the same messages as the TypeScript run unbundled
+  (`(manifest.missing ?? []).filter is not a function`, ...), which the bundled launcher words after its
+  own variable names.
+- `default_exec` reads all DolphinTool prints and then looks at its length; Node stops the program at
+  16 MiB. The text of a program that could not be started (`spawn <file> <CODE>`) and of one that failed
+  (`Command failed: ...`) is Node's as far as read from its source, not compared (the golden cases give
+  the source a function). The real DolphinTool was run through it by `tests/ported/integration.rs`.
 
 ## Looks wrong in the original
 
@@ -157,3 +217,12 @@ naming gigabytes), which depends on the machine.
   cut stream decompresses to its full size padded with zeros instead of failing as the LZ77 ones do.
   Ported as is.
 - `png.ts`: the bytes of a PNG depend on the zlib inside the Electron the launcher ships with (see above).
+- `extract.ts` `keepSdFiles` opens the disc, then makes its scratch folder outside the `try`: when that
+  fails, the disc is not closed (an ISO source's own scratch folder stays). Ported as is.
+- `extract.ts` `extractStocks`: one stock icon that cannot be decoded (a colour-indexed texture without
+  its palette) ends the whole step: the characters after it are neither extracted nor recorded missing,
+  and the manifest says `stocks` is missing while it lists the ones before. Ported as is.
+- `extract.ts` `extractItems` / `extractStages` on a manifest whose `missing` is no list: the `catch`
+  that is meant to record the failure fails the same way, so `extractMissingSounds` throws. Ported as is.
+- `sources.ts` `DiscFolderSource.read` / `SdSource.read` of a path that is a folder: a folder card gives
+  `EISDIR: illegal operation on a directory, read` where an image card gives `null`. Ported as is.

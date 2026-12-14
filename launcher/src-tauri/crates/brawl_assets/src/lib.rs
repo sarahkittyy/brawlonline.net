@@ -9,13 +9,20 @@
 //! Bytes are `Vec<u8>` where the TypeScript had a `Buffer`; errors are [`Error`] with the original's
 //! message. See PORT_NOTES.md.
 
+pub mod catalog;
 pub mod deflate;
+pub mod extract;
 pub mod fat32;
 pub mod fat32_writer;
 pub mod font;
 pub mod formats;
+pub mod items;
 pub mod js;
+pub mod node_path;
 pub mod png;
+pub mod sounds;
+pub mod sources;
+pub mod stages;
 pub mod testing;
 pub mod wav;
 

@@ -508,3 +508,54 @@ impl Drop for TempDir {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+/// The tests' `{ kind, label, read: async (p) => files[p] ?? null, close: async () => undefined }`: a source that
+/// has the files it was given, under exactly the paths asked for.
+pub struct FakeSource {
+    pub kind: ppo_brawl_assets::catalog::Origin,
+    pub label: String,
+    pub files: std::collections::HashMap<String, std::sync::Arc<Vec<u8>>>,
+    /// Every path asked for, in order.
+    pub asked: Vec<String>,
+}
+
+impl FakeSource {
+    pub fn sd(label: &str, files: &[(&str, Vec<u8>)]) -> FakeSource {
+        FakeSource {
+            kind: ppo_brawl_assets::catalog::Origin::Sd,
+            label: label.to_string(),
+            files: files.iter().map(|(name, data)| (name.to_string(), std::sync::Arc::new(data.clone()))).collect(),
+            asked: Vec::new(),
+        }
+    }
+}
+
+impl ppo_brawl_assets::sources::GameFileSource for FakeSource {
+    fn kind(&self) -> ppo_brawl_assets::catalog::Origin {
+        self.kind
+    }
+
+    fn label(&self) -> String {
+        self.label.clone()
+    }
+
+    fn read(&mut self, rel_path: &str) -> ppo_brawl_assets::Result<Option<ppo_brawl_assets::sources::FileData>> {
+        self.asked.push(rel_path.to_string());
+        Ok(self.files.get(rel_path).cloned())
+    }
+
+    fn close(&mut self) -> ppo_brawl_assets::Result<()> {
+        Ok(())
+    }
+}
+
+/// `fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, data)`.
+pub fn write_under(p: &std::path::Path, data: &[u8]) {
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, data).unwrap();
+}
+
+/// A path as the text the crate takes.
+pub fn path_text(p: &std::path::Path) -> String {
+    p.to_str().unwrap().to_string()
+}

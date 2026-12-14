@@ -5,7 +5,9 @@
 mod common;
 
 mod deflate;
+mod extract;
 mod fat;
 mod font;
 mod formats;
+mod real_data;
 mod sound;
