@@ -480,6 +480,33 @@ async function bundled() {
     return manager.isBusy();
   });
   await step("bundled: no manifest, tried again", () => manager.bundledDolphinReady());
+  await step("set-up: the bundle has no manifest", () => manager.installDolphin(NETPLAY));
+
+  // The set-up as a whole, switched to a mod whose share of Project+'s files is in place (nothing is
+  // downloaded), with the stand-in as the configured Dolphin answering --version.
+  process.env.PPO_DOLPHIN_USER_TEMPLATE = at("bin", "template");
+  fresh();
+  bundle("1.0.3", "exe4444");
+  await settings.updateSetting("netplayDolphinPath", at("bin", "Dolphin.exe"));
+  await settings.updateSetting("playbackDolphinPath", at("bin", "Dolphin.exe"));
+  await settings.updateSetting("onlineGame", "cobalt-1.35");
+  standIn("--version", "0.1.0");
+  write(at("userData", "netplay", "User", "Launcher", "Project+ Netplay Launcher.dol"), "dol");
+  write(at("userData", "netplay", "User", "Launcher", "Project+ Offline Launcher.dol"), "dol");
+  write(at("userData", "netplay", "pplus", "pplus.json"), JSON.stringify({ version: "v3.2.1" }));
+  write(at("userData", "netplay", "pplus", "NetplaySave", "save.bin"), "save");
+  const completes = () => events.filter((e: any) => e.type === "DOWNLOAD_COMPLETE").length;
+  await step("set-up: switched to a mod, its files in place", async () => {
+    await manager.installDolphin(NETPLAY);
+    await until(() => completes() >= 2);
+    return manager.cachedDolphinVersion(NETPLAY) ?? null;
+  });
+  await step("set-up: the playback Dolphin", async () => {
+    await manager.installDolphin(PLAYBACK);
+    await until(() => completes() >= 1);
+    return manager.cachedDolphinVersion(PLAYBACK) ?? null;
+  });
+  delete process.env.PPO_DOLPHIN_USER_TEMPLATE;
   delete process.env.PPO_BUNDLED_DOLPHIN;
 }
 

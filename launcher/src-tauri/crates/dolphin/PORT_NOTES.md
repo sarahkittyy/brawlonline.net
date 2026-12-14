@@ -10,7 +10,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | TypeScript | Rust | Tests ported / total | Golden cases |
 | --- | --- | --- | --- |
 | `instance.ts` | `src/instance.rs` | 2 / 2 (`instance.test.ts`; 4 of the port's own, 1 unit) | none |
-| `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 38 steps (`manager.golden.ts`) |
+| `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
 | `manager.ts` part B, part C | | 0 (`plus_family_sd_card_jobs`, `remove_project_plus`, `one_card_migration`) | |
 | `setup.ts`, `ipc.ts` | | part C | |
 
@@ -90,7 +90,7 @@ State: P = ported, T = proved by ported tests, G = proved by golden runs, S = st
 | 661 | inputDelayForRunningGame | A | `input_delay_for_running_game` | P |
 | 671-753 | sendInputDelayToGame, sendInputDisplayToGame, writeQuickChat, sendRankDisplayToGame, sendClipHotkeyToGame, sendChatSettingsToGame | A | same names | P, G |
 | 763-800 | netplayUserFolder, netplayOnlineDir, netplayFolder, _pathEnv, getDolphinExecutablePath, dolphinToolPath, getInstallation | A | same names (`with_path_env`) | P, T, G |
-| 817 | installDolphin | A | `install_dolphin` | P |
+| 817 | installDolphin | A | `install_dolphin` | P, G (switched to a mod with its files in place; playback; a bundle without its manifest) |
 | 985 | launchRenderDolphin | B | `stubs.rs` | S |
 | 2677 | configureDolphin | A | `configure_dolphin` | P, G |
 | 2738 | reinstallDolphin | A | `reinstall_dolphin` | P, G (refused while open) |
@@ -114,7 +114,7 @@ and not started.
 
 `tests/golden/manager.golden.ts` runs the real `DolphinManager` with the real TypeScript
 `SettingsManager` (electron-settings in memory, Electron stood in for with AppInfo::for_tests's
-folders) and the stand-in as Dolphin; `tests/golden_manager.rs` replays the 38 steps on the Rust
+folders) and the stand-in as Dolphin; `tests/golden_manager.rs` replays the 41 steps on the Rust
 manager with the real Rust `SettingsManager` and compares, per step: the answer or the error (name
 and message), the events in order, the log lines, the message boxes, the stand-ins called
 (installDolphin, bundledDolphinReady, the replay path rebaser), 13 settings, and every file under
@@ -137,11 +137,15 @@ the scratch folder with its text. The script gives the same file twice in a row.
 - The bundled Dolphin (6 steps, packaged): installed with its progress, done already, its executable
   gone (installed again), a newer bundle over an older install, a bundle without its manifest, and
   that again.
+- The set-up (3 steps): installDolphin with a bundle without its manifest (logged, DOWNLOAD_COMPLETE
+  without a version, the error thrown); switched to a mod whose share of Project+'s files is in place
+  (the bundle installed, the User folder seeded, the save template copied, the version probe's
+  second DOWNLOAD_COMPLETE); the playback Dolphin (its version from the cache).
 
 Not covered by a golden run: the refusals that need a Dolphin or a download running during a move
 ("Close Dolphin first.", "Wait for the Project+ download to finish first.", "Wait for the videos
 being rendered to finish first."), a replays move that fails half-way, old files that cannot be
-deleted, `installDolphin` as a whole (it reaches the network for Project+'s release),
+deleted, `installDolphin` with Project+ itself (it downloads its release from GitHub) and with a disc image set,
 `importConfig`, EmissaryRecomp's closing (part B starts it).
 
 ## Needs from others

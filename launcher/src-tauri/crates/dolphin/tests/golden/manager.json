@@ -3239,6 +3239,322 @@
      "<binary>"
     ]
    ]
+  },
+  {
+   "step": "set-up: the bundle has no manifest",
+   "error": {
+    "name": "Error",
+    "message": "The bundled Dolphin (<tmp>\\bundle) has no valid dolphin.json. Reinstall the launcher."
+   },
+   "events": [
+    {
+     "type": "DOWNLOAD_COMPLETE",
+     "dolphinType": "netplay"
+    }
+   ],
+   "log": [
+    "debug (dolphin/fetchLatestVersion): Dolphin update channel not configured (type=netplay, beta=false); skipping",
+    "error (dolphin/manager): Error: The bundled Dolphin (<tmp>\\bundle) has no valid dolphin.json. Reinstall the launcher."
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "bundle/"
+    ],
+    [
+     "bundle/Dolphin.exe",
+     "<binary>"
+    ]
+   ]
+  },
+  {
+   "step": "set-up: switched to a mod, its files in place",
+   "result": "no version printed",
+   "events": [
+    {
+     "type": "DOWNLOAD_START",
+     "dolphinType": "netplay"
+    },
+    {
+     "type": "DOWNLOAD_PROGRESS",
+     "dolphinType": "netplay",
+     "progress": {
+      "current": 0,
+      "total": 131079,
+      "phase": "installDolphin"
+     }
+    },
+    {
+     "type": "DOWNLOAD_PROGRESS",
+     "dolphinType": "netplay",
+     "progress": {
+      "current": 131079,
+      "total": 131079,
+      "phase": "installDolphin"
+     }
+    },
+    {
+     "type": "DOWNLOAD_START",
+     "dolphinType": "netplay"
+    },
+    {
+     "type": "DOWNLOAD_PROGRESS",
+     "dolphinType": "netplay",
+     "progress": {
+      "current": 0,
+      "total": 10,
+      "phase": "copyUserFolder"
+     }
+    },
+    {
+     "type": "DOWNLOAD_PROGRESS",
+     "dolphinType": "netplay",
+     "progress": {
+      "current": 0,
+      "total": 10,
+      "phase": "copyUserFolder"
+     }
+    },
+    {
+     "type": "DOWNLOAD_PROGRESS",
+     "dolphinType": "netplay",
+     "progress": {
+      "current": 10,
+      "total": 10,
+      "phase": "copyUserFolder"
+     }
+    },
+    {
+     "type": "DOWNLOAD_PROGRESS",
+     "dolphinType": "netplay",
+     "progress": {
+      "current": 10,
+      "total": 10,
+      "phase": "copyUserFolder"
+     }
+    },
+    {
+     "type": "DOWNLOAD_COMPLETE",
+     "dolphinType": "netplay"
+    },
+    {
+     "type": "DOWNLOAD_COMPLETE",
+     "dolphinType": "netplay",
+     "dolphinVersion": "no version printed"
+    }
+   ],
+   "log": [
+    "debug (dolphin/fetchLatestVersion): Dolphin update channel not configured (type=netplay, beta=false); skipping",
+    "warn (dolphin/manager): Installing Dolphin 1.0.3 from <tmp>\\bundle into <tmp>\\userData\\netplay (was none)",
+    "warn (dolphin/manager): Dolphin 1.0.3 installed (1 files)",
+    "info (dolphin/manager): Bundled Dolphin 1.0.3: installed",
+    "info (dolphin/localInstallation): Seeding Dolphin User folder <tmp>\\userData\\netplay\\User from <tmp>\\bin\\template",
+    "info (dolphin/localInstallation): Seeded 1 files (10 bytes) in N s",
+    "info (dolphin/localInstallation): Seeding Dolphin User folder <tmp>\\userData\\netplay\\User from <tmp>\\bin\\template",
+    "info (dolphin/localInstallation): Seeded 0 files (0 bytes) in N s"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": "<tmp>\\bin\\Dolphin.exe",
+    "playbackDolphinPath": "<tmp>\\bin\\Dolphin.exe",
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "bundle/"
+    ],
+    [
+     "bundle/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "bundle/dolphin.json",
+     "{\"version\":\"1.0.3\",\"executable\":\"Dolphin.exe\",\"entries\":[\"Dolphin.exe\"],\"files\":1,\"size\":7}"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Offline Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/NetplaySave/"
+    ],
+    [
+     "userData/netplay/User/NetplaySave/save.bin",
+     "save"
+    ],
+    [
+     "userData/netplay/dolphin.json",
+     "{\n  \"version\": \"1.0.3\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\"\n  ],\n  \"files\": 1,\n  \"size\": 7\n}\n"
+    ],
+    [
+     "userData/netplay/pplus/"
+    ],
+    [
+     "userData/netplay/pplus/NetplaySave/"
+    ],
+    [
+     "userData/netplay/pplus/NetplaySave/save.bin",
+     "save"
+    ],
+    [
+     "userData/netplay/pplus/pplus.json",
+     "{\"version\":\"v3.2.1\"}"
+    ]
+   ]
+  },
+  {
+   "step": "set-up: the playback Dolphin",
+   "result": "no version printed",
+   "events": [
+    {
+     "type": "DOWNLOAD_COMPLETE",
+     "dolphinType": "playback",
+     "dolphinVersion": "no version printed"
+    }
+   ],
+   "log": [
+    "debug (dolphin/fetchLatestVersion): Dolphin update channel not configured (type=playback, beta=false); skipping"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": "<tmp>\\bin\\Dolphin.exe",
+    "playbackDolphinPath": "<tmp>\\bin\\Dolphin.exe",
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "bundle/"
+    ],
+    [
+     "bundle/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "bundle/dolphin.json",
+     "{\"version\":\"1.0.3\",\"executable\":\"Dolphin.exe\",\"entries\":[\"Dolphin.exe\"],\"files\":1,\"size\":7}"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Offline Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/NetplaySave/"
+    ],
+    [
+     "userData/netplay/User/NetplaySave/save.bin",
+     "save"
+    ],
+    [
+     "userData/netplay/dolphin.json",
+     "{\n  \"version\": \"1.0.3\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\"\n  ],\n  \"files\": 1,\n  \"size\": 7\n}\n"
+    ],
+    [
+     "userData/netplay/pplus/"
+    ],
+    [
+     "userData/netplay/pplus/NetplaySave/"
+    ],
+    [
+     "userData/netplay/pplus/NetplaySave/save.bin",
+     "save"
+    ],
+    [
+     "userData/netplay/pplus/pplus.json",
+     "{\"version\":\"v3.2.1\"}"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
   }
  ]
 }

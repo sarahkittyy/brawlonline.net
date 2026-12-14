@@ -92,7 +92,20 @@ impl Run {
     }
 
     fn told(&self, v: &Value) -> Value {
-        serde_json::from_str(&self.scrub(&serde_json::to_string(v).unwrap())).unwrap()
+        /// `JSON.stringify` drops a key whose value is `undefined` (the bridge's `{"$ppo": "undefined"}`).
+        fn drop_undefined(v: &mut Value) {
+            match v {
+                Value::Object(map) => {
+                    map.retain(|_, v| *v != json!({ "$ppo": "undefined" }));
+                    map.values_mut().for_each(drop_undefined);
+                }
+                Value::Array(items) => items.iter_mut().for_each(drop_undefined),
+                _ => {}
+            }
+        }
+        let mut v: Value = serde_json::from_str(&self.scrub(&serde_json::to_string(v).unwrap())).unwrap();
+        drop_undefined(&mut v);
+        v
     }
 
     fn listing(&self) -> Value {
@@ -495,6 +508,38 @@ async fn bundled(r: &mut Run) {
     r.record("bundled: no manifest", Ok(json!(busy)));
     r.manager.bundled_dolphin_ready().await;
     r.record("bundled: no manifest, tried again", Ok(Value::Null));
+    let o = r.manager.install_dolphin(Netplay).await.map(|_| Value::Null);
+    r.record("set-up: the bundle has no manifest", o);
+
+    let template = r.at(&["bin", "template"]);
+    r.host.env.lock().unwrap().insert("PPO_DOLPHIN_USER_TEMPLATE".into(), template);
+    r.fresh(false, false);
+    bundle(r, "1.0.3", "exe4444", true);
+    let exe = r.at(&["bin", "Dolphin.exe"]);
+    r.settings.update_setting("netplayDolphinPath", &exe).await.unwrap();
+    r.settings.update_setting("playbackDolphinPath", &exe).await.unwrap();
+    r.settings.update_setting("onlineGame", "cobalt-1.35").await.unwrap();
+    r.stand_in(&["--version", "0.1.0"]);
+    write(&r.at(&["userData", "netplay", "User", "Launcher", "Project+ Netplay Launcher.dol"]), "dol");
+    write(&r.at(&["userData", "netplay", "User", "Launcher", "Project+ Offline Launcher.dol"]), "dol");
+    write(&r.at(&["userData", "netplay", "pplus", "pplus.json"]), r#"{"version":"v3.2.1"}"#);
+    write(&r.at(&["userData", "netplay", "pplus", "NetplaySave", "save.bin"]), "save");
+    let events = r.events.clone();
+    let completes = move |n: usize| events.lock().unwrap().iter().filter(|e| e["type"] == "DOWNLOAD_COMPLETE").count() >= n;
+    let o: Outcome = async {
+        r.manager.install_dolphin(Netplay).await?;
+        r.until(|_| completes(2)).await;
+        Ok(json!(r.manager.cached_dolphin_version(Netplay)))
+    }
+    .await;
+    r.record("set-up: switched to a mod, its files in place", o);
+    let o: Outcome = async {
+        r.manager.install_dolphin(Playback).await?;
+        r.until(|_| completes(1)).await;
+        Ok(json!(r.manager.cached_dolphin_version(Playback)))
+    }
+    .await;
+    r.record("set-up: the playback Dolphin", o);
     r.host.env.lock().unwrap().clear();
 }
 
