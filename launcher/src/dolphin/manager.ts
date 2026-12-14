@@ -131,6 +131,7 @@ import {
 } from "./install/sd_card_in_place";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
 import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
+import { fighterRelocFix } from "./mods/fighter_relocs";
 import { findModTextures } from "./mods/mod_textures";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
@@ -3855,12 +3856,14 @@ export class DolphinManager {
       // And a card whose waiting room stage has no files (Raturdays): the room plays on another stage.
       // And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
       // And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
+      // And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
       // Made from the card's own files once per launcher, and kept beside the card (cardOnlineFiles).
       const makeFiles = async () => [
         ...(await netplayMenuFix(sourceImage, card.build.folder, logInfo)),
         ...(await roomStageFix(sourceImage, card.build.folder, logInfo)),
         ...(await netplayStageSwitchFix(sourceImage, card.build.folder, card.build.id, logInfo)),
         ...(await substageFix(sourceImage, card.build.folder, logInfo)),
+        ...(await fighterRelocFix(sourceImage, card.build.folder, logInfo)),
       ];
       const filesKey = `${card.build.id}|${app.getVersion()}${app.isPackaged ? "" : `|dev ${process.pid}`}`;
       if (await this._gamesShared()) {
