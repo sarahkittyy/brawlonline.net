@@ -5,8 +5,11 @@ use futures::future::BoxFuture;
 use futures::FutureExt;
 use ppo_common::node_path::join;
 use ppo_core::AppInfo;
-use ppo_dolphin::manager::{ConfigureOptions, DolphinHost, DolphinManager, MessageBoxOptions, TestHooks};
+use ppo_dolphin::manager::{ConfigureOptions, DolphinHost, DolphinManager, MessageBoxOptions, OnClosed, TestHooks};
 use ppo_dolphin_base::input_delay_handoff::InputDelayChange;
+use ppo_dolphin_base::types::{ReplayPlayChoice, SearchGameLook};
+use ppo_dolphin_mods::mods_args::ModsOfflineSaves;
+use ppo_dolphin_mods::types::ModBuild;
 use ppo_dolphin_base::types::DolphinLaunchType::{Netplay, Playback};
 use ppo_ipc::{Events, RecordedEvents};
 use ppo_settings::SettingsManager;
@@ -88,7 +91,8 @@ impl Run {
         let s = Regex::new(r"\b\d+ ms\b").unwrap().replace_all(&s, "N ms");
         let s = Regex::new(r"\b\d+\.\d s\b").unwrap().replace_all(&s, "N s");
         let s = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z").unwrap().replace_all(&s, "<time>");
-        Regex::new(r"\d{4}-\d{2}-\d{2}-\d{6}").unwrap().replace_all(&s, "<date>").into_owned()
+        let s = Regex::new(r"\d{4}-\d{2}-\d{2}-\d{6}").unwrap().replace_all(&s, "<date>");
+        Regex::new("playback-comms-[0-9a-f]{24}").unwrap().replace_all(&s, "playback-comms-<id>").into_owned()
     }
 
     fn told(&self, v: &Value) -> Value {
@@ -544,6 +548,109 @@ async fn bundled(r: &mut Run) {
     r.host.env.lock().unwrap().clear();
 }
 
+async fn launching(r: &mut Run) {
+    {
+        let mut env = r.host.env.lock().unwrap();
+        env.insert("PPO_DOLPHIN_PATH".into(), r.at(&["bin", "Dolphin.exe"]));
+        env.insert("PPO_DOLPHIN_USER_TEMPLATE".into(), r.at(&["bin", "template"]));
+    }
+    r.fresh(false, false);
+    let state = |r: &Run| {
+        json!({
+            "running": r.manager.is_netplay_running(),
+            "busy": r.manager.is_busy(),
+            "message": r.manager.netplay_open_message(),
+            "otherGame": r.manager.running_other_game(),
+        })
+    };
+    let m = r.manager.clone();
+    let mod_build = |v: Value| -> ModBuild { serde_json::from_value(v).unwrap() };
+
+    let (none, other) = (r.at(&["none.brep"]), r.at(&["other.brep"]));
+    let o: Outcome = async {
+        let play = m.decide_replay_release(&[none.clone(), other.clone()], ReplayPlayChoice::Auto).await?;
+        let render = m.decide_render_releases(&[none.clone(), other.clone()], ReplayPlayChoice::Auto).await?;
+        let current = m.decide_render_releases(&[none.clone()], ReplayPlayChoice::Current).await?;
+        Ok(json!({ "play": play, "render": render, "current": current }))
+    }
+    .await;
+    r.record("replays: files without a header", o);
+    let o = val(m.prepare_search_games(&[], &HashMap::new()).await);
+    r.record("search: no games", o);
+    let looks = HashMap::from([("pplus".to_owned(), SearchGameLook { art: None, color: Some("#12abEF".into()) })]);
+    let ids = ["pplus", "cobalt-1.35", "nothing"].map(String::from);
+    let o = val(m.prepare_search_games(&ids, &looks).await);
+    r.record("search: games not set up", o);
+    let o = Ok(json!(m.game_switch_request().await));
+    r.record("game switch: nothing open", o);
+    let o = m.pplus_release_version().map(|version| {
+        json!({ "version": version, "launcher": m.netplay_launcher_dol(), "card": m.plain_sd_card_image() })
+    });
+    r.record("release: what Play is on", o);
+    let build = mod_build(json!({ "id": "cobalt-1.35", "name": "Cobalt", "discPath": r.at(&["disc.iso"]), "missing": true }));
+    let o = val(m.launch_plus_family_dolphin(&build, None).await);
+    r.record("plus family: its files missing", o);
+    write(&r.at(&["userData", "netplay", "User", "Launcher", "Project+ Netplay Launcher.dol"]), "dol");
+    r.stand_in(&["--version", "0.1.0"]);
+    let build = mod_build(json!({ "id": "cobalt-1.35", "name": "Cobalt", "discPath": r.at(&["disc.iso"]), "sdPath": r.at(&["their", "sd.raw"]) }));
+    let o = val(m.launch_plus_family_dolphin(&build, None).await);
+    r.record("plus family: not a supported card", o);
+    let o = val(m.launch_project_punch(&r.at(&["punch.raw"]), None).await);
+    r.record("project punch: no disc", o);
+
+    write(&r.at(&["other", "Dolphin.exe"]), "exe");
+    write(&r.at(&["other", "portable.txt"]), "");
+    write(&r.at(&["other", "User", "Config", "Dolphin.ini"]), "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n");
+    let o = m.import_config(Netplay, &r.at(&["other", "Dolphin.exe"])).await.map(|_| Value::Null);
+    r.record("import config: another Dolphin's settings", o);
+
+    write(&r.at(&["disc.iso"]), "disc");
+    let go3 = r.at(&["bin", "go3"]);
+    r.stand_in(&["--linger", &go3]);
+    let some_mod = mod_build(json!({ "id": "m1", "name": "Some Mod", "discPath": r.at(&["disc.iso"]) }));
+    let calls = r.calls.clone();
+    let on_close: OnClosed = Arc::new(move || {
+        calls.lock().unwrap().push("onClose".into());
+        async { Ok(()) }.boxed()
+    });
+    let saves = ModsOfflineSaves::WiiNand(r.at(&["saves"]));
+    let o = m.launch_mods_dolphin(&some_mod, None, Some(on_close), Some(&saves)).await.map(|_| state(r));
+    r.record("mods: an Other Games game offline", o);
+    let o = val(m.launch_mods_dolphin(&some_mod, None, None, None).await);
+    r.record("mods: refused while it runs", o);
+    let o = val(m.move_main_folder(&r.at(&["Z"])).await);
+    r.record("main folder: refused while a Dolphin is open", o);
+    let o = val(m.move_game_files(Some(&r.at(&["Z"]))).await);
+    r.record("game files: refused while a Dolphin is open", o);
+    let o = val(m.remove_project_plus().await);
+    r.record("remove Project+: refused while a Dolphin is open", o);
+    let o = Ok(json!(m.game_switch_request().await));
+    r.record("game switch: open, no status", o);
+    write(&go3, "x");
+    r.until(|m| !m.is_netplay_running()).await;
+    let calls = r.calls.clone();
+    r.until(move |_| calls.lock().unwrap().iter().any(|c| c == "onClose")).await;
+    let o = Ok(state(r));
+    r.record("mods: it closes", o);
+
+    let comm = json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c0" });
+    let Value::Object(comm) = comm else { unreachable!() };
+    let o = val(m.launch_playback_dolphin("p0", comm, None, None).await);
+    r.record("playback: no disc", o);
+    m.close_playback_dolphin("p0");
+    let o = Ok(json!({ "open": m.is_playback_open("p0"), "busy": m.is_busy() }));
+    r.record("playback: nothing to close", o);
+
+    write(&r.at(&["userData", "netplay", "User", "Wii", "sd.raw"]), "card");
+    let o: Outcome = async {
+        m.remove_project_plus().await?;
+        Ok(json!(m.project_plus_removed().await))
+    }
+    .await;
+    r.record("remove Project+", o);
+    r.host.env.lock().unwrap().clear();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_manager_does_what_the_typescript_did() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/manager.json")).unwrap()).unwrap();
@@ -565,6 +672,7 @@ async fn the_manager_does_what_the_typescript_did() {
     moves(&mut run).await;
     closing(&mut run).await;
     bundled(&mut run).await;
+    launching(&mut run).await;
 
     let want = golden["steps"].as_array().unwrap();
     assert_eq!(run.steps.len(), want.len());

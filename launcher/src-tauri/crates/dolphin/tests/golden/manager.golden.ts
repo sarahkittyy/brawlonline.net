@@ -10,7 +10,11 @@
  * taken copies, the install folder of a packaged launcher); closing the netplay Dolphin in every state (nothing open,
  * a game that answers it is closing, one in its game, one that does not answer, one that crashes, Configure's
  * playback Dolphin) and the settings sent to a running game; the bundled Dolphin's install (fresh, done, its
- * executable gone, a newer bundle, a bundle without its manifest).
+ * executable gone, a newer bundle, a bundle without its manifest); the launching half (replays without a header,
+ * the search's game list, the game switch request, a mod of Project+ refused, Project Punch and a replay without a
+ * disc, another Dolphin's settings imported, an Other Games game offline in the stand-in with the moves and Remove
+ * on Project+ refused while it runs, then Remove on Project+). Nothing in it downloads: a step that would get
+ * Project+'s files is not one.
  *
  * The scratch folder is written "<tmp>", a UUID "<uuid>", a time "N ms" or "N s", a kept crash log's date "<date>".
  * Made on Windows. Needs the stand-in built first:
@@ -131,7 +135,8 @@ const scrub = (s: string) =>
     .replace(/\b\d+ ms\b/g, "N ms")
     .replace(/\b\d+\.\d s\b/g, "N s")
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "<time>")
-    .replace(/\d{4}-\d{2}-\d{2}-\d{6}/g, "<date>");
+    .replace(/\d{4}-\d{2}-\d{2}-\d{6}/g, "<date>")
+    .replace(/playback-comms-[0-9a-f]{24}/g, "playback-comms-<id>");
 const told = (value: unknown): any => (value === undefined ? null : JSON.parse(scrub(JSON.stringify(value))));
 
 function listing(): unknown {
@@ -510,10 +515,108 @@ async function bundled() {
   delete process.env.PPO_BUNDLED_DOLPHIN;
 }
 
+async function launching() {
+  process.env.PPO_DOLPHIN_PATH = at("bin", "Dolphin.exe");
+  process.env.PPO_DOLPHIN_USER_TEMPLATE = at("bin", "template");
+  fresh();
+  const running = () => manager.isNetplayRunning();
+  const state = () => ({
+    running: manager.isNetplayRunning(),
+    busy: manager.isBusy(),
+    message: manager.netplayOpenMessage(),
+    otherGame: manager.runningOtherGame() ?? null,
+  });
+
+  await step("replays: files without a header", async () => ({
+    play: await manager.decideReplayRelease([at("none.brep"), at("other.brep")], "auto"),
+    render: await manager.decideRenderReleases([at("none.brep"), at("other.brep")], "auto"),
+    current: await manager.decideRenderReleases([at("none.brep")], "current"),
+  }));
+  await step("search: no games", () => manager.prepareSearchGames([]));
+  await step("search: games not set up", () =>
+    manager.prepareSearchGames(["pplus", "cobalt-1.35", "nothing"], { pplus: { color: "#12abEF" } }),
+  );
+  await step("game switch: nothing open", () => manager.gameSwitchRequest());
+  await step("release: what Play is on", async () => ({
+    version: manager.pplusReleaseVersion(),
+    launcher: manager.netplayLauncherDol(),
+    card: manager.plainSdCardImage(),
+  }));
+  await step("plus family: its files missing", () =>
+    manager.launchPlusFamilyDolphin({
+      id: "cobalt-1.35",
+      name: "Cobalt",
+      discPath: at("disc.iso"),
+      missing: true,
+    } as any),
+  );
+  write(at("userData", "netplay", "User", "Launcher", "Project+ Netplay Launcher.dol"), "dol");
+  standIn("--version", "0.1.0");
+  await step("plus family: not a supported card", () =>
+    manager.launchPlusFamilyDolphin({
+      id: "cobalt-1.35",
+      name: "Cobalt",
+      discPath: at("disc.iso"),
+      sdPath: at("their", "sd.raw"),
+    } as any),
+  );
+  await step("project punch: no disc", () => manager.launchProjectPunch(at("punch.raw")));
+
+  write(at("other", "Dolphin.exe"), "exe");
+  write(at("other", "portable.txt"), "");
+  write(at("other", "User", "Config", "Dolphin.ini"), "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n");
+  await step("import config: another Dolphin's settings", () =>
+    manager.importConfig(NETPLAY, at("other", "Dolphin.exe")),
+  );
+
+  write(at("disc.iso"), "disc");
+  standIn("--linger", at("bin", "go3"));
+  await step("mods: an Other Games game offline", async () => {
+    await manager.launchModsDolphin(
+      { id: "m1", name: "Some Mod", discPath: at("disc.iso") } as any,
+      null,
+      async () => void calls.push("onClose"),
+      { wiiNand: at("saves") },
+    );
+    return state();
+  });
+  await step("mods: refused while it runs", () =>
+    manager.launchModsDolphin({ id: "m1", name: "Some Mod", discPath: at("disc.iso") } as any, null),
+  );
+  await step("main folder: refused while a Dolphin is open", () => manager.moveMainFolder(at("Z")));
+  await step("game files: refused while a Dolphin is open", () => manager.moveGameFiles(at("Z")));
+  await step("remove Project+: refused while a Dolphin is open", () => manager.removeProjectPlus());
+  await step("game switch: open, no status", () => manager.gameSwitchRequest());
+  await step("mods: it closes", async () => {
+    write(at("bin", "go3"));
+    await until(() => !running());
+    await until(() => calls.includes("onClose"));
+    return state();
+  });
+
+  await step("playback: no disc", () =>
+    manager.launchPlaybackDolphin("p0", { mode: "normal", replay: at("r.brep"), commandId: "c0" } as any, {}),
+  );
+  // (With a disc, the playback Dolphin gets Project+'s files first, which is a download here: not a step.)
+  await step("playback: nothing to close", async () => {
+    await manager.closePlaybackDolphin("p0");
+    return { open: manager.isPlaybackOpen("p0"), busy: manager.isBusy() };
+  });
+
+  write(at("userData", "netplay", "User", "Wii", "sd.raw"), "card");
+  await step("remove Project+", async () => {
+    await manager.removeProjectPlus();
+    return manager.projectPlusRemoved();
+  });
+  delete process.env.PPO_DOLPHIN_PATH;
+  delete process.env.PPO_DOLPHIN_USER_TEMPLATE;
+}
+
 (async () => {
   await moves();
   await closing();
   await bundled();
+  await launching();
   console.log(JSON.stringify({ steps }, null, 1));
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(0);

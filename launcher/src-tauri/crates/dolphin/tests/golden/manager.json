@@ -3555,6 +3555,1419 @@
      "userData/playback/User/"
     ]
    ]
+  },
+  {
+   "step": "replays: files without a header",
+   "result": {
+    "play": {
+     "result": {
+      "status": "playing",
+      "release": null,
+      "skipped": 0
+     },
+     "paths": [
+      "<tmp>\\none.brep",
+      "<tmp>\\other.brep"
+     ],
+     "release": null,
+     "playAnyway": false
+    },
+    "render": {
+     "result": null,
+     "releases": [
+      null,
+      null
+     ],
+     "playAnyway": false
+    },
+    "current": {
+     "result": null,
+     "releases": [
+      null
+     ],
+     "playAnyway": false
+    }
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": []
+  },
+  {
+   "step": "search: no games",
+   "result": [],
+   "events": [],
+   "log": [
+    "info (dolphin/manager): Search of this game only"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "search: games not set up",
+   "result": [],
+   "events": [],
+   "log": [
+    "info (dolphin/manager): Search of this game only"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "game switch: nothing open",
+   "result": null,
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "release: what Play is on",
+   "result": {
+    "version": "v3.2.1",
+    "launcher": "<tmp>\\userData\\netplay\\User\\Launcher\\Project+ Netplay Launcher.dol",
+    "card": "<tmp>\\userData\\netplay\\User\\Wii\\sd.raw"
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "plus family: its files missing",
+   "error": {
+    "name": "Error",
+    "message": "Cobalt's files are missing."
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "plus family: not a supported card",
+   "result": {
+    "status": "unsupported"
+   },
+   "events": [
+    {
+     "type": "DOWNLOAD_COMPLETE",
+     "dolphinType": "netplay"
+    }
+   ],
+   "log": [
+    "info (dolphin/localInstallation): Seeding Dolphin User folder <tmp>\\userData\\netplay\\User from <tmp>\\bin\\template",
+    "info (dolphin/localInstallation): Seeded 1 files (10 bytes) in N s",
+    "warn (dolphin/manager): Not starting Cobalt for online play: its SD card is not a supported release"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "project punch: no disc",
+   "error": {
+    "name": "Error",
+    "message": "No Brawl disc image set. Choose one in Settings > Game."
+   },
+   "events": [],
+   "log": [
+    "info (dolphin/localInstallation): Seeding Dolphin User folder <tmp>\\userData\\netplay\\User from <tmp>\\bin\\template",
+    "info (dolphin/localInstallation): Seeded 0 files (0 bytes) in N s"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "import config: another Dolphin's settings",
+   "result": null,
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ]
+   ]
+  },
+  {
+   "step": "mods: an Other Games game offline",
+   "result": {
+    "running": true,
+    "busy": true,
+    "message": "Dolphin is already open with a game. Close it first.",
+    "otherGame": "Some Mod"
+   },
+   "events": [],
+   "log": [
+    "info (dolphin/localInstallation): Seeding Dolphin User folder <tmp>\\userData\\netplay\\User from <tmp>\\bin\\template",
+    "info (dolphin/localInstallation): Seeded 0 files (0 bytes) in N s",
+    "warn (dolphin/manager): No build's Brawl save started from P+'s save",
+    "info (dolphin/manager): Launching dolphin for an Other Games game offline at path: <tmp>\\bin\\Dolphin.exe -u <tmp>\\userData\\netplay\\User -C Logger.Options.WriteToFile=True -C Logger.Options.WriteToConsole=False -C Logger.Options.Verbosity=4 -C Logger.Logs.Brawlback=True -C Logger.Logs.NETPLAY=True -C Logger.Logs.MASTER=True -C Logger.Logs.BOOT=True -C Logger.Logs.CORE=True -C Logger.Logs.OSREPORT=True -C Dolphin.Core.WiiSDCard=False -C Dolphin.Core.DefaultISO=<tmp>\\disc.iso -e <tmp>\\disc.iso -C Dolphin.General.NANDRootPath=<tmp>\\saves"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ]
+   ]
+  },
+  {
+   "step": "mods: refused while it runs",
+   "error": {
+    "name": "Error",
+    "message": "Dolphin is already open with a game. Close it first."
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ]
+   ]
+  },
+  {
+   "step": "main folder: refused while a Dolphin is open",
+   "error": {
+    "name": "Error",
+    "message": "Close Dolphin first."
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ]
+   ]
+  },
+  {
+   "step": "game files: refused while a Dolphin is open",
+   "error": {
+    "name": "Error",
+    "message": "Close Dolphin first."
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ]
+   ]
+  },
+  {
+   "step": "remove Project+: refused while a Dolphin is open",
+   "error": {
+    "name": "Error",
+    "message": "Dolphin is already open with a game. Close it first."
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ]
+   ]
+  },
+  {
+   "step": "game switch: open, no status",
+   "result": null,
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ]
+   ]
+  },
+  {
+   "step": "mods: it closes",
+   "result": {
+    "running": false,
+    "busy": false,
+    "message": "Dolphin is already open with a game. Close it first.",
+    "otherGame": null
+   },
+   "events": [
+    {
+     "type": "CLOSED",
+     "dolphinType": "netplay",
+     "exitCode": 0
+    }
+   ],
+   "log": [
+    "warn (dolphin/manager): Dolphin (Brawl Mods) exit code: 0, signal: null"
+   ],
+   "dialogs": [],
+   "calls": [
+    "onClose"
+   ],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ]
+   ]
+  },
+  {
+   "step": "playback: no disc",
+   "error": {
+    "name": "Error",
+    "message": "No Brawl disc image set. Choose one in Settings > Game."
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "step": "playback: nothing to close",
+   "result": {
+    "open": false,
+    "busy": false
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "step": "remove Project+",
+   "result": true,
+   "events": [],
+   "log": [
+    "info (dolphin/manager): Removed Project+ v3.2.1: <tmp>\\userData\\netplay\\User\\Wii\\sd.raw and <tmp>\\userData\\netplay\\pponline-sd"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "disc.iso",
+     "disc"
+    ],
+    [
+     "other/"
+    ],
+    [
+     "other/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "other/User/"
+    ],
+    [
+     "other/User/Config/"
+    ],
+    [
+     "other/User/Config/Dolphin.ini",
+     "[Core]\nSaveReplays = False\n[Netplay]\nMusic = False\n"
+    ],
+    [
+     "other/portable.txt",
+     ""
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nReplayDir = <tmp>\\home\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "userData/netplay/User/Launcher/"
+    ],
+    [
+     "userData/netplay/User/Launcher/Project+ Netplay Launcher.dol",
+     "dol"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "userData/netplay/User/Saves/"
+    ],
+    [
+     "userData/netplay/User/Saves/.pplus-template-saves-cleared",
+     "<time>\n"
+    ],
+    [
+     "userData/netplay/User/Wii/"
+    ],
+    [
+     "userData/netplay/pplus/"
+    ],
+    [
+     "userData/netplay/pplus/removed.json",
+     "{\n  \"release\": \"v3.2.1\",\n  \"removedAt\": \"<time>\"\n}\n"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
   }
  ]
 }

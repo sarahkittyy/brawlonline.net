@@ -32,6 +32,7 @@ mod configure;
 mod emissary_launch;
 mod moving;
 mod netplay;
+mod other_games;
 mod paths;
 mod playback;
 mod pplus_files;
@@ -42,6 +43,7 @@ mod to_game;
 pub use cards::HookFuture;
 pub use configure::ConfigureOptions;
 pub use emissary_launch::OnClosed;
+pub use other_games::{GameSwitchRequest, OnlineGameSetup, ProjectPunchLaunch};
 pub use releases::{PPlusVersionStates, PrepareProgressFn, RenderReleaseDecision, ReplayReleaseDecision};
 pub use moving::{GameFilesMoveAction, GameFilesMoveResult, MainFolderGameFiles, MainFolderMoveResult, MainFolderReplays};
 
@@ -165,6 +167,12 @@ pub trait DolphinHost: Send + Sync {
     /// `dialog.showMessageBox(window, options)` on the launcher's window (the focused one, else the
     /// first; free-floating when there is none, never over a game): the button pressed.
     fn show_message_box(&self, options: MessageBoxOptions) -> BoxFuture<'static, u32>;
+
+    /// Electron's `net.fetch` and `nativeImage` for a search game's picture (search_game_art.ts). None: no picture is
+    /// kept (the app gives one; PORT_NOTES.md, "Needs from others").
+    fn search_game_art_host(&self) -> Option<Arc<dyn ppo_dolphin_base::search_game_art::SearchGameArtHost>> {
+        None
+    }
 }
 
 /// The playback instance's engine: EmissaryRecomp when Play plays with it, else the playback Dolphin.
@@ -220,6 +228,8 @@ pub struct TestHooks {
     /// `vi.mock("./install/sd_card_in_place")`'s `prepareCardInPlace` (given the card).
     pub prepare_card_in_place:
         Option<Arc<dyn Fn(String) -> cards::HookFuture<ppo_dolphin_install::sd_card_in_place::InPlaceResult> + Send + Sync>>,
+    /// The fetch of the Project+ versions store (pplus_versions.ts), so that no test reads the hosted index.
+    pub pplus_versions_fetch: Option<Arc<dyn ppo_dolphin_install::fetch::Fetch>>,
 }
 
 /// Every field of the original class (in its order), behind the manager's one lock.

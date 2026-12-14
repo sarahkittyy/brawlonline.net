@@ -5,7 +5,9 @@ use futures::future::BoxFuture;
 use futures::FutureExt;
 use ppo_common::node_path::join;
 use ppo_core::AppInfo;
-use ppo_dolphin::manager::{DolphinHost, DolphinManager, MessageBoxOptions, ProjectPlusLook};
+use ppo_dolphin::manager::{DolphinHost, DolphinManager, MessageBoxOptions, ProjectPlusLook, TestHooks};
+use ppo_dolphin_install::error::ErrorKind;
+use ppo_dolphin_install::fetch::{Fetch, Request, Response};
 use ppo_dolphin_install::InstallError;
 use ppo_emissary::emissary::{EmissaryOptions, EmissaryRecomp};
 use ppo_ipc::{Events, RecordedEvents};
@@ -37,12 +39,22 @@ struct Case {
     manager: DolphinManager,
 }
 
+/// The versions store's fetch as on a PC without a connection: no test reads the hosted index.
+struct Offline;
+
+impl Fetch for Offline {
+    fn fetch<'a>(&'a self, _request: Request<'a>) -> BoxFuture<'a, Result<Response, InstallError>> {
+        async { Err(InstallError::of(ErrorKind::Type, "fetch failed")) }.boxed()
+    }
+}
+
 fn case() -> Case {
     let tmp = tempfile::Builder::new().prefix("remove-project-plus-").tempdir().unwrap();
     let dir = tmp.path().to_string_lossy().into_owned();
     let app = AppInfo::for_tests(&dir);
     let settings = SettingsManager::new(&app, Events::new(RecordedEvents::new())).unwrap();
     let manager = DolphinManager::new(settings, app, Arc::new(Host));
+    manager.set_test_hooks(TestHooks { pplus_versions_fetch: Some(Arc::new(Offline)), ..TestHooks::default() });
     let netplay = join(&[&dir, "userData", "netplay"]);
     Case { _tmp: tmp, netplay, manager }
 }

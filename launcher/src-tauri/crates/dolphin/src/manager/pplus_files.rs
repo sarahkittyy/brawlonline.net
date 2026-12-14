@@ -79,6 +79,7 @@ impl DolphinManager {
         };
         let cards = node_path::join(&[&root, "cards"]);
         let url = if test.active { self.env("PPO_PPLUS_VERSIONS_URL").map(|url| ppo_common::js::trim(&url).to_owned()) } else { None };
+        let fetch = self.hooks().pplus_versions_fetch;
         let mut state = self.state();
         let fresh = match &state.pplus_version_store {
             Some(store) => store.card_dir("") != cards,
@@ -87,6 +88,7 @@ impl DolphinManager {
         if fresh {
             state.pplus_version_store = Some(PPlusVersions::new(PPlusVersionsOptions {
                 base_url: url.filter(|url| !url.is_empty()),
+                fetch,
                 log: Some(Arc::new(|message: String| LOG.info(message))),
                 ..PPlusVersionsOptions::new(root, current_release)
             }));
