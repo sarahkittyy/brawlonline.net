@@ -215,7 +215,7 @@ fn extracts_the_same_look_from_the_kept_files_as_from_the_card() {
         rest.shift_remove("sources");
         rest
     };
-    assert_eq!(look(&from_kept), look(&from_card));
+    ppo_common::assert_json_eq!(look(&from_kept), look(&from_card));
     for t in from_card["textures"].as_object().unwrap().values() {
         let read = |folder: &str| {
             let mut p = tmp.join(folder);

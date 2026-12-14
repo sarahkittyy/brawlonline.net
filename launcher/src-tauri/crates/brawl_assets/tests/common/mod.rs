@@ -142,6 +142,10 @@ pub fn i16s(v: &[i16]) -> Value {
 }
 
 /// The JSON text of a value with every object's keys in sorted order: what lib.ts `toJson` gives `JSON.stringify`.
+/// Key order is left out on purpose: the values compared this way are the module's own results
+/// (parsed archives, sounds, fonts, FAT trees, exec calls) put into objects by the tests, which no
+/// page, file or server sees as objects. manifest.json, the one JSON the module writes, is compared
+/// as its text (goldens/extract.rs), key order included.
 pub fn canon(v: &Value) -> String {
     fn sorted(v: &Value) -> Value {
         match v {

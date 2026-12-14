@@ -92,7 +92,7 @@ fn extracts_what_exists_records_what_is_missing_and_writes_a_manifest() {
     .unwrap();
     assert_eq!(progress.last(), Some(&1.0));
     assert_eq!(manifest["schemaVersion"], 1);
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         manifest["textures"]["button"],
         json!({
             "file": "textures/button.png",

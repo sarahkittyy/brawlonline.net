@@ -92,7 +92,7 @@ fn writes_sounds_role_wav_from_the_disc_and_records_them_in_the_manifest() {
     let mut disc = DiscFolderSource::open(&make_disc(&tmp.join("disc"))).unwrap();
     let cache_dir = text(&tmp.join("cache"));
     let manifest = run_extraction(&mut disc, None, RunOptions::new(&cache_dir)).unwrap();
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         manifest["sounds"],
         json!({
             "chat-message": {
@@ -131,7 +131,7 @@ fn takes_a_sound_from_p_s_group_replacement_on_the_sd_card_else_from_the_disc() 
     let invite = &manifest["sounds"]["invite"];
     assert_eq!((&invite["origin"], &invite["source"], &invite["durationMs"]), (&json!("sd"), &json!("sfx/000.sawnd"), &json!(100)));
     let chat = &manifest["sounds"]["chat-message"];
-    assert_eq!((&chat["origin"], &chat["source"]), (&json!("disc"), &json!(BRSAR_FILE)));
+    ppo_common::assert_json_eq!((&chat["origin"], &chat["source"]), (&json!("disc"), &json!(BRSAR_FILE)));
     let wav = decode_wav(&read(&cache_dir, &["sounds", "invite.wav"])).unwrap();
     assert_eq!(wav.sample_rate, 16000);
     assert_eq!(wav.channels[0][..3], [0, 7, 14]);
@@ -156,7 +156,7 @@ fn records_missing_sounds_without_failing_the_extraction() {
     std::fs::create_dir_all(root.join("system")).unwrap();
     let mut disc = DiscFolderSource::open(&text(&root)).unwrap();
     let manifest = run_extraction(&mut disc, None, RunOptions::new(&text(&tmp.join("c4")))).unwrap();
-    assert_eq!(manifest["sounds"], json!({}));
+    ppo_common::assert_json_eq!(manifest["sounds"], json!({}));
     for wanted in ["sound:chat-message", "sound:invite"] {
         assert!(manifest.missing().contains(&wanted), "{wanted}");
     }
@@ -208,9 +208,9 @@ fn extracts_again_a_sound_the_catalog_has_replaced_since_the_chat_sound_was_braw
 
     let filled = extract_missing_sounds(&folder(&disc_root, &cache_dir)).unwrap().unwrap();
     let chat = &filled["sounds"]["chat-message"];
-    assert_eq!((&chat["sound"], &chat["durationMs"]), (&json!(sound_name("chat-message")), &json!(20)));
-    assert_eq!(filled["sounds"]["invite"], full["sounds"]["invite"]);
-    assert_eq!(filled["warnings"], full["warnings"]);
+    ppo_common::assert_json_eq!((&chat["sound"], &chat["durationMs"]), (&json!(sound_name("chat-message")), &json!(20)));
+    ppo_common::assert_json_eq!(filled["sounds"]["invite"], full["sounds"]["invite"]);
+    ppo_common::assert_json_eq!(filled["warnings"], full["warnings"]);
     assert_eq!(decode_wav(&read(&cache_dir, &["sounds", "chat-message.wav"])).unwrap().sample_rate, 32000);
     assert!(!sounds_outdated(&filled.0).unwrap());
 }
