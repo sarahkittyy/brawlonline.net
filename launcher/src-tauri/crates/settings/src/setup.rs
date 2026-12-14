@@ -1098,7 +1098,7 @@ mod tests {
         let saved = launcher.settings.update_settings(vec![SettingUpdate::new("isoPath", iso)]);
         // Inside the change: Play launches the game again, and the windows know.
         assert!(launcher.settings.get().settings.launch_game_on_play);
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             updates_told(&launcher.told),
             vec![json!([{ "key": "isoPath", "value": iso }]), json!([{ "key": "launchGameOnPlay", "value": true }])]
         );
@@ -1173,17 +1173,17 @@ mod tests {
         let launcher = launcher_on(json!({ "settings": { "matchOfflineSplit": true, "launchGameOnPlay": false } }), Platform::Windows, None);
         // Before `setup` returned.
         assert!(launcher.settings.get().settings.launch_game_on_play);
-        assert_eq!(updates_told(&launcher.told), vec![json!([{ "key": "launchGameOnPlay", "value": true }])]);
+        ppo_common::assert_json_eq!(updates_told(&launcher.told), vec![json!([{ "key": "launchGameOnPlay", "value": true }])]);
         settle(&launcher).await;
         assert_eq!(launcher.asked.take(), Vec::<String>::new());
 
         let launcher = launcher_on(json!({ "settings": { "matchOfflineSplit": true, "launchGameOnPlay": true } }), Platform::Windows, None);
         settle(&launcher).await;
-        assert_eq!(updates_told(&launcher.told), Vec::<Value>::new());
+        ppo_common::assert_json_eq!(updates_told(&launcher.told), Vec::<Value>::new());
         // (The default.)
         let launcher = launcher_on(json!({ "settings": { "matchOfflineSplit": true } }), Platform::Windows, None);
         settle(&launcher).await;
-        assert_eq!(updates_told(&launcher.told), Vec::<Value>::new());
+        ppo_common::assert_json_eq!(updates_told(&launcher.told), Vec::<Value>::new());
     }
 
     // (The log is this test's for as long as it runs.)
@@ -1198,9 +1198,9 @@ mod tests {
         settle(&launcher).await;
 
         // At start.
-        assert_eq!(*launcher.own_folder_calls.lock().unwrap(), vec![json!(["/netplay/User", "D:\\Replays", ["D:\\More"]])]);
+        ppo_common::assert_json_eq!(*launcher.own_folder_calls.lock().unwrap(), vec![json!(["/netplay/User", "D:\\Replays", ["D:\\More"]])]);
         assert_eq!(launcher.settings.get().settings.extra_slp_paths, own);
-        assert_eq!(updates_told(&launcher.told), vec![json!([{ "key": "extraSlpPaths", "value": own }])]);
+        ppo_common::assert_json_eq!(updates_told(&launcher.told), vec![json!([{ "key": "extraSlpPaths", "value": own }])]);
         assert_eq!(
             logged(&captured, Level::Warn),
             vec!["Replays were saved in Dolphin's own folder (the replay folder refused them): listing /netplay/User/Replays"]
@@ -1220,8 +1220,8 @@ mod tests {
         // The netplay Dolphin closes: checked with the folders listed now; nothing to add.
         launcher.asked.emit(DolphinEvent::Closed(DolphinClosedEvent::Netplay(DolphinNetplayClosedEvent { exit_code: Some(0) })));
         settle(&launcher).await;
-        assert_eq!(launcher.own_folder_calls.lock().unwrap()[1], json!(["/netplay/User", "D:\\Replays", own]));
-        assert_eq!(updates_told(&launcher.told), Vec::<Value>::new());
+        ppo_common::assert_json_eq!(launcher.own_folder_calls.lock().unwrap()[1], json!(["/netplay/User", "D:\\Replays", own]));
+        ppo_common::assert_json_eq!(updates_told(&launcher.told), Vec::<Value>::new());
         assert_eq!(logged(&captured, Level::Warn), Vec::<String>::new());
 
         // The list could not be saved: an error in the log, not an unhandled rejection.
@@ -1253,8 +1253,8 @@ mod tests {
 
         // getAppSettingsSync: the whole object, as `get()` is.
         let all = launcher.registry.invoke_sync(GET_APP_SETTINGS_SYNC).unwrap().unwrap();
-        assert_eq!(all, launcher.settings.get_value());
-        assert_eq!(all["settings"]["potatoMode"], json!(false));
+        ppo_common::assert_json_eq!(all, launcher.settings.get_value());
+        ppo_common::assert_json_eq!(all["settings"]["potatoMode"], json!(false));
         assert_eq!(all.as_object().unwrap().keys().take(2).collect::<Vec<_>>(), vec!["accounts", "settings"]);
 
         // updateSettings: one message to the windows for the batch, `{ success: true }` once it is saved.
@@ -1263,7 +1263,7 @@ mod tests {
         let answer = launcher.registry.invoke(UPDATE_SETTINGS, payload).unwrap().await.unwrap();
         assert_eq!(serde_json::to_string(&answer).unwrap(), r#"{"success":true}"#);
         assert!(launcher.settings.get_potato_mode());
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             updates_told(&launcher.told),
             vec![json!([
                 { "key": "potatoMode", "value": true },
@@ -1273,8 +1273,8 @@ mod tests {
             ])]
         );
         let all = launcher.registry.invoke_sync(GET_APP_SETTINGS_SYNC).unwrap().unwrap();
-        assert_eq!(all["settings"]["potatoMode"], json!(true));
-        assert_eq!(all["theme"], json!("dark"));
+        ppo_common::assert_json_eq!(all["settings"]["potatoMode"], json!(true));
+        ppo_common::assert_json_eq!(all["theme"], json!("dark"));
 
         // A save that fails is the endpoint's error; the change stays made.
         launcher.store.refuse.store(true, Ordering::SeqCst);
@@ -1298,7 +1298,7 @@ mod tests {
 
         host.update_last_online_input_delay(3).await.unwrap();
         assert_eq!(host.last_online_input_delay(), Some(3.0));
-        assert_eq!(launcher.settings.get_value()["settings"]["lastOnlineInputDelay"], json!(3));
+        ppo_common::assert_json_eq!(launcher.settings.get_value()["settings"]["lastOnlineInputDelay"], json!(3));
 
         launcher.store.refuse.store(true, Ordering::SeqCst);
         let err = host.update_last_online_input_delay(5).await.unwrap_err();
