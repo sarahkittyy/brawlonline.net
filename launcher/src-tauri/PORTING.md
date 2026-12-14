@@ -358,10 +358,11 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | doing |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
-| 15 | dolphin mods | `dolphin/mods/` | `ppo-dolphin-mods` | todo (after 14) |
-| 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | todo (after 14) |
-| 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | todo (after 14) |
-| 18 | brawlback | `dolphin/brawlback/` | `ppo-brawlback` | todo (after 14) |
+| 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
+| 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
+| 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | doing |
+| 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | doing |
+| 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback` | doing |
 | 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | doing |
