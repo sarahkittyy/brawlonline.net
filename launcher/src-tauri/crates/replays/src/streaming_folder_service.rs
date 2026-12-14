@@ -6,9 +6,7 @@
 
 use std::cmp::Ordering;
 
-use icu_collator::options::{CollatorOptions, Strength};
-use icu_collator::preferences::CollationNumericOrdering;
-use icu_collator::{Collator, CollatorBorrowed, CollatorPreferences};
+use icu_collator::{Collator, CollatorOptions, Numeric, Strength};
 use serde::Serialize;
 
 use ppo_common::node_error::NodeError as NodeFsError;
@@ -232,13 +230,22 @@ pub fn stream_slp_files(folder: &str, chunk_size: usize) -> impl Iterator<Item =
 
 /// `Intl.Collator(locale, { numeric: true, sensitivity: "base" })`: letters by their base letter
 /// (no case, no accents), runs of digits by their number, in the locale's alphabet.
-fn collator(locale: &str) -> Option<CollatorBorrowed<'static>> {
-    let locale: icu_locale_core::Locale = locale.parse().unwrap_or(icu_locale_core::Locale::UNKNOWN);
-    let mut preferences = CollatorPreferences::from(&locale);
-    preferences.numeric_ordering = Some(CollationNumericOrdering::True);
-    let mut options = CollatorOptions::default();
+fn collator(locale: &str) -> Option<Collator> {
+    let mut locale: icu_locid::Locale = locale.parse().unwrap_or_default();
+    // Traditional Chinese (zh-TW, zh-HK, zh-Hant): ICU 74 orders by stroke with Han before the
+    // other scripts (CLDR's zh-Hant collation). ICU4X 1.4 gives zh-Hant the stroke order without
+    // putting Han first, and its zh-u-co-stroke has both: that is asked for instead.
+    if locale.id.language.as_str() == "zh" && locale.extensions.unicode.keywords.is_empty() {
+        let mut maximized = locale.clone();
+        icu_locid_transform::LocaleExpander::new_extended().maximize(&mut maximized);
+        if maximized.id.script.is_some_and(|script| script.as_str() == "Hant") {
+            locale = "zh-u-co-stroke".parse().unwrap_or(locale);
+        }
+    }
+    let mut options = CollatorOptions::new();
     options.strength = Some(Strength::Primary);
-    Collator::try_new(preferences, options).ok()
+    options.numeric = Some(Numeric::On);
+    Collator::try_new(&(&locale).into(), options).or_else(|_| Collator::try_new(&Default::default(), options)).ok()
 }
 
 /// `a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })`, where `undefined` is

@@ -23,10 +23,12 @@ ppo-database = { path = "../database" }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
 iana-time-zone = "0.1"
-# `localeCompare(..., { numeric: true, sensitivity: "base" })`: the order of the folder tree's names
-# (V8 asks ICU 74.2, CLDR 44.1; this is ICU4X with its own CLDR tables, 49 in 2.4: PORT_NOTES.md).
-icu_collator = "2"
-icu_locale_core = "2"
+# `localeCompare(..., { numeric: true, sensitivity: "base" })`: the order of the folder tree's names.
+# V8 asks ICU 74.2 (CLDR 44.1, Unicode 15.1); ICU4X 1.4 is built from the same data (ppo-database's
+# collation.rs does the same for kysely's migrations). Not 2.x: CLDR 48 orders other letters otherwise.
+icu_collator = "~1.4.0"
+icu_locid = "~1.4.0"
+icu_locid_transform = "~1.4.0"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

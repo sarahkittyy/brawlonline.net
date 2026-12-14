@@ -37,8 +37,11 @@ const REPLAY_DATABASE_NAME: &str = "replays.sqlite";
 pub struct ReplaysSetup {
     /// `app.getPath("userData")`: the replay database is its `replays.sqlite`.
     pub user_data: String,
-    /// `app.getLocale()`: the language folder names are ordered in (V8's default locale in the
-    /// original's main process, which `localeCompare` used).
+    /// `app.getLocale()`. Not used for the order of folder names: `localeCompare` without a locale
+    /// in the original's main process is V8's default locale, which is the system's, not the app's
+    /// (Electron 34 started with `--lang=sv` on an en-US Windows: `app.getLocale()` "sv",
+    /// `new Intl.Collator().resolvedOptions().locale` "en-US"); that is
+    /// `ppo_database::collation::default_locale()`.
     pub locale: String,
     /// `process.env.NODE_ENV === "development"`: the database is in memory.
     pub is_development: bool,
@@ -209,7 +212,7 @@ pub fn setup_with_pool(
     deps: ReplaysSetup,
     worker_pool_manager: Arc<ReplayIndexingPoolManager>,
 ) -> Replays {
-    let tree_service = FolderTreeService::new(&deps.locale);
+    let tree_service = FolderTreeService::new(&ppo_database::collation::default_locale());
     LOG.info("Replay indexing pool manager created (workers will be created on-demand)");
 
     let created: Created =

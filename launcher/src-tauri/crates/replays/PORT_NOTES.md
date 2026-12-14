@@ -144,12 +144,18 @@ Part 2 (the list):
   pairs in the order of the original object's keys. `calculate_game_stats` is always its error.
 - The provider's `ReplayProvider` and the service's `ReplayService` interfaces of `types.ts` have no
   trait: there is one of each.
-- Folder names are ordered by ICU4X's collation (CLDR 49) where V8 asks ICU (74.2, CLDR 44.1): the same
-  order for the 140 names in 30 languages of `folder_services.json`; a character added to Unicode
-  since, or a language's changed rule, can differ. The language is `ReplaysSetup::locale`
-  (`app.getLocale()`), where the original had V8's default locale.
 - A folder or file name with half a surrogate pair has U+FFFD in its place (a Rust string cannot
   hold it): such a folder is listed but cannot be opened by the name the page was given.
+- Folder names are ordered as V8's `localeCompare` (ICU 74.2, CLDR 44.1, Unicode 15.1) orders them,
+  with ICU4X 1.4, which is built from the same data (as `ppo-database`'s migrations). One place
+  where ICU4X 1.4 differs is handled: Traditional Chinese (zh-TW, zh-HK, zh-Hant), whose collation
+  ICU4X 1.4 finds without putting Han first; `zh-u-co-stroke` (the same order with Han first) is
+  asked for there. The language is V8's default locale in the main process, which is the
+  system's (`ppo_database::collation::default_locale()`), not `app.getLocale()`: Electron 34
+  started with `--lang=sv` on an en-US Windows answered `app.getLocale()` "sv" and
+  `new Intl.Collator().resolvedOptions().locale` "en-US". `folder_services.json` has 9 letters of
+  Unicode 16 among the names (ICU 74 orders them by code point after the scripts it knows; ICU4X
+  2.x, used before, ordered them otherwise: 102 of its 4530 cases failed).
 - `stream_sub_folders_chunked` and `stream_slp_files` are iterators that read the folder as they are
   advanced, not async; their chunk size is a whole number (0: no progress yields, as the original's
   `n % 0`). `FolderTreeService::select` runs on a blocking thread and holds the tree while it reads;
@@ -192,7 +198,8 @@ Part 2 (the list):
 - The settings module calls `with_own_replay_folder`.
 - The app calls `ppo_replays::setup(&mut registry, events, ReplaysSetup { .. })` on the async
   runtime. Each field stands for a call of setup.ts:
-  - `user_data`: `app.getPath("userData")`; `locale`: `app.getLocale()`; `is_development`:
+  - `user_data`: `app.getPath("userData")`; `locale`: `app.getLocale()` (not used: see the order of
+    folder names); `is_development`:
     `process.env.NODE_ENV === "development"`; `migrations_folder`: what `createDatabase` logs;
   - `trash_item`: `shell.trashItem(path)` (`Err` is the rejection's text);
   - `highlight_settings`: `settingsManager.get().settings` as `{ detectHighlights:

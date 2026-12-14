@@ -212,6 +212,16 @@ const MORE_NAMES = [
   "resume",
   "Resume",
   "RESUME\u0301",
+  // Letters of Unicode 16, which ICU 74 (Unicode 15.1) does not know: ordered by code point after the scripts it knows.
+  "\u{16D40}",
+  "\u{1E5D0}",
+  "\u{10D50}",
+  "\u{11BC0}",
+  "\u{105C0}",
+  "\u{11380}",
+  "\u{16100}",
+  "a\u{16D43}",
+  "\u{1CC00}",
 ];
 
 function compareCases() {
