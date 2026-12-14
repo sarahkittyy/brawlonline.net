@@ -378,7 +378,11 @@ impl ProjectPunch {
                 Err(BodyError::Js(e)) => return Err(fetch_error_message(&e)),
                 Err(_) => return Err("This operation was aborted".into()),
             };
-            let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+            // `await res.json()`: the body as UTF-8 (a BOM dropped, bad bytes replaced) through
+            // JSON.parse, whose SyntaxError's message is the error.
+            let text = String::from_utf8_lossy(&body);
+            let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+            let v: Value = ppo_common::js_json::parse(text)?.to_plain();
             parse_release(&v).map_err(|e| e.message)
         }
         .await;
