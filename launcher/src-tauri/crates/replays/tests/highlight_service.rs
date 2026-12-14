@@ -22,12 +22,8 @@ async fn new_db() -> Database {
     db
 }
 
-/// A time taken is written N; what V8 says of a text that is not JSON is left out.
+/// A time taken is written N.
 fn log_line(line: &str) -> String {
-    const SYNTAX: &str = "warn (highlights): highlight cache: SyntaxError";
-    if line.starts_with(SYNTAX) {
-        return SYNTAX.to_string();
-    }
     match (line.find(" in "), line.find(" ms: ")) {
         (Some(from), Some(to)) if from < to && line[from + 4..to].bytes().all(|b| b.is_ascii_digit()) => {
             format!("{} in N{}", &line[..from], &line[to..])

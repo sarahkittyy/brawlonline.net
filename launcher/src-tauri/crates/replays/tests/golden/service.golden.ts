@@ -205,6 +205,16 @@ async function main() {
         { ...fresh, result: "null" },
         { ...fresh, result: "not json" },
         { ...fresh, result: "" },
+        // What the original throws on, with V8's text: version 6 without players, a null player,
+        // a result that is a number, a text or true (its recorder cannot be set), JSON cut short.
+        { ...fresh, detector_version: 6, result: without("players") },
+        { ...fresh, detector_version: 6, result: JSON.stringify({ ...result, players: null }) },
+        { ...fresh, detector_version: 6, result: JSON.stringify({ ...result, players: [null] }) },
+        { ...fresh, result: "5" },
+        { ...fresh, result: "1.5e300" },
+        { ...fresh, result: '"abc"' },
+        { ...fresh, result: "true" },
+        { ...fresh, result: '{"players":' },
       ];
       for (const row of rows) {
         await run({ op: "setRow", file: i, row });

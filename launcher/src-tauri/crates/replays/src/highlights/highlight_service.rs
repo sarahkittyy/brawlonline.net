@@ -149,23 +149,80 @@ async fn read_meta(full_path: &str) -> Option<ReplayMeta> {
 }
 
 /// What a cached row's `result` is to the original: a result, nothing (`null` and the other values
-/// that are false to JavaScript), or a text or a value it fails on.
+/// that are false to JavaScript, or a result of a detector version that is not taken), or the text
+/// of what it throws on.
 enum Stored {
     Result(Box<ReplayHighlights>),
     Nothing,
-    Unreadable(&'static str),
+    Unreadable(String),
 }
 
-fn stored_result(text: &str) -> Stored {
-    match serde_json::from_str::<Value>(text) {
-        Err(_) => Stored::Unreadable("SyntaxError: the stored result is not JSON"),
-        Ok(Value::Null) | Ok(Value::Bool(false)) => Stored::Nothing,
-        Ok(Value::Number(n)) if n.as_f64() == Some(0.0) => Stored::Nothing,
-        Ok(Value::String(s)) if s.is_empty() => Stored::Nothing,
-        Ok(_) => match ReplayHighlights::from_stored(text) {
-            Some(result) => Stored::Result(Box::new(result)),
-            None => Stored::Unreadable("TypeError: the stored result is not a replay's highlights"),
-        },
+/// `JSON.parse(row.result)`, `sameAsCurrent(row.detector_version, result)` and the recorder's and
+/// build's assignment of the original's `fromCache`, for a row of this file, size, time and mode.
+/// What they throw is V8's text: the SyntaxError of JSON.parse; reading `players` of a version 6
+/// result that has none, or a player that is null; and the assignment to a result that is a number,
+/// a text or `true` (the module is strict). The name in "... is not a function" is the one the
+/// shipped bundle gives the function's parameter (release/app/dist/main/app.js: `e`; `result` in
+/// the TypeScript).
+fn stored_result(text: &str, detector_version: i64) -> Stored {
+    use ppo_common::js_value::JsValue;
+    let value = match ppo_common::js_json::parse(text) {
+        Ok(value) => value,
+        Err(message) => return Stored::Unreadable(format!("SyntaxError: {message}")),
+    };
+    let falsy = match &value {
+        JsValue::Undefined | JsValue::Null => true,
+        JsValue::Bool(b) => !b,
+        JsValue::Number(n) => *n == 0.0 || n.is_nan(),
+        JsValue::String(s) => s.is_empty(),
+        _ => false,
+    };
+    if falsy {
+        return Stored::Nothing;
+    }
+    // sameAsCurrent: version === DETECTOR_VERSION || (version === 6 && !result.players.some((p) => hasForms(p.characterId)))
+    if detector_version != DETECTOR_VERSION {
+        if detector_version != 6 {
+            return Stored::Nothing;
+        }
+        let players = match &value {
+            JsValue::Object(object) => object.get("players").cloned().unwrap_or(JsValue::Undefined),
+            _ => JsValue::Undefined,
+        };
+        match &players {
+            JsValue::Undefined => return Stored::Unreadable("TypeError: Cannot read properties of undefined (reading 'some')".into()),
+            JsValue::Null => return Stored::Unreadable("TypeError: Cannot read properties of null (reading 'some')".into()),
+            JsValue::Array(players) => {
+                if players.iter().any(|p| matches!(p, JsValue::Null)) {
+                    // (`some` stops at the first player with a form: a null after one is not read.)
+                    let first_null = players.iter().position(|p| matches!(p, JsValue::Null)).unwrap_or(0);
+                    let form_before = players[..first_null].iter().any(|p| match p {
+                        // hasForms(characterId): `===` a form's id.
+                        JsValue::Object(o) => matches!(o.get("characterId"), Some(JsValue::Number(id)) if id.fract() == 0.0 && has_forms(*id as i64)),
+                        _ => false,
+                    });
+                    if !form_before {
+                        return Stored::Unreadable("TypeError: Cannot read properties of null (reading 'characterId')".into());
+                    }
+                }
+            }
+            _ => return Stored::Unreadable("TypeError: e.players.some is not a function".into()),
+        }
+    }
+    // result.recorderPort = ...: a property of a primitive cannot be made in strict code.
+    match &value {
+        JsValue::Number(n) => {
+            return Stored::Unreadable(format!("TypeError: Cannot create property 'recorderPort' on number '{}'", js::number_to_string(*n)))
+        }
+        JsValue::String(s) => return Stored::Unreadable(format!("TypeError: Cannot create property 'recorderPort' on string '{s}'")),
+        JsValue::Bool(_) => return Stored::Unreadable("TypeError: Cannot create property 'recorderPort' on boolean 'true'".into()),
+        _ => {}
+    }
+    match ReplayHighlights::from_stored(text) {
+        Some(result) => Stored::Result(Box::new(result)),
+        // An object or a list that is no result: the original returns it (see PORT_NOTES.md); here
+        // it is found again.
+        None => Stored::Unreadable("TypeError: the stored result is not a replay's highlights".into()),
     }
 }
 
@@ -252,10 +309,10 @@ impl HighlightService {
         if row.size_bytes as f64 != size || row.mtime_ms != mtime || row.mode != mode {
             return Ok(None);
         }
-        let mut result = match stored_result(&row.result) {
+        let mut result = match stored_result(&row.result, row.detector_version) {
             Stored::Result(result) => *result,
             Stored::Nothing => return Ok(None),
-            Stored::Unreadable(text) => return Err(text.to_string()),
+            Stored::Unreadable(text) => return Err(text),
         };
         if !same_as_current(row.detector_version, &result) {
             return Ok(None);
@@ -407,5 +464,20 @@ mod tests {
         assert_eq!(mode_key(&options(false, true, Some(0x1100))), "c-local-1100");
         assert_eq!(mode_key(&options(true, false, Some(0x1100))), "h");
         assert_eq!(mode_key(&options(false, false, None)), "");
+    }
+
+    #[test]
+    fn a_version_6_result_whose_players_are_no_list_throws_the_bundles_text() {
+        let text = |stored: Stored| match stored {
+            Stored::Unreadable(text) => text,
+            _ => String::new(),
+        };
+        // (Run from the TypeScript the name is `result`: the golden file leaves this case out.)
+        assert_eq!(text(stored_result(r#"{"players":"x"}"#, 6)), "TypeError: e.players.some is not a function");
+        assert_eq!(text(stored_result(r#"{"players":{}}"#, 6)), "TypeError: e.players.some is not a function");
+        // A player with a form ends `some` before a null after it.
+        assert!(matches!(stored_result(r#"{"players":[{"characterId":14},null]}"#, 6), Stored::Unreadable(t) if t.contains("not a replay's")));
+        assert!(matches!(stored_result("5", 5), Stored::Nothing));
+        assert!(matches!(stored_result("0", DETECTOR_VERSION), Stored::Nothing));
     }
 }

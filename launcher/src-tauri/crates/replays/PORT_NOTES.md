@@ -103,12 +103,18 @@ interfaces have no trait: `DatabaseReplayProvider` and `FolderTreeService` are t
   them. So there is no "highlights worker: ...; finding them on the main thread" log line and no
   two-minute idle timer. A panic in a job is an error with its text (a result with `error` for
   highlights, a failed call for stats).
-- `highlight_service`: a cached row whose `result` is not JSON, or is JSON that is not a result
-  (no `players`, a number), is logged as "highlight cache: SyntaxError: the stored result is not
-  JSON" or "highlight cache: TypeError: the stored result is not a replay's highlights" and read
-  again; the original logs V8's own message for the first, and for some of the second kind (an
-  object without `players` at the current detector version) it returned that object. Only a row
-  changed by hand is either.
+- `highlight_service`: a cached row whose `result` the original throws on is logged with V8's text
+  and found again, as there: JSON.parse's SyntaxError, reading `players` of a version 6 result
+  without them or with a null player, and setting the recorder of a result that is a number, a
+  text or `true` ("Cannot create property 'recorderPort' on number '5'"; the module is strict).
+  `service.json` has each. A version 6 result whose `players` is no list gives the shipped
+  bundle's "TypeError: e.players.some is not a function" (`e` is the minifier's name; run from the
+  TypeScript it is `result`; a unit test, not the golden file). Left: an object or a list that is
+  no result but has what the original reads (an object without `players` at the current detector
+  version, `[]`) is returned by the original as that object, with the recorder and build added and
+  written back; here it is logged as "highlight cache: TypeError: the stored result is not a
+  replay's highlights" and found again (`ReplayHighlights` cannot carry it). Only a row changed by
+  hand is any of these.
 - `HighlightService::new` takes the database as a shared future (`DatabasePromise`; `opened(db)` for
   one that is open) and the settings as a function; its clip hotkeys are the stored setting's JSON
   values (`ppo_common::clip_hotkey`).
