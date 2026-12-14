@@ -65,6 +65,7 @@ const originalLoad = (Module as any)._load;
 };
 
 import { ModsManager } from "../../../../../src/dolphin/mods/mods_manager";
+import { encode } from "../../../../../src/tauri/codec";
 
 const write = (file: string, text: string) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -154,12 +155,14 @@ async function step(name: string, fn: () => unknown): Promise<any> {
   let answer: unknown;
   try {
     answer = await fn();
-    out.answer = answer === undefined ? "<undefined>" : answer;
+    // (The answer and the events in the bridge's form, codec.ts encode: the page gets a key whose value is
+    // undefined, which the replacer below would write as null.)
+    out.answer = answer === undefined ? "<undefined>" : encode(answer);
   } catch (err) {
     out.error = String(err);
   }
   await settle();
-  out.events = events.splice(0);
+  out.events = encode(events.splice(0));
   out.log = logged.splice(0);
   out.launches = launches.splice(0);
   steps.push(mask(out));

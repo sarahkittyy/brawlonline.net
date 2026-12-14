@@ -115,17 +115,6 @@ fn write(file: &str, text: &str) {
     std::fs::write(file, text).unwrap();
 }
 
-/// The bridge's undefined is the script's null (its replacer writes undefined as null). Numbers
-/// are left as they are: the comparison is of the JSON text, so `1.0` for `1` is a difference.
-fn undefined_to_null(v: Value) -> Value {
-    match v {
-        Value::Object(map) if ppo_ipc::js::is_undefined(&Value::Object(map.clone())) => Value::Null,
-        Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, undefined_to_null(v))).collect()),
-        Value::Array(items) => Value::Array(items.into_iter().map(undefined_to_null).collect()),
-        other => other,
-    }
-}
-
 struct Run {
     dir: String,
     mods: ModsManager,
@@ -178,7 +167,7 @@ impl Run {
         out.insert("step".into(), json!(name));
         let answer = match outcome {
             Ok(answer) => {
-                out.insert("answer".into(), undefined_to_null(answer.clone()));
+                out.insert("answer".into(), answer.clone());
                 answer
             }
             Err(err) => {
@@ -188,7 +177,7 @@ impl Run {
         };
         self.settle().await;
         let events: Vec<Value> = self.events.lock().unwrap().drain(..).collect();
-        out.insert("events".into(), undefined_to_null(Value::Array(events)));
+        out.insert("events".into(), Value::Array(events));
         let log: Vec<Value> = self.log.take().into_iter().map(|l| json!(format!("{} ({}): {}", l.level.name(), l.scope, l.text))).collect();
         out.insert("log".into(), Value::Array(log));
         let launches: Vec<Value> = self.launches.lock().unwrap().drain(..).collect();
@@ -464,8 +453,13 @@ async fn the_manager_does_what_the_typescript_did() {
             if key == "log" && interleaved(&got["log"], &want["log"], &["Project+ v3.2.1", "Brawl (USA)"]) {
                 continue;
             }
-            // As text: a parsed comparison could take `1.0` for `1`.
-            if got.get(key).map(Value::to_string) != want.get(key).map(Value::to_string) {
+            // The answer and the events as the page reads them (the bridge's form, an undefined key kept);
+            // the rest as text: a parsed comparison could take `1.0` for `1`.
+            let differ = match (key, got.get(key), want.get(key)) {
+                ("answer" | "events", Some(a), Some(b)) => ppo_common::testing::page_difference(a, b).is_some(),
+                (_, a, b) => a.map(Value::to_string) != b.map(Value::to_string),
+            };
+            if differ {
                 wrong.push(format!("step {}, {key}:\n  got  {}\n  want {}", want["step"], got.get(key).map(|v| v.to_string()).unwrap_or_default(), want.get(key).map(|v| v.to_string()).unwrap_or_default()));
             }
         }
