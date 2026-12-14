@@ -47,8 +47,14 @@ Nothing of `src/settings`. Not done, and not this crate's to do:
 
 - The wiring in `app/`: making the manager at start, calling `setup`, and the three things under
   "Needs from others".
-- On Linux and macOS nothing here was built or run (this PC is Windows). `electron_settings.rs`
-  has write-file-atomic's ownership and mode steps for them, written from its source.
+- On Linux and macOS nothing here was built or run (this PC is Windows). ppo-common's
+  `write_file_atomic` has write-file-atomic's ownership and mode steps for them, written from its source.
+
+The save itself is ppo-common's `write_file_atomic` (the copy this crate had, moved there): its
+rename is libuv's `MoveFileExW` (`node_fs::rename_sync`) and the delete of its temporary file libuv's
+unlink (`node_fs::unlink_sync`: a temporary file an antivirus holds open is left delete-pending, as
+Node leaves it, where `remove_file` freed its name at once). Proved against the real write-file-atomic
+by ppo-common's `tests/node_fs_calls.rs` (a read-only, a held and a folder target, a missing folder).
 
 ## How other crates use this
 

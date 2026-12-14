@@ -20,9 +20,7 @@ use ppo_dolphin_base::node_path;
 use ppo_ipc::IpcError;
 use std::fmt;
 use std::fs;
-use std::io::Write;
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 /// A thrown JavaScript error of the settings: a file system error of Node's (`code` "EPERM",
 /// message "EPERM: operation not permitted, rename '...' -> '...'"), or `JSON.parse`'s `SyntaxError`
@@ -174,161 +172,11 @@ impl SettingsStore for ElectronSettings {
     }
 }
 
-/// `fs.realpath(filename)`, or the name itself where that fails (a file that is not there yet).
-fn real_name(filename: &str) -> String {
-    match fs::canonicalize(filename) {
-        Ok(real) => {
-            let real = real.to_string_lossy().into_owned();
-            // Windows gives the path in its `\\?\` form, which Node does not show.
-            match real.strip_prefix(r"\\?\") {
-                Some(rest) if rest.starts_with("UNC\\") => format!(r"\\{}", &rest[4..]),
-                Some(rest) => rest.to_owned(),
-                None => real,
-            }
-        }
-        Err(_) => filename.to_owned(),
-    }
-}
-
-static INVOCATIONS: AtomicU32 = AtomicU32::new(0);
-
-/// `getTmpname(filename)`: the file's name with a number after a dot. (The original's number is a
-/// hash of its own script's path, the process id and a count; this one is of the process id and a count.)
-fn tmp_name(filename: &str) -> String {
-    let count = INVOCATIONS.fetch_add(1, Ordering::Relaxed) + 1;
-    let mut hash: u32 = 0x811C_9DC5;
-    for byte in std::process::id().to_le_bytes().into_iter().chain(count.to_le_bytes()) {
-        hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
-    }
-    format!("{filename}.{hash}")
-}
-
-/// write-file-atomic's `isChownErrOk`.
-fn is_chown_err_ok(err: &NodeError) -> bool {
-    if err.code == "ENOSYS" {
-        return true;
-    }
-    !is_root() && (err.code == "EINVAL" || err.code == "EPERM")
-}
-
-#[cfg(unix)]
-fn is_root() -> bool {
-    extern "C" {
-        fn getuid() -> u32;
-    }
-    // SAFETY: getuid has no arguments and cannot fail.
-    unsafe { getuid() == 0 }
-}
-
-#[cfg(not(unix))]
-fn is_root() -> bool {
-    // (`!process.getuid` on Windows.)
-    false
-}
-
-/// `fs.rename`: on Windows as libuv does it (the file is replaced; a file that is open elsewhere or
-/// read-only refuses), which is not how Rust's own rename asks.
-#[cfg(windows)]
-fn rename(from: &str, to: &str) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    extern "system" {
-        fn MoveFileExW(existing: *const u16, new: *const u16, flags: u32) -> i32;
-    }
-    const MOVEFILE_REPLACE_EXISTING: u32 = 1;
-    let wide = |s: &str| std::ffi::OsStr::new(s).encode_wide().chain(Some(0)).collect::<Vec<u16>>();
-    let (from, to) = (wide(from), wide(to));
-    // SAFETY: both are NUL-terminated UTF-16 strings that live across the call.
-    if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_REPLACE_EXISTING) } == 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn rename(from: &str, to: &str) -> std::io::Result<()> {
-    fs::rename(from, to)
-}
-
-/// `fs.unlink(tmpfile)` with its failure ignored. (libuv deletes a read-only file on Windows.)
-fn unlink_quietly(path: &str) {
-    #[cfg(windows)]
-    if let Ok(meta) = fs::metadata(path) {
-        let mut permissions = meta.permissions();
-        if permissions.readonly() {
-            #[allow(clippy::permissions_set_readonly_false)]
-            permissions.set_readonly(false);
-            let _ = fs::set_permissions(path, permissions);
-        }
-    }
-    let _ = fs::remove_file(path);
-}
-
 /// write-file-atomic's `writeFile(filename, data)` (`sync` false) and `writeFile.sync(filename, data)`:
-/// `data` is written to a new file beside `filename`, flushed, given the file's owner and
-/// permissions, and renamed over it. `None` is `undefined`: an empty file.
+/// ppo-common's (`write_file_atomic`), whose rename and delete are libuv's. `None` is `undefined`: an
+/// empty file.
 pub fn write_file_atomic(filename: &str, data: Option<&str>, sync: bool) -> Result<(), NodeError> {
-    let truename = real_name(filename);
-    let tmpfile = tmp_name(&truename);
-    // Either mode or chown is not explicitly set: default behavior is to copy it from original file.
-    let stats = fs::metadata(&truename).ok();
-    let result = write_and_rename(&truename, &tmpfile, data, stats.as_ref());
-    // (The asynchronous one always tries to delete the temporary file; after the rename it is not there.)
-    if result.is_err() || !sync {
-        unlink_quietly(&tmpfile);
-    }
-    result
-}
-
-fn write_and_rename(truename: &str, tmpfile: &str, data: Option<&str>, stats: Option<&fs::Metadata>) -> Result<(), NodeError> {
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-        options.mode(stats.map_or(0o666, |s| s.mode()));
-    }
-    let mut file = options.open(tmpfile).map_err(|err| NodeError::from_io(&err, "open", tmpfile))?;
-    if let Some(data) = data {
-        file.write_all(data.as_bytes()).map_err(|err| NodeError::from_io_call(&err, "write"))?;
-    }
-    file.sync_all().map_err(|err| NodeError::from_io_call(&err, "fsync"))?;
-    drop(file);
-
-    if let Some(stats) = stats {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::{MetadataExt, PermissionsExt};
-            if let Err(err) = std::os::unix::fs::chown(tmpfile, Some(stats.uid()), Some(stats.gid())) {
-                let err = NodeError::from_io(&err, "chown", tmpfile);
-                if !is_chown_err_ok(&err) {
-                    return Err(err);
-                }
-            }
-            if let Err(err) = fs::set_permissions(tmpfile, fs::Permissions::from_mode(stats.mode())) {
-                let err = NodeError::from_io(&err, "chmod", tmpfile);
-                if !is_chown_err_ok(&err) {
-                    return Err(err);
-                }
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            // `fs.chmod(tmpfile, stats.mode)`: on Windows the mode is the read-only attribute.
-            let chmod = fs::metadata(tmpfile).and_then(|meta| {
-                let mut permissions = meta.permissions();
-                permissions.set_readonly(stats.permissions().readonly());
-                fs::set_permissions(tmpfile, permissions)
-            });
-            if let Err(err) = chmod {
-                let err = NodeError::from_io(&err, "chmod", tmpfile);
-                if !is_chown_err_ok(&err) {
-                    return Err(err);
-                }
-            }
-        }
-    }
-
-    rename(tmpfile, truename).map_err(|err| NodeError::from_io_dest(&err, "rename", tmpfile, truename))
+    ppo_common::write_file_atomic::write_file_atomic(filename, data.map(str::as_bytes), sync)
 }
 
 #[cfg(test)]
@@ -423,7 +271,7 @@ mod tests {
         assert_eq!(text(&store), "{}");
         assert_eq!(names(&root), ["Settings"]);
 
-        unlink_quietly(&store.file());
+        let _ = ppo_common::node_fs::unlink_sync(Path::new(&store.file()));
         let _ = fs::remove_dir_all(root);
     }
 
