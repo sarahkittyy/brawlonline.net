@@ -894,7 +894,8 @@ impl EmissaryRecomp {
         };
         mkdir_p(self.root()).await?;
         let tmp = format!("{}.tmp", self.file(name));
-        write_file(&tmp, serde_json::to_string_pretty(value).unwrap() + "\n").await?;
+        // (JSON.stringify(value, null, 2): numbers as JavaScript writes them.)
+        write_file(&tmp, ppo_common::js_json::stringify_value_pretty(&Value::Object(value.clone()), 2) + "\n").await?;
         // Windows refuses to replace a file another program (or this launcher's own read of it) has open:
         // "EPERM: operation not permitted, rename current.json.tmp -> current.json" left a downloaded
         // version unswitched (bug report #540). Tried again for ~10 s.
