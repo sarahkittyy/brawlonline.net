@@ -420,7 +420,8 @@ pub fn on_page_event(channel: &str, args: &[Value]) {
 }
 
 fn ready_to_show(window: &WebviewWindow, host: &Host) {
-    let result = if host.env.start_minimized { window.minimize() } else { window.show() };
+    // (Minimized and shown: a window that was never shown is not in the taskbar until it is.)
+    let result = if host.env.start_minimized { window.minimize().and_then(|()| window.show()) } else { window.show() };
     if let Err(err) = result {
         log::error!("The main window could not be shown: {err}");
     }

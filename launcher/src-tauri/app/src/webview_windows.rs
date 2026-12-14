@@ -28,9 +28,9 @@ use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, SetFocus, ToUnicode, VK_CONTROL, VK_F1, VK_F24, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHCreateMemStream, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE, SC_KEYMENU, SM_CXICON,
-    SM_CXSMICON, SM_CYICON, SM_CYSMICON, WM_APP, WM_EXITSIZEMOVE, WM_MOVING, WM_NCDESTROY, WM_SETFOCUS, WM_SETICON,
-    WM_SYSCOMMAND,
+    DefWindowProcW, IsIconic, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE, MINMAXINFO,
+    SC_KEYMENU, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_NOSIZE, WINDOWPOS, WM_APP, WM_EXITSIZEMOVE, WM_GETMINMAXINFO,
+    WM_MOVING, WM_NCDESTROY, WM_SETFOCUS, WM_SETICON, WM_SYSCOMMAND, WM_WINDOWPOSCHANGING,
 };
 
 type EventRegistrationToken = i64;
@@ -38,15 +38,24 @@ type EventRegistrationToken = i64;
 /// main/hang_watch.ts JS_CALL_STACKS_FEATURE, which main.ts switches on in Chromium.
 const JS_CALL_STACKS_FEATURE: &str = "DocumentPolicyIncludeJSCallStacksInCrashReports";
 
-/// The browser's command line. Giving any replaces wry's own, so those are kept: no "mini menu"
-/// over selected text, no PDF toolbar, no SmartScreen lookups of what the page loads.
+/// The browser's command line.
 fn browser_arguments(host: &Host, hardware_acceleration: bool, debugging_port: bool) -> String {
+    // A test run can add to each list (text rendering comparisons: PORT_NOTES.md). Never an
+    // installed launcher.
+    let extra = |name: &str| {
+        std::env::var(name).ok().filter(|value| !host.env.packaged && !value.trim().is_empty())
+    };
+    let features = |switch: &str, own: &[&str], extra: Option<String>| {
+        let mut all: Vec<String> = own.iter().map(|feature| feature.to_string()).collect();
+        all.extend(extra.iter().flat_map(|more| more.split(',')).map(|feature| feature.trim().to_string()));
+        format!("--{switch}={}", all.join(","))
+    };
     let mut args = vec![
-        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection".to_string(),
+        features("disable-features", DISABLED_FEATURES, extra("PPO_WEBVIEW_DISABLE_FEATURES")),
         // Electron plays a page's sounds whether or not the player has clicked in it yet (the chat
         // and invite sounds of a launcher left in the background); a browser waits for a click.
         "--autoplay-policy=no-user-gesture-required".to_string(),
-        format!("--enable-features={JS_CALL_STACKS_FEATURE}"),
+        features("enable-features", &[JS_CALL_STACKS_FEATURE], extra("PPO_WEBVIEW_ENABLE_FEATURES")),
     ];
     if let Some(port) = host.env.remote_debugging_port.filter(|_| debugging_port) {
         args.push(format!("--remote-debugging-port={port}"));
@@ -55,14 +64,24 @@ fn browser_arguments(host: &Host, hardware_acceleration: bool, debugging_port: b
     if !hardware_acceleration {
         args.push("--disable-gpu".to_string());
     }
-    // Extra switches for a test run (text rendering comparisons: PORT_NOTES.md).
-    if let Ok(extra) = std::env::var("PPO_WEBVIEW_ARGS") {
-        if !host.env.packaged && !extra.trim().is_empty() {
-            args.push(extra);
-        }
-    }
+    args.extend(extra("PPO_WEBVIEW_ARGS"));
     args.join(" ")
 }
+
+/// Browser features switched off.
+const DISABLED_FEATURES: &[&str] = &[
+    // wry's own (giving any command line replaces wry's): no "mini menu" over selected text, no
+    // PDF toolbar, no SmartScreen lookups of what the page loads.
+    "msWebOOUI",
+    "msPdfOOUI",
+    "msSmartScreenProtection",
+    // The page drawn as Electron 34 (Chromium 132) drew it (PORT_NOTES.md "Text and pixels"):
+    // text with Chromium's own contrast and gamma, not the ones of Windows' ClearType settings,
+    // which Chromium reads since; and the drawing code of that Chromium (Ganesh), whose
+    // successor (Graphite) blends translucent fills to slightly other colours.
+    "UseGammaContrastRegistrySettings",
+    "SkiaGraphite",
+];
 
 /// The system's display language ("en-US"), which Chromium takes as the page's (as wry does).
 fn system_language() -> String {
@@ -422,6 +441,18 @@ unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
         OPEN_MENU_BAR => {
             chrome.menu_bar_asked(lparam);
             return LRESULT(0);
+        }
+        // A size some other program gives the window (a snap tool, a window manager) is held to the
+        // window's smallest size, as one the player drags is. Windows does that itself where the
+        // window passes this message on, as Electron's does; tao answers it instead.
+        WM_WINDOWPOSCHANGING => {
+            let place = &mut *(lparam.0 as *mut WINDOWPOS);
+            if !place.flags.contains(SWP_NOSIZE) && !IsIconic(hwnd).as_bool() {
+                let mut sizes = MINMAXINFO::default();
+                SendMessageW(hwnd, WM_GETMINMAXINFO, Some(WPARAM(0)), Some(LPARAM(&mut sizes as *mut MINMAXINFO as isize)));
+                place.cx = place.cx.max(sizes.ptMinTrackSize.x);
+                place.cy = place.cy.max(sizes.ptMinTrackSize.y);
+            }
         }
         WM_MOVING => chrome.moving.set(true),
         // interface_zoom.ts `moved`: the window may be on another screen now, which may not fit its size.
