@@ -1,0 +1,35 @@
+[package]
+name = "ppo-accounts"
+description = "The launcher's accounts: the HTTP client of the accounts API, the stored login sessions (sessions.json, encrypted as Electron's safeStorage does) and the accounts manager with its endpoints (src/accounts)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# social/search_found.ts and social/types.ts (LauncherSearchStatus), which accounts/client.ts imports.
+ppo-social = { path = "../social" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# HTTP/1.1 only, as Node's fetch.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate"] }
+url = "2"
+# Electron's safeStorage (Chromium's os_crypt): AES-256-GCM on Windows, AES-128-CBC with a PBKDF2 key on macOS and Linux.
+aes-gcm = "0.10"
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+sha1 = "0.10"
+getrandom = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+# DPAPI (CryptProtectData), which keeps os_crypt's key in the profile's Local State.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
