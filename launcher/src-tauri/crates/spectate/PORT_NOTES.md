@@ -95,9 +95,9 @@ the settings manager are in Rust (below).
 - `spectate_watch`'s `log.error(err)` logs `String(err)` (`Error: <message>`), as the golden capture writes it;
   electron-log's file has the stack after it (the platform's deviation: a Rust error has no stack). Not removed: the
   stack's lines name the original's bundled JavaScript files, lines and columns.
-- A payload the page did not send and one of `null` both reach a handler as `null` (ppo_ipc's `plain`): the handlers
-  that destructure it throw as for `undefined` ("Cannot destructure property 'uid' of 'undefined' as it is
-  undefined."), where for `null` the original says "of 'null' as it is null".
+- (Removed: a payload of `null` read as no payload. The handlers take the bridge's value through
+  `Registry::handle_wire`, so `null` throws V8's "of 'object null' as it is null." as the original; checked by
+  tests/endpoints.rs on the four channels that destructure, the golden file having no step of null.)
 - A Date sent as the `uid`: `sessionToken` gets "" where the original gets the Date's text in local time (no account
   has either for a key); a BigInt `uid` is written in the chat file as the bridge's tagged value (the original's
   `JSON.stringify` of the file throws in the Dolphin manager). Both reject at the end in any case (utils/ipc.ts's

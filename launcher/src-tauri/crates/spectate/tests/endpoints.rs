@@ -432,6 +432,8 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
     let mut pending: Option<tokio::task::JoinHandle<Value>> = None;
     let answer = |channel: String, payload: Value| {
         let registry = registry.clone();
+        // (The golden file writes no payload as null; the bridge sends it as undefined.)
+        let payload = if payload.is_null() { ppo_ipc::js::undefined() } else { payload };
         async move {
             match registry.invoke(&channel, payload).unwrap_or_else(|| panic!("no handler of {channel}")).await {
                 Ok(answer) => answer,
@@ -469,6 +471,15 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
         }
         for key in ["output", "events", "requests", "log"] {
             check(&mut diffs, &format!("step {i} {} {}: {key}", step["op"], step.get("channel").unwrap_or(&Value::Null)), &ours[key], &step[key]);
+        }
+    }
+    // A payload of null (the golden file has none): V8's text for destructuring null, which the
+    // other crates' payload goldens record from the original ("of 'object null' as it is null.").
+    for (channel, first) in [("spectate_list", "uid"), ("spectate_watch", "uid"), ("spectate_setAutoPlay", "on"), ("spectate_setAutoPlayGames", "games")] {
+        let ours = registry.invoke(channel, Value::Null).unwrap().await.unwrap_err().js_string();
+        let theirs = format!("TypeError: Cannot destructure property '{first}' of 'object null' as it is null.");
+        if ours != theirs {
+            diffs.push(format!("{channel} given null: {ours}"));
         }
     }
     let _ = std::fs::remove_dir_all(&dir);

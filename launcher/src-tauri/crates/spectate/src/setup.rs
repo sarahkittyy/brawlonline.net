@@ -76,11 +76,19 @@ pub struct SpectateSetup {
     pub settings: Arc<dyn SpectateSettings>,
 }
 
-/// `async ({ first, ... }) =>`: destructuring a payload the page did not send throws. (`null`
-/// and `undefined` both come here as `null`: see PORT_NOTES.md, "Deviations".)
+/// What a handler is given for a payload of `null` (the handlers take the plain value, where no
+/// payload is `null`): a tagged value no bridge sends, which only [`destructure`] reads.
+fn null_payload() -> Value {
+    serde_json::json!({ "$ppo": "null" })
+}
+
+/// `async ({ first, ... }) =>`: destructuring a payload the page did not send, or `null`, throws.
 fn destructure(payload: &Value, first: &str) -> IpcResult<()> {
     if payload.is_null() {
         return Err(IpcError::named("TypeError", format!("Cannot destructure property '{first}' of 'undefined' as it is undefined.")));
+    }
+    if *payload == null_payload() {
+        return Err(IpcError::named("TypeError", format!("Cannot destructure property '{first}' of 'object null' as it is null.")));
     }
     Ok(())
 }
@@ -93,7 +101,9 @@ where
     F: Fn(Value) -> Fut + Send + Sync + 'static,
     Fut: std::future::Future<Output = IpcResult<O>> + Send + 'static,
 {
-    registry.handle(channel, move |payload: Value| {
+    // (The bridge's value: `null` and no payload are two things there.)
+    registry.handle_wire(channel, move |wire: Value| {
+        let payload = if wire.is_null() { null_payload() } else { ppo_ipc::js::plain(wire) };
         let answer = handler(payload.clone());
         async move {
             let answer = answer.await?;
