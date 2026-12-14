@@ -31,5 +31,9 @@ getrandom = "0.3"
 # DPAPI (CryptProtectData), which keeps os_crypt's key in the profile's Local State.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# The login Keychain, which holds the password os_crypt's key is derived from. (Not verified: see safe_storage/mac.rs.)
+security-framework = "3"
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
