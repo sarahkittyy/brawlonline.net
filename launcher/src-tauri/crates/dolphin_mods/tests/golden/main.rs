@@ -8,6 +8,7 @@ mod codes;
 mod gc_saves;
 mod hashes;
 mod leaves;
+mod menus;
 mod room_saves;
 mod rooms;
 mod saves;

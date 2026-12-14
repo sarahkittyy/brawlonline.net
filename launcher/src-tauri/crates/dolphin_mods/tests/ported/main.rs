@@ -10,6 +10,7 @@ mod code_keys;
 mod codes;
 mod controllers;
 mod gc_save;
+mod netplay_menu;
 mod online_release;
 mod plus_family;
 mod room_files;
