@@ -21,7 +21,7 @@ fn server_events_as_the_original() {
         let text = case["message"].as_str().unwrap();
         let value = js_json::parse(text).unwrap();
         let got = attempt(parse_server_event(&value), |e| e.to_json());
-        assert_eq!(got, case["result"], "{text}");
+        ppo_common::assert_json_eq!(got, case["result"], "{text}");
     }
 }
 
@@ -30,7 +30,7 @@ fn status_files_as_the_original() {
     for case in golden()["statusResults"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
         let got = parse_dolphin_status(text, "m1").map(|s| s.to_json()).unwrap_or(Value::Null);
-        assert_eq!(got, case["result"], "{text}");
+        ppo_common::assert_json_eq!(got, case["result"], "{text}");
     }
 }
 
@@ -38,8 +38,8 @@ fn status_files_as_the_original() {
 fn game_configs_as_the_original() {
     for case in golden()["configResults"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
-        assert_eq!(attempt(parse_game_config(text), |c| serde_json::to_value(c).unwrap()), case["game"], "{text}");
-        assert_eq!(attempt(parse_pplus_game_config(text), |c| serde_json::to_value(c).unwrap()), case["pplus"], "{text}");
+        ppo_common::assert_json_eq!(attempt(parse_game_config(text), |c| serde_json::to_value(c).unwrap()), case["game"], "{text}");
+        ppo_common::assert_json_eq!(attempt(parse_pplus_game_config(text), |c| serde_json::to_value(c).unwrap()), case["pplus"], "{text}");
     }
 }
 
@@ -50,16 +50,16 @@ fn game_hashes_releases_and_queue_joins_as_the_original() {
         let i = &case["input"];
         let discs: Vec<String> = i["knownGoodDiscs"].as_array().unwrap().iter().map(|d| d.as_str().unwrap().into()).collect();
         let got = game_hashes(i["launcher"].as_str().unwrap().as_bytes(), i["cardSha256"].as_str().unwrap(), i["discMd5"].as_str(), &discs);
-        assert_eq!(serde_json::to_value(got).unwrap(), case["result"]);
+        ppo_common::assert_json_eq!(serde_json::to_value(got).unwrap(), case["result"]);
     }
     for case in g["releaseResults"].as_array().unwrap() {
         let r = case["release"].as_str();
-        assert_eq!(json!(disc_in_game_hash(r)), case["disc"]);
+        ppo_common::assert_json_eq!(json!(disc_in_game_hash(r)), case["disc"]);
         let codes = match codes_hashing(r) {
             CodesHashing::Lf => "lf",
             CodesHashing::Windows100 => "windows-1.0.0",
         };
-        assert_eq!(json!(codes), case["codes"]);
+        ppo_common::assert_json_eq!(json!(codes), case["codes"]);
     }
     let a = SessionProposal {
         input_delay_mode: "safe".into(),

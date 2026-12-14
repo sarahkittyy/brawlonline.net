@@ -24,7 +24,7 @@ fn block_runs_as_the_original() {
     for case in golden()["runs"].as_array().unwrap() {
         let runs = block_runs(&nums(&case["indexes"]), case["blockBytes"].as_u64().unwrap());
         let runs: Vec<Value> = runs.iter().map(|r| json!({"first": r.first, "count": r.count})).collect();
-        assert_eq!(Value::Array(runs), case["runs"], "{}", case["blockBytes"]);
+        ppo_common::assert_json_eq!(Value::Array(runs), case["runs"], "{}", case["blockBytes"]);
     }
 }
 
@@ -156,8 +156,8 @@ async fn builds_as_the_original() {
     let root = tempfile::Builder::new().prefix("bb-card-golden-").tempdir().unwrap();
     for case in golden()["builds"].as_array().unwrap() {
         let mut wanted = case.clone();
-        let scenario = wanted.as_object_mut().unwrap().remove("scenario").unwrap();
+        let scenario = wanted.as_object_mut().unwrap().shift_remove("scenario").unwrap();
         let got = run(&scenario, root.path()).await;
-        assert_eq!(got, wanted, "{}", case["name"]);
+        ppo_common::assert_json_eq!(got, wanted, "{}", case["name"]);
     }
 }

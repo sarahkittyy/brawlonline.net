@@ -29,8 +29,8 @@ fn addresses_and_accounts_as_the_original() {
     let g = golden();
     for case in g["httpBase"].as_array().unwrap() {
         let url = case["url"].as_str().unwrap();
-        assert_eq!(attempt(http_base(url)), case["base"], "{url}");
-        assert_eq!(attempt(is_local_server(url)), case["local"], "{url}");
+        ppo_common::assert_json_eq!(attempt(http_base(url)), case["base"], "{url}");
+        ppo_common::assert_json_eq!(attempt(is_local_server(url)), case["local"], "{url}");
     }
     for case in g["accounts"].as_array().unwrap() {
         let value = JsValue::from_wire(&case["value"]);
@@ -38,7 +38,7 @@ fn addresses_and_accounts_as_the_original() {
             Ok(a) => json!({"ok": account_json(&a)}),
             Err(e) => json!({"error": e.message()}),
         };
-        assert_eq!(got, case["account"], "{}", case["value"]);
+        ppo_common::assert_json_eq!(got, case["account"], "{}", case["value"]);
     }
 }
 
@@ -63,9 +63,9 @@ fn frames_as_the_original() {
             Err(e) => json!({"frames": null, "rest": null, "error": e}),
         };
         let mut wanted = case.clone();
-        wanted.as_object_mut().unwrap().remove("hex");
-        wanted.as_object_mut().unwrap().remove("max");
-        assert_eq!(got, wanted, "{}", case["hex"]);
+        wanted.as_object_mut().unwrap().shift_remove("hex");
+        wanted.as_object_mut().unwrap().shift_remove("max");
+        ppo_common::assert_json_eq!(got, wanted, "{}", case["hex"]);
     }
 }
 
@@ -127,8 +127,8 @@ async fn server_calls_as_the_original() {
         };
         let result = result.unwrap_or_else(|e| error_json(&e));
         let label = format!("{server} {} {}", case["call"], case["answer"]);
-        assert_eq!(Value::Array(fetch.requests.into_inner().unwrap()), case["requests"], "{label}");
-        assert_eq!(result, case["result"], "{label}");
+        ppo_common::assert_json_eq!(Value::Array(fetch.requests.into_inner().unwrap()), case["requests"], "{label}");
+        ppo_common::assert_json_eq!(result, case["result"], "{label}");
     }
 }
 
@@ -251,8 +251,8 @@ fn regex_lite_port(text: &str) -> String {
 async fn web_socket_as_the_original() {
     for case in golden()["ws"].as_array().unwrap() {
         let mut wanted = case.clone();
-        let scenario = wanted.as_object_mut().unwrap().remove("scenario").unwrap();
+        let scenario = wanted.as_object_mut().unwrap().shift_remove("scenario").unwrap();
         let got = ws_run(&scenario).await;
-        assert_eq!(got, wanted, "{}", case["name"]);
+        ppo_common::assert_json_eq!(got, wanted, "{}", case["name"]);
     }
 }

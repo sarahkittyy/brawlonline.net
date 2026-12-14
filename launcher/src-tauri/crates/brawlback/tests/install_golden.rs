@@ -38,8 +38,8 @@ fn checked_settings_and_names_as_the_original() {
     let linux = platform_package("linux", "x64").unwrap();
     for case in g["assets"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        assert_eq!(json!(is_release_asset(&windows, name)), case["windows"], "{name}");
-        assert_eq!(json!(is_release_asset(&linux, name)), case["linux"], "{name}");
+        ppo_common::assert_json_eq!(json!(is_release_asset(&windows, name)), case["windows"], "{name}");
+        ppo_common::assert_json_eq!(json!(is_release_asset(&linux, name)), case["linux"], "{name}");
     }
     for case in g["assetNames"].as_array().unwrap() {
         assert_eq!(release_asset_name(&windows, case["version"].as_str().unwrap()), case["name"].as_str().unwrap());
@@ -55,7 +55,7 @@ fn checked_settings_and_names_as_the_original() {
             Ok(items) => json!(items.iter().map(|i| i.file.clone()).collect::<Vec<_>>()),
             Err(e) => json!(e.message),
         };
-        assert_eq!(got, case["items"], "{}", case["names"]);
+        ppo_common::assert_json_eq!(got, case["items"], "{}", case["names"]);
     }
 }
 
@@ -125,7 +125,7 @@ async fn release_lookups_as_the_original() {
         let got = release_settings(case["version"].as_str().unwrap(), &stand).await;
         assert_eq!(settings_text(&got), golden_text(&case["settings"]), "{}", case["files"]);
         let urls: Vec<Value> = stand.requests.lock().unwrap().iter().map(|r| r["url"].clone()).collect();
-        assert_eq!(json!(urls), case["requests"]);
+        ppo_common::assert_json_eq!(json!(urls), case["requests"]);
     }
     let windows = platform_package("win32", "x64").unwrap();
     for case in g["latest"].as_array().unwrap() {
@@ -146,8 +146,8 @@ async fn release_lookups_as_the_original() {
             Ok(r) => json!({"ok": r}),
             Err(e) => json!({"error": e.message}),
         };
-        assert_eq!(got, case["release"], "{}", case["answers"]);
-        assert_eq!(json!(*stand.requests.lock().unwrap()), case["requests"], "{}", case["answers"]);
+        ppo_common::assert_json_eq!(got, case["release"], "{}", case["answers"]);
+        ppo_common::assert_json_eq!(json!(*stand.requests.lock().unwrap()), case["requests"], "{}", case["answers"]);
     }
 }
 
@@ -189,14 +189,14 @@ async fn carried_settings_as_the_original() {
             Ok(v) => json!({"ok": {"backend": v.backend, "internalResolution": ppo_common::js_number::value(v.internal_resolution), "aspectRatio": ppo_common::js_number::value(v.aspect_ratio), "fullscreen": v.fullscreen}}),
             Err(e) => json!({"error": e.message}),
         };
-        assert_eq!(video, case["video"], "case {n}");
-        assert_eq!(json!(*said.lock().unwrap()), case["said"], "case {n}");
+        ppo_common::assert_json_eq!(video, case["video"], "case {n}");
+        ppo_common::assert_json_eq!(json!(*said.lock().unwrap()), case["said"], "case {n}");
         let mut names: Vec<String> = std::fs::read_dir(join(&[&their_user, "Config"])).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         for name in &names {
             assert_eq!(std::fs::read_to_string(join(&[&their_user, "Config", name])).unwrap(), case["left"][name].as_str().unwrap_or("<missing>"), "case {n}: {name}");
         }
         assert_eq!(names.len(), case["left"].as_object().unwrap().len(), "case {n}");
-        assert_eq!(json!(Path::new(&join(&[&their_user, "Logs"])).exists()), case["logs"]);
+        ppo_common::assert_json_eq!(json!(Path::new(&join(&[&their_user, "Logs"])).exists()), case["logs"]);
     }
 }

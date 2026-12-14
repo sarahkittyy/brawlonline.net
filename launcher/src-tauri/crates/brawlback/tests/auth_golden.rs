@@ -33,11 +33,11 @@ fn authorize_and_callbacks_as_the_original() {
             Some(Callback::Code(code)) => json!({ "code": code }),
             Some(Callback::Error(error)) => json!({ "error": error }),
         };
-        assert_eq!(got, case["answer"], "{}", case["url"]);
+        ppo_common::assert_json_eq!(got, case["answer"], "{}", case["url"]);
     }
     for case in g["hostPorts"].as_array().unwrap() {
         let got = split_host_port(s(&case["address"])).map_or(Value::Null, |(host, port)| json!({"host": host, "port": port}));
-        assert_eq!(got, case["split"], "{}", case["address"]);
+        ppo_common::assert_json_eq!(got, case["split"], "{}", case["address"]);
     }
 }
 
@@ -277,7 +277,7 @@ async fn peer_pings_as_the_original() {
             secret: "s".into(),
             rendezvous_addr: s(&case["address"]).into(),
         };
-        assert_eq!(serde_json::to_value(run_peer_ping(&request, None).await).unwrap(), case["result"], "{}", case["address"]);
+        ppo_common::assert_json_eq!(serde_json::to_value(run_peer_ping(&request, None).await).unwrap(), case["result"], "{}", case["address"]);
     }
     let names = ["normal", "peers", "no samples", "manifest timeout", "cancelled while registering", "cancelled while measuring"];
     let mut runs = Vec::new();
@@ -292,6 +292,6 @@ async fn peer_pings_as_the_original() {
             got["pings"] = Value::Null;
             want["pings"] = Value::Null;
         }
-        assert_eq!(got, want);
+        ppo_common::assert_json_eq!(got, want);
     }
 }

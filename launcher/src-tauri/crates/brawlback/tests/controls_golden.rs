@@ -47,20 +47,20 @@ fn sdl_mapping_as_the_original() {
     let g = golden();
     for (device, expected) in strs(&g["devices"]).iter().zip(g["parsed"].as_array().unwrap()) {
         let got = parse_sdl_device(device).map(|d| json!({ "id": ppo_brawlback::protocol::num(d.id), "name": d.name })).unwrap_or(Value::Null);
-        assert_eq!(&got, expected, "{device}");
+        ppo_common::assert_json_eq!(&got, expected, "{device}");
     }
     for (text, expected) in strs(&g["bitmaps"]).iter().zip(g["bitmapResults"].as_array().unwrap()) {
         let got = match parse_bitmap(text) {
             Ok(bits) => json!({ "ok": bits.into_iter().collect::<Vec<_>>() }),
             Err(e) => json!({ "error": e }),
         };
-        assert_eq!(&got, expected, "{text:?}");
+        ppo_common::assert_json_eq!(&got, expected, "{text:?}");
     }
     let nodes: Vec<EvdevNode> = g["nodes"].as_array().unwrap().iter().map(node).collect();
     for (i, n) in nodes.iter().enumerate() {
-        assert_eq!(entries(&evdev_controls(n)), g["evdev"][i], "node {i}");
+        ppo_common::assert_json_eq!(entries(&evdev_controls(n)), g["evdev"][i], "node {i}");
     }
-    assert_eq!(json!(evdev_device_names(&nodes)), g["deviceNames"]);
+    ppo_common::assert_json_eq!(json!(evdev_device_names(&nodes)), g["deviceNames"]);
     let moved = [
         move_sdl_device("SDL/0/Xbox Series X Controller", Some("win32"), None).unwrap().unwrap(),
         move_sdl_device("SDL/0/Nintendo Switch Pro Controller", Some("win32"), None).unwrap().unwrap(),
@@ -69,10 +69,10 @@ fn sdl_mapping_as_the_original() {
     let expressions = strs(&g["expressions"]);
     let lines = strs(&g["sectionLines"]);
     for (m, mv) in moved.iter().enumerate() {
-        assert_eq!(json!({ "device": mv.device, "controls": entries(&mv.controls) }), g["movedOut"][m]);
+        ppo_common::assert_json_eq!(json!({ "device": mv.device, "controls": entries(&mv.controls) }), g["movedOut"][m]);
         let renamed: Vec<String> = expressions.iter().map(|e| move_expression(e, "SDL/0/Xbox Series X Controller", mv)).collect();
-        assert_eq!(json!(renamed), g["renamed"][m], "moved {m}");
-        assert_eq!(json!(move_section_lines(&lines, "SDL/0/Xbox Series X Controller", mv)), g["sections"][m]);
+        ppo_common::assert_json_eq!(json!(renamed), g["renamed"][m], "moved {m}");
+        ppo_common::assert_json_eq!(json!(move_section_lines(&lines, "SDL/0/Xbox Series X Controller", mv)), g["sections"][m]);
     }
 }
 
@@ -83,7 +83,7 @@ fn name_tags_as_the_original() {
     for (s, save) in g["saves"].as_array().unwrap().iter().enumerate() {
         let save = base64::engine::general_purpose::STANDARD.decode(save.as_str().unwrap()).unwrap();
         let tags: Vec<Option<ControllerTag>> = names.iter().map(|n| tag_from_save(&save, n)).collect();
-        assert_eq!(json!(tags), g["tags"][s], "save {s}");
+        ppo_common::assert_json_eq!(json!(tags), g["tags"][s], "save {s}");
     }
     for case in g["layouts"].as_array().unwrap() {
         let layout = hex::decode(case["layout"].as_str().unwrap()).unwrap();
@@ -146,10 +146,10 @@ async fn carried_controls_as_the_original() {
                 .iter()
                 .map(|name| std::fs::read_to_string(Path::new(&theirs).join("Config").join(name)).ok())
                 .collect();
-            assert_eq!(json!(files), run["files"], "folder {n}");
-            assert_eq!(json!(pad_needs_our_game_to_let_go(&ours, kind, release.as_deref(), Some(platform)).await), run["letGo"]);
-            assert_eq!(json!(controller_is_held_by_our_game(&ours, kind).await), run["held"]);
-            assert_eq!(json!(our_pad(&ours, kind).await), run["pad"]);
+            ppo_common::assert_json_eq!(json!(files), run["files"], "folder {n}");
+            ppo_common::assert_json_eq!(json!(pad_needs_our_game_to_let_go(&ours, kind, release.as_deref(), Some(platform)).await), run["letGo"]);
+            ppo_common::assert_json_eq!(json!(controller_is_held_by_our_game(&ours, kind).await), run["held"]);
+            ppo_common::assert_json_eq!(json!(our_pad(&ours, kind).await), run["pad"]);
         }
     }
     let saves: Vec<Vec<u8>> =
@@ -166,6 +166,6 @@ async fn carried_controls_as_the_original() {
         std::fs::write(save.join("autosv1.bin"), &saves[1]).unwrap();
         set_time(&save.join("autosv1.bin"), 5000.0);
         let tag = our_tag(&ours.to_string_lossy()).await.unwrap();
-        assert_eq!(json!(tag), case["tag"], "{case}");
+        ppo_common::assert_json_eq!(json!(tag), case["tag"], "{case}");
     }
 }

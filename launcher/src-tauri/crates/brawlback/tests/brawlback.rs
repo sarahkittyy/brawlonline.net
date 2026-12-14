@@ -798,7 +798,7 @@ async fn plays_a_match_brawlback_finds_first_our_game_closes_its_dolphin_starts(
     seats.sort_by(f64::total_cmp);
     assert_eq!(seats, vec![1.0, 2.0]);
     let match_id = a.started_at(0)["match_id"].clone();
-    assert_eq!(match_id, b.started_at(0)["match_id"]);
+    ppo_common::assert_json_eq!(match_id, b.started_at(0)["match_id"]);
     assert_like!(a.state(), json!({ "queue": "idle", "match": { "id": match_id, "opponents": ["Player 2"], "phase": "starting" } }));
     assert!(a.brawlback.in_match());
     // Our game is gone, so our search is: the link stays for the match all the same.
@@ -966,11 +966,11 @@ async fn plays_with_the_players_delay_and_buffer_frames_as_brawlbacks_client_doe
     b.searching(OurSearch::Searching);
     until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
     let joins = t.events("queue_join");
-    assert_eq!(joins.iter().find(|e| e["player"] == "test-player-1").unwrap()["rollback_window_override"], json!(7));
-    assert_eq!(joins.iter().find(|e| e["player"] == "test-player-2").unwrap()["rollback_window_override"], Value::Null);
+    ppo_common::assert_json_eq!(joins.iter().find(|e| e["player"] == "test-player-1").unwrap()["rollback_window_override"], json!(7));
+    ppo_common::assert_json_eq!(joins.iter().find(|e| e["player"] == "test-player-2").unwrap()["rollback_window_override"], Value::Null);
     // The buffer is the match's (the server settles one for everyone: it is fingerprinted); the delay each player's.
-    assert_eq!(a.started_at(0)["rollback_window_override"], json!(7));
-    assert_eq!(b.started_at(0)["rollback_window_override"], json!(7));
+    ppo_common::assert_json_eq!(a.started_at(0)["rollback_window_override"], json!(7));
+    ppo_common::assert_json_eq!(b.started_at(0)["rollback_window_override"], json!(7));
     assert_eq!(a.d.lock().unwrap().delays, vec![Some(3.0)]);
     assert_eq!(b.d.lock().unwrap().delays, vec![None]);
     t.finish().await;
@@ -1780,7 +1780,7 @@ async fn follows_a_release_that_requires_another_project_card() {
     a.searching(OurSearch::Searching);
     until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
     let join = t.events("queue_join").remove(0);
-    assert_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &next.sha256, None, &[]).game_hash));
+    ppo_common::assert_json_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &next.sha256, None, &[]).game_hash));
     t.finish().await;
 }
 
@@ -1799,7 +1799,7 @@ async fn since_v1_0_1_pairs_any_disc_by_the_launcher_and_its_card_alone_without_
     a.searching(OurSearch::Searching);
     until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
     let join = t.events("queue_join").remove(0);
-    assert_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &card().sha256, None, &[]).game_hash));
-    assert_eq!(join["accepted"], json!(0));
+    ppo_common::assert_json_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &card().sha256, None, &[]).game_hash));
+    ppo_common::assert_json_eq!(join["accepted"], json!(0));
     t.finish().await;
 }

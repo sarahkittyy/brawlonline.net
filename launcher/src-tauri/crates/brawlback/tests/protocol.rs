@@ -124,7 +124,7 @@ fn carries_the_match_the_files_and_no_fields_of_its_own() {
         "gamecube_memory_card_path": "", "status_path": p.status, "replay_game_name": "Project+",
     });
     for (k, v) in expected.as_object().unwrap() {
-        assert_eq!(&t[k], v, "{k}");
+        ppo_common::assert_json_eq!(&t[k], v, "{k}");
     }
     // Brawlback's Dolphin refuses a ticket with a field it does not know.
     assert!(t.get("rollback_window_override").is_none());
@@ -290,7 +290,7 @@ fn event(v: Value) -> Result<Value, String> {
 
 #[test]
 fn takes_a_valid_match_found() {
-    assert_eq!(event(match_json()).unwrap(), match_json());
+    ppo_common::assert_json_eq!(event(match_json()).unwrap(), match_json());
 }
 
 #[test]
@@ -319,12 +319,12 @@ fn refuses_a_match_found_that_brawlback_s_client_would_refuse() {
 
 #[test]
 fn reads_the_events_the_launcher_acts_on_and_names_the_rest() {
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         event(json!({ "type": "hello", "user": { "id": "u1", "username": "sara", "display_name": "Sara" }, "online_count": 12, "users": [], "history": [] })).unwrap(),
         json!({ "type": "hello", "user": { "id": "u1", "username": "sara", "display_name": "Sara" }, "online_count": 12 })
     );
-    assert_eq!(event(json!({ "type": "queue", "state": "checking" })).unwrap(), json!({ "type": "queue", "state": "checking" }));
-    assert_eq!(event(json!({ "type": "chat", "body": "hi" })).unwrap(), json!({ "type": "other", "name": "chat" }));
+    ppo_common::assert_json_eq!(event(json!({ "type": "queue", "state": "checking" })).unwrap(), json!({ "type": "queue", "state": "checking" }));
+    ppo_common::assert_json_eq!(event(json!({ "type": "chat", "body": "hi" })).unwrap(), json!({ "type": "other", "name": "chat" }));
     assert!(event(json!({ "type": "queue", "state": "matched" })).is_err());
     assert!(event(json!({ "type": "match_probe", "candidate_id": "c" })).unwrap_err().contains("invalid match_probe"));
     assert!(event(json!("hello")).is_err());
@@ -335,7 +335,7 @@ fn reads_the_events_the_launcher_acts_on_and_names_the_rest() {
 #[test]
 fn is_read_only_when_it_is_this_match_s_and_well_formed() {
     let status = json!({ "schemaVersion": 1, "matchId": "m1", "sequence": 3, "state": "started", "reason": "", "processId": 4242 });
-    assert_eq!(parse_dolphin_status(&status.to_string(), "m1").unwrap().to_json(), status);
+    ppo_common::assert_json_eq!(parse_dolphin_status(&status.to_string(), "m1").unwrap().to_json(), status);
     assert!(parse_dolphin_status(&status.to_string(), "m2").is_none());
     let mut dancing = status.clone();
     dancing["state"] = json!("dancing");
@@ -421,7 +421,7 @@ fn vbrawl_config() -> Value {
 
 #[test]
 fn is_read_from_its_game_config_a_launcher_an_sd_card_and_a_nand_folder_of_its_own() {
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         serde_json::to_value(parse_game_config(&vbrawl_config().to_string()).unwrap()).unwrap(),
         json!({
             "key": "brawl",
@@ -518,11 +518,11 @@ fn are_read_with_their_game_their_size_and_whether_they_ask_for_a_password() {
         "id": "l1", "name": "friendlies", "game": "project-plus", "game_name": "Project+", "players": 1, "max_players": 4,
         "password_protected": true, "members": [{ "id": "u1", "username": "host", "display_name": "Host" }],
     });
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         event(json!({ "type": "game_lobby_list", "query": "", "lobbies": [lobby.clone(), { "name": "no id" }, null] })).unwrap(),
         json!({ "type": "game_lobby_list", "lobbies": [{ "id": "l1", "name": "friendlies", "game": "project-plus", "gameName": "Project+", "players": 1, "maxPlayers": 4, "locked": true }] })
     );
-    assert_eq!(event(json!({ "type": "game_lobby_list", "lobbies": null })).unwrap(), json!({ "type": "game_lobby_list", "lobbies": [] }));
+    ppo_common::assert_json_eq!(event(json!({ "type": "game_lobby_list", "lobbies": null })).unwrap(), json!({ "type": "game_lobby_list", "lobbies": [] }));
     let snapshot = event(json!({
         "type": "game_lobby_snapshot", "lobby": lobby.clone(), "host_id": "u1",
         "members": [{ "id": "u1", "username": "host", "display_name": "Host" }, { "id": "u2", "username": "me" }],
@@ -530,10 +530,10 @@ fn are_read_with_their_game_their_size_and_whether_they_ask_for_a_password() {
     .unwrap();
     assert_eq!(snapshot["type"], "game_lobby_snapshot");
     assert_eq!(snapshot["hostId"], "u1");
-    assert_eq!((snapshot["members"][0]["id"].clone(), snapshot["members"][0]["display_name"].clone()), (json!("u1"), json!("Host")));
-    assert_eq!((snapshot["members"][1]["id"].clone(), snapshot["members"][1]["display_name"].clone()), (json!("u2"), json!("me")));
+    ppo_common::assert_json_eq!((snapshot["members"][0]["id"].clone(), snapshot["members"][0]["display_name"].clone()), (json!("u1"), json!("Host")));
+    ppo_common::assert_json_eq!((snapshot["members"][1]["id"].clone(), snapshot["members"][1]["display_name"].clone()), (json!("u2"), json!("me")));
     assert!(event(json!({ "type": "game_lobby_snapshot", "lobby": lobby, "members": [] })).is_err());
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         event(json!({ "type": "game_lobby_closed", "lobby_id": "l1", "reason": "The host closed the lobby" })).unwrap(),
         json!({ "type": "game_lobby_closed", "lobbyId": "l1", "reason": "The host closed the lobby" })
     );
