@@ -226,23 +226,6 @@ async fn golden_the_writers_other_crates_call_fail_as_nodes() {
         got.insert("logged".into(), json!(*logged.lock().unwrap()));
         got.insert("files".into(), json!(listing(&c, "", &root)));
         got.insert("readOnly".into(), json!(read_only));
-        // (Not the same, and known: ppo-common's rm deletes a file another handle has open at once,
-        // where libuv's leaves it pending until it is closed and the next lstat fails with EPERM.
-        // PORTING.md lists that `remove_file` difference; it is ppo-common's to fix, and moveTree's
-        // delete after copying is ppo-common's remove_tree too. These cases check that much: the
-        // call answers as the original's but for that delete.)
-        let held = case["setup"].as_str().is_some_and(|setup| setup.starts_with("held"));
-        if held && case["call"] == "removeTree" {
-            assert_eq!(got.get("result"), Some(&Value::Null), "case {i}: the known difference changed");
-            assert_eq!(got.get("files"), Some(&json!([])), "case {i}");
-            continue;
-        }
-        if held && case["call"] == "moveTree folder" && case["option"] == true {
-            let logged = case["logged"].as_array().unwrap();
-            assert_eq!(got.get("logged"), Some(&json!(logged[..1])), "case {i}");
-            assert_eq!(got.get("result"), case.get("result"), "case {i}");
-            continue;
-        }
         assert_json(&Value::Object(got), case, format!("case {i} ({} {})", case["call"], case["setup"]));
     }
 }

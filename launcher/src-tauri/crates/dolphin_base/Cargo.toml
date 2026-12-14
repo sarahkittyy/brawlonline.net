@@ -42,3 +42,12 @@ path = "spawn_probe/main.rs"
 test = false
 doctest = false
 bench = false
+
+# Another program holding a file open (with or without FILE_SHARE_DELETE), for the delete golden:
+# never a real program.
+[[bin]]
+name = "ppo-file-holder"
+path = "holder/main.rs"
+test = false
+doctest = false
+bench = false

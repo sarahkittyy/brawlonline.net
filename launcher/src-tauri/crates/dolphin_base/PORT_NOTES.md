@@ -46,6 +46,7 @@ package. Some take what they need of another package as a parameter (see
 | Node's `child_process.spawn` / `execFile` on Windows (libuv 1.46's `uv_spawn`: command line, environment block, flags, start-up info, pipes, the global job) | `src/node_spawn.rs` (`spawn`); `spawn_probe/main.rs` is the probe the golden starts | 2 (quoting, environment order) | `spawn.json`: 17 spawns of the probe by Node and by the port: the raw `GetCommandLineW`, the environment block's names in order, the working folder, the start-up flags and show state, the C runtime's descriptor table, the handles it got; awkward arguments, a program in a folder with a space and non-ASCII name, no extension, verbatim arguments, hidden, detached, ignored output, names in any case, the launcher's environment, a kill, a missing program and folder |
 | `dolphin/search_game_art.ts` | `src/search_game_art.rs` | none in the original | `art.json`: 90 folders with older pictures and near misses in them, 182 calls (95 pictures kept, 9 that are no picture, 78 failures): the file's name, the size asked for, the folder afterwards. The picture and the download are stand-ins on both sides. `file_url.json` (made by `tests/golden/file_url.golden.js`, run with the launcher's Electron as Node: `ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe src-tauri/crates/dolphin_base/tests/golden/file_url.golden.js`): 94 `file:` URLs (drive letters, `C\|`, hosts, encoded slashes and backslashes, bad escapes, non-ASCII hosts, not URLs) through `new URL` and Node 20's win32 `fileURLToPath`, the path or the error's text and code; `file_url_to_path` follows it, and a picture read from such a path fails with Node's `readFile` text |
 | A failed file call (Node's `err.message` and `err.code`) | `error.rs` (`DolphinError::fs`, `fs_dest`, `read_file`), `node_fs.rs` (`mkdir_recursive`) | none | `io_errors.json`: 21 calls of writePlayKeyFile, deletePlayKeyFile, writeInputDelayRequest, writeRoomRequest, closeIfIdle, findMissingDlls and `fs.promises.mkdir(recursive)` on a missing folder, a folder in a file's place and a file in a folder's: `String(err)` and `err.code`, or what it answered |
+| Node 20's `fs.promises.rm` / `fs.rm` / `fs.promises.unlink` / `fs.promises.rmdir` on Windows (libuv 1.46: the plain delete flag, no POSIX semantics) | ppo-common's `node_fs::rm`, `unlink_path`, `rmdir_path` (the trees' deletes, `from_others.rs`); `holder/main.rs` is `ppo-file-holder`, the other program holding a file open | `tests/node_rm.rs` | `node_rm.json` (`tests/golden/node_rm.golden.ts`, needs `cargo build -p ppo-dolphin-base --bin ppo-file-holder` first): 112 calls, rm with five sets of options, fs.rm's callback, unlink and rmdir, on a file, a read-only file, a file held open with and without FILE_SHARE_DELETE, folders with files, with a read-only file, with a held file each way and with a junction, an empty folder, a missing path, links to a file and a folder, a junction: `String(err)`, code, syscall, path, the folder while held and after. ppo-common's older delete (`rm_recursive_force`) differs in 4 of its 28 cases (a file held shared for delete: deleted at once) |
 
 Helpers the port stands on are ppo-common's since work package 25; the modules
 below are kept as thin forms of them for this crate's users (other crates call
@@ -100,8 +101,9 @@ Private copies in `src/from_others.rs`, each marked `// TODO(port): use ...`:
 - `ppo-common`: `chat_key::ChatKeyPress`, `normalizeInputDelay` of a number,
   `input_display::InputDisplaySettings` (its numbers are `JsNumber` here),
   `clip_resolution::ClipResolution`. `remove_tree` and `move_tree` are ppo-common's since 12-14
-  (with `NodeError`, renames as libuv's); ppo-common's delete still frees a held file's name at
-  once (see "Where the port differs"). `DOLPHIN_INI_SECTION`, `DEFAULT_CHAT_KEY`, the input delay constants,
+  (with `NodeError`, renames as libuv's), their deletes ppo-common's `node_fs::rm` (libuv's; the
+  fallback of `move_tree` is in `from_others.rs` so that its deletes are that one, not
+  `ppo_common::move_tree`'s). `DOLPHIN_INI_SECTION`, `DEFAULT_CHAT_KEY`, the input delay constants,
   `inputDelayForGame`, `inputDelayFromFrames`, `matchOfflineFrames` and
   `fileExists` are ppo-common's, given on from `from_others`.
 - `ppo-replays`: `highlights/types`' `HighlightPlayItem`, `HighlightListView`.
@@ -126,12 +128,12 @@ replay folder for `get_online_settings`.
   config.rs's four writers and from_others' `remove_tree` / `move_tree` answer `NodeError` (12-14):
   `save_errors.json`, 50 calls of the original (read-only file, folder in the file's place, parent
   that is a file, file held open by another handle; a missing tree, a read-only one; a move over
-  each, with and without the copy fallback). One difference left there, ppo-common's delete: a
-  file another program holds open (shared for delete) is deleted at once, where libuv's unlink
-  leaves it pending, so the original's `removeTree` fails with "EPERM: operation not permitted,
-  lstat '<file>'" and leaves its folders, and `moveTree`'s delete after a copy logs "Could not
-  delete ..."; the port deletes the tree and answers nothing. An outsider sees it only when
-  another program has a file of that tree open at that moment.
+  each, with and without the copy fallback). (Not a difference since 12-14: a file another program
+  holds open, shared for delete, is left pending by the trees' delete as by libuv's unlink, so
+  `removeTree` fails with "EPERM: operation not permitted, lstat '<file>'" and leaves its folders,
+  and `moveTree`'s delete after a copy logs "Could not delete ...": `ppo_common::node_fs::rm`,
+  proved by `node_rm.json`; `save_errors.json`'s four cases of it, accepted as different before,
+  are compared as the rest.)
 - `serde_json` refuses what `JSON.parse` takes in three cases: an escape of
   half a surrogate pair, a number past a double's range (`1e999`), more than
   128 levels of nesting. Seen only in a file the crate reads (a status, a record, a hand-off

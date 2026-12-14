@@ -1,0 +1,1693 @@
+{
+ "cases": [
+  {
+   "setup": "file",
+   "call": "rm",
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file",
+   "call": "unlink",
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file",
+   "call": "rmdir",
+   "error": "Error: ENOENT: no such file or directory, rmdir '<tmp>\\c7\\t'",
+   "code": "ENOENT",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c7\\t",
+   "whileHeld": [
+    "t: f"
+   ],
+   "after": [
+    "t: f"
+   ]
+  },
+  {
+   "setup": "read-only file",
+   "call": "rm",
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "read-only file",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "read-only file",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "read-only file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "read-only file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "read-only file",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "read-only file",
+   "call": "unlink",
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "read-only file",
+   "call": "rmdir",
+   "error": "Error: ENOENT: no such file or directory, rmdir '<tmp>\\c15\\t'",
+   "code": "ENOENT",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c15\\t",
+   "whileHeld": [
+    "t: r (read-only)"
+   ],
+   "after": [
+    "t: r (read-only)"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "rm",
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c16\\t'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c16\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c17\\t'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c17\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c18\\t'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c18\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c19\\t'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c19\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c20\\t'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c20\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c21\\t'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c21\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "unlink",
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c22\\t'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c22\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file",
+   "call": "rmdir",
+   "error": "Error: ENOENT: no such file or directory, rmdir '<tmp>\\c23\\t'",
+   "code": "ENOENT",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c23\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "rm",
+   "result": null,
+   "whileHeld": [
+    "t (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [
+    "t (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "t (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "t (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [
+    "t (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "t (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "unlink",
+   "result": null,
+   "whileHeld": [
+    "t (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "setup": "held file shared for delete",
+   "call": "rmdir",
+   "error": "Error: ENOENT: no such file or directory, rmdir '<tmp>\\c31\\t'",
+   "code": "ENOENT",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c31\\t",
+   "whileHeld": [
+    "t: h"
+   ],
+   "after": [
+    "t: h"
+   ]
+  },
+  {
+   "setup": "folder with files",
+   "call": "rm",
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c32\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c32\\t",
+   "whileHeld": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ],
+   "after": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ]
+  },
+  {
+   "setup": "folder with files",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with files",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c34\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c34\\t",
+   "whileHeld": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ],
+   "after": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ]
+  },
+  {
+   "setup": "folder with files",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with files",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with files",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with files",
+   "call": "unlink",
+   "error": "Error: EPERM: operation not permitted, unlink '<tmp>\\c38\\t'",
+   "code": "EPERM",
+   "syscall": "unlink",
+   "path": "<tmp>\\c38\\t",
+   "whileHeld": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ],
+   "after": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ]
+  },
+  {
+   "setup": "folder with files",
+   "call": "rmdir",
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c39\\t'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c39\\t",
+   "whileHeld": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ],
+   "after": [
+    "t/",
+    "t/a.txt: a",
+    "t/sub/",
+    "t/sub/b.txt: b"
+   ]
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "rm",
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c40\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c40\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ]
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c42\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c42\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ]
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "unlink",
+   "error": "Error: EPERM: operation not permitted, unlink '<tmp>\\c46\\t'",
+   "code": "EPERM",
+   "syscall": "unlink",
+   "path": "<tmp>\\c46\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ]
+  },
+  {
+   "setup": "folder with a read-only file",
+   "call": "rmdir",
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c47\\t'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c47\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/r.txt: r (read-only)"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "rm",
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c48\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c48\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c49\\t\\sub\\h.txt'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c49\\t\\sub\\h.txt",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c50\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c50\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c51\\t\\sub\\h.txt'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c51\\t\\sub\\h.txt",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c52\\t\\sub\\h.txt'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c52\\t\\sub\\h.txt",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c53\\t\\sub\\h.txt'",
+   "code": "EBUSY",
+   "syscall": "unlink",
+   "path": "<tmp>\\c53\\t\\sub\\h.txt",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "unlink",
+   "error": "Error: EPERM: operation not permitted, unlink '<tmp>\\c54\\t'",
+   "code": "EPERM",
+   "syscall": "unlink",
+   "path": "<tmp>\\c54\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file",
+   "call": "rmdir",
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c55\\t'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c55\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "rm",
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c56\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c56\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c57\\t\\sub'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c57\\t\\sub",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt (EPERM)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c58\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c58\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c59\\t\\sub'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c59\\t\\sub",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt (EPERM)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "error": "Error: EPERM: operation not permitted, lstat '<tmp>\\c60\\t\\sub\\h.txt'",
+   "code": "EPERM",
+   "syscall": "lstat",
+   "path": "<tmp>\\c60\\t\\sub\\h.txt",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt (EPERM)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c61\\t\\sub'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c61\\t\\sub",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt (EPERM)"
+   ],
+   "after": [
+    "t/",
+    "t/sub/"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "unlink",
+   "error": "Error: EPERM: operation not permitted, unlink '<tmp>\\c62\\t'",
+   "code": "EPERM",
+   "syscall": "unlink",
+   "path": "<tmp>\\c62\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a held file shared for delete",
+   "call": "rmdir",
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c63\\t'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c63\\t",
+   "whileHeld": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ],
+   "after": [
+    "t/",
+    "t/sub/",
+    "t/sub/h.txt: h"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "rm",
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c64\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c64\\t",
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c66\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c66\\t",
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "unlink",
+   "error": "Error: EPERM: operation not permitted, unlink '<tmp>\\c70\\t'",
+   "code": "EPERM",
+   "syscall": "unlink",
+   "path": "<tmp>\\c70\\t",
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ]
+  },
+  {
+   "setup": "folder with a junction",
+   "call": "rmdir",
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c71\\t'",
+   "code": "ENOTEMPTY",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c71\\t",
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t/",
+    "t/sub/",
+    "t/sub/j ->"
+   ]
+  },
+  {
+   "setup": "empty folder",
+   "call": "rm",
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c72\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c72\\t",
+   "whileHeld": [
+    "t/"
+   ],
+   "after": [
+    "t/"
+   ]
+  },
+  {
+   "setup": "empty folder",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "empty folder",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "error": "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) \\\\?\\<tmp>\\c74\\t",
+   "code": "ERR_FS_EISDIR",
+   "syscall": "rm",
+   "path": "\\\\?\\<tmp>\\c74\\t",
+   "whileHeld": [
+    "t/"
+   ],
+   "after": [
+    "t/"
+   ]
+  },
+  {
+   "setup": "empty folder",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "empty folder",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "empty folder",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "empty folder",
+   "call": "unlink",
+   "error": "Error: EPERM: operation not permitted, unlink '<tmp>\\c78\\t'",
+   "code": "EPERM",
+   "syscall": "unlink",
+   "path": "<tmp>\\c78\\t",
+   "whileHeld": [
+    "t/"
+   ],
+   "after": [
+    "t/"
+   ]
+  },
+  {
+   "setup": "empty folder",
+   "call": "rmdir",
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "rm",
+   "error": "Error: ENOENT: no such file or directory, lstat '<tmp>\\c80\\t'",
+   "code": "ENOENT",
+   "syscall": "lstat",
+   "path": "<tmp>\\c80\\t",
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "error": "Error: ENOENT: no such file or directory, lstat '<tmp>\\c81\\t'",
+   "code": "ENOENT",
+   "syscall": "lstat",
+   "path": "<tmp>\\c81\\t",
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "unlink",
+   "error": "Error: ENOENT: no such file or directory, unlink '<tmp>\\c86\\t'",
+   "code": "ENOENT",
+   "syscall": "unlink",
+   "path": "<tmp>\\c86\\t",
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "missing",
+   "call": "rmdir",
+   "error": "Error: ENOENT: no such file or directory, rmdir '<tmp>\\c87\\t'",
+   "code": "ENOENT",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c87\\t",
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "setup": "file link",
+   "call": "rm",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "file link",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "file link",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "file link",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "file link",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "file link",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "file link",
+   "call": "unlink",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "file link",
+   "call": "rmdir",
+   "error": "Error: ENOENT: no such file or directory, rmdir '<tmp>\\c95\\t'",
+   "code": "ENOENT",
+   "syscall": "rmdir",
+   "path": "<tmp>\\c95\\t",
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t ->"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep",
+    "t ->"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "rm",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "unlink",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "folder link",
+   "call": "rmdir",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "rm",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "rm",
+   "options": {
+    "recursive": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "rm",
+   "options": {
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "rm",
+   "options": {
+    "recursive": true,
+    "force": true,
+    "maxRetries": 2,
+    "retryDelay": 10
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "rm callback",
+   "options": {
+    "recursive": true,
+    "force": true
+   },
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "unlink",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  },
+  {
+   "setup": "junction",
+   "call": "rmdir",
+   "result": null,
+   "whileHeld": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ],
+   "after": [
+    "outside/",
+    "outside/keep.txt: keep"
+   ]
+  }
+ ]
+}
