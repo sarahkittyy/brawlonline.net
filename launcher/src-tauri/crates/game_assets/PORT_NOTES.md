@@ -102,5 +102,10 @@ the development case (`<cwd>/.asset-cache` when not packaged and `PPO_USER_DATA_
   `{ stages: null }` without asking `findGameCard`; the original asks it (for an absent `game` and a list) and goes on
   only if a card comes back. With the launcher's `findGameCard`, which compares build ids with `===`, no card ever
   comes back for those, so the answer, events, log and files are the same; only the call is not made. (The page sends
-  a text.) The golden test skips the answer and calls of those 5 steps and compares the rest.
+  a text.) The golden test skips the calls of those steps and compares the rest. Not removed: `FindCard`
+  takes the build id as text, and the app (install_modules.rs) makes it; passing the value itself needs the app's
+  closure to change. Passing `String(game)` instead would not be the original either: for `["rex-0.5"]` the launcher's
+  `findGameCard` would find REX's card and stop there. What an outsider could tell: nothing in the answer, events, log
+  or files; the original reads every build's SD card image once more (`identifyPlusFamilyCard`, reads only) for such a
+  call, the port does not.
 - The scheme's privileges (`GAME_ASSET_SCHEME_PRIVILEGES`) are the web view's to give: not in this crate.

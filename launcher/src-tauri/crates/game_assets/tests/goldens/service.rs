@@ -515,7 +515,7 @@ async fn run_steps(world: &World, run: &Run, cache_root: &str, steps: &[Value], 
             "files": if after == before { json!("same") } else { serde_json::from_str(&after).unwrap() },
         }));
         before = after;
-        let keys: &[&str] = if odd_game { &["events", "log", "files"] } else { &["output", "events", "log", "calls", "files"] };
+        let keys: &[&str] = if odd_game { &["output", "events", "log", "files"] } else { &["output", "events", "log", "calls", "files"] };
         compare(&format!("{name}, step {index} {}", js::json_stringify(&step["op"])), &got, step, keys, wrong);
     }
 }
