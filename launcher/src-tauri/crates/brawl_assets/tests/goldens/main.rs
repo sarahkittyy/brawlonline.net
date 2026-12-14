@@ -5,6 +5,8 @@
 mod common;
 
 mod deflate;
+#[cfg(windows)]
+mod exec;
 mod extract;
 mod fat;
 mod font;

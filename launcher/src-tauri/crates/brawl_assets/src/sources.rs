@@ -118,40 +118,118 @@ pub struct ExecError {
 
 pub type ExecFileFn = Box<dyn FnMut(&str, &[String]) -> std::result::Result<ExecOutput, ExecError>>;
 
-/// `execFile(file, args, { windowsHide: true, maxBuffer: 16 * 1024 * 1024 })`.
+/// `execFile(file, args, { windowsHide: true, maxBuffer: 16 * 1024 * 1024 })`, as Node 20.19.1 runs it:
+///
+/// - On Windows the program is found as libuv finds it (`search_path`): a name with an extension is tried as it is,
+///   then with `.com` and `.exe` added (a name without one only with those), a folder never; a bare name in the working
+///   folder, then in `PATH`. A batch file (`.bat`, `.cmd`) is refused before that (Node's `IsWindowsBatchFile`).
+/// - A program that does not start: for `EACCES`, `EAGAIN`, `EMFILE`, `ENFILE` and `ENOENT` Node emits
+///   `spawn <file> <CODE>` and the callback gets empty outputs; any other code is thrown from `execFile` itself as
+///   `spawn <CODE>`, with no outputs.
+/// - The program's input is a pipe left open, as Node's is.
+/// - Its outputs are read as they come and decoded as UTF-8 as Node's stream decoder does; when one passes 16 MiB
+///   (counted in the UTF-8 bytes of what was decoded), the piece that passed it is cut to what is left counted in
+///   UTF-16 units, both outputs stop being read, the program is ended, and the error is `<stdout|stderr> maxBuffer
+///   length exceeded`.
+/// - A program that ends other than with 0: `Command failed: <file> <args joined by spaces>\n<stderr>`.
 pub fn default_exec(file: &str, args: &[String]) -> std::result::Result<ExecOutput, ExecError> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    use std::sync::mpsc;
+
     const MAX_BUFFER: usize = 16 * 1024 * 1024;
-    let mut command = std::process::Command::new(file);
-    command.args(args).stdin(std::process::Stdio::null());
+    // Node's ChildProcess.spawn: these are emitted as an 'error' event; anything else is thrown.
+    let not_started = |code: &str| {
+        if ["EACCES", "EAGAIN", "EMFILE", "ENFILE", "ENOENT"].contains(&code) {
+            ExecError { message: format!("spawn {file} {code}"), stdout: Some(String::new()), stderr: Some(String::new()) }
+        } else {
+            ExecError { message: format!("spawn {code}"), stdout: None, stderr: None }
+        }
+    };
+    if is_windows_batch_file(file) {
+        return Err(not_started("EINVAL"));
+    }
+    let program = match search_path(file) {
+        Some(program) => program,
+        None => return Err(not_started("ENOENT")),
+    };
+    let mut command = Command::new(&program);
+    command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW
         command.creation_flags(0x0800_0000);
     }
-    let output = match command.output() {
-        Ok(output) => output,
-        Err(e) => {
-            return Err(ExecError {
-                message: format!("spawn {file} {}", code_of(&e)),
-                stdout: Some(String::new()),
-                stderr: Some(String::new()),
-            })
-        }
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(e) => return Err(not_started(code_of(&e))),
     };
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-    // (Node stops the program when it has printed this much; here it has ended by now.)
-    for (name, bytes) in [("stdout", &output.stdout), ("stderr", &output.stderr)] {
-        if bytes.len() > MAX_BUFFER {
-            return Err(ExecError {
-                message: format!("{name} maxBuffer length exceeded"),
-                stdout: Some(stdout),
-                stderr: Some(stderr),
-            });
-        }
+    // Held open until the program has ended.
+    let stdin = child.stdin.take();
+    let (tx, rx) = mpsc::channel::<(usize, Option<Vec<u8>>)>();
+    let readers: Vec<Box<dyn Read + Send>> = vec![
+        Box::new(child.stdout.take().expect("stdout is piped")),
+        Box::new(child.stderr.take().expect("stderr is piped")),
+    ];
+    for (which, mut reader) in readers.into_iter().enumerate() {
+        let tx = tx.clone();
+        std::thread::spawn(move || {
+            let mut buf = vec![0u8; 65536];
+            loop {
+                match reader.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        if tx.send((which, Some(buf[..n].to_vec()))).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+            let _ = tx.send((which, None));
+        });
     }
-    if output.status.success() {
+    drop(tx);
+    let names = ["stdout", "stderr"];
+    let mut decoders = [Utf8Stream::default(), Utf8Stream::default()];
+    let mut texts = [String::new(), String::new()];
+    let mut lengths = [0usize; 2];
+    let mut open = [true, true];
+    let mut exceeded: Option<&str> = None;
+    while open.iter().any(|&o| o) {
+        let Ok((which, chunk)) = rx.recv() else { break };
+        let piece = match chunk {
+            Some(bytes) => decoders[which].push(&bytes),
+            None => {
+                open[which] = false;
+                decoders[which].end()
+            }
+        };
+        if piece.is_empty() {
+            continue;
+        }
+        lengths[which] += piece.len();
+        if lengths[which] > MAX_BUFFER {
+            let left = MAX_BUFFER - (lengths[which] - piece.len());
+            texts[which].push_str(&utf16_prefix(&piece, left));
+            exceeded = Some(names[which]);
+            let _ = child.kill();
+            break;
+        }
+        texts[which].push_str(&piece);
+    }
+    drop(rx);
+    let status = child.wait();
+    drop(stdin);
+    let [stdout, stderr] = texts;
+    if let Some(name) = exceeded {
+        return Err(ExecError {
+            message: format!("{name} maxBuffer length exceeded"),
+            stdout: Some(stdout),
+            stderr: Some(stderr),
+        });
+    }
+    if matches!(&status, Ok(s) if s.success()) {
         return Ok(ExecOutput { stdout, stderr });
     }
     let mut cmd = file.to_string();
@@ -160,6 +238,101 @@ pub fn default_exec(file: &str, args: &[String]) -> std::result::Result<ExecOutp
         cmd.push_str(&args.join(" "));
     }
     Err(ExecError { message: format!("Command failed: {cmd}\n{stderr}"), stdout: Some(stdout), stderr: Some(stderr) })
+}
+
+/// Node's `IsWindowsBatchFile` (src/process_wrap.cc, Windows only): the name's last extension, past trailing spaces
+/// and dots, is `bat` or `cmd` in any case.
+fn is_windows_batch_file(file: &str) -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    let trimmed = file.trim_end_matches(|c: char| c == '.' || c.is_ascii_whitespace());
+    let Some(dot) = trimmed.rfind('.') else { return false };
+    let ext = &trimmed[dot + 1..];
+    !ext.is_empty()
+        && ext.chars().all(|c| c.is_ascii_alphanumeric())
+        && (ext.eq_ignore_ascii_case("bat") || ext.eq_ignore_ascii_case("cmd"))
+}
+
+/// The program libuv would start for `file` (src/win/process.c `search_path`); elsewhere `file` itself, as the
+/// system's `execvp` looks for it.
+fn search_path(file: &str) -> Option<std::path::PathBuf> {
+    if !cfg!(windows) {
+        return Some(file.into());
+    }
+    let name_start = file.rfind(['\\', '/', ':']).map_or(0, |i| i + 1);
+    let (dir, name) = file.split_at(name_start);
+    let name_has_ext = name.find('.').is_some_and(|dot| dot + 1 < name.len());
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let walk = |dir: &std::path::Path| -> Option<std::path::PathBuf> {
+        let exts: &[&str] = if name_has_ext { &["", ".com", ".exe"] } else { &[".com", ".exe"] };
+        exts.iter().find_map(|ext| {
+            let candidate = cwd.join(dir).join(format!("{name}{ext}"));
+            std::fs::metadata(&candidate).ok().filter(|m| !m.is_dir()).map(|_| candidate)
+        })
+    };
+    if !dir.is_empty() {
+        return walk(std::path::Path::new(dir));
+    }
+    if let Some(found) = walk(std::path::Path::new("")) {
+        return Some(found);
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    path.to_string_lossy().split(';').map(|d| d.replace('"', "")).filter(|d| !d.is_empty()).find_map(|d| walk(std::path::Path::new(&d)))
+}
+
+/// The first `units` UTF-16 units of `text` (`String.prototype.slice(0, units)`; half of a pair becomes U+FFFD, as it
+/// would when Node writes it out).
+fn utf16_prefix(text: &str, units: usize) -> String {
+    let cut: Vec<u16> = text.encode_utf16().take(units).collect();
+    String::from_utf16_lossy(&cut)
+}
+
+/// A stream's text as Node's `setEncoding("utf8")` decodes it: a character cut between two pieces waits for the
+/// rest; anything not UTF-8 is U+FFFD as in a whole decode; one cut off by the end is one U+FFFD.
+#[derive(Default)]
+struct Utf8Stream {
+    pending: Vec<u8>,
+}
+
+impl Utf8Stream {
+    fn push(&mut self, bytes: &[u8]) -> String {
+        let mut buf = std::mem::take(&mut self.pending);
+        buf.extend_from_slice(bytes);
+        let mut out = String::new();
+        let mut rest: &[u8] = &buf;
+        loop {
+            match std::str::from_utf8(rest) {
+                Ok(text) => {
+                    out.push_str(text);
+                    break;
+                }
+                Err(e) => {
+                    let (good, bad) = rest.split_at(e.valid_up_to());
+                    out.push_str(std::str::from_utf8(good).unwrap_or_default());
+                    match e.error_len() {
+                        Some(n) => {
+                            out.push('\u{FFFD}');
+                            rest = &bad[n..];
+                        }
+                        None => {
+                            self.pending = bad.to_vec();
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn end(&mut self) -> String {
+        if std::mem::take(&mut self.pending).is_empty() {
+            String::new()
+        } else {
+            "\u{FFFD}".to_string()
+        }
+    }
 }
 
 /// `DiscIsoSource.open`'s options.

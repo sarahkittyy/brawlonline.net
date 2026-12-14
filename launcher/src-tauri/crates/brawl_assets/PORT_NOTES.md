@@ -120,7 +120,17 @@ naming gigabytes), which depends on the machine.
 - `extractedAt` is the clock's (`chrono::Utc`, as `toISOString` writes it). The golden test checks its
   shape and puts the golden file's time in its place.
 - `DiscIsoOptions::exec` is the original's `exec` (a function in place of DolphinTool, for tests);
-  `default_exec` is `execFile(file, args, { windowsHide: true, maxBuffer: 16 MiB })`.
+  `default_exec` is `execFile(file, args, { windowsHide: true, maxBuffer: 16 MiB })` as Node 20.19.1 runs it:
+  a batch file refused (`spawn EINVAL`), the program looked for as libuv's `search_path` does (a name with no
+  extension only with `.com` and `.exe` added, a folder never), `spawn <file> <CODE>` with empty outputs for
+  the codes Node emits and `spawn <CODE>` with none for those it throws, the input a pipe left open, the
+  outputs decoded as they come and cut and the program ended at 16 MiB (`stdout maxBuffer length exceeded`),
+  `Command failed: <file> <args>\n<stderr>`. exec.json (Windows): `DiscIsoSource` with the original's own
+  `defaultExec` reading through a text file, a file with no extension, a folder, a batch file, a name with
+  no extension beside the same name with `.exe`, `where.exe` and `tzutil.exe` failing, `attrib.exe`
+  succeeding, and `findstr.exe` printing a 20 MiB disc's lines; the old code failed 6 of the 9. A program
+  that fails printing nothing (where the error's own text is shown) is not among them: no program of
+  Windows' was found that does so with these arguments; the text is Node's source's.
 - `extract_stage_icons_of(sd, write_file, list, dir)` is `extractStageIcons` with its two last
   arguments given (the other games' stage icons use them); `SdSource::open_at` and `from_fat_at`
   likewise.
@@ -191,10 +201,14 @@ Nothing of `src/brawl_assets`.
   original throw a `TypeError`; the port gives the same messages as the TypeScript run unbundled
   (`(manifest.missing ?? []).filter is not a function`, ...), which the bundled launcher words after its
   own variable names.
-- `default_exec` reads all DolphinTool prints and then looks at its length; Node stops the program at
-  16 MiB. The text of a program that could not be started (`spawn <file> <CODE>`) and of one that failed
-  (`Command failed: ...`) is Node's as far as read from its source, not compared (the golden cases give
-  the source a function). The real DolphinTool was run through it by `tests/ported/integration.rs`.
+- `default_exec` on Windows starts the program libuv found under the name libuv found it by (`pair.exe` for
+  `pair`); the program's own `argv[0]` is that full name where Node gives it the name as passed. Off
+  Windows the program is looked for by the system as Node's is, and the split between emitted and thrown
+  codes is Node's, but nothing of it has been compared there.
+- `default_exec`, more than 16 MiB of output: where a piece read from the program ends depends on the pipe
+  in both; with only ASCII the cut is at 16 MiB exactly, with other characters it can land a few characters
+  apart (Node counts the piece's UTF-8 bytes and cuts it in UTF-16 units, as this does). Which of the
+  program's outputs reached its limit first is a race between the two pipes in both.
 
 ## Looks wrong in the original
 
