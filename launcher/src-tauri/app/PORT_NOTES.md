@@ -499,68 +499,79 @@ WS_EX_ACCEPTFILES, which Electron's has not; they are taken off.
 
 ## Differences that remain
 
-Each of these is also under "Open decisions" where a choice is needed.
+As of "Closing (22d)". Each is something a player, a page script or another program could tell;
+none is in what the launcher's page reads today.
 
 1. **Menu bar look (Windows).** The bar and its menus are Windows' own, not ones Chromium draws:
    the bar is 20 pixels high where Electron's is 26 (the page is 691 high against 685 while it
    shows), and the menus have the system's look. The keys, the items and when the bar shows and
-   hides are the same.
-2. **A menu accelerator the page stops.** Electron runs a menu item only when the page left the key
-   alone; here the item runs whether or not the page called `preventDefault`. The page stops none
-   of Ctrl+O, Ctrl+W, F11 today.
-3. **Permission states asked ahead.** `navigator.permissions.query` and `Notification.permission`
-   say "prompt"/"default" where Electron says "granted", and `navigator.storage.persisted()` is
-   false: WebView2 cannot store a permission for a custom scheme. A request is still granted at
-   once, without a prompt.
-4. **Names.** `window` has `__PPO_IPC__`, `__TAURI_INTERNALS__` and
-   `__TAURI_EVENT_PLUGIN_INTERNALS__` (not enumerable), and Edge's `chrome` object (with
-   `webview`) and `external` are enumerable.
-5. **`window.outerWidth/outerHeight`** are the web view's size (1264 x 711), not the window's
-   (1280 x 750). The page does not read them.
-6. **`fetch` of a game asset** answers with `Response.type` "cors" where Electron's says "basic":
-   the web view reads the asset scheme as another origin that allows it. Status, headers and bytes
-   are the same, and a canvas with an asset drawn on it can still be read (`game_asset.js`).
-7. **Shown at load, not at first paint.** The window appears when the page's load has finished,
-   which is slightly later than Electron's `ready-to-show`.
-8. **Downloads.** Not handled: Edge's download bubble would show where Electron shows a save
-   dialog. Nothing in the page starts a download.
-9. **Developer tools** open in a window of their own (WebView2 has no docked tools), the right-click
+   hides are the same, including when the page stops the key (22d). Engine matter.
+2. **Names on `window`.** `__TAURI_INTERNALS__`, `__TAURI_EVENT_PLUGIN_INTERNALS__`, `ipc` and
+   `isTauri` (not enumerable, so only `Object.getOwnPropertyNames(window)` shows them), and `chrome`
+   has `webview`. Cannot go: Tauri and wry define the first four with `Object.defineProperty`
+   without `configurable` (they cannot be deleted or hidden), Tauri's Rust side runs
+   `window.__TAURI_INTERNALS__.runCallback` for every answer and event, wry's `ipc.postMessage` and
+   the bridge's dropped-file paths call `chrome.webview` when they run. (`__PPO_IPC__` is gone: the
+   bridge's deliver function is a hidden field of `__TAURI_INTERNALS__`; Edge's `chrome.loadTimes`,
+   `csi` and `app` are deleted.)
+3. **Functions the bridge replaces to answer as Electron** (`fetch`, `Permissions.prototype.query`,
+   the getters of `screenX/Y`, `screenLeft/Top`, `outerWidth/Height`, `Notification.permission`,
+   `StorageManager.persisted/persist`) keep their names and lengths, but `String(fn)` is their
+   source, not "[native code]", and `response.clone()` of a game asset's `fetch` gives "cors" again
+   (the clone is made from the response's own state). Seen only by a script that looks.
+4. **When the window shows.** At the page's first contentful paint as the page hears of it
+   (`ppo:firstPaint`; at most 5 s after the load, then anyway): 0.1 to 0.5 s after the load
+   (7 starts on scratch profiles: 0.10, 0.16, 0.26, 0.23, 0.36, 0.44, 0.23 s), never before
+   something is painted. Electron shows at its first visually non-empty paint, 6 to 16 ms after the
+   load (3 starts). WebView2 says nothing of a paint to the program; the page hears of it only once
+   the frame is presented and its own work lets it.
+5. **`screenX`, `outerWidth` and the others** are this launcher's window's at its last move or
+   resize, the same numbers as Electron's (normal 640,325 1280x750, maximized the work area
+   0,0 2560x1400, minimized -32000,-32000 160x28, full screen 0,0 2560x1440); Electron's sometimes
+   keep the old ones for a few seconds after a restore.
+6. **Downloads.** The save dialog Electron shows is shown (its title the download's address, over
+   the window, which it disables, at the same place; cancelled: no file, nothing else shown). Not
+   compared: its file type list, and a save to a chosen file (the test input could not type in the
+   dialog). Nothing in the page starts a download.
+7. **Developer tools** open in a window of their own (WebView2 has no docked tools), the right-click
    item reads "Inspect" in Edge's wording, and electron-debug's extras (tools opened at start) are
    not there. Development only.
-10. **A web page window whose page fails to load** is closed; Electron leaves it hidden for the
-    life of the launcher.
-11. **Quitting** waits at most 60 s for the sidecar's `sidecar:beforeQuit`; Electron's `will-quit`
-    has no limit of its own.
-12. **Drag out of the page and the path of a dropped file are Windows only.** On macOS and Linux
-    `onDragStart` logs that it is not built and `getFilePath` gives `""`.
-13. **Pixels**: see section 2.
-14. **Quit's own listeners are waited for**: the Electron launcher does not wait for its `quit`
-    listeners and sometimes ends before "Worker pool terminated" is logged; this launcher always
-    logs it. (The Rust quit steps will wait too.)
-15. **Lines from this process while the sidecar runs** can come later among the module lines than
-    in Electron (section 7, "main.log while the sidecar runs"). Gone at the switch-over.
-16. **The page's storage, carried over** (section 8): its own line at the first start, now at debug
-    level (never in main.log; on stdout and, unpackaged, the page's console: "Closing (22d)"), a
-    lone surrogate in a stored key or value arrives as U+FFFD, and storage the Electron launcher
-    writes after this launcher's first start on the profile is not carried again.
-17. **The search game picture's file** (section 9, row 16): its pixels are Electron's, but the PNG
+8. **A web page window whose page fails to load** is closed; Electron leaves it hidden for the life
+   of the launcher. Kept on purpose: the hidden window counts as an open one, so after the main
+   window is closed Electron's launcher keeps running with nothing to see (`window-all-closed`
+   never comes); a player would see a launcher that does not start again until it is ended in Task
+   Manager. Seen otherwise: the menu's window list and `getAllWindows` have one window fewer.
+9. **With `PPO_BACKEND=node` or `mixed` only** (comparison tools since 22d): quitting waits at most
+   60 s for the sidecar's `sidecar:beforeQuit`, and this process's lines can come later among the
+   module lines than in Electron (section 7, "main.log while the sidecar runs").
+10. **Drag out of the page and the path of a dropped file are Windows only.** On macOS and Linux
+    `onDragStart` logs that it is not built and `getFilePath` gives `""`. Not built.
+11. **Pixels**: see section 2. Engine matter.
+12. **The page's storage, carried over** (section 8): its own line at the first start, at debug
+    level (never in main.log; on stdout and, unpackaged, the page's console), a lone surrogate in a
+    stored key or value arrives as U+FFFD, and storage the Electron launcher writes after this
+    launcher's first start on the profile is not carried again.
+13. **The search game picture's file** (section 9, row 16): its pixels are Electron's, but the PNG
     is written by another encoder and zlib, so its bytes, and the 12 hex of their SHA-256 in its
     file name, differ; a picture read from a PNG with a gAMA chunk gets an sRGB chunk where
-    Electron writes Skia's ICC profile. Seen by whoever opens the file; the game draws the same
-    banner.
-18. **system.txt's GPU lines and "Electron" version** (row 19): there is no Chromium GPU process
+    Electron writes Skia's ICC profile. Cannot go without Skia's encoder and Chromium's zlib with
+    their settings. Seen by whoever opens the file; the game draws the same banner.
+14. **system.txt's GPU lines and "Electron" version** (row 19): there is no Chromium GPU process
     to ask, so the GPU device list is null and the feature status absent (as Electron writes them
     when `getGPUInfo` fails), and the version given where Electron's stood is the WebView2
-    runtime's (158...). Seen in a bug report's logs archive.
-19. **Which message box has a window** is decided by the title until ppo-dolphin says it
-    (row 15). The two boxes of today come out as in Electron; a new box with a title would come
-    out without a window.
-20. **A hand-over page that fails to load** rejects with Electron's ERR_FAILED (-2) text whatever
-    the failure was (WebView2's error codes are not Chromium's). The page is a data: URL that does
-    not fail; a replaced load still gives ERR_ABORTED (-3), a closed window ERR_FAILED (-2), as
-    Electron.
-21. **Message box, save dialog and toast on macOS and Linux** are `rfd`'s and a no-op, not
+    runtime's. Cannot go: WebView2 gives neither. Seen in a bug report's logs archive.
+15. **A hand-over page that fails to load** rejects with Electron's ERR_FAILED (-2) text whatever
+    the failure was: WebView2's error statuses are not Chromium's net errors and do not map one to
+    one. The page is a data: URL that does not fail; a replaced load still gives ERR_ABORTED (-3), a
+    closed window ERR_FAILED (-2), as Electron.
+16. **Message box, save dialog and toast on macOS and Linux** are `rfd`'s and a no-op, not
     Chromium's (never built; see "Not verified").
+
+Gone in 22d (see "Closing (22d)"): a menu key the page stops, permission states asked ahead,
+`outerWidth/outerHeight`, a game asset's `Response.type`, `__PPO_IPC__` and Edge's `chrome` extras,
+the window showing at load, downloads' Edge bubble, the quit listeners (both launchers wait for them
+in every run seen), which message box has a window (`on_window`, 22c), and the sidecar-only
+differences as defaults.
 
 ## Not verified
 
@@ -1433,3 +1444,48 @@ launcher has the `ipc` transport off and nobody reads its stdout), and the line 
 console of a run from the checkout that the move happened, so the owner's decision (keep it, or
 drop it) stays a one-line change. What remains: in a run from the checkout the page's console and
 stdout show this debug line (twice on the page) at the first start on a profile; Electron has none.
+
+### 3. The listed differences
+
+What changed, and how each was compared with the Electron launcher (debug build, scratch profiles,
+every server at the closed port 39):
+
+- **A menu key the page stops.** Chromium hands Electron's window only a key the page did not
+  `preventDefault` (root_view.cc `HandleKeyEvent`): Alt alone shows the menu bar, Alt with a menu's
+  letter opens it, an accelerator runs its item. The bridge (`src/tauri/bridge/like_electron.ts`
+  `menuKeysAfterThePage`) now tells the window (`ppo:menuKey`, `menu.rs` `PageKey`,
+  `window.rs` `menu_key`) of each such key after the page's listeners, and `Chrome::key` leaves them
+  to it in the launcher's page (electron-debug's F12, Ctrl+Shift+I and F5 still before the page; a
+  page without the bridge as before). `tools/parity/input.mjs` has seven new steps, "... prevented",
+  where the page prevents every keydown: F11, Ctrl+O, Ctrl+=, Ctrl+R, F5, F12, Alt+F are **same**
+  (nothing happens but the zoom keys, which interface_zoom takes before the page in both), and F11,
+  Ctrl+O, Alt, Alt+Alt, Alt+V, Alt+X, F10 and "Alt, Right, Down, Esc, Esc" without it **same** apart
+  from the bar's look (difference 1).
+- **Permission states.** The bridge answers `permissions.query` "granted", `Notification.permission`
+  "granted", `storage.persisted()` and `persist()` true (`permissionsGranted`); WebView2 cannot store
+  a state for app://. `webview.js`: same.
+- **`outerWidth`/`outerHeight`** and `screenX/Y`, `screenLeft/Top`: the window's own bounds in
+  DIPs (`ppo:windowRect`, sent at each move, resize and scale change; the work area when maximized).
+  `webview.js` same; maximized, restored, minimized and full screen compared by hand: same.
+- **`Response.type`** of a game asset's `fetch`: "basic" (`gameAssetFetchBasic`). `game_asset.js`:
+  same.
+- **Names**: `__PPO_IPC__` replaced by a hidden field of `__TAURI_INTERNALS__`; Edge's
+  `chrome.loadTimes`, `csi`, `app` deleted. What is left cannot go (difference 2). `webview.js`: only
+  `globals.shell` and `chrome`'s one key differ.
+- **The window at first paint** (`ppo:firstPaint`, `window.rs` `first_paint`; at most 5 s after the
+  load, with a warning). Measured: difference 4.
+- **Downloads**: `webview_windows.rs` `save_downloads` and `host/save_dialog.rs`
+  `show_download_dialog`; a blob download from each page: dialog title, owner, place and the
+  cancelled result the same (difference 6).
+- **Quit listeners.** Ten quits of the Electron launcher on scratch profiles with replays (closed
+  after 0, 5 and 20 s): every one logged "App quitting", "Terminating worker pool..." and "Worker pool
+  terminated", 1 ms to 2.8 s apart (one run had a 12 s stall line between). With a window open,
+  Electron's `quit` is emitted and its message loop quits only when idle, so the pool's
+  asynchronous end is logged; the earlier missing line was the sidecar (no window: the loop ends at
+  once). When the pool has already ended itself (5 minutes idle) both log only "App quitting". This
+  launcher always waits: the same as every run seen. Not a difference any more.
+- **The other items**: written up in "Differences that remain" (failed web page window kept closed
+  on purpose; PNG bytes, GPU lines, hand-over codes cannot go; sidecar-only items now only with
+  `PPO_BACKEND=node|mixed`; macOS/Linux and development items unchanged).
+
+`cargo test -p brawl-online-launcher`: 86 pass, 2 ignored; 1 ignored in `package_update_feed`.

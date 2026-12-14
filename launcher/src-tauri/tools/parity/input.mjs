@@ -70,6 +70,14 @@ const STEPS = [
   ["F10", "keys f10", "keys esc"],
   ["right click", "click 600 400 right", "keys esc"],
   ["Ctrl+O", "keys ctrl+o", "closedialogs"],
+  // The same keys while the page prevents every keydown: what the menu still does.
+  ["F11 prevented", "keys f11", "keys f11"],
+  ["Ctrl+O prevented", "keys ctrl+o", "closedialogs"],
+  ["Ctrl+= prevented", "keys ctrl+=", "keys ctrl+0"],
+  ["Ctrl+R prevented", "keys ctrl+r"],
+  ["F5 prevented", "keys f5"],
+  ["F12 prevented", "keys f12"],
+  ["Alt+F prevented", "keys alt+f", "keys esc;keys esc"],
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,13 +113,17 @@ function startInput() {
   };
 }
 
-const RECORD = `(() => {
+const RECORD = (prevent) => `(() => {
   window.__ppoMark = true;
   window.__ppoSeen = [];
+  window.__ppoPrevent = ${prevent};
   if (!window.__ppoRecording) {
     window.__ppoRecording = true;
     const mods = (e) => (e.ctrlKey ? "C" : "") + (e.altKey ? "A" : "") + (e.shiftKey ? "S" : "");
-    addEventListener("keydown", (e) => window.__ppoSeen.push("key " + mods(e) + " " + e.key), true);
+    addEventListener("keydown", (e) => {
+      window.__ppoSeen.push("key " + mods(e) + " " + e.key);
+      if (window.__ppoPrevent) e.preventDefault();
+    }, true);
     addEventListener("wheel", (e) => window.__ppoSeen.push("wheel " + mods(e) + " " + Math.sign(e.deltaY)), true);
     addEventListener("contextmenu", () => window.__ppoSeen.push("contextmenu"), true);
     addEventListener("mouseup", (e) => e.button > 2 && window.__ppoSeen.push("mouse button " + e.button), true);
@@ -163,7 +175,7 @@ async function windowsOf(input, shell) {
 
 async function run(input, shell, [name, action, undo]) {
   await input.ask(`focus ${pids[shell]}`);
-  await evaluate(shell, RECORD);
+  await evaluate(shell, RECORD(name.endsWith(" prevented")));
   for (const part of action.split(";")) {
     const [verb, ...rest] = part.split(" ");
     await input.ask(`${verb} ${pids[shell]} ${rest.join(" ")}`);
@@ -179,6 +191,8 @@ async function run(input, shell, [name, action, undo]) {
   }
   if (state.loadedAgain) {
     await sleep(2500);
+  } else {
+    await evaluate(shell, "window.__ppoPrevent = false");
   }
   return { name, ...state, ...windows };
 }

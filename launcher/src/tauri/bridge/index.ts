@@ -8,6 +8,7 @@
  * "electron", "electron-log", "fs-extra" and "path" at the stand-ins in this folder.
  */
 import { electronLogPreload } from "./electron_log_preload";
+import { likeElectron } from "./like_electron";
 import { watchZoomWheel } from "./zoom_wheel";
 
 // Node's `process`, where the shared code reads it: utils/ipc.ts picks the page's half of each
@@ -24,6 +25,7 @@ electronLogPreload();
 require("../../main/preload");
 
 watchZoomWheel();
+likeElectron();
 
 // The page had no `process` under Electron (context isolation): none is left behind.
 if (!hadProcess) {

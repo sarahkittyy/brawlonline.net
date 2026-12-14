@@ -95,8 +95,59 @@ pub fn accelerator(development: bool, key: &str, control: bool, alt: bool, shift
     }
 }
 
+/// electron-debug's keys (development: F12, Ctrl+Shift+I, F5), which it takes in `before-input-event`,
+/// before the page sees them. The menu's own accelerators wait for the page (`PageKey`).
+pub fn before_the_page(key: &str, control: bool, alt: bool, shift: bool) -> bool {
+    matches!((key, control, alt, shift), ("F12", false, false, false) | ("I", true, false, true) | ("F5", false, false, false))
+}
+
+/// The name `accelerator` takes for a virtual key code: "A" to "Z", "F1" to "F24". (A page's
+/// `KeyboardEvent.keyCode` is the same number for these keys.)
+pub fn key_name(key_code: u32) -> Option<String> {
+    match key_code {
+        65..=90 => char::from_u32(key_code).map(|letter| letter.to_string()),
+        112..=135 => Some(format!("F{}", key_code - 111)),
+        _ => None,
+    }
+}
+
+/// A key the page did not `preventDefault` (launcher/src/tauri/bridge/like_electron.ts): Chromium then
+/// hands it to the window (Electron's root_view.cc `HandleKeyEvent`), whose menu bar opens for Alt
+/// alone or Alt with a menu's letter, and whose menu runs the item the key is the accelerator of.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageKey {
+    pub key_code: u32,
+    pub control: bool,
+    pub alt: bool,
+    pub shift: bool,
+    /// Alt let go, after it went down with nothing between, both left alone by the page.
+    #[serde(default)]
+    pub alt_alone: bool,
+}
+
+impl PageKey {
+    /// Whether this key opens the menu bar: `Some(None)` the bar alone, `Some(Some(letter))` with
+    /// that letter's menu.
+    pub fn menu_bar(&self) -> Option<Option<char>> {
+        if self.alt_alone {
+            return Some(None);
+        }
+        let letter = char::from_u32(self.key_code).filter(|c| c.is_ascii_uppercase())?;
+        (self.alt && !self.control && !self.shift && MNEMONICS.contains(&letter)).then_some(Some(letter))
+    }
+
+    /// The menu item this key runs, if any.
+    pub fn action(&self, development: bool) -> Option<Action> {
+        let name = key_name(self.key_code)?;
+        if before_the_page(&name, self.control, self.alt, self.shift) {
+            return None;
+        }
+        accelerator(development, &name, self.control, self.alt, self.shift)
+    }
+}
+
 /// The letters that open a menu with Alt held (the `&` of each label in `buildDefaultTemplate`).
-#[cfg_attr(not(windows), allow(dead_code))]
 pub const MNEMONICS: [char; 3] = ['F', 'V', 'W'];
 
 fn item(app: &AppHandle, action: Action, label: &str, accelerator: Option<&str>) -> Result<MenuItem<tauri::Wry>> {
@@ -359,6 +410,30 @@ mod tests {
             assert_eq!(Action::from_id(action.id()), Some(action));
         }
         assert_eq!(Action::from_id("nothing"), None);
+    }
+
+    #[test]
+    fn a_key_the_page_left_alone_runs_the_menus_item_but_not_electron_debugs() {
+        let key = |key_code, control, alt, shift| PageKey { key_code, control, alt, shift, alt_alone: false };
+        assert_eq!(key(70, false, true, false).menu_bar(), Some(Some('F')));
+        assert_eq!(key(87, false, true, false).menu_bar(), Some(Some('W')));
+        assert_eq!(key(88, false, true, false).menu_bar(), None);
+        assert_eq!(key(70, true, true, false).menu_bar(), None);
+        assert_eq!(key(70, false, false, false).menu_bar(), None);
+        assert_eq!(PageKey { alt_alone: true, ..key(18, false, false, false) }.menu_bar(), Some(None));
+        assert_eq!(key(79, true, false, false).action(false), Some(Action::OpenReplay));
+        assert_eq!(key(87, true, false, false).action(false), Some(Action::CloseWindow));
+        assert_eq!(key(122, false, false, false).action(false), Some(Action::ToggleFullScreen));
+        assert_eq!(key(82, true, false, false).action(true), Some(Action::Reload));
+        assert_eq!(key(73, true, true, false).action(true), Some(Action::ToggleDevTools));
+        // electron-debug's, taken before the page: not the page's to give.
+        assert_eq!(key(123, false, false, false).action(true), None);
+        assert_eq!(key(116, false, false, false).action(true), None);
+        assert_eq!(key(73, true, false, true).action(true), None);
+        assert_eq!(key(79, true, false, true).action(false), None);
+        assert_eq!(key(48, true, false, false).action(false), None);
+        assert_eq!(key_name(135).as_deref(), Some("F24"));
+        assert_eq!(key_name(91), None);
     }
 
     #[test]

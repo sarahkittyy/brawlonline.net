@@ -152,4 +152,6 @@ function deliver(channel: string, args: unknown[]): void {
   }
 }
 
-Object.defineProperty(window, "__PPO_IPC__", { value: Object.freeze({ deliver }), enumerable: false });
+// Where the Rust side reaches it (host.rs `deliver`): inside Tauri's own object, which its calls need
+// at its name anyway, so that the page's `window` has no name of the bridge's.
+Object.defineProperty(tauri(), "ppoIpc", { value: Object.freeze({ deliver }), enumerable: false });

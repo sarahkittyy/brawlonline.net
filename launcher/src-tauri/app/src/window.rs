@@ -178,8 +178,8 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
     } else {
         WebviewUrl::CustomProtocol(page.parse()?)
     };
-    let shown = Arc::new(AtomicBool::new(false));
-    let (for_links, for_load) = (host.clone(), host.clone());
+    SHOWN.store(false, Ordering::SeqCst);
+    let for_links = host.clone();
     let page_prefix = app_scheme_url("");
     let mut builder = WebviewWindowBuilder::new(app, MAIN_WINDOW, start)
         // Electron's window is titled with the app's name, and main.ts keeps the page from changing it.
@@ -200,17 +200,23 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
             for_links.open_external(url.as_str());
             NewWindowResponse::Deny
         })
-        .on_page_load(move |window, payload| {
+        .on_page_load(move |_, payload| {
             if payload.event() != PageLoadEvent::Finished || !payload.url().as_str().starts_with(&page_prefix) {
                 return;
             }
             // interface_zoom.ts `did-finish-load`: the zoom is set again on every load.
             apply_zoom();
-            // main.ts `ready-to-show`: shown (or minimized, START_MINIMIZED) when the page has loaded.
-            if !shown.swap(true, Ordering::SeqCst) {
-                DID_FINISH_LOAD.store(true, Ordering::SeqCst);
-                ready_to_show(&window, &for_load);
-            }
+            DID_FINISH_LOAD.store(true, Ordering::SeqCst);
+            // main.ts `ready-to-show` is the page's first paint with something in it, which the
+            // bridge tells (`first_paint`). Should it never come (no bridge), the window is shown
+            // all the same a while after the load, rather than never.
+            tauri::async_runtime::spawn(async {
+                tokio::time::sleep(FIRST_PAINT_WAIT).await;
+                if !SHOWN.load(Ordering::SeqCst) {
+                    log::warn!("The page did not tell its first paint: the window is shown after its load");
+                    first_paint();
+                }
+            });
         });
     // menu.ts: the menu bar of Windows and Linux belongs to the window (hidden: `autoHideMenuBar`);
     // the macOS one is the app's (main.rs).
@@ -246,16 +252,20 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
         !host.env.development,
     ));
     window.on_window_event(|event| match event {
-        // interface_zoom.ts `moved`: another screen may not fit this size. Windows tells the end of
-        // a move itself (webview_windows.rs); elsewhere it is the last of a run of moves.
-        WindowEvent::Moved(_) if !cfg!(windows) => {
-            let mine = MOVES.fetch_add(1, Ordering::SeqCst) + 1;
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-                if MOVES.load(Ordering::SeqCst) == mine {
-                    apply_zoom();
-                }
-            });
+        // The page's `screenX`, `outerWidth`... (bridge/like_electron.ts) follow the window.
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+            tell_window_rect();
+            // interface_zoom.ts `moved`: another screen may not fit this size. Windows tells the end
+            // of a move itself (webview_windows.rs); elsewhere it is the last of a run of moves.
+            if matches!(event, WindowEvent::Moved(_)) && !cfg!(windows) {
+                let mine = MOVES.fetch_add(1, Ordering::SeqCst) + 1;
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                    if MOVES.load(Ordering::SeqCst) == mine {
+                        apply_zoom();
+                    }
+                });
+            }
         }
         // main.ts `closed`: `mainWindow = null`. (`didFinishLoad` stays set, as there.)
         WindowEvent::Destroyed => {
@@ -451,6 +461,66 @@ pub fn on_page_event(channel: &str, args: &[Value]) {
             let value = update["value"].clone();
             with_zoom(move |zoom, window| zoom.setting_changed(window, value));
         }
+    }
+}
+
+/// The main window has been shown (`ready-to-show` has come) since it was made.
+static SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// How long after the page's load the window waits for its first paint, at most (`first_paint`).
+const FIRST_PAINT_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// main.ts `ready-to-show` (Electron emits it at the page's first visually non-empty paint): shown,
+/// or minimized with START_MINIMIZED. The bridge tells the page's first contentful paint
+/// (`ppo:firstPaint`), which WebView2 makes while the window is still hidden.
+pub fn first_paint() {
+    let Some((app, host)) = APP.get() else { return };
+    let (on_main, host) = (app.clone(), host.clone());
+    let _ = app.run_on_main_thread(move || {
+        let Some(window) = main_window(&on_main) else { return };
+        if !SHOWN.swap(true, Ordering::SeqCst) {
+            ready_to_show(&window, &host);
+        }
+    });
+}
+
+/// The main window's rectangle as Chromium gives it to its page in Electron (`screenX`, `screenY`,
+/// `outerWidth`, `outerHeight`): the window's outer bounds in DIPs.
+pub fn main_window_rect() -> Option<[f64; 4]> {
+    let (app, _) = APP.get()?;
+    let window = main_window(app)?;
+    let dips = Dips(&window);
+    // Maximized, Chromium's window is its screen's work area; Windows' own frame reaches past it
+    // by the width of the invisible borders.
+    let bounds = if dips.is_maximized() && !dips.is_full_screen() { dips.work_area() } else { dips.bounds() };
+    Some([bounds.x, bounds.y, bounds.width, bounds.height])
+}
+
+fn tell_window_rect() {
+    let Some((_, host)) = APP.get() else { return };
+    if let Some(rect) = main_window_rect() {
+        host.deliver("ppo:windowRect", &[json!(rect)]);
+    }
+}
+
+/// A key the page left alone (`ppo:menuKey`): the menu bar opens (Alt alone, Alt with a menu's
+/// letter), or the menu item the key is the accelerator of runs. Windows only: elsewhere the menu
+/// takes its keys itself.
+pub fn menu_key(key: crate::menu::PageKey) {
+    if !cfg!(windows) {
+        return;
+    }
+    let Some((app, host)) = APP.get() else { return };
+    #[cfg(windows)]
+    if let Some(letter) = key.menu_bar() {
+        if let Some(hwnd) = main_window(app).and_then(|window| window.hwnd().ok()) {
+            crate::webview_windows::page_alt_key(hwnd, letter);
+        }
+        return;
+    }
+    if let Some(action) = key.action(host.env.development) {
+        let (on_main, host) = (app.clone(), host.clone());
+        let _ = app.run_on_main_thread(move || crate::menu::run(&on_main, &host, action));
     }
 }
 

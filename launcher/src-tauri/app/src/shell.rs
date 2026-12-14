@@ -71,6 +71,17 @@ pub fn register(registry: &mut Registry) {
         }
     });
 
+    // The bridge's own (launcher/src/tauri/bridge/like_electron.ts): the window's rectangle as
+    // Chromium gives it to the page (`screenX`, `outerWidth`...), a key the page left alone that may
+    // be a menu's accelerator, and the page's first paint with something in it (`ready-to-show`).
+    registry.handle_sync("ppo:windowRect", || Ok(crate::window::main_window_rect().map_or(serde_json::Value::Null, |rect| serde_json::json!(rect))));
+    registry.on_send("ppo:menuKey", |args| {
+        if let Some(key) = args.first().and_then(|key| serde_json::from_value::<crate::menu::PageKey>(key.clone()).ok()) {
+            crate::window::menu_key(key);
+        }
+    });
+    registry.on_send("ppo:firstPaint", |_| crate::window::first_paint());
+
     // The bridge's own: a File on its way to the web view (dropped_files.rs). The call itself does nothing.
     registry.on_send(crate::dropped_files::POSTED_CHANNEL, |_| {});
 

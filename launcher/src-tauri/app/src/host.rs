@@ -202,7 +202,7 @@ impl Host {
         let Some(app) = self.app.get() else { return };
         crate::window::on_page_event(channel, args);
         let script = format!(
-            "window.__PPO_IPC__&&window.__PPO_IPC__.deliver({},{})",
+            "(window.__TAURI_INTERNALS__||{{}}).ppoIpc&&window.__TAURI_INTERNALS__.ppoIpc.deliver({},{})",
             Value::String(channel.to_string()),
             Value::Array(args.to_vec())
         );
@@ -326,7 +326,8 @@ impl Host {
         if channel == crate::dropped_files::CHANNEL {
             return Ok(json!(self.dropped_files.path_for(&args).await));
         }
-        let native = match self.env.backend {
+        let native = is_bridge_channel(channel)
+            || match self.env.backend {
             Backend::Rust => true,
             Backend::Mixed => self.registry.has_sync(channel),
             Backend::Node => self.registry.has_sync(channel) && crate::shell::owns(channel),

@@ -25,7 +25,7 @@ use windows::Win32::Foundation::{E_POINTER, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES, MAX_LOCALE_NAME};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, SetFocus, ToUnicode, VK_CONTROL, VK_F1, VK_F24, VK_MENU, VK_SHIFT};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, SetFocus, ToUnicode, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHCreateMemStream, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, EndMenu, IsIconic, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE,
@@ -241,6 +241,7 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
                 unsafe {
                     apply_settings(&core, &host, kind)?;
                     allow_permissions(&core)?;
+                    save_downloads(&core, &for_events)?;
                     name_as_electron(&core, &host, &for_events)?;
                     match kind {
                         Kind::Page => {
@@ -303,6 +304,20 @@ pub fn restore_and_focus(hwnd: HWND) {
         }
         let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
         let _ = SetForegroundWindow(hwnd);
+    }
+}
+
+/// The launcher's page left Alt alone (`letter` None: pressed and let go with nothing between) or
+/// Alt with a letter: the page window's menu bar opens as Electron's does (`Chrome::key`), with the
+/// menu of that letter when it has one.
+pub fn page_alt_key(hwnd: HWND, letter: Option<char>) {
+    if letter.is_some_and(|letter| !crate::menu::MNEMONICS.contains(&letter)) {
+        return;
+    }
+    let key = letter.map(|letter| letter.to_ascii_lowercase() as isize).unwrap_or(0);
+    // SAFETY: a message posted to the window, handled by its own subclass (`chrome_proc`).
+    unsafe {
+        let _ = PostMessageW(Some(hwnd), OPEN_MENU_BAR, WPARAM(0), LPARAM(key));
     }
 }
 
@@ -384,6 +399,11 @@ impl Chrome {
         let _ = PostMessageW(Some(self.hwnd), OPEN_MENU_BAR, WPARAM(0), LPARAM(key));
     }
 
+    /// The window shows the launcher's own page, with the bridge in it.
+    fn shows_the_launchers_page(&self) -> bool {
+        self.window.url().is_ok_and(|url| url.as_str().starts_with(&crate::window::app_scheme_url("")))
+    }
+
     unsafe fn menu_bar_asked(&self, key: LPARAM) {
         if !self.menu_bar_shown.replace(true) {
             let _ = self.window.show_menu();
@@ -411,12 +431,16 @@ impl Chrome {
     unsafe fn key(&self, key: u32, down: bool, status: &COREWEBVIEW2_PHYSICAL_KEY_STATUS) -> bool {
         let held = |key: u16| GetKeyState(i32::from(key)) < 0;
         let (control, alt, shift) = (held(VK_CONTROL.0), held(VK_MENU.0), held(VK_SHIFT.0));
-        // Electron's root_view.cc `HandleKeyEvent`: Alt pressed and let go with nothing between
-        // shows the menu bar. (AltGr is Ctrl with the right Alt: not that.)
+        // Electron hands its window only the keys the page left alone (root_view.cc
+        // `HandleKeyEvent`, from `HandleKeyboardEvent`): in the launcher's page the bridge says
+        // which (`ppo:menuKey`, `page_key`); a page without the bridge (one navigated to) cannot.
+        let bridge_decides = self.kind == Kind::Page && self.shows_the_launchers_page();
+        // Alt pressed and let go with nothing between shows the menu bar. (AltGr is Ctrl with the
+        // right Alt: not that.)
         if key == u32::from(VK_MENU.0) {
             if down {
                 self.alt_alone.set(!(control && status.IsExtendedKey.as_bool()));
-            } else if self.alt_alone.replace(false) {
+            } else if self.alt_alone.replace(false) && !bridge_decides {
                 self.open_menu_bar(None);
             }
             return false;
@@ -428,7 +452,9 @@ impl Chrome {
         let letter = char::from_u32(key).filter(|c| c.is_ascii_uppercase());
         // Alt with a menu's letter opens that menu.
         if let Some(letter) = letter.filter(|letter| alt && !control && !shift && self.mnemonics().contains(letter)) {
-            self.open_menu_bar(Some(letter));
+            if !bridge_decides {
+                self.open_menu_bar(Some(letter));
+            }
             return false;
         }
         if self.kind != Kind::Page {
@@ -441,16 +467,15 @@ impl Chrome {
             crate::window::zoom_key(zoom);
             return true;
         }
-        // The menu's accelerators (menu.ts). The page sees the key too, as it did.
-        let name = match letter {
-            Some(letter) => Some(letter.to_string()),
-            None if (u32::from(VK_F1.0)..=u32::from(VK_F24.0)).contains(&key) => Some(format!("F{}", key - u32::from(VK_F1.0) + 1)),
-            None => None,
-        };
-        if let Some(action) = name.and_then(|name| crate::menu::accelerator(self.host.env.development, &name, control, alt, shift)) {
-            let (app, host) = (self.window.app_handle().clone(), self.host.clone());
-            let on_main = app.clone();
-            later(&app, move || crate::menu::run(&on_main, &host, action));
+        // The menu's accelerators (menu.ts). The page sees the key too, as it did. electron-debug's
+        // keys come before the page.
+        let Some(name) = crate::menu::key_name(key) else { return false };
+        if let Some(action) = crate::menu::accelerator(self.host.env.development, &name, control, alt, shift) {
+            if !bridge_decides || crate::menu::before_the_page(&name, control, alt, shift) {
+                let (app, host) = (self.window.app_handle().clone(), self.host.clone());
+                let on_main = app.clone();
+                later(&app, move || crate::menu::run(&on_main, &host, action));
+            }
         }
         false
     }
@@ -751,16 +776,68 @@ unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environ
 }
 
 /// Electron grants a page every permission it asks for unless the app installs a handler, and the
-/// launcher installs none: no prompt is ever shown. (What Electron also does and this cannot: a
-/// page that asks first, with `navigator.permissions.query` or `Notification.permission`, is told
-/// "granted" there and "prompt" here. WebView2 keeps such answers per http(s) origin only:
-/// `SetPermissionState` fails for app://launcher. The launcher's page never asks.)
+/// launcher installs none: no prompt is ever shown. (A page that asks first, with
+/// `navigator.permissions.query` or `Notification.permission`, is told "granted" there; WebView2
+/// keeps such answers per http(s) origin only, `SetPermissionState` fails for app://launcher, so the
+/// bridge gives the launcher's page that answer: launcher/src/tauri/bridge/like_electron.ts.)
 unsafe fn allow_permissions(core: &ICoreWebView2) -> Result<()> {
     let mut token = EventRegistrationToken::default();
     core.add_PermissionRequested(
         &PermissionRequestedEventHandler::create(Box::new(|_, args| {
             let Some(args) = args else { return Ok(()) };
             args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)
+        })),
+        &mut token,
+    )?;
+    Ok(())
+}
+
+thread_local! {
+    /// Downloads waiting for their save dialog's answer, by number (`save_downloads`).
+    static DOWNLOADS: RefCell<HashMap<u64, (ICoreWebView2DownloadStartingEventArgs, ICoreWebView2Deferral)>> = RefCell::new(HashMap::new());
+}
+
+/// Electron with no `will-download` handler (the launcher installs none) asks where to save a
+/// download with a save dialog, the suggested file in the downloads folder, and cancels the download
+/// when the dialog is; nothing else shows. WebView2 would save at once and show Edge's download
+/// bubble: the dialog (host/save_dialog.rs) is asked here instead, and the bubble kept hidden.
+unsafe fn save_downloads(core: &ICoreWebView2, window: &WebviewWindow) -> Result<()> {
+    use std::sync::atomic::AtomicU64;
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let Ok(core) = core.cast::<ICoreWebView2_4>() else { return Ok(()) };
+    let (app, window) = (window.app_handle().clone(), window.clone());
+    let mut token = EventRegistrationToken::default();
+    core.add_DownloadStarting(
+        &webview2_com::DownloadStartingEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            args.SetHandled(true)?;
+            let mut path = PWSTR::null();
+            args.ResultFilePath(&mut path)?;
+            let default_path = take_pwstr(path);
+            let mut address = PWSTR::null();
+            args.DownloadOperation()?.Uri(&mut address)?;
+            let title = take_pwstr(address);
+            let owner = window.hwnd().map(|hwnd| hwnd.0 as isize).unwrap_or(0);
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let deferral = args.GetDeferral()?;
+            DOWNLOADS.with(|downloads| downloads.borrow_mut().insert(id, (args.clone(), deferral)));
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let options = ppo_main::setup::SaveDialogOptions { default_path, filters: Vec::new() };
+                let chosen = crate::host::save_dialog::show_download_dialog(options, title, owner).await.file_path;
+                let _ = app.run_on_main_thread(move || {
+                    let Some((args, deferral)) = DOWNLOADS.with(|downloads| downloads.borrow_mut().remove(&id)) else { return };
+                    // SAFETY: the web view's own objects, on its thread.
+                    unsafe {
+                        let _ = match chosen {
+                            Some(path) => args.SetResultFilePath(&HSTRING::from(path)),
+                            None => args.SetCancel(true),
+                        };
+                        let _ = deferral.Complete();
+                    }
+                });
+            });
+            Ok(())
         })),
         &mut token,
     )?;

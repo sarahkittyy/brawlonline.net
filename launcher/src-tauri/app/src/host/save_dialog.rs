@@ -12,9 +12,19 @@ use ppo_main::setup::{SaveDialogOptions, SaveDialogResult};
 
 /// Shows the dialog and waits. A dialog that cannot be shown is a cancelled one.
 pub async fn show_save_dialog(options: SaveDialogOptions) -> SaveDialogResult {
+    show(options, None, 0).await
+}
+
+/// The dialog Electron asks where a download goes with (webview_windows.rs `save_downloads`): its
+/// title the download's address, over the window `owner` (an HWND), which it holds until closed.
+pub async fn show_download_dialog(options: SaveDialogOptions, title: String, owner: isize) -> SaveDialogResult {
+    show(options, Some(title), owner).await
+}
+
+async fn show(options: SaveDialogOptions, title: Option<String>, owner: isize) -> SaveDialogResult {
     let (tx, rx) = tokio::sync::oneshot::channel();
     let started = std::thread::Builder::new().name("file-dialog".into()).spawn(move || {
-        let _ = tx.send(platform::show(&options));
+        let _ = tx.send(platform::show(&options, title.as_deref(), owner));
     });
     let path = match started {
         Ok(_) => rx.await.ok().flatten(),
@@ -41,19 +51,22 @@ mod platform {
         FileSaveDialog, IFileSaveDialog, IShellItem, SHCreateItemFromParsingName, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST, SIGDN_FILESYSPATH,
     };
 
-    pub fn show(options: &SaveDialogOptions) -> Option<String> {
+    pub fn show(options: &SaveDialogOptions, title: Option<&str>, owner: isize) -> Option<String> {
         // SAFETY: COM on this thread of its own, paired with CoUninitialize.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            let path = ask(options).ok().flatten();
+            let path = ask(options, title, owner).ok().flatten();
             CoUninitialize();
             path
         }
     }
 
-    unsafe fn ask(options: &SaveDialogOptions) -> Result<Option<String>> {
+    unsafe fn ask(options: &SaveDialogOptions, title: Option<&str>, owner: isize) -> Result<Option<String>> {
         let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
         dialog.SetOptions(FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_OVERWRITEPROMPT)?;
+        if let Some(title) = title {
+            dialog.SetTitle(&HSTRING::from(title))?;
+        }
         let default_path = options.default_path.as_str();
         let is_folder = !default_path.is_empty() && Path::new(default_path).is_dir();
         let file_part = if is_folder { String::new() } else { Path::new(default_path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() };
@@ -75,7 +88,8 @@ mod platform {
                 dialog.SetFolder(&item)?;
             }
         }
-        if dialog.Show(None).is_err() {
+        let owner = (owner != 0).then(|| windows::Win32::Foundation::HWND(owner as *mut std::ffi::c_void));
+        if dialog.Show(owner).is_err() {
             return Ok(None);
         }
         let name = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
@@ -90,8 +104,11 @@ mod platform {
     use ppo_main::setup::SaveDialogOptions;
     use std::path::Path;
 
-    pub fn show(options: &SaveDialogOptions) -> Option<String> {
+    pub fn show(options: &SaveDialogOptions, title: Option<&str>, _owner: isize) -> Option<String> {
         let mut dialog = rfd::FileDialog::new();
+        if let Some(title) = title {
+            dialog = dialog.set_title(title);
+        }
         let path = Path::new(&options.default_path);
         if let Some(folder) = path.parent().filter(|p| p.is_absolute()) {
             dialog = dialog.set_directory(folder);
