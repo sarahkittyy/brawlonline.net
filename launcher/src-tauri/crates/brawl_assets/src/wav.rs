@@ -8,22 +8,21 @@ use crate::js::{latin1_slice, put_i16le, read_i16le, read_u16le, read_u32le, Err
 /// NaN is 0), and Node's error for one that is not.
 fn checked_uint(value: f64, max: u32) -> Result<u32> {
     if value > max as f64 || value < 0.0 {
-        let received = if value.is_infinite() {
-            if value > 0.0 { "Infinity".to_string() } else { "-Infinity".to_string() }
-        } else if value.fract() == 0.0 && value.abs() > 4294967296.0 {
-            // Whole numbers past 2^32 are written with separators.
-            let digits = format!("{:.0}", value.abs());
-            let lead = digits.len() % 3;
-            let mut out = String::new();
-            for (i, ch) in digits.chars().enumerate() {
-                if i != 0 && (i + 3 - lead) % 3 == 0 {
-                    out.push('_');
-                }
-                out.push(ch);
+        // Node's ERR_OUT_OF_RANGE: String(value), with separators for a whole number past 2^32
+        // (addNumericalSeparator, which also cuts 1e+21 to "1e_+21"); util.inspect (String's text
+        // here: -0 is never out of range) for any other. Rust's `{}` writes -1e-7 as -0.0000001.
+        let text = crate::js::number_to_string(value);
+        let received = if value.is_finite() && value.fract() == 0.0 && value.abs() > 4294967296.0 {
+            let start = usize::from(text.starts_with('-'));
+            let mut i = text.len();
+            let mut rest = String::new();
+            while i >= start + 4 {
+                rest = format!("_{}{rest}", &text[i - 3..i]);
+                i -= 3;
             }
-            if value < 0.0 { format!("-{out}") } else { out }
+            format!("{}{rest}", &text[..i])
         } else {
-            format!("{value}")
+            text
         };
         return Err(Error::range(format!(
             "The value of \"value\" is out of range. It must be >= 0 and <= {max}. Received {received}"
@@ -115,4 +114,28 @@ pub fn decode_wav(buf: &[u8]) -> Result<DecodedWav> {
         p = body + len + (len & 1);
     }
     Err(Error::new("WAV: no data chunk"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Node's `Buffer.alloc(4).writeUInt32LE(v)` message for each value, after "Received ".
+    #[test]
+    fn an_out_of_range_value_is_named_as_node_names_it() {
+        for (value, node) in [
+            (4294967296.5, "4294967296.5"),
+            (1e21, "1e_+21"),
+            (5e21, "5e_+21"),
+            (-1e-7, "-1e-7"),
+            (-4294967297.0, "-4_294_967_297"),
+            (12345678901.0, "12_345_678_901"),
+            (-1.5, "-1.5"),
+            (f64::NEG_INFINITY, "-Infinity"),
+        ] {
+            let message = checked_uint(value, u32::MAX).unwrap_err().message;
+            assert_eq!(message, format!("The value of \"value\" is out of range. It must be >= 0 and <= 4294967295. Received {node}"), "{value:e}");
+        }
+        assert_eq!(checked_uint(4294967295.0, u32::MAX).unwrap(), u32::MAX);
+    }
 }
