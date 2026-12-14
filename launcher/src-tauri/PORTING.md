@@ -288,27 +288,24 @@ Places where a ported crate knowingly does not do what the original does. Each i
 until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has the detail.)
 
 - `ppo-common`: a surrogate pair cut in half becomes U+FFFD (a `String` cannot hold half a pair;
-  nothing differs on screen). (`ppo-dolphin-install` still has to hand `DownloadProgress::total`
-  on for the page to get the original's NaN.)
+  nothing differs on screen).
 - `ppo-platform`: a Rust error's log line has no JavaScript stack (the original's names its
-  minified bundle's positions, which change with every build). electron-log's `ipc` transport is
-  ported; the app still has to connect it (`log.set_ipc` when `prepared.log_ipc` is set).
-- `ppo-social`: request header names go out lower-case in hyper's order (package 27); a `null`
+  minified bundle's positions, which change with every build).
+- `ppo-social`: a `null`
   payload reads as undefined (`ppo-ipc`'s plain value cannot tell them apart; `ppo-spectate` and
   `ppo-settings` the same).
 - `ppo-replays`: a kept game's name cut inside a surrogate pair is the same file on disk
   (Node writes U+FFFD too) but the clip's path in the settings file and the path the page gets
   have U+FFFD where the original keeps the half pair; the three "failed to create worker / pool /
   manager" lines are ported but nothing can make them appear on either side.
-- `ppo-dolphin-base` (the full list is in its `PORT_NOTES.md`, "Where the port differs"): an I/O
-  failure's text in log lines is Rust's, not Node's (`ppo_common::node_error` has Node's);
-  `hand_off_target` `queue_of` answers the unranked queue for a code that is no target where the
-  original answers the code; `render_queue` compares a status through its typed struct, so a
-  status-file field the type lacks is not progress, and the stall's log line has the type's key
-  order; `game_data` and `dolphin_tool` decode a child's output
-  whole and kill at once on a timeout; `mp4_concat` joins a piece of more than about 125,000
-  samples a track (the original throws), reads pieces in turn, and sorts NaN times its own way;
-  `search_game_art` reads `file:` URLs with the `url` crate.
+- `ppo-dolphin-base` (the full list is in its `PORT_NOTES.md`, "Where the port differs"): a failed
+  file call has Node's text and code but in `IniFile::save`, the four config writers,
+  `remove_tree` and `move_tree` (they answer `io::Result` to other crates); a render status
+  whose `index` or `rendered` is no number counts as 0; `game_data` and `dolphin_tool` decode a
+  child's output whole (Node: each piece the pipe gave it, so the original itself varies where a
+  read cuts a multi-byte character); `mp4_concat` fails as the original past V8's argument
+  limit, taken as 124,850 samples a track where the original's own limit moved between 124,850
+  and 124,882 from run to run, and sorts NaN times its own way.
 - `ppo-brawl-assets`: `default_exec` is not compared with Node off Windows, nor for a program
   that fails while printing nothing.
 - `ppo-settings`: a stored value of the wrong type read through the typed `get()` is the default
@@ -333,9 +330,7 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   ordering them); `MOD_RELEASE_PREFIX` is a copy of `mods/plus_family.ts`'s; error stacks.
 - `ppo-dolphin-install` (full list in its `PORT_NOTES.md`, each with what an outsider could tell):
   a Dolphin.ini that cannot be saved always names `open` of Dolphin.ini (the original names the
-  call that failed: `ppo-dolphin-base`'s `IniFile::save` should answer a `NodeError`); a release
-  zip's ranges cost GitHub one more request each (the redirect is followed again); request
-  headers' order and case (package 27); a damaged Deflate64 entry's error text; numbers in
+  call that failed: `ppo-dolphin-base`'s `IniFile::save` should answer a `NodeError`); a damaged Deflate64 entry's error text; numbers in
   progress and log lines for a hand-edited `dolphin.json` or a hosted manifest with odd sizes;
   sockets and FIFOs are copied as files by the config import on macOS and Linux; an absolute
   link target on Windows has no `\\?\` prefix in its raw data. `rebase_settings` still leaves a
@@ -355,22 +350,14 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   differently. At the switch-over the app calls `setup::setup` with the Dolphin
   manager's `ModsDolphin` and `ModsDolphinSetup`, the accounts manager's `ModsAccounts` and
   `shell.openPath`, and hands the `ModsManager` to the games' setup as its `GamesMods`.
-- `ppo-dolphin` part A (its `PORT_NOTES.md`, "Deviations"): a status file that is an array or
-  has wrong types reads as no status; logged errors have no stack; a Windows crash code above 2,147,483,647 reaches the
-  page negative until `ppo-dolphin-base`'s `exit_code` is wider than `i32`; `configureDolphin`'s
-  error listener logs where the original throws an uncaught exception in the main process.
-- `ppo-dolphin` part B: replays are resolved one after another (the original: all at once; the
-  answers are the same); the `commandId` of a playback is set on the manager's copy of the
-  request, not the caller's object; the warnings for a failed texture look cannot appear;
-  without the app's picture host (`DolphinHost::search_game_art_host`) no search picture is
-  kept.
-- `ppo-dolphin` part C: its endpoints refuse a `dolphinType` that is neither netplay nor
-  playback (the original treats it as playback) and an overlay without `toasts`; a mod build
-  that does not parse as `ModBuild` fails with a TypeError; the snapshot maker's process is
-  started with CREATE_NO_WINDOW only and its NAND copy follows links; the play-key parse error
-  is logged with serde's text, not V8's; a render with no first name is named "".
-- `ppo-dolphin-games`: `games_install`'s first state event does not list the waiting id in
-  `queued` (the original's does); 17 steps of the payload golden are not compared for it. To fix.
+- `ppo-dolphin` (its `PORT_NOTES.md`, "Deviations"): logged errors have no stack;
+  `configureDolphin`'s error listener logs where the original throws an uncaught exception in
+  the main process; its endpoints refuse an overlay without `toasts`, and a mod build that does
+  not parse as `ModBuild` fails with a TypeError; the snapshot maker's NAND copy copies what a
+  link points to (Node's `cp` makes the link again, which on Windows needs the symbolic-link
+  right and fails with EPERM without it); replays are resolved all at once with one shared cache
+  as the original's, but no golden counts the file reads. Not proved by a golden: EmissaryRecomp
+  starting and its close branches, the main-folder move with Project+ present.
 - `ppo-ipc`: a null payload and no payload arrive the same (the plain value has no `undefined`),
   so `ppo-project-punch`'s getState given null names `'undefined'` in its error where the
   original names `'object null'`, and the like in other crates.
@@ -380,25 +367,22 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   `ipc`, `isTauri`) and `chrome.webview` cannot be taken away, and a replaced function shows its
   source as text, not "[native code]"; the window shows 0.1-0.5 s after load (Electron: 6-16 ms);
   a web-page window that failed is closed, not hidden; a download's file-type list and saving to
-  the chosen file were not compared; a second start logs other lines than Electron's and lives
-  0.15-2.1 s (Electron: 2.3-3.0 s): the order of the first launcher's lines is the original's,
-  the rest needs `ppo-database` (stop after the PRAGMA line), `ppo-emissary` (the
-  releases-source line at setup) and `ppo-platform` (a log flush before exit).
+  the chosen file were not compared; a second start logs the original's 13 entries in its order
+  (ten runs each) and leaves the same files but Chromium's `Preferences`, which only Electron's
+  rewrites; it lives 0.26-2.0 s (Electron: 2.6-4.7 s), its lines carry no stack, and how its
+  lines fall among the first launcher's depends on timing in both.
 - Rust's file calls that differ from libuv's on Windows and have no shared Node-like version
   yet: `rename` onto a folder with files (ENOTEMPTY; Node: EPERM; `ppo-dolphin-mods` has
   `node_rename.rs`), `remove_file` of a file another program has open (the name is freed at
   once; Node keeps it until the file is closed; `ppo-dolphin-install` has a Node-style delete).
-- `ppo-main` update engine (its `PORT_NOTES.md`, "Differences from the original"): the feed
-  request has an extra `accept: */*` header (reqwest's), headers go out lower-case in hyper's
-  order, `Accept-Encoding` has no zstd, a restricted port is tried (Chromium answers
-  `net::ERR_UNSAFE_PORT`): all four go when the engine moves to `ppo-http`'s `NetSession`
-  (package 27); no Chromium proxy discovery; js-yaml's error texts lack its `(line:col)` and
+- `ppo-main` update engine (its `PORT_NOTES.md`, "Differences from the original"): its
+  requests are Electron's `net`'s, line for line; no Chromium proxy discovery (and no proxy
+  from the environment any more); js-yaml's error texts lack its `(line:col)` and
   snippet; a cancelled download's temp file is deleted at once (Chromium keeps it delete-pending
   for an unknown time).
 - `ppo-emissary`: `compareTags` falls back to UTF-16 order where the original uses
   `localeCompare` (differs where a capital meets another letter); a wrong-typed field of
-  current/staged/game.json reads as absent (the original passes it through); the HEAD request to
-  the latest-release page has its own client, so its no-answer error text is not Node's;
+  current/staged/game.json reads as absent (the original passes it through);
   `parseRelease` refuses an asset of size NaN.
 - `ppo-dolphin-games`, `ppo-project-punch`: a catalog game whose id is `constructor` gets the
   catalog's name (the original: the text of the `Object` function); a damaged save's log line
@@ -521,15 +505,15 @@ golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse an
 | 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | ported (Windows). Proved by golden steps: an Other Games game offline, Project Punch without a disc, mods of Project+ refused, the search list, Remove on Project+, the refusals. NOT yet proved by a golden run, because they need Project+'s files in place: Play, a replay with a disc set, the render Dolphin, EmissaryRecomp's launch and close paths, `_repairBundledDolphin` (planned with 19c, with a made-up installed Project+) |
 | 19c | dolphin core C | the card migration, the snapshot makers' methods, `setup.ts` + `ipc.ts`, the traits other crates wait for | `ppo-dolphin` | ported (Windows; the endpoints golden runs the real setup.ts through 50 payloads but leaves out the channels that would download Project+; the snapshot makers running a game are not proved) |
 | 19d | dolphin core D | golden steps for the launch paths with a made-up installed Project+, the endpoints left out, needs in other crates | `ppo-dolphin` | done (Windows): a launch golden of 32 steps (Play with and without a disc and its closes, a crash code above 2^31, replays queued and played anyway, renders, EmissaryRecomp's fallbacks, the refusals, the bundled Dolphin's repair) and an endpoints golden of 64 steps, all as the original's. Not proved by a golden: a Project+ build other than the launcher's and a supported P+ mod (they need real fingerprints in the card), EmissaryRecomp starting and its close branches, a playback without a commandId (the real runs of 22c cover these in part) |
-| 19e | dolphin crates: findings | what the real games found (two key orders, a log line's place at quit, the program path's quotes in a command line, `DolphinError`'s name) and the listed deviations of `ppo-dolphin-base` and `ppo-dolphin` | `ppo-dolphin-base`, `ppo-dolphin` | first half done (Windows): Dolphin and its tools are started through `node_spawn` (CreateProcessW with libuv's command-line quoting, proved by a spawn golden), the two key orders, the log line's place and `DolphinError`'s name are the original's, and every golden of the two crates now compares key order (none did before; three real differences turned up and are fixed). Second half doing: the deviations both crates still list (below) |
+| 19e | dolphin crates: findings | what the real games found (two key orders, a log line's place at quit, the program path's quotes in a command line, `DolphinError`'s name) and the listed deviations of `ppo-dolphin-base` and `ppo-dolphin` | `ppo-dolphin-base`, `ppo-dolphin` | done (Windows) as far as it can be: Dolphin and its tools are started through `node_spawn`; key orders, the log line's place and `DolphinError`'s name are the original's; any `dolphinType` is carried; file-call failures have Node's text and code (a 21-call golden); `queue_of` (111 codes), a status file of any shape, `file:` URLs (94), the play-key parse text, a render with no first name, `mp4_concat`'s limit, `DiskSpaceError`'s name in settings and game assets: each with a golden case seen failing before. Shown not to be differences: the `commandId` copy, the texture warnings, `pplus_release_version` (it cannot fail in a running launcher). Left: listed under the two crates' deviations |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | done (Windows; the table and what each crate registers at the switch-over are in `app/PORT_NOTES.md` section 7) |
 | 22a | switch-over: host services | what the crates' setups need in place of Electron (shell, safeStorage, dialogs, the hand-over window, message boxes, pictures, system values) | `app` (`src/host/`) | done (Windows; compared window by window with Electron 34; not run against Electron: `openExternal`, a save-dialog pick, `showItemInFolder`, the toast; differs: a search picture's PNG bytes, GPU info in system.txt) |
 | 22b | switch-over: wiring | every crate's `setup` called from the app in `install_modules.ts`' order, `PPO_BACKEND=rust` with no sidecar, probes and screenshots per module against the Electron launcher | `app` | done (Windows): with `PPO_BACKEND=rust` the launcher starts with no sidecar and every endpoint the page calls is answered in Rust; probes of settings, accounts (signed out and in on staging), replays, the Dolphin manager's queries, mods, games, main give the same answers as the Electron launcher but for two error texts of payloads the page never sends; 22 page and dialog screenshots differ by the engine's rounding only; main.log has the same lines (`app/PORT_NOTES.md`, "Switch-over (22b)"). `mixed` is still the default and the sidecar is still there |
 | 22c | switch-over: real games | every flow that starts a game, a Dolphin, an install or a render, run in both launchers against staging and compared (command lines, files, events, logs) | `app` | done (Windows; `app/PORT_NOTES.md`, "Real games (22c)", with how to repeat it). The same in the Tauri launcher on Rust and the Electron launcher: the Project+ install (file for file), Configure, a replay and highlights played, a render and its cancel, Play offline, Unranked matches on staging between the two launchers (each way round; a three-game soak, no desync), rooms hosted by each and joined by the other, the live games list, an Other Games game installed and played, EmissaryRecomp installed and played, Brawlback against the stand-in server, quit with a game open, a second start with a replay and with a link. Differences found: two key orders, one log line's place and the program path's quotes (package 19e); an error's text when a server stalls (being settled in `ppo-http`). Not run: Project Punch's install (its feed is fixed to GitHub), the bug report (its handler also asks public STUN servers and the router), network diagnostics, File > Open's dialog, an app update (package 23) |
-| 22d | switch-over: the end | `rust` the default backend of the unpackaged build, electron-log's ipc transport connected, the app's own listed differences, the second start's end; the sidecar stays in the tree as a comparison tool until the owner has looked | `app` | done (Windows) but for the second start: with no `PPO_BACKEND` the launcher runs on Rust with no sidecar (`node` and `mixed` still start it, as comparison tools); electron-log's ipc transport is connected (each line reaches the page twice, as in Electron); menu keys the page stops, permissions, the window's position and size values, the game-asset fetch's `Response.type`, the names on `window`, showing at first paint and the save dialog of a download are Electron's, each compared; the final probes (bridge, settings, accounts, replays, dolphin, mods, games, main, log, game asset) give the same answers and three screenshots differ by at most 6 of 255. Left: what a second start logs (three crate changes, named under the deviations), then deleting the sidecar once the owner has looked |
+| 22d | switch-over: the end | `rust` the default backend of the unpackaged build, electron-log's ipc transport connected, the app's own listed differences, the second start's end; the sidecar stays in the tree as a comparison tool until the owner has looked | `app` | done (Windows): with no `PPO_BACKEND` the launcher runs on Rust with no sidecar (`node` and `mixed` still start it, as comparison tools); electron-log's ipc transport is connected; menu keys the page stops, permissions, the window's position and size values, the game-asset fetch's `Response.type`, the names on `window`, showing at first paint and the save dialog of a download are Electron's, each compared; a second start logs the original's lines in its order and ends where Electron's does (the database's driver is never started, the log is flushed); the final probes give the same answers and three screenshots differ by at most 6 of 255. Left for the owner: the differences that cannot be taken away (deviations, "The app"), then deleting the sidecar |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | `app`, `packaging/win` | Windows: done as far as this PC allows (`app/PORT_NOTES.md`, "Packaging (23)"): `npm run tauri:package:win` makes electron-builder's own NSIS installer from the unchanged `electron-builder.json` around a folder with the Tauri program (`--prepackaged`), plus a WebView2 step; unpacked next to the released Electron installer, the install script differs by that step only and the uninstaller's not at all; the packaged program runs on Rust alone; the ported update engine finds, downloads and verifies it from a local feed and refuses it unsigned when a publisher is named. Not done: signing and the CI job (a draft is in the notes), and everything that needs a real install on another machine (over an Electron install, the Electron launcher updating itself into it, uninstall, a PC without WebView2). macOS and Linux: nothing |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | done (Windows: the page's localStorage is read from the Electron profile's LevelDB at the first start, and an old file:// profile's as `app_scheme.ts` does; sessions are read by `ppo-accounts`; KWallet, macOS Keychain and Secret Service unverified) |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |
-| 27 | requests byte for byte | one HTTP client in `ppo-common` that writes a request as Node's fetch (undici) or Electron's `net` writes it: header names' case and order, no header of the Rust client's own; every crate's requests through it; `ppo-main`'s helper copies moved to `ppo-common` | `ppo-http` (new crate, so that no shared crate is edited while others build against it), then every crate that makes requests | the client: done (Windows) for the three stacks in use, each byte for byte against the real stack by golden runs: Node's fetch and Node's http (166 cases), Electron's net over HTTP/1.1 (109) and HTTP/2 (131), a server that stalls (6: the 10 s connect timeout covers the TLS handshake, as undici's), the ports each stack refuses before connecting; a golden case is run again only when this PC's loopback held the connection up (the test says how often). The crates' switch: `ppo-common`'s `node_fetch` is this client, and with it `ppo-emissary`, `ppo-dolphin-games`, `ppo-project-punch`, `ppo-brawlback` (the warm-up try through Node's http), `ppo-dolphin-mods` and `ppo-dolphin-install`, whose goldens now compare each request's lines exactly. Left (`crates/http/PORT_NOTES.md`, "What is left"): `ppo-accounts`, `ppo-social`, `ppo-spectate` (reqwest or hyper still), `ppo-main`'s update engine and `ppo-dolphin`'s `search_game_art` (to Electron's net), `ppo-brawlback`'s WebSocket handshake and its `PageFetch` |
-| 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`); the number writers of social, spectate, accounts and replays that only feed the page (the shared one is `ppo_common::js_number`); whether a sqlite REAL column read as a serde float is ever written to a file; `ppo-brawlback`'s manager tests reach their stand-in server over 127.0.0.1 and failed 28 at once under load (they pass alone): a named pipe, as `ppo-social`'s; the golden tests that need the golden files' time zone |
+| 27 | requests byte for byte | one HTTP client in `ppo-common` that writes a request as Node's fetch (undici) or Electron's `net` writes it: header names' case and order, no header of the Rust client's own; every crate's requests through it; `ppo-main`'s helper copies moved to `ppo-common` | `ppo-http` (new crate, so that no shared crate is edited while others build against it), then every crate that makes requests | the client: done (Windows) for the three stacks in use, each byte for byte against the real stack by golden runs: Node's fetch and Node's http (166 cases), Electron's net over HTTP/1.1 (109) and HTTP/2 (131), a server that stalls (6: the 10 s connect timeout covers the TLS handshake, as undici's), the ports each stack refuses before connecting; a golden case is run again only when this PC's loopback held the connection up (the test says how often). The crates' switch: `ppo-common`'s `node_fetch` is this client, and with it `ppo-emissary`, `ppo-dolphin-games`, `ppo-project-punch`, `ppo-brawlback` (the warm-up try through Node's http), `ppo-dolphin-mods` and `ppo-dolphin-install`, whose goldens now compare each request's lines exactly. Then `ppo-social`, `ppo-accounts`, `ppo-spectate` (Node's fetch), `ppo-main`'s update engine and the game-art search (Electron's net) and `ppo-brawlback`'s WebSocket handshake (Node's http): no crate sends a request through reqwest or hyper any more. Before the switch social, spectate and the update engine sent header names lower-cased in another order (the update feed also an extra `accept` and no zstd); accounts and the handshake already matched. Left: `ppo-brawlback`'s `PageFetch` is still a trait of its own (structure only), and `ppo-spectate`'s endpoints golden records four headers lower-cased |
+| 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`); the number writers of social, spectate, accounts and replays that only feed the page (the shared one is `ppo_common::js_number`); whether a sqlite REAL column read as a serde float is ever written to a file; `ppo-brawlback`'s manager tests reach their stand-in server over 127.0.0.1 and failed 28 at once under load (they pass alone): a named pipe, as `ppo-social`'s; the golden tests that need the golden files' time zone; key order: every crate's tests now compare JSON with key order (`ppo_common::testing`; no difference in the port turned up outside the Dolphin crates, six tests were wrong themselves), left there: `ppo-social`'s `tests/payload.rs` and `shared_files.rs`, comparisons of values inside structs or tuples, and reading each page-facing `Serialize` struct that no golden covers against the TypeScript (seven read, all the same); tests that fail at times: `ppo-project-punch`'s endpoints golden (steps 61 and 63, one state event fewer: timing in the port, 3 of 7 runs), `ppo-dolphin-install`'s release golden ("a stale zip discarded", once under load); child processes of emissary, brawlback, mods, main, install, brawl_assets, common, platform and the app's shell are started with std's or tokio's `Command`, not `node_spawn` |
