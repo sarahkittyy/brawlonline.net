@@ -97,9 +97,7 @@ impl Fetch for Stand {
         let response = (self.answer)(request.url);
         Box::pin(async move { Ok(response) })
     }
-}
 
-impl PageFetch for Stand {
     fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
         self.requests.lock().unwrap().push(json!({"url": url, "init": {"redirect": "manual"}}));
         let response = (self.answer)(url);
@@ -142,7 +140,7 @@ async fn release_lookups_as_the_original() {
             }),
             requests: Mutex::default(),
         };
-        let got = match latest_release(&windows, &stand, &stand).await {
+        let got = match latest_release(&windows, &stand).await {
             Ok(r) => json!({"ok": r}),
             Err(e) => json!({"error": e.message}),
         };

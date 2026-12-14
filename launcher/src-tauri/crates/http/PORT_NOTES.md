@@ -249,9 +249,9 @@ Switched (package 27, 2026-12-14), each with its tests run:
 | ppo-spectate | 9c4f5120c | `undici::Fetch` (`node_fetch::global()`, or the deps' own): the list's GET, the watch stream with an `AbortController` (stop, idle timer, end), the chat's GET/POST; ppo-social's `fetch_client()` and reqwest gone from both crates | `client.json`, `chat.json` (each request's lines in order and case; both failed on reqwest's lower-cased, reordered names) |
 | app (`host/art.rs`, ppo-dolphin's `search_game_art` host) | 2da0923ba | `AppArtHost::fetch` is `NetSession::call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })` in a session with the launcher's user agent and locale (Electron's default session) | `electron_net.json`'s `net.fetch` cases (default session); no golden of the art host itself |
 
-Every client is switched. ppo-brawlback's `install::PageFetch` remains a trait of its own beside ppo-dolphin-install's
-`Fetch` (the original has one `fetchFn` for both), but its launcher implementation (`NodePageFetch`) is already Node's
-fetch with `redirect: "manual"` through `NodeFetch::request`, so its requests are Node's.
+Every client is switched. ppo-brawlback's former `install::PageFetch` is now ppo-dolphin-install's
+`Fetch::fetch_manual` (the original has one `fetchFn` for both); its `NodeFetch` answers it with Node's fetch and
+`redirect: "manual"` through `NodeFetch::request`, so its requests are Node's.
 ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:// and none).
 
 - `ppo-common`: add `ppo-http = { path = "../http" }` and `impl From<ppo_http::HttpError> for
@@ -376,12 +376,10 @@ times on this PC); no launcher call uses it.
 ## What is left (with the next step)
 
 1. (done) HTTP/2 for `electron_net`: above, proved by `electron_h2.json`.
-2. (done) Every client goes through this crate. Left as structure only (no byte on the wire differs):
-   ppo-brawlback's `install::PageFetch`, kept because `ppo_dolphin_install::fetch::Fetch` has no redirect mode;
-   next: an added default method `fetch_manual(request)` on that trait (overridden by its `NodeFetch` with
-   `Redirect::Manual`, by `WithLocalFiles` and brawlback's `LocalFiles` by delegation), then `latest_release`
-   takes the one `Fetch` and `BrawlbackOptions::page_fetch` goes (tests: brawlback.rs, install_golden.rs,
-   manager_golden.rs, updates.rs implement `PageFetch` on their stand-ins). A golden of the art host's own
+2. (done) Every client goes through this crate. (done) ppo-brawlback's `install::PageFetch` is
+   folded into a default method `fetch_manual(url)` on `ppo_dolphin_install::fetch::Fetch` (overridden by its
+   `NodeFetch` with `Redirect::Manual`, by `WithLocalFiles` and brawlback's `LocalFiles` by delegation);
+   `latest_release` takes the one `Fetch` and `BrawlbackOptions::page_fetch` is gone. A golden of the art host's own
    request (the app's `AppArtHost` beside real Electron's `net.fetch`) would also be new.
 3. (done) `ppo-main`'s update engine through `NetSession`.
 4. Within this crate, if wanted: HTTP/2 cases for a server's SETTINGS other than

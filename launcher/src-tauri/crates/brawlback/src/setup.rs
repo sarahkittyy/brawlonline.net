@@ -137,6 +137,10 @@ impl Fetch for LocalFiles {
     fn fetch<'a>(&'a self, request: Request<'a>) -> ppo_dolphin_install::BoxFuture<'a, InstallResult<Response>> {
         Box::pin(async move { WithLocalFiles(&self.0).fetch(request).await })
     }
+
+    fn fetch_manual<'a>(&'a self, url: &'a str) -> ppo_dolphin_install::BoxFuture<'a, InstallResult<Response>> {
+        Box::pin(async move { WithLocalFiles(&self.0).fetch_manual(url).await })
+    }
 }
 
 struct HandleInner {

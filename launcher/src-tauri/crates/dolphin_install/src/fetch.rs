@@ -75,6 +75,14 @@ impl Response {
 /// `typeof fetch`.
 pub trait Fetch: Send + Sync {
     fn fetch<'a>(&'a self, request: Request<'a>) -> BoxFuture<'a, InstallResult<Response>>;
+
+    /// `fetch(url, { redirect: "manual" })` (brawlback/install.ts's look at GitHub's release page):
+    /// a 3xx is the answer itself, with its `location`, not where it sends to. By default the
+    /// request as `fetch` makes it, as a stand-in `fetchFn` that reads no `redirect` answers it;
+    /// [`NodeFetch`] sends it with Node's `redirect: "manual"`.
+    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
+        self.fetch(Request { url, headers: &[], signal: None })
+    }
 }
 
 /// What an aborted signal throws (`signal.throwIfAborted()`, a fetch that was aborted):
@@ -137,6 +145,16 @@ impl Fetch for NodeFetch {
                 headers: response.headers,
                 body,
             })
+        })
+    }
+
+    /// Node's fetch with `redirect: "manual"` (`ppo_common::node_fetch`, ppo-http's undici: the 3xx
+    /// handed on with its `location`, the request and its errors as Node's).
+    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
+        Box::pin(async move {
+            use ppo_common::node_fetch::{Redirect, RequestInit};
+            let answer = ppo_common::node_fetch::NodeFetch.request(url, RequestInit { redirect: Redirect::Manual, ..RequestInit::default() }).await?;
+            Ok(Response { status: answer.status, status_text: answer.status_text, url: answer.url, headers: answer.headers, body: answer.body })
         })
     }
 }
@@ -236,5 +254,15 @@ impl Fetch for WithLocalFiles<'_> {
                 Some(Box::new(body)),
             ))
         })
+    }
+
+    /// `inner(input, init)` with `init` `{ redirect: "manual" }`; a `file:` address is answered as
+    /// above (local_fetch.ts reads no `redirect`).
+    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
+        if url.starts_with("file:") {
+            self.fetch(Request { url, headers: &[], signal: None })
+        } else {
+            self.0.fetch_manual(url)
+        }
     }
 }

@@ -36,9 +36,7 @@ impl<F: Fn(&str, &[(&'static str, String)]) -> Response + Send + Sync> Fetch for
     fn fetch<'a>(&'a self, request: Request<'a>) -> BoxFuture<'a, InstallResult<Response>> {
         Box::pin(async move { Ok((self.0)(request.url, request.headers)) })
     }
-}
 
-impl<F: Fn(&str, &[(&'static str, String)]) -> Response + Send + Sync> PageFetch for FnFetch<F> {
     fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
         Box::pin(async move { Ok((self.0)(url, &[("redirect", "manual".to_string())])) })
     }
@@ -129,13 +127,13 @@ async fn is_v1_0_1s_download_for_this_computer_as_git_hubs_api_lists_it() {
     let body = format!(r#"{{"tag_name":"v1.0.1","assets":[{},{{"name":"SHA256SUMS","size":326}}]}}"#, assets.join(","));
     let fetch = FnFetch(move |_: &str, _: &[(&'static str, String)]| response(200, Some(&body), &[]));
     assert_eq!(
-        latest_release(&linux, &fetch, &fetch).await.unwrap(),
+        latest_release(&linux, &fetch).await.unwrap(),
         BrawlbackRelease { version: "v1.0.1".into(), url: format!("{DOWNLOAD}/v1.0.1/Brawlback-1.0.1-linux-x86_64-portable.zip"), size: 101.0 }
     );
 }
 
 /// GitHub with its API refusing: the release page says the tag, `sums` is the release's SHA256SUMS.
-fn rate_limited(tag: &'static str, sums: Option<String>) -> impl Fetch + PageFetch {
+fn rate_limited(tag: &'static str, sums: Option<String>) -> impl Fetch {
     FnFetch(move |url: &str, headers: &[(&'static str, String)]| {
         if url.starts_with("https://api.github.com/") {
             return response(403, Some("rate limited"), &[]);
@@ -162,7 +160,7 @@ async fn is_found_on_its_release_page_and_in_its_sha256sums_when_git_hubs_api_ha
     .join("\n");
     let fetch = rate_limited("v1.0.2", Some(sums));
     assert_eq!(
-        latest_release(&windows, &fetch, &fetch).await.unwrap(),
+        latest_release(&windows, &fetch).await.unwrap(),
         BrawlbackRelease { version: "v1.0.2".into(), url: format!("{DOWNLOAD}/v1.0.2/Brawlback-1.0.2-windows-x86_64-portable.zip"), size: 0.0 }
     );
 }
@@ -171,7 +169,7 @@ async fn is_found_on_its_release_page_and_in_its_sha256sums_when_git_hubs_api_ha
 async fn has_its_downloads_name_guessed_when_the_release_has_no_sha256sums() {
     let windows = platform_package("win32", "x64").unwrap();
     let fetch = rate_limited("v1.0.1", None);
-    assert_eq!(latest_release(&windows, &fetch, &fetch).await.unwrap().url, format!("{DOWNLOAD}/v1.0.1/Brawlback-1.0.1-windows-x86_64-portable.zip"));
+    assert_eq!(latest_release(&windows, &fetch).await.unwrap().url, format!("{DOWNLOAD}/v1.0.1/Brawlback-1.0.1-windows-x86_64-portable.zip"));
     let fetch = rate_limited("v1.0.0", None);
-    assert_eq!(latest_release(&windows, &fetch, &fetch).await.unwrap().url, format!("{DOWNLOAD}/v1.0.0/Brawlback-Windows.zip"));
+    assert_eq!(latest_release(&windows, &fetch).await.unwrap().url, format!("{DOWNLOAD}/v1.0.0/Brawlback-Windows.zip"));
 }

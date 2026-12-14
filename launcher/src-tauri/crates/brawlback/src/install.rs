@@ -19,7 +19,7 @@ use ppo_common::js;
 use ppo_common::node_error::NodeError;
 use ppo_common::node_path::{basename, dirname, is_absolute, join, resolve};
 use ppo_dolphin_install::error::{ErrorKind, InstallError, InstallResult};
-use ppo_dolphin_install::fetch::{AbortSignal, Fetch, Request, Response};
+use ppo_dolphin_install::fetch::{AbortSignal, Fetch, Request};
 use ppo_dolphin_install::remote_zip::{
     download_bytes, extract_large_entry, extract_remote_entries, open_remote_zip, ExtractItem, ExtractLargeEntry, ExtractRemoteEntries, LargePhase, OpenRemoteZip, RemoteZip,
 };
@@ -655,26 +655,6 @@ impl BrawlbackFiles {
     }
 }
 
-/// `fetch(url, { redirect: "manual" })` of GitHub's release page: the answer itself, not where it
-/// sends to. (ppo-dolphin-install's `Fetch` always follows.)
-pub trait PageFetch: Send + Sync {
-    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>>;
-}
-
-/// The page fetch of the launcher: Node's fetch with `redirect: "manual"` (`ppo_common::node_fetch`, ppo-http's
-/// undici: the 3xx handed on with its `location`, the request and its errors as Node's).
-pub struct NodePageFetch;
-
-impl PageFetch for NodePageFetch {
-    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
-        Box::pin(async move {
-            use ppo_common::node_fetch::{NodeFetch, Redirect, RequestInit};
-            let answer = NodeFetch.request(url, RequestInit { redirect: Redirect::Manual, ..RequestInit::default() }).await?;
-            Ok(Response { status: answer.status, status_text: answer.status_text, url: answer.url, headers: answer.headers, body: answer.body })
-        })
-    }
-}
-
 /// `TypeError: Cannot read properties of <null|undefined> (reading '<key>')`.
 fn cannot_read(value: &JsValue, key: &str) -> InstallError {
     let what = if matches!(value, JsValue::Null) { "null" } else { "undefined" };
@@ -682,7 +662,7 @@ fn cannot_read(value: &JsValue, key: &str) -> InstallError {
 }
 
 /// GitHub's latest Brawlback release for this platform.
-pub async fn latest_release(pkg: &PlatformPackage, fetch: &dyn Fetch, page_fetch: &dyn PageFetch) -> InstallResult<BrawlbackRelease> {
+pub async fn latest_release(pkg: &PlatformPackage, fetch: &dyn Fetch) -> InstallResult<BrawlbackRelease> {
     let api = format!("https://api.github.com/repos/{BRAWLBACK_REPO}/releases/latest");
     let headers = [("accept", "application/vnd.github+json".to_string())];
     let response = fetch.fetch(Request { url: &api, headers: &headers, signal: None }).await?;
@@ -690,7 +670,7 @@ pub async fn latest_release(pkg: &PlatformPackage, fetch: &dyn Fetch, page_fetch
         let status = response.status;
         drop(response);
         // GitHub's API answers only so many times an hour per address; its release page has no such limit.
-        let page = page_fetch.fetch_manual(&format!("https://github.com/{BRAWLBACK_REPO}/releases/latest")).await?;
+        let page = fetch.fetch_manual(&format!("https://github.com/{BRAWLBACK_REPO}/releases/latest")).await?;
         let location = page.header("location").unwrap_or_default();
         drop(page);
         let tag = location

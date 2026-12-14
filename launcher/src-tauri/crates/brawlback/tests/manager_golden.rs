@@ -5,7 +5,7 @@
 
 use futures::future::FutureExt;
 use ppo_brawlback::brawlback::*;
-use ppo_brawlback::install::{CardImage2, PageFetch};
+use ppo_brawlback::install::CardImage2;
 use ppo_brawlback::peer_ping::PeerPingResult;
 use ppo_brawlback::protocol::{LaunchTicket, MatchFound, BRAWLBACK_PPLUS_LAUNCHER};
 use ppo_brawlback::r#match::{MatchEnd, MatchRun};
@@ -154,14 +154,6 @@ impl Fetch for ScriptFetch {
             }
             local.fetch(request).await
         })
-    }
-}
-
-struct NoPage;
-
-impl PageFetch for NoPage {
-    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
-        Box::pin(async move { Err(InstallError::new(format!("the script asked the network for {url}"))) })
     }
 }
 
@@ -368,7 +360,6 @@ impl H {
         o.arch = Some("x64".into());
         o.server_url = Some(self.fake.server_url.clone());
         o.fetch = Some(Arc::new(ScriptFetch::default()));
-        o.page_fetch = Some(Arc::new(NoPage));
         let (load, save) = (d.clone(), d.clone());
         o.load_session = Arc::new(move || {
             let session = load.lock().unwrap().session.clone();

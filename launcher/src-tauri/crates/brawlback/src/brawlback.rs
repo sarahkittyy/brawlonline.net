@@ -25,7 +25,7 @@ use crate::auth::{sign_in_with_browser, OpenUrl, SignInError, SignInListener, Si
 use crate::controls::{controller_is_held_by_our_game, no_tag, our_pad, our_tag, pad_needs_our_game_to_let_go, ControllerTag, ControllerType, CarryOptions};
 use crate::install::{
     card_needs_bytes, card_ready, cancelled, disc_md5, dolphin_download_bytes, ensure_card, ensure_game_card, install_dolphin, is_cancelled, latest_release, platform_package, release_settings,
-    remove_all, this_platform, validate_ticket, BrawlbackFiles, BrawlbackRelease, CardImage2, EnsureCardOptions, ExecFile, InstallState, InstalledGame, NodeExecFile, NodePageFetch, PageFetch,
+    remove_all, this_platform, validate_ticket, BrawlbackFiles, BrawlbackRelease, CardImage2, EnsureCardOptions, ExecFile, InstallState, InstalledGame, NodeExecFile,
     ReleaseSettings,
 };
 use crate::jsv::{self, get};
@@ -102,9 +102,9 @@ pub type PeerPingFn = Arc<dyn Fn(PeerPingRequest, AbortSignal) -> BoxFuture<'sta
 pub type StartMatchFn = Arc<dyn Fn(RunMatch) -> BoxFuture<'static, Result<MatchRun, InstallError>> + Send + Sync>;
 pub type SignInFn = Arc<dyn Fn(SignInOptions) -> BoxFuture<'static, Result<SignInResult, SignInError>> + Send + Sync>;
 
-/// `BrawlbackOptions`. The original's one `fetch` is three here: `fetch` (downloads, GitHub, Project+'s
-/// card: ppo-dolphin-install's), `http` (Brawlback's server: server_api's) and `page_fetch` (GitHub's
-/// release page without following its redirect: install's).
+/// `BrawlbackOptions`. The original's one `fetch` is two here: `fetch` (downloads, GitHub with its
+/// release page asked without following the redirect, Project+'s card: ppo-dolphin-install's) and
+/// `http` (Brawlback's server: server_api's).
 #[derive(Clone)]
 pub struct BrawlbackOptions {
     /// `<netplay>/brawlback`.
@@ -118,7 +118,6 @@ pub struct BrawlbackOptions {
     pub user_agent: Option<String>,
     pub fetch: Option<Arc<dyn Fetch>>,
     pub http: Option<Arc<dyn HttpFetch>>,
-    pub page_fetch: Option<Arc<dyn PageFetch>>,
     /// How Brawlback's Dolphin is asked for a disc's MD5 and about tickets (`execFile`).
     pub exec: Option<Arc<dyn ExecFile>>,
     /// Opens the sign-in page in the player's browser.
@@ -181,7 +180,6 @@ impl BrawlbackOptions {
             user_agent: None,
             fetch: None,
             http: None,
-            page_fetch: None,
             exec: None,
             open_url: Arc::new(|_| Box::pin(async { Ok(()) })),
             load_session: Arc::new(|| Box::pin(async { Ok(None) })),
@@ -396,7 +394,6 @@ struct Inner {
     files: BrawlbackFiles,
     fetch: Arc<dyn Fetch>,
     http: Arc<dyn HttpFetch>,
-    page_fetch: Arc<dyn PageFetch>,
     exec: Arc<dyn ExecFile>,
     st: Mutex<State>,
 }
@@ -1223,7 +1220,7 @@ async fn run_set_up(inner: &Arc<Inner>, signal: &AbortSignal, check_latest: bool
         inner.with(|c| c.st.latest_failed_at = 0.0);
         let mut release = inner.opts.release.clone();
         if release.is_none() {
-            match latest_release(&pkg, &*fetch, &*inner.page_fetch).await {
+            match latest_release(&pkg, &*fetch).await {
                 Ok(r) => release = Some(r),
                 Err(e) => {
                     let complete = inner.with(|c| {
@@ -1873,7 +1870,6 @@ impl Brawlback {
         let files = BrawlbackFiles::new(opts.root.clone(), pkg.as_ref().map_or("Dolphin".to_string(), |p| p.executable.clone()));
         let fetch: Arc<dyn Fetch> = opts.fetch.clone().unwrap_or_else(|| Arc::new(NodeFetch));
         let http: Arc<dyn HttpFetch> = opts.http.clone().unwrap_or_else(|| Arc::new(NodeHttp::default()));
-        let page_fetch: Arc<dyn PageFetch> = opts.page_fetch.clone().unwrap_or_else(|| Arc::new(NodePageFetch));
         let exec: Arc<dyn ExecFile> = opts.exec.clone().unwrap_or_else(|| Arc::new(NodeExecFile));
         let card_bytes = card_of(&opts, &InstallState::default()).bytes;
         let st = State {
@@ -1922,7 +1918,7 @@ impl Brawlback {
             disposed: false,
             timers: 0,
         };
-        Brawlback(Arc::new(Inner { opts, pkg, files, fetch, http, page_fetch, exec, st: Mutex::new(st) }))
+        Brawlback(Arc::new(Inner { opts, pkg, files, fetch, http, exec, st: Mutex::new(st) }))
     }
 
     /// `files`.
@@ -2089,7 +2085,7 @@ impl Brawlback {
         let looked: Result<(), InstallError> = async {
             let release = match &inner.opts.release {
                 Some(release) => release.clone(),
-                None => latest_release(&pkg, &*inner.fetch, &*inner.page_fetch).await?,
+                None => latest_release(&pkg, &*inner.fetch).await?,
             };
             let same = inner.with(|c| {
                 c.st.install.settings.as_ref().is_some_and(|(_, v)| *v == release.version) || c.st.latest_settings.as_ref().is_some_and(|(_, v)| *v == release.version)

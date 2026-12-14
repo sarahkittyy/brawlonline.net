@@ -7,7 +7,7 @@
 use futures::future::FutureExt;
 use ppo_brawlback::brawlback::*;
 use ppo_brawlback::ini_text::read_ini_value;
-use ppo_brawlback::install::{ensure_game_card, CardImage2, PageFetch, ReleaseSettings};
+use ppo_brawlback::install::{ensure_game_card, CardImage2, ReleaseSettings};
 use ppo_brawlback::peer_ping::{run_peer_ping, PeerPingRequest, PeerPingResult};
 use ppo_brawlback::protocol::{game_hashes, DolphinStatus, LaunchTicket, MatchFound, BRAWLBACK_PPLUS_LAUNCHER};
 use ppo_brawlback::r#match::{MatchEnd, MatchGame, MatchRun};
@@ -207,15 +207,6 @@ impl Fetch for TestFetch {
             assert!(url.starts_with("file:"), "a test asked the network for {url}");
             local.fetch(request).await
         })
-    }
-}
-
-/// GitHub's release page: never asked in these tests.
-struct NoPage;
-
-impl PageFetch for NoPage {
-    fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
-        Box::pin(async move { Err(InstallError::new(format!("a test asked the network for {url}"))) })
     }
 }
 
@@ -469,7 +460,6 @@ impl T {
         o.arch = Some("x64".into());
         o.server_url = Some(self.fake.server_url.clone());
         o.fetch = Some(Arc::new(TestFetch::default()));
-        o.page_fetch = Some(Arc::new(NoPage));
         o.open_url = Arc::new(|_| Box::pin(async { Ok(()) }));
         let (load, save) = (d.clone(), d.clone());
         o.load_session = Arc::new(move || {
@@ -544,7 +534,6 @@ impl T {
         o.server_url = Some(self.fake.server_url.clone());
         // As in player(): the latest release is the installed one, from a file, so nothing asks GitHub.
         o.fetch = Some(Arc::new(TestFetch::default()));
-        o.page_fetch = Some(Arc::new(NoPage));
         o.release = Some(release("v1.0.0", &join(&[&dirname(&who.iso), "Brawlback-Windows.zip"])));
         // As in player(): the stand-in Dolphin is a text file.
         o.validate_ticket = Some(Arc::new(|_, _| Box::pin(async { Ok((true, String::new())) })));
