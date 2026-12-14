@@ -103,6 +103,9 @@ pub struct PPlusMarker {
     pub version: String,
     pub sha256: String,
     pub installed_at: String,
+    /// The file's whole value, as `JSON.parse` gives it to the original's callers (other keys
+    /// included, a missing one absent).
+    pub value: Value,
 }
 
 /// `download`: bytes received; `verify`: bytes of the zip hashed; `extract`: bytes written;
@@ -197,7 +200,7 @@ pub async fn read_marker(store_dir: &str) -> Option<PPlusMarker> {
         return None;
     }
     let text = |name: &str| value.get(name).and_then(Value::as_str).unwrap_or_default().to_owned();
-    Some(PPlusMarker { version: text("version"), sha256: text("sha256"), installed_at: text("installedAt") })
+    Some(PPlusMarker { version: text("version"), sha256: text("sha256"), installed_at: text("installedAt"), value })
 }
 
 /// The P+ files that are missing for `release` (empty when nothing has to be downloaded).

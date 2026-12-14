@@ -31,7 +31,7 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `sd_card_in_place.ts` | `src/sd_card_in_place.rs` | 9 / 9 | `sd_cards.json`: 28 steps |
 | `brawlback/remote_zip.ts` | `src/remote_zip.rs` | 7 / 7 | `remote_zip.json.gz`: 26 steps (see below) |
 | (the `fetch` the files are given; `brawlback/local_fetch.ts`) | `src/fetch.rs` | with remote_zip's | with remote_zip's |
-| `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server on 127.0.0.1, `tests/ported/http.rs`) | none yet |
+| `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server on 127.0.0.1, `tests/ported/http.rs`) | `pplus_release.json.gz`: 18 installs and 26 calls |
 | (node-stream-zip, as `pplus_release.ts` uses it) | `src/stream_zip.rs` | with pplus_release's | none yet |
 | `pplus_boot_files.ts` | `src/pplus_boot_files.rs` | 4 / 4 (local server, as pplus_release's) | none yet |
 | `pplus_versions.ts` | `src/pplus_versions.rs` | 9 / 9 (with `replayPPlusRelease` of `common/pplus_releases.ts`, tested here as in the original) | none yet |
@@ -110,9 +110,19 @@ Then `otherProjectPlusBuild` for 10 cards by 3 releases against made-up fingerpr
 the real ones, `PPLUS_BUILDS`, `readInfoVersion` over 9 texts and `compareVersions` over 196 pairs.
 Compared: answers, errors, log lines, progress calls, the cards left by SHA-256.
 
+`pplus_release.json.gz` (from `tests/golden/pplus_release.golden.ts`, the clock fixed, the
+release zips made by the script and kept in the file): `installProjectPlusFiles` against a raw
+server on 127.0.0.1 (fresh, present, resumed from a part, a part too long, broken off and tried
+again, 404, corrupt, short, a verified zip reused, a stale one discarded, a blank and another card in
+the way, no card or no save template in the zip, a bad save entry, no room, one DOL missing, another
+release's marker), each compared by its requests (request line, `Range`, headers), progress calls
+of every phase, log lines, error and every file left; then `missingProjectPlusFiles`,
+`notProjectPlusCard`, `setAsideProjectPlusCard`, `asideProjectPlusCards`, the removed note,
+`readMarker`, `ensureNetplaySave`, `verifyReleaseZip` and the path functions.
+
 ## What is left
 
-Golden files for `pplus_release` and `pplus_versions`; their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
+A golden file for `pplus_versions`; its ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
 
 ## How other crates use this
 
@@ -212,8 +222,9 @@ Golden files for `pplus_release` and `pplus_versions`; their ported tests pass. 
 - `ppo-common`, `node_fetch::NodeFetch`: Node's fetch sends `host` as the first header
   (`host, connection, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding`);
   NodeFetch (reqwest) sends the same names and values with `accept-encoding` first and `host`
-  last. A server that logs the order could tell; `small_files.json` shows it (its test compares
-  the headers as sets until then).
+  last. A server that logs the order could tell; `small_files.json` shows it (its test and
+  `pplus_release.json.gz`'s compare the headers as sets, names in lower case, until then; Node
+  also writes the `Range` header's name capitalised and sends `accept-encoding: identity` with it).
 - `ppo-common`, `download::FetchResponse`: the address the answer came from (`response.url` in
   `openRemoteZip`: `const resolved = firstResponse.url || url`, "A release download redirects to a
   signed address: the next requests go straight there"). `fetch::NodeFetch` here is

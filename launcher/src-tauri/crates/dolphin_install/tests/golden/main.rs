@@ -11,6 +11,7 @@ mod brawl_save;
 mod install_trees;
 mod paths;
 mod pplus_cards;
+mod pplus_release;
 mod remote_zip;
 mod sd_cards;
 mod small_files;
