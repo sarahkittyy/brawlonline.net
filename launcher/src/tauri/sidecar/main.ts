@@ -44,6 +44,8 @@ if (!pipePath || !userDataDir) {
 if (!app.isPackaged) {
   app.setName(`${PRODUCT_NAME}-dev`);
 }
+// The launcher's own app folder (release/app, with dist/migrations in it), not this bundle's.
+app.setAppPath(path.resolve(__dirname, "..", ".."));
 mkdirSync(userDataDir!, { recursive: true });
 app.setPath("userData", userDataDir!);
 app.setPath("sessionData", path.join(userDataDir!, "sidecar-session"));

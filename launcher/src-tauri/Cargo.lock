@@ -988,6 +988,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "deflate64"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac6b926516df9c60bfa16e107b21086399f8285a44ca9711344b9e553c5146e2"
+
+[[package]]
 name = "der"
 version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3328,6 +3334,8 @@ name = "ppo-dolphin-install"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "crc32fast",
+ "deflate64",
  "flate2",
  "futures",
  "libc",

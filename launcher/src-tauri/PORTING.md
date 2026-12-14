@@ -70,6 +70,12 @@ NODE_ENV=production PPO_USER_DATA_DIR='E:\brawl-online-testing\tauri-launcher\<y
   node_modules/electron/dist/electron.exe release/app
 ```
 
+(A bridge change needs the app restarted, not the page reloaded: the bridge is read once when the
+window is made. Tools that connect to the debugging ports need
+`NODE_OPTIONS=--no-network-family-autoselection` on this PC. Electron's `NODE_ENV`, `DEBUG_PROD`
+and `START_MINIMIZED` are build-time constants of a production build: the Tauri app reads them at
+build time too, `app/src/env.rs`.)
+
 Pick your own ports and profile folders (`PARITY_TAURI_PORT`, `PARITY_ELECTRON_PORT`) so two people
 testing at once do not meet. Stop what you started, by the PID you started, when you are done.
 Servers: use the local staging servers (`tools/staging/staging.py`, see its `--help`) for anything
@@ -279,22 +285,35 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
 
 ## Open questions
 
+For the owner to decide. The window's are detailed, with choices and costs, in `app/PORT_NOTES.md`.
+
 - **The page's engine.** Tauri uses the system's web view: WebView2 on Windows (Chromium, but the
   installed version, 158 on this PC, not Electron 34's Chromium 132), WKWebView on macOS, WebKitGTK
-  on Linux. The landing page lays out the same on Windows; text antialiasing differs in about 0.7 %
-  of pixels. macOS and Linux are untested. Tauri 3 (alpha) has a Chromium (CEF) runtime, which would
-  make the engine the same everywhere.
-- **`game-asset://` on Windows.** WebView2 serves custom schemes as `http://<scheme>.<host>/`, and
-  the page builds asset URLs from the constant `game-asset://cache/` (game_assets/types.ts).
-- **User agent** of the page's own requests: Electron's names the launcher and Electron.
-- **The window's size**: Electron's 1280x750 is the outer size (1264x711 of page on Windows 11).
+  on Linux. On Windows every page lays out the same; with two Chromium features turned off
+  (`UseGammaContrastRegistrySettings`, `SkiaGraphite`) 0.2 to 6 % of a page's pixels still differ,
+  by at most 6/255 in a channel (text edges, translucent fills one step apart): rounding between
+  the two Chromium versions. The choices: accept it, ship a fixed WebView2 runtime of a chosen
+  version, or use Tauri 3's Chromium (CEF) runtime (alpha), which would also make macOS and Linux
+  the same engine. macOS and Linux are untested and their web view settings unwritten.
+- **User agent**: now frozen to the Electron launcher's strings (the servers see the same); or
+  name the real engine.
+- **The Windows menu bar** is the system's (20 px high, system-look menus) where Electron draws
+  its own (26 px); a menu key fires even if the page prevents it.
+- **Small things the page could see**: permission queries say "prompt" before being asked
+  (Electron: "granted"; requests are granted in both); `window` has Tauri's and WebView2's extra
+  names; `outerWidth/outerHeight` are the page's size; a fetch of `game-asset://` has
+  `Response.type` "cors" (Electron: "basic"); downloads would show Edge's bubble (the page never
+  downloads).
+- **The window shows** when the page has loaded, not at its first paint.
+- **Web page windows** leave a `webview-external/<host>` folder each; quitting waits at most 60 s
+  for the sidecar.
 - **Updating** from the Electron launcher to this one, and this one's own updates (the feed and
   signature check stay; the installer differs).
 - **The legacy profile folder move never happens** in the Electron launcher (asking Electron for
   the userData path creates the folder, so main/legacy_user_data.ts always finds the new one
   there). Ported as it is.
-- **The profile's web storage** (localStorage of app://launcher in Electron's profile) has to be
-  carried over at the first start, as main/app_scheme.ts carried file:// over.
+- **The profile's web storage** (localStorage of app://launcher in Electron's profile, 15 keys)
+  has to be carried over at the first start, as main/app_scheme.ts carried file:// over.
 
 ## Work packages
 
@@ -309,7 +328,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 3 | database | `database/` | `ppo-database` | ported (Windows) |
 | 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | ported (Windows) |
 | 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | ported (Windows; macOS/Linux system code never built) |
-| 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
+| 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | done (Windows; macOS/Linux never built) |
 | 7 | social | `social/`, `social/discord/` | `ppo-social` | ported (Windows) |
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | ported (Windows) |
 | 9 | settings | `settings/` | `ppo-settings` | ported (Windows) |
@@ -324,7 +343,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 18 | brawlback | `dolphin/brawlback/` | `ppo-brawlback` | todo (after 14) |
 | 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater, `main/setup.ts` | `ppo-main` | doing |
-| 21 | life of the app | single instance, links, opened files, quitting | `app` | todo (after 6) |
+| 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | doing |
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | - | todo |
