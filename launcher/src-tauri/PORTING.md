@@ -116,7 +116,10 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    lock; `sqlite::capture_statements` is per thread. A script that loads `utils/ipc` sets
    `process.type = "browser"` first. Files made in the same millisecond have no order by file
    time on Windows: wait between them and mask the times. libuv says a folder's size is 0 on
-   Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped. Connections to 127.0.0.1 are at times
+   held up for seconds on this PC (for every program): a test's fake server is better behind a
+   named pipe on Windows, as `crates/social/tests/common/mod.rs` does, and a test's waits give up
+   after a minute, not seconds.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
