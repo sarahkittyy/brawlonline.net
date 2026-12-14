@@ -263,7 +263,7 @@ pub fn setup_with_pool(
     // The handlers take their payload as the original's did, whatever its shape (payload.rs): a
     // structured clone of what the page sent, read as JavaScript reads it; after a handler,
     // utils/ipc.ts's hash of the payload fails for a BigInt in it (`payload::hashed`).
-    registry.handle(GET_ALL_HIGHLIGHTS, move |raw: Value| {
+    registry.handle_wire(GET_ALL_HIGHLIGHTS, move |raw: Value| {
         let all_highlights = all_highlights.clone();
         async move {
             let payload = payload::of(&raw);
@@ -272,7 +272,7 @@ pub fn setup_with_pool(
     });
 
     let service = highlight_service.clone();
-    registry.handle(GET_REPLAY_HIGHLIGHTS, move |raw: Value| {
+    registry.handle_wire(GET_REPLAY_HIGHLIGHTS, move |raw: Value| {
         let (service, settings) = (service.clone(), settings_of_highlights.clone());
         async move {
             let payload = payload::of(&raw);
@@ -294,7 +294,7 @@ pub fn setup_with_pool(
     });
 
     let tree = tree_service.clone();
-    registry.handle(INITIALIZE_FOLDER_TREE, move |raw: Value| {
+    registry.handle_wire(INITIALIZE_FOLDER_TREE, move |raw: Value| {
         let tree = tree.clone();
         async move {
             let payload = payload::of(&raw);
@@ -315,7 +315,7 @@ pub fn setup_with_pool(
         }
     });
 
-    registry.handle(SELECT_TREE_FOLDER, move |raw: Value| {
+    registry.handle_wire(SELECT_TREE_FOLDER, move |raw: Value| {
         let tree = tree_service.clone();
         async move {
             let payload = payload::of(&raw);
@@ -332,7 +332,7 @@ pub fn setup_with_pool(
     });
 
     let (provider, service) = (replay_provider.clone(), highlight_service);
-    registry.handle(CALCULATE_GAME_STATS, move |raw: Value| {
+    registry.handle_wire(CALCULATE_GAME_STATS, move |raw: Value| {
         let (provider, service) = (provider.clone(), service.clone());
         async move {
             let payload = payload::of(&raw);
@@ -360,7 +360,7 @@ pub fn setup_with_pool(
     });
 
     let provider = replay_provider.clone();
-    registry.handle(CALCULATE_STADIUM_STATS, move |raw: Value| {
+    registry.handle_wire(CALCULATE_STADIUM_STATS, move |raw: Value| {
         let provider = provider.clone();
         async move {
             let payload = payload::of(&raw);
@@ -377,7 +377,7 @@ pub fn setup_with_pool(
     });
 
     let provider = replay_provider.clone();
-    registry.handle(SEARCH_GAMES, move |raw: Value| {
+    registry.handle_wire(SEARCH_GAMES, move |raw: Value| {
         let (provider, events) = (provider.clone(), events.clone());
         async move {
             let options = payload::of(&raw);
@@ -404,7 +404,7 @@ pub fn setup_with_pool(
     });
 
     let provider = replay_provider.clone();
-    registry.handle(SEARCH_PLAYERS, move |raw: Value| {
+    registry.handle_wire(SEARCH_PLAYERS, move |raw: Value| {
         let provider = provider.clone();
         async move {
             let payload = payload::of(&raw);
@@ -426,7 +426,7 @@ pub fn setup_with_pool(
     });
 
     let provider = replay_provider.clone();
-    registry.handle(GET_ALL_FILE_PATHS, move |raw: Value| {
+    registry.handle_wire(GET_ALL_FILE_PATHS, move |raw: Value| {
         let provider = provider.clone();
         async move {
             let options = payload::of(&raw);
@@ -443,7 +443,7 @@ pub fn setup_with_pool(
     });
 
     let provider = replay_provider.clone();
-    registry.handle(REPLAY_VERSION_COUNTS, move |raw: Value| {
+    registry.handle_wire(REPLAY_VERSION_COUNTS, move |raw: Value| {
         let provider = provider.clone();
         async move {
             let payload = payload::of(&raw);
@@ -453,7 +453,7 @@ pub fn setup_with_pool(
     });
 
     let provider = replay_provider.clone();
-    registry.handle(DELETE_REPLAYS, move |raw: Value| {
+    registry.handle_wire(DELETE_REPLAYS, move |raw: Value| {
         let provider = provider.clone();
         async move {
             let payload = payload::of(&raw);
@@ -477,7 +477,7 @@ pub fn setup_with_pool(
         }
     });
 
-    registry.handle(FIND_REPLAYS_FOR_MATCHES, move |raw: Value| {
+    registry.handle_wire(FIND_REPLAYS_FOR_MATCHES, move |raw: Value| {
         let provider = replay_provider.clone();
         async move {
             let payload = payload::of(&raw);

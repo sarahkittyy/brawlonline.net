@@ -2,10 +2,9 @@
 //! same payloads on the same folder (tests/golden/payload.golden.ts): the answer as the bridge
 //! sends it or the rejection's text, the events, the log's lines, and the files given to the bin.
 //!
-//! Three things the golden file has that the port cannot give, each compared as named here:
-//! - a null payload, and an `undefined` in a list, arrive as the bridge sends them, which is the
-//!   same as no payload and a null (ppo_ipc's `plain`): those steps are compared with the step of
-//!   the value they arrive as;
+//! Two things the golden file has that the port cannot give, each compared as named here (a null
+//! payload and an `undefined` in a list are compared with the original's own steps: the handlers
+//! take the bridge's value, where undefined and null are two things):
 //! - texts that name a variable are the launcher's bundle's (`e.map is not a function`), where the
 //!   golden script ran the TypeScript (`rootFolders.map is not a function`);
 //! - a Date's text names its zone by the IANA name (V8: ICU's long name).
@@ -252,9 +251,6 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
     captured.take();
 
     let steps = file["steps"].as_array().unwrap();
-    let of = |channel: &str, name: &str| -> &Value {
-        steps.iter().find(|s| s["channel"] == channel && s["name"] == name).unwrap_or_else(|| panic!("no step {channel} {name}"))
-    };
     let mut diffs = Diffs::default();
     for (i, step) in steps.iter().enumerate() {
         let channel = step["channel"].as_str().unwrap();
@@ -282,14 +278,7 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
         got["log"] = json!(log);
         let got = folder.told(&got);
 
-        // What the step's payload arrives as.
-        let theirs = if name == "payload null" {
-            of(channel, "payload no payload")
-        } else if name.contains("[undefined]") {
-            of(channel, &name.replace("[undefined]", "[null]"))
-        } else {
-            step
-        };
+        let theirs = step;
         let mut expected = json!({});
         for key in ["result", "error", "events", "log"] {
             if let Some(v) = theirs.get(key) {
@@ -297,25 +286,6 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
             }
         }
         let mut text = serde_json::to_string(&expected).unwrap();
-        // (A step compared with another one's answer: that one's search had its own number.)
-        let substituted = !std::ptr::eq(theirs, step);
-        let numbered = |text: String| {
-            if !substituted {
-                return text;
-            }
-            let mut out = String::new();
-            for (i, part) in text.split("[Request ").enumerate() {
-                if i > 0 {
-                    out.push_str("[Request N");
-                    out.push_str(part.trim_start_matches(|c: char| c.is_ascii_digit()));
-                } else {
-                    out.push_str(part);
-                }
-            }
-            out
-        };
-        text = numbered(text);
-        let got: Value = serde_json::from_str(&numbered(serde_json::to_string(&got).unwrap())).unwrap();
         for (source, bundle) in BUNDLE_NAMES {
             text = text.replace(source, bundle);
         }

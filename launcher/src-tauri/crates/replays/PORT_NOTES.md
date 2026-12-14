@@ -213,10 +213,10 @@ Part 2 (the list):
   anywhere fails utils/ipc.ts's hash after the handler. Texts that name a variable are the
   launcher's bundle's (release/app/dist/main/app.js: `e.map`, `n.endsWith`, `e.reduce`, `e.trim`,
   `e.slice`, `t.slice`), as the Electron launcher has them; run from the TypeScript they name the
-  source's variables. What still differs, each for a payload the page never sends:
-  - a null payload reads as no payload, and an `undefined` in a list as null (ppo_ipc's plain
-    value has one null for both): "of 'undefined' as it is undefined." where the original says
-    "of 'object null' as it is null.", `Received null` for `Received undefined`;
+  source's variables. The handlers take the bridge's value (`Registry::handle_wire`), so a null
+  payload is null and an `undefined` in a list undefined, as in the original (tests/payload.rs
+  compares those steps with the original's own: 13 differed before). What still differs, each
+  for a payload the page never sends:
   - a Date's text (the log line of a search given one as its folder, a continuation given one)
     names its zone by its IANA name; V8 writes ICU's long name ("Central European Standard
     Time");
