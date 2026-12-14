@@ -16,6 +16,7 @@
 
 use crate::chain::{detach, remember_runtime, Chain, Gate, Hold};
 use crate::js::{encode_uri_component, number_value, optional_member, to_number, truthy, JsError};
+use crate::uid::Uid;
 use futures::future::BoxFuture;
 use ppo_core::Scope;
 use ppo_ipc::IpcResult;
@@ -82,9 +83,10 @@ pub struct SpectatorChatDeps {
 }
 
 struct Inner {
-    account: Option<String>,
+    account: Option<Uid>,
     stream: Option<String>,
-    you: String,
+    /// As the file has it (`None`: left out, as JSON.stringify leaves `undefined`).
+    you: Option<Value>,
     over: bool,
     /// A number, unless the list's entry had something else for `spectators`.
     count: Value,
@@ -223,7 +225,7 @@ impl SpectatorChat {
         let inner = Inner {
             account: None,
             stream: None,
-            you: String::new(),
+            you: Some(Value::String(String::new())),
             over: false,
             count: Value::from(0),
             spectators: Vec::new(),
@@ -256,15 +258,16 @@ impl SpectatorChat {
     }
 
     /// Watching `stream` as `account` (a new stream: its own chat). `count`: how many watch (0 when not said).
-    pub fn start(&self, account: &str, stream: &str, count: Value) {
+    pub fn start(&self, account: impl Into<Uid>, stream: &str, count: Value) {
+        let account: Uid = account.into();
         let had = {
             let mut s = self.inner();
-            if s.stream.as_deref() == Some(stream) && s.account.as_deref() == Some(account) {
+            if s.stream.as_deref() == Some(stream) && s.account.as_ref().is_some_and(|a| a.same(&account)) {
                 return;
             }
-            s.account = Some(account.to_owned());
+            s.you = account.json();
+            s.account = Some(account);
             s.stream = Some(stream.to_owned());
-            s.you = account.to_owned();
             s.over = false;
             s.count = count;
             s.spectators = Vec::new();
@@ -318,7 +321,7 @@ impl SpectatorChat {
             match ev.get("type").and_then(Value::as_str) {
                 Some("welcome") => {
                     if let Some(you) = ev.get("you").and_then(Value::as_str) {
-                        s.you = you.to_owned();
+                        s.you = Some(Value::String(you.to_owned()));
                     }
                     let count = optional_member(ev.get("stream"), "spectators");
                     if integer(count).is_some() {
@@ -364,7 +367,9 @@ impl SpectatorChat {
         let mut file = Map::new();
         // (As it is now: a chat stopped while the ignore list was read has no stream.)
         file.insert("stream".into(), s.stream.clone().map(Value::String).unwrap_or(Value::Null));
-        file.insert("you".into(), Value::String(s.you.clone()));
+        if let Some(you) = &s.you {
+            file.insert("you".into(), you.clone());
+        }
         file.insert("over".into(), Value::Bool(s.over));
         file.insert("count".into(), at_least(&s.count, s.spectators.len()));
         file.insert("spectators".into(), Value::Array(s.spectators.iter().map(Name::value).collect()));
@@ -493,7 +498,7 @@ impl SpectatorChat {
             (s.stream.clone(), s.account.clone())
         };
         // Typed for a game no longer watched: dropped.
-        let (Some(stream), Some(account)) = (stream.filter(|s| !s.is_empty()), account.filter(|a| !a.is_empty())) else {
+        let (Some(stream), Some(account)) = (stream.filter(|s| !s.is_empty()), account.filter(Uid::truthy)) else {
             return Ok(());
         };
         if item.get("stream").and_then(Value::as_str) != Some(&stream) {
@@ -539,7 +544,7 @@ impl SpectatorChat {
     }
 
     /// The Spectators window's first page (again), or its next one: written for Dolphin before `done` says so.
-    async fn load_list(&self, account: &str, stream: &str, first: bool) -> Result<(), JsError> {
+    async fn load_list(&self, account: &Uid, stream: &str, first: bool) -> Result<(), JsError> {
         let after = {
             let mut s = self.inner();
             if first {
@@ -589,12 +594,12 @@ impl SpectatorChat {
         Ok(())
     }
 
-    async fn post(&self, account: &str, p: &str, body: Value) -> Answer {
+    async fn post(&self, account: &Uid, p: &str, body: Value) -> Answer {
         self.request(account, "POST", p, Some(body)).await
     }
 
-    async fn request(&self, account: &str, method: &str, p: &str, body: Option<Value>) -> Answer {
-        let Some(token) = (self.deps().get_token)(account.to_owned()).await.filter(|t| !t.is_empty()) else {
+    async fn request(&self, account: &Uid, method: &str, p: &str, body: Option<Value>) -> Answer {
+        let Some(token) = (self.deps().get_token)(account.key()).await.filter(|t| !t.is_empty()) else {
             return Answer::Refused("Log in to watch live games.".into());
         };
         let base = &self.deps().base_url;

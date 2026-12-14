@@ -12,12 +12,15 @@ use crate::js::truthy;
 use crate::spectate_client::{SpectateClient, SpectateClientDeps};
 use crate::spectator_chat::{SpectatorChat, SpectatorChatDeps};
 use crate::types::WatchResult;
+use crate::uid::Uid;
 use futures::future::BoxFuture;
 use ppo_common::constants::app_version;
 use ppo_common::product::PRODUCT_SLUG;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, IpcResult, Registry, Success};
 use ppo_social::js::string_of;
+use ppo_social::payload::payload_hash_error;
+use serde::Serialize;
 use ppo_social::shared_files::{read_hidden, write_hidden, HIDDEN_FILE};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -73,9 +76,33 @@ pub struct SpectateSetup {
     pub settings: Arc<dyn SpectateSettings>,
 }
 
-/// A payload's field as a string: anything else is no string the methods take (`""`).
-fn text<'a>(payload: &'a Value, key: &str) -> &'a str {
-    payload.get(key).and_then(Value::as_str).unwrap_or("")
+/// `async ({ first, ... }) =>`: destructuring a payload the page did not send throws. (`null`
+/// and `undefined` both come here as `null`: see PORT_NOTES.md, "Deviations".)
+fn destructure(payload: &Value, first: &str) -> IpcResult<()> {
+    if payload.is_null() {
+        return Err(IpcError::named("TypeError", format!("Cannot destructure property '{first}' of 'undefined' as it is undefined.")));
+    }
+    Ok(())
+}
+
+/// `ipc_x.main!.handle(handler)` as utils/ipc.ts wraps it: after the handler, the payload is
+/// written as JSON for its hash, which fails for a BigInt in it (the handler has run by then).
+fn handle<O, F, Fut>(registry: &mut Registry, channel: &str, handler: F)
+where
+    O: Serialize + 'static,
+    F: Fn(Value) -> Fut + Send + Sync + 'static,
+    Fut: std::future::Future<Output = IpcResult<O>> + Send + 'static,
+{
+    registry.handle(channel, move |payload: Value| {
+        let answer = handler(payload.clone());
+        async move {
+            let answer = answer.await?;
+            if let Some(err) = payload_hash_error(&payload) {
+                return Err(err);
+            }
+            Ok(answer)
+        }
+    });
 }
 
 /// `modReleaseKey(build)`: `${MOD_RELEASE_PREFIX}${buildId}` of whatever the server sent for the build.
@@ -172,15 +199,19 @@ pub fn setup_with_http(
     let _ = client.on_state(move |state| events.emit(SPECTATE_STATE_CHANGED_EVENT, json!({ "state": state })));
 
     let c = client.clone();
-    registry.handle(SPECTATE_LIST, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "list": c.list(text(&payload, "uid")).await? })) }
-    });
-    let c = client.clone();
-    registry.handle(SPECTATE_WATCH, move |payload: Value| {
+    handle(registry, SPECTATE_LIST, move |payload: Value| {
         let c = c.clone();
         async move {
-            let result = match c.watch_value(text(&payload, "uid"), payload.get("stream")).await {
+            destructure(&payload, "uid")?;
+            Ok(json!({ "list": c.list(Uid::of(&payload, "uid")).await? }))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SPECTATE_WATCH, move |payload: Value| {
+        let c = c.clone();
+        async move {
+            destructure(&payload, "uid")?;
+            let result = match c.watch_value(Uid::of(&payload, "uid"), payload.get("stream")).await {
                 Ok(result) => result,
                 Err(err) => {
                     // log.error(err)
@@ -192,7 +223,7 @@ pub fn setup_with_http(
         }
     });
     let c = client.clone();
-    registry.handle(SPECTATE_STOP, move |_: Value| {
+    handle(registry, SPECTATE_STOP, move |_: Value| {
         let c = c.clone();
         async move {
             c.stop();
@@ -200,22 +231,24 @@ pub fn setup_with_http(
         }
     });
     let c = client.clone();
-    registry.handle(SPECTATE_GET_STATE, move |_: Value| {
+    handle(registry, SPECTATE_GET_STATE, move |_: Value| {
         let c = c.clone();
         async move { Ok(json!({ "state": &*c.get_state() })) }
     });
     let c = client.clone();
-    registry.handle(SPECTATE_SET_AUTO_PLAY, move |payload: Value| {
+    handle(registry, SPECTATE_SET_AUTO_PLAY, move |payload: Value| {
         let c = c.clone();
         async move {
+            destructure(&payload, "on")?;
             c.set_auto_play(payload.get("on").cloned());
             Ok(Success::OK)
         }
     });
     let c = client.clone();
-    registry.handle(SPECTATE_SET_AUTO_PLAY_GAMES, move |payload: Value| {
+    handle(registry, SPECTATE_SET_AUTO_PLAY_GAMES, move |payload: Value| {
         let c = c.clone();
         async move {
+            destructure(&payload, "games")?;
             c.set_auto_play_games(payload.get("games"))?;
             Ok(Success::OK)
         }

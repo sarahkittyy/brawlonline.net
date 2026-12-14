@@ -10,3 +10,4 @@ pub mod setup;
 pub mod spectate_client;
 pub mod spectator_chat;
 pub mod types;
+pub mod uid;

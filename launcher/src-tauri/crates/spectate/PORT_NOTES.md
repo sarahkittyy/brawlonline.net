@@ -11,8 +11,9 @@
 | `types.ts` | `src/types.rs` | - | `pick.json`: 4 of `liveGameOf`; the state and results in `client.json` and `endpoints.json` |
 | `spectator_chat.ts` | `src/spectator_chat.rs` | 8 / 8 (spectator_chat.test.ts) | `chat.json`: one run of 101 steps (start, stop, end, refresh, flush, watch events, Dolphin's outboxes, answers of the server that are refused, empty, no JSON or none at all, a Dolphin that is not open, files that cannot be written, an ignore list that cannot be read or written, Disable Chat, no session): after each step the 59 files written as JSON text, the 10 Spectators lists, the 7 changes of the ignore list, the 44 requests (line, headers, body) and the log lines |
 | `ipc.ts` | `src/ipc.rs` | - | the channel names in `endpoints.json` |
-| `setup.ts` | `src/setup.rs` | - (no test file) | `endpoints.json`: the real `setupSpectateIpc` with Electron and the three managers stood in for, against a plain HTTP server: a setup whose `spectateDir()` throws (nothing registered), the setup (the old Spectate folder cleared, the listener of Disable Chat), then 51 steps through all 6 channels and the event (`getState`, `list` with and without a session, `setAutoPlayGames` with a list, a text, a number and nothing, `setAutoPlay` with true, false and nothing (`undefined` in the state), `watch` refused for each reason, failing in `mkdir` and in `spectateDir()` (logged, answered as a result), a watch from its welcome to the stream's end with the chat (ignore list written in `Online/chat-hidden.json`, a line sent, the Spectators list, Disable Chat changed, Close Dolphin after spectating changed, Dolphin's request to be closed, an ignore request while the netplay folder
-is under a file: the chat's `spectator chat: ENOTDIR: not a directory, mkdir '<dir>\a-file'` line), a mod's game played on `mod:<id>` and a game without a build on `null`, a playback Dolphin that cannot start, `stop`): after each step the answer as the bridge sends it or the rejection's text, the events, every call of the stand-ins (comm, chat file, list, options), the requests (line, Authorization, User-Agent, Accept, Content-Type, body), the files and the log lines |
+| `setup.ts` | `src/setup.rs` | - (no test file) | `endpoints.json`: the real `setupSpectateIpc` with Electron and the three managers stood in for, against a plain HTTP server: a setup whose `spectateDir()` throws (nothing registered), the setup (the old Spectate folder cleared, the listener of Disable Chat), then 72 steps through all 6 channels and the event (`getState`, `list` with and without a session, `setAutoPlayGames` with a list, a text, a number and nothing, `setAutoPlay` with true, false and nothing (`undefined` in the state), `watch` refused for each reason, failing in `mkdir` and in `spectateDir()` (logged, answered as a result), a watch from its welcome to the stream's end with the chat (ignore list written in `Online/chat-hidden.json`, a line sent, the Spectators list, Disable Chat changed, Close Dolphin after spectating changed, Dolphin's request to be closed, an ignore request while the netplay folder
+is under a file: the chat's `spectator chat: ENOTDIR: not a directory, mkdir '<dir>\a-file'` line), `list` and `watch` with a `uid` that is a
+number, `null`, missing, an object, a list, `true`, NaN or a BigInt, and every channel with no payload, a mod's game played on `mod:<id>` and a game without a build on `null`, a playback Dolphin that cannot start, `stop`): after each step the answer as the bridge sends it or the rejection's text, the events, every call of the stand-ins (comm, chat file, list, options), the requests (line, Authorization, User-Agent, Accept, Content-Type, body), the files and the log lines |
 
 `api.ts` is the page's half: not ported (unchanged, it stays the page's).
 
@@ -21,6 +22,13 @@ is under a file: the chat's `spectator chat: ENOTDIR: not a directory, mkdir '<d
 range errors of `writeUInt32LE`, 304 sorts (300 with a comparator that is not consistent, on fewer than 64 items).
 It also has Node's `fs.mkdir(path, { recursive: true })` (its error names the folder it stopped at; checked by the
 "Spectate folder is a file" run of `client.json`).
+
+`src/uid.rs` is not a file of the TypeScript either: the `uid` of `spectate_list` and `spectate_watch` kept as the value
+the page sent, as the TypeScript passes it on unchecked: `sessionToken(String(uid))` (the session store's
+`sessions[uid]`), `===` with the players' uids, `!account` and `you` in the chat file (left out when `undefined`).
+setup.rs also does what utils/ipc.ts's wrapper and the handlers' destructuring do: a payload with a BigInt rejects
+after the handler ran ("TypeError: Do not know how to serialize a BigInt"), and no payload rejects with the
+destructuring's TypeError.
 
 `src/chain.rs` is not a file of the TypeScript either: a chain of promises (`queue = queue.then(job)`), which both the
 watch's writes and the chat file's writes are.
@@ -52,7 +60,8 @@ the settings manager are in Rust (below).
 
 `setup` takes what setup.ts took as calls (src/setup.rs):
 
-- `SpectateSetup::session_token`: `accountsManager.sessionToken(uid)` (ppo-accounts).
+- `SpectateSetup::session_token`: `accountsManager.sessionToken(uid)` (ppo-accounts), called with `String(uid)`: all
+  the store does with the uid is `sessions[uid]` and `${uid}` in its warning.
 - `SpectateSetup::accounts_api`: `accountsApi` as main.ts passes it.
 - `SpectateDolphin` (ppo-dolphin, the Dolphin manager): `spectateDir()`, `netplayOnlineDir()`,
   `writePlaybackChat(id, chat)`, `writePlaybackSpectators(id, list)`, `launchPlaybackDolphin(id, replayComm, { pplusRelease })`
@@ -74,5 +83,10 @@ the settings manager are in Rust (below).
 
 - `spectate_watch`'s `log.error(err)` logs `String(err)` (`Error: <message>`), as the golden capture writes it;
   electron-log's file has the stack after it (the platform's deviation: a Rust error has no stack).
-- A payload's `uid` that is not a string reaches `sessionToken` as `""` (the original passes the value itself; a
-  session store has no token under either).
+- A payload the page did not send and one of `null` both reach a handler as `null` (ppo_ipc's `plain`): the handlers
+  that destructure it throw as for `undefined` ("Cannot destructure property 'uid' of 'undefined' as it is
+  undefined."), where for `null` the original says "of 'null' as it is null".
+- A Date sent as the `uid`: `sessionToken` gets "" where the original gets the Date's text in local time (no account
+  has either for a key); a BigInt `uid` is written in the chat file as the bridge's tagged value (the original's
+  `JSON.stringify` of the file throws in the Dolphin manager). Both reject at the end in any case (utils/ipc.ts's
+  payload hash, for the BigInt) or need a page that sends them.

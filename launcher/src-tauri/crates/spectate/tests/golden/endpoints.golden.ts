@@ -21,7 +21,7 @@ import net from "net";
 import os from "os";
 import path from "path";
 
-import { encode as encodeForBridge } from "../../../../../src/tauri/codec";
+import { decode as decodeFromBridge, encode as encodeForBridge } from "../../../../../src/tauri/codec";
 
 // (utils/ipc.ts makes the main process's half of an endpoint.)
 Object.defineProperty(process, "type", { value: "browser" });
@@ -137,22 +137,28 @@ type World = {
   /** netplayOnlineDir() is a folder under a file: the ignore list cannot be written (its mkdir fails). */
   onlineUnderFile: boolean;
 };
-type Step = (
-  | { op: "invoke"; channel: string; payload: Record<string, Json> }
-  /** The invoke goes on while the next steps run; `finish` has its answer. */
-  | { op: "begin"; channel: string; payload: Record<string, Json> }
-  | { op: "finish" }
-  | { op: "push"; text: string }
-  | { op: "set"; world: Partial<World> }
-  /** The settings manager says Disable Chat changed. */
-  | { op: "setting"; key: string }
-  | { op: "files" }
-) & {
-  /** The stand-ins' calls of two chains that both wait for the disk: each chain's calls are in their order. */
-  race?: string;
-};
+type Step =
+  /** `payload` as the bridge sends it (decoded for the handler); null: the page sent nothing. */
+  (
+    | { op: "invoke"; channel: string; payload: Record<string, Json> | null }
+    /** The invoke goes on while the next steps run; `finish` has its answer. */
+    | { op: "begin"; channel: string; payload: Record<string, Json> }
+    | { op: "finish" }
+    | { op: "push"; text: string }
+    | { op: "set"; world: Partial<World> }
+    /** The settings manager says Disable Chat changed. */
+    | { op: "setting"; key: string }
+    | { op: "files" }
+  ) & {
+    /** The stand-ins' calls of two chains that both wait for the disk: each chain's calls are in their order. */
+    race?: string;
+  };
 
-const invoke = (channel: string, payload: Record<string, Json> = {}): Step => ({ op: "invoke", channel, payload });
+const invoke = (channel: string, payload: Record<string, Json> | null = {}): Step => ({
+  op: "invoke",
+  channel,
+  payload,
+});
 const set = (world: Partial<World>): Step => ({ op: "set", world });
 const push = (...evs: Json[]): Step => ({ op: "push", text: sse(...evs) });
 
@@ -254,6 +260,31 @@ const STEPS: Step[] = [
   set({ playFail: null }),
   invoke("spectate_stop"),
   invoke("spectate_getState"),
+  // A uid that is not text goes on as it is: to the session store (which looks it up by String(uid)), and to the chat
+  // file as `you`.
+  invoke("spectate_list", { uid: 5 }),
+  invoke("spectate_list", { uid: null }),
+  invoke("spectate_list", {}),
+  invoke("spectate_list", { uid: { a: 1 } }),
+  invoke("spectate_list", { uid: [ME, 2, null] }),
+  invoke("spectate_list", { uid: true }),
+  invoke("spectate_list", { uid: { $ppo: "number", v: "NaN" } }),
+  // (utils/ipc.ts writes the payload as JSON after the handler: a BigInt in it rejects then.)
+  invoke("spectate_list", { uid: { $ppo: "bigint", v: "12" } }),
+  invoke("spectate_setAutoPlay", { on: false, extra: { $ppo: "bigint", v: "1" } }),
+  { op: "begin", channel: "spectate_watch", payload: { uid: 7, stream: "cccccccccccc" } },
+  invoke("spectate_stop"),
+  { op: "finish" },
+  { op: "begin", channel: "spectate_watch", payload: { stream: "cccccccccccc" } },
+  invoke("spectate_stop"),
+  { op: "finish" },
+  // No payload at all: the handlers that destructure one throw.
+  invoke("spectate_list", null),
+  invoke("spectate_watch", null),
+  invoke("spectate_setAutoPlay", null),
+  invoke("spectate_setAutoPlayGames", null),
+  invoke("spectate_stop", null),
+  invoke("spectate_getState", null),
 ];
 
 async function main() {
@@ -354,7 +385,8 @@ async function main() {
   fs.writeFileSync(path.join(dir, "a-file"), "");
   const accountsManager = {
     sessionToken: async (uid: string) => {
-      calls.push(["sessionToken", uid]);
+      // (The store reads `sessions[uid]`: by String(uid).)
+      calls.push(["sessionToken", String(uid)]);
       return world.token ?? undefined;
     },
   };
@@ -511,9 +543,11 @@ async function main() {
   for (const step of STEPS) {
     let output: unknown = null;
     if (step.op === "invoke") {
-      output = await answer(handlers.get(step.channel)!({}, step.payload));
+      output = await answer(
+        handlers.get(step.channel)!({}, step.payload === null ? undefined : decodeFromBridge(step.payload)),
+      );
     } else if (step.op === "begin") {
-      pending = answer(handlers.get(step.channel)!({}, step.payload));
+      pending = answer(handlers.get(step.channel)!({}, decodeFromBridge(step.payload)));
     } else if (step.op === "finish") {
       output = await pending;
       pending = null;

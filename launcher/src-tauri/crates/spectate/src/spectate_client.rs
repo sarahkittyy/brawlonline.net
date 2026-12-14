@@ -31,6 +31,7 @@ use crate::js::{
 use crate::live_game_file::LiveGameFile;
 use crate::spectator_chat::{accept_encoding, error_message, json_of, SpectatorChat};
 use crate::types::{live_game_of, Message, SpectateState, SpectateStatus, WatchResult};
+use crate::uid::Uid;
 use futures::future::BoxFuture;
 use indexmap::IndexMap;
 use ppo_core::Scope;
@@ -114,9 +115,9 @@ impl StreamEnd {
 }
 
 /// `g.players.some((p) => p.uid === uid)`; `said` is how V8 prints `g.players.some`.
-fn plays_in(entry: &Value, uid: &str, said: &str) -> Result<bool, JsError> {
+fn plays_in(entry: &Value, uid: &Uid, said: &str) -> Result<bool, JsError> {
     for p in array_for(member(entry, "players")?, "some", said)? {
-        if member(p, "uid")?.and_then(Value::as_str) == Some(uid) {
+        if uid.is(member(p, "uid")?) {
             return Ok(true);
         }
     }
@@ -139,7 +140,9 @@ fn game_started(entry: &Value) -> f64 {
 /// The live game Auto play would watch: not `skip`, none `uid` plays in, not over, of a game in `games` when it
 /// has any (the games Spectate's games filter picked; none is every game). The newest game being played; only if none is, the newest waiting for its
 /// set's next game (which may be a while: stage striking, or a set that ended).
-pub fn pick_auto_play(list: &Value, skip: Option<&str>, uid: &str, games: &[Value]) -> Result<Option<Value>, JsError> {
+pub fn pick_auto_play(list: &Value, skip: Option<&str>, uid: impl Into<Uid>, games: &[Value]) -> Result<Option<Value>, JsError> {
+    let uid: Uid = uid.into();
+    let uid = &uid;
     let mut candidates: Vec<&Value> = Vec::new();
     for g in array_for(member(list, "games")?, "filter", "list.games.filter")? {
         if skip.is_some() && member(g, "id")?.and_then(Value::as_str) == skip {
@@ -200,7 +203,7 @@ pub fn start_place(entry: &Value) -> Result<Option<Value>, JsError> {
 
 /// One stream being watched.
 pub struct Watch {
-    uid: String,
+    uid: Uid,
     stream: String,
     dir: String,
     run: AbortSignal,
@@ -857,13 +860,15 @@ impl SpectateClient {
         Ok(())
     }
 
-    pub async fn list(&self, uid: &str) -> Result<Value, JsError> {
+    pub async fn list(&self, uid: impl Into<Uid>) -> Result<Value, JsError> {
+        let uid: Uid = uid.into();
         // builds=1: this launcher plays a mod's stream on that build's card, so the server lists mods' games too.
-        self.get(uid, "/v1/live?builds=1").await
+        self.get(&uid, "/v1/live?builds=1").await
     }
 
-    async fn get(&self, uid: &str, p: &str) -> Result<Value, JsError> {
-        let Some(token) = (self.deps().get_token)(uid.to_owned()).await.filter(|t| !t.is_empty()) else {
+    async fn get(&self, uid: &Uid, p: &str) -> Result<Value, JsError> {
+        // accountsManager.sessionToken(uid): the store's `sessions[uid]`, by `String(uid)`.
+        let Some(token) = (self.deps().get_token)(uid.key()).await.filter(|t| !t.is_empty()) else {
             return Err(IpcError::new("Log in to see live games."));
         };
         let base = &self.deps().base_url;
@@ -885,14 +890,14 @@ impl SpectateClient {
     }
 
     /// Watches `stream`: switches the playback Dolphin to it (opening it if needed).
-    pub async fn watch(&self, uid: &str, stream: &str) -> Result<WatchResult, JsError> {
+    pub async fn watch(&self, uid: impl Into<Uid>, stream: &str) -> Result<WatchResult, JsError> {
         self.watch_value(uid, Some(&Value::String(stream.to_owned()))).await
     }
 
     /// watch() with what the page sent for the stream (`None`: `undefined`). It goes on to its end
     /// whether or not the caller waits for it, as a promise does.
-    pub async fn watch_value(&self, uid: &str, stream: Option<&Value>) -> Result<WatchResult, JsError> {
-        let (this, uid, stream) = (self.clone(), uid.to_owned(), stream.cloned());
+    pub async fn watch_value(&self, uid: impl Into<Uid>, stream: Option<&Value>) -> Result<WatchResult, JsError> {
+        let (this, uid, stream) = (self.clone(), uid.into(), stream.cloned());
         let (tx, rx) = oneshot::channel();
         detach(async move {
             let _ = tx.send(this.watch_now(uid, stream).await);
@@ -900,7 +905,7 @@ impl SpectateClient {
         rx.await.unwrap_or_else(|_| Ok(WatchResult::refused("Stopped.")))
     }
 
-    async fn watch_now(&self, uid: String, stream: Option<Value>) -> Result<WatchResult, JsError> {
+    async fn watch_now(&self, uid: Uid, stream: Option<Value>) -> Result<WatchResult, JsError> {
         // /^[0-9a-f]{12}$/.test(stream)
         let said = string_of_maybe(stream.as_ref());
         if !(said.len() == 12 && said.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))) {
@@ -1097,7 +1102,7 @@ impl SpectateClient {
     }
 
     async fn stream_once(&self, w: &Arc<Watch>, attempt: &mut usize) -> Result<(), StreamEnd> {
-        let Some(token) = (self.deps().get_token)(w.uid.clone()).await.filter(|t| !t.is_empty()) else {
+        let Some(token) = (self.deps().get_token)(w.uid.key()).await.filter(|t| !t.is_empty()) else {
             return Err(StreamEnd::new(true, "Log in to watch live games."));
         };
         let query = {
