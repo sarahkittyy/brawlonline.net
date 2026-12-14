@@ -1489,3 +1489,53 @@ every server at the closed port 39):
   `PPO_BACKEND=node|mixed`; macOS/Linux and development items unchanged).
 
 `cargo test -p brawl-online-launcher`: 86 pass, 2 ignored; 1 ignored in `package_update_feed`.
+
+### 4. The second start
+
+What the original's second start waits for: main.ts:137 takes the lock (`requestSingleInstanceLock`,
+packaged only), and when it is refused calls `app.quit()` at line 139, before any listener, and runs
+on: `installModules` (its lines), the start lines ("Test mode: ..."), and whatever those started.
+Chromium's hand-over has already returned, after the first launcher ran its `second-instance`
+listener ("Second instance detected..." and the command line in main.log). The quit, asked before the
+app was ready, ends the process only once Chromium is ready and `ready` has been emitted
+(Browser::Shutdown, RunQuitClosure posted as a task): 2.3 to 3.0 s.
+
+Ten second starts of the original, packaged-like (an Electron copy named `Brawl Online.exe`,
+`resources\app` a junction to `release\app`, `PPO_TEST_MODE=1`, scratch profile, every server at
+port 39), against a first launcher on the same profile: **the same 15 main.log lines every time**, in
+the same order: the first launcher's "Second instance detected..." and the command line (5 lines),
+then Accounts API, Replay indexing pool manager created, Using database at, Current database user
+version is 2, Applying SQLite PRAGMA settings, Other Games: 0 game(s), Brawlback's server (warn),
+Test mode, Game asset cache, EmissaryRecomp releases (warn). Never "Enabled WAL journal mode" or
+anything after it (kysely's SQLite worker does not answer before the process ends), never the
+migrations. Lifetime 2326 to 2986 ms, exit code 0.
+
+This launcher, ten second starts before the change below: 15 to 21 lines, varying: the first
+launcher's lines came after the second's first line in 4 of 10 runs; then the same lines as Electron
+up to Test mode but with Other Games before Current database user version (the database is set up on
+another thread); then "Enabled WAL journal mode" and on to "Successfully ran migrations" in most runs
+(cut short anywhere when the process ended first); never Game asset cache in main.log (on stdout, the
+process ends before the file has it); never the EmissaryRecomp line (the store is made on its first
+use). Lifetime 140 to 800 ms.
+
+Changed (app): the hand-over now returns to the later start once the first launcher has handled its
+command line (`single_instance.rs` `serve` answers after `on_second_instance`, `main.rs` waits up to
+2 s for `life.rs` to have run `links::second_instance`), as Chromium's does. Ten runs after it: the
+first launcher's lines come first every time. The rest still varies as above (13 to 21 lines,
+lifetime 145 ms to 2.1 s).
+
+Not matched, and why: the other differences are in crates this package may not change. What each
+needs (for the coordinator):
+- `ppo-database` (`create_database`/setup): in a second start, log "Using database at", the user
+  version and "Applying SQLite PRAGMA settings..." on the calling thread, and do nothing further
+  (no PRAGMA statements, no migrations), as the original's worker never answers before the end; the
+  app would pass whether this is a second start.
+- `ppo-emissary` (`setup::setup`): log "EmissaryRecomp releases come from ..." when set up (as
+  `setupEmissaryIpc` does, after the setup's first await), not when the store is first used.
+- `ppo-platform` (`log`): a way to wait until the file transport has written what it was given
+  (`Log::flush`), which the app would call before `std::process::exit` so that a line already on
+  stdout (Game asset cache) is also in main.log.
+With those, the app's second start would live until `ready` plus the game asset cache's and the
+EmissaryRecomp line (both after `ready` and one turn of the runtime), and its lines would be the
+original's. A player sees none of it (no window either way); it shows in main.log, and in the second
+process's lifetime to a program that watches it.

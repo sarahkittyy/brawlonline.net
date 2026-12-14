@@ -101,9 +101,10 @@ fn serve(stream: Stream, on_second_instance: &(dyn Fn(SecondInstance) + Send + S
     let mut line = String::new();
     reader.read_line(&mut line)?;
     let second = serde_json::from_str::<SecondInstance>(&line).map_err(std::io::Error::other)?;
+    // The later start goes on once this launcher has handled its command line.
+    on_second_instance(second);
     reader.get_mut().write_all(b"ok\n")?;
     reader.get_mut().flush()?;
-    on_second_instance(second);
     Ok(())
 }
 

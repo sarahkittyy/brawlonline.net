@@ -106,7 +106,12 @@ fn main() {
             working_directory: prepared.app.paths.cwd.to_string_lossy().into_owned(),
         };
         match single_instance::request(&env.user_data_dir, &this_start, move |second| {
-            let _ = second_tx.send(second);
+            // Chromium's hand-over returns to the later start once the first launcher has run its
+            // `second-instance` listeners: their lines come before any of the later start's.
+            let (handled_tx, handled_rx) = std::sync::mpsc::channel();
+            if second_tx.send((second, handled_tx)).is_ok() {
+                let _ = handled_rx.recv_timeout(std::time::Duration::from_secs(2));
+            }
         }) {
             Ok(single_instance::Outcome::Obtained(lock)) => Some(lock),
             // `if (!lockObtained) { app.quit(); }`: the launcher that runs has this start's command

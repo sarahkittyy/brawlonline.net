@@ -142,8 +142,8 @@ pub fn quit_with_the_main_process(app: &AppHandle, host: &Arc<Host>, for_update:
 }
 
 /// main.ts `main()`, from `app.whenReady()` on. `argv`: this start's command line. `second`: the
-/// command lines of later starts (single_instance.rs).
-pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut second: tokio::sync::mpsc::UnboundedReceiver<SecondInstance>) {
+/// command lines of later starts (single_instance.rs), each with what to tell once it is handled.
+pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut second: tokio::sync::mpsc::UnboundedReceiver<(SecondInstance, std::sync::mpsc::Sender<()>)>) {
     // main.ts `watchMainLoop`: main.log says when this process ran nothing for seconds.
     {
         let _runtime = tauri::async_runtime::handle().inner().enter();
@@ -184,8 +184,9 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
         // Handle a link or a replay file if provided.
         crate::links::at_start(&app, &host, &argv);
         // main.ts `second-instance`.
-        while let Some(second) = second.recv().await {
+        while let Some((second, handled)) = second.recv().await {
             crate::links::second_instance(&app, &host, &second.argv);
+            let _ = handled.send(());
         }
     });
 }
