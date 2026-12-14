@@ -79,64 +79,8 @@ impl std::error::Error for Error {}
 // ---------------------------------------------------------------------------------------------------------------
 // Numbers.
 
-/// `v >>> 0` of a double (ToUint32).
-pub fn to_uint32(v: f64) -> u32 {
-    if !v.is_finite() {
-        return 0;
-    }
-    let t = v.trunc();
-    let m = t.rem_euclid(4294967296.0);
-    m as u32
-}
-
-/// `v | 0` of a double (ToInt32).
-pub fn to_int32(v: f64) -> i32 {
-    to_uint32(v) as i32
-}
-
-/// `Math.round`: halves go up, also below zero.
-pub fn math_round(v: f64) -> f64 {
-    if !v.is_finite() {
-        return v;
-    }
-    let f = v.floor();
-    if v - f >= 0.5 {
-        f + 1.0
-    } else {
-        f
-    }
-}
-
-/// V8's `Math.hypot` of two numbers: scaled by the larger, summed with Kahan's compensation.
-pub fn math_hypot(a: f64, b: f64) -> f64 {
-    let one_nan = a.is_nan() || b.is_nan();
-    let abs = [a.abs(), b.abs()];
-    let mut max = 0.0f64;
-    for v in abs {
-        if !v.is_nan() && v > max {
-            max = v;
-        }
-    }
-    if max == f64::INFINITY {
-        return f64::INFINITY;
-    }
-    if one_nan {
-        return f64::NAN;
-    }
-    if max == 0.0 {
-        return 0.0;
-    }
-    let mut sum = 0.0f64;
-    let mut compensation = 0.0f64;
-    for v in abs {
-        let n = v / max;
-        let summand = n * n - compensation;
-        let preliminary = sum + summand;
-        compensation = (preliminary - sum) - summand;
-        sum = preliminary;
-    }
-    sum.sqrt() * max
-}
+/// `v >>> 0`, `v | 0`, `Math.round` and V8's `Math.hypot` of two numbers: ppo-common's.
+pub use ppo_common::js::{math_hypot, math_round, to_int32, to_uint32};
 
 /// `Math.min(a, b)`: NaN if either is.
 pub fn math_min(a: f64, b: f64) -> f64 {
@@ -156,18 +100,8 @@ pub fn math_max(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `String(v)` for the numbers the code writes into text: whole numbers as digits, NaN and Infinity by name.
-pub fn number_to_string(v: f64) -> String {
-    if v.is_nan() {
-        "NaN".to_string()
-    } else if v.is_infinite() {
-        if v > 0.0 { "Infinity".to_string() } else { "-Infinity".to_string() }
-    } else if v.fract() == 0.0 && v.abs() < 1e21 {
-        format!("{}", v as i128)
-    } else {
-        format!("{v}")
-    }
-}
+/// `String(v)`: ppo-common's.
+pub use ppo_common::js::number_to_string;
 
 /// `Math.ceil(v / a) * a` for whole numbers.
 pub fn align(v: usize, a: usize) -> usize {
@@ -376,7 +310,7 @@ pub fn c_string(buf: &[u8], off: i64) -> String {
 
 /// `s.length`: UTF-16 units.
 pub fn utf16_len(s: &str) -> usize {
-    s.encode_utf16().count()
+    ppo_common::js::length(s)
 }
 
 /// `s.slice(0, n)` by UTF-16 units (a pair cut in half loses its half, as JavaScript's cannot be kept).
@@ -408,10 +342,7 @@ pub fn pad_start_zero(s: &str, n: usize) -> String {
 
 /// `s.trimEnd()` for a latin1 string: JavaScript's white space among U+0000..U+00FF.
 pub fn trim_end(s: &str) -> &str {
-    s.trim_end_matches(|c: char| {
-        matches!(c, '\u{9}' | '\u{a}' | '\u{b}' | '\u{c}' | '\u{d}' | ' ' | '\u{a0}' | '\u{feff}')
-            || (c > '\u{ff}' && c.is_whitespace())
-    })
+    ppo_common::js::trim_end(s)
 }
 
 pub fn put_u16be(buf: &mut [u8], v: u16, off: usize) {

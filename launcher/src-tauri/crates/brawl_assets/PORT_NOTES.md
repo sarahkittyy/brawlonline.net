@@ -122,8 +122,11 @@ naming gigabytes), which depends on the machine.
 - `extract_stage_icons_of(sd, write_file, list, dir)` is `extractStageIcons` with its two last
   arguments given (the other games' stage icons use them); `SdSource::open_at` and `from_fat_at`
   likewise.
-- `src/node_path.rs` has Node's `path.join` and `path.dirname` (copied from ppo-dolphin-base's, which is
-  checked against Node), `os.tmpdir()` and `fs.mkdtemp`.
+- `src/node_path.rs` gives on ppo-common's `path.join`, `path.dirname` (`ppo_common::node_path`, checked
+  against Node 20.19.1 there), `os.tmpdir()` and `fs.mkdtemp` (`ppo_common::node_os`); `src/js.rs`'s
+  `to_uint32`, `to_int32`, `math_round`, `math_hypot`, `number_to_string`, `utf16_len` and `trim_end` are
+  ppo-common's `js` (work package 25: `number_to_string` was right for whole numbers only, and
+  `Math.round(-0.2)` was 0, not -0; nothing in the golden files differs).
 - extract.json: a made-up disc and card per case (the catalog's archives with the textures, fonts, stock
   icons and sounds the roles look for, some of another size, in another entry, compressed, missing or
   damaged; the card a folder, a FAT16 or a FAT32 image), extracted with `extractBrawlAssets`. Compared:
@@ -156,9 +159,6 @@ Nothing of `src/brawl_assets`.
 
 - `ppo_common::items::ITEM_SWITCH` and `ppo_common::stages::{PPLUS_STAGES, stage_icon_texture, StageInfo}`
   are there since 1b60d9c17; `items.rs` and `stages.rs` use them.
-- `ppo_common::node_path` has `resolve`, `relative` and `is_absolute` but no `join`, `dirname`,
-  `os.tmpdir()` or `fs.mkdtemp`: this crate carries its own (`src/node_path.rs`, copied from
-  ppo-dolphin-base's), to be replaced by a shared one.
 - The workspace's `Cargo.lock` gains this crate's dependencies (`chrono`, `encoding_rs`, `flate2`,
   `indexmap`, `sha2` for tests, `regex` for the example) when it is built; it is not committed from here.
 
