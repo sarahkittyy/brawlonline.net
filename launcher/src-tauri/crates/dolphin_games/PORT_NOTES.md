@@ -22,8 +22,8 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 | --- | --- | --- | --- |
 | `types.ts` | `src/types.rs` | (no tests) | - |
 | `catalog.ts` | `src/catalog.rs` | 11 / 11 ("the catalog" of games.test.ts) | `tests/golden/catalog.json.gz`: 6,226 texts (the published catalog of 2026-12-14 from 7 bases, every field of a game of each kind made wrong 18 to 23 ways, ids, names, discs, launcher names, 50 addresses, duplicates, `ahead` blocks, top levels and non-JSON, huge lists, saves, card codes, icons, home, 300 random damages) through all three parsers, and `catalogGameName` |
-| `pack.ts` | `src/pack.rs` | 4 / 4 (pack.test.ts) + 7 / 7 ("a card from a pack" of games.test.ts) | none yet |
-| `card_files.ts` | `src/card_files.rs` | 8 / 8, each on FAT16 and FAT32 (16 runs) | none yet |
+| `pack.ts` | `src/pack.rs` | 4 / 4 (pack.test.ts) + 7 / 7 ("a card from a pack" of games.test.ts) | `tests/golden/cards.json.gz`: `parseIndex` + `plainCardIndex` of 25 index files (6 cards, 18 damaged), `planRuns` 48 lists, `assembleCard` 24 runs (new, parts, updates, kept, cut, longer, copies from cards here, plain card file, damaged and short packs, short and refused answers, aborts) with progress, ranges and card bytes; `httpRangeFetch` only by pack.test.ts |
+| `card_files.ts` | `src/card_files.rs` | 8 / 8, each on FAT16 and FAT32 (16 runs) | `tests/golden/cards.json.gz`: `parseCardFiles` + `listDownloadBytes` of 34 lists (FAT16/FAT32, 24 damaged), `filePieceRuns` 40, `localPieces` 8, `assembleFromFiles` 28 runs |
 | `card_files_testing.ts` | `src/card_files_testing.rs` | (helper) | - |
 | `games.ts` | `src/games.rs` | 29 / 29 (games.test.ts: "the games on this computer" 13 in `tests/games_local.rs`; "a game from its makers' download" 7, "a game from its makers' card file" 3, "a game listed by its files" 6 in `tests/games_sources.rs`) | none |
 | `ipc.ts` | `src/ipc.rs` | (channel names) | - |

@@ -2,6 +2,10 @@
 //! `<name>.json.gz` here was made by `<name>.golden.ts`, run as its first lines say), which this
 //! crate must answer too.
 
+#[path = "../common/mod.rs"]
+mod common;
+
+mod cards;
 mod catalog;
 
 /// A golden file of this folder, parsed (gunzipped first when its name ends in `.gz`).
