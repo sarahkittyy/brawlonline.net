@@ -301,9 +301,11 @@ async fn games_scenarios_as_games_ts() {
         let name = format!("step {i} {op} {} {}", step.get("method").and_then(Value::as_str).unwrap_or(""), step.get("args").map(Value::to_string).unwrap_or_default());
         let check = |diffs: &mut Diffs, what: &str, got: Value, key: &str| diffs.check(&name, what, &norm(got).to_string(), &norm(step[key].clone()).to_string());
         check(&mut diffs, "result", result, "result");
-        // A state sent takes the job, queue and error as they are when its disk reads end, while the
+        // A state sent takes the job and error as they are when its disk reads end, while the
         // download goes on (`job: this.job` after the awaits, in both): which progress a state shows is
-        // timing, in the original too. The number of states sent and the rest of each are checked.
+        // timing, in the original too. The number of states sent and the rest of each are checked,
+        // the queue too (which installs wait is not timing: an id waits from its call until the one
+        // before it has sent its last state).
         // So is the entry of a game this step installs: its installed.json read before or after it is
         // written.
         let calls: Vec<&Value> = if op == "parallel" { step["calls"].as_array().unwrap().iter().collect() } else { vec![step] };
@@ -315,7 +317,7 @@ async fn games_scenarios_as_games_ts() {
                     .iter()
                     .map(|e| {
                         let mut e = e.clone();
-                        for key in ["job", "queued", "error"] {
+                        for key in ["job", "error"] {
                             e.as_object_mut().unwrap().shift_remove(key);
                         }
                         for entry in e["games"].as_array_mut().unwrap() {

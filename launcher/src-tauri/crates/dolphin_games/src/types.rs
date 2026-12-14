@@ -400,6 +400,8 @@ pub struct GamesState {
     pub home: Option<CatalogHome>,
     pub games: Vec<GameEntry>,
     pub job: Option<GameJob>,
-    pub queued: Vec<String>,
+    /// The ids waiting their turn, as the page sent them (games.ts keeps what `install` was given:
+    /// a number stays a number), in the tagged wire form (`JsValue::to_wire`).
+    pub queued: Vec<serde_json::Value>,
     pub error: Option<GamesStateError>,
 }

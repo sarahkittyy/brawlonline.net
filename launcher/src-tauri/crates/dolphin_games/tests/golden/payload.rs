@@ -7,9 +7,6 @@
 //! - a null payload arrives as the bridge sends it, which is the same as no payload (ppo_ipc's
 //!   `plain`): that step is compared with the step of no payload;
 //! - a Date's text names its zone by the IANA name (V8: ICU's long name).
-//!
-//! The `games_install` steps in `NOT_PORTED` are not compared: their state event differs with a
-//! text id too (PORT_NOTES.md).
 
 use crate::common::{response, TempDir};
 use futures::future::BoxFuture;
@@ -22,29 +19,6 @@ use ppo_dolphin_install::{BoxFuture as InstallFuture, InstallResult};
 use ppo_ipc::{Events, RecordedEvents, Registry};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
-
-/// `games_install` with an id that is not undefined or null: the original's state event, sent while
-/// the download waits its turn, has the id in `queued` (its emit reads the state before the queue is
-/// spliced, and keeps the id as the page sent it); the port's is sent after.
-const NOT_PORTED: [&str; 17] = [
-    "extra field",
-    "extra BigInt",
-    "id 5",
-    "id -1.5",
-    "id NaN",
-    "id \"x\"",
-    "id \"\"",
-    "id \"5\"",
-    "id \"Alpha\"",
-    "id true",
-    "id false",
-    "id []",
-    "id [\"x\"]",
-    "id {}",
-    "id {a: 1}",
-    "id 1n",
-    "id Date",
-];
 
 #[derive(Default)]
 struct Shared {
@@ -204,9 +178,6 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
             if let Some(v) = theirs.get(key) {
                 want[key] = v.clone();
             }
-        }
-        if channel == "games_install" && NOT_PORTED.contains(&name) {
-            continue;
         }
         let (got, want) = (without_zone_names(&got), without_zone_names(&want.to_string()));
         if got != want {

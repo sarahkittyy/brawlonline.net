@@ -139,9 +139,51 @@ struct St {
     catalog_ok: bool,
     job: Option<GameJob>,
     abort: Option<Controller>,
-    queued: Vec<String>,
+    queued: Vec<Queued>,
+    /// The next [`Queued::token`].
+    queued_made: u64,
     error: Option<GamesStateError>,
     last_emit: f64,
+}
+
+/// An id in `this.queued`: the value as the page sent it (the queue keeps it, and the state lists
+/// it so), and which push it was (an object is found again by `indexOf` only as itself).
+#[derive(Clone)]
+struct Queued {
+    id: JsValue,
+    token: u64,
+}
+
+impl Queued {
+    /// An object: `===` and `SameValueZero` take it as itself only. (A BigInt is a value.)
+    fn is_object(&self) -> bool {
+        match &self.id {
+            JsValue::Array(_) | JsValue::Object(_) | JsValue::Date(_) => true,
+            JsValue::Other(tagged) => tagged.get("$ppo").and_then(serde_json::Value::as_str) != Some("bigint"),
+            _ => false,
+        }
+    }
+
+    /// `this === that` (`nan_is_itself`: `SameValueZero`, as a `Set` compares).
+    fn same(&self, that: &Queued, nan_is_itself: bool) -> bool {
+        if self.is_object() || that.is_object() {
+            return self.token == that.token;
+        }
+        match (&self.id, &that.id) {
+            (JsValue::Number(a), JsValue::Number(b)) => a == b || (nan_is_itself && a.is_nan() && b.is_nan()),
+            (JsValue::Other(a), JsValue::Other(b)) => a.get("v") == b.get("v"),
+            (a, b) => a == b,
+        }
+    }
+
+    /// `q !== this.job?.id`: a job's id is a text; no job is undefined.
+    fn is_job(&self, job: Option<&GameJob>) -> bool {
+        match (job, &self.id) {
+            (Some(job), JsValue::String(id)) => *id == job.id,
+            (None, JsValue::Undefined) => true,
+            _ => false,
+        }
+    }
 }
 
 struct Inner {
@@ -620,12 +662,14 @@ impl Games {
         }
         let covers_url = resolve_url("covers/", &self.opts().catalog_url).ok_or_else(|| GamesError::named("TypeError", "Invalid URL"))?;
         let st = self.st();
-        let mut queued: Vec<String> = Vec::new();
+        // `[...new Set(this.queued)].filter((q) => q !== this.job?.id)`
+        let mut kept: Vec<&Queued> = Vec::new();
         for q in &st.queued {
-            if !queued.contains(q) && Some(q) != st.job.as_ref().map(|j| &j.id) {
-                queued.push(q.clone());
+            if !kept.iter().any(|k| k.same(q, true)) {
+                kept.push(q);
             }
         }
+        let queued = kept.into_iter().filter(|q| !q.is_job(st.job.as_ref())).map(|q| q.id.to_wire()).collect();
         Ok(GamesState {
             catalog: if st.catalog_ok { CatalogStatus::Ready } else { CatalogStatus::Unreachable },
             covers_url,
@@ -681,24 +725,59 @@ impl Games {
     /// Gets the game, or updates it to the catalog's release; resolves once its files are whole. One
     /// download runs at a time: a second call waits its turn. The catalog is read again first.
     pub async fn install(&self, id: &str) -> GamesResult<GamesState> {
+        self.install_as(id, JsValue::String(id.to_owned())).await
+    }
+
+    /// `install(id)` with the id as the page sent it (`shown`): the queue keeps that value, as
+    /// games.ts's does, and the state lists it; the download is of `id` (its text).
+    pub async fn install_as(&self, id: &str, shown: JsValue) -> GamesResult<GamesState> {
         // Waiting its turn shows (Home's chip of it, the sidebar): a download that waited unseen behind
         // another game's looked stuck.
-        self.st().queued.push(id.to_owned());
-        self.emit_later(true);
-        let _turn = self.0.running.lock().await;
-        {
+        let mine = {
             let mut st = self.st();
-            match st.queued.iter().position(|q| q == id) {
-                Some(at) => {
-                    st.queued.remove(at);
-                }
-                None => {
-                    // (`splice(-1, 1)`)
-                    st.queued.pop();
-                }
+            let mine = Queued { id: shown, token: st.queued_made };
+            st.queued_made += 1;
+            st.queued.push(mine.clone());
+            mine
+        };
+        // `void this.emit()` runs on until its first wait, and `this.running.then(go, go)` takes the
+        // id out of the queue in a microtask after it. When the state is made without a file or the
+        // network (a fresh catalog without games), it lists the id before `go` runs; otherwise `go`
+        // runs first (when no download runs) and the state, made later, no longer lists it.
+        let me = self.clone();
+        let mut emit = Box::pin(async move { me.emit(true).await });
+        if futures::poll!(emit.as_mut()).is_pending() {
+            if let Ok(turn) = self.0.running.try_lock() {
+                // `go` is a microtask: the turn is this call's from now on (`this.running` is its run),
+                // but the calls made beside it (`Promise.all` of two installs) queue their ids first.
+                tokio::task::yield_now().await;
+                self.take_queued(&mine);
+                tokio::spawn(emit);
+                let result = self.do_install(id).await;
+                drop(turn);
+                return result;
+            }
+            tokio::spawn(emit);
+        }
+        let turn = self.0.running.lock().await;
+        self.take_queued(&mine);
+        let result = self.do_install(id).await;
+        drop(turn);
+        result
+    }
+
+    /// `this.queued.splice(this.queued.indexOf(id), 1)`: the first value `===` this call's id (an
+    /// object only as itself; NaN never), else the last (`splice(-1, 1)`).
+    fn take_queued(&self, mine: &Queued) {
+        let mut st = self.st();
+        match st.queued.iter().position(|q| q.same(mine, false)) {
+            Some(at) => {
+                st.queued.remove(at);
+            }
+            None => {
+                st.queued.pop();
             }
         }
-        self.do_install(id).await
     }
 
     /// Gets an older release of the game beside it (`releases/<release>/`), for the replays played on it.

@@ -230,7 +230,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
             if running_is(m.running_catalog_id(), &id) || running_is(d.running_catalog_id(), &id) {
                 return Ok(js::hashed(&p, install_answer(Err(GamesError::error("Close the game first."))))?);
             }
-            Ok(js::hashed(&p, install_answer(h.games().install(&js::string_of(&id)).await))?)
+            // (The queue keeps the id as it came: the state lists a number as a number.)
+            let text = js::string_of(&id);
+            Ok(js::hashed(&p, install_answer(h.games().install_as(&text, id).await))?)
         }
     });
 

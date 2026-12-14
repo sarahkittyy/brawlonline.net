@@ -234,8 +234,8 @@ fn norm(v: Value) -> Value {
     }
 }
 
-/// A state sent, without what is timing (games.rs says why): the job, queue, error and the entry
-/// of a game the step installs.
+/// A state sent, without what is timing (games.rs says why): the job, error and the entry of a game
+/// the step installs. (The queue is compared.)
 fn settled(events: &Value, moving: Option<&str>) -> Value {
     Value::Array(
         events
@@ -245,7 +245,7 @@ fn settled(events: &Value, moving: Option<&str>) -> Value {
             .map(|e| {
                 let mut e = e.clone();
                 let state = &mut e[1];
-                for key in ["job", "queued", "error"] {
+                for key in ["job", "error"] {
                     state.as_object_mut().unwrap().shift_remove(key);
                 }
                 for entry in state["games"].as_array_mut().unwrap() {

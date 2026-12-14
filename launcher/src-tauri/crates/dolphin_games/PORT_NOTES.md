@@ -67,10 +67,11 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 
 ## Timing the goldens leave out
 
-- A state sent (`onChange`) takes the job, the queue, the error and the installed.json of a game
-  being installed as they are when its disk reads end, while the download goes on: which progress
-  a state shows is timing, and two runs of games.golden.ts differ there. games.rs checks the
-  number of states sent, the rest of each, and the last state of each step whole.
+- A state sent (`onChange`) takes the job, the error and the installed.json of a game being
+  installed as they are when its disk reads end, while the download goes on: which progress a
+  state shows is timing, and two runs of games.golden.ts differ there. games.rs checks the number
+  of states sent, the rest of each (the queue too: which ids wait is not timing), and the last
+  state of each step whole.
 - setup.ts's store has the computer's clock: progress reaches the page at most every 200 ms, so
   how many states a download sends is timing too, and the times in installed.json, `at` and the
   log's seconds are the clock's. endpoints.rs checks each kind of state sent and the last one
@@ -90,12 +91,8 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   for an undefined id while no download runs, a release that is no text found in no folder, and
   utils/ipc.ts's hash failing for a BigInt after the answer. What still differs: a null payload is
   no payload (ppo-ipc's plain value cannot tell them apart); an id or release that is no text goes
-  to the games manager as its text (`install`'s queue keeps the page's value itself, so a state
-  event can show 5 where the port shows nothing); a Date's text names its zone by the IANA name.
-- `install`'s first state event: the original's, sent while the download waits its turn, lists the
-  id in `queued` (its emit reads the state before the queue is spliced); the port's is sent after
-  the splice and lists none. Seen with the catalog down in payload.json with any id (17 steps not
-  compared, `NOT_PORTED`); a page that shows the queue sees the waiting chip one event later.
+  to the games manager as its text (its queue keeps the page's value, below); a Date's text names
+  its zone by the IANA name.
 
 - `catalogGameName(id, name)` is `SHOWN_NAMES[id] ?? name` on a plain object: for an id that is a
   property of `Object.prototype` the original answers that property. The only one a catalog game
@@ -106,6 +103,23 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 - One download at a time: the original chains each install on a promise; here a fair tokio mutex
   is taken in the order asked. An outsider cannot tell: the same order and queue are shown (the
   games golden's two installs at once).
+- `install`'s first state event (`Games::install_as`). In games.ts, `install` pushes the id, runs
+  `void this.emit()` up to its first wait, and takes the id out of the queue in `go`, a microtask
+  chained on `this.running`. `state()`'s first wait is `readCatalog`: with a fresh catalog it is
+  one microtask, queued before `go`, so with a fresh catalog of no games (the catalog down: an
+  empty list kept a minute) the state is made before the splice and lists the id; with games, the
+  first `record` reads a file and `go` splices first. The port polls the emit once: when it is
+  made in that poll the state lists the id, as there; otherwise the id is taken out before the
+  emit goes on. When the turn is free it is taken at once, then the task yields once before the
+  splice, as `go` waits for the microtasks of the calls made beside it (`Promise.all` of two
+  installs: the second id is queued before the first emit's state is made). The queue keeps the
+  value the page sent (`queued` is a list of wire values: 5, true, [], NaN, a BigInt or a Date as
+  the bridge tags them), with `new Set`'s SameValueZero for the list shown, `indexOf`'s `===` for
+  the splice (NaN is never found and `splice(-1, 1)` takes the last; an array or object only as
+  itself) and `q !== this.job?.id` (undefined is left out while no download runs). payload.json's
+  17 `games_install` steps with an id are compared (they were left out before this); the games
+  and endpoints goldens compare `queued` in every state. The emit's state is made on another
+  task after its first wait, so which disk reads end first is still timing (as in the original).
 - The log line of a save whose deflated bytes are damaged says "unexpected end of file" for every
   damage, where Node names the damage ("invalid block type", ...). Only main.log can tell.
 - `rm(path, { force: true })` of a folder (an old launcher file that is a folder) answers a
