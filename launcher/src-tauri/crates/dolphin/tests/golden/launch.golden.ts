@@ -136,6 +136,8 @@ const scrub = (s: string) =>
     .join("<tmp>")
     .split(dir)
     .join("<tmp>")
+    .split(dir.replace(/\\/g, "/"))
+    .join("<tmp>")
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
     .replace(/\b\d+ ms\b/g, "N ms")
     .replace(/\b\d+\.\d s\b/g, "N s")
@@ -187,7 +189,10 @@ async function listing(): Promise<unknown> {
       if (p === "bin" || p === "userData/Settings" || p === "temp") {
         continue;
       }
-      if (e.isDirectory()) {
+      if (e.isSymbolicLink()) {
+        // (A link or junction, as EmissaryRecomp's Brawl save is: not followed.)
+        out.push([scrub(p), { link: true }]);
+      } else if (e.isDirectory()) {
         if (p !== "userData") {
           out.push([`${p}/`]);
         }
@@ -226,7 +231,7 @@ async function step(name: string, run: () => Promise<unknown>) {
     events: told(encode(events.splice(0))),
     log: told(logged.splice(0)),
     dialogs: told(dialogs.splice(0)),
-    calls: calls.splice(0),
+    calls: told(calls.splice(0)),
     settings: told(Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k] ?? null]))),
     tree: await listing(),
   });
@@ -588,6 +593,170 @@ async function emissaryFallbacks() {
   await closes("emissary: the replay's Dolphin closes");
 }
 
+/**
+ * "Play Project+ with: EmissaryRecomp" with a ready install made up here: `emissary-recomp/current.json` names
+ * `versions/<v>/Stand-in.exe` (the crate's stand-in, which reads `stand-in.args` next to it, hard-linked with its
+ * program into `program/`), and `game.json` the Settings disc (its size and a fixed time) over `game/DATA`. The
+ * latest release is asked of a fetch given here (told in `calls`), which answers with `latest`; its log is told
+ * in `calls` too. The card has the codes the recomp is given (`/Project+/NETPLAY.GCT`, `gc.txt`, an info.xml of
+ * the same release). Each Play makes a new EmissaryRecomp, as the app's does, so each asks for the latest release.
+ */
+async function emissaryPlays() {
+  await installed();
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  await settings.updateSetting("playProjectPlusWith", "emissary");
+  await makeCard(at("userData", "netplay", "User", "Wii", "sd.raw"), [
+    ["/Project+/pf/info.txt", "Project+ v3.2.1"],
+    ["/Project+/NETPLAY.GCT", "the netplay codes"],
+    ["/Project+/gc.txt", "RSBE01:\r\ncodeliststart = 80570000\r\n"],
+    ["/Project+/info.xml", "<info>\n  <version> 3.2 </version>\n</info>\n"],
+  ]);
+  const root = at("userData", "netplay", "emissary-recomp");
+  const discTime = new Date("2026-01-01T00:00:00.000Z");
+  fs.utimesSync(at("disc.iso"), discTime, discTime);
+  const record = (version: string) => ({
+    v: 1,
+    version,
+    programBytes: 10,
+    installedAt: "2026-01-02T00:00:00.000Z",
+    features: { readOnlyCard: true, core: true, playback: true, discImages: false, plusFamily: true },
+    program: "Stand-in.exe",
+  });
+  const out = at("bin", "run.json");
+  const emissaryArgs = (version: string, ...args: string[]) =>
+    write(path.join(root, "versions", version, "stand-in.args"), ["--out", out, ...args].join("\n"));
+  const addVersion = (version: string) =>
+    fs.copyFileSync(STAND_IN, path.join(root, "versions", version, "Stand-in.exe"));
+  const go = at("bin", "go-emissary");
+  emissaryArgs("v1.0.0", "--linger", go);
+  addVersion("v1.0.0");
+  write(path.join(root, "current.json"), JSON.stringify(record("v1.0.0")));
+  write(
+    path.join(root, "game.json"),
+    JSON.stringify({
+      v: 1,
+      iso: at("disc.iso"),
+      size: 4,
+      mtimeMs: discTime.getTime(),
+      bytes: 4,
+      extractedAt: "2026-01-02T00:00:00.000Z",
+    }),
+  );
+  write(path.join(root, "game", "DATA", "sys", "main.dol"), "the game");
+  let latest = "v1.0.0";
+  let gate: string | null = null;
+  const github = "https://github.com/kalomaze/EmissaryRecomp/releases/download";
+  manager.setEmissary(
+    () =>
+      new EmissaryRecomp({
+        root,
+        platform: "win32",
+        arch: "x64",
+        isoPath: () => at("disc.iso"),
+        isoValid: () => true,
+        dolphinTool: () => "",
+        log: (message) => calls.push(`emissary: ${message}`),
+        fetch: (async (url: string) => {
+          calls.push(`fetch ${url}`);
+          if (gate) {
+            const g = gate;
+            await until(() => fs.existsSync(g));
+            fs.rmSync(g);
+          }
+          const name = `EmissaryRecomp-${latest}-Windows.zip`;
+          const body = {
+            tag_name: latest,
+            assets: [{ name, size: 10, browser_download_url: `${github}/${latest}/${name}` }],
+          };
+          return new Response(JSON.stringify(body), { status: 200 });
+        }) as any,
+      }),
+  );
+  const closes = async (name: string) =>
+    step(name, async () => {
+      write(go);
+      await until(() => closed());
+      fs.rmSync(go);
+      return state();
+    });
+
+  await step("emissary plays: the game starts", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    return { result, run: await ran(), ...state() };
+  });
+  await step("emissary plays: Play again while it runs", () => manager.launchNetplayDolphin({ bootGame: true }));
+  await closes("emissary plays: it closes by itself");
+
+  write(at("userData", "netplay", "User", "Logs", "dolphin.log"), "the crashed run's core log");
+  emissaryArgs("v1.0.0", "--exit", "3221225477");
+  await step("emissary plays: a crash with a Windows code past 2^31", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    const run = await ran();
+    await until(() => closed() && logged.some((l) => l.includes("Kept the EmissaryRecomp run's core log")));
+    return { result, run, ...state() };
+  });
+  // (No core log from here: its copy and the close's last line would race in the log.)
+  fs.rmSync(at("userData", "netplay", "User", "Logs", "dolphin.log"));
+
+  // A Brawlback match found while Play waits for the latest release: nothing is open yet, the game starts after.
+  emissaryArgs("v1.0.0", "--linger", go);
+  gate = at("bin", "gate-emissary");
+  await step("emissary plays: closed for a Brawlback match while it starts", async () => {
+    const playing = manager.launchNetplayDolphin({ bootGame: true });
+    await until(() => calls.some((c) => c.startsWith("fetch")));
+    await manager.closeNetplayForBrawlback();
+    const closedFirst = state();
+    write(gate!);
+    const result = await playing;
+    return { closedFirst, result, run: await ran(), ...state() };
+  });
+  gate = null;
+
+  // A newer version downloaded while it ran (staged.json): closed for it only when its game is idle.
+  emissaryArgs("v1.1.0", "--linger", go);
+  addVersion("v1.1.0");
+  write(path.join(root, "staged.json"), JSON.stringify(record("v1.1.0")));
+  latest = "v1.1.0";
+  const gameStatus = (state: string) =>
+    write(
+      path.join(manager.netplayOnlineDir(), "game-status.json"),
+      JSON.stringify({ state, screen: "css", updatedAt: new Date().toISOString() }),
+    );
+  gameStatus("busy");
+  await step("emissary plays: an update staged, its game busy: it stays", async () => ({
+    closed: await manager.closeEmissaryForUpdate(),
+    ...state(),
+  }));
+  gameStatus("idle");
+  await step("emissary plays: an update staged, its game idle: it closes and the update is switched to", async () => {
+    const closedForUpdate = await manager.closeEmissaryForUpdate();
+    await until(() => closed() && calls.some((c) => c.includes("replaced v1.0.0")));
+    return { closed: closedForUpdate, ...state() };
+  });
+  fs.rmSync(path.join(manager.netplayOnlineDir(), "game-status.json"));
+
+  await step("emissary plays: the update plays", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    return { result, run: await ran(), ...state() };
+  });
+  await settings.updateSetting("launchGameOnPlay", true);
+  await step("emissary plays: the launcher quits", async () => {
+    await manager.closeNetplayForQuit();
+    await until(() => closed());
+    return state();
+  });
+  await settings.updateSetting("launchGameOnPlay", false);
+
+  // Its program gone: Dolphin plays.
+  fs.rmSync(path.join(root, "versions", "v1.1.0", "Stand-in.exe"));
+  standIn("--linger", go);
+  await step("emissary plays: its program gone, Dolphin plays", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    return { result, run: await ran(), ...state() };
+  });
+  await closes("emissary plays: that Dolphin closes");
+}
+
 /** The moves refused while a render waits to start and while Project+'s files come down. */
 async function refusals() {
   await installed();
@@ -741,6 +910,7 @@ async function otherBuild() {
   await playback();
   await render();
   await emissaryFallbacks();
+  await emissaryPlays();
   await refusals();
   await repair();
   await otherBuild();

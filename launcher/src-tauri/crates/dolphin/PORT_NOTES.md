@@ -14,7 +14,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
 | `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
 | `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 77 steps (`endpoints.golden.ts`) |
-| the launch paths (manager.ts 960-1630, 2676-2770, 2810-2910, 3097-3350, 3440-3580, 4170-4310) | `src/manager/` | | 32 steps (`launch.golden.ts`) |
+| the launch paths (manager.ts 960-1630, 2676-2770, 2810-2910, 3097-3350, 3440-3580, 4170-4310) | `src/manager/` | | 57 steps (`launch.golden.ts`) |
 | the other modules' traits of the manager | `src/for_others.rs` | none in TypeScript; 5 of the port's own (`tests/for_others.rs`) | |
 | `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
 
@@ -238,7 +238,7 @@ them did. They now hold a CLOSED event's keys (`{type, instanceId, dolphinType, 
 playback, `{type, dolphinType, instanceId, exitCode}` for Configure's) and a mark's
 (`{path, startFrame, endFrame, position}`, replay_marks.ts).
 
-`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (45 steps, the same harness as the
+`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (57 steps, the same harness as the
 manager golden plus the comm files' text and the stand-in's arguments, raw command line
 (`GetCommandLineW`), environment and working folder from its `--out` file) run on a made-up installed Project+ v3.2.1 that both sides put in
 place (`installed()`): the stand-in as both Dolphins in Settings, `Wii/sd.raw` a FAT card with
@@ -266,6 +266,21 @@ throws. Nothing is downloaded.
   plays, `emissaryFallback: notInstalled`); an EmissaryRecomp not made for this computer
   (`unavailable` and the warning); a replay in Dolphin ("it isn't made for this computer"); the
   closes.
+- EmissaryRecomp plays (12, 12-14): a ready install both sides make (`emissary-recomp/current.json`
+  naming `versions/<v>/Stand-in.exe`, a copy of the stand-in that reads `stand-in.args` beside it;
+  `game.json` naming the disc with its size and a fixed time over `game/DATA`; the card with
+  `/Project+/NETPLAY.GCT`, `gc.txt` and an info.xml of 3.2), a fetch given to EmissaryRecomp that
+  answers the latest release (told in `calls`, with its log; each Play makes a new EmissaryRecomp,
+  so each asks). Steps: the game starts (linked into `program/`, its environment and folder); Play
+  again while it runs; it closes by itself (exit 0); a crash with 3221225477 (the core log kept as
+  `emissary-<date>.log`); a Brawlback match found while Play waits for the latest release (nothing
+  open to close yet; the game starts after); an update staged (`staged.json`, v1.1.0) while its
+  game is busy (stays) and idle (`taskkill` without /F does nothing to the windowless stand-in, so
+  it is ended after 15 s: CLOSED with a null code, the update switched to, "replaced v1.0.0"); the
+  update plays (relinked); the launcher quits (closed the same way); its program gone (Dolphin
+  plays, `notInstalled`) and that Dolphin's close. The listing shows a link or junction as
+  `{"link": true}` (the recomp's Brawl save); paths with forward slashes (its Config.toml) are
+  scrubbed too.
 - Refusals (6): the Brawl Online folder's move while a render waits to start (the launch gate holds
   it); the render then failing with the gate's error; Play refused by the gate
   (LauncherUpdateRequiredError, its name); both moves while Project+'s files come down (the test
@@ -286,9 +301,10 @@ that release's real file, pplus_build_fingerprints.json: a made-up card cannot c
 real file is not in the repo, so that branch, the earliest release by `publishedAt` with that
 hash, is only proved by ppo-dolphin-install's tests of the list), a supported mod of Project+ with its card (plus_family.ts compares the sha256 of the boot
 DOL and the codesets against its list: the same, a made-up card cannot match), EmissaryRecomp
-really started and its close branches (needs a ready install: current.json, the engine, its game
-files and the latest-release check answered; not built yet, see "What is left"),
-Project Punch with a disc, preparePPlusRelease, pplusVersionStates with the hosted index, a
+asked to close and closing by itself in time (the windowless stand-in ignores `taskkill` without /F,
+so every launcher close of it is the end after 15 s), a replay, a mod of Project+ or Project Punch in
+EmissaryRecomp, an update downloaded before Play (needs a release archive), a program that cannot
+start, Project Punch with a disc, preparePPlusRelease, pplusVersionStates with the hosted index, a
 replays move that fails half-way, old files that cannot be deleted. A Dolphin closed by the
 manager and one that never answers the quit request are in the manager golden (netplay).
 
@@ -297,12 +313,9 @@ manager and one that never answers the quit request are in the manager golden (n
 Every method, setup.ts, ipc.ts and the traits are ported, and the launch paths have their golden
 (above). Left, in order, with the exact next step:
 
-1. EmissaryRecomp really started: in `launch.golden.ts` and `golden_launch.rs`, a ready
-   EmissaryRecomp install that both sides make (`<netplay>/Emissary/current.json` naming a version
-   folder whose engine is a copy of the stand-in, its game files as `emissary/emissary.ts`
-   `isInstalled` checks them, and the latest-release check answered by the test mode's release
-   instead of GitHub), then Play with `playProjectPlusWith: "emissary"` (the stand-in's command
-   line, `started`), its CLOSED event, `closeEmissaryForUpdate` while it runs, and a replay in it.
+1. EmissaryRecomp's remaining branches on the ready install of "EmissaryRecomp plays": a replay in
+   it (`prepareForPlayback`, the playback program's links and comm file), a program that cannot
+   start (a text file as Stand-in.exe), and one that closes when asked (a stand-in with a window).
 2. A card of another release by its fingerprint and a supported mod of Project+: both are sha256
    comparisons against real files (a release's NETPLAY.GCT; a mod's boot DOL and codesets), so a
    golden run needs those files on the machine that runs it; the made-up card's older-info.xml case

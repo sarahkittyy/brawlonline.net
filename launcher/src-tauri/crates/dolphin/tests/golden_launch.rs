@@ -12,7 +12,9 @@ use ppo_common::node_path::join;
 use ppo_core::AppInfo;
 use ppo_dolphin::manager::{DolphinHost, DolphinManager, MessageBoxOptions};
 use ppo_dolphin_base::render_queue::{RenderJob, RenderJobPiece};
+use ppo_common::fetch_error::JsError;
 use ppo_emissary::emissary::{EmissaryOptions, EmissaryRecomp};
+use ppo_emissary::fetch::{Fetch, FetchInit, Response as FetchResponse};
 use ppo_ipc::{Events, RecordedEvents};
 use ppo_settings::SettingsManager;
 use regex::Regex;
@@ -106,7 +108,7 @@ impl Run {
     fn scrub(&self, s: &str) -> String {
         let escaped = serde_json::to_string(&self.dir).unwrap();
         let escaped = &escaped[1..escaped.len() - 1];
-        let s = s.replace(escaped, "<tmp>").replace(&self.dir, "<tmp>");
+        let s = s.replace(escaped, "<tmp>").replace(&self.dir, "<tmp>").replace(&self.dir.replace('\\', "/"), "<tmp>");
         let s = Regex::new("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap().replace_all(&s, "<uuid>");
         let s = Regex::new(r"\b\d+ ms\b").unwrap().replace_all(&s, "N ms");
         let s = Regex::new(r"\b\d+\.\d s\b").unwrap().replace_all(&s, "N s");
@@ -151,7 +153,10 @@ impl Run {
                 if p == "bin" || p == "userData/Settings" || p == "temp" {
                     continue;
                 }
-                if e.file_type().unwrap().is_dir() {
+                if e.file_type().unwrap().is_symlink() {
+                    // (A link or junction, as EmissaryRecomp's Brawl save is: not followed.)
+                    out.push(json!([run.scrub(&p), { "link": true }]));
+                } else if e.file_type().unwrap().is_dir() {
                     if p != "userData" {
                         out.push(json!([format!("{p}/")]));
                     }
@@ -193,7 +198,8 @@ impl Run {
         step.insert("log".into(), self.told(&Value::Array(log)));
         let dialogs = Value::Array(std::mem::take(&mut *self.host.dialogs.lock().unwrap()));
         step.insert("dialogs".into(), self.told(&dialogs));
-        step.insert("calls".into(), json!(std::mem::take(&mut *self.calls.lock().unwrap())));
+        let calls = json!(std::mem::take(&mut *self.calls.lock().unwrap()));
+        step.insert("calls".into(), self.told(&calls));
         let value = self.settings.get_value();
         let settings: serde_json::Map<String, Value> =
             SETTING_KEYS.iter().map(|k| (k.to_string(), value["settings"].get(*k).cloned().unwrap_or(Value::Null))).collect();
@@ -646,6 +652,220 @@ async fn emissary_fallbacks(r: &mut Run) {
     close(r, "emissary: the replay's Dolphin closes", go.clone()).await;
 }
 
+/// The latest-release answers of emissary_plays: each asked URL told in `calls` as `fetch <url>`, held while
+/// `gate` names a file that is not there yet (which it then deletes), answered with `latest`'s release.
+struct GitHub {
+    calls: Arc<Mutex<Vec<String>>>,
+    latest: Arc<Mutex<String>>,
+    gate: Arc<Mutex<Option<String>>>,
+}
+
+impl Fetch for GitHub {
+    fn fetch(&self, url: String, _init: FetchInit) -> BoxFuture<'static, Result<FetchResponse, JsError>> {
+        self.calls.lock().unwrap().push(format!("fetch {url}"));
+        let gate = self.gate.lock().unwrap().clone();
+        let latest = self.latest.lock().unwrap().clone();
+        async move {
+            if let Some(g) = gate {
+                let started = std::time::Instant::now();
+                while !Path::new(&g).exists() && started.elapsed() < Duration::from_secs(60) {
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+                let _ = std::fs::remove_file(&g);
+            }
+            let name = format!("EmissaryRecomp-{latest}-Windows.zip");
+            let body = json!({
+                "tag_name": latest,
+                "assets": [{
+                    "name": name,
+                    "size": 10,
+                    "browser_download_url": format!("https://github.com/kalomaze/EmissaryRecomp/releases/download/{latest}/{name}"),
+                }],
+            });
+            Ok(FetchResponse::new(200, body.to_string()))
+        }
+        .boxed()
+    }
+}
+
+/// "Play Project+ with: EmissaryRecomp" with a ready install made up here (launch.golden.ts emissaryPlays).
+async fn emissary_plays(r: &mut Run) {
+    r.installed().await;
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    r.set("playProjectPlusWith", json!("emissary")).await;
+    let card = r.at(&["userData", "netplay", "User", "Wii", "sd.raw"]);
+    make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+    let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+    vol.write_file("/Project+/pf/info.txt", b"Project+ v3.2.1").unwrap();
+    vol.write_file("/Project+/NETPLAY.GCT", b"the netplay codes").unwrap();
+    vol.write_file("/Project+/gc.txt", b"RSBE01:\r\ncodeliststart = 80570000\r\n").unwrap();
+    vol.write_file("/Project+/info.xml", b"<info>\n  <version> 3.2 </version>\n</info>\n").unwrap();
+    vol.close().unwrap();
+    let root = r.at(&["userData", "netplay", "emissary-recomp"]);
+    let disc_time = std::time::UNIX_EPOCH + Duration::from_millis(1_767_225_600_000);
+    std::fs::OpenOptions::new().write(true).open(r.at(&["disc.iso"])).unwrap().set_modified(disc_time).unwrap();
+    let record = |version: &str| {
+        json!({
+            "v": 1,
+            "version": version,
+            "programBytes": 10,
+            "installedAt": "2026-01-02T00:00:00.000Z",
+            "features": { "readOnlyCard": true, "core": true, "playback": true, "discImages": false, "plusFamily": true },
+            "program": "Stand-in.exe",
+        })
+        .to_string()
+    };
+    let out = r.at(&["bin", "run.json"]);
+    let emissary_args = |version: &str, args: &[&str]| {
+        let mut all = vec!["--out", out.as_str()];
+        all.extend_from_slice(args);
+        write(&join(&[&root, "versions", version, "stand-in.args"]), &all.join("\n"));
+    };
+    let add_version = |version: &str| {
+        std::fs::copy(env!("CARGO_BIN_EXE_ppo-dolphin-stand-in"), join(&[&root, "versions", version, "Stand-in.exe"])).unwrap();
+    };
+    let go = r.at(&["bin", "go-emissary"]);
+    emissary_args("v1.0.0", &["--linger", &go]);
+    add_version("v1.0.0");
+    write(&join(&[&root, "current.json"]), &record("v1.0.0"));
+    let game = json!({
+        "v": 1,
+        "iso": r.at(&["disc.iso"]),
+        "size": 4,
+        "mtimeMs": 1_767_225_600_000_i64,
+        "bytes": 4,
+        "extractedAt": "2026-01-02T00:00:00.000Z",
+    });
+    write(&join(&[&root, "game.json"]), &game.to_string());
+    write(&join(&[&root, "game", "DATA", "sys", "main.dol"]), "the game");
+    let latest = Arc::new(Mutex::new("v1.0.0".to_owned()));
+    let gate: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    {
+        let (root, iso, calls, latest, gate) = (root.clone(), r.at(&["disc.iso"]), r.calls.clone(), latest.clone(), gate.clone());
+        r.manager.set_emissary(Arc::new(move || {
+            let iso = iso.clone();
+            let mut options = EmissaryOptions::new(root.clone(), Arc::new(move || Some(iso.clone())), Arc::new(|| true), Arc::new(String::new));
+            options.platform = Some("win32".into());
+            options.arch = Some("x64".into());
+            let told = calls.clone();
+            options.log = Some(Arc::new(move |message: &str| told.lock().unwrap().push(format!("emissary: {message}"))));
+            options.fetch = Some(Arc::new(GitHub { calls: calls.clone(), latest: latest.clone(), gate: gate.clone() }));
+            EmissaryRecomp::new(options)
+        }));
+    }
+    let m = r.manager.clone();
+
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: the game starts", o);
+    let o = val(m.launch_netplay_dolphin(Some(true)).await);
+    r.record("emissary plays: Play again while it runs", o);
+    close(r, "emissary plays: it closes by itself", go.clone()).await;
+
+    let core_log = r.at(&["userData", "netplay", "User", "Logs", "dolphin.log"]);
+    write(&core_log, "the crashed run's core log");
+    emissary_args("v1.0.0", &["--exit", "3221225477"]);
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            r.until(|r| r.closed() && r.lines.iter().any(|l| l.contains("Kept the EmissaryRecomp run's core log"))).await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: a crash with a Windows code past 2^31", o);
+    std::fs::remove_file(&core_log).unwrap();
+
+    emissary_args("v1.0.0", &["--linger", &go]);
+    let gate_file = r.at(&["bin", "gate-emissary"]);
+    *gate.lock().unwrap() = Some(gate_file.clone());
+    let playing = {
+        let m = m.clone();
+        tokio::spawn(async move { m.launch_netplay_dolphin(Some(true)).await })
+    };
+    let calls = r.calls.clone();
+    r.until(move |_| calls.lock().unwrap().iter().any(|c| c.starts_with("fetch"))).await;
+    let o = match m.close_netplay_for_brawlback(None).await {
+        Ok(()) => {
+            let closed_first = r.state();
+            write(&gate_file, "x");
+            match playing.await.unwrap() {
+                Ok(result) => {
+                    let run = r.ran().await;
+                    Ok(r.merged(json!({ "closedFirst": closed_first, "result": result, "run": run })))
+                }
+                Err(e) => Err(e),
+            }
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: closed for a Brawlback match while it starts", o);
+    *gate.lock().unwrap() = None;
+
+    emissary_args("v1.1.0", &["--linger", &go]);
+    add_version("v1.1.0");
+    write(&join(&[&root, "staged.json"]), &record("v1.1.0"));
+    *latest.lock().unwrap() = "v1.1.0".into();
+    let status_file = join(&[&m.netplay_online_dir(), "game-status.json"]);
+    let game_status = |state: &str| {
+        let now = ppo_dolphin_base::js::to_iso_string(ppo_dolphin_base::js::date_now());
+        write(&status_file, &json!({ "state": state, "screen": "css", "updatedAt": now }).to_string());
+    };
+    game_status("busy");
+    let o = match m.close_emissary_for_update().await {
+        Ok(closed) => Ok(r.merged(json!({ "closed": closed }))),
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: an update staged, its game busy: it stays", o);
+    game_status("idle");
+    let o = match m.close_emissary_for_update().await {
+        Ok(closed) => {
+            let calls = r.calls.clone();
+            r.until(move |r| r.closed() && calls.lock().unwrap().iter().any(|c| c.contains("replaced v1.0.0"))).await;
+            Ok(r.merged(json!({ "closed": closed })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: an update staged, its game idle: it closes and the update is switched to", o);
+    std::fs::remove_file(&status_file).unwrap();
+
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: the update plays", o);
+    r.set("launchGameOnPlay", json!(true)).await;
+    let o = match m.close_netplay_for_quit().await {
+        Ok(()) => {
+            r.until(|r| r.closed()).await;
+            Ok(r.state())
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: the launcher quits", o);
+    r.set("launchGameOnPlay", json!(false)).await;
+
+    std::fs::remove_file(join(&[&root, "versions", "v1.1.0", "Stand-in.exe"])).unwrap();
+    r.stand_in(&["--linger", &go]);
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary plays: its program gone, Dolphin plays", o);
+    close(r, "emissary plays: that Dolphin closes", go.clone()).await;
+}
+
 /// A server for the test mode's Project+ release: each request is told in `calls` as `fetch <url>`, held until
 /// `go` is there, and answered 404 Not Found.
 fn hold_then_refuse(port: u16, url: String, go: String, calls: Arc<Mutex<Vec<String>>>) {
@@ -850,6 +1070,7 @@ async fn the_launch_paths_do_what_the_typescript_did() {
     playback(&mut run).await;
     render(&mut run).await;
     emissary_fallbacks(&mut run).await;
+    emissary_plays(&mut run).await;
     refusals(&mut run).await;
     repair(&mut run).await;
     other_build(&mut run).await;
