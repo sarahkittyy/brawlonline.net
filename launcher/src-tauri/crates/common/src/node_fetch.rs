@@ -230,11 +230,11 @@ mod tests {
             let options = DownloadOptions { resume: case["resume"] == true, ..DownloadOptions::new(&url, &file) };
             let (result, heads) = tokio::join!(download(options), serve(&listener, case["answers"].as_array().unwrap()));
             let heads: Vec<String> = heads.iter().map(|head| plain(head)).collect();
-            assert_eq!(json!(heads), case["heads"], "{name}");
+            crate::assert_json_eq!(json!(heads), case["heads"], "{name}");
             let error = result.err().map_or(Value::Null, |err| described(&err, &plain));
-            assert_eq!(error, without_names(&case["error"]), "{name}");
+            crate::assert_json_eq!(error, without_names(&case["error"]), "{name}");
             let after = std::fs::read(&file).ok().map(|bytes| bytes.iter().map(|b| *b as char).collect::<String>());
-            assert_eq!(json!(after), case["after"], "{name}");
+            crate::assert_json_eq!(json!(after), case["after"], "{name}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(scenarios.len() >= 10, "{}", scenarios.len());
