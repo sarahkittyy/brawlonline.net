@@ -5,6 +5,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
+/// The log's sink is one for the whole process (`ppo_core::log::capture`): a test that reads what
+/// was logged holds this meanwhile.
+pub fn log_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// An empty folder for one test, made new each time.
 pub fn scratch(name: &str) -> PathBuf {
     // Unit tests have no CARGO_TARGET_TMPDIR: the target folder's own tmp, found from the test binary.

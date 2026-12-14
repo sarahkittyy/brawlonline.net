@@ -127,6 +127,7 @@ mod tests {
             // The golden file was made on Windows (Documents, backslashes).
             return;
         }
+        let _log = crate::test_support::log_lock();
         let golden = golden("default_settings.json");
         let cases = golden["cases"].as_array().unwrap();
         assert!(cases.len() >= 5);

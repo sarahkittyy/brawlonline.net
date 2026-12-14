@@ -7,10 +7,12 @@ pub mod js_json;
 pub mod js_value;
 pub mod lodash;
 pub mod settings_manager;
+pub mod setup;
 pub mod types;
 
 pub use electron_settings::SettingsError;
 pub use settings_manager::{Saved, SettingChangeEvent, SettingsManager, Unsubscribe};
+pub use setup::{setup, DolphinInstallationForSettings, DolphinManagerForSettings, InputDelayForGame, SettingsSetup, WithOwnReplayFolder};
 pub use types::{AppSettings, SettingUpdate, SettingsSchema};
 
 #[cfg(test)]
