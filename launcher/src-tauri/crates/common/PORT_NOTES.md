@@ -46,6 +46,14 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `utils/download.ts` | `download.rs` | no test file | `download.json`: 42 scenarios with a scripted `fetch` (what was asked, how it ended, every progress report, the file) |
 | (Node's fetch) | `node_fetch.rs` | - | `node_fetch.json`: 10 scenarios with Node's own fetch against a server on 127.0.0.1 |
 | (Node's fs errors) | `node_error.rs` | - | texts checked against the launcher's Node on Windows 11 (see below) |
+| (JavaScript's numbers, more) | `js.rs`: `parse_int_10`, `own_keys_in_order`, `math_hypot`, `sort_by_number` (ppo-replays'), `number_to_string_hex` (ppo-dolphin-base's) | - | `js_numbers.txt.gz`: `String(n)` of 150,000 doubles and 30,000 `toFixed`; `js_v8.json` (ppo-replays' `js.json`, same bytes): 533 numbers, 218 rounds, 5888 hypots, 300 sorts |
+| (JavaScript's Date) | `js_date.rs` (ppo-replays'): V8's `Date.parse` with its legacy forms, local time by IANA zone, `toISOString` | - | `js_v8.json`: 9230 parses, 1380 local dates, 1020 sets of fields in 6 zones, 170 ISO strings |
+| (Node's path, more) | `node_path.rs`: `join`, `normalize`, `extname`, `basename`, `dirname`, `sep`, `delimiter`, `Flavor`, `Cwd` (ppo-replays') | - | `node_path.json`: the union of ppo-replays' and ppo-dolphin-base's paths and more, 154 paths x 6 functions, 1200 pairs, 1209 lists per flavour; `js_v8.json` paths |
+| (JSON.parse / stringify) | `js_json.rs`, `js_value.rs` (ppo-settings') | - | `js_json.json.gz`: 569 texts parsed (417 refused with V8's message), 44 values written |
+| (lodash `set`, `merge`) | `lodash.rs` (ppo-settings') | - | `lodash.json.gz`: 716 `set` calls, 539 merges |
+| (Node's zlib) | `node_zlib.rs` (ppo-replays'): `inflateSync` | - | through ppo-replays' `replay_format.json` |
+| (Node's os, net, child_process, regex classes) | `node_os.rs` (`tmpdir`, `mkdtemp`: ppo-dolphin-base's and ppo-brawl-assets'; `networkInterfaces`: ppo-main's copy), `node_net.rs`, `js_regex.rs`, `node_exec.rs` (ppo-main's copies) | - | unit tests |
+| (AbortController) | `abort.rs` (ppo-dolphin-base's) | - | - |
 
 How TypeScript shapes became Rust ones:
 
@@ -251,11 +259,23 @@ tested on Windows.
 - `launcher/src-tauri/Cargo.lock` is changed by cargo for this crate's dependencies (`md-5`,
   `sha1`, `sha2`, `libc`, `unicode-normalization`, `url`, `reqwest`, `hyper`). This package's
   commits do not include it: whoever owns the workspace files commits it.
-- `ppo-replays` and others carry private copies of JavaScript behaviour "until ppo-common has
-  them": `ppo_common::js` has `String(n)`, `toFixed`, `Math.round`, `Number(text)`, UTF-16 `length`
-  and `slice`, `trim` and the default sort order; `ppo_common::node_path` has `resolve`, `relative`
-  and `isAbsolute` for Windows and POSIX paths. `Date.parse`, `path.join`/`dirname`/`basename`,
-  `JSON.parse` and V8's sort are not here.
+- Work package 25 moved the ported crates' private JavaScript and Node helpers here. Switched:
+  ppo-replays, ppo-dolphin-base, ppo-brawl-assets, ppo-social, ppo-settings (the last four keep their
+  modules' names as thin forms of these for the crates that call them). Not switched yet:
+  - `ppo-main` (another package was working in it): its `node_os`, `node_net`, `js_regex`, `node_exec`
+    are copied here as they are; its `node_stat::ms_from_time` is `node_fs::time_ms`, `mtime_ms` and
+    `mtime_date_ms` are in `node_fs`. Switch it by deleting its copies and using these.
+  - ppo-replays' `js::Json` (a reader that keeps 8 levels) and its writers of tagged values, the
+    JSON writers of ppo-dolphin-base (`JsNumber`, `json_stringify*`) and ppo-social (`json_stringify`,
+    `string_of`): four writers of JSON text from `serde_json::Value`, each tested by its crate's golden
+    files, not yet one.
+  - ppo-dolphin-base's `from_others` `remove_tree`/`move_tree` (io::Error, not Node's texts) and its
+    `InputDisplaySettings`, `ChatKeyPress`, `HighlightPlayItem`/`HighlightListView` copies.
+- Not here yet: `JSON.parse` past the stack's depth (`js_json::parse` recurses; V8's parser has no
+  depth limit: a text of some ten thousand brackets would overflow the stack here), V8's sort for 64
+  items or more with a comparator that is not an order (`sort_by_number` is V8's binary insertion sort,
+  exact below 64), `parseFloat`, Node's base64 reading (ppo-replays' `continuation.rs` has one),
+  `path.parse`.
 
 ## Looks wrong in the original
 
