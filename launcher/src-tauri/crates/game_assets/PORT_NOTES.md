@@ -98,14 +98,11 @@ the development case (`<cwd>/.asset-cache` when not packaged and `PPO_USER_DATA_
 
 ## Deviations
 
-- `gameAssets_getGameStageIcons` with a `game` that is no text (absent, null, a number, a list) answers
-  `{ stages: null }` without asking `findGameCard`; the original asks it (for an absent `game` and a list) and goes on
-  only if a card comes back. With the launcher's `findGameCard`, which compares build ids with `===`, no card ever
-  comes back for those, so the answer, events, log and files are the same; only the call is not made. (The page sends
-  a text.) The golden test skips the calls of those steps and compares the rest. Not removed: `FindCard`
-  takes the build id as text, and the app (install_modules.rs) makes it; passing the value itself needs the app's
-  closure to change. Passing `String(game)` instead would not be the original either: for `["rex-0.5"]` the launcher's
-  `findGameCard` would find REX's card and stop there. What an outsider could tell: nothing in the answer, events, log
-  or files; the original reads every build's SD card image once more (`identifyPlusFamilyCard`, reads only) for such a
-  call, the port does not.
+- (Removed: `gameAssets_getGameStageIcons` with a `game` that is no text answered without asking `findGameCard`.
+  `FindCard` now takes the game as the page sent it (a `serde_json::Value`; the app's closure compares a card's id
+  with `===`, so a value that is no text finds none), and the handler takes the bridge's value
+  (`Registry::handle_wire`): a game that is null or a number whose text is no table's is answered at once, one
+  that is falsy (absent included: Project+'s table) or whose text is a table's name or a name every object has
+  (`["rex-0.5"]`, `"constructor"`) is asked for, then answered null; no payload and null reject with V8's
+  destructuring texts. The service golden compares the calls of those steps too: two differed before.)
 - The scheme's privileges (`GAME_ASSET_SCHEME_PRIVILEGES`) are the web view's to give: not in this crate.

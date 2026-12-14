@@ -21,7 +21,8 @@ use serde_json::Value;
 
 use crate::extractor::{disc_input, extract_game_assets, fill_missing_game_assets, game_assets_need_fill, thrown};
 use crate::game_assets_manager::{source_resolver, DiscSource, GameAssetsManager, Sources};
-use crate::game_stage_icons::{FindCard, GameStageIcons};
+use crate::game_stage_icons::{string_of, FindCard, GameStageIcons};
+use ppo_common::js_value::JsValue;
 use crate::ipc::*;
 use crate::js;
 use crate::protocol::{self, Answer};
@@ -323,11 +324,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
             })
         }),
     );
-    registry.handle(GET_GAME_STAGE_ICONS, move |payload: GetGameStageIcons| {
+    // (The bridge's value: `async ({ game })` throws for no payload and for null, and a payload
+    // without `game` reads undefined, which is not null.)
+    registry.handle_wire(GET_GAME_STAGE_ICONS, move |payload: Value| {
         let stage_icons = stage_icons.clone();
         async move {
-            // (A `game` that is no text: no game of the table is found for it.)
-            let Value::String(game) = payload.game else {
+            let game = match JsValue::from_wire(&payload) {
+                JsValue::Undefined => {
+                    return Err(IpcError::named("TypeError", "Cannot destructure property 'game' of 'undefined' as it is undefined."))
+                }
+                JsValue::Null => return Err(IpcError::named("TypeError", "Cannot destructure property 'game' of 'object null' as it is null.")),
+                JsValue::Object(object) => object.get("game").cloned().unwrap_or(JsValue::Undefined),
+                _ => JsValue::Undefined,
+            };
+            // (A `game` that is no text: no card is found for it, but `findCard` is asked as in the original.)
+            let JsValue::String(game) = game else {
+                if let Err(err) = stage_icons.get_other(&game.to_wire()).await {
+                    LOG.warn(format!("Could not read {}'s stage icons: {}", string_of(&game), err.message));
+                }
                 return Ok(GameStageIconsAnswer { stages: Value::Null });
             };
             match stage_icons.get(&game).await {

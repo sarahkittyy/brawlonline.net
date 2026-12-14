@@ -358,7 +358,9 @@ async fn set_up(world: &World, config: &Value, validity: IsoValidity, captured: 
             },
             find_game_card: {
                 let fake = fake.clone();
-                find_card_fn(move |game: String| {
+                find_card_fn(move |game: Value| {
+                    // (`findGameCard ${game}` and `fake.cards[game]`: the game's text.)
+                    let game = ppo_game_assets::game_stage_icons::string_of(&ppo_common::js_value::JsValue::from_wire(&game));
                     fake.called(format!("findGameCard {game}"));
                     let card = fake.cards.lock().unwrap().get(&game).cloned();
                     async move { Ok(card) }
@@ -438,11 +440,8 @@ async fn run_steps(world: &World, run: &Run, cache_root: &str, steps: &[Value], 
     for (index, step) in steps.iter().enumerate() {
         let text = |key: &str| step[key].as_str().unwrap();
         let mut output = Value::Null;
-        // (A `game` that is no text: see PORT_NOTES.md, "Deviations". The original asks for the card of it.)
-        let mut odd_game = false;
         match text("op") {
             "invoke" => {
-                odd_game = text("channel") == "gameAssets_getGameStageIcons" && !step["payload"]["game"].is_string();
                 let answered = run.registry.invoke(text("channel"), step["payload"].clone()).expect("a handler").await;
                 output = match answered {
                     Ok(answer) => world.state_told(&answer),
@@ -515,7 +514,7 @@ async fn run_steps(world: &World, run: &Run, cache_root: &str, steps: &[Value], 
             "files": if after == before { json!("same") } else { serde_json::from_str(&after).unwrap() },
         }));
         before = after;
-        let keys: &[&str] = if odd_game { &["output", "events", "log", "files"] } else { &["output", "events", "log", "calls", "files"] };
+        let keys: &[&str] = &["output", "events", "log", "calls", "files"];
         compare(&format!("{name}, step {index} {}", js::json_stringify(&step["op"])), &got, step, keys, wrong);
     }
 }

@@ -12,6 +12,7 @@ use ppo_common::game_stages::{game_known_stages, knows_game_stages};
 use ppo_common::online_games::PPLUS_ONLINE_GAME;
 use ppo_core::Scope;
 use ppo_ipc::{IpcError, IpcResult};
+use ppo_common::js_value::{JsValue, OBJECT_PROTOTYPE_KEYS};
 use serde_json::{Map, Value};
 
 use crate::extractor::thrown;
@@ -26,8 +27,9 @@ pub struct GameCard {
     pub folder: String,
 }
 
-/// `findCard`: the player's card of a game, `None` (null) without one.
-pub type FindCard = Arc<dyn Fn(String) -> BoxFuture<'static, IpcResult<Option<GameCard>>> + Send + Sync>;
+/// `findCard`: the player's card of a game, `None` (null) without one. The game is the value the
+/// page sent (a text, but for a payload of another shape: [`GameStageIcons::get_other`]).
+pub type FindCard = Arc<dyn Fn(Value) -> BoxFuture<'static, IpcResult<Option<GameCard>>> + Send + Sync>;
 
 /// `idle`: resolves when the theme is not being extracted.
 pub type Idle = Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>;
@@ -35,7 +37,7 @@ pub type Idle = Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>;
 /// A `FindCard` of an async closure.
 pub fn find_card_fn<F, Fut>(f: F) -> FindCard
 where
-    F: Fn(String) -> Fut + Send + Sync + 'static,
+    F: Fn(Value) -> Fut + Send + Sync + 'static,
     Fut: Future<Output = IpcResult<Option<GameCard>>> + Send + 'static,
 {
     Arc::new(move |game| f(game).boxed())
@@ -98,12 +100,30 @@ impl GameStageIcons {
         loading
     }
 
-    async fn load(&self, game: &str) -> IpcResult<StageFiles> {
-        // (Only the games of the table: the id names a folder.)
-        if game == PPLUS_ONLINE_GAME || !knows_game_stages(game) {
+    /// `get(game)` of a game that is no text (`game` as the bridge sent it, `undefined` included):
+    /// `load`'s test lets it through when the key `game` makes is a table's (`tableOf`: a falsy
+    /// value is Project+'s, anything else its text, as `key in TABLES` takes it), and `findCard`
+    /// is then called with it. No card is a value that is no text (the launcher's `findGameCard`
+    /// compares ids with `===`), so the answer is null.
+    pub async fn get_other(&self, game: &Value) -> IpcResult<StageFiles> {
+        let value = JsValue::from_wire(game);
+        if value == JsValue::Null {
             return Ok(Value::Null);
         }
-        let Some(card) = (self.find_card)(game.to_string()).await? else {
+        let key = if !value.truthy() || is_zero_bigint(game) { PPLUS_ONLINE_GAME.to_string() } else { string_of(&value) };
+        if knows_game_stages(key.as_str()) || OBJECT_PROTOTYPE_KEYS.contains(&key.as_str()) {
+            (self.find_card)(game.clone()).await?;
+        }
+        Ok(Value::Null)
+    }
+
+    async fn load(&self, game: &str) -> IpcResult<StageFiles> {
+        // (Only the games of the table: the id names a folder.)
+        // (`key in TABLES`: the names every object has count too.)
+        if game == PPLUS_ONLINE_GAME || !(knows_game_stages(game) || OBJECT_PROTOTYPE_KEYS.contains(&game)) {
+            return Ok(Value::Null);
+        }
+        let Some(card) = (self.find_card)(Value::String(game.to_string())).await? else {
             return Ok(Value::Null);
         };
         let Ok(st) = js::stat_sync(&card.sd_path) else {
@@ -183,4 +203,29 @@ fn read_card(cache_dir: &str, game: &str, card: &GameCard, st: js::Stats) -> Ipc
     js::write_file_sync(&saved_file, js::json_stringify_pretty(&Value::Object(next)).as_bytes()).map_err(js::node)?;
     LOG.info(format!("Read {count} stage icons of {game} in {} ms", ppo_common::js::number_to_string(ppo_common::js::date_now() - started)));
     Ok(if count > 0 { Value::Object(stages) } else { Value::Null })
+}
+
+/// A BigInt 0, which is falsy.
+fn is_zero_bigint(game: &Value) -> bool {
+    game.get(ppo_ipc::js::TAG).and_then(Value::as_str) == Some("bigint") && game.get("v").and_then(Value::as_str) == Some("0")
+}
+
+/// `String(game)` of a game that is no text: what `key in TABLES` looks for and the warning writes.
+pub fn string_of(v: &JsValue) -> String {
+    match v {
+        JsValue::Undefined => "undefined".into(),
+        JsValue::Null => "null".into(),
+        JsValue::Bool(b) => b.to_string(),
+        JsValue::Number(n) => ppo_common::js::number_to_string(*n),
+        JsValue::String(s) => s.clone(),
+        JsValue::Array(items) => items.iter().map(|item| if item.is_nullish() { String::new() } else { string_of(item) }).collect::<Vec<_>>().join(","),
+        JsValue::Object(_) => "[object Object]".into(),
+        // (A Date's and another object's text is no table's name.)
+        JsValue::Date(_) => "[a Date]".into(),
+        JsValue::Other(tagged) => match tagged.get(ppo_ipc::js::TAG).and_then(Value::as_str) {
+            Some("bigint") => tagged.get("v").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            Some(kind) => format!("[object {kind}]"),
+            None => String::new(),
+        },
+    }
 }

@@ -557,7 +557,7 @@ fn install_game_assets(
             dolphin_manager: Arc::new(dolphin.clone()),
             check_iso,
             // The first of the player's games whose card is a supported release of the plugin game.
-            find_game_card: Arc::new(move |game: String| {
+            find_game_card: Arc::new(move |game: Value| {
                 let (builds, boot) = (mods.builds(), for_cards.netplay_launcher_dol());
                 async move { Ok(find_game_card(builds, &boot, &game).await) }.boxed()
             }),
@@ -599,7 +599,8 @@ fn install_game_assets(
 
 /// install_modules.ts `findGameCard`: the first build that is there, has a card, and whose card
 /// `identifyPlusFamilyCard` says is `game`.
-async fn find_game_card(builds: Vec<serde_json::Map<String, Value>>, boot: &str, game: &str) -> Option<ppo_game_assets::game_stage_icons::GameCard> {
+/// (`game` as the page sent it: `card?.build.id === game` is never true of one that is no text.)
+async fn find_game_card(builds: Vec<serde_json::Map<String, Value>>, boot: &str, game: &Value) -> Option<ppo_game_assets::game_stage_icons::GameCard> {
     for build in builds {
         if adapters::truthy(build.get("missing").unwrap_or(&Value::Null)) || !adapters::truthy(build.get("sdPath").unwrap_or(&Value::Null)) {
             continue;
@@ -607,7 +608,7 @@ async fn find_game_card(builds: Vec<serde_json::Map<String, Value>>, boot: &str,
         let sd_path = build.get("sdPath").and_then(Value::as_str).map(str::to_owned);
         let launcher_path = build.get("launcherPath").and_then(Value::as_str).map(str::to_owned);
         let card = ppo_dolphin_mods::plus_family::identify_plus_family_card(&ppo_dolphin_mods::plus_family::PlusFamilyGame { sd_path: sd_path.clone(), launcher_path }, boot).await;
-        if let Some(card) = card.filter(|card| card.build.id == game) {
+        if let Some(card) = card.filter(|card| game.as_str() == Some(card.build.id.as_str())) {
             return Some(ppo_game_assets::game_stage_icons::GameCard { sd_path: sd_path.unwrap_or_default(), folder: card.build.folder });
         }
     }
@@ -702,7 +703,7 @@ mod tests {
         let build = |json: Value| json.as_object().unwrap().clone();
         // Missing, or without a card: never read (the paths do not exist; reading would answer none too).
         let builds = vec![build(serde_json::json!({ "missing": true, "sdPath": "x" })), build(serde_json::json!({ "sdPath": "" })), build(serde_json::json!({ "sdPath": null }))];
-        assert_eq!(find_game_card(builds, "boot.dol", "vbrawl").await, None);
+        assert_eq!(find_game_card(builds, "boot.dol", &Value::String("vbrawl".into())).await, None);
     }
 
     #[test]
