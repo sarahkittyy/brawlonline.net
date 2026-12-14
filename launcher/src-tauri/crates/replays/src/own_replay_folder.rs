@@ -29,7 +29,7 @@ fn same_path_or_inside(folder: &str, parent: &str) -> bool {
 
 /// What a folder's entry is to `readdir(folder, { withFileTypes: true })`, without following a link.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     File,
     Directory,
     Other,
@@ -67,7 +67,7 @@ fn kind_of(entry: &std::fs::DirEntry) -> Kind {
 
 /// `readdir(folder, { withFileTypes: true }).catch(() => [])`: a folder that can't be read, or
 /// whose listing fails part way, has no entries.
-fn entries_of(folder: &str) -> Vec<(String, Kind)> {
+pub(crate) fn entries_of(folder: &str) -> Vec<(String, Kind)> {
     let Ok(listing) = std::fs::read_dir(folder) else {
         return Vec::new();
     };
@@ -82,7 +82,7 @@ fn entries_of(folder: &str) -> Vec<(String, Kind)> {
 }
 
 /// `name.toLowerCase().endsWith(".brep")` (no other letter's lower case is one of these).
-fn is_replay_name(name: &str) -> bool {
+pub(crate) fn is_replay_name(name: &str) -> bool {
     let bytes = name.as_bytes();
     bytes.len() >= EXTENSION.len() && bytes[bytes.len() - EXTENSION.len()..].eq_ignore_ascii_case(EXTENSION.as_bytes())
 }

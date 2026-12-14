@@ -25,6 +25,10 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `own_replay_folder.ts` | `src/own_replay_folder.rs` | 4 / 4 (`tests/own_replay_folder.rs`) | `folders.json` `folders`: 15 folders (a replay in the folder, one and two levels down, names in other cases, a folder named as a replay, a file named Replays) with the replay folders listed 21 ways each. Windows' answers: the test runs on Windows only |
 | `rebase_replay_paths.ts` | `src/rebase_replay_paths.rs` | 1 / 1 (`tests/rebase_replay_paths.rs`) | `rebase.json`: 100 seeded databases (moves beside, into, above and onto the old folder, given with a separator or by a longer way; rows at, under and next to both, with names of characters outside the BMP), each with the statements run and their values, and both tables' rows afterwards |
 | `highlights/replay_marks.ts` | `src/highlights/replay_marks.rs` | 4 / 4 (`tests/replay_marks.rs`) | `folders.json` `marks`: 120 seeded sets (frames that are not a clip, the same clip several times, more than Dolphin takes, replays whose highlights can't be read), each through `replay_marks` twice and `request_marks` |
+| `highlights/highlight_service.ts` | `src/highlights/highlight_service.rs` | none exist (1 Rust test added) | `service.json`: 550 steps on 7 files (two games, one with a Zelda and a Sheik, one dated by its file, no fighter memory, not a replay, missing) under 5 settings: what `cached`, `get_highlights` and `get_stats` answer, the cache's row after each (its `result` text byte for byte) and the log lines; then 19 rows as an older launcher or anything else could have left them, for 4 files (detector 5, 6 and 8, no recorder or build in the result, an error, unknown keys, another size, time or mode, `null`, not JSON) |
+| `highlights/highlights.worker.ts`, `highlights.worker.interface.ts` | `src/highlights/highlights_worker.rs` | none exist | through `service.json` |
+| `highlights/all_highlights.ts` | `src/highlights/all_highlights.rs` | 3 / 3 (`tests/all_highlights.rs`) | `clips.json`: 192 dates from names in 4 time zones (clock changes, months and hours past their ends, years 0 to 9999, names that are no date), 5 from a file's time, the replays found in a tree for 9 lists of folders |
+| `highlights/manual_clips.ts` | `src/highlights/manual_clips.rs` | 6 / 6 (`tests/manual_clips.rs`) | `clips.json`: 174 names of kept games in 4 time zones (start times of every kind, modes, characters no file name has, names cut at 150 in and beside a character outside the BMP and before dots and spaces), 138 lengths (a replay cut at every one of its first 60 bytes and at 60 other places, trailers, header and chunk sizes that lie) |
 
 Helpers that are JavaScript's or Node's own behaviour, private to this crate until `ppo-common` has
 them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the launcher's
@@ -40,8 +44,7 @@ Electron as Node):
 
 ## Not ported yet (part 1)
 
-`highlights/all_highlights.ts`, `manual_clips.ts`, `highlight_service.ts`,
-`highlights.worker(.interface).ts`.
+Nothing. Part 1's files are all here.
 
 ## Left for part 2
 
@@ -71,6 +74,30 @@ Electron as Node):
 - A highlight's and a hotkey clip's frames are whole numbers (`i64`) in `ReplayHighlights`; a cached
   result with another number there is not read (`from_stored` gives `None`). The launcher only
   writes whole ones.
+- The highlights worker is not a thread that is started and ended: each job runs on one of the
+  runtime's blocking threads, one at a time and in the order asked, as the original's queue ran
+  them. So there is no "highlights worker: ...; finding them on the main thread" log line and no
+  two-minute idle timer. A panic in a job is an error with its text (a result with `error` for
+  highlights, a failed call for stats).
+- `highlight_service`: a cached row whose `result` is not JSON, or is JSON that is not a result
+  (no `players`, a number), is logged as "highlight cache: SyntaxError: the stored result is not
+  JSON" or "highlight cache: TypeError: the stored result is not a replay's highlights" and read
+  again; the original logs V8's own message for the first, and for some of the second kind (an
+  object without `players` at the current detector version) it returned that object. Only a row
+  changed by hand is either.
+- `HighlightService::new` takes the database as a shared future (`DatabasePromise`; `opened(db)` for
+  one that is open) and the settings as a function; its clip hotkeys are the stored setting's JSON
+  values (`ppo_common::clip_hotkey`).
+- `AllHighlights` takes the service as a `HighlightsSource` (implemented for `HighlightService`).
+  Its "finding the highlights of N replays" line is logged before the fill starts as a task.
+- `ManualClips::new` must be called on the async runtime (the clips handed over are kept by a task);
+  `on_status` takes the status' `savedClips` (`SavedClip`, defined here), not the whole status, and
+  the checks that an entry is an object with a text path are the caller's when it reads the file.
+  `save` fails with the text the log line shows.
+- `spectated_name` takes `now` as milliseconds; `spectated_name_in` and `replay_date_in` take the
+  time zone (the golden files' four), the plain ones use the system's.
+- A kept game's name cut at 150 UTF-16 units in the middle of a character outside the BMP has
+  U+FFFD there (the original has half a surrogate pair, which Windows takes in a file name).
 - Node's error code for a rare Windows error (other than not found, access denied, a folder, in use)
   may differ; the message keeps Node's form.
 
@@ -90,7 +117,15 @@ Electron as Node):
   order (with `path` always there); the dolphin crate should write a replay's marks from it.
 - `dolphin/install/main_folder.ts`: `FolderMove` is defined in `rebase_replay_paths.rs` until the
   dolphin crate has it.
-- `common/clip_hotkey.ts`: `DEFAULT_CLIP_BUTTONS` is copied in `highlights/lrz_clips.rs`.
+- `ppo-dolphin-base`: its `types::SavedClip` and `ReplayPlaybackStatus` are what `ManualClips::on_status`
+  is given in the original; `manual_clips.rs` has its own `SavedClip` (path and two numbers), as that
+  crate holds copies of this crate's types (`from_others.rs`) and is the one to depend on the other.
+- `dolphin/render_queue.ts`: `safeFileName` is ported privately in `manual_clips.rs` (`TODO(port)`).
+- Part 2 (`setup.ts`) wires these: `HighlightService::new(db, settings)`, `AllHighlights::new(service,
+  folders, emit)`, `ManualClips::new(deps)` with `on_status` from the playback status events,
+  `request_marks(paths, |p| service.get_highlights(&p), &manual_clips)` for `dolphinManager.replayMarks`,
+  `rebase_replay_paths(&db, &move)` for the path rebaser; the settings module calls
+  `with_own_replay_folder`.
 - `common/pplus_releases.ts`: a private copy of what `replay_format.ts` uses is in
   `replay_format.rs` (`pplus_releases`).
 
@@ -111,5 +146,12 @@ Electron as Node):
   and makes `/a/b/b`. A move to a parent (`/a/b` to `/a`) first removes every row under `/a`, the
   moved ones included. `moveMainFolder` does not ask for either. Ported as it is (both are in
   `rebase.json`).
+- `manual_clips.ts`: the mode's label is looked up in a plain object, so a replay whose mode is
+  the name of a member every object has ("constructor", "toString", "__proto__") is named with that
+  member's text ("Spectated function toString() { [native code] } G1"). Ported as it is.
+- `highlight_service.ts`: a result cached without `recorderPort` whose replay can no longer be read
+  gets `gameBuild: null` written over the build it had. Ported as it is.
+- `all_highlights.ts`: a replay named with a year below 100 ("0099-12-31 2359") is dated 1999, as
+  `new Date(year, ...)` reads such a year. Ported as it is.
 - `replay_format.ts` reads `startTime` with `Date.parse`, which takes far more than ISO dates
   (`"12"`, `"Oct 12"`, `"2026 UTC+5"`): a damaged or hand-made file gets a date from them.

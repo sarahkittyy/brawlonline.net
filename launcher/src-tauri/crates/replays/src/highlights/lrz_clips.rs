@@ -23,9 +23,8 @@
 use super::replay_frames::{Timeline, PAD_KEPT};
 use super::types::CLIP_BEFORE_SECONDS;
 
-/// L+R+Z (GameCube pad bits), the hotkey of a player who set none.
-// TODO(port): use ppo_common's clip_hotkey (launcher/src/common/clip_hotkey.ts DEFAULT_CLIP_BUTTONS).
-pub const DEFAULT_CLIP_BUTTONS: u32 = 0x0070;
+/// L+R+Z (GameCube pad bits), the hotkey of a player who set none (common/clip_hotkey.ts).
+pub use ppo_common::clip_hotkey::DEFAULT_CLIP_BUTTONS;
 
 // gfPadStatus +0x0 (u32, big-endian): L, R and Z are in the low byte. Since 2026-11-03 the player
 // sets the buttons (Settings > Clips > Manual Clip Hotkey, common/clip_hotkey): any of the low 13

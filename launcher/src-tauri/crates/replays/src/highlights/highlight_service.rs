@@ -1,0 +1,409 @@
+//! A replay's highlights and L+R+Z clips for its stats page (DESIGN.md §1): found on demand, off
+//! the async tasks, one replay at a time, and kept in replays.sqlite (`highlight_cache`) by file
+//! (path, size, modification time), detector version and what was looked for (the clip hotkey of
+//! the game's time included, common/clip_hotkey).
+//!
+//! Port of launcher/src/replays/highlights/highlight_service.ts.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use futures::future::{BoxFuture, FutureExt, Shared};
+use ppo_common::clip_hotkey::{clip_buttons_at, DEFAULT_CLIP_BUTTONS};
+use ppo_core::log::Scope;
+use ppo_database::schema::HighlightCacheRecord;
+use ppo_database::sqlite::{run, Param, Statement};
+use ppo_database::{Database, DatabaseError};
+use serde_json::Value;
+
+use super::analyze_replay::{has_forms, AnalyzeOptions, ClipPlayers};
+use super::detect_highlights::DETECTOR_VERSION;
+use super::highlights_worker::{analyze_replay_off_thread, calculate_stats, WorkerError};
+use super::types::ReplayHighlights;
+use crate::node_fs::{node_fs_error, time_ms, NodeFsError};
+use crate::replay_format::{read_replay_header, ReplayMeta};
+use crate::stats::brawl_stats::Stats;
+use crate::{js, js_date};
+
+const LOG: Scope = Scope::new("highlights");
+
+/// Version 7 only added Zelda/Sheik forms to highlights: a version 6 result of a game without a
+/// Zelda or a Sheik is the same, and is kept rather than every replay being read again.
+fn same_as_current(version: i64, result: &ReplayHighlights) -> bool {
+    version == DETECTOR_VERSION || (version == 6 && !result.players.iter().any(|p| has_forms(p.character_id)))
+}
+
+/// Whose L+R+Z presses make clips: only the recording player's (this machine's), so an opponent
+/// can't put clips in someone else's replays.
+pub const CLIP_PLAYERS: ClipPlayers = ClipPlayers::Local;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HighlightSettings {
+    pub detect_highlights: bool,
+    pub clip_on_lrz: bool,
+    /// The stored setting as it is (common/clip_hotkey: entries that are not hotkeys are skipped).
+    pub clip_hotkeys: Vec<Value>,
+}
+
+/// L+R+Z's key is the one from before the hotkey could change: those rows stay.
+fn mode_key(o: &AnalyzeOptions) -> String {
+    let mut key = String::new();
+    if o.highlights {
+        key.push('h');
+    }
+    if o.clips {
+        key.push_str(match o.clip_players {
+            ClipPlayers::Local => "c-local",
+            ClipPlayers::All => "c-all",
+        });
+        if let Some(buttons) = o.clip_buttons.filter(|buttons| *buttons != DEFAULT_CLIP_BUTTONS) {
+            key.push_str(&format!("-{buttons:x}"));
+        }
+    }
+    key
+}
+
+/// What `get_highlights` and `get_stats` fail with (the original's rejections).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HighlightsError {
+    /// The replay's file could not be looked at (`stat`).
+    Fs(NodeFsError),
+    /// The replay database could not be opened.
+    Database(DatabaseError),
+    /// The replay could not be read (stats), or the work broke.
+    Worker(WorkerError),
+}
+
+impl HighlightsError {
+    /// `err.message`.
+    pub fn message(&self) -> String {
+        match self {
+            HighlightsError::Fs(e) => e.message.clone(),
+            HighlightsError::Database(e) => {
+                let text = e.to_string();
+                text.split_once(": ").map(|(_, message)| message.to_string()).unwrap_or(text)
+            }
+            HighlightsError::Worker(e) => e.message().to_string(),
+        }
+    }
+}
+
+impl std::fmt::Display for HighlightsError {
+    /// `String(err)`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            HighlightsError::Fs(e) => write!(f, "Error: {}", e.message),
+            HighlightsError::Database(e) => write!(f, "{e}"),
+            HighlightsError::Worker(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for HighlightsError {}
+
+/// The replay database once it is open (the original's `Promise<Kysely<Database>>`).
+pub type DatabasePromise = Shared<BoxFuture<'static, Result<Database, DatabaseError>>>;
+
+/// A database that is open already, as a [`DatabasePromise`].
+pub fn opened(db: Database) -> DatabasePromise {
+    async move { Ok(db) }.boxed().shared()
+}
+
+type Loading = Shared<BoxFuture<'static, Result<ReplayHighlights, HighlightsError>>>;
+
+struct Inner {
+    db: DatabasePromise,
+    settings: Box<dyn Fn() -> HighlightSettings + Send + Sync>,
+    /// One replay at a time.
+    queue: tokio::sync::Mutex<()>,
+    in_flight: Mutex<HashMap<String, Loading>>,
+    /// Replays' start times (ms), by path, size and modification time: which clip hotkey was theirs.
+    start_times: Mutex<HashMap<String, Option<f64>>>,
+}
+
+/// Clones are the same service.
+#[derive(Clone)]
+pub struct HighlightService {
+    inner: Arc<Inner>,
+}
+
+/// `stat(fullPath)`: the file's size and `Math.floor(mtimeMs)`.
+async fn stat(full_path: &str) -> Result<(f64, f64), NodeFsError> {
+    let path = full_path.to_string();
+    let result = tokio::task::spawn_blocking(move || std::fs::metadata(&path)).await;
+    let metadata = match result {
+        Ok(Ok(metadata)) => metadata,
+        Ok(Err(err)) => return Err(node_fs_error(&err, "stat", full_path)),
+        Err(err) => return Err(node_fs_error(&std::io::Error::other(err.to_string()), "stat", full_path)),
+    };
+    let mtime = metadata.modified().map(time_ms).unwrap_or(0.0);
+    Ok((metadata.len() as f64, mtime.floor()))
+}
+
+/// `readReplayHeader(fullPath).then((h) => h.meta, () => null)`.
+async fn read_meta(full_path: &str) -> Option<ReplayMeta> {
+    let path = full_path.to_string();
+    tokio::task::spawn_blocking(move || read_replay_header(&path).ok().map(|header| header.meta)).await.ok().flatten()
+}
+
+/// What a cached row's `result` is to the original: a result, nothing (`null` and the other values
+/// that are false to JavaScript), or a text or a value it fails on.
+enum Stored {
+    Result(Box<ReplayHighlights>),
+    Nothing,
+    Unreadable(&'static str),
+}
+
+fn stored_result(text: &str) -> Stored {
+    match serde_json::from_str::<Value>(text) {
+        Err(_) => Stored::Unreadable("SyntaxError: the stored result is not JSON"),
+        Ok(Value::Null) | Ok(Value::Bool(false)) => Stored::Nothing,
+        Ok(Value::Number(n)) if n.as_f64() == Some(0.0) => Stored::Nothing,
+        Ok(Value::String(s)) if s.is_empty() => Stored::Nothing,
+        Ok(_) => match ReplayHighlights::from_stored(text) {
+            Some(result) => Stored::Result(Box::new(result)),
+            None => Stored::Unreadable("TypeError: the stored result is not a replay's highlights"),
+        },
+    }
+}
+
+impl HighlightService {
+    pub fn new(db: DatabasePromise, settings: impl Fn() -> HighlightSettings + Send + Sync + 'static) -> Self {
+        HighlightService {
+            inner: Arc::new(Inner {
+                db,
+                settings: Box::new(settings),
+                queue: tokio::sync::Mutex::new(()),
+                in_flight: Mutex::new(HashMap::new()),
+                start_times: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    fn settings(&self) -> HighlightSettings {
+        (self.inner.settings)()
+    }
+
+    /// What to look for in `full_path`: the clip hotkey is the one of the game's start (else of the
+    /// file's last write).
+    async fn options(&self, full_path: &str, size: f64, mtime: f64) -> AnalyzeOptions {
+        let s = self.settings();
+        let mut options =
+            AnalyzeOptions { highlights: s.detect_highlights, clips: s.clip_on_lrz, clip_players: CLIP_PLAYERS, clip_buttons: None };
+        if s.clip_on_lrz && !s.clip_hotkeys.is_empty() {
+            let start_time = self.start_time(full_path, size, mtime).await;
+            options.clip_buttons = Some(clip_buttons_at(&s.clip_hotkeys, start_time.unwrap_or(mtime)));
+        }
+        options
+    }
+
+    async fn start_time(&self, full_path: &str, size: f64, mtime: f64) -> Option<f64> {
+        let key = format!("{full_path}\n{}\n{}", js::number_to_string(size), js::number_to_string(mtime));
+        if let Some(known) = self.inner.start_times.lock().unwrap().get(&key) {
+            return *known;
+        }
+        let start_time = read_meta(full_path)
+            .await
+            .and_then(|meta| meta.start_time)
+            .filter(|text| !text.is_empty())
+            .map(|text| js_date::date_parse(&text, &js_date::local_zone()));
+        self.inner.start_times.lock().unwrap().insert(key, start_time);
+        start_time
+    }
+
+    /// What is cached for `full_path` (as this file, detector and settings are now), or `None`:
+    /// nothing is found here.
+    pub async fn cached(&self, full_path: &str) -> Option<ReplayHighlights> {
+        let s = self.settings();
+        if !s.detect_highlights && !s.clip_on_lrz {
+            return None;
+        }
+        let (size, mtime) = stat(full_path).await.ok()?;
+        let options = self.options(full_path, size, mtime).await;
+        self.from_cache(full_path, size, mtime, &mode_key(&options)).await.ok().flatten()
+    }
+
+    /// (Fails only when the database could not be opened.)
+    async fn from_cache(&self, full_path: &str, size: f64, mtime: f64, mode: &str) -> Result<Option<ReplayHighlights>, DatabaseError> {
+        let db = self.inner.db.clone().await?;
+        match self.read_cache(&db, full_path, size, mtime, mode).await {
+            Ok(result) => Ok(result),
+            Err(text) => {
+                LOG.warn(format!("highlight cache: {text}"));
+                Ok(None)
+            }
+        }
+    }
+
+    /// The original's `try` block: what it throws is the text of the log line.
+    async fn read_cache(&self, db: &Database, full_path: &str, size: f64, mtime: f64, mode: &str) -> Result<Option<ReplayHighlights>, String> {
+        let path = full_path.to_string();
+        let rows = db
+            .call(move |db| {
+                HighlightCacheRecord::all(db, &Statement::new("select * from \"highlight_cache\" where \"path\" = ?", vec![Param::text(path)]))
+            })
+            .await
+            .map_err(|err| err.to_string())?;
+        let Some(row) = rows.into_iter().next() else {
+            return Ok(None);
+        };
+        if row.size_bytes as f64 != size || row.mtime_ms != mtime || row.mode != mode {
+            return Ok(None);
+        }
+        let mut result = match stored_result(&row.result) {
+            Stored::Result(result) => *result,
+            Stored::Nothing => return Ok(None),
+            Stored::Unreadable(text) => return Err(text.to_string()),
+        };
+        if !same_as_current(row.detector_version, &result) {
+            return Ok(None);
+        }
+        // Cached before the recorder or the build was kept: from the replay's header, once.
+        let no_error = result.error.as_deref().is_none_or(str::is_empty);
+        if (result.recorder_port.is_none() || result.game_build.is_none()) && no_error {
+            let meta = read_meta(full_path).await;
+            if result.recorder_port.is_none() {
+                result.recorder_port = Some(meta.as_ref().and_then(|meta| meta.recorder_port));
+            }
+            result.game_build = Some(meta.and_then(|meta| meta.game_build));
+            // (The stored object with the two keys set: a key it had keeps its place.)
+            if let Some(stored) = result.stored.as_mut() {
+                stored.insert("recorderPort".into(), serde_json::json!(result.recorder_port.flatten()));
+                stored.insert("gameBuild".into(), serde_json::json!(result.game_build.clone().flatten()));
+            }
+            let (text, path) = (result.to_json(), full_path.to_string());
+            db.call(move |db| {
+                run(
+                    db,
+                    &Statement::new("update \"highlight_cache\" set \"result\" = ? where \"path\" = ?", vec![Param::text(text), Param::text(path)]),
+                )
+            })
+            .await
+            .map_err(|err| err.to_string())?;
+        }
+        Ok(Some(result))
+    }
+
+    /// A replay's highlights and clips: from the cache, else found now (and cached). Callers asking
+    /// for the same replay under the same settings while it is being found share one answer.
+    pub async fn get_highlights(&self, full_path: &str) -> Result<ReplayHighlights, HighlightsError> {
+        let s = self.settings();
+        let key = format!(
+            "{full_path}\n{}\n{}\n{}",
+            s.detect_highlights,
+            s.clip_on_lrz,
+            js::json_stringify(&Value::Array(s.clip_hotkeys.clone()))
+        );
+        let loading = {
+            let mut in_flight = self.inner.in_flight.lock().unwrap();
+            match in_flight.get(&key) {
+                Some(loading) => loading.clone(),
+                None => {
+                    // (Goes on by itself, as a promise does, whether or not the caller still waits.)
+                    let (service, path, done_key) = (self.clone(), full_path.to_string(), key.clone());
+                    let task = tokio::spawn(async move {
+                        let result = service.load(&path, s).await;
+                        service.inner.in_flight.lock().unwrap().remove(&done_key);
+                        result
+                    });
+                    let loading: Loading = async move {
+                        match task.await {
+                            Ok(result) => result,
+                            Err(err) => Err(HighlightsError::Worker(WorkerError::Broken(err.to_string()))),
+                        }
+                    }
+                    .boxed()
+                    .shared();
+                    in_flight.insert(key, loading.clone());
+                    loading
+                }
+            }
+        };
+        loading.await
+    }
+
+    async fn load(&self, full_path: &str, s: HighlightSettings) -> Result<ReplayHighlights, HighlightsError> {
+        let empty = ReplayHighlights::empty(DETECTOR_VERSION);
+        if !s.detect_highlights && !s.clip_on_lrz {
+            return Ok(empty);
+        }
+        let (size, mtime) = stat(full_path).await.map_err(HighlightsError::Fs)?;
+        let options = self.options(full_path, size, mtime).await;
+        let mode = mode_key(&options);
+        let db = self.inner.db.clone().await.map_err(HighlightsError::Database)?;
+        if let Some(hit) = self.from_cache(full_path, size, mtime, &mode).await.map_err(HighlightsError::Database)? {
+            return Ok(hit);
+        }
+        let result = match self.analyze(full_path, options).await {
+            Ok(result) => result,
+            // An older replay (no fighter memory) or a damaged one: nothing to list, and not asked again.
+            Err(err) => ReplayHighlights { error: Some(err.message().to_string()), ..empty },
+        };
+        let values = vec![
+            Param::text(full_path),
+            Param::number(size),
+            Param::number(mtime),
+            Param::Integer(DETECTOR_VERSION),
+            Param::text(mode),
+            Param::text(result.to_json()),
+        ];
+        let stored = db
+            .call(move |db| {
+                let mut parameters = values.clone();
+                parameters.extend(values);
+                run(
+                    db,
+                    &Statement::new(
+                        "insert into \"highlight_cache\" (\"path\", \"size_bytes\", \"mtime_ms\", \"detector_version\", \"mode\", \"result\") \
+                         values (?, ?, ?, ?, ?, ?) on conflict (\"path\") do update set \"path\" = ?, \"size_bytes\" = ?, \"mtime_ms\" = ?, \
+                         \"detector_version\" = ?, \"mode\" = ?, \"result\" = ?",
+                        parameters,
+                    ),
+                )
+            })
+            .await;
+        if let Err(err) = stored {
+            LOG.warn(format!("highlight cache: {err}"));
+        }
+        Ok(result)
+    }
+
+    /// A replay's stats for its stats page (stats/brawl_stats.rs), in turn with the highlights.
+    /// Not cached: a long game takes a fifth of a second.
+    pub async fn get_stats(&self, full_path: &str) -> Result<Stats, HighlightsError> {
+        let _turn = self.inner.queue.lock().await;
+        let t0 = std::time::Instant::now();
+        let stats = calculate_stats(full_path.to_string()).await.map_err(HighlightsError::Worker)?;
+        LOG.info(format!("stats in {} ms: {full_path}", t0.elapsed().as_millis()));
+        Ok(stats)
+    }
+
+    /// One replay at a time.
+    async fn analyze(&self, full_path: &str, options: AnalyzeOptions) -> Result<ReplayHighlights, WorkerError> {
+        let _turn = self.inner.queue.lock().await;
+        let t0 = std::time::Instant::now();
+        let result = analyze_replay_off_thread(full_path.to_string(), options).await?;
+        LOG.info(format!(
+            "{} highlights, {} clips in {} ms: {full_path}",
+            result.highlights.len(),
+            result.clips.len(),
+            t0.elapsed().as_millis()
+        ));
+        Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mode_key_is_what_was_looked_for() {
+        let options = |highlights, clips, clip_buttons| AnalyzeOptions { highlights, clips, clip_players: CLIP_PLAYERS, clip_buttons };
+        assert_eq!(mode_key(&options(true, true, None)), "hc-local");
+        assert_eq!(mode_key(&options(true, true, Some(0x70))), "hc-local");
+        assert_eq!(mode_key(&options(false, true, Some(0x1100))), "c-local-1100");
+        assert_eq!(mode_key(&options(true, false, Some(0x1100))), "h");
+        assert_eq!(mode_key(&options(false, false, None)), "");
+    }
+}
