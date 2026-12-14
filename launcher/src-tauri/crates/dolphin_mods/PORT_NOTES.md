@@ -14,7 +14,7 @@ per TypeScript file, with its name. Kept current with every commit.
    `src/` with `include_str!`), `card_codes`. (done)
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
    `one_card`, `mod_textures`.
-6. The rest: `folder_import`, `room_match`, `mods_args` (`known_builds`, `search_room`, `disc_info` done).
+6. The rest: `room_match`, `mods_args` (`known_builds`, `search_room`, `disc_info`, `folder_import` done).
 
 `dolphin_codes_cli.ts` is a development tool (it makes `dolphin_codes.json`); the launcher never
 runs it. Not to be ported.
@@ -50,6 +50,7 @@ runs it. Not to be ported.
 | `one_card.ts` | `src/one_card.rs` | none in the original | `one_card.json`: 7 scenarios on disk: 25 netplay folders of card copies (finished or not, manifests of other versions, types, BOM, `0`, `[1]`, `null`, a card gone, changed in size, time or variant, a copy not whole, a game's card, the player's own card with and without its launcher, one the player added, paths with `..`, files and folders that are no copies), the TypeErrors and ERR_INVALID_ARG_TYPE a damaged manifest or installed.json throws, `releaseOwnGames` over 16 installed.json files (key order, index keys, `__proto__`, numbers, own values of every type in the log) and `adoptOwnGame` 13 ways (records that are strings with non-BMP characters, arrays, numbers, `false`; launcher names and paths of the wrong type or missing); the plan, steps, log lines and every file left |
 | `mod_textures.ts` | `src/mod_textures.rs` | 6 / 6 | `textures.json`: 44 `textureGameIds` (launchers without, with several or a leading dot, UNC, roots); 35 GFX.ini texts (`readHiresTexturesSetting`, `readCacheHiresTexturesSetting`: case, spacing, BOM, no-break spaces, repeated keys, sections that almost match, lone CR, U+2028, quotes, invalid UTF-8, no file); 120 `hasTexturePack` over 15 folders (ID folders, short IDs, marker files deep down or in other case, a marker that is a folder, launcher IDs); 22 `findModTextures` over mods' Dolphin folders (launcher and SD card, up to three folders up, `user` in lower case, custom textures off, the netplay User folder's own in either case, relative and root paths) |
 | `disc_info.ts` | `src/disc_info.rs` | 6 / 6 | `discs.json`: 99 `DolphinTool header -j` texts to `parseHeaderJson` (damaged JSON, every field's wrong types, title IDs past 2^53, negatives, duplicate keys, a BOM); 18 files to `isPlainDiscImage` (each magic, short, split parts, a folder and a missing file with Node's texts); 10 `verify -a sha1` outputs and a failed spawn with the call DolphinTool gets; 6 header reads; 4 hashes with progress; 13 `discIdentity` cases (Brawl Rev 1/Rev 2 game data, other, null, empty, read failing, WADs); 9 `isBrawlGameId` |
+| `folder_import.ts` | `src/folder_import.rs` | 5 / 5 | `folders.json`: 111 folder names to `cleanFolderName` (dashes, `(Dolphin)`, any case, every JS white space, slashes, 64 UTF-16 units cutting a pair); 51 file lists to `pickLauncher`; 17 folder trees (nested archives, two folders, lower-case and upper-case folders as NTFS has them, cards as folders, a missing folder), each from its folder, its `User` and a missing one, to `findModParts` |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -59,7 +60,7 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Step 6 above: `folder_import`, `mods_args`, `room_match`, with their tests and golden files.
+Step 6 above: `mods_args`, `room_match`, with their tests and golden files.
 
 ## Needs from others
 
@@ -148,6 +149,7 @@ Step 6 above: `folder_import`, `mods_args`, `room_match`, with their tests and g
 - `disc_info`: `disc_identity(tool, disc, progress, read, content_sha1)` and `read_disc_info` / `disc_content_sha1` take
   the DolphinTool runner as an `Option` (`None` = the real ones, `read_game_data_fn()`, `disc_content_sha1_fn()`); errors are
   `NodeError`s with DolphinTool's message and code.
+- `folder_import`: `find_mod_parts(folder)` (`_sync` on the caller's thread); its error is a `NodeError` with the original's text.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 

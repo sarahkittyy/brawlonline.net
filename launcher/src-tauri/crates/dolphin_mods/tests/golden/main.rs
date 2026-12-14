@@ -6,6 +6,7 @@ mod common;
 
 mod codes;
 mod discs;
+mod folders;
 mod gc_saves;
 mod hashes;
 mod leaves;

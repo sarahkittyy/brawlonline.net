@@ -71,10 +71,10 @@ pub fn make_card_from_spec(image: &str, spec: &serde_json::Value) {
     make_card(image, &refs);
 }
 
-/// Reads a golden file of tests/golden.
+/// Reads a golden file of tests/golden (lone surrogates as U+FFFD, as `golden_gz`).
 pub fn golden(name: &str) -> serde_json::Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join(name);
-    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+    serde_json::from_str(&lone_surrogates_to_replacement(&std::fs::read_to_string(&path).unwrap())).unwrap()
 }
 
 /// Reads a gzipped golden file of tests/golden (`<name>.json.gz`).

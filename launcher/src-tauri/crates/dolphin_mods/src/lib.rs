@@ -17,6 +17,7 @@ pub mod code_rules;
 pub mod codes;
 pub mod controllers;
 pub mod disc_info;
+pub mod folder_import;
 pub mod gc_save;
 pub mod known_builds;
 pub mod mod_textures;
