@@ -1,4 +1,4 @@
-//! room_files.test.ts (its fifth case, `normalizeRoomCode`, is `mods_manager.ts`'s: ported with the manager).
+//! room_files.test.ts (its fifth case tests `mods_manager.ts`' `normalizeRoomCode`).
 
 use ppo_common::js_value::JsValue;
 use ppo_dolphin_mods::room_files::*;
@@ -64,4 +64,16 @@ async fn clears_both_files() {
     clear_mod_room_files(&dir.str()).await;
     assert_eq!(names(&dir.str()), Vec::<String>::new());
     clear_mod_room_files(&dir.str()).await;
+}
+
+mod normalize_room_code {
+    use ppo_dolphin_mods::mods_manager::normalize_room_code;
+
+    #[test]
+    fn takes_letters_and_digits_in_any_case_and_nothing_else() {
+        assert_eq!(normalize_room_code(" kfqb ").as_deref(), Some("KFQB"));
+        assert_eq!(normalize_room_code("K"), None);
+        assert_eq!(normalize_room_code("KF QB"), None);
+        assert_eq!(normalize_room_code("ABCD#1"), None);
+    }
 }

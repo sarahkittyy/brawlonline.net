@@ -1,8 +1,9 @@
 # ppo-dolphin-mods: port notes
 
-The port of `launcher/src/dolphin/mods/`, without `mods_manager.ts`, `setup.ts`, `ipc.ts` and
-`api.ts` (the manager and its endpoints: the next package, in this same crate). One Rust module
-per TypeScript file, with its name. Kept current with every commit.
+The port of `launcher/src/dolphin/mods/`: every file, the manager (`mods_manager.ts`) and its
+endpoints (`setup.ts`, `ipc.ts`) included. `api.ts` is the page's side of the channels and stays
+TypeScript. One Rust module per TypeScript file, with its name (`mods_manager` is a folder of four
+files by area). Kept current with every commit.
 
 ## Order
 
@@ -15,6 +16,7 @@ per TypeScript file, with its name. Kept current with every commit.
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
    `one_card`, `mod_textures`. (done)
 6. The rest: `known_builds`, `search_room`, `disc_info`, `folder_import`, `room_match`, `mods_args`. (done)
+7. The manager: `mods_manager`, then `ipc` and `setup`. (done)
 
 `dolphin_codes_cli.ts` is a development tool (it makes `dolphin_codes.json`); the launcher never
 runs it. Not to be ported.
@@ -37,11 +39,11 @@ runs it. Not to be ported.
 | `known_builds.ts` | `src/known_builds.rs` | none in the original | `rooms.json`: 9 names |
 | `gc_save.ts` | `src/gc_save.rs` | 9 / 9 | `gc_saves.json`: 60 `.gci` files (cut short, patched, blocks added), 60 card images of 6 to 2048 blocks (cut short, directory and block map bytes patched), a card too big, 27 `gciFileName`; 232 `readGcSaves` over 5 folder layouts (GCI folders, region folders, raw cards, damaged files; Node's ENOENT text); 10 imports in a row into one store (cards, `.gci` files, another game's, damaged, two saves whose names differ in case), each with its result and the whole tree with SHA-256s |
 | `room_save.ts` | `src/room_save.rs` | 10 / 10 | `room_saves.json`: 74 save folders packed (Wii and GameCube, names upper case, non-ASCII, too long, sub-folders, empty folders, too deep, 33 and 128 files, 129 files, a pack past 4 MB; the key of every pack, so its raw deflate bytes), 17 packs unpacked, 49 damaged or cut short, 27 hand-made headers (reserved names, case clashes, sizes that do not add up, trailing bytes); 12 start saves written with the tree after each, the clears; 6 `emptyCollectVff`; 10 `isBrawlTitle` |
-| `room_files.ts` | `src/room_files.rs` | 4 / 5 (the fifth, `normalizeRoomCode`, is `mods_manager.ts`'s: with the manager) | `room_saves.json`: the 9 requests' text, 17 status files (BOM, repeated keys, index keys, invalid UTF-8), 14 dates' freshness with local times in New York |
+| `room_files.ts` | `src/room_files.rs` | 5 / 5 (the fifth tests `mods_manager.ts`' `normalizeRoomCode`) | `room_saves.json`: the 9 requests' text, 17 status files (BOM, repeated keys, index keys, invalid UTF-8), 14 dates' freshness with local times in New York |
 | `template_saves.ts` | `src/template_saves.rs` | 2 / 2 | `gc_saves.json`: 5 `Saves` layouts, each cleared twice (the stores cleared, the log lines, the tree, the marker's text) |
 | `code_rules.ts` | `src/code_rules.rs` | none in the original | `codes.json.gz`: 60 `normalizeLine` per kind, 60 pasted texts (`parsePastedCode`, `looksLikeActionReplay`), 148 code lists (`fitsRoom`, `geckoLines`, `isRunnable`; 111 fit), `roomCodes` of none and of one |
 | `codes.ts` | `src/codes.rs` | 13 / 13 | `codes.json.gz`: `gameIniNames` (revisions, non-BMP ids), 150 ini texts (`parseIniCodes`), every game of `dolphin_codes.json` (964, compared by SHA-256 of the result's JSON) and 6 short ids, `recommendedCodes` of the real and 2 made tables with `recommendedKey`, 5 `ownDolphinCodes` over two User folders (an ini of invalid UTF-8), 101 database texts, 80 combinations (`codeLists`, `startingCodes`, `updateRecommended` against 5 tables, 320 changed lists), 60 `cleanCodes` |
-| `card_codes.ts` | `src/card_codes.rs` | 4 / 6 whole; the other 2 call `mods_manager.ts`' `withCardCodes` (their `activeCardCodes` lines are here, the rest with the manager) | `codes.json.gz`: 7 FAT32 cards (upper and lower case names, mod folders with and without gc.txt, empty folders): `findCardCodesets`, `readCardCodesets` for two games, 24 extractions (the files' SHA-256 or the error and what is left), a missing card (Node's text), `isCardCodesGame`, `sameCardCodeset`, `activeCardCodes` / `cardCodesKey` of builds |
+| `card_codes.ts` | `src/card_codes.rs` | 6 / 6 (2 of them call `mods_manager.ts`' `withCardCodes`) | `codes.json.gz`: 7 FAT32 cards (upper and lower case names, mod folders with and without gc.txt, empty folders): `findCardCodesets`, `readCardCodesets` for two games, 24 extractions (the files' SHA-256 or the error and what is left), a missing card (Node's text), `isCardCodesGame`, `sameCardCodeset`, `activeCardCodes` / `cardCodesKey` of builds |
 | `netplay_menu.ts` | `src/netplay_menu.rs` | 4 / 4 | `menus.json`: 312 menu files (lines of random sizes, types, text offsets, pages, latin-1 text, no terminator; cut short and patched; first addresses below the base: `addonTable`'s RangeError text): `codeMenuEntries`, `addonTable`; 200 pairs of builds (`lineMap`, 800 `remapIndex`); 26 FAT32 cards over 36 folders (`netplayMenuFix`: the files' bytes and the log lines; add-ons a folder up, hidden, loose files, a folder named idx.dat, lower-case names), a missing card, a card that is not FAT and a folder |
 | `netplay_stages.ts` | `src/netplay_stages.rs` | 15 / 15 (the `gameStagePages` case runs ppo-common's `game_stages`) | `stages.json`: 250 switch files (v3.2 design files of random pages, short ones, patched: `switchFilePages`, `withoutStages`, `randomSwitch`); 60 FAT32 cards (every game whose pages the launcher knows, and P+, PEX, none and an unknown id: the casual list written, Cobalt 1.35's Switch00 present, missing, reordered, longer, of the old design or P+'s, Combo Mode's The Pit taken off SwitchFF and the presets matching `/^Switch.*\.rss$/i`, pages reversed, patched) with each run's file bytes and log lines; a missing card and one that is not FAT |
 | `room_stage.ts` | `src/room_stage.rs` | 4 / 4 | `room_stages.json`: 204 ASL files (names past the end, repeated, empty, latin-1, cut short, patched: `aslNames`), 253 STEX params (`stexStageFile`); 22 FAT32 cards over 3 folders (`roomStageFix`: Raturdays' card, R+'s Online Training with and without its file, the Training Room's file in other cases, as a substage, as a folder or without its dot, no stand-in, no ASL, no room param, the disc's room, a damaged param or ASL, latin-1 names whose upper case grows) with the file bytes and log lines; a missing card and one that is not FAT |
@@ -53,6 +55,8 @@ runs it. Not to be ported.
 | `folder_import.ts` | `src/folder_import.rs` | 5 / 5 | `folders.json`: 111 folder names to `cleanFolderName` (dashes, `(Dolphin)`, any case, every JS white space, slashes, 64 UTF-16 units cutting a pair); 51 file lists to `pickLauncher`; 17 folder trees (nested archives, two folders, lower-case and upper-case folders as NTFS has them, cards as folders, a missing folder), each from its folder, its `User` and a missing one, to `findModParts` |
 | `room_match.ts` | `src/room_match.rs` | 16 / 16 | `room_match.json.gz`: 1500 rooms (no disc, an empty disc, each disc with or without a card, labels of every shape) against 0 to 5 builds (cards, empty and null SD paths, parts null or absent or without a card, built-in or not, game IDs, revisions), with or without a disc-alone table and a chosen ID (absent, empty, gone, each build): the build, every field and the choices; 400 `discLabel` |
 | `mods_args.ts` | `src/mods_args.rs` | 10 / 10 | `mods_args.json.gz`: 600 command lines: discs, launchers and SD cards (absolute, relative, UNC, `..`, non-ASCII, empty, with `=`), textures, card codes and their config (null, empty, with `=`), host and join rooms with every optional key (names with quotes, control characters, U+2028, codes), offline NAND or GameCube card, test mode on or off with and without a harness port (0 too); the arguments or the error (265 refusals); each room's JSON checked to be the original's text |
+| `mods_manager.ts` | `src/mods_manager/` (`mod.rs`: state, events, controllers, the code database, `normalizeRoomCode`; `builds.rs`: the built-in P+ and Brawl, catalog and own games, hashing, the hash again at start, the plugin game check, the files check, `withCardCodes`; `rooms.rs`: join by code, Joins with cards, host, join, lobbies and their saves, offline play, launching, closing, Play's search room; `codes_saves.rs`: codes and saves) | 55 / 55, and the 2 `withCardCodes` cases of `card_codes.test.ts` and the `normalizeRoomCode` case of `room_files.test.ts` | `manager.json` (`tests/golden_manager.rs`, a binary of its own: it captures the log): 45 steps of the real class with stand-ins (settings, Dolphin manager, no DolphinTool, disc checks, room lookup, SD card root, the accounts stores, the code database): a folder looked into, added, hashed; a missing disc, a GameCube game, a second copy, rename, an unknown id; the built-in P+ and Brawl; the files check; codes listed, from the database, set; host and a second host refused; a request; join by code (no code, no room, a room of the mod, a room with another card answered and joined); offline play; saves; Joins with cards; the room game; the controller; removals. Each step's answer or error, events in order, log lines and Dolphins launched (the two built-in games hashed at once: lines compared game by game) |
+| `ipc.ts`, `setup.ts` | `src/ipc.rs`, `src/setup.rs` | none in the original | `endpoints.json` (`tests/golden_endpoints.rs`, a binary of its own): 59 steps of the real `setup.ts` through all 29 channels with stand-ins for Electron, the settings, the Dolphin manager, the accounts manager and the disc checks: the answers as the bridge sends them, the events, the managers' calls and the log lines |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -62,13 +66,25 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Nothing of these files. Two cases of card_codes.test.ts call `mods_manager.ts`' `withCardCodes` and come with the
-manager (the next package).
+Nothing of the crate. Next step (the app's, not this crate's): call `setup::setup(registry, events, ModsSetup { .. })`
+where the original's `main` calls `setupMods`, with the app's `SettingsManager` (it implements `ModsSettings`), the
+Dolphin manager's implementations of `ModsDolphin` and `ModsDolphinSetup`, the accounts manager's of `ModsAccounts`
+and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setup as its `GamesMods`.
 
 ## Needs from others
 
 - `@accounts/types`' `PublicModRoom` (in `ModsJoinByCodeResult`'s `no-game`): not in
   `ppo-accounts`; here a `serde_json::Value` passed along.
+- The Dolphin manager (`ppo-dolphin`), through `mods_manager::ModsDolphin`: `netplayUserFolder`,
+  `netplayOnlineDir`, `isNetplayRunning`, `closeNetplayForOtherGame`, `netplayOpenMessage`,
+  `configureDolphin(NETPLAY, { extraArgs, onClose })` (`configure_netplay_dolphin`), `launchModsDolphin`,
+  `isDownloadedCard`, `getInstallation().netplayLauncherDol` (`netplay_launcher_dol`); and through
+  `setup::ModsDolphinSetup`: `bundledDolphinReady`, `dolphinToolPath`, the `modBuilds` setter (`set_mod_builds`,
+  the downloaded games for replays) and `launchPlusFamilyDolphin`.
+- The accounts manager (`ppo-accounts`), through `setup::ModsAccounts`: `modRoom`, `uploadSdListing`, `sdListing`,
+  `uploadRoomSave`, `roomSave`, `rooms`; a failure is an `AccountsFailure { code, status, message }` (setup turns a
+  404 into none as the original does).
+- Electron's `shell.openPath`: `ModsSetup.open_path`.
 - `OnlineGameLaunchResult`, `PlusFamilyLaunchResult` are `ppo-dolphin-base::types`' (re-exported
   from `types`).
 
@@ -161,12 +177,23 @@ manager (the next package).
   `code_keys::RoomCode` (one type).
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
+- `mods_manager`: `ModsManager::new(settings, dolphin, ModsManagerOptions { .. })` (the options are the class's
+  optional constructor arguments: servers, clock, disc checks, stores, with the original's defaults); a cheap
+  `Clone` (`Arc`). Builds are kept as the stored JavaScript objects (`serde_json::Map`, insertion order), so
+  settings.json and the page get keys in the original's order. Errors are `ModsError { name, message }`, displayed
+  `Error: <message>`. It implements `ppo_dolphin_games::setup::GamesMods`.
+- `setup`: `setup(registry, events, ModsSetup { settings, dolphin, dolphin_setup, accounts, open_path, base })`
+  registers the 29 channels of `ipc` and sends `mods:event`; `base` passes test options to the manager.
 
 ## Looks wrong in the original
 
 - `save_import.importSave`: the backup folder is named by the millisecond; two imports of one
   build in the same millisecond (or with the same `now`) fail with EPERM on the rename onto the
   first one's backup, after the new save was staged (the golden file has such cases).
+- `mods_manager.doRefreshCatalogGames` writes the builds list from a read made before its disc reads
+  (`readDiscInfo` is awaited in between), so a build added or changed meanwhile is lost. Ported as it is.
+- `mods_manager.host` saves the room's save on the build it read at the start, not the current one.
+- A host refused because a Dolphin is already open still logs that the room starts with no save before the refusal.
 
 ## Deviations
 
@@ -191,3 +218,14 @@ manager (the next package).
   twice in `builds` would be left out twice there (the builds are distinct objects in every caller).
 - `save_import`: a failed recursive `mkdir` reports the path asked for; Node's names the first
   folder it could not make.
+- `setup`: the handlers take typed payloads, so a payload of the wrong shape is refused with "the payload is not
+  what the endpoint takes" where the original passes it on and fails (or not) further in. The page sends the
+  right shapes.
+- `mods_manager`: a stored build field of the wrong type is read leniently (as absent); the original would carry
+  the value on and may throw later. An unknown `modsController` text counts as the default controller.
+- `mods_manager`: a room status from Dolphin is read field by field; a field of the wrong type is absent, as the
+  original's optional reads give.
+- `mods_manager`: the log lines of work running at once (the built-in P+ and Brawl hashed together) can come in
+  another interleaving than Node's; each task's own lines are in the original's order.
+- `mods_manager` / `setup`: whole numbers the manager computes go out as `1.0` where Node writes `1`; JSON readers
+  (the page, settings.json) read the same number.
