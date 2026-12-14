@@ -349,9 +349,8 @@ async function main() {
   let games: Games;
   const fetchStandIn = async (input: unknown, init: any = {}) => {
     const url = String(input);
-    const headers = Object.entries((init.headers ?? {}) as Record<string, string>)
-      .map(([k, v]) => [k.toLowerCase(), v])
-      .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    // As the caller wrote them: names, case and order.
+    const headers = Object.entries((init.headers ?? {}) as Record<string, string>);
     requests.push({ method: init.method ?? "GET", url, headers, cache: init.cache ?? null });
     if (cancelOn && url.includes(cancelOn)) {
       cancelOn = null;
@@ -368,7 +367,7 @@ async function main() {
       return new Response("no", { status: 404 });
     }
     const file = blobs[name];
-    const range = headers.find(([k]) => k === "range")?.[1];
+    const range = headers.find(([k]) => k.toLowerCase() === "range")?.[1];
     if (!range) {
       return new Response(file, { status: 200, headers: { "content-length": String(file.length) } });
     }

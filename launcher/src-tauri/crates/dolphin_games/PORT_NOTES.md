@@ -58,6 +58,10 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 
 - `types::InstalledGame` (the mods manager's `setCatalogGames`), `KeptRelease`, `CatalogGame`.
 - Byte counts are `u64`; progress numbers are `f64` (JavaScript's arithmetic, kept for >2^53 sums).
+- Requests (package 27): the catalog goes through `ppo_common::node_fetch` with `cache: "no-store"` itself
+  (`games::NoStoreFetch`: undici writes `pragma` and `cache-control` after `user-agent`; a stand-in fetch is
+  still handed the two headers), the pack ranges through `ppo_dolphin_install::fetch::NodeFetch` (`Range`,
+  then `User-Agent`, as given): both ppo-http's undici, byte for byte as Node's fetch.
 - `pack::RangeFetch` is `Arc<dyn Fn(url, first, last, Option<Signal>) -> BoxFuture<GamesResult<Vec<u8>>>>`.
 
 ## Timing the goldens leave out

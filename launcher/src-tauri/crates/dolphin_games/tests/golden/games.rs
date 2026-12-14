@@ -40,13 +40,12 @@ impl StandIn {
         let url = request.url.to_owned();
         // (undici asks with these two for `cache: "no-store"`: written as the original's init has it.)
         let no_store = request.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("pragma") && v == "no-cache");
-        let mut headers: Vec<(String, String)> = request
+        let headers: Vec<(String, String)> = request
             .headers
             .iter()
             .filter(|(n, _)| !(no_store && (n.eq_ignore_ascii_case("pragma") || n.eq_ignore_ascii_case("cache-control"))))
-            .map(|(n, v)| (n.to_lowercase(), v.clone()))
+            .map(|(n, v)| (n.to_string(), v.clone()))
             .collect();
-        headers.sort();
         let cancel = {
             let mut s = self.shared.lock().unwrap();
             s.requests.push(json!({ "method": "GET", "url": url, "headers": headers.iter().map(|(n, v)| json!([n, v])).collect::<Vec<_>>(), "cache": if no_store { json!("no-store") } else { Value::Null } }));
@@ -77,7 +76,7 @@ impl StandIn {
         };
         let file = &self.blobs[&name];
         let len = file.len() as i64;
-        let Some((_, range)) = headers.iter().find(|(n, _)| n == "range") else {
+        let Some((_, range)) = headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("range")) else {
             return Ok(response(200, vec![("content-length", len.to_string())], file.clone()));
         };
         let spec = range.strip_prefix("bytes=").unwrap();

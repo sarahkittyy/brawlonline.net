@@ -23,7 +23,7 @@ use crate::types::{
 };
 use futures::future::BoxFuture;
 use ppo_common::{js, node_path};
-use ppo_dolphin_install::fetch::{Fetch, NodeFetch, Request};
+use ppo_dolphin_install::fetch::{Fetch, Request};
 use ppo_dolphin_install::remote_zip::{extract_large_entry, extract_remote_entries, open_remote_zip, readable_method, ExtractItem, ExtractLargeEntry, ExtractRemoteEntries, LargePhase, OpenRemoteZip};
 use ppo_dolphin_install::sd_card_in_place::forget_card_in_place;
 use ppo_settings::js_json;
@@ -455,9 +455,10 @@ impl Games {
         let result: GamesResult<()> = async {
             let fetch: &dyn Fetch = match &o.fetch {
                 Some(f) => f.as_ref(),
-                None => &NodeFetch,
+                None => &NoStoreFetch,
             };
-            // `{ signal: AbortSignal.timeout(15 s), cache: "no-store" }`: undici asks with these two headers.
+            // `{ signal: AbortSignal.timeout(15 s), cache: "no-store" }`: a stand-in fetch is given the cache mode as
+            // the two headers undici asks with; Node's (NoStoreFetch) is given the mode itself.
             let headers: [(&'static str, String); 2] = [("pragma", "no-cache".into()), ("cache-control", "no-cache".into())];
             let read = async {
                 let response = fetch.fetch(Request { url: &o.catalog_url, headers: &headers, signal: None }).await?;
@@ -1540,5 +1541,27 @@ impl Games {
         self.on_installed(list, Some(id.to_owned())).await?;
         self.emit(true).await;
         Ok(())
+    }
+}
+
+/// Node's fetch with `cache: "no-store"`, for the catalog: undici adds `pragma: no-cache` and
+/// `cache-control: no-cache` itself, after `user-agent` (where a caller's headers would go first). The two
+/// headers the catalog's request carries for stand-ins are the mode here, not headers of the caller.
+struct NoStoreFetch;
+
+impl Fetch for NoStoreFetch {
+    fn fetch<'a>(&'a self, request: Request<'a>) -> ppo_dolphin_install::BoxFuture<'a, ppo_dolphin_install::error::InstallResult<ppo_dolphin_install::fetch::Response>> {
+        use ppo_common::node_fetch::{Cache, HeadersInit, NodeFetch, RequestInit};
+        Box::pin(async move {
+            let headers = request
+                .headers
+                .iter()
+                .filter(|(name, _)| !name.eq_ignore_ascii_case("pragma") && !name.eq_ignore_ascii_case("cache-control"))
+                .map(|(name, value)| ((*name).to_owned(), value.clone()))
+                .collect();
+            let init = RequestInit { headers: HeadersInit::List(headers), cache: Cache::NoStore, ..RequestInit::default() };
+            let answer = NodeFetch.request(request.url, init).await?;
+            Ok(ppo_dolphin_install::fetch::Response { status: answer.status, status_text: answer.status_text, url: answer.url, headers: answer.headers, body: answer.body })
+        })
     }
 }
