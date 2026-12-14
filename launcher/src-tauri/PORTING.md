@@ -113,7 +113,10 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    `JSON.parse` takes. After `commit.ps1`, a reformatted golden script can be left `MM`: `git add`
    that path again. A large golden file may be committed gzipped (`<name>.json.gz`, read with
    `flate2` as a dev-dependency). The log sink is one per process: tests that read the log share a
-   lock.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   lock; `sqlite::capture_statements` is per thread. A script that loads `utils/ipc` sets
+   `process.type = "browser"` first. Files made in the same millisecond have no order by file
+   time on Windows: wait between them and mask the times. libuv says a folder's size is 0 on
+   Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -275,6 +278,15 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   an `undefined` inside a setting's value from the page arrives absent; two subscribers of one
   change may write Dolphin.ini in the other order; the atomic write's temp file name has another
   number than write-file-atomic's; an unhandled rejection's log line has no stack.
+- `ppo-replays` (the list): indexing workers are threads, so the three "failed to create worker /
+  pool / manager" log lines cannot appear, and a file the pool did not parse is parsed inside the
+  batch's transaction; a failed batch logs "SqliteError: ..." where the original logs
+  "[object Object]"; folder names are ordered by ICU4X (CLDR 49), not V8's ICU 74 (CLDR 44);
+  `console.warn`/`console.log` go to stderr/stdout; a wrong-typed payload is refused by the
+  registry.
+- `ppo-common` bugs found by `ppo-replays` (which keeps correct private copies):
+  `js::number_to_string` picks another last digit on ties ("188.78738403320313" for JavaScript's
+  "188.78738403320312"); `node_error::code_of` maps Windows error 267 to ENOENT (Node: ENOTDIR).
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -334,7 +346,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 9 | settings | `settings/` | `ppo-settings` | ported (Windows) |
 | 10 | accounts | `accounts/` | `ppo-accounts` | doing |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | doing |
-| 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | doing |
+| 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | doing |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
 | 15 | dolphin mods | `dolphin/mods/` | `ppo-dolphin-mods` | todo (after 14) |
@@ -347,3 +359,4 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | - | todo |
+| 25 | one copy of each helper | `ppo-common`'s two bugs; the private `js`, `node_path`, `node_fs`, date and JSON helpers of the ported crates moved into `ppo-common` | `ppo-common` and the ported crates | doing |
