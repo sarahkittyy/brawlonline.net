@@ -66,6 +66,11 @@ fn summaries_as_the_original() {
         for key in ["pingMs", "jitterMs", "lossPercent"] {
             assert_eq!(got[key].as_f64(), want[key].as_f64(), "{case}");
         }
+        // The numbers go to the server in match_probe_result: as the text JSON.stringify writes.
+        let summary = summarize(&samples, case["sent"].as_f64().unwrap());
+        for (key, n) in [("pingMs", summary.ping_ms), ("jitterMs", summary.jitter_ms), ("lossPercent", summary.loss_percent)] {
+            assert_eq!(ppo_brawlback::protocol::wire_text(&ppo_brawlback::protocol::num(n)), ppo_common::js_json::stringify_value(&want[key]), "{key}: {case}");
+        }
     }
 }
 

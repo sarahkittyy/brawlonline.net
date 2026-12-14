@@ -237,6 +237,9 @@ struct FakeState {
     candidates: HashMap<String, Candidate>,
     declined: HashMap<String, f64>,
     events: Vec<Value>,
+    /// Messages from launchers whose text is not what JSON.stringify writes of them (a number as
+    /// `1.0` or `5e-6`): the events keep only the values.
+    not_javascripts_text: Vec<String>,
 }
 
 struct Fake {
@@ -737,6 +740,13 @@ impl FakeBrawlback {
         self.fake.state.lock().unwrap().events.clone()
     }
 
+    /// The messages launchers sent whose text is not what JavaScript's `JSON.stringify` writes of
+    /// them (the original's `ws.send(JSON.stringify(message))`); none for a launcher that writes as
+    /// the original.
+    pub fn messages_not_as_javascript_writes(&self) -> Vec<String> {
+        self.fake.state.lock().unwrap().not_javascripts_text.clone()
+    }
+
     /// Players connected right now, and what each is doing.
     pub fn players(&self) -> Vec<FakePlayer> {
         let state = self.fake.state.lock().unwrap();
@@ -1099,6 +1109,10 @@ async fn upgrade(fake: Arc<Fake>, mut stream: TcpStream, request: HttpRequest, l
                 }
                 0x1 => {
                     let mut state = fake.state.lock().unwrap();
+                    let text = String::from_utf8_lossy(&frame.payload);
+                    if !ppo_common::js_json::is_stringify_text(&text, 0) {
+                        state.not_javascripts_text.push(text.into_owned());
+                    }
                     match serde_json::from_slice::<Value>(&frame.payload) {
                         Err(_) => state.send(client, json!({ "type": "error", "error": "Invalid message" })),
                         Ok(Value::Object(message)) if message.get("action").is_some_and(Value::is_string) => state.on_action(client, message, &fake),

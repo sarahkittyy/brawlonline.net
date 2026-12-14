@@ -859,7 +859,7 @@ impl Ctx<'_> {
     }
 
     fn send(&mut self, message: Value) -> bool {
-        self.st.socket.as_ref().is_some_and(|s| s.send(&message.to_string()))
+        self.st.socket.as_ref().is_some_and(|s| s.send(&crate::protocol::wire_text(&message)))
     }
 
     /// What a lost or closed link takes with it.

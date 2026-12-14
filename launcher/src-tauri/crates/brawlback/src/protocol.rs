@@ -217,6 +217,14 @@ pub fn num(v: f64) -> Value {
     JsValue::Number(v).to_plain()
 }
 
+/// `JSON.stringify(message)` of a message to the server (`ws.send(JSON.stringify(message))`): what
+/// [`num`] kept tagged (NaN, the infinities, -0) is written `null` and `0`, and every number with
+/// JavaScript's digits (serde_json's own text of the value would write the tags as objects, and a
+/// double such as 0.000005 as `5e-6`).
+pub fn wire_text(message: &Value) -> String {
+    js_json::stringify(&JsValue::from_wire(message)).unwrap_or_default()
+}
+
 fn lobby_json(l: &LobbySummary) -> Value {
     let mut m = Map::new();
     m.insert("id".into(), l.id.clone().into());
@@ -1099,4 +1107,32 @@ pub fn parse_lobby(value: &JsValue) -> Option<LobbySummary> {
         max_players: is_int(get(value, "max_players"), 2.0, 4.0).unwrap_or(2.0),
         locked: get(value, "password_protected").strict_equals(&JsValue::Bool(true)),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Node's `JSON.stringify` of the same object, with NaN, -0, 0.000005 and 3 for its numbers.
+    #[test]
+    fn a_message_is_written_as_json_stringify_writes_it() {
+        let mut m = Map::new();
+        m.insert("action".into(), "match_probe_result".into());
+        m.insert("candidate_id".into(), "c".into());
+        m.insert("accepted".into(), true.into());
+        m.insert("ping_ms".into(), num(f64::NAN));
+        m.insert("jitter_ms".into(), num(-0.0));
+        m.insert("loss_percent".into(), num(0.000005));
+        m.insert("frame_boundary".into(), num(3.0));
+        let message = Value::Object(m);
+        assert_eq!(
+            wire_text(&message),
+            r#"{"action":"match_probe_result","candidate_id":"c","accepted":true,"ping_ms":null,"jitter_ms":0,"loss_percent":0.000005,"frame_boundary":3}"#
+        );
+        // What serde_json's text of the same value was.
+        assert_eq!(
+            message.to_string(),
+            r#"{"action":"match_probe_result","candidate_id":"c","accepted":true,"ping_ms":{"$ppo":"number","v":"NaN"},"jitter_ms":{"$ppo":"number","v":"-0"},"loss_percent":5e-6,"frame_boundary":3}"#
+        );
+    }
 }

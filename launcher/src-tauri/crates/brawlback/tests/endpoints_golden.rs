@@ -182,6 +182,9 @@ fn user_data_files(user_data: &str) -> Value {
     let sessions = match read("brawlback-session.json") {
         None => Value::Null,
         Some(text) => {
+            // The golden has the value it reads as; its text must be JSON.stringify's.
+            let js = |indent| ppo_common::js_json::is_stringify_text(&text, indent);
+            assert!(js(0) || js(2), "brawlback-session.json is not written as JSON.stringify writes it:\n{text}");
             let parsed: Value = serde_json::from_str(&text).unwrap();
             let mut tokens = Map::new();
             for (key, stored) in parsed["sessions"].as_object().unwrap() {
@@ -259,9 +262,11 @@ fn mask(text: &str, dir: &str) -> String {
     out
 }
 
+/// Equal as JSON values, numbers by their text (`1.0` is not `1`: the record holds the files and the
+/// messages the server got as they read).
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
+        (Value::Number(x), Value::Number(y)) => x.to_string() == y.to_string(),
         (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
         (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().zip(y).all(|((k1, v1), (k2, v2))| k1 == k2 && same(v1, v2)),
         _ => a == b,
@@ -524,6 +529,10 @@ async fn the_endpoints_do_what_the_originals_do() {
         if let Some(d) = first_difference(name, &got, want) {
             failures.push(d);
         }
+    }
+    let not_javascripts = fake.messages_not_as_javascript_writes();
+    if !not_javascripts.is_empty() {
+        failures.push(format!("messages to the server not written as JSON.stringify writes them: {not_javascripts:?}"));
     }
     fake.close().await;
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));

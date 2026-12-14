@@ -42,6 +42,7 @@ pub fn is_cancelled(err: &InstallError) -> bool {
 pub struct BrawlbackRelease {
     pub version: String,
     pub url: String,
+    #[serde(with = "ppo_common::js_number")]
     pub size: f64,
 }
 

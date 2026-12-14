@@ -571,7 +571,10 @@ async fn run_scenario(name: &str, h: &H) {
             a.brawlback.set_up(false).await;
             h.note("set up", shown(&a.brawlback.state()));
             h.note("files", files_of(&a.root));
-            h.note("state.json", serde_json::from_str(&std::fs::read_to_string(join(&[&a.root, "state.json"])).unwrap()).unwrap());
+            let state_text = std::fs::read_to_string(join(&[&a.root, "state.json"])).unwrap();
+            // The golden has the value it reads as; its text must be JSON.stringify(value, null, 2)'s.
+            assert!(ppo_common::js_json::is_stringify_text(&state_text, 2), "state.json is not written as JSON.stringify writes it:\n{state_text}");
+            h.note("state.json", serde_json::from_str(&state_text).unwrap());
             a.brawlback.disconnect().await.unwrap();
             h.note("disconnected", shown(&a.brawlback.state()));
             a.brawlback.remove().await.unwrap();
@@ -864,10 +867,12 @@ fn mask(text: &str, dir: &str) -> String {
     out
 }
 
-/// Equal as JSON values, numbers by their value (1 and 1.0 are the same number in JavaScript).
+/// Equal as JSON values, numbers by their text: the record holds state.json and the messages the
+/// server got as they read, and a launcher that wrote 1 as `1.0` there (which JavaScript reads as
+/// the same number, but a server that reads an integer refuses) must not pass.
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
+        (Value::Number(x), Value::Number(y)) => x.to_string() == y.to_string(),
         (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
         (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().zip(y).all(|((k1, v1), (k2, v2))| k1 == k2 && same(v1, v2)),
         _ => a == b,
@@ -923,6 +928,10 @@ async fn the_manager_does_what_the_original_does_in_each_scenario() {
         let got: Value = serde_json::from_str(&mask(&record.to_string(), &h.dir)).unwrap();
         if let Some(difference) = first_difference(name, &got, want) {
             failures.push(difference);
+        }
+        let not_javascripts = h.fake.messages_not_as_javascript_writes();
+        if !not_javascripts.is_empty() {
+            failures.push(format!("{name}: messages to the server not written as JSON.stringify writes them: {not_javascripts:?}"));
         }
         let players: Vec<Player> = h.players.lock().unwrap().clone();
         for p in &players {

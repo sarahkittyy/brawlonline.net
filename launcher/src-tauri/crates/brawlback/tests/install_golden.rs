@@ -18,25 +18,21 @@ fn golden() -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-/// Whole numbers as JSON.stringify writes them (serde_json keeps 9.0 apart from 9).
-fn whole(v: Value) -> Value {
-    match v {
-        Value::Number(n) if n.as_f64().is_some_and(|f| f.fract() == 0.0 && f.abs() < 9e15) && !n.is_i64() && !n.is_u64() => json!(n.as_f64().unwrap() as i64),
-        Value::Array(items) => Value::Array(items.into_iter().map(whole).collect()),
-        Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, whole(v))).collect()),
-        other => other,
-    }
+/// The settings as state.json's text has them (`JSON.stringify`, numbers included), and the golden's
+/// value written the same way: the golden holds what Node wrote, so the texts are compared.
+fn settings_text(s: &ReleaseSettings) -> String {
+    ppo_settings::js_json::stringify(&s.to_js()).unwrap()
 }
 
-fn settings_json(s: &ReleaseSettings) -> Value {
-    whole(s.to_js().to_plain())
+fn golden_text(v: &Value) -> String {
+    ppo_common::js_json::stringify_value(v)
 }
 
 #[test]
 fn checked_settings_and_names_as_the_original() {
     let g = golden();
     for case in g["checked"].as_array().unwrap() {
-        assert_eq!(settings_json(&checked_settings(&JsValue::from_wire(&case["value"]))), case["settings"], "{}", case["value"]);
+        assert_eq!(settings_text(&checked_settings(&JsValue::from_wire(&case["value"]))), golden_text(&case["settings"]), "{}", case["value"]);
     }
     let windows = platform_package("win32", "x64").unwrap();
     let linux = platform_package("linux", "x64").unwrap();
@@ -127,7 +123,7 @@ async fn release_lookups_as_the_original() {
             requests: Mutex::default(),
         };
         let got = release_settings(case["version"].as_str().unwrap(), &stand).await;
-        assert_eq!(settings_json(&got), case["settings"], "{}", case["files"]);
+        assert_eq!(settings_text(&got), golden_text(&case["settings"]), "{}", case["files"]);
         let urls: Vec<Value> = stand.requests.lock().unwrap().iter().map(|r| r["url"].clone()).collect();
         assert_eq!(json!(urls), case["requests"]);
     }
@@ -150,7 +146,7 @@ async fn release_lookups_as_the_original() {
             Ok(r) => json!({"ok": r}),
             Err(e) => json!({"error": e.message}),
         };
-        assert_eq!(whole(got), case["release"], "{}", case["answers"]);
+        assert_eq!(got, case["release"], "{}", case["answers"]);
         assert_eq!(json!(*stand.requests.lock().unwrap()), case["requests"], "{}", case["answers"]);
     }
 }
@@ -189,10 +185,11 @@ async fn carried_settings_as_the_original() {
             vec![]
         };
         let video = match carry_over_settings(&our_user, &their_user, &overrides, &controls).await {
-            Ok(v) => json!({"ok": {"backend": v.backend, "internalResolution": v.internal_resolution, "aspectRatio": v.aspect_ratio, "fullscreen": v.fullscreen}}),
+            // (The numbers reach the ticket through protocol's `n`, written as JavaScript writes them.)
+            Ok(v) => json!({"ok": {"backend": v.backend, "internalResolution": ppo_common::js_number::value(v.internal_resolution), "aspectRatio": ppo_common::js_number::value(v.aspect_ratio), "fullscreen": v.fullscreen}}),
             Err(e) => json!({"error": e.message}),
         };
-        assert_eq!(whole(video), case["video"], "case {n}");
+        assert_eq!(video, case["video"], "case {n}");
         assert_eq!(json!(*said.lock().unwrap()), case["said"], "case {n}");
         let mut names: Vec<String> = std::fs::read_dir(join(&[&their_user, "Config"])).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
