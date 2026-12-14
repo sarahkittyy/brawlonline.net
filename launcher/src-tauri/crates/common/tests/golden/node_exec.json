@@ -1,0 +1,3052 @@
+{
+ "runs": [
+  {
+   "name": "no arguments",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "awkward arguments",
+   "how": "spawn",
+   "program": "plain",
+   "args": [
+    "plain",
+    "two words",
+    "",
+    "a\"quote",
+    "a\\\"b",
+    "trailing\\",
+    "trailing space\\",
+    "back\\\\slashes",
+    "tab\there",
+    "\"",
+    "\\\\\"",
+    "ünïcödé 漢字 🎮",
+    "C:\\Users\\Some One\\Brawl Online\\netplay\\User"
+   ],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe plain \"two words\" \"\" \"a\\\"quote\" \"a\\\\\\\"b\" trailing\\ \"trailing space\\\\\" back\\\\slashes \"tab\there\" \"\\\"\" \"\\\\\\\\\\\"\" \"ünïcödé 漢字 🎮\" \"C:\\Users\\Some One\\Brawl Online\\netplay\\User\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a program path with spaces",
+   "how": "spawn",
+   "program": "spaced",
+   "args": [
+    "plain",
+    "two words",
+    "",
+    "a\"quote",
+    "a\\\"b",
+    "trailing\\",
+    "trailing space\\",
+    "back\\\\slashes",
+    "tab\there",
+    "\"",
+    "\\\\\"",
+    "ünïcödé 漢字 🎮",
+    "C:\\Users\\Some One\\Brawl Online\\netplay\\User"
+   ],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\with space\\pröbe 漢字.exe\" plain \"two words\" \"\" \"a\\\"quote\" \"a\\\\\\\"b\" trailing\\ \"trailing space\\\\\" back\\\\slashes \"tab\there\" \"\\\"\" \"\\\\\\\\\\\"\" \"ünïcödé 漢字 🎮\" \"C:\\Users\\Some One\\Brawl Online\\netplay\\User\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "verbatim arguments",
+   "how": "spawn",
+   "program": "spaced",
+   "args": [
+    "\"quoted\"",
+    "two words",
+    ""
+   ],
+   "windowsVerbatimArguments": true,
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\with space\\pröbe 漢字.exe \"quoted\" two words ",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "names in any case and order",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "zeta",
+     "1"
+    ],
+    [
+     "Alpha",
+     "2"
+    ],
+    [
+     "ALPHA",
+     "3"
+    ],
+    [
+     "alpha",
+     "4"
+    ],
+    [
+     "PPO_PROBE_b",
+     "5"
+    ],
+    [
+     "ppo_probe_B",
+     "6"
+    ],
+    [
+     "_under",
+     "7"
+    ],
+    [
+     "Ω",
+     "8"
+    ],
+    [
+     "é",
+     "9"
+    ],
+    [
+     "E",
+     "10"
+    ],
+    [
+     "path",
+     "C:\\nowhere"
+    ],
+    [
+     "SystemRoot",
+     "C:\\Windows"
+    ]
+   ],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "ALPHA",
+      "3"
+     ],
+     [
+      "E",
+      "10"
+     ],
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "path",
+      "C:\\nowhere"
+     ],
+     [
+      "PPO_PROBE_b",
+      "5"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SystemRoot",
+      "C:\\Windows"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ],
+     [
+      "zeta",
+      "1"
+     ],
+     [
+      "_under",
+      "7"
+     ],
+     [
+      "é",
+      "9"
+     ],
+     [
+      "Ω",
+      "8"
+     ]
+    ],
+    "parentAll": false,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "an empty env",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "env": [],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": false,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "the launcher's environment and one more",
+   "how": "spawn",
+   "program": "plain",
+   "args": [
+    "a b"
+   ],
+   "env": [
+    [
+     "PPO_PROBE_MORE",
+     "1"
+    ]
+   ],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe \"a b\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_MORE",
+      "1"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "hidden",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "windowsHide": true,
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "detached",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "detached": true,
+   "stdio": "ignore",
+   "result": {
+    "detached": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": false,
+     "window": false,
+     "visible": false
+    },
+    "job": "parent's"
+   }
+  },
+  {
+   "name": "detached and hidden",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "detached": true,
+   "windowsHide": true,
+   "stdio": "ignore",
+   "result": {
+    "detached": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": false,
+     "window": false,
+     "visible": false
+    },
+    "job": "parent's"
+   }
+  },
+  {
+   "name": "output ignored",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "stdio": "ignore",
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "only stdout piped",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "stdio": [
+    "ignore",
+    "pipe",
+    "ignore"
+   ],
+   "config": [
+    [
+     "stdout",
+     "só"
+    ]
+   ],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "só",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a working folder",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "cwd": "with space",
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<dir>\\with space",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a program that is not there",
+   "how": "spawn",
+   "program": "missing",
+   "args": [
+    "x"
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "spawn <dir>\\plain\\nothing here.exe ENOENT",
+     "code": "ENOENT",
+     "errno": -4058,
+     "syscall": "spawn <dir>\\plain\\nothing here.exe",
+     "path": "<dir>\\plain\\nothing here.exe",
+     "spawnargs": [
+      "x"
+     ]
+    }
+   },
+   "seen": null
+  },
+  {
+   "name": "a working folder that is not there",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "cwd": "no such folder",
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "spawn <dir>\\plain\\probe.exe ENOENT",
+     "code": "ENOENT",
+     "errno": -4058,
+     "syscall": "spawn <dir>\\plain\\probe.exe",
+     "path": "<dir>\\plain\\probe.exe",
+     "spawnargs": []
+    }
+   },
+   "seen": null
+  },
+  {
+   "name": "killed",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "config": [
+    [
+     "linger",
+     "60000"
+    ]
+   ],
+   "kill": "SIGTERM",
+   "result": {
+    "code": null,
+    "signal": "SIGTERM",
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "killed with SIGKILL",
+   "how": "spawn",
+   "program": "plain",
+   "args": [],
+   "config": [
+    [
+     "linger",
+     "60000"
+    ]
+   ],
+   "kill": "SIGKILL",
+   "result": {
+    "code": null,
+    "signal": "SIGKILL",
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a batch file",
+   "how": "spawn",
+   "program": "batch",
+   "args": [],
+   "result": {
+    "thrown": {
+     "name": "Error",
+     "message": "spawn EINVAL",
+     "code": "EINVAL",
+     "errno": -4071,
+     "syscall": "spawn"
+    }
+   },
+   "seen": null
+  },
+  {
+   "name": "execFile: output and success",
+   "how": "execFile",
+   "program": "spaced",
+   "args": [
+    "a b",
+    ""
+   ],
+   "config": [
+    [
+     "stdout",
+     "out é 漢字 🎮\\r\\n"
+    ],
+    [
+     "stderr",
+     "err \\xff end"
+    ]
+   ],
+   "result": {
+    "error": null,
+    "stdout": "out é 漢字 🎮\r\n",
+    "stderr": "err � end",
+    "exitCode": 0,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\with space\\pröbe 漢字.exe\" \"a b\" \"\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: an exit code",
+   "how": "execFile",
+   "program": "plain",
+   "args": [
+    "x",
+    "y z"
+   ],
+   "config": [
+    [
+     "stderr",
+     "it failed\\n"
+    ],
+    [
+     "exit",
+     "3"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "Command failed: <dir>\\plain\\probe.exe x y z\nit failed\n",
+     "code": 3,
+     "killed": false,
+     "signal": null,
+     "cmd": "<dir>\\plain\\probe.exe x y z"
+    },
+    "stdout": "",
+    "stderr": "it failed\n",
+    "exitCode": 3,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe x \"y z\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: a large exit code",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "config": [
+    [
+     "exit",
+     "-1073741819"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "Command failed: <dir>\\plain\\probe.exe\n",
+     "code": 3221225477,
+     "killed": false,
+     "signal": null,
+     "cmd": "<dir>\\plain\\probe.exe"
+    },
+    "stdout": "",
+    "stderr": "",
+    "exitCode": 3221225477,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: hidden",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "windowsHide": true,
+   "result": {
+    "error": null,
+    "stdout": "",
+    "stderr": "",
+    "exitCode": 0,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: stdout past maxBuffer, cut in a character",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "maxBuffer": 10,
+   "config": [
+    [
+     "stdout",
+     "abcdefghi€xyz"
+    ],
+    [
+     "linger",
+     "60000"
+    ],
+    [
+     "seenFirst",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "RangeError",
+     "message": "stdout maxBuffer length exceeded",
+     "code": "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+     "cmd": "<dir>\\plain\\probe.exe"
+    },
+    "stdout": "abcdefghi€",
+    "stderr": "",
+    "exitCode": null,
+    "signalCode": "SIGTERM",
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: stderr past maxBuffer",
+   "how": "execFile",
+   "program": "plain",
+   "args": [
+    "q"
+   ],
+   "maxBuffer": 4,
+   "config": [
+    [
+     "stderr",
+     "123456"
+    ],
+    [
+     "linger",
+     "60000"
+    ],
+    [
+     "seenFirst",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "RangeError",
+     "message": "stderr maxBuffer length exceeded",
+     "code": "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+     "cmd": "<dir>\\plain\\probe.exe q"
+    },
+    "stdout": "",
+    "stderr": "1234",
+    "exitCode": null,
+    "signalCode": "SIGTERM",
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe q",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: stdout past the default maxBuffer",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "config": [
+    [
+     "repeat",
+     "0123456789abcdef"
+    ],
+    [
+     "repeatCount",
+     "200000"
+    ],
+    [
+     "linger",
+     "60000"
+    ],
+    [
+     "seenFirst",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "RangeError",
+     "message": "stdout maxBuffer length exceeded",
+     "code": "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+     "cmd": "<dir>\\plain\\probe.exe"
+    },
+    "stdout": {
+     "length": 1048576,
+     "start": "0123456789abcdef0123456789abcdef01234567",
+     "end": "89abcdef0123456789abcdef0123456789abcdef"
+    },
+    "stderr": "",
+    "exitCode": null,
+    "signalCode": "SIGTERM",
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: past its timeout",
+   "how": "execFile",
+   "program": "plain",
+   "args": [
+    "t"
+   ],
+   "timeout": 1500,
+   "config": [
+    [
+     "stderr",
+     "so far"
+    ],
+    [
+     "linger",
+     "60000"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "Command failed: <dir>\\plain\\probe.exe t\nso far",
+     "code": null,
+     "killed": true,
+     "signal": "SIGTERM",
+     "cmd": "<dir>\\plain\\probe.exe t"
+    },
+    "stdout": "",
+    "stderr": "so far",
+    "exitCode": null,
+    "signalCode": "SIGTERM",
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe t",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: past its timeout, SIGKILL",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "timeout": 1500,
+   "killSignal": "SIGKILL",
+   "config": [
+    [
+     "linger",
+     "60000"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "Command failed: <dir>\\plain\\probe.exe\n",
+     "code": null,
+     "killed": true,
+     "signal": "SIGKILL",
+     "cmd": "<dir>\\plain\\probe.exe"
+    },
+    "stdout": "",
+    "stderr": "",
+    "exitCode": null,
+    "signalCode": "SIGKILL",
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: as bytes",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "encoding": "buffer",
+   "config": [
+    [
+     "stdout",
+     "a\\xffb"
+    ],
+    [
+     "exit",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "Command failed: <dir>\\plain\\probe.exe\n",
+     "code": 1,
+     "killed": false,
+     "signal": null,
+     "cmd": "<dir>\\plain\\probe.exe"
+    },
+    "stdout": {
+     "hex": "61ff62"
+    },
+    "stderr": {
+     "hex": ""
+    },
+    "exitCode": 1,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: aborted",
+   "how": "execFile",
+   "program": "plain",
+   "args": [
+    "a"
+   ],
+   "abort": true,
+   "config": [
+    [
+     "stdout",
+     "before"
+    ],
+    [
+     "linger",
+     "60000"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "AbortError",
+     "message": "The operation was aborted",
+     "code": "ABORT_ERR",
+     "cmd": "<dir>\\plain\\probe.exe a"
+    },
+    "stdout": "before",
+    "stderr": "",
+    "exitCode": null,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\probe.exe a",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "execFile: a program that is not there",
+   "how": "execFile",
+   "program": "missing",
+   "args": [
+    "a",
+    "b c"
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "spawn <dir>\\plain\\nothing here.exe ENOENT",
+     "code": "ENOENT",
+     "cmd": "<dir>\\plain\\nothing here.exe a b c",
+     "errno": -4058,
+     "syscall": "spawn <dir>\\plain\\nothing here.exe",
+     "path": "<dir>\\plain\\nothing here.exe",
+     "spawnargs": [
+      "a",
+      "b c"
+     ]
+    },
+    "stdout": "",
+    "stderr": "",
+    "exitCode": -4058,
+    "signalCode": null,
+    "pid": false
+   },
+   "seen": null
+  },
+  {
+   "name": "execFile: a program that is not there, no arguments",
+   "how": "execFile",
+   "program": "missing",
+   "args": [],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "spawn <dir>\\plain\\nothing here.exe ENOENT",
+     "code": "ENOENT",
+     "cmd": "<dir>\\plain\\nothing here.exe",
+     "errno": -4058,
+     "syscall": "spawn <dir>\\plain\\nothing here.exe",
+     "path": "<dir>\\plain\\nothing here.exe",
+     "spawnargs": []
+    },
+    "stdout": "",
+    "stderr": "",
+    "exitCode": -4058,
+    "signalCode": null,
+    "pid": false
+   },
+   "seen": null
+  },
+  {
+   "name": "execFile: a working folder that is not there",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "cwd": "nowhere",
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "spawn <dir>\\plain\\probe.exe ENOENT",
+     "code": "ENOENT",
+     "cmd": "<dir>\\plain\\probe.exe",
+     "errno": -4058,
+     "syscall": "spawn <dir>\\plain\\probe.exe",
+     "path": "<dir>\\plain\\probe.exe",
+     "spawnargs": []
+    },
+    "stdout": "",
+    "stderr": "",
+    "exitCode": -4058,
+    "signalCode": null,
+    "pid": false
+   },
+   "seen": null
+  },
+  {
+   "name": "execFile: a batch file",
+   "how": "execFile",
+   "program": "batch",
+   "args": [
+    "a"
+   ],
+   "result": {
+    "thrown": {
+     "name": "Error",
+     "message": "spawn EINVAL",
+     "code": "EINVAL",
+     "errno": -4071,
+     "syscall": "spawn"
+    }
+   },
+   "seen": null
+  },
+  {
+   "name": "execFile: shell",
+   "how": "execFile",
+   "program": "spaced",
+   "args": [
+    "x y",
+    "\"q\"",
+    "a\\b"
+   ],
+   "shell": true,
+   "config": [
+    [
+     "stderr",
+     "in a shell"
+    ],
+    [
+     "exit",
+     "2"
+    ]
+   ],
+   "result": {
+    "error": {
+     "name": "Error",
+     "message": "Command failed: \"<dir>\\with space\\pröbe 漢字.exe\" x y \"q\" a\\b\nin a shell",
+     "code": 2,
+     "killed": false,
+     "signal": null,
+     "cmd": "\"<dir>\\with space\\pröbe 漢字.exe\" x y \"q\" a\\b"
+    },
+    "stdout": "",
+    "stderr": "in a shell",
+    "exitCode": 2,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\with space\\pröbe 漢字.exe\"  x y \"q\" a\\b",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 1,
+    "startup": {
+     "flags": 0,
+     "show": 1,
+     "reserved": 0,
+     "fds": -1,
+     "fdFlags": []
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": "parent's"
+   }
+  },
+  {
+   "name": "execFile: shell, no arguments",
+   "how": "execFile",
+   "program": "plain",
+   "args": [],
+   "shell": true,
+   "result": {
+    "error": null,
+    "stdout": "",
+    "stderr": "",
+    "exitCode": 0,
+    "signalCode": null,
+    "pid": true
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\plain\\probe.exe\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 1,
+    "startup": {
+     "flags": 0,
+     "show": 1,
+     "reserved": 0,
+     "fds": -1,
+     "fdFlags": []
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": "parent's"
+   }
+  }
+ ],
+ "electron": {
+  "name": "in Electron's main process, the launcher's environment",
+  "electronAdded": [
+   [
+    "ORIGINAL_XDG_CURRENT_DESKTOP",
+    "undefined"
+   ]
+  ],
+  "code": 0,
+  "seen": {
+   "cmdline": "<dir>\\electron-main\\probe.exe \"from electron\"",
+   "cwd": "<own>",
+   "env": [
+    [
+     "HOMEDRIVE"
+    ],
+    [
+     "HOMEPATH"
+    ],
+    [
+     "LOGONSERVER"
+    ],
+    [
+     "PATH"
+    ],
+    [
+     "SYSTEMDRIVE"
+    ],
+    [
+     "SYSTEMROOT"
+    ],
+    [
+     "TEMP"
+    ],
+    [
+     "USERDOMAIN"
+    ],
+    [
+     "USERNAME"
+    ],
+    [
+     "USERPROFILE"
+    ],
+    [
+     "WINDIR"
+    ]
+   ],
+   "parentAll": true,
+   "hidden": 0,
+   "startup": {
+    "flags": 257,
+    "show": 0,
+    "reserved": 31,
+    "fds": 3,
+    "fdFlags": [
+     9,
+     9,
+     9
+    ]
+   },
+   "handles": [
+    {
+     "type": 3,
+     "name": "\\uv\\<id>"
+    },
+    {
+     "type": 3,
+     "name": "\\uv\\<id>"
+    },
+    {
+     "type": 3,
+     "name": "\\uv\\<id>"
+    }
+   ],
+   "console": {
+    "attached": true,
+    "window": false,
+    "visible": false
+   },
+   "job": {
+    "in": true,
+    "limits": 15360
+   }
+  }
+ }
+}

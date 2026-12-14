@@ -127,6 +127,32 @@ pub fn node_env_pairs(env: &[(String, String)]) -> Vec<(String, String)> {
     keys.into_iter().filter(|(name, _)| seen.insert(name.to_uppercase())).cloned().collect()
 }
 
+/// What Electron's main process puts into its own environment as it starts, and so into every
+/// program the launcher starts with `process.env` (or a copy of it): `ORIGINAL_XDG_CURRENT_DESKTOP`,
+/// `String(process.env.XDG_CURRENT_DESKTOP)`, so `"undefined"` on Windows, whatever the variable
+/// was (Electron 34, seen by tests/golden/node_exec.golden.ts and by hand with the variable set).
+pub fn electron_env_additions() -> Vec<(String, String)> {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "undefined".to_owned());
+    vec![("ORIGINAL_XDG_CURRENT_DESKTOP".to_owned(), desktop)]
+}
+
+/// Puts [`electron_env_additions`] into the launcher's own environment: the app calls it first
+/// thing, before any thread starts.
+pub fn init_electron_env() {
+    for (name, value) in electron_env_additions() {
+        std::env::set_var(name, value);
+    }
+}
+
+/// `process.env` as Node lists it: the launcher's environment, without the names Windows hides
+/// (those starting with `=`, such as `=C:`: node_env_var.cc skips them).
+pub fn process_env() -> Vec<(String, String)> {
+    std::env::vars_os()
+        .map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned()))
+        .filter(|(k, _)| !(cfg!(windows) && k.starts_with('=')))
+        .collect()
+}
+
 /// libuv's `required_vars`, sorted: added to a child's block from the launcher's own environment
 /// when the block lacks them.
 pub const REQUIRED_VARS: [&str; 11] =
@@ -173,9 +199,129 @@ pub fn program_env(entries: &[String], upper: &dyn Fn(&str) -> Vec<u16>, own: &d
 }
 
 /// `child_process.spawn(file, args, options)`. An `Err` is what Node's spawn reports for it (its
-/// `code` is libuv's for the system's error).
+/// `code` is libuv's for the system's error): [`spawn_error_is_emitted`] tells whether Node emits
+/// it as the child's `error` event or throws it from `spawn` itself.
 pub fn spawn(file: &str, args: &[String], options: &NodeSpawnOptions) -> io::Result<NodeChild> {
+    // Node 20.12+ (process_wrap.cc): a batch file is refused before libuv is asked (UV_EINVAL).
+    if cfg!(windows) && is_windows_batch_file(file) {
+        return Err(io::Error::from_raw_os_error(EINVAL_OS));
+    }
     imp::spawn(file, args, options)
+}
+
+#[cfg(windows)]
+const EINVAL_OS: i32 = 87; // ERROR_INVALID_PARAMETER: "EINVAL"
+#[cfg(not(windows))]
+const EINVAL_OS: i32 = libc::EINVAL;
+
+/// Node's `IsWindowsBatchFile` (src/process_wrap.cc): `\.([a-zA-Z0-9]+)\s*[\.\s]*$` finds the
+/// name's last extension past trailing dots and white space, and it is `bat` or `cmd` in any case.
+pub fn is_windows_batch_file(file: &str) -> bool {
+    let trimmed = file.trim_end_matches(['.', ' ', '\t', '\n', '\x0B', '\x0C', '\r']);
+    let Some(dot) = trimmed.rfind('.') else { return false };
+    let ext = &trimmed[dot + 1..];
+    !ext.is_empty()
+        && ext.bytes().all(|b| b.is_ascii_alphanumeric())
+        && (ext.eq_ignore_ascii_case("bat") || ext.eq_ignore_ascii_case("cmd"))
+}
+
+/// Whether Node emits a failed start as the child's `error` event (EACCES, EAGAIN, EMFILE, ENFILE,
+/// ENOENT: "run-time errors", ChildProcess.spawn) rather than throwing it from `spawn`.
+pub fn spawn_error_is_emitted(code: &str) -> bool {
+    matches!(code, "EACCES" | "EAGAIN" | "EMFILE" | "ENFILE" | "ENOENT")
+}
+
+/// libuv's error number of a code Node can give a failed start (`err.errno`): Windows' libuv
+/// numbers (uv-errno.h's UV__E*), elsewhere the negative errno.
+pub fn uv_errno(code: &str) -> i64 {
+    #[cfg(windows)]
+    let n = match code {
+        "E2BIG" => -4093,
+        "EACCES" => -4092,
+        "EAGAIN" => -4088,
+        "EBADF" => -4083,
+        "EINVAL" => -4071,
+        "EIO" => -4070,
+        "EISDIR" => -4068,
+        "EMFILE" => -4066,
+        "ENAMETOOLONG" => -4064,
+        "ENFILE" => -4065,
+        "ENOENT" => -4058,
+        "ENOMEM" => -4057,
+        "ENOSYS" => -4054,
+        "ENOTDIR" => -4052,
+        "EPERM" => -4048,
+        "ESRCH" => -4040,
+        _ => -4094, // UV_UNKNOWN
+    };
+    #[cfg(not(windows))]
+    let n = -(match code {
+        "E2BIG" => libc::E2BIG,
+        "EACCES" => libc::EACCES,
+        "EAGAIN" => libc::EAGAIN,
+        "EBADF" => libc::EBADF,
+        "EINVAL" => libc::EINVAL,
+        "EIO" => libc::EIO,
+        "EISDIR" => libc::EISDIR,
+        "EMFILE" => libc::EMFILE,
+        "ENAMETOOLONG" => libc::ENAMETOOLONG,
+        "ENFILE" => libc::ENFILE,
+        "ENOENT" => libc::ENOENT,
+        "ENOMEM" => libc::ENOMEM,
+        "ENOSYS" => libc::ENOSYS,
+        "ENOTDIR" => libc::ENOTDIR,
+        "EPERM" => libc::EPERM,
+        "ESRCH" => libc::ESRCH,
+        _ => return -4094,
+    }) as i64;
+    n
+}
+
+/// The `shell` option: `true` (the system's shell) or a program's name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NodeShell {
+    Default,
+    Program(String),
+}
+
+/// What `normalizeSpawnArguments` makes of `spawn(file, args, { shell })` (Node 20): the program,
+/// its arguments and whether they are verbatim. On Windows the shell is `shell` or
+/// `process.env.comspec || "cmd.exe"` (`comspec` read without regard to case, as Windows'
+/// `process.env` reads), and cmd.exe gets `/d /s /c "<file and args joined by spaces>"` verbatim;
+/// elsewhere `/bin/sh -c <command>` (Android's `/system/bin/sh` is not the launcher's).
+pub fn shell_command(file: &str, args: &[String], shell: &NodeShell, windows_verbatim_arguments: bool) -> (String, Vec<String>, bool) {
+    let command = std::iter::once(file).chain(args.iter().map(String::as_str)).collect::<Vec<_>>().join(" ");
+    if cfg!(windows) {
+        let shell_file = match shell {
+            NodeShell::Program(program) => program.clone(),
+            NodeShell::Default => std::env::vars_os()
+                .find(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case("comspec"))
+                .map(|(_, v)| v.to_string_lossy().into_owned())
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| "cmd.exe".to_owned()),
+        };
+        // /^(?:.*\\)?cmd(?:\.exe)?$/i
+        let base = shell_file.rsplit('\\').next().unwrap_or(&shell_file);
+        if base.eq_ignore_ascii_case("cmd") || base.eq_ignore_ascii_case("cmd.exe") {
+            (shell_file, vec!["/d".into(), "/s".into(), "/c".into(), format!("\"{command}\"")], true)
+        } else {
+            (shell_file, vec!["-c".into(), command], windows_verbatim_arguments)
+        }
+    } else {
+        let shell_file = match shell {
+            NodeShell::Program(program) => program.clone(),
+            NodeShell::Default => "/bin/sh".to_owned(),
+        };
+        (shell_file, vec!["-c".into(), command], windows_verbatim_arguments)
+    }
+}
+
+/// How a child ended, as Node's `exit` and `close` events give it: the exit code, or the signal
+/// that ended it (`code` is then null).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NodeExit {
+    pub code: Option<i64>,
+    pub signal: Option<String>,
 }
 
 /// A child process started by [`spawn`].
@@ -209,6 +355,15 @@ impl NodeChild {
     pub async fn wait(self) -> io::Result<std::process::ExitStatus> {
         self.process.wait().await
     }
+
+    /// Waits for it to exit, and says so as Node's `exit` event does: on Windows a child that a
+    /// kill ended has the signal it was sent and no code (libuv's `exit_signal`), whatever code
+    /// TerminateProcess gave it.
+    pub async fn wait_exit(self) -> io::Result<NodeExit> {
+        let killer = self.killer();
+        let status = self.process.wait().await?;
+        Ok(killer.0.exit_of(status))
+    }
 }
 
 /// `child.kill()` of a [`NodeChild`]: Windows `TerminateProcess(handle, 1)`, elsewhere SIGTERM.
@@ -218,7 +373,14 @@ pub struct NodeKiller(imp::Killer);
 impl NodeKiller {
     /// True when the signal was sent.
     pub fn kill(&self) -> bool {
-        self.0.kill()
+        self.0.kill_with("SIGTERM")
+    }
+
+    /// `child.kill(signal)`: true when it was sent. On Windows (libuv's `uv_kill`) SIGTERM,
+    /// SIGKILL, SIGINT and SIGQUIT all end the process with TerminateProcess(handle, 1); any other
+    /// signal is not sent.
+    pub fn kill_with(&self, signal: &str) -> bool {
+        self.0.kill_with(signal)
     }
 }
 
@@ -560,7 +722,8 @@ mod imp {
 
     pub struct Stdin(#[allow(dead_code)] OwnedHandle);
 
-    struct ProcessHandle(HANDLE);
+    /// The process handle, and libuv's `exit_signal`: the signal of the last kill that was sent.
+    struct ProcessHandle(HANDLE, std::sync::Mutex<Option<String>>);
     // SAFETY: a process handle may be used from any thread.
     unsafe impl Send for ProcessHandle {}
     unsafe impl Sync for ProcessHandle {}
@@ -579,9 +742,25 @@ mod imp {
     pub struct Killer(Arc<ProcessHandle>);
 
     impl Killer {
-        pub fn kill(&self) -> bool {
+        /// libuv's `uv__kill` for the signals that end a process.
+        pub fn kill_with(&self, signal: &str) -> bool {
+            if !matches!(signal, "SIGTERM" | "SIGKILL" | "SIGINT" | "SIGQUIT") {
+                return false;
+            }
             // SAFETY: the handle is open while this lives.
-            unsafe { TerminateProcess(self.0 .0, 1) != 0 }
+            if unsafe { TerminateProcess(self.0 .0, 1) } != 0 {
+                *self.0 .1.lock().unwrap() = Some(signal.to_owned());
+                return true;
+            }
+            false
+        }
+
+        /// What libuv reports: the signal of a kill that was sent, else the exit code.
+        pub fn exit_of(&self, status: std::process::ExitStatus) -> super::NodeExit {
+            match self.0 .1.lock().unwrap().clone() {
+                Some(signal) => super::NodeExit { code: None, signal: Some(signal) },
+                None => super::NodeExit { code: status.code().map(|c| c as u32 as i64), signal: None },
+            }
         }
     }
 
@@ -626,7 +805,7 @@ mod imp {
         let mut arguments = wide(&command_line(file, args, options.windows_verbatim_arguments));
         let env_pairs = match &options.env {
             Some(env) => node_env_pairs(env),
-            None => node_env_pairs(&std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect::<Vec<_>>()),
+            None => node_env_pairs(&super::process_env()),
         };
         let entries: Vec<String> = env_pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
         let block = program_env(&entries, &upper, &own_var);
@@ -735,7 +914,13 @@ mod imp {
         let stdin = servers.next().flatten().map(Stdin);
         let stdout = servers.next().flatten().map(output).transpose()?;
         let stderr = servers.next().flatten().map(output).transpose()?;
-        Ok(NodeChild { pid: info.dwProcessId, process: Process(Arc::new(ProcessHandle(info.hProcess))), stdin, stdout, stderr })
+        Ok(NodeChild {
+            pid: info.dwProcessId,
+            process: Process(Arc::new(ProcessHandle(info.hProcess, std::sync::Mutex::new(None)))),
+            stdin,
+            stdout,
+            stderr,
+        })
     }
 }
 
@@ -761,10 +946,54 @@ mod imp {
     #[derive(Clone)]
     pub struct Killer(u32);
 
+    /// A signal's number by Node's name of it (os.constants.signals, the ones a launcher sends).
+    fn signal_number(name: &str) -> Option<i32> {
+        Some(match name {
+            "SIGTERM" => libc::SIGTERM,
+            "SIGKILL" => libc::SIGKILL,
+            "SIGINT" => libc::SIGINT,
+            "SIGQUIT" => libc::SIGQUIT,
+            "SIGHUP" => libc::SIGHUP,
+            "SIGUSR1" => libc::SIGUSR1,
+            "SIGUSR2" => libc::SIGUSR2,
+            _ => return None,
+        })
+    }
+
+    fn signal_name(n: i32) -> String {
+        match n {
+            libc::SIGTERM => "SIGTERM",
+            libc::SIGKILL => "SIGKILL",
+            libc::SIGINT => "SIGINT",
+            libc::SIGQUIT => "SIGQUIT",
+            libc::SIGHUP => "SIGHUP",
+            libc::SIGUSR1 => "SIGUSR1",
+            libc::SIGUSR2 => "SIGUSR2",
+            libc::SIGABRT => "SIGABRT",
+            libc::SIGSEGV => "SIGSEGV",
+            libc::SIGBUS => "SIGBUS",
+            libc::SIGILL => "SIGILL",
+            libc::SIGFPE => "SIGFPE",
+            libc::SIGPIPE => "SIGPIPE",
+            libc::SIGTRAP => "SIGTRAP",
+            _ => return format!("SIG{n}"),
+        }
+        .to_owned()
+    }
+
     impl Killer {
-        pub fn kill(&self) -> bool {
+        pub fn kill_with(&self, signal: &str) -> bool {
+            let Some(n) = signal_number(signal) else { return false };
             // SAFETY: kill(2) with a pid and a signal number.
-            unsafe { libc::kill(self.0 as libc::pid_t, libc::SIGTERM) == 0 }
+            unsafe { libc::kill(self.0 as libc::pid_t, n) == 0 }
+        }
+
+        pub fn exit_of(&self, status: std::process::ExitStatus) -> super::NodeExit {
+            use std::os::unix::process::ExitStatusExt;
+            match status.signal() {
+                Some(n) => super::NodeExit { code: None, signal: Some(signal_name(n)) },
+                None => super::NodeExit { code: status.code().map(i64::from), signal: None },
+            }
         }
     }
 
@@ -791,7 +1020,15 @@ mod imp {
         let stdio = |s: NodeStdio| if s == NodeStdio::Pipe { Stdio::piped() } else { Stdio::null() };
         command.stdin(stdio(options.stdio[0])).stdout(stdio(options.stdio[1])).stderr(stdio(options.stdio[2]));
         if options.detached {
-            command.process_group(0);
+            // libuv's uv__process_child_init: setsid() for a detached child (a session of its own,
+            // not only a process group).
+            // SAFETY: setsid is async-signal-safe and touches nothing of the parent's.
+            unsafe {
+                command.pre_exec(|| {
+                    libc::setsid();
+                    Ok(())
+                });
+            }
         }
         command.kill_on_drop(false);
         let mut child = command.spawn()?;

@@ -53,7 +53,8 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | (JSON.parse / stringify) | `js_json.rs`, `js_value.rs` (ppo-settings') | - | `js_json.json.gz`: 569 texts parsed (417 refused with V8's message), 44 values written |
 | (lodash `set`, `merge`) | `lodash.rs` (ppo-settings') | - | `lodash.json.gz`: 716 `set` calls, 539 merges |
 | (Node's zlib) | `node_zlib.rs` (ppo-replays'): `inflateSync` | - | through ppo-replays' `replay_format.json` |
-| (Node's os, net, child_process, regex classes) | `node_os.rs` (`tmpdir`, `mkdtemp`: ppo-dolphin-base's and ppo-brawl-assets'; `networkInterfaces`: ppo-main's copy), `node_net.rs`, `js_regex.rs`, `node_exec.rs` (ppo-main's copies) | - | unit tests |
+| (Node's os, net, regex classes) | `node_os.rs` (`tmpdir`, `mkdtemp`: ppo-dolphin-base's and ppo-brawl-assets'; `networkInterfaces`: ppo-main's copy), `node_net.rs`, `js_regex.rs` (ppo-main's copies) | - | unit tests |
+| (Node's child_process) | `node_spawn.rs` (from ppo-dolphin-base, which re-exports it): `spawn` as libuv 1.46 starts a program; `node_exec.rs`: `execFile` on it (`exec_file_node`, `exec_file_blocking`; `exec_file` and `exec_shell` are the narrower calls ppo-main's copy had); `node_probe.rs` and `node_probe/main.rs`: the stand-in program and its comparison, for every crate's tests | - | `node_exec.json` (`node_exec.golden.ts`, see "Starting programs" below) |
 | (AbortController) | `abort.rs` (ppo-dolphin-base's) | - | - |
 
 How TypeScript shapes became Rust ones:
@@ -218,6 +219,55 @@ existing file, of a missing source, of a folder onto a file and into itself. The
 recreate the same situations and assert the same codes and texts
 (`node_error::tests`, `node_fs::tests`, `remove_tree::tests::deletes_a_tree_once_a_held_file_is_let_go`,
 `move_tree::tests::a_really_held_folder_is_copied`).
+
+Starting programs (`node_spawn`, `node_exec`):
+
+`tests/golden/node_exec.golden.ts`, run under the launcher's Electron as Node (Node 20, libuv
+1.46), starts the stand-in program (`node_probe/main.rs`, built as `ppo-node-probe`; it uses no
+crate so that any crate's tests can build it as a `[[bin]]` of their own) 35 ways with Node's own
+`spawn` and `execFile`, and once from Electron's main process itself (no window); the same file
+twice. `tests/node_exec.rs` starts it the same ways with `node_spawn::spawn` and
+`node_exec::exec_file_node` and compares, key order included: the raw command line (arguments
+with spaces, quotes, backslashes before quotes, empty ones, tabs, non-ASCII, a program path with
+spaces and other scripts, verbatim arguments, `shell: true` through cmd.exe), the environment
+block in its order (names that differ only in case, an empty `env`, the launcher's own, one
+added), the working folder, the start-up flags and window state, the C runtime's descriptor
+table, the standard handles (libuv's pipes, NUL for `ignore`, the mix `["ignore", "pipe",
+"ignore"]`), the console (none when detached), the job (libuv's, flags 0x3C00; a detached child
+and a program a shell starts are in the parent's), a missing program and a missing working
+folder (ENOENT, emitted, with errno, syscall, path and spawnargs), a batch file (EINVAL, thrown),
+`kill()` and `kill("SIGKILL")` (code null and the signal), and execFile's callback: output and
+success, an exit code (and one above 2^31), maxBuffer passed on stdout (cut inside a character:
+the cut is in UTF-16 units of the decoded text, so more bytes than the limit are kept, as Node
+keeps them), on stderr and at the 1 MiB default, the timeout with SIGTERM and with SIGKILL,
+`encoding: "buffer"`, an AbortSignal (the AbortError comes at once, before the exit), the error
+object's `name`, `message`, `code`, `killed`, `signal` and `cmd` (and `child.exitCode`, which is
+libuv's error number after a failed start).
+
+Found by it and fixed in `node_spawn`: with no `env` the launcher's environment went to the child
+with the names Windows hides (`=C:` and the like; Node's `process.env` leaves them out), seen in
+27 of the 35 cases with that filter taken out. Electron's main process puts
+`ORIGINAL_XDG_CURRENT_DESKTOP` into its own environment as it starts (`String(XDG_CURRENT_DESKTOP)`:
+`"undefined"` on Windows, whatever it was before; checked by hand with both variables set), so
+every program the Electron launcher starts with its environment has it:
+`node_spawn::electron_env_additions` / `init_electron_env`, which the app calls first thing.
+
+Added to `node_spawn` for the other callers: `NodeKiller::kill_with(signal)` and
+`NodeChild::wait_exit()` (libuv reports the signal of a kill that was sent and no code, whatever
+code TerminateProcess left), `shell_command` (normalizeSpawnArguments' `shell`), the batch-file
+refusal, `spawn_error_is_emitted` and `uv_errno` (which failed starts Node emits and their
+numbers), `process_env`. On macOS and Linux a detached child now gets `setsid()` as libuv gives it
+(was a new process group only); `kill_with` sends the named signal and `wait_exit` names the
+signal that ended a child.
+
+Not compared: off Windows, nothing is (the Unix side is tokio's spawn: libuv also resets every
+signal's handler to the default in the child and unblocks all signals, where Rust's std resets
+the mask and SIGPIPE only, and libuv uses its own fork/exec with `O_CLOEXEC` descriptors as std
+does); `stdio: "inherit"` and extra descriptors (no caller uses them); `uid`/`gid`, `argv0`,
+`serialization` (no caller). A child's output that is decoded by the caller piece by piece
+(`data.toString()` on each chunk, as several of the original's callers do) differs from a whole
+decode only where a piece ends inside a multi-byte character, and the original itself varies there
+with timing; execFile's own decode (`setEncoding`) does not, and `node_exec` decodes as it does.
 
 ## Building while other crates are being made
 

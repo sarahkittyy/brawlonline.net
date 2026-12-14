@@ -48,3 +48,13 @@ libc = "0.2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+
+# The stand-in program the tests of starting programs put where a real one would be (what it saw
+# of how it was started): never a real program. It uses no crate, so that other crates' tests can
+# build it as a [[bin]] of their own from the same file.
+[[bin]]
+name = "ppo-node-probe"
+path = "node_probe/main.rs"
+test = false
+doctest = false
+bench = false
