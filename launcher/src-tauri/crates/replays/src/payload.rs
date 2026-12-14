@@ -232,9 +232,9 @@ pub fn has_bigint(v: &JsValue) -> bool {
 
 /// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
 /// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the endpoint then
-/// rejects with that.
+/// rejects with that. It writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
 pub fn hashed<T>(payload: &JsValue, answer: T) -> Result<T, IpcError> {
-    if has_bigint(payload) {
+    if !falsy(payload) && has_bigint(payload) {
         return Err(thrown("TypeError: Do not know how to serialize a BigInt"));
     }
     Ok(answer)
@@ -282,5 +282,25 @@ pub fn buffer_from_base64(v: &JsValue) -> Result<Vec<u8>, IpcError> {
             Ok(ppo_ipc::js::base64_decode(tag_field(v, "v").and_then(Value::as_str).unwrap_or("")).unwrap_or_default())
         }
         _ => Err(refused()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn wire(value: Value) -> JsValue {
+        JsValue::from_wire(&value)
+    }
+
+    #[test]
+    fn the_hash_fails_for_a_bigint_but_not_for_0n_alone_or_an_empty_bigint_array() {
+        assert!(hashed(&wire(json!({"$ppo": "bigint", "v": "0"})), ()).is_ok());
+        assert!(hashed(&wire(json!({"$ppo": "bigint", "v": "1"})), ()).is_err());
+        assert!(hashed(&wire(json!({"a": {"$ppo": "bigint", "v": "0"}})), ()).is_err());
+        assert!(hashed(&wire(json!([{"$ppo": "bytes", "t": "BigInt64Array", "v": ""}])), ()).is_ok());
+        assert!(hashed(&wire(json!([{"$ppo": "bytes", "t": "BigInt64Array", "v": "AQAAAAAAAAA="}])), ()).is_err());
+        assert!(hashed(&wire(json!({"$ppo": "map", "v": [[{"$ppo": "bigint", "v": "1"}, 1]]})), ()).is_ok());
     }
 }

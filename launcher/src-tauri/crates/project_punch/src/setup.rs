@@ -112,7 +112,10 @@ fn has_bigint(v: &JsValue) -> bool {
         JsValue::Array(items) => items.iter().any(has_bigint),
         JsValue::Object(object) => object.iter().any(|(_, item)| has_bigint(item)),
         JsValue::Other(Value::Object(map)) => {
-            tag(v) == Some("bigint") || (tag(v) == Some("bytes") && matches!(map.get("t").and_then(Value::as_str), Some("BigInt64Array" | "BigUint64Array")))
+            tag(v) == Some("bigint")
+                || (tag(v) == Some("bytes")
+                    && matches!(map.get("t").and_then(Value::as_str), Some("BigInt64Array" | "BigUint64Array"))
+                    && map.get("v").and_then(Value::as_str).is_some_and(|bytes| !bytes.is_empty()))
         }
         _ => false,
     }
@@ -120,9 +123,11 @@ fn has_bigint(v: &JsValue) -> bool {
 
 /// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
 /// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the endpoint then
-/// rejects with that, after what the handler did.
+/// rejects with that, after what the handler did. It writes `payload || {}`: a payload of 0n is
+/// written as `{}`, no error.
 fn hashed<T>(payload: &JsValue, answer: T) -> Result<T, IpcError> {
-    if has_bigint(payload) {
+    let zero = matches!(payload, JsValue::Other(Value::Object(map)) if tag(payload) == Some("bigint") && map.get("v").and_then(Value::as_str) == Some("0"));
+    if !zero && has_bigint(payload) {
         return Err(type_error("Do not know how to serialize a BigInt"));
     }
     Ok(answer)
@@ -211,4 +216,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     });
 
     handle
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn wire(value: Value) -> JsValue {
+        JsValue::from_wire(&value)
+    }
+
+    #[test]
+    fn the_hash_fails_for_a_bigint_but_not_for_0n_alone_or_an_empty_bigint_array() {
+        assert!(hashed(&wire(json!({"$ppo": "bigint", "v": "0"})), ()).is_ok());
+        assert!(hashed(&wire(json!({"$ppo": "bigint", "v": "1"})), ()).is_err());
+        assert!(hashed(&wire(json!({"a": {"$ppo": "bigint", "v": "0"}})), ()).is_err());
+        assert!(hashed(&wire(json!([{"$ppo": "bytes", "t": "BigInt64Array", "v": ""}])), ()).is_ok());
+        assert!(hashed(&wire(json!([{"$ppo": "bytes", "t": "BigInt64Array", "v": "AQAAAAAAAAA="}])), ()).is_err());
+        assert!(hashed(&wire(json!({"$ppo": "map", "v": [[{"$ppo": "bigint", "v": "1"}, 1]]})), ()).is_ok());
+    }
 }

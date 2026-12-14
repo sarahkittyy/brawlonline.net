@@ -256,3 +256,24 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
   original's optional reads give.
 - `mods_manager`: the log lines of work running at once (the built-in P+ and Brawl hashed together) can come in
   another interleaving than Node's; each task's own lines are in the original's order.
+## Odd payloads still read differently: how to remove each
+
+- `mods_request` with a request of another shape: `ModsManager::request` should take the page's value
+  (`JsValue`), read `op`, `choice` the way the original does (`request.op === "sd-sync" &&
+  request.choice === "overwrite" && builtIn`), and `room_files::request_body` should write it with
+  `ppo_common::js_json::stringify` (undefined fields left out, a BigInt throwing in the manager as
+  JSON.stringify does) in place of serde's `ModRoomRequest`. The port's own requests (controller,
+  configure) stay typed and are turned into a `JsValue` before writing. Golden: add to
+  tests/golden_payload.rs's mods_request steps a running room (the manager golden's stand-in Dolphin)
+  and compare the request file's text.
+- `mods_setCodes`: same as above for a code's `lines` and `source`: keep the page's values in the stored
+  codes (`ModBuildCodes` with `JsValue` fields, written with `js_json::stringify`), so the store holds
+  what the original's holds.
+- `mods_join`'s `sdSync`: carry `js::prop(p, "sdSync")` as a `JsValue` to the manager; where the
+  original tests it (`if (options.sdSync)`, `=== "overwrite"`) test the truthiness and the text.
+- a truthy uid with no text (`[]`, `[""]`): `uid_arg` should keep the value and the room look-up take
+  `String(uid)` as JavaScript writes it (`js::string_of`), so `[]` looks up "" and goes on as the
+  original; the NOT_PORTED steps of tests/golden_payload.rs then compare.
+- a stored build field or room status field of the wrong type: read the stored JSON as `JsValue` and
+  keep the value where the original carries it on; needs a manager golden whose store has such a
+  build (none of the page's calls can write one, so only a hand-edited store shows it).
