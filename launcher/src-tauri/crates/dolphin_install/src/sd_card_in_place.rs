@@ -16,7 +16,6 @@ use crate::fsx::{self, blocking};
 use crate::sd_card::{prune_game_replays, sd_card_error, sd_card_in_use_error, sha256, PruneOptions, PruneSizes, SdFile, SdFileHash};
 use crate::{clock, BoxFuture};
 use ppo_brawl_assets::fat32::FatImage;
-use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_dolphin_base::node_path;
 use serde_json::{json, Map, Value};
 use std::future::Future;
@@ -308,7 +307,7 @@ struct Change {
 async fn apply_to_card(image: &str, changes: Vec<Change>) -> InstallResult<()> {
     let image = image.to_owned();
     blocking(move || {
-        let mut vol = Fat32Volume::open_with(&image, true)?;
+        let mut vol = crate::clock::open_writable(&image)?;
         let work = (|| -> InstallResult<(Vec<String>, Vec<String>)> {
             let before = vol.check();
             for c in &changes {

@@ -9,6 +9,7 @@ mod zip;
 
 mod install_trees;
 mod remote_zip;
+mod sd_cards;
 
 /// A golden file of this folder that is gzipped, parsed.
 pub fn golden_gz(name: &str) -> serde_json::Value {
@@ -51,4 +52,24 @@ pub fn base64(text: &str) -> Vec<u8> {
         }
     }
     out
+}
+
+/// A number as JSON.stringify writes it: whole numbers without a fraction.
+pub fn js_number(n: f64) -> serde_json::Value {
+    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
+        serde_json::json!(n as i64)
+    } else {
+        serde_json::json!(n)
+    }
+}
+
+/// JSON with every number as JSON.stringify writes it (5, not 5.0), so f64 answers compare.
+pub fn whole_numbers(v: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match v {
+        Value::Number(n) => n.as_f64().map(js_number).unwrap_or(Value::Number(n)),
+        Value::Array(a) => Value::Array(a.into_iter().map(whole_numbers).collect()),
+        Value::Object(o) => Value::Object(o.into_iter().map(|(k, v)| (k, whole_numbers(v))).collect()),
+        other => other,
+    }
 }

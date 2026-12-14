@@ -2,7 +2,7 @@
 //! main_folder.ts and local_installation.ts): the same steps on the same scratch folders must give
 //! the same answers, progress calls, log lines and trees.
 
-use crate::golden;
+use crate::{golden, js_number, whole_numbers};
 use crate::support::{join, write, TempDir};
 use ppo_core::Platform;
 use ppo_dolphin_install::bundled_dolphin::*;
@@ -119,11 +119,6 @@ fn make_bundle(dir: &str, version: &str, files: &[(&str, &str)], extra: Value) {
 
 fn roomy(_: &str) -> BoxFuture<'static, Option<f64>> {
     Box::pin(async { Some(100.0 * 1024.0 * 1024.0 * 1024.0) })
-}
-
-/// A number as JSON.stringify writes it: whole numbers without a fraction.
-fn js_number(n: f64) -> Value {
-    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 { json!(n as i64) } else { json!(n) }
 }
 
 async fn install(c: &mut Ctx, name: &str, source: &str, dest: &str, launcher_version: Option<&str>, platform: Platform, free: &FreeFn) {
@@ -389,15 +384,5 @@ async fn install_trees_match_the_typescript() {
     assert_eq!(c.steps.len(), expected.len());
     for (got, want) in c.steps.iter().zip(expected) {
         assert_eq!(whole_numbers(got.clone()), whole_numbers(want.clone()), "step {}", want["name"]);
-    }
-}
-
-/// JSON with every number as JSON.stringify writes it (5, not 5.0), so f64 answers compare.
-fn whole_numbers(v: Value) -> Value {
-    match v {
-        Value::Number(n) => n.as_f64().map(js_number).unwrap_or(Value::Number(n)),
-        Value::Array(a) => Value::Array(a.into_iter().map(whole_numbers).collect()),
-        Value::Object(o) => Value::Object(o.into_iter().map(|(k, v)| (k, whole_numbers(v))).collect()),
-        other => other,
     }
 }

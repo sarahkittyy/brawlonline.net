@@ -27,8 +27,8 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `brawl_save.ts` | `src/brawl_save.rs` | 16 / 16 | none yet |
 | `pplus_builds.ts` (+ `pplus_build_fingerprints.json`, read from `src/`) | `src/pplus_builds.rs` | 13 / 13 (the 3 of `setAsideProjectPlusCard` are in `tests/ported/pplus_release.rs`, with the file the functions are in) | none yet |
 | `pplus_card_update.ts` (+ `pplus_card_updates.json`, read from `src/`) | `src/pplus_card_update.rs` | 6 / 6 | none yet |
-| `sd_card.ts` | `src/sd_card.rs` | 26 / 26 | none yet |
-| `sd_card_in_place.ts` | `src/sd_card_in_place.rs` | 9 / 9 | none yet |
+| `sd_card.ts` | `src/sd_card.rs` | 26 / 26 | `sd_cards.json`: 75 steps |
+| `sd_card_in_place.ts` | `src/sd_card_in_place.rs` | 9 / 9 | `sd_cards.json`: 28 steps |
 | `brawlback/remote_zip.ts` | `src/remote_zip.rs` | 7 / 7 | `remote_zip.json.gz`: 26 steps (see below) |
 | (the `fetch` the files are given; `brawlback/local_fetch.ts`) | `src/fetch.rs` | with remote_zip's | with remote_zip's |
 | `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server on 127.0.0.1, `tests/ported/http.rs`) | none yet |
@@ -64,10 +64,25 @@ with its progress and log lines. Compared for each: the answer or the error's cl
 (the disk space text's drive written as `<drive>`), every progress call, the log lines, the tree
 left (kind, size, SHA-256, link targets) and the manifest's text.
 
+`sd_cards.json` (from `tests/golden/sd_cards.golden.ts`, the clock fixed): six cards built by the
+script (an empty FAT32 card with P+'s files written on it; FAT32 with long, lower case, non-ASCII,
+fragmented and deleted entries; a nearly full partitioned card with P+'s replays; FAT16; a
+partitioned card of 8 sectors a cluster; bytes that are no card), then `installPluginOnSdCard` 34
+ways (fresh copy, unchanged, plugin replaced and repaired, files written, changed and dropped,
+another plugin path, in use 5 ways, source changed, short copy, variants, unreadable manifest, no
+room, clone, protected paths, no card, a full card, FAT16, garbage), `loadPlugin` 9 ways,
+`pruneGameReplays`, `patchImage`, `readFileHashFromImage`, `describeSdCard`, `statSdSource`,
+`assertNotProtected`, `relocatePatchedSdSource`; `prepareCardInPlace` 18 ways, `readInPlaceState`,
+`forgetCardInPlace`, `waitForCard`, `recordCardInPlace` and `cardOnlineFiles` 5 ways. Compared for
+each: the answer or error, log lines, progress calls, every file left by SHA-256 (the cards' bytes,
+the kept originals) and the JSON files' text. The FAT entries' times come from the crate's clock
+(`clock::open_writable`), as the original's come from its `Date`.
+
 ## What is left
 
-Golden files for the files that have none (the SD card files, `pplus_release`, `pplus_versions`,
-`brawl_save`, `paths`); their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
+Golden files for the files that have none (`pplus_release`, `pplus_versions`, `brawl_save`,
+`paths`, `pplus_card_update`, `pplus_builds`, `download`, `execute_command`,
+`fetch_latest_version`); their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
 
 ## How other crates use this
 

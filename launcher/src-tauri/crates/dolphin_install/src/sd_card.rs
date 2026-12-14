@@ -287,7 +287,7 @@ pub async fn patch_image(image: &str, data: &[u8], sd_path: &str, opts: PatchIma
     // The writer is synchronous. What it found before writing is handed back with the outcome, so
     // the log line about it comes also when the write fails, as in the original.
     let (before, written) = blocking(move || {
-        let mut vol = Fat32Volume::open_with(&image_path, true)?;
+        let mut vol = crate::clock::open_writable(&image_path)?;
         let before = vol.check();
         let work = (|| -> InstallResult<Vec<String>> {
             for p in &remove {
@@ -353,7 +353,7 @@ pub async fn prune_game_replays(image: &str, opts: PruneOptions<'_>) -> InstallR
     assert_not_protected(image, opts.protected_paths).await?;
     let image_path = image.to_owned();
     let (deleted, free_bytes, before, after) = blocking(move || {
-        let mut vol = Fat32Volume::open_with(&image_path, true)?;
+        let mut vol = crate::clock::open_writable(&image_path)?;
         let work = (|| -> InstallResult<(u32, f64, Vec<String>, Vec<String>)> {
             let mut free_bytes = free_bytes;
             let mut deleted = 0;
@@ -451,7 +451,8 @@ pub struct SdSource {
 }
 
 impl SdSource {
-    fn to_json(&self) -> Value {
+    /// The manifest's `source` object.
+    pub fn to_json(&self) -> Value {
         json!({ "path": self.path, "size": self.size, "mtimeMs": js_number(self.mtime_ms) })
     }
 

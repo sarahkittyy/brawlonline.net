@@ -24,7 +24,6 @@ use crate::fsx::{self, blocking};
 use crate::sd_card::{install_plugin_on_sd_card, PluginBinary, SdInstallOptions, SdInstallResult, SdVariant};
 use crate::{clock, BoxFuture, ByteProgress};
 use ppo_brawl_assets::fat32::FatImage;
-use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_common::js;
 use ppo_common::pplus_releases::{is_pplus_release, is_pplus_release_str, pplus_release_order};
 use ppo_dolphin_base::node_path;
@@ -790,7 +789,7 @@ impl PPlusVersions {
         let (written, removed, release) = (write.len(), remove.len(), target.release.clone());
         let this = self.clone();
         blocking(move || {
-            let mut volume = Fat32Volume::open_with(&image, true)?;
+            let mut volume = crate::clock::open_writable(&image)?;
             let work = (|| -> InstallResult<()> {
                 for f in &write {
                     let blob = this.blob_path(&f.sha256);

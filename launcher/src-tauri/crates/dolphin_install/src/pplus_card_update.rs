@@ -16,7 +16,6 @@ use crate::error::{InstallError, InstallResult};
 use crate::fsx::{self, blocking, sha256_hex};
 use crate::{BoxFuture, ByteProgress};
 use ppo_brawl_assets::fat32::FatImage;
-use ppo_brawl_assets::fat32_writer::Fat32Volume;
 use ppo_common::copy_file::{copy_file_with_progress, CopyOptions};
 use serde::Deserialize;
 use std::sync::OnceLock;
@@ -217,7 +216,7 @@ pub async fn update_project_plus_card(opts: UpdateProjectPlusCard<'_>) -> Instal
         let partial_path = partial.clone();
         let remove = update.remove.clone();
         let writing = tokio::task::spawn_blocking(move || -> InstallResult<(usize, usize)> {
-            let mut volume = Fat32Volume::open_with(&partial_path, true)?;
+            let mut volume = crate::clock::open_writable(&partial_path)?;
             let work = (|| -> InstallResult<(usize, usize)> {
                 let mut done = card_size;
                 for (path, data) in &files {
