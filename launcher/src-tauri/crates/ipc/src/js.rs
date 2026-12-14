@@ -4,7 +4,8 @@
 //!
 //! * A handler's **payload** goes through [`plain`] first, so a field the page set to `undefined` is
 //!   simply absent (as `serde` wants for an `Option`). Dates and bytes stay tagged: take them with
-//!   [`JsDate`] and [`JsBytes`].
+//!   [`JsDate`] and [`JsBytes`]. A handler registered with `Registry::handle_wire` is given the
+//!   value as the bridge sent it instead, where `undefined` and `null` are two things.
 //! * In an **answer**, an `Option` is by default `null` (`T | null` in TypeScript). Where the
 //!   TypeScript handler leaves a field out, use `#[serde(skip_serializing_if = "Option::is_none")]`;
 //!   where it writes the field with the value `undefined` (`{ error: undefined }`, or a variable that

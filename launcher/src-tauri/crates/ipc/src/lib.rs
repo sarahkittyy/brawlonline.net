@@ -108,6 +108,31 @@ impl Registry {
                 Ok(serde_json::to_value(output)?)
             })
         });
+        self.insert(channel, boxed);
+    }
+
+    /// The handler of a main endpoint that takes its payload as JavaScript had it: the value as the
+    /// bridge sent it, not made [`js::plain`]. `undefined` stays `{"$ppo":"undefined"}` at the top
+    /// (no payload, or `undefined`), as an object's property and in a list, apart from `null`, as
+    /// Electron's structured clone keeps them apart; read it with `ppo_common::js_value::JsValue::from_wire`.
+    pub fn handle_wire<O, F, Fut>(&mut self, channel: &str, handler: F)
+    where
+        O: Serialize + 'static,
+        F: Fn(Value) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = IpcResult<O>> + Send + 'static,
+    {
+        let handler = Arc::new(handler);
+        let boxed: Handler = Arc::new(move |payload: Value| {
+            let handler = handler.clone();
+            Box::pin(async move {
+                let output = handler(payload).await?;
+                Ok(serde_json::to_value(output)?)
+            })
+        });
+        self.insert(channel, boxed);
+    }
+
+    fn insert(&mut self, channel: &str, boxed: Handler) {
         if self.handlers.insert(channel.to_string(), boxed).is_some() {
             panic!("Attempt to register duplicate endpoint with name {channel}");
         }
@@ -273,6 +298,34 @@ mod tests {
         let events = Events::new(recorded.clone());
         events.emit("progress", json!({ "percent": 40 }));
         assert_eq!(recorded.take(), vec![("progress".to_string(), json!({ "percent": 40 }))]);
+    }
+
+    #[tokio::test]
+    async fn a_wire_handler_tells_undefined_from_null() {
+        let mut registry = Registry::new();
+        registry.handle_wire("wire", |payload: Value| async move { Ok(payload) });
+        registry.handle("plain", |payload: Value| async move { Ok(payload) });
+        let cases = [
+            js::undefined(),
+            Value::Null,
+            json!({ "a": { "$ppo": "undefined" }, "b": null, "list": [{ "$ppo": "undefined" }, null] }),
+            json!({ "$ppo": "object", "v": { "$ppo": "undefined" } }),
+        ];
+        for payload in cases {
+            let wire = registry.invoke("wire", payload.clone()).unwrap().await.unwrap();
+            assert_eq!(wire, payload);
+            let plain = registry.invoke("plain", payload.clone()).unwrap().await.unwrap();
+            assert_eq!(plain, js::plain(payload));
+        }
+        assert_eq!(registry.channels(), ["plain", "wire"]);
+    }
+
+    #[test]
+    #[should_panic(expected = "duplicate endpoint")]
+    fn a_second_wire_handler_for_a_channel_is_refused() {
+        let mut registry = Registry::new();
+        registry.handle("x", |_: Empty| async move { Ok(Empty {}) });
+        registry.handle_wire("x", |_: Value| async move { Ok(Empty {}) });
     }
 
     #[test]
