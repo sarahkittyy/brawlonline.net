@@ -33,8 +33,10 @@ process started hidden, with all of its modules, answering over a local socket. 
 launcher works in full today, and each endpoint moves to Rust when its handler is registered. When
 the last one has moved, the sidecar and `src/tauri/sidecar` are deleted.
 
-`PPO_BACKEND` picks the routing: `mixed` (default: Rust where registered, else the sidecar), `node`
-(the sidecar for everything it has), `rust` (no sidecar; an endpoint without a handler fails).
+`PPO_BACKEND` picks the routing: `rust` (the default, and always in a packaged build: no sidecar),
+`node` (the sidecar for everything it has) and `mixed` (the sidecar's modules, with the channels the
+app registers itself answered in Rust); `node` and `mixed` are kept as comparison tools until the
+sidecar is deleted.
 
 A module is switched to Rust **whole**: the modules share state inside one process (the settings,
 the Dolphin manager), so half a module in each process would have two copies of it. Until a module's
@@ -63,7 +65,7 @@ cargo test  --manifest-path src-tauri/Cargo.toml -p <your crate>
 The two launchers side by side, each with its own scratch profile (never the real ones):
 
 ```
-# Tauri (debug build), page debugging on 9333
+# Tauri (debug build; Rust alone unless PPO_BACKEND=node|mixed), page debugging on 9333
 PPO_USER_DATA_DIR='E:\brawl-online-testing\tauri-launcher\<you>-t' PPO_REMOTE_DEBUGGING_PORT=9333 \
   E:/brawl-online-testing/tauri-launcher/target/debug/brawl-online.exe
 # Electron (the reference), page debugging on 9334

@@ -2,14 +2,18 @@
 
 use std::path::PathBuf;
 
-/// How calls from the page are answered while the port is under way (`PPO_BACKEND`).
+/// How calls from the page are answered (`PPO_BACKEND`). `Rust` is the default; the other two start
+/// the old main process (the sidecar) beside this one, as a tool for comparing the two.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
-    /// Rust where the endpoint is ported, the old main process for the rest. The default.
+    /// `PPO_BACKEND=mixed`: the modules are the old main process's (this process sets none up), and
+    /// the channels this process registers itself (the window's, `takeBrawlLinks`, electron-log's)
+    /// are answered here.
     Mixed,
-    /// The old main process for everything it has; Rust only for what belongs to the window.
+    /// `PPO_BACKEND=node`: the old main process for everything it has; Rust only for what belongs
+    /// to the window.
     Node,
-    /// Rust alone: the old main process is not started, an endpoint that is not ported fails.
+    /// Rust alone, the default: the old main process is not started.
     Rust,
 }
 
@@ -101,16 +105,38 @@ pub fn development_settings(packaged: bool) -> (bool, bool) {
     )
 }
 
-/// `PPO_BACKEND`, which is asked for before the rest is known. Always `Rust` in a build made for
-/// the installer (`is_packaged_build`): it has no sidecar to fall back on.
+/// `PPO_BACKEND`, which is asked for before the rest is known: `Rust` unless it says `node` or
+/// `mixed`. Always `Rust` in a build made for the installer (`is_packaged_build`): it has no
+/// sidecar to fall back on.
 pub fn backend() -> Backend {
-    if is_packaged_build() {
+    backend_of(is_packaged_build(), std::env::var("PPO_BACKEND").ok().as_deref())
+}
+
+fn backend_of(packaged_build: bool, asked: Option<&str>) -> Backend {
+    if packaged_build {
         return Backend::Rust;
     }
-    match std::env::var("PPO_BACKEND").unwrap_or_default().as_str() {
-        "node" => Backend::Node,
-        "rust" => Backend::Rust,
-        _ => Backend::Mixed,
+    match asked {
+        Some("node") => Backend::Node,
+        Some("mixed") => Backend::Mixed,
+        _ => Backend::Rust,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rust_is_the_default_backend() {
+        assert_eq!(backend_of(false, None), Backend::Rust);
+        assert_eq!(backend_of(false, Some("")), Backend::Rust);
+        assert_eq!(backend_of(false, Some("rust")), Backend::Rust);
+        assert_eq!(backend_of(false, Some("something")), Backend::Rust);
+        assert_eq!(backend_of(false, Some("node")), Backend::Node);
+        assert_eq!(backend_of(false, Some("mixed")), Backend::Mixed);
+        assert_eq!(backend_of(true, Some("node")), Backend::Rust);
+        assert_eq!(backend_of(true, Some("mixed")), Backend::Rust);
     }
 }
 

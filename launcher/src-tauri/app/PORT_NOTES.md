@@ -798,8 +798,9 @@ sidecar removed once `PPO_BACKEND=rust` is the default.
 ## Switch-over (22b)
 
 With `PPO_BACKEND=rust` the launcher runs with no sidecar: every module is set up by this process
-and every endpoint the page calls is answered in Rust. `mixed` (the default) and `node` are
-unchanged: the old main process still sets the modules up there. The sidecar is still in the tree.
+and every endpoint the page calls is answered in Rust. `mixed` and `node` are unchanged: the old
+main process still sets the modules up there. The sidecar is still in the tree. (Since 22d `rust`
+is the default: "Closing (22d)".)
 
 ### What is wired
 
@@ -1112,7 +1113,8 @@ against a local feed.
   `PPO_BACKEND` says: the sidecar is not shipped), and finds the page and its bridge in
   `<resources>\dist\renderer` and `<resources>\dist\tauri\bridge.js`, the window icons in
   `<resources>\assets` (util.ts `getAssetPath`). An unpackaged build (and `PPO_PRETEND_PACKAGED=1`)
-  is unchanged: `mixed` by default, the checkout's `release\app\dist` and `assets`.
+  uses the checkout's `release\app\dist` and `assets`, and routes to Rust too unless `PPO_BACKEND`
+  says `node` or `mixed` (22d).
 - Also baked in at build time, as Electron's webpack does: `NODE_ENV=production` (package.mjs sets
   it), no `DEBUG_PROD`, no `START_MINIMIZED`. The version is `tauri.conf.json`'s, which reads
   `release\app\package.json` (CI's stamp-version.sh writes it); `--version` passes `TAURI_CONFIG`.
@@ -1372,3 +1374,23 @@ Run the five checks above on another Windows PC (a VM with Windows 10 without We
 the CI job (a branch of client.yml with the draft above, publishing to staging's feed only). Owner's
 choices: the WebView2 message's wording, an error box when the window cannot be made, whether the
 Tauri build should declare per-monitor v1 as Electron does.
+
+## Closing (22d)
+
+### 1. Rust is the default backend
+
+`env.rs` `backend()`: `PPO_BACKEND` unset (or any value but `node` and `mixed`) is `Rust`, in an
+unpackaged build too; a packaged build is `Rust` whatever it says (unchanged). `node` and `mixed` still
+start the sidecar, as comparison tools: `node` sends it everything it has; `mixed` now means the
+sidecar's modules (this process sets none up, as before) with the channels the app registers itself
+(the window's, `takeBrawlLinks`, electron-log's) answered here: in practice `node` with those few
+channels moved. `sidecar.rs` and `src/tauri/sidecar` are still in the tree (the owner deletes them).
+`package.json`'s `tauri:start` sets no backend, so it now runs on Rust. A unit test
+(`env::tests::rust_is_the_default_backend`) holds the table.
+
+Checked (debug build, scratch profile with every server at the closed port 39, no `PPO_BACKEND` in
+the environment): the launcher's children were `msedgewebview2.exe` (six) and the debug build's
+`conhost.exe`, no `electron.exe` or Node; the page was `app://launcher/index.html#/landing` with the
+setup page; main.log was written by this process (the modules' lines, then at WM_CLOSE "App quitting,
+terminating worker pool..." to "Worker pool terminated"); every child ended with it. The same with
+`PPO_BACKEND=node`: three `electron.exe` under it (the sidecar), all ended at its close.
