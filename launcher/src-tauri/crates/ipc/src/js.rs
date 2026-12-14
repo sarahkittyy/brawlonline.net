@@ -78,6 +78,61 @@ pub fn undefined_if_none<T: Serialize, S: Serializer>(value: &Option<T>, seriali
     }
 }
 
+/// A JavaScript number that may be `NaN`, an infinity or `-0`, which JSON cannot write and the
+/// bridge sends tagged: `#[serde(with = "ppo_ipc::js::number")] value: f64`. A plain `f64` field
+/// refuses such a payload (and writes `null` for NaN in an answer).
+pub mod number {
+    use super::*;
+
+    fn tagged(text: &str) -> Option<f64> {
+        match text {
+            "NaN" => Some(f64::NAN),
+            "Infinity" => Some(f64::INFINITY),
+            "-Infinity" => Some(f64::NEG_INFINITY),
+            "-0" => Some(-0.0),
+            _ => None,
+        }
+    }
+
+    pub fn from_value(value: &Value) -> Option<f64> {
+        if let Some(number) = value.as_f64() {
+            return Some(number);
+        }
+        if tag_of(value) == Some("number") {
+            return value.get("v").and_then(Value::as_str).and_then(tagged);
+        }
+        None
+    }
+
+    pub fn serialize<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+        let text = if value.is_nan() {
+            "NaN"
+        } else if *value == f64::INFINITY {
+            "Infinity"
+        } else if *value == f64::NEG_INFINITY {
+            "-Infinity"
+        } else if *value == 0.0 && value.is_sign_negative() {
+            "-0"
+        } else {
+            // A whole number is written without ".0", as JSON.stringify writes it.
+            return if value.fract() == 0.0 && value.abs() < 9.007_199_254_740_992e15 {
+                serializer.serialize_i64(*value as i64)
+            } else {
+                serializer.serialize_f64(*value)
+            };
+        };
+        let mut map = serializer.serialize_map(Some(2))?;
+        map.serialize_entry(TAG, "number")?;
+        map.serialize_entry("v", text)?;
+        map.end()
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        from_value(&value).ok_or_else(|| D::Error::custom("not a number"))
+    }
+}
+
 /// A JavaScript `Date`: milliseconds since 1970 (NaN for an invalid date is not carried: `None`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JsDate(pub f64);
@@ -219,6 +274,26 @@ mod tests {
         );
         let back: Answer = serde_json::from_value(plain(value)).unwrap();
         assert_eq!(back, answer);
+    }
+
+    #[derive(Serialize, Deserialize)]
+    struct Timed {
+        #[serde(with = "number")]
+        at: f64,
+    }
+
+    #[test]
+    fn a_number_json_cannot_write_travels_tagged() {
+        let nan: Timed = serde_json::from_value(json!({ "at": { "$ppo": "number", "v": "NaN" } })).unwrap();
+        assert!(nan.at.is_nan());
+        assert_eq!(serde_json::to_value(&nan).unwrap(), json!({ "at": { "$ppo": "number", "v": "NaN" } }));
+        let whole: Timed = serde_json::from_value(json!({ "at": 5 })).unwrap();
+        assert_eq!(serde_json::to_string(&whole).unwrap(), r#"{"at":5}"#);
+        assert_eq!(serde_json::to_string(&Timed { at: 1.5 }).unwrap(), r#"{"at":1.5}"#);
+        assert_eq!(
+            serde_json::to_value(Timed { at: f64::NEG_INFINITY }).unwrap(),
+            json!({ "at": { "$ppo": "number", "v": "-Infinity" } })
+        );
     }
 
     #[test]

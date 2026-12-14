@@ -130,6 +130,10 @@ events.emit("isoVerificationProgress", Progress { path, current, total });
   Field left out by the original: `#[serde(skip_serializing_if = "Option::is_none")]`. Field
   written with value `undefined`: `#[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]`.
   A payload's `undefined` fields arrive absent. Dates and bytes: `ppo_ipc::js::{JsDate, JsBytes}`.
+  A number that can be `NaN`, an infinity or `-0` (the bridge sends those tagged, and a plain
+  `f64` field refuses them): `#[serde(with = "ppo_ipc::js::number")]`.
+- Listeners and callbacks are called with no lock of the module held: the original's callbacks
+  call back into the module that called them.
 - Numbers: JavaScript has one number type (a double). Keep the original's arithmetic where a
   result is shown or stored: integer division, rounding (`Math.round` rounds half up, also for
   negatives), `toFixed`, bit operations on 32 bits, sums that pass 2^53. JSON has no `NaN` or
@@ -225,6 +229,9 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
 - `ppo-platform`: electron-log's `ipc` transport and its error box are not there; a Rust error's
   log line has no stack.
 - `ppo-database`: migration names are compared by bytes, not `localeCompare`.
+- `ppo-social`: request header names go out lower-case in hyper's order; a wrong-typed payload
+  field is refused at the endpoint where the original threw a `TypeError` deeper in; a rejected
+  `pollHidden` is logged where the original left an unhandled rejection.
 
 ## Open questions
 
@@ -259,13 +266,13 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | doing |
 | 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | ported (Windows; macOS/Linux system code never built) |
 | 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
-| 7 | social | `social/`, `social/discord/` | `ppo-social` | doing |
+| 7 | social | `social/`, `social/discord/` | `ppo-social` | ported (Windows) |
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | doing |
 | 9 | settings | `settings/` | `ppo-settings` | doing |
 | 10 | accounts | `accounts/` | `ppo-accounts` | doing |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | todo (after 2) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | todo (after 3, 8) |
-| 13 | spectate | `spectate/` | `ppo-spectate` | todo (after 7, 8) |
+| 13 | spectate | `spectate/` | `ppo-spectate` | doing |
 | 14 | dolphin install | `dolphin/install/` | `ppo-dolphin-install` | todo (after 2, 4) |
 | 15 | dolphin mods | `dolphin/mods/` | `ppo-dolphin-mods` | todo (after 14) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | todo (after 14) |
