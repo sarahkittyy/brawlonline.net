@@ -10,16 +10,11 @@ use std::path::Path;
 use std::time::Duration;
 
 // ---- @common/product ----
-// TODO(port): use ppo_common::product::DOLPHIN_INI_SECTION
-
-/// Online settings the launcher syncs live in the `[Online]` section of `Config/Dolphin.ini`.
-pub const DOLPHIN_INI_SECTION: &str = "Online";
+pub use ppo_common::product::DOLPHIN_INI_SECTION;
 
 // ---- @common/chat_key ----
-// TODO(port): use ppo_common::chat_key::{DEFAULT_CHAT_KEY, ChatKeyPress}
-
-/// Dolphin's own default binding.
-pub const DEFAULT_CHAT_KEY: &str = "`T`";
+// TODO(port): use ppo_common::chat_key::ChatKeyPress
+pub use ppo_common::chat_key::DEFAULT_CHAT_KEY;
 
 /// The parts of a `KeyboardEvent` the chat key is made from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,30 +33,10 @@ pub struct ChatKeyPress {
 }
 
 // ---- @common/input_delay ----
-// TODO(port): use ppo_common::input_delay::{INPUT_DELAY_ZERO_FRAMES, input_delay_for_game, normalize_input_delay}
-
-pub const INPUT_DELAY_NORMAL: i32 = 0;
-pub const INPUT_DELAY_AGGRESSIVE: i32 = -1;
-pub const INPUT_DELAY_SMOOTH: i32 = -2;
-pub const INPUT_DELAY_ZERO_FRAMES: i32 = -3;
-pub const INPUT_DELAY_MATCH_OFFLINE: i32 = -4;
-pub const MATCH_OFFLINE_FRAMES: i32 = 2;
-/// The frames of input delay EmissaryRecomp's Interpolate adds: it shows a frame once the next one is made.
-pub const INTERPOLATE_DELAY_FRAMES: i32 = 1;
-
-/// The frames Match Offline plays: `MATCH_OFFLINE_FRAMES`, less the frame Interpolate already adds.
-pub fn match_offline_frames(interpolates: bool) -> i32 {
-    (MATCH_OFFLINE_FRAMES - if interpolates { INTERPOLATE_DELAY_FRAMES } else { 0 }).max(0)
-}
-
-/// A number of frames as the setting stores it (0 as -3).
-pub fn input_delay_from_frames(frames: i32) -> i32 {
-    if frames == 0 {
-        INPUT_DELAY_ZERO_FRAMES
-    } else {
-        frames
-    }
-}
+pub use ppo_common::input_delay::{
+    input_delay_for_game, input_delay_from_frames, match_offline_frames, INPUT_DELAY_AGGRESSIVE, INPUT_DELAY_MATCH_OFFLINE, INPUT_DELAY_NORMAL,
+    INPUT_DELAY_SMOOTH, INPUT_DELAY_ZERO_FRAMES, INTERPOLATE_DELAY_FRAMES, MATCH_OFFLINE_FRAMES,
+};
 
 /// A stored value as the launcher uses it: a profile, one of the frames or Match Offline, else Normal.
 pub fn normalize_input_delay(n: f64) -> i32 {
@@ -76,17 +51,6 @@ pub fn normalize_input_delay(n: f64) -> i32 {
 /// `normalizeInputDelay` of an ini value (a string): `Number(value)`, an empty one NaN.
 pub fn normalize_input_delay_text(value: &str) -> i32 {
     normalize_input_delay(if crate::js::js_trim(value).is_empty() { f64::NAN } else { string_to_number(value) })
-}
-
-/// The setting as the game takes it (Dolphin.ini `[Online] InputDelay`, input-delay.json): Match Offline as its frames
-/// for the picture the game is played with (`interpolates`: EmissaryRecomp interpolating), anything else as it is.
-pub fn input_delay_for_game(setting: f64, interpolates: bool) -> i32 {
-    let normalized = normalize_input_delay(setting);
-    if normalized == INPUT_DELAY_MATCH_OFFLINE {
-        input_delay_from_frames(match_offline_frames(interpolates))
-    } else {
-        normalized
-    }
 }
 
 // ---- @common/input_display ----
@@ -149,11 +113,7 @@ pub struct HighlightListNav {
 }
 
 // ---- utils/file_exists ----
-// TODO(port): use ppo_common::file_exists::file_exists
-
-pub async fn file_exists(file_path: &str) -> bool {
-    tokio::fs::metadata(file_path).await.is_ok()
-}
+pub use ppo_common::file_exists::file_exists;
 
 // ---- utils/remove_tree ----
 // TODO(port): use ppo_common::remove_tree::remove_tree

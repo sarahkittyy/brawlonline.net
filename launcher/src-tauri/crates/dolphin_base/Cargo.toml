@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 ppo-core.workspace = true
 ppo-ipc.workspace = true
+# JavaScript's and Node's own behaviour (numbers, dates, path, fs error codes, os.tmpdir, AbortSignal).
+ppo-common = { path = "../common" }
 futures.workspace = true
 serde.workspace = true
 # raw_value: JsNumber writes the numbers serde_json would spell another way than JavaScript.

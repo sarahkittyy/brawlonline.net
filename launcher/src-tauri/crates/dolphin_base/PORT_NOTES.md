@@ -45,15 +45,19 @@ package. Some take what they need of another package as a parameter (see
 | `dolphin/render_queue.ts` | `src/render_queue.rs` | 6 / 6 | `render.json`: 197 names made safe; 400 statuses' progress, by the bits of the number; 158 queues run against a scripted Dolphin (404 jobs: 271 done, 67 cancelled, 66 failed in 9 ways; jobs cancelled and added at every moment): the 3429 states the queue reports in their order, what `add` returns, the 465 requests to 412 Dolphins, the files left |
 | `dolphin/search_game_art.ts` | `src/search_game_art.rs` | none in the original | `art.json`: 90 folders with older pictures and near misses in them, 182 calls (95 pictures kept, 9 that are no picture, 78 failures): the file's name, the size asked for, the folder afterwards. The picture and the download are stand-ins on both sides |
 
-Helpers the port stands on, written here (see "Needs from others"):
+Helpers the port stands on are ppo-common's since work package 25; the modules
+below are kept as thin forms of them for this crate's users (other crates call
+`ppo_dolphin_base::node_path` and `js`), and this crate's golden files still
+check them:
 
 | What | Rust | Golden cases |
 | --- | --- | --- |
-| Node's `path` (win32 and posix: join, normalize, resolve, dirname, basename, relative, isAbsolute) | `src/node_path.rs` | `node_path.json`: over 1500 calls per flavour |
-| JavaScript's `String(number)`, `Number(string)`, `trim`, `Math.round`, `Date.parse`, `toISOString`, `JSON.stringify` of numbers and of a parsed value, `toString(16)` | `src/js.rs` | `js.json`: number and string cases |
-| libuv's error codes (`err.code`) for a `std::io::Error` | `src/node_errors.rs` | 2 unit tests |
-| `os.tmpdir()`, `mkdtemp` | `src/node_fs.rs` | none |
-| An `AbortSignal` | `src/abort.rs` | none |
+| Node's `path` (win32 and posix) | `src/node_path.rs` over `ppo_common::node_path` | `node_path.json`: over 1500 calls per flavour (its paths are also in ppo-common's `node_path.json`) |
+| JavaScript's `String(number)`, `Number(string)`, `trim`, `Math.round`, `Date.parse`, `toISOString`, `toString(16)` | `src/js.rs` over `ppo_common::{js, js_date}` | `js.json`: number, string and date cases |
+| `JSON.stringify` of numbers and of a parsed value (`JsNumber`, `json_stringify*`) | `src/js.rs` (this crate's still) | `js.json` |
+| libuv's error codes (`err.code`) for a `std::io::Error` | `src/node_errors.rs` over `ppo_common::node_error::code_of` | ppo-common's table test (every line of libuv's error.c) |
+| `os.tmpdir()`, `mkdtemp` | `src/node_fs.rs` over `ppo_common::node_os` | ppo-common's tests |
+| An `AbortSignal` | `src/abort.rs`: `ppo_common::abort`'s | none |
 
 Golden files are made from `launcher/` with
 `node src-tauri/tools/golden/run.js src-tauri/crates/dolphin_base/tests/golden/<name>.golden.ts > src-tauri/crates/dolphin_base/tests/golden/<name>.json`,
@@ -82,20 +86,15 @@ only compared on the platform they were made on).
 
 Private copies in `src/from_others.rs`, each marked `// TODO(port): use ...`:
 
-- `ppo-common`: `product::DOLPHIN_INI_SECTION`, `chat_key` (the default key
-  and a key press), `input_delay` (the constants, `inputDelayForGame`,
-  `normalizeInputDelay`), `input_display::InputDisplaySettings`,
-  `clip_resolution::ClipResolution`, `file_exists`, `remove_tree`, `move_tree`.
+- `ppo-common`: `chat_key::ChatKeyPress`, `normalizeInputDelay` of a number,
+  `input_display::InputDisplaySettings` (its numbers are `JsNumber` here),
+  `clip_resolution::ClipResolution`, `remove_tree`, `move_tree` (here with
+  `io::Error` and without Node's error texts; ppo-common's take and give
+  `NodeError`, so switching changes the callers' error types).
+  `DOLPHIN_INI_SECTION`, `DEFAULT_CHAT_KEY`, the input delay constants,
+  `inputDelayForGame`, `inputDelayFromFrames`, `matchOfflineFrames` and
+  `fileExists` are ppo-common's, given on from `from_others`.
 - `ppo-replays`: `highlights/types`' `HighlightPlayItem`, `HighlightListView`.
-
-Helpers of this crate that belong in `ppo-common`: Node's `path`
-(`node_path.rs`), libuv's error codes (`node_errors.rs`), `os.tmpdir` and
-`mkdtemp` (`node_fs.rs`), JavaScript's number and date text (`js.rs`), an
-`AbortSignal` (`abort.rs`). `ppo-common` has modules for most of these now
-(`js`, `node_path`, `node_fs`, `node_error`, `move_tree`, `remove_tree`,
-`file_exists`, `input_delay`, ...); this crate still uses its own, which are
-the ones its golden files were compared with. Changing over is mechanical and
-was not done.
 
 Types this crate defines for want of their package: `types.rs`'s
 `NetplayTestMode` (`common/test_mode`'s `TestModeOptions`),
@@ -110,8 +109,6 @@ replay folder for `get_online_settings`.
 - An I/O failure's message is Rust's ("The system cannot find the file
   specified. (os error 2)"), not Node's ("ENOENT: no such file or directory,
   open '...'"); `DolphinError.code` has Node's code. This shows in log lines.
-- `Date.parse` reads ISO dates; the old spellings V8 also takes (`2026-1-1`)
-  are NaN.
 - `serde_json` refuses what `JSON.parse` takes in three cases: an escape of
   half a surrogate pair, a number past a double's range (`1e999`), more than
   128 levels of nesting.

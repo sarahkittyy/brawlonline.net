@@ -444,6 +444,79 @@ pub fn sort_by_number<T>(items: &mut Vec<T>, compare: impl Fn(&T, &T) -> f64) {
     }
 }
 
+// ---- From ppo-dolphin-base's copy ----
+
+/// `x.toString(16)`, as V8 writes it (DoubleToRadixCString): the double's own hexadecimal digits,
+/// whole and fraction ("f800000", "ff.c", "-0.8"). (Only base 16, which game_data.ts uses: in a
+/// base that is not a power of two V8's digits past 2^53 are neither the number's nor zeros.)
+pub fn number_to_string_hex(x: f64) -> String {
+    if !x.is_finite() {
+        return number_to_string(x);
+    }
+    if x == 0.0 {
+        return "0".to_string();
+    }
+    const CHARS: &[u8] = b"0123456789abcdef";
+    let radix = 16.0;
+    let negative = x < 0.0;
+    let value = x.abs();
+    let mut integer = value.floor();
+    let mut fraction = value - integer;
+    let next = f64::from_bits(value.to_bits() + 1);
+    let mut delta = (0.5 * (next - value)).max(f64::from_bits(1));
+    let mut fraction_digits: Vec<u8> = Vec::new();
+    if fraction >= delta {
+        loop {
+            fraction *= radix;
+            delta *= radix;
+            let digit = fraction as u32;
+            fraction_digits.push(digit as u8);
+            fraction -= digit as f64;
+            if (fraction > 0.5 || (fraction == 0.5 && digit & 1 == 1)) && fraction + delta > 1.0 {
+                // Round up, carrying into the digits before.
+                loop {
+                    match fraction_digits.pop() {
+                        None => {
+                            integer += 1.0;
+                            break;
+                        }
+                        Some(last) => {
+                            if last + 1 < 16 {
+                                fraction_digits.push(last + 1);
+                                break;
+                            }
+                        }
+                    }
+                }
+                break;
+            }
+            if fraction < delta {
+                break;
+            }
+        }
+    }
+    // (Dividing a double by 16 is exact, so these are the integer's own digits at any size.)
+    let mut integer_digits: Vec<u8> = Vec::new();
+    loop {
+        let remainder = integer % radix;
+        integer_digits.push(remainder as u8);
+        integer = (integer - remainder) / radix;
+        if integer <= 0.0 {
+            break;
+        }
+    }
+    let mut out = String::new();
+    if negative {
+        out.push('-');
+    }
+    out.extend(integer_digits.iter().rev().map(|d| CHARS[*d as usize] as char));
+    if !fraction_digits.is_empty() {
+        out.push('.');
+        out.extend(fraction_digits.iter().map(|d| CHARS[*d as usize] as char));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

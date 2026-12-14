@@ -6,6 +6,9 @@ pub mod js;
 pub mod js_date;
 pub mod js_regex;
 
+// JavaScript's AbortController.
+pub mod abort;
+
 // src/common
 pub mod badges;
 pub mod brawl_link;

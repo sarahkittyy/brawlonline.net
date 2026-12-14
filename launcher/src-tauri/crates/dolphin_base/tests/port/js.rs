@@ -43,12 +43,8 @@ fn golden_date_parse() {
     for case in g["dateParse"].as_array().unwrap() {
         let s = case["s"].as_str().unwrap();
         let want = number(&case["out"]);
+        // (V8's legacy forms such as "2026-1-1" too: ppo-common's js_date has V8's older parser.)
         let mut got = js::date_parse(s);
-        if s == "2026-1-1" {
-            // V8's older parser reads it (as local time); this port does not (PORT_NOTES.md).
-            assert!(got.is_nan());
-            continue;
-        }
         if case["local"].as_bool().unwrap() && got.is_finite() {
             // A local time: compared as its wall time (the golden file's PC had its own time zone).
             let instant = chrono::Utc.timestamp_millis_opt(got as i64).unwrap();
