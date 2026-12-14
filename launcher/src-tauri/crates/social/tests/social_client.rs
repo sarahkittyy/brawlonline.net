@@ -75,7 +75,7 @@ fn new_client(server: &Server, dir: &Path, history: Option<Arc<ChatHistory>>, dr
         get_token: Arc::new(|_| Box::pin(async { Some("token".to_owned()) })),
         online_dir: Arc::new(move || Ok(online_dir.clone())),
         history,
-        http: None,
+        http: Some(server.http()),
         now: None,
         sleep: Some(Arc::new(|_, _| Box::pin(async {}))),
         random: Some(Arc::new(move || match draws.lock().unwrap().as_mut() {
@@ -128,11 +128,17 @@ impl Fixture {
         fx
     }
 
+    /// Connects and waits for all the welcome sets off. (The TypeScript's fake server is called inside the client's
+    /// own turn, so there a request was counted the moment it was made; here it comes when the server reads it.)
     async fn connect(&self, welcome: Value) {
+        let streams = self.server.streams();
         self.client.connect(ME).await.unwrap();
         self.until(|s| s.status == SocialStatus::Connecting).await;
         tick().await;
-        self.server.send(welcome).await;
+        // The welcome is for this connection's stream: after a disconnect the server may not have seen yet that
+        // the stream before it is gone.
+        until(|| self.server.streams() > streams).await;
+        self.server.welcome(welcome).await;
         self.until(|s| s.status == SocialStatus::Online).await;
     }
 
@@ -215,17 +221,11 @@ fn texts(fx: &Fixture) -> Vec<String> {
 
 async fn welcome(fx: &Fixture, chat: Vec<Value>, shown: Option<usize>) {
     let shown = shown.unwrap_or(chat.len());
-    // Every welcome reads the friends and asks for the feeds again: the sign that this one was taken, and that its
-    // requests are not on their way any more. (In the TypeScript the fake stream's push was read, and the requests
-    // counted, before the test's next line ran.)
-    let reads = || {
-        let calls = fx.server.calls();
-        let count = |path: &str| calls.iter().filter(|c| c.path == path).count();
-        count("/v1/friends").min(count("/v1/social/feeds"))
-    };
-    let before = reads();
+    // Waits for the welcome's requests too: none of them is on its way any more when the test makes its own.
+    // (In the TypeScript the fake stream's push was read before the test's next line ran, and the welcome's last
+    // request, for the feeds, went out after the test's.)
     fx.server
-        .send(json!({
+        .welcome(json!({
             "type": "welcome",
             "you": ME,
             "online": [fx.bob.member],
@@ -234,7 +234,6 @@ async fn welcome(fx: &Fixture, chat: Vec<Value>, shown: Option<usize>) {
             "self": { "uid": ME, "displayName": "me", "connectCode": "ME#1", "main": "marth" },
         }))
         .await;
-    until(|| reads() > before).await;
     fx.until(|s| s.global_chat.as_ref().map(|g| g.lines.len()) == Some(shown)).await;
 }
 
@@ -1063,13 +1062,7 @@ async fn friends_uploads_the_installs_ignore_list_once_then_keeps_the_accounts_i
 
 /// The TypeScript's `untilAsync`: waits for a file read to hold.
 async fn until_slow(pred: impl Fn() -> bool) {
-    for _ in 0..300 {
-        if pred() {
-            break;
-        }
-        tick().await;
-    }
-    assert!(pred());
+    until(pred).await
 }
 
 #[tokio::test]
@@ -1224,7 +1217,7 @@ async fn sends_what_the_typescript_sent() {
         get_token: Arc::new(|_| Box::pin(async { Some("token-of-the-session".to_owned()) })),
         online_dir: Arc::new(move || Ok(online_dir.clone())),
         history: None,
-        http: None,
+        http: Some(server.http()),
         now: None,
         sleep: Some(Arc::new(|_, _| Box::pin(async {}))),
         random: None,

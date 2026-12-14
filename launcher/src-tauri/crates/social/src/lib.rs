@@ -15,4 +15,4 @@ pub mod ipc;
 pub mod setup;
 pub mod social_client;
 
-pub use setup::{setup, SocialSetup};
+pub use setup::{setup, setup_with_http, SocialSetup};

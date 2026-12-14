@@ -1,5 +1,12 @@
 //! The fake accounts server of social_client.test.ts, as a real HTTP/1.1 server on this computer:
 //! the stream is pushed by the test, the other requests are recorded and answered by `routes`.
+//!
+//! On Windows it listens on a named pipe, not on a port of 127.0.0.1 (`Server::http` is the client
+//! that reaches it): on the PC these tests are developed on, connections to 127.0.0.1 are at times
+//! held up for seconds, for every program at once (their first packet goes unanswered and is sent
+//! again after 1, 3, 7 and 15 s, or the connection is given up after 21 s). The client's requests
+//! give up after 10 s, as the TypeScript's, so no wait in a test can be long enough for that. The
+//! requests are the same over a pipe: the bytes are the HTTP library's either way (PORT_NOTES.md).
 
 #![allow(dead_code)]
 
@@ -8,10 +15,21 @@ use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
+
+/// How long a wait takes before it is a failure: a busy PC is slow, and only a hang is this slow.
+/// (The TypeScript's `until` gives up after 3 s.)
+pub const PATIENCE: Duration = Duration::from_secs(60);
+
+/// The pipe's instances kept waiting for a connection. A connection to a pipe with none waiting is
+/// refused, and the one just taken is replaced when its task next runs: far more wait than the
+/// client ever connects at once.
+#[cfg(windows)]
+const WAITING: usize = 64;
+
+static NEXT_SERVER: AtomicU64 = AtomicU64::new(0);
 
 pub const ME: &str = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 pub const BOB: &str = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -54,7 +72,11 @@ struct ServerState {
 
 #[derive(Clone)]
 pub struct Server {
+    /// The port in the server's address. On Windows nothing listens on it (the pipe does): it only
+    /// names the server in the requests' `Host`.
     pub port: u16,
+    #[cfg(windows)]
+    pipe: String,
     state: Arc<Mutex<ServerState>>,
 }
 
@@ -79,8 +101,31 @@ fn answer(status: u16, body: Option<String>) -> Vec<u8> {
 }
 
 impl Server {
+    #[cfg(windows)]
     pub async fn start() -> Server {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        use tokio::net::windows::named_pipe::ServerOptions;
+        let n = NEXT_SERVER.fetch_add(1, Ordering::SeqCst) + 1;
+        let pipe = format!(r"\\.\pipe\ppo-social-test-{}-{n}", std::process::id());
+        let state = Arc::new(Mutex::new(ServerState { post_status: 204, ..Default::default() }));
+        let server = Server { port: 40000 + n as u16, pipe: pipe.clone(), state };
+        // An instance takes a connection from the moment it is made: all of them wait before this returns.
+        for i in 0..WAITING {
+            let mut waiting = ServerOptions::new().first_pipe_instance(i == 0).create(&pipe).unwrap();
+            let (serving, pipe) = (server.clone(), pipe.clone());
+            tokio::spawn(async move {
+                while waiting.connect().await.is_ok() {
+                    let next = ServerOptions::new().create(&pipe).unwrap();
+                    tokio::spawn(serving.clone().serve(std::mem::replace(&mut waiting, next)));
+                }
+            });
+        }
+        server
+    }
+
+    #[cfg(not(windows))]
+    pub async fn start() -> Server {
+        NEXT_SERVER.fetch_add(1, Ordering::SeqCst);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let state = Arc::new(Mutex::new(ServerState { post_status: 204, ..Default::default() }));
         let server = Server { port, state };
@@ -97,7 +142,15 @@ impl Server {
         format!("http://127.0.0.1:{}", self.port)
     }
 
-    async fn serve(self, mut socket: TcpStream) {
+    /// The client that reaches this server: `fetch_client()`, on Windows through the server's pipe.
+    pub fn http(&self) -> reqwest::Client {
+        let builder = ppo_social::social_client::fetch_client_builder();
+        #[cfg(windows)]
+        let builder = builder.windows_named_pipe(self.pipe.clone());
+        builder.build().unwrap()
+    }
+
+    async fn serve(self, mut socket: impl AsyncRead + AsyncWrite + Unpin + Send + 'static) {
         let mut buf: Vec<u8> = Vec::new();
         let mut chunk = [0u8; 8192];
         loop {
@@ -176,6 +229,7 @@ impl Server {
                             // Closed by the test (or another stream took its place): the body ends.
                             Some(None) | None => {
                                 let _ = socket.write_all(b"0\r\n\r\n").await;
+                                let _ = socket.flush().await;
                                 let _ = socket.shutdown().await;
                                 return;
                             }
@@ -243,6 +297,11 @@ impl Server {
         self.state.lock().unwrap().push.is_some()
     }
 
+    /// How many streams the client has been given so far.
+    pub fn streams(&self) -> u64 {
+        self.state.lock().unwrap().stream
+    }
+
     /// The next request for the stream is answered with this, not with a stream.
     pub fn refuse_stream(&self, status: u16, headers: Vec<(String, String)>, body: &str) {
         self.state.lock().unwrap().refusals.push_back((status, headers, body.to_owned()));
@@ -254,14 +313,29 @@ impl Server {
     }
 
     pub async fn raw_bytes(&self, bytes: &[u8]) {
-        for _ in 0..400 {
-            if self.has_stream() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(15)).await;
+        let started = Instant::now();
+        while !self.has_stream() && started.elapsed() < PATIENCE {
+            tick().await;
         }
         let push = self.state.lock().unwrap().push.clone().expect("a stream");
         let _ = push.send(Some(bytes.to_vec()));
+    }
+
+    /// How many of each of the three requests a welcome sets off have come: for the friends lists,
+    /// for the account's ignore list, for the feeds.
+    pub fn welcome_calls(&self) -> [usize; 3] {
+        let st = self.state.lock().unwrap();
+        let count = |method: &str, path: &str| st.calls.iter().filter(|c| c.method == method && c.path == path).count();
+        [count("GET", "/v1/friends"), count("GET", "/v1/me/ignores"), count("POST", "/v1/social/feeds")]
+    }
+
+    /// Sends a welcome and waits for the three requests it sets off (`welcome_calls`), so that none
+    /// of them comes in among the requests the test makes next. The welcomes before it must have
+    /// been sent this way too; the stream must be one that takes it (not one waiting to be refused).
+    pub async fn welcome(&self, welcome: Value) {
+        let before = self.welcome_calls();
+        self.send(welcome).await;
+        until(|| self.welcome_calls().iter().zip(before).all(|(now, before)| *now > before)).await;
     }
 
     /// Pushes to the stream if there is one (the client may have let go of it).
@@ -305,10 +379,8 @@ pub async fn tick() {
 }
 
 pub async fn until(pred: impl Fn() -> bool) {
-    for _ in 0..200 {
-        if pred() {
-            break;
-        }
+    let started = Instant::now();
+    while !pred() && started.elapsed() < PATIENCE {
         tick().await;
     }
     assert!(pred());

@@ -46,13 +46,19 @@ fn truthy(v: Option<&Value>) -> bool {
 }
 
 pub fn setup(registry: &mut Registry, events: Events, deps: SocialSetup) -> SocialClient {
+    setup_with_http(registry, events, deps, None)
+}
+
+/// `setup` with the client its requests are made with (none: `fetch_client()`), as
+/// `SocialClientDeps::http`: the tests' stand-in server is not reached as a real one is.
+pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetup, http: Option<reqwest::Client>) -> SocialClient {
     let client = SocialClient::new(SocialClientDeps {
         base_url: deps.accounts_api.trim_end_matches('/').to_owned(),
         user_agent: format!("{PRODUCT_SLUG}-launcher/{}", app_version()),
         get_token: deps.session_token,
         online_dir: deps.netplay_online_dir,
         history: Some(Arc::new(ChatHistory::new(deps.user_data.join("chat-history"), ChatHistoryOptions::default()))),
-        http: None,
+        http,
         now: None,
         sleep: None,
         random: None,

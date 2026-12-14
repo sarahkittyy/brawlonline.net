@@ -148,16 +148,17 @@ pub struct SocialClientDeps {
 /// A client that asks as Node's `fetch` did: HTTP/1.1, no proxy from the environment, up to 20
 /// redirects, and the headers Node adds to every request (tests/golden/wire.json has what it sent).
 pub fn fetch_client() -> reqwest::Client {
+    fetch_client_builder().build().expect("an HTTP client")
+}
+
+/// `fetch_client()` before it is built, for a caller that reaches its server another way: the tests'
+/// stand-in server is behind a named pipe on Windows (tests/common), with the same requests.
+pub fn fetch_client_builder() -> reqwest::ClientBuilder {
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert("connection", reqwest::header::HeaderValue::from_static("keep-alive"));
     headers.insert("accept-language", reqwest::header::HeaderValue::from_static("*"));
     headers.insert("sec-fetch-mode", reqwest::header::HeaderValue::from_static("cors"));
-    reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::limited(20))
-        .default_headers(headers)
-        .build()
-        .expect("an HTTP client")
+    reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::limited(20)).default_headers(headers)
 }
 
 /// Why a stream is over. `fatal`: for good (until the next `connect`).

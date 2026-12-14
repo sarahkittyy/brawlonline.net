@@ -26,10 +26,32 @@ Golden files are in `tests/golden/`, each made by the `*.golden.ts` beside it (t
 `tests/stream.rs` `stream.json`; `tests/discord.rs` `discord.json`.
 
 How the client's tests run: the TypeScript's tests gave the client a `fetch` of their own. Here the client makes real
-requests to a small HTTP server on 127.0.0.1 that the test starts (`tests/common/mod.rs`): the stream is pushed by the
-test, the other requests are recorded and answered by the test's routes. Two places wait a little longer than the
-TypeScript's did, because a real socket is slower than a function call: the `welcome` helper of "global chat" waits
-until the welcome's own requests are done, and `send` waits for the stream the client is asking for.
+HTTP requests to a small server that the test starts (`tests/common/mod.rs`): the stream is pushed by the test, the
+other requests are recorded and answered by the test's routes. On Windows the server is behind a named pipe and the
+client is `Server::http()` (`fetch_client_builder()` with reqwest's `windows_named_pipe`); elsewhere it is on a port of
+127.0.0.1 (not run there yet). The requests are the same either way: `wire.json` matches over the pipe.
+
+It was on 127.0.0.1 on Windows too at first, and on the PC the port is made on whole runs failed that way: connections
+to 127.0.0.1 are at times held up there by 1, 3, 7 or 15 s (the times at which Windows sends a connection's first
+packet again; `netstat` shows them waiting as SYN_SENT) or given up after 21 s, for every program at once: a Python
+script connecting to its own listener saw the same, during runs of these tests and also with none running. The client's
+requests give up after 10 s as the TypeScript's do, so in such a run 2 to 32 of the 32 tests failed, each after a wait
+of its own or with a request's "Can't reach the server.". What drops the packets was not found (the tools for it need
+an administrator). Other crates' tests that use a server on 127.0.0.1 are open to the same.
+
+The waits (`until`, the wait for a stream) give up after 60 s, not after the TypeScript's 3 s: a busy PC is slow, and
+only a hang should fail (at idle priority beside 20 busy processes a run took 19 s instead of 2 s, and passed). Three
+places wait for more than the TypeScript's tests did, because a request is counted here when the server reads it, not
+inside the client's own turn:
+
+- `Server::welcome` (the fixtures' `connect`, the `welcome` helper of "global chat", `tests/setup.rs`) sends a welcome
+  and waits for the three requests every welcome sets off (the friends lists, the account's ignore list, the feeds), so
+  that none of them arrives among the requests the test makes next. Before, "global chat shows the player's own line at
+  once" failed about one loaded run in four: the helper counted the requests of the fixture's welcome as its own, and
+  the feeds request of its own welcome arrived after the chat line's.
+- `connect` waits for the connection's own stream before it sends the welcome: after a disconnect the server may not
+  have seen yet that the stream before it is gone.
+- `send` waits for the stream the client is asking for.
 
 ## How callers use the crate
 
@@ -45,6 +67,9 @@ let client: SocialClient = ppo_social::setup(&mut registry, events, SocialSetup 
 It registers the 21 endpoints of `ipc.ts` and sends `social_stateChanged` `{ state }` and `social_event` `{ event }`.
 The client it returns is what `setupBrawlbackIpc` takes (`get_state()`, `on_state(...)`). Listeners are called with no
 lock held, one at a time, in the order things happened: a listener may call the client.
+(`setup_with_http(registry, events, deps, Some(client))` is `setup` with the HTTP client given, and
+`social_client::fetch_client_builder()` is `fetch_client()` before it is built: both are for tests, whose server is
+behind a pipe on Windows.)
 
 `get_state()` gives an `Arc<SocialState>`; it serializes as the page got it: the ten keys of `emptyState()` in its
 order, then `message`, `you`, `globalChat`, `feeds` in the order they were first written, each staying once written

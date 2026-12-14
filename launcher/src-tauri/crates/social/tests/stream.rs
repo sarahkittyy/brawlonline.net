@@ -72,7 +72,7 @@ async fn a_stream_is_taken_as_the_typescript_takes_it() {
         get_token: Arc::new(|_| Box::pin(async { Some("token".to_owned()) })),
         online_dir: Arc::new(move || Ok(online_dir.clone())),
         history: None,
-        http: None,
+        http: Some(server.http()),
         now: Some(Arc::new(|| NOW)),
         sleep: Some(Arc::new(move |ms, _| {
             slept.lock().unwrap().push(ms);
@@ -124,7 +124,7 @@ async fn a_stream_is_taken_as_the_typescript_takes_it() {
             if same {
                 break;
             }
-            if started.elapsed() > Duration::from_secs(8) {
+            if started.elapsed() > PATIENCE {
                 assert_eq!(state, step["state"].as_str().unwrap(), "the state after: {name}");
                 assert_eq!(told, step["events"].as_str().unwrap(), "the events after: {name}");
                 assert_eq!(waited, want_sleeps, "the waits after: {name}");

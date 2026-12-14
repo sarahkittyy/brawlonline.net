@@ -7,7 +7,7 @@ use common::*;
 use ppo_ipc::{Events, IpcError, RecordedEvents, Registry};
 use ppo_social::crypto::*;
 use ppo_social::shared_files::{read_hidden, IDENTITY_FILE};
-use ppo_social::{setup, SocialSetup};
+use ppo_social::{setup, setup_with_http, SocialSetup};
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
@@ -84,7 +84,7 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     let server = Server::start().await;
     let recorded = RecordedEvents::new();
     let mut registry = Registry::new();
-    let client = setup(&mut registry, Events::new(recorded.clone()), social_setup(&server, &dir));
+    let client = setup_with_http(&mut registry, Events::new(recorded.clone()), social_setup(&server, &dir), Some(server.http()));
     let page = Page { registry };
     let empty = concat!(
         r#"{"state":{"status":"off","online":[],"room":null,"modsRoom":null,"queue":null,"ignored":[],"conversations":{},"#,
@@ -121,10 +121,9 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
         "kxSig": to_hex(&sign_kx(&bob_seed, &session_group(BOB), &bob_kx)),
     });
     recorded.take();
-    server.send(json!({ "type": "welcome", "you": ME, "online": [bob], "room": null })).await;
-    until(|| client.with_state(|s| s.status == ppo_social::types::SocialStatus::Online)).await;
     // The requests of the welcome are done before the endpoints below make theirs.
-    until(|| server.posts().iter().any(|p| p.path == "/v1/social/feeds")).await;
+    server.welcome(json!({ "type": "welcome", "you": ME, "online": [bob], "room": null })).await;
+    until(|| client.with_state(|s| s.status == ppo_social::types::SocialStatus::Online)).await;
     tick().await;
     let told = recorded.take();
     let (channel, payload) = &told[0];
@@ -222,7 +221,6 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     assert_eq!(client.get_state().status, ppo_social::types::SocialStatus::Off);
     // The identity key is the online folder's, the history is in the user data folder.
     assert!(dir.join("Online").join(IDENTITY_FILE).is_file());
-    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    assert!(dir.join("chat-history").join(ME).join(BOB).is_dir());
+    until(|| dir.join("chat-history").join(ME).join(BOB).is_dir()).await;
     let _ = std::fs::remove_dir_all(&dir);
 }

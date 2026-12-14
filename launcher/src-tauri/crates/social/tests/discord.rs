@@ -153,11 +153,10 @@ fn fake_discord() -> (String, Frames) {
     (pipe, frames)
 }
 
+/// Gives up after a minute: a busy PC is slow, and only a hang is that slow.
 async fn until(cond: impl Fn() -> bool) {
-    for _ in 0..200 {
-        if cond() {
-            break;
-        }
+    let started = std::time::Instant::now();
+    while !cond() && started.elapsed() < Duration::from_secs(60) {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert!(cond());
