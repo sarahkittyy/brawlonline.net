@@ -20,14 +20,28 @@ the app's life) and what `ppo-platform` has. Work in progress: see "What is left
 | `main/hang_watch.ts` | `hang_watch.rs` | 5 / 5 (`tests/watchers.rs`) | `watchers.json`: 40 runs of 3 to 11 events on one window (frozen, answering, process ended, the window's state, the clock, stacks that come at once, late, never, empty, rejected or with no call to ask; 110 lines); 40 child processes ended; 30 main-loop watches of 8 turns each (162 lines) |
 | `main/update_signature.ts` (with builder-util-runtime's `parseDn`) | `update_signature.rs` (`node_exec.rs` for `execFile` with `shell: true`) | 7 / 7 (`tests/update_signature.rs`) | `update_signature.json`: 322 distinguished names through `parseDn` (as UTF-16 units); 141 checks with given PowerShell answers (our signature by CN and by DN, other signers and statuses, another path and the same path spelled otherwise, answers that are no object or no JSON with `JSON.parse`'s message, a failed check with PowerShell working and not, how long it took, quotes in the path): the verdict or the error's message, both commands with their time limits, and the log lines. A command run through the shell beside the launcher's Node (4 commands: output, error message) |
 | `main/app_updater.ts` | `app_updater.rs` | 24 / 24 (`tests/app_updater.rs`; electron-updater is a stand-in whose checks the tests answer, as in the original, and the clock is tokio's, stopped) | no golden file yet: the log lines of a failed, a stalled and a crawling download and what the constructor sets the engine up with are asserted in the tests |
+| `main/setup.ts`, `main/ipc.ts`, `main/util.ts` (`clearTempFolder`) | `setup.rs` | no test file | 10 tests (`tests/setup.rs`) with stand-ins for the managers, the app and the network: the 9 endpoints registered and the app's 5 left; system.txt's lines in order; the update's events to the page, the version kept and the install once idle; `installUpdate`, `checkForUpdate`, `requiredLauncherUpdate`; the temporary folder emptied; no disc image path; the networks and a failed check as JSON; the logs zip saved where chosen and shown, or cancelled; a bug report with its request, logs and network.txt. `new Date().toString()` beside the launcher's Node |
 | `stun` 2.1.0 (package) | `net/stun.rs` | - | `network.json`: the binding request's bytes; 328 messages through `decode` and `getXorAddress` (175 the package rejects): IPv4 and IPv6 addresses, other attributes, wrong lengths, cut short, single bytes replaced |
 | `@xmcl/nat-api` 0.4.3 (package) | `net/nat_api.rs`, `net/xml.rs`, `net/http1.rs` | - | `network.json`, with the package's sockets replaced and a router on 127.0.0.1: the search datagram and where it goes; 82 routers (answers to the search, descriptions, SOAP answers) with the outcome (found, the package's error text, or never answered) and the bytes of the GET and POST requests; the NAT-PMP request, its socket's options and port, and 98 answers to it |
 | `network-default-gateway` 2.0.2 (package) | `net/default_gateway.rs` | - | `network.json`: 97 runs of the package's Windows, Linux and macOS classes with given program outputs: every program it starts with its arguments and input, and the gateway or that it failed |
 
 ## What is left
 
-electron-updater itself (the `UpdateEngine` of `app_updater.rs`: the feed's check, the download
-and the install), and `setup` with the endpoints.
+- electron-updater itself: the `UpdateEngine` of `app_updater.rs` has no implementation yet. It is
+  the feed's check (`latest.yml` and its like from `launcherUpdates`, the version comparison),
+  the download to electron-updater's folder with the SHA-512 check and the progress events, the
+  system notification, and the install (the `Installer` step). Until it exists the app can give
+  `AppUpdater` an engine that finds nothing.
+- `app_updater.rs` has no golden file (its 24 tests are ported).
+- `systemInfo` and `logFiles` of setup.ts are not exported, so no golden file was made of them:
+  the Rust is checked by its own tests only.
+
+## Endpoints left to the app
+
+`showOpenDialog`, `openInNewBrowserWindow`, `onDragStart` (the window's) and `takeBrawlLinks`,
+`getAppBootstrapSync` (the app's life) are not registered by `setup` (`setup::LEFT_TO_THE_APP`).
+`getAppBootstrapSync` answers with `appUpdater.getUpdateState()`: `AppUpdater::get_update_state`.
+The events `brawlLink_arrived` is the app's too.
 
 ## Needs from others
 
@@ -38,6 +52,19 @@ and the install), and `setup` with the endpoints.
   `node_path`, which belong in `ppo-common` too.
 - `ppo-settings`: `js_json::parse` (`JSON.parse` with V8's messages) is used from there; it
   belongs in `ppo-common`.
+- For `setup(registry, events, MainSetup)`:
+  - the Dolphin manager as `setup::DolphinManagerForMain`: the two User folders, Brawlback's User
+    folder (`BrawlbackFiles(...).user`), EmissaryRecomp's two UserData folders (`EMISSARY_FOLDER`,
+    `EMISSARY_PLAYBACK_FOLDER`), the render Dolphin's User folder, the executable's path and
+    cached version per launch type, and `describeSdCard` of the netplay card;
+  - the settings as `setup::SettingsForMain` (four values for system.txt and
+    `updateSetting("pendingUpdateVersion", version)`) and as `app_updater::UpdaterSettings`
+    (`autoUpdateLauncher`, `pendingUpdateVersion` and clearing it);
+  - the accounts manager as `setup::AccountsForMain`: `sendBugReport(uid, req, logs)` with the
+    answer as the JSON the page gets;
+  - `DolphinManager.isBusy` for `AppUpdater::set_busy_check`, and the Dolphin manager's launch
+    gate calls `AppUpdater::assert_up_to_date` (its error is `LauncherUpdateRequiredError`);
+  - `settings/setup.rs`'s `set_auto_install_on_app_quit` goes to the engine.
 - The Dolphin manager: an implementation of `check_iso::GameDataDolphin` (`bundledDolphinReady()`,
   `dolphinToolPath()`).
 
@@ -77,6 +104,19 @@ and the install), and `setup` with the endpoints.
   the web view has no such switch), `describe_displays` takes the screens (id, size in DIPs, scale
   factor, refresh rate) and the one the window is on.
 - gpu-driver-events.txt (`gpu_driver_events.rs`) needs nothing from the app.
+- `setup(registry, events, MainSetup)` (`setup.rs`): the app implements `setup::AppForMain`
+  (paths, version, platform and arch as Node names them, the OS name of the bootstrap,
+  `new Date().toString()` for which `setup::js_date_string` takes the zone's long name, the web
+  view's version in place of Electron's, CPU model and count, total memory, the GPU device and
+  feature status where the web view tells them, the environment, command line switches, the
+  screens, the save dialog and "show in folder"). `setup` gives back `UpdateEvents`: the update
+  engine calls `update_available`, `update_not_available`, `download_progress` and
+  `update_downloaded` on it (they tell the `AppUpdater` first, as its listeners come first in the
+  original), and `UpdateEvents::failed_event(events)` is `UpdaterEnv::failed_event`.
+- `AppUpdater::new(engine, settings, UpdaterEnv)` before `setup`; then, as main.ts does,
+  `verify_pending_update()`, `check_for_updates(true)` at the start and `start_periodic_checks()`.
+  The engine calls `AppUpdater::mark_install_started()` first thing in its install (also the one
+  on quit), and its log lines go through `UpdaterLog::engine_info`.
 
 ## Differences from the original
 
@@ -112,6 +152,12 @@ and the install), and `setup` with the endpoints.
   blocked UI thread; the app may run it on the runtime its endpoints answer from.
 - The page's stack is asked for as `unresponsive()` is called, and the line about it is logged from
   a task: the caller must be inside the tokio runtime.
+- A log line that ends with an error object (`log.error("...", err)`) has the error's first line
+  (`Error: <message>`), not electron-log's stack with JavaScript frames.
+- `quitAndInstall`'s 5 second timer is not made: it can never win in the original either
+  (`_installUpdate` has settled before the race starts).
+- `checkValidIso` with a path that is no text answers "UNVALIDATED" (the original would hand it
+  to the check).
 
 ## Looks wrong in the original
 
@@ -139,3 +185,10 @@ and the install), and `setup` with the endpoints.
 - `driverEventLines` leaves a hexadecimal character reference (`&#x41;`) as written, and a
   decimal one above 65535 becomes another character (`String.fromCharCode` keeps 16 bits). The
   port does the same.
+- `AppUpdater.quitAndInstall` races the install against a 5 s timeout that cannot fire first, so
+  "Timed out after 5s trying to install update." is never the answer; and its timer is left
+  running.
+- `installUpdate` answers `{ success: true }` as soon as the installer was asked to run, whatever
+  becomes of it.
+- `update_signature.ts` runs PowerShell through `execFile` without `windowsHide`, as
+  electron-updater does.
