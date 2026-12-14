@@ -169,6 +169,39 @@ fn unlink(path: &Path) -> Result<(), NodeError> {
     }
 }
 
+/// `fs.promises.rename(from, to)` as libuv does it. On Windows that is
+/// `MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING)`: Rust's own `fs::rename` asks Windows for
+/// POSIX rename semantics, which replace a file another handle has open and a read-only file, and
+/// fail on a folder in the target's place with another error, where Node's rename fails with EPERM.
+pub async fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<(), NodeError> {
+    let from = from.as_ref().to_owned();
+    let to = to.as_ref().to_owned();
+    match tokio::task::spawn_blocking(move || rename_sync(&from, &to)).await {
+        Ok(result) => result,
+        Err(err) => Err(NodeError::plain(err.to_string())),
+    }
+}
+
+/// `fs.renameSync(from, to)`, as [`rename`].
+pub fn rename_sync(from: &Path, to: &Path) -> Result<(), NodeError> {
+    #[cfg(windows)]
+    let renamed = {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_REPLACE_EXISTING};
+        let wide = |p: &Path| p.as_os_str().encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+        let (wide_from, wide_to) = (wide(from), wide(to));
+        // SAFETY: both are NUL-terminated UTF-16 strings that live across the call.
+        if unsafe { MoveFileExW(wide_from.as_ptr(), wide_to.as_ptr(), MOVEFILE_REPLACE_EXISTING) } == 0 {
+            Err(std::io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    };
+    #[cfg(not(windows))]
+    let renamed = fs::rename(from, to);
+    renamed.map_err(|err| NodeError::from_io_dest(&err, "rename", from, to))
+}
+
 /// `fs.promises.cp(src, dest, { recursive: true, errorOnExist: true, force: false })`.
 pub async fn cp_recursive(src: impl AsRef<Path>, dest: impl AsRef<Path>) -> Result<(), NodeError> {
     let src = src.as_ref().to_owned();
