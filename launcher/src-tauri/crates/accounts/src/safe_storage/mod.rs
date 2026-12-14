@@ -6,8 +6,9 @@
 //!   Checked both ways with the launcher's Electron (tests/electron_live.rs).
 //! - macOS ([`mac`]): the key is derived from a password in the login Keychain. Written from
 //!   Chromium's source; the Keychain calls have not been run.
-//! - Linux: not ported (the password is in the Secret Service or KWallet): encryption is not
-//!   available there and tokens are stored as they are, as Electron does without a keyring.
+//! - Linux ([`linux`]): the key is derived from a password in the desktop's keyring. The choice of
+//!   the keyring and the arithmetic are tested; the Secret Service calls have not been run, and
+//!   KWallet is not ported.
 //!
 //! Electron refuses safeStorage before the app is ready ("safeStorage cannot be used before app
 //! is ready", and `isEncryptionAvailable()` false). This has no such time: it is made when the
@@ -15,6 +16,7 @@
 
 pub mod os_crypt;
 
+pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod mac;
 #[cfg(windows)]
@@ -77,8 +79,8 @@ impl SafeStorage {
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         {
-            let _ = (app_name, user_data);
-            Self::new(Arc::new(Unavailable))
+            let _ = user_data;
+            Self::new(Arc::new(linux::LinuxOsCrypt::for_app(app_name)))
         }
     }
 }

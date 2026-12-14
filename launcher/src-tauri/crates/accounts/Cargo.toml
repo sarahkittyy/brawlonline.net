@@ -35,5 +35,9 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 # The login Keychain, which holds the password os_crypt's key is derived from. (Not verified: see safe_storage/mac.rs.)
 security-framework = "3"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The Secret Service (what libsecret talks to), which holds the password os_crypt's key is derived from. (Not verified: see safe_storage/linux.rs.)
+secret-service = { version = "6", default-features = false, features = ["rt-tokio"] }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
