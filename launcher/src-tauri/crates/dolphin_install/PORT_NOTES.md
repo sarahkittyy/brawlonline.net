@@ -34,7 +34,7 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server on 127.0.0.1, `tests/ported/http.rs`) | `pplus_release.json.gz`: 18 installs and 26 calls |
 | (node-stream-zip, as `pplus_release.ts` uses it) | `src/stream_zip.rs` | with pplus_release's | none yet |
 | `pplus_boot_files.ts` | `src/pplus_boot_files.rs` | 4 / 4 (local server, as pplus_release's) | none yet |
-| `pplus_versions.ts` | `src/pplus_versions.rs` | 9 / 9 (with `replayPPlusRelease` of `common/pplus_releases.ts`, tested here as in the original) | none yet |
+| `pplus_versions.ts` | `src/pplus_versions.rs` | 9 / 9 (with `replayPPlusRelease` of `common/pplus_releases.ts`, tested here as in the original) | `pplus_versions.json`: 43 steps and 10 searches |
 | `bundled_dolphin.ts` | `src/bundled_dolphin.rs` | 15 / 15 (the copyFile spy is the `copy_file` hook) | `install_trees.json`: 21 steps |
 | `move_game_files.ts` | `src/move_game_files.rs` | 11 / 11 | `install_trees.json`: 10 steps |
 | `main_folder.ts` | `src/main_folder.rs` | 8 / 8 | `install_trees.json`: 6 steps |
@@ -120,9 +120,25 @@ of every phase, log lines, error and every file left; then `missingProjectPlusFi
 `notProjectPlusCard`, `setAsideProjectPlusCard`, `asideProjectPlusCards`, the removed note,
 `readMarker`, `ensureNetplaySave`, `verifyReleaseZip` and the path functions.
 
+`pplus_versions.json` (from `tests/golden/pplus_versions.golden.ts`, the clock fixed, the hosted
+index, manifests and blobs made by the script and kept in the file): `PPlusVersions` against a raw
+server on 127.0.0.1: the index (fetched, cached, refreshed to one it does not read, 404, not JSON,
+another version), manifests (known, unknown, a damaged hash, not readable), plans (with a path in
+another case and two paths of one blob), downloads four at a time with progress (the server answers
+the blobs in the manifest's order, 600 ms apart, so that the progress is the same each run), again,
+unknown, a damaged blob, offline from what is on disk; playback cards (files missing, made with
+progress, unchanged, from a card on another release, from what is not a card), kept notes, imports
+from a card, kept files before an update, stored blobs, states and removal (with and without an
+index, cards of releases on disk); then `findProjectPlusCard` over 10 folders. Compared for each: the
+answer or error, log lines, progress calls, the requests (sorted, headers as sets: plan reads two
+manifests at once and download fetches four blobs at once) and every file under the root (a state's
+`cardBytes` as if the card's manifest had `<root>` in it). The index is fetched before the first
+plan, and the current release's manifest before the last `states`: without that the original's two
+fetches at once race (see Looks wrong).
+
 ## What is left
 
-A golden file for `pplus_versions`; its ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
+`pplus_builds_cli.ts` is not ported (see above).
 
 ## How other crates use this
 
@@ -259,6 +275,14 @@ A golden file for `pplus_versions`; its ported tests pass. `pplus_builds_cli.ts`
   returns (the `.part` file stays, open). Seen with the golden script (step "damaged: a packed
   stream that ends early": no answer in 3 s). The port returns the error `extractLargeEntry` gives
   for the same stream (`unexpected end of file`, code `Z_BUF_ERROR`) and removes the `.part` file.
+
+- `pplus_versions.ts`: `plan` reads both manifests at once (`Promise.all`); with no index cached,
+  each fetches the index and both write `index.json` through the same temporary name
+  (`index.json.<pid>.<Date.now()>.tmp`), so when both answers come in the same millisecond one
+  rename fails with ENOENT and is logged ("Project+ versions index: ENOENT ... using the one on
+  disk"); seen with the golden script. Likewise a plan that fails on one manifest leaves the other's
+  fetch going, and the next plans fetch it again and race to write it. Harmless (the file is
+  written once) but logged; the port has the same races.
 
 ## Deviations
 

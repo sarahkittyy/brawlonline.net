@@ -12,6 +12,7 @@ mod install_trees;
 mod paths;
 mod pplus_cards;
 mod pplus_release;
+mod pplus_versions;
 mod remote_zip;
 mod sd_cards;
 mod small_files;
