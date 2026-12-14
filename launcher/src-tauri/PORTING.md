@@ -373,7 +373,13 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   card_build's AbortError text, not "Cancelled"; the release-page request goes through its own
   client; a child is killed with SIGKILL on Unix (Node: SIGTERM), and `execFile`'s timeout and
   spawn error texts are not compared; an IPv6 zone that is not a number is sent with scope 0;
-  card_build drops its other downloads when one fails for good; TLS error texts are rustls'.
+  card_build drops its other downloads when one fails for good; TLS error texts are rustls';
+  a failure to read the test mode at setup carries on (setup.ts throws); `watchRooms` reads
+  `watching` as a boolean only; an account file that cannot be deleted gives Rust's error text;
+  an `outdated` state's error is always text. At the switch-over the app gives `setup` the
+  hand-over windows, userData, `isPackaged`, `whenReady`, safeStorage as a `Cipher`,
+  `openExternal`, the environment and the platform, and calls `quit()` at will-quit; the
+  Dolphin manager implements `BrawlbackDolphin` (eight calls).
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -453,7 +459,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | doing |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | ported (Windows; progress states between a step's first and last, clock values and the FAT images' bytes are not compared: they differ between two runs of the original) |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
-| 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | every file but the manager ported (protocol, decoders, controls, card, server API, WebSocket, sign-in, peer ping, install, match, the hand-over window's logic); the manager (`brawlback.ts`), its stand-in server, `setup.ts` + `ipc.ts`: doing |
+| 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | ported (Windows; the whole set-up with a real release zip is proved by the manager's golden run, not the endpoints'; `brawlback.e2e.test.ts`, which needs Brawlback's real release and two Dolphins, is not ported) |
 | 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | ported (Windows; not proved by a golden run: three move refusals that need something else running, a replays move that fails half-way, `importConfig`, `installDolphin` with Project+ or a disc image, EmissaryRecomp's closing branches) |
 | 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | doing |
 | 19c | dolphin core C | snapshot makers, the card migration, `setup.ts` + `ipc.ts`, the traits other crates wait for | `ppo-dolphin` | todo (after 19b) |

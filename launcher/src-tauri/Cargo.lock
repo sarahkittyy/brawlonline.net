@@ -3609,6 +3609,7 @@ dependencies = [
  "ppo-dolphin-install",
  "ppo-ipc",
  "ppo-settings",
+ "regex",
  "serde",
  "serde_json",
  "sha1 0.11.0",
@@ -3665,7 +3666,6 @@ version = "0.1.0"
 dependencies = [
  "brotli-decompressor 5.0.3",
  "flate2",
- "ppo-common",
  "ring",
  "rustls",
  "rustls-platform-verifier",
