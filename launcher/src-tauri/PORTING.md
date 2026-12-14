@@ -100,7 +100,12 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    `crates/replays/tests/golden/_mocks.ts` and `crates/database/tests/golden/support.ts`; a script
    whose code leaves a timer running must exit by itself. Code that reads local time: the ported
    function takes the time zone and the script sets `process.env.TZ`. Answers that depend on the
-   file system's case rules are Windows answers: the Rust test is `#[cfg(windows)]`.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   file system's case rules are Windows answers: the Rust test is `#[cfg(windows)]`. Node's zlib
+   in Electron is Chromium's: no Rust deflate crate writes the same bytes, `ppo_brawl_assets`'
+   `deflate.rs` is a port of it. `TextDecoder("shift_jis")` and `encoding_rs` differ at lead byte
+   0xF9. `serde_json` refuses `1e999`, a lone surrogate escape and nesting past 128 levels, which
+   `JSON.parse` takes. After `commit.ps1`, a reformatted golden script can be left `MM`: `git add`
+   that path again.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -253,7 +258,12 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   whole and kill at once on a timeout; `mp4_concat` joins a piece of more than about 125,000
   samples a track (the original throws), reads pieces in turn, and sorts NaN times its own way;
   `search_game_art` reads `file:` URLs with the `url` crate.
-- Copies to fold into one: `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
+- `ppo-brawl-assets`: writing into a folder whose entry names no cluster does not zero the
+  image's first sector (the original does: it destroys the card); `decodeWav` of 0 channels with
+  data answers an error (the original never returns); `default_exec`'s texts for a program that
+  does not start or fails are not compared with Node's.
+- Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
+  `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
   `zlib` and a `pplus_releases` piece (belong in `ppo-common`), `FolderMove` and `safeFileName`
   (belong to the dolphin crates); `ppo-social` has a private `js`. `ppo-dolphin-base`'s
@@ -288,7 +298,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 |---|---------|------------|-------|--------|
 | 0 | Foundation: shell, bridge, sidecar, ipc, core, parity tools | - | `app`, `ppo-ipc`, `ppo-core` | done |
 | 1 | common + utils | `common/`, `utils/` (main side) | `ppo-common` | ported (Windows) |
-| 2 | brawl_assets | `brawl_assets/` | `ppo-brawl-assets` | doing |
+| 2 | brawl_assets | `brawl_assets/` | `ppo-brawl-assets` | ported (Windows) |
 | 3 | database | `database/` | `ppo-database` | ported (Windows) |
 | 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | ported (Windows) |
 | 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | ported (Windows; macOS/Linux system code never built) |
@@ -297,7 +307,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | ported (Windows) |
 | 9 | settings | `settings/` | `ppo-settings` | doing |
 | 10 | accounts | `accounts/` | `ppo-accounts` | doing |
-| 11 | game_assets | `game_assets/` | `ppo-game-assets` | todo (after 2) |
+| 11 | game_assets | `game_assets/` | `ppo-game-assets` | doing |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | doing |
 | 13 | spectate | `spectate/` | `ppo-spectate` | doing |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
