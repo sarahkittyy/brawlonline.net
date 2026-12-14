@@ -95,10 +95,13 @@ pub fn number_to_string(n: f64) -> String {
         return if n > 0.0 { "Infinity".into() } else { "-Infinity".into() };
     }
     let sign = if n < 0.0 { "-" } else { "" };
-    // The shortest digits that read back as the same double, as JavaScript picks them: Rust's `{:e}`.
+    // The shortest digits that read back as the same double: Rust's `{:e}`, but for a tie.
     let exp_form = format!("{:e}", n.abs());
     let (mantissa, exponent) = exp_form.split_once('e').expect("an exponent");
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let mut digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    if let Some(lower) = tie_to_even(n.abs(), &digits, exponent) {
+        digits = lower;
+    }
     let k = digits.len() as i32;
     // The number is 0.d1d2..dk * 10^point.
     let point = exponent.parse::<i32>().expect("a number") + 1;
@@ -118,6 +121,35 @@ pub fn number_to_string(n: f64) -> String {
         }
     };
     format!("{sign}{body}")
+}
+
+/// Where a double lies exactly half way between two shortest candidates that both read back as it,
+/// V8 takes the one with an even last digit (bignum-dtoa.cc, "round to even") and Rust the higher:
+/// 188.787384033203125 is "188.78738403320312" in JavaScript and 188.78738403320313 in Rust. This
+/// answers the lower candidate's digits where JavaScript takes it. (Most such doubles were
+/// single-precision values, or have few bits.)
+fn tie_to_even(x: f64, digits: &str, exponent: &str) -> Option<String> {
+    let k = digits.len();
+    // Three digits more than Rust kept: a tie reads d1..dk-or-one-less, 5, 0, 0.
+    let more = format!("{:.*e}", k + 2, x);
+    let more: Vec<u8> = more.split_once('e')?.0.bytes().filter(|b| *b != b'.').collect();
+    if more.len() != k + 3 || more[k] != b'5' || more[k + 1] != b'0' || more[k + 2] != b'0' || more[..k] == *digits.as_bytes() {
+        return None;
+    }
+    let lower = &more[..k];
+    if (lower[k - 1] - b'0') % 2 != 0 {
+        return None;
+    }
+    // Exactly half way: the double's whole expansion ends with that 5 (it has at most 767 digits).
+    let exact = format!("{x:.800e}");
+    let exact = exact.split_once('e')?.0.as_bytes();
+    if exact[k + 2..].iter().any(|b| *b != b'0') {
+        return None;
+    }
+    // And the lower candidate is the same double (V8: both are inside the rounding interval).
+    let lower = std::str::from_utf8(lower).ok()?;
+    let reads_back = format!("{}.{}e{exponent}", &lower[..1], &lower[1..]).parse::<f64>() == Ok(x);
+    reads_back.then(|| lower.to_string())
 }
 
 /// `n.toFixed(digits)`: the exact value rounded to `digits` decimals, halves away from zero
@@ -363,5 +395,46 @@ mod tests {
         mine.sort_by(|a, b| compare(a, b));
         assert_eq!(mine, sorted);
         assert!(count > 2000, "{count} cases");
+    }
+
+    /// tests/golden/js_numbers.txt.gz, made by js_numbers.golden.ts: `String(n)` of 150,000 doubles
+    /// (any bits, decimals, single-precision values, halves, powers, subnormals, the edges of the
+    /// exponent notation) and 30,000 `toFixed`.
+    #[test]
+    fn golden_js_numbers() {
+        use std::io::Read;
+        let mut text = String::new();
+        flate2::read::GzDecoder::new(&include_bytes!("../tests/golden/js_numbers.txt.gz")[..]).read_to_string(&mut text).unwrap();
+        let mut lines = text.lines();
+        let heading: Vec<&str> = lines.next().unwrap().split(' ').collect();
+        assert_eq!(&heading[..2], ["#", "String"]);
+        let count: usize = heading[2].parse().unwrap();
+        assert!(count >= 150_000);
+        let mut sum = 0u64;
+        let mut wrong = Vec::new();
+        for _ in 0..count {
+            let line = lines.next().unwrap();
+            // The shortest text that reads back as the double is the double's text.
+            let n: f64 = line.parse().unwrap();
+            sum = sum.wrapping_add(n.to_bits());
+            let mine = number_to_string(n);
+            if mine != line {
+                wrong.push(format!("{line} is {mine}"));
+            }
+        }
+        assert_eq!(format!("{sum:016x}"), heading[3], "the doubles are the script's");
+        assert!(wrong.is_empty(), "{} of {count} differ: {:?}", wrong.len(), &wrong[..wrong.len().min(10)]);
+
+        let heading: Vec<&str> = lines.next().unwrap().split(' ').collect();
+        assert_eq!(&heading[..2], ["#", "toFixed"]);
+        let count: usize = heading[2].parse().unwrap();
+        assert!(count >= 30_000);
+        for _ in 0..count {
+            let line = lines.next().unwrap();
+            let parts: Vec<&str> = line.split(' ').collect();
+            let n: f64 = parts[0].parse().unwrap();
+            assert_eq!(to_fixed(n, parts[1].parse().unwrap()), parts[2], "{line}");
+        }
+        assert_eq!(lines.next(), None);
     }
 }

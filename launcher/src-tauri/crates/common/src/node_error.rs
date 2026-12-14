@@ -6,7 +6,10 @@
 //!
 //! [`code_of`] gives the code Node (libuv) gives for the same failure of the system: on Windows
 //! by libuv's table of Win32 errors (a file another program holds is EBUSY, "access denied" is
-//! EPERM), elsewhere the errno's own name.
+//! EPERM), elsewhere the errno's own name. [`code_of_call`] is the code of a failed fs call: libuv's
+//! fs.c decides some by the call, whatever the table says (a file listed as a folder is ENOTDIR,
+//! though Windows' error 267 is ENOENT in the table and for `rmdir`). The `NodeError::from_io*`
+//! constructors use it.
 
 use std::fmt;
 use std::io;
@@ -38,7 +41,12 @@ impl NodeError {
     /// The error Node throws when `syscall` on `path` failed with `err`:
     /// `ENOENT: no such file or directory, stat 'C:\x'`.
     pub fn from_io(err: &io::Error, syscall: &str, path: impl AsRef<Path>) -> Self {
-        let code = code_of(err);
+        let mut code = code_of_call(err, syscall);
+        // Windows refuses to open a folder for writing with "access denied"; libuv, which opens
+        // folders too, is told the name exists and says what it is.
+        if cfg!(windows) && syscall == "open" && err.raw_os_error() == Some(5) && path.as_ref().is_dir() {
+            code = "EISDIR";
+        }
         let path = path.as_ref().to_string_lossy().into_owned();
         Self {
             code: code.to_owned(),
@@ -51,7 +59,7 @@ impl NodeError {
 
     /// The same for a call with two paths: `EPERM: operation not permitted, rename 'a' -> 'b'`.
     pub fn from_io_dest(err: &io::Error, syscall: &str, path: impl AsRef<Path>, dest: impl AsRef<Path>) -> Self {
-        let code = code_of(err);
+        let code = code_of_call(err, syscall);
         let path = path.as_ref().to_string_lossy().into_owned();
         let dest = dest.as_ref().to_string_lossy().into_owned();
         Self {
@@ -63,9 +71,35 @@ impl NodeError {
         }
     }
 
+    /// The error of `fs.readFile(path)` whose file could not be opened. Node opens a folder
+    /// without complaint and fails to read it: `EISDIR: illegal operation on a directory, read`,
+    /// with no path. Anything else is `open`'s error.
+    pub fn from_io_read_file(err: &io::Error, path: impl AsRef<Path>) -> Self {
+        let is_dir = if cfg!(windows) {
+            err.raw_os_error() == Some(5) && path.as_ref().is_dir()
+        } else {
+            err.kind() == io::ErrorKind::IsADirectory
+        };
+        if is_dir {
+            return Self::is_a_directory("read");
+        }
+        Self::from_io(err, "open", path)
+    }
+
+    /// `EISDIR: illegal operation on a directory, read`: a call on an open file that is a folder.
+    pub fn is_a_directory(syscall: &str) -> Self {
+        Self {
+            code: "EISDIR".to_owned(),
+            message: format!("EISDIR: {}, {syscall}", description("EISDIR")),
+            syscall: Some(syscall.to_owned()),
+            path: None,
+            dest: None,
+        }
+    }
+
     /// The same for a call on an open file (no path): `EIO: i/o error, read`.
     pub fn from_io_call(err: &io::Error, syscall: &str) -> Self {
-        let code = code_of(err);
+        let code = code_of_call(err, syscall);
         Self {
             code: code.to_owned(),
             message: format!("{code}: {}, {syscall}", description(code)),
@@ -186,7 +220,28 @@ pub fn code_of(err: &io::Error) -> &'static str {
     }
 }
 
-/// libuv's `uv_translate_sys_error` (src/win/error.c): a Win32 or Winsock error as a code.
+/// The code Node gives a failed fs call: [`code_of`], but for what libuv's fs.c (src/win/fs.c)
+/// decides by the call itself. `syscall` is Node's name of the call ("scandir", "mkdir", ...).
+pub fn code_of_call(err: &io::Error, syscall: &str) -> &'static str {
+    if cfg!(windows) {
+        match (syscall, err.raw_os_error()) {
+            // fs__scandir, fs__opendir: what is listed is not a folder (ERROR_DIRECTORY).
+            ("scandir" | "opendir", Some(267)) => return "ENOTDIR",
+            // fs__mkdir: ERROR_INVALID_NAME and ERROR_DIRECTORY.
+            ("mkdir", Some(123 | 267)) => return "EINVAL",
+            // fs__readlink: ERROR_NOT_A_REPARSE_POINT.
+            ("readlink", Some(4390)) => return "EINVAL",
+            // fs__read, fs__write: ERROR_ACCESS_DENIED is taken as ERROR_INVALID_FLAGS (a handle
+            // that was not opened for it).
+            ("read" | "write", Some(5)) => return "EBADF",
+            _ => {}
+        }
+    }
+    code_of(err)
+}
+
+/// libuv's `uv_translate_sys_error` (src/win/error.c of libuv 1.46, Node 20.19.1's): a Win32 or
+/// Winsock error as a code.
 #[cfg(windows)]
 pub fn code_of_os_error(raw: i32) -> &'static str {
     match raw {
@@ -214,7 +269,7 @@ pub fn code_of_os_error(raw: i32) -> &'static str {
         87 => "EINVAL",          // ERROR_INVALID_PARAMETER
         109 => "EOF",            // ERROR_BROKEN_PIPE
         110 => "EIO",            // ERROR_OPEN_FAILED
-        111 => "ENAMETOOLONG",   // ERROR_BUFFER_OVERFLOW
+        111 => "EFAULT",         // ERROR_BUFFER_OVERFLOW
         112 => "ENOSPC",         // ERROR_DISK_FULL
         121 => "ETIMEDOUT",      // ERROR_SEM_TIMEOUT
         122 => "EINVAL",         // ERROR_INSUFFICIENT_BUFFER
@@ -230,13 +285,13 @@ pub fn code_of_os_error(raw: i32) -> &'static str {
         208 => "E2BIG",          // ERROR_META_EXPANSION_TOO_LONG
         230 => "EPIPE",          // ERROR_BAD_PIPE
         231 => "EBUSY",          // ERROR_PIPE_BUSY
-        232 => "EAGAIN",         // ERROR_NO_DATA
+        232 => "EPIPE",          // ERROR_NO_DATA
         233 => "EPIPE",          // ERROR_PIPE_NOT_CONNECTED
         267 => "ENOENT",         // ERROR_DIRECTORY
         277 => "ENOSPC",         // ERROR_EA_TABLE_FULL
         740 => "EACCES",         // ERROR_ELEVATION_REQUIRED
         995 => "ECANCELED",      // ERROR_OPERATION_ABORTED
-        998 => "EFAULT",         // ERROR_NOACCESS
+        998 => "EACCES",         // ERROR_NOACCESS
         1004 => "EBADF",         // ERROR_INVALID_FLAGS
         1100 => "ENOSPC",        // ERROR_END_OF_MEDIA
         1101 => "EIO",           // ERROR_FILEMARK_DETECTED
@@ -396,6 +451,159 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(ppo_ipc::IpcError::from(NodeError::plain("x")).js_string(), "Error: x");
         assert_eq!(NodeError::with_code("EIO", "EIO: i/o error, read").to_string(), "EIO: i/o error, read");
+    }
+
+    /// libuv 1.46's `uv_translate_sys_error` (src/win/error.c of Node 20.19.1), every line of it.
+    #[cfg(windows)]
+    #[test]
+    fn the_table_is_libuvs() {
+        let libuv: [(&str, &[i32]); 42] = [
+            ("EACCES", &[998, 10013, 740, 1920]),
+            ("EADDRINUSE", &[1227, 10048]),
+            ("EADDRNOTAVAIL", &[10049]),
+            ("EAFNOSUPPORT", &[10047]),
+            ("EAGAIN", &[10035]),
+            ("EALREADY", &[10037]),
+            ("EBADF", &[1004, 6]),
+            ("EBUSY", &[33, 231, 32]),
+            ("ECANCELED", &[995, 10004]),
+            ("ECHARSET", &[1113]),
+            ("ECONNABORTED", &[1236, 10053]),
+            ("ECONNREFUSED", &[1225, 10061]),
+            ("ECONNRESET", &[64, 10054]),
+            ("EEXIST", &[183, 80]),
+            ("EFAULT", &[111, 10014]),
+            ("EHOSTUNREACH", &[1232, 10065]),
+            ("EINVAL", &[122, 13, 87, 1464, 10022, 10046]),
+            ("EIO", &[1102, 1111, 23, 1166, 1165, 1393, 1129, 1101, 31, 1106, 1117, 1104, 205, 110, 1103, 156]),
+            ("EISCONN", &[10056]),
+            ("ELOOP", &[1921]),
+            ("EMFILE", &[4, 10024]),
+            ("EMSGSIZE", &[10040]),
+            ("ENAMETOOLONG", &[206]),
+            ("ENETUNREACH", &[1231, 10051]),
+            ("ENOBUFS", &[10055]),
+            ("ENOENT", &[161, 267, 203, 2, 123, 15, 4392, 126, 3, 11001, 11004]),
+            ("ENOMEM", &[8, 14]),
+            ("ENOSPC", &[82, 112, 277, 1100, 39]),
+            ("ENOTCONN", &[2250, 10057]),
+            ("ENOTEMPTY", &[145]),
+            ("ENOTSOCK", &[10038]),
+            ("ENOTSUP", &[50]),
+            ("EOF", &[109]),
+            ("EPERM", &[5, 1314]),
+            ("EPIPE", &[230, 232, 233, 10058]),
+            ("EPROTONOSUPPORT", &[10043]),
+            ("EROFS", &[19]),
+            ("ETIMEDOUT", &[121, 10060]),
+            ("EXDEV", &[17]),
+            ("EISDIR", &[1]),
+            ("E2BIG", &[208]),
+            ("ESOCKTNOSUPPORT", &[10044]),
+        ];
+        let mut known = std::collections::HashSet::new();
+        for (code, errors) in libuv {
+            for raw in errors {
+                assert_eq!(code_of_os_error(*raw), code, "{raw}");
+                assert!(known.insert(*raw), "{raw} twice");
+            }
+        }
+        assert_eq!(known.len(), 99);
+        // Everything else is UNKNOWN (a share that does not exist: 53 and 67; 535; 1005; 1127).
+        for raw in 1..20_000 {
+            if !known.contains(&raw) {
+                assert_eq!(code_of_os_error(raw), "UNKNOWN", "{raw}");
+            }
+        }
+    }
+
+    /// tests/golden/node_error.json, made by node_error.golden.ts: the launcher's Node failing the
+    /// same calls on the same files. The code is libuv's table and what its fs.c decides by the call
+    /// (a file listed as a folder is ENOTDIR though the table has ENOENT for Windows' error 267).
+    #[cfg(windows)]
+    #[test]
+    fn golden_node_error() {
+        use std::fs::{self, File, OpenOptions};
+        use std::io::{Read, Write};
+
+        let golden: serde_json::Value = serde_json::from_str(include_str!("../tests/golden/node_error.json")).unwrap();
+        let root = crate::test_support::temp_dir("node-error-golden");
+        let file = root.join("file.txt");
+        fs::write(&file, "x").unwrap();
+        let dir = root.join("dir");
+        fs::create_dir_all(dir.join("sub")).unwrap();
+        fs::write(dir.join("sub").join("f"), "x").unwrap();
+        let read_only = root.join("ro.txt");
+        fs::write(&read_only, "x").unwrap();
+        let mut permissions = fs::metadata(&read_only).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&read_only, permissions.clone()).unwrap();
+        let missing = root.join("nope");
+
+        let path_error = |result: io::Result<()>, syscall: &str, path: &Path| NodeError::from_io(&result.unwrap_err(), syscall, path);
+        let open_w = |path: &Path| OpenOptions::new().write(true).create(true).truncate(true).open(path).map(|_| ());
+        let mut count = 0;
+        for case in golden["cases"].as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let mine = match name {
+                "readdir_file" => path_error(fs::read_dir(&file).map(|_| ()), "scandir", &file),
+                "readdir_missing" => path_error(fs::read_dir(&missing).map(|_| ()), "scandir", &missing),
+                "readdir_bad_name" => path_error(fs::read_dir(root.join("a?b")).map(|_| ()), "scandir", &root.join("a?b")),
+                "rmdir_file" => path_error(fs::remove_dir(&file), "rmdir", &file),
+                "rmdir_not_empty" => path_error(fs::remove_dir(&dir), "rmdir", &dir),
+                "rmdir_missing" => path_error(fs::remove_dir(&missing), "rmdir", &missing),
+                "mkdir_under_file" => path_error(fs::create_dir(file.join("sub")), "mkdir", &file.join("sub")),
+                "mkdir_bad_name" => path_error(fs::create_dir(root.join("a<b")), "mkdir", &root.join("a<b")),
+                "mkdir_existing" => path_error(fs::create_dir(&dir), "mkdir", &dir),
+                "mkdir_onto_file" => path_error(fs::create_dir(&file), "mkdir", &file),
+                "mkdir_missing_parent" => path_error(fs::create_dir(root.join("no").join("sub")), "mkdir", &root.join("no").join("sub")),
+                "stat_under_file" => path_error(fs::metadata(file.join("child")).map(|_| ()), "stat", &file.join("child")),
+                "stat_missing" => path_error(fs::metadata(&missing).map(|_| ()), "stat", &missing),
+                "stat_missing_parent" => path_error(fs::metadata(missing.join("x")).map(|_| ()), "stat", &missing.join("x")),
+                "stat_bad_name" => path_error(fs::metadata(root.join("a?b")).map(|_| ()), "stat", &root.join("a?b")),
+                "stat_long_name" => {
+                    let long = root.join("n".repeat(300));
+                    path_error(fs::metadata(&long).map(|_| ()), "stat", &long)
+                }
+                "open_missing" => path_error(File::open(&missing).map(|_| ()), "open", &missing),
+                "open_under_file" => path_error(File::open(file.join("child")).map(|_| ()), "open", &file.join("child")),
+                "open_bad_name" => path_error(File::open(root.join("a?b")).map(|_| ()), "open", &root.join("a?b")),
+                "open_bad_name_w" => path_error(open_w(&root.join("a?b")), "open", &root.join("a?b")),
+                "open_missing_parent_w" => path_error(open_w(&missing.join("x")), "open", &missing.join("x")),
+                "open_dir_w" | "write_file_dir" => path_error(open_w(&dir), "open", &dir),
+                "open_wx_existing" => {
+                    path_error(OpenOptions::new().write(true).create_new(true).open(&file).map(|_| ()), "open", &file)
+                }
+                "open_read_only_w" => path_error(open_w(&read_only), "open", &read_only),
+                "open_read_only_rplus" => {
+                    path_error(OpenOptions::new().read(true).write(true).open(&read_only).map(|_| ()), "open", &read_only)
+                }
+                "read_file_dir" => NodeError::from_io_read_file(&fs::read(&dir).unwrap_err(), &dir),
+                "unlink_dir" => path_error(fs::remove_file(&dir), "unlink", &dir),
+                "unlink_missing" => path_error(fs::remove_file(&missing), "unlink", &missing),
+                "readlink_file" => path_error(fs::read_link(&file).map(|_| ()), "readlink", &file),
+                "readlink_missing" => path_error(fs::read_link(&missing).map(|_| ()), "readlink", &missing),
+                "rename_missing" => {
+                    NodeError::from_io_dest(&fs::rename(&missing, root.join("x")).unwrap_err(), "rename", &missing, root.join("x"))
+                }
+                "rename_onto_dir" => NodeError::from_io_dest(&fs::rename(&file, &dir).unwrap_err(), "rename", &file, &dir),
+                "write_to_read_handle" => NodeError::from_io_call(&File::open(&file).unwrap().write(b"x").unwrap_err(), "write"),
+                "read_from_write_handle" => {
+                    let mut opened = File::create(root.join("w.txt")).unwrap();
+                    NodeError::from_io_call(&opened.read(&mut [0u8; 1]).unwrap_err(), "read")
+                }
+                other => panic!("a case the test does not know: {other}"),
+            };
+            let message = mine.message.replace(root.to_str().unwrap(), "<root>");
+            assert_eq!(mine.code, case["code"].as_str().unwrap(), "{name}: {message}");
+            assert_eq!(message, case["message"].as_str().unwrap(), "{name}");
+            assert_eq!(mine.syscall.as_deref(), case["syscall"].as_str(), "{name}");
+            count += 1;
+        }
+        assert_eq!(count, 35);
+        permissions.set_readonly(false);
+        fs::set_permissions(&read_only, permissions).unwrap();
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[cfg(windows)]
