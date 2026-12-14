@@ -14,9 +14,11 @@ mod fsx;
 pub mod paths;
 pub mod pplus_builds;
 pub mod pplus_card_update;
+pub mod pplus_release;
 pub mod remote_zip;
 pub mod sd_card;
 pub mod sd_card_in_place;
+pub mod stream_zip;
 
 pub use error::{ErrorKind, InstallError, InstallResult};
 

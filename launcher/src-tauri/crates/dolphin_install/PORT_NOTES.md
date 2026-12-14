@@ -25,12 +25,14 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `execute_command.ts` | `src/execute_command.rs` | no test file | none yet |
 | `fetch_latest_version.ts` | `src/fetch_latest_version.rs` | no test file | none |
 | `brawl_save.ts` | `src/brawl_save.rs` | 16 / 16 | none yet |
-| `pplus_builds.ts` (+ `pplus_build_fingerprints.json`, read from `src/`) | `src/pplus_builds.rs` | 10 / 13 (the 3 of `setAsideProjectPlusCard` wait for `pplus_release`) | none yet |
+| `pplus_builds.ts` (+ `pplus_build_fingerprints.json`, read from `src/`) | `src/pplus_builds.rs` | 13 / 13 (the 3 of `setAsideProjectPlusCard` are in `tests/ported/pplus_release.rs`, with the file the functions are in) | none yet |
 | `pplus_card_update.ts` (+ `pplus_card_updates.json`, read from `src/`) | `src/pplus_card_update.rs` | 6 / 6 | none yet |
 | `sd_card.ts` | `src/sd_card.rs` | 26 / 26 | none yet |
 | `sd_card_in_place.ts` | `src/sd_card_in_place.rs` | 9 / 9 | none yet |
 | `brawlback/remote_zip.ts` | `src/remote_zip.rs` | 7 / 7 | `remote_zip.json.gz`: 26 steps (see below) |
 | (the `fetch` the files are given; `brawlback/local_fetch.ts`) | `src/fetch.rs` | with remote_zip's | with remote_zip's |
+| `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server on 127.0.0.1, `tests/ported/http.rs`) | none yet |
+| (node-stream-zip, as `pplus_release.ts` uses it) | `src/stream_zip.rs` | with pplus_release's | none yet |
 
 `remote_zip.json.gz` (from `tests/golden/remote_zip.golden.ts`, which reads archives through
 `brawlback/local_fetch.ts`, no network): one archive of 7 entries (deflate, stored, empty, Deflate64,
@@ -42,11 +44,8 @@ progress call's numbers, the files left with their SHA-256, and the error's clas
 
 ## What is left
 
-`pplus_release`, `pplus_boot_files`, `pplus_versions` (step 4), steps 5 and 6, and golden files
-for steps 1 to 3.
-
-Two ported tests name `PPLUS_RELEASE.version` through a constant in `tests/ported/main.rs`
-(`PPLUS_RELEASE_VERSION`): it becomes `pplus_release::PPLUS_RELEASE` with that file.
+`pplus_boot_files`, `pplus_versions` (step 4), steps 5 and 6, and golden files for everything but
+`remote_zip`.
 
 ## How other crates use this
 
@@ -94,6 +93,20 @@ Two ported tests name `PPLUS_RELEASE.version` through a constant in `tests/porte
   uses it. `pplus_card_update`: `pplus_card_updates()` is `PPLUS_CARD_UPDATES`; `card_release` and
   `update_project_plus_card` answer with enums (`as_str()`).
 
+- `pplus_release`: `pplus_release()` is `PPLUS_RELEASE`; a `release = PPLUS_RELEASE` parameter is
+  `Option<&PPlusRelease>` (`None`: the pinned one). `install_project_plus_files(InstallProjectPlusFiles
+  { release, on_progress, log, download_file, download_options, free_bytes, ..InstallProjectPlusFiles::new(&target) })`
+  answers `PPlusInstallResult::{Present, Installed}` (`as_str()`). `PPlusTarget::new(user_folder,
+  store_dir, download_dir)`; its `before_card_update` is an `Arc` of the closure. `on_progress` is
+  `&mut dyn FnMut(PPlusProgress)`; `PPlusProgress` serialises as the original's object. The test
+  hook `downloadFile` is a `&Downloader` (a closure given a `DownloadRequest { url,
+  destination_file, resume, on_progress }`); `http_download` is the real one. `read_marker` gives
+  the typed `PPlusMarker`. `not_project_plus_card` answers `Option<NotProjectPlus>` (`as_str()`:
+  "blank", "other"). `sha256_file` and `verify_release_zip` take the progress as
+  `Option<Box<ByteProgress>>`.
+- `stream_zip`: the local zip reader `pplus_release` reads the downloaded release with
+  (node-stream-zip's `entries()`, `entry(name)` and `stream(name)`), public for the installers.
+
 ## Needs from others
 
 - `ppo-common`, `download::FetchResponse`: the address the answer came from (`response.url` in
@@ -138,6 +151,14 @@ Two ported tests name `PPLUS_RELEASE.version` through a constant in `tests/porte
   has the original's text. The unpacked pieces handed on (the `unpack` progress calls of
   `extract_large_entry`) are one per piece read, as the original's; they were compared for stored
   blocks only (the golden file's Deflate64 entry).
+- `pplus_release`: `read_marker` gives a marker's `version`, `sha256` and `installedAt` as texts,
+  "" for one the file lacks or has as something else (the original hands out the parsed JSON as it
+  is). A `pplus.json` that is JSON but no object (a number, a text) counts as a marker without a
+  version, as in the original, where `marker.version` of it is undefined.
+- `stream_zip` stands in for node-stream-zip (written from its source, for the calls
+  `pplus_release.ts` makes of it): the same entries, checks and error texts for the archives of the
+  ported tests; it was not yet run beside node-stream-zip on odd archives (zip64, comments,
+  encrypted or damaged entries).
 - A cancelled request or download ends with `InstallError` of kind `Abort` and the text "This
   operation was aborted" (the DOMException's name and number are not carried).
 - The FAT work of a card (the writer and the reader are synchronous in `ppo-brawl-assets`) runs on
