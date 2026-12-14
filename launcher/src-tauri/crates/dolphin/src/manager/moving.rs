@@ -202,6 +202,7 @@ impl DolphinManager {
             title: None,
             message: format!("{folder} already has game files."),
             detail: format!("Use them? The game files in {current} are deleted."),
+            on_window: true,
         };
         self.0.host.show_message_box(options).await == 0
     }

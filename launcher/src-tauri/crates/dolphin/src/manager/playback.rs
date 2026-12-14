@@ -568,6 +568,7 @@ impl DolphinManager {
                     title: Some("Replay".to_owned()),
                     message: "This replay may not play as it was played.".to_owned(),
                     detail: format!("{}\n\nPlay it anyway?", status.error.clone().unwrap_or_else(|| "It was recorded with another version.".to_owned())),
+                    on_window: false,
                 });
                 let asked = asked.clone();
                 tokio::spawn(async move {

@@ -156,6 +156,11 @@ pub struct MessageBoxOptions {
     pub title: Option<String>,
     pub message: String,
     pub detail: String,
+    /// Whether manager.ts gives `dialog.showMessageBox` a launcher window as its parent: true for
+    /// `confirmAdoptGameFiles` (`showMessageBox(window, options)`, the focused window, else the first,
+    /// free-floating only when there is none), false for the replay's play-anyway question
+    /// (`showMessageBox(options)`, no window).
+    pub on_window: bool,
 }
 
 /// What the manager took from Electron and Node besides `app`'s values ([`AppInfo`]): the app

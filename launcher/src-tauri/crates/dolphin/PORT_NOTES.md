@@ -254,7 +254,11 @@ step, exactly:
 
 - **The app (`DolphinHost`)**: `show_message_box(MessageBoxOptions) -> u32` as
   `dialog.showMessageBox` on the focused launcher window, else the first, else none
-  (`confirmAdoptGameFiles`, the replay's play-anyway question with its `title`), and `env(name)`
+  (`confirmAdoptGameFiles`, the replay's play-anyway question with its `title`); its
+  `on_window` says whether manager.ts passes a window as the box's parent (`confirmAdoptGameFiles`:
+  true, the focused launcher window else the first, free-floating only when there is none; the
+  play-anyway question: false, `showMessageBox(options)` with no window): the app parents the box
+  by this field, not by whether it has a title; and `env(name)`
   (`process.env`; the default reads the process's). Also `search_game_art_host()`: Electron's
   `net.fetch` and `nativeImage` for a search game's picture (dolphin_base `SearchGameArtHost`); the
   default answers None, and then no picture is kept.
