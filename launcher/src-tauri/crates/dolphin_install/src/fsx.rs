@@ -140,7 +140,7 @@ pub(crate) async fn write_file_synced(file: &str, data: &[u8]) -> InstallResult<
 
 /// `JSON.parse(await fs.promises.readFile(file, "utf8"))`, `None` when either throws.
 pub(crate) async fn read_json(file: &str) -> Option<serde_json::Value> {
-    serde_json::from_str(&read_text(file).await.ok()?).ok()
+    ppo_settings::js_json::parse(&read_text(file).await.ok()?).ok().map(|v| v.to_plain())
 }
 
 /// `JSON.stringify(value, null, 2)`.

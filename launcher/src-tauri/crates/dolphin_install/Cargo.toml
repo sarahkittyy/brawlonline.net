@@ -13,6 +13,8 @@ ppo-ipc.workspace = true
 ppo-common = { path = "../common" }
 # types.ts, config/ (Dolphin.ini), app_image_env, brawl_online_build, Node's path.
 ppo-dolphin-base = { path = "../dolphin_base" }
+# @settings/types (main_folder); js_json: JSON.parse as V8 parses, with its SyntaxError texts.
+ppo-settings = { path = "../settings" }
 # fat32 and fat32_writer: SD card images read and written.
 ppo-brawl-assets = { path = "../brawl_assets" }
 futures.workspace = true

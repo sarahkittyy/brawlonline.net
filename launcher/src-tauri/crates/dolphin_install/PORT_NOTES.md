@@ -33,6 +33,8 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | (the `fetch` the files are given; `brawlback/local_fetch.ts`) | `src/fetch.rs` | with remote_zip's | with remote_zip's |
 | `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server on 127.0.0.1, `tests/ported/http.rs`) | none yet |
 | (node-stream-zip, as `pplus_release.ts` uses it) | `src/stream_zip.rs` | with pplus_release's | none yet |
+| `pplus_boot_files.ts` | `src/pplus_boot_files.rs` | 4 / 4 (local server, as pplus_release's) | none yet |
+| `pplus_versions.ts` | `src/pplus_versions.rs` | 9 / 9 (with `replayPPlusRelease` of `common/pplus_releases.ts`, tested here as in the original) | none yet |
 
 `remote_zip.json.gz` (from `tests/golden/remote_zip.golden.ts`, which reads archives through
 `brawlback/local_fetch.ts`, no network): one archive of 7 entries (deflate, stored, empty, Deflate64,
@@ -44,8 +46,7 @@ progress call's numbers, the files left with their SHA-256, and the error's clas
 
 ## What is left
 
-`pplus_boot_files`, `pplus_versions` (step 4), steps 5 and 6, and golden files for everything but
-`remote_zip`.
+Steps 5 and 6, and golden files for everything but `remote_zip`.
 
 ## How other crates use this
 
@@ -107,6 +108,19 @@ progress call's numbers, the files left with their SHA-256, and the error's clas
 - `stream_zip`: the local zip reader `pplus_release` reads the downloaded release with
   (node-stream-zip's `entries()`, `entry(name)` and `stream(name)`), public for the installers.
 
+- `pplus_boot_files`: `PPLUS_BOOT_FILES` is `pplus_boot_files()` (a map by release);
+  `install_project_plus_boot_files(InstallProjectPlusBootFiles { pinned, on_progress, log, fetch,
+  signal, ..InstallProjectPlusBootFiles::new(&target) })` answers `PPlusInstallResult`.
+- `pplus_versions`: `PPlusVersions::new(PPlusVersionsOptions { base_url, fetch, log, ..PPlusVersionsOptions::new(root, current_release) })`,
+  a clone is the same object (its lock and index cache are shared). `index(refresh)`; `card(release,
+  source, &plugin, CardOptions { .. })`; `download(release, on_progress, signal)` with
+  `on_progress: Option<Arc<dyn Fn(f64, f64)>>` (the four workers call it); `keep_replaced_files(card,
+  &paths, Some((from, to)))`; `PPlusVersionError` is `InstallError` of kind
+  `PPlusVersion(code)` (`pplus_version_error(code, message)`); `PPlusVersionState.kept` is the note
+  as `kept.json` has it (a `serde_json::Value`).
+- JSON files the original reads with `JSON.parse` are read with `ppo_settings::js_json` (V8's
+  parse and its SyntaxError texts, which reach log lines).
+
 ## Needs from others
 
 - `ppo-common`, `download::FetchResponse`: the address the answer came from (`response.url` in
@@ -163,6 +177,12 @@ progress call's numbers, the files left with their SHA-256, and the error's clas
   operation was aborted" (the DOMException's name and number are not carried).
 - The FAT work of a card (the writer and the reader are synchronous in `ppo-brawl-assets`) runs on
   a blocking thread per step; nothing an outsider sees depends on it.
+
+- `pplus_versions`: a manifest's `size` that is an array or an object counts as NaN (the
+  original's `Math.max` turns `[]` into 0 and `["5"]` into 5); `null`, booleans and texts are
+  turned into numbers as JavaScript does. A `kept.json` whose keys look like array indexes keeps
+  them in the file's order when it is written again (V8 puts such keys first); releases never are.
+  A manifest `size` of `1e999` is NaN here, Infinity in the original.
 
 ## Never run
 
