@@ -6344,8 +6344,8 @@
  ],
  "playKeys": [
   {
-   "key": "{\"uid\":\"abc\",\"playKey\":\"secret\",\"connectCode\":\"SARA#1\",\"displayName\":\"Sarah\"}",
-   "text": "{\n  \"uid\": \"abc\",\n  \"playKey\": \"secret\",\n  \"connectCode\": \"SARA#1\",\n  \"displayName\": \"Sarah\"\n}"
+   "key": "{\"uid\":\"abc\",\"playKey\":\"secret\",\"connectCode\":\"PLAY#1\",\"displayName\":\"Player\"}",
+   "text": "{\n  \"uid\": \"abc\",\n  \"playKey\": \"secret\",\n  \"connectCode\": \"PLAY#1\",\n  \"displayName\": \"Player\"\n}"
   },
   {
    "key": "{\"uid\":\"abc\",\"playKey\":\"secret\",\"connectCode\":\"SARA#1\",\"displayName\":\"José \\\"J\\\" \\\\ プレイヤー 😀\\n\\t\\u0001 \",\"latestVersion\":\"0.2.46\"}",

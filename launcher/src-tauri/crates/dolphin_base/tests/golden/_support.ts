@@ -5,7 +5,8 @@
 // run under Electron as Node, where there is none) and keeps electron-log off stdout.
 const Module = require("module");
 
-const electronStub = {
+// (Exported: a script whose subject asks more of Electron adds it here, before it calls the subject.)
+export const electronStub: Record<string, unknown> = {
   app: {
     getPath: (name: string) => `C:\\golden\\${name}`,
     getName: () => "Brawl Online-golden",

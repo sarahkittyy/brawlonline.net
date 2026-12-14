@@ -1,20 +1,25 @@
 # ppo-dolphin-base: port notes
 
-The port of `launcher/src/dolphin/types.ts`, `dolphin/config/` and the leaf
-files directly in `launcher/src/dolphin/` (the ones that stand on `common/`,
-`utils/`, Node built-ins and each other). The rest of `dolphin/` (`manager.ts`,
-`instance.ts`, `setup.ts`, `ipc.ts`, `api.ts`, `install/`, `mods/`, ...) is the
-dolphin core package's.
+The port of `launcher/src/dolphin/types.ts`, `dolphin/config/`,
+`dolphin/app_image_env/`, `dolphin/rosetta/` and the leaf files directly in
+`launcher/src/dolphin/` (the ones that stand on `common/`, `utils/`, Node
+built-ins and each other). The rest of `dolphin/` (`manager.ts`, `instance.ts`,
+`setup.ts`, `ipc.ts`, `api.ts`, `install/`, `mods/`, ...) is the dolphin core
+package's.
 
 This file is kept current with every commit of the crate.
 
 ## Ported
 
+Every candidate file of the package is ported; none is left for the core
+package. Some take what they need of another package as a parameter (see
+"Ported with a parameter").
+
 | TypeScript | Rust | Tests ported / total | Golden cases |
 | --- | --- | --- | --- |
 | `dolphin/config/ini_file.ts` | `src/config/ini_file.rs` | 13 / 13 (`ini_file.test.ts`; the LF and CRLF halves of one `it.each` are two tests) | `ini_file.json`: 152 INI texts, each loaded, saved, reloaded and put through 7 lists of edits; one file of bytes that are not UTF-8; 240 lines for `splitInterleavedLine` |
 | `dolphin/config/config.ts` | `src/config/config.rs` | 15 / 15 (`config.test.ts`) | `config.json`: 95 files, 2-5 writes each (`setOnlineSettings`, `addGamePath`, `setDefaultIso`, `setChatKey`), the file after each write, `getOnlineSettings` and `getChatKey` of the result |
-| `dolphin/types.ts` | `src/types.rs` | none in the original | not yet |
+| `dolphin/types.ts` | `src/types.rs` | none in the original | none of its own: its shapes are compared where the other files' golden cases write or read them (requests and statuses in `leaves.json`, `misc.json` and `render.json`, `GameData` and `MissingDll` in `tools.json`) |
 | `dolphin/hand_off_target.ts` | `src/hand_off_target.rs` | 2 / 2 | `leaves.json`: 111 codes |
 | `dolphin/room_handoff.ts` | `src/room_handoff.rs` | 17 / 17 | `leaves.json`: 1665 `writeRoomRequest` calls (file text or error), 21 status files |
 | `dolphin/input_delay_handoff.ts` | `src/input_delay_handoff.rs` | 5 / 5 | `leaves.json`: 196 requests (file text or error) |
@@ -37,24 +42,152 @@ This file is kept current with every commit of the crate.
 | `dolphin/rosetta/install_rosetta.ts` | `src/rosetta/install_rosetta.rs` | none in the original | none (it runs macOS's osascript) |
 | `dolphin/snapshot_makers.ts` | `src/snapshot_makers.rs` | 19 / 19 (and one of the record file's text) | `snapshot.json`: 54 settings files (the held settings, their stamp, or the TypeError), 6 save folders with file times (file, folder, save and target stamps), 8 file names, 40 orders |
 | `dolphin/mp4_concat.ts` | `src/mp4_concat.rs` | 3 / 3 | `mp4.json`: 87 files described; 203 joins (150 files by SHA-256, size and tracks; 53 errors with what was left of the output); 522 damaged files, each described and joined three ways (1566 joins: 921 files, 645 errors of 28 kinds) |
+| `dolphin/render_queue.ts` | `src/render_queue.rs` | 6 / 6 | `render.json`: 197 names made safe; 400 statuses' progress, by the bits of the number; 158 queues run against a scripted Dolphin (404 jobs: 271 done, 67 cancelled, 66 failed in 9 ways; jobs cancelled and added at every moment): the 3429 states the queue reports in their order, what `add` returns, the 465 requests to 412 Dolphins, the files left |
+| `dolphin/search_game_art.ts` | `src/search_game_art.rs` | none in the original | `art.json`: 90 folders with older pictures and near misses in them, 182 calls (95 pictures kept, 9 that are no picture, 78 failures): the file's name, the size asked for, the folder afterwards. The picture and the download are stand-ins on both sides |
 
-Helpers the port stands on, written here until `ppo-common` has them:
+Helpers the port stands on, written here (see "Needs from others"):
 
 | What | Rust | Golden cases |
 | --- | --- | --- |
 | Node's `path` (win32 and posix: join, normalize, resolve, dirname, basename, relative, isAbsolute) | `src/node_path.rs` | `node_path.json`: over 1500 calls per flavour |
-| JavaScript's `String(number)`, `Number(string)`, `trim`, `Math.round`, `Date.parse`, `toISOString`, `JSON.stringify` of numbers | `src/js.rs` | `js.json`: number and string cases |
+| JavaScript's `String(number)`, `Number(string)`, `trim`, `Math.round`, `Date.parse`, `toISOString`, `JSON.stringify` of numbers and of a parsed value, `toString(16)` | `src/js.rs` | `js.json`: number and string cases |
 | libuv's error codes (`err.code`) for a `std::io::Error` | `src/node_errors.rs` | 2 unit tests |
+| `os.tmpdir()`, `mkdtemp` | `src/node_fs.rs` | none |
+| An `AbortSignal` | `src/abort.rs` | none |
 
-## Not ported yet
+Golden files are made from `launcher/` with
+`node src-tauri/tools/golden/run.js src-tauri/crates/dolphin_base/tests/golden/<name>.golden.ts > src-tauri/crates/dolphin_base/tests/golden/<name>.json`,
+on Windows (paths in them are Windows'; the command line and spawn cases are
+only compared on the platform they were made on).
 
-`render_queue.ts`, `search_game_art.ts`.
+## Ported with a parameter
+
+- `last_online_delay.ts` imports `DolphinManager` and `SettingsManager`: here
+  the trait `LastOnlineDelayHost` (the two calls it makes of them).
+- `playback_textures.ts` imports `mods/mod_textures`
+  (`readHiresTexturesSetting`, `readCacheHiresTexturesSetting`): here the trait
+  `GfxTextureSettings`.
+- `search_game_art.ts` imports Electron's `nativeImage` and `net`: here the
+  traits `SearchGameArtHost` (`fetch`, `create_image`) and `ArtImage` (empty,
+  size, resize at "best", PNG bytes). The file's name holds a hash of the PNG's
+  bytes, so the same name as the Electron launcher's needs Chromium's decoder,
+  scaler and PNG writer behind these traits; another encoder gives another
+  name for the same picture (the game only needs the name to change when the
+  picture does).
+- `render_queue.ts`'s `RenderDolphin` (a TypeScript type there) is a trait.
+- `config.ts`'s `getOnlineSettings` takes the default replay folder
+  (`defaultRootSlpPath`, which asks Electron's `app`) as a parameter.
 
 ## Needs from others
 
-See `src/from_others.rs`: every item there is a private copy of a piece of
-another package, each marked `// TODO(port): use ...`.
+Private copies in `src/from_others.rs`, each marked `// TODO(port): use ...`:
+
+- `ppo-common`: `product::DOLPHIN_INI_SECTION`, `chat_key` (the default key
+  and a key press), `input_delay` (the constants, `inputDelayForGame`,
+  `normalizeInputDelay`), `input_display::InputDisplaySettings`,
+  `clip_resolution::ClipResolution`, `file_exists`, `remove_tree`, `move_tree`.
+- `ppo-replays`: `highlights/types`' `HighlightPlayItem`, `HighlightListView`.
+
+Helpers of this crate that belong in `ppo-common`: Node's `path`
+(`node_path.rs`), libuv's error codes (`node_errors.rs`), `os.tmpdir` and
+`mkdtemp` (`node_fs.rs`), JavaScript's number and date text (`js.rs`), an
+`AbortSignal` (`abort.rs`). `ppo-common` has modules for most of these now
+(`js`, `node_path`, `node_fs`, `node_error`, `move_tree`, `remove_tree`,
+`file_exists`, `input_delay`, ...); this crate still uses its own, which are
+the ones its golden files were compared with. Changing over is mechanical and
+was not done.
+
+Types this crate defines for want of their package: `types.rs`'s
+`NetplayTestMode` (`common/test_mode`'s `TestModeOptions`),
+`DolphinVersionResponse`, and `NetplayLaunchResult.emissaryFallback` as a JSON
+value (`emissary/`'s type).
+
+From the dolphin core package: the hosts of the traits above; the default
+replay folder for `get_online_settings`.
+
+## Where the port differs
+
+- An I/O failure's message is Rust's ("The system cannot find the file
+  specified. (os error 2)"), not Node's ("ENOENT: no such file or directory,
+  open '...'"); `DolphinError.code` has Node's code. This shows in log lines.
+- `Date.parse` reads ISO dates; the old spellings V8 also takes (`2026-1-1`)
+  are NaN.
+- `serde_json` refuses what `JSON.parse` takes in three cases: an escape of
+  half a surrogate pair, a number past a double's range (`1e999`), more than
+  128 levels of nesting.
+- `JsNumber` writes a few doubles (`0.000005`, `1e21`) through `serde_json`'s
+  raw values, which only `serde_json`'s own serializers understand; the crate
+  turns on its `raw_value` feature.
+- A rename over an open file may succeed on Windows where Node's fails.
+- `hand_off_target`: `queue_of` of a code that is no target is the unranked
+  queue (see "Looks wrong").
+- `missing_dlls`: `read_pe` returns the error the original throws.
+- `game_data`, `dolphin_tool`: the child's output is decoded whole (the
+  original decodes each chunk); a timeout kills the child at once (Node sends
+  SIGTERM).
+- `playkey`: `write_play_key_file` takes the page's JSON as it was sent.
+- `app_image_env`: the environment is a list of pairs of text (a variable
+  that is not Unicode is read with replacement characters).
+- `snapshot_makers`: a pass is a tokio task (the original runs `targets()`
+  inside `kick`, before it returns); dropping the makers stops the timer.
+- `repeat_play`, `room_handoff`: a shared start only goes on while one of its
+  callers waits for it.
+- `mp4_concat`:
+  - the pieces are read one after another (the original reads them at once:
+    of two bad pieces it reports the one that failed first, here the first);
+  - a list longer than 112,813,858 numbers is "Invalid array length", V8's
+    limit for a list of small whole numbers. V8's limit is 50,139,473 once the
+    same list has held another kind of number in an earlier call, which the
+    port does not follow;
+  - a `stsz` box with one size for all samples and a count past that limit is
+    the same error (the original lists them until the launcher is out of
+    memory);
+  - the samples' order is a merge sort by the original's comparison. When a
+    time is NaN (a piece whose movie timescale is 0 and whose edit list shows
+    nothing) that comparison is no order, and V8's result is its own sort's;
+  - a sample said to be 2 GiB or larger is read as far as the file goes (in
+    Node the length wraps to a negative number and the read is refused);
+  - a piece with more than about 125,000 samples in a track is joined (see
+    "Looks wrong").
+- `render_queue`:
+  - `cancel` is not `async`; `add` must be called in a tokio runtime (the
+    rendering is a task of it);
+  - a status is compared and logged as this crate's `ReplayPlaybackStatus`
+    writes it: a field of the status file the type does not have does not
+    count as progress, and the stall's log line has the type's key order;
+  - a name cut at 150 UTF-16 units inside a pair has U+FFFD where the
+    original's string has half the pair (the file's name is the same: Node
+    writes U+FFFD too).
+- `search_game_art`: a `file:` URL's path is the `url` crate's reading of it,
+  not Node's `fileURLToPath` (their errors' texts differ, and Node refuses an
+  encoded slash).
 
 ## Looks wrong in the original
 
-Nothing recorded yet.
+- `snapshot_makers.ts`, `snapshotSettings`: a setting in a section named like
+  a member of `Object.prototype` (`[constructor]`, `[toString]`,
+  `[__proto__]`) throws "(skipped ?? []).some is not a function", so
+  `settingsStamp` is "none" for that file. Ported as it is.
+- `snapshot_makers.ts`, `readRecord`: a record file holding a JSON array is
+  taken as the record; the entries set on it in a pass are not written.
+  Ported as it is.
+- `hand_off_target.ts`, `queueOf`: for a code that is no target it returns
+  the code as the queue (its type says a queue). The port returns the unranked
+  queue.
+- `game_data.ts`: the tool's output is decoded chunk by chunk, so a character
+  of several bytes split between two chunks becomes replacement characters.
+- `mp4_concat.ts`, `out.samples.push(...samples)`: a call's arguments are
+  limited by the stack. In the launcher's Electron 125,000 samples pass and
+  130,000 fail with "Maximum call stack size exceeded": a piece longer than
+  about 35 minutes of 60 fps video cannot be joined. The port joins it.
+- `mp4_concat.ts`, `topLevel`: one buffer is used for every box header, so a
+  header cut short by the file's end is read with the bytes of the header
+  before it. Ported as it is.
+- `mp4_concat.ts`: a damaged count in `stts`, `ctts` or `stsz` makes it list
+  up to billions of numbers before anything fails (seconds of work and
+  hundreds of megabytes; with `stsz`'s one size for all, until the process is
+  out of memory).
+- `render_queue.ts`: a job without clips ends as "Dolphin finished without
+  writing the video." after a file name was chosen for it.
+- `search_game_art.ts`, `keepSearchGameArt`: it does not make `dir`; the
+  write fails when the caller has not.

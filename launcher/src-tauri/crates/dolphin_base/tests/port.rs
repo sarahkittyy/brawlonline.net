@@ -52,3 +52,7 @@ mod room_watch_files;
 mod snapshot_makers;
 #[path = "port/mp4_concat.rs"]
 mod mp4_concat;
+#[path = "port/render_queue.rs"]
+mod render_queue;
+#[path = "port/search_game_art.rs"]
+mod search_game_art;

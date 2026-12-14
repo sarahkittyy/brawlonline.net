@@ -18,6 +18,8 @@ tokio.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 sha2 = "0.11"
 uuid = { version = "1", features = ["v4"] }
+# The path a file URL names (search_game_art.ts reads one with fileURLToPath).
+url = "2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

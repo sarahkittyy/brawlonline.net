@@ -203,7 +203,7 @@ async function main() {
   const installation = { findPlayKey: async () => keyPath } as any;
   const playKeys: unknown[] = [];
   for (const key of [
-    { uid: "abc", playKey: "secret", connectCode: "SARA#1", displayName: "Sarah" },
+    { uid: "abc", playKey: "secret", connectCode: "PLAY#1", displayName: "Player" },
     { uid: "abc", playKey: "secret", connectCode: "SARA#1", displayName: "José \"J\" \\ プレイヤー 😀\n\t\u0001\u007f ", latestVersion: "0.2.46" },
     { displayName: "order", connectCode: "AB#12", playKey: "k", uid: "u", extra: { nested: [1, 2.5, 1e21, -0, null, true], empty: {}, none: [] } },
     {},
