@@ -25,6 +25,17 @@ struct StartAnswers {
     public_user: Option<JoinHandle<Answer>>,
 }
 
+/// `tokio::spawn`, with the future run here up to its first wait first (as a JavaScript `async`
+/// function runs when it is called). The runtime then polls the task again with its own waker.
+fn spawn_started<T: Send + 'static>(future: impl Future<Output = T> + Send + 'static) -> JoinHandle<T> {
+    let mut future = Box::pin(future);
+    let waker = futures::task::noop_waker();
+    match future.as_mut().poll(&mut std::task::Context::from_waker(&waker)) {
+        std::task::Poll::Ready(value) => tokio::spawn(async move { value }),
+        std::task::Poll::Pending => tokio::spawn(future),
+    }
+}
+
 #[derive(Clone, Copy)]
 enum StartKind {
     Me,
@@ -60,13 +71,18 @@ impl AccountsManager {
     /// for it within START_ANSWER_MS, if the server gave it (after a network error the call asks
     /// again).
     ///
-    /// The two requests run as tasks of the tokio runtime this is called in.
+    /// The two requests run as tasks of the tokio runtime this is called in. `publicUser`'s
+    /// request is on its way first: in the original its `fetch` is called at once and `me`'s only
+    /// after the session's async read, and the server is reached in that order (40 runs of 40 with
+    /// the TypeScript against a TCP server on this PC: `publicUser`'s connection accepted first and
+    /// its request read first). So its task is run here up to its first wait (its connection asked
+    /// for) before `me`'s task is made.
     pub fn prefetch_at_start(&self, uid: &str) {
         let at = (self.0.now)();
         let (this, id) = (self.clone(), uid.to_owned());
-        let me = tokio::spawn(async move { this.fetch_me(&id).await });
+        let public_user = spawn_started(async move { this.fetch_public_user(&id).await });
         let (this, id) = (self.clone(), uid.to_owned());
-        let public_user = tokio::spawn(async move { this.fetch_public_user(&id).await });
+        let me = tokio::spawn(async move { this.fetch_me(&id).await });
         *self.0.start.lock().unwrap() = Some(StartAnswers { uid: uid.to_owned(), at, me: Some(me), public_user: Some(public_user) });
     }
 

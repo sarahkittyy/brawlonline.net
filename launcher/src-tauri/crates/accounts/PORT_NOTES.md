@@ -3,8 +3,8 @@
 Status: ported (Windows). macOS and Linux system code is written but has never been compiled or
 run (see [What is left](#what-is-left)).
 
-`cargo test -p ppo-accounts`: 42 tests pass (15 unit tests, 17 of accounts.test.ts, 6 wire, 1
-endpoints, 3 beside the real Electron).
+`cargo test -p ppo-accounts`: 43 tests pass (15 unit tests, 17 of accounts.test.ts, 6 wire, 1
+endpoints, 3 beside the real Electron, 1 prefetch order).
 
 ## What is ported
 
@@ -42,6 +42,11 @@ endpoints, 3 beside the real Electron).
 - `tests/electron_live.rs` with `tests/golden/safe_storage.probe.js`, run by the launcher's own
   Electron 34 (`node_modules/electron/dist/electron.exe`, `app.setPath("userData", <scratch>)`),
   Windows only; skipped with a line on stderr when that Electron is not installed.
+- `tests/prefetch_order.rs`: `prefetch_at_start` 20 times on a 4-thread runtime against a TCP
+  stand-in; the public user's request is accepted and read before `me`'s every time.
+  `tests/golden/prefetch_order.probe.ts` (not a golden: it prints a tally) runs the original the
+  same way: 40 runs of 40 in that order. With the two requests spawned as two plain tasks the
+  test failed (both orders seen).
 - Unit tests: os_crypt's arithmetic (Windows AES-GCM, the CBC forms, Chromium's two fixed Linux
   keys), DPAPI, Local State's JSON and base64 as Chromium writes and reads them, Linux's desktop
   detection (28 environments), keyring choice and v10/v11 values, the session file's key order,
@@ -158,6 +163,3 @@ Each is a bug of the port until fixed or decided.
   Electron stored (the player logs in again once).
 - A JavaScript `Error` in a log line is written `Error: <message>` without its stack (as
   `ppo-platform`'s log does for every crate).
-- `prefetch_at_start` starts its two requests as two tasks; the original starts `me` after an
-  async read of the session and `publicUser` at once: the two may reach the server in another
-  order (two connections either way).
