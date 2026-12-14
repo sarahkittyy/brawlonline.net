@@ -332,7 +332,7 @@ fn effects(calls: &Value) -> Value {
 }
 
 fn check(diffs: &mut Vec<String>, what: &str, ours: &Value, theirs: &Value) {
-    if ours != theirs {
+    if !ppo_common::testing::same_json(ours, theirs) {
         diffs.push(format!("{what}:\n  ours:   {ours}\n  theirs: {theirs}"));
     }
 }

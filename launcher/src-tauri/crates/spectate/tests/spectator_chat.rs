@@ -173,8 +173,8 @@ async fn writes_the_watch_streams_chat_for_the_playback_dolphin() {
     assert_eq!(f["you"], ME);
     assert_eq!(f["over"], false);
     assert_eq!(f["count"], 2);
-    assert_eq!(f["spectators"], json!([{ "uid": BOB, "name": "bob", "code": "BOB#1" }, { "uid": ME, "name": "me", "code": "ME#1" }]));
-    assert_eq!(
+    ppo_common::assert_json_eq!(f["spectators"], json!([{ "uid": BOB, "name": "bob", "code": "BOB#1" }, { "uid": ME, "name": "me", "code": "ME#1" }]));
+    ppo_common::assert_json_eq!(
         f["lines"],
         json!([
             { "id": 1, "uid": BOB, "name": "bob", "code": "BOB#1", "text": "hi all" },
@@ -184,7 +184,7 @@ async fn writes_the_watch_streams_chat_for_the_playback_dolphin() {
     // Who watches changes.
     t.chat.on_event(STREAM, &json!({ "type": "spectators", "count": 5, "names": [{ "uid": BOB, "displayName": "bob", "connectCode": "" }] }));
     let g = t.last().await.unwrap();
-    assert_eq!(g["spectators"], json!([{ "uid": BOB, "name": "bob", "code": "" }]));
+    ppo_common::assert_json_eq!(g["spectators"], json!([{ "uid": BOB, "name": "bob", "code": "" }]));
     assert_eq!(g["count"], 5);
 }
 
@@ -194,10 +194,10 @@ async fn sends_what_was_typed_and_says_it_took_it() {
     t.chat.start(ME, STREAM, json!(0));
     t.chat.on_event(STREAM, &welcome());
     t.chat.on_outbox(Some(&outbox("r1", json!([{ "seq": 1, "stream": STREAM, "send": "gg" }])))).await;
-    assert_eq!(t.posts(), vec![(format!("/v1/live/{STREAM}/chat"), json!({ "text": "gg" }))]);
+    ppo_common::assert_json_eq!(t.posts(), vec![(format!("/v1/live/{STREAM}/chat"), json!({ "text": "gg" }))]);
     let mut f = t.last().await.unwrap();
-    assert_eq!(f["done"], json!({ "run": "r1", "seq": 1 }));
-    assert_eq!(last_line(&f), json!({ "id": 2, "uid": ME, "name": "me", "code": "ME#1", "text": "gg" }));
+    ppo_common::assert_json_eq!(f["done"], json!({ "run": "r1", "seq": 1 }));
+    ppo_common::assert_json_eq!(last_line(&f), json!({ "id": 2, "uid": ME, "name": "me", "code": "ME#1", "text": "gg" }));
     // Its echo on the watch stream: already there.
     t.chat.on_event(STREAM, &json!({ "type": "chat", "line": line(100, ME, "me", "gg") }));
     f = t.last().await.unwrap();
@@ -208,7 +208,7 @@ async fn sends_what_was_typed_and_says_it_took_it() {
     // A new Dolphin (another run) counts from 1 again.
     t.chat.on_outbox(Some(&outbox("r2", json!([{ "seq": 1, "stream": STREAM, "send": "again" }])))).await;
     assert_eq!(t.posts().len(), 2);
-    assert_eq!(t.last().await.unwrap()["done"], json!({ "run": "r2", "seq": 1 }));
+    ppo_common::assert_json_eq!(t.last().await.unwrap()["done"], json!({ "run": "r2", "seq": 1 }));
 }
 
 #[tokio::test]
@@ -220,8 +220,8 @@ async fn a_refused_line_comes_back_as_the_servers_notice() {
     t.chat.start(ME, STREAM, json!(0));
     t.chat.on_outbox(Some(&outbox("r", json!([{ "seq": 1, "stream": STREAM, "send": "hello" }])))).await;
     let f = t.last().await.unwrap();
-    assert_eq!(f["lines"], json!([{ "id": 1, "notice": "Chat is busy. Try again in a moment." }]));
-    assert_eq!(f["done"], json!({ "run": "r", "seq": 1 }));
+    ppo_common::assert_json_eq!(f["lines"], json!([{ "id": 1, "notice": "Chat is busy. Try again in a moment." }]));
+    ppo_common::assert_json_eq!(f["done"], json!({ "run": "r", "seq": 1 }));
 }
 
 #[tokio::test]
@@ -230,7 +230,7 @@ async fn drops_what_was_typed_for_a_game_no_longer_watched() {
     t.chat.start(ME, OTHER, json!(0));
     t.chat.on_outbox(Some(&outbox("r", json!([{ "seq": 1, "stream": STREAM, "send": "late" }])))).await;
     assert_eq!(t.posts().len(), 0);
-    assert_eq!(t.last().await.unwrap()["done"], json!({ "run": "r", "seq": 1 }));
+    ppo_common::assert_json_eq!(t.last().await.unwrap()["done"], json!({ "run": "r", "seq": 1 }));
 }
 
 #[tokio::test]
@@ -240,15 +240,15 @@ async fn ignores_in_the_shared_list_and_reports_a_line_by_the_servers_id() {
     t.chat.on_event(STREAM, &welcome());
     t.chat.on_outbox(Some(&outbox("r", json!([{ "seq": 1, "stream": STREAM, "hide": BOB, "hidden": true }])))).await;
     assert_eq!(t.hidden(), vec![BOB.to_owned()]);
-    assert_eq!(t.last().await.unwrap()["hidden"], json!([BOB]));
+    ppo_common::assert_json_eq!(t.last().await.unwrap()["hidden"], json!([BOB]));
     t.chat
         .on_outbox(Some(&outbox(
             "r",
             json!([{ "seq": 1, "stream": STREAM, "hide": BOB, "hidden": true }, { "seq": 2, "stream": STREAM, "report": 1 }]),
         )))
         .await;
-    assert_eq!(t.posts(), vec![(format!("/v1/live/{STREAM}/report"), json!({ "line": 1, "reason": "" }))]);
-    assert_eq!(last_line(&t.last().await.unwrap()), json!({ "id": 2, "notice": "Reported bob." }));
+    ppo_common::assert_json_eq!(t.posts(), vec![(format!("/v1/live/{STREAM}/report"), json!({ "line": 1, "reason": "" }))]);
+    ppo_common::assert_json_eq!(last_line(&t.last().await.unwrap()), json!({ "id": 2, "notice": "Reported bob." }));
     t.chat.on_outbox(Some(&outbox("r", json!([{ "seq": 3, "stream": STREAM, "hide": BOB, "hidden": false }])))).await;
     assert_eq!(t.hidden(), Vec::<String>::new());
 }
@@ -275,7 +275,7 @@ async fn the_streams_end_stopping_disable_chat_and_a_dolphin_not_open_yet() {
     assert_eq!(t.last().await, None);
     // Another stream: its own chat.
     t.chat.start(ME, OTHER, json!(0));
-    assert_eq!(t.last().await.unwrap()["lines"], json!([]));
+    ppo_common::assert_json_eq!(t.last().await.unwrap()["lines"], json!([]));
 }
 
 #[tokio::test]
@@ -302,7 +302,7 @@ async fn loads_the_spectators_windows_list_a_page_at_a_time() {
     let mut list = t.last_list().unwrap();
     assert_eq!(list["more"], true);
     assert_eq!(list["names"].as_array().unwrap().len(), LIST_PAGE);
-    assert_eq!(list["names"][0], json!({ "uid": "u0", "name": "n0", "code": "C#0" }));
+    ppo_common::assert_json_eq!(list["names"][0], json!({ "uid": "u0", "name": "n0", "code": "C#0" }));
     assert_eq!(list["count"], 450);
     t.chat.on_outbox(Some(&outbox("r", json!([{ "seq": 3, "stream": STREAM, "list": "next" }])))).await;
     assert!(t.gets().last().unwrap().contains(&format!("&after={LIST_PAGE}")));
@@ -313,7 +313,7 @@ async fn loads_the_spectators_windows_list_a_page_at_a_time() {
     // No more pages: nothing asked.
     t.chat.on_outbox(Some(&outbox("r", json!([{ "seq": 5, "stream": STREAM, "list": "next" }])))).await;
     assert_eq!(t.gets().len(), 3);
-    assert_eq!(t.last().await.unwrap()["done"], json!({ "run": "r", "seq": 5 }));
+    ppo_common::assert_json_eq!(t.last().await.unwrap()["done"], json!({ "run": "r", "seq": 5 }));
     // Opened again: from the first page.
     t.chat.on_outbox(Some(&outbox("r", json!([{ "seq": 6, "stream": STREAM, "list": "first" }])))).await;
     assert_eq!(t.last_list().unwrap()["names"].as_array().unwrap().len(), LIST_PAGE);

@@ -169,6 +169,6 @@ fn picks_what_the_typescript_picks() {
     }
     assert!(errors > 50);
     for case in golden["liveGameOf"].as_array().unwrap() {
-        assert_eq!(live_game_of(&case["entry"]), case["game"]);
+        ppo_common::assert_json_eq!(live_game_of(&case["entry"]), case["game"]);
     }
 }

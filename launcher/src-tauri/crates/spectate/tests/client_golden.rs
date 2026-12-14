@@ -495,7 +495,7 @@ fn difference(got: &Value, want: &Value) -> Option<String> {
         .as_object()
         .unwrap()
         .iter()
-        .filter(|(key, want)| &&got[key.as_str()] != want)
+        .filter(|(key, want)| !ppo_common::testing::same_json(&got[key.as_str()], want))
         .map(|(key, want)| format!("{key}:\n  here:   {}\n  script: {}", short(&got[key.as_str()]), short(want)))
         .collect();
     (!differences.is_empty()).then(|| differences.join("\n"))
@@ -597,7 +597,7 @@ async fn scenario(sc: &Value, captured: Arc<ppo_core::log::Captured>) -> Result<
         // Until what the script saw is there, and then a moment more for what it did not see.
         let started = Instant::now();
         loop {
-            if run.snapshot(fired, &result) == want {
+            if ppo_common::testing::same_json(&run.snapshot(fired, &result), &want) {
                 break;
             }
             if started.elapsed() > Duration::from_secs(5) {

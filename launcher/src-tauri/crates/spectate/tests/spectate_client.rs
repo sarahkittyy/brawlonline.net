@@ -91,9 +91,9 @@ fn id_of(picked: Option<Value>) -> Option<String> {
 
 #[test]
 fn starts_at_the_game_being_played_or_at_the_next_one_between_games() {
-    assert_eq!(start_place(&entry(STREAM, "2026-10-14T01:00:00Z")).unwrap(), Some(json!(1)));
+    ppo_common::assert_json_eq!(start_place(&entry(STREAM, "2026-10-14T01:00:00Z")).unwrap(), Some(json!(1)));
     let between = with_game(entry(STREAM, "2026-10-14T01:00:00Z"), json!({ "place": 2, "state": "between" }));
-    assert_eq!(start_place(&between).unwrap(), Some(json!(3)));
+    ppo_common::assert_json_eq!(start_place(&between).unwrap(), Some(json!(3)));
     let old = with_game(entry(STREAM, "2026-10-14T01:00:00Z"), json!({ "place": null }));
     assert_eq!(start_place(&old).unwrap(), None);
     // An ended stream is watched from its first game.
