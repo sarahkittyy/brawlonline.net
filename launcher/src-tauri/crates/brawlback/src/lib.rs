@@ -6,6 +6,8 @@
 pub use ppo_brawlback_inflate64 as inflate64;
 
 pub mod ini_text;
+pub mod jsv;
+pub mod protocol;
 pub mod qt_geometry;
 pub mod text;
 pub mod transition_page;
