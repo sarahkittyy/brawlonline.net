@@ -12,6 +12,7 @@ use ppo_common::node_path::join;
 use ppo_core::AppInfo;
 use ppo_dolphin::manager::{DolphinHost, DolphinManager, MessageBoxOptions};
 use ppo_dolphin_base::render_queue::{RenderJob, RenderJobPiece};
+use ppo_emissary::emissary::{EmissaryOptions, EmissaryRecomp};
 use ppo_ipc::{Events, RecordedEvents};
 use ppo_settings::SettingsManager;
 use regex::Regex;
@@ -62,6 +63,7 @@ struct Run {
     events: Arc<Mutex<Vec<Value>>>,
     /// Every log line since the step began (the script's `logged`, for waits).
     lines: Vec<String>,
+    calls: Arc<Mutex<Vec<String>>>,
     steps: Vec<Value>,
 }
 
@@ -183,7 +185,7 @@ impl Run {
         step.insert("log".into(), self.told(&Value::Array(log)));
         let dialogs = Value::Array(std::mem::take(&mut *self.host.dialogs.lock().unwrap()));
         step.insert("dialogs".into(), self.told(&dialogs));
-        step.insert("calls".into(), json!([]));
+        step.insert("calls".into(), json!(std::mem::take(&mut *self.calls.lock().unwrap())));
         let value = self.settings.get_value();
         let settings: serde_json::Map<String, Value> =
             SETTING_KEYS.iter().map(|k| (k.to_string(), value["settings"].get(*k).cloned().unwrap_or(Value::Null))).collect();
@@ -207,8 +209,11 @@ impl Run {
         self.events.lock().unwrap().iter().filter(|e| e["type"] == t).cloned().collect()
     }
 
+    /// A CLOSED event came, and a playback Dolphin's comm files are gone (its own close handler deletes them after).
     fn closed(&self) -> bool {
-        !self.of_type("CLOSED").is_empty()
+        let left = std::fs::read_dir(self.at(&["userData", "temp"]))
+            .is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("playback-comms-")));
+        !self.of_type("CLOSED").is_empty() && !left
     }
 
     /// Whether the playback comm file (`userData/temp/playback-comms-*.json`) has all these texts.
@@ -442,12 +447,14 @@ async fn playback(r: &mut Run) {
     let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
     r.record("playback: it closes", o);
 
+    // (No stars from here: their write and play anyway's race for the comm file, in either order.)
+    m.set_replay_marks(None);
     r.stand_in(&["--play", &go, "--refuse", "Recorded on Project+ v3.0."]);
     r.host.answers.lock().unwrap().push_back(0);
     let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c3" })), None, None).await {
         Ok(()) => {
             r.ran().await;
-            r.until(|r| r.status_of("c3+anyway") && r.comm_has(&["\"c3+anyway\"", "\"marks\""])).await;
+            r.until(|r| r.status_of("c3+anyway") && r.comm_has(&["\"c3+anyway\""])).await;
             Ok(json!({ "open": m.is_playback_open("p1") }))
         }
         Err(e) => Err(e),
@@ -457,7 +464,7 @@ async fn playback(r: &mut Run) {
     let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c4" })), None, None).await {
         Ok(()) => {
             let host = r.host.clone();
-            r.until(move |r| !host.dialogs.lock().unwrap().is_empty() && r.status_of("c4") && r.comm_has(&["\"c4\"", "\"marks\""])).await;
+            r.until(move |r| !host.dialogs.lock().unwrap().is_empty() && r.status_of("c4")).await;
             Ok(json!({ "open": m.is_playback_open("p1") }))
         }
         Err(e) => Err(e),
@@ -502,6 +509,182 @@ async fn render(r: &mut Run) {
     r.record("render: a job that fails", o);
 }
 
+/// "Play Project+ with: EmissaryRecomp" when it can't play: Dolphin plays, and the answer or the log says why.
+async fn emissary_fallbacks(r: &mut Run) {
+    r.installed().await;
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    r.set("playProjectPlusWith", json!("emissary")).await;
+    let go = r.at(&["bin", "go-emissary"]);
+    r.stand_in(&["--linger", &go]);
+    let m = r.manager.clone();
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary: not set up, Dolphin plays", o);
+    close(r, "emissary: not set up, Dolphin closes", go.clone()).await;
+    let root = r.at(&["userData", "netplay", "emissary-recomp"]);
+    m.set_emissary(Arc::new(move || {
+        let mut options = EmissaryOptions::new(root.clone(), Arc::new(|| None), Arc::new(|| false), Arc::new(String::new));
+        options.platform = Some("aix".into());
+        EmissaryRecomp::new(options)
+    }));
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary: not made for this computer, Dolphin plays", o);
+    close(r, "emissary: not made for this computer, Dolphin closes", go.clone()).await;
+    r.stand_in(&["--play", &go]);
+    let o = match m.launch_playback_dolphin("p2", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "e1" })), None, None).await {
+        Ok(()) => {
+            let run = r.ran().await;
+            r.until(|r| !r.of_type("PLAYBACK_STATUS").is_empty()).await;
+            Ok(json!({ "run": run, "open": m.is_playback_open("p2") }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("emissary: a replay in Dolphin, not EmissaryRecomp", o);
+    close(r, "emissary: the replay's Dolphin closes", go.clone()).await;
+}
+
+/// A server for the test mode's Project+ release: each request is told in `calls` as `fetch <url>`, held until
+/// `go` is there, and answered 404 Not Found.
+fn hold_then_refuse(port: u16, url: String, go: String, calls: Arc<Mutex<Vec<String>>>) {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            use std::io::{Read, Write};
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            calls.lock().unwrap().push(format!("fetch {url}"));
+            let started = std::time::Instant::now();
+            while !Path::new(&go).exists() && started.elapsed() < Duration::from_secs(60) {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            return;
+        }
+    });
+}
+
+/// The moves refused while a render waits to start and while Project+'s files come down.
+async fn refusals(r: &mut Run) {
+    r.installed().await;
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    let gate = r.at(&["bin", "gate"]);
+    let (calls, g) = (r.calls.clone(), gate.clone());
+    r.manager.set_launch_gate(Arc::new(move || {
+        calls.lock().unwrap().push("gate".into());
+        let g = g.clone();
+        async move {
+            let started = std::time::Instant::now();
+            while !Path::new(&g).exists() && started.elapsed() < Duration::from_secs(60) {
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+            let _ = std::fs::remove_file(&g);
+            Err(ppo_dolphin_install::InstallError::new("The launcher must be updated first."))
+        }
+        .boxed()
+    }));
+    r.manager.renders().add(vec![RenderJob {
+        name: "waiting".into(),
+        music: true,
+        play_anyway: false,
+        resolution: 480,
+        pieces: vec![RenderJobPiece {
+            release: None,
+            items: vec![serde_json::from_value(json!({ "path": r.at(&["r.brep"]), "startFrame": 0, "endFrame": 60 })).unwrap()],
+        }],
+        whole_match: None,
+    }]);
+    let calls = r.calls.clone();
+    r.until(move |_| calls.lock().unwrap().iter().any(|c| c == "gate")).await;
+    let o = val(r.manager.move_main_folder(&r.at(&["Z"])).await);
+    r.record("main folder: refused while a render waits to start", o);
+    write(&gate, "x");
+    r.until(|r| {
+        let q = r.manager.renders();
+        q.jobs().iter().all(|j| json!(j.state) == "error") && !q.busy()
+    })
+    .await;
+    let o = Ok(json!({ "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
+    r.record("render: its start refused by the launch gate", o);
+
+    r.installed().await;
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    std::fs::remove_file(r.at(&["userData", "netplay", "User", "Wii", "sd.raw"])).unwrap();
+    let url = "http://127.0.0.1:20818/pplus.zip".to_owned();
+    let release = json!({ "version": "v3.2.1", "url": url, "size": 4, "sha256": "0".repeat(64) });
+    r.host.env.lock().unwrap().insert("PPO_PPLUS_RELEASE".into(), release.to_string());
+    let go = r.at(&["bin", "go-download"]);
+    hold_then_refuse(20818, url, go.clone(), r.calls.clone());
+    let m = r.manager.clone();
+    let playing = tokio::spawn(async move { m.launch_netplay_dolphin(Some(true)).await });
+    let calls = r.calls.clone();
+    r.until(move |_| calls.lock().unwrap().iter().any(|c| c.starts_with("fetch"))).await;
+    let o = val(r.manager.move_main_folder(&r.at(&["Z"])).await);
+    r.record("main folder: refused while Project+'s files come down", o);
+    let o = val(r.manager.move_game_files(Some(&r.at(&["Z"]))).await);
+    r.record("game files: refused while Project+'s files come down", o);
+    write(&go, "x");
+    let outcome = match playing.await.unwrap() {
+        Ok(result) => json!({ "result": result }),
+        Err(e) => json!({ "error": { "name": e.name(), "message": r.scrub(&e.message) } }),
+    };
+    std::fs::remove_file(&go).unwrap();
+    r.record("play: Project+'s download refused", Ok(outcome));
+    r.host.env.lock().unwrap().remove("PPO_PPLUS_RELEASE");
+}
+
+/// A packaged launcher's bundled Dolphin whose executable has gone: Play installs it again, then starts it.
+async fn repair(r: &mut Run) {
+    r.installed().await;
+    r.set("netplayDolphinPath", Value::Null).await;
+    r.set("playbackDolphinPath", Value::Null).await;
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    let stand_in = env!("CARGO_BIN_EXE_ppo-dolphin-stand-in");
+    let size = std::fs::metadata(stand_in).unwrap().len();
+    let manifest = json!({ "version": "0.1.0", "executable": "Dolphin.exe", "entries": ["Dolphin.exe"], "files": 1, "size": size });
+    write(&r.at(&["bin", "bundle", "dolphin.json"]), &manifest.to_string());
+    std::fs::copy(stand_in, r.at(&["bin", "bundle", "Dolphin.exe"])).unwrap();
+    r.host.env.lock().unwrap().insert("PPO_BUNDLED_DOLPHIN".into(), r.at(&["bin", "bundle"]));
+    // (A packaged launcher: a manager of its own on the same folders.)
+    let mut app = AppInfo::for_tests(&r.dir);
+    app.packaged = true;
+    r.manager = DolphinManager::new(r.settings.clone(), app, r.host.clone());
+    let events = r.events.clone();
+    std::mem::forget(r.manager.subscribe(move |e| events.lock().unwrap().push(serde_json::to_value(e).unwrap())));
+    let go = r.at(&["bin", "go-repair"]);
+    let out = r.at(&["bin", "run.json"]);
+    write(&r.at(&["userData", "netplay", "stand-in.args"]), &["--version", "0.1.0", "--out", &out, "--linger", &go].join("\n"));
+    r.manager.bundled_dolphin_ready().await;
+    r.record("bundled: installed at start", Ok(Value::Null));
+    std::fs::remove_file(r.at(&["userData", "netplay", "Dolphin.exe"])).unwrap();
+    let m = r.manager.clone();
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("play: the bundled Dolphin's executable gone, installed again", o);
+    close(r, "play: the repaired Dolphin closes", go).await;
+    r.host.env.lock().unwrap().remove("PPO_BUNDLED_DOLPHIN");
+}
+
+fn val<T: serde::Serialize>(r: Result<T, ppo_dolphin_install::InstallError>) -> Outcome {
+    r.map(|v| serde_json::to_value(v).unwrap())
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_launch_paths_do_what_the_typescript_did() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/launch.json")).unwrap()).unwrap();
@@ -518,6 +701,7 @@ async fn the_launch_paths_do_what_the_typescript_did() {
         settings,
         events: Arc::new(Mutex::new(Vec::new())),
         lines: Vec::new(),
+        calls: Arc::new(Mutex::new(Vec::new())),
         steps: Vec::new(),
     };
     std::fs::create_dir_all(run.at(&["bin"])).unwrap();
@@ -532,6 +716,9 @@ async fn the_launch_paths_do_what_the_typescript_did() {
     play(&mut run).await;
     playback(&mut run).await;
     render(&mut run).await;
+    emissary_fallbacks(&mut run).await;
+    refusals(&mut run).await;
+    repair(&mut run).await;
 
     let want = golden["steps"].as_array().unwrap();
     let mut wrong = Vec::new();

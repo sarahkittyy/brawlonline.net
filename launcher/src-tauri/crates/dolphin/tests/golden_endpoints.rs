@@ -293,18 +293,6 @@ async fn every_channel_answers_as_setup_ts_does() {
     assert_eq!(r.steps.len(), want.len());
     let mut wrong = Vec::new();
     for (got, want) in r.steps.iter().zip(want) {
-        // The one answer known to differ (PORT_NOTES, Deviations): dolphin_install's move makes the Brawl Online
-        // folder with create_dir_all, which names the folder it could not make, where Node's mkdir names the file in
-        // the way. Expected as the Rust text, so that the test says when dolphin_install makes it as Node does.
-        let mut want = want.clone();
-        if want["channel"] == "moveMainFolder" && want["payload"]["folder"] == "<tmp>\\a file" {
-            let text = serde_json::to_string(&want).unwrap().replace(
-                r"ENOTDIR: not a directory, mkdir '<tmp>\\a file'",
-                r"EEXIST: file already exists, mkdir '<tmp>\\a file\\Brawl Online\\Game Files'",
-            );
-            want = serde_json::from_str(&text).unwrap();
-        }
-        let want = &want;
         for key in ["payload", "result", "error", "events", "opened", "log", "tree"] {
             if got.get(key) != want.get(key) {
                 wrong.push(format!("step {}, {key}:\n  got  {:?}\n  want {:?}", want["channel"], got.get(key), want.get(key)));

@@ -120,6 +120,7 @@ globalThis.fetch = (async (url: unknown) => {
 }) as any;
 
 import { DolphinManager } from "@dolphin/manager";
+import { EmissaryRecomp } from "@dolphin/emissary/emissary";
 import { SettingsManager } from "@settings/settings_manager";
 import { FatImage } from "@brawl_assets/fat32";
 import { Fat32Volume } from "@brawl_assets/fat32_writer";
@@ -266,6 +267,13 @@ const commHas = (...texts: string[]) => {
     });
 };
 
+/** A CLOSED event came, and a playback Dolphin's comm files are gone (its own close handler deletes them after). */
+const closed = () => {
+  const temp = at("userData", "temp");
+  const left = fs.existsSync(temp) && fs.readdirSync(temp).some((name) => name.startsWith("playback-comms-"));
+  return ofType("CLOSED").length > 0 && !left;
+};
+
 const ofType = (type: string) => events.filter((e: any) => e.type === type);
 
 /** A FAT card with these files. */
@@ -325,7 +333,7 @@ async function play() {
   await step("play: again while it starts", () => manager.launchNetplayDolphin({ bootGame: true }));
   await step("play: it closes", async () => {
     write(go);
-    await until(() => ofType("CLOSED").length > 0);
+    await until(() => closed());
     fs.rmSync(go);
     return state();
   });
@@ -348,7 +356,7 @@ async function play() {
   });
   await step("play: it closes again", async () => {
     write(go);
-    await until(() => ofType("CLOSED").length > 0);
+    await until(() => closed());
     fs.rmSync(go);
     return state();
   });
@@ -362,7 +370,7 @@ async function play() {
   });
   await step("play: Dolphin without the game closes", async () => {
     write(go);
-    await until(() => ofType("CLOSED").length > 0);
+    await until(() => closed());
     fs.rmSync(go);
     return state();
   });
@@ -371,7 +379,7 @@ async function play() {
   standIn("--exit", "3221225477");
   await step("play: a crash with a Windows code past 2^31", async () => {
     const result = await manager.launchNetplayDolphin({ bootGame: true });
-    await until(() => ofType("CLOSED").length > 0);
+    await until(() => closed());
     await until(() => logged.some((l) => l.includes("Kept the crashed run's log")));
     return { result, run: await ran(), ...state() };
   });
@@ -402,28 +410,30 @@ async function playback() {
   });
   await step("playback: it closes", async () => {
     write(go);
-    await until(() => ofType("CLOSED").length > 0);
+    await until(() => closed());
     fs.rmSync(go);
     return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
   });
 
+  // (No stars from here: their write and play anyway's race for the comm file, in either order.)
+  manager.replayMarks = null;
   standIn("--play", go, "--refuse", "Recorded on Project+ v3.0.");
   answers.push(0);
   await step("playback: played anyway", async () => {
     await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep"), commandId: "c3" } as any, {});
     await ran();
-    await until(() => statusOf("c3+anyway") && commHas('"c3+anyway"', '"marks"'));
+    await until(() => statusOf("c3+anyway") && commHas('"c3+anyway"'));
     return { open: manager.isPlaybackOpen("p1") };
   });
   answers.push(1);
   await step("playback: not played anyway", async () => {
     await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep"), commandId: "c4" } as any, {});
-    await until(() => dialogs.length > 0 && statusOf("c4") && commHas('"c4"', '"marks"'));
+    await until(() => dialogs.length > 0 && statusOf("c4"));
     return { open: manager.isPlaybackOpen("p1") };
   });
   await step("playback: closed by the manager", async () => {
     manager.closePlaybackDolphin("p1");
-    await until(() => ofType("CLOSED").length > 0);
+    await until(() => closed());
     return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
   });
 }
@@ -444,16 +454,160 @@ async function render() {
   await step("render: a job to its end", async () => {
     const added = manager.renders.add([job("a clip")] as any);
     const run = await ran();
-    await until(() => finished() && !manager.renders.busy && ofType("CLOSED").length > 0);
+    await until(() => finished() && !manager.renders.busy && closed());
     return { added, run, jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };
   });
   standIn("--play", go, "--render", "error");
   await step("render: a job that fails", async () => {
     manager.renders.add([job("a failed clip")] as any);
     await ran();
-    await until(() => finished() && !manager.renders.busy && ofType("CLOSED").length > 0);
+    await until(() => finished() && !manager.renders.busy && closed());
     return { jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };
   });
+}
+
+/** "Play Project+ with: EmissaryRecomp" when it can't play: Dolphin plays, and the answer or the log says why. */
+async function emissaryFallbacks() {
+  await installed();
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  await settings.updateSetting("playProjectPlusWith", "emissary");
+  const go = at("bin", "go-emissary");
+  standIn("--linger", go);
+  const closes = async (name: string) =>
+    step(name, async () => {
+      write(go);
+      await until(() => closed());
+      fs.rmSync(go);
+      return state();
+    });
+  await step("emissary: not set up, Dolphin plays", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    return { result, run: await ran(), ...state() };
+  });
+  await closes("emissary: not set up, Dolphin closes");
+  manager.setEmissary(
+    () =>
+      new EmissaryRecomp({
+        root: at("userData", "netplay", "emissary-recomp"),
+        platform: "aix" as any,
+        isoPath: () => null,
+        isoValid: () => false,
+        dolphinTool: () => "",
+      }),
+  );
+  await step("emissary: not made for this computer, Dolphin plays", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    return { result, run: await ran(), ...state() };
+  });
+  await closes("emissary: not made for this computer, Dolphin closes");
+  standIn("--play", go);
+  await step("emissary: a replay in Dolphin, not EmissaryRecomp", async () => {
+    await manager.launchPlaybackDolphin("p2", { mode: "normal", replay: at("r.brep"), commandId: "e1" } as any, {});
+    const run = await ran();
+    await until(() => ofType("PLAYBACK_STATUS").length > 0);
+    return { run, open: manager.isPlaybackOpen("p2") };
+  });
+  await closes("emissary: the replay's Dolphin closes");
+}
+
+/** The moves refused while a render waits to start and while Project+'s files come down. */
+async function refusals() {
+  await installed();
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  const gate = at("bin", "gate");
+  manager.setLaunchGate(async () => {
+    calls.push("gate");
+    await until(() => fs.existsSync(gate));
+    fs.rmSync(gate);
+    throw new Error("The launcher must be updated first.");
+  });
+  manager.renders.add([
+    {
+      name: "waiting",
+      music: true,
+      playAnyway: false,
+      resolution: 480,
+      pieces: [{ release: null, items: [{ path: at("r.brep"), startFrame: 0, endFrame: 60 }] }],
+    },
+  ] as any);
+  await step("main folder: refused while a render waits to start", async () => {
+    await until(() => calls.includes("gate"));
+    return manager.moveMainFolder(at("Z"));
+  });
+  await step("render: its start refused by the launch gate", async () => {
+    write(gate);
+    await until(() => manager.renders.jobs().every((j) => j.state === "error") && !manager.renders.busy);
+    return { jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };
+  });
+
+  // Project+'s files without the card: Play gets them from the test mode's release, whose download the stand-in
+  // server holds until `go` is there and then refuses (HTTP 404).
+  await installed();
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  fs.rmSync(at("userData", "netplay", "User", "Wii", "sd.raw"));
+  const url = "http://127.0.0.1:20818/pplus.zip";
+  process.env.PPO_PPLUS_RELEASE = JSON.stringify({ version: "v3.2.1", url, size: 4, sha256: "0".repeat(64) });
+  const go = at("bin", "go-download");
+  globalThis.fetch = (async (asked: unknown) => {
+    calls.push(`fetch ${String(asked)}`);
+    await until(() => fs.existsSync(go));
+    return new Response(null, { status: 404, statusText: "Not Found" });
+  }) as any;
+  const playing = manager.launchNetplayDolphin({ bootGame: true }).then(
+    (result) => ({ result }),
+    (err) => ({ error: { name: err?.name ?? null, message: scrub(String(err?.message ?? err)) } }),
+  );
+  await step("main folder: refused while Project+'s files come down", async () => {
+    await until(() => calls.some((c) => c.startsWith("fetch")));
+    return manager.moveMainFolder(at("Z"));
+  });
+  await step("game files: refused while Project+'s files come down", () => manager.moveGameFiles(at("Z")));
+  await step("play: Project+'s download refused", async () => {
+    write(go);
+    const outcome = await playing;
+    fs.rmSync(go);
+    return outcome;
+  });
+  delete process.env.PPO_PPLUS_RELEASE;
+  globalThis.fetch = (async (asked: unknown) => {
+    throw new Error(`the script fetched ${String(asked)}`);
+  }) as any;
+}
+
+/** A packaged launcher's bundled Dolphin whose executable has gone: Play installs it again, then starts it. */
+async function repair() {
+  await installed();
+  await settings.updateSetting("netplayDolphinPath", null);
+  await settings.updateSetting("playbackDolphinPath", null);
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  app.isPackaged = true;
+  const size = fs.statSync(STAND_IN).size;
+  write(
+    at("bin", "bundle", "dolphin.json"),
+    JSON.stringify({ version: "0.1.0", executable: "Dolphin.exe", entries: ["Dolphin.exe"], files: 1, size }),
+  );
+  fs.copyFileSync(STAND_IN, at("bin", "bundle", "Dolphin.exe"));
+  process.env.PPO_BUNDLED_DOLPHIN = at("bin", "bundle");
+  const go = at("bin", "go-repair");
+  // (The installed copy reads its arguments next to itself.)
+  write(
+    at("userData", "netplay", "stand-in.args"),
+    ["--version", "0.1.0", "--out", at("bin", "run.json"), "--linger", go].join("\n"),
+  );
+  await step("bundled: installed at start", () => manager.bundledDolphinReady());
+  fs.rmSync(at("userData", "netplay", "Dolphin.exe"));
+  await step("play: the bundled Dolphin's executable gone, installed again", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    return { result, run: await ran(), ...state() };
+  });
+  await step("play: the repaired Dolphin closes", async () => {
+    write(go);
+    await until(() => closed());
+    fs.rmSync(go);
+    return state();
+  });
+  delete process.env.PPO_BUNDLED_DOLPHIN;
+  app.isPackaged = false;
 }
 
 (async () => {
@@ -466,6 +620,9 @@ async function render() {
   await play();
   await playback();
   await render();
+  await emissaryFallbacks();
+  await refusals();
+  await repair();
   console.log(JSON.stringify({ steps }, null, 1));
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(0);
