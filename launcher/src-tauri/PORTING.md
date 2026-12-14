@@ -380,6 +380,12 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   hand-over windows, userData, `isPackaged`, `whenReady`, safeStorage as a `Cipher`,
   `openExternal`, the environment and the platform, and calls `quit()` at will-quit; the
   Dolphin manager implements `BrawlbackDolphin` (eight calls).
+- `ppo-http` (its `PORT_NOTES.md`, "Deviations"): the TLS ClientHello is rustls' (a server that
+  fingerprints TLS can tell it from Node's OpenSSL or Chromium's BoringSSL), and TLS error texts
+  are rustls'; Electron's `net` speaks HTTP/1.1 only until its HTTP/2 is in; only a name's first
+  address is tried (Node and Chromium race IPv4 and IPv6); no proxy discovery, no HTTP cache, and
+  `net`'s cookies are kept in memory, not in the profile; Node http's `timeout` covers the whole
+  exchange, not the socket's idle time.
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -469,5 +475,5 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | done (Windows: the page's localStorage is read from the Electron profile's LevelDB at the first start, and an old file:// profile's as `app_scheme.ts` does; sessions are read by `ppo-accounts`; KWallet, macOS Keychain and Secret Service unverified) |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |
-| 27 | requests byte for byte | one HTTP client in `ppo-common` that writes a request as Node's fetch (undici) or Electron's `net` writes it: header names' case and order, no header of the Rust client's own; every crate's requests through it; `ppo-main`'s helper copies moved to `ppo-common` | `ppo-http` (new crate, so that no shared crate is edited while others build against it), then every crate that makes requests | the client: doing; the crates' switch to it: todo |
+| 27 | requests byte for byte | one HTTP client in `ppo-common` that writes a request as Node's fetch (undici) or Electron's `net` writes it: header names' case and order, no header of the Rust client's own; every crate's requests through it; `ppo-main`'s helper copies moved to `ppo-common` | `ppo-http` (new crate, so that no shared crate is edited while others build against it), then every crate that makes requests | the client: HTTP/1.1 done for the three stacks in use (Node's fetch 140 cases, Node's http 15, Electron's net 91, each byte for byte against the real stack); HTTP/2 for Electron's net: doing; the crates' switch to it: todo (`crates/http/PORT_NOTES.md` says what changes in each) |
 | 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`) |
