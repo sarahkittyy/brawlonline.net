@@ -122,6 +122,16 @@ It registers `discord_setActivity` and `discord_gameState`.
   SET_ACTIVITY frames in `tests/discord.rs`), but only a stand-in on a pipe has answered them here.
 - `src/js.rs` (`Date.parse`, `Number(string)`, `String(value)`, `JSON.stringify`) has no golden file of its own; the
   cases of `stream.json`, `wire.json`, `discord.json` and `files.json` go through it.
+- The payload sweep (tests/golden_payload_sweep.rs, payload_sweep.golden.ts with tools/golden/payload_cases.ts)
+  gives the 21 social channels 818 odd payloads, every field each reads, signed out: all the same. Not swept: the
+  two Discord channels. discord/setup.ts makes its own `DiscordRpc` with no options, which reaches the real Discord
+  app's pipe when an activity is truthy, so a script must replace `./discord_rpc` with a subclass given a stand-in
+  `connect` (and the Rust test `DiscordSetup::rpc` the same). Known from reading: `discord_setActivity` takes its
+  payload typed (`SetActivity`), so an activity that is no `DiscordActivity` (a text, a number, an object with
+  fields of other types) is refused with the registry's text where the original stores it and sends its JSON; no
+  payload and null are not V8's destructuring errors; neither channel rejects for a BigInt (utils/ipc.ts's hash).
+  The plan: both handlers on `handle_wire` with `ppo_common::js_payload`, `DiscordRpc::set_activity` taking the
+  activity as a `JsValue` and writing it into the frame as JSON.stringify does.
 
 ## Needs from others
 
