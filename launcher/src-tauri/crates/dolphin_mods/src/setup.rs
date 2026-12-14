@@ -9,11 +9,12 @@ use futures::future::{BoxFuture, FutureExt};
 use ppo_common::node_error::NodeError;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, IpcResult, Registry, Success};
-use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::ipc::*;
-use crate::mods_manager::{ModBuildPatch, ModsDolphin, ModsError, ModsManager, ModsManagerOptions, ModsResult, ModsSettings, Obj};
+use crate::payload as js;
+use ppo_common::js_value::JsValue;
+use crate::mods_manager::{ModsDolphin, ModsError, ModsManager, ModsManagerOptions, ModsResult, ModsSettings, Obj};
 use crate::online_release::{catalog_games_first, on_newest_release, CatalogNewest};
 use crate::plus_family::{identify_plus_family_card, PlusFamilyGame};
 use crate::room_save::RoomSaveStore;
@@ -122,73 +123,39 @@ impl RoomSaveStore for SaveStore {
     }
 }
 
-#[derive(Deserialize)]
-struct IdPayload {
-    id: String,
+/// A uid the page sent: a falsy one is none (every read of it is `uid &&` or `!uid`); another is
+/// named by its text.
+fn uid_arg(v: &JsValue) -> Option<String> {
+    (!js::falsy(v)).then(|| js::string_of(v))
 }
 
-#[derive(Deserialize)]
-struct AddBuildPayload {
-    input: ModBuildInput,
+/// A flag the page sent, read for its truth.
+fn flag_arg(v: &JsValue) -> Option<bool> {
+    (!js::falsy(v)).then_some(true)
 }
 
-#[derive(Deserialize)]
-struct UpdateBuildPayload {
-    id: String,
-    input: ModBuildPatch,
+/// `normalizeRoomCode(options.code)`'s `code.trim()` (the bundle names the code `n`).
+fn code_arg(v: &JsValue) -> ModsResult<String> {
+    match v {
+        JsValue::String(s) => Ok(s.clone()),
+        JsValue::Undefined | JsValue::Null => Err(js::type_error(format!("Cannot read properties of {} (reading 'trim')", js::string_of(v)))),
+        _ => Err(js::type_error("n.trim is not a function")),
+    }
 }
 
-#[derive(Deserialize)]
-struct FolderPayload {
-    folder: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BuildIdPayload {
-    build_id: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct GameIdPayload {
-    game_id: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RoomGamePayload {
-    room_hash: String,
-    build_id: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct RequestPayload {
-    request: ModRoomRequest,
-}
-
-#[derive(Deserialize)]
-struct ControllerPayload {
-    controller: ModsController,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CardCodesetsPayload {
-    sd_path: String,
-    disc_path: String,
-}
-
-#[derive(Deserialize)]
-struct ImportSavePayload {
-    id: String,
-    source: String,
-}
-
-#[derive(Deserialize)]
-struct SetCodesPayload {
-    id: String,
-    codes: ModBuildCodes,
+/// `join(options)`'s reads: the code first, then the rest as the manager takes them (an
+/// `sdSync` that is no answer of ModsSdChoice's is none: PORT_NOTES.md).
+fn join_options(p: &JsValue) -> ModsResult<ModsJoinOptions> {
+    let code = code_arg(&js::read(p, "code")?)?;
+    Ok(ModsJoinOptions {
+        build_id: js::id_arg(&js::prop(p, "buildId")),
+        code,
+        uid: uid_arg(&js::prop(p, "uid")),
+        sd_sync: serde_json::from_value(js::prop(p, "sdSync").to_plain()).ok(),
+        disc_only: flag_arg(&js::prop(p, "discOnly")),
+        search: flag_arg(&js::prop(p, "search")),
+        trust_host: flag_arg(&js::prop(p, "trustHost")),
+    })
 }
 
 fn text<'a>(b: &'a Obj, key: &str) -> Option<&'a str> {
@@ -289,62 +256,95 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
     tokio::spawn(async move { m.seed_codes().await });
 
     // Brawl Online's own P+ follows the Brawl disc and P+'s install (the tab asks again when either changes).
+    // Each endpoint takes its payload as the page sent it, whatever it is (payload.rs): read as the
+    // handler's destructuring and the manager's code read it, and after an answer, written for
+    // utils/ipc.ts's hash (a BigInt in it fails the call).
     let m = mods.clone();
-    registry.handle(MODS_GET_STATE, move |_: Value| {
+    registry.handle(MODS_GET_STATE, move |raw: Value| {
         let m = m.clone();
         async move {
+            let p = js::of(&raw);
             m.refresh_built_in().await;
-            Ok(m.get_state())
+            Ok(js::hashed(&p, m.get_state())?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_ADD_BUILD, move |p: AddBuildPayload| {
-        let m = m.clone();
-        async move { Ok(json!({ "build": m.add_build(p.input).await? })) }
-    });
-    let m = mods.clone();
-    registry.handle(MODS_UPDATE_BUILD, move |p: UpdateBuildPayload| {
-        let m = m.clone();
-        async move { Ok(json!({ "build": m.update_build(&p.id, p.input).await? })) }
-    });
-    let m = mods.clone();
-    registry.handle(MODS_REMOVE_BUILD, move |p: IdPayload| {
+    registry.handle(MODS_ADD_BUILD, move |raw: Value| {
         let m = m.clone();
         async move {
-            m.remove_build(&p.id).await?;
-            Ok(Success::OK)
+            let p = js::of(&raw);
+            let input = js::destructure(&p, "input")?;
+            Ok(js::hashed(&p, json!({ "build": m.add_build_js(&input).await? }))?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_HASH_BUILD, move |p: IdPayload| {
-        let m = m.clone();
-        async move { Ok(json!({ "build": m.hash_build(&p.id).await? })) }
-    });
-    let m = mods.clone();
-    registry.handle(MODS_INSPECT_FOLDER, move |p: FolderPayload| {
-        let m = m.clone();
-        async move { Ok(json!({ "parts": m.inspect_folder(&p.folder).await? })) }
-    });
-    let m = mods.clone();
-    registry.handle(MODS_HOST, move |options: ModsHostOptions| {
+    registry.handle(MODS_UPDATE_BUILD, move |raw: Value| {
         let m = m.clone();
         async move {
-            m.host(options).await?;
-            Ok(Success::OK)
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, json!({ "build": m.update_build_js(&id, &js::prop(&p, "input")).await? }))?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_PLAY_OFFLINE, move |p: BuildIdPayload| {
+    registry.handle(MODS_REMOVE_BUILD, move |raw: Value| {
         let m = m.clone();
         async move {
-            m.play_offline(&p.build_id).await?;
-            Ok(Success::OK)
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            m.remove_build(&id).await?;
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_JOIN, move |options: ModsJoinOptions| {
+    registry.handle(MODS_HASH_BUILD, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(m.join(options).await?) }
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, json!({ "build": m.hash_build(&id).await? }))?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle(MODS_INSPECT_FOLDER, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let folder = js::destructure(&p, "folder")?;
+            // (folder_import's `path.join` refuses a folder that is no text.)
+            let folder = js::path_text("path", &folder)?;
+            Ok(js::hashed(&p, json!({ "parts": m.inspect_folder(folder).await? }))?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle(MODS_HOST, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let build_id = js::id_arg(&js::read(&p, "buildId")?);
+            let options = ModsHostOptions { build_id, public: false, uid: uid_arg(&js::prop(&p, "uid")), search: flag_arg(&js::prop(&p, "search")) };
+            m.host_js(options, &js::prop(&p, "public")).await?;
+            Ok(js::hashed(&p, Success::OK)?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle(MODS_PLAY_OFFLINE, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "buildId")?);
+            m.play_offline(&id).await?;
+            Ok(js::hashed(&p, Success::OK)?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle(MODS_JOIN, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let options = join_options(&p)?;
+            Ok(js::hashed(&p, m.join(options).await?)?)
+        }
     });
 
     // Configured builds for DolphinManager when playing/rendering replays of a supported mod (the catalog's first).
@@ -366,30 +366,32 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         }
     };
     let (bo, d) = (build_of.clone(), dolphin.clone());
-    registry.handle(MODS_ONLINE_BUILD_OF, move |p: IdPayload| {
+    registry.handle(MODS_ONLINE_BUILD_OF, move |raw: Value| {
         let (bo, d) = (bo.clone(), d.clone());
         async move {
-            let build = bo(&p.id)?;
+            let p = js::of(&raw);
+            let build = bo(&js::id_arg(&js::destructure(&p, "id")?))?;
             if truthy(build.get("missing")) || !d.is_downloaded_card(text(&build, "sdPath")) {
-                return Ok(json!({ "build": null }));
+                return Ok(js::hashed(&p, json!({ "build": null }))?);
             }
             let boot = d.netplay_launcher_dol()?;
             let card = identify_plus_family_card(&plus_family_game(&build), &boot).await;
-            Ok(json!({ "build": card.map(|c| json!({ "id": c.build.id, "name": c.build.name })) }))
+            Ok(js::hashed(&p, json!({ "build": card.map(|c| json!({ "id": c.build.id, "name": c.build.name })) }))?)
         }
     });
     let (bo, ds) = (build_of.clone(), dolphin_setup.clone());
-    registry.handle(MODS_PLAY_ONLINE, move |p: IdPayload| {
+    registry.handle(MODS_PLAY_ONLINE, move |raw: Value| {
         let (bo, ds) = (bo.clone(), ds.clone());
         async move {
-            let build = bo(&p.id)?;
-            Ok(ds.launch_plus_family_dolphin(Value::Object(build)).await?)
+            let p = js::of(&raw);
+            let build = bo(&js::id_arg(&js::destructure(&p, "id")?))?;
+            Ok(js::hashed(&p, ds.launch_plus_family_dolphin(Value::Object(build)).await?)?)
         }
     });
     // The game the client is switched to (the logo's menu): the first of the downloaded games whose card
     // is a supported release of it (never a copy the player added: one card per game, theirs is theirs), and its
     // catalog game's newest release (online_release.rs). None: Play downloads it, or its update (use_play.ts),
-    // and a switch to it does (online_game_sync.tsx).
+    // and a switch to it does (online_game_sync.tsx). A game id that is no text is no catalog game's and no card's.
     let online_game_build: Arc<dyn Fn(String) -> BoxFuture<'static, IpcResult<Option<Obj>>> + Send + Sync> = {
         let (m, d, dl) = (mods.clone(), dolphin.clone(), downloaded.clone());
         Arc::new(move |game_id: String| {
@@ -421,122 +423,196 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
         })
     };
     let (og, ds) = (online_game_build.clone(), dolphin_setup.clone());
-    registry.handle(MODS_PLAY_ONLINE_GAME, move |p: GameIdPayload| {
+    registry.handle(MODS_PLAY_ONLINE_GAME, move |raw: Value| {
         let (og, ds) = (og.clone(), ds.clone());
         async move {
-            match og(p.game_id).await? {
-                Some(build) => Ok(ds.launch_plus_family_dolphin(Value::Object(build)).await?),
-                None => Ok(json!({ "status": "notSetUp" })),
-            }
+            let p = js::of(&raw);
+            let game_id = js::id_arg(&js::destructure(&p, "gameId")?);
+            let answer = match og(game_id).await? {
+                Some(build) => ds.launch_plus_family_dolphin(Value::Object(build)).await?,
+                None => json!({ "status": "notSetUp" }),
+            };
+            Ok(js::hashed(&p, answer)?)
         }
     });
     let og = online_game_build.clone();
-    registry.handle(MODS_HAS_ONLINE_GAME, move |p: GameIdPayload| {
+    registry.handle(MODS_HAS_ONLINE_GAME, move |raw: Value| {
         let og = og.clone();
-        async move { Ok(json!({ "has": og(p.game_id).await?.is_some() })) }
-    });
-    let m = mods.clone();
-    registry.handle(MODS_JOIN_BY_CODE, move |options: ModsJoinByCodeOptions| {
-        let m = m.clone();
-        async move { Ok(m.join_by_code(options).await?) }
-    });
-    let m = mods.clone();
-    registry.handle(MODS_SET_ROOM_GAME, move |p: RoomGamePayload| {
-        let m = m.clone();
         async move {
-            m.set_room_game(&p.room_hash, p.build_id.as_deref()).await?;
-            Ok(Success::OK)
+            let p = js::of(&raw);
+            let game_id = js::id_arg(&js::destructure(&p, "gameId")?);
+            Ok(js::hashed(&p, json!({ "has": og(game_id).await?.is_some() }))?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CHECK_ROOM_CARDS, move |options: ModsRoomCardsOptions| {
-        let m = m.clone();
-        async move { Ok(json!({ "checks": m.check_room_cards(options).await? })) }
-    });
-    let m = mods.clone();
-    registry.handle(MODS_REQUEST, move |p: RequestPayload| {
+    registry.handle(MODS_JOIN_BY_CODE, move |raw: Value| {
         let m = m.clone();
         async move {
-            m.request(p.request).await?;
-            Ok(Success::OK)
+            let p = js::of(&raw);
+            let code = code_arg(&js::read(&p, "code")?)?;
+            // (The accounts manager is asked with the uid's text.)
+            let options = ModsJoinByCodeOptions { uid: js::string_of(&js::prop(&p, "uid")), code };
+            Ok(js::hashed(&p, m.join_by_code(options).await?)?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_SET_CONTROLLER, move |p: ControllerPayload| {
+    registry.handle(MODS_SET_ROOM_GAME, move |raw: Value| {
         let m = m.clone();
         async move {
-            m.set_controller(p.controller).await?;
-            Ok(Success::OK)
+            let p = js::of(&raw);
+            // (`games[roomHash]`: the key is the value's text.)
+            let room_hash = js::string_of(&js::destructure(&p, "roomHash")?);
+            let build_id = match js::prop(&p, "buildId") {
+                JsValue::Null => None,
+                other => Some(js::id_arg(&other)),
+            };
+            m.set_room_game(&room_hash, build_id.as_deref()).await?;
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_REFRESH_CONTROLLERS, move |_: Value| {
+    registry.handle(MODS_CHECK_ROOM_CARDS, move |raw: Value| {
         let m = m.clone();
         async move {
+            let p = js::of(&raw);
+            // (`for (const id of options.buildIds)`, once the tool's path is known: an id that is no
+            // text is no game's, a text's characters are ids; the bundle names the options `e`.)
+            let build_ids = js::read(&p, "buildIds").and_then(|ids| match ids {
+                JsValue::Array(items) => Ok(items.iter().map(js::id_arg).collect()),
+                JsValue::String(s) => Ok(s.chars().map(String::from).collect()),
+                _ => Err(js::type_error("e.buildIds is not iterable")),
+            });
+            let (uid, root) = (js::string_of(&js::prop(&p, "uid")), js::string_of(&js::prop(&p, "roomRoot")));
+            Ok(js::hashed(&p, json!({ "checks": m.check_room_cards_js(uid, root, build_ids).await? }))?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle(MODS_REQUEST, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            let request = js::destructure(&p, "request")?;
+            // (No room: refused before the request is read. A request of another shape than
+            // ModRoomRequest's to a room is refused here: PORT_NOTES.md.)
+            if !m.get_state().running {
+                return Err(ModsError::new("No Brawl Mods room is open.").into());
+            }
+            let request: ModRoomRequest = serde_json::from_value(request.to_plain())
+                .map_err(|err| IpcError::new(format!("mods_request: the payload is not what the endpoint takes: {err}")))?;
+            m.request(request).await?;
+            Ok(js::hashed(&p, Success::OK)?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle(MODS_SET_CONTROLLER, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
+            m.set_controller_js(&js::destructure(&p, "controller")?).await?;
+            Ok(js::hashed(&p, Success::OK)?)
+        }
+    });
+    let m = mods.clone();
+    registry.handle(MODS_REFRESH_CONTROLLERS, move |raw: Value| {
+        let m = m.clone();
+        async move {
+            let p = js::of(&raw);
             m.refresh_controllers().await;
-            Ok(Success::OK)
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_DISMISS_ERROR, move |_: Value| {
+    registry.handle(MODS_DISMISS_ERROR, move |raw: Value| {
         let m = m.clone();
         async move {
+            let p = js::of(&raw);
             m.dismiss_error();
-            Ok(Success::OK)
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CONFIGURE_CONTROLLERS, move |_: Value| {
+    registry.handle(MODS_CONFIGURE_CONTROLLERS, move |raw: Value| {
         let m = m.clone();
         async move {
+            let p = js::of(&raw);
             m.configure_controllers().await?;
-            Ok(Success::OK)
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
     let m = mods.clone();
-    registry.handle(MODS_CHECK_FILES, move |p: IdPayload| {
+    registry.handle(MODS_CHECK_FILES, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(m.check_files(&p.id).await?) }
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, m.check_files(&id).await?)?)
+        }
     });
     let m = mods.clone();
-    registry.handle(MODS_SAVE_INFO, move |p: IdPayload| {
+    registry.handle(MODS_SAVE_INFO, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(json!({ "save": m.save_info(&p.id).await? })) }
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, json!({ "save": m.save_info(&id).await? }))?)
+        }
     });
     let m = mods.clone();
-    registry.handle(MODS_CARD_CODESETS, move |p: CardCodesetsPayload| {
+    registry.handle(MODS_CARD_CODESETS, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(json!({ "sets": m.card_codesets(&p.sd_path, &p.disc_path).await? })) }
+        async move {
+            let p = js::of(&raw);
+            let sd_path = js::destructure(&p, "sdPath")?;
+            Ok(js::hashed(&p, json!({ "sets": m.card_codesets_js(&sd_path, &js::prop(&p, "discPath")).await? }))?)
+        }
     });
     let m = mods.clone();
-    registry.handle(MODS_CODE_LISTS, move |p: IdPayload| {
+    registry.handle(MODS_CODE_LISTS, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(m.code_lists(&p.id).await?) }
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, m.code_lists(&id).await?)?)
+        }
     });
     let m = mods.clone();
-    registry.handle(MODS_SET_CODES, move |p: SetCodesPayload| {
+    registry.handle(MODS_SET_CODES, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(json!({ "codes": m.set_codes(&p.id, p.codes).await? })) }
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, json!({ "codes": m.set_codes_js(&id, &js::prop(&p, "codes")).await? }))?)
+        }
     });
     let m = mods.clone();
-    registry.handle(MODS_DATABASE_CODES, move |p: IdPayload| {
+    registry.handle(MODS_DATABASE_CODES, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(json!({ "codes": m.database_codes(&p.id).await? })) }
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, json!({ "codes": m.database_codes(&id).await? }))?)
+        }
     });
     let m = mods.clone();
-    registry.handle(MODS_IMPORT_SAVE, move |p: ImportSavePayload| {
+    registry.handle(MODS_IMPORT_SAVE, move |raw: Value| {
         let m = m.clone();
-        async move { Ok(m.import_save(&p.id, &p.source).await?) }
+        async move {
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            Ok(js::hashed(&p, m.import_save_js(&id, &js::prop(&p, "source")).await?)?)
+        }
     });
     let m = mods.clone();
-    registry.handle(MODS_OPEN_SAVE_FOLDER, move |p: IdPayload| {
+    registry.handle(MODS_OPEN_SAVE_FOLDER, move |raw: Value| {
         let (m, open_path) = (m.clone(), open_path.clone());
         async move {
-            let error = open_path(m.save_folder(&p.id).await?).await;
+            let p = js::of(&raw);
+            let id = js::id_arg(&js::destructure(&p, "id")?);
+            let error = open_path(m.save_folder(&id).await?).await;
             if !error.is_empty() {
                 return Err(IpcError::new(error));
             }
-            Ok(Success::OK)
+            Ok(js::hashed(&p, Success::OK)?)
         }
     });
     mods

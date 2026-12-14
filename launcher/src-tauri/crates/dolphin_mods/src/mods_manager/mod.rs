@@ -894,7 +894,11 @@ impl ModsManager {
             tokio::spawn(async move { this.refresh_controllers().await });
         }
         let builds = self.builds();
-        let controller = self.controller();
+        // (`settings.modsController ?? default`: what the page stored, whatever it is.)
+        let controller = match self.settings_value().get("modsController") {
+            Some(v) if !v.is_null() && !ppo_ipc::js::is_undefined(v) => v.clone(),
+            _ => Value::String(crate::controllers::default_controller_kind(&self.state().controllers).as_str().to_owned()),
+        };
         let room_games = self.room_games();
         let st = self.state();
         let mut disc_alone = Map::new();
@@ -988,8 +992,17 @@ impl ModsManager {
     }
 
     pub async fn set_controller(&self, controller: ModsController) -> ModsResult<()> {
-        self.0.settings.update_setting("modsController", Value::String(controller.as_str().to_owned())).await?;
+        self.set_controller_js(&ppo_common::js_value::JsValue::String(controller.as_str().to_owned())).await
+    }
+
+    /// `set_controller` with what the page sent, kept as it is (setup.rs). A room running is told
+    /// a controller this port knows; another value is not written to it (PORT_NOTES.md).
+    pub async fn set_controller_js(&self, value: &ppo_common::js_value::JsValue) -> ModsResult<()> {
+        self.0.settings.update_setting("modsController", value.to_wire()).await?;
         self.emit_state();
+        let Ok(controller) = serde_json::from_value::<ModsController>(value.to_wire()) else {
+            return Ok(());
+        };
         if self.state().running {
             // Dolphin takes it at its next frame (Machine::SetLocalController) and tells the room.
             crate::room_files::write_mod_room_request(&self.0.dolphin.netplay_online_dir(), ModRoomRequest::Controller { controller }).await?;

@@ -21,7 +21,9 @@ pub struct ModsHostArg {
     /// Always true.
     pub host: bool,
     pub build: ModRoomBuild,
-    pub public: bool,
+    /// `JSON.stringify`'s value of what the page sent (absent: undefined; the page sends a boolean).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public: Option<serde_json::Value>,
     pub controller: ModsController,
     /// The game waits for the host's Start (docs/design/room-lobby.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]

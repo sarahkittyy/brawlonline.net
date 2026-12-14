@@ -13,6 +13,8 @@ use ppo_dolphin_games::types::InstalledGame;
 use serde_json::{Map, Value};
 
 use super::*;
+use crate::payload as pl;
+use ppo_common::js_value::JsValue;
 use crate::build_hash::{build_hash_key, compute_build_parts, sd_hash_key, BuildPaths, BUILD_HASH_VERSION};
 use crate::build_hash_text::combine_build_hash;
 use crate::card_codes::{card_codes_key, is_card_codes_game, read_card_codesets, same_card_codeset};
@@ -682,27 +684,37 @@ impl ModsManager {
     }
 
     pub async fn add_build(&self, input: ModBuildInput) -> ModsResult<Obj> {
-        let launcher = input.launcher_path.clone().filter(|s| !s.is_empty());
-        let sd = input.sd_path.clone().filter(|s| !s.is_empty());
+        let input = JsValue::from_wire(&serde_json::to_value(&input).unwrap_or(Value::Null));
+        self.add_build_js(&input).await
+    }
+
+    /// `addBuild` of the page's `input`, whatever it is (setup.rs): a field of another type is
+    /// taken as JavaScript takes it (`assertFile` of a value that is no text fails, `cleanName` of
+    /// one that is not iterable throws).
+    pub async fn add_build_js(&self, input: &JsValue) -> ModsResult<Obj> {
+        let disc = pl::read(input, "discPath")?;
+        let (launcher, sd) = (pl::prop(input, "launcherPath"), pl::prop(input, "sdPath"));
         let same = self.builds().into_iter().find(|b| {
-            text(b, "discPath") == Some(input.disc_path.as_str())
-                && nullish_value(b, "launcherPath") == str_or_null(launcher.as_deref())
-                && nullish_value(b, "sdPath") == str_or_null(sd.as_deref())
+            matches!(&disc, JsValue::String(d) if text(b, "discPath") == Some(d.as_str()))
+                && nullish_value(b, "launcherPath") == or_null(&launcher)
+                && nullish_value(b, "sdPath") == or_null(&sd)
         });
         if let Some(same) = same {
             return Err(ModsError::new(format!("You already have this game: {}.", tpl(same.get("name")))));
         }
-        assert_file(Some(&input.disc_path), "disc image").await?;
-        assert_file(input.launcher_path.as_deref(), "launcher").await?;
-        assert_file(input.sd_path.as_deref(), "SD card image").await?;
-        let info = self.read_disc_info(&input.disc_path).await?;
+        assert_file_js(&disc, "disc image").await?;
+        assert_file_js(&launcher, "launcher").await?;
+        assert_file_js(&sd, "SD card image").await?;
+        let info = self.read_disc_info(&pl::string_of(&disc)).await?;
         let mut base = Map::new();
-        set(&mut base, "discPath", Value::String(input.disc_path.clone()));
-        set(&mut base, "launcherPath", str_or_null(launcher.as_deref()));
-        set(&mut base, "sdPath", str_or_null(sd.as_deref()));
+        if let Some(disc) = pl::json_of(&disc)? {
+            set(&mut base, "discPath", disc);
+        }
+        set(&mut base, "launcherPath", or_null(&launcher));
+        set(&mut base, "sdPath", or_null(&sd));
         set(&mut base, "gameTitle", Value::String(info.title.clone()));
         set(&mut base, "parts", Value::Null);
-        let named = clean_name(&input.name, "");
+        let named = clean_name(&pl::printable_chars(&pl::prop(input, "name"))?, "");
         let mut build = Map::new();
         let id = uuid::Uuid::new_v4().to_string();
         set(&mut build, "id", Value::String(id.clone()));
@@ -716,8 +728,9 @@ impl ModsManager {
         set(&mut build, "platform", Value::String(info.platform.as_str().into()));
         set(&mut build, "titleId", str_or_null(info.title_id.as_deref()));
         // The codeset the player picked on the card; absent: the card's first, found when it is hashed.
-        if let Some(card_codes) = &input.card_codes {
-            set(&mut build, "cardCodes", serde_json::to_value(card_codes).unwrap_or(Value::Null));
+        let card_codes = pl::prop(input, "cardCodes");
+        if !card_codes.is_undefined() {
+            set(&mut build, "cardCodes", pl::json_of(&card_codes)?.unwrap_or(Value::Null));
         }
         set(&mut build, "hash", Value::Null);
         set(&mut build, "hashKey", Value::Null);
@@ -751,25 +764,33 @@ impl ModsManager {
     /// The pencil on a game (its name, disc, launcher or SD card). Changed files are hashed again in
     /// the background, as a new game is.
     pub async fn update_build(&self, id: &str, input: ModBuildPatch) -> ModsResult<Obj> {
+        let input = JsValue::from_wire(&serde_json::to_value(&input).unwrap_or(Value::Null));
+        self.update_build_js(id, &input).await
+    }
+
+    /// `updateBuild` with the page's `input`, whatever it is (setup.rs), taken as `add_build_js`
+    /// takes it. A `cardCodes` that is no codeset reads as null.
+    pub async fn update_build_js(&self, id: &str, input: &JsValue) -> ModsResult<Obj> {
         let current = self.find_build(id)?;
         if truthy(current.get("builtIn")) {
             return Err(ModsError::new(format!("{}'s files are Brawl Online's own. Change your Brawl disc in Settings.", tpl(current.get("name")))));
         }
         let mut next = current.clone();
         let mut files_changed = false;
-        for (key, value) in [("discPath", &input.disc_path), ("launcherPath", &input.launcher_path), ("sdPath", &input.sd_path)] {
-            let Some(value) = value else {
+        for key in ["discPath", "launcherPath", "sdPath"] {
+            let value = pl::read(input, key)?;
+            if value.is_undefined() {
                 continue;
-            };
-            let given = value.as_deref().filter(|s| !s.is_empty());
-            if str_or_null(given) != nullish_value(&current, key) {
+            }
+            let given = or_null(&value);
+            if given != nullish_value(&current, key) {
                 let what = match key {
                     "discPath" => "disc image",
                     "sdPath" => "SD card image",
                     _ => "launcher",
                 };
-                assert_file(value.as_deref(), what).await?;
-                set(&mut next, key, str_or_null(given));
+                assert_file_js(&value, what).await?;
+                set(&mut next, key, given);
                 set(&mut next, "hash", Value::Null);
                 set(&mut next, "parts", Value::Null);
                 set(&mut next, "hashKey", Value::Null);
@@ -803,8 +824,9 @@ impl ModsManager {
             set(&mut next, "titleId", str_or_null(info.title_id.as_deref()));
         }
         // The name after the files: an empty one (or an automatic one kept) follows the new files.
-        if let Some(name) = &input.name {
-            let named = clean_name(name, "");
+        let name = pl::prop(input, "name");
+        if !name.is_undefined() {
+            let named = clean_name(&pl::printable_chars(&name)?, "");
             let name = if named.is_empty() { auto_name(&next) } else { named.clone() };
             set(&mut next, "name", Value::String(name));
             set(&mut next, "autoName", Value::Bool(named.is_empty()));
@@ -813,7 +835,9 @@ impl ModsManager {
             set(&mut next, "name", Value::String(name));
         }
         // The card's codes: the player's pick, or looked for again on other files (hashBuild).
-        if let Some(card_codes) = &input.card_codes {
+        let card_codes = pl::prop(input, "cardCodes");
+        if !card_codes.is_undefined() {
+            let card_codes: Option<CardCodeset> = serde_json::from_value(card_codes.to_plain()).ok().flatten();
             let current_codes = typed(&current).card_codes.flatten();
             if !same_card_codeset(card_codes.as_ref(), current_codes.as_ref()) {
                 next = with_card_codes(&next, card_codes.clone());
@@ -1034,6 +1058,31 @@ impl ModsManager {
     }
 
     /// The codesets on an SD card for the game on `discPath` (the Add a game dialog's codes line).
+    /// `cardCodesets` of the page's values (setup.rs): `samePath` resolves a disc path that is not
+    /// falsy (refusing one that is no text) against each game's; DolphinTool is asked of its
+    /// `String`; the card is opened as Node's `open` takes a path.
+    pub async fn card_codesets_js(&self, sd_path: &JsValue, disc_path: &JsValue) -> ModsResult<Vec<CardCodeset>> {
+        let mut known = None;
+        for b in self.builds() {
+            // (`samePath(b.discPath, discPath)`: a falsy one is the same as none; a build's is text.)
+            let same = match text(&b, "discPath").filter(|d| !d.is_empty()) {
+                None => pl::falsy(disc_path),
+                Some(_) if pl::falsy(disc_path) => false,
+                Some(_) => same_path(text(&b, "discPath"), Some(pl::path_text("paths[0]", disc_path)?)),
+            };
+            if same && truthy(b.get("gameId")) {
+                known = Some(b);
+                break;
+            }
+        }
+        let game_id = match known {
+            Some(known) => text(&known, "gameId").map(str::to_owned),
+            None => Some(self.read_disc_info(&pl::string_of(disc_path)).await?.game_id),
+        };
+        let sd_path = pl::fs_path(sd_path)?;
+        read_card_codesets(sd_path, game_id.as_deref()).await.map_err(|err| pl::fs_error_named(err.into(), sd_path))
+    }
+
     pub async fn card_codesets(&self, sd_path: &str, disc_path: &str) -> ModsResult<Vec<CardCodeset>> {
         let known = self.builds().into_iter().find(|b| same_path(text(b, "discPath"), Some(disc_path)) && truthy(b.get("gameId")));
         let game_id = match known {
@@ -1310,6 +1359,25 @@ pub(crate) fn set_disc_info(build: &mut Obj, info: &crate::disc_info::DiscInfo) 
 }
 
 /// `b[key] ?? null` as a value.
+/// `value || null` of a value the page sent, as a build keeps it.
+fn or_null(v: &JsValue) -> Value {
+    if pl::falsy(v) {
+        Value::Null
+    } else {
+        v.to_wire()
+    }
+}
+
+/// `assertFile` of a value the page sent: nothing to check for a falsy one; one that is no text is
+/// no file (Node's `stat` refuses it, and the error is caught), named by its `String`.
+async fn assert_file_js(file: &JsValue, what: &str) -> ModsResult<()> {
+    match file {
+        _ if pl::falsy(file) => Ok(()),
+        JsValue::String(s) => assert_file(Some(s), what).await,
+        other => Err(ModsError::new(format!("The {what} was not found: {}", pl::string_of(other)))),
+    }
+}
+
 fn nullish_value(b: &Obj, key: &str) -> Value {
     match b.get(key) {
         Some(v) if !is_nullish(Some(v)) => v.clone(),

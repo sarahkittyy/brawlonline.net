@@ -175,8 +175,16 @@ impl ModsManager {
     /// menu's sizes): the room card's listing fetched once and compared with each game's card, as
     /// the SD card question does at a join. A game without a card, or with the room's, is "same".
     pub async fn check_room_cards(&self, options: ModsRoomCardsOptions) -> ModsResult<Map<String, Value>> {
+        let ModsRoomCardsOptions { uid, room_root, build_ids } = options;
+        self.check_room_cards_js(uid, room_root, Ok(build_ids)).await
+    }
+
+    /// `check_room_cards` with the games' ids as setup.rs read them from the page's value: an
+    /// error of theirs comes after the tool's path is asked for, where the original's loop starts.
+    pub async fn check_room_cards_js(&self, uid: String, room_root: String, build_ids: ModsResult<Vec<String>>) -> ModsResult<Map<String, Value>> {
         let tool = self.tool().await?;
         let user_dir = self.user();
+        let options = ModsRoomCardsOptions { uid, room_root, build_ids: build_ids? };
         type Listing = Shared<BoxFuture<'static, Result<Option<Vec<u8>>, ppo_common::node_error::NodeError>>>;
         let listing: Arc<std::sync::Mutex<Option<Listing>>> = Arc::new(std::sync::Mutex::new(None));
         let mut checks = Map::new();
@@ -213,6 +221,12 @@ impl ModsManager {
     }
 
     pub async fn host(&self, options: ModsHostOptions) -> ModsResult<()> {
+        let public = ppo_common::js_value::JsValue::Bool(options.public);
+        self.host_js(options, &public).await
+    }
+
+    /// `host` with the room's `public` as the page sent it (setup.rs; `options.public` is not read).
+    pub async fn host_js(&self, options: ModsHostOptions, public: &ppo_common::js_value::JsValue) -> ModsResult<()> {
         let build = self.hash_build(&options.build_id).await?;
         let id = id_of(&build);
         let name = tpl(build.get("name"));
@@ -241,10 +255,12 @@ impl ModsManager {
             room.save = Some(save.key.clone());
         }
         let controller = self.launch_controller().await;
+        // (Dolphin's argument is the object's JSON: a BigInt cannot be written.)
+        let public = crate::payload::json_of(public)?;
         let arg = ModsHostArg {
             host: true,
             build: room,
-            public: options.public,
+            public,
             controller,
             lobby: Some(true),
             code_keys: (!codes.is_empty()).then(|| {

@@ -6,6 +6,8 @@ use serde_json::Value;
 
 use super::builds::{id_of, tpl};
 use super::*;
+use crate::payload as pl;
+use ppo_common::js_value::JsValue;
 use crate::codes::{clean_codes, code_lists, dolphin_codes, own_dolphin_codes, parse_database_codes, recommended_codes, recommended_table, starting_codes, update_recommended, IniCodes};
 use crate::disc_info::is_brawl_game_id;
 use crate::save_import::{find_dolphin_save_near, find_own_dolphin_save, import_save, same_save, save_store_dir, summarize_save, title_data_dir, title_game_id, ImportSaveOptions, ImportSaveResult};
@@ -62,6 +64,54 @@ impl ModsManager {
 
     /// Keeps the game's codes, checked (cleanCodes): its next room runs the ones on. Not while its
     /// room is open: that room's games already run the codes it started with.
+    /// `setCodes` with the page's `codes`, whatever they are (setup.rs): the game's checks, then
+    /// cleanCodes' reads of them as JavaScript makes them (`codes.yours.map`, each code's
+    /// `Array.from(c.name)` and `c.lines.map`), then `set_codes`. A code past those reads whose
+    /// fields are of other types than ModCode's is refused (PORT_NOTES.md).
+    pub async fn set_codes_js(&self, id: &str, codes: &JsValue) -> ModsResult<Value> {
+        let build = self.find_build(id)?;
+        if truthy_text(&build, "launcherPath").is_some() {
+            return Err(ModsError::new(format!("{} runs its own codes.", tpl(build.get("name")))));
+        }
+        {
+            let st = self.state();
+            if st.running && st.running_build_id.as_deref() == Some(id) {
+                return Err(ModsError::new("Leave the room to change its codes."));
+            }
+        }
+        // (The launcher's bundle names the lists `n.yours`, `n.on` and a code `a`.)
+        let list = |v: JsValue, name: &str| -> ModsResult<Vec<JsValue>> {
+            match v {
+                JsValue::Array(items) => Ok(items),
+                JsValue::Undefined | JsValue::Null => Err(pl::type_error(format!("Cannot read properties of {} (reading 'map')", pl::string_of(&v)))),
+                _ => Err(pl::type_error(format!("{name}.map is not a function"))),
+            }
+        };
+        let clean = |c: &JsValue, on: bool| -> ModsResult<Value> {
+            let name = pl::printable_chars(&pl::read(c, "name")?)?;
+            let lines = list(pl::prop(c, "lines"), "a.lines")?;
+            let mut code = serde_json::Map::new();
+            code.insert("name".into(), Value::String(name));
+            code.insert("kind".into(), Value::String(if pl::prop(c, "kind") == JsValue::String("ar".into()) { "ar" } else { "gecko" }.into()));
+            code.insert("lines".into(), Value::Array(lines.iter().map(JsValue::to_plain).collect()));
+            for key in ["author", "notes"] {
+                let v = pl::prop(c, key);
+                if !pl::falsy(&v) {
+                    code.insert(key.into(), v.to_plain());
+                }
+            }
+            if on {
+                code.insert("source".into(), pl::prop(c, "source").to_plain());
+            }
+            Ok(Value::Object(code))
+        };
+        let yours = list(pl::read(codes, "yours")?, "n.yours")?.iter().map(|c| clean(c, false)).collect::<ModsResult<Vec<_>>>()?;
+        let on = list(pl::read(codes, "on")?, "n.on")?.iter().map(|c| clean(c, true)).collect::<ModsResult<Vec<_>>>()?;
+        let typed: ModBuildCodes = serde_json::from_value(serde_json::json!({ "on": on, "yours": yours }))
+            .map_err(|err| ModsError::new(format!("mods_setCodes: the payload is not what the endpoint takes: {err}")))?;
+        self.set_codes(id, typed).await
+    }
+
     pub async fn set_codes(&self, id: &str, codes: ModBuildCodes) -> ModsResult<Value> {
         let build = self.find_build(id)?;
         if truthy_text(&build, "launcherPath").is_some() {
@@ -277,6 +327,18 @@ impl ModsManager {
         let f = folder.clone();
         tokio::task::spawn_blocking(move || crate::save_import::mkdir_p(&f)).await.map_err(|_| ModsError::new("mkdir"))??;
         Ok(folder)
+    }
+
+    /// `importSave` with the page's `source`, whatever it is (setup.rs): Node's `stat` of it refuses
+    /// one that is no text, after the game's checks.
+    pub async fn import_save_js(&self, id: &str, source: &JsValue) -> ModsResult<ImportSaveResult> {
+        if self.state().running {
+            return Err(ModsError::new("Close the room first: its game saves when it closes, and would undo the import."));
+        }
+        self.save_data_dir(id).await?;
+        self.find_build(id)?;
+        let source = pl::fs_path(source)?.to_owned();
+        self.import_save(id, &source).await.map_err(|err| pl::fs_error_named(err, &source))
     }
 
     pub async fn import_save(&self, id: &str, source: &str) -> ModsResult<ImportSaveResult> {

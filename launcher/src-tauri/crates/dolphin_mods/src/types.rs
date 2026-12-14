@@ -547,7 +547,8 @@ pub struct ModsState {
     /// The room Dolphin last reported (as Dolphin wrote it).
     pub status: Option<Value>,
     pub last_error: Option<String>,
-    pub controller: ModsController,
+    /// The stored `modsController` as it is (the page's value, in the bridge's form), else the default's text.
+    pub controller: Value,
     pub controllers: DolphinControllers,
     /// By build id, in insertion order: `Record<string, number | null>`.
     pub hashing: Map<String, Value>,

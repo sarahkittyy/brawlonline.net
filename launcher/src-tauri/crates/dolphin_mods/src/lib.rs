@@ -27,6 +27,7 @@ pub mod mods_manager;
 pub mod netplay_menu;
 pub mod netplay_stages;
 pub mod one_card;
+pub mod payload;
 pub mod online_release;
 pub mod plus_family;
 pub mod room_files;

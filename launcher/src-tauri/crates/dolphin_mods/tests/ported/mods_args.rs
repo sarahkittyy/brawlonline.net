@@ -73,7 +73,7 @@ fn boots_the_launcher_with_the_build_s_sd_card_and_disc_and_opens_the_room() {
     let room = ModsRoomArg::Host(ModsHostArg {
         host: true,
         build: ModRoomBuild { hash: f.hash.clone(), name: "Brawl Minus".into(), ..Default::default() },
-        public: false,
+        public: Some(serde_json::Value::Bool(false)),
         controller: ModsController::Gc,
         lobby: None,
         codes: None,
