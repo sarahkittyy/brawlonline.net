@@ -17,11 +17,18 @@ ppo-dolphin-base = { path = "../dolphin_base" }
 ppo-dolphin-install = { path = "../dolphin_install" }
 # fat32: the SD card's codes.
 ppo-brawl-assets = { path = "../brawl_assets" }
+# js_json: JSON.parse as V8 (its SyntaxError texts).
+ppo-settings = { path = "../settings" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 futures.workspace = true
 regex = "1"
+# The HEAD request with redirect: "manual" (Node's fetch; NodeFetch follows redirects).
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate"] }
+url = "2"
+sha2 = "0.11"
+memchr = "2"
 
 [[test]]
 name = "ported"

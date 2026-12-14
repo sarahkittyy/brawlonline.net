@@ -22,11 +22,12 @@ module per TypeScript file, with the file's name. `api.ts` is the page's half an
 | `close.ts` | `close.rs` | 6 / 6 | - |
 | `update_watch.ts` | `update_watch.rs` | 7 / 7 | - |
 | `launch.ts` | `launch.rs` (+ `fsx.rs`: junctions, unlink of a folder link, `mtimeMs`) | 9 / 9 of launch.test.ts, and 9 of emissary.test.ts that test it | - |
+| `emissary.ts` | `emissary.rs` (+ `fetch.rs`: its `Fetch`, Node's fetch, `localReleasesFetch`; `abort.rs`: AbortController) | 60 / 60 of emissary.test.ts' others (69 in all with launch.rs' 9) | - |
 | (the errors thrown) | `error.rs` | - | - |
 
 ## Left
 
-`emissary.ts`, `ipc.ts`, `setup.ts`; golden files.
+`ipc.ts`, `setup.ts`; golden files.
 
 ## How other crates use this
 
@@ -42,6 +43,9 @@ module per TypeScript file, with the file's name. `api.ts` is the page's half an
 - `codeFolders(folder)` of `mods/plus_family.ts` (ppo-dolphin-mods, not committed yet): launch.rs takes it as
   `launch::CodeFolders` (`Arc<dyn Fn(&str) -> Vec<String>>`); pass `ppo_dolphin_mods::plus_family::code_folders`.
 
+- `EmissaryRecomp` takes from the Dolphin manager and Settings only closures (`EmissaryOptions`: `iso_path`,
+  `iso_valid`, `check_disc`, `dolphin_tool`, `missing_cpu`), as the TypeScript's options.
+
 ## Looks wrong in the original
 
 - `close.ts` `closeEmissary` off Windows: the default `ask` is `Promise.resolve(void process.kill(p, "SIGTERM"))`,
@@ -52,6 +56,19 @@ module per TypeScript file, with the file's name. `api.ts` is the page's half an
   (force, no errorOnExist); the port uses `ppo_common::node_fs::cp_recursive` (errorOnExist, no force).
   The destination was removed just before, so nothing differs.
 
+- `emissary.ts` `readManifest`: a manifest.json that answers 404 is read as `JSON.parse("")`, so the log says
+  `(Unexpected end of JSON input)` instead of the HTTP status the next line was written for. Ported as it is.
+
 ## Deviations
 
-(none)
+- current.json, staged.json and game.json are kept as the JSON object read (every key written back as it was), but a
+  field of the wrong type (`programBytes: "x"`, `installedAt: 5`) reads as absent (0, "") where the TypeScript
+  would hand it on as it is. Only a hand-edited file has one.
+- `compareTags` of two tags with the same numbers ends with UTF-16 order (`ppo_common::js::compare`), not
+  `localeCompare` (ICU). Tags are `[\w.+-]`; they differ only for letters of other case (`v1a` / `v1B`).
+- The HEAD request to the latest-release page (`redirect: "manual"`) is reqwest's, with Node's request headers; a
+  request that gets no answer says reqwest's innermost error text, not undici's `cause`.
+- `prepare_for_play` returns `Err` where the TypeScript's promise rejects (only when the staged version can't be
+  switched to).
+- The bug-540 test (current.json held open as the game closes) holds the file without FILE_SHARE_DELETE: Rust's
+  rename (`ppo_common::move_tree`) replaces a file open with it (POSIX rename), which Node's MoveFileEx does not.

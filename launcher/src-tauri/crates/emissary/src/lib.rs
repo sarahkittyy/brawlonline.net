@@ -3,8 +3,11 @@
 //! TypeScript file, with the file's name; see PORT_NOTES.md for what is ported, what each module
 //! takes as a parameter and where it differs.
 
+pub mod abort;
 pub mod close;
+pub mod emissary;
 pub mod error;
+pub mod fetch;
 mod fsx;
 pub mod host_cpu;
 pub mod js_number;
