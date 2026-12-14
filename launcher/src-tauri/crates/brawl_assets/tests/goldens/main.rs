@@ -11,3 +11,4 @@ mod font;
 mod formats;
 mod real_data;
 mod sound;
+mod wav_no_channels;

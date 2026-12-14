@@ -93,11 +93,14 @@ pub fn decode_wav(buf: &[u8]) -> Result<DecodedWav> {
             };
             if channel_count == 0 {
                 // No channels: `len / 0` frames. Not a number for an empty chunk (no frames); for any other the
-                // original counts frames without end (PORT_NOTES.md, "Looks wrong in the original").
+                // original counts Infinity frames, none of which has a channel to read: it never returns, and keeps
+                // its thread busy. So here (PORT_NOTES.md, "Looks wrong in the original").
                 if len == 0 {
                     return Ok(DecodedWav { sample_rate, channels: Vec::new() });
                 }
-                return Err(Error::new("WAV: no channels"));
+                loop {
+                    std::hint::spin_loop();
+                }
             }
             let channel_count = channel_count as i64;
             let frames = len / (channel_count * 2);

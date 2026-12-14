@@ -220,8 +220,12 @@ Nothing of `src/brawl_assets`.
   `FAT: file is shorter than its directory entry`; `fat32_writer.ts` `readFile` gives the shorter bytes
   without a word. Ported as is.
 - `wav.ts` `decodeWav`: a `fmt ` chunk with 0 channels and a `data` chunk that is not empty never
-  returns (`frames` is Infinity and the loop over frames has no channel to read from). Here it is the
-  error `WAV: no channels`.
+  returns (`frames` is Infinity and the loop over frames has no channel to read from), and keeps its
+  thread busy; an empty `data` chunk gives no channels (`frames` is NaN). Ported as is (a busy loop).
+  Nothing in the launcher decodes a WAV file outside tests and `cli.ts`. `tests/golden/wav_no_channels.golden.ts`
+  decodes data of 0, 1 and 1000 bytes in a worker given 3 s: the first answers, the others do not;
+  `tests/goldens/wav_no_channels.rs` does the same on threads (the old code answered `WAV: no channels`
+  and failed it).
 - `formats/brres.ts` `buildBrres` (a test builder): the root group's size counts
   `8 + folderGroupOffs.length`, the number of folders where the group's bytes were meant. Ported as is.
 - `formats/lz77.ts` run-length streams (0x30): bytes read past the end of the input count as zeros, so a
