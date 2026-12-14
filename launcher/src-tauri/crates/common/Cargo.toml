@@ -24,6 +24,11 @@ sha2 = "0.11"
 unicode-normalization = "0.1"
 url = "2"
 
+# Local time as JavaScript's Date has it: the IANA rules of the system's zone (V8 reads ICU's). js_date.rs.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+chrono-tz = "0.10"
+iana-time-zone = "0.1"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

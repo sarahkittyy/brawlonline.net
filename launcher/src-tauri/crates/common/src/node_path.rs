@@ -1,5 +1,7 @@
-//! Node's `path.relative`, `path.resolve` and `path.isAbsolute`, for Windows paths ([`win32`]) and
-//! POSIX ones ([`posix`]), as in the launcher's Node (20.19, Electron 34): the same answers
+//! Node's `path` (`join`, `normalize`, `resolve`, `relative`, `isAbsolute`, `extname`, `basename`,
+//! `dirname`, `sep`, `delimiter`), for Windows paths ([`win32`], [`Flavor::Win32`]) and POSIX ones
+//! ([`posix`], [`Flavor::Posix`]); the free functions are the running system's (`path.join`). As
+//! in the launcher's Node (20.19.1, Electron 34; tests/golden/node_path.json): the same answers
 //! character for character, which `std::path` does not give (Node compares Windows paths without
 //! case, keeps `..` handling textual, knows UNC roots and drive-relative paths). Not a file of the
 //! TypeScript: what `utils/is_subdirectory.ts` and other callers of `path.relative` stand on.
@@ -626,6 +628,528 @@ pub fn is_absolute(path: &str) -> bool {
     }
 }
 
+// ---- join, normalize, extname, basename, dirname, and both flavours as a value ----
+// (From ppo-replays' copy, which ppo-dolphin-base's and ppo-brawl-assets' agreed with:
+// tests/golden/node_path.json has the union of their cases.)
+
+/// `path.win32` or `path.posix`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flavor {
+    Win32,
+    Posix,
+}
+
+impl Flavor {
+    /// `path` itself: win32 on Windows, posix elsewhere.
+    pub const fn native() -> Self {
+        if cfg!(windows) {
+            Flavor::Win32
+        } else {
+            Flavor::Posix
+        }
+    }
+
+    /// `path.sep`.
+    pub fn sep(self) -> char {
+        match self {
+            Flavor::Win32 => '\\',
+            Flavor::Posix => '/',
+        }
+    }
+
+    /// `path.delimiter`.
+    pub fn delimiter(self) -> &'static str {
+        match self {
+            Flavor::Win32 => ";",
+            Flavor::Posix => ":",
+        }
+    }
+}
+
+/// `path.delimiter`.
+pub fn delimiter() -> &'static str {
+    Flavor::native().delimiter()
+}
+
+/// `path.normalize(path)`.
+pub fn normalize(path: &str) -> String {
+    Flavor::native().normalize(path)
+}
+
+pub fn sep() -> char {
+    Flavor::native().sep()
+}
+
+pub fn join(parts: &[&str]) -> String {
+    Flavor::native().join(parts)
+}
+
+
+pub fn extname(path: &str) -> String {
+    Flavor::native().extname(path)
+}
+
+pub fn basename(path: &str) -> String {
+    Flavor::native().basename(path)
+}
+
+pub fn dirname(path: &str) -> String {
+    Flavor::native().dirname(path)
+}
+
+/// `process.cwd()`, and on Windows a drive's own working folder (`process.env["=D:"]`).
+pub struct Cwd {
+    pub cwd: String,
+    pub of_drive: Box<dyn Fn(&str) -> Option<String>>,
+}
+
+impl Cwd {
+    pub fn of_process() -> Self {
+        Cwd {
+            cwd: std::env::current_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            of_drive: Box::new(|device| std::env::var(format!("={device}")).ok().filter(|v| !v.is_empty())),
+        }
+    }
+
+    pub fn fixed(cwd: &str) -> Self {
+        Cwd { cwd: cwd.to_string(), of_drive: Box::new(|_| None) }
+    }
+
+    /// The working folder of a drive by its variable's name ("=C:"), as ppo-common's `resolve` asks.
+    fn drive(&self, name: &str) -> Option<String> {
+        (self.of_drive)(name.strip_prefix('=').unwrap_or(name))
+    }
+}
+
+type W = Vec<u16>;
+
+fn win32_root(path: &[u16]) -> (W, usize, bool, bool) {
+    let len = path.len();
+    let mut root_end = 0;
+    let mut device: W = Vec::new();
+    let mut is_absolute = false;
+    let mut unc_only = false;
+    let code = path[0];
+    if len == 1 {
+        if is_path_separator(code) {
+            root_end = 1;
+            is_absolute = true;
+        }
+    } else if is_path_separator(code) {
+        // Possible UNC root
+        is_absolute = true;
+        if is_path_separator(path[1]) {
+            let mut j = 2;
+            let mut last = j;
+            while j < len && !is_path_separator(path[j]) {
+                j += 1;
+            }
+            if j < len && j != last {
+                let first_part = path[last..j].to_vec();
+                last = j;
+                while j < len && is_path_separator(path[j]) {
+                    j += 1;
+                }
+                if j < len && j != last {
+                    last = j;
+                    while j < len && !is_path_separator(path[j]) {
+                        j += 1;
+                    }
+                    if j == len || j != last {
+                        // A UNC root
+                        device = vec![BACKSLASH, BACKSLASH];
+                        device.extend_from_slice(&first_part);
+                        device.push(BACKSLASH);
+                        device.extend_from_slice(&path[last..j]);
+                        root_end = j;
+                        unc_only = j == len;
+                    }
+                }
+            }
+        } else {
+            root_end = 1;
+        }
+    } else if is_windows_device_root(code) && path[1] == COLON {
+        // Possible device root
+        device = path[..2].to_vec();
+        root_end = 2;
+        if len > 2 && is_path_separator(path[2]) {
+            is_absolute = true;
+            root_end = 3;
+        }
+    }
+    (device, root_end, is_absolute, unc_only)
+}
+
+fn win32_normalize(path: &[u16]) -> W {
+    let len = path.len();
+    if len == 0 {
+        return vec![DOT];
+    }
+    if len == 1 {
+        return if is_posix_path_separator(path[0]) { vec![BACKSLASH] } else { path.to_vec() };
+    }
+    let (device, root_end, is_absolute, unc_only) = win32_root(path);
+    if unc_only {
+        // The root alone: nothing is left to normalize.
+        let mut out = device;
+        out.push(BACKSLASH);
+        return out;
+    }
+    let mut tail =
+        if root_end < len { normalize_string(&path[root_end..], !is_absolute, BACKSLASH, is_path_separator) } else { Vec::new() };
+    if tail.is_empty() && !is_absolute {
+        tail = vec![DOT];
+    }
+    if !tail.is_empty() && is_path_separator(path[len - 1]) {
+        tail.push(BACKSLASH);
+    }
+    if !is_absolute && device.is_empty() && path.contains(&COLON) {
+        // A path that was not absolute must not become something Windows takes as one
+        // (CVE-2024-36139).
+        let dot_tail = |tail: &[u16]| {
+            let mut out = vec![DOT, BACKSLASH];
+            out.extend_from_slice(tail);
+            out
+        };
+        if tail.len() >= 2 && is_windows_device_root(tail[0]) && tail[1] == COLON {
+            return dot_tail(&tail);
+        }
+        let mut index = path.iter().position(|&u| u == COLON);
+        while let Some(at) = index {
+            if at == len - 1 || is_path_separator(path[at + 1]) {
+                return dot_tail(&tail);
+            }
+            index = path[at + 1..].iter().position(|&u| u == COLON).map(|p| p + at + 1);
+        }
+    }
+    let mut out = device.clone();
+    if is_absolute {
+        out.push(BACKSLASH);
+    }
+    out.extend_from_slice(&tail);
+    out
+}
+
+fn posix_normalize(path: &[u16]) -> W {
+    if path.is_empty() {
+        return vec![DOT];
+    }
+    let is_absolute = path[0] == SLASH;
+    let trailing_separator = path[path.len() - 1] == SLASH;
+    let mut out = normalize_string(path, !is_absolute, SLASH, is_posix_path_separator);
+    if out.is_empty() {
+        if is_absolute {
+            return vec![SLASH];
+        }
+        return if trailing_separator { vec![DOT, SLASH] } else { vec![DOT] };
+    }
+    if trailing_separator {
+        out.push(SLASH);
+    }
+    if is_absolute {
+        out.insert(0, SLASH);
+    }
+    out
+}
+
+impl Flavor {
+    fn is_sep(self) -> fn(u16) -> bool {
+        match self {
+            Flavor::Win32 => is_path_separator,
+            Flavor::Posix => is_posix_path_separator,
+        }
+    }
+
+    /// `path.join(...parts)`.
+    pub fn join(self, parts: &[&str]) -> String {
+        let mut joined: Option<W> = None;
+        let mut first_part: W = Vec::new();
+        let separator = self.sep() as u16;
+        for part in parts {
+            if part.is_empty() {
+                continue;
+            }
+            match &mut joined {
+                None => {
+                    first_part = units(part);
+                    joined = Some(first_part.clone());
+                }
+                Some(joined) => {
+                    joined.push(separator);
+                    joined.extend(part.encode_utf16());
+                }
+            }
+        }
+        let Some(mut joined) = joined else {
+            return ".".into();
+        };
+        match self {
+            Flavor::Posix => text(&posix_normalize(&joined)),
+            Flavor::Win32 => {
+                // The joined path must not start with two slashes (normalize would take it for a UNC
+                // path), unless the first part clearly is one: exactly two slashes, then something else.
+                let mut needs_replace = true;
+                let mut slash_count = 0;
+                if is_path_separator(first_part[0]) {
+                    slash_count += 1;
+                    let first_len = first_part.len();
+                    if first_len > 1 && is_path_separator(first_part[1]) {
+                        slash_count += 1;
+                        if first_len > 2 {
+                            if is_path_separator(first_part[2]) {
+                                slash_count += 1;
+                            } else {
+                                needs_replace = false;
+                            }
+                        }
+                    }
+                }
+                if needs_replace {
+                    while slash_count < joined.len() && is_path_separator(joined[slash_count]) {
+                        slash_count += 1;
+                    }
+                    if slash_count >= 2 {
+                        let mut replaced = vec![BACKSLASH];
+                        replaced.extend_from_slice(&joined[slash_count..]);
+                        joined = replaced;
+                    }
+                }
+                text(&win32_normalize(&joined))
+            }
+        }
+    }
+
+    /// `path.normalize(path)`.
+    pub fn normalize(self, path: &str) -> String {
+        match self {
+            Flavor::Win32 => text(&win32_normalize(&units(path))),
+            Flavor::Posix => text(&posix_normalize(&units(path))),
+        }
+    }
+
+    /// `path.resolve(...parts)` (ppo-common's).
+    pub fn resolve(self, parts: &[&str], cwd: &Cwd) -> String {
+        match self {
+            Flavor::Win32 => win32::resolve(parts, &cwd.cwd, &|name| cwd.drive(name)),
+            Flavor::Posix => posix::resolve(parts, &cwd.cwd),
+        }
+    }
+
+    /// `path.relative(from, to)` (ppo-common's).
+    pub fn relative(self, from: &str, to: &str, cwd: &Cwd) -> String {
+        match self {
+            Flavor::Win32 => win32::relative(from, to, &cwd.cwd, &|name| cwd.drive(name)),
+            Flavor::Posix => posix::relative(from, to, &cwd.cwd),
+        }
+    }
+
+    /// `path.isAbsolute(path)` (ppo-common's).
+    pub fn is_absolute(self, path: &str) -> bool {
+        match self {
+            Flavor::Win32 => win32::is_absolute(path),
+            Flavor::Posix => posix::is_absolute(path),
+        }
+    }
+
+    /// `path.extname(path)`.
+    pub fn extname(self, path: &str) -> String {
+        let path = units(path);
+        let is_sep = self.is_sep();
+        let mut start = 0usize;
+        let mut start_dot: isize = -1;
+        let mut start_part: isize = 0;
+        let mut end: isize = -1;
+        let mut matched_slash = true;
+        // What was seen before the first dot and after any path separator.
+        let mut pre_dot_state = 0;
+        if self == Flavor::Win32 && path.len() >= 2 && path[1] == COLON && is_windows_device_root(path[0]) {
+            start = 2;
+            start_part = 2;
+        }
+        let mut i = path.len() as isize - 1;
+        while i >= start as isize {
+            let code = path[i as usize];
+            if is_sep(code) {
+                // A separator that is not one of those at the end: stop.
+                if !matched_slash {
+                    start_part = i + 1;
+                    break;
+                }
+                i -= 1;
+                continue;
+            }
+            if end == -1 {
+                // The first non-separator: the end of the extension.
+                matched_slash = false;
+                end = i + 1;
+            }
+            if code == DOT {
+                if start_dot == -1 {
+                    start_dot = i;
+                } else if pre_dot_state != 1 {
+                    pre_dot_state = 1;
+                }
+            } else if start_dot != -1 {
+                // Something that is neither a dot nor a separator before the dot.
+                pre_dot_state = -1;
+            }
+            i -= 1;
+        }
+        if start_dot == -1
+            || end == -1
+            || pre_dot_state == 0
+            // The (right-most) trimmed path component is exactly '..'
+            || (pre_dot_state == 1 && start_dot == end - 1 && start_dot == start_part + 1)
+        {
+            return String::new();
+        }
+        text(&path[start_dot as usize..end as usize])
+    }
+
+    /// `path.basename(path)`.
+    pub fn basename(self, path: &str) -> String {
+        let path = units(path);
+        let is_sep = self.is_sep();
+        let mut start = 0usize;
+        let mut end: isize = -1;
+        let mut matched_slash = true;
+        if self == Flavor::Win32 && path.len() >= 2 && is_windows_device_root(path[0]) && path[1] == COLON {
+            start = 2;
+        }
+        let mut i = path.len() as isize - 1;
+        while i >= start as isize {
+            if is_sep(path[i as usize]) {
+                if !matched_slash {
+                    start = (i + 1) as usize;
+                    break;
+                }
+            } else if end == -1 {
+                matched_slash = false;
+                end = i + 1;
+            }
+            i -= 1;
+        }
+        if end == -1 {
+            return String::new();
+        }
+        text(&path[start..end as usize])
+    }
+
+    /// `path.dirname(path)`.
+    pub fn dirname(self, path: &str) -> String {
+        let path = units(path);
+        let len = path.len();
+        if len == 0 {
+            return ".".into();
+        }
+        match self {
+            Flavor::Posix => {
+                let has_root = path[0] == SLASH;
+                let mut end: isize = -1;
+                let mut matched_slash = true;
+                let mut i = len as isize - 1;
+                while i >= 1 {
+                    if path[i as usize] == SLASH {
+                        if !matched_slash {
+                            end = i;
+                            break;
+                        }
+                    } else {
+                        // We saw the first non-path separator
+                        matched_slash = false;
+                    }
+                    i -= 1;
+                }
+                if end == -1 {
+                    return if has_root { "/".into() } else { ".".into() };
+                }
+                if has_root && end == 1 {
+                    return "//".into();
+                }
+                text(&path[..end as usize])
+            }
+            Flavor::Win32 => {
+                let mut root_end: isize = -1;
+                let mut offset = 0usize;
+                let code = path[0];
+                if len == 1 {
+                    // `path` contains just a path separator, exit early to avoid unnecessary work or a dot.
+                    return if is_path_separator(code) { text(&path) } else { ".".into() };
+                }
+                // Try to match a root
+                if is_path_separator(code) {
+                    // Possible UNC root
+                    root_end = 1;
+                    offset = 1;
+                    if is_path_separator(path[1]) {
+                        // Matched double path separator at beginning
+                        let mut j = 2;
+                        let mut last = j;
+                        // Match 1 or more non-path separators
+                        while j < len && !is_path_separator(path[j]) {
+                            j += 1;
+                        }
+                        if j < len && j != last {
+                            // Matched!
+                            last = j;
+                            // Match 1 or more path separators
+                            while j < len && is_path_separator(path[j]) {
+                                j += 1;
+                            }
+                            if j < len && j != last {
+                                // Matched!
+                                last = j;
+                                // Match 1 or more non-path separators
+                                while j < len && !is_path_separator(path[j]) {
+                                    j += 1;
+                                }
+                                if j == len {
+                                    // We matched a UNC root only
+                                    return text(&path);
+                                }
+                                if j != last {
+                                    // We matched a UNC root with leftovers. Offset by 1 to include the
+                                    // separator after the UNC root to treat it as a "normal root" on top
+                                    // of a (UNC) root
+                                    root_end = j as isize + 1;
+                                    offset = j + 1;
+                                }
+                            }
+                        }
+                    }
+                // Possible device root
+                } else if is_windows_device_root(code) && path[1] == COLON {
+                    root_end = if len > 2 && is_path_separator(path[2]) { 3 } else { 2 };
+                    offset = root_end as usize;
+                }
+                let mut end: isize = -1;
+                let mut matched_slash = true;
+                let mut i = len as isize - 1;
+                while i >= offset as isize {
+                    if is_path_separator(path[i as usize]) {
+                        if !matched_slash {
+                            end = i;
+                            break;
+                        }
+                    } else {
+                        // We saw the first non-path separator
+                        matched_slash = false;
+                    }
+                    i -= 1;
+                }
+                if end == -1 {
+                    if root_end == -1 {
+                        return ".".into();
+                    }
+                    end = root_end;
+                }
+                text(&path[..end as usize])
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -664,5 +1188,71 @@ mod tests {
         assert!(!win32::is_absolute("bar\\baz"));
         assert!(posix::is_absolute("/foo"));
         assert!(!posix::is_absolute("C:\\foo"));
+    }
+}
+
+#[cfg(test)]
+mod flavor_tests {
+    use super::*;
+
+    #[test]
+    fn joins_and_resolves_as_node_does() {
+        let cwd = Cwd::fixed("C:\\work");
+        let win = Flavor::Win32;
+        assert_eq!(win.join(&["C:/Users/a", "Replays"]), "C:\\Users\\a\\Replays");
+        assert_eq!(win.join(&["C:", "Users", "player"]), "C:\\Users\\player");
+        assert_eq!(win.resolve(&["/Documents/Brawl Online"], &cwd), "C:\\Documents\\Brawl Online");
+        assert_eq!(win.resolve(&["D:\\more\\..\\x\\"], &cwd), "D:\\x");
+        assert_eq!(win.relative("C:\\a\\b", "C:\\a\\b\\c\\d.brep", &cwd), "c\\d.brep");
+        assert_eq!(win.relative("C:\\a\\b", "C:\\a\\x", &cwd), "..\\x");
+        assert_eq!(win.relative("C:\\a", "D:\\a", &cwd), "D:\\a");
+        assert_eq!(win.extname("a.BREP"), ".BREP");
+        assert_eq!(win.extname(".brep"), "");
+        assert_eq!(win.basename("C:\\r\\2026-10-20 1635 Room.brep"), "2026-10-20 1635 Room.brep");
+        let posix = Flavor::Posix;
+        let cwd = Cwd::fixed("/home/p");
+        assert_eq!(posix.join(&["/a/", "../b", "c.brep"]), "/b/c.brep");
+        assert_eq!(posix.resolve(&["x", "../y"], &cwd), "/home/p/y");
+        assert_eq!(posix.relative("/a/b", "/a/c/d", &cwd), "../c/d");
+        assert_eq!(posix.basename("/a/b\\c.brep"), "b\\c.brep");
+    }
+
+    /// tests/golden/node_path.json (node_path.golden.ts): Node 20.19.1's answers for the union of the
+    /// paths ppo-replays and ppo-dolphin-base were checked with, both flavours.
+    #[test]
+    fn golden_node_path() {
+        use serde_json::{json, Value};
+        let golden: Value = serde_json::from_str(include_str!("../tests/golden/node_path.json")).unwrap();
+        let mut failures = Vec::new();
+        for (name, p) in [("win32", Flavor::Win32), ("posix", Flavor::Posix)] {
+            let head = &golden[format!("{name}_cwd")][0];
+            assert_eq!(head["sep"], json!(p.sep().to_string()));
+            assert_eq!(head["delimiter"], json!(p.delimiter()));
+            let drives = head["drives"].clone();
+            let cwd = Cwd { cwd: head["cwd"].as_str().unwrap().to_string(), of_drive: Box::new(move |device| drives[device].as_str().map(str::to_string)) };
+            for case in golden[format!("{name}_one")].as_array().unwrap() {
+                let x = case[0].as_str().unwrap();
+                let ours = json!([x, p.normalize(x), p.is_absolute(x), p.extname(x), p.basename(x), p.dirname(x), p.resolve(&[x], &cwd)]);
+                if &ours != case {
+                    failures.push(format!("{name} {ours} != {case}"));
+                }
+            }
+            for case in golden[format!("{name}_pairs")].as_array().unwrap() {
+                let (a, b) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
+                if json!(p.relative(a, b, &cwd)) != case[2] {
+                    failures.push(format!("{name} relative({a:?}, {b:?}) = {:?} != {}", p.relative(a, b, &cwd), case[2]));
+                }
+            }
+            for case in golden[format!("{name}_lists")].as_array().unwrap() {
+                let list: Vec<&str> = case[0].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+                if json!(p.join(&list)) != case[1] {
+                    failures.push(format!("{name} join({list:?}) = {:?} != {}", p.join(&list), case[1]));
+                }
+                if json!(p.resolve(&list, &cwd)) != case[2] {
+                    failures.push(format!("{name} resolve({list:?}) = {:?} != {}", p.resolve(&list, &cwd), case[2]));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{} differ:\n{}", failures.len(), failures.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
     }
 }

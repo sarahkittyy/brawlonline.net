@@ -309,6 +309,141 @@ pub fn json_string(s: &str) -> String {
     serde_json::to_string(s).expect("a string is JSON")
 }
 
+// ---- From ppo-replays' copy: parseInt, the order of an object's keys, Math.hypot, sort with a
+// comparator that answers numbers (NaN included). ----
+
+/// `parseInt(text, 10)`: white space, a sign, then digits as far as they go; NaN without a digit.
+pub fn parse_int_10(text: &str) -> f64 {
+    let rest = trim_start(text);
+    let (negative, rest) = match rest.as_bytes().first() {
+        Some(b'-') => (true, &rest[1..]),
+        Some(b'+') => (false, &rest[1..]),
+        _ => (false, rest),
+    };
+    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if digits == 0 {
+        return f64::NAN;
+    }
+    // (As many digits as there are: the nearest double, as V8's.)
+    let value: f64 = rest[..digits].parse().unwrap_or(f64::NAN);
+    if negative {
+        -value
+    } else {
+        value
+    }
+}
+
+/// The keys of an object in the order `Object.keys` (and JSON) gives them when they were set in
+/// this order: the keys that are array indexes (whole numbers below 2^32 - 1 as `String(n)` writes
+/// them) first and by their number, then the others as they were set. A key set again keeps its
+/// place, and `__proto__` is not a key (setting it sets the prototype).
+pub fn own_keys_in_order(keys: &[String]) -> Vec<String> {
+    let index_of = |key: &str| -> Option<u32> {
+        if key.is_empty() || key.len() > 10 || !key.bytes().all(|b| b.is_ascii_digit()) || (key.len() > 1 && key.starts_with('0')) {
+            return None;
+        }
+        key.parse::<u64>().ok().filter(|n| *n < u32::MAX as u64).map(|n| n as u32)
+    };
+    let mut indexes: Vec<u32> = Vec::new();
+    let mut names: Vec<&String> = Vec::new();
+    for key in keys {
+        if key == "__proto__" {
+            continue;
+        }
+        match index_of(key) {
+            Some(index) => {
+                if !indexes.contains(&index) {
+                    indexes.push(index);
+                }
+            }
+            None => {
+                if !names.contains(&key) {
+                    names.push(key);
+                }
+            }
+        }
+    }
+    indexes.sort_unstable();
+    indexes.iter().map(u32::to_string).chain(names.into_iter().cloned()).collect()
+}
+
+/// `Math.hypot(x, y)` as V8 computes it (scaled by the larger, Kahan-summed): not always the same
+/// last digit as `sqrt(x*x + y*y)`.
+pub fn math_hypot(x: f64, y: f64) -> f64 {
+    if x.is_infinite() || y.is_infinite() {
+        return f64::INFINITY;
+    }
+    if x.is_nan() || y.is_nan() {
+        return f64::NAN;
+    }
+    let values = [x.abs(), y.abs()];
+    let max = values[0].max(values[1]);
+    if max == 0.0 {
+        return 0.0;
+    }
+    let mut sum = 0.0f64;
+    let mut compensation = 0.0f64;
+    for v in values {
+        let n = v / max;
+        let summand = n * n - compensation;
+        let preliminary = sum + summand;
+        compensation = (preliminary - sum) - summand;
+        sum = preliminary;
+    }
+    sum.sqrt() * max
+}
+
+/// `array.sort(compare)` where `compare` answers a number that may be NaN (a difference of scores
+/// that a damaged replay made NaN or infinite). V8 takes NaN as 0, and then the order it leaves
+/// depends on how it sorts; Rust's own sort may refuse such a function. This is V8's sort
+/// (third_party/v8/builtins/array-sort.tq) for an array of up to 63 items, where its minimum run is
+/// the whole array: the run at the start, then a binary insertion sort. It is used for any length:
+/// with a function that orders consistently every stable sort gives the same result, so it only
+/// differs from V8's merges for 64 items or more whose function is not consistent (PORT_NOTES.md).
+pub fn sort_by_number<T>(items: &mut Vec<T>, compare: impl Fn(&T, &T) -> f64) {
+    let order = |a: &T, b: &T| -> Ordering {
+        let v = compare(a, b);
+        if v < 0.0 {
+            Ordering::Less
+        } else if v > 0.0 {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    };
+    let n = items.len();
+    if n < 2 {
+        return;
+    }
+    // V8's CountAndMakeRun: the run at the start, reversed when it strictly descends.
+    let mut run = 2;
+    let descending = order(&items[1], &items[0]) == Ordering::Less;
+    while run < n {
+        let less = order(&items[run], &items[run - 1]) == Ordering::Less;
+        if less != descending {
+            break;
+        }
+        run += 1;
+    }
+    if descending {
+        items[..run].reverse();
+    }
+    // V8's BinaryInsertionSort from the end of the run.
+    for start in run..n {
+        let mut left = 0;
+        let mut right = start;
+        while left < right {
+            let mid = left + ((right - left) >> 1);
+            if order(&items[start], &items[mid]) == Ordering::Less {
+                right = mid;
+            } else {
+                left = mid + 1;
+            }
+        }
+        items[left..=start].rotate_right(1);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

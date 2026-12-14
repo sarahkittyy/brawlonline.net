@@ -1,7 +1,9 @@
 //! What the launcher's modules share: `src/common` and `src/utils` of the TypeScript, as far as the
 //! main process uses them. One module per file, with the file's name; see PORT_NOTES.md.
 
+// JavaScript's own behaviour (V8's) the ports stand on.
 pub mod js;
+pub mod js_date;
 
 // src/common
 pub mod badges;
@@ -48,6 +50,7 @@ pub mod node_error;
 pub mod node_fetch;
 pub mod node_fs;
 pub mod node_path;
+pub mod node_zlib;
 
 #[cfg(test)]
 pub(crate) mod test_support;
