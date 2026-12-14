@@ -472,7 +472,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows) |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; the development tool `pplus_builds_cli.ts` is not ported) |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | ported (Windows) |
-| 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | ported (Windows; whole numbers the manager computes written as `1.0`: being removed) |
+| 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | ported (Windows) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | ported (Windows; progress states between a step's first and last, clock values and the FAT images' bytes are not compared: they differ between two runs of the original) |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | ported (Windows; the whole set-up with a real release zip is proved by the manager's golden run, not the endpoints'; `brawlback.e2e.test.ts`, which needs Brawlback's real release and two Dolphins, is not ported) |
