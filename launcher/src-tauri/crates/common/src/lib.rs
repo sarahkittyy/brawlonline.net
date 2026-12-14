@@ -7,6 +7,7 @@ pub mod js;
 pub mod js_date;
 pub mod js_json;
 pub mod js_number;
+pub mod js_payload;
 pub mod js_sort;
 pub mod js_value;
 pub mod lodash;
