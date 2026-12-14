@@ -296,8 +296,7 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
 - `ppo-social`: request header names go out lower-case in hyper's order (package 27); a `null`
   payload reads as undefined (`ppo-ipc`'s plain value cannot tell them apart; `ppo-spectate` and
   `ppo-settings` the same).
-- `ppo-replays`: a wrong-typed payload on its 12 channels is refused by the registry (the
-  original passes it on); a kept game's name cut inside a surrogate pair is the same file on disk
+- `ppo-replays`: a kept game's name cut inside a surrogate pair is the same file on disk
   (Node writes U+FFFD too) but the clip's path in the settings file and the path the page gets
   have U+FFFD where the original keeps the half pair; the three "failed to create worker / pool /
   manager" lines are ported but nothing can make them appear on either side.
@@ -348,10 +347,12 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   path in a folder creation error (Node: the first folder it could not make); `known_builds`
   answers none for a name that is a key of `Object.prototype`; `codes` reads a lone surrogate as
   U+FFFD; `one_card`'s TypeError text is ts-node's (the bundled build may word it otherwise);
-  `room_match` leaves the pick out of the choices by address, not by object; the manager's
-  endpoints refuse a payload of the wrong shape (the original passes it on), a stored build
-  field or a room status field of the wrong type reads as absent, and two tasks' log lines
-  can interleave differently. At the switch-over the app calls `setup::setup` with the Dolphin
+  `room_match` leaves the pick out of the choices by address, not by object; `mods_request`
+  to a running room and `mods_setCodes` past the reads that throw still answer a payload of
+  another shape with the registry's text, `mods_join`'s `sdSync` is none when it is not a known
+  answer, a uid that is truthy but has no text counts as none, a stored build field or a room
+  status field of the wrong type reads as absent, and two tasks' log lines can interleave
+  differently. At the switch-over the app calls `setup::setup` with the Dolphin
   manager's `ModsDolphin` and `ModsDolphinSetup`, the accounts manager's `ModsAccounts` and
   `shell.openPath`, and hands the `ModsManager` to the games' setup as its `GamesMods`.
 - `ppo-dolphin` part A (its `PORT_NOTES.md`, "Deviations"): a status file that is an array or
@@ -368,12 +369,21 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   that does not parse as `ModBuild` fails with a TypeError; the snapshot maker's process is
   started with CREATE_NO_WINDOW only and its NAND copy follows links; the play-key parse error
   is logged with serde's text, not V8's; a render with no first name is named "".
-- The app: the first start on an Electron profile writes one log line of its own ("Moving N
-  localStorage entries from the Electron launcher's profile"), a lone surrogate in a stored key
-  or value arrives as U+FFFD, and what the Electron launcher stores after that start is not
-  carried again; quit
-  listeners are always waited for (Electron sometimes exits before "Worker pool terminated");
-  while the sidecar runs, Rust-side log lines can land later among the modules' lines.
+- `ppo-dolphin-games`: `games_install`'s first state event does not list the waiting id in
+  `queued` (the original's does); 17 steps of the payload golden are not compared for it. To fix.
+- `ppo-ipc`: a null payload and no payload arrive the same (the plain value has no `undefined`),
+  so `ppo-project-punch`'s getState given null names `'undefined'` in its error where the
+  original names `'object null'`, and the like in other crates.
+- The app (`app/PORT_NOTES.md`, "Closing (22d)"): a lone surrogate in a stored key or value
+  arrives as U+FFFD, and what the Electron launcher stores after the first start is not carried
+  again; Tauri's own names on `window` (`__TAURI_INTERNALS__`, `__TAURI_EVENT_PLUGIN_INTERNALS__`,
+  `ipc`, `isTauri`) and `chrome.webview` cannot be taken away, and a replaced function shows its
+  source as text, not "[native code]"; the window shows 0.1-0.5 s after load (Electron: 6-16 ms);
+  a web-page window that failed is closed, not hidden; a download's file-type list and saving to
+  the chosen file were not compared; a second start logs other lines than Electron's and lives
+  0.15-2.1 s (Electron: 2.3-3.0 s): the order of the first launcher's lines is the original's,
+  the rest needs `ppo-database` (stop after the PRAGMA line), `ppo-emissary` (the
+  releases-source line at setup) and `ppo-platform` (a log flush before exit).
 - Rust's file calls that differ from libuv's on Windows and have no shared Node-like version
   yet: `rename` onto a folder with files (ENOTEMPTY; Node: EPERM; `ppo-dolphin-mods` has
   `node_rename.rs`), `remove_file` of a file another program has open (the name is freed at
@@ -517,7 +527,7 @@ golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse an
 | 22a | switch-over: host services | what the crates' setups need in place of Electron (shell, safeStorage, dialogs, the hand-over window, message boxes, pictures, system values) | `app` (`src/host/`) | done (Windows; compared window by window with Electron 34; not run against Electron: `openExternal`, a save-dialog pick, `showItemInFolder`, the toast; differs: a search picture's PNG bytes, GPU info in system.txt) |
 | 22b | switch-over: wiring | every crate's `setup` called from the app in `install_modules.ts`' order, `PPO_BACKEND=rust` with no sidecar, probes and screenshots per module against the Electron launcher | `app` | done (Windows): with `PPO_BACKEND=rust` the launcher starts with no sidecar and every endpoint the page calls is answered in Rust; probes of settings, accounts (signed out and in on staging), replays, the Dolphin manager's queries, mods, games, main give the same answers as the Electron launcher but for two error texts of payloads the page never sends; 22 page and dialog screenshots differ by the engine's rounding only; main.log has the same lines (`app/PORT_NOTES.md`, "Switch-over (22b)"). `mixed` is still the default and the sidecar is still there |
 | 22c | switch-over: real games | every flow that starts a game, a Dolphin, an install or a render, run in both launchers against staging and compared (command lines, files, events, logs) | `app` | done (Windows; `app/PORT_NOTES.md`, "Real games (22c)", with how to repeat it). The same in the Tauri launcher on Rust and the Electron launcher: the Project+ install (file for file), Configure, a replay and highlights played, a render and its cancel, Play offline, Unranked matches on staging between the two launchers (each way round; a three-game soak, no desync), rooms hosted by each and joined by the other, the live games list, an Other Games game installed and played, EmissaryRecomp installed and played, Brawlback against the stand-in server, quit with a game open, a second start with a replay and with a link. Differences found: two key orders, one log line's place and the program path's quotes (package 19e); an error's text when a server stalls (being settled in `ppo-http`). Not run: Project Punch's install (its feed is fixed to GitHub), the bug report (its handler also asks public STUN servers and the router), network diagnostics, File > Open's dialog, an app update (package 23) |
-| 22d | switch-over: the end | `rust` the default backend of the unpackaged build, electron-log's ipc transport connected, the app's own listed differences, the second start's end; the sidecar stays in the tree as a comparison tool until the owner has looked | `app` | doing |
+| 22d | switch-over: the end | `rust` the default backend of the unpackaged build, electron-log's ipc transport connected, the app's own listed differences, the second start's end; the sidecar stays in the tree as a comparison tool until the owner has looked | `app` | done (Windows) but for the second start: with no `PPO_BACKEND` the launcher runs on Rust with no sidecar (`node` and `mixed` still start it, as comparison tools); electron-log's ipc transport is connected (each line reaches the page twice, as in Electron); menu keys the page stops, permissions, the window's position and size values, the game-asset fetch's `Response.type`, the names on `window`, showing at first paint and the save dialog of a download are Electron's, each compared; the final probes (bridge, settings, accounts, replays, dolphin, mods, games, main, log, game asset) give the same answers and three screenshots differ by at most 6 of 255. Left: what a second start logs (three crate changes, named under the deviations), then deleting the sidecar once the owner has looked |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | `app`, `packaging/win` | Windows: done as far as this PC allows (`app/PORT_NOTES.md`, "Packaging (23)"): `npm run tauri:package:win` makes electron-builder's own NSIS installer from the unchanged `electron-builder.json` around a folder with the Tauri program (`--prepackaged`), plus a WebView2 step; unpacked next to the released Electron installer, the install script differs by that step only and the uninstaller's not at all; the packaged program runs on Rust alone; the ported update engine finds, downloads and verifies it from a local feed and refuses it unsigned when a publisher is named. Not done: signing and the CI job (a draft is in the notes), and everything that needs a real install on another machine (over an Electron install, the Electron launcher updating itself into it, uninstall, a PC without WebView2). macOS and Linux: nothing |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | done (Windows: the page's localStorage is read from the Electron profile's LevelDB at the first start, and an old file:// profile's as `app_scheme.ts` does; sessions are read by `ppo-accounts`; KWallet, macOS Keychain and Secret Service unverified) |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |

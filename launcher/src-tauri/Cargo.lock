@@ -4050,6 +4050,7 @@ dependencies = [
  "indexmap",
  "ppo-common",
  "ppo-core",
+ "ppo-http",
  "ppo-ipc",
  "reqwest",
  "serde",
