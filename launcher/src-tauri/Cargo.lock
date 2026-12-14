@@ -3597,6 +3597,7 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "libc",
+ "ppo-brawl-assets",
  "ppo-common",
  "ppo-core",
  "ppo-dolphin-base",

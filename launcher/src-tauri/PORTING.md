@@ -464,8 +464,14 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
 
 ## Work packages
 
-Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files pass), `switched`
-(its endpoints are answered by Rust in the app, probes pass).
+"Windows" in a status means the crate was written and proved on Windows. `UNIX_BUILD.md` has what
+each finished crate does on macOS (arm64) and Linux (arm64, Docker): on 2026-12-14 nineteen crates
+compiled and passed their tests there (1,469 each), with the golden cases whose answers are
+Windows' not compared, the golden scripts not run there, and the Keychain and Secret Service
+code compiled but never exercised. `ppo-brawlback`, `ppo-dolphin`, `ppo-dolphin-mods`, `ppo-http`
+and the app have not been built off Windows. Some golden tests pass only in the time zone the
+golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse and
+`ppo-dolphin-install`'s FAT card bytes; they are to set the zone themselves.
 
 | # | Package | TypeScript | Crate | Status |
 |---|---------|------------|-------|--------|
