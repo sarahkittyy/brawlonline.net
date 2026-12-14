@@ -418,7 +418,10 @@ async fn the_temporary_folder_is_emptied() {
 async fn no_disc_image_is_not_checked() {
     let rig = rig("win32");
     assert_eq!(invoke(&rig, "checkValidIso", json!({ "path": "" })).await, Ok(json!({ "path": "", "valid": "UNVALIDATED" })));
-    assert_eq!(invoke(&rig, "checkValidIso", json!({})).await, Ok(json!({ "valid": "UNVALIDATED" })));
+    // setup.ts answers `{ path: isoPath, valid }` with the path as it came: no path is a `path`
+    // that is undefined (the bridge's tag; Electron's clone keeps the key), null stays null.
+    ppo_common::assert_json_eq!(invoke(&rig, "checkValidIso", json!({})).await.unwrap(), json!({ "path": { "$ppo": "undefined" }, "valid": "UNVALIDATED" }));
+    ppo_common::assert_json_eq!(invoke(&rig, "checkValidIso", json!({ "path": null })).await.unwrap(), json!({ "path": null, "valid": "UNVALIDATED" }));
 }
 
 #[tokio::test]

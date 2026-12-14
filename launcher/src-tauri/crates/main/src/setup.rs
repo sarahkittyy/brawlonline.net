@@ -221,13 +221,21 @@ impl UpdateEvents {
 
 #[derive(Deserialize)]
 struct CheckValidIso {
-    /// (Whatever the page gave: an answer for no path gives it back as it came.)
+    /// (Whatever the page gave: an answer for no path gives it back as it came. None: undefined,
+    /// the field absent; a null is `Some(Value::Null)`.)
+    #[serde(default, deserialize_with = "present")]
     path: Option<Value>,
 }
 
+/// A field that is there, null included.
+fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
+}
+
+/// `{ path: isoPath, valid }`: the key is always there, its value undefined when the page gave none.
 #[derive(Serialize)]
 struct CheckedIso {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]
     path: Option<Value>,
     valid: IsoValidity,
 }
