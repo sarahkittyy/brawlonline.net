@@ -258,17 +258,9 @@ fn kept_reason(reason: Option<&Value>) -> Option<KeptReason> {
     }
 }
 
-/// `pplusVersionStates()`, run on a blocking thread of the runtime: dolphin_install's `PPlusVersions::states` holds an
-/// iterator of closures across a wait, so its future cannot be proved Send (PORT_NOTES.md, "Needs from others").
+/// `pplusVersionStates()`.
 fn version_states(m: DolphinManager) -> BoxFuture<'static, IpcResult<crate::manager::PPlusVersionStates>> {
-    async move {
-        let runtime = tokio::runtime::Handle::current();
-        tokio::task::spawn_blocking(move || runtime.block_on(m.pplus_version_states()))
-            .await
-            .map_err(|e| IpcError::new(e.to_string()))?
-            .map_err(ipc_error)
-    }
-    .boxed()
+    async move { m.pplus_version_states().await.map_err(ipc_error) }.boxed()
 }
 
 /// `setupDolphinIpc({ dolphinManager })`: registers the module's channels and sends the manager's events to the page.
@@ -604,12 +596,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     registry.handle(REMOVE_PPLUS_RELEASE, move |p: ReleasePayload| {
         let m = m.clone();
         async move {
-            let runtime = tokio::runtime::Handle::current();
-            // (On a blocking thread, as `version_states`: its future reaches `PPlusVersions::states`.)
-            tokio::task::spawn_blocking(move || runtime.block_on(m.remove_pplus_release(&p.release)))
-                .await
-                .map_err(|e| IpcError::new(e.to_string()))?
-                .map_err(ipc_error)?;
+            m.remove_pplus_release(&p.release).await.map_err(ipc_error)?;
             Ok(success())
         }
     });
