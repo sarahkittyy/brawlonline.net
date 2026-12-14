@@ -51,7 +51,31 @@ impl Default for Chain {
     }
 }
 
-/// While this lives, the chain starts no job (one that runs goes on).
+/// What waits for the disk waits here too while a stretch of JavaScript runs: in Node an I/O
+/// completion is seen only once the microtasks queued before it have all run, so a promise chain
+/// that waits for the disk cannot overtake what the code it raced with did without waiting.
+pub struct Gate(watch::Sender<usize>);
+
+impl Default for Gate {
+    fn default() -> Self {
+        Gate(watch::Sender::new(0))
+    }
+}
+
+impl Gate {
+    /// Closed until what this gives is dropped.
+    pub fn hold(&self) -> Hold {
+        self.0.send_modify(|held| *held += 1);
+        Hold(self.0.clone())
+    }
+
+    /// Done when nothing holds the gate.
+    pub async fn passed(&self) {
+        let _ = self.0.subscribe().wait_for(|held| *held == 0).await;
+    }
+}
+
+/// While this lives, the chain starts no job (one that runs goes on), or the gate stays closed.
 pub struct Hold(watch::Sender<usize>);
 
 impl Drop for Hold {

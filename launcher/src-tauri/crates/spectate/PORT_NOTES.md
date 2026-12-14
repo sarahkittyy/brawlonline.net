@@ -28,10 +28,19 @@ The golden scripts talk to their server over a named pipe (`fetchOver`), and so 
 connections to 127.0.0.1 on this computer fail at times while other work fills it. The scripts that ask a server
 count their requests and end with an error when one did not arrive.
 
-`endpoints.rs` compares the stand-ins' calls of each step by chain (the chat file's calls in their order, the rest in
-theirs): the chat's writes and the watch's are two promise chains that each wait for the disk, and which reaches its
-call first when both run at once is the disk's doing in the TypeScript as well (at the stream's end the chat file is
-written before or after the last request to playback).
+`endpoints.rs` compares the stand-ins' calls of each step in two ways: each chain's calls in their order (the chat
+file's, and the rest), and every call that changes something (a playback request, a file written, Dolphin closed, a
+listener added) in one order. Where two chains' pure reads (settings, folder names, the session token) fall between
+each other is not compared: nobody can see it. One step, marked `race` in the script, is compared by chain only: at the
+stream's end the game's file is closed before the last playback request while the chat file waits for the ignore list
+to be read, two chains that each wait for the disk (the TypeScript writes the chat file first there because closing a
+file just written is slow on Windows, not because anything orders it). The test's picture of the folder while it waits
+for a step to settle counts a file that went while it was read as a change (the old Spectate folder is cleared by
+setup.ts without anyone waiting, `void rm(...)`), as the script's does; the picture compared after a step must be whole.
+
+`tests/ordering.rs`: at a watch's first welcome the playback request comes before the chat file is written, as in Node,
+where the chat's ignore list (read from disk) cannot come back before the microtasks that make the request. The port
+holds the chat's reading open (`chain::Gate`, `SpectatorChat::hold_disk`) from the welcome until the request is made.
 
 ## Left
 

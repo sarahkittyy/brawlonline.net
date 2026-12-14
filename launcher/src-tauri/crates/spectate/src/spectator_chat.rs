@@ -14,7 +14,7 @@
 //! `write_list` as the JSON values the TypeScript's objects are, keys in its order; Dolphin's outbox
 //! (`SpectatorChatOutbox`) is taken as the JSON it wrote, and read as the TypeScript reads it.
 
-use crate::chain::{detach, remember_runtime, Chain};
+use crate::chain::{detach, remember_runtime, Chain, Gate, Hold};
 use crate::js::{encode_uri_component, number_value, optional_member, to_number, truthy, JsError};
 use futures::future::BoxFuture;
 use ppo_core::Scope;
@@ -107,6 +107,8 @@ struct Shared {
     http: reqwest::Client,
     inner: Mutex<Inner>,
     writing: Chain,
+    /// The ignore list read from disk is not taken while this is held (see `hold_disk`).
+    disk: Gate,
 }
 
 #[derive(Clone)]
@@ -234,7 +236,7 @@ impl SpectatorChat {
             list_loaded: false,
             dirty: false,
         };
-        Self { shared: Arc::new(Shared { deps, http, inner: Mutex::new(inner), writing: Chain::new() }) }
+        Self { shared: Arc::new(Shared { deps, http, inner: Mutex::new(inner), writing: Chain::new(), disk: Gate::default() }) }
     }
 
     fn inner(&self) -> MutexGuard<'_, Inner> {
@@ -356,6 +358,8 @@ impl SpectatorChat {
             return Ok(None);
         }
         let hidden = (self.deps().read_hidden)()?.await.unwrap_or_default();
+        // (readHidden waits for the disk: its answer comes after the stretch that runs now.)
+        self.shared.disk.passed().await;
         let s = self.inner();
         let mut file = Map::new();
         // (As it is now: a chat stopped while the ignore list was read has no stream.)
@@ -416,6 +420,12 @@ impl SpectatorChat {
     /// The file is not written until what this gives is dropped.
     pub(crate) fn hold(&self) -> crate::chain::Hold {
         self.shared.writing.hold()
+    }
+
+    /// The ignore list's reading (which waits for the disk in the TypeScript) does not end until
+    /// what this gives is dropped: a stretch of the client that ran without waiting comes first.
+    pub(crate) fn hold_disk(&self) -> Hold {
+        self.shared.disk.hold()
     }
 
     /// Written again (Disable Chat changed, or the ignore list).

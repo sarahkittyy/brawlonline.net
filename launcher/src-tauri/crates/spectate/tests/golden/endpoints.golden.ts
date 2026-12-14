@@ -135,7 +135,7 @@ type World = {
   /** launchPlaybackDolphin rejects with this (else the playback Dolphin is open from then on). */
   playFail: string | null;
 };
-type Step =
+type Step = (
   | { op: "invoke"; channel: string; payload: Record<string, Json> }
   /** The invoke goes on while the next steps run; `finish` has its answer. */
   | { op: "begin"; channel: string; payload: Record<string, Json> }
@@ -144,7 +144,11 @@ type Step =
   | { op: "set"; world: Partial<World> }
   /** The settings manager says Disable Chat changed. */
   | { op: "setting"; key: string }
-  | { op: "files" };
+  | { op: "files" }
+) & {
+  /** The stand-ins' calls of two chains that both wait for the disk: each chain's calls are in their order. */
+  race?: string;
+};
 
 const invoke = (channel: string, payload: Record<string, Json> = {}): Step => ({ op: "invoke", channel, payload });
 const set = (world: Partial<World>): Step => ({ op: "set", world });
@@ -211,7 +215,12 @@ const STEPS: Step[] = [
   { op: "setting", key: "disableChat" },
   set({ disableChat: false, closeOnEnd: false }),
   invoke("spectate_setAutoPlay", { on: false }),
-  push({ type: "end", game: 1 }, { type: "over" }),
+  {
+    ...push({ type: "end", game: 1 }, { type: "over" }),
+    // The game's file is closed before the last request to playback, and the chat file waits for the ignore list to be
+    // read: two chains that each wait for the disk, so which call comes first is the disk's doing.
+    race: "the chat file and the last playback request",
+  },
   set({ status: { commandId: "<last>", state: "close" } }),
   invoke("spectate_getState"),
   set({ status: null }),
@@ -409,8 +418,20 @@ async function main() {
     walk(root);
     return out;
   };
-  const activity = () =>
-    events.length + calls.length + requests.length + logs.length + JSON.stringify(filesOf(dir)).length;
+  let vanished = 0;
+  /** The folder's size as JSON, or a new number when something went while it was read (the disk is still changing). */
+  const filesNow = () => {
+    try {
+      return JSON.stringify(filesOf(dir)).length;
+    } catch (err: any) {
+      if (err?.code !== "ENOENT") {
+        throw err;
+      }
+      vanished += 1;
+      return -vanished;
+    }
+  };
+  const activity = () => events.length + calls.length + requests.length + logs.length + filesNow();
   /** Until nothing has happened for a while. */
   const settle = async () => {
     let last = activity();

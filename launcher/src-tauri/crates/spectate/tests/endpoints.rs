@@ -153,24 +153,37 @@ impl SpectateSettings for Stand {
 }
 
 /// The folder's files: a folder as "<path>/" with "", a file's bytes in hex (path.relative's names).
+/// Taken when the step has settled: nothing may change while it is read.
 fn files_of(root: &Path) -> serde_json::Map<String, Value> {
-    fn walk(root: &Path, at: &Path, out: &mut serde_json::Map<String, Value>) {
-        let mut names: Vec<String> = std::fs::read_dir(at).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    files_now(root).unwrap_or_else(|gone| panic!("{gone} went while the settled folder was read"))
+}
+
+/// The folder as it is now, or what went while it was read (work that is still going on: the
+/// ignore list's temporary file renamed, the old Spectate folder being cleared).
+fn files_now(root: &Path) -> Result<serde_json::Map<String, Value>, String> {
+    fn walk(root: &Path, at: &Path, out: &mut serde_json::Map<String, Value>) -> Result<(), String> {
+        let gone = |p: &Path, err: std::io::Error| format!("{} ({err})", p.display());
+        let mut names: Vec<String> = Vec::new();
+        for e in std::fs::read_dir(at).map_err(|err| gone(at, err))? {
+            names.push(e.map_err(|err| gone(at, err))?.file_name().into_string().unwrap());
+        }
         names.sort();
         for name in names {
             let p = at.join(&name);
             let rel = p.strip_prefix(root).unwrap().to_str().unwrap().to_owned();
-            if p.is_dir() {
+            let meta = std::fs::metadata(&p).map_err(|err| gone(&p, err))?;
+            if meta.is_dir() {
                 out.insert(format!("{rel}/"), json!(""));
-                walk(root, &p, out);
+                walk(root, &p, out)?;
             } else {
-                out.insert(rel, json!(hex(&std::fs::read(&p).unwrap())));
+                out.insert(rel, json!(hex(&std::fs::read(&p).map_err(|err| gone(&p, err))?)));
             }
         }
+        Ok(())
     }
     let mut out = serde_json::Map::new();
-    walk(root, root, &mut out);
-    out
+    walk(root, root, &mut out)?;
+    Ok(out)
 }
 
 /// The folder is written <dir>, the time in a commandId <t>.
@@ -202,6 +215,7 @@ struct Seen {
     requests: usize,
     logs: Vec<String>,
     logs_seen: usize,
+    vanished: usize,
 }
 
 struct T {
@@ -224,7 +238,16 @@ impl T {
             + self.stand.calls.lock().unwrap().len()
             + self.server.requests().len()
             + self.seen.logs.len()
-            + Value::Object(files_of(&self.stand.dir)).to_string().len()
+            + match files_now(&self.stand.dir) {
+                Ok(files) => Value::Object(files).to_string().len(),
+                // Something went while it was read: the disk is still changing, as the script's
+                // `activity` counts it too.
+                Err(gone) => {
+                    self.seen.vanished += 1;
+                    eprintln!("still changing: {gone}");
+                    usize::MAX / 2 + self.seen.vanished
+                }
+            }
     }
 
     /// Until nothing has happened for a while.
@@ -277,16 +300,32 @@ impl T {
     }
 }
 
-/// The chat file's calls and the rest, each in its order. The chat's writes and the watch's are two
-/// chains of promises that wait for the disk: which of two jobs the chains run at once reaches its
-/// call first is the disk's doing, in the TypeScript too (at the stream's end the chat file can be
-/// written before or after the last request to playback).
+/// The chat file's calls and the rest, each in its order: compared at every step. A step the script
+/// marks `race` is compared only so: there the chat's writes and the watch's are two chains of
+/// promises that both wait for the disk, so which reaches its call first is the disk's doing, in the
+/// TypeScript too (at the stream's end the game's file is closed before the last request to
+/// playback, while the chat file waits for the ignore list to be read).
 fn by_chain(calls: &Value) -> Value {
     let chat = |c: &&Value| {
         matches!(c[0].as_str(), Some("getDisableChat" | "netplayOnlineDir" | "writePlaybackChat" | "writePlaybackSpectators"))
     };
     let calls = calls.as_array().unwrap();
     json!([calls.iter().filter(chat).collect::<Vec<_>>(), calls.iter().filter(|c| !chat(c)).collect::<Vec<_>>()])
+}
+
+/// The calls that change something (a request to playback, a file written, Dolphin closed, a
+/// listener added), in their order. The reads (the settings, a folder's name, the session token)
+/// change nothing anyone can see: where the two chains' reads fall between each other is not
+/// compared, only each chain's own order (`by_chain`). (In Node the chat's reads at a first welcome
+/// come before the request's, as the chat's job was queued first; here both run at once.)
+fn effects(calls: &Value) -> Value {
+    let read = |c: &&Value| {
+        matches!(
+            c[0].as_str(),
+            Some("getDisableChat" | "getCloseDolphinAfterSpectating" | "netplayOnlineDir" | "sessionToken" | "spectateDir")
+        )
+    };
+    Value::Array(calls.as_array().unwrap().iter().filter(|c| !read(c)).cloned().collect())
 }
 
 fn check(diffs: &mut Vec<String>, what: &str, ours: &Value, theirs: &Value) {
@@ -352,7 +391,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
         stand: stand.clone(),
         recorded: recorded.clone(),
         captured,
-        seen: Seen { events: Vec::new(), calls: 0, requests: 0, logs: Vec::new(), logs_seen: 0 },
+        seen: Seen { events: Vec::new(), calls: 0, requests: 0, logs: Vec::new(), logs_seen: 0, vanished: 0 },
     };
     let make = |registry: &mut Registry| {
         let (s, w) = (stand.clone(), world.clone());
@@ -435,6 +474,9 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
         ours.insert("output".into(), told(&dir, &output));
         ours.extend(t.taken());
         check(&mut diffs, &format!("step {i}: calls by chain"), &by_chain(&ours["calls"]), &by_chain(&step["calls"]));
+        if step.get("race").is_none() {
+            check(&mut diffs, &format!("step {i}: what the calls did, in order"), &effects(&ours["calls"]), &effects(&step["calls"]));
+        }
         for key in ["output", "events", "requests", "log"] {
             check(&mut diffs, &format!("step {i} {} {}: {key}", step["op"], step.get("channel").unwrap_or(&Value::Null)), &ours[key], &step[key]);
         }

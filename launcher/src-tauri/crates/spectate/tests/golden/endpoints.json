@@ -1358,6 +1358,7 @@
   {
    "op": "push",
    "text": "data: {\"type\":\"end\",\"game\":1}\n\ndata: {\"type\":\"over\"}\n\n",
+   "race": "the chat file and the last playback request",
    "output": null,
    "events": [
     [

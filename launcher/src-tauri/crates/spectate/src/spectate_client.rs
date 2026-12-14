@@ -331,8 +331,9 @@ fn tell(shared: &Shared) {
 struct Section<'a> {
     inner: Option<MutexGuard<'a, Inner>>,
     shared: &'a Arc<Shared>,
-    /// The watches welcomed in this stretch for the first time, and where each one's watch() waits.
-    welcomed: Vec<(Arc<Watch>, oneshot::Sender<WatchResult>)>,
+    /// The watches welcomed in this stretch for the first time, where each one's watch() waits, and
+    /// the chat's disk held until its playback request is made.
+    welcomed: Vec<(Arc<Watch>, oneshot::Sender<WatchResult>, Option<crate::chain::Hold>)>,
 }
 
 impl std::ops::Deref for Section<'_> {
@@ -350,14 +351,14 @@ impl std::ops::DerefMut for Section<'_> {
 
 impl Drop for Section<'_> {
     fn drop(&mut self) {
-        for (w, first) in std::mem::take(&mut self.welcomed) {
+        for (w, first, disk) in std::mem::take(&mut self.welcomed) {
             // The playback Dolphin starts (or switches) now, while the game's first chunks arrive: it
             // waits for them. The click waits for it too, so a Dolphin that can't open is said there
             // (bug report #19: the tab said Watching while every start failed).
             let this = self.client();
             let watch = w.clone();
             enqueue(&w, async move {
-                this.write_comm(&watch).await;
+                this.write_comm_holding(&watch, disk).await;
                 let failed = watch.st().failed.clone();
                 let result = match failed {
                     Some(message) => WatchResult::refused(message),
@@ -476,6 +477,14 @@ impl Section<'_> {
     /// One watch event.
     fn handle(&mut self, w: &Arc<Watch>, ev: &Value) {
         let live = self.is_current(w);
+        // A first welcome: watch() goes on to the playback request without waiting, while the chat's
+        // file for this welcome waits for the disk (its ignore list) before it is written. In Node
+        // the request comes first whatever the disk does; so it does here (bug: the chat file was
+        // at times written to a playback Dolphin not open yet, and once more after it opened).
+        let disk = match (ev.get("type").and_then(Value::as_str), self.chat()) {
+            (Some("welcome"), Some(chat)) if w.st().first.is_some() => Some(chat.hold_disk()),
+            _ => None,
+        };
         if live {
             if let Some(chat) = self.chat() {
                 chat.on_event(&w.stream, ev);
@@ -485,7 +494,7 @@ impl Section<'_> {
             Some("welcome") => {
                 let first = w.st().first.take();
                 if let Some(first) = first {
-                    self.welcomed.push((w.clone(), first));
+                    self.welcomed.push((w.clone(), first, disk));
                 }
                 if live {
                     let entry = match ev.get("stream") {
@@ -984,6 +993,11 @@ impl SpectateClient {
     }
 
     async fn write_comm(&self, w: &Arc<Watch>) {
+        self.write_comm_holding(w, None).await
+    }
+
+    /// write_comm, with `disk` let go once the request is made (or not made).
+    async fn write_comm_holding(&self, w: &Arc<Watch>, disk: Option<crate::chain::Hold>) {
         let open = (self.deps().is_playback_open)();
         let close_on_end = (self.deps().close_on_end)();
         let (comm, build) = {
@@ -996,7 +1010,9 @@ impl SpectateClient {
             }
             (s.comm(w, close_on_end), optional_member(Some(&s.state.entry), "build").cloned())
         };
-        let message = match (self.deps().play)(comm, build).await {
+        let playing = (self.deps().play)(comm, build);
+        drop(disk);
+        let message = match playing.await {
             Ok(()) => {
                 // (The first play opens the playback Dolphin: the chat waited for it.)
                 if let Some(chat) = &self.deps().chat {
