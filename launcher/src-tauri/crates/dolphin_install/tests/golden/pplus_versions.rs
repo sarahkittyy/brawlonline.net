@@ -151,22 +151,10 @@ impl Ctx {
     }
 }
 
-/// The requests with the headers as a set (names in lower case: Node's fetch and ppo-common's
-/// NodeFetch send the same headers in another order and case, PORT_NOTES.md), then sorted.
-fn requests_as_sets(mut step: Value) -> Value {
+/// The requests sorted (they are made at once and reach the server in either order); each request's lines
+/// as they arrived, compared exactly: the request line and every header's name, case, value and place.
+fn requests_in_order(mut step: Value) -> Value {
     if let Some(requests) = step.get_mut("requests").and_then(Value::as_array_mut) {
-        for request in requests.iter_mut() {
-            let lines = request.as_array_mut().unwrap();
-            for line in lines.iter_mut().skip(1) {
-                let text = line.as_str().unwrap();
-                let lowered = match text.split_once(": ") {
-                    Some((name, value)) => format!("{}: {value}", name.to_ascii_lowercase()),
-                    None => text.to_owned(),
-                };
-                *line = json!(lowered);
-            }
-            lines[1..].sort_by(|a, b| a.as_str().cmp(&b.as_str()));
-        }
         requests.sort_by_key(|r| r.as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_owned()).collect::<Vec<_>>().join("\n"));
     }
     step
@@ -513,8 +501,8 @@ async fn pplus_versions_match_the_typescript() {
     clock::fix_for_tests(None);
 
     for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
-        let got = run.steps.get(i).cloned().map(|s| requests_as_sets(whole_numbers(s)));
-        assert_eq!(got, Some(requests_as_sets(whole_numbers(w.clone()))), "step {}", w["name"]);
+        let got = run.steps.get(i).cloned().map(|s| requests_in_order(whole_numbers(s)));
+        assert_eq!(got, Some(requests_in_order(whole_numbers(w.clone()))), "step {}", w["name"]);
     }
     assert_eq!(run.steps.len(), want.len());
 }

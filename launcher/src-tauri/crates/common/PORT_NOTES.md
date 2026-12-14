@@ -262,8 +262,7 @@ tested on Windows.
 
 - `download::DownloadProgress::total` is the original's `totalBytes` (NaN, a fraction, a negative number or
   Infinity as the header has it); `total_bytes` stays the whole number it was. ppo-dolphin-install
-  (`download.rs`, `pplus_release.rs`) passes `total_bytes` on: to give the page the original's number it would
-  pass `total.0`. Through ppo-http's undici a Content-Length is digits or the response fails, so only a number
+  (`download.rs`, `pplus_release.rs`) passes `total.0` on since package 27. Through ppo-http's undici a Content-Length is digits or the response fails, so only a number
   past 2^64 differs there.
 
 - `launcher/src-tauri/Cargo.lock` is changed by cargo for this crate's dependencies (`md-5`,

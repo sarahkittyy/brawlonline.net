@@ -179,23 +179,9 @@ fn copy_dir(from: &str, to: &str) {
     }
 }
 
-/// The request lines with the headers as a set (names in lower case): Node's fetch and
-/// ppo-common's NodeFetch send the same headers in another order and case (PORT_NOTES.md).
-fn headers_as_sets(mut step: Value) -> Value {
-    if let Some(requests) = step.get_mut("requests").and_then(Value::as_array_mut) {
-        for request in requests {
-            let lines = request.as_array_mut().unwrap();
-            for line in lines.iter_mut().skip(1) {
-                let text = line.as_str().unwrap();
-                let lowered = match text.split_once(": ") {
-                    Some((name, value)) => format!("{}: {value}", name.to_ascii_lowercase()),
-                    None => text.to_owned(),
-                };
-                *line = json!(lowered);
-            }
-            lines[1..].sort_by(|a, b| a.as_str().cmp(&b.as_str()));
-        }
-    }
+/// The steps as they are: each request's lines compared exactly (the request line and every header's name,
+/// case, value and place), as ppo-common's NodeFetch writes them as Node's fetch does.
+fn as_recorded(step: Value) -> Value {
     step
 }
 
@@ -343,7 +329,11 @@ async fn pplus_release_matches_the_typescript() {
         let log = move |m: String| l.lock().unwrap().push(m);
         let progress: Arc<Mutex<Vec<Value>>> = Arc::default();
         let p = progress.clone();
-        let mut on_progress = move |pr: PPlusProgress| p.lock().unwrap().push(json!([pr.phase.as_str(), pr.current, pr.total]));
+        // `total` as JSON.stringify writes a JavaScript number.
+        let mut on_progress = move |pr: PPlusProgress| {
+            let total = if pr.total.is_finite() && pr.total.fract() == 0.0 && pr.total.abs() < 9e15 { json!(pr.total as i64) } else { json!(pr.total) };
+            p.lock().unwrap().push(json!([pr.phase.as_str(), pr.current, total]))
+        };
         requests.lock().unwrap().clear();
         let result = install_project_plus_files(InstallProjectPlusFiles {
             release: Some(&release),
@@ -461,8 +451,8 @@ async fn pplus_release_matches_the_typescript() {
     clock::fix_for_tests(None);
 
     for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
-        let got = steps.get(i).cloned().map(headers_as_sets);
-        assert_eq!(got, Some(headers_as_sets(w.clone())), "step {}", w["name"]);
+        let got = steps.get(i).cloned().map(as_recorded);
+        assert_eq!(got, Some(as_recorded(w.clone())), "step {}", w["name"]);
     }
     assert_eq!(steps.len(), want.len());
 }

@@ -206,13 +206,13 @@ async fn downloads_verifies_and_extracts_only_the_files_we_use() {
     let of = |phase: PPlusPhase| progress.iter().copied().filter(|p| p.phase == phase).collect::<Vec<_>>();
     let downloads = of(PPlusPhase::Download);
     assert!(!downloads.is_empty());
-    assert_eq!(downloads[downloads.len() - 1], PPlusProgress { phase: PPlusPhase::Download, current: release.size, total: release.size });
+    assert_eq!(downloads[downloads.len() - 1], PPlusProgress { phase: PPlusPhase::Download, current: release.size, total: release.size as f64 });
     let extracts = of(PPlusPhase::Extract);
-    assert_eq!(extracts[extracts.len() - 1], PPlusProgress { phase: PPlusPhase::Extract, current: EXTRACT_TOTAL, total: EXTRACT_TOTAL });
+    assert_eq!(extracts[extracts.len() - 1], PPlusProgress { phase: PPlusPhase::Extract, current: EXTRACT_TOTAL, total: EXTRACT_TOTAL as f64 });
     // The check of the download (sha256 over the whole zip) reports progress too.
     let verifies = of(PPlusPhase::Verify);
-    assert_eq!(verifies[0], PPlusProgress { phase: PPlusPhase::Verify, current: 0, total: release.size });
-    assert_eq!(verifies[verifies.len() - 1], PPlusProgress { phase: PPlusPhase::Verify, current: release.size, total: release.size });
+    assert_eq!(verifies[0], PPlusProgress { phase: PPlusPhase::Verify, current: 0, total: release.size as f64 });
+    assert_eq!(verifies[verifies.len() - 1], PPlusProgress { phase: PPlusPhase::Verify, current: release.size, total: release.size as f64 });
     // Phases come in order, each one monotonic and never past its total.
     let mut order: Vec<PPlusPhase> = Vec::new();
     for p in &progress {
@@ -224,7 +224,7 @@ async fn downloads_verifies_and_extracts_only_the_files_we_use() {
     for phase in order {
         let values = of(phase);
         for (i, p) in values.iter().enumerate() {
-            assert!(p.current <= p.total);
+            assert!(p.current as f64 <= p.total);
             if i > 0 {
                 assert!(p.current >= values[i - 1].current);
             }
@@ -471,7 +471,7 @@ async fn continues_the_part_a_crashed_launcher_left() {
     let downloads: Vec<PPlusProgress> = progress.lock().unwrap().iter().copied().filter(|p| p.phase == PPlusPhase::Download).collect();
     assert!(downloads[0].current > 100_000);
     let whole = zip.len() as u64;
-    assert_eq!(downloads[downloads.len() - 1], PPlusProgress { phase: PPlusPhase::Download, current: whole, total: whole });
+    assert_eq!(downloads[downloads.len() - 1], PPlusProgress { phase: PPlusPhase::Download, current: whole, total: whole as f64 });
     assert!(logs.lines().contains(&format!("Resuming the download of {} at 100000 of {} bytes", release.url, zip.len())));
 }
 

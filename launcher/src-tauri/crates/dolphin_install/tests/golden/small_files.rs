@@ -46,6 +46,7 @@ fn answer(path: &str) -> Answer {
             "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
             vec![cat(&[b"3e8\r\n", &body[..1000], b"\r\n"]), cat(&[b"7d0\r\n", &body[1000..3000], b"\r\n0\r\n\r\n"])],
         ),
+        "/closed/Dolphin.zip" => a("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n", vec![body[..1000].to_vec(), body[1000..2500].to_vec()]),
         "/files/Dolphin%20Build%C3%A9.zip" => a("HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n", vec![body[..10].to_vec()]),
         "/broken.zip" => a("HTTP/1.1 500 Broken Thing\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", vec![]),
         "/cut.zip" => Answer {
@@ -128,6 +129,7 @@ async fn small_files_match_the_typescript() {
     let downloads = [
         ("whole, with a length", format!("{base}/ok/Dolphin.zip")),
         ("chunked, no length", format!("{base}/chunked/Dolphin.zip?x=1#frag")),
+        ("no length, ends at the close", format!("{base}/closed/Dolphin.zip")),
         ("escaped name", format!("{base}/files/Dolphin%20Build%C3%A9.zip")),
         ("not found", format!("{base}/missing.zip")),
         ("server error", format!("{base}/broken.zip")),
@@ -141,7 +143,11 @@ async fn small_files_match_the_typescript() {
         requests.lock().unwrap().clear();
         let progress: Arc<Mutex<Vec<Value>>> = Arc::default();
         let p = progress.clone();
-        let mut on_progress = move |c: u64, t: u64| p.lock().unwrap().push(json!([c, t]));
+        // `total` as JSON.stringify writes a JavaScript number (NaN as null).
+        let mut on_progress = move |c: u64, t: f64| {
+            let t = if t.is_finite() && t.fract() == 0.0 && t.abs() < 9e15 { json!(t as i64) } else { json!(t) };
+            p.lock().unwrap().push(json!([c, t]))
+        };
         let mut s = Map::new();
         s.insert("name".into(), json!(name));
         s.insert("url".into(), json!(masked(&url)));
@@ -208,19 +214,10 @@ async fn small_files_match_the_typescript() {
         }
     }
 
-    // The headers are compared as sets: Node's fetch sends `host` first, ppo-common's NodeFetch
-    // (reqwest) last; the names and values are the same (PORT_NOTES.md, "Needs from others").
-    let headers_as_sets = |mut step: Value| {
-        if let Some(requests) = step.get_mut("requests").and_then(Value::as_array_mut) {
-            for request in requests {
-                let lines = request.as_array_mut().unwrap();
-                lines[1..].sort_by(|a, b| a.as_str().cmp(&b.as_str()));
-            }
-        }
-        step
-    };
+    // Each request's lines are compared exactly: the request line and every header's name, case, value and
+    // place, as Node's fetch wrote them.
     for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
-        assert_eq!(steps.get(i).cloned().map(headers_as_sets), Some(headers_as_sets(w.clone())), "step {}", w["name"]);
+        assert_eq!(steps.get(i), Some(w), "step {}", w["name"]);
     }
     assert_eq!(steps.len(), want.len());
 }

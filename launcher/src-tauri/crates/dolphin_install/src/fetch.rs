@@ -2,7 +2,7 @@
 //! headers and an abort signal, and the answer as far as they read it (`status`, `url`, headers,
 //! the body piece by piece). Not a file of the TypeScript.
 //!
-//! - [`NodeFetch`]: Node's fetch (`ppo_common::node_fetch`).
+//! - [`NodeFetch`]: Node's fetch (`ppo_common::node_fetch`: ppo-http's undici, byte for byte).
 //! - [`WithLocalFiles`]: brawlback/local_fetch.ts, which tests and staging use to read release
 //!   zips from this computer: `file:` addresses answered as a web server would, byte ranges
 //!   included.
@@ -10,7 +10,6 @@
 use crate::error::{ErrorKind, InstallError, InstallResult};
 use crate::BoxFuture;
 pub use ppo_common::download::Body;
-use ppo_common::download::Transport;
 use ppo_common::fetch_error::JsError;
 pub use ppo_dolphin_base::abort::{AbortController, AbortSignal};
 use std::io::{Read, Seek, SeekFrom};
@@ -117,7 +116,8 @@ impl Fetch for NodeFetch {
     fn fetch<'a>(&'a self, request: Request<'a>) -> BoxFuture<'a, InstallResult<Response>> {
         Box::pin(async move {
             throw_if_aborted(request.signal)?;
-            let sent = ppo_common::node_fetch::NodeFetch.fetch(request.url, request.headers);
+            let headers = request.headers.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
+            let sent = ppo_common::node_fetch::NodeFetch.get_with(request.url, headers);
             let response = match request.signal {
                 None => sent.await?,
                 Some(signal) => tokio::select! {
@@ -133,9 +133,7 @@ impl Fetch for NodeFetch {
             Ok(Response {
                 status: response.status,
                 status_text: response.status_text,
-                // NEEDS ppo-common: its FetchResponse does not say where the answer came from
-                // (`response.url`). Until it does, a redirected address is asked again each time.
-                url: String::new(),
+                url: response.url,
                 headers: response.headers,
                 body,
             })

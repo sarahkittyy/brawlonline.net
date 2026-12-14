@@ -63,6 +63,10 @@ const answers: Record<string, Answer> = {
       Buffer.concat([Buffer.from("7d0\r\n"), body.subarray(1000, 3000), Buffer.from("\r\n0\r\n\r\n")]),
     ],
   },
+  "/closed/Dolphin.zip": {
+    head: "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n",
+    pieces: [body.subarray(0, 1000), body.subarray(1000, 2500)],
+  },
   "/files/Dolphin%20Build%C3%A9.zip": {
     head: "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n",
     pieces: [body.subarray(0, 10)],
@@ -135,6 +139,7 @@ async function main() {
   const downloads: [string, string][] = [
     ["whole, with a length", `${base}/ok/Dolphin.zip`],
     ["chunked, no length", `${base}/chunked/Dolphin.zip?x=1#frag`],
+    ["no length, ends at the close", `${base}/closed/Dolphin.zip`],
     ["escaped name", `${base}/files/Dolphin%20Build%C3%A9.zip`],
     ["not found", `${base}/missing.zip`],
     ["server error", `${base}/broken.zip`],

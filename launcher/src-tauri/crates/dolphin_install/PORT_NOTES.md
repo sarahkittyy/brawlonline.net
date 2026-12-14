@@ -243,17 +243,6 @@ fetches at once race (see Looks wrong).
 
 ## Needs from others
 
-- `ppo-common`, `node_fetch::NodeFetch`: Node's fetch sends `host` as the first header
-  (`host, connection, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding`);
-  NodeFetch (reqwest) sends the same names and values with `accept-encoding` first and `host`
-  last. A server that logs the order could tell; `small_files.json` shows it (its test and
-  `pplus_release.json.gz`'s compare the headers as sets, names in lower case, until then; Node
-  also writes the `Range` header's name capitalised and sends `accept-encoding: identity` with it).
-- `ppo-common`, `download::FetchResponse`: the address the answer came from (`response.url` in
-  `openRemoteZip`: `const resolved = firstResponse.url || url`, "A release download redirects to a
-  signed address: the next requests go straight there"). `fetch::NodeFetch` here is
-  `ppo_common::node_fetch::NodeFetch` and has to answer `url: ""` until then (one line in
-  `fetch.rs`, marked NEEDS), see Deviations.
 - The Dolphin manager (ppo-dolphin): `LocalDolphinInstallation.with_default_root_slp_path` with
   settings/default_settings.ts `rootSlpPath` (config.ts `getOnlineSettings` reads it itself in the
   original; `ppo_dolphin_base::config::get_online_settings` takes it as a parameter).
@@ -306,9 +295,11 @@ fetches at once race (see Looks wrong).
 
 Each with what someone outside could tell.
 
-- `download`: `on_progress`'s total is 0 where the original's is NaN (`ppo_common::download`'s
-  own deviation). Only a server whose `content-length` is not a number shows it: the progress
-  callback gets 0 as the total.
+- (Removed in package 27: `download`'s `on_progress` and `DownloadRequest::on_progress` get the
+  original's `totalBytes` as a JavaScript number (`ppo_common::download::DownloadProgress::total`;
+  0 without a `content-length`, as `Number(get("content-length") ?? 0)`), and `PPlusProgress::total`
+  is an `f64` with the download's `totalBytes || release.size`. `small_files` has a download with no
+  length that ends at the close.)
 - `execute_command`: a child that could not be waited for is an error with Node's text of the
   system's failure; Node has no such case (its `close` event always comes). Only a failing
   operating system shows it.
@@ -321,12 +312,11 @@ Each with what someone outside could tell.
   out as it is, and its callers then fail on it); the record itself is kept and rewritten as the
   file has it. A `files.json` entry without a text `sdPath` makes the online files be made again
   (the original returns it). Only hand-edited files show it.
-- `fetch::NodeFetch` does not know the address a redirected answer came from (Needs from others):
-  the ranges of a release zip are each asked at the release's own address and redirected again,
-  where the original asks the signed address directly after the first. GitHub sees one more
-  request to github.com per range; the bytes, the files and the progress are the same.
-- Node's fetch and `NodeFetch` send the same headers in another order and case (Needs from
-  others): a server that logs header order sees it.
+- (Removed in package 27: `fetch::NodeFetch` and `download` go through `ppo_common::node_fetch`, ppo-http's
+  undici, so every request leaves as Node's fetch writes it, header names' case and order included, and the
+  answer's `url` is the address after redirects, so a release zip's ranges go straight to the signed
+  address as in the original. `small_files`, `pplus_release` and `pplus_versions` compare each request's
+  lines exactly. ppo-http's own deviations remain: rustls' TLS ClientHello and error texts.)
 - Deflate64 (zip method 9) is unpacked by the `deflate64` crate, not by a port of
   `brawlback/inflate64.ts`: a damaged stream's error is "The packed data is damaged." where the
   original adds which part in brackets ("(a stored block's length)", ...). Only a damaged

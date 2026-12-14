@@ -130,12 +130,13 @@ impl PPlusPhase {
     }
 }
 
-/// `{ phase, current, total }`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+/// `{ phase, current, total }`. `total` is a JavaScript number: the download's is the server's `totalBytes`
+/// (or the release's size where that is 0 or NaN), the other phases' a count of bytes.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 pub struct PPlusProgress {
     pub phase: PPlusPhase,
     pub current: u64,
-    pub total: u64,
+    pub total: f64,
 }
 
 /// What a `Downloader` is asked: `{ url, destinationFile, resume: true, onProgress }`.
@@ -143,8 +144,8 @@ pub struct DownloadRequest<'a> {
     pub url: &'a str,
     pub destination_file: &'a str,
     pub resume: bool,
-    /// `({ transferredBytes, totalBytes })`.
-    pub on_progress: &'a mut (dyn FnMut(u64, u64) + Send),
+    /// `({ transferredBytes, totalBytes })`: `totalBytes` as JavaScript has it (`Number()` of the header).
+    pub on_progress: &'a mut (dyn FnMut(u64, f64) + Send),
 }
 
 /// `utils/download`'s `download`, or a test's.
@@ -154,7 +155,7 @@ pub type Downloader<'a> = dyn for<'b> Fn(DownloadRequest<'b>) -> BoxFuture<'b, I
 pub fn http_download(request: DownloadRequest<'_>) -> BoxFuture<'_, InstallResult<()>> {
     Box::pin(async move {
         let DownloadRequest { url, destination_file, resume, on_progress } = request;
-        let mut report = |progress: ppo_common::download::DownloadProgress| on_progress(progress.transferred_bytes, progress.total_bytes);
+        let mut report = |progress: ppo_common::download::DownloadProgress| on_progress(progress.transferred_bytes, progress.total.0);
         let mut options = ppo_common::download::DownloadOptions::new(url, std::path::Path::new(destination_file));
         options.resume = resume;
         options.on_progress = Some(&mut report);
@@ -428,9 +429,11 @@ async fn download_release(
         }
         let before = file_size(part_path).await;
         let size = release.size;
-        let mut report = |transferred: u64, total: u64| {
+        let mut report = |transferred: u64, total: f64| {
             if let Some(on_progress) = on_progress.as_mut() {
-                on_progress(PPlusProgress { phase: PPlusPhase::Download, current: transferred, total: if total == 0 { size } else { total } });
+                // `totalBytes || release.size`: 0 and NaN are falsy.
+                let total = if total == 0.0 || total.is_nan() { size as f64 } else { total };
+                on_progress(PPlusProgress { phase: PPlusPhase::Download, current: transferred, total });
             }
         };
         let downloaded = download_file(DownloadRequest { url: &release.url, destination_file: part_path, resume: true, on_progress: &mut report }).await;
@@ -487,7 +490,7 @@ impl<'a> InstallProjectPlusFiles<'a> {
 fn verify_progress<'p, 'a: 'p>(on_progress: &'p mut Progress<'a>) -> Option<Box<ByteProgress<'p>>> {
     let on_progress = on_progress.as_mut()?;
     Some(Box::new(move |current, total| {
-        on_progress(PPlusProgress { phase: PPlusPhase::Verify, current, total });
+        on_progress(PPlusProgress { phase: PPlusPhase::Verify, current, total: total as f64 });
         Ok(())
     }))
 }
@@ -621,7 +624,7 @@ pub async fn extract_project_plus_files(
     let mut done = 0u64;
     let mut report = |phase: PPlusPhase, current: u64, total: u64| {
         if let Some(on_progress) = on_progress.as_mut() {
-            on_progress(PPlusProgress { phase, current, total });
+            on_progress(PPlusProgress { phase, current, total: total as f64 });
         }
     };
     report(PPlusPhase::Extract, 0, total);
