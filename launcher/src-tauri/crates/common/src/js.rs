@@ -75,6 +75,14 @@ pub fn timeout_duration(ms: f64) -> Duration {
     }
 }
 
+/// `Date.now()`: milliseconds since 1970.
+pub fn date_now() -> f64 {
+    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(since) => since.as_millis() as f64,
+        Err(before) => -(before.duration().as_millis() as f64),
+    }
+}
+
 /// `String(n)` / `${n}` of a number.
 pub fn number_to_string(n: f64) -> String {
     if n.is_nan() {

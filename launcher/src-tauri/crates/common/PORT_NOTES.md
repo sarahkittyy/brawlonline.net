@@ -23,6 +23,10 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `common/interface_zoom.ts` | `interface_zoom.rs` | no test file | - |
 | `utils/is_subdirectory.ts` | `is_subdirectory.rs` (+ `node_path.rs`: Node's `path.relative`/`resolve`/`isAbsolute`, win32 and posix) | no test file | `is_subdirectory.json`: 3182 pairs, each with win32 and posix `resolve`, `relative`, `isAbsolute`, `isSubdirectory` |
 | `utils/file_exists.ts` | `file_exists.rs` | no test file | - |
+| `utils/copy_file.ts` | `copy_file.rs` | 13 / 13 | `copy_file.json`: 30 hashes with their progress reports, 24 `throttleProgress` runs, the read-only copy |
+| `utils/remove_tree.ts` | `remove_tree.rs` (+ `node_fs.rs`: Node's `rm`) | 4 / 4 | - |
+| `utils/move_tree.ts` | `move_tree.rs` (+ `node_fs.rs`: Node's `cp`) | 6 / 6 | - |
+| (Node's fs errors) | `node_error.rs` | - | texts checked against the launcher's Node on Windows 11 (see below) |
 
 How TypeScript shapes became Rust ones:
 
@@ -37,6 +41,20 @@ How TypeScript shapes became Rust ones:
 - `is_subdirectory(parent, dir)` is the system's own (`path` in Node); `is_subdirectory_win32` and
   `is_subdirectory_posix` take the current folder as a parameter (tests, and paths of another system).
   `node_path::{relative, resolve, is_absolute}` are there for other ports that need Node's answers.
+- Errors of the file system are `node_error::NodeError`: `code` is Node's (`ENOENT`, `EBUSY`, `EPERM`,
+  by libuv's table of Win32 errors on Windows, the errno's name elsewhere) and `message` is Node's
+  text (`ENOENT: no such file or directory, stat 'C:\x'`). Ports that branch on `err.code` or show
+  `err.message` of an fs call can make one with `NodeError::from_io(&io_error, "open", path)`.
+- `copy_file`: a progress callback is `FnMut(u64, u64) -> Result<(), E>`; its `Err` is the
+  TypeScript callback throwing (it stops the copy and is what the call returns). `E` is the
+  caller's error type and needs `From<NodeError>`. Options are `CopyOptions { .., ..Default::default() }`.
+  `throttle_progress(f, interval_ms, now)` and `throttle_progress_default(f)`.
+- `remove_tree(p)` / `remove_tree_with(p, RemoveTreeOptions { tries, delay_ms })`;
+  `move_tree(from, to, MoveTreeOptions { tries, delay_ms, copy_fallback, log })`. The TypeScript's
+  test hooks (`rm`, `rename`, `cp`) are the `_using` forms.
+- `node_fs::rm_recursive_force` and `node_fs::cp_recursive` are Node's `fs.promises.rm(p, { recursive: true, force: true })`
+  and `fs.promises.cp(a, b, { recursive: true, errorOnExist: true, force: false })` by Node's own
+  steps (rimraf.js, cp.js), for other ports that call them directly.
 - `appVersion` reads `release/app/package.json` with `include_str!` at build time (no copy).
 
 ## Differences
@@ -45,6 +63,36 @@ How TypeScript shapes became Rust ones:
   to JSON as an integer. A size JSON.parse reads as `Infinity` (`1e999`) is an error in
   serde_json, so the whole value is rejected with the same message the original gives for a bad one;
   the original would reject it too (`Number.isInteger(Infinity)` is false).
+
+- `remove_tree`: the test hook has no options argument, so the original's check that `rm` is
+  called without `maxRetries` has no Rust form; the ported test checks instead that each try is
+  the whole tree from the top.
+- `node_fs::rm_recursive_force` deletes a folder's children one after the other (Node starts them
+  all at once): after a failure the same files are gone, the error is the first in folder order
+  rather than the first in time.
+- `node_fs::cp_recursive` does not port cp.js's `checkParentPaths` (walking up the destination's
+  parents to see whether one is the source through a link) and does not copy a Windows folder's
+  read-only attribute (`setDestMode`); `move_tree` copies a fresh unpack into a new folder, where
+  neither can be told.
+- `copy_file::force_clone` on Linux (ioctl FICLONE) and macOS (clonefile) is written from libuv's
+  source and has not been compiled or run: this PC builds Windows only. On Windows it always fails
+  with ENOSYS, as libuv does, and the chunked copy runs.
+- `copy_file`: the next chunk is read while the current one is written, as in the original, but the
+  progress report for a chunk comes after both are done (the original reports while the read may
+  still be running). The sequence of reports is the same.
+- `hash_file_with_progress` knows "md5", "sha1" and "sha256" (all the launcher asks for); another
+  name fails with Node's "Digest method not supported".
+
+## What was checked against the launcher's Node (Electron 34, Node 20.19.1, Windows 11)
+
+Run once by hand (not a golden file, the texts hold scratch paths): stat/open/rename of a missing
+path, rmdir of a folder with files, unlink of a folder, rm of a tree with a read-only file, rm /
+rename / unlink / open of a file another program holds without sharing (EBUSY for the file, EPERM
+for renaming its folder), `copyFile(..., COPYFILE_FICLONE_FORCE)` (ENOSYS), and `cp` onto an
+existing file, of a missing source, of a folder onto a file and into itself. The Rust tests
+recreate the same situations and assert the same codes and texts
+(`node_error::tests`, `node_fs::tests`, `remove_tree::tests::deletes_a_tree_once_a_held_file_is_let_go`,
+`move_tree::tests::a_really_held_folder_is_copied`).
 
 ## Building while other crates are being made
 
@@ -58,4 +106,8 @@ Nothing yet.
 
 ## Looks wrong in the original
 
-Nothing yet.
+- `utils/copy_file.ts` `copyFileWithProgress`: the clone and its `onProgress(size, size)` are in one
+  `try` whose `catch` is empty, so a progress callback that throws after a successful clone (a
+  cancel) is swallowed and the file is then copied again in chunks over the clone. Ported as it is.
+- `utils/move_tree.ts`: with `tries: 0` it throws `undefined` (or, with `copyFallback`, a TypeError
+  about reading `message`). Nobody passes 0; the port returns an error with that TypeError's text.

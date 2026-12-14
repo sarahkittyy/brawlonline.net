@@ -16,10 +16,15 @@ pub mod test_mode;
 pub mod types;
 
 // src/utils
+pub mod copy_file;
 pub mod file_exists;
 pub mod is_subdirectory;
+pub mod move_tree;
+pub mod remove_tree;
 
 // Node's own behaviour the ports above stand on.
+pub mod node_error;
+pub mod node_fs;
 pub mod node_path;
 
 #[cfg(test)]

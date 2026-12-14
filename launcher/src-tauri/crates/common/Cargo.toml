@@ -11,6 +11,12 @@ ppo-ipc.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+md-5 = "0.11"
+sha1 = "0.11"
+sha2 = "0.11"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
