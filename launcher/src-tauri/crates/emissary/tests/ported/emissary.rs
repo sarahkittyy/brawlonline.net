@@ -1586,7 +1586,7 @@ mod a_linux_release {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            ppo_common::assert_json_eq!(std::fs::metadata(&exe).unwrap().permissions().mode() & 0o111, 0o111);
+            assert_eq!(std::fs::metadata(&exe).unwrap().permissions().mode() & 0o111, 0o111);
         }
         // The program's portable root (portable.txt up to 4 folders above it) is ours.
         assert!(exists(&join(&[em.root(), "portable.txt"])));
