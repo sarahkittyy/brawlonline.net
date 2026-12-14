@@ -20,4 +20,6 @@ flate2 = "1"
 indexmap = "2"
 
 [dev-dependencies]
+# The filters of the developer tool (examples/cli.rs).
+regex = "1"
 sha2 = "0.11"

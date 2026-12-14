@@ -65,6 +65,7 @@ the Rust launcher keeps these.
 | `stages.ts` | `src/stages.rs` | 3 / 3 (`tests/ported/stages.rs`) | extract.json: the same 40, and 12 other lists into other folders |
 | `extract.ts` | `src/extract.rs` | 2 / 2 (`tests/ported/extract.rs`) | extract.json: 70 extractions (2896 files written, the manifest's text, the progress), 83 manifests changed by hand and filled in again, 15 cards' files kept |
 | `integration.test.ts` | `tests/ported/integration.rs` | 8 / 8 (left out when the game files are not on the machine) | `tests/goldens/real_data.rs`, see below |
+| `cli.ts` | `examples/cli.rs` | none in the original | none; its output compared by hand, see below |
 
 `cargo test -p ppo-brawl-assets`: 2 unit tests, 83 ported tests, 9 golden tests (7891 cases).
 
@@ -132,6 +133,14 @@ naming gigabytes), which depends on the machine.
   with what it returned or threw, the manifest left and the files. The scratch folder's path is `<tmp>`
   in the file; it was made on Windows, and the test gives such paths Windows separators elsewhere (not
   run elsewhere yet).
+- `cli.ts` is a developer tool, not part of the launcher: it runs the extraction into a folder
+  (`--disc-folder` or `--iso` with `--dolphin-tool`, `--sd`, `--out`, `--all-costumes`), lists every
+  texture and font of an archive (`survey <disc|sd>:<path> [<regex>]`), lists the sound archive's sounds
+  (`sounds [<regex>] [--details]`) and decodes one sound to a WAV file (`sound-export <name|id> <out.wav>
+  [--origin disc|sd]`). It is `examples/cli.rs` (`cargo run -p ppo-brawl-assets --example cli -- ...`).
+  Its filters are the `regex` crate's expressions where the original's are JavaScript's. Run here beside
+  the original on the real game files (4 surveys, the 10347 sounds listed, 473 of them with details, 3
+  exports, the usage, a whole extraction): the same output, line for line, but for the seconds taken.
 - `tests/goldens/real_data.rs` compares, file by file, what the port extracts from the real game files with
   what the original extracted from them into a folder (`tests/golden/real_data.ts <folder>`, then
   `BRAWL_ASSETS_REFERENCE=<folder>`); left out when the variable is not set, and nothing of it is
@@ -141,11 +150,7 @@ naming gigabytes), which depends on the machine.
 
 ## Left to do
 
-- `cli.ts` is not ported. It is a developer tool run with ts-node, not part of the launcher: it runs the
-  extraction into a folder (`--disc-folder` or `--iso` with `--dolphin-tool`, `--sd`, `--out`), lists every
-  texture and font of an archive (`survey <disc|sd>:<path> [<regex>]`), lists the sound archive's sounds
-  (`sounds [<regex>] [--details]`) and decodes one sound to a WAV file (`sound-export <name|id> <out.wav>`).
-  Everything it calls is ported.
+Nothing of `src/brawl_assets`.
 
 ## Needs from others
 
@@ -155,7 +160,7 @@ naming gigabytes), which depends on the machine.
   `os.tmpdir()` or `fs.mkdtemp`: this crate carries its own (`src/node_path.rs`, copied from
   ppo-dolphin-base's), to be replaced by a shared one.
 - The workspace's `Cargo.lock` gains this crate's dependencies (`chrono`, `encoding_rs`, `flate2`,
-  `indexmap`, `sha2` for tests) when it is built; it is not committed from here.
+  `indexmap`, `sha2` for tests, `regex` for the example) when it is built; it is not committed from here.
 
 ## Differences from the original (deliberate)
 
