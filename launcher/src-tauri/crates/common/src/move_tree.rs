@@ -114,6 +114,49 @@ where
     Ok(())
 }
 
+/// `moveTree(from, to, options)` with every file call as the launcher's Node makes it: the renames
+/// are [`node_fs::rename`] (libuv's `MoveFileExW`, which a folder with a file another program has
+/// open, a read-only file or a folder in the target's place refuses with EPERM, where Rust's
+/// rename asks for POSIX semantics), the copy fallback [`node_fs::cp_recursive`], and its deletes
+/// (`removeTree(to)` when the copy fails, `removeTree(from)` after it)
+/// [`crate::remove_tree::remove_tree_node`] (a held file left pending, as libuv leaves it).
+/// [`move_tree`] renames and deletes with Rust's calls.
+pub async fn move_tree_node(from: impl AsRef<Path>, to: impl AsRef<Path>, opts: MoveTreeOptions<'_>) -> Result<(), NodeError> {
+    let (from, to) = (from.as_ref(), to.as_ref());
+    let renames = MoveTreeOptions { copy_fallback: false, ..opts };
+    let result = move_tree_using(
+        from,
+        to,
+        renames,
+        |a, b| node_fs::rename(a.to_owned(), b.to_owned()),
+        |a, b| node_fs::cp_recursive(a.to_owned(), b.to_owned()),
+    )
+    .await;
+    let last_err = match result {
+        // Moved, or a failure that is not a held file's (thrown at once, the fallback not reached;
+        // `tries` of 0 is the TypeError reading `lastErr.message`, which the fallback's log line
+        // throws in the original).
+        Ok(()) => return Ok(()),
+        Err(err) if !opts.copy_fallback || !HELD_CODES.contains(&err.code.as_str()) => return Err(err),
+        Err(err) => err,
+    };
+    let log = |message: String| {
+        if let Some(log) = opts.log {
+            log(message);
+        }
+    };
+    let (from_text, to_text) = (from.to_string_lossy(), to.to_string_lossy());
+    log(format!("Could not move {from_text} to {to_text} ({}): copying it instead", last_err.message));
+    if let Err(err) = node_fs::cp_recursive(from, to).await {
+        let _ = crate::remove_tree::remove_tree_node(to).await;
+        return Err(err);
+    }
+    if let Err(err) = crate::remove_tree::remove_tree_node(from).await {
+        log(format!("Could not delete {from_text} after copying it: {}", err.message));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

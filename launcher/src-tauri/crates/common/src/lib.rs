@@ -67,6 +67,7 @@ pub mod node_path;
 pub mod node_probe;
 pub mod node_spawn;
 pub mod node_zlib;
+pub mod write_file_atomic;
 
 #[cfg(test)]
 pub(crate) mod test_support;

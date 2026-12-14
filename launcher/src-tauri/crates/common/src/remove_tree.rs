@@ -68,6 +68,26 @@ where
     }
 }
 
+/// `removeTree(p)` with the delete as the launcher's Node makes it: [`node_fs::rm`] with
+/// `recursive` and `force` (libuv 1.46's calls), so a file another program holds open shared for
+/// delete is left pending, its folders stay and the next try's `lstat` of it fails with EPERM, as
+/// in the original. [`remove_tree`] deletes with Rust's calls (the name freed at once).
+pub async fn remove_tree_node(p: impl AsRef<Path>) -> Result<(), NodeError> {
+    remove_tree_node_with(p, RemoveTreeOptions::default()).await
+}
+
+/// [`remove_tree_node`] with its tries and delay: `removeTree(p, { tries, delayMs })`.
+pub async fn remove_tree_node_with(p: impl AsRef<Path>, options: RemoveTreeOptions) -> Result<(), NodeError> {
+    remove_tree_using(p.as_ref(), options, |path| {
+        let path = path.to_owned();
+        async move {
+            let rm = node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
+            node_fs::rm(path, rm).await
+        }
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -266,12 +266,156 @@ pub async fn rmdir_path(path: impl AsRef<Path>) -> Result<(), NodeError> {
     }
 }
 
+/// `fs.rmSync(path, options)` of the launcher's Node (20.19: JavaScript, not the later C++ one):
+/// validateRmOptionsSync (its `lstat` only when not both `recursive` and `force`; a missing path
+/// is ENOENT unless `force`; a folder without `recursive` is ERR_FS_EISDIR), then
+/// lib/internal/fs/rimraf.js's `rimrafSync`, whose steps differ from the promise version's: an
+/// unlink and a folder's last rmdir are tried `max_retries + 1` times (waiting `i * retry_delay`
+/// ms when that is above 0), the first child that fails stops the folder's delete, and an EPERM
+/// from a folder's children sends the folder once more through `fixWinEPERMSync` on Windows.
+/// Every call is libuv's, as [`rm`]'s.
+pub fn rm_sync(path: &Path, options: RmOptions) -> Result<(), NodeError> {
+    libuv_delete::rm_sync(path, options)
+}
+
+/// `fs.unlinkSync(path)`: the call of [`unlink_path`] on the calling thread.
+pub fn unlink_sync(path: &Path) -> Result<(), NodeError> {
+    libuv_delete::unlink_one(path)
+}
+
+/// `fs.rmdirSync(path)` (without `recursive`): the call of [`rmdir_path`] on the calling thread.
+pub fn rmdir_sync(path: &Path) -> Result<(), NodeError> {
+    libuv_delete::rmdir_one(path)
+}
+
+/// `fs.constants.COPYFILE_EXCL`: [`copy_file`] fails with EEXIST when the target is there.
+pub const COPYFILE_EXCL: u32 = 1;
+/// `fs.constants.COPYFILE_FICLONE`: a clone where the system can, a copy otherwise.
+pub const COPYFILE_FICLONE: u32 = 2;
+/// `fs.constants.COPYFILE_FICLONE_FORCE`: a clone or ENOSYS (always on Windows).
+pub const COPYFILE_FICLONE_FORCE: u32 = 4;
+
+/// `fs.promises.copyFile(src, dest, mode)` as libuv 1.46 does it. On Windows that is
+/// `CopyFileW(src, dest, mode & COPYFILE_EXCL)`; when it fails with EBUSY and both names are one
+/// file (the same volume and file index), the copy is a success. Rust's `fs::copy` (CopyFileExW)
+/// fails there. The error is Node's: `copyfile`, both paths as Node shows them (absolute).
+pub async fn copy_file(src: impl AsRef<Path>, dest: impl AsRef<Path>, mode: u32) -> Result<(), NodeError> {
+    let (src, dest) = (src.as_ref().to_owned(), dest.as_ref().to_owned());
+    match tokio::task::spawn_blocking(move || copy_file_sync(&src, &dest, mode)).await {
+        Ok(result) => result,
+        Err(err) => Err(NodeError::plain(err.to_string())),
+    }
+}
+
+/// `fs.copyFileSync(src, dest, mode)`, as [`copy_file`].
+pub fn copy_file_sync(src: &Path, dest: &Path, mode: u32) -> Result<(), NodeError> {
+    let (from, to) = (namespaced(src), namespaced(dest));
+    let (shown_from, shown_to) = (libuv_delete::shown_path(&from), libuv_delete::shown_path(&to));
+    if cfg!(windows) && mode & COPYFILE_FICLONE_FORCE != 0 {
+        // libuv: UV_FS_COPYFILE_FICLONE_FORCE is not implemented on Windows.
+        return Err(NodeError {
+            code: "ENOSYS".into(),
+            message: format!("ENOSYS: function not implemented, copyfile '{shown_from}' -> '{shown_to}'"),
+            syscall: Some("copyfile".into()),
+            path: Some(shown_from),
+            dest: Some(shown_to),
+        });
+    }
+    libuv_copy::copy_file(&from, &to, mode)
+        .map_err(|err| NodeError::from_io_dest(&err, "copyfile", Path::new(&shown_from), Path::new(&shown_to)))
+}
+
+/// [`copy_file_sync`]'s system calls.
+mod libuv_copy {
+    use super::COPYFILE_EXCL;
+    #[cfg(not(windows))]
+    use super::COPYFILE_FICLONE_FORCE;
+    use std::io;
+
+    #[cfg(windows)]
+    pub(super) fn copy_file(from: &str, to: &str, mode: u32) -> io::Result<()> {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::CopyFileW;
+        let wide = |p: &str| std::ffi::OsStr::new(p).encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+        let (wide_from, wide_to) = (wide(from), wide(to));
+        let fail_if_exists = i32::from(mode & COPYFILE_EXCL != 0);
+        // SAFETY: both are NUL-terminated UTF-16 strings that live across the call.
+        if unsafe { CopyFileW(wide_from.as_ptr(), wide_to.as_ptr(), fail_if_exists) } != 0 {
+            return Ok(());
+        }
+        let err = io::Error::last_os_error();
+        if crate::node_error::code_of(&err) != "EBUSY" {
+            return Err(err);
+        }
+        // If error UV_EBUSY check if src and dst file are the same.
+        match (file_id(from), file_id(to)) {
+            (Some(a), Some(b)) if a == b => Ok(()),
+            _ => Err(err),
+        }
+    }
+
+    /// libuv's `fs__stat_impl_from_path(path, 0)`: the volume and the file index, links followed.
+    #[cfg(windows)]
+    fn file_id(path: &str) -> Option<(u32, u32, u32)> {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{
+            CreateFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES,
+            FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        };
+        let wide: Vec<u16> = std::ffi::OsStr::new(path).encode_wide().chain(Some(0)).collect();
+        // SAFETY: a NUL-terminated UTF-16 path that lives across the call.
+        let handle = unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                FILE_READ_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS,
+                std::ptr::null_mut(),
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        // SAFETY: zeroed plain data, filled by the call.
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: a handle CreateFileW gave and a buffer that outlives the call; closed once.
+        let ok = unsafe { GetFileInformationByHandle(handle, &mut info) };
+        unsafe { CloseHandle(handle) };
+        (ok != 0).then_some((info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow))
+    }
+
+    /// libuv's `uv__fs_copyfile` on Unix: the source opened, the target opened for writing (made,
+    /// with O_EXCL for COPYFILE_EXCL), given the source's mode, then the bytes.
+    #[cfg(not(windows))]
+    pub(super) fn copy_file(from: &str, to: &str, mode: u32) -> io::Result<()> {
+        if mode & COPYFILE_FICLONE_FORCE != 0 {
+            return Err(io::Error::from_raw_os_error(libc::ENOTSUP));
+        }
+        if mode & COPYFILE_EXCL == 0 {
+            return std::fs::copy(from, to).map(|_| ());
+        }
+        let mut source = std::fs::File::open(from)?;
+        let permissions = source.metadata()?.permissions();
+        let mut target = std::fs::OpenOptions::new().write(true).create_new(true).open(to)?;
+        target.set_permissions(permissions)?;
+        io::copy(&mut source, &mut target).map(|_| ())
+    }
+}
+
 /// [`rm`], [`unlink_path`] and [`rmdir_path`]: the steps of rimraf.js over libuv's calls.
 mod libuv_delete {
     use super::{namespaced, RmOptions};
     use crate::node_error::NodeError;
     use std::io;
     use std::path::Path;
+
+    /// How Node shows a path it handed to libuv in its `\\?\` form.
+    pub(super) fn shown_path(os: &str) -> String {
+        shown(os)
+    }
 
     /// A path as Node hands it to libuv (`os`: `toNamespacedPath`) and as its errors show it.
     struct NodePath {
@@ -332,6 +476,155 @@ mod libuv_delete {
             Ok(_) => {}
         }
         rimraf(&p, options)
+    }
+
+    /// rmSync's ERR_FS_EISDIR: validateRmOptionsSync runs before `toNamespacedPath`, so the path
+    /// is the one given.
+    fn eisdir(given: &str) -> NodeError {
+        NodeError {
+            code: "ERR_FS_EISDIR".into(),
+            message: format!("Path is a directory: rm returned EISDIR (is a directory) {given}"),
+            syscall: Some("rm".into()),
+            path: Some(given.to_owned()),
+            dest: None,
+        }
+    }
+
+    /// `statSync(p, { throwIfNoEntry: false })`'s "no entry": undefined, not an error.
+    fn no_entry(err: &NodeError) -> bool {
+        err.code == "ENOENT" || err.code == "ENOTDIR"
+    }
+
+    pub(super) fn rm_sync(path: &Path, options: RmOptions) -> Result<(), NodeError> {
+        let p = NodePath::of(path);
+        // validateRmOptionsSync
+        if !options.force || !options.recursive {
+            match sys::lstat_is_dir(&p.os) {
+                Err(err) => {
+                    let err = p.error(&err, "lstat");
+                    if !(options.force && no_entry(&err)) {
+                        return Err(err);
+                    }
+                }
+                Ok(true) if !options.recursive => return Err(eisdir(&path.to_string_lossy())),
+                Ok(_) => {}
+            }
+        }
+        rimraf_sync(&p, options)
+    }
+
+    fn rimraf_sync(p: &NodePath, options: RmOptions) -> Result<(), NodeError> {
+        let mut is_dir = false;
+        match sys::lstat_is_dir(&p.os) {
+            Err(err) => {
+                let err = p.error(&err, "lstat");
+                if err.code == "ENOENT" {
+                    return Ok(());
+                }
+                // Windows can EPERM on stat.
+                if cfg!(windows) && err.code == "EPERM" {
+                    fix_win_eperm_sync(p, options, err)?;
+                }
+            }
+            Ok(dir) => is_dir = dir,
+        }
+        // SunOS lets the root user unlink directories.
+        let tried = if is_dir { rmdir_sync(p, options, None) } else { unlink_sync(p, options) };
+        match tried {
+            Ok(()) => Ok(()),
+            Err(err) => match err.code.as_str() {
+                "ENOENT" => Ok(()),
+                "EPERM" if cfg!(windows) => fix_win_eperm_sync(p, options, err),
+                "EPERM" => rmdir_sync(p, options, Some(err)),
+                "EISDIR" => rmdir_sync(p, options, Some(err)),
+                _ => Err(err),
+            },
+        }
+    }
+
+    fn retry_sleep(i: u32, options: RmOptions) {
+        let delay = u64::from(i) * u64::from(options.retry_delay);
+        std::thread::sleep(std::time::Duration::from_millis(delay));
+    }
+
+    fn unlink_sync(p: &NodePath, options: RmOptions) -> Result<(), NodeError> {
+        let tries = options.max_retries.saturating_add(1);
+        let mut i = 1;
+        loop {
+            match sys::unlink(&p.os) {
+                Ok(()) => return Ok(()),
+                Err(err) => {
+                    let err = p.error(&err, "unlink");
+                    // Only sleep if this is not the last try, and the delay is greater than zero,
+                    // and an error was encountered that warrants a retry.
+                    if RETRY_CODES.contains(&err.code.as_str()) && i < tries && options.retry_delay > 0 {
+                        retry_sleep(i, options);
+                    } else if err.code == "ENOENT" {
+                        // The file is already gone.
+                        return Ok(());
+                    } else if i >= tries {
+                        return Err(err);
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+
+    fn rmdir_sync(p: &NodePath, options: RmOptions, original: Option<NodeError>) -> Result<(), NodeError> {
+        let err = match sys::rmdir(&p.os) {
+            Ok(()) => return Ok(()),
+            Err(err) => p.error(&err, "rmdir"),
+        };
+        if err.code == "ENOENT" {
+            return Ok(());
+        }
+        if err.code == "ENOTDIR" {
+            return Err(original.unwrap_or(err));
+        }
+        if NOT_EMPTY_CODES.contains(&err.code.as_str()) {
+            // Removing failed. Try removing all children and then retrying the original removal.
+            let names = sys::readdir(&p.os).map_err(|err| p.error(&err, "scandir"))?;
+            for name in names {
+                rimraf_sync(&p.child(&name), options)?;
+            }
+            let tries = options.max_retries.saturating_add(1);
+            let mut i = 1;
+            loop {
+                match sys::rmdir(&p.os) {
+                    Ok(()) => return Ok(()),
+                    Err(again) => {
+                        let again = p.error(&again, "rmdir");
+                        if RETRY_CODES.contains(&again.code.as_str()) && i < tries && options.retry_delay > 0 {
+                            retry_sleep(i, options);
+                        } else if again.code == "ENOENT" {
+                            return Ok(());
+                        } else if i >= tries {
+                            return Err(again);
+                        }
+                    }
+                }
+                i += 1;
+            }
+        }
+        Err(original.unwrap_or(err))
+    }
+
+    fn fix_win_eperm_sync(p: &NodePath, options: RmOptions, original: NodeError) -> Result<(), NodeError> {
+        if let Err(err) = sys::chmod_writable(&p.os) {
+            return if p.error(&err, "chmod").code == "ENOENT" { Ok(()) } else { Err(original) };
+        }
+        match sys::stat_is_dir(&p.os) {
+            Err(err) => {
+                if no_entry(&p.error(&err, "stat")) {
+                    Ok(())
+                } else {
+                    Err(original)
+                }
+            }
+            Ok(true) => rmdir_sync(p, options, Some(original)),
+            Ok(false) => unlink_sync(p, options),
+        }
     }
 
     pub(super) fn unlink_one(path: &Path) -> Result<(), NodeError> {
