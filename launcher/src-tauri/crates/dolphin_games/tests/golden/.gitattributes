@@ -1,0 +1,2 @@
+# The gzipped golden files are bytes: the repo's "* text eol=lf" would turn their CR LF pairs into LF.
+*.gz binary
