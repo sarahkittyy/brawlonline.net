@@ -1,0 +1,53 @@
+# ppo-dolphin-base: port notes
+
+The port of `launcher/src/dolphin/types.ts`, `dolphin/config/` and the leaf
+files directly in `launcher/src/dolphin/` (the ones that stand on `common/`,
+`utils/`, Node built-ins and each other). The rest of `dolphin/` (`manager.ts`,
+`instance.ts`, `setup.ts`, `ipc.ts`, `api.ts`, `install/`, `mods/`, ...) is the
+dolphin core package's.
+
+This file is kept current with every commit of the crate.
+
+## Ported
+
+| TypeScript | Rust | Tests ported / total | Golden cases |
+| --- | --- | --- | --- |
+| `dolphin/config/ini_file.ts` | `src/config/ini_file.rs` | 13 / 13 (`ini_file.test.ts`; the LF and CRLF halves of one `it.each` are two tests) | `ini_file.json`: 152 INI texts, each loaded, saved, reloaded and put through 7 lists of edits; one file of bytes that are not UTF-8; 240 lines for `splitInterleavedLine` |
+| `dolphin/config/config.ts` | `src/config/config.rs` | not yet | not yet |
+| `dolphin/types.ts` | `src/types.rs` | none in the original | not yet |
+| `dolphin/hand_off_target.ts` | `src/hand_off_target.rs` | not yet | not yet |
+| `dolphin/room_handoff.ts` | `src/room_handoff.rs` | not yet | not yet |
+| `dolphin/input_delay_handoff.ts` | `src/input_delay_handoff.rs` | not yet | not yet |
+| `dolphin/quit_if_idle.ts` | `src/quit_if_idle.rs` | not yet | not yet |
+| `dolphin/last_online_delay.ts` | `src/last_online_delay.rs` | not yet | not yet |
+| `dolphin/crash_log.ts` | `src/crash_log.rs` | not yet | not yet |
+| `dolphin/netplay_args.ts` | `src/netplay_args.rs` | not yet | not yet |
+| `dolphin/playback_textures.ts` | `src/playback_textures.rs` | not yet | not yet |
+| `dolphin/spawn_refused.ts` | `src/spawn_refused.rs` | not yet | not yet |
+| `dolphin/brawl_online_build.ts` | `src/brawl_online_build.rs` | not yet | not yet |
+| `dolphin/brawl_disc.ts` | `src/brawl_disc.rs` | none in the original | none (two constants) |
+| `dolphin/setup_progress.ts` | `src/setup_progress.rs` | not yet | none |
+| `dolphin/repeat_play.ts` | `src/repeat_play.rs` | not yet | none |
+
+Helpers the port stands on, written here until `ppo-common` has them:
+
+| What | Rust | Golden cases |
+| --- | --- | --- |
+| Node's `path` (win32 and posix: join, normalize, resolve, dirname, basename, relative, isAbsolute) | `src/node_path.rs` | `node_path.json`: over 1500 calls per flavour |
+| JavaScript's `String(number)`, `Number(string)`, `trim`, `Math.round`, `Date.parse`, `toISOString`, `JSON.stringify` of numbers | `src/js.rs` | `js.json`: number and string cases |
+| libuv's error codes (`err.code`) for a `std::io::Error` | `src/node_errors.rs` | 2 unit tests |
+
+## Not ported yet
+
+`missing_dlls.ts`, `game_data.ts`, `dolphin_tool.ts`, `playkey.ts`,
+`room_watch_files.ts`, `app_image_env/`, `rosetta/`, `mp4_concat.ts`,
+`render_queue.ts`, `snapshot_makers.ts`, `search_game_art.ts`.
+
+## Needs from others
+
+See `src/from_others.rs`: every item there is a private copy of a piece of
+another package, each marked `// TODO(port): use ...`.
+
+## Looks wrong in the original
+
+Nothing recorded yet.

@@ -1,0 +1,30 @@
+//! The ground the launcher's Dolphin module stands on (launcher/src/dolphin): its shared types
+//! (`types`), Dolphin's INI files (`config`), and the leaf files: what is handed to the game and
+//! read from it, the command lines Dolphin is started with, and small helpers of the manager.
+//! Nothing here knows the manager, an install, a mod or a game: those crates build on this one.
+//!
+//! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
+
+pub mod error;
+pub mod from_others;
+pub mod js;
+pub mod node_errors;
+pub mod node_path;
+
+pub mod brawl_disc;
+pub mod brawl_online_build;
+pub mod config;
+pub mod crash_log;
+pub mod hand_off_target;
+pub mod input_delay_handoff;
+pub mod last_online_delay;
+pub mod netplay_args;
+pub mod playback_textures;
+pub mod quit_if_idle;
+pub mod repeat_play;
+pub mod room_handoff;
+pub mod setup_progress;
+pub mod spawn_refused;
+pub mod types;
+
+pub use error::{DolphinError, DolphinResult};

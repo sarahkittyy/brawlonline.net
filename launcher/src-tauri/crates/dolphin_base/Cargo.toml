@@ -1,0 +1,22 @@
+[package]
+name = "ppo-dolphin-base"
+description = "What every part of the launcher's Dolphin module stands on: its shared types, Dolphin's INI files, and the files and command lines handed to the game (src/dolphin: types.ts, config/, the leaf files)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# Local wall-clock time (crash_log.ts's stamp) and ISO dates.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+sha2 = "0.11"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
