@@ -51,6 +51,19 @@ pub struct HandOver {
 
 static PENDING: Mutex<Option<HandOver>> = Mutex::new(None);
 
+/// The read's log lines, written when the page takes the entries: in Electron the hidden window's
+/// read ends while the main window's page is already loading, so the page's console gets them too
+/// (electron-log's `ipc` transport); here the read ends before the window exists.
+static PENDING_LINES: Mutex<Vec<(log::Level, String)>> = Mutex::new(Vec::new());
+
+fn log_line(level: log::Level, text: String) {
+    match level {
+        log::Level::Warn => LOG.warn(text),
+        log::Level::Debug => LOG.debug(text),
+        _ => LOG.info(text),
+    }
+}
+
 /// The Electron profile's localStorage folder.
 pub fn electron_storage_dir(user_data: &Path) -> PathBuf {
     user_data.join("Local Storage").join("leveldb")
@@ -78,10 +91,9 @@ pub async fn start(user_data: &Path, renderer_storage_moved: bool) {
         Ok(Err(err)) => Err(format!("Error: {err}")),
         Err(_) => Err(format!("Error: no answer in {} ms", READ_TIMEOUT.as_millis())),
     };
-    let hand_over = decide(origins, web_view_moved, renderer_storage_moved, &mut |level, text| match level {
-        log::Level::Warn => LOG.warn(text),
-        _ => LOG.info(text),
-    });
+    let mut lines = Vec::new();
+    let hand_over = decide(origins, web_view_moved, renderer_storage_moved, &mut |level, text| lines.push((level, text)));
+    *PENDING_LINES.lock().unwrap() = lines;
     *PENDING.lock().unwrap() = Some(hand_over);
 }
 
@@ -119,7 +131,10 @@ pub fn decide(
     };
     let mut entries = None;
     if !web_view_moved {
-        log(log::Level::Info, format!("Moving {} localStorage entries from the Electron launcher's profile", origins.app.len()));
+        // This launcher's own line (the Electron launcher has no such move): at debug level, below
+        // every level main.log is written at (info in test mode and development, else warn), so
+        // main.log stays the Electron launcher's line for line (open decision 15, 22d).
+        log(log::Level::Debug, format!("Moving {} localStorage entries from the Electron launcher's profile", origins.app.len()));
         entries = Some(origins.app);
     }
     if !renderer_storage_moved {
@@ -137,6 +152,9 @@ pub fn take(user_data: &Path) -> Value {
     let Some(hand_over) = PENDING.lock().unwrap().take() else {
         return Value::Null;
     };
+    for (level, text) in std::mem::take(&mut *PENDING_LINES.lock().unwrap()) {
+        log_line(level, text);
+    }
     let answer = match &hand_over.entries {
         Some(list) => Value::Array(list.iter().map(|(k, v)| Value::Array(vec![Value::String(k.clone()), Value::String(v.clone())])).collect()),
         None => Value::Null,
@@ -360,7 +378,7 @@ mod tests {
     fn the_first_start_hands_over_the_electron_profiles_entries() {
         let (h, lines) = run(Ok(Origins { app: pairs(&[("SIDEBAR", "x")]), file: pairs(&[("old", "y")]) }), false, true);
         assert_eq!(h, HandOver { entries: Some(pairs(&[("SIDEBAR", "x")])), mark_web_view: true, mark_setting: false });
-        assert_eq!(lines, ["INFO Moving 1 localStorage entries from the Electron launcher's profile"]);
+        assert_eq!(lines, ["DEBUG Moving 1 localStorage entries from the Electron launcher's profile"]);
         // An Electron profile with no entries: an empty list, and the move is done.
         let (h, _) = run(Ok(Origins { app: vec![], file: vec![] }), false, true);
         assert_eq!(h.entries, Some(vec![]));
@@ -373,7 +391,7 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "INFO Moving 0 localStorage entries from the Electron launcher's profile",
+                "DEBUG Moving 0 localStorage entries from the Electron launcher's profile",
                 "INFO Moving 1 localStorage entries from file:// to app://launcher/"
             ]
         );

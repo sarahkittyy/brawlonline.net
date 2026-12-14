@@ -7,7 +7,7 @@
  * The preload's code is not changed: webpack.config.tauri.bridge.ts points its imports of
  * "electron", "electron-log", "fs-extra" and "path" at the stand-ins in this folder.
  */
-import { contextBridge, ipcRenderer } from "./electron";
+import { electronLogPreload } from "./electron_log_preload";
 import { watchZoomWheel } from "./zoom_wheel";
 
 // Node's `process`, where the shared code reads it: utils/ipc.ts picks the page's half of each
@@ -16,42 +16,9 @@ const globals = window as unknown as { process?: Record<string, unknown> };
 const hadProcess = "process" in globals;
 globals.process = { ...(globals.process ?? {}), type: "renderer", contextIsolated: true };
 
-// electron-log's own preload (electron-log 5.4.3 src/renderer/electron-log-preload.js), which
-// log.initialize() in the main process added to every window: the page's log lines go to the main
-// process's log file through `window.__electronLog`. Written out here because the original also sets
-// `window.__electronLog` on the preload's own window, which here is the page's.
-ipcRenderer.on("__ELECTRON_LOG_IPC__", (_, message) => {
-  window.postMessage({ cmd: "message", ...(message as Record<string, unknown>) });
-});
-ipcRenderer.invoke("__ELECTRON_LOG__", { cmd: "getOptions" }).catch((e: Error) =>
-  // eslint-disable-next-line no-console
-  console.error(
-    new Error(`electron-log isn't initialized in the main process. Please call log.initialize() before. ${e.message}`),
-  ),
-);
-const electronLog: Record<string, (...data: unknown[]) => void> = {
-  sendToMain(message: unknown) {
-    try {
-      ipcRenderer.send("__ELECTRON_LOG__", message);
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.error("electronLog.sendToMain ", e, "data:", message);
-      const error = e as Error | undefined;
-      ipcRenderer.send("__ELECTRON_LOG__", {
-        cmd: "errorHandler",
-        error: { message: error?.message, stack: error?.stack },
-        errorName: "sendToMain",
-      });
-    }
-  },
-  log(...data: unknown[]) {
-    electronLog.sendToMain({ data, level: "info" });
-  },
-};
-for (const level of ["error", "warn", "info", "verbose", "debug", "silly"]) {
-  electronLog[level] = (...data: unknown[]) => electronLog.sendToMain({ data, level });
-}
-contextBridge.exposeInMainWorld("__electronLog", electronLog);
+// electron-log's own preload, which log.initialize() in the main process added to the session: it
+// runs before the window's preload (Electron's session preloads come first).
+electronLogPreload();
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 require("../../main/preload");

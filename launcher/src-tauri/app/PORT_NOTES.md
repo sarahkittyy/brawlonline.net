@@ -539,7 +539,8 @@ Each of these is also under "Open decisions" where a choice is needed.
     logs it. (The Rust quit steps will wait too.)
 15. **Lines from this process while the sidecar runs** can come later among the module lines than
     in Electron (section 7, "main.log while the sidecar runs"). Gone at the switch-over.
-16. **The page's storage, carried over** (section 8): its own log line at the first start, a
+16. **The page's storage, carried over** (section 8): its own line at the first start, now at debug
+    level (never in main.log; on stdout and, unpackaged, the page's console: "Closing (22d)"), a
     lone surrogate in a stored key or value arrives as U+FFFD, and storage the Electron launcher
     writes after this launcher's first start on the profile is not carried again.
 17. **The search game picture's file** (section 9, row 16): its pixels are Electron's, but the PNG
@@ -1394,3 +1395,41 @@ the environment): the launcher's children were `msedgewebview2.exe` (six) and th
 setup page; main.log was written by this process (the modules' lines, then at WM_CLOSE "App quitting,
 terminating worker pool..." to "Worker pool terminated"); every child ended with it. The same with
 `PPO_BACKEND=node`: three `electron.exe` under it (the sidecar), all ended at its close.
+
+### 2. electron-log's `ipc` transport
+
+`main.rs`: when `prepared.log_ipc` (unpackaged and not development, as main.ts and electron-log's
+`isDev` have it), `Log::set_ipc` gets a sender that hands each message to every page window on
+`__ELECTRON_LOG_IPC__` (`Host::deliver`, which logs nothing to main.log). What the page does with it
+in the Electron launcher, found by comparing: the main process's every line reaches the page
+**twice** and each arrival is printed on the page's console **twice**, so each line shows four times.
+Electron 34's page runs electron-log's preload twice (once as the session preload `log.initialize()`
+registers, once because the launcher's preload imports `electron-log`, whose `index.js` requires
+`electron-log-preload` in a renderer and runs its `initialize`; the second `exposeInMainWorld` throws
+and is ignored), and the preload's own electron-log renderer logger listens to the page's messages as
+the page's does. The bridge now does the same: `src/tauri/bridge/electron_log_preload.ts` (the
+preload, run by `index.ts` and again by `electron_log.ts`), and `electron_log.ts` gives the preload
+electron-log's real renderer logger. A line logged before the page exists reaches no page in either.
+app_scheme's "Moving N localStorage entries from file://" is now logged when the page takes the
+entries (`legacy_storage::take`), where Electron's hidden window's read ends while the page loads: its
+place in main.log is the same (after the URL scheme line, before the page's first line) and the page
+prints it twice, as Electron's does.
+
+Checked with `tools/parity/probes/log_ipc.js` (new: a module's own lines from a replays search, then
+messages of every level, deep data, no scope, own fields and the page's own message, each time the
+arrivals in 1.5 s: keys, level, scope, data, variables, the date's type): **same**. And the page
+consoles (`parity.mjs console`, times and request numbers masked): the probe's 44 printed lines
+identical; at start the same lines the same number of times, except the update check's
+ERR_CONNECTION_TIMED_OUT in Electron (this PC's loopback stall; ERR_CONNECTION_REFUSED in Tauri),
+the Electron errors' stack lines (no JavaScript stack in Rust, known) and the debug line below.
+`parity.mjs probe` replaces `switch22b` in a probe by `PARITY_SCRATCH` when set.
+
+### The extra log line at a first start on an Electron profile (open decision 15)
+
+Made a debug-level line. main.log is written at info (test mode, development) or warn (an installed
+launcher), so it is never in main.log, which is now the Electron launcher's line for line at that
+start too. The conservative choice: nothing a player or a bug report can see changes (an installed
+launcher has the `ipc` transport off and nobody reads its stdout), and the line still says on the
+console of a run from the checkout that the move happened, so the owner's decision (keep it, or
+drop it) stays a one-line change. What remains: in a run from the checkout the page's console and
+stdout show this debug line (twice on the page) at the first start on a profile; Electron has none.

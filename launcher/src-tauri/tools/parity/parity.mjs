@@ -7,7 +7,8 @@
 //   node parity.mjs console <tauri|electron> [seconds]
 //
 // Ports: PARITY_TAURI_PORT (9333) and PARITY_ELECTRON_PORT (9334). Screenshots go to PARITY_OUT
-// (default: the folder this is run from).
+// (default: the folder this is run from). PARITY_SCRATCH: the probes' scratch folder's name, in
+// place of `switch22b`.
 //
 // A probe is a file holding one JavaScript expression (usually an async function called at once)
 // whose value is JSON. Keys named in its `__ignore` array are left out of the comparison, for what
@@ -73,7 +74,11 @@ async function probe(files) {
   const [electron, tauri] = await Promise.all([connect(ports.electron), connect(ports.tauri)]);
   let failed = 0;
   for (const file of files) {
-    const expression = fs.readFileSync(file, "utf8");
+    // The probes name their scratch folder `switch22b` (package 22b's); PARITY_SCRATCH puts another
+    // folder of E:\brawl-online-testing\tauri-launcher in its place.
+    const scratch = process.env.PARITY_SCRATCH;
+    const text = fs.readFileSync(file, "utf8");
+    const expression = scratch ? text.replaceAll("switch22b", scratch) : text;
     const results = [];
     // One after the other: a probe may use the same server or files in both.
     for (const page of [electron, tauri]) {

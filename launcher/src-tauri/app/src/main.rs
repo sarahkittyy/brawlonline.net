@@ -201,6 +201,18 @@ fn main() {
 
     let host = Arc::new(host::Host::new(env, registry, pending_links, start_lines, services));
     app_events.set_host(&host);
+    // electron-log's `ipc` transport (on in an unpackaged run that is not development: main.ts and
+    // `logger.isDev`): every line of this process goes to each window's page on
+    // `__ELECTRON_LOG_IPC__`, which the bridge posts to the page and the page's electron-log prints
+    // on its console. Before the window exists there is no page to send to, as in Electron.
+    if prepared.log_ipc {
+        let to_pages = Arc::downgrade(&host);
+        platform_log.set_ipc(Some(Arc::new(move |message| {
+            if let Some(host) = to_pages.upgrade() {
+                host.deliver(ppo_platform::log::ipc::CHANNEL, &[message]);
+            }
+        })));
+    }
     life::add_main_process_quit_steps(&host);
     if let Some(modules) = modules {
         install_modules::add_quit_steps(&host, &modules);
