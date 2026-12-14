@@ -128,7 +128,7 @@ pub fn compare_pplus_releases(a: &str, b: &str) -> f64 {
             return d;
         }
     }
-    match js::compare(a, b) {
+    match crate::intl::locale_compare(a, b) {
         Ordering::Less => -1.0,
         Ordering::Equal => 0.0,
         Ordering::Greater => 1.0,
@@ -186,6 +186,18 @@ mod tests {
         for case in pairs {
             let (a, b) = (case["a"].as_str().unwrap(), case["b"].as_str().unwrap());
             assert_eq!(compare_pplus_releases(a, b), case["out"].as_f64().unwrap(), "{case}");
+        }
+        // Same numbers, other letters: localeCompare's order in the language the file was made in.
+        let locale = golden["locale"][0]["locale"].as_str().unwrap();
+        if crate::intl::default_locale() == locale {
+            let pairs = golden["localeCompare"].as_array().unwrap();
+            assert!(pairs.len() > 500);
+            for case in pairs {
+                let (a, b) = (case["a"].as_str().unwrap(), case["b"].as_str().unwrap());
+                assert_eq!(compare_pplus_releases(a, b), case["out"].as_f64().unwrap(), "{case}");
+            }
+        } else {
+            eprintln!("localeCompare's pairs not compared: made in {locale}, this system's is {}", crate::intl::default_locale());
         }
         let sorts = golden["sort"].as_array().unwrap();
         for case in sorts {

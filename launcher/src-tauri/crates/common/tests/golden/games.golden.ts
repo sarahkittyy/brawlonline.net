@@ -327,6 +327,9 @@ function rulesets(): void {
     }
     codes.push(code);
   }
+  // Unicode 16's outlined Latin capitals (U+1CCD6..), whose NFKC form is the letter: Node 20's ICU (Unicode 15.1)
+  // leaves them as they are.
+  codes.push(cp(0x1cce0, 0x1ccdb, 0x1cce6, 0x1ccd7, 0x1cce9, 0x1cce7), `${cp(0x1cce0)}FQBTR`, `kfqbt${cp(0x1cce7)}`);
 
   const SPECIALS: unknown[] = [
     {},

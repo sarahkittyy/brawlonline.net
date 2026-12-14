@@ -27,7 +27,7 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `common/clip_hotkey.ts` | `clip_hotkey.rs` | 5 / 5 | `clip_hotkey.json`: 340 masks, 224 histories each at 11 times and with 6 new hotkeys |
 | `common/quick_chat.ts` | `quick_chat.rs` | 5 / 5 | `quick_chat.json`: 420 messages, 60 stored settings, 80 files |
 | `common/badges.ts` | `badges.rs` | 3 / 3 | `badges.json`: 23 icon ids, 260 lists as the server could send them, each shown in the 6 places |
-| `common/pplus_releases.ts` | `pplus_releases.rs` | no test file (1 / 1 of its case in `dolphin/install/pplus_versions.test.ts`) | `pplus_releases.json`: 220 names, 141 replay builds, 2799 pairs compared (1681 among release-like names, 1118 that differ in a number), 24 sorts |
+| `common/pplus_releases.ts` | `pplus_releases.rs` | no test file (1 / 1 of its case in `dolphin/install/pplus_versions.test.ts`) | `pplus_releases.json`: 220 names, 141 replay builds, 2799 pairs compared (1681 among release-like names, 1118 that differ in a number), 529 pairs with the same numbers and other letters (capitals, accents, a combining accent, spaces, ß, Greek, Cyrillic, Han) compared where the system's language is the file's (en-US), 24 sorts |
 | `common/disk_space.ts` | `disk_space.rs` | no test file (2 / 2 of its cases in `dolphin/install/disk_space.test.ts`) | `disk_space.json`: 300 sizes, 80 messages, 140 texts through `isDiskSpaceError` and `withoutIpcPrefix` |
 | `common/online_games.ts` | `online_games.rs` (+ `games_catalog.rs`: `server/config/games.json`, read where it is) | 3 / 3 | `online_games.json`: the list, 18 ids through every function |
 | `common/stages.ts` | `stages.rs` | 4 / 4 | in `game_stages.json` and `rulesets.json` (P+'s table, 256 ids by name) |
@@ -35,7 +35,7 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `common/game_special.ts` | `game_special.rs` | 4 / 4 | `game_stages.json` `special`: 19 games, 30 words each |
 | `common/items.ts` | `items.rs` | 4 / 4 | `items.json`: the table, 140 switches (64 bits, all on / off, 11 bits set and cleared, 5 frequencies each) |
 | `common/profile.ts` | `profile.rs` (`countries.json` read where it is) | no test file | `profile.json`: the three lists, 51 keys, 277 codes |
-| `common/rulesets.ts` | `rulesets.rs`: the constants, `defaultMatchRules`, `defaultRuleset`, `stageName`, `specialOn`, `rulesetForServer`, `parseRulesetCode` (the rest is the page's, see Skipped) | 1 / 10 whole, and the lines about these of 3 more | `rulesets.json`: the constants and defaults, 12 games x 256 stage names, 260 codes, 60 special boxes, 360 rulesets sent (9 of them errors) |
+| `common/rulesets.ts` | `rulesets.rs`: the constants, `defaultMatchRules`, `defaultRuleset`, `stageName`, `specialOn`, `rulesetForServer`, `parseRulesetCode` (the rest is the page's, see Skipped) | 1 / 10 whole, and the lines about these of 3 more | `rulesets.json`: the constants and defaults, 12 games x 256 stage names, 263 codes (3 in Unicode 16's outlined capitals), 60 special boxes, 360 rulesets sent (9 of them errors) |
 | `common/brawl_link.ts` | `brawl_link.rs` | 6 / 6 | `brawl_link.json`: 1100 links (265 acted on), 30 command lines |
 | `utils/is_subdirectory.ts` | `is_subdirectory.rs` (+ `node_path.rs`: Node's `path.relative`/`resolve`/`isAbsolute`, win32 and posix) | no test file | `is_subdirectory.json`: 3182 pairs, each with win32 and posix `resolve`, `relative`, `isAbsolute`, `isSubdirectory` |
 | `utils/file_exists.ts` | `file_exists.rs` | no test file | - |
@@ -43,7 +43,7 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `utils/remove_tree.ts` | `remove_tree.rs` (+ `node_fs.rs`: Node's `rm`) | 4 / 4 | - |
 | `utils/move_tree.ts` | `move_tree.rs` (+ `node_fs.rs`: Node's `cp`) | 6 / 6 | - |
 | `utils/fetch_error.ts` | `fetch_error.rs` | 8 / 8 (the first, which makes a real request, is `node_fetch`'s test of the same name) | `fetch_error.json`: 800 error values |
-| `utils/download.ts` | `download.rs` | no test file | `download.json`: 42 scenarios with a scripted `fetch` (what was asked, how it ended, every progress report, the file) |
+| `utils/download.ts` | `download.rs` | no test file | `download.json`: 49 scenarios (7 with a Content-Length that is no whole number) with a scripted `fetch` (what was asked, how it ended, every progress report, the file) |
 | (Node's fetch) | `node_fetch.rs` (on `ppo-http`'s undici) | - | `node_fetch.json`: 10 scenarios with Node's own fetch against a server on 127.0.0.1, each request head byte for byte |
 | (Node's fs errors) | `node_error.rs` | - | texts checked against the launcher's Node on Windows 11 (see below) |
 | (JavaScript's numbers, more) | `js.rs`: `parse_int_10`, `own_keys_in_order`, `math_hypot`, `sort_by_number` (ppo-replays'), `number_to_string_hex` (ppo-dolphin-base's) | - | `js_numbers.txt.gz`: `String(n)` of 150,000 doubles and 30,000 `toFixed`; `js_v8.json` (ppo-replays' `js.json`, same bytes): 533 numbers, 218 rounds, 5888 hypots, 300 sorts |
@@ -143,20 +143,16 @@ How TypeScript shapes became Rust ones:
 - A Rust string cannot hold half of a surrogate pair. `badges::parse_badges` cuts a label at 60
   UTF-16 units as the original does; where that cut falls inside a pair the original keeps the
   first half and the port has U+FFFD in its place. `quick_chat` is given whole characters only.
-- `pplus_releases::compare_pplus_releases` ends, as the original, in the order of the two texts.
-  The original's is `localeCompare` (the system language's order, from ICU); the port's is the order
-  of the characters. They are the same for texts of ".", digits and lowercase English letters, which
-  is every release name (`isPPlusRelease`) and all the launcher sorts with it; the golden file's
-  pairs are of that kind or differ in a number. For other texts (capitals, accents, spaces) that
-  have the same numbers the two can differ.
+  Not removable in this crate alone: the label would need a type that holds UTF-16 (`NameBadge.label`
+  is a `String`, used by ppo-social), and the bridge to the page (ppo-ipc and the app) would have to
+  write a lone surrogate into its JSON as an escape, which serde_json neither writes nor reads. What an
+  outsider could see: nothing on screen (the page draws a lone surrogate and U+FFFD alike, as the
+  replacement glyph); the page's script would find `label.length` the same and the last unit
+  0xFFFD where the original has 0xD800..0xDBFF.
 
 - `brawl_link::parse_brawl_link` reads the link with the `url` crate where the original has Node's
   `URL`. Both follow the WHATWG URL Standard; the 1100 links of the golden file (hosts, ports,
   escapes, dot segments, links without `//`, white space) are read the same.
-- `rulesets::parse_ruleset_code` normalizes with the `unicode-normalization` crate (Unicode 16)
-  where Node 20 has ICU's (Unicode 15.1): a code typed in characters Unicode 16 added with a
-  compatibility form of a Latin letter (the "outlined" capitals U+1CCD6..) is read by the port and
-  not by the original.
 - `items::with_item` with a bit outside 0-63 changes nothing; the original, given a negative bit,
   writes past the 8 bytes. Nothing passes one.
 - `game_stages`, `game_special`: the original looks a game up in plain objects, so the id
@@ -165,8 +161,7 @@ How TypeScript shapes became Rust ones:
 - `ruleset_for_server`: a JavaScript object lists keys that are whole numbers first; a
   `serde_json` map keeps them where they were. No ruleset has such keys.
 
-- `download`: `totalBytes` is `Number(content-length)` in the original, so NaN for a header that
-  is not a number; here it is 0 then. A progress callback cannot fail (the original's could
+- `download`: A progress callback cannot fail (the original's could
   throw, which ended the download as an error; no caller's does). The folder is
   `Path::parent`, not Node's `path.dirname`. The file is opened before the first piece is written,
   and failing to open it is the call's error (see "Looks wrong").
@@ -198,6 +193,12 @@ How TypeScript shapes became Rust ones:
   name fails with Node's "Digest method not supported".
 
 ## What was checked against the launcher's Node (Electron 34, Node 20.19.1, Windows 11)
+
+- `intl.rs`: `localeCompare` and `normalize("NFKC")` with ICU4X 1.4, which has ICU 74's data (CLDR 44.1, Unicode
+  15.1); V8's default locale is the system's (as in ppo-database's `collation`, copied here: this crate cannot
+  depend on that one). `compare_pplus_releases` ends in it, `parse_ruleset_code` normalizes with it. Unicode 16
+  gave the outlined Latin capitals and digits (U+1CCD6..U+1CCF9) compatibility forms, so the `unicode-normalization`
+  crate (Unicode 16) read "𜳠𜳛𜳦𜳗𜳩𜳧" as KFQBTR where Node 20 refuses it; rulesets.json has three such codes.
 
 Node's fetch: the headers it adds, its redirect limit and the statuses without a body were read
 in undici's source inside that Electron (`process.binding("natives")`), then recorded from a
@@ -259,8 +260,14 @@ tested on Windows.
 
 ## Needs from others
 
+- `download::DownloadProgress::total` is the original's `totalBytes` (NaN, a fraction, a negative number or
+  Infinity as the header has it); `total_bytes` stays the whole number it was. ppo-dolphin-install
+  (`download.rs`, `pplus_release.rs`) passes `total_bytes` on: to give the page the original's number it would
+  pass `total.0`. Through ppo-http's undici a Content-Length is digits or the response fails, so only a number
+  past 2^64 differs there.
+
 - `launcher/src-tauri/Cargo.lock` is changed by cargo for this crate's dependencies (`md-5`,
-  `sha1`, `sha2`, `libc`, `unicode-normalization`, `url`, `ppo-http`; `reqwest` and `hyper` left). This package's
+  `sha1`, `sha2`, `libc`, `icu_collator`, `icu_locid`, `icu_locid_transform`, `icu_normalizer`, `icu_provider` (1.4; `unicode-normalization` left), `url`, `ppo-http`; `reqwest` and `hyper` left). This package's
   commits do not include it: whoever owns the workspace files commits it.
 - Work package 25 moved the ported crates' private JavaScript and Node helpers here. Switched:
   ppo-replays, ppo-dolphin-base, ppo-brawl-assets, ppo-social, ppo-settings (the last four keep their

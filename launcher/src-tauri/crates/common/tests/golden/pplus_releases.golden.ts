@@ -2,9 +2,10 @@
  * common/pplus_releases.ts, for src/pplus_releases.rs:
  *   node src-tauri/tools/golden/run.js src-tauri/crates/common/tests/golden/pplus_releases.golden.ts > src-tauri/crates/common/tests/golden/pplus_releases.json
  *
- * comparePPlusReleases ends in localeCompare, whose answer is the system's language's. The pairs
- * here either differ in a number, or are made of ".", digits and lowercase English letters only
- * (every release name is), where that order is the characters' own.
+ * comparePPlusReleases ends in localeCompare, whose answer is the system's language's. The pairs of
+ * `comparePPlusReleases` either differ in a number, or are made of ".", digits and lowercase English letters only
+ * (every release name is), where that order is the characters' own; those of `localeCompare` have the same numbers
+ * and other letters, and hold for the `locale` they were made in.
  */
 import { comparePPlusReleases, isPPlusRelease, pplusReleaseLabel, replayPPlusRelease } from "@common/pplus_releases";
 
@@ -211,6 +212,40 @@ for (const a of ODD) {
   }
 }
 
+// Names whose numbers are the same and whose letters are not all lowercase English: the order is localeCompare's in
+// the system's language (`locale`, which the Rust test checks it has before comparing these).
+const SAME_NUMBERS = [
+  "v3.2.1",
+  "v3.2.1a",
+  "v3.2.1A",
+  "v3.2.1b",
+  "v3.2.1B",
+  "v3.2.1e",
+  "v3.2.1é",
+  "v3.2.1e\u0301",
+  "v3.2.1f",
+  "v3.2.1 a",
+  "v3.2.1-a",
+  "v3.2.1_a",
+  "v3.2.1ä",
+  "v3.2.1z",
+  "v3.2.1Z",
+  "v3.2.1ß",
+  "v3.2.1ss",
+  "v3.2.1ø",
+  "v3.2.1o",
+  "v3.2.1ǅ",
+  "v3.2.1ω",
+  "v3.2.1я",
+  "v3.2.1中",
+];
+const localePairs: Array<{ a: string; b: string; out: number }> = [];
+for (const a of SAME_NUMBERS) {
+  for (const b of SAME_NUMBERS) {
+    localePairs.push({ a, b, out: comparePPlusReleases(a, b) });
+  }
+}
+
 const sorts: Array<{ names: string[]; out: string[] }> = [];
 for (let i = 0; i < 24; i++) {
   const names = Array.from({ length: 2 + Math.floor(random() * 30) }, () => pick(SORTABLE));
@@ -225,5 +260,7 @@ printGolden({
   })),
   replayPPlusRelease: BUILDS.map((build) => ({ build, out: replayPPlusRelease(build) })),
   comparePPlusReleases: pairs,
+  locale: [{ locale: new Intl.Collator().resolvedOptions().locale }],
+  localeCompare: localePairs,
   sort: sorts,
 });

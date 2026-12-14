@@ -24,7 +24,13 @@ ppo-http = { path = "../http" }
 regex = "1"
 sha1 = "0.11"
 sha2 = "0.11"
-unicode-normalization = "0.1"
+# Intl as V8 has it from Electron 34's ICU 74 (CLDR 44.1, Unicode 15.1): ICU4X 1.4 has the same data (intl.rs).
+icu_collator = "~1.4.0"
+icu_locid = "~1.4.0"
+icu_locid_transform = "~1.4.0"
+icu_normalizer = "~1.4.0"
+# "sync": the collator and the normalizer are made once and shared between threads.
+icu_provider = { version = "~1.4.0", features = ["sync"] }
 url = "2"
 
 # Local time as JavaScript's Date has it: the IANA rules of the system's zone (V8 reads ICU's). js_date.rs.

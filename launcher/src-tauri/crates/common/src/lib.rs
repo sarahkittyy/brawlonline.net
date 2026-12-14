@@ -2,6 +2,7 @@
 //! main process uses them. One module per file, with the file's name; see PORT_NOTES.md.
 
 // JavaScript's own behaviour (V8's) the ports stand on.
+pub mod intl;
 pub mod js;
 pub mod js_date;
 pub mod js_json;

@@ -11,7 +11,6 @@ use crate::game_stages::{game_stage_info, GameRef};
 use crate::js;
 use ppo_ipc::IpcError;
 use serde_json::{json, Map, Value};
-use unicode_normalization::UnicodeNormalization;
 
 /// `RuleStyle`: "time", "stock" or "coin".
 pub const RULE_STYLES: [&str; 3] = ["time", "stock", "coin"];
@@ -233,7 +232,7 @@ pub fn ruleset_for_server(r: &Value) -> Result<Value, IpcError> {
 
 /// Normalizes a ruleset code typed anywhere (case, full width, spaces); None unless it is one.
 pub fn parse_ruleset_code(input: &str) -> Option<String> {
-    let normalized: String = input.nfkc().collect();
+    let normalized = crate::intl::nfkc(input);
     let code = js::trim(&normalized).to_uppercase();
     let is_code = code.len() == 6 && code.bytes().all(|b| b"BCDFGHJKLMNPQRSTVWXZ".contains(&b));
     is_code.then_some(code)
