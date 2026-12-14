@@ -44,3 +44,7 @@ mod game_data;
 mod missing_dlls;
 #[path = "port/playkey.rs"]
 mod playkey;
+#[path = "port/app_image_env.rs"]
+mod app_image_env;
+#[path = "port/room_watch_files.rs"]
+mod room_watch_files;

@@ -12,6 +12,7 @@ pub mod node_errors;
 pub mod node_fs;
 pub mod node_path;
 
+pub mod app_image_env;
 pub mod brawl_disc;
 pub mod brawl_online_build;
 pub mod config;
@@ -28,6 +29,8 @@ pub mod playkey;
 pub mod quit_if_idle;
 pub mod repeat_play;
 pub mod room_handoff;
+pub mod room_watch_files;
+pub mod rosetta;
 pub mod setup_progress;
 pub mod spawn_refused;
 pub mod types;

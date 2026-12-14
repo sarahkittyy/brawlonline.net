@@ -11,13 +11,15 @@ fn golden_number_to_string() {
     for case in cases {
         let x = from_bits(case["bits"].as_str().unwrap());
         assert_eq!(js::number_to_string(x), case["out"].as_str().unwrap(), "String({x:e})");
-        // JSON.stringify(x): whole numbers as serde_json writes a JsNumber.
+        // JSON.stringify(x): a JsNumber's text, also inside a value and through serde_json::Value.
         let json = case["json"].as_str().unwrap();
-        if x.is_finite() && x.trunc() == x && x.abs() < 1e15 || !x.is_finite() {
-            assert_eq!(serde_json::to_string(&js::JsNumber(x)).unwrap(), json, "JSON.stringify({x:e})");
+        assert_eq!(serde_json::to_string(&js::JsNumber(x)).unwrap(), json, "JSON.stringify({x:e})");
+        assert_eq!(serde_json::to_string(&vec![js::JsNumber(x)]).unwrap(), format!("[{json}]"));
+        let value = serde_json::to_value(js::JsNumber(x)).unwrap();
+        if x.is_finite() {
+            assert_eq!(value.as_f64().unwrap().to_bits(), if x == 0.0 { 0 } else { x.to_bits() }, "{x:e} as a Value");
         } else {
-            let ours: f64 = serde_json::to_string(&js::JsNumber(x)).unwrap().parse().unwrap();
-            assert_eq!(ours.to_bits(), json.parse::<f64>().unwrap().to_bits(), "JSON.stringify({x:e})");
+            assert!(value.is_null());
         }
     }
 }

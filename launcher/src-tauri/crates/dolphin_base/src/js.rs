@@ -326,8 +326,9 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// A JavaScript number in JSON: a whole number is written without a fraction (`5`, where serde_json
-/// writes an `f64` as `5.0`), as `JSON.stringify` writes it. NaN and the infinities are `null`.
+/// A JavaScript number in JSON, written as `JSON.stringify` writes it: a whole number without a
+/// fraction (`5`, where serde_json writes an `f64` as `5.0`), every other one with JavaScript's
+/// digits. NaN and the infinities are `null`.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
 pub struct JsNumber(pub f64);
 
@@ -369,7 +370,17 @@ impl Serialize for JsNumber {
         } else if x.trunc() == x && x.abs() <= 9.007_199_254_740_992e15 {
             serializer.serialize_i64(x as i64)
         } else {
-            serializer.serialize_f64(x)
+            // serde_json writes a few doubles another way than JavaScript does (0.000005 as `5e-6`,
+            // 1e21 as `1e21`): those are written with JavaScript's text. (Only serde_json's own
+            // serializers know such a raw number; they are all the launcher's JSON goes through.)
+            let js = number_to_string(x);
+            match serde_json::to_string(&x) {
+                Ok(rust) if rust == js => serializer.serialize_f64(x),
+                _ => match serde_json::value::RawValue::from_string(js) {
+                    Ok(raw) => raw.serialize(serializer),
+                    Err(_) => serializer.serialize_f64(x),
+                },
+            }
         }
     }
 }

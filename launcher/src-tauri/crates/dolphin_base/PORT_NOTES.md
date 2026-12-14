@@ -32,6 +32,9 @@ This file is kept current with every commit of the crate.
 | `dolphin/dolphin_tool.ts` | `src/dolphin_tool.rs` | none in the original | none |
 | `dolphin/game_data.ts` | `src/game_data.rs` | 5 / 5 | `tools.json`: 63 `gamedata` answers (parsed, described, or the error), 24 progress lines, 18 file headers, 301 numbers in base 16 |
 | `dolphin/playkey.ts` | `src/playkey.rs` | none in the original | `tools.json`: 4 `user.json` files |
+| `dolphin/room_watch_files.ts` | `src/room_watch_files.rs` | 4 / 4 | `misc.json`: 73 clips files, 6 overlay files byte for byte |
+| `dolphin/app_image_env/app_image_env.ts` | `src/app_image_env/app_image_env.rs` | 12 / 12 | `misc.json`: 200 environments (Linux, macOS, Windows) |
+| `dolphin/rosetta/install_rosetta.ts` | `src/rosetta/install_rosetta.rs` | none in the original | none (it runs macOS's osascript) |
 
 Helpers the port stands on, written here until `ppo-common` has them:
 
@@ -43,7 +46,7 @@ Helpers the port stands on, written here until `ppo-common` has them:
 
 ## Not ported yet
 
-`room_watch_files.ts`, `app_image_env/`, `rosetta/`, `mp4_concat.ts`,
+`mp4_concat.ts`,
 `render_queue.ts`, `snapshot_makers.ts`, `search_game_art.ts`.
 
 ## Needs from others

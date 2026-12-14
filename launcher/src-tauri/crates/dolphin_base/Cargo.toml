@@ -11,7 +11,8 @@ ppo-core.workspace = true
 ppo-ipc.workspace = true
 futures.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# raw_value: JsNumber writes the numbers serde_json would spell another way than JavaScript.
+serde_json = { workspace = true, features = ["raw_value"] }
 tokio.workspace = true
 # Local wall-clock time (crash_log.ts's stamp) and ISO dates.
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
