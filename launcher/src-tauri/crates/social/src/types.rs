@@ -383,6 +383,22 @@ impl SocialState {
         }
     }
 
+    /// `{ ...state, ...emptyState() }`: the keys `emptyState()` has are as it has them; the others
+    /// (`message`, `you`, `globalChat`, `feeds`) stay as they are.
+    pub fn reset(&mut self) {
+        let empty = Self::empty();
+        self.status = empty.status;
+        self.online = empty.online;
+        self.room = empty.room;
+        self.mods_room = empty.mods_room;
+        self.queue = empty.queue;
+        self.ignored = empty.ignored;
+        self.conversations = empty.conversations;
+        self.invites = empty.invites;
+        self.friends = empty.friends;
+        self.request_popups = empty.request_popups;
+    }
+
     fn wrote(&mut self, key: LateKey) {
         if !self.late_keys.contains(&key) {
             self.late_keys.push(key);
@@ -509,20 +525,7 @@ pub enum SocialEvent {
     },
 }
 
-/// `{ ok: false, message }`: `message` is the server's (`error.message`, whatever it is) or one of ours.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Refusal {
-    pub ok: bool,
-    pub message: Value,
-}
-
-impl Refusal {
-    pub fn new(message: impl Into<Value>) -> Self {
-        Self { ok: false, message: message.into() }
-    }
-}
-
-/// `{ ok: true } | { ok: false, message }`
+/// `{ ok: true } | { ok: false, message }`: `message` is the server's (`error.message`, whatever it is) or one of ours.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SendResult {
     Ok,

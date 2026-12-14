@@ -10,17 +10,54 @@
 | `chat_text.ts` | `src/chat_text.rs` | 4 / 4 ("chat text" of crypto.test.ts) | `chat_text.json`: 1755 strings, 717 byte strings |
 | `chat_history.ts` | `src/chat_history.rs` | 10 / 10 | `files.json`: 52 steps of writes with evictions (every file compared), 61 pages and 5 lists read from the TypeScript's files, 54 stored lines, 20 proofs |
 | `shared_files.ts` | `src/shared_files.rs` | 2 / 2 ("shared chat files" of social_client.test.ts) | `files.json`: 5 lists written, 16 files read, 15 identity key files |
-| `types.ts` | `src/types.rs` | - | - |
+| `feeds.ts` | `src/feeds.rs` | 7 / 7 | none of its own; `stream.json` has a whole list and two changes |
+| `search_found.ts` | `src/search_found.rs` | - (it has none; a case of social_client.test.ts covers it) | `stream.json`: 1 |
+| `social_client.ts` | `src/social_client.rs` | 30 / 30 (`tests/social_client.rs`: "global chat" 7, "feeds" 3, the other 15 of "social client", "friends and the account's ignore list" 5) | `wire.json`: 26 requests of a fixed run, as they arrived at a TCP server; `stream.json`: 17 steps (5 refusals of the stream with their waits, a welcome in pieces, 34 events, line endings, a stream that ends, 4 refusals for good, a ban), after each the state as the page gets it, the events, the waits and the log lines |
+| `types.ts` | `src/types.rs` | - | the states and events of `stream.json` |
+| `ipc.ts` | `src/ipc.rs` (the channel names) | - | - |
+| `setup.ts` | `src/setup.rs` (`ppo_social::setup`) | - (it has none); `tests/setup.rs`: 2 of this crate's own | - |
 
-Golden files are in `tests/golden/`, each made by the `*.golden.ts` beside it (the command is at the top of the script);
-`tests/golden.rs` reads them.
+Golden files are in `tests/golden/`, each made by the `*.golden.ts` beside it (the command is at the top of the script).
+`tests/golden.rs` reads the crypto, text and file ones; `tests/social_client.rs` (its last test) `wire.json`;
+`tests/stream.rs` `stream.json`.
+
+How the client's tests run: the TypeScript's tests gave the client a `fetch` of their own. Here the client makes real
+requests to a small HTTP server on 127.0.0.1 that the test starts (`tests/common/mod.rs`): the stream is pushed by the
+test, the other requests are recorded and answered by the test's routes. Two places wait a little longer than the
+TypeScript's did, because a real socket is slower than a function call: the `welcome` helper of "global chat" waits
+until the welcome's own requests are done, and `send` waits for the stream the client is asking for.
+
+## How callers use the crate
+
+```rust
+let client: SocialClient = ppo_social::setup(&mut registry, events, SocialSetup {
+    accounts_api,          // serviceUrls.accountsApi
+    user_data,             // app.getPath("userData")
+    session_token,         // accountsManager.sessionToken(uid)
+    netplay_online_dir,    // dolphinManager.netplayOnlineDir()
+});
+```
+
+It registers the 21 endpoints of `ipc.ts` and sends `social_stateChanged` `{ state }` and `social_event` `{ event }`.
+The client it returns is what `setupBrawlbackIpc` takes (`get_state()`, `on_state(...)`). Listeners are called with no
+lock held, one at a time, in the order things happened: a listener may call the client.
+
+`get_state()` gives an `Arc<SocialState>`; it serializes as the page got it: the ten keys of `emptyState()` in its
+order, then `message`, `you`, `globalChat`, `feeds` in the order they were first written, each staying once written
+(a value that is `undefined` is written as the bridge writes `undefined`).
 
 ## Left
 
-See the end of this file.
+- `discord/` (`discord_rpc.ts`, `setup.ts`, `ipc.ts`, `types.ts`): see the end of this file once it is ported.
+- A golden file of `feeds.ts` alone (random changes to lists, the keys named like `Object.prototype`'s).
 
 ## Needs from others
 
+- accounts: `session_token: Fn(uid) -> Future<Option<String>>` (`AccountsManager.sessionToken`).
+- dolphin: `netplay_online_dir: Fn() -> IpcResult<PathBuf>` (`DolphinManager.netplayOnlineDir`, which can throw: its
+  error is the endpoint's).
+- the app: calls `ppo_social::setup` in the place of `setupSocialIpc` (main/install_modules.ts) and hands the client to
+  the Brawlback setup.
 - `ppo-common`: `common/badges.ts` (`isIconId`, `parseBadges`, `NameBadge`) and `common/profile.ts` (`characterName`,
   `countryName`) are ported privately in `src/common_port.rs` (`TODO(port)`), countries read from the TypeScript's own
   `src/common/countries.json`. To be replaced by `ppo_common::badges` / `ppo_common::profile`.
@@ -28,6 +65,10 @@ See the end of this file.
   value (numbers the JavaScript way, also indented), `Number(string)`, `String(value)`, `Date.parse`, a string cut at
   a UTF-16 length that says when it cut a character in half, `Number.isInteger` / `isSafeInteger` of a JSON value,
   `Date.now`, `Math.random`.
+- The workspace: this crate asks for `reqwest` 0.13 with `rustls`, `stream`, `gzip`, `brotli`, `deflate` and without
+  `http2` (Node's `fetch` speaks HTTP/1.1). Other crates that use reqwest should agree on the version and the TLS
+  choice. `fetch_client()` in `social_client.rs` is a reqwest client that asks as Node's `fetch` does (the headers it
+  adds, no proxy from the environment); it could move to `ppo-common` for the other crates.
 
 ## Looks wrong in the original
 
@@ -39,10 +80,39 @@ See the end of this file.
   operations), so both launchers show the same lines.
 - `chat_history.ts`: chunk number 99999999 + 1 is written as `100000000.jsonl`, which `CHUNK_RE` (eight digits) does
   not read back. Ported as it is.
+- `social_client.ts` `streamOnce`: `\r\n?` is replaced in the whole buffer after each read, so a `\r` that ends one
+  read and the `\n` that starts the next count as two line ends (an empty line: the event is cut there). Ported as it
+  is (the server writes `\n`).
+- `social_client.ts` `connect`: `setInterval(() => void this.pollHidden(), ...)`: when `onlineDir()` throws, the promise
+  is rejected and nothing catches it. Here the failure is logged (`ignore list <error>`, a warning) and the next look
+  comes as before.
+- `social_client.ts` `sendMessage`: the sequence number is taken before the request, so a refused or failed send
+  leaves a gap in the numbers (the receiver only needs them to rise). Ported as it is.
+- `social_client.ts` `streamOnce`: a refusal's `error.message` goes to the state's `message` as `String(value)` (an
+  object is `[object Object]`); a request's `error.message` goes to the page whatever its type. Ported as it is.
+- `types.ts`: `online` is said to be "by name"; the client lists the players in a random order that holds.
+- `social_client.test.ts`: the `welcome` helper of "global chat" waits for a number of lines that is already there
+  after the first welcome, so the test goes on at once; it passes because the fake stream is read before the test's
+  next line runs.
 
 ## Differences that cannot be avoided
 
 - A Rust string has no lone surrogates. `cleanText("a\ud800b")` (refused in TypeScript) cannot be asked; a string cut
-  by `slice` inside a surrogate pair before the cleaner (`slice_whole`) is refused as the TypeScript refuses it.
-- Log lines that print an error object (`log.warn("can't save a chat line", err)`) have Rust's text of the error after
-  the same words, not Node's.
+  by `slice` inside a surrogate pair before the cleaner (`slice_whole`) is refused as the TypeScript refuses it. An
+  event whose JSON has a lone surrogate escape (`"\ud800"`) is not read at all here (serde_json refuses it), where the
+  TypeScript read the event and refused the one string. The same for a number too large for a double (`1e400`).
+- Log lines that print an error object (`log.warn("can't save a chat line", err)`, `log.error("chat identity key",
+  err)`, `log.warn("ignore list", err)`) have Rust's text of the error after the same words, not Node's.
+- Requests: the same request line, the same headers with the same values and the same body, byte for byte
+  (`wire.json`), but the headers' names are written in lower case and in another order (Node wrote `Authorization`,
+  `Content-Type`, `User-Agent`, `X-Chat-Key` as the code spelled them; hyper writes every name in lower case). The
+  server reads names without regard to case.
+- TLS: reqwest's `rustls` checks certificates against the system's roots; Node checked against its own list.
+- Connections: reqwest keeps an idle connection longer than Node's `fetch` did (90 s, not 4 s).
+- JavaScript ran a method up to its first `await` when it was called; a Rust future does that at its first poll. The
+  endpoints poll at once. (`tests/social_client.rs` polls `send_global` once by hand where the TypeScript's test
+  looked at the state between the call and its answer.)
+- A payload field of the wrong type (which the page never sends): a string field that is not a string is taken as
+  `""` and refused by the method as the TypeScript's method refused it, with the same answer in the cases tried
+  (`tests/setup.rs`); where the TypeScript would have thrown a `TypeError` from deeper inside, this does not, except
+  `social_setFeeds` without `want`, which answers with the TypeScript's `TypeError`.

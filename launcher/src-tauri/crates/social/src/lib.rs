@@ -9,3 +9,10 @@ mod common_port;
 pub mod js;
 pub mod shared_files;
 pub mod types;
+pub mod feeds;
+pub mod search_found;
+pub mod ipc;
+pub mod setup;
+pub mod social_client;
+
+pub use setup::{setup, SocialSetup};
