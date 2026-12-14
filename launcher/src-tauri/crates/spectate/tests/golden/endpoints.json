@@ -1229,6 +1229,123 @@
   {
    "op": "set",
    "world": {
+    "onlineUnderFile": true,
+    "status": {
+     "commandId": "<last>",
+     "state": "playing",
+     "chat": {
+      "run": "run-1",
+      "out": [
+       {
+        "seq": 1,
+        "stream": "3fa9c0d1e2b4",
+        "hide": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "hidden": true
+       },
+       {
+        "seq": 2,
+        "stream": "3fa9c0d1e2b4",
+        "send": "nice"
+       },
+       {
+        "seq": 3,
+        "stream": "3fa9c0d1e2b4",
+        "list": "first"
+       },
+       {
+        "seq": 4,
+        "stream": "3fa9c0d1e2b4",
+        "hide": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "hidden": true
+       }
+      ]
+     }
+    }
+   },
+   "output": null,
+   "events": [],
+   "calls": [
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 3,
+      "spectators": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": ""
+       }
+      ],
+      "lines": [
+       {
+        "id": 1,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "hello"
+       },
+       {
+        "id": 2,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "hi"
+       },
+       {
+        "id": 3,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "gg"
+       },
+       {
+        "id": 4,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "nice"
+       }
+      ],
+      "hidden": [],
+      "done": {
+       "run": "run-1",
+       "seq": 4
+      }
+     }
+    ]
+   ],
+   "requests": [],
+   "log": [
+    "warn () spectator chat: ENOTDIR: not a directory, mkdir '<dir>\\a-file'"
+   ]
+  },
+  {
+   "op": "set",
+   "world": {
+    "onlineUnderFile": false
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
     "disableChat": true
    },
    "output": null,
@@ -1421,6 +1538,27 @@
      "netplayOnlineDir"
     ],
     [
+     "getCloseDolphinAfterSpectating"
+    ],
+    [
+     "launchPlaybackDolphin",
+     "playback",
+     {
+      "mode": "mirror",
+      "commandId": "spectate-3fa9c0d1e2b4-<t>",
+      "queue": [
+       {
+        "path": "<dir>\\Playback\\Spectate\\3fa9c0d1e2b4\\1.brep"
+       }
+      ],
+      "streamOver": true,
+      "closeOnEnd": false
+     },
+     {
+      "pplusRelease": "mod:mymod"
+     }
+    ],
+    [
      "writePlaybackChat",
      "playback",
      {
@@ -1470,29 +1608,8 @@
       ],
       "done": {
        "run": "run-1",
-       "seq": 3
+       "seq": 4
       }
-     }
-    ],
-    [
-     "getCloseDolphinAfterSpectating"
-    ],
-    [
-     "launchPlaybackDolphin",
-     "playback",
-     {
-      "mode": "mirror",
-      "commandId": "spectate-3fa9c0d1e2b4-<t>",
-      "queue": [
-       {
-        "path": "<dir>\\Playback\\Spectate\\3fa9c0d1e2b4\\1.brep"
-       }
-      ],
-      "streamOver": true,
-      "closeOnEnd": false
-     },
-     {
-      "pplusRelease": "mod:mymod"
      }
     ]
    ],
@@ -1698,7 +1815,7 @@
       ],
       "done": {
        "run": "run-1",
-       "seq": 3
+       "seq": 4
       }
      }
     ]
@@ -1872,7 +1989,7 @@
       ],
       "done": {
        "run": "run-1",
-       "seq": 3
+       "seq": 4
       }
      }
     ]

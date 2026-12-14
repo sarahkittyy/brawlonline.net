@@ -11,7 +11,8 @@
 | `types.ts` | `src/types.rs` | - | `pick.json`: 4 of `liveGameOf`; the state and results in `client.json` and `endpoints.json` |
 | `spectator_chat.ts` | `src/spectator_chat.rs` | 8 / 8 (spectator_chat.test.ts) | `chat.json`: one run of 101 steps (start, stop, end, refresh, flush, watch events, Dolphin's outboxes, answers of the server that are refused, empty, no JSON or none at all, a Dolphin that is not open, files that cannot be written, an ignore list that cannot be read or written, Disable Chat, no session): after each step the 59 files written as JSON text, the 10 Spectators lists, the 7 changes of the ignore list, the 44 requests (line, headers, body) and the log lines |
 | `ipc.ts` | `src/ipc.rs` | - | the channel names in `endpoints.json` |
-| `setup.ts` | `src/setup.rs` | - (no test file) | `endpoints.json`: the real `setupSpectateIpc` with Electron and the three managers stood in for, against a plain HTTP server: a setup whose `spectateDir()` throws (nothing registered), the setup (the old Spectate folder cleared, the listener of Disable Chat), then 49 steps through all 6 channels and the event (`getState`, `list` with and without a session, `setAutoPlayGames` with a list, a text, a number and nothing, `setAutoPlay` with true, false and nothing (`undefined` in the state), `watch` refused for each reason, failing in `mkdir` and in `spectateDir()` (logged, answered as a result), a watch from its welcome to the stream's end with the chat (ignore list written in `Online/chat-hidden.json`, a line sent, the Spectators list, Disable Chat changed, Close Dolphin after spectating changed, Dolphin's request to be closed), a mod's game played on `mod:<id>` and a game without a build on `null`, a playback Dolphin that cannot start, `stop`): after each step the answer as the bridge sends it or the rejection's text, the events, every call of the stand-ins (comm, chat file, list, options), the requests (line, Authorization, User-Agent, Accept, Content-Type, body), the files and the log lines |
+| `setup.ts` | `src/setup.rs` | - (no test file) | `endpoints.json`: the real `setupSpectateIpc` with Electron and the three managers stood in for, against a plain HTTP server: a setup whose `spectateDir()` throws (nothing registered), the setup (the old Spectate folder cleared, the listener of Disable Chat), then 51 steps through all 6 channels and the event (`getState`, `list` with and without a session, `setAutoPlayGames` with a list, a text, a number and nothing, `setAutoPlay` with true, false and nothing (`undefined` in the state), `watch` refused for each reason, failing in `mkdir` and in `spectateDir()` (logged, answered as a result), a watch from its welcome to the stream's end with the chat (ignore list written in `Online/chat-hidden.json`, a line sent, the Spectators list, Disable Chat changed, Close Dolphin after spectating changed, Dolphin's request to be closed, an ignore request while the netplay folder
+is under a file: the chat's `spectator chat: ENOTDIR: not a directory, mkdir '<dir>\a-file'` line), a mod's game played on `mod:<id>` and a game without a build on `null`, a playback Dolphin that cannot start, `stop`): after each step the answer as the bridge sends it or the rejection's text, the events, every call of the stand-ins (comm, chat file, list, options), the requests (line, Authorization, User-Agent, Accept, Content-Type, body), the files and the log lines |
 
 `api.ts` is the page's half: not ported (unchanged, it stays the page's).
 
@@ -60,9 +61,8 @@ the settings manager are in Rust (below).
   `isPlaybackOpen(id)`, `closePlaybackDolphin(id)`. The id is always "playback".
 - `SpectateSettings` (ppo-settings): `getDisableChat()`, `getCloseDolphinAfterSpectating()`,
   `onSettingChange("disableChat", listener)`.
-- ppo-social: `shared_files::write_hidden` answers a Rust `io::Error`; the TypeScript's `writeHidden` rejects with
-  Node's error (`EPERM: operation not permitted, rename '…' -> '…'`), which the chat logs as
-  `spectator chat: <message>`. With an error of Node's text from ppo-social, that log line would be the original's.
+- ppo-social: `shared_files::write_hidden` answers Node's error (`NodeError`, the text `writeHidden` rejects with),
+  which the chat logs as `spectator chat: <message>`, as the original does.
 
 ## Looks wrong in the original (ported as is)
 
@@ -72,7 +72,6 @@ the settings manager are in Rust (below).
 
 ## Deviations
 
-- The log line of an ignore-list write that failed has Rust's `io::Error` text, not Node's (see "Needs from others").
 - `spectate_watch`'s `log.error(err)` logs `String(err)` (`Error: <message>`), as the golden capture writes it;
   electron-log's file has the stack after it (the platform's deviation: a Rust error has no stack).
 - A payload's `uid` that is not a string reaches `sessionToken` as `""` (the original passes the value itself; a

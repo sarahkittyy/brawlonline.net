@@ -134,6 +134,8 @@ type World = {
   dirIsFile: boolean;
   /** launchPlaybackDolphin rejects with this (else the playback Dolphin is open from then on). */
   playFail: string | null;
+  /** netplayOnlineDir() is a folder under a file: the ignore list cannot be written (its mkdir fails). */
+  onlineUnderFile: boolean;
 };
 type Step = (
   | { op: "invoke"; channel: string; payload: Record<string, Json> }
@@ -211,6 +213,25 @@ const STEPS: Step[] = [
     },
   }),
   { op: "files" },
+  // Dolphin asks to ignore someone while the ignore list cannot be written: social's writeHidden rejects with Node's
+  // error, which the chat logs.
+  set({
+    onlineUnderFile: true,
+    status: {
+      commandId: "<last>",
+      state: "playing",
+      chat: {
+        run: "run-1",
+        out: [
+          { seq: 1, stream: STREAM, hide: BOB, hidden: true },
+          { seq: 2, stream: STREAM, send: "nice" },
+          { seq: 3, stream: STREAM, list: "first" },
+          { seq: 4, stream: STREAM, hide: ME, hidden: true },
+        ],
+      },
+    },
+  }),
+  set({ onlineUnderFile: false }),
   set({ disableChat: true }),
   { op: "setting", key: "disableChat" },
   set({ disableChat: false, closeOnEnd: false }),
@@ -321,6 +342,7 @@ async function main() {
     dirFails: null,
     dirIsFile: false,
     playFail: null,
+    onlineUnderFile: false,
   };
   const calls: unknown[] = [];
   const settingListeners: [string, () => void][] = [];
@@ -350,7 +372,7 @@ async function main() {
     },
     netplayOnlineDir: () => {
       calls.push(["netplayOnlineDir"]);
-      return onlineDir;
+      return world.onlineUnderFile ? path.join(dir, "a-file", "Online") : onlineDir;
     },
     writePlaybackChat: async (id: string, chat: unknown) => {
       calls.push(["writePlaybackChat", id, JSON.parse(JSON.stringify(chat))]);

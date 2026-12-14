@@ -29,6 +29,7 @@ struct World {
     dir_fails: Option<String>,
     dir_is_file: bool,
     play_fail: Option<String>,
+    online_under_file: bool,
     setup_fails: bool,
     last_command_id: Value,
 }
@@ -45,6 +46,7 @@ impl World {
                 "dirFails" => self.dir_fails = value.as_str().map(str::to_owned),
                 "dirIsFile" => self.dir_is_file = value.as_bool().unwrap(),
                 "playFail" => self.play_fail = value.as_str().map(str::to_owned),
+                "onlineUnderFile" => self.online_under_file = value.as_bool().unwrap(),
                 other => panic!("{other}"),
             }
         }
@@ -81,7 +83,8 @@ impl SpectateDolphin for Stand {
 
     fn netplay_online_dir(&self) -> IpcResult<String> {
         self.call(json!(["netplayOnlineDir"]));
-        Ok(self.dir.join("Online").to_str().unwrap().to_owned())
+        let at = if self.world.lock().unwrap().online_under_file { self.dir.join("a-file").join("Online") } else { self.dir.join("Online") };
+        Ok(at.to_str().unwrap().to_owned())
     }
 
     fn write_playback_chat(&self, id: &str, chat: Option<Value>) -> BoxFuture<'static, IpcResult<bool>> {
