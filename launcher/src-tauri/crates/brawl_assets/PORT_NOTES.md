@@ -103,7 +103,9 @@ naming gigabytes), which depends on the machine.
   slashes; a full card; a read-only one) on empty images of 1, 2, 4 and 8 sectors a cluster, with and
   without a partition table, and on built images, half of those damaged; with the clock at dates
   from 1601 to 2500. After each run: every answer, the volume's view, the image's bytes, `check()` after
-  reopening, and all the reader finds. A case in which a name had half a surrogate pair is not kept.
+  reopening, and all the reader finds. A case in which a name had half a surrogate pair is not kept. Then
+  files written, flushed and checked in the folder `Project+` with the cluster in its entry made 0, 1 or
+  an end mark, on a card with and without a partition table (see "Looks wrong in the original").
 
 ### The launcher's look (catalog, sources, sounds, items, stages, extract)
 
@@ -178,8 +180,6 @@ Nothing of `src/brawl_assets`.
 - FAT long names: the same for a name on a card with half of a surrogate pair in it (U+FFFD in the name
   the reader and the volume give; a long name's parts are joined as UTF-16 first, so a pair across two
   slots is whole).
-- `Fat32Volume::free_slots` does not do what the original does for a folder with no cluster: see the
-  first entry of the next section.
 - `FatImage::open` and `Fat32Volume::open` of a folder: Node opens a folder on Windows (for reading and
   for writing) and the first read fails with `EISDIR: illegal operation on a directory, read`; Windows
   does not open one for Rust, so that error is made here when the path is a folder.
@@ -202,11 +202,17 @@ Nothing of `src/brawl_assets`.
   (first cluster 0 or 1, or an end mark: a damaged card) costs the image its first sector. The folder's
   chain is empty, so `chain[chain.length - 1]` is `undefined`; `setFat(undefined, ...)` marks FAT sector
   `NaN` as changed; `flush` then writes a sector of zeros at position `NaN`, which Node takes as "where
-  the file is", the start: the boot sector (or the partition table) is gone. Seen with the launcher's
-  Electron: `writeFile("/D/x.txt")` after zeroing D's cluster in its entry, then `close()`, leaves 512
-  zeros at offset 0. The port does everything else the same (the new clusters are allocated and written,
-  linked from nowhere) but writes no such sector (`tests/goldens/fat.rs`,
-  `a_folder_with_no_cluster_does_not_cost_the_card_its_first_sector`).
+  the file is" (`GetOffset` of a number that is no safe integer is -1): a write that moves the file on,
+  while Node's reads and writes at a position leave it where it was. So the first flush writes zeros over
+  bytes 0-511 and 512-1023 (once for each of the two FATs): the boot sector and FSInfo (the FSInfo update
+  after it then finds no signature and writes nothing), or the partition table and the sector after it;
+  the next flush that has the sector NaN goes on at 1024, and so on. Ported as is: the volume keeps where
+  the file is (`cursor`) and writes the sector NaN there; the dirty sectors are sorted as V8 sorts
+  `(a, b) => a - b` with a NaN among them (`v8_sort_numbers`: V8's first run and binary insertion, which
+  is all of V8's TimSort below 64 sectors; above that V8 merges runs and the NaN may be written at another
+  point of the flush, which only matters once the zeros have reached the FAT, 16 flushes on). Golden cases
+  in fat.json (6, the old code failed them: no zeros written) and `tests/goldens/fat.rs`
+  `a_folder_with_no_cluster_costs_the_card_its_first_sectors_as_in_the_original`.
 - `fat32_writer.ts` on a read-only volume: `writeFile` over an existing file frees the file's clusters in
   the FAT in memory before the first write fails with `image opened read-only`, so `freeClusters()` and
   `check()` of that volume are wrong from then on (nothing reaches the image). Ported as is.

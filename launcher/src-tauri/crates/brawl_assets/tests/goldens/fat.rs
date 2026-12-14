@@ -427,11 +427,11 @@ fn fat_images_are_built_read_and_written_as_the_original_does() {
     });
 }
 
-/// Where the port leaves the original (PORT_NOTES.md, "Looks wrong in the original"): a file written into a folder
-/// whose entry names no cluster. The original then writes a sector of zeros over the first sector of the image;
-/// everything else it does is done here too.
+/// As the original does (PORT_NOTES.md, "Looks wrong in the original"): a file written into a folder whose entry
+/// names no cluster marks FAT sector NaN as changed, and the flush writes a sector of zeros for each of the two FATs
+/// where the file is: the boot sector, then the FSInfo sector after it. Run with the original in fat.golden.ts too.
 #[test]
-fn a_folder_with_no_cluster_does_not_cost_the_card_its_first_sector() {
+fn a_folder_with_no_cluster_costs_the_card_its_first_sectors_as_in_the_original() {
     let tmp = TempDir::new("fat-golden-");
     let file = tmp.join("image.raw");
     let tree = vec![Node::dir("D", Vec::new())];
@@ -441,16 +441,15 @@ fn a_folder_with_no_cluster_does_not_cost_the_card_its_first_sector() {
     vol.close().unwrap();
     let slot = *d.slot_offsets.last().unwrap();
     patch(&file, &[(slot as usize + 20, 0), (slot as usize + 21, 0), (slot as usize + 26, 0), (slot as usize + 27, 0)]);
-    let before = std::fs::read(&file).unwrap()[..512].to_vec();
+    let before = std::fs::read(&file).unwrap();
+    assert_ne!(before[..1024], [0u8; 1024]);
 
     let mut vol = Fat32Volume::open_with(&file, true).unwrap();
     vol.write_file("/D/x.txt", b"x").unwrap();
     vol.close().unwrap();
 
-    assert_eq!(std::fs::read(&file).unwrap()[..512], before[..]);
-    let mut vol = Fat32Volume::open(&file).unwrap();
-    // The folder's old cluster, the file's, and the one the entry was written into: nothing names them.
-    assert_eq!(vol.check(), ["3 allocated clusters are not reachable (lost chains)"]);
-    assert_eq!(vol.lookup("/D/x.txt").unwrap(), None);
-    vol.close().unwrap();
+    let after = std::fs::read(&file).unwrap();
+    assert_eq!(after[..1024], [0u8; 1024]);
+    assert_eq!(after[1024..4096], before[1024..4096]);
+    assert!(Fat32Volume::open(&file).unwrap_err().to_string().contains("no FAT32 volume found"));
 }

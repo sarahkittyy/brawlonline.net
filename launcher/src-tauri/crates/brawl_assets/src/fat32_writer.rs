@@ -10,7 +10,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::path::Path;
 
@@ -127,7 +127,12 @@ struct DirSlots {
 
 pub struct Fat32Volume {
     fh: Option<File>,
-    dirty_fat_sectors: BTreeSet<i64>,
+    /// The original's `Set` of changed FAT sectors, in the order they were added. `None` is `NaN`: the sector of
+    /// `setFat(undefined, ...)` (see `free_slots`).
+    dirty_fat_sectors: Vec<Option<i64>>,
+    /// Where the file is for a write with no position: Node writes at position `NaN` there and moves it on (its
+    /// writes and reads at a position leave it where it was). Only the `NaN` sector moves it.
+    cursor: i64,
     free_hint: i64,
     unsynced: bool,
     /// The time written into new entries instead of the clock's (tests and golden files).
@@ -255,7 +260,8 @@ impl Fat32Volume {
         drop(fat_bytes);
         Ok(Fat32Volume {
             fh: Some(fh),
-            dirty_fat_sectors: BTreeSet::new(),
+            dirty_fat_sectors: Vec::new(),
+            cursor: 0,
             free_hint: 2,
             unsynced: false,
             fixed_now: None,
@@ -299,6 +305,25 @@ impl Fat32Volume {
 
     fn read(&self, pos: i64, len: i64) -> Result<Vec<u8>> {
         read_exactly(self.fh.as_ref(), pos, len)
+    }
+
+    /// `this.write(NaN, data)`: Node's `fh.write(data, done, length, NaN)` writes where the file is and moves it on.
+    fn write_where_the_file_is(&mut self, data: &[u8]) -> Result<()> {
+        if !self.writable {
+            return Err(Error::fat("image opened read-only"));
+        }
+        let mut done = 0usize;
+        while done < data.len() {
+            let Some(fh) = &self.fh else {
+                return Err(Error::node(NodeError::with_code("EBADF", "file closed")));
+            };
+            let bytes_written =
+                write_at(fh, &data[done..], self.cursor as u64).map_err(|e| Error::io_call(&e, "write"))?;
+            self.cursor += bytes_written as i64;
+            done += bytes_written;
+        }
+        self.unsynced = true;
+        Ok(())
     }
 
     fn write(&mut self, pos: i64, data: &[u8]) -> Result<()> {
@@ -537,9 +562,15 @@ impl Fat32Volume {
         if let Some(slot) = self.fat.get_mut(c as usize) {
             *slot = (*slot & 0xf000_0000) | (v & 0x0fff_ffff);
         }
-        self.dirty_fat_sectors.insert(c as i64 / (self.bytes_per_sector / 4));
+        self.mark_dirty(Some(c as i64 / (self.bytes_per_sector / 4)));
         if v == FREE && (c as i64) < self.free_hint {
             self.free_hint = c as i64;
+        }
+    }
+
+    fn mark_dirty(&mut self, sector: Option<i64>) {
+        if !self.dirty_fat_sectors.contains(&sector) {
+            self.dirty_fat_sectors.push(sector);
         }
     }
 
@@ -606,10 +637,18 @@ impl Fat32Volume {
 
     fn write_fats(&mut self) -> Result<()> {
         let per_sector = self.bytes_per_sector / 4;
-        // (The set is kept in the order the original sorts it into.)
-        let sectors: Vec<i64> = self.dirty_fat_sectors.iter().copied().collect();
+        // `[...this.dirtyFatSectors].sort((a, b) => a - b)`
+        let sectors = v8_sort_numbers(self.dirty_fat_sectors.clone());
         for s in sectors {
             let mut data = vec![0u8; self.bytes_per_sector as usize];
+            let Some(s) = s else {
+                // Sector NaN: no cluster of it is in the FAT, so a sector of zeros, written at position NaN (where the
+                // file is), once for each FAT.
+                for _ in 0..self.num_fats {
+                    self.write_where_the_file_is(&data)?;
+                }
+                continue;
+            };
             for i in 0..per_sector {
                 let c = s * per_sector + i;
                 if c < self.fat.len() as i64 {
@@ -695,10 +734,12 @@ impl Fat32Volume {
         let n = (need - run.len()).div_ceil(per_cluster);
         let chain = self.chain(dir_cluster)?;
         let added = self.alloc(n)?;
-        // A folder with no cluster of its own (a damaged card) has nothing to link the new ones to. The original
-        // then marks FAT sector NaN as changed, see PORT_NOTES.md; this does not.
-        if let Some(&last) = chain.last() {
-            self.set_fat(last, added[0]);
+        // A folder with no cluster of its own (a damaged card) has nothing to link the new ones to: the original's
+        // `setFat(undefined, ...)` changes no entry and marks FAT sector NaN as changed, which `flush` writes over
+        // the start of the image (PORT_NOTES.md, "Looks wrong in the original"). So here.
+        match chain.last() {
+            Some(&last) => self.set_fat(last, added[0]),
+            None => self.mark_dirty(None),
         }
         self.write_clusters(&added, &[])?;
         for &c in &added {
@@ -915,4 +956,54 @@ impl Fat32Volume {
         }
         problems
     }
+}
+
+/// `numbers.sort((a, b) => a - b)` as V8 sorts (`None` is `NaN`, for which every comparison is false). Without a
+/// `NaN` that is the numbers' order. With one, where it ends up depends on V8's TimSort: an array of fewer than 64 is
+/// a first run (`CountAndMakeRun`) then a binary insertion sort, which this is. (A longer one is merged from runs; this
+/// sorts it the same way, which can put the `NaN` elsewhere than V8 would.)
+fn v8_sort_numbers(mut a: Vec<Option<i64>>) -> Vec<Option<i64>> {
+    use std::cmp::Ordering;
+    if !a.contains(&None) {
+        a.sort();
+        return a;
+    }
+    // `a - b`: Some(order), or None for NaN.
+    let cmp = |x: Option<i64>, y: Option<i64>| -> Option<Ordering> { Some(x?.cmp(&y?)) };
+    let lt0 = |o: Option<Ordering>| o == Some(Ordering::Less);
+    let ge0 = |o: Option<Ordering>| matches!(o, Some(Ordering::Equal | Ordering::Greater));
+    let n = a.len();
+    if n < 2 {
+        return a;
+    }
+    // CountAndMakeRun(0, n)
+    let mut run = 2;
+    let descending = lt0(cmp(a[1], a[0]));
+    let mut previous = a[1];
+    for &current in &a[2..] {
+        let order = cmp(current, previous);
+        if (descending && ge0(order)) || (!descending && lt0(order)) {
+            break;
+        }
+        previous = current;
+        run += 1;
+    }
+    if descending {
+        a[..run].reverse();
+    }
+    // BinaryInsertionSort(0, run, n)
+    for start in run..n {
+        let pivot = a[start];
+        let (mut left, mut right) = (0, start);
+        while left < right {
+            let mid = left + ((right - left) >> 1);
+            if lt0(cmp(pivot, a[mid])) {
+                right = mid;
+            } else {
+                left = mid + 1;
+            }
+        }
+        a[left..=start].rotate_right(1);
+    }
+    a
 }

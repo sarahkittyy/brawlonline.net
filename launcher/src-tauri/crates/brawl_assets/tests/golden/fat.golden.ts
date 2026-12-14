@@ -790,6 +790,40 @@ async function main() {
     }
     await runWrites({ of, muts }, r.below(10) !== 0, randomClock(), randomOps(r.pick([6, 15, 30])));
   }
+  // Files written into a folder whose entry names no cluster (0, 1 or an end mark): the folder's chain is empty.
+  for (const of of [0, 1]) {
+    const spec = builds[of];
+    const img = buildFat({ fat: spec.fat, partitioned: spec.partitioned, tree: spec.tree.map(toNode) });
+    const probe = nextFile();
+    await fs.promises.writeFile(probe, img);
+    const probed = await Fat32Volume.open(probe);
+    const slot = (await probed.lookup("/Project+"))!.slotOffsets.slice(-1)[0];
+    await probed.close();
+    await fs.promises.rm(probe, { force: true });
+    for (const cluster of [0, 1, 0x0fffffff]) {
+      const muts: Mut[] = [
+        [slot + 20, (cluster >>> 16) & 0xff],
+        [slot + 21, (cluster >>> 24) & 0xff],
+        [slot + 26, cluster & 0xff],
+        [slot + 27, (cluster >>> 8) & 0xff],
+      ];
+      await runWrites(
+        { of, muts },
+        true,
+        [2026, 6, 6, 6, 6, 6],
+        [
+          ["writeFile", "/Project+/x.txt", [6, 1, 1]],
+          ["flush"],
+          ["writeFile", "/Project+/a long name.txt", [3, 700, 2]],
+          ["writeFile", "/Project+/y.txt", [6, 2, 3]],
+          ["flush"],
+          ["check"],
+          ["lookup", "/Project+/x.txt"],
+          ["writeFile", "/Project+/z.txt", [6, 3, 4]],
+        ],
+      );
+    }
+  }
 
   // --- what is not an image ----------------------------------------------------------------------------------------
   const others: [string, Buffer | null][] = [
