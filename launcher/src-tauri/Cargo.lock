@@ -3257,6 +3257,7 @@ dependencies = [
  "ppo-ipc",
  "ppo-social",
  "reqwest",
+ "security-framework",
  "serde",
  "serde_json",
  "sha1 0.10.7",
@@ -3284,6 +3285,7 @@ dependencies = [
 name = "ppo-common"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "hyper",
  "libc",
  "md-5",

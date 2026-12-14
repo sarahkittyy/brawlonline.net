@@ -119,7 +119,8 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped. Connections to 127.0.0.1 are at times
    held up for seconds on this PC (for every program): a test's fake server is better behind a
    named pipe on Windows, as `crates/social/tests/common/mod.rs` does, and a test's waits give up
-   after a minute, not seconds.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   after a minute, not seconds. A golden script whose only live handle is an `unref()`ed timer
+   exits with code 0 and an empty file. Write U+2028 and U+FEFF in a script as `\u` escapes.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -357,9 +358,10 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | todo (after 14) |
 | 18 | brawlback | `dolphin/brawlback/` | `ppo-brawlback` | todo (after 14) |
 | 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
-| 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater, `main/setup.ts` | `ppo-main` | doing |
+| 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | doing |
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | - | todo |
+| 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | doing |
 | 25 | one copy of each helper | `ppo-common`'s two bugs; the private `js`, `node_path`, `node_fs`, date and JSON helpers of the ported crates moved into `ppo-common` | `ppo-common` and the ported crates | doing |
