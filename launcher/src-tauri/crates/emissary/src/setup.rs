@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures::future::BoxFuture;
+use ppo_common::js_payload;
 use ppo_core::Scope;
 use ppo_dolphin_base::room_handoff::{read_game_status, GameStatus, StatusRead};
 use ppo_ipc::{Events, IpcError, IpcResult, Registry, Success};
@@ -307,55 +308,52 @@ async fn auto_update(h: &EmissaryHandle, last_auto_update: &mut f64) {
     }
 }
 
-/// The four endpoints.
+/// The four endpoints. Each takes its payload as the bridge sent it (`handle_wire`), any value, as
+/// the original's handler had it (ppo_common::js_payload): getState destructures `refresh` (no
+/// payload or null rejects with V8's TypeError before the add-on is made), and every endpoint
+/// rejects with utils/ipc.ts's hash error for a BigInt in its payload after what it did.
 fn register(registry: &mut Registry, handle: &EmissaryHandle) {
     let h = handle.clone();
-    registry.handle(EMISSARY_GET_STATE, move |payload: Value| {
-        let em = h.emissary();
+    registry.handle_wire(EMISSARY_GET_STATE, move |raw: Value| {
+        let h = h.clone();
         async move {
-            let refresh = payload.get("refresh").is_some_and(truthy);
-            Ok(em.state(refresh).await)
+            let payload = js_payload::of(&raw);
+            // `async ({ refresh })`, then emissary.ts' `state({ refresh = false })`, which reads its truthiness.
+            let refresh = js_payload::truthy(&js_payload::destructure(&payload, "refresh")?);
+            let state = h.emissary().state(refresh).await;
+            js_payload::hashed(&payload, state)
         }
     });
     let h = handle.clone();
-    registry.handle(EMISSARY_INSTALL, move |_: Value| {
-        let em = h.emissary();
+    registry.handle_wire(EMISSARY_INSTALL, move |raw: Value| {
+        let h = h.clone();
         async move {
-            Ok(match em.install().await {
+            let answer = match h.emissary().install().await {
                 Ok(state) => json!({ "ok": true, "state": state }),
                 Err(err) => json!({ "ok": false, "cancelled": err.is_cancelled(), "message": err.message() }),
-            })
+            };
+            js_payload::hashed(&js_payload::of(&raw), answer)
         }
     });
     let h = handle.clone();
-    registry.handle(EMISSARY_CANCEL, move |_: Value| {
-        let em = h.emissary();
+    registry.handle_wire(EMISSARY_CANCEL, move |raw: Value| {
+        let h = h.clone();
         async move {
-            em.cancel();
-            Ok(Success::OK)
+            h.emissary().cancel();
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
     let h = handle.clone();
-    registry.handle(EMISSARY_REMOVE, move |_: Value| {
-        let (em, settings) = (h.emissary(), h.0.deps.settings.clone());
+    registry.handle_wire(EMISSARY_REMOVE, move |raw: Value| {
+        let h = h.clone();
         async move {
-            em.remove().await?;
+            let settings = h.0.deps.settings.clone();
+            h.emissary().remove().await?;
             // Nothing left to play with: Play uses Dolphin again.
             if settings.plays_with_emissary() {
                 settings.play_with_dolphin().await?;
             }
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
-}
-
-/// JavaScript's truthiness.
-fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().is_some_and(|n| n != 0.0 && !n.is_nan()),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
-    }
 }

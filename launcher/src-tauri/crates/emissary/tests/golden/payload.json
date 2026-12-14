@@ -1,0 +1,2116 @@
+{
+ "zone": "Europe/Stockholm",
+ "steps": [
+  {
+   "channel": "emissary_getState",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'refresh' of 'undefined' as it is undefined.",
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'refresh' of 'object null' as it is null.",
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp releases come from <dir>\\releases (PPO_EMISSARY_RELEASES)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "extra field",
+   "payload": {
+    "refresh": false,
+    "extra": 1
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "extra BigInt",
+   "payload": {
+    "refresh": false,
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh missing",
+   "payload": {},
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh undefined",
+   "payload": {
+    "refresh": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh null",
+   "payload": {
+    "refresh": null
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh 5",
+   "payload": {
+    "refresh": 5
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh 0",
+   "payload": {
+    "refresh": 0
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh -1.5",
+   "payload": {
+    "refresh": -1.5
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh NaN",
+   "payload": {
+    "refresh": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh \"x\"",
+   "payload": {
+    "refresh": "x"
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh \"\"",
+   "payload": {
+    "refresh": ""
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh \"5\"",
+   "payload": {
+    "refresh": "5"
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh true",
+   "payload": {
+    "refresh": true
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh false",
+   "payload": {
+    "refresh": false
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh []",
+   "payload": {
+    "refresh": []
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh [\"x\"]",
+   "payload": {
+    "refresh": [
+     "x"
+    ]
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh {}",
+   "payload": {
+    "refresh": {}
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh {a: 1}",
+   "payload": {
+    "refresh": {
+     "a": 1
+    }
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh 1n",
+   "payload": {
+    "refresh": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh 0n",
+   "payload": {
+    "refresh": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_getState",
+   "name": "refresh Date",
+   "payload": {
+    "refresh": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "states": [],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)"
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_install",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": "Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release).",
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: could not read the latest release (GitHub answered HTTP 404; the release page: HTTP 404, to no release)",
+    "warn (dolphin/emissary): EmissaryRecomp: Could not reach GitHub to download Emissary (GitHub answered HTTP 404; the release page: HTTP 404, to no release)."
+   ],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_cancel",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [],
+   "log": [],
+   "asked": []
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "channel": "emissary_remove",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "states": [
+    {
+     "status": "notInstalled",
+     "folder": "<dir>\\netplay\\emissary-recomp",
+     "supported": true,
+     "installed": null,
+     "gameFiles": null,
+     "gameFilesCurrent": false,
+     "discReady": true,
+     "latest": null,
+     "latestError": "GitHub answered HTTP 404; the release page: HTTP 404, to no release",
+     "upToDate": false,
+     "downloadBytes": 0,
+     "diskBytes": 7300000000,
+     "staged": null,
+     "job": null,
+     "running": false,
+     "error": null,
+     "interpolates": false
+    }
+   ],
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  }
+ ]
+}
