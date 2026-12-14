@@ -415,8 +415,10 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | tests ported (Windows); golden files and its listed deviations: doing |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
-| 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback` | doing |
-| 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
+| 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | protocol, decoders, controls, card, server API, WebSocket ported; sign-in, match, install, the manager, endpoints: doing |
+| 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | doing |
+| 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | todo (after 19, 15) |
+| 19c | dolphin core C | snapshot makers, the card migration, `setup.ts` + `ipc.ts`, the traits other crates wait for | `ppo-dolphin` | todo (after 19b) |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | done (Windows; the table and what each crate registers at the switch-over are in `app/PORT_NOTES.md` section 7) |
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
