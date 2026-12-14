@@ -11,7 +11,7 @@ use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
-pub use crate::common_port::badges::NameBadge;
+pub use ppo_common::badges::NameBadge;
 
 /// A number as JavaScript has it, written to JSON without a fraction when it has none (a time in
 /// ms, which a history file may hold as any number).

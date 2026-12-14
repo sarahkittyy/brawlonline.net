@@ -18,8 +18,6 @@
 
 use crate::chat_history::{parse_proof, ChatHistory, MAX_CONVERSATIONS, MAX_SIGNED_TEXT_BYTES};
 use crate::chat_text::{clean_bytes, clean_text, MAX_NAME_CODE_POINTS, MAX_TEXT_CODE_POINTS};
-use crate::common_port::badges::{is_icon_id, parse_badges};
-use crate::common_port::profile::{is_character, is_country};
 use crate::crypto::{
     box_ad, dm_group, encode_plaintext, from_hex_value, identity_public, is_valid_identity_key, kx_public, open, pair_key,
     parse_plaintext, random_nonce, random_secret, seal, session_group, sign_kx, sign_message, to_hex, verify_kx,
@@ -35,7 +33,9 @@ use crate::shared_files::{
 use crate::types::*;
 use futures::future::BoxFuture;
 use indexmap::IndexMap;
+use ppo_common::badges::{is_icon_id, parse_badges};
 use ppo_common::js::timeout_duration;
+use ppo_common::profile::{character_name, country_name};
 use ppo_core::Scope;
 use ppo_ipc::{IpcError, IpcResult};
 use serde_json::{json, Value};
@@ -221,9 +221,9 @@ pub fn parse_player(v: &Value) -> Option<SocialPlayer> {
     let uid = uid_of(get(v, "uid"))?;
     let display_name = clean_cut(get_str(v, "displayName")?, 256, MAX_NAME_CODE_POINTS)?;
     let code = get_str(v, "connectCode").filter(|c| is_connect_code(c)).unwrap_or("");
-    let country = get_str(v, "country").filter(|c| is_country(c));
-    let main = get_str(v, "main").filter(|m| is_character(m));
-    let main_icon = get(v, "mainIcon").filter(|i| is_icon_id(Some(i))).and_then(Value::as_str);
+    let country = get_str(v, "country").filter(|c| country_name(c).is_some());
+    let main = get_str(v, "main").filter(|m| character_name(m).is_some());
+    let main_icon = get(v, "mainIcon").filter(|i| is_icon_id(i)).and_then(Value::as_str);
     let main_icon_label = match (main_icon, get_str(v, "mainIconLabel")) {
         (Some(_), Some(label)) => clean_cut(label, 256, 60),
         _ => None,
@@ -236,7 +236,7 @@ pub fn parse_player(v: &Value) -> Option<SocialPlayer> {
         main: main.map(str::to_owned),
         main_icon: main_icon.map(str::to_owned),
         main_icon_label,
-        badges: parse_badges(get(v, "badges")),
+        badges: get(v, "badges").and_then(parse_badges),
     })
 }
 

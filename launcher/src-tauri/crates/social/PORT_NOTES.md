@@ -16,10 +16,14 @@
 | `types.ts` | `src/types.rs` | - | the states and events of `stream.json` |
 | `ipc.ts` | `src/ipc.rs` (the channel names) | - | - |
 | `setup.ts` | `src/setup.rs` (`ppo_social::setup`) | - (it has none); `tests/setup.rs`: 2 of this crate's own | - |
+| `discord/discord_rpc.ts` | `src/discord/discord_rpc.rs` | 5 / 5 (`tests/discord.rs`; the client's two against a named pipe, or a Unix socket, the test opens) | `discord.json`: 22 activities as Discord gets them, 6 frames written, 10 buffers read, the places looked at for 11 platforms and environments |
+| `discord/types.ts` | `src/discord/types.rs` | - | - |
+| `discord/ipc.ts` | `src/discord/ipc.rs` (the channel names) | - | - |
+| `discord/setup.ts` | `src/discord/setup.rs` (`ppo_social::discord::setup::setup`) | - (it has none); `tests/discord.rs`: 1 of this crate's own for the two endpoints, 1 for the numbers the bridge tags | `discord.json`: 12 values of game-status.json's `game` |
 
 Golden files are in `tests/golden/`, each made by the `*.golden.ts` beside it (the command is at the top of the script).
 `tests/golden.rs` reads the crypto, text and file ones; `tests/social_client.rs` (its last test) `wire.json`;
-`tests/stream.rs` `stream.json`.
+`tests/stream.rs` `stream.json`; `tests/discord.rs` `discord.json`.
 
 How the client's tests run: the TypeScript's tests gave the client a `fetch` of their own. Here the client makes real
 requests to a small HTTP server on 127.0.0.1 that the test starts (`tests/common/mod.rs`): the stream is pushed by the
@@ -46,10 +50,30 @@ lock held, one at a time, in the order things happened: a listener may call the 
 order, then `message`, `you`, `globalChat`, `feeds` in the order they were first written, each staying once written
 (a value that is `undefined` is written as the bridge writes `undefined`).
 
+The Discord activity:
+
+```rust
+let rpc: DiscordRpc = ppo_social::discord::setup::setup(&mut registry, DiscordSetup {
+    is_netplay_running, running_plus_family, running_other_game, netplay_online_dir,   // dolphinManager's
+    is_playback_open, playback_status,                                                 // dolphinManager's
+    read_game_status,      // readGameStatus(dir): the status when it is fresh
+    read_replay_header,    // readReplayHeader(file): its stage, build and players
+    rpc: None,
+});
+// when the app quits (app.on("will-quit")):
+rpc.close();
+```
+
+It registers `discord_setActivity` and `discord_gameState`.
+
 ## Left
 
-- `discord/` (`discord_rpc.ts`, `setup.ts`, `ipc.ts`, `types.ts`): see the end of this file once it is ported.
-- A golden file of `feeds.ts` alone (random changes to lists, the keys named like `Object.prototype`'s).
+- A golden file of `feeds.ts` alone (random changes to lists, the keys named like `Object.prototype`'s): its 7 tests
+  are ported and `stream.json` has a list and two changes, no more.
+- The client against the real Discord app: the frames are the TypeScript's (`discord.json`, and the whole
+  SET_ACTIVITY frames in `tests/discord.rs`), but only a stand-in on a pipe has answered them here.
+- `src/js.rs` (`Date.parse`, `Number(string)`, `String(value)`, `JSON.stringify`) has no golden file of its own; the
+  cases of `stream.json`, `wire.json`, `discord.json` and `files.json` go through it.
 
 ## Needs from others
 
@@ -57,10 +81,15 @@ order, then `message`, `you`, `globalChat`, `feeds` in the order they were first
 - dolphin: `netplay_online_dir: Fn() -> IpcResult<PathBuf>` (`DolphinManager.netplayOnlineDir`, which can throw: its
   error is the endpoint's).
 - the app: calls `ppo_social::setup` in the place of `setupSocialIpc` (main/install_modules.ts) and hands the client to
-  the Brawlback setup.
-- `ppo-common`: `common/badges.ts` (`isIconId`, `parseBadges`, `NameBadge`) and `common/profile.ts` (`characterName`,
-  `countryName`) are ported privately in `src/common_port.rs` (`TODO(port)`), countries read from the TypeScript's own
-  `src/common/countries.json`. To be replaced by `ppo_common::badges` / `ppo_common::profile`.
+  the Brawlback setup; calls `ppo_social::discord::setup::setup` in the place of `setupDiscordIpc` and closes the
+  client it returns when the app quits.
+- dolphin, for the Discord activity: `isNetplayRunning`, `runningPlusFamily`, `runningOtherGame`, `netplayOnlineDir`,
+  `isPlaybackOpen`, `playbackStatus` (its `state` and `replay`), and `readGameStatus` (room_handoff.ts) as
+  `Fn(PathBuf) -> Future<Option<Value>>`: the status object when the read is `fresh`.
+- replays, for the Discord activity: `readReplayHeader` as `Fn(String) -> Future<Result<DiscordReplay, String>>`: the
+  header's `stageId`, `gameBuild` and its players' `displayName`, `characterId`, `teamId`, or the error's message.
+- `ppo-common`: used for `badges`, `profile`, `js`, `constants`, `product`. `path.posix.join` is missing from
+  `ppo_common::node_path`: `discord_rpc.rs` has a private one (`TODO(port)`).
 - `ppo-common::js`: `src/js.rs` has what this crate needed and `ppo_common::js` did not have: `JSON.stringify` of a
   value (numbers the JavaScript way, also indented), `Number(string)`, `String(value)`, `Date.parse`, a string cut at
   a UTF-16 length that says when it cut a character in half, `Number.isInteger` / `isSafeInteger` of a JSON value,
@@ -95,6 +124,11 @@ order, then `message`, `you`, `globalChat`, `feeds` in the order they were first
   after the first welcome, so the test goes on at once; it passes because the fake stream is read before the test's
   next line runs.
 
+- `discord/discord_rpc.ts` `handshake`: `log.warn(err)` for a frame that is too long logs the error object (with
+  its stack); the other lines of the file log a text. Here the line is `Error: Discord sent a N-byte frame`.
+- `discord/setup.ts` `readStatusGame`: a player that is `null` in game-status.json throws (`p.port` of null), and
+  `discord_gameState` fails with that `TypeError`; every other wrong value is replaced by a default. Ported as it is.
+
 ## Differences that cannot be avoided
 
 - A Rust string has no lone surrogates. `cleanText("a\ud800b")` (refused in TypeScript) cannot be asked; a string cut
@@ -116,3 +150,9 @@ order, then `message`, `you`, `globalChat`, `feeds` in the order they were first
   `""` and refused by the method as the TypeScript's method refused it, with the same answer in the cases tried
   (`tests/setup.rs`); where the TypeScript would have thrown a `TypeError` from deeper inside, this does not, except
   `social_setFeeds` without `want`, which answers with the TypeScript's `TypeError`.
+- Discord's pipe on Windows when every instance of it is taken (`ERROR_PIPE_BUSY`): Node waited for one inside
+  libuv (30 s at a time); here the open is tried again every 50 ms for 30 s, then given up until the next retry.
+- `Discord connection error: <text>`: the text is Rust's for the error, not Node's.
+- `discord_setActivity` with a field of the wrong type (a number for `details`): the endpoint refuses the payload;
+  the TypeScript threw later, in the timer that sends. The numbers the bridge tags (`NaN`, the infinities, `-0`) are
+  taken as the TypeScript took them.

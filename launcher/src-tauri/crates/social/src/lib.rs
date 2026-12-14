@@ -4,8 +4,8 @@
 
 pub mod chat_text;
 pub mod crypto;
+pub mod discord;
 pub mod chat_history;
-mod common_port;
 pub mod js;
 pub mod shared_files;
 pub mod types;
