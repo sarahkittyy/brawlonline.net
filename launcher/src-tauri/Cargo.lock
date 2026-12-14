@@ -3378,8 +3378,11 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
+ "futures",
+ "getrandom 0.3.4",
  "hex",
  "md-5",
+ "ppo-accounts",
  "ppo-brawlback-inflate64",
  "ppo-common",
  "ppo-core",
@@ -3387,11 +3390,16 @@ dependencies = [
  "ppo-dolphin-mods",
  "ppo-ipc",
  "ppo-settings",
+ "reqwest",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "sha1 0.11.0",
  "sha2 0.11.3",
  "tempfile",
  "tokio",
+ "tokio-rustls",
+ "url",
 ]
 
 [[package]]
@@ -3519,6 +3527,8 @@ version = "0.1.0"
 dependencies = [
  "aes",
  "cbc",
+ "chrono-tz",
+ "flate2",
  "futures",
  "md-5",
  "ppo-brawl-assets",
@@ -3628,6 +3638,24 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ppo-project-punch"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "ppo-brawl-assets",
+ "ppo-common",
+ "ppo-core",
+ "ppo-dolphin-install",
+ "ppo-ipc",
+ "ppo-settings",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
 ]
 
 [[package]]

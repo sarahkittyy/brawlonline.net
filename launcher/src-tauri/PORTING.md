@@ -329,6 +329,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   yet: `rename` onto a folder with files (ENOTEMPTY; Node: EPERM; `ppo-dolphin-mods` has
   `node_rename.rs`), `remove_file` of a file another program has open (the name is freed at
   once; Node keeps it until the file is closed; `ppo-dolphin-install` has a Node-style delete).
+- `ppo-main` update engine (its `PORT_NOTES.md`, "Differences from the original"): the feed
+  request has an extra `accept: */*` header (reqwest's), headers go out lower-case in hyper's
+  order, `Accept-Encoding` has no zstd; no Chromium proxy discovery; js-yaml's error texts are
+  not ported; a cancelled download's temp file is deleted at once; a spawn error is logged
+  before the quit (Electron: after).
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -366,8 +371,12 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
   (it costs a sidecar start now). Keep, or hand over and end at once.
 - **A bad test switch** leaves a windowless process after its error box, in the original; ported
   so. Keep, or exit.
-- **Updating** from the Electron launcher to this one, and this one's own updates (the feed and
-  signature check stay; the installer differs).
+- **Updating.** The engine is ported, so an Electron launcher updates itself into a Tauri build
+  through the same feed if the Tauri build ships as an NSIS installer that takes `--updated`,
+  `/S`, `--force-run`, installs into the same place, is signed by the same publisher, and ships
+  `resources/app-update.yml` and `elevate.exe` (`crates/main/PORT_NOTES.md`, "What packaging
+  must keep"). On macOS electron-updater hands the zip to Squirrel.Mac, which a Tauri app has
+  not: Squirrel's framework, Tauri's updater plugin, or an own bundle swap.
 - **The legacy profile folder move never happens** in the Electron launcher (asking Electron for
   the userData path creates the folder, so main/legacy_user_data.ts always finds the new one
   there). Ported as it is.
@@ -407,5 +416,5 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | - | todo |
-| 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | doing |
+| 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |
 | 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`) |
