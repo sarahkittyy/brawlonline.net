@@ -33,6 +33,8 @@ pub mod types;
 
 // src/utils
 pub mod copy_file;
+pub mod download;
+pub mod fetch_error;
 pub mod file_exists;
 pub mod is_subdirectory;
 pub mod move_tree;
@@ -43,6 +45,7 @@ mod games_catalog;
 
 // Node's own behaviour the ports above stand on.
 pub mod node_error;
+pub mod node_fetch;
 pub mod node_fs;
 pub mod node_path;
 

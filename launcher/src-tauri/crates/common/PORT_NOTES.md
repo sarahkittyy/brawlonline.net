@@ -42,6 +42,9 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `utils/copy_file.ts` | `copy_file.rs` | 13 / 13 | `copy_file.json`: 30 hashes with their progress reports, 24 `throttleProgress` runs, the read-only copy |
 | `utils/remove_tree.ts` | `remove_tree.rs` (+ `node_fs.rs`: Node's `rm`) | 4 / 4 | - |
 | `utils/move_tree.ts` | `move_tree.rs` (+ `node_fs.rs`: Node's `cp`) | 6 / 6 | - |
+| `utils/fetch_error.ts` | `fetch_error.rs` | 8 / 8 (the first, which makes a real request, is `node_fetch`'s test of the same name) | `fetch_error.json`: 800 error values |
+| `utils/download.ts` | `download.rs` | no test file | `download.json`: 42 scenarios with a scripted `fetch` (what was asked, how it ended, every progress report, the file) |
+| (Node's fetch) | `node_fetch.rs` | - | `node_fetch.json`: 10 scenarios with Node's own fetch against a server on 127.0.0.1 |
 | (Node's fs errors) | `node_error.rs` | - | texts checked against the launcher's Node on Windows 11 (see below) |
 
 How TypeScript shapes became Rust ones:
@@ -99,6 +102,17 @@ How TypeScript shapes became Rust ones:
   as they are, with keys the launcher may not know and in the order they came, which a struct would
   lose. `RuleStyle`, `RulePause` and `StageChoice` are lists of their texts.
 - `BrawlLink` is an enum that serializes to the TypeScript's objects (`{"kind":"create-room","ruleset":null,"isPrivate":false}`).
+- A thrown JavaScript error whose `message`, `code` or `cause` the launcher reads is a
+  `fetch_error::JsError` (`class`: TypeError, another Error, or an object that is not one;
+  `message`, `code`, `errors`, `cause`). It converts from `NodeError` and to `IpcError`.
+  `fetch_error_message(&JsError)`, `is_no_answer(&JsError)`.
+- `fetch_retrying(fetch_impl, aborted, on_retry, delays_ms)`: `fetch_impl` is a closure that makes
+  the request (the original's `fetchImpl(url, init)`), `aborted` a closure for `init.signal?.aborted`,
+  and the error type is the caller's (it implements `fetch_error::NoAnswer`).
+- `download(DownloadOptions { on_progress: Some(&mut f), overwrite: true, ..DownloadOptions::new(url, file) })`
+  returns `Result<(), JsError>`. `download_with(&transport, options)` takes the `fetch` to use (the
+  original's tests swap the global `fetch`). `node_fetch::NodeFetch` is that transport as Node's
+  fetch: other ports that need a GET with Node's headers and error texts can use it.
 - `appVersion` reads `release/app/package.json` with `include_str!` at build time (no copy).
 
 ## Tests not ported
@@ -139,6 +153,20 @@ How TypeScript shapes became Rust ones:
 - `ruleset_for_server`: a JavaScript object lists keys that are whole numbers first; a
   `serde_json` map keeps them where they were. No ruleset has such keys.
 
+- `download`: `totalBytes` is `Number(content-length)` in the original, so NaN for a header that
+  is not a number; here it is 0 then. A progress callback cannot fail (the original's could
+  throw, which ended the download as an error; no caller's does). The folder is
+  `Path::parent`, not Node's `path.dirname`. The file is opened before the first piece is written,
+  and failing to open it is the call's error (see "Looks wrong").
+- `node_fetch` (Node's fetch for `download`): for a name with several addresses none of which
+  answers, Node has one error for each address it tried; the port looks the name up again and
+  lists every address. A certificate Node refuses has OpenSSL's text and code there
+  (`unable to get local issuer certificate (UNABLE_TO_GET_ISSUER_CERT_LOCALLY)`) and rustls's
+  text here. Neither was run. The request, the redirects, statuses, a body cut short, a port
+  nothing listens on and a name that does not exist give Node's texts (golden file).
+- `fetch_error_message` takes an object; of a thrown value that is not one (a text, a number) the
+  original gives `String(value)`.
+
 - `remove_tree`: the test hook has no options argument, so the original's check that `rm` is
   called without `maxRetries` has no Rust form; the ported test checks instead that each try is
   the whole tree from the top.
@@ -160,6 +188,15 @@ How TypeScript shapes became Rust ones:
 
 ## What was checked against the launcher's Node (Electron 34, Node 20.19.1, Windows 11)
 
+Node's fetch: the headers it adds, its redirect limit and the statuses without a body were read
+in undici's source inside that Electron (`process.binding("natives")`), then recorded from a
+real request (`tests/golden/node_fetch.golden.ts`); a failed name lookup's error
+(`getaddrinfo ENOTFOUND no-such-host.invalid`, code ENOTFOUND), a text that is no URL and a
+scheme fetch does not speak were read by hand. On this PC Node gives up a connection to
+127.0.0.1 after 250 ms unless address family autoselection is off, so the script turns it off.
+
+The file system:
+
 Run once by hand (not a golden file, the texts hold scratch paths): stat/open/rename of a missing
 path, rmdir of a folder with files, unlink of a folder, rm of a tree with a read-only file, rm /
 rename / unlink / open of a file another program holds without sharing (EBUSY for the file, EPERM
@@ -175,9 +212,48 @@ recreate the same situations and assert the same codes and texts
 without a complete manifest (`members = ["crates/*"]`). These tests were also run in a scratch
 workspace with only `common`, `ipc` and `core` as members (junctions to the real folders).
 
+## Skipped, and why
+
+- `common/group_by.ts`, `common/exists.ts`, `common/partition.ts`, `common/time_expiry_cache.ts`,
+  `common/game_characters.ts`: no file outside `src/renderer` imports them.
+- `common/input_display.ts` `INPUT_DISPLAY_LAYOUTS`: the page's preview only.
+- `common/rulesets.ts`: `hazardsOn`, `withStageHazards`, `newRuleset`, `strikesUsed`, `picksUsed`,
+  `suggestStrikes`, `normalizeRuleset`, `validateMatchRules`, `validateRuleset`, `rulesetProblem`,
+  `rulesetFromJson`, `rulesetToJson`: the Rulesets page's. The main process imports
+  `rulesetForServer` (accounts/client.ts) and the types (accounts/types.ts) only.
+- `common/profile.ts` imports the type `SocialPlatform` from `@accounts/types`: `SOCIAL_PLATFORMS`
+  has the platform as a text.
+- `utils/ipc.ts`: not this package's (`ppo-ipc`).
+- `utils/register_worker.ts`: glue for the `threads` library, not ported. What it does, for the
+  ports of its callers: `registerWorker(name, worker)` logs `Spawning worker [name]...` (debug),
+  starts the worker thread and waits up to 30 s for it, then logs `Worker [name] spawned successfully`
+  (debug); on failure it logs the error itself (error level) and throws it. The worker it returns
+  has `terminate()` and `onCleanup(callback)`. `terminate()` runs once (also on the app's `quit`,
+  whose listener it removes): it logs `Disposing worker [name]...` (debug) and calls the worker's
+  `dispose()` (a failure is logged as `Error disposing worker [name]:` with the error), runs the
+  cleanup callbacks in the order they were added (a failure is logged as
+  `Error in cleanup callback for worker [name]:`), then logs `Terminating worker thread [name]...`
+  (debug) and ends the thread (`Error terminating worker thread [name]:` on failure). In Rust a
+  worker is a task or a thread of the module that owns it; the log lines and the order (dispose,
+  callbacks, end) are what to keep.
+
+## What is left
+
+Nothing that the main process uses. Not done: the files and functions under "Skipped", and the
+checks named under "Differences" as not run (`copy_file::force_clone` on Linux and macOS, TLS
+errors and names with several addresses in `node_fetch`). The crate has only been built and
+tested on Windows.
+
 ## Needs from others
 
-Nothing yet.
+- `launcher/src-tauri/Cargo.lock` is changed by cargo for this crate's dependencies (`md-5`,
+  `sha1`, `sha2`, `libc`, `unicode-normalization`, `url`, `reqwest`, `hyper`). This package's
+  commits do not include it: whoever owns the workspace files commits it.
+- `ppo-replays` and others carry private copies of JavaScript behaviour "until ppo-common has
+  them": `ppo_common::js` has `String(n)`, `toFixed`, `Math.round`, `Number(text)`, UTF-16 `length`
+  and `slice`, `trim` and the default sort order; `ppo_common::node_path` has `resolve`, `relative`
+  and `isAbsolute` for Windows and POSIX paths. `Date.parse`, `path.join`/`dirname`/`basename`,
+  `JSON.parse` and V8's sort are not here.
 
 ## Looks wrong in the original
 
@@ -197,3 +273,9 @@ Nothing yet.
 - `common/brawl_link.ts`: `brawlonline:play` and `brawlonline:room/create?ruleset=...` (no `//`) are
   acted on like the links with `//`, since the host and the path are joined before they are compared.
   Harmless; ported as it is.
+- `utils/download.ts`: the write stream's `error` is listened for only after `out.end()`, so a
+  write that fails while the body is still arriving (a full disk) is an `error` event nobody
+  listens to at that moment. What Node does with it was not tried here.
+- `utils/download.ts`: with `overwrite` and without `resume`, a failed download deletes the file
+  that was there before (a 404 loses the old copy). And a 206 answer to a request that had no
+  `Range` whose range starts at 0 is taken as a continuation, which appends to the old file.
