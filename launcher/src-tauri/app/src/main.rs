@@ -168,12 +168,34 @@ fn main() {
 
     // A second start: main.ts `main()` returns at `if (!lockObtained)` once the app is ready, and
     // the `app.quit()` of above ends the process with code 0, no window made, no event of the quit's
-    // run. The modules it installed meanwhile: above (`PPO_BACKEND=rust`), or in the old main
-    // process in its "second instance" mode.
+    // run. The modules it installed meanwhile: in the old main process in its "second instance"
+    // mode, or (`PPO_BACKEND=rust`) above, and then this process lives as Electron's does: the
+    // `app.quit()` made before the app was ready has no message loop to end, so Electron runs on
+    // until it is ready, emits `ready` (`whenReady` resolves: the modules' own waits for it go on),
+    // and only then posts the loop's end as a task (Browser::Shutdown / RunQuitClosure). What the
+    // modules started meanwhile (the replay database's migrations, the game asset cache, the URL
+    // scheme, the EmissaryRecomp source, the Dolphin template) logs its lines into main.log, as in
+    // Electron.
     if !lock_obtained {
         if env.backend != env::Backend::Rust {
             sidecar::run_second_instance(&env, &start_lines);
+            std::process::exit(0);
         }
+        let services = services.clone();
+        let app = tauri::Builder::default()
+            .setup(move |_| {
+                // `ready`: every `whenReady` waiter goes on before the quit's task runs.
+                services.ready.set();
+                tauri::async_runtime::spawn(async {
+                    // The task posted after `ready`: what was already waiting runs first.
+                    tokio::task::yield_now().await;
+                    std::process::exit(0);
+                });
+                Ok(())
+            })
+            .build(context)
+            .expect("the launcher did not start");
+        app.run(|_, _| {});
         std::process::exit(0);
     }
 

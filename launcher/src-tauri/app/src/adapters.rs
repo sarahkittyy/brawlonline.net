@@ -234,9 +234,77 @@ pub fn playback_marks(marks: Vec<ppo_replays::highlights::replay_marks::Playback
         .collect()
 }
 
+type ManualClip = ppo_replays::highlights::types::ManualClip;
+
+/// The stored `manualClips` as they are in the Settings file (any JSON).
+fn stored_manual_clips(settings: &SettingsManager) -> Vec<Value> {
+    match settings.get_value()["settings"].get("manualClips") {
+        Some(Value::Array(clips)) => clips.clone(),
+        _ => Vec::new(),
+    }
+}
+
+/// One stored clip as the replays module's type. The original hands the stored objects on as they
+/// are, so a clip that lacks a field (one saved by an older launcher, or edited by hand) is still
+/// a clip there: its `path`, `startFrame` and `endFrame` still mark the seek bar and count as
+/// "already saved". Here such a field gets the value that compares as the original's `undefined`
+/// does (a NaN frame, an empty text, no players). An entry that is no object (null, a text) has no
+/// `path` to read: the original's `c.path` would throw there; it is left out of the list read
+/// (and kept in the file, see `manual_clips_to_save`).
+fn lenient_manual_clip(value: &Value) -> Option<ManualClip> {
+    let object = value.as_object()?;
+    if let Ok(clip) = serde_json::from_value::<ManualClip>(value.clone()) {
+        return Some(clip);
+    }
+    let text = |key: &str| object.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let number = |key: &str| object.get(key).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let players = match object.get("players") {
+        Some(Value::Array(players)) => players.iter().filter_map(|p| serde_json::from_value(p.clone()).ok()).collect(),
+        _ => Vec::new(),
+    };
+    Some(ManualClip {
+        path: text("path"),
+        start_frame: number("startFrame"),
+        end_frame: number("endFrame"),
+        saved_at: text("savedAt"),
+        date: text("date"),
+        players,
+        is_teams: object.get("isTeams").is_some_and(truthy),
+        recorder_port: object.get("recorderPort").and_then(Value::as_i64),
+        stage_id: object.get("stageId").map(Value::as_i64),
+        game_build: object.get("gameBuild").map(|v| v.as_str().map(str::to_owned)),
+        spectated: object.get("spectated").and_then(Value::as_bool),
+        source: object.get("source").and_then(Value::as_str).map(str::to_owned),
+    })
+}
+
 /// `settingsManager.get().settings.manualClips`, each entry as the replays module reads a clip.
-pub fn manual_clips(settings: &SettingsManager) -> Vec<ppo_replays::highlights::types::ManualClip> {
-    settings.get().settings.manual_clips.into_iter().filter_map(|clip| serde_json::from_value(clip).ok()).collect()
+pub fn manual_clips(settings: &SettingsManager) -> Vec<ManualClip> {
+    stored_manual_clips(settings).iter().filter_map(lenient_manual_clip).collect()
+}
+
+/// The list `settingsManager.updateSetting("manualClips", clips)` writes, for the replays module's
+/// `clips`: the original pushes its new clip onto the stored array itself, so every stored entry
+/// stays as it was (also one this port reads leniently or not at all, above), in its place, and
+/// the module's new clips follow.
+pub fn manual_clips_to_save(settings: &SettingsManager, clips: Vec<ManualClip>) -> Value {
+    let stored = stored_manual_clips(settings);
+    let mut clips = clips.into_iter();
+    let mut out = Vec::with_capacity(stored.len() + 1);
+    for entry in stored {
+        match lenient_manual_clip(&entry) {
+            // Not read as a clip: the module never saw it.
+            None => out.push(entry),
+            Some(read) => match clips.next() {
+                Some(clip) if serde_json::to_value(&clip).ok() == serde_json::to_value(&read).ok() => out.push(entry),
+                Some(clip) => out.push(serde_json::to_value(&clip).unwrap_or(Value::Null)),
+                // (The module removed it: it never does.)
+                None => {}
+            },
+        }
+    }
+    out.extend(clips.map(|clip| serde_json::to_value(&clip).unwrap_or(Value::Null)));
+    Value::Array(out)
 }
 
 #[cfg(test)]
@@ -323,6 +391,33 @@ mod tests {
         assert_eq!(js_string(&serde_json::json!(false)), "false");
         assert_eq!(js_string(&serde_json::json!(1.5)), "1.5");
         assert_eq!(js_string(&serde_json::json!(2)), "2");
+    }
+
+    #[tokio::test]
+    async fn manual_clips_that_are_not_whole_are_handed_on_and_kept() {
+        let s = scratch("clips");
+        let whole = serde_json::json!({
+            "path": "C:\\r\\a.brawlrep", "startFrame": 10, "endFrame": 20, "savedAt": "2026-12-01T00:00:00.000Z",
+            "date": "2026-11-30T00:00:00.000Z", "players": [], "isTeams": false, "recorderPort": 1, "stageId": 3
+        });
+        // An older or hand-edited clip: no players, date or savedAt, an extra field.
+        let partial = serde_json::json!({ "path": "C:\\r\\b.brawlrep", "startFrame": 5, "endFrame": 9, "note": "kept" });
+        s.1.update_setting("manualClips", serde_json::json!([whole, null, partial, "text"])).await.unwrap();
+        let read = manual_clips(&s.1);
+        assert_eq!(read.len(), 2);
+        assert_eq!((read[1].path.as_str(), read[1].start_frame, read[1].end_frame), ("C:\\r\\b.brawlrep", 5.0, 9.0));
+        assert!(read[1].players.is_empty());
+        // The replays module pushes a new clip onto what it read and saves: every stored entry stays
+        // as it was, in its place, the new one after them.
+        let mut clips = read.clone();
+        let mut new = read[0].clone();
+        new.path = "C:\\r\\c.brawlrep".into();
+        clips.push(new.clone());
+        let saved = manual_clips_to_save(&s.1, clips);
+        assert_eq!(saved, serde_json::json!([whole, null, partial, "text", serde_json::to_value(&new).unwrap()]));
+        // Nothing stored: the new clips alone.
+        s.1.update_setting("manualClips", serde_json::json!([])).await.unwrap();
+        assert_eq!(manual_clips_to_save(&s.1, vec![new.clone()]), serde_json::json!([serde_json::to_value(&new).unwrap()]));
     }
 
     #[test]

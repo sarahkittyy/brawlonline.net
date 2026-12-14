@@ -892,16 +892,122 @@ Not done (would start a game, Dolphin or a download): `configureDolphin`, `viewS
 - **ppo-main** update check against a closed port 9: Electron's net refuses the port itself
   (`net::ERR_UNSAFE_PORT`, Chromium's list of restricted ports), the Rust engine tries it and logs
   `net::ERR_CONNECTION_REFUSED`. Same on any other closed port.
-- **The app (open)**: a second start ends right after the setups (`std::process::exit(0)`); its
-  setups' later lines (the replay database's migrations, the game asset cache, `url-scheme`, the
-  EmissaryRecomp source, the Dolphin template warning) are not in main.log. Electron's second start
-  lives until the app is ready and logs them. Seen with `PPO_PRETEND_PACKAGED=1 PPO_TEST_MODE=1`.
+- **The app (fixed in 22c)**: a second start ended right after the setups (`std::process::exit(0)`)
+  and its setups' later lines were not in main.log. main.ts calls `app.quit()` at line 139, before
+  any listener; Electron's `Browser::Shutdown` waits for the message loop, and once `ready` has been
+  emitted (its `whenReady` waiters have run) `RunQuitClosure` posts the loop's end as a task. The
+  port now does the same with Tauri: a second start builds a windowless app, sets `ready` in its
+  `setup`, and ends on the next turn of the runtime (`main.rs`, `!lock_obtained`). What each second
+  start logs before it ends is still a race of the setups' background tasks (see "Real games (22c)").
 - The launch gate's `LauncherUpdateRequiredError` reaches the Dolphin manager as an `InstallError`
-  with its message (`InstallError` has no free name), and manual clips that do not read as clips are
-  dropped when handed to the replays module.
+  with its message (`InstallError` has no free name). Manual clips that do not read as clips were
+  dropped when handed to the replays module; fixed in 22c (`adapters.rs` `manual_clips`,
+  `manual_clips_to_save`: such entries are read leniently as the original's object spread does, and a
+  save keeps every stored entry it did not change as it was).
 
 ### Next step
 
 Run the launcher with `PPO_BACKEND=rust` through the flows that start Dolphin (the list above) on a
 PC with a netplay Dolphin and a disc, against staging; then decide the second start's end (above)
-and make `rust` the default.
+and make `rust` the default. (Done in 22c, below.)
+
+## Real games (22c)
+
+Run on 2026-12-14 with the debug build (`PPO_BACKEND=rust`) beside the Electron launcher
+(`release/app`), each on its own scratch profile, against the local staging server (accounts and
+matchmaking on the LAN address, the games store on port 18095, EmissaryRecomp's local releases).
+Every flow was driven through the page's API with `parity.mjs eval` and the probes
+`tools/parity/probes/games22c_*.js` (record the events, call, collect). For each flow: the answers
+and events, main.log line by line (times masked), each child's command line, working folder and
+environment additions (read from the process), the files written in the profile (tree with sizes,
+hashes and the text of ini/json), and a screenshot of the game.
+
+| Flow | Result |
+|---|---|
+| 1. Project+ install (`downloadDolphin`, both types; bundled Dolphin, P+ v3.2.1 from the kept zip) | same: 2812 files of the bundled Dolphin, P+ and the plugin identical file for file; differences are Chromium's own files, random ids, times, and 4 bytes of FAT time in `sd.raw` |
+| 2. `configureDolphin` netplay and playback | same: window opens, closed by WM_CLOSE, CLOSED exitCode 0; command line differs only in the quoted program path (known, ppo-dolphin) |
+| 3. `viewSlpReplay`, `playHighlights` | same answers, status events, marks and closes; two key orders differ (below) |
+| 4. `renderHighlights` and its cancel | same: MP4 7.007 s in both (11.4 MB), cancel `cancelled` + CLOSED exitCode null |
+| 5. `launchNetplayDolphin` offline | same: boots to the menu, CLOSED exitCode 0, main.log the same |
+| 6. Online Unranked on staging (Tauri as Red, Electron as Blue) | same: both games reach the Unranked CSS, are matched with each other and play game 1; closed each way round (Tauri's game, then Electron's): the other game logs "the opponent disconnected in a match", saves the replay and goes back to the CSS; the launchers' calls, events and command lines are the same |
+| 7. Other Games: `games.install('vbrawl')` from the store, `mods.playOffline` | same: 687 MB installed identically (the card differs by FAT times only), same state sequence, same command line (quote aside), boots to the save prompt |
+| 8. EmissaryRecomp: `emissary.install()` from the local releases, play P+ with it | same: same install state, same program, working folder and environment (`BRAWL_ONLINE_*`), windowed 640x480, muted |
+| 11a. Quit with a game open | same: "The launcher is quitting: closing the netplay Dolphin", exit 0, then the app quits |
+| 11b. Second start with a replay path, with a `brawlonline://watch` link (packaged: Electron copy named `Brawl Online.exe` with `resources\app` a junction to `release\app`, against `PPO_PRETEND_PACKAGED=1`) | same in the first launcher: "Second instance detected", the replay plays (same events), the link reaches the page (`onBrawlLink`, the Spectate tab). The second process lived 2.6-3.4 s (Electron) and 0.5-1.3 s (Tauri); the lines it logs before it ends differ (below) |
+| 11c. Unpackaged second start | same: neither takes the single-instance lock unpackaged (main.ts:137), so both open a second launcher on the same profile |
+
+Not run:
+- 6, a room (`mods.host`/`mods.join` or the page's rooms): the room is made in the game, which needs
+  the pad driven through the room keypad; not done in the time. Swapping the accounts between the two
+  launchers was also not done (each closed its game once instead).
+- 9. Project Punch install/play: no local stand-in for its release feed. Brawlback
+  (`brawlback.setUp`/`connect` against `tools/staging/fake_brawlback.mjs`): not run for time.
+- 10. `sendBugReport`: not verified that it goes to the staging accounts server, so not run.
+  `runNetworkDiagnostics`, `installAppUpdate`: not run, as asked.
+- 11. File > Open's replay: it opens a native file dialog, which cannot be answered without taking
+  the focus; not run.
+
+Differences that remain (none is the app's; the crates' are listed under "Found with real games
+(22c)"):
+- The quoted program path in every Dolphin and EmissaryRecomp command line (known).
+- The order of events and log lines of tasks that run at the same time (the 30 s plugin checks, the
+  games and mods state events of an install, the first RENDER_PROGRESS against the first
+  PLAYBACK_STATUS, "Worker pool terminated" at quit), and the number of progress events of a download
+  (their 200 ms throttle over a different length of download).
+- A second start: what it logs before it ends is whatever its background tasks reached. Electron's
+  (alive until Chromium is ready, ~2.5 s) logs the game asset cache and the EmissaryRecomp source and
+  not the database's migrations nor the ISO check; Tauri's (alive until its setup is done, ~0.5 s,
+  the tasks running on other threads) logs the migrations and the ISO check, sometimes not the game
+  asset cache, never the EmissaryRecomp source (the store is made lazily on its first use).
+
+How to repeat it (scripts in `E:\brawl-online-testing\tauri-launcher\games22c\`, kept only while
+the results are; the commands are what they ran):
+- Build: from `launcher/src-tauri`, `CARGO_TARGET_DIR=E:/brawl-online-testing/tauri-launcher/target
+  cargo build -p brawl-online-launcher`.
+- Profiles: `<root>\t` and `<root>\e`, each with `Settings` `{"settings":{"isoPath":<disc>,
+  "discordActivity":false,"rootSlpPath":<profile>\replays}}`, a base `Dolphin.ini` in
+  `netplay|playback|render/User/Config` with `[Core] SIDevice0 = 6`, `SIDevice1..3 = 0`,
+  `[DSP] Muted = True`, `Volume = 0`, `[Display] Fullscreen = False`, and
+  `netplay/emissary-recomp/UserData/Config.toml` with `[audio] muted = true` and a `[video]`
+  `display_mode = "windowed"`, 640x480. Sign-in: staging's login (`/v1/auth/login`) written into
+  `Settings` `accounts` and `sessions.json` as `staging.py` does.
+- Environment of both launchers (working folder `launcher/`): `NODE_ENV=production`,
+  `PPO_TEST_MODE=1`, `PPO_USER_DATA_DIR=<profile>`, `PPO_REMOTE_DEBUGGING_PORT=9351|9352`,
+  `PPO_ACCOUNTS_URL` and `PPO_WEBSITE_URL=http://<staging LAN>:18080`, `PPO_MM_HOST=<staging LAN>`,
+  `PPO_UPDATES_URL=http://127.0.0.1:39/staging-no-updates`, `PPO_DOLPHIN_EXTRA_ARGS` (the
+  matchmaking host and port 43213, the accounts URL, `UseDevServer=False`, `DSP.Muted=True`,
+  `DSP.Volume=0` as `-C` pairs, plus `--harness-port 9411|9412` for the online flow),
+  `PPO_GAMES_CATALOG=http://<staging LAN>:18095/catalog.json`,
+  `PPO_EMISSARY_RELEASES=run\staging\emissary\releases`, `PPO_PPLUS_RELEASE` (v3.2.1, the kept
+  zip's size and sha256, a dead URL: the zip copied into `netplay/pplus/downloads` is used),
+  `PPO_PPLUS_VERSIONS_URL` dead, `PPO_BUNDLED_DOLPHIN=run\staging\win\app\resources\dolphin`,
+  `PPO_DOLPHIN_PATH=<profile>\netplay\Dolphin.exe`,
+  `PPO_PLUGIN_PATH=run\staging\win\app\resources\plugins\PPOnline.rel`,
+  `PPO_BRAWLBACK_SERVER=ws://127.0.0.1:39`; Tauri `PPO_BACKEND=rust` (and `PPO_PRETEND_PACKAGED=1`
+  for 11b).
+- The online flow: `games22c_record.js`, then `games22c_online_start.js` in both; on each game's
+  Unranked CSS the harness port picks (stick up 30 frames, A) and presses START
+  (`HarnessClient.pad_script`, no window focus); both are matched within seconds.
+
+Next step: run the room flow, Brawlback against `fake_brawlback.mjs` and a verified
+`sendBugReport`; then make `rust` the default backend.
+
+## Found with real games (22c)
+
+Crates' differences (not edited here):
+- **ppo-dolphin-base** `crates/dolphin_base/src/types.rs:145` `PlaybackMark`: the comm file's
+  `marks` entries are written `{startFrame, endFrame, position, path}` (the flattened mark, then the
+  path); the original writes `{path, startFrame, endFrame, position}`. Seen in `viewSlpReplay` and
+  `playHighlights` with marks.
+- **ppo-dolphin-base** `crates/dolphin_base/src/types.rs:831-843`: the CLOSED event of a playback or
+  render Dolphin reaches the page as `{type, dolphinType, instanceId, exitCode}`; the original's
+  (`manager.ts:1181`) is `{type, instanceId, dolphinType, exitCode}` (and it also sets `replaced:
+  undefined`, which IPC drops). Seen at the close of highlights, a render and a render's cancel.
+- **ppo-dolphin** `crates/dolphin/src/manager/netplay.rs:213-214` against `quit_if_idle.rs:133`: at a
+  quit with a game open, "The open Dolphin had no game and closed" can come between "Dolphin exit
+  code" and "Dolphin exit signal" (the exit handler clears the instance before its two lines, and
+  the quit's check runs on another thread); in the original the two exit lines always come together.
+- Both launchers' snapshot maker (a hidden `-b --render` Dolphin 60 s after start, without
+  `PPO_DOLPHIN_EXTRA_ARGS`) looks up the production matchmaking name (`mm6.brawlonline.net`) and
+  tries NAT-PMP: the original does the same; not a port difference, noted because test profiles reach
+  for production there.

@@ -481,7 +481,7 @@ fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostService
             }),
             manual_clips: Arc::new(move || adapters::manual_clips(&s3)),
             save_manual_clips: Arc::new(move |clips| {
-                let saved = s4.update_setting("manualClips", clips);
+                let saved = s4.update_setting("manualClips", adapters::manual_clips_to_save(&s4, clips));
                 async move { saved.await.map_err(|err| err.to_string()) }.boxed()
             }),
             root_slp_path: Arc::new(move || s5.get_root_slp_path()),
