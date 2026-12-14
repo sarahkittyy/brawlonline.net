@@ -1,5 +1,4 @@
-//! wad.test.ts (the last case, "is a build's disc part without DolphinTool", is with disc_info's
-//! port, which it calls).
+//! wad.test.ts
 
 use ppo_dolphin_mods::wad::*;
 
@@ -78,4 +77,16 @@ async fn refuses_a_file_that_is_not_a_wad() {
     let wad = make_wad(WadOptions::default());
     let cut = &wad[..0x20 + 0xa00 + 0x2c0 + 0x100];
     assert!(wad_identity(&w.write(cut)).await.unwrap_err().message.contains("not a Wii WAD"));
+}
+
+#[tokio::test]
+async fn is_a_build_s_disc_part_without_dolphintool() {
+    let w = Wads::new();
+    let wad_path = w.dir.join(&["Virtual Console.WAD"]);
+    std::fs::write(&wad_path, make_wad(WadOptions::default())).unwrap();
+    let read: ppo_dolphin_mods::disc_info::ReadGameDataFn = std::sync::Arc::new(|_, _, _| {
+        Box::pin(async { Err(ppo_common::node_error::NodeError::plain("DolphinTool gamedata only accepts discs")) })
+    });
+    let identity = ppo_dolphin_mods::disc_info::disc_identity("tool", &wad_path, None, Some(read), None).await.unwrap();
+    assert_eq!(identity, wad_identity(&wad_path).await.unwrap());
 }

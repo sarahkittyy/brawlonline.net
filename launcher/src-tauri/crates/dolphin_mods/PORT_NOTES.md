@@ -14,7 +14,7 @@ per TypeScript file, with its name. Kept current with every commit.
    `src/` with `include_str!`), `card_codes`. (done)
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
    `one_card`, `mod_textures`.
-6. The rest: `disc_info`, `folder_import`, `room_match`, `mods_args` (`known_builds`, `search_room` done).
+6. The rest: `folder_import`, `room_match`, `mods_args` (`known_builds`, `search_room`, `disc_info` done).
 
 `dolphin_codes_cli.ts` is a development tool (it makes `dolphin_codes.json`); the launcher never
 runs it. Not to be ported.
@@ -31,7 +31,7 @@ runs it. Not to be ported.
 | `build_hash.ts` | `src/build_hash.rs` | 5 / 5 | `hashes.json`: 192 `buildHashKey` / `sdHashKey` over files with set times (fractional ms, missing files: Node's ENOENT text), 72 `computeBuildParts` with 6 scripted digests (the parts or the error, every progress call), 5 `shortHash` |
 | `code_keys.ts` | `src/code_keys.rs` | 3 / 3 | `hashes.json`: 40 `codeKey`, 60 `roomCodesFromLists` |
 | `sd_hash.ts` | `src/sd_hash.rs` | none in the original | `hashes.json`: 17 progress lines. `sdCardRoot` itself (it runs DolphinTool) has no golden case |
-| `wad.ts` | `src/wad.rs` | 4 / 5 (the fifth calls `disc_info`: with its port) | `hashes.json`: 182 WADs (7 kinds, cut short, header and TMD bytes patched): the TMD's SHA-256, the identity or the error; a missing file and a folder (Node's texts); 8 TMDs of any length to `wadIdentityOfTmd` (Node's buffer range errors); 12 `isWadPath` |
+| `wad.ts` | `src/wad.rs` | 5 / 5 | `hashes.json`: 182 WADs (7 kinds, cut short, header and TMD bytes patched): the TMD's SHA-256, the identity or the error; a missing file and a folder (Node's texts); 8 TMDs of any length to `wadIdentityOfTmd` (Node's buffer range errors); 12 `isWadPath` |
 | `save_import.ts` | `src/save_import.rs` | 14 / 14 | `saves.json`: 90 data.bins (banner sizes, names that leave the save, cut short, patched; title and each entry's SHA-256, or the error), 4 too short; 25 NAND names escaped; 12 title IDs (game ID, data folder, errors); 6 `titleIdHex`; 4 store folders; 56 `findNandSave` over 8 folder layouts; 14 imports in a row into one store (data.bins, NAND folders, another game's, empty, missing), each with its result and the whole store's tree with SHA-256s |
 | `search_room.ts` | `src/search_room.rs` | 4 / 4 | `rooms.json`: 80 `searchMoveTarget` (non-ASCII codes: UTF-16 order), 14 `roomIsExact`, 12 `isLoneSearchRoom`, 60 `searchRoomSlotsToClose` |
 | `known_builds.ts` | `src/known_builds.rs` | none in the original | `rooms.json`: 9 names |
@@ -49,6 +49,7 @@ runs it. Not to be ported.
 | `sd_listing.ts` | `src/sd_listing.rs` | 6 / 6 | `sd_listing.json`: 108 sdcompare answers (`parseSdCompare`: wrong types, non-strings among the names, more than 50, repeated keys, BOM and other white space, trailing text); 144 `checkRoomCard` cases (roots, the listing missing, fetched or failing, the compare differing, empty or failing: the answer, the calls and the log lines); `readSdListing` 7 ways and `compareSdListing` 15 ways against a stand-in DolphinTool (`fake_dolphin_tool.js`, run as `node` with NODE_OPTIONS: the arguments, the listing file written and read, the root, errors from stderr, stdout or the exit code, cut at 200 characters, unreadable answers), a tool that is not there, and no scratch file left |
 | `one_card.ts` | `src/one_card.rs` | none in the original | `one_card.json`: 7 scenarios on disk: 25 netplay folders of card copies (finished or not, manifests of other versions, types, BOM, `0`, `[1]`, `null`, a card gone, changed in size, time or variant, a copy not whole, a game's card, the player's own card with and without its launcher, one the player added, paths with `..`, files and folders that are no copies), the TypeErrors and ERR_INVALID_ARG_TYPE a damaged manifest or installed.json throws, `releaseOwnGames` over 16 installed.json files (key order, index keys, `__proto__`, numbers, own values of every type in the log) and `adoptOwnGame` 13 ways (records that are strings with non-BMP characters, arrays, numbers, `false`; launcher names and paths of the wrong type or missing); the plan, steps, log lines and every file left |
 | `mod_textures.ts` | `src/mod_textures.rs` | 6 / 6 | `textures.json`: 44 `textureGameIds` (launchers without, with several or a leading dot, UNC, roots); 35 GFX.ini texts (`readHiresTexturesSetting`, `readCacheHiresTexturesSetting`: case, spacing, BOM, no-break spaces, repeated keys, sections that almost match, lone CR, U+2028, quotes, invalid UTF-8, no file); 120 `hasTexturePack` over 15 folders (ID folders, short IDs, marker files deep down or in other case, a marker that is a folder, launcher IDs); 22 `findModTextures` over mods' Dolphin folders (launcher and SD card, up to three folders up, `user` in lower case, custom textures off, the netplay User folder's own in either case, relative and root paths) |
+| `disc_info.ts` | `src/disc_info.rs` | 6 / 6 | `discs.json`: 99 `DolphinTool header -j` texts to `parseHeaderJson` (damaged JSON, every field's wrong types, title IDs past 2^53, negatives, duplicate keys, a BOM); 18 files to `isPlainDiscImage` (each magic, short, split parts, a folder and a missing file with Node's texts); 10 `verify -a sha1` outputs and a failed spawn with the call DolphinTool gets; 6 header reads; 4 hashes with progress; 13 `discIdentity` cases (Brawl Rev 1/Rev 2 game data, other, null, empty, read failing, WADs); 9 `isBrawlGameId` |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -58,9 +59,7 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Steps 5 and 6 above: `disc_info`, `folder_import`, `mods_args`,
-`room_match`,
-and wad.test.ts' fifth case, with their tests and golden files.
+Step 6 above: `folder_import`, `mods_args`, `room_match`, with their tests and golden files.
 
 ## Needs from others
 
@@ -146,6 +145,9 @@ and wad.test.ts' fifth case, with their tests and golden files.
   `JsValue`s as the files have them; `release_own_games` / `adopt_own_game` take the log closure.
 - `mod_textures`: `find_mod_textures(launcher_path, sd_path, game_id, netplay_user_folder)` takes the build's three
   fields; the settings readers give `Option<bool>`.
+- `disc_info`: `disc_identity(tool, disc, progress, read, content_sha1)` and `read_disc_info` / `disc_content_sha1` take
+  the DolphinTool runner as an `Option` (`None` = the real ones, `read_game_data_fn()`, `disc_content_sha1_fn()`); errors are
+  `NodeError`s with DolphinTool's message and code.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 

@@ -9,6 +9,7 @@ mod card_codes;
 mod code_keys;
 mod codes;
 mod controllers;
+mod disc_info;
 mod gc_save;
 mod mod_textures;
 mod netplay_menu;
