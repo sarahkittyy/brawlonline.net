@@ -114,7 +114,7 @@ impl DolphinManager {
                 ini.save().await
             })
             .await;
-            saved.map_err(|err| InstallError::io(&err, "open", &path))?;
+            saved.map_err(InstallError::from)?;
         }
         Ok(overrides)
     }

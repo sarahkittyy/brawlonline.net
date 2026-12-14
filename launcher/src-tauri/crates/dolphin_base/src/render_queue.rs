@@ -9,7 +9,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use crate::error::{DolphinError, DolphinResult};
-use crate::from_others::{move_tree, ClipResolution, HighlightPlayItem};
+use crate::from_others::{move_tree, ClipResolution, HighlightPlayItem, MoveTreeOptions};
 use crate::js::{date_now, is_js_whitespace, js_trim, json_stringify, JsNumber};
 use crate::mp4_concat::concat_mp4;
 use crate::node_path;
@@ -537,7 +537,8 @@ impl Inner {
                 None => concat_mp4(pieces.as_slice(), &part).await?,
             }
             // An antivirus scanning the new file holds it for a while (bug report #499).
-            move_tree(&part, &output, true, &|m| LOG.warn(m)).await?;
+            let log = |m: String| LOG.warn(m);
+            move_tree(&part, &output, MoveTreeOptions { copy_fallback: true, log: Some(&log), ..MoveTreeOptions::default() }).await?;
             for piece in pieces.iter() {
                 remove_output(piece).await;
             }

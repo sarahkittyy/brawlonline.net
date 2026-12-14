@@ -9,7 +9,7 @@ use crate::node_path;
 use ppo_core::Scope;
 use std::collections::HashMap;
 use std::future::Future;
-use std::io;
+pub use ppo_common::node_error::NodeError;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -468,13 +468,20 @@ impl IniFile {
 
     /// Writes the whole file to a temporary file next to it and renames that over it, so a
     /// reader never sees a half-written file and two saves can't interleave their lines.
-    pub async fn save(&self) -> io::Result<()> {
-        tokio::fs::create_dir_all(node_path::dirname(&self.file_path)).await?;
+    ///
+    /// A failed file call rejects with Node's error (its text and code): the folder's `mkdir`, the
+    /// temporary file's `open`, the `rename` (libuv's, which a read-only file, a folder or a file
+    /// another handle has open refuses with EPERM), or the temporary file's removal after that.
+    pub async fn save(&self) -> Result<(), NodeError> {
+        crate::node_fs::mkdir_recursive(&node_path::dirname(&self.file_path))
+            .await
+            .map_err(|err| NodeError::with_code(err.code.unwrap_or(""), err.message))?;
         let counter = TEMP_COUNTER.fetch_add(1, Ordering::SeqCst) + 1;
         let temp_path = format!("{}.{}-{}.tmp", self.file_path, std::process::id(), counter);
-        tokio::fs::write(&temp_path, self.to_text()).await?;
+        tokio::fs::write(&temp_path, self.to_text()).await.map_err(|err| NodeError::from_io(&err, "open", &temp_path))?;
         if let Err(err) = rename_with_retry(&temp_path, &self.file_path).await {
-            let _ = tokio::fs::remove_file(&temp_path).await;
+            // `fs.promises.rm(tempPath, { force: true })`: its own failure is thrown instead.
+            ppo_common::node_fs::rm_recursive_force(&temp_path).await?;
             return Err(err);
         }
         Ok(())
@@ -513,13 +520,13 @@ fn split_lines(text: &str) -> Vec<&str> {
 }
 
 /// Windows refuses to replace a file another process has open (Dolphin, antivirus) for a moment.
-async fn rename_with_retry(from: &str, to: &str) -> io::Result<()> {
+async fn rename_with_retry(from: &str, to: &str) -> Result<(), NodeError> {
     let mut attempt: u64 = 1;
     loop {
-        match tokio::fs::rename(from, to).await {
+        match ppo_common::node_fs::rename(from, to).await {
             Ok(()) => return Ok(()),
             Err(err) => {
-                let code = node_error_code(&err);
+                let code = err.code.as_str();
                 if attempt >= 10 || (code != "EPERM" && code != "EACCES" && code != "EBUSY") {
                     return Err(err);
                 }

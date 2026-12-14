@@ -359,7 +359,7 @@ impl LocalDolphinInstallation {
         let ini = self.dolphin_ini_path();
         IniFile::modify(&ini, |mut ini_file| async move { add_game_path(&mut ini_file, game_dir).await })
             .await
-            .map_err(|err| InstallError::io(&err, "open", &ini))
+            .map_err(InstallError::from)
     }
 
     /// Sets `[Core] DefaultISO`, which P+'s launcher DOL boots after applying its codes.
@@ -367,7 +367,7 @@ impl LocalDolphinInstallation {
         let ini = self.dolphin_ini_path();
         IniFile::modify(&ini, |mut ini_file| async move { set_default_iso(&mut ini_file, iso_path).await })
             .await
-            .map_err(|err| InstallError::io(&err, "open", &ini))
+            .map_err(InstallError::from)
     }
 
     /// The NAND Dolphin uses with this User folder (`[General] NANDRootPath`, else `<User>/Wii`).
@@ -386,7 +386,7 @@ impl LocalDolphinInstallation {
         let ini = self.dolphin_ini_path();
         IniFile::modify(&ini, |mut ini_file| async move { set_online_settings(&mut ini_file, options).await })
             .await
-            .map_err(|err| InstallError::io(&err, "open", &ini))
+            .map_err(InstallError::from)
     }
 
     /// The key that opens the chat box (dolphin/config/config.ts getChatKey).
@@ -399,7 +399,7 @@ impl LocalDolphinInstallation {
         let ini = self.dolphin_ini_path();
         IniFile::modify(&ini, |mut ini_file| async move { set_chat_key(&mut ini_file, expression).await })
             .await
-            .map_err(|err| InstallError::io(&err, "open", &ini))
+            .map_err(InstallError::from)
     }
 
     pub async fn get_dolphin_version(&self) -> Option<String> {

@@ -99,10 +99,9 @@ Private copies in `src/from_others.rs`, each marked `// TODO(port): use ...`:
 
 - `ppo-common`: `chat_key::ChatKeyPress`, `normalizeInputDelay` of a number,
   `input_display::InputDisplaySettings` (its numbers are `JsNumber` here),
-  `clip_resolution::ClipResolution`, `remove_tree`, `move_tree` (here with
-  `io::Error` and without Node's error texts; ppo-common's take and give
-  `NodeError`, so switching changes the callers' error types).
-  `DOLPHIN_INI_SECTION`, `DEFAULT_CHAT_KEY`, the input delay constants,
+  `clip_resolution::ClipResolution`. `remove_tree` and `move_tree` are ppo-common's since 12-14
+  (with `NodeError`, renames as libuv's); ppo-common's delete still frees a held file's name at
+  once (see "Where the port differs"). `DOLPHIN_INI_SECTION`, `DEFAULT_CHAT_KEY`, the input delay constants,
   `inputDelayForGame`, `inputDelayFromFrames`, `matchOfflineFrames` and
   `fileExists` are ppo-common's, given on from `from_others`.
 - `ppo-replays`: `highlights/types`' `HighlightPlayItem`, `HighlightListView`.
@@ -123,12 +122,16 @@ replay folder for `get_online_settings`.
   write, snapshot_makers' record, render_queue's folder, room watch's overlay line, ini_file's
   read error line, dolphin_tool's scratch folder (`mkdtemp '<prefix>XXXXXX'`). `io_errors.json`
   proves the first five and the folder making (21 calls of the original on a missing folder, a
-  folder where a file is written, a file where a folder is looked into). Left with Rust's text
-  ("The system cannot find the path specified. (os error 3)", Node's code in `code`):
-  `IniFile::save` and config.rs's four writers, which answer `io::Result` to ppo-dolphin-install,
-  ppo-settings and ppo-dolphin-mods (a `DolphinError` there changes their error types; ppo-dolphin's
-  one caller words its failure as Node's `open` of the file), and from_others' `remove_tree` /
-  `move_tree` (see "Needs from others").
+  folder where a file is written, a file where a folder is looked into). `IniFile::save`,
+  config.rs's four writers and from_others' `remove_tree` / `move_tree` answer `NodeError` (12-14):
+  `save_errors.json`, 50 calls of the original (read-only file, folder in the file's place, parent
+  that is a file, file held open by another handle; a missing tree, a read-only one; a move over
+  each, with and without the copy fallback). One difference left there, ppo-common's delete: a
+  file another program holds open (shared for delete) is deleted at once, where libuv's unlink
+  leaves it pending, so the original's `removeTree` fails with "EPERM: operation not permitted,
+  lstat '<file>'" and leaves its folders, and `moveTree`'s delete after a copy logs "Could not
+  delete ..."; the port deletes the tree and answers nothing. An outsider sees it only when
+  another program has a file of that tree open at that moment.
 - `serde_json` refuses what `JSON.parse` takes in three cases: an escape of
   half a surrogate pair, a number past a double's range (`1e999`), more than
   128 levels of nesting.

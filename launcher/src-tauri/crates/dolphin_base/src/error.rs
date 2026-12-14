@@ -82,6 +82,32 @@ impl From<std::io::Error> for DolphinError {
     }
 }
 
+/// A Node error as the original rethrows it: its message and code (a SystemError of fs.cp, whose
+/// code is `ERR_...`, keeps the class's name).
+impl From<ppo_common::node_error::NodeError> for DolphinError {
+    fn from(err: ppo_common::node_error::NodeError) -> Self {
+        let name = err.code.starts_with("ERR_").then_some("SystemError");
+        Self { code: static_code(&err.code), message: err.message, name }
+    }
+}
+
+/// A code's text that lives as long as the program (`code` is `&'static str`): each code once.
+fn static_code(code: &str) -> Option<&'static str> {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+    if code.is_empty() {
+        return None;
+    }
+    static CODES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let mut codes = CODES.get_or_init(Mutex::default).lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(known) = codes.get(code) {
+        return Some(known);
+    }
+    let leaked: &'static str = Box::leak(code.to_owned().into_boxed_str());
+    codes.insert(leaked);
+    Some(leaked)
+}
+
 impl From<DolphinError> for ppo_ipc::IpcError {
     fn from(err: DolphinError) -> Self {
         match err.name {

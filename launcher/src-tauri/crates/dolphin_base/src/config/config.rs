@@ -6,7 +6,7 @@ use crate::from_others::{
 };
 use crate::js::{number_to_string, JsNumber};
 use serde::{Deserialize, Serialize};
-use std::io;
+use ppo_common::node_error::NodeError;
 
 /// Settings the launcher and Dolphin keep in sync (Slippi's replay settings, and the input delay).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -90,7 +90,7 @@ pub struct PartialSyncedDolphinSettings {
     pub offline_input_delay: Option<JsNumber>,
 }
 
-pub async fn add_game_path(ini_file: &mut IniFile, game_dir: &str) -> io::Result<()> {
+pub async fn add_game_path(ini_file: &mut IniFile, game_dir: &str) -> Result<(), NodeError> {
     let general_section = ini_file.get_or_create_section("General");
     let num_paths = general_section.get("ISOPaths", "0");
     general_section.set("ISOPaths", if num_paths != "0" { &num_paths } else { "1" });
@@ -99,7 +99,7 @@ pub async fn add_game_path(ini_file: &mut IniFile, game_dir: &str) -> io::Result
 }
 
 /// P+'s launcher DOL boots Dolphin's default ISO after applying its Gecko codes.
-pub async fn set_default_iso(ini_file: &mut IniFile, iso_path: &str) -> io::Result<()> {
+pub async fn set_default_iso(ini_file: &mut IniFile, iso_path: &str) -> Result<(), NodeError> {
     let core_section = ini_file.get_or_create_section("Core");
     if core_section.get("DefaultISO", "") != iso_path {
         core_section.set("DefaultISO", iso_path);
@@ -110,7 +110,7 @@ pub async fn set_default_iso(ini_file: &mut IniFile, iso_path: &str) -> io::Resu
 
 /// Writes the synced settings with Slippi mainline's key names (`ReplayDir`,
 /// `SaveReplays`, `ReplayMonthlyFolders`) into our own section of Dolphin.ini.
-pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSyncedDolphinSettings) -> io::Result<()> {
+pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSyncedDolphinSettings) -> Result<(), NodeError> {
     let section = ini_file.get_or_create_section(DOLPHIN_INI_SECTION);
 
     if let Some(replay_path) = &options.replay_path {
@@ -235,7 +235,7 @@ pub fn get_chat_key(dolphin_ini: &IniFile, hotkeys_ini: &IniFile) -> String {
     }
 }
 
-pub async fn set_chat_key(dolphin_ini: &mut IniFile, expression: &str) -> io::Result<()> {
+pub async fn set_chat_key(dolphin_ini: &mut IniFile, expression: &str) -> Result<(), NodeError> {
     dolphin_ini.get_or_create_section(DOLPHIN_INI_SECTION).set("ChatKey", expression);
     dolphin_ini.save().await
 }

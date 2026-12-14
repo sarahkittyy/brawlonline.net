@@ -3,11 +3,8 @@
 //! with where it comes from, and is to be replaced by the other crate's.
 
 use crate::js::{string_to_number, JsNumber};
-use crate::node_errors::node_error_code;
 use serde::{Deserialize, Serialize};
-use std::io;
-use std::path::Path;
-use std::time::Duration;
+use ppo_common::node_error::NodeError;
 
 // ---- @common/product ----
 pub use ppo_common::product::DOLPHIN_INI_SECTION;
@@ -115,107 +112,27 @@ pub struct HighlightListNav {
 // ---- utils/file_exists ----
 pub use ppo_common::file_exists::file_exists;
 
-// ---- utils/remove_tree ----
-// TODO(port): use ppo_common::remove_tree::remove_tree
+// ---- utils/remove_tree, utils/move_tree ----
 
-/// The errors a file another program holds gives on Windows (and a folder still emptying).
-const RETRY_CODES: [&str; 6] = ["EBUSY", "EPERM", "EACCES", "ENOTEMPTY", "EMFILE", "ENFILE"];
-
-/// `fs.promises.rm(p, { recursive: true, force: true })`: a file or a folder tree; nothing there is fine.
-async fn rm_recursive_force(p: &str) -> io::Result<()> {
-    let meta = match tokio::fs::symlink_metadata(p).await {
-        Ok(meta) => meta,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(err) => return Err(err),
-    };
-    let result =
-        if meta.is_dir() { tokio::fs::remove_dir_all(p).await } else { tokio::fs::remove_file(p).await };
-    match result {
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
-        other => other,
-    }
+/// `removeTree(p, { tries, delayMs })` (ppo-common's): `fs.promises.rm(p, { recursive: true,
+/// force: true })` tried again up to `tries` times in all with a linear backoff while it fails with
+/// an error a held file gives; the last error, Node's, is returned.
+pub async fn remove_tree(p: &str, tries: u32, delay_ms: u64) -> Result<(), NodeError> {
+    ppo_common::remove_tree::remove_tree_with(p, ppo_common::remove_tree::RemoveTreeOptions { tries, delay_ms: delay_ms as f64 }).await
 }
 
-/// `removeTree(p, { tries, delayMs })`: tried again up to `tries` times in all with a linear backoff
-/// while it fails with an error a held file gives. The last error is returned.
-pub async fn remove_tree(p: &str, tries: u32, delay_ms: u64) -> io::Result<()> {
-    let mut attempt: u32 = 1;
-    loop {
-        match rm_recursive_force(p).await {
-            Ok(()) => return Ok(()),
-            Err(err) => {
-                if attempt >= tries || !RETRY_CODES.contains(&node_error_code(&err)) {
-                    return Err(err);
-                }
-                tokio::time::sleep(Duration::from_millis(attempt as u64 * delay_ms)).await;
-            }
-        }
-        attempt += 1;
-    }
-}
+pub use ppo_common::move_tree::MoveTreeOptions;
 
-// ---- utils/move_tree ----
-// TODO(port): use ppo_common::move_tree::move_tree
-
-/// What Windows answers a rename with while another program has a file in the folder open.
-const HELD_CODES: [&str; 3] = ["EPERM", "EACCES", "EBUSY"];
-
-async fn copy_tree_new(from: &Path, to: &Path) -> io::Result<()> {
-    // `fs.promises.cp(from, to, { recursive: true, errorOnExist: true, force: false })`.
-    let meta = tokio::fs::metadata(from).await?;
-    if meta.is_dir() {
-        tokio::fs::create_dir_all(to).await?;
-        let mut entries = tokio::fs::read_dir(from).await?;
-        while let Some(entry) = entries.next_entry().await? {
-            Box::pin(copy_tree_new(&entry.path(), &to.join(entry.file_name()))).await?;
-        }
-        Ok(())
-    } else {
-        if tokio::fs::symlink_metadata(to).await.is_ok() {
-            return Err(io::Error::new(
-                io::ErrorKind::AlreadyExists,
-                format!("Target already exists: cp returned EEXIST ({} already exists)", to.display()),
-            ));
-        }
-        tokio::fs::copy(from, to).await.map(|_| ())
-    }
-}
-
-/// `moveTree(from, to, { copyFallback, log })` with its default tries (15) and delay (200 ms).
-pub async fn move_tree(from: &str, to: &str, copy_fallback: bool, log: &(dyn Fn(String) + Send + Sync)) -> io::Result<()> {
-    const TRIES: u32 = 15;
-    const DELAY_MS: u64 = 200;
-    let mut last_err: Option<io::Error> = None;
-    for attempt in 1..=TRIES {
-        match tokio::fs::rename(from, to).await {
-            Ok(()) => {
-                if attempt > 1 {
-                    log(format!("Moved {from} to {to} on try {attempt}"));
-                }
-                return Ok(());
-            }
-            Err(err) => {
-                if !HELD_CODES.contains(&node_error_code(&err)) {
-                    return Err(err);
-                }
-                last_err = Some(err);
-                if attempt < TRIES {
-                    tokio::time::sleep(Duration::from_millis(attempt as u64 * DELAY_MS)).await;
-                }
-            }
-        }
-    }
-    let last_err = last_err.expect("a rename that failed");
-    if !copy_fallback {
-        return Err(last_err);
-    }
-    log(format!("Could not move {from} to {to} ({last_err}): copying it instead"));
-    if let Err(err) = copy_tree_new(Path::new(from), Path::new(to)).await {
-        let _ = remove_tree(to, 10, 200).await;
-        return Err(err);
-    }
-    if let Err(err) = remove_tree(from, 10, 200).await {
-        log(format!("Could not delete {from} after copying it: {err}"));
-    }
-    Ok(())
+/// `moveTree(from, to, options)` (ppo-common's), its renames libuv's (`MoveFileExW`, which a
+/// read-only file, a folder or a file another handle has open refuses with EPERM, where Rust's
+/// rename replaces them) and its copy fallback Node's `cp`.
+pub async fn move_tree(from: &str, to: &str, options: MoveTreeOptions<'_>) -> Result<(), NodeError> {
+    ppo_common::move_tree::move_tree_using(
+        std::path::Path::new(from),
+        std::path::Path::new(to),
+        options,
+        |a, b| ppo_common::node_fs::rename(a.to_owned(), b.to_owned()),
+        |a, b| ppo_common::node_fs::cp_recursive(a.to_owned(), b.to_owned()),
+    )
+    .await
 }
