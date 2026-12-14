@@ -13,4 +13,5 @@ mod room_saves;
 mod room_stages;
 mod rooms;
 mod saves;
+mod sd_listing;
 mod stages;

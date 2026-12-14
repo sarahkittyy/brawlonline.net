@@ -27,6 +27,7 @@ pub mod room_save;
 pub mod room_stage;
 pub mod save_import;
 pub mod sd_hash;
+pub mod sd_listing;
 pub mod search_room;
 pub mod stage_substages;
 pub mod template_saves;

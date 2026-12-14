@@ -46,6 +46,7 @@ runs it. Not to be ported.
 | `netplay_stages.ts` | `src/netplay_stages.rs` | 15 / 15 (the `gameStagePages` case runs ppo-common's `game_stages`) | `stages.json`: 250 switch files (v3.2 design files of random pages, short ones, patched: `switchFilePages`, `withoutStages`, `randomSwitch`); 60 FAT32 cards (every game whose pages the launcher knows, and P+, PEX, none and an unknown id: the casual list written, Cobalt 1.35's Switch00 present, missing, reordered, longer, of the old design or P+'s, Combo Mode's The Pit taken off SwitchFF and the presets matching `/^Switch.*\.rss$/i`, pages reversed, patched) with each run's file bytes and log lines; a missing card and one that is not FAT |
 | `room_stage.ts` | `src/room_stage.rs` | 4 / 4 | `room_stages.json`: 204 ASL files (names past the end, repeated, empty, latin-1, cut short, patched: `aslNames`), 253 STEX params (`stexStageFile`); 22 FAT32 cards over 3 folders (`roomStageFix`: Raturdays' card, R+'s Online Training with and without its file, the Training Room's file in other cases, as a substage, as a folder or without its dot, no stand-in, no ASL, no room param, the disc's room, a damaged param or ASL, latin-1 names whose upper case grows) with the file bytes and log lines; a missing card and one that is not FAT |
 | `stage_substages.ts` | `src/stage_substages.rs` | 4 / 4 | `room_stages.json`: the 253 STEX params (`stexSubstages`); 34 FAT32 cards over 3 folders (`substageFix`: Shadow Moses with each variant missing, mixed case names, ranges, flags and types, params sorted, two params sharing files, disc stems, names in both cases on one card, empty and non-ASCII suffixes, 15 random stages) with the file bytes and log lines; a missing card and one that is not FAT |
+| `sd_listing.ts` | `src/sd_listing.rs` | 6 / 6 | `sd_listing.json`: 108 sdcompare answers (`parseSdCompare`: wrong types, non-strings among the names, more than 50, repeated keys, BOM and other white space, trailing text); 144 `checkRoomCard` cases (roots, the listing missing, fetched or failing, the compare differing, empty or failing: the answer, the calls and the log lines); `readSdListing` 7 ways and `compareSdListing` 15 ways against a stand-in DolphinTool (`fake_dolphin_tool.js`, run as `node` with NODE_OPTIONS: the arguments, the listing file written and read, the root, errors from stderr, stdout or the exit code, cut at 200 characters, unreadable answers), a tool that is not there, and no scratch file left |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -57,7 +58,7 @@ Golden files are made from `launcher/` with
 
 Steps 5 and 6 above: `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
 `one_card`, `room_match`,
-`sd_listing`, and wad.test.ts' fifth case, with their tests and golden files.
+and wad.test.ts' fifth case, with their tests and golden files.
 
 ## Needs from others
 
@@ -135,6 +136,9 @@ Steps 5 and 6 above: `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
   like `netplay_menu_fix`, giving `netplay_menu::CardFile`s.
 - `room_stage`, `stage_substages`: `room_stage_fix` / `substage_fix(image, folder, log)` like `netplay_menu_fix`;
   `stex_substages` gives `StexSubstages { file, random, range, substages }`.
+- `sd_listing`: `SdListingStore` is a trait like `RoomSaveStore` (`NoListings` is `noListings`); `read_sd_listing`
+  gives `SdListing { root, listing }`; `parse_sd_compare` and the compare give `ModSdCardCheck::Differs`;
+  `check_room_card(own_root, room_root, fetch_listing, compare, log)` takes the two closures.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 
@@ -159,5 +163,7 @@ Steps 5 and 6 above: `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
   lone surrogates as U+FFFD. `recommendedCodes` / `dolphinCodes` look ids up in their tables with
   `?.[id]` too, but only through the game ids of builds (six ASCII characters), so the
   `Object.prototype` names cannot come there.
+- `sd_listing`: DolphinTool's output is decoded whole (as `sd_hash`). An error in the log is written
+  `Error: <message>`, as `${err}` writes an Error (the closures cannot throw anything else here).
 - `save_import`: a failed recursive `mkdir` reports the path asked for; Node's names the first
   folder it could not make.

@@ -18,6 +18,7 @@ mod room_files;
 mod room_save;
 mod room_stage;
 mod save_import;
+mod sd_listing;
 mod search_room;
 mod stage_substages;
 mod template_saves;
