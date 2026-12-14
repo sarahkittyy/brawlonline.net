@@ -332,7 +332,12 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   path in a folder creation error (Node: the first folder it could not make); `known_builds`
   answers none for a name that is a key of `Object.prototype`; `codes` reads a lone surrogate as
   U+FFFD; `one_card`'s TypeError text is ts-node's (the bundled build may word it otherwise);
-  `room_match` leaves the pick out of the choices by address, not by object.
+  `room_match` leaves the pick out of the choices by address, not by object; the manager's
+  endpoints refuse a payload of the wrong shape (the original passes it on), a stored build
+  field or a room status field of the wrong type reads as absent, and two tasks' log lines
+  can interleave differently. At the switch-over the app calls `setup::setup` with the Dolphin
+  manager's `ModsDolphin` and `ModsDolphinSetup`, the accounts manager's `ModsAccounts` and
+  `shell.openPath`, and hands the `ModsManager` to the games' setup as its `GamesMods`.
 - `ppo-dolphin` part A (its `PORT_NOTES.md`, "Deviations"): the program name in a Windows
   command line is always quoted (Node: when needed); the job object is assigned after the spawn
   (libuv: before the process runs); a status file that is an array or has wrong types reads as
@@ -467,7 +472,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows) |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; the development tool `pplus_builds_cli.ts` is not ported) |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | ported (Windows) |
-| 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | doing |
+| 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | ported (Windows; whole numbers the manager computes written as `1.0`: being removed) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | ported (Windows; progress states between a step's first and last, clock values and the FAT images' bytes are not compared: they differ between two runs of the original) |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | ported (Windows; the whole set-up with a real release zip is proved by the manager's golden run, not the endpoints'; `brawlback.e2e.test.ts`, which needs Brawlback's real release and two Dolphins, is not ported) |
