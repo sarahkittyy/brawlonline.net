@@ -1080,7 +1080,7 @@ async function run(sc: Scenario, logs: string[]): Promise<{ steps: unknown[]; as
     } else if (act.do === "watch") {
       const id = ++watches;
       void client.watch(act.uid, act.stream as string).then(
-        (r) => results.push({ id, result: JSON.stringify(r) }),
+        (r) => results.push({ id, result: JSON.stringify(r, mark) }),
         (err) => results.push({ id, result: JSON.stringify({ error: failure(err) }) }),
       );
     } else if (act.do === "stop") {
