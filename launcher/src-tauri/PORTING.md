@@ -152,6 +152,15 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    order the original does not fix (headers as a set, a Map nobody iterates) goes through
    `testing::without_key_order` on both sides, with a comment saying why.
 
+   **Undefined keys.** `JSON.stringify` drops a key whose value is `undefined`; Electron's clone
+   keeps it (`'k' in answer`, `Object.keys`). So a golden script records what the page receives (an
+   answer, an event's payload) in the bridge's form, with `src/tauri/codec.ts`' `encode`, which
+   also keeps array holes, NaN, -0, Dates, bytes, Map and Set; and the Rust test compares the
+   port's wire value (what `Registry::invoke` answers, what `Events` emits) with
+   `ppo_common::assert_page_eq!` or `testing::page_difference` (key order and undefined count, how a
+   number is written does not). Files, request bodies and log lines go through `JSON.stringify` in
+   the original too: record those as they are.
+
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
    calls the endpoints through `window.electron` in both running launchers and `parity.mjs probe`
    compares the answers, key order included. `parity.mjs shot` compares screenshots of a page.
