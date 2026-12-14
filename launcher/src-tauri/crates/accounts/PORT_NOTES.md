@@ -12,7 +12,7 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
 |---|---|---|
 | `types.ts` | `src/types.rs` | `Js` (a value that may be `undefined`), `AccountsErrorBody`, `AccountsResult` and `result_value` (the page's shape, `undefined` tagged as the bridge sends it), `BugReportSent`, `LauncherSearchStatus`, the four query structs. Everything else in types.ts is a type the main process only passes along: kept as `serde_json::Value` (key order and unknown fields survive). `AccountsError`, `SESSION_EXPIRED_CODES` and the `AccountsApi` interface are the page's (api.ts, renderer): not ported. |
 | `config.ts` | `src/config.rs` | `resolve_service_urls(env)`; `service_urls_value` writes the keys in resolveServiceUrls' order (not `defaultServiceUrls`'). |
-| `client.ts` | `src/client.rs`, `src/fetch.rs` | Every method (paths, query strings via URLSearchParams' encoding, bodies' key order, `rulesetForServer`), the error codes, `retryAfter`, the 15 s and 5 min limits. fetch.rs is Node's fetch as the client uses it: the headers it adds and their order, the URLs and header values it refuses with their texts, redirects, the two meanings of the timeout. |
+| `client.ts` | `src/client.rs`, `src/fetch.rs` | Every method (paths, query strings via URLSearchParams' encoding, bodies' key order, `rulesetForServer`), the error codes, `retryAfter`, the 15 s and 5 min limits. fetch.rs is Node's fetch as the client uses it: the headers it adds and their order, the URLs and header values it refuses with their texts, redirects, the two meanings of the timeout. The request itself goes through `ppo-http`'s undici (`ppo_common::node_fetch::global()`, Node's global dispatcher, unless `Client::with_http` gives another): the head, pooling, TLS and errors are Node's as that crate writes them, no longer reqwest made to look like it. |
 | `session_store.ts` | `src/session_store.rs` | `sessions.json` in the profile folder, same name, format and bytes (`JSON.stringify(_, null, 2)`, JavaScript's key order for numeric uids), written through `sessions.json.tmp` with mode 0600, read synchronously at start; `enc:`/`plain:` and every decoding error's log line. |
 | Electron's `safeStorage` | `src/safe_storage/{mod,os_crypt,windows,mac,linux}.rs` | `SafeStorage` with safeStorage's checks and error texts over an `OsCrypt` per system (below). |
 | `accounts_manager.ts` | `src/accounts_manager.rs` | All 55 methods, `prefetchAtStart` with `START_ANSWER_MS`, the 401 that forgets a session, what a call does before its first `await` done when it is called. |
@@ -33,6 +33,9 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
   methods = 1950 readings; 53 failures (no listener, connections closed or cut, URLs and tokens
   fetch refuses, redirects; 4 of them wait for the 15 s limit). `every_endpoint_is_its_method`
   sends the 91 of those calls that have an endpoint through the endpoint instead (49 endpoints).
+  The former reqwest client already sent these heads byte for byte; after the move to `ppo-http`
+  one case failed ("308 on an upload of nothing": Node sends an empty PUT body again, ppo-http
+  refused it as a detached buffer) until ppo-http was fixed.
 - `tests/golden/endpoints.golden.ts` -> `endpoints.json`, replayed by `tests/endpoints.rs`: the
   real `setupAccountsIpc` with Electron and electron-log stood in for. 9 groups (environment,
   platform, test mode, sessions.json of every kind), 107 steps through all 50 channels, payloads

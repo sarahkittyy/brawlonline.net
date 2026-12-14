@@ -3,7 +3,7 @@
 //! same answers the same way, and leave the same sessions file.
 
 use ppo_accounts::client::{AccountsHttpClient, Thrown};
-use ppo_accounts::fetch::fetch_client;
+use ppo_accounts::fetch::Fetch;
 use ppo_accounts::session_store::SessionStore;
 use ppo_accounts::types::{
     result_value, BrowseRulesetsQuery, ChangelogPageQuery, Js, LeaderboardQuery, MatchHistoryQuery,
@@ -403,7 +403,7 @@ async fn run(rig: &Rig, seed: &Value, case: &Value) -> Ran {
         rig.b.play(answers("answersB"), fill.clone(), log.clone());
     }
     // (a client of its own, as in the script: no connection is kept from one case to the next)
-    let http = fetch_client();
+    let http = Arc::new(Fetch::default());
 
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire");
     let endpoint = case.get("$endpoint").is_some();

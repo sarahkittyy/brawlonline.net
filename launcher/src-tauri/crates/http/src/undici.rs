@@ -568,8 +568,9 @@ impl Fetch {
                     for name in ["content-encoding", "content-language", "content-location", "content-type"] {
                         list.delete(name);
                     }
-                } else if matches!(&body, Some(Body::Bytes(_))) {
-                    // The Uint8Array's buffer went with the first request.
+                } else if matches!(&body, Some(Body::Bytes(bytes)) if !bytes.is_empty()) {
+                    // The Uint8Array's buffer went with the first request (an empty one has none to lose: it is
+                    // sent again, ppo-accounts' wire.json "308 on an upload of nothing").
                     return Err(HttpError::fetch_failed(HttpError::type_error("Cannot perform ArrayBuffer.prototype.slice on a detached ArrayBuffer")));
                 }
                 if !same_origin(&current, &next) {

@@ -1,6 +1,7 @@
 //! accounts/client.ts.
 
-use crate::fetch::{self, Body, Deadline, JsThrown};
+use crate::fetch::{self, Body, Fetch};
+use ppo_http::HttpError;
 use crate::types::{AccountsErrorBody, BrowseRulesetsQuery, ChangelogPageQuery, Js, LauncherSearchStatus, LeaderboardQuery, MatchHistoryQuery};
 use ppo_common::js;
 use ppo_common::rulesets::ruleset_for_server;
@@ -61,8 +62,8 @@ impl From<AccountsHttpError> for Thrown {
     }
 }
 
-impl From<JsThrown> for Thrown {
-    fn from(err: JsThrown) -> Self {
+impl From<HttpError> for Thrown {
+    fn from(err: HttpError) -> Self {
         Thrown::Other(err.message)
     }
 }
@@ -97,7 +98,8 @@ enum Got {
 struct Inner {
     base_url: String,
     user_agent: String,
-    http: reqwest::Client,
+    /// None: Node's global fetch.
+    http: Option<Arc<Fetch>>,
 }
 
 /// Minimal HTTP client for the accounts service. Stateless: callers pass the session token for
@@ -130,12 +132,12 @@ fn with_ruleset_for_server(req: &Js) -> Result<Js, Thrown> {
 
 impl AccountsHttpClient {
     pub fn new(base_url: impl Into<String>, user_agent: impl Into<String>) -> Self {
-        Self::with_http(base_url, user_agent, fetch::fetch_client())
+        Self(Arc::new(Inner { base_url: base_url.into(), user_agent: user_agent.into(), http: None }))
     }
 
-    /// With the TypeScript's `fetchImpl`: the client the requests are made with.
-    pub fn with_http(base_url: impl Into<String>, user_agent: impl Into<String>, http: reqwest::Client) -> Self {
-        Self(Arc::new(Inner { base_url: base_url.into(), user_agent: user_agent.into(), http }))
+    /// With the TypeScript's `fetchImpl`: the fetch the requests are made with.
+    pub fn with_http(base_url: impl Into<String>, user_agent: impl Into<String>, http: Arc<Fetch>) -> Self {
+        Self(Arc::new(Inner { base_url: base_url.into(), user_agent: user_agent.into(), http: Some(http) }))
     }
 
     pub async fn sign_up(&self, req: &Js) -> Result<Js, Thrown> {
@@ -446,7 +448,8 @@ impl AccountsHttpClient {
     }
 
     async fn json(&self, method: &str, path: &str, opts: Opts<'_>) -> Result<Js, Thrown> {
-        match self.request(method, path, opts).await? {
+        // (each request on the heap: the fetch's future is large, and the manager's futures nest it)
+        match Box::pin(self.request(method, path, opts)).await? {
             Got::Json(value) => Ok(value),
             Got::Bytes(_) => unreachable!("bytes were not asked for"),
         }
@@ -455,44 +458,54 @@ impl AccountsHttpClient {
     /// The answer of a `binary` request. A request that was fine and had no bytes for an answer
     /// cannot be: the TypeScript returns the `Uint8Array` whenever the status is one of success.
     async fn bytes(&self, method: &str, path: &str, opts: Opts<'_>) -> Result<Vec<u8>, Thrown> {
-        match self.request(method, path, opts).await? {
+        match Box::pin(self.request(method, path, opts)).await? {
             Got::Bytes(bytes) => Ok(bytes),
             Got::Json(_) => unreachable!("a binary request's answer is its bytes"),
         }
     }
 
     async fn request(&self, method: &str, path: &str, opts: Opts<'_>) -> Result<Got, Thrown> {
-        let mut headers: Vec<(String, String)> = vec![("accept".to_owned(), "application/json".to_owned()), ("user-agent".to_owned(), self.0.user_agent.clone())];
-        headers.extend(opts.headers);
+        // An object literal: a key set again keeps its place and takes the new value.
+        let mut headers: Vec<(String, String)> = Vec::new();
+        let set = |headers: &mut Vec<(String, String)>, key: &str, value: String| match headers.iter_mut().find(|(k, _)| k == key) {
+            Some(entry) => entry.1 = value,
+            None => headers.push((key.to_owned(), value)),
+        };
+        set(&mut headers, "accept", "application/json".to_owned());
+        set(&mut headers, "user-agent", self.0.user_agent.clone());
+        for (key, value) in opts.headers {
+            set(&mut headers, &key, value);
+        }
         if let Some(token) = opts.token.filter(|token| !token.is_empty()) {
-            headers.push(("authorization".to_owned(), format!("Bearer {token}")));
+            set(&mut headers, "authorization", format!("Bearer {token}"));
         }
         let mut payload = None;
         if let Some(body) = &opts.body.0 {
-            headers.push(("content-type".to_owned(), "application/json".to_owned()));
+            set(&mut headers, "content-type", "application/json".to_owned());
             payload = Some(Body::Text(json_stringify(body)));
         } else if let Some((data, content_type)) = opts.raw {
-            headers.push(("content-type".to_owned(), content_type.to_owned()));
+            set(&mut headers, "content-type", content_type.to_owned());
             payload = Some(Body::Bytes(data));
         }
 
-        let mut deadline = Deadline::after_ms(opts.timeout_ms.unwrap_or(REQUEST_TIMEOUT_MS));
+        let signal = fetch::timeout_signal(opts.timeout_ms.unwrap_or(REQUEST_TIMEOUT_MS));
         let url = format!("{}{path}", self.0.base_url);
-        let res = match fetch::fetch(&self.0.http, &url, method, &headers, payload, &mut deadline).await {
+        let http = self.0.http.as_deref().unwrap_or_else(|| ppo_common::node_fetch::global());
+        let mut res = match fetch::fetch(http, &url, method, &headers, payload, &signal).await {
             Ok(res) => res,
             Err(err) => {
                 let reason = err.message;
                 return Err(AccountsHttpError::new("network", format!("Could not reach the account server ({reason})."), None, None).into());
             }
         };
-        let status = res.status().as_u16();
-        let ok = (200..=299).contains(&status);
+        let status = res.status;
+        let ok = res.ok();
         let retry_after = parse_retry_after(header(&res, "retry-after").as_deref());
 
         if opts.binary && ok {
-            return Ok(Got::Bytes(fetch::read_body(res, &mut deadline).await?));
+            return Ok(Got::Bytes(fetch::read_body(&mut res).await?));
         }
-        let text = fetch::utf8_decode(&fetch::read_body(res, &mut deadline).await?);
+        let text = fetch::utf8_decode(&fetch::read_body(&mut res).await?);
         if !ok {
             return Err(parse_error(status, &text, retry_after).into());
         }
@@ -507,13 +520,8 @@ impl AccountsHttpClient {
 }
 
 /// `res.headers.get(name)`: the header's values joined with ", ", or `None` without one.
-fn header(res: &reqwest::Response, name: &str) -> Option<String> {
-    let values: Vec<String> = res.headers().get_all(name).iter().map(|value| value.as_bytes().iter().map(|b| *b as char).collect()).collect();
-    if values.is_empty() {
-        None
-    } else {
-        Some(values.join(", "))
-    }
+fn header(res: &ppo_http::undici::Response, name: &str) -> Option<String> {
+    res.header(name).map(str::to_owned)
 }
 
 /// `encodeURIComponent(s)`.

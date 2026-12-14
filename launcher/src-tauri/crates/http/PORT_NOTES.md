@@ -62,7 +62,8 @@ Refused before connecting: `connection` other than close/keep-alive, `transfer-e
 `only-if-cached`. Method names are upper-cased only for DELETE, GET, HEAD, OPTIONS, POST, PUT ("patch"
 goes out as is). Redirects: up to 20 (the 21st is `redirect count exceeded`); POST becomes GET on 301/302,
 anything but GET/HEAD on 303, dropping the body and `content-encoding/-language/-location/-type`; 307/308
-send the body again (a byte body cannot be sent again: the detached ArrayBuffer TypeError); another origin
+send the body again (a byte body that is not empty cannot be sent again: the detached ArrayBuffer TypeError; an empty one
+is sent again, ppo-accounts' `wire.json` "308 on an upload of nothing"); another origin
 drops `authorization`, `proxy-authorization`, `cookie`; the answer's `url` has no fragment, `redirected` is
 true, `type` becomes "cors" after another origin. `manual` hands the 3xx on with its body; `error` is
 `unexpected redirect`. Answers: llhttp's refusals with its codes (`HPE_INVALID_CONSTANT`, ...), a 1xx is
@@ -239,13 +240,14 @@ Switched (package 27, 2026-12-14), each with its tests run:
 | ppo-emissary | bf679fe8d | `NodeFetch::request` (the HEAD with `Redirect::Manual`); reqwest gone | none record request heads (its fetch is stubbed) |
 | ppo-dolphin-games | 5c883047c | catalog: `NoStoreFetch` (`Cache::NoStore`); packs: ppo-dolphin-install's `NodeFetch` | `games.json.gz` (the caller's headers in name case and order) |
 | ppo-project-punch | eb731a201 (notes) | already ppo-common's `NodeFetch` (`Transport`) | none record request heads |
-| ppo-brawlback | 227e7d781, (this change) | `server_api` and `NodePageFetch` (`Redirect::Manual`) through `NodeFetch::request`; `auth.rs` warm-up through `NodeHttp` (`Agent::None`, timeout); `ws_client.rs`'s handshake through `NodeHttp` (`Agent::Global`, 15 s, `head_only`, the stream from `Outcome::Upgrade`) | `wire.json`'s handshake head (byte for byte, as before: the hand-written one was the same) |
+| ppo-brawlback | 227e7d781, 7287422b8 | `server_api` and `NodePageFetch` (`Redirect::Manual`) through `NodeFetch::request`; `auth.rs` warm-up through `NodeHttp` (`Agent::None`, timeout); `ws_client.rs`'s handshake through `NodeHttp` (`Agent::Global`, 15 s, `head_only`, the stream from `Outcome::Upgrade`) | `wire.json`'s handshake head (byte for byte, as before: the hand-written one was the same) |
 | ppo-dolphin-mods | (no change) | its code database already goes through `NodeFetch` | - |
 | ppo-dolphin-install | 02ab7c337 | `fetch::NodeFetch` is `NodeFetch::get_with` (the answer's `url` handed on); progress carries `totalBytes` | `small_files.json` (each request's lines), `pplus_release.json.gz` (as recorded), `pplus_versions.json` (as recorded, the list only put in order) |
 | ppo-social | 48dd70ca6 | `undici::Fetch` (`node_fetch::global()`, or the deps' own): `request` with `Signal::timeout(10_000)`, the stream with an `AbortController` and the idle timer; the tests reach their pipe through `Fetch::with_socket_path` | `wire.json` (26 requests, each line in order and case; it failed on reqwest's lower-cased, reordered names) |
 | ppo-main (update engine) | 79ca1d302 | `electron_net::NetSession` for the session "electron-updater", `Api::Request` with electron-updater's `setHeader` order; the feed `Redirect::Follow`, the download `Redirect::Manual` (the event's URL asked again by hand); `closeAllConnections` is a new session; reqwest and hyper gone | `update_engine_live.json` (heads real Electron sent; now compared line by line: it failed on reqwest's case, order, extra `accept` and missing zstd) |
+| ppo-accounts | (this change) | `undici::Fetch` (`node_fetch::global()`, or `Client::with_http`'s): `Signal::timeout` for the 15 s and 5 min limits; its own redirect loop, header checks and reqwest gone | `wire.json` (each request's lines; the reqwest client already matched them; the move found the empty-PUT 308 case below) |
 
-Not switched (other packages' crates; the lines below are each one's next step): ppo-accounts,
+Not switched (other packages' crates; the lines below are each one's next step):
 ppo-spectate, `search_game_art` in ppo-dolphin, and ppo-brawlback's `PageFetch`.
 ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:// and none).
 
@@ -372,10 +374,6 @@ times on this PC); no launcher call uses it.
 
 1. (done) HTTP/2 for `electron_net`: above, proved by `electron_h2.json`.
 2. Switch the remaining clients, one crate at a time, each with its golden tests rerun:
-   - ppo-accounts: `fetch.rs` and `client.rs` still use reqwest; next: `fetch()` becomes
-     `ppo_common::node_fetch::NodeFetch.request(url, RequestInit { method, headers: HeadersInit::List, body,
-     signal: Some(Signal::timeout(ms)), .. })`, its redirect loop and `JsThrown` go (errors are `JsError` from
-     `HttpError`), and reqwest leaves its Cargo.toml.
    - ppo-spectate (`spectate_client.rs`, `spectator_chat.rs`, `setup.rs`): reqwest/hyper (through ppo-social's
      `fetch_client()`, the last use of reqwest there); next: `NodeFetch::request` with the TypeScript's header object order,
      `Signal::timeout(10_000)` or an `AbortController` for the idle timers, event streams read with the
