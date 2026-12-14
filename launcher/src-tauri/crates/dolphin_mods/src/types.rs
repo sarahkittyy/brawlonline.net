@@ -527,10 +527,14 @@ pub struct ModsHashProgress {
     pub fraction: Option<f64>,
 }
 
+/// What `ModsManager.getState()` answers, its keys in the order of the method's literal. `builds` are
+/// the stored objects as they are (their keys in the order the manager wrote them; a value the
+/// manager set to `undefined` is the bridge's undefined tag); `roomGames` is the stored setting as it
+/// is (`{}` when there is none).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModsState {
-    pub builds: Vec<ModBuild>,
+    pub builds: Vec<Value>,
     pub running: bool,
     /// The room Dolphin last reported (as Dolphin wrote it).
     pub status: Option<Value>,
@@ -539,16 +543,11 @@ pub struct ModsState {
     pub controllers: DolphinControllers,
     /// By build id, in insertion order: `Record<string, number | null>`.
     pub hashing: Map<String, Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::nullable")]
-    pub running_build_id: Option<Option<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub disc_alone: Option<Map<String, Value>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub room_games: Option<Map<String, Value>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub search: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub offline: Option<bool>,
+    pub running_build_id: Option<String>,
+    pub offline: bool,
+    pub disc_alone: Map<String, Value>,
+    pub room_games: Value,
+    pub search: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -575,18 +574,21 @@ pub enum ModBuildFile {
     Sd,
 }
 
-/// A game as it is now, and its files that are gone.
+/// A game as it is now (the stored object as it is), and its files that are gone.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModBuildFiles {
-    pub build: ModBuild,
+    pub build: Value,
     pub missing: Vec<ModBuildFile>,
 }
 
-/// A save in the player's own Dolphin (`ModSaveInfo.ownDolphin`).
+/// A save in the player's own Dolphin (`ModSaveInfo.ownDolphin`): a `SaveSummary` (its `bytes`
+/// too, which the TypeScript type leaves out but the object has), `near` for one in the folder
+/// of the game's launcher or SD card.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModOwnDolphinSave {
     pub folder: String,
     pub files: f64,
+    pub bytes: f64,
     pub modified: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub near: Option<bool>,
@@ -703,13 +705,15 @@ pub enum ModsJoinResult {
         room_name: Option<String>,
     },
     /// Only from `joinByCode`. `room` is `@accounts/types`' `PublicModRoom`, passed along as JSON.
+    /// `discLabel` and `closest` are written `undefined` when the room has no label or no game is
+    /// close (the bridge's undefined tag).
     #[serde(rename = "no-game", rename_all = "camelCase")]
     NoGame {
         name: String,
         hash: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(default, serialize_with = "ppo_ipc::js::undefined_if_none")]
         disc_label: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(default, serialize_with = "ppo_ipc::js::undefined_if_none")]
         closest: Option<ModsClosestGame>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         room: Option<Value>,

@@ -22,6 +22,7 @@ pub mod gc_save;
 pub mod known_builds;
 pub mod mod_textures;
 pub mod mods_args;
+pub mod mods_manager;
 pub mod netplay_menu;
 pub mod netplay_stages;
 pub mod one_card;

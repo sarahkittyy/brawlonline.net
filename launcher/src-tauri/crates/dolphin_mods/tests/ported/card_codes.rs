@@ -1,10 +1,11 @@
-//! card_codes.test.ts. Its fourth case and one line of its fifth test `withCardCodes` of
-//! `mods_manager.ts`: those come with the manager; the fourth case's last line is here.
+//! card_codes.test.ts. Its fourth and fifth cases call `withCardCodes` of `mods_manager.ts`
+//! (`ppo_dolphin_mods::mods_manager::with_card_codes`).
 
 use ppo_brawl_assets::fat32::{BufferReader, FatImage};
 use ppo_brawl_assets::testing::fat_image::{build_fat, BuildFat, Node};
 use ppo_dolphin_mods::build_hash_text::combine_build_hash;
 use ppo_dolphin_mods::card_codes::*;
+use ppo_dolphin_mods::mods_manager::with_card_codes;
 use ppo_dolphin_mods::types::{CardCodeset, ModBuildParts};
 
 use crate::common::TempDir;
@@ -73,9 +74,32 @@ fn parts(codes: Option<Option<String>>) -> ModBuildParts {
     serde_json::from_value(v).unwrap()
 }
 
+/// The case's build: `{ id, name, discPath, launcherPath, sdPath, hash, parts, hashKey }`.
+fn build() -> serde_json::Map<String, serde_json::Value> {
+    let parts = serde_json::json!({ "disc": "d".repeat(40), "launcher": null, "sd": true, "sdCard": "c".repeat(64) });
+    let hash = combine_build_hash(&serde_json::from_value(parts.clone()).unwrap());
+    serde_json::json!({
+        "id": "1",
+        "name": "Universe",
+        "discPath": "/Brawl.iso",
+        "launcherPath": null,
+        "sdPath": "/sd.raw",
+        "hash": hash,
+        "parts": parts,
+        "hashKey": "k",
+    })
+    .as_object()
+    .unwrap()
+    .clone()
+}
+
 #[test]
 fn is_in_the_hash_only_when_there_are_some_so_other_builds_keep_theirs() {
-    // (The case's `withCardCodes` lines test mods_manager.ts: ported with the manager.)
+    let codes = set("/codes/rsbe01.gct", Some("/gameconfig.txt"));
+    let with_codes = with_card_codes(&build(), Some(codes));
+    assert_eq!(with_codes["parts"]["codes"], "/codes/rsbe01.gct|/gameconfig.txt");
+    assert_ne!(with_codes["hash"], build()["hash"]);
+    assert_eq!(with_card_codes(&with_codes, None)["hash"], build()["hash"]);
     assert_eq!(combine_build_hash(&parts(None)), combine_build_hash(&parts(Some(None))));
 }
 
@@ -84,6 +108,10 @@ fn is_not_used_with_a_launcher_which_brings_its_own() {
     let codes = set("/codes/rsbe01.gct", Some("/gameconfig.txt"));
     assert_eq!(active_card_codes(Some("/rex.elf"), Some("/sd.raw"), Some(&codes)), None);
     assert_eq!(card_codes_key(Some("/rex.elf"), Some("/sd.raw"), Some(&codes)), None);
+    let mut launcher = build();
+    launcher.insert("launcherPath".into(), "/rex.elf".into());
+    launcher.insert("cardCodes".into(), serde_json::to_value(&codes).unwrap());
+    assert_eq!(with_card_codes(&launcher, Some(codes.clone()))["hash"], build()["hash"]);
     assert_eq!(active_card_codes(None, Some("/sd.raw"), Some(&codes)), Some(&codes));
 }
 

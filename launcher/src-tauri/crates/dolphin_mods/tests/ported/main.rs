@@ -14,6 +14,7 @@ mod folder_import;
 mod gc_save;
 mod mod_textures;
 mod mods_args;
+mod mods_manager;
 mod netplay_menu;
 mod netplay_stages;
 mod online_release;
