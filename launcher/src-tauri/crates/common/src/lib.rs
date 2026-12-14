@@ -5,6 +5,7 @@ pub mod js;
 
 // src/common
 pub mod badges;
+pub mod brawl_link;
 pub mod chat_key;
 pub mod chunk;
 pub mod clip_hotkey;
@@ -12,14 +13,21 @@ pub mod clip_resolution;
 pub mod constants;
 pub mod delay;
 pub mod disk_space;
+pub mod game_special;
+pub mod game_stages;
 pub mod input_delay;
 pub mod input_display;
 pub mod interface_zoom;
+pub mod items;
 pub mod launcher_update;
+pub mod online_games;
 pub mod pplus_releases;
 pub mod preconditions;
 pub mod product;
+pub mod profile;
 pub mod quick_chat;
+pub mod rulesets;
+pub mod stages;
 pub mod test_mode;
 pub mod types;
 
@@ -29,6 +37,9 @@ pub mod file_exists;
 pub mod is_subdirectory;
 pub mod move_tree;
 pub mod remove_tree;
+
+// mm's games table (server/config/games.json), which online_games and game_stages read.
+mod games_catalog;
 
 // Node's own behaviour the ports above stand on.
 pub mod node_error;

@@ -29,6 +29,14 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `common/badges.ts` | `badges.rs` | 3 / 3 | `badges.json`: 23 icon ids, 260 lists as the server could send them, each shown in the 6 places |
 | `common/pplus_releases.ts` | `pplus_releases.rs` | no test file (1 / 1 of its case in `dolphin/install/pplus_versions.test.ts`) | `pplus_releases.json`: 220 names, 141 replay builds, 2799 pairs compared (1681 among release-like names, 1118 that differ in a number), 24 sorts |
 | `common/disk_space.ts` | `disk_space.rs` | no test file (2 / 2 of its cases in `dolphin/install/disk_space.test.ts`) | `disk_space.json`: 300 sizes, 80 messages, 140 texts through `isDiskSpaceError` and `withoutIpcPrefix` |
+| `common/online_games.ts` | `online_games.rs` (+ `games_catalog.rs`: `server/config/games.json`, read where it is) | 3 / 3 | `online_games.json`: the list, 18 ids through every function |
+| `common/stages.ts` | `stages.rs` | 4 / 4 | in `game_stages.json` and `rulesets.json` (P+'s table, 256 ids by name) |
+| `common/game_stages.ts` | `game_stages.rs` | 8 / 8 | `game_stages.json`: 19 games (none, unknown, mm's 9, 8 others) through every function with ids 0-255, 68 builds, 40 filters |
+| `common/game_special.ts` | `game_special.rs` | 4 / 4 | `game_stages.json` `special`: 19 games, 30 words each |
+| `common/items.ts` | `items.rs` | 4 / 4 | `items.json`: the table, 140 switches (64 bits, all on / off, 11 bits set and cleared, 5 frequencies each) |
+| `common/profile.ts` | `profile.rs` (`countries.json` read where it is) | no test file | `profile.json`: the three lists, 51 keys, 277 codes |
+| `common/rulesets.ts` | `rulesets.rs`: the constants, `defaultMatchRules`, `defaultRuleset`, `stageName`, `specialOn`, `rulesetForServer`, `parseRulesetCode` (the rest is the page's, see Skipped) | 1 / 10 whole, and the lines about these of 3 more | `rulesets.json`: the constants and defaults, 12 games x 256 stage names, 260 codes, 60 special boxes, 360 rulesets sent (9 of them errors) |
+| `common/brawl_link.ts` | `brawl_link.rs` | 6 / 6 | `brawl_link.json`: 1100 links (265 acted on), 30 command lines |
 | `utils/is_subdirectory.ts` | `is_subdirectory.rs` (+ `node_path.rs`: Node's `path.relative`/`resolve`/`isAbsolute`, win32 and posix) | no test file | `is_subdirectory.json`: 3182 pairs, each with win32 and posix `resolve`, `relative`, `isAbsolute`, `isSubdirectory` |
 | `utils/file_exists.ts` | `file_exists.rs` | no test file | - |
 | `utils/copy_file.ts` | `copy_file.rs` | 13 / 13 | `copy_file.json`: 30 hashes with their progress reports, 24 `throttleProgress` runs, the read-only copy |
@@ -78,6 +86,19 @@ How TypeScript shapes became Rust ones:
   `disk_space_message(DiskSpace { what, place, need_bytes, free_bytes })`.
 - `normalize_quick_chat(&Value)` for a stored setting; `normalize_quick_chat_messages` and
   `quick_chat_file_text` take texts.
+- A game (`GameRef`: mm's id, `undefined`, `""` or `null`) is `game_stages::GameRef`: `Id("cobalt-1.35")`
+  (a `&str` converts), `Absent` (undefined: Project+) and `Unknown` (null: a game the launcher
+  doesn't know). `GameRef::of_build(game_of_build(..))` and `GameRef::or_pplus(optional)` make one from
+  an `Option`. Stage ids are `u32`.
+- Lists the TypeScript builds when it loads are functions: `online_games()`, `countries()`,
+  `item_switch_items()`, `item_switch_settings()`. Tables written out in the TypeScript are `const`s
+  (`PPLUS_STAGES`, `ITEM_SWITCH`, `CHARACTERS`); their rows were copied by a script, and the golden
+  files compare every row.
+- A ruleset is a `serde_json::Value` (`rulesets::ruleset_for_server(&Value) -> Result<Value, IpcError>`,
+  `default_ruleset() -> Value`): the main process passes rulesets between the page and the server
+  as they are, with keys the launcher may not know and in the order they came, which a struct would
+  lose. `RuleStyle`, `RulePause` and `StageChoice` are lists of their texts.
+- `BrawlLink` is an enum that serializes to the TypeScript's objects (`{"kind":"create-room","ruleset":null,"isPrivate":false}`).
 - `appVersion` reads `release/app/package.json` with `include_str!` at build time (no copy).
 
 ## Tests not ported
@@ -102,6 +123,21 @@ How TypeScript shapes became Rust ones:
   is every release name (`isPPlusRelease`) and all the launcher sorts with it; the golden file's
   pairs are of that kind or differ in a number. For other texts (capitals, accents, spaces) that
   have the same numbers the two can differ.
+
+- `brawl_link::parse_brawl_link` reads the link with the `url` crate where the original has Node's
+  `URL`. Both follow the WHATWG URL Standard; the 1100 links of the golden file (hosts, ports,
+  escapes, dot segments, links without `//`, white space) are read the same.
+- `rulesets::parse_ruleset_code` normalizes with the `unicode-normalization` crate (Unicode 16)
+  where Node 20 has ICU's (Unicode 15.1): a code typed in characters Unicode 16 added with a
+  compatibility form of a Latin letter (the "outlined" capitals U+1CCD6..) is read by the port and
+  not by the original.
+- `items::with_item` with a bit outside 0-63 changes nothing; the original, given a negative bit,
+  writes past the 8 bytes. Nothing passes one.
+- `game_stages`, `game_special`: the original looks a game up in plain objects, so the id
+  "constructor" or "toString" finds JavaScript's own members there (`knowsGameStages("constructor")`
+  is true, `gameSpecialValue("vbrawl-v4", "constructor")` is a function). The port knows no such games or words.
+- `ruleset_for_server`: a JavaScript object lists keys that are whole numbers first; a
+  `serde_json` map keeps them where they were. No ruleset has such keys.
 
 - `remove_tree`: the test hook has no options argument, so the original's check that `rm` is
   called without `maxRetries` has no Rust form; the ported test checks instead that each try is
@@ -155,3 +191,9 @@ Nothing yet.
   limited to characters every language orders the same way, so nothing shows.
 - `common/badges.ts` `parseBadges` cuts a label with `slice(0, 60)`, which can leave half an emoji at
   the end of a 60-unit label.
+- `common/game_stages.ts` (`TABLES`, `PAGE_SIZES`, `HIDDEN`, `OFF_SELECT`) and `common/game_special.ts`
+  (`BRAWL_VALUES`, `BRAWL_HELP`, `BRAWL_ROWS`) are plain objects indexed by a game id or a word from
+  outside: an id such as "constructor" finds `Object`'s own members (`key in TABLES` is true for it).
+- `common/brawl_link.ts`: `brawlonline:play` and `brawlonline:room/create?ruleset=...` (no `//`) are
+  acted on like the links with `//`, since the host and the path are joined before they are compared.
+  Harmless; ported as it is.
