@@ -1,7 +1,7 @@
 //! Where a call from the page goes: to the endpoint's Rust handler, or to the old main process.
 
 use crate::env::{AppEnv, Backend};
-use crate::sidecar::Sidecar;
+use crate::sidecar::{Sidecar, StartLine, Told};
 use ppo_ipc::{IpcError, Registry};
 use serde_json::{json, Value};
 use std::sync::{Arc, OnceLock};
@@ -16,6 +16,41 @@ pub struct Host {
     pub browser_windows: crate::browser_windows::BrowserWindows,
     /// Where on the disk the files dropped on the page are (dropped_files.rs).
     pub dropped_files: crate::dropped_files::DroppedFiles,
+    /// The `brawlonline://` links that arrived, until the page takes them (links.rs).
+    pub links: Arc<crate::links::PendingLinks>,
+    /// What a quit waits for (shutdown.rs).
+    pub shutdown: crate::shutdown::Shutdown,
+    /// Lines main.ts logs once its modules are installed, for the old main process to write there.
+    start_lines: std::sync::Mutex<Vec<StartLine>>,
+}
+
+/// Why main.ts `playReplayAndShowStats` failed, as its caller logs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReplayOpenError {
+    /// An `Error`: its text is `Error: <message>` (its stack's first line).
+    Error(String),
+    /// A text that was thrown as it is (`waitForMainWindow`'s).
+    Thrown(String),
+}
+
+impl ReplayOpenError {
+    /// `log.error(err)`.
+    pub fn as_logged(&self) -> String {
+        match self {
+            ReplayOpenError::Error(stack) => ppo_platform::log::format_text(&[ppo_platform::log::Arg::Error(stack.clone())]),
+            ReplayOpenError::Thrown(text) => text.clone(),
+        }
+    }
+
+    /// electron-log's line for a promise nobody caught: `Unhandled rejection` and the Error (one
+    /// made of the thrown value's JSON when it is not an Error).
+    pub fn as_unhandled_rejection(&self) -> String {
+        let stack = match self {
+            ReplayOpenError::Error(stack) => stack.clone(),
+            ReplayOpenError::Thrown(text) => format!("Error: {}", serde_json::Value::String(text.clone())),
+        };
+        ppo_platform::log::format_text(&[ppo_platform::log::Arg::text("Unhandled rejection"), ppo_platform::log::Arg::Error(stack)])
+    }
 }
 
 /// The settings the window itself needs (settings/types.ts AppSettings `settings`), as the settings
@@ -52,7 +87,7 @@ fn is_bridge_channel(channel: &str) -> bool {
 }
 
 impl Host {
-    pub fn new(env: AppEnv, registry: Registry) -> Self {
+    pub fn new(env: AppEnv, registry: Registry, links: Arc<crate::links::PendingLinks>, start_lines: Vec<StartLine>) -> Self {
         Self {
             env,
             registry,
@@ -60,17 +95,37 @@ impl Host {
             app: OnceLock::new(),
             browser_windows: Default::default(),
             dropped_files: Default::default(),
+            links,
+            shutdown: crate::shutdown::Shutdown::new(),
+            start_lines: std::sync::Mutex::new(start_lines),
         }
     }
 
-    /// Once the app exists: starts the old main process (unless `PPO_BACKEND=rust`).
-    pub fn start(self: &Arc<Self>, app: AppHandle) {
+    /// Once the app exists: starts the old main process (unless `PPO_BACKEND=rust`), which from
+    /// then on gets this process's log lines for main.log.
+    pub fn start(self: &Arc<Self>, app: AppHandle, app_log: &crate::applog::AppLog) {
         let _ = self.app.set(app);
         if self.env.backend == Backend::Rust {
             return;
         }
         let this = self.clone();
-        let _ = self.sidecar.set(Sidecar::start(&self.env, move |channel, args| this.deliver(&channel, &args)));
+        let start_lines = std::mem::take(&mut *self.start_lines.lock().unwrap());
+        let sidecar = Sidecar::start(&self.env, start_lines, move |told| match told {
+            Told::Event(channel, args) => this.deliver(&channel, &args),
+            Told::Quitting { for_update } => {
+                if let Some(app) = this.app.get() {
+                    crate::quit_with_the_main_process(app, &this, for_update);
+                }
+            }
+        });
+        let for_log = sidecar.clone();
+        app_log.forward_to(move |line| for_log.log_line(line.level.name(), line.scope, &line.text));
+        let _ = self.sidecar.set(sidecar);
+    }
+
+    /// The old main process, while there is one.
+    pub fn sidecar(&self) -> Option<&Arc<Sidecar>> {
+        self.sidecar.get()
     }
 
     fn native(&self, channel: &str) -> bool {
@@ -104,9 +159,11 @@ impl Host {
 
     pub async fn invoke(&self, channel: &str, payload: Value) -> Result<Value, String> {
         if self.native(channel) {
+            // (electron-log's own question is no endpoint of utils/ipc.ts: its answer goes back as it is.)
+            let endpoint = channel != ppo_platform::log::renderer::CHANNEL;
             return match self.registry.invoke(channel, payload) {
                 Some(answer) => match answer.await {
-                    Ok(value) => Ok(json!({ "native": true, "value": value })),
+                    Ok(value) => Ok(json!({ "native": endpoint, "value": value })),
                     Err(err) => Err(err.js_string()),
                 },
                 None => Err(IpcError::new(format!("No handler registered for '{channel}'")).js_string()),
@@ -166,28 +223,21 @@ impl Host {
         }
     }
 
-    /// main.ts `playReplayAndShowStats`: plays a replay file (File > Open; later a file opened with
-    /// the launcher from the system) and has the page show its stats.
+    /// main.ts `playReplayAndShowStats`: plays a replay file (File > Open; a file opened with the
+    /// launcher from the system) and has the page show its stats.
     // TODO(port): the playing is the dolphin and replays modules' (the "sidecar:openReplayFile" handler).
-    pub async fn open_replay_file(&self, file: &str) {
-        let playing = match self.sidecar_call("sidecar:openReplayFile", json!({ "filePath": file })).await {
-            Ok(answer) => answer["playing"].as_bool().unwrap_or(false),
-            Err(err) => {
-                log::error!("{err}");
-                return;
-            }
-        };
+    pub async fn open_replay_file(&self, file: &str) -> Result<(), ReplayOpenError> {
+        let answer = self.sidecar_call("sidecar:openReplayFile", json!({ "filePath": file })).await.map_err(ReplayOpenError::Error)?;
+        let playing = answer["playing"].as_bool().unwrap_or(false);
         // Show the stats page
-        if let Err(err) = crate::menu::wait_for_main_window().await {
-            log::error!("{err}");
-            return;
-        }
-        let Some(app) = self.app.get() else { return };
+        crate::menu::wait_for_main_window().await.map_err(|text| ReplayOpenError::Thrown(text.to_string()))?;
+        let Some(app) = self.app.get() else { return Ok(()) };
         if crate::window::main_window(app).is_some() {
             // `play`: it was not played here (its release's files or its mod are missing): the page plays it, asking first.
             let payload = if playing { json!({ "filePath": file }) } else { json!({ "filePath": file, "play": true }) };
             self.deliver("replays_showStatsPage", &[payload]);
         }
+        Ok(())
     }
 
     /// `ipcRenderer.sendSync`: the page waits for this.

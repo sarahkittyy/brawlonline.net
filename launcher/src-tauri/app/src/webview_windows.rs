@@ -209,6 +209,7 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
                         Kind::Page => {
                             serve_schemes(&core, &environment, host.clone())?;
                             follow_page_requests(&core, &for_events)?;
+                            watch_processes(&core, &for_events)?;
                             tell_dropped_files(&core, host.clone())?;
                             if host.env.development {
                                 development_menu(&core)?;
@@ -248,6 +249,24 @@ unsafe fn set_icon(hwnd: HWND, host: &Host) {
         if let Ok(icon) = LoadImageW(None, &HSTRING::from(file.as_os_str()), IMAGE_ICON, width, height, LR_LOADFROMFILE) {
             SendMessageW(hwnd, WM_SETICON, Some(WPARAM(which as usize)), Some(LPARAM(icon.0 as isize)));
         }
+    }
+}
+
+/// Electron's `win.restore()` for a minimized window, then `win.focus()`: nothing for a window that
+/// is hidden; else on top of the others and to the foreground (which Windows grants when the
+/// process may take it: the second start of the launcher has allowed it, single_instance.rs).
+pub fn restore_and_focus(hwnd: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOMOVE, SW_RESTORE};
+    // SAFETY: plain window calls on a window of this thread.
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        if !IsWindowVisible(hwnd).as_bool() {
+            return;
+        }
+        let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+        let _ = SetForegroundWindow(hwnd);
     }
 }
 
@@ -818,6 +837,106 @@ unsafe fn follow_page_requests(core: &ICoreWebView2, window: &WebviewWindow) -> 
         &mut token,
     )?;
     Ok(())
+}
+
+/// main.ts `watchWindow` and `watchChildProcesses` (main/hang_watch.ts, in `ppo_main`): main.log
+/// says when the page freezes, answers again, and when its process or another of the web view's
+/// ends. WebView2 tells all of it in one event, `ProcessFailed`, and has no word for "answers
+/// again": a script is sent to the frozen page, and its answer is the page answering.
+unsafe fn watch_processes(core: &ICoreWebView2, window: &WebviewWindow) -> Result<()> {
+    use ppo_main::hang_watch::{watch_child_processes, watch_window, GoneDetails, WatchedWindow, STACK_WAIT_MS};
+
+    const LOG: ppo_core::Scope = ppo_core::Scope::new("");
+    struct Watched(WebviewWindow);
+    impl WatchedWindow for Watched {
+        fn is_visible(&self) -> bool {
+            self.0.is_visible().unwrap_or(false)
+        }
+        fn is_minimized(&self) -> bool {
+            self.0.is_minimized().unwrap_or(false)
+        }
+        fn is_focused(&self) -> bool {
+            self.0.is_focused().unwrap_or(false)
+        }
+        // WebView2 cannot read a frozen page's JavaScript stack (Electron's collectJavaScriptCallStack).
+        fn collect_javascript_call_stack(&self) -> Option<futures::future::BoxFuture<'static, Result<Option<String>, ()>>> {
+            None
+        }
+    }
+    let log: ppo_main::hang_watch::Log = Arc::new(|message: &str| LOG.warn(message));
+    let watch = Arc::new(watch_window(Arc::new(Watched(window.clone())), log.clone(), Arc::new(ppo_common::js::date_now), STACK_WAIT_MS));
+    let child_gone = watch_child_processes(log);
+    let mut token = EventRegistrationToken::default();
+    core.add_ProcessFailed(
+        &webview2_com::ProcessFailedEventHandler::create(Box::new(move |core, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            args.ProcessFailedKind(&mut kind)?;
+            let mut reason = COREWEBVIEW2_PROCESS_FAILED_REASON_UNEXPECTED;
+            let mut exit_code = 0;
+            let mut description = String::new();
+            if let Ok(more) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
+                more.Reason(&mut reason)?;
+                more.ExitCode(&mut exit_code)?;
+                let mut text = PWSTR::null();
+                more.ProcessDescription(&mut text)?;
+                description = take_pwstr(text);
+            }
+            let details = |process_type: Option<&str>| GoneDetails {
+                reason: process_gone_reason(reason).to_string(),
+                exit_code: f64::from(exit_code),
+                process_type: process_type.map(String::from),
+                name: Some(description.clone()).filter(|name| !name.is_empty()),
+            };
+            match kind {
+                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => {
+                    // (The watch reads the page's stack in a task.)
+                    let _runtime = tauri::async_runtime::handle().inner().enter();
+                    watch.unresponsive();
+                    if let Some(core) = core {
+                        let answering = watch.clone();
+                        let answered = webview2_com::ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
+                            answering.responsive();
+                            Ok(())
+                        }));
+                        core.ExecuteScript(&HSTRING::from("0"), &answered)?;
+                    }
+                }
+                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => watch.render_process_gone(&details(None)),
+                other => child_gone(&details(Some(child_process_type(other)))),
+            }
+            Ok(())
+        })),
+        &mut token,
+    )?;
+    Ok(())
+}
+
+/// Electron's `reason` of a process that ended, for what WebView2 says of it.
+fn process_gone_reason(reason: COREWEBVIEW2_PROCESS_FAILED_REASON) -> &'static str {
+    match reason {
+        COREWEBVIEW2_PROCESS_FAILED_REASON_TERMINATED => "killed",
+        COREWEBVIEW2_PROCESS_FAILED_REASON_CRASHED => "crashed",
+        COREWEBVIEW2_PROCESS_FAILED_REASON_LAUNCH_FAILED => "launch-failed",
+        COREWEBVIEW2_PROCESS_FAILED_REASON_OUT_OF_MEMORY => "oom",
+        // UNEXPECTED, UNRESPONSIVE, PROFILE_DELETED.
+        _ => "abnormal-exit",
+    }
+}
+
+/// Electron's `type` of a child process, for WebView2's kind of failure.
+fn child_process_type(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
+    match kind {
+        COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED => "GPU",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_UTILITY_PROCESS_EXITED => "Utility",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_SANDBOX_HELPER_PROCESS_EXITED => "Sandbox helper",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_PPAPI_PLUGIN_PROCESS_EXITED => "Pepper Plugin",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_PPAPI_BROKER_PROCESS_EXITED => "Pepper Plugin Broker",
+        // No process of Electron's own: the web view's browser process, a frame's renderer.
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => "Browser",
+        COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED => "Frame renderer",
+        _ => "Unknown",
+    }
 }
 
 #[cfg(test)]

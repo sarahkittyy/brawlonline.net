@@ -6,15 +6,17 @@
  * it is never part of a release.
  *
  * The modules are installed as main.ts installs them. What belongs to the window itself (creating
- * it, its menu, its zoom, the app:// and game-asset:// pages, links, the updater's timers) is the
- * Tauri side's and is left out here.
+ * it, its menu, its zoom, the app:// and game-asset:// pages, links, the single instance lock) is
+ * the Tauri side's and is left out here. What main.ts does with the modules it installed (the
+ * updater's check of a pending update and its timer, the quit's waits) is here, started by the
+ * Tauri side at main.ts's moments.
  */
 // First: see capture.ts.
 // eslint-disable-next-line simple-import-sort/imports
 import { invokeHandlers, pageContents, post, sendListeners, setLine } from "./capture";
 
 import { PRODUCT_NAME } from "@common/product";
-import { app } from "electron";
+import { app, autoUpdater } from "electron";
 import log from "electron-log";
 import { mkdirSync } from "node:fs";
 import net from "node:net";
@@ -30,7 +32,9 @@ import { decode, encode } from "../codec";
 type Request =
   | { id: number; type: "invoke"; channel: string; payload: unknown }
   | { id: number; type: "sendSync"; channel: string; args: unknown[] }
-  | { type: "send"; channel: string; args: unknown[] };
+  | { type: "send"; channel: string; args: unknown[] }
+  | { type: "log"; level: string; scope: string; text: string }
+  | { type: "quit" };
 
 const pipePath = process.env.PPO_SIDECAR_PIPE;
 const userDataDir = process.env.PPO_SIDECAR_USER_DATA;
@@ -45,7 +49,8 @@ if (!app.isPackaged) {
   app.setName(`${PRODUCT_NAME}-dev`);
 }
 // The launcher's own app folder (release/app, with dist/migrations in it), not this bundle's.
-app.setAppPath(path.resolve(__dirname, "..", ".."));
+// (Electron has the call; its types do not list it.)
+(app as unknown as { setAppPath: (appPath: string) => void }).setAppPath(path.resolve(__dirname, "..", ".."));
 mkdirSync(userDataDir!, { recursive: true });
 app.setPath("userData", userDataDir!);
 app.setPath("sessionData", path.join(userDataDir!, "sidecar-session"));
@@ -54,10 +59,37 @@ app.setAppLogsPath(logsDir);
 log.transports.file.resolvePathFn = (vars) => path.join(logsDir, vars.fileName ?? "main.log");
 
 async function onRequest(request: Request) {
+  if (request.type === "log") {
+    // A line of the Tauri side's (src-tauri/app/src/applog.rs): main.log has one writer, this
+    // process. To the file alone: the Tauri side has written it to its console already.
+    if (request.scope) {
+      // (The scope's label widens the padding of the lines after it, as any scope's does.)
+      log.scope(request.scope);
+    }
+    log.processMessage(
+      {
+        data: [request.text],
+        level: request.level,
+        scope: request.scope || undefined,
+      } as Parameters<typeof log.processMessage>[0],
+      { transports: ["file"] },
+    );
+    return;
+  }
+  if (request.type === "quit") {
+    // The Tauri side's quit, once its windows are closed: this process quits as the launcher did.
+    quitAskedByHost = true;
+    app.quit();
+    return;
+  }
   if (request.type === "invoke") {
     const handler = invokeHandlers.get(request.channel);
     if (!handler) {
-      post({ id: request.id, ok: false, error: `Error: No handler registered for '${request.channel}'` });
+      post({
+        id: request.id,
+        ok: false,
+        error: `Error: No handler registered for '${request.channel}'`,
+      });
       return;
     }
     try {
@@ -70,7 +102,11 @@ async function onRequest(request: Request) {
     return;
   }
   const listeners = sendListeners.get(request.channel) ?? [];
-  const event = { returnValue: undefined as unknown, sender: pageContents, reply: () => undefined };
+  const event = {
+    returnValue: undefined as unknown,
+    sender: pageContents,
+    reply: () => undefined,
+  };
   const args = request.args.map(decode);
   for (const listener of listeners) {
     try {
@@ -81,7 +117,11 @@ async function onRequest(request: Request) {
   }
   if (request.type === "sendSync") {
     if (listeners.length === 0) {
-      post({ id: request.id, ok: false, error: `No listener for '${request.channel}'` });
+      post({
+        id: request.id,
+        ok: false,
+        error: `No listener for '${request.channel}'`,
+      });
     } else {
       post({ id: request.id, ok: true, value: encode(event.returnValue) });
     }
@@ -115,7 +155,8 @@ function connect() {
 
 log.initialize();
 log.errorHandler.startCatching();
-log.transports.file.level = "info";
+// main.ts: "info" in development and test mode, else "warn". The Tauri side knows which.
+log.transports.file.level = process.env.PPO_SIDECAR_LOG_LEVEL === "warn" ? "warn" : "info";
 
 // After the patches above: the modules take ipcMain's handle() as they load.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -129,7 +170,7 @@ const { installModules } = require("../../main/install_modules") as typeof Insta
 const { DolphinLaunchType } = require("@dolphin/types") as typeof DolphinTypes;
 
 const flags = getConfigFlags();
-const { settingsManager, dolphinManager } = installModules(flags);
+const { settingsManager, dolphinManager, appUpdater } = installModules(flags);
 
 // ---- what main.ts itself does for the window, asked for by the Tauri side (src-tauri/app/src/host.rs
 // `sidecar_call`). Not endpoints of the launcher's: the page cannot name them through its API. ----
@@ -137,7 +178,10 @@ const { settingsManager, dolphinManager } = installModules(flags);
 // main.ts `playReplayAndShowStats`, up to "Show the stats page" (which the Tauri side does: it has the
 // window). File > Open.
 invokeHandlers.set("sidecar:openReplayFile", async (_event, payload) => {
-  const { filePath, startFrame } = payload as { filePath: string; startFrame?: number };
+  const { filePath, startFrame } = payload as {
+    filePath: string;
+    startFrame?: number;
+  };
   // Ensure playback dolphin is actually installed
   await dolphinManager.installDolphin(DolphinLaunchType.PLAYBACK);
 
@@ -160,27 +204,98 @@ invokeHandlers.set("sidecar:openReplayFile", async (_event, payload) => {
   return { playing };
 });
 
-// main.ts `before-quit` and `will-quit`: in the Launch Project+ mode the game's Dolphin closes with
-// the launcher, and a save of the settings still on its way is waited for (not for long: a disk that
-// does not answer must not keep the launcher open).
-const SETTINGS_SAVE_WAIT_MS = 5000;
+// main.ts `before-quit`, for a quit the Tauri side starts: it asks this before it closes its windows
+// (in the Electron launcher the windows closed after `before-quit` let the quit through).
 invokeHandlers.set("sidecar:beforeQuit", async () => {
   if (dolphinManager.isNetplayRunning()) {
     await dolphinManager
       .closeNetplayForQuit()
       .catch((err) => log.error("Could not close the netplay Dolphin on quit:", err));
   }
-  if (settingsManager.isSaving()) {
-    await Promise.race([
-      settingsManager.whenSaved(),
-      new Promise((resolve) => setTimeout(resolve, SETTINGS_SAVE_WAIT_MS)),
-    ]);
-  }
+  netplayClosedForQuit = true;
   return null;
 });
 
+// main.ts, once the window is made: the renderer checks once as it starts (initialize_app); a
+// launcher left open keeps checking.
+invokeHandlers.set("sidecar:windowCreated", async () => {
+  appUpdater.startPeriodicChecks();
+  return null;
+});
+
+// ---- quitting, as main.ts has it. The Tauri side's quit ends in this process's `app.quit()`
+// ("quit" above), so the modules' own `will-quit` and `quit` listeners run here as they did. ----
+
+let quitAskedByHost = false;
+let toldHostOfQuit = false;
+
+// In the Launch Project+ mode the game's Dolphin closes with the launcher (closeNetplayForQuit):
+// the quit waits for it, then goes ahead. An update's install quits as before (electron-updater
+// emits before-quit-for-update first on every platform).
+let netplayClosedForQuit = false;
+let closingNetplayForQuit = false;
+let quitForUpdate = false;
+autoUpdater.on("before-quit-for-update", () => {
+  netplayClosedForQuit = true;
+  quitForUpdate = true;
+});
+app.on("before-quit", (event) => {
+  // A quit that starts here (a module's `app.quit()`: the updater's install): the Tauri side
+  // closes its windows and ends with this process.
+  if (!quitAskedByHost && !toldHostOfQuit) {
+    toldHostOfQuit = true;
+    post({ type: "quitting", forUpdate: quitForUpdate });
+  }
+  if (netplayClosedForQuit || !dolphinManager.isNetplayRunning()) {
+    return;
+  }
+  event.preventDefault();
+  if (closingNetplayForQuit) {
+    return;
+  }
+  closingNetplayForQuit = true;
+  dolphinManager
+    .closeNetplayForQuit()
+    .catch((err) => log.error("Could not close the netplay Dolphin on quit:", err))
+    .finally(() => {
+      netplayClosedForQuit = true;
+      app.quit();
+    });
+});
+
+// A setting counts before its save reaches the Settings file (SettingsManager.change): the quit waits for a save
+// still on its way, so what a window showed as set is set at the next start. (Not for long: a disk that does not
+// answer must not keep the launcher open.)
+const SETTINGS_SAVE_WAIT_MS = 5000;
+let settingsSavedForQuit = false;
+app.on("will-quit", (event) => {
+  if (settingsSavedForQuit || !settingsManager.isSaving()) {
+    return;
+  }
+  event.preventDefault();
+  settingsSavedForQuit = true;
+  void Promise.race([
+    settingsManager.whenSaved(),
+    new Promise((resolve) => setTimeout(resolve, SETTINGS_SAVE_WAIT_MS)),
+  ]).finally(() => app.quit());
+});
+
+// Settings > Advanced > Hardware Acceleration (the Tauri side reads the setting for its web view).
 if (!settingsManager.get().settings.hardwareAcceleration) {
   app.disableHardwareAcceleration();
+  log.warn("Hardware acceleration is off (Settings > Advanced)");
+}
+// The lines main.ts logs here about its first steps (GTK's input method, the legacy profile
+// folder, test mode). The Tauri side took those steps (ppo-platform) and hands the lines over.
+for (const line of JSON.parse(process.env.PPO_SIDECAR_START_LINES || "[]") as {
+  level: string;
+  text: string;
+}[]) {
+  if (line.level === "warn") {
+    log.warn(line.text);
+  } else {
+    log.info(line.text);
+  }
 }
 app.dock?.hide();
 // No window is ever opened here, and none closing must end this process.
@@ -188,6 +303,7 @@ app.on("window-all-closed", () => undefined);
 
 void app.whenReady().then(async () => {
   // As main.ts does before the window opens.
+  await appUpdater.verifyPendingUpdate();
   await noteLaunchVersion(settingsManager, app.getVersion());
   connect();
   post({

@@ -15,6 +15,13 @@ tauri-build = { version = "2.5", features = [] }
 
 [dependencies]
 ppo-ipc.workspace = true
+ppo-core.workspace = true
+# Who and where the app is, main.ts's first steps, main.log (the calls its PORT_NOTES.md asks of the app).
+ppo-platform = { path = "../crates/platform" }
+# brawlonline:// links, the product's names.
+ppo-common = { path = "../crates/common" }
+# The freeze and process watch (main/hang_watch.ts), which the app feeds.
+ppo-main = { path = "../crates/main" }
 anyhow.workspace = true
 futures.workspace = true
 log.workspace = true
@@ -39,6 +46,7 @@ windows = { version = "0.62", features = [
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",
+    "Win32_System_LibraryLoader",
     "Win32_System_Ole",
     "Win32_System_SystemServices",
     "Win32_UI_HiDpi",

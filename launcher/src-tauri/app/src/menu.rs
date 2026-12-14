@@ -14,6 +14,8 @@ use tauri::menu::PredefinedMenuItem;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, Submenu};
 use tauri::{AppHandle, Manager};
 
+const LOG: ppo_core::Scope = ppo_core::Scope::new("");
+
 /// What a menu item (or its accelerator) does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -251,7 +253,10 @@ pub fn run(app: &AppHandle, host: &Arc<Host>, action: Action) {
                 let options = crate::dialog::OpenDialogOptions { properties: vec!["openFile".into()], ..Default::default() };
                 let answer = crate::dialog::show_open_dialog(options).await;
                 if let Some(file) = answer.file_paths.first().filter(|_| !answer.canceled) {
-                    host.open_replay_file(file).await;
+                    // menu.ts leaves the promise to itself: a failure is electron-log's "Unhandled rejection".
+                    if let Err(err) = host.open_replay_file(file).await {
+                        LOG.error(err.as_unhandled_rejection());
+                    }
                 }
             });
         }
@@ -290,15 +295,10 @@ pub fn run(app: &AppHandle, host: &Arc<Host>, action: Action) {
             host.browser_windows.set_always_on_top(app, checked);
         }
         Action::Preferences => {
-            // main.ts `openPreferences`: the window again if it was closed, then the page's Settings.
+            // main.ts `openPreferences`: the window again if it was closed, then the page's Settings
+            // (told at once, as in the original: a page that is still loading does not hear it).
             crate::window::reopen_main();
-            let host = host.clone();
-            tauri::async_runtime::spawn(async move {
-                match wait_for_main_window().await {
-                    Ok(()) => host.deliver("openSettingsModal", &[json!({})]),
-                    Err(err) => log::error!("{err}"),
-                }
-            });
+            host.deliver("openSettingsModal", &[json!({})]);
         }
         Action::OpenAppSettingsFolder => {
             // `shell.openPath(app.getPath("userData"))`
@@ -335,7 +335,7 @@ pub async fn wait_for_main_window() -> Result<(), &'static str> {
     if tries >= 100 {
         return Err("Timed out waiting for mainWindow to exist.");
     }
-    log::info!("Found mainWindow after {tries} tries.");
+    LOG.info(format!("Found mainWindow after {tries} tries."));
     Ok(())
 }
 

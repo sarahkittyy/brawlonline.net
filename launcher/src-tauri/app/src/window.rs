@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+const LOG: ppo_core::Scope = ppo_core::Scope::new("");
+
 pub const MAIN_WINDOW: &str = "main";
 
 // Neutral until the page applies the theme (main.ts BACKGROUND_COLOR).
@@ -102,32 +104,64 @@ static ZOOM: Mutex<Option<InterfaceZoom>> = Mutex::new(None);
 /// Counts the main window's moves, so that only the last of a run of them is acted on.
 static MOVES: AtomicU64 = AtomicU64::new(0);
 
-/// main.ts `didFinishLoad`: the window's page has loaded once.
+/// main.ts `didFinishLoad`: a main window's page has loaded once. Never cleared, as in main.ts: on
+/// macOS a window opened again counts as loaded from the start.
 static DID_FINISH_LOAD: AtomicBool = AtomicBool::new(false);
 
 pub fn app() -> Option<&'static (AppHandle, Arc<Host>)> {
     APP.get()
 }
 
-/// Opens the main window once the settings it starts with are known. They live in the settings
-/// module, which the old main process still has: the window waits for it, as the page itself does
-/// (its first call, `getAppBootstrapSync`, is answered there too).
-pub fn open_main(app: &AppHandle, host: &Arc<Host>) {
+/// A main window is open or on its way (main.ts `mainWindow` is set as `createWindow` makes it).
+static OPENING: AtomicBool = AtomicBool::new(false);
+
+/// What the app and its host are, for what reaches the window from outside it.
+pub fn set_app(app: &AppHandle, host: &Arc<Host>) {
     let _ = APP.set((app.clone(), host.clone()));
-    let (app, host) = (app.clone(), host.clone());
-    tauri::async_runtime::spawn(async move {
-        let settings = host.app_settings().await;
-        let on_main = app.clone();
-        let opened = app.run_on_main_thread(move || {
-            if let Err(err) = create_main(&on_main, &host, &settings) {
-                log::error!("The main window did not open: {err:#}");
-                on_main.exit(1);
-            }
-        });
-        if let Err(err) = opened {
-            log::error!("The main window did not open: {err}");
+}
+
+/// main.ts `clearTempFolder` as `createWindow` calls it: `<userData>/temp` emptied before the app
+/// has fully started and replays are being loaded for playback.
+async fn clear_temp_folder_at_start(host: &Host) {
+    let tmp_dir = host.env.user_data_dir.join("temp");
+    let cleared = async {
+        // `rm(tmpDir, { recursive: true, force: true })`: a folder that is not there is fine.
+        match tokio::fs::remove_dir_all(&tmp_dir).await {
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(ppo_platform::node_error::message(&err, "rm", &tmp_dir, None)),
+            _ => {}
         }
+        tokio::fs::create_dir_all(&tmp_dir).await.map_err(|err| ppo_platform::node_error::message(&err, "mkdir", &tmp_dir, None))
+    };
+    if let Err(message) = cleared.await {
+        // silently fail since this isn't a critical issue
+        LOG.error(format!("Could not clear temp folder on startup due to:\n      {message}"));
+    }
+}
+
+/// main.ts `createWindow`: resolves once the window is made (its page still loads). The settings
+/// it starts with live in the settings module, which the old main process still has: the window
+/// waits for it, as the page itself does (its first call, `getAppBootstrapSync`, is answered there
+/// too).
+pub async fn create_window(app: &AppHandle, host: &Arc<Host>) {
+    OPENING.store(true, Ordering::SeqCst);
+    let settings = host.app_settings().await;
+    // clear temp files safely before the app has fully started and replays are being loaded for playback
+    clear_temp_folder_at_start(host).await;
+    let (made_tx, made_rx) = tokio::sync::oneshot::channel();
+    let (on_main, host) = (app.clone(), host.clone());
+    let opened = app.run_on_main_thread(move || {
+        if let Err(err) = create_main(&on_main, &host, &settings) {
+            log::error!("The main window did not open: {err:#}");
+            on_main.exit(1);
+        }
+        let _ = made_tx.send(());
     });
+    match opened {
+        Ok(()) => {
+            let _ = made_rx.await;
+        }
+        Err(err) => log::error!("The main window did not open: {err}"),
+    }
 }
 
 /// main.ts `createWindow`. On the main thread.
@@ -221,10 +255,10 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
                 }
             });
         }
-        // main.ts `closed`.
+        // main.ts `closed`: `mainWindow = null`. (`didFinishLoad` stays set, as there.)
         WindowEvent::Destroyed => {
             *ZOOM.lock().unwrap() = None;
-            DID_FINISH_LOAD.store(false, Ordering::SeqCst);
+            OPENING.store(false, Ordering::SeqCst);
         }
         _ => {}
     });
@@ -438,15 +472,40 @@ pub fn did_finish_load() -> bool {
 }
 
 /// Opens the main window again after it was closed with the app still running (macOS: the Dock
-/// icon, the Window menu's item, Preferences): main.ts `createWindow` from `activate`.
+/// icon, the Window menu's item, Preferences, a link or a file opened): main.ts `createWindow`
+/// where `mainWindow` is null.
 pub fn reopen_main() {
     let Some((app, host)) = APP.get() else { return };
-    if main_window(app).is_none() {
+    if !OPENING.swap(true, Ordering::SeqCst) {
         // The menu is made anew with the window: its item for this is hidden again.
         #[cfg(target_os = "macos")]
         crate::menu::offer_window_again(app, false);
-        open_main(app, host);
+        let (app, host) = (app.clone(), host.clone());
+        tauri::async_runtime::spawn(async move { create_window(&app, &host).await });
     }
+}
+
+/// main.ts, where a link or a file arrives while the window is there:
+/// `if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus();`
+pub fn restore_and_focus(app: &AppHandle) {
+    let on_main = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Some(window) = main_window(&on_main) else { return };
+        #[cfg(windows)]
+        if let Ok(hwnd) = window.hwnd() {
+            crate::webview_windows::restore_and_focus(hwnd);
+        }
+        #[cfg(not(windows))]
+        {
+            if window.is_minimized().unwrap_or(false) {
+                let _ = window.unminimize();
+            }
+            // Electron: a window that is hidden is not focused.
+            if window.is_visible().unwrap_or(false) {
+                let _ = window.set_focus();
+            }
+        }
+    });
 }
 
 #[cfg(test)]

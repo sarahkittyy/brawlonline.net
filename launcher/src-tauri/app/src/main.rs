@@ -1,7 +1,11 @@
 //! Brawl Online's launcher, the Tauri one. See ../PORTING.md.
+//!
+//! `main` is main.ts in its order (PORT_NOTES.md, "Life of the app"): the first steps
+//! (`ppo_platform::startup`), the single instance lock, the modules, the app, the window.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod applog;
 mod browser_windows;
 mod dialog;
 mod dropped_files;
@@ -9,20 +13,24 @@ mod env;
 mod file_drag;
 mod host;
 mod interface_zoom;
+mod life;
+mod links;
 mod menu;
 mod protocols;
 mod shell;
+mod shutdown;
 mod sidecar;
+mod single_instance;
 #[cfg(windows)]
 mod webview_windows;
 mod window;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::{AppHandle, RunEvent};
 
-/// This process's own log lines, on stderr until the launcher's log file is here.
-// TODO(port): from ppo-platform (main.log, with electron-log's format and levels).
+/// This port's own notes (the sidecar's state, a call that failed on its way): on stderr, never in
+/// main.log, whose lines are the launcher's (`ppo_core::Scope`).
 struct StderrLog;
 
 impl log::Log for StderrLog {
@@ -39,47 +47,90 @@ impl log::Log for StderrLog {
     fn flush(&self) {}
 }
 
-/// A quit has been asked for, and what has to end first has ended.
-static QUITTING: AtomicBool = AtomicBool::new(false);
-static READY_TO_EXIT: AtomicBool = AtomicBool::new(false);
-
-/// What ending the launcher waits for, at most. (Electron sets no limit on the first part; a main
-/// process that no longer answers must not keep a launcher with no window running.)
-const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
-
-/// Electron's `app.quit()` as main.ts has it: the game's Dolphin of the Launch Project+ mode closes
-/// first (`before-quit`), a save of the settings still on its way is waited for (`will-quit`, 5 s at
-/// most), then the launcher ends.
-// TODO(port): both are the dolphin and settings modules' (the "sidecar:beforeQuit" handler).
+/// Electron's `app.quit()` (a menu's Quit).
 pub fn quit(app: &AppHandle, host: &Arc<host::Host>) {
-    quit_with(app, host, 0);
+    life::quit(app, host, shutdown::QuitInfo { exit_code: 0, for_update: false });
 }
 
-fn quit_with(app: &AppHandle, host: &Arc<host::Host>, code: i32) {
-    if QUITTING.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    let (app, host) = (app.clone(), host.clone());
-    tauri::async_runtime::spawn(async move {
-        match tokio::time::timeout(QUIT_WAIT, host.sidecar_call("sidecar:beforeQuit", serde_json::json!({}))).await {
-            Ok(Ok(_)) => {}
-            Ok(Err(err)) => log::warn!("{err}"),
-            Err(_) => log::warn!("The launcher's main process did not answer before the quit"),
-        }
-        READY_TO_EXIT.store(true, Ordering::SeqCst);
-        app.exit(code);
-    });
-}
+pub use life::quit_with_the_main_process;
 
 fn main() {
+    let context = tauri::generate_context!();
     let _ = log::set_logger(&StderrLog);
     log::set_max_level(if std::env::var_os("PPO_LOG_DEBUG").is_some() { log::LevelFilter::Debug } else { log::LevelFilter::Info });
-    let env = env::AppEnv::read();
+
+    // main.ts, up to `log.initialize()`: the app's name, GTK's input method, a staging build's
+    // environment, test mode's profile folder, the legacy profile folder, the log. First of all,
+    // before any other thread exists: it sets environment variables.
+    let packaged = env::is_packaged();
+    let (node_env_development, debug_prod) = env::development_settings(packaged);
+    let argv: Vec<String> = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()).collect();
+    // main.log has one writer: the old main process while it runs beside this one (applog.rs).
+    let writes_log_file = env::backend() == env::Backend::Rust;
+    let input = ppo_platform::startup::StartInput {
+        identity: ppo_platform::AppIdentity { packaged, version: context.package_info().version.to_string(), resources: None },
+        argv: argv.clone(),
+        node_env_development,
+        debug_prod,
+    };
+    let (prepared, platform_log) = match ppo_platform::startup::start(&input, writes_log_file) {
+        Ok(started) => started,
+        Err(err) => {
+            // A test switch with a bad value: `readTestMode` threw at the top of main.ts, which
+            // Electron shows in this box. (Electron then stayed, with nothing running; this ends.)
+            eprintln!("{err}");
+            applog::error_box("A JavaScript error occurred in the main process", &format!("Uncaught Exception:\nError: {err}"));
+            std::process::exit(1);
+        }
+    };
+    let app_log = applog::AppLog::install(platform_log.clone(), !writes_log_file);
+    let env = env::AppEnv::read(&prepared);
+
+    // Only allow a single app instance in production
+    let (second_tx, second_rx) = tokio::sync::mpsc::unbounded_channel();
+    let _lock = if packaged {
+        let this_start = single_instance::SecondInstance {
+            argv: links::chromium_argv(&argv, cfg!(windows)),
+            working_directory: prepared.app.paths.cwd.to_string_lossy().into_owned(),
+        };
+        match single_instance::request(&env.user_data_dir, &this_start, move |second| {
+            let _ = second_tx.send(second);
+        }) {
+            Ok(single_instance::Outcome::Obtained(lock)) => Some(lock),
+            // `if (!lockObtained) { app.quit(); }`: the launcher that runs has this start's command line.
+            Ok(single_instance::Outcome::HandedOver) => std::process::exit(0),
+            Err(err) => {
+                log::warn!("The single instance lock could not be taken: {err}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    // main.ts `installModules(flags)`: the modules that are in Rust. (The others are installed by
+    // the old main process as it starts.)
+    let pending_links = Arc::new(links::PendingLinks::default());
     let mut registry = ppo_ipc::Registry::new();
     shell::register(&mut registry);
-    let host = Arc::new(host::Host::new(env, registry));
+    life::register(&mut registry, pending_links.clone(), writes_log_file.then(|| platform_log.clone()));
+
+    // The lines main.ts logs here about its first steps. While the old main process runs it writes
+    // them, at this same place of its own start.
+    // TODO(port): at the switch-over, the Hardware Acceleration warning goes before them (main.ts:
+    // `log.warn("Hardware acceleration is off (Settings > Advanced)")`, from the settings manager).
+    let start_lines = if writes_log_file {
+        prepared.log_start_lines();
+        Vec::new()
+    } else {
+        app_log.collect(|| prepared.log_start_lines()).into_iter().map(|line| sidecar::StartLine { level: line.level.name(), text: line.text }).collect()
+    };
+
+    let host = Arc::new(host::Host::new(env, registry, pending_links, start_lines));
+    life::add_main_process_quit_steps(&host);
 
     let (for_app, for_assets, for_sync, for_setup, for_run) = (host.clone(), host.clone(), host.clone(), host.clone(), host.clone());
+    let mut second_rx = Some(second_rx);
     tauri::Builder::default()
         .manage(host)
         .register_asynchronous_uri_scheme_protocol("app", move |_, request, responder| {
@@ -94,21 +145,29 @@ fn main() {
         .invoke_handler(tauri::generate_handler![host::ipc_invoke, host::ipc_send])
         .on_menu_event(|app, event| menu::on_menu_event(app, event.id().as_ref()))
         .setup(move |app| {
-            for_setup.start(app.handle().clone());
+            // `await app.whenReady()`.
+            window::set_app(app.handle(), &for_setup);
+            for_setup.start(app.handle().clone(), &app_log);
             // menu.ts: macOS has one menu, the app's; Windows and Linux have the window's (window.rs).
             #[cfg(target_os = "macos")]
             app.set_menu(menu::build(app.handle(), &for_setup)?)?;
-            window::open_main(app.handle(), &for_setup);
+            if let Some(second_rx) = second_rx.take() {
+                life::after_ready(app.handle().clone(), for_setup.clone(), argv.clone(), second_rx);
+            }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("the launcher did not start")
         .run(move |app, event| match event {
             RunEvent::ExitRequested { code, api, .. } => {
-                if READY_TO_EXIT.load(Ordering::SeqCst) {
+                if life::READY_TO_EXIT.load(Ordering::SeqCst) {
                     return;
                 }
                 api.prevent_exit();
+                // The quit's own closing of the windows.
+                if for_run.shutdown.has_begun() {
+                    return;
+                }
                 // main.ts `window-all-closed`: on macOS the launcher stays, and its Window menu
                 // offers the window again; elsewhere it quits.
                 #[cfg(target_os = "macos")]
@@ -116,11 +175,21 @@ fn main() {
                     menu::offer_window_again(app, true);
                     return;
                 }
-                quit_with(app, &for_run, code.unwrap_or(0));
+                life::quit(app, &for_run, shutdown::QuitInfo { exit_code: code.unwrap_or(0), for_update: false });
             }
             // main.ts `activate`: the Dock icon clicked with no window open.
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => window::reopen_main(),
+            // main.ts `open-url` and `open-file`: a link or a file the system opens with the launcher.
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                for url in urls {
+                    match url.to_file_path() {
+                        Ok(path) if url.scheme() == "file" => links::open_file(app, &for_run, &path.to_string_lossy()),
+                        _ => links::open_url(app, &for_run, url.as_str()),
+                    }
+                }
+            }
             _ => {}
         });
 }

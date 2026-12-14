@@ -10,8 +10,9 @@ pub fn owns(channel: &str) -> bool {
     WINDOW_CHANNELS.contains(&channel)
 }
 
-/// The launcher's endpoints that act on the window (main/setup.ts, main/app_scheme.ts).
-const WINDOW_CHANNELS: &[&str] = &["takeLegacyLocalStorage", "showOpenDialog", "openInNewBrowserWindow", "onDragStart"];
+/// The launcher's endpoints that act on the window (main/setup.ts, main/app_scheme.ts), and main.ts's own
+/// (`takeBrawlLinks`: the links arrive in this process).
+const WINDOW_CHANNELS: &[&str] = &["takeLegacyLocalStorage", "showOpenDialog", "openInNewBrowserWindow", "onDragStart", "takeBrawlLinks"];
 
 #[derive(Deserialize)]
 struct PathArg {

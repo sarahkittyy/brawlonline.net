@@ -29,7 +29,8 @@ pub struct AppEnv {
     pub user_data_dir: PathBuf,
     /// The extracted game assets the page shows as game-asset://cache/ (game_assets/setup.ts cacheRoot).
     pub asset_cache_root: PathBuf,
-    /// `--remote-debugging-port` for the page (PPO_REMOTE_DEBUGGING_PORT), for end-to-end tests.
+    /// `--remote-debugging-port` for the page: PPO_REMOTE_DEBUGGING_PORT in test mode, else 9222 in
+    /// development (main.ts).
     pub remote_debugging_port: Option<u16>,
     /// main.ts `isDevelopment`: NODE_ENV=development or DEBUG_PROD=true (see `read` for when they
     /// are read). Developer tools, the
@@ -37,41 +38,71 @@ pub struct AppEnv {
     pub development: bool,
     /// START_MINIMIZED (any value): the window starts minimized instead of shown.
     pub start_minimized: bool,
-    /// Electron's `app.isPackaged`: an installed launcher, not a run from the checkout.
-    // TODO(port): from ppo-platform (AppInfo). No installer builds this yet.
+    /// Electron's `app.isPackaged`: an installed launcher, not a run from the checkout (`is_packaged`).
     pub packaged: bool,
+    /// Electron's `app.getName()`.
+    app_name: String,
+    /// common/test_mode.ts `active`: an unpackaged run, or PPO_TEST_MODE=1.
+    pub test_mode: bool,
+    /// electron-log's file level as main.ts sets it ("info" in development and test mode, else "warn").
+    pub file_log_level: &'static str,
+    /// Electron's `app.getPath("exe")`.
+    pub exe: PathBuf,
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
-/// Electron's `app.getPath("appData")`.
-fn app_data_dir() -> PathBuf {
-    #[cfg(windows)]
-    {
-        env_path("APPDATA").unwrap_or_else(|| PathBuf::from("."))
+/// Electron's `app.isPackaged`: an installed launcher, not a run from the checkout. Electron tells
+/// by its program's name ("electron" when run from a checkout); here the build says it
+/// (`PPO_PACKAGED=1` when the installer's build is made: work package 23). A build that is not one
+/// can be told to behave as one (`PPO_PRETEND_PACKAGED=1`), to try what only an installed launcher
+/// does: the single instance lock, the profile folder's name.
+pub fn is_packaged() -> bool {
+    option_env!("PPO_PACKAGED") == Some("1") || std::env::var("PPO_PRETEND_PACKAGED").as_deref() == Ok("1")
+}
+
+/// What the Electron launcher's build wrote into its code as it was when built
+/// (.erb/configs/webpack.config.main.prod.ts EnvironmentPlugin): NODE_ENV, DEBUG_PROD and
+/// START_MINIMIZED. An installed launcher does not read them from the player's environment, and
+/// its release build has none of them set. So here: a packaged build has what it was built with,
+/// a run from the checkout reads them as `npm start` does.
+fn build_setting(packaged: bool, at_run: &str, at_build: Option<&'static str>) -> Option<String> {
+    if packaged {
+        at_build.map(str::to_string)
+    } else {
+        std::env::var(at_run).ok()
     }
-    #[cfg(target_os = "macos")]
-    {
-        env_path("HOME").unwrap_or_else(|| PathBuf::from(".")).join("Library").join("Application Support")
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        env_path("XDG_CONFIG_HOME").unwrap_or_else(|| env_path("HOME").unwrap_or_else(|| PathBuf::from(".")).join(".config"))
+}
+
+/// `process.env.NODE_ENV === "development"` and `process.env.DEBUG_PROD === "true"`, for
+/// `ppo_platform::startup::StartInput`.
+pub fn development_settings(packaged: bool) -> (bool, bool) {
+    (
+        build_setting(packaged, "NODE_ENV", option_env!("NODE_ENV")).as_deref() == Some("development"),
+        build_setting(packaged, "DEBUG_PROD", option_env!("DEBUG_PROD")).as_deref() == Some("true"),
+    )
+}
+
+/// `PPO_BACKEND`, which is asked for before the rest is known.
+pub fn backend() -> Backend {
+    match std::env::var("PPO_BACKEND").unwrap_or_default().as_str() {
+        "node" => Backend::Node,
+        "rust" => Backend::Rust,
+        _ => Backend::Mixed,
     }
 }
 
 impl AppEnv {
-    pub fn read() -> Self {
+    /// `prepared`: what main.ts's first steps worked out (`ppo_platform::startup`): who the app is,
+    /// its profile folder, test mode.
+    pub fn read(prepared: &ppo_platform::startup::Prepared) -> Self {
         let launcher_dir = env_path("PPO_LAUNCHER_DIR")
             .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")));
         let launcher_dir = std::path::absolute(&launcher_dir).unwrap_or(launcher_dir);
         let dist = launcher_dir.join("release").join("app").join("dist");
-        // Its own profile while it is being built: neither the installed launcher's nor the Electron
-        // development one's ("Brawl Online-dev").
-        let user_data_dir = env_path("PPO_USER_DATA_DIR").unwrap_or_else(|| app_data_dir().join("Brawl Online-tauri-dev"));
-        let user_data_dir = std::path::absolute(&user_data_dir).unwrap_or(user_data_dir);
+        let user_data_dir = prepared.app.paths.user_data.clone();
         let asset_cache_root = env_path("PPO_ASSET_CACHE").unwrap_or_else(|| user_data_dir.join("game-assets"));
         let electron_dist = launcher_dir.join("node_modules").join("electron").join("dist");
         let electron = if cfg!(windows) {
@@ -81,29 +112,10 @@ impl AppEnv {
         } else {
             electron_dist.join("electron")
         };
-        let backend = match std::env::var("PPO_BACKEND").unwrap_or_default().as_str() {
-            "node" => Backend::Node,
-            "rust" => Backend::Rust,
-            _ => Backend::Mixed,
-        };
-        // The Electron launcher's build writes NODE_ENV, DEBUG_PROD and START_MINIMIZED into its
-        // code as they are when it is built (.erb/configs/webpack.config.main.prod.ts
-        // EnvironmentPlugin): an installed launcher does not read them from the player's
-        // environment, and its release build has none of them set. So here: a packaged build has
-        // what it was built with, a run from the checkout reads them as `npm start` does.
-        let packaged = false;
-        let setting = |at_run: &str, at_build: Option<&'static str>| {
-            if packaged {
-                at_build.map(str::to_string)
-            } else {
-                std::env::var(at_run).ok()
-            }
-        };
-        let development = setting("NODE_ENV", option_env!("NODE_ENV")).as_deref() == Some("development")
-            || setting("DEBUG_PROD", option_env!("DEBUG_PROD")).as_deref() == Some("true");
-        let start_minimized = setting("START_MINIMIZED", option_env!("START_MINIMIZED")).is_some_and(|v| !v.is_empty());
+        let packaged = prepared.app.packaged;
+        let start_minimized = build_setting(packaged, "START_MINIMIZED", option_env!("START_MINIMIZED")).is_some_and(|v| !v.is_empty());
         Self {
-            backend,
+            backend: backend(),
             renderer_dir: dist.join("renderer"),
             bridge_script: dist.join("tauri").join("bridge.js"),
             sidecar_dir: dist.join("sidecar"),
@@ -111,24 +123,24 @@ impl AppEnv {
             launcher_dir,
             user_data_dir,
             asset_cache_root,
-            remote_debugging_port: std::env::var("PPO_REMOTE_DEBUGGING_PORT").ok().and_then(|v| v.parse().ok()),
-            development,
+            remote_debugging_port: prepared.remote_debugging_port,
+            development: prepared.is_development,
             start_minimized,
             packaged,
+            app_name: prepared.app.name.clone(),
+            test_mode: prepared.test_mode.active,
+            file_log_level: prepared.log_file_level.name(),
+            exe: prepared.app.paths.exe.clone(),
         }
     }
 
     /// Electron's `app.getName()`: the product's name, with "-dev" when run from the checkout
     /// (main.ts `app.setName`). It is the window's title and part of the page's user agent.
-    // TODO(port): from ppo-platform (AppInfo).
     pub fn app_name(&self) -> String {
-        if self.packaged {
-            PRODUCT_NAME.to_string()
-        } else {
-            format!("{PRODUCT_NAME}-dev")
-        }
+        self.app_name.clone()
     }
 }
 
 /// common/product.ts PRODUCT_NAME.
+#[cfg(target_os = "macos")]
 pub const PRODUCT_NAME: &str = "Brawl Online";
