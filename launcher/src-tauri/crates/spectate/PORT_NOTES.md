@@ -7,7 +7,7 @@
 | TypeScript | Rust | Tests ported / total | Golden cases |
 |---|---|---|---|
 | `live_game_file.ts` | `src/live_game_file.rs` | 3 / 3 ("LiveGameFile" of spectate_client.test.ts) | `files.json`: 24 runs of 191 steps (create, append, end, close), after each the file's bytes on disk, its size, whether it is ended and the error; 512 chunks read by `frmsLastFrame` (whole, cut at every length, wrong lengths and flags, 400 damaged) |
-| `spectate_client.ts` `pickAutoPlay`, `startPlace` | `src/spectate_client.rs` | 3 / 3 ("choosing what to watch") | `pick.json`: 318 lists (120 made from a seed, 198 damaged ones with the TypeError the original throws), 41 entries for `startPlace` |
+| `spectate_client.ts` | `src/spectate_client.rs` | 12 / 12 (3 "choosing what to watch", 9 "SpectateClient" against an HTTP server on 127.0.0.1) | `pick.json`: 318 lists (120 made from a seed, 198 damaged ones with the TypeError the original throws), 41 entries for `startPlace` |
 | `types.ts` | `src/types.rs` | - | `pick.json`: 4 of `liveGameOf` |
 | `spectator_chat.ts` | `src/spectator_chat.rs` | 8 / 8 (spectator_chat.test.ts) | `chat.json`: one run of 101 steps (start, stop, end, refresh, flush, watch events, Dolphin's outboxes, answers of the server that are refused, empty, no JSON or none at all, a Dolphin that is not open, files that cannot be written, an ignore list that cannot be read or written, Disable Chat, no session): after each step the 59 files written as JSON text, the 10 Spectators lists, the 7 changes of the ignore list, the 44 requests (line, headers, body) and the log lines |
 
@@ -24,4 +24,5 @@ ETIMEDOUT`, with `net.setDefaultAutoSelectFamily(false)` too), and such a run is
 
 ## Left
 
-- The rest of `spectate_client.ts` (the client itself), `ipc.ts`, `setup.ts`.
+- The golden files of the client itself (its requests, and a recorded stream through both).
+- `ipc.ts`, `setup.ts`.
