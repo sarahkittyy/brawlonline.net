@@ -35,6 +35,9 @@ pub enum ErrorKind {
     /// One of Node's SystemErrors with an `ERR_...` code of its own (fs.cp's refusals): its class
     /// is `NodeError`, its `name` "SystemError".
     System,
+    /// An error of another module's class that sets `name` (app_updater.ts
+    /// `LauncherUpdateRequiredError`, thrown by the manager's launch gate): its name.
+    Named(&'static str),
 }
 
 /// pplus_versions.ts `PPlusVersionErrorCode`.
@@ -89,6 +92,12 @@ impl InstallError {
 
     pub fn of(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self { kind, message: message.into(), code: None, path: None }
+    }
+
+    /// An error whose class sets `name` to `name` (`LauncherUpdateRequiredError`): rejections read
+    /// `<name>: <message>`, as the original's.
+    pub fn named(name: &'static str, message: impl Into<String>) -> Self {
+        Self::of(ErrorKind::Named(name), message)
     }
 
     /// Node's TypeError (ERR_INVALID_ARG_TYPE) of a path function given `value` for its argument
@@ -153,6 +162,7 @@ impl InstallError {
             ErrorKind::Type => "TypeError",
             ErrorKind::Abort => "AbortError",
             ErrorKind::System => "SystemError",
+            ErrorKind::Named(name) => name,
             // The other subclasses do not set `name`.
             _ => "Error",
         }
