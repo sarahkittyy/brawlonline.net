@@ -5,7 +5,9 @@
 mod common;
 
 mod build_hash;
+mod card_codes;
 mod code_keys;
+mod codes;
 mod controllers;
 mod gc_save;
 mod online_release;

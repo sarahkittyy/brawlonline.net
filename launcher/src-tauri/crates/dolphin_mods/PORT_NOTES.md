@@ -11,7 +11,7 @@ per TypeScript file, with its name. Kept current with every commit.
 2. Hashing: `build_hash_text`, `build_hash`, `code_keys`, `sd_hash`, `wad`. (done)
 3. Leaves of files: `save_import`, `gc_save`, `template_saves`, `room_save`, `room_files`. (done)
 4. Codes: `code_rules`, `codes` (+ `dolphin_codes.json`, `recommended_codes.json`, read from
-   `src/` with `include_str!`), `card_codes`.
+   `src/` with `include_str!`), `card_codes`. (done)
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
    `one_card`, `mod_textures`.
 6. The rest: `disc_info`, `folder_import`, `room_match`, `mods_args` (`known_builds`, `search_room` done).
@@ -39,95 +39,6 @@ runs it. Not to be ported.
 | `room_save.ts` | `src/room_save.rs` | 10 / 10 | `room_saves.json`: 74 save folders packed (Wii and GameCube, names upper case, non-ASCII, too long, sub-folders, empty folders, too deep, 33 and 128 files, 129 files, a pack past 4 MB; the key of every pack, so its raw deflate bytes), 17 packs unpacked, 49 damaged or cut short, 27 hand-made headers (reserved names, case clashes, sizes that do not add up, trailing bytes); 12 start saves written with the tree after each, the clears; 6 `emptyCollectVff`; 10 `isBrawlTitle` |
 | `room_files.ts` | `src/room_files.rs` | 4 / 5 (the fifth, `normalizeRoomCode`, is `mods_manager.ts`'s: with the manager) | `room_saves.json`: the 9 requests' text, 17 status files (BOM, repeated keys, index keys, invalid UTF-8), 14 dates' freshness with local times in New York |
 | `template_saves.ts` | `src/template_saves.rs` | 2 / 2 | `gc_saves.json`: 5 `Saves` layouts, each cleared twice (the stores cleared, the log lines, the tree, the marker's text) |
-
-Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
-
-Golden files are made from `launcher/` with
-`node src-tauri/tools/golden/run.js src-tauri/crates/dolphin_mods/tests/golden/<name>.golden.ts > src-tauri/crates/dolphin_mods/tests/golden/<name>.json`
-(set `TMP`/`TEMP` to the scratch folder: the scripts make SD card images). Windows paths.
-
-## What is left
-
-Steps 4 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
-`netplay_menu`, `netplay_stages`, `one_card`, `room_match`,
-`room_stage`, `sd_listing`, `stage_substages`, and wad.test.ts' fifth case, with their tests and golden files.
-
-## Needs from others
-
-- `@accounts/types`' `PublicModRoom` (in `ModsJoinByCodeResult`'s `no-game`): not in
-  `ppo-accounts`; here a `serde_json::Value` passed along.
-- `OnlineGameLaunchResult`, `PlusFamilyLaunchResult` are `ppo-dolphin-base::types`' (re-exported
-  from `types`).
-
-## How other crates use this
-
-- `types`: `x?: T` is `Option<T>` left out when `None`; `x?: T | null` is `Option<Option<T>>`
-  (`None` absent, `Some(None)` null). Unions of strings that only pass through (a room status'
-  `kind`, `state`, `step`) are `String`. Numbers Dolphin writes are `f64`. `ModsState.status` is
-  the status as Dolphin wrote it (`serde_json::Value`); records (`hashing`, `discAlone`,
-  `roomGames`) are `serde_json::Map` in insertion order. Struct fields are in the type's order:
-  the manager writes builds in its own literals' order (`{ ...build, x }`), so where a build's key
-  order reaches the page or settings.json the manager should keep builds as JSON objects or write
-  them in that order. `isVirtualConsole(build)` / `defaultController(build)` are
-  `types::is_virtual_console(game_id, title_id)` / `default_controller(game_id, platform, title_id)`
-  and the `ModBuild` methods of the same names. `ModsService` is the manager's to define.
-- `plus_family`: `PLUS_FAMILY_BUILDS` is `plus_family_builds()` (a `&'static` slice, built once
-  from `server/config/games.json`); `plainBuildName(build)` is `plain_build_name(name, catalog_id)`;
-  `identifyPlusFamilyCard(game, boot)` takes a `PlusFamilyGame { sd_path, launcher_path }`;
-  `identify_plus_family_card_in(builds, ...)` is the same against another list (the tests change a
-  build's codes, which the original does in place); `card_key` is async (blocking thread),
-  `card_key_sync` the same on the caller's thread; `replayPlaysOn(meta, current)` is
-  `replay_plays_on(game_build, pplus_release, current)` returning `ReplayPlaysOn { release, is_mod }`
-  (serialised `mod`).
-- `controllers`: `read_dolphin_controllers(user_folder).await`.
-- Errors of files are `ppo_common::node_error::NodeError` (Node's `code` and `message`; a plain
-  `new Error(text)` has code ""). `ByteProgress` is `build_hash::Progress`
-  (`Arc<dyn Fn(f64, f64)>`, JavaScript numbers).
-- `build_hash`: `Pick<ModBuild, paths>` is `BuildPaths` (`BuildPaths::of(&build)`); `DiscDigest`
-  is an `Arc` closure returning a boxed future; `sd_hash_key(sd_path)`.
-- `code_keys`: `code_key(kind, lines)`, `code_key_of(&ModCode)`; `room_codes_from_lists` takes
-  `(kind, lines)` pairs, `room_codes_from_codes` `ModCode`s.
-- `sd_hash`: `SdHashFn` is an `Arc` closure; `sd_card_root_fn()` is `sdCardRoot`.
-- `save_import`: every async function has a `_sync` twin; `ImportSaveOptions.now` is milliseconds;
-  `own_dolphin_user_folders(platform, home, env)` takes Node's platform text and a variable
-  lookup; `title_id_hex` takes the JSON number and returns `Result` (BigInt's RangeError text);
-  `title_game_id` and `title_data_dir` return `Result` (the original throws for a bad title ID).
-- `save_import`: `summarize_save`, `find_dolphin_save_near` and `find_own_dolphin_save` return
-  `Result` (a file gone between a folder's listing and its `stat` rejects, as in the original).
-- `gc_save`: `GciSave.modified` is the entry's u32; `gci_file_name(maker, game_code, file_name)`;
-  `import_gc_save` returns `save_import::ImportSaveResult`; `ImportGcSaveOptions.now` is milliseconds.
-- `template_saves`: `clear_template_seeded_saves(user_folder, log)` (the original's default `log`
-  does nothing: pass `|_| {}`).
-- `room_save`: what the original throws is `RoomSaveFailure` (`RoomSave(message)` for
-  `RoomSaveError`, `Other(NodeError)` for a file that cannot be read); `pack_room_save(dir, kind)`
-  (the original's default kind is `RoomSaveKind::Wii`); `empty_collect_vff(user, expected)` (its
-  default is `EMPTY_COLLECT_VFF_SHA256`); `RoomSaveStore` is a trait (`NoRoomSaves` is `noRoomSaves`)
-  whose errors are `NodeError`s. The deflate is `ppo_brawl_assets::deflate`'s (Chromium's zlib),
-  the zlib stream's header and Adler-32 cut off.
-- `room_files`: `read_mod_room_status` gives the `JsValue` `JSON.parse` gives (key order, numbers
-  and fields as written); `is_fresh_status(updated_at, now, tz)` takes the zone `Date.parse` reads
-  local times in (`js_date::local_zone()` in the app); `write_mod_room_request` takes the typed
-  `ModRoomRequest` and writes `op` and its fields in the enum's order (the TypeScript literals'
-  order in mods_manager.ts: check at the manager's port).
-- `wad`: `wad_identity_of_tmd` returns `Result` (Node's RangeError text for a short TMD);
-  `read_wad_tmd_sync` reads on the caller's thread.
-- `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
-  `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
-
-## Looks wrong in the original
-
-- `save_import.importSave`: the backup folder is named by the millisecond; two imports of one
-  build in the same millisecond (or with the same `now`) fail with EPERM on the rename onto the
-  first one's backup, after the new save was staged (the golden file has such cases).
-
-## Deviations
-
-- `known_builds`: `knownDiscName` / `knownModName` look a key up as an object property, so
-  "constructor", "toString", "__proto__" and the other names of `Object.prototype` answer a
-  function or an object there; here `None` (the callers only get hashes).
-
-- `sd_hash`: DolphinTool's output is decoded line by line (stderr) and whole (stdout); Node
-  decodes each chunk, so a multi-byte character split between two chunks would read as U+FFFD
-  there and whole here.
-- `save_import`: a failed recursive `mkdir` reports the path asked for; Node's names the first
-  folder it could not make.
+| `code_rules.ts` | `src/code_rules.rs` | none in the original | `codes.json.gz`: 60 `normalizeLine` per kind, 60 pasted texts (`parsePastedCode`, `looksLikeActionReplay`), 148 code lists (`fitsRoom`, `geckoLines`, `isRunnable`; 111 fit), `roomCodes` of none and of one |
+| `codes.ts` | `src/codes.rs` | 13 / 13 | `codes.json.gz`: `gameIniNames` (revisions, non-BMP ids), 150 ini texts (`parseIniCodes`), every game of `dolphin_codes.json` (964, compared by SHA-256 of the result's JSON) and 6 short ids, `recommendedCodes` of the real and 2 made tables with `recommendedKey`, 5 `ownDolphinCodes` over two User folders (an ini of invalid UTF-8), 101 database texts, 80 combinations (`codeLists`, `startingCodes`, `updateRecommended` against 5 tables, 320 changed lists), 60 `cleanCodes` |
+| `card_codes.ts` | `src/card_codes.rs` | 4 / 6 whole; the other 2 call `mods_manager.ts`' `withCardCodes` (their `activeCardCodes` lines are here, the rest with the manager) | `codes.json.gz`: 7 FAT32 cards (upper and lower case names, mod folders with and without gc.txt, empty folders): `findCardCodesets`, `readCardCodesets` for two games, 24 extractions (the files' SHA-256 or the error and what is left), a missing card (Node's text), `isCardCodesGame`, `sameCardCodeset`, `activeCardCodes` / `cardCodesKey` of builds |

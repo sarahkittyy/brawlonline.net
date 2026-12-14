@@ -11,7 +11,10 @@ pub mod serde_js;
 
 pub mod build_hash;
 pub mod build_hash_text;
+pub mod card_codes;
 pub mod code_keys;
+pub mod code_rules;
+pub mod codes;
 pub mod controllers;
 pub mod gc_save;
 pub mod known_builds;
