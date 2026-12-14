@@ -7,6 +7,7 @@ mod support;
 #[path = "../ported/zip.rs"]
 mod zip;
 
+mod install_trees;
 mod remote_zip;
 
 /// A golden file of this folder that is gzipped, parsed.

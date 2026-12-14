@@ -221,6 +221,77 @@ impl StreamZip {
     }
 }
 
+impl StreamZip {
+    /// The entries as node-stream-zip's `entries` object lists them (`for (const e in entries)`):
+    /// names that are array indexes first, by their number, then the others in the archive's order.
+    fn entries_in_key_order(&self) -> Vec<&StreamZipEntry> {
+        let index = |name: &str| -> Option<u32> {
+            let n: u32 = name.parse().ok()?;
+            (n != u32::MAX && n.to_string() == name).then_some(n)
+        };
+        let mut indexed: Vec<(u32, &StreamZipEntry)> = self.entries.iter().filter_map(|e| index(&e.name).map(|n| (n, e))).collect();
+        indexed.sort_by_key(|(n, _)| *n);
+        let mut out: Vec<&StreamZipEntry> = indexed.into_iter().map(|(_, e)| e).collect();
+        out.extend(self.entries.iter().filter(|e| index(&e.name).is_none()));
+        out
+    }
+
+    /// `await zip.extract(null, outPath)`: every folder the entries name made (fewest parts
+    /// first), then every file written in turn (`fs.open(outPath, "w")` and the entry's stream
+    /// piped in). Answers how many files were written.
+    pub fn extract_all(&self, out_path: &str) -> InstallResult<u64> {
+        use ppo_dolphin_base::node_path;
+        use std::io::Write;
+        let mut files: Vec<&StreamZipEntry> = Vec::new();
+        let mut dirs: Vec<Vec<String>> = Vec::new();
+        let mut all_dirs: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for entry in self.entries_in_key_order() {
+            let mut rel_path = entry.name.clone();
+            if !entry.is_directory {
+                files.push(entry);
+                rel_path = node_path::dirname(&rel_path);
+            }
+            if !rel_path.is_empty() && !all_dirs.contains(&rel_path) && rel_path != "." {
+                all_dirs.insert(rel_path.clone());
+                let mut parts: Vec<String> = rel_path.split('/').filter(|f| !f.is_empty()).map(str::to_owned).collect();
+                if !parts.is_empty() {
+                    dirs.push(parts.clone());
+                }
+                while parts.len() > 1 {
+                    parts.pop();
+                    let parts_path = parts.join("/");
+                    if all_dirs.contains(&parts_path) || parts_path == "." {
+                        break;
+                    }
+                    all_dirs.insert(parts_path);
+                    dirs.push(parts.clone());
+                }
+            }
+        }
+        dirs.sort_by_key(Vec::len);
+        for dir in &dirs {
+            let parts: Vec<&str> = dir.iter().map(String::as_str).collect();
+            let dir = node_path::join(&[out_path, &node_path::join(&parts)]);
+            match std::fs::create_dir_all(&dir) {
+                Ok(()) => {}
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(err) => return Err(InstallError::io(&err, "mkdir", &dir)),
+            }
+        }
+        let mut count = 0;
+        for file in files {
+            let target = node_path::join(&[out_path, &file.name]);
+            let mut stream = self.stream(&file.name)?;
+            let mut out = File::create(&target).map_err(|err| InstallError::io(&err, "open", &target))?;
+            while let Some(piece) = stream.next()? {
+                out.write_all(&piece).map_err(|err| InstallError::io_call(&err, "write"))?;
+            }
+            count += 1;
+        }
+        Ok(count)
+    }
+}
+
 /// A Readable's `highWaterMark`.
 const READ_BYTES: usize = 16 * 1024;
 

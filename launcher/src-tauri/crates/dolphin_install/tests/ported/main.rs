@@ -2,11 +2,16 @@
 //! module per test file, each test with the original's name in snake_case.
 
 mod http;
+mod installers;
+mod local_installation;
 mod support;
 mod zip;
 
 mod brawl_save;
+mod bundled_dolphin;
 mod disk_space;
+mod main_folder;
+mod move_game_files;
 mod paths;
 mod pplus_boot_files;
 mod pplus_builds;

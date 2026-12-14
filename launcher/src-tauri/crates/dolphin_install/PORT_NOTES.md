@@ -35,6 +35,16 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | (node-stream-zip, as `pplus_release.ts` uses it) | `src/stream_zip.rs` | with pplus_release's | none yet |
 | `pplus_boot_files.ts` | `src/pplus_boot_files.rs` | 4 / 4 (local server, as pplus_release's) | none yet |
 | `pplus_versions.ts` | `src/pplus_versions.rs` | 9 / 9 (with `replayPPlusRelease` of `common/pplus_releases.ts`, tested here as in the original) | none yet |
+| `bundled_dolphin.ts` | `src/bundled_dolphin.rs` | 15 / 15 (the copyFile spy is the `copy_file` hook) | `install_trees.json`: 21 steps |
+| `move_game_files.ts` | `src/move_game_files.rs` | 11 / 11 | `install_trees.json`: 10 steps |
+| `main_folder.ts` | `src/main_folder.rs` | 8 / 8 | `install_trees.json`: 6 steps |
+| `local_installation.ts` | `src/local_installation.rs` | 5 / 5 (the LF/CRLF loop is two tests, `_lf` and `_crlf`) | `install_trees.json`: 1 step (the seed) |
+| `windows.ts` | `src/windows.rs` | no test file (1 of the port's own, `tests/ported/installers.rs`) | none |
+| `linux.ts` | `src/linux.rs` | no test file; never run | none |
+| `macos.ts` | `src/macos.rs` | no test file; its paths tested | none |
+| `extract_dmg.ts` (+ the npm `dmg` package) | `src/extract_dmg.rs` | no test file; commands and hdiutil's answer tested | none |
+| (node-stream-zip's `extract(null, dest)`) | `StreamZip::extract_all` | 1 of the port's own | none |
+| (`fs.symlink(.., "junction")`, libuv's `fs__create_junction`) | `src/junction.rs` | with move_game_files' | none |
 
 `remote_zip.json.gz` (from `tests/golden/remote_zip.golden.ts`, which reads archives through
 `brawlback/local_fetch.ts`, no network): one archive of 7 entries (deflate, stored, empty, Deflate64,
@@ -44,9 +54,20 @@ not read, cancelled, empty), 5 damaged archives each read both ways, 4 files tha
 and a cancelled extraction. Compared for each: the `Range` of every request in order, every
 progress call's numbers, the files left with their SHA-256, and the error's class, text and code.
 
+`install_trees.json` (from `tests/golden/install_trees.golden.ts`, Windows only): 38 steps.
+`installBundledDolphin` 15 ways (fresh, unchanged, a file missing, a file of another size, update,
+another launcher's version, staging, an old bundle over its own install, short bundle, no executable
+on Windows and on Linux, an entry outside the bundle, no manifest, no totals, no room), the bundle
+helpers 6 ways; `moveGameFiles` by rename and by copy, `removeGameFiles`, a failed move put back,
+`checkGameFilesTarget` 6 ways; `chooseMainFolder` 5 ways and `rebaseSettings`; one template seed
+with its progress and log lines. Compared for each: the answer or the error's class, text and code
+(the disk space text's drive written as `<drive>`), every progress call, the log lines, the tree
+left (kind, size, SHA-256, link targets) and the manifest's text.
+
 ## What is left
 
-Steps 5 and 6, and golden files for everything but `remote_zip`.
+Golden files for the files that have none (the SD card files, `pplus_release`, `pplus_versions`,
+`brawl_save`, `paths`); their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
 
 ## How other crates use this
 
@@ -121,6 +142,26 @@ Steps 5 and 6, and golden files for everything but `remote_zip`.
 - JSON files the original reads with `JSON.parse` are read with `ppo_settings::js_json` (V8's
   parse and its SyntaxError texts, which reach log lines).
 
+- `bundled_dolphin`: `install_bundled_dolphin(InstallBundledDolphin { launcher_version, on_progress, log, ..InstallBundledDolphin::new(source, dest) })`
+  answers `BundledDolphinResult { action, manifest }`; `DolphinBundleManifest` serialises as the file
+  had it (`value`); `PROTECTED_ENTRIES` is an array in the Set's order (`is_protected(name)`);
+  `bundled_dolphin_source(&BundledDolphinSourceCtx { env, is_packaged, resources_path })`.
+- `move_game_files`: `GameFilesMoveError` is kind `GameFilesMove`; `GAME_DATA_ENTRIES` is
+  `game_data_entries()`; the `rename` test hook is `Option<&RenameFn>`; `install_folder: string |
+  null = null` is `Option<&str>`.
+- `main_folder`: `MainFolderError` is kind `MainFolder`; `FolderMove` is defined here (ppo-replays
+  has a copy); `rebase_settings` takes `RebaseSettingsInput` (`From<&ppo_settings::types::SettingsSchema>`),
+  manual clips as the setting's JSON objects, and answers `ppo_settings::types::SettingUpdate`s.
+- `local_installation`: `LocalDolphinInstallation::new(launch_type, executable, data_folder,
+  user_template, portable).with_default_root_slp_path(..)`; implements
+  `ppo_dolphin_base::types::DolphinInstallation`; the TypeScript getters are methods
+  (`user_folder()`, `sys_folder()`, `netplay_launcher_dol()`, `sd_card_image()`);
+  `ensure_user_folder(Option<SeedProgress>)` (an `Arc<dyn Fn(u64, u64)>`); the seeds in flight are
+  one map per process, as the module's `seeds`; `dolphin_version_of(out)` is what
+  `getDolphinVersion` makes of `--version`.
+- The installers: `install_dolphin_on_windows/linux/mac(Install...{ .. })`; `log: None` is
+  `console.log` (stdout). `linux` takes the installation as `&dyn DolphinInstallation`.
+
 ## Needs from others
 
 - `ppo-common`, `download::FetchResponse`: the address the answer came from (`response.url` in
@@ -128,10 +169,28 @@ Steps 5 and 6, and golden files for everything but `remote_zip`.
   signed address: the next requests go straight there"). `fetch::NodeFetch` here is
   `ppo_common::node_fetch::NodeFetch` and has to answer `url: ""` until then (one line in
   `fetch.rs`, marked NEEDS), see Deviations.
+- The Dolphin manager (ppo-dolphin): `LocalDolphinInstallation.with_default_root_slp_path` with
+  settings/default_settings.ts `rootSlpPath` (config.ts `getOnlineSettings` reads it itself in the
+  original; `ppo_dolphin_base::config::get_online_settings` takes it as a parameter).
+- `ppo-common`: deletes with Node's (libuv 1.46) semantics. Rust's `remove_file` (and so
+  `node_fs::rm_recursive_force` and `remove_tree`) deletes with POSIX semantics on Windows, which
+  frees a held file's name at once, where Node's leaves it taken until the other handle closes
+  (the case `bundled_dolphin`'s `move_aside` was written for). The test that needs the old
+  behaviour makes it itself (`unlink_like_node`).
 - The brawlback package, `brawlback/inflate64.ts` (`createInflate64()`): its port, to stand in for
   the `deflate64` crate in `remote_zip::Unpacker::Deflate64` (see Deviations).
 
 ## Looks wrong in the original
+
+- `windows.ts`, `linux.ts`, `macos.ts`, `extract_dmg.ts`: nothing calls them
+  (`LocalDolphinInstallation.downloadAndInstall` throws "not available yet"). Ported anyway.
+- `macos.ts`: a copy out of the DMG that fails is only logged, and the install then reports
+  success with no Dolphin.app.
+- node-stream-zip 1.15's `extract`: when the entry's stream fails before the file is open, it
+  calls `fs.close(fd, ...)` with the archive's `fd` variable of another scope (the file's handle
+  stays open). The port closes the file.
+- `local_installation.ts` `getDolphinVersion`: a semver anywhere in the output wins over the first
+  line, so a version line like "Dolphin 5.0-12345 (built 1.2.3)" answers "1.2.3".
 
 - `remote_zip.ts` `extractEntry`, a deflate or Deflate64 entry whose packed stream ends before its
   last block: the unpacker's error comes after the packed bytes were all handed over, when nothing
@@ -184,6 +243,25 @@ Steps 5 and 6, and golden files for everything but `remote_zip`.
   them in the file's order when it is written again (V8 puts such keys first); releases never are.
   A manifest `size` of `1e999` is NaN here, Infinity in the original.
 
+- `bundled_dolphin`: a `dolphin.json` whose `entries` are not all texts is read as no manifest
+  (the original reads it and fails later with a TypeError); `files` and `size` that are not
+  numbers count as absent. A Windows file's mode is its read-only flag only (libuv's too).
+- `main_folder`: a manual clip whose `path` is not a text is left as it is (the original throws
+  path.resolve's TypeError).
+- `local_installation`: a seed's progress listener cannot throw (the original's throw would stop
+  the copy); `import_config`'s `fs.cp` is written from Node 20's cp.js for the cases it meets
+  (Node's refusals of a source inside its destination and the like are not); a Dolphin.ini that
+  cannot be saved fails with Node's text of an `open` failure, whatever call failed.
+- `move_game_files` and `bundled_dolphin`: a link's `lstat` size is 0 on Windows (libuv gives the
+  target's length); only links' existence is used. A link without a type made on Windows from a
+  relative target gets backslashes, an absolute one is kept as written (Node adds `\\?\`).
+- `stream_zip::extract_all` writes each file with one synchronous handle; a stream error leaves
+  the file as far as it was written (as the original's pipe does).
+
 ## Never run
 
 - `disk_space::statfs_free` for unix (`libc::statfs`): written from libuv's source, not compiled here.
+- `extract_dmg::exec` (macOS: `/bin/sh -c hdiutil ...`), `mount_dmg`, `unmount_dmg`, `extract_dmg`,
+  `macos::install_dolphin_on_mac` and `chown_to_user`: never compiled for macOS, never run.
+- `linux::install_dolphin_on_linux`: compiled here, never run; `fsx::chmod_mode`,
+  `fsx::chmod_like` and `utimes_like` on unix and `make_link` for unix: never compiled.
