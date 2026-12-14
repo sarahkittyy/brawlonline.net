@@ -160,11 +160,22 @@ The crate needs no other module's code: settings, Dolphin and the window are not
 
 Each is a bug of the port until fixed or decided.
 
-- Windows: a value of "v10" and 3 to 14 bytes more makes Chromium end the Electron process
-  (`out_of_range` in `-fno-exceptions` mode, seen with the launcher's Electron); here it is a value
-  that does not decrypt (warning line, no session).
+- Windows: a stored `enc:` value whose bytes are "v10" and 0 to 11 bytes more (3 to 14 in all:
+  shorter than "v10" and the 12-byte nonce) ends the Electron process when it is decrypted; here it
+  is a value that does not decrypt (the warning line, no session). Cannot be removed: the original
+  does not answer, it crashes. Run with the launcher's Electron 34 in a scratch profile, one
+  process per length (0, 1, 2, 3, 8, 9, 10, 11 bytes after "v10", 3 runs each): every run wrote
+  `out_of_range was thrown in -fno-exceptions mode with message "basic_string"` on stderr and ended
+  with exit code -1073740791 (0xC0000409) before `decryptString` returned; 12 to 16, 28 and 29
+  bytes after it (3 runs each) threw "Error while decrypting the ciphertext provided to
+  safeStorage.decryptString." and the process went on. What an outsider could tell: with such a
+  token in `sessions.json` (only a hand-edited or damaged file has one) the original launcher
+  closes with no log line the moment that account's session is read (at start, by
+  `prefetchAtStart`, if it is the active account) and again at every start; the port starts, logs
+  "Could not decrypt the stored session for <uid>; it will need a new login" and asks for a login.
 - Linux on KDE (KWallet): Electron encrypts with KWallet's password; the port has no KWallet
   keyring, so it stores `plain:` tokens (Electron reads them) and cannot read the "v11" tokens
   Electron stored (the player logs in again once).
 - A JavaScript `Error` in a log line is written `Error: <message>` without its stack (as
-  `ppo-platform`'s log does for every crate).
+  `ppo-platform`'s log does for every crate). Not removed: the stack's lines (`    at ...`) name
+  the original's bundled JavaScript files, lines and columns, which the port has none of.
