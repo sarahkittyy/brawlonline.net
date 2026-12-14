@@ -22,13 +22,13 @@ module per TypeScript file, with the file's name. `api.ts` is the page's half an
 | `close.ts` | `close.rs` | 6 / 6 | - |
 | `update_watch.ts` | `update_watch.rs` | 7 / 7 | - |
 | `launch.ts` | `launch.rs` (+ `fsx.rs`: junctions, unlink of a folder link, `mtimeMs`) | 9 / 9 of launch.test.ts, and 9 of emissary.test.ts that test it | - |
-| `emissary.ts` | `emissary.rs` (+ `fetch.rs`: its `Fetch`, Node's fetch, `localReleasesFetch`; `abort.rs`: AbortController) | 60 / 60 of emissary.test.ts' others (69 in all with launch.rs' 9) | - |
+| `emissary.ts` | `emissary.rs` (+ `fetch.rs`: its `Fetch`, Node's fetch, `localReleasesFetch`; `abort.rs`: AbortController) | 60 / 60 of emissary.test.ts' others (69 in all with launch.rs' 9) | pure.golden.ts: parseRelease (164 releases x 6 platforms), releaseFromManifest (22), parseManifest (13), compareTags (225 pairs), parseExtractProgress (14) |
 | `ipc.ts` + `setup.ts` | `ipc.rs` + `setup.rs` | no test file | endpoints.golden.ts: setup and 7 calls over the 4 channels (answers, state events, log, settings calls) |
 | (the errors thrown) | `error.rs` | - | - |
 
 ## Left
 
-Golden files of the pure functions (parseRelease, releaseFromManifest, compareTags, parseExtractProgress) and of the files written (current.json, game.json); the ported tests cover them case by case. The spawners (runProbe, runExtract, askEngine, tar) have no stand-in program test: the ported tests use doubles, the endpoints golden checks the spawn error of a missing DolphinTool.
+A golden file of the records written (current.json, game.json); the ported tests check what is read back from them. The spawners (runProbe, runExtract, askEngine, tar) have no stand-in program test: the ported tests use doubles, the endpoints golden checks the spawn error of a missing DolphinTool.
 
 ## How other crates use this
 
@@ -64,6 +64,7 @@ Golden files of the pure functions (parseRelease, releaseFromManifest, compareTa
   (force, no errorOnExist); the port uses `ppo_common::node_fs::cp_recursive` (errorOnExist, no force).
   The destination was removed just before, so nothing differs.
 
+- `parseRelease` takes an asset of size NaN (`NaN <= 0` and `NaN > MAX` are both false); JSON can't hold NaN, so it never\n  comes. The port refuses it.
 - `emissary.ts` `readManifest`: a manifest.json that answers 404 is read as `JSON.parse("")`, so the log says
   `(Unexpected end of JSON input)` instead of the HTTP status the next line was written for. Ported as it is.
 
@@ -77,7 +78,7 @@ Golden files of the pure functions (parseRelease, releaseFromManifest, compareTa
   field of the wrong type (`programBytes: "x"`, `installedAt: 5`) reads as absent (0, "") where the TypeScript
   would hand it on as it is. Only a hand-edited file has one.
 - `compareTags` of two tags with the same numbers ends with UTF-16 order (`ppo_common::js::compare`), not
-  `localeCompare` (ICU). Tags are `[\w.+-]`; they differ only for letters of other case (`v1a` / `v1B`).
+  `localeCompare` (ICU). Tags are `[\w.+-]`; they differ only where a capital letter meets another letter (`v1a` / `v1B`: 4 of pure.golden.ts' 225 pairs, which the test checks as reversed).
 - The HEAD request to the latest-release page (`redirect: "manual"`) is reqwest's, with Node's request headers; a
   request that gets no answer says reqwest's innermost error text, not undici's `cause`.
 - `prepare_for_play` returns `Err` where the TypeScript's promise rejects (only when the staged version can't be

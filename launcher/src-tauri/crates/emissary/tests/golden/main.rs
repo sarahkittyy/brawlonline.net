@@ -100,6 +100,56 @@ impl EmissaryDolphin for Dolphin {
     }
 }
 
+/// `{ ok }` / `{ error }` of a result.
+fn out<T: serde::Serialize>(r: Result<T, ppo_emissary::error::EmissaryError>) -> Value {
+    match r {
+        Ok(v) => json!({ "ok": v }),
+        Err(err) => json!({ "error": err.message() }),
+    }
+}
+
+/// emissary.rs' functions of plain values, as pure.golden.ts runs emissary.ts'.
+#[test]
+fn pure() {
+    use ppo_emissary::emissary::*;
+    let expected = golden("pure.json");
+    let platforms = [("win32", "x64"), ("linux", "x64"), ("linux", "arm64"), ("darwin", "arm64"), ("darwin", "x64"), ("freebsd", "x64")];
+    let mut count = 0;
+    for case in expected["parsed"].as_array().unwrap() {
+        for (i, (p, a)) in platforms.iter().enumerate() {
+            assert_eq!(out(parse_release(&case["release"], p, a)), case["out"][i], "{} on {p} {a}", case["release"]);
+            count += 1;
+        }
+    }
+    for case in expected["fromManifest"].as_array().unwrap() {
+        assert_eq!(out(release_from_manifest(case["tag"].as_str().unwrap(), &case["manifest"])), case["out"], "{}", case["manifest"]);
+        count += 1;
+    }
+    for case in expected["manifestsParsed"].as_array().unwrap() {
+        assert_eq!(json!({ "ok": parse_manifest(&case["value"]) }), case["out"], "{}", case["value"]);
+        count += 1;
+    }
+    for case in expected["compared"].as_array().unwrap() {
+        let (a, b) = (case["a"].as_str().unwrap(), case["b"].as_str().unwrap());
+        let got = compare_tags(a, b);
+        let capitals = |t: &str| t.bytes().any(|c| c.is_ascii_uppercase());
+        if (capitals(a) || capitals(b)) && ppo_emissary::js_number::value(got) != case["out"] {
+            // PORT_NOTES.md, Deviations: localeCompare orders letters case-insensitively first, UTF-16 puts capitals first.
+            assert_eq!(ppo_emissary::js_number::value(-got), case["out"], "{a} {b}");
+            count += 1;
+            continue;
+        }
+        assert_eq!(ppo_emissary::js_number::value(got), case["out"], "{} {}", case["a"], case["b"]);
+        count += 1;
+    }
+    for case in expected["progress"].as_array().unwrap() {
+        let got = parse_extract_progress(case["line"].as_str().unwrap()).map(ppo_emissary::js_number::value);
+        assert_eq!(json!({ "ok": got }), case["out"], "{}", case["line"]);
+        count += 1;
+    }
+    assert_eq!(count, 164 * 6 + 22 + 13 + 225 + 14);
+}
+
 /// The add-on's endpoints through setup.rs, as endpoints.golden.ts runs setup.ts.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn endpoints() {
