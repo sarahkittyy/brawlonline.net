@@ -223,10 +223,16 @@ async fn the_history_writes_the_files_the_typescript_writes() {
 async fn the_history_reads_the_typescripts_files_as_it_does() {
     let g = &golden("files.json")["history"];
     let dir = temp_dir("golden-history-");
-    for (rel, content) in g["files"].as_object().unwrap() {
+    // Each file a millisecond newer than the one before, in the order they are written: the history
+    // orders conversations by their files' times, and files written within one tick of a coarse
+    // clock (Linux) would all have the same time.
+    let start = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    for (i, (rel, content)) in g["files"].as_object().unwrap().iter().enumerate() {
         let file = dir.join(rel);
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, content.as_str().unwrap()).unwrap();
+        std::fs::write(&file, content.as_str().unwrap()).unwrap();
+        let written = std::fs::OpenOptions::new().write(true).open(&file).unwrap();
+        written.set_modified(start + std::time::Duration::from_millis(i as u64)).unwrap();
     }
     let h = history_of(&dir, g);
     let pages = g["pages"].as_array().unwrap();
