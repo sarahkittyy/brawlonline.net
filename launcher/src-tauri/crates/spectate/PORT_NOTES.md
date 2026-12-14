@@ -82,7 +82,8 @@ the settings manager are in Rust (below).
 ## Deviations
 
 - `spectate_watch`'s `log.error(err)` logs `String(err)` (`Error: <message>`), as the golden capture writes it;
-  electron-log's file has the stack after it (the platform's deviation: a Rust error has no stack).
+  electron-log's file has the stack after it (the platform's deviation: a Rust error has no stack). Not removed: the
+  stack's lines name the original's bundled JavaScript files, lines and columns.
 - A payload the page did not send and one of `null` both reach a handler as `null` (ppo_ipc's `plain`): the handlers
   that destructure it throw as for `undefined` ("Cannot destructure property 'uid' of 'undefined' as it is
   undefined."), where for `null` the original says "of 'null' as it is null".
