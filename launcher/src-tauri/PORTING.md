@@ -159,7 +159,9 @@ defined in your crate, as `setup.ts` already passes managers and callbacks aroun
 `PORT_NOTES.md` ("Needs from others") so the wiring is done when the other side exists. Do not port
 another package's files to get unblocked.
 
-**Third-party crates.** Declare them in your crate's `Cargo.toml` (not the workspace's). Prefer the
+**Third-party crates.** Declare them in your crate's `Cargo.toml` (not the workspace's); other
+crates of the port by path (`ppo-common = { path = "../common" }`). Do not commit `Cargo.lock`:
+the coordinator does. Prefer the
 ones already used in the workspace (`cargo tree`), pure Rust, no C toolchain needs beyond what
 `rusqlite` (bundled) has. `tokio` for async, `reqwest` for HTTP, `rusqlite` for SQLite,
 `tokio-tungstenite` for WebSockets, `zip`/`flate2` for archives, RustCrypto crates for hashes and
@@ -232,7 +234,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 0 | Foundation: shell, bridge, sidecar, ipc, core, parity tools | - | `app`, `ppo-ipc`, `ppo-core` | done |
 | 1 | common + utils | `common/`, `utils/` (main side) | `ppo-common` | doing |
 | 2 | brawl_assets | `brawl_assets/` | `ppo-brawl-assets` | doing |
-| 3 | database | `database/` | `ppo-database` | doing |
+| 3 | database | `database/` | `ppo-database` | ported (Windows) |
 | 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | doing |
 | 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | ported (Windows; macOS/Linux system code never built) |
 | 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
