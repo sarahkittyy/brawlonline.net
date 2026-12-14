@@ -13,7 +13,8 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
 | `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
-| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 50 steps (`endpoints.golden.ts`) |
+| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 64 steps (`endpoints.golden.ts`) |
+| the launch paths (manager.ts 960-1630, 2676-2770, 2810-2910, 3097-3350, 3440-3580, 4170-4310) | `src/manager/` | | 32 steps (`launch.golden.ts`) |
 | the other modules' traits of the manager | `src/for_others.rs` | none in TypeScript; 5 of the port's own (`tests/for_others.rs`) | |
 | `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
 
@@ -23,8 +24,14 @@ tests and golden scripts start it, never the real Dolphin. Its own arguments com
 when `--version` is in its arguments), `--online <dir>` with `--answer closing|in-game|none` (answers
 quit_if_idle's request; a forced one is `closing`; exits after closing), `--linger <file>`,
 `--sleep <ms>`, `--exit <code>`, `--edit <file>` with `--from <text> --to <text>` pairs (replaced in
-the file as it starts, as Dolphin saves its settings). A copy the manager starts as its Dolphin
-reads its own arguments from the lines of `stand-in.args` next to it.
+the file as it starts, as Dolphin saves its settings), `--play <file>` (plays replays: for each new
+`commandId` of the comm file, `-i` or `BRAWL_ONLINE_REPLAY_COMM`, it writes `<comm>.status.json`
+`{commandId, playing: true}`, until the file is there), with `--refuse <error>` (asks for play
+anyway, `needsPlayAnyway` with the error, unless the id ends in "+anyway") and `--render
+ended|error` (a render request: the video written to `output` and its state, or the error). `--exit`
+takes a DWORD as Windows has it (3221225477). `--out` is not written on a `--version` probe. A copy
+the manager starts as its Dolphin reads its own arguments from the lines of `stand-in.args` next to
+it (then all its command line is the launcher's).
 
 ## Design
 
@@ -144,8 +151,12 @@ every manager event as `dolphin_dolphinEvent`, and gives the manager back (setup
 `{ dolphinManager }`). `DolphinIpcHost` is what it took from Electron: `open_path`
 (`shell.openPath`) and `install_rosetta` (dolphin_base's `install_rosetta_elevated` by default).
 The handlers print what setup.ts prints with `console.log` ("configuring dolphin...") to stdout.
-`getPPlusVersions` and `removePPlusRelease` run on a blocking thread of the runtime (see Needs from
-others: dolphin_install's `PPlusVersions::states` future is not `Send`).
+A `dolphinType` is any value, as setup.ts passes it on: "netplay" and "playback" are the two
+Dolphins, anything else (none included) is what the manager makes of it: `get_installation_of(None)`
+and `get_dolphin_executable_path_of(None)` (the default executable whatever Settings name, since
+Settings' `getDolphinPath` has no case for it; `<userData>/playback`, no template), and
+`configure_dolphin_of_other` (checks, the playback folder's settings, nothing started). The overlay
+of setPlaybackOverlay is any value, written as it came (dolphin_base `PlaybackOverlayFile::from_raw`).
 
 ## Golden
 
@@ -192,7 +203,7 @@ the scratch folder with its text. The script gives the same file twice in a row.
 
 `tests/golden/endpoints.golden.ts` runs setup.ts itself (`setupDolphinIpc`) with the real manager and
 SettingsManager, ipcMain and the windows stood in for, `fetch` offline and Node's sockets throwing;
-`tests/golden_endpoints.rs` invokes the same 50 payloads through the Rust `Registry` and compares the
+`tests/golden_endpoints.rs` invokes the same 64 payloads through the Rust `Registry` and compares the
 answer as the bridge sends it (or the rejection's `String(err)`), the events sent to the windows (the
 settings' too), the folders opened, the log lines and every file, per step. installDolphin and
 bundledDolphinReady are stand-ins (a move calls them; the real ones get Project+'s files). Steps: the
@@ -204,51 +215,78 @@ missing DLLs; the Project+ versions offline, an older release removed, Project+ 
 idle; the search's games (none, not set up); the switch request; a room joined in-game (not a code,
 nothing running), room launches (a ruleset that is not one, not a code, cancels of another's and
 none, a launch and its cancel); the chat key (read, set, refused keys); Rosetta; Configure until it
-closes. One answer differs and the test expects the Rust text (see Deviations: the move onto a
-file).
+closes; a `dolphinType` that is neither or none (getDolphinPaths of "nonsense", none and 5;
+openDolphinSettingsFolder, findMissingDlls and configureDolphin of "nonsense"; configureDolphin of
+none); overlays without `toasts`, with a field of their own, and no overlay; downloadDolphin,
+softResetDolphin and hardResetDolphin; viewSlpReplay and launchNetplayDolphin refused for the missing
+disc after the netplay set-up. Every answer is the original's.
 
-Not invoked by the endpoints golden: downloadDolphin, softResetDolphin, hardResetDolphin,
-preparePPlusRelease, getProjectPlus, launchNetplayDolphin, replaceProjectPlusCard, viewSlpReplay,
+Not invoked by the endpoints golden: preparePPlusRelease, getProjectPlus, replaceProjectPlusCard,
 and playHighlights/renderHighlights that play or queue: each gets Project+'s files (a download).
+The manager calls behind them that play are in the launch golden.
 
-Not covered by a golden run: everything that gets Project+'s files (it downloads its release from
-GitHub; the scripts never do): Play booting the game, a replay or render with a disc, Project
-Punch with a disc, a supported mod of Project+ (it also needs a real FAT card), preparePPlusRelease,
-pplusVersionStates (it reads the hosted versions index); EmissaryRecomp (play, playback, closing);
-the move refusals while a Project+ download or a render runs; a replays move that fails half-way;
-old files that cannot be deleted; `_repairBundledDolphin` with a broken install.
+`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (32 steps, the same harness as the
+manager golden plus the comm files' text and the stand-in's command line, environment and working
+folder from its `--out` file) run on a made-up installed Project+ v3.2.1 that both sides put in
+place (`installed()`): the stand-in as both Dolphins in Settings, `Wii/sd.raw` a FAT card with
+`/Project+/pf/info.txt` (made with the TypeScript FAT writer and dolphin_install's; listed as its
+files), the two Launcher DOLs, `pplus/pplus.json` `{"version":"v3.2.1"}`, `pplus/NetplaySave` with
+the banner and a save, a disc file, `PPO_PLUGIN_PATH` and `PPO_DOLPHIN_USER_TEMPLATE`; `fetch`
+throws. Nothing is downloaded.
+
+- Play (9): without a disc (the error); the game starts (its command line, environment, the card's
+  plugin files, settings written); Play again while it starts; its close (CLOSED, settings taken
+  back); with the test mode's harness port and extra arguments; its close; without the game; its
+  close; a crash with 3221225477 (the CLOSED code as Windows gives it, the crash log kept).
+- Replays (6): a replay with the disc (the comm file, the stars hook's marks written into it); a
+  second request queued (commandId c2) in the same Dolphin; its close; play anyway answered yes and
+  no (the message box, the comm file written again or not); a playback Dolphin closed by the
+  manager.
+- Renders (2): ended (the video, RENDER_PROGRESS events, the render folder gone) and failed.
+- EmissaryRecomp fallbacks (6): Play with "Play Project+ with: EmissaryRecomp" not set up (Dolphin
+  plays, `emissaryFallback: notInstalled`); an EmissaryRecomp not made for this computer
+  (`unavailable` and the warning); a replay in Dolphin ("it isn't made for this computer"); the
+  closes.
+- Refusals (6): the Brawl Online folder's move while a render waits to start (the launch gate holds
+  it); the render then failing with the gate's error; Play refused by the gate
+  (LauncherUpdateRequiredError, its name); both moves while Project+'s files come down (the test
+  mode's release, from a stand-in server on 127.0.0.1:20818 that holds the download, then answers
+  404); Play then failing with the missing-files error and the "Could not get Project+'s files"
+  line.
+- The bundled Dolphin repaired (3, packaged): installed at start; its executable gone, Play installs
+  it again with its progress and starts it; its close.
+
+The download step reaches its server over 127.0.0.1; one full `cargo test -p ppo-dolphin` run had
+it fail (every field of that step differed), while it passed alone and in every later run. A slow loopback under load is the likely cause.
+
+Not covered by a golden run: a Project+ build other than the launcher's (wrongPPlusBuild: needs a
+real release's GCT fingerprint in the card), a supported mod of Project+ with its card (needs the
+fingerprints of real mod files), EmissaryRecomp really started and its close branches (needs a
+ready install: current.json, the engine, its game files and the latest-release check answered),
+Project Punch with a disc, preparePPlusRelease, pplusVersionStates with the hosted index, a
+playback without a commandId (its random id is in the comm file, which the scrub does not cover),
+a replays move that fails half-way, old files that cannot be deleted. A Dolphin closed by the
+manager and one that never answers the quit request are in the manager golden (netplay).
 
 ## What is left
 
-Every method, setup.ts, ipc.ts and the traits are ported. Left: golden steps of the launch paths
-that need Project+'s files, which no golden run has yet (the "Not covered" list above). The next
-step, exactly:
+Every method, setup.ts, ipc.ts and the traits are ported, and the launch paths have their golden
+(above). Left, in order, with the exact next step:
 
-1. In `manager.golden.ts` (and the same in `golden_manager.rs`), a section `installed()` on a
-   fresh folder with the stand-in as Dolphin (`PPO_DOLPHIN_PATH`, `PPO_DOLPHIN_USER_TEMPLATE` as
-   `closing()` sets them) and a made-up installed Project+ v3.2.1, so that
-   `missingProjectPlusFiles` (install/pplus_release.ts) answers nothing and nothing is downloaded:
-   `<userData>/netplay/User/Wii/sd.raw` a FAT image with a `/Project+` folder (the script makes it
-   with the TypeScript FAT writer one_card_migration.test.ts uses, the Rust test with
-   ppo-brawl-assets' `fat32_writer`; both write the same bytes only if the writer is the same:
-   compare the tree's card as "<card>" and not its bytes), the two DOLs
-   `User/Launcher/Project+ Netplay Launcher.dol` and `... Offline Launcher.dol`,
-   `<userData>/netplay/pplus/pplus.json` `{"version":"v3.2.1"}` and
-   `<userData>/netplay/pplus/NetplaySave/` with one file. `TestHooks.load_plugin` (and the script's
-   `vi.mock` stand-in, as `plus_family_sd_card_jobs.test.ts` does) gives the plugin; `fetch` offline.
-2. Steps: Play (`launchNetplayDolphin`) without a disc set (the error), then with a made-up disc
-   file as `isoPath` (the stand-in's command line and environment, the card's plugin files, the
-   CLOSED event); a replay with that disc (`launchPlaybackDolphin`: the comm file, the command
-   line); a render (`launchRenderDolphin` through the render queue: the render User folder, its
-   command line); the move refusals while a render runs ("Wait for the videos being rendered to
-   finish first.") and while `projectPlusInstall` is set (set it through a download that a
-   stand-in `fetch` holds open: the refusal text, then let it fail); `_repairBundledDolphin`
-   with a packaged bundle whose executable is gone (as `bundled()` makes it).
-3. EmissaryRecomp launch and close need an EmissaryRecomp stand-in (`set_emissary` with
-   `EmissaryOptions` pointing at a copy of the stand-in as its program): Play with
-   `playProjectPlusWith: "emissary"`, its CLOSED event, `closeEmissaryForUpdate` while it runs.
-4. Then the endpoints golden can take downloadDolphin, softResetDolphin, hardResetDolphin,
-   launchNetplayDolphin, viewSlpReplay and playing/queuing highlights on the same made-up install.
+1. EmissaryRecomp really started: in `launch.golden.ts` and `golden_launch.rs`, a ready
+   EmissaryRecomp install that both sides make (`<netplay>/Emissary/current.json` naming a version
+   folder whose engine is a copy of the stand-in, its game files as `emissary/emissary.ts`
+   `isInstalled` checks them, and the latest-release check answered by the test mode's release
+   instead of GitHub), then Play with `playProjectPlusWith: "emissary"` (the stand-in's command
+   line, `started`), its CLOSED event, `closeEmissaryForUpdate` while it runs, and a replay in it.
+2. A Project+ build other than the launcher's and a supported mod of Project+: a card whose GCT
+   carries the fingerprint `install/pplus_builds.ts` looks for (take the bytes it compares from the
+   real release once, and write only those into the made-up card), then Play (wrongPPlusBuild) and
+   the mod's launch.
+3. The cross-crate items still open under "Needs from others" (project_punch's `Result`,
+   dolphin_base's `DolphinError` name, the app's launch gate).
+4. A playback without a commandId: scrub the comm file's random id in both harnesses (as
+   `render-<t>-N`), then add the step.
 
 ## Needs from others
 
@@ -262,17 +300,16 @@ step, exactly:
   (`process.env`; the default reads the process's). Also `search_game_art_host()`: Electron's
   `net.fetch` and `nativeImage` for a search game's picture (dolphin_base `SearchGameArtHost`); the
   default answers None, and then no picture is kept.
-- **dolphin_install**: `fsx::mkdir_p` (used by `move_game_files`) is `create_dir_all`, whose error
-  names the folder it could not make with EEXIST where Node's `mkdir(..., { recursive: true })`
-  names the file in the way with ENOTDIR (the Brawl Online folder moved onto a file: "ENOTDIR: not
-  a directory, mkdir '<file>'"). spectate's `js::mkdir_recursive_sync` makes folders as Node does.
-- **dolphin_install**: `PPlusVersions::states()`'s future is not `Send` (it holds an iterator of
-  closures across an await); collecting `listed` into a `Vec` first would let setup.rs await it on
-  the runtime instead of a blocking thread.
-- **dolphin_base**: `DolphinNetplayClosedEvent.exit_code` and `DolphinPlaybackClosedEvent.exit_code`
-  are `Option<i32>`; a Windows exit code is a DWORD (a crash is 3221225477), which Node reports as
-  is. The port casts (`closed_code`), so such a code wraps to a negative number until the type is
-  `Option<i64>` (or `JsNumber`).
+- **The app's launch gate** (`app/src/install_modules.rs`, `set_launch_gate`): it maps AppUpdater's
+  `LauncherUpdateRequiredError` with `InstallError::new(err.message())`, so a refused Play or
+  replay rejects with "Error: Version ... is out." where the original's reads
+  "LauncherUpdateRequiredError: Version ... is out.". It should be
+  `InstallError::named(LauncherUpdateRequiredError::NAME, err.message())` (dolphin_install, 2248fd62b;
+  the launch golden proves the manager carries the name through).
+- Done: dolphin_install `fsx::mkdir_p` makes folders as Node does (b52dd256c), its
+  `PPlusVersions::states()` future is `Send` (380010c93; setup.rs awaits it on the runtime), and
+  `InstallError::named` (2248fd62b); dolphin_base's CLOSED `exit_code` is `Option<i64>`, its
+  `ReplayPlaybackStatus` and `PlaybackOverlayFile` keep the object they were read from (b5163b8e6).
 - **The traits other crates wait for are implemented on `DolphinManager`** in `src/for_others.rs`
   (this crate depends on each; none depends on it): dolphin_mods `ModsDolphin` and
   `ModsDolphinSetup`, dolphin_games `GamesDolphin`, brawlback `BrawlbackDolphin`, emissary
@@ -292,10 +329,14 @@ step, exactly:
   `dolphin::setup::setup` with a `DolphinIpcHost`.
 - **project_punch**: `PunchDolphin::pplus_release_version` answers a `String`, but the original's
   `pplusReleaseVersion()` throws when the test mode file cannot be read; the impl answers the pinned
-  release's version then. A `Result` there would carry the error.
+  release's version then. A `Result` there would carry the error. Not done: `ProjectPunch::state`
+  reads it and answers a state, not a `Result`, so the change goes through project_punch's state
+  and its handlers (only a broken test mode file meets it).
 - **dolphin_base**: `DolphinError` has no `name`, so settings' and game_assets' rejections of a
-  manager error read "Error: <message>" where the original's has the class's name
-  (`GameFilesMoveError` and `DiskSpaceError` are the ones a settings call can meet).
+  manager error read "Error: <message>" where the original's has the class's name (`DiskSpaceError`
+  is the one a settings call can meet; GameFilesMoveError sets no name, so it reads "Error:" in both).
+  Not done: a `name` field breaks the struct literals of main's and dolphin_mods' tests (crates this
+  package does not edit); a constructor-only change needs those tests changed with it.
 
 ### What other crates waited for (from their PORT_NOTES; done in part C, see above)
 
@@ -359,7 +400,7 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   no text `path` fails the move with the original's TypeError.
 - A committed binary fixture whose ending is not `.gz`/`.zip`/`.sqlite`/`.dat` needs a line in
   `launcher/src-tauri/.gitattributes`.
-- `configure.rs::closed_code` turns an exit code into the CLOSED event's `i32` (see Needs from others).
+- `configure.rs::closed_code` passes the exit code to the CLOSED event as it is (`Option<i64>`).
 - Tests: `TestHooks` stands in for `vi.spyOn(manager, "installDolphin" | "bundledDolphinReady")`;
   add hooks there for other spied methods. The stand-in program and `tests/golden_manager.rs`'s
   `Run` harness can be reused for launching goldens.
@@ -388,7 +429,6 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
 - Log lines of errors have no stack (electron-log writes the stack of an `Error`).
 - `Map`s of the class (playback instances, releases, engines, render settings) are `Vec`s in insertion
   order (`map_set` keeps a key's place, as `Map.set` does).
-- `exit_code` of a CLOSED event: see "Needs from others".
 - `moveGameFiles`/`moveMainFolder` clear `movingGameFiles` also when the caller drops the future
   (a JavaScript promise cannot be dropped).
 - `_resolveReplayTarget` runs for one replay after another (the original runs them at once): the
@@ -404,11 +444,14 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
 - `pplus_versions()` takes `TestHooks.pplus_versions_fetch` as the store's fetch when set (tests only).
 - setup.rs: a payload that is not what ipc.ts types is refused by the registry with its own text
   ("<channel>: the payload is not what the endpoint takes: ..."), where setup.ts goes on with it: a
-  `dolphinType` other than "netplay"/"playback" (the original takes it as playback's), a playback
-  overlay without `toasts`. A `reason` of preparePPlusRelease other than "replay"/"download" is none.
-- The Brawl Online folder moved onto a file: "EEXIST: file already exists, mkdir '<file>\Brawl
-  Online\Game Files'" where the original says "ENOTDIR: not a directory, mkdir '<file>'" (dolphin_install,
-  see Needs from others).
+  `dolphinType` other than "netplay"/"playback" (or none) given to downloadDolphin, softResetDolphin
+  or hardResetDolphin (the original sets up the playback folder and sends DOWNLOAD_START /
+  DOWNLOAD_COMPLETE events carrying the page's value as their `dolphinType`, which the typed events
+  cannot carry; the page sends only the two). A `reason` of preparePPlusRelease other than
+  "replay"/"download" is none. setPlaybackOverlay without `overlay` clears it (the original stores
+  `undefined`, and writing it to an open playback Dolphin fails with a logged "overlay: TypeError
+  ..."); an overlay of `false`, `0` or `""` is written as that JSON where room watch's writer leaves
+  the file out for the original's falsy value.
 - `_cardJob`: a waiter whose job ended yields until the job's own task has taken its entry out of
   the map (in the original the job's `finally` runs a tick before any waiter goes on; without the
   yield a waiter could read the finished entry again and again on its thread, and a test hung one
