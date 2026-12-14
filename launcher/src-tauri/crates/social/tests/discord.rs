@@ -21,17 +21,25 @@ const ICON: &str = "https://brawlonline.net/assets/icon-512.png";
 
 // -------------------------------------------------------------------- Discord RPC frames
 
+/// Frames compared with their data's key order (`Frame`'s `==` compares objects as maps; the
+/// order is the bytes Discord is sent).
+#[track_caller]
+fn assert_frames(got: &[Frame], want: &[Frame]) {
+    let list = |frames: &[Frame]| json!(frames.iter().map(|f| json!([f.op, f.data])).collect::<Vec<_>>());
+    ppo_common::assert_json_eq!(list(got), list(want));
+}
+
 #[test]
 fn round_trips_frames_a_split_one_waiting_for_the_rest() {
     let a = encode_frame(1, &json!({ "cmd": "SET_ACTIVITY", "nonce": "1" }));
     let b = encode_frame(3, &json!({ "x": "é" }));
     let both = [a.clone(), b].concat();
     let (frames, used) = decode_frames(&both[..a.len() + 5]).unwrap();
-    assert_eq!(frames, [Frame { op: 1, data: json!({ "cmd": "SET_ACTIVITY", "nonce": "1" }) }]);
+    assert_frames(&frames, &[Frame { op: 1, data: json!({ "cmd": "SET_ACTIVITY", "nonce": "1" }) }]);
     let rest = &both[used..a.len() + 5];
     assert_eq!(rest.len(), 5);
     let (frames, used) = decode_frames(&[rest, &both[a.len() + 5..]].concat()).unwrap();
-    assert_eq!(frames, [Frame { op: 3, data: json!({ "x": "é" }) }]);
+    assert_frames(&frames, &[Frame { op: 3, data: json!({ "x": "é" }) }]);
     assert_eq!(both.len() - a.len() - used, 0);
 }
 
@@ -185,7 +193,7 @@ async fn connects_sets_the_activity_sends_a_change_only_once_and_clears_it() {
     rpc.set_activity(Some(shown.clone()));
     until(|| frames.lock().unwrap().len() >= 2).await;
     let got = frames.lock().unwrap().clone();
-    assert_eq!(got[0], Frame { op: 0, data: json!({ "v": 1, "client_id": "123" }) });
+    assert_frames(&got[..1], &[Frame { op: 0, data: json!({ "v": 1, "client_id": "123" }) }]);
     assert_eq!(got[1].data["cmd"], "SET_ACTIVITY");
     assert_eq!(got[1].data["args"]["pid"], 42);
     assert_eq!(got[1].data["args"]["activity"]["details"], "In the launcher");

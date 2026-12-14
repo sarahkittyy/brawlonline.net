@@ -782,7 +782,8 @@ async fn keeps_the_players_other_games_room_and_takes_invites_to_one_bug_report_
         .await;
     fx.until(|s| s.invites.len() == 1).await;
     let inv = to_json(&fx.state().invites[0]);
-    assert_eq!((&inv["kind"], &inv["from"]["uid"], &inv["modsRoom"]), (&json!("mods"), &json!(BOB), &pxph));
+    // (modsRoom is an object the page reads: its key order counts.)
+    ppo_common::assert_json_eq!(json!([inv["kind"], inv["from"]["uid"], inv["modsRoom"]]), json!(["mods", BOB, pxph]));
     assert!(inv.get("room").is_none());
 
     fx.server
