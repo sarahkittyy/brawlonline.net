@@ -21,6 +21,8 @@ import Module from "module";
 import path from "path";
 import { ZipFile } from "yazl";
 
+import { encode } from "../../../../../src/tauri/codec";
+
 Object.defineProperty(process, "type", { value: "browser" });
 
 const SCRATCH = "E:\\brawl-online-testing\\tauri-launcher\\emissary";
@@ -74,6 +76,9 @@ const norm = (v: unknown): unknown =>
           .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "<time>"),
       );
 const normText = (t: string) => norm(t) as string;
+// What reaches the page (an answer, an event's payload) in the bridge's form (codec.ts encode), which keeps a key whose
+// value is undefined as Electron's clone does (JSON.stringify drops it).
+const normPage = (v: unknown): unknown => (v === undefined ? norm(v) : norm(encode(v)));
 
 async function main() {
   const tag = "v0.7.0";
@@ -123,9 +128,9 @@ async function main() {
     const states = events.splice(0, events.length).filter(([c]) => c === "emissary_state");
     steps.push({
       name,
-      answer: norm(answer),
+      answer: normPage(answer),
       stateEvents: states.length > 0,
-      lastState: states.length ? norm(states[states.length - 1][1]) : null,
+      lastState: states.length ? normPage(states[states.length - 1][1]) : null,
       log: takeLog().map(normText),
       asked: asked.splice(0, asked.length),
       // The record written as it is on disk (its time as "<time>").
