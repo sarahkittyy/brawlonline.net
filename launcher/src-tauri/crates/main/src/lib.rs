@@ -20,6 +20,7 @@ pub mod netplay_networks;
 pub mod network_diagnostics;
 pub mod network_report;
 pub mod traceroute;
+pub mod update_signature;
 pub mod verify_iso;
 
 pub use error::{MainError, MainResult};

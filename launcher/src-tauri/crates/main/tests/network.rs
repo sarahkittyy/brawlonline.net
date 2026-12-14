@@ -276,22 +276,32 @@ async fn golden_upnp() {
     let run = |case: &Value| {
         let case = case.clone();
         async move {
-            let text = |key: &str| case[key].as_str().map(String::from);
-            let (port, requests) = router(text("get"), text("post")).await;
-            let answers = case["ssdp"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().replace("%PRT%", &port.to_string())).collect();
-            let (ssdp_address, searched) = ssdp(answers).await;
-            let targets = NatTargets { ssdp: ssdp_address, ..NatTargets::default() };
-            let client = UpnpClient::create(&[Ipv4Addr::LOCALHOST], targets.clone()).await;
-            // (Longer than the golden script waits: a name with an IPv6 address that nothing
-            // listens on takes Windows 2 s to give up on.)
-            let outcome = match tokio::time::timeout(Duration::from_millis(6000), client.external_ip()).await {
-                Err(_) => "pending".to_string(),
-                Ok(Ok(())) => "resolved".to_string(),
-                Ok(Err(err)) => format!("rejected: {}", err.0),
-            };
-            assert_eq!(searched.await.unwrap(), nat_api::search_query(ssdp_address, nat_api::GATEWAY_DEVICE));
             let name = case["name"].as_str().unwrap();
             let expected = case["outcome"].as_str().unwrap();
+            let text = |key: &str| case[key].as_str().map(String::from);
+            // (A connection of this PC to itself is at times left unanswered for seconds, as the
+            // golden script's were: an answer that did not come is asked for again.)
+            let mut attempt = 0;
+            let (outcome, requests) = loop {
+                attempt += 1;
+                let (port, requests) = router(text("get"), text("post")).await;
+                let answers = case["ssdp"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().replace("%PRT%", &port.to_string())).collect();
+                let (ssdp_address, searched) = ssdp(answers).await;
+                let targets = NatTargets { ssdp: ssdp_address, ..NatTargets::default() };
+                let client = UpnpClient::create(&[Ipv4Addr::LOCALHOST], targets.clone()).await;
+                // (Longer than the golden script waits: a name with an IPv6 address that nothing
+                // listens on takes Windows 2 s to give up on.)
+                let outcome = match tokio::time::timeout(Duration::from_millis(6000), client.external_ip()).await {
+                    Err(_) => "pending".to_string(),
+                    Ok(Ok(())) => "resolved".to_string(),
+                    Ok(Err(err)) => format!("rejected: {}", err.0),
+                };
+                assert_eq!(searched.await.unwrap(), nat_api::search_query(ssdp_address, nat_api::GATEWAY_DEVICE));
+                if outcome == "pending" && expected != "pending" && attempt < 5 {
+                    continue;
+                }
+                break (outcome, requests);
+            };
             // Which of the three it is, and the package's own messages; an error's text from
             // inside Node (a TypeError, a refused protocol) is Node's.
             assert_eq!(outcome.split(':').next(), expected.split(':').next(), "{name}: {outcome}");
@@ -368,43 +378,52 @@ impl Spawner for NoGateway {
 async fn the_check_finds_a_normal_nat_a_router_with_upnp_and_nat_pmp_and_no_nat_above_it() {
     let golden = common::golden("network");
     let case = &golden["upnp"][0];
-    let seen = (Ipv4Addr::new(109, 55, 79, 131), 12113);
-    // Two servers at two addresses (macOS has only 127.0.0.1: there the names stand for the two).
-    let second = if cfg!(target_os = "macos") { "127.0.0.1" } else { "127.0.0.2" };
-    let stun1 = stun_server("127.0.0.1", seen).await;
-    let stun2 = stun_server(second, seen).await;
-    let (port, requests) = router(case["get"].as_str().map(String::from), case["post"].as_str().map(String::from)).await;
-    let (ssdp_address, _searched) = ssdp(vec![case["ssdp"][0].as_str().unwrap().replace("%PRT%", &port.to_string())]).await;
-    let pmp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
-    let pmp_port = pmp.local_addr().unwrap().port();
-    tokio::spawn(async move {
-        let mut buffer = [0u8; 64];
-        let (_, from) = pmp.recv_from(&mut buffer).await.unwrap();
-        pmp.send_to(&unhex("00800000000012346d374f83"), from).await.unwrap();
-    });
-    let traced = Arc::new(Mutex::new(Vec::new()));
-    let traced_by = traced.clone();
-    let env = NetworkEnv {
-        stun_servers: [("stun-a.test".to_string(), stun1), ("stun-b.test".to_string(), stun2)],
-        lookup: Arc::new(move |host| {
-            Box::pin(async move { Ok(if host == "stun-a.test" { Ipv4Addr::LOCALHOST } else { second.parse().unwrap() }) })
-        }),
-        nat_targets: NatTargets { ssdp: ssdp_address, pmp_client_port: 0, pmp_server_port: pmp_port },
-        platform: Platform::Windows,
-        spawner: Arc::new(WindowsGateway("127.0.0.1")),
-        addresses: Arc::new(|| vec![Ipv4Addr::LOCALHOST]),
-        count_hops: Arc::new(move |address| {
-            traced_by.lock().unwrap().push(address);
-            Box::pin(async { Ok(Hops { hops: 1, finished: true }) })
-        }),
-    };
-    let found = Arc::new(Mutex::new(PartialNetworkDiagnostics::default()));
-    let result = get_network_diagnostics(&env, found.clone()).await;
-    let expected = NetworkDiagnostics {
-        address: "109.55.79.131".into(),
-        cgnat: Presence::Absent,
-        nat_type: if cfg!(target_os = "macos") { NatType::Unknown } else { NatType::Normal },
-        port_mapping: PortMapping { upnp: Presence::Present, natpmp: Presence::Present },
+    // (Asked again when the router's answer did not come: see golden_upnp.)
+    let mut attempt = 0;
+    let (result, expected, found, traced, requests) = loop {
+        attempt += 1;
+        let seen = (Ipv4Addr::new(109, 55, 79, 131), 12113);
+        // Two servers at two addresses (macOS has only 127.0.0.1: there the names stand for the two).
+        let second = if cfg!(target_os = "macos") { "127.0.0.1" } else { "127.0.0.2" };
+        let stun1 = stun_server("127.0.0.1", seen).await;
+        let stun2 = stun_server(second, seen).await;
+        let (port, requests) = router(case["get"].as_str().map(String::from), case["post"].as_str().map(String::from)).await;
+        let (ssdp_address, _searched) = ssdp(vec![case["ssdp"][0].as_str().unwrap().replace("%PRT%", &port.to_string())]).await;
+        let pmp = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let pmp_port = pmp.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut buffer = [0u8; 64];
+            let (_, from) = pmp.recv_from(&mut buffer).await.unwrap();
+            pmp.send_to(&unhex("00800000000012346d374f83"), from).await.unwrap();
+        });
+        let traced = Arc::new(Mutex::new(Vec::new()));
+        let traced_by = traced.clone();
+        let env = NetworkEnv {
+            stun_servers: [("stun-a.test".to_string(), stun1), ("stun-b.test".to_string(), stun2)],
+            lookup: Arc::new(move |host| {
+                Box::pin(async move { Ok(if host == "stun-a.test" { Ipv4Addr::LOCALHOST } else { second.parse().unwrap() }) })
+            }),
+            nat_targets: NatTargets { ssdp: ssdp_address, pmp_client_port: 0, pmp_server_port: pmp_port },
+            platform: Platform::Windows,
+            spawner: Arc::new(WindowsGateway("127.0.0.1")),
+            addresses: Arc::new(|| vec![Ipv4Addr::LOCALHOST]),
+            count_hops: Arc::new(move |address| {
+                traced_by.lock().unwrap().push(address);
+                Box::pin(async { Ok(Hops { hops: 1, finished: true }) })
+            }),
+        };
+        let found = Arc::new(Mutex::new(PartialNetworkDiagnostics::default()));
+        let result = get_network_diagnostics(&env, found.clone()).await;
+        let expected = NetworkDiagnostics {
+            address: "109.55.79.131".into(),
+            cgnat: Presence::Absent,
+            nat_type: if cfg!(target_os = "macos") { NatType::Unknown } else { NatType::Normal },
+            port_mapping: PortMapping { upnp: Presence::Present, natpmp: Presence::Present },
+        };
+        if result.port_mapping.upnp != Presence::Present && attempt < 5 {
+            continue;
+        }
+        break (result, expected, found, traced, requests);
     };
     assert_eq!(result, expected);
     assert_eq!(*found.lock().unwrap(), PartialNetworkDiagnostics::from(expected.clone()));

@@ -55,7 +55,40 @@ fn kill(child: &mut tokio::process::Child) {
 
 pub async fn exec_file(file: &str, args: &[String], options: ExecOptions) -> ExecOutcome {
     let mut command = tokio::process::Command::new(file);
-    command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    command.args(args);
+    let mut command_line = file.to_string();
+    if !args.is_empty() {
+        command_line.push(' ');
+        command_line.push_str(&args.join(" "));
+    }
+    run(command, file, command_line, options).await
+}
+
+/// `execFile(command, { shell: true, ...options })`: the command line as the shell reads it
+/// (`cmd.exe /d /s /c "<command>"` on Windows, `/bin/sh -c <command>` elsewhere).
+pub async fn exec_shell(command_line: &str, options: ExecOptions) -> ExecOutcome {
+    #[cfg(windows)]
+    let (shell, command) = {
+        // process.env.comspec || "cmd.exe"
+        let shell = std::env::var("comspec").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "cmd.exe".to_string());
+        let mut command = tokio::process::Command::new(&shell);
+        // (windowsVerbatimArguments: the line is not quoted again.)
+        command.raw_arg(format!("/d /s /c \"{command_line}\""));
+        (shell, command)
+    };
+    #[cfg(not(windows))]
+    let (shell, command) = {
+        let shell = "/bin/sh".to_string();
+        let mut command = tokio::process::Command::new(&shell);
+        command.arg("-c").arg(command_line);
+        (shell, command)
+    };
+    run(command, &shell, command_line.to_string(), options).await
+}
+
+/// Runs `command`; `file` is the program named when it cannot start, `command_line` the text of "Command failed".
+async fn run(mut command: tokio::process::Command, file: &str, command_line: String, options: ExecOptions) -> ExecOutcome {
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     if options.windows_hide {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -115,11 +148,6 @@ pub async fn exec_file(file: &str, args: &[String], options: ExecOptions) -> Exe
     } else if !stopped && matches!(&status, Ok(status) if status.success()) {
         None
     } else {
-        let mut command_line = file.to_string();
-        if !args.is_empty() {
-            command_line.push(' ');
-            command_line.push_str(&args.join(" "));
-        }
         Some(format!("Command failed: {command_line}\n{stderr}"))
     };
     ExecOutcome { error, stdout, stderr }

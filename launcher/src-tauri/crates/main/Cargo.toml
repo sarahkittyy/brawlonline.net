@@ -12,6 +12,8 @@ ppo-ipc.workspace = true
 ppo-common = { path = "../common" }
 ppo-dolphin-base = { path = "../dolphin_base" }
 ppo-platform = { path = "../platform" }
+# JSON.parse as V8 does it, with its messages (the signature check reads PowerShell's answer with it).
+ppo-settings = { path = "../settings" }
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
