@@ -3,6 +3,7 @@
 //! closes, installs and moves them ([`manager`]). See PORT_NOTES.md for what is ported, the
 //! design (state, locks, interleaving) and what is left.
 
+pub mod for_others;
 pub mod instance;
 pub mod ipc;
 pub mod manager;

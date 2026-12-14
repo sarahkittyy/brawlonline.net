@@ -14,6 +14,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
 | `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
 | `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 50 steps (`endpoints.golden.ts`) |
+| the other modules' traits of the manager | `src/for_others.rs` | none in TypeScript; 5 of the port's own (`tests/for_others.rs`) | |
 | `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
 
 The stand-in program for Dolphin is the crate's bin `ppo-dolphin-stand-in` (`stand_in/main.rs`):
@@ -236,20 +237,34 @@ old files that cannot be deleted; `_repairBundledDolphin` with a broken install.
   are `Option<i32>`; a Windows exit code is a DWORD (a crash is 3221225477), which Node reports as
   is. The port casts (`closed_code`), so such a code wraps to a negative number until the type is
   `Option<i64>` (or `JsNumber`).
-- The traits other crates wait for (part C writes them from `src/manager`): SpectateDolphin,
-  DolphinManagerForMain / GameDataDolphin, GamesDolphin, PunchDolphin, EmissaryDolphin,
-  DolphinManagerForGameAssets, DolphinManagerForSettings (+ DolphinInstallationForSettings),
-  social's closures, replays' wiring, the app's shutdown steps. Their methods that part A ported:
-  `netplay_folder`, `netplay_online_dir`, `netplay_user_folder`, `get_installation`,
-  `get_dolphin_executable_path`, `cached_dolphin_version`, `dolphin_tool_path`,
-  `bundled_dolphin_ready`, `ensure_netplay_user_folder`, `install_dolphin`, `is_netplay_running`,
-  `is_emissary_running`, `running_other_game`, `running_plus_family`, `running_catalog_id`,
-  `is_busy`, `close_netplay_for_quit`, `close_emissary_for_update`, `input_delay_for_running_game`,
-  `send_*_to_game`, `write_quick_chat`, `subscribe`, `set_replay_path_rebaser`, `set_launch_gate`,
-  `set_brawlback_match`, `set_emissary`, `set_replay_marks`, `set_mod_builds`, `set_game_releases`,
-  `set_project_plus_look`, `follow_room_watch_clips`, `pplus_versions`, `project_plus_removed`.
+- **The traits other crates wait for are implemented on `DolphinManager`** in `src/for_others.rs`
+  (this crate depends on each; none depends on it): dolphin_mods `ModsDolphin` and
+  `ModsDolphinSetup`, dolphin_games `GamesDolphin`, brawlback `BrawlbackDolphin`, emissary
+  `EmissaryDolphin`, game_assets `DolphinManagerForGameAssets`, main `GameDataDolphin` and
+  `DolphinManagerForMain`, project_punch `PunchDolphin`, settings `DolphinManagerForSettings` (its
+  `get_installation` answers `SettingsInstallation`, this crate's newtype of dolphin_install's
+  installation, for `DolphinInstallationForSettings`), spectate `SpectateDolphin`. The app passes
+  `Arc::new(manager.clone())` to each setup (`tests/for_others.rs` checks every one is implemented
+  and the calls not proved elsewhere). No trait is left to the app.
+- **The app** wires what has no trait: social's closures (`is_netplay_running`,
+  `running_plus_family`, `running_other_game`, `netplay_online_dir`, `is_playback_open`,
+  `playback_status`), replays' (`spectate_dir`, `netplay_online_dir`, `set_replay_path_rebaser`, the
+  PLAYBACK_STATUS events through `subscribe`, `follow_room_watch_clips`, `set_replay_marks`), main's
+  `is_busy` and `set_launch_gate`, game_assets' `set_project_plus_look`, emissary's `set_emissary`,
+  the shutdown (`is_netplay_running`, `close_netplay_for_quit`, its failure logged "Could not close
+  the netplay Dolphin on quit:"), `start_snapshot_makers` 60 s after ready, and
+  `dolphin::setup::setup` with a `DolphinIpcHost`.
+- **project_punch**: `PunchDolphin::pplus_release_version` answers a `String`, but the original's
+  `pplusReleaseVersion()` throws when the test mode file cannot be read; the impl answers the pinned
+  release's version then. A `Result` there would carry the error.
+- **dolphin_base**: `DolphinError` has no `name`, so settings' and game_assets' rejections of a
+  manager error read "Error: <message>" where the original's has the class's name
+  (`GameFilesMoveError` and `DiskSpaceError` are the ones a settings call can meet).
 
-### What other crates wait for (from their PORT_NOTES, for part C)
+### What other crates waited for (from their PORT_NOTES; done in part C, see above)
+
+Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `ModsDolphin` and
+`ModsDolphinSetup`.
 
 - settings: `DolphinManagerForSettings` (get_installation, input_delay_for_running_game,
   send_input_delay_to_game, send_input_display_to_game, send_rank_display_to_game,
@@ -367,5 +382,10 @@ old files that cannot be deleted; `_repairBundledDolphin` with a broken install.
 - The snapshot maker's Dolphin is started with CREATE_NO_WINDOW only (Node's `windowsHide` also asks
   for SW_HIDE); its NAND copy follows links (Node's `cp` copies a link as a link); a spawn failure's
   message is built from the error's code as Node words it.
+- for_others.rs: a mod build given as JSON (`ModsDolphin::launch_mods_dolphin`,
+  `ModsDolphinSetup::launch_plus_family_dolphin`) that does not read as dolphin_mods' `ModBuild`
+  fails with a TypeError "Not a mod build: ..." (the original reads its fields as they are), and
+  `set_mod_builds` leaves such builds out. Spectate's `comm` that is not an object is an empty
+  request. A manager error reaches settings and game_assets without its name (Needs from others).
 - checkPlayKeyExists: a play key file that is not JSON is logged with serde's parse error text, not V8's.
 - renderHighlights: a request without `names[0]` names the video "" (the original's `undefined`).

@@ -41,7 +41,7 @@ pub trait DolphinIpcHost: Send + Sync {
 }
 
 /// A rejection as the page reads it (`Error: <message>`, or the class's name).
-fn ipc_error(err: InstallError) -> IpcError {
+pub(crate) fn ipc_error(err: InstallError) -> IpcError {
     match err.name() {
         "Error" => IpcError::new(err.message),
         name => IpcError::named(name, err.message),

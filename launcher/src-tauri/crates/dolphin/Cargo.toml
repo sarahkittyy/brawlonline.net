@@ -24,6 +24,12 @@ ppo-dolphin-mods = { path = "../dolphin_mods" }
 ppo-dolphin-games = { path = "../dolphin_games" }
 # readReplayHeader: which release or mod a replay plays on (decideReplayRelease).
 ppo-replays = { path = "../replays" }
+# The traits the other modules' setups take of the Dolphin manager (src/for_others.rs implements them).
+ppo-brawlback = { path = "../brawlback" }
+ppo-main = { path = "../main" }
+ppo-project-punch = { path = "../project_punch" }
+ppo-spectate = { path = "../spectate" }
+ppo-game-assets = { path = "../game_assets" }
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
