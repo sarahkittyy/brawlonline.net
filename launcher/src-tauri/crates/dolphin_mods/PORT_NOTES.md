@@ -32,7 +32,7 @@ runs it. Not to be ported.
 | `build_hash_text.ts` | `src/build_hash_text.rs` | none in the original | `hashes.json`: 120 `combineBuildHash` (codes absent, null, empty, non-ASCII), 4 `cardCodesPart` |
 | `build_hash.ts` | `src/build_hash.rs` | 5 / 5 | `hashes.json`: 192 `buildHashKey` / `sdHashKey` over files with set times (fractional ms, missing files: Node's ENOENT text), 72 `computeBuildParts` with 6 scripted digests (the parts or the error, every progress call), 5 `shortHash` |
 | `code_keys.ts` | `src/code_keys.rs` | 3 / 3 | `hashes.json`: 40 `codeKey`, 60 `roomCodesFromLists` |
-| `sd_hash.ts` | `src/sd_hash.rs` | none in the original | `hashes.json`: 17 progress lines. `sdCardRoot` itself (it runs DolphinTool) has no golden case |
+| `sd_hash.ts` | `src/sd_hash.rs` | none in the original | `hashes.json`: 17 progress lines. `spawn.json` (`tests/spawn.rs`): `sdCardRoot` (and a failure), `readSdListing` and `compareSdListing` run by the original with ppo-common's stand-in as DolphinTool: the command line, environment, working folder, start-up flags, handles, console and job it saw, and the result |
 | `wad.ts` | `src/wad.rs` | 5 / 5 | `hashes.json`: 182 WADs (7 kinds, cut short, header and TMD bytes patched): the TMD's SHA-256, the identity or the error; a missing file and a folder (Node's texts); 8 TMDs of any length to `wadIdentityOfTmd` (Node's buffer range errors); 12 `isWadPath` |
 | `save_import.ts` | `src/save_import.rs` | 14 / 14 | `saves.json`: 90 data.bins (banner sizes, names that leave the save, cut short, patched; title and each entry's SHA-256, or the error), 4 too short; 25 NAND names escaped; 12 title IDs (game ID, data folder, errors); 6 `titleIdHex`; 4 store folders; 56 `findNandSave` over 8 folder layouts; 14 imports in a row into one store (data.bins, NAND folders, another game's, empty, missing), each with its result and the whole store's tree with SHA-256s |
 | `search_room.ts` | `src/search_room.rs` | 4 / 4 | `rooms.json`: 80 `searchMoveTarget` (non-ASCII codes: UTF-16 order), 14 `roomIsExact`, 12 `isLoneSearchRoom`, 60 `searchRoomSlotsToClose` |
@@ -209,6 +209,10 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
 - `sd_hash`: DolphinTool's output is decoded line by line (stderr) and whole (stdout); Node
   decodes each chunk, so a multi-byte character split between two chunks would read as U+FFFD
   there and whole here.
+- `sd_hash` and `sd_listing` start DolphinTool with `ppo_common::node_spawn` (`spawn(tool, args,
+  { windowsHide: true })` as libuv starts it). With tokio's Command before, the tool got the two
+  Windows-hidden `=` variables (`=C:` and the like) that Node's `process.env` leaves out: spawn.json's 4
+  cases all failed on that.
 - `codes`: `gameIniNames` of an id whose first or third UTF-16 unit is half of a pair gives
   U+FFFD there (a Rust string cannot hold half a pair; the original gives the lone surrogate).
   Game ids are disc ids of ASCII, so no caller reaches it. The golden test reads the original's

@@ -6,13 +6,13 @@
 //!
 //! The port of `mods/sd_hash.ts`.
 
-use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
 use futures::future::BoxFuture;
 use ppo_common::js::{slice, string_to_number, trim};
 use ppo_common::node_error::NodeError;
+use ppo_common::node_spawn::{self, NodeSpawnOptions};
 use ppo_dolphin_base::spawn_refused::SpawnFailure;
 use tokio::io::AsyncReadExt;
 
@@ -53,20 +53,16 @@ fn is_hex64(s: &str) -> bool {
 
 /// The card's root (64 hex digits), from `DolphinTool sdhash -i <card> -u <user> -p`.
 pub async fn sd_card_root(tool_path: &str, sd_path: &str, user_dir: &str, on_progress: Option<Progress>) -> Result<String, NodeError> {
-    let mut command = tokio::process::Command::new(tool_path);
-    command.args(["sdhash", "-i", sd_path, "-u", user_dir, "-p"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        // windowsHide: CREATE_NO_WINDOW
-        command.creation_flags(0x0800_0000);
-    }
-    let mut child = match command.spawn() {
+    // spawn(toolPath, [...], { windowsHide: true }): as Node starts it (node_spawn).
+    let args: Vec<String> = ["sdhash", "-i", sd_path, "-u", user_dir, "-p"].iter().map(|a| a.to_string()).collect();
+    let mut child = match node_spawn::spawn(tool_path, &args, &NodeSpawnOptions { windows_hide: true, ..Default::default() }) {
         Ok(child) => child,
         Err(err) => {
             let failure = SpawnFailure::from_io(&err, tool_path);
             return Err(NodeError::with_code(failure.code.unwrap_or_default(), failure.message));
         }
     };
+    let killer = child.killer();
     let mut stdout = child.stdout.take().expect("piped stdout");
     let mut stderr = child.stderr.take().expect("piped stderr");
     let mut out = Vec::new();
@@ -106,7 +102,7 @@ pub async fn sd_card_root(tool_path: &str, sd_path: &str, user_dir: &str, on_pro
         tokio::join!(read_out, read_err);
     };
     if tokio::time::timeout(Duration::from_millis(SD_HASH_TIMEOUT_MS), both).await.is_err() {
-        let _ = child.start_kill();
+        killer.kill();
         return Err(NodeError::plain("Checking the SD card took too long."));
     }
     let status = child.wait().await.map_err(|e| NodeError::from_io_call(&e, "wait"))?;

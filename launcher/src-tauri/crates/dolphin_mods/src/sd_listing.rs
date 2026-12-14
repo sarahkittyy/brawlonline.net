@@ -7,7 +7,6 @@
 //! { kind: "differs" }>`) is a `ModSdCardCheck::Differs`.
 
 use std::future::Future;
-use std::process::Stdio;
 use std::time::Duration;
 
 use futures::future::BoxFuture;
@@ -15,6 +14,7 @@ use ppo_common::js::{slice, trim};
 use ppo_common::js_value::JsValue;
 use ppo_common::node_error::NodeError;
 use ppo_common::node_path::{basename, join};
+use ppo_common::node_spawn::{self, NodeSpawnOptions};
 use ppo_dolphin_base::spawn_refused::SpawnFailure;
 use tokio::io::AsyncReadExt;
 
@@ -48,20 +48,16 @@ impl SdListingStore for NoListings {
 /// Runs DolphinTool; its stdout, or its error line. (Each output read whole and decoded once: Node decodes each
 /// chunk, see PORT_NOTES.md's deviations.)
 async fn run_tool(tool_path: &str, args: &[&str]) -> Result<String, NodeError> {
-    let mut command = tokio::process::Command::new(tool_path);
-    command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        // windowsHide: CREATE_NO_WINDOW
-        command.creation_flags(0x0800_0000);
-    }
-    let mut child = match command.spawn() {
+    // spawn(toolPath, args, { windowsHide: true }): as Node starts it (node_spawn).
+    let owned: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let mut child = match node_spawn::spawn(tool_path, &owned, &NodeSpawnOptions { windows_hide: true, ..Default::default() }) {
         Ok(child) => child,
         Err(err) => {
             let failure = SpawnFailure::from_io(&err, tool_path);
             return Err(NodeError::with_code(failure.code.unwrap_or_default(), failure.message));
         }
     };
+    let killer = child.killer();
     let mut stdout = child.stdout.take().expect("piped stdout");
     let mut stderr = child.stderr.take().expect("piped stderr");
     let (mut out, mut err) = (Vec::new(), Vec::new());
@@ -73,7 +69,7 @@ async fn run_tool(tool_path: &str, args: &[&str]) -> Result<String, NodeError> {
     let status = match waited {
         Ok(status) => status.map_err(|e| NodeError::from_io_call(&e, "wait"))?,
         Err(_) => {
-            let _ = child.start_kill();
+            killer.kill();
             return Err(NodeError::plain(format!("{} {} took too long.", basename(tool_path), args[0])));
         }
     };
