@@ -113,10 +113,10 @@ async fn golden_electron_net() {
             server.close().await;
             let got: Value = serde_json::from_str(&masked(&json!({ "requests": requests, "results": results }).to_string(), base)).unwrap();
             let mut failures = Vec::new();
-            if got["requests"] != case["requests"] {
+            if !common::same_json(&got["requests"], &case["requests"]) {
                 failures.push(format!("{name}: requests\n  got  {}\n  want {}", got["requests"], case["requests"]));
             }
-            if got["results"] != case["results"] {
+            if !common::same_json(&got["results"], &case["results"]) {
                 failures.push(format!("{name}: results\n  got  {}\n  want {}", got["results"], case["results"]));
             }
             if secure && json!(alpn) != case["alpn"] {

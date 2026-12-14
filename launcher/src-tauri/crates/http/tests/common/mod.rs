@@ -364,11 +364,11 @@ pub fn held_up(seen: usize, record: &Value, want_record: &Value, got: &Value, wa
         return false;
     };
     let prefix = match (record.as_array(), want_record.as_array()) {
-        (Some(r), Some(w)) => r.len() < w.len() && w[..r.len()] == r[..],
+        (Some(r), Some(w)) => r.len() < w.len() && w[..r.len()].iter().zip(r).all(|(a, b)| same_json(a, b)),
         _ => false,
     };
-    let differs = |(g, w): (&Value, &Value)| g != w;
-    let explained = |(g, w): (&Value, &Value)| g == w || g["hung"] == true || g.get("error").is_some_and(held_up_error);
+    let differs = |(g, w): (&Value, &Value)| !same_json(g, w);
+    let explained = |(g, w): (&Value, &Value)| same_json(g, w) || g["hung"] == true || g.get("error").is_some_and(held_up_error);
     (seen == 0 || prefix) && got.len() == want.len() && got.iter().zip(want).any(differs) && got.iter().zip(want).all(explained)
 }
 
@@ -436,4 +436,16 @@ pub fn masked(text: &str, base: u16) -> String {
         out = out.replace(&(base + i).to_string(), &format!("<p{i}>"));
     }
     out
+}
+
+/// Equal as JSON values with every object's keys in the same order, at every depth (serde_json's
+/// `==` compares objects without their order, which the page and the servers see). A copy of
+/// `ppo_common::testing::same_json`, which this crate cannot use (ppo-common is built on it).
+pub fn same_json(got: &Value, want: &Value) -> bool {
+    match (got, want) {
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().zip(b).all(|((ka, va), (kb, vb))| ka == kb && same_json(va, vb)),
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_json(x, y)),
+        (Value::Number(a), Value::Number(b)) => a == b && a.to_string() == b.to_string(),
+        _ => got == want,
+    }
 }

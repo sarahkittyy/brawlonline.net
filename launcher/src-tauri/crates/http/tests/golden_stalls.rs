@@ -111,7 +111,7 @@ async fn stalls_end_as_in_node() {
             }
             let got: Value = serde_json::from_str(&text).unwrap();
             match pauses.next() {
-                Some(&pause) if got != case["result"] && held_up(&got) => {
+                Some(&pause) if !same_json(&got, &case["result"]) && held_up(&got) => {
                     println!("{}: held up ({got}), again in {pause} s", case["name"].as_str().unwrap());
                     retried += 1;
                     tokio::time::sleep(std::time::Duration::from_secs(pause)).await;
@@ -120,10 +120,20 @@ async fn stalls_end_as_in_node() {
             }
         };
         println!("{}: {got}", case["name"].as_str().unwrap());
-        if got != case["result"] {
+        if !same_json(&got, &case["result"]) {
             failures.push(format!("{}\n   got: {got}\n  want: {}", case["name"].as_str().unwrap(), case["result"]));
         }
     }
     println!("golden_stalls: {retried} runs again for a held-up connection");
     assert!(failures.is_empty(), "{} of {} differ:\n{}", failures.len(), golden["cases"].as_array().unwrap().len(), failures.join("\n"));
+}
+
+/// Equal as JSON values, every object's keys in the same order (serde_json's `==` leaves order out).
+fn same_json(got: &Value, want: &Value) -> bool {
+    match (got, want) {
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().zip(b).all(|((ka, va), (kb, vb))| ka == kb && same_json(va, vb)),
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_json(x, y)),
+        (Value::Number(a), Value::Number(b)) => a == b && a.to_string() == b.to_string(),
+        _ => got == want,
+    }
 }

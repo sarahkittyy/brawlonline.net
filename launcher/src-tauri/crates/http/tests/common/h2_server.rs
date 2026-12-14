@@ -282,10 +282,12 @@ fn answer_bytes(answer: &Value, stream: u32) -> Option<Vec<u8>> {
 
 async fn serve_h2<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(mut socket: S, conn: usize, port: usize, state: Arc<Mutex<State>>) {
     let record = |entry: Map<String, Value>| {
-        let mut entry = entry;
-        entry.insert("conn".into(), json!(conn));
-        entry.insert("port".into(), json!(port));
-        state.lock().unwrap().frames.push(Value::Object(entry));
+        // `{ conn, port, ...entry }`, as _h2_server.ts records it.
+        let mut out = Map::new();
+        out.insert("conn".into(), json!(conn));
+        out.insert("port".into(), json!(port));
+        out.extend(entry);
+        state.lock().unwrap().frames.push(Value::Object(out));
     };
     let mut hpack = Hpack { dynamic: VecDeque::new(), size: 0, max: 4096 };
     let settings = frame(4, 0, 0, &[0, 3, 0, 0, 0, 100]);

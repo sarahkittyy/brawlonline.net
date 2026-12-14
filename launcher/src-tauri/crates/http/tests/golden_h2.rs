@@ -170,7 +170,7 @@ async fn golden_electron_h2() {
         if !same_port {
             for frame in want_record.iter_mut() {
                 if let Some(object) = frame.as_object_mut() {
-                    object.remove("block");
+                    object.shift_remove("block");
                 }
             }
         }
@@ -275,12 +275,12 @@ async fn golden_electron_h2() {
             if !same_port {
                 for frame in got_frames.iter_mut().chain(want_frames.iter_mut()) {
                     if let Some(object) = frame.as_object_mut() {
-                        object.remove("block");
+                        object.shift_remove("block");
                     }
                 }
             }
-            if got_frames != want_frames {
-                let first = got_frames.iter().zip(&want_frames).position(|(g, w)| g != w).unwrap_or(got_frames.len().min(want_frames.len()));
+            if !common::same_json(&json!(got_frames), &json!(want_frames)) {
+                let first = got_frames.iter().zip(&want_frames).position(|(g, w)| !common::same_json(g, w)).unwrap_or(got_frames.len().min(want_frames.len()));
                 failures.push(format!(
                     "{name}: frames ({} got, {} want), first difference at {first}\n  got  {}\n  want {}",
                     got_frames.len(),
@@ -293,7 +293,7 @@ async fn golden_electron_h2() {
                 failures.push(format!("{name}: SETTINGS ACKs per connection: got {got_acks:?}, want {want_acks:?}"));
             }
             for key in ["requests", "plainRequests", "alpn", "results"] {
-                if got[key] != case[key] && !(got[key].is_null() && case[key].is_null()) {
+                if !common::same_json(&got[key], &case[key]) && !(got[key].is_null() && case[key].is_null()) {
                     failures.push(format!("{name}: {key}\n  got  {}\n  want {}", got[key], case[key]));
                 }
             }
