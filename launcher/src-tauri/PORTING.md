@@ -142,6 +142,16 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    together with `js_json::is_stringify_text(text, indent)`, which a text that JSON.stringify would
    not have written fails. Answers and events to the page are free of this: the bridge parses them.
 
+   **Key order.** serde_json keeps an object's keys in order here (`preserve_order`), but
+   `Value == Value` and `assert_eq!` on values compare objects without it, so a golden test
+   compared that way does not see a key out of place. Compare with `ppo_common::assert_json_eq!`
+   (as `assert_eq!`, for values and `Option`s and lists of them) or `ppo_common::testing`'s
+   `same_json` / `json_difference`, and text written to a file, body or log with
+   `testing::assert_json_text` (order and JavaScript's numbers). Take a key out of a golden's
+   record with `shift_remove`: `Map::remove` moves the last key into its place. A part whose
+   order the original does not fix (headers as a set, a Map nobody iterates) goes through
+   `testing::without_key_order` on both sides, with a comment saying why.
+
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
    calls the endpoints through `window.electron` in both running launchers and `parity.mjs probe`
    compares the answers, key order included. `parity.mjs shot` compares screenshots of a page.
