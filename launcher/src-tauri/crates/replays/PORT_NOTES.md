@@ -131,7 +131,12 @@ interfaces have no trait: `DatabaseReplayProvider` and `FolderTreeService` are t
 - `spectated_name` takes `now` as milliseconds; `spectated_name_in` and `replay_date_in` take the
   time zone (the golden files' four), the plain ones use the system's.
 - A kept game's name cut at 150 UTF-16 units in the middle of a character outside the BMP has
-  U+FFFD there (the original has half a surrogate pair, which Windows takes in a file name).
+  U+FFFD there where the original's text has half a surrogate pair. The file is the same: Node
+  writes a path through UTF-8, so its file is named with U+FFFD too (seen with the launcher's
+  Electron: `writeFile("a\ud83d.txt")` makes `a\ufffd.txt`, and both names find it). What differs is
+  the path kept in the clip list: the original's settings file has it with the escape `\ud83d`, the
+  port's with U+FFFD, and the page gets the one or the other; either finds the file. Not removable
+  here: the path would have to stay UTF-16 through ppo-settings' file and the bridge to the page.
 - Node's error code for a rare Windows error (other than not found, access denied, a folder, in use)
   may differ; the message keeps Node's form.
 
