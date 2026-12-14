@@ -17,10 +17,17 @@ pub fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// The golden file `tests/golden/<name>`, read as JSON.
+/// The golden file `tests/golden/<name>` (gzipped when its name ends in ".gz"), read as JSON.
 pub fn golden(name: &str) -> serde_json::Value {
+    use std::io::Read;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join(name);
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    let bytes = std::fs::read(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    let mut text = String::new();
+    if name.ends_with(".gz") {
+        flate2::read::GzDecoder::new(&bytes[..]).read_to_string(&mut text).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    } else {
+        text = String::from_utf8(bytes).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    }
     serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_else(|err| panic!("{}: {err}", path.display()))
 }
 

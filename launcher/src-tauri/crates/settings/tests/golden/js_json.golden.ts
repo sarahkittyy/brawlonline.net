@@ -5,7 +5,7 @@
  * the Settings file with and writes it with.
  *
  *   cd launcher
- *   node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/js_json.golden.ts > src-tauri/crates/settings/tests/golden/js_json.json
+ *   node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/js_json.golden.ts | gzip -9 -n > src-tauri/crates/settings/tests/golden/js_json.json.gz
  *
  * (No text here has half a surrogate pair: the port's strings cannot hold one.)
  */

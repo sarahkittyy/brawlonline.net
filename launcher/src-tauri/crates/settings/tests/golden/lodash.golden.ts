@@ -5,7 +5,7 @@
  * gets into the stored settings, `merge({}, defaults, stored)` is `SettingsManager.get()`.
  *
  *   cd launcher
- *   node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/lodash.golden.ts > src-tauri/crates/settings/tests/golden/lodash.json
+ *   node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/lodash.golden.ts | gzip -9 -n > src-tauri/crates/settings/tests/golden/lodash.json.gz
  *
  * Left out, because the port's values cannot show them or the original breaks on them: a path
  * through a member of Object.prototype (`toString.x` sets a property on the built-in function), an

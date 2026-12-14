@@ -371,12 +371,12 @@ mod tests {
         assert_eq!(path(""), Vec::<String>::new());
     }
 
-    /// lodash.json (tests/golden/lodash.golden.ts): `set(object, path, value)` and
+    /// lodash.json.gz (tests/golden/lodash.golden.ts): `set(object, path, value)` and
     /// `merge({}, ...sources)` of the launcher's lodash, each result in the bridge's form (key order
     /// included) and as `JSON.stringify(result, null, 2)`.
     #[test]
     fn lodash_golden() {
-        let golden = golden("lodash.json");
+        let golden = golden("lodash.json.gz");
         let sets = golden["set"].as_array().unwrap();
         assert!(sets.len() > 500);
         for case in sets {

@@ -569,9 +569,11 @@ impl AppSettings {
 
 /// Payload for a single setting update: `value` as the page sent it (`{"$ppo":"undefined"}` for
 /// `undefined`, `ppo_ipc::js`), `key` one of [`SETTINGS_KEYS`] or [`ROOT_KEYS`].
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SettingUpdate {
     pub key: String,
+    /// (A payload's `undefined` arrives as no field at all.)
+    #[serde(default = "js::undefined")]
     pub value: Value,
 }
 

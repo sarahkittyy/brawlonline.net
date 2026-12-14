@@ -475,12 +475,12 @@ mod tests {
         assert_eq!(date_to_iso_string(8.64e15 + 1.0), None);
     }
 
-    /// js_json.json (tests/golden/js_json.golden.ts): texts through `JSON.parse`, each with what it
+    /// js_json.json.gz (tests/golden/js_json.golden.ts): texts through `JSON.parse`, each with what it
     /// gave (in the bridge's form, and written again with `JSON.stringify(value, null, 2)`) or its
     /// error's message; and values through `JSON.stringify(value, null, 2)`.
     #[test]
     fn js_json_golden() {
-        let golden = golden("js_json.json");
+        let golden = golden("js_json.json.gz");
         let parses = golden["parse"].as_array().unwrap();
         assert!(parses.len() > 300);
         let mut wrong = Vec::new();

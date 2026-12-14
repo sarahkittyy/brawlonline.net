@@ -1,10 +1,17 @@
 //! The launcher's settings (launcher/src/settings): see PORT_NOTES.md.
 
 pub mod default_settings;
+pub mod electron_settings;
+pub mod ipc;
 pub mod js_json;
 pub mod js_value;
 pub mod lodash;
+pub mod settings_manager;
 pub mod types;
+
+pub use electron_settings::SettingsError;
+pub use settings_manager::{Saved, SettingChangeEvent, SettingsManager, Unsubscribe};
+pub use types::{AppSettings, SettingUpdate, SettingsSchema};
 
 #[cfg(test)]
 pub(crate) mod test_support;
